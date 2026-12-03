@@ -7,11 +7,12 @@ import { BatterySettings } from './Battery.jsx';
 import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
-  spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk,
+  spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, ToolbarButton, regionOf, localeOf, regionLabel, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
+import { pageEvent, searchEvent } from './handseventsmodel.js';
 import { useEffect, useRef, useState } from 'react';
 import { SoundSettings } from './Sound.jsx';
 import { SharingSettings } from './Sharing.jsx';
@@ -612,6 +613,16 @@ export default function Settings() {
   const visible = (id) => sectionShown(id, hasPad, pi5, gpus) && foldSearch(sectionWords(id, tr)).includes(q);
   const groupIndex = GROUPS.map((g, i) => (g.some(([id]) => visible(id)) ? i : -1)).filter((i) => i >= 0);
   const groups = GROUPS.map((g) => g.filter(([id]) => visible(id))).filter((g) => g.length);
+  // told to Hands' events bus (handseventsmodel.js; docs/HANDS.md "App events"): the page shown, never a person-only one
+  // (those have no word, here or in lord-server's table), and how many pages a search left (after a pause, never its text)
+  useEffect(() => { const e = atHome ? null : pageEvent(section, !!denied); if (e) handsEvent('settings', e.kind, e.detail); }, [section, atHome]);
+  const found = groups.reduce((n, g) => n + g.length, 0);
+  useEffect(() => {
+    const e = searchEvent(q, found);
+    if (!e) return undefined;
+    const id = setTimeout(() => handsEvent('settings', e.kind, e.detail), 300);
+    return () => clearTimeout(id);
+  }, [q, found]);
   const pad = side.narrow ? spacing.l : spacing.xxl;
   // the view model a theme's skin gets: the sections and Settings' own ways to move between them
   const skinned = useSkinned('settings');

@@ -10,6 +10,11 @@ import { dupKind, sshFallback, dupTitle, baseTitle } from './dupmodel.js';
 
 export const meta = createStore({});      // sid → { profile, title, cwd, process, busy, badge, bell, activity, flash, lastExit }
 export const wins = createStore({});      // wid → { tabs, active, ...paneles y diálogos }
+// One observer of what the sessions report (the Terminal's events for Hands, handsevents.js): told { op: 'command', code }
+// when the shell marks a command's end, nothing else of it. It only watches.
+let tap = null;
+export const setTermTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };
+const tell = (what) => { if (tap) { try { tap(what); } catch (e) { /* an observer never breaks the Terminal */ } } };
 export const recentDirs = createStore([]);
 export const notes = createStore([]);
 export const commandHistory = createStore([]);   // [{ cmd, time, sid }] más reciente primero
@@ -589,6 +594,7 @@ term.onAny((sid, type, data) => {
     case 'command': {
       const m = meta.get()[sid] || {};
       patchMeta(sid, { lastExit: Number(data) });
+      tell({ op: 'command', code: data });
       if (m.alert) {
         patchMeta(sid, { alert: false, flash: Date.now(), bell: !isActive });
         toast(wid, m.lastCmd ? T('terminal.toast.finishedCmd', { cmd: m.lastCmd, code: data }) : T('terminal.toast.finished', { code: data }));

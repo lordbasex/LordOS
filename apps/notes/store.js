@@ -24,6 +24,11 @@ export { isImage, serialize, COLORS, parseNote, titleOf, geometryOf, validSlug, 
 export const DIR = 'Notes';
 const OLD_DIR = 'Notas'; // before 0.7.0: moved to ~/Notes on first run (see ensureDir)
 export const notesStore = createStore({ loaded: false, list: [] });
+// One observer of what happens to the notes (Notes' events for Hands, handsevents.js): told { op: 'created' | 'deleted' |
+// 'saved' | 'save-failed', ok }, never which note. It only watches: what it returns or throws changes nothing.
+let tap = null;
+export const setNotesTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };
+const tell = (op, ok = true) => { if (tap) { try { tap({ op, ok }); } catch (e) { /* an observer never breaks Notes */ } } };
 
 export const folder = (slug) => {
   if (!validSlug(slug)) throw new Error('notes: bad note folder');
@@ -168,6 +173,7 @@ function writeNow(slug, sync = false) {
   const failed = (e) => {
     unsaved.add(slug);
     console.log(`notes: could not save ${slug}: ${e && e.message}`);
+    tell('save-failed', false);
     if (!timers.has(slug)) timers.set(slug, setTimeout(() => writeNow(slug), RETRY_MS));
   };
   // saved: unless something newer is waiting (typed since, or another save asked)
@@ -175,6 +181,7 @@ function writeNow(slug, sync = false) {
     savedAt.set(slug, Date.now());
     const cur = notesStore.get().list.find((x) => x.slug === slug);
     if (!live.has(slug) && !timers.has(slug) && !writeAgain.has(slug) && cur && serialize(cur) === text) unsaved.delete(slug);
+    tell('saved');
   };
   savedAt.set(slug, Date.now());
   if (sync || typeof fs.writeAsync !== 'function') {
@@ -264,6 +271,7 @@ export function createNote({ body = '', color = 'yellow', desktop = false, x, y,
   const n = { slug, body, title: (title && titleOf(title)) || titleOf(body), color: COLORS.includes(color) ? color : 'yellow', x: x ?? ax + 80 + (count % 6) * 30, y: y ?? ay + 40 + (count % 6) * 30, w: 260, h: 240,
     desktop, placed: !!desktop, pinned: false, created: now, updated: now };
   patchList((list) => [n, ...list]);
+  tell('created');
   writeNow(slug);
   return slug;
 }
@@ -295,6 +303,7 @@ export function deleteNote(slug) {
     try { fs.rename(folder(slug), `${DIR}/.trash/${slug}`); ok = true; } catch (e) { ok = false; }
   }
   if (ok) patchList((list) => list.filter((n) => n.slug !== slug));
+  tell('deleted', ok);
   return ok;
 }
 

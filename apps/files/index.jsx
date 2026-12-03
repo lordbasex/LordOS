@@ -605,14 +605,19 @@ export default function Files() {
     // on a slow folder (a network share, Connect to Server) the move to its Trash runs off the thread: the items leave the
     // view at once and come back only if the move failed
     const slow = split.local.filter((p) => fs.isRemote(p));
+    const quick = split.local.length - slow.length;
     for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; } catch (e) { report(e); } }
     if (n) { setMsg(tr('files.trashed', { count: n })); bump(); }
+    // told to Hands' events bus (docs/HANDS.md "App events"): how many items went to the Trash and how many did not, never
+    // their names. Deleting for good and emptying the Trash are the person's own and are not told
+    if (quick) handsEvent('files', 'trash-finished', { op: 'trash', count: quick, failed: quick - n, by: 'person' });
     if (slow.length) {
       rdirs.hide(slow);
       setSelected(new Set());
       Promise.all(slow.map((p) => fs.trashAsync(p).then(() => 1, (e) => { report(e); return 0; }))).then((done) => {
         rdirs.settle(slow);
         const k = done.reduce((a, b) => a + b, 0);
+        handsEvent('files', 'trash-finished', { op: 'trash', count: slow.length, failed: slow.length - k, by: 'person' });
         if (k) { setMsg(tr('files.trashed', { count: k })); bump(); }
       });
     }
@@ -643,7 +648,12 @@ export default function Files() {
   // Put Back All (the Trash's menu, #303): everything goes back where it was, after asking
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
-  const restore = (paths = selPaths) => { let n = 0; for (const p of paths) { try { fs.restore(p); n++; } catch (err) { report(err); } } if (n) { setMsg(tr('files.restored', { count: n })); bump(); } };
+  const restore = (paths = selPaths) => {
+    let n = 0;
+    for (const p of paths) { try { fs.restore(p); n++; } catch (err) { report(err); } }
+    if (n) { setMsg(tr('files.restored', { count: n })); bump(); }
+    if (paths.length) handsEvent('files', 'trash-finished', { op: 'restore', count: paths.length, failed: paths.length - n, by: 'person' });
+  };
   // disks: the same closed actions as the Disks app (an internal disk asks for an administrator)
   const mount = (p) => {
     if (needsDiskFormats(p.fstype)) {

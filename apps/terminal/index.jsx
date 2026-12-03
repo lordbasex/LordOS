@@ -22,6 +22,7 @@ import { ProfilesWindow } from './ProfilesWindow.jsx';
 import { FilesMode } from './FilesMode.jsx';
 import { ForwardsPanel } from './ForwardsPanel.jsx';
 import { startForwards } from './forwards.js';
+import { startHandsEvents } from './handsevents.js';
 import { DropHud } from './DropHud.jsx';
 import { downloadName, copyRemotePath } from './dropupload.js';
 import { tmuxAction, isGateway, detach } from './tmux.js';
@@ -30,6 +31,10 @@ import { clipboardImage, pathsText, isClaude } from './paths.js';
 import { getProfile, schemeOf, terminalSettings, profileName, profileMenu } from './profiles.js';
 
 // Menú del Dock (clic derecho): nueva ventana, nueva pestaña y pestaña con un perfil.
+// what happened in the Terminal, for an AI agent that uses it through Hands (handsevents.js): a tab opened or closed, a
+// command ended well or not. No content, dropped while Hands is off
+startHandsEvents();
+
 registerDockMenu('terminal', (entry) => {
   const last = entry.windows[entry.windows.length - 1];
   const items = [{ label: actionLabel('newWindow'), onClick: () => (last ? run(last.id, 'newWindow') : wm.open('terminal', { new: true })) }];

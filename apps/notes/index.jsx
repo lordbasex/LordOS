@@ -18,6 +18,7 @@ import {
   absFolder, COLORS, setupWidgets, attachmentPath, noteImageSrc, rescanNotes, importFile, importable, showNoteAt, toggleDesktop,
 } from './store.js';
 import { pickList } from './notesmodel.js';
+import { startHandsEvents, sayList, sayOpened, sayImport } from './handsevents.js';
 import { linkTarget, textual, imageKind } from './links.js';
 
 // ---- sticky-note colors (light in both modes, with dark text) ----
@@ -370,6 +371,8 @@ registerWidgetKind({ type: 'note', nameKey: 'shell.widgets.note.name', descKey: 
   add: (x, y) => { try { rescanNotes(); } catch (e) { /* the folder comes later */ } return createNote({ desktop: true, x, y }); } });
 
 // notes are read when the session starts (and the desktop ones appear by themselves)
+// what happened in Notes, for an AI agent that uses it through Hands (handsevents.js): no content, dropped while Hands is off
+startHandsEvents();
 queueMicrotask(() => { try { loadNotes(); } catch (e) { console.log(`notes: ${e.message}`); } });
 
 // ---- window ----
@@ -395,6 +398,9 @@ export default function Notes() {
   // deleted outside the app show up; a change not saved yet is kept (store.js rescanNotes)
   useEffect(() => { if (focused !== false) { try { rescanNotes(); } catch (e) { console.log(`notes: ${e.message}`); } } }, [focused]);
   useEffect(() => { if (args?.slug) { setSel(args.slug); setMode('read'); } }, [args?.nonce]);
+  // told to Hands' events bus (handsevents.js; docs/HANDS.md "App events"): how many notes, a note shown. Never a title
+  useEffect(() => { if (loaded) sayList(list); }, [loaded, list.length]);
+  useEffect(() => { if (sel && list.some((n) => n.slug === sel)) sayOpened(sel, mode); }, [sel, mode]);
   // a note made from a message (Mail ↔ Notes, Mail stage 7): its text as given, never more than a note holds
   useEffect(() => {
     const c = args?.create;
@@ -445,8 +451,9 @@ export default function Notes() {
   }, [mode]);
   // Import…: each .md/.txt picked (or dropped on the list) becomes a new note; the last one is shown
   const importPaths = (paths) => {
-    let last = null;
-    for (const p of paths || []) last = importFile(p) || last;
+    let last = null, made = 0;
+    for (const p of paths || []) { const s = importFile(p); if (s) { made++; last = s; } }
+    sayImport(paths, made);
     if (last) { setSel(last); setMode('read'); }
     return last;
   };

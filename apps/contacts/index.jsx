@@ -7,6 +7,7 @@ import {
   isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, davAccountBase, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startHandsEvents, sayList, sayLoadFailed, sayOpened, sayDraft } from './handsevents.js';
 import { RED, Sheet, Popover, MenuList, Layers, useLoad } from './ui.jsx';
 import { Card, Editor, blankContact } from './card.jsx';
 import { compareNames } from '../../sdk/collate.js';
@@ -92,6 +93,19 @@ export default function ContactsApp() {
   }, [people, group, bookId, query]);
 
   const selected = all.find((c) => keyOf(c) === cur) || null;
+  // told to Hands' events bus (handsevents.js; docs/HANDS.md "App events"): the list by its source and its count (after
+  // a pause, so a search says its result once, not per letter), a card shown, the edit mode. Never a name or the search
+  useEffect(() => { startHandsEvents(); }, []);
+  const srcKind = src.startsWith('book:') ? 'book:' : src.startsWith('group:') ? 'group:' : 'all';
+  const searching = !!query.trim();
+  useEffect(() => {
+    if (!allQ.data) return undefined;
+    const id = setTimeout(() => sayList(srcKind, searching ? '1' : '', list), 300);
+    return () => clearTimeout(id);
+  }, [!!allQ.data, list.length, srcKind, searching]);
+  useEffect(() => { if (allQ.error && !allQ.data) sayLoadFailed(); }, [allQ.error]);
+  useEffect(() => { if (selected && !draft) sayOpened(); }, [cur, !!selected]);
+  useEffect(() => { sayDraft(draft); }, [draft]);
   const justSaved = useRef(null);         // a new contact: wait until the list has it
   useEffect(() => {
     if (draft) return;

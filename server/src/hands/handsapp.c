@@ -55,16 +55,92 @@ static const Kind MAIL[] = {
 };
 
 /* Files (apps/files/index.jsx, ops.js): a folder is told by the kind of place it is and how many entries it shows, never
- * its path; a copy or a move by how many items ended and how many of them failed, never their names. */
+ * its path; a copy or a move by how many items ended and how many of them failed, never their names. Deleting for good
+ * and emptying the Trash are the person's own (their confirmations are handsDeny): they have no word here. */
 static const Kind FILES[] = {
     { "folder-loaded",     "count:#999999 place:folder|home|recent|apps|trash|network|tag|search|archive|other" },
     { "folder-failed",     "" },
     { "transfer-finished", "op:copy|move count:#9999 failed:#9999" " " BY },
+    { "trash-finished",    "op:trash|restore count:#9999 failed:#9999" " " BY },
 };
 
+/* Calendar (apps/calendar/handsevents.js; isolated): what the grid shows by its view and how many events, never a title,
+ * a date, a place or a calendar's name; an event or a calendar saved or deleted, never which. */
+static const Kind CALENDAR[] = {
+    { "view-changed",     "view:day|week|month" },
+    { "events-loaded",    "count:#99999 view:day|week|month" },
+    { "load-failed",      "" },
+    { "editor-opened",    "mode:new|edit|calendar" },
+    { "editor-closed",    "" },
+    { "event-saved",      "op:create|update" " " BY },
+    { "event-deleted",    BY },
+    { "calendar-changed", "op:create|update|delete" " " BY },
+    { "change-failed",    "op:save|delete|calendar" " " BY },
+};
+
+/* Contacts (apps/contacts/handsevents.js; isolated): the list by its source and how many cards, never a name, an
+ * address, a number, a group's or a book's name; a card or a group saved or deleted, never which. */
+static const Kind CONTACTS[] = {
+    { "list-loaded",      "count:#99999 view:all|book|group|search" },
+    { "load-failed",      "" },
+    { "contact-opened",   "" },
+    { "editor-opened",    "mode:new|edit" },
+    { "editor-closed",    "" },
+    { "contact-saved",    "op:create|update kind:contact|group" " " BY },
+    { "contact-deleted",  "kind:contact|group" " " BY },
+    { "import-finished",  "count:#99999" " " BY },
+    { "change-failed",    "op:save|delete|import" " " BY },
+};
+
+/* Notes (apps/notes/handsevents.js, store.js): how many notes, a note shown, made, deleted, written to the disk or
+ * imported; never a title, a text, a file's name or a folder. A save that runs by itself says nobody caused it. */
+static const Kind NOTES[] = {
+    { "list-loaded",      "count:#99999" },
+    { "note-opened",      "mode:read|edit" },
+    { "note-created",     BY },
+    { "note-deleted",     "result:ok|failed" " " BY },
+    { "note-saved",       "" },
+    { "save-failed",      "" },
+    { "import-finished",  "count:#999 failed:#999" " " BY },
+};
+
+/* Terminal (apps/terminal/handsevents.js, state.js): a tab opened or closed with how many the window has now, and a
+ * command that ended, well or not (the shell's own mark; only that: never the command, its output, its exit number, a
+ * folder, a host or a title). The vault bars (handsDeny 'never') have no word. */
+static const Kind TERMINAL[] = {
+    { "tab-opened",       "tabs:#99" },
+    { "tab-closed",       "tabs:#99" },
+    { "command-finished", "exit:ok|failed" },
+};
+
+/* Settings (apps/settings/handsevents.js): the page shown, only the pages an agent may read; the person-only ones
+ * (network, sharing, cloud, privacy, users, webapps, flatpak, updates, session: sdk/handsdeny.js) have no word, so not
+ * even "it opened" is told. A search by how many pages it left, never its text. */
+static const Kind SETTINGS[] = {
+    { "page-changed",     "page:general|appearance|wallpaper|dock|displays|bluetooth|sound|notifications|printers|clipboard|language|datetime|keyboard|trackpad|defaultapps|ai|battery|power|cooling|firmware|gpus" },
+    { "search-finished",  "count:#99" },
+};
+
+/* Text Editor (apps/editor/handsevents.js): a file opened, saved or closed with how many tabs there are, never its name,
+ * its folder, its language or its text. */
+static const Kind EDITOR[] = {
+    { "file-opened",      "tabs:#999" " " BY },
+    { "open-failed",      BY },
+    { "file-saved",       BY },
+    { "save-failed",      BY },
+    { "tab-closed",       "tabs:#999" " " BY },
+};
+
+#define APP(id, where, t) { id, where, t, (int)(sizeof t / sizeof t[0]), 0, 0, 0 }
 static App APPS[] = {
-    { "mail",  HANDSAPP_BROKER, MAIL,  (int)(sizeof MAIL / sizeof MAIL[0]),   0, 0, 0 },
-    { "files", HANDSAPP_SHELL,  FILES, (int)(sizeof FILES / sizeof FILES[0]), 0, 0, 0 },
+    APP("mail",     HANDSAPP_BROKER, MAIL),
+    APP("calendar", HANDSAPP_BROKER, CALENDAR),
+    APP("contacts", HANDSAPP_BROKER, CONTACTS),
+    APP("files",    HANDSAPP_SHELL,  FILES),
+    APP("notes",    HANDSAPP_SHELL,  NOTES),
+    APP("terminal", HANDSAPP_SHELL,  TERMINAL),
+    APP("settings", HANDSAPP_SHELL,  SETTINGS),
+    APP("editor",   HANDSAPP_SHELL,  EDITOR),
 };
 #define NAPPS ((int)(sizeof APPS / sizeof APPS[0]))
 

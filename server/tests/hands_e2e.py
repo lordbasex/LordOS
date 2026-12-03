@@ -58,6 +58,10 @@
 #      opened and closed in a window, from closed words (events), not from a screenshot; events with wait returns when
 #      the person's own click changes the desktop, and at its limit when nothing happens; no event carries a title or a
 #      text; a readonly connection reads them too; the reads are in the action log, the empty looks are not.
+#  18. app events (docs/HANDS.md "App events"): Notes says how many notes it has, that the agent's click made one (by=hands)
+#      and that it was written to the disk; Settings says the page it shows and says nothing of a person-only page; the
+#      Terminal says its tab opened; Calendar (an isolated app, through the broker) says its view and how many events
+#      its grid read. Closed words and counts only: no title, no name, no path.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1722,6 +1726,73 @@ def events():
         b.close()
 
 
+def ev_collect(a, wait=3.0, more=1.0):
+    """what the events tool says within wait seconds, and what follows in the next `more`"""
+    evs, _ = ev_list(a.text('events', wait=wait))
+    rest, _ = ev_list(a.text('events', wait=more))
+    return evs + rest
+
+
+def app_events():
+    print('18. app events: Notes, Settings, the Terminal and Calendar say what happened, as closed words')
+    a = Agent('notes')
+    try:
+        time.sleep(1.2)
+        seen, _ = ev_list(a.text('events'))
+        ll = [e for e in seen if e.get('src') == 'notes' and e.get('kind') == 'list-loaded']
+        check(bool(ll) and re.fullmatch(r'count=\d+', ll[-1].get('detail', '')), f"Notes says how many notes it has ({[e for e in seen if e.get('src') == 'notes']})")
+        n0 = int(ll[-1]['detail'].split('=')[1]) if ll else -1
+        # the agent's own click on New Note: made (by=hands), shown for editing, written to the disk, one more in the list
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        r = ref(t, r'"New Note"')
+        check(r is not None, 'Notes offers New Note')
+        c = a.text('computer', action='left_click', ref=r, mode='machine')
+        evs = [e for e in ev_collect(a, 4, 2) if e.get('src') == 'notes']
+        seen += evs
+        check(ev_has(evs, 'note-created', detail='by=hands'), f"the agent's click made a note: note-created by=hands ({evs}; click {c[:80]})")
+        check(ev_has(evs, 'note-opened', detail='mode=edit'), 'and Notes shows it for editing')
+        check(ev_has(evs, 'note-saved'), 'and it was written to the disk, told without a screenshot')
+        check(ev_has(evs, 'list-loaded', detail=f'count={n0 + 1}'), f'and the list has one more ({n0} before)')
+        # Settings: the page shown; a person-only page is never told
+        a.text('open_app', app='settings')
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'settings']
+        seen += evs
+        check(any(e.get('kind') == 'page-changed' and re.fullmatch(r'page=[a-z]+', e.get('detail', '')) for e in evs), f'Settings says the page it shows ({evs})')
+        t = a.text('find', window_id='settings', query='Sound')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Sound"'), mode='machine')
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'settings']
+        seen += evs
+        check(ev_has(evs, 'page-changed', detail='page=sound'), f'the agent opened Sound: page-changed page=sound ({evs})')
+        t = a.text('find', window_id='settings', query='Network')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Network"'), mode='machine')
+        evs = [e for e in ev_collect(a, 2, 1) if e.get('src') == 'settings']
+        seen += evs
+        t = a.text('read_window', window_id='settings')
+        check(re.search(r'row "[^"]*Network" \[ref_\d+\] \{[^}]*selected', t) is not None and re.search(r'row "[^"]*Sound" \[ref_\d+\] \{[^}]*selected', t) is None,
+              f"Settings is on Network now, a person-only page ({[l for l in t.split(chr(10)) if 'Network' in l][:2]})")
+        check(not evs and 'network' not in json.dumps(seen), f'and nothing is told of it, not even that it opened ({evs})')
+        # the Terminal: its first tab
+        a.text('events')
+        a.text('open_app', app='terminal')
+        evs = [e for e in ev_collect(a, 5, 1) if e.get('src') == 'terminal']
+        seen += evs
+        check(ev_has(evs, 'tab-opened', detail='tabs=1'), f'the Terminal says its tab opened ({evs})')
+        # Calendar: an isolated app, its events come over the broker with its verified id as the source
+        a.text('events')
+        t = a.text('open_app', app='calendar')
+        evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'calendar']
+        seen += evs
+        check(any(e.get('kind') == 'view-changed' and re.fullmatch(r'view=(day|week|month)', e.get('detail', '')) for e in evs), f'Calendar says its view ({evs}; open {t[:80]})')
+        check(any(e.get('kind') == 'events-loaded' and re.fullmatch(r'count=\d+,view=(day|week|month)', e.get('detail', '')) for e in evs), 'and how many events its grid read')
+        bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', ''))]
+        check(len(seen) >= 8 and not bad, f'every app event is a kind and closed words ({len(seen)} events, {bad})')
+        blob = json.dumps(seen)
+        check('Shopping' not in blob and 'New Note' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any of them')
+        no_leak(blob, 'the app events')
+    finally:
+        a.close()
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1731,7 +1802,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

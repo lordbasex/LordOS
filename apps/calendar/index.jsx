@@ -7,6 +7,7 @@ import {
   SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startHandsEvents, sayView, sayLoaded, sayLoadFailed, saySheet } from './handsevents.js';
 import {
   RED, sod, addDays, addMonths, sameDay, startOfWeek, ymd, parseYmd, minutesOf, monthYear, MiniMonth, ColorCheck, Layers, Popover, MenuList,
   useLoad, useNow,
@@ -111,6 +112,13 @@ export default function CalendarApp() {
   const eventCals = cals.filter((c) => c.events);
   const events = evQ.data || [];
   const days = useMemo(() => byDay(events), [events]);
+  // told to Hands' events bus (handsevents.js; docs/HANDS.md "App events"): the view, how many events the grid read, the
+  // editor's sheet. Closed words and a count, never a title or a date
+  useEffect(() => { startHandsEvents(); }, []);
+  useEffect(() => { sayView(view); }, [view]);
+  useEffect(() => { if (evQ.data) sayLoaded(view, evQ.data); }, [evQ.data]);
+  useEffect(() => { if (evQ.error) sayLoadFailed(); }, [evQ.error]);
+  useEffect(() => { saySheet(sheet); }, [sheet]);
 
   // window args from an alarm's "Open": { at, uid, cal, nonce }
   const pending = useRef(null);

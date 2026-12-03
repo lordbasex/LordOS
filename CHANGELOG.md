@@ -10,6 +10,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
+  docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
+  took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table
+  (`server/src/hands/handsapp.c`: per app its kinds, per kind its keys with a number bound or closed words) and through
+  the two ways in that already existed (the broker verb for isolated apps, `lord.hands.appEvent` for the apps in the
+  desktop's process; no new mechanism):
+  - **Calendar** (isolated): `view-changed`, `events-loaded` (a count), `load-failed`, `editor-opened` / `editor-closed`,
+    `event-saved`, `event-deleted`, `calendar-changed`, `change-failed`.
+  - **Contacts** (isolated): `list-loaded` (a count and `all`, `book`, `group` or `search`), `load-failed`,
+    `contact-opened`, `editor-opened` / `editor-closed`, `contact-saved`, `contact-deleted`, `import-finished`,
+    `change-failed`.
+  - **Notes**: `list-loaded`, `note-opened`, `note-created`, `note-deleted`, `note-saved`, `save-failed`,
+    `import-finished`.
+  - **Files**: `trash-finished` (to the Trash and back, with how many and how many failed), next to `folder-loaded`,
+    `folder-failed` and `transfer-finished`. Deleting for good and emptying the Trash are the person's own and have no
+    word.
+  - **Terminal**: `tab-opened`, `tab-closed` (how many tabs the window has now) and `command-finished` with `exit=ok` or
+    `exit=failed` and nothing else: never the command, its output, the exit number, the folder, the host or a title.
+  - **Settings**: `page-changed` for the 21 pages an agent may read, `search-finished` (a count). The nine person-only
+    pages have no word, so not even "it opened" is told.
+  - **Text Editor**: `file-opened`, `open-failed`, `file-saved`, `save-failed`, `tab-closed` (how many tabs).
+  No event carries a title, a name, an address, a path, a date, a search's text or a command; a change says who caused it
+  (`by`), and lord-server records `hands` when an agent's input was the last input. **The Store gets none, on purpose**:
+  it is a person-only app, and nothing of a person-only surface is told beyond its window opening and closing; telling
+  an agent at `full` that an install ended would need events with a level of their own (not built, needs approval).
+  Each app's part is a small pure model (`apps/<id>/handseventsmodel.js`) plus an observer where the work happens
+  (`sdk/mail.js` `setMailTap` in Calendar's and Contacts' own processes, `apps/notes/store.js` `setNotesTap`,
+  `apps/terminal/state.js` `setTermTap`). Tests: `build/handsapp-test` (113 checks: every new kind, the refusals, no
+  word for a person-only page or app), `tests/app_hands_events_test.mjs` (131: nothing of the fixtures' content in any
+  event, and lord-server's table takes every one), `tests/hands_e2e.py` 18 (16: Notes, Settings, the Terminal and
+  Calendar on the private desktop).
 - **Hands: "this window is LordOS's own app" comes from lord-server, not from the app id a program chose.** The shell marked
   a Wayland window as an isolated LordOS app when its `app_id` matched one ("mail"), and any program can set that. Hands'
   rule for typing into a Linux app's window (it may be a terminal: asked at level approve, refused at safe) trusted the

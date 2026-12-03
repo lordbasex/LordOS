@@ -48,12 +48,68 @@ int main(int argc, char **argv) {
     CHECK(emit("mail", "message-opened", "attachments=0,safety=danger") == HANDSAPP_OK, "zero and a closed word");
 
     /* the app */
-    CHECK(emit("calendar", "sync-finished", "acct=0") == HANDSAPP_REFUSED, "an app with no table");
+    CHECK(emit("passwords", "sync-finished", "acct=0") == HANDSAPP_REFUSED && emit("store", "page-changed", "page=home") == HANDSAPP_REFUSED
+          && handsapp_emit(HANDSAPP_SHELL, "store", "page-changed", "page=home", 0, now) == HANDSAPP_REFUSED
+          && handsapp_emit(HANDSAPP_SHELL, "passwords", "list-loaded", "count=1", 0, now) == HANDSAPP_REFUSED, "an app with no table (a person-only app has none)");
     CHECK(emit("", "sync-finished", NULL) == HANDSAPP_REFUSED && emit(NULL, "sync-finished", NULL) == HANDSAPP_REFUSED, "no app");
     CHECK(handsapp_emit(HANDSAPP_SHELL, "mail", "sync-finished", "acct=0", 0, now) == HANDSAPP_REFUSED, "an isolated app's name from the shell's side");
     CHECK(emit("files", "folder-loaded", "count=1") == HANDSAPP_REFUSED, "a shell app's name through the broker");
     CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "folder-loaded", "count=12,place=home", 0, now) == HANDSAPP_OK, "the shell's own app");
     CHECK(emit("mail", "folder-loaded", "count=1") == HANDSAPP_REFUSED, "another app's kind");
+
+    /* the other apps (docs/HANDS.md "App events"): each through its own way in, with its own words only */
+#define SH(app, kind, d) handsapp_emit(HANDSAPP_SHELL, app, kind, d, 0, now)
+    CHECK(emit("calendar", "view-changed", "view=week") == HANDSAPP_OK && emit("calendar", "events-loaded", "count=99999,view=month") == HANDSAPP_OK
+          && emit("calendar", "editor-opened", "mode=new") == HANDSAPP_OK && emit("calendar", "editor-closed", NULL) == HANDSAPP_OK
+          && emit("calendar", "event-saved", "op=create,by=person") == HANDSAPP_OK && emit("calendar", "event-deleted", "by=person") == HANDSAPP_OK
+          && emit("calendar", "calendar-changed", "op=delete,by=person") == HANDSAPP_OK && emit("calendar", "change-failed", "op=save,by=person") == HANDSAPP_OK
+          && emit("calendar", "load-failed", NULL) == HANDSAPP_OK, "Calendar's kinds");
+    CHECK(emit("calendar", "view-changed", "view=year") == HANDSAPP_REFUSED && emit("calendar", "events-loaded", "count=100000") == HANDSAPP_REFUSED
+          && emit("calendar", "event-saved", "title=Dentist") == HANDSAPP_REFUSED && emit("calendar", "event-saved", "op=Dentist") == HANDSAPP_REFUSED
+          && emit("calendar", "view-changed", "view=2026-12-03") == HANDSAPP_REFUSED && emit("calendar", "calendar-changed", "op=Work") == HANDSAPP_REFUSED
+          && SH("calendar", "view-changed", "view=week") == HANDSAPP_REFUSED, "Calendar: no title, date or calendar name fits, and never from the shell's side");
+    CHECK(emit("contacts", "list-loaded", "count=120,view=search") == HANDSAPP_OK && emit("contacts", "contact-opened", NULL) == HANDSAPP_OK
+          && emit("contacts", "editor-opened", "mode=edit") == HANDSAPP_OK && emit("contacts", "editor-closed", NULL) == HANDSAPP_OK
+          && emit("contacts", "contact-saved", "op=update,kind=group,by=person") == HANDSAPP_OK && emit("contacts", "contact-deleted", "by=person") == HANDSAPP_OK
+          && emit("contacts", "import-finished", "count=40,by=person") == HANDSAPP_OK && emit("contacts", "change-failed", "op=import,by=person") == HANDSAPP_OK
+          && emit("contacts", "load-failed", NULL) == HANDSAPP_OK, "Contacts' kinds");
+    CHECK(emit("contacts", "contact-opened", "name=ana") == HANDSAPP_REFUSED && emit("contacts", "list-loaded", "view=ana") == HANDSAPP_REFUSED
+          && emit("contacts", "contact-saved", "kind=ana@example.com") == HANDSAPP_REFUSED && emit("contacts", "list-loaded", "query=ana") == HANDSAPP_REFUSED
+          && emit("contacts", "event-saved", "op=create") == HANDSAPP_REFUSED, "Contacts: no name, address or search fits, nor Calendar's kinds");
+    CHECK(SH("notes", "list-loaded", "count=12") == HANDSAPP_OK && SH("notes", "note-opened", "mode=edit") == HANDSAPP_OK && SH("notes", "note-created", "by=person") == HANDSAPP_OK
+          && SH("notes", "note-deleted", "result=ok,by=person") == HANDSAPP_OK && SH("notes", "note-saved", NULL) == HANDSAPP_OK && SH("notes", "save-failed", NULL) == HANDSAPP_OK
+          && SH("notes", "import-finished", "count=2,failed=1,by=person") == HANDSAPP_OK, "Notes' kinds");
+    CHECK(SH("notes", "note-opened", "title=shopping") == HANDSAPP_REFUSED && SH("notes", "note-opened", "mode=shopping") == HANDSAPP_REFUSED
+          && SH("notes", "note-saved", "by=person") == HANDSAPP_REFUSED && SH("notes", "import-finished", "count=1000") == HANDSAPP_REFUSED
+          && emit("notes", "note-saved", NULL) == HANDSAPP_REFUSED, "Notes: no title fits, a save says nobody, and never through the broker");
+    CHECK(SH("terminal", "tab-opened", "tabs=2") == HANDSAPP_OK && SH("terminal", "tab-closed", "tabs=0") == HANDSAPP_OK
+          && SH("terminal", "command-finished", "exit=ok") == HANDSAPP_OK && SH("terminal", "command-finished", "exit=failed") == HANDSAPP_OK, "the Terminal's kinds");
+    CHECK(SH("terminal", "command-finished", "exit=127") == HANDSAPP_REFUSED && SH("terminal", "command-finished", "cmd=ls") == HANDSAPP_REFUSED
+          && SH("terminal", "command-finished", "exit=ok,cwd=home") == HANDSAPP_REFUSED && SH("terminal", "tab-opened", "title=ssh") == HANDSAPP_REFUSED
+          && SH("terminal", "tab-opened", "tabs=100") == HANDSAPP_REFUSED && SH("terminal", "secret-asked", NULL) == HANDSAPP_REFUSED
+          && SH("terminal", "output", NULL) == HANDSAPP_REFUSED, "the Terminal: only ok or failed, never a command, an exit number, a folder, a title or the vault bars");
+    CHECK(SH("settings", "page-changed", "page=appearance") == HANDSAPP_OK && SH("settings", "page-changed", "page=ai") == HANDSAPP_OK
+          && SH("settings", "search-finished", "count=3") == HANDSAPP_OK, "Settings' kinds");
+    const char *denied[] = { "network", "sharing", "cloud", "privacy", "users", "webapps", "flatpak", "updates", "session", "hands", NULL };
+    for (int i = 0; denied[i]; i++) {
+        char d[48];
+        snprintf(d, sizeof d, "page=%s", denied[i]);
+        CHECK(SH("settings", "page-changed", d) == HANDSAPP_REFUSED, "Settings: a person-only page has no word: [%s]", denied[i]);
+    }
+    CHECK(SH("settings", "search-finished", "query=wifi") == HANDSAPP_REFUSED && SH("settings", "page-changed", "page=appearance,by=person") == HANDSAPP_REFUSED, "Settings: no search text, no by");
+    CHECK(SH("editor", "file-opened", "tabs=3,by=person") == HANDSAPP_OK && SH("editor", "open-failed", "by=person") == HANDSAPP_OK && SH("editor", "file-saved", "by=person") == HANDSAPP_OK
+          && SH("editor", "save-failed", "by=person") == HANDSAPP_OK && SH("editor", "tab-closed", "tabs=1,by=person") == HANDSAPP_OK, "the Editor's kinds");
+    CHECK(SH("editor", "file-saved", "name=notes.txt") == HANDSAPP_REFUSED && SH("editor", "file-opened", "path=/home/x") == HANDSAPP_REFUSED
+          && SH("editor", "file-opened", "lang=c") == HANDSAPP_REFUSED && SH("editor", "file-saved", "by=hands") == HANDSAPP_REFUSED, "the Editor: no name, path or language fits; hands is not its to say");
+    CHECK(SH("files", "trash-finished", "op=trash,count=3,failed=0,by=person") == HANDSAPP_OK && SH("files", "trash-finished", "op=restore,count=1,failed=1") == HANDSAPP_OK
+          && SH("files", "trash-finished", "op=delete,count=1") == HANDSAPP_REFUSED && SH("files", "trash-finished", "op=empty") == HANDSAPP_REFUSED,
+          "Files: to the Trash and back; deleting for good and emptying it have no word");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "editor", "file-saved", "by=person", 1, now) == HANDSAPP_OK && has("\"src\":\"editor\",\"kind\":\"file-saved\",\"detail\":\"by=hands\""),
+          "the agent's input last: the Editor's save is recorded as by=hands");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "terminal", "command-finished", "exit=ok", 1, now) == HANDSAPP_OK && has("\"kind\":\"command-finished\",\"detail\":\"exit=ok\""),
+          "a kind without by is never stamped (the Terminal says nobody)");
+    CHECK(!has("Dentist") && !has("ana") && !has("shopping") && !has("notes.txt") && !has("wifi") && !has("cmd="), "none of the refused content reached the ring");
+    handsapp_reset();
 
     /* the kind */
     const char *kinds[] = { "", "sync", "sync-finishedx", "SYNC-FINISHED", "sync finished", "sync-finished\n", "../x", "sync-finished,acct=0", NULL };
@@ -156,12 +212,12 @@ int main(int argc, char **argv) {
         if (sscanf(s, "%31s %39s", app, kind) == 2) {
             lines++;
             now += 1000;
-            int where = !strcmp(app, "mail") ? HANDSAPP_BROKER : HANDSAPP_SHELL;
+            int where = !strcmp(app, "mail") || !strcmp(app, "calendar") || !strcmp(app, "contacts") ? HANDSAPP_BROKER : HANDSAPP_SHELL;
             if (handsapp_emit(where, app, kind, NULL, 0, now) != HANDSAPP_OK) bad_lines++;
         }
         s = e + 1;
     }
-    CHECK(lines > 30 && !bad_lines, "every kind of the table reaches the ring (%d kinds, %d refused)", lines, bad_lines);
+    CHECK(lines > 60 && !bad_lines, "every kind of the table reaches the ring (%d kinds, %d refused)", lines, bad_lines);
     free(tab);
     handsev_enable(0);
 

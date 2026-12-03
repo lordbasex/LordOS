@@ -1168,24 +1168,109 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `dialog-closed` | — | that sheet closed |
 | `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `alma` | Mail's Settings shows this page |
 
-**Files** (`apps/files/index.jsx`, `ops.js`; an app in the desktop's process, through `lord.hands.appEvent`):
+The other apps follow the same rules. None of them has a word for a name, a title, a path, a date, a search's text or
+a command. **Isolated** apps (Calendar, Contacts) go through the broker verb like Mail; the apps **in the desktop's
+process** (Files, Notes, Terminal, Settings, Text Editor) through `lord.hands.appEvent`. `by` is as above: the app says
+`person`, lord-server records `hands` when an agent's input was the last input.
+
+**Files** (`apps/files/index.jsx`, `ops.js`; in the desktop's process):
 
 | Kind | Detail | When |
 |---|---|---|
 | `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read |
 | `folder-failed` | — | the folder could not be read |
 | `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999; `by` | copies or moves ended |
+| `trash-finished` | `op` `trash`, `restore`; `count` 0–9999; `failed` 0–9999; `by` | items went to the Trash, or came back from it. Deleting for good and emptying the Trash are the person's own (their confirmations are `handsDeny`) and have no word |
+
+**Calendar** (`apps/calendar/handsevents.js`, `handseventsmodel.js`; isolated; one observer of lord-maild's answers plus
+the window's own calls):
+
+| Kind | Detail | When |
+|---|---|---|
+| `view-changed` | `view` `day`, `week`, `month` | the grid shows another view |
+| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read (again after every change) |
+| `load-failed` | — | they could not be read |
+| `editor-opened` | `mode` `new`, `edit`, `calendar` | the sheet of an event, or of a calendar's name and color, opened |
+| `editor-closed` | — | that sheet closed |
+| `event-saved` | `op` `create`, `update`; `by` | lord-maild took the event |
+| `event-deleted` | `by` | an event (or one of a series) was deleted |
+| `calendar-changed` | `op` `create`, `update`, `delete`; `by` | a calendar was made, changed (its name, color, shown or hidden) or deleted |
+| `change-failed` | `op` `save`, `delete`, `calendar`; `by` | one of those was refused |
+
+**Contacts** (`apps/contacts/handsevents.js`, `handseventsmodel.js`; isolated, the same way):
+
+| Kind | Detail | When |
+|---|---|---|
+| `list-loaded` | `count` 0–99999; `view` `all`, `book`, `group`, `search` | the list on the screen changed (a search says its result once, after a pause) |
+| `load-failed` | — | the address books could not be read |
+| `contact-opened` | — | the card shows another contact |
+| `editor-opened` | `mode` `new`, `edit` | the card's edit mode began |
+| `editor-closed` | — | it ended |
+| `contact-saved` | `op` `create`, `update`; `kind` `contact`, `group`; `by` | lord-maild took the card or the group |
+| `contact-deleted` | `by` | a card or a group was deleted |
+| `import-finished` | `count` 0–99999; `by` | a `.vcf` was imported, with how many cards it added |
+| `change-failed` | `op` `save`, `delete`, `import`; `by` | one of those was refused |
+
+**Notes** (`apps/notes/handsevents.js`, `handseventsmodel.js`, `store.js` `setNotesTap`; in the desktop's process):
+
+| Kind | Detail | When |
+|---|---|---|
+| `list-loaded` | `count` 0–99999 | the notes were read, or their number changed |
+| `note-opened` | `mode` `read`, `edit` | the window shows a note, reading or editing |
+| `note-created` | `by` | a note was made (a new one, a copy, an imported file) |
+| `note-deleted` | `result` `ok`, `failed`; `by` | a note went to the Trash, or could not |
+| `note-saved` | — | a note is on the disk (Notes saves by itself: nobody is said to cause it) |
+| `save-failed` | — | a save failed; Notes tries again |
+| `import-finished` | `count` 0–999; `failed` 0–999; `by` | Import… ended: how many files became notes, how many did not |
+
+**Terminal** (`apps/terminal/handsevents.js`, `handseventsmodel.js`, `state.js` `setTermTap`; in the desktop's process):
+
+| Kind | Detail | When |
+|---|---|---|
+| `tab-opened` | `tabs` 0–99 | a tab (or a window) opened; `tabs` is how many that window has now |
+| `tab-closed` | `tabs` 0–99 | a tab closed (its shell ended too); 0 when the window went with it |
+| `command-finished` | `exit` `ok`, `failed` | the shell marked a command's end (its integration's exit status: 0 is `ok`, anything else `failed`) |
+
+Only that: never the command, its output, the exit number, the folder, the host or a tab's title, and nothing of the
+vault bars. A shell without LordOS's integration marks nothing, so it tells no `command-finished`. Reading these is a
+`read`; what an agent may *do* in a terminal is still decided by its level ("Levels": terminal risk).
+
+**Settings** (`apps/settings/handseventsmodel.js`, `index.jsx`; in the desktop's process):
+
+| Kind | Detail | When |
+|---|---|---|
+| `page-changed` | `page` `general`, `appearance`, `wallpaper`, `dock`, `displays`, `bluetooth`, `sound`, `notifications`, `printers`, `clipboard`, `language`, `datetime`, `keyboard`, `trackpad`, `defaultapps`, `ai`, `battery`, `power`, `cooling`, `firmware`, `gpus` | Settings shows this page |
+| `search-finished` | `count` 0–99 | the sidebar's search left that many pages (after a pause; never its text) |
+
+The person-only pages (`network`, `sharing`, `cloud`, `privacy`, `users`, `webapps`, `flatpak`, `updates`, `session`:
+`sdk/handsdeny.js`) have no word, so not even "it opened" is told; neither has anything inside Settings → Artificial
+intelligence → Hands (the page `ai` is told, its Hands section never).
+
+**Text Editor** (`apps/editor/handseventsmodel.js`, `index.jsx`; in the desktop's process):
+
+| Kind | Detail | When |
+|---|---|---|
+| `file-opened` | `tabs` 0–999; `by` | a file opened in a tab; `tabs` is how many there are now |
+| `open-failed` | `by` | a file could not be opened (too big, not text, unreadable) |
+| `file-saved` | `by` | the tab's text is on the disk |
+| `save-failed` | `by` | it could not be written |
+| `tab-closed` | `tabs` 0–999; `by` | a tab closed |
 
 **Adding an app or a kind** is a change to `handsapp.c`'s table and to this section, reviewed as a security rule
 (AGENTS.md): only what the app already shows an agent in its tree, as numbers and closed words, and nothing of a
 surface marked `handsDeny`. `build/handsapp-test` checks the table's refusals and that every kind reaches the ring;
-`tests/mail_hands_events_test.mjs` checks that everything Mail's JS can make is taken by lord-server's table and holds
-none of its fixtures' content.
+`tests/mail_hands_events_test.mjs` and `tests/app_hands_events_test.mjs` check that everything each app's JS can make
+is taken by lord-server's table and holds none of its fixtures' content; `tests/hands_e2e.py` (18) reads Notes',
+Settings', the Terminal's and Calendar's events on the private desktop.
 
 **Not covered.** An event says that something happened, not that the app is right about it: a system app that lies
-only misleads the agent about its own window, with words from its own table. Calendar, Contacts, Reminders, Settings
-and the other apps have no vocabulary yet. An agent reads them with `events`, like the desktop's ("Events"): an app's events have that app's id as their `src`,
-which the reader checks against the agent's allowlist.
+only misleads the agent about its own window, with words from its own table. **The Store has no vocabulary, on
+purpose**: it is a person-only app (`sdk/handsdeny.js`), and nothing of a person-only surface is told beyond its window
+opening, closing and taking the focus; the same holds for Passwords, Backups, Disks, Imager and the remote desktop
+client. Telling an agent at `full` that an install ended would need events with a level of their own, which the ring
+does not have (a change to "Hands events", not built). Reminders, Photos, Monitor and the other apps have no
+vocabulary yet. An agent reads all of these with `events`, like the desktop's ("Events"): an app's events have that
+app's id as their `src`, which the reader checks against the agent's allowlist.
 
 ## Code
 
