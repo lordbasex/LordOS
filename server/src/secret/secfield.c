@@ -140,6 +140,8 @@ static int passes(int code, int value) {
     return code >= KEY_STOP && code != KEY_KPLEFTPAREN && code != KEY_KPRIGHTPAREN;
 }
 
+void secfield_keys_reset(void) { mods_down = 0; memset(held, 0, sizeof held); }
+
 int secfield_key(int code, int value) {
     follow_mods(code, value);
     if (value == 0) {

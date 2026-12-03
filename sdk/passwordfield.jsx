@@ -37,7 +37,7 @@ import { TextInput, AppWindowContext, fieldFocus } from './components.jsx';
 import { useTheme } from './theme.js';
 import { createStore, useStore } from './store.js';
 import { t as tr } from './i18n.js';
-import { windows, wm } from './windows.js';
+import { windows, wm, activeDesktop } from './windows.js';
 import { oskState } from './osk.js';
 import { tabOn } from './focus.js';
 import { capsHint, capsFits, nativeDots, tabTarget, fieldKind } from './passwordfieldmodel.js';
@@ -159,10 +159,11 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style,
     // the keys are its window's: when that window is no longer the one typed into, they go back
     const front = () => { if (fieldFocus.has(token) && win && win.id != null && !wm.hasKeyboard(win.id)) fieldFocus.drop(token); };
     const offWin = windows.subscribe(front);
+    const offDesk = activeDesktop.subscribe(front);
     const offLayer = onShellKeyboard(front);
     if (autoFocus) fieldFocus.take(token);
     return () => {
-      offWin(); if (typeof offLayer === 'function') offLayer();
+      offWin(); offDesk(); if (typeof offLayer === 'function') offLayer();
       field.listen = null; field.rekey = null;
       if (keysOwner === token) { keysOwner = null; focusSecret(0); }
       fieldFocus.remove(token, sync, order);

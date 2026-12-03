@@ -1662,6 +1662,7 @@ static void display_detach(void) {
     tab_emul = 0;                               /* a pen pressing as a mouse: let go with its device */
     kb_reset_state();                           /* a key held now (the ❖ of ❖L) is released where we can't see it */
     s->ctrl = s->alt = s->shift = s->meta = 0;  /* Ctrl and Alt of Ctrl+Alt+F2 are released on the text console */
+    secfield_keys_reset();                      /* and a secret field's own note of them (secret/secfield.h) */
     ptrlock_end(PTRLOCK_END_INPUT);             /* a pointer lock goes with the input (pointerlock.h) */
     for (int i = OUT_MAX - 1; i >= 0; i--) {        /* the second displays first: out[0] owns the fd */
         Out *o = &s->out[i];

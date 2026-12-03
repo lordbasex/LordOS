@@ -82,6 +82,8 @@ int  secfield_paste(int handle);
 int  secfield_same(int a, int b);
 /* a key of this computer's keyboards, before anything else sees it (main.c on_input): 1 taken (never passed on) */
 int  secfield_key(int code, int value);
+/* the keys held are no longer known (the session left the monitor: they are released where lord-server can't see) */
+void secfield_keys_reset(void);
 /* a key from anywhere else while a field has the keys: 1 to drop it (presses only: a release is its owner's) */
 int  secfield_blocks_injected(int value);
 /* the one use of what was typed: use(text, bytes) is called once with the buffer (not NUL-terminated beyond bytes; it

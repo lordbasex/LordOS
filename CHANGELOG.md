@@ -48,7 +48,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Not moved, with what each needs (docs/TEXT-INPUT-SECRET.md "Password fields that have not moved"): Passwords and
     Mail (isolated apps: a handle would have to cross the broker), Wi-Fi and VPN (two destinations, fill from
     Passwords, the eye), a machine's recovery key (its format is checked in JavaScript), the login screen and the rest.
-  - Tests: `build/secfield-test` 89 checks (new: several fields, the keys given and taken back, same, the fields
+  - Tests: `build/secfield-test` 91 checks (new: several fields, the keys given and taken back, same, the fields
     of one request, paste, Caps Lock, what a form's field passes on), `build/secuse-test` 21,
     `tests/secret_fields_scene.mjs` 51 (Users, the keyring's prompt and Backups over a stand-in `lord.secret`: handles
     reach the natives, never a string; the ordinary-field path sends what it sent before), `hands_deny_test.mjs` 100

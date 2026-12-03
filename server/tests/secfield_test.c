@@ -263,6 +263,10 @@ int main(void) {
     CHECK(secfield_key(KEY_LEFTCTRL, 1) == 0);
     secfield_focus(a);
     CHECK(secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0 && secfield_key(KEY_LEFTCTRL, 0) == 0 && secfield_chars(a) == 1);
+    /* the session left the monitor with Ctrl down (its release is never seen): forgotten, so the field types again */
+    CHECK(secfield_key(KEY_LEFTCTRL, 1) == 0 && secfield_key(KEY_A, 1) == 0);
+    secfield_keys_reset();
+    CHECK(secfield_key(KEY_A, 1) == 1 && secfield_key(KEY_A, 0) == 1 && secfield_chars(a) == 2);
     /* a prompt's field: every key is taken */
     p = secfield_open();
     CHECK(secfield_key(KEY_LEFTALT, 1) == 1 && secfield_key(KEY_TAB, 1) == 1 && secfield_key(KEY_TAB, 0) == 1 && secfield_key(KEY_LEFTALT, 0) == 1);
