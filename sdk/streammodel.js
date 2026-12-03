@@ -4,8 +4,19 @@
 //
 //   STREAM_SCHEMES            the schemes an address may use
 //   streamUrlOk(url)          whether lord-stream would take it
-//   splitCredentials(url)     { url (without user:password@), user, pass, key } — the password goes to the keyring
-//   withCredentials(url, user, pass)   the address to open (user and password percent-encoded)
+//   splitCredentials(url)     { url (without user:password@), user, pass, key } — the password goes to the keyring.
+//                             The credentials are what comes before the LAST @ of the host part (a password may hold
+//                             an @ or a :), percent-decoded; an IPv6 host in brackets, an address without any and
+//                             udp://@group (no user: ffmpeg's "listen") come back as they are. A password with a /, a ?
+//                             or a # must be percent-encoded in an address (or typed in the form's Password field)
+//   withCredentials(url, user, pass)   the address to open (user and password percent-encoded; credentials already in
+//                             the address are replaced). Nothing given: the address as it is
+//   shownAddress(url)         the address for the screen, a title or a list: never with its credentials
+//   typedAddress(text, prev)  what a form does with what was typed or pasted into its Address field: null when it holds
+//                             no credentials, else { url, user, pass } to put in the Address, User and Password fields.
+//                             prev: { user, pass } the Address field itself gave just before (nothing else edited since):
+//                             typed key by key, a password with an @ is cut at its first @ and the rest comes as one
+//                             more "user@"; it is then the rest of that password (or of the user, when there was none)
 //   protocolOf(url)           'RTSP' | 'RTMP' | 'SRT' | 'RTP' | 'UDP' | 'HLS' | 'DASH' | 'MJPEG' | 'HTTP'
 //   retryDelay(n)             the wait before the n-th reconnection (1 s, 2 s, 4 s … 30 s)
 //   fatal(code)               an error no retry fixes (a wrong address or password)
@@ -21,27 +32,49 @@ export function streamUrlOk(url) {
   return !!m && STREAM_SCHEMES.includes(m[1]) && m[2] !== '/';
 }
 
+// scheme://[userinfo@]host[rest]: the host part ends at the first /, ? or #, and the user's part at its last @
+function parts(url) {
+  const m = /^([a-z]+:\/\/)([^/?#]*)([^]*)$/.exec(String(url || ''));
+  if (!m) return null;
+  const at = m[2].lastIndexOf('@');
+  return { scheme: m[1], info: at > 0 ? m[2].slice(0, at) : '', host: at > 0 ? m[2].slice(at + 1) : m[2], rest: m[3] };
+}
+// one percent-encoded piece; a piece that is not well encoded is taken as typed
+const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+
 export function splitCredentials(url) {
-  const m = /^([a-z]+:\/\/)([^@/?#]*)@(.*)$/.exec(String(url || ''));
-  if (!m) return { url: String(url || ''), user: '', pass: '', key: hostKey(url) };
-  const [user, ...rest] = m[2].split(':');
-  const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
-  const clean = `${m[1]}${m[3]}`;
-  return { url: clean, user: dec(user || ''), pass: dec(rest.join(':')), key: hostKey(clean) };
+  const p = parts(url);
+  if (!p || !p.info) return { url: String(url || ''), user: '', pass: '', key: hostKey(url) };
+  const colon = p.info.indexOf(':');
+  const clean = `${p.scheme}${p.host}${p.rest}`;
+  return { url: clean, user: dec(colon < 0 ? p.info : p.info.slice(0, colon)), pass: colon < 0 ? '' : dec(p.info.slice(colon + 1)), key: hostKey(clean) };
+}
+
+export const shownAddress = (url) => splitCredentials(url).url;
+
+export function typedAddress(text, prev) {
+  const p = parts(String(text || '').trim());
+  const sp = splitCredentials(String(text || '').trim());
+  if (!p || !(sp.user || sp.pass)) return null;
+  if (prev && (prev.user || prev.pass) && !p.info.includes(':')) {
+    return prev.pass ? { url: sp.url, user: prev.user, pass: `${prev.pass}@${sp.user}` } : { url: sp.url, user: `${prev.user}@${sp.user}`, pass: '' };
+  }
+  return { url: sp.url, user: sp.user, pass: sp.pass };
 }
 
 // the keyring's service for a stream: its scheme, host and port (one password per camera)
 export function hostKey(url) {
-  const m = /^([a-z]+):\/\/(?:[^@/?#]*@)?([^/?#]+)/.exec(String(url || ''));
-  return m ? `stream:${m[1]}://${m[2].toLowerCase()}` : '';
+  const p = parts(url);
+  const host = p ? p.host.replace(/^@/, '') : '';       // udp://@group: the same camera as udp://group
+  return host ? `stream:${p.scheme}${host.toLowerCase()}` : '';
 }
 
 export function withCredentials(url, user, pass) {
   if (!user && !pass) return url;
-  const m = /^([a-z]+:\/\/)(.*)$/.exec(String(url || ''));
-  if (!m) return url;
+  const p = parts(url);
+  if (!p) return url;
   const enc = (s) => encodeURIComponent(s || '');
-  return `${m[1]}${enc(user)}${pass ? `:${enc(pass)}` : ''}@${m[2]}`;
+  return `${p.scheme}${enc(user)}${pass ? `:${enc(pass)}` : ''}@${p.host}${p.rest}`;
 }
 
 export function protocolOf(url) {
@@ -86,7 +119,7 @@ export function parseM3U(text, max = 5000) {
     }
     if (l.startsWith('#')) continue;
     if (streamUrlOk(l)) {
-      out.push({ name: (inf && inf.name) || clean(l), group: inf ? inf.group : '', logo: inf ? inf.logo : '', url: l });
+      out.push({ name: (inf && inf.name) || clean(shownAddress(l)), group: inf ? inf.group : '', logo: inf ? inf.logo : '', url: l });
       if (out.length >= max) break;
     }
     inf = null;

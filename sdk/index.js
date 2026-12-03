@@ -593,7 +593,8 @@ export { setDesktopCount } from './desktops.js';
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';
 // Network streams: cameras, IPTV and the Player's addresses through lord-stream (sdk/streams.jsx, sdk/streammodel.js)
 export { useStream, saveStreamPassword, STREAM_KEYRING_APP } from './streams.jsx';
-export { streamUrlOk, splitCredentials, withCredentials, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { streamUrlOk, splitCredentials, withCredentials, shownAddress, typedAddress, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { StreamAddressFields, streamFormValue } from './streamfields.jsx';
 export { VideoSetup, videoSetup } from './videowidget.jsx';
 
 export { WidgetPicker, widgetPicker } from './widgetpicker.jsx';
