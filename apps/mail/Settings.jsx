@@ -12,6 +12,8 @@ import {
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
   MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, Dropdown, SidebarItem, SearchField,
 } from '@lordos/sdk';
+import { saveCfg, updateAccount, saveNotice, clearSaveNotice } from './saving.js';
+import { SheetHostContext } from './Setup.jsx';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { Glyph, RailGlyph, RibbonIcon } from './glyphs.jsx';
@@ -79,14 +81,14 @@ function useCfg() {
   useStore(mailStatus);                 // saving bumps it (sdk/mail.js), so every section reads the file again
   return mailConfig.get();
 }
-const saveCfg = (fn) => mailConfig.save(fn(mailConfig.get()));
 
-function Toggled({ label, on, onChange, detail }) {
+// handsDeny: a switch whose change lord-server refuses to an AI agent's input (brokermail.c), marked so for Hands
+function Toggled({ label, on, onChange, detail, handsDeny }) {
   const th = useTheme();
   return (
     <FormRow label={label}>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Toggle on={on} onChange={onChange} />
+        <Toggle on={on} onChange={onChange} handsDeny={handsDeny} />
         {detail ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'end' }}>{detail}</Text> : null}
       </View>
     </FormRow>
@@ -209,8 +211,8 @@ function Accounts() {
   // the label field shows the person's own name for it, empty while it is only the address or a preset's name
   const ownLabel = (x) => (x && x.name && names.get(x.id) === String(x.name).trim() && x.name.trim() !== (x.email || x.user || '').trim() ? x.name.trim() : '');
   useEffect(() => { setLabel(ownLabel(a)); setSender(a?.fullName || ''); }, [sel]);
-  const saveLabel = () => { if (a) mailAccounts.update(a.id, { name: label.trim() || (a.kind === 'dav' ? a.name : a.email || a.user || a.name) }); };
-  const saveSender = () => { if (a) mailAccounts.update(a.id, { fullName: sender.trim() }); };
+  const saveLabel = () => { if (a) updateAccount(a.id, { name: label.trim() || (a.kind === 'dav' ? a.name : a.email || a.user || a.name) }); };
+  const saveSender = () => { if (a) updateAccount(a.id, { fullName: sender.trim() }); };
   return (
     <>
       {list.length ? (
@@ -240,9 +242,9 @@ function Accounts() {
                     </View>
                   </FormRow>
                 ) : null}
-                <FormRow label={t('mail.accounts.color')}><ColorRow value={accountColor(a)} onChange={(c) => mailAccounts.update(a.id, { color: c })} /></FormRow>
+                <FormRow label={t('mail.accounts.color')}><ColorRow value={accountColor(a)} onChange={(c) => updateAccount(a.id, { color: c })} /></FormRow>
                 {a.kind === 'mail' ? (
-                  <Toggled label={t('mail.settings.notifyAccount')} on={a.notify !== false} onChange={(v) => mailAccounts.update(a.id, { notify: v })} />
+                  <Toggled label={t('mail.settings.notifyAccount')} on={a.notify !== false} onChange={(v) => updateAccount(a.id, { notify: v })} />
                 ) : null}
               </GroupBox>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -270,7 +272,8 @@ function Profiles({ cfg, names }) {
       <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.profiles.hint')}</Text>
       {profiles.map((p) => {
         const name = draft[p.id] ?? p.name;
-        const saveName = () => { saveCfg((c) => updateMailProfile(c, p.id, { name })); setDraft((d) => { const n = { ...d }; delete n[p.id]; return n; }); };
+        // the name typed stays in the field when the save is refused or fails
+        const saveName = async () => { if (await saveCfg((c) => updateMailProfile(c, p.id, { name }))) setDraft((d) => { const n = { ...d }; delete n[p.id]; return n; }); };
         return (
           <GroupBox key={p.id}>
             <FormRow label={t('mail.profiles.name')}>
@@ -302,6 +305,9 @@ function Profiles({ cfg, names }) {
 }
 
 
+// Which account and which profile notifies, and the focus mode, are fields of the accounts file that lord-server lets
+// only the person change (brokermail.c): their controls are marked for Hands (handsDeny). The first switch (all of
+// Mail's notifications) is one an agent may flip.
 function Notifications() {
   const cfg = useCfg();
   const names = accountNames(cfg.accounts);
@@ -315,12 +321,12 @@ function Notifications() {
       </GroupBox>
       {mail.length ? (
         <GroupBox title={t('mail.settings.perAccount')}>
-          {mail.map((a) => <Toggled key={a.id} label={names.get(a.id) || a.email} on={on && a.notify !== false} onChange={(v) => mailAccounts.update(a.id, { notify: v })} />)}
+          {mail.map((a) => <Toggled key={a.id} handsDeny label={names.get(a.id) || a.email} on={on && a.notify !== false} onChange={(v) => updateAccount(a.id, { notify: v })} />)}
         </GroupBox>
       ) : null}
       {profiles.length ? (
         <GroupBox title={t('mail.profiles.title')} footer={t('mail.settings.profileNotifyHint')}>
-          {profiles.map((p) => <Toggled key={p.id} label={p.name || t('mail.profiles.untitled')} on={p.notify} onChange={(v) => saveCfg((c) => updateMailProfile(c, p.id, { notify: v }))} />)}
+          {profiles.map((p) => <Toggled key={p.id} handsDeny label={p.name || t('mail.profiles.untitled')} on={p.notify} onChange={(v) => saveCfg((c) => updateMailProfile(c, p.id, { notify: v }))} />)}
         </GroupBox>
       ) : null}
       <FocusMode />
@@ -609,6 +615,10 @@ export function MailSettings({ initial }) {
   const Comp = sec.Comp;
   // told to Hands' events bus: the page shown, unless it is one of the person's own (handsDeny)
   useEffect(() => { saySettingsPage(sec.id, !!sec.handsDeny); }, [sec.id]);
+  // what a page's save said belongs to that page
+  useEffect(() => { clearSaveNotice(); return clearSaveNotice; }, [sec.id]);
+  // where a page's sheet is drawn: over the whole pane (its title too), not over the column it was opened from
+  const [sheetHost, setSheetHost] = useState(null);
   const [query, setQuery] = useState('');
   const q = fold(query.trim());
   const groups = GROUPS.map((g) => g.filter((s) => fold(sectionWords(s)).includes(q))).filter((g) => g.length);
@@ -641,11 +651,30 @@ export function MailSettings({ initial }) {
         <ScrollView resetKey={sec.id} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, alignItems: 'center' }}>
             <View style={{ width: '100%', maxWidth: 720, gap: 14 }}>
-              <Comp />
+              <SheetHostContext.Provider value={sheetHost}><Comp /></SheetHostContext.Provider>
             </View>
           </View>
         </ScrollView>
+        <View ref={setSheetHost} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }} />
+        <SaveNotice />
       </View>
+    </View>
+  );
+}
+
+// The window's status line: what the last save answered when it was refused (an AI agent's input: lord-server lets only
+// the person change most of the accounts file) or failed. Over the page and over its sheet, until the next save that
+// goes well, another page or its ✕.
+function SaveNotice() {
+  const th = useTheme();
+  const n = useStore(saveNotice);
+  if (!n.text) return null;
+  return (
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 24, right: 24, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12,
+      borderRadius: 10, backgroundColor: th.mode === 'dark' ? '#3a1d1b' : '#fdecea', border: '1px solid #ff453a', boxShadow: '0 6px 18px rgba(0,0,0,0.3)' }}>
+      <Text style={{ fontSize: 13, fontWeight: 700, color: '#ff453a' }}>!</Text>
+      <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: th.text, textAlign: 'start' }}>{n.text}</Text>
+      <Button small plain label="✕" accessibilityLabel={t('mail.close')} onClick={clearSaveNotice} />
     </View>
   );
 }

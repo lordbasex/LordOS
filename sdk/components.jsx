@@ -132,8 +132,13 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
 const PENDING_HOLD_MS = 1500;
 // final: an immediate-effect switch is the final step inside a person-only surface or a lent window by default ('auto');
 // false for a switch that is only a field of a form with its own Save, true everywhere (Hands, docs/HANDS.md)
-export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError, final }) {
+// accessibilityLabel: the switch's name for a screen reader and for Hands' UI tree; inside a <FormRow> it is the row's
+// label by itself (RowLabelContext), so a form's switches can be told apart. handsDeny: the person's own switch, never
+// an AI agent's (docs/HANDS.md), as on Button.
+export const RowLabelContext = createContext('');
+export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError, final, accessibilityLabel, handsDeny }) {
   const t = useTheme();
+  const rowLabel = useContext(RowLabelContext);
   const [want, setWant] = useState(null);
   const [run, running] = usePending(async (v) => { try { await onChange(v); return { ok: true }; } catch (e) { return { ok: false, e }; } });
   useEffect(() => {
@@ -157,7 +162,8 @@ export function Toggle({ on, onChange, small, focusable = true, busy = false, pe
   };
   const w = small ? 36 : 42, h = small ? 20 : 24, k = h - 4;
   return (
-    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)}
+    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityLabel={accessibilityLabel || rowLabel || undefined}
+      accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)} handsDeny={handsDeny || undefined}
       handsSetValue={(v) => { const want = /^(1|true|on|yes)$/i.test(String(v)); if (want !== !!on) flip(); }}
       style={{ width: w, height: h, borderRadius: h / 2, direction: 'ltr',
       backgroundColor: shown ? t.accent : t.control, opacity: waiting ? 0.7 : 1 }}>

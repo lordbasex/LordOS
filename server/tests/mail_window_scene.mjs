@@ -102,13 +102,41 @@ check('Rules, Automatic Replies and Inbox Care (stage 6); Alma has its own (stag
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));
+// (QA ws216) a save lord-server refuses (an AI agent's input) is said in the window, and the next good one clears it
+const realSave = lord.mail.saveConfig;
+lord.mail.saveConfig = () => { throw Object.assign(new Error('refused for the test'), { code: 'hands.refused' }); };
+await clickText(mailEn['accounts.saveLabel'], () => shown('refused for the test'));
+check('a refused save is said in the window', shown('refused for the test'));
+lord.mail.saveConfig = realSave;
+await clickText(mailEn['accounts.saveLabel'], () => !shown('refused for the test'));
+check('and the next save that goes well clears it', !shown('refused for the test'));
+lord.mail.saveConfig = () => { throw Object.assign(new Error('refused for the test'), { code: 'hands.refused' }); };
+await clickText(mailEn['accounts.saveLabel'], () => shown('refused for the test'));
+lord.mail.saveConfig = realSave;
 await clickText(mailEn['settings.section.privacy'], () => shown('news@shop.example'));
+check('another page: what the last page\'s save said is gone', !shown('refused for the test'));
 check('Privacy: the senders whose images load', shown('news@shop.example'));
 // (stage 6) Rules: the editor's buttons and the rule in words; Notifications: focus mode; Inbox Care: the never-opened lists
 await clickText(mailEn['settings.section.rules'], () => shown(mailEn['rules.words']));
 check('Rules: New Rule, Run Now, a rule in words', shown(mailEn['rules.new']) && shown(mailEn['rules.runNow']) && shown(mailEn['rules.words']) && shown(mailEn['rules.none']));
+// (QA ws216) New Rule's sheet is drawn in the pane's host (over the whole pane), and Cancel closes it
+await clickText(mailEn['rules.new'], () => shown(mailEn['rules.namePh'] ) || shown(mailEn['rules.match']));
+check('New Rule opens its sheet', shown(mailEn['rules.match']) && shown(mailEn['rules.then']), [...texts.values()].filter((x) => /Match|Then/.test(String(x))).join('|'));
+await clickText(mailEn.cancel, () => !shown(mailEn['rules.match']), nodes(mailEn.cancel).length - 1);
+check('Cancel closes it', !shown(mailEn['rules.match']));
 await clickText(mailEn['settings.section.notifications'], () => shown(mailEn['focus.title']));
 check('Notifications: focus mode', shown(mailEn['focus.title']) && shown(mailEn['focus.on']));
+// (QA ws216) Hands' UI tree: every switch carries its row's label as its name; the ones whose save lord-server refuses
+// to an AI agent (which account notifies, the focus mode) are marked handsDeny, the first (all notifications) is not
+{
+  const all = [];
+  const walk = (n, d, deny) => { if (!n || d > 300) return; const dn = deny || !!n.props?.handsDeny; if (n.props?.accessibilityRole === 'switch') all.push({ name: n.props.accessibilityLabel || '', deny: dn }); for (let c = n.first; c; c = c.next) walk(c, d + 1, dn); };
+  for (const r of rt.hostRoots()) walk(r.node, 0, false);
+  check('Notifications: every switch has a name', all.length >= 3 && all.every((x) => x.name), JSON.stringify(all));
+  const by = (name) => all.find((x) => x.name === name);
+  check('Notifications: the first switch is open to an agent, an account\'s and the focus mode\'s are the person\'s own',
+    by(mailEn['accounts.notify'])?.deny === false && by(mailEn['focus.on'])?.deny === true && all.filter((x) => x.deny).length >= 2, JSON.stringify(all));
+}
 await clickText(mailEn['settings.section.inbox'], () => shown('Shop News'));
 check('Inbox Care: a list never opened, with Unsubscribe', shown('Shop News') && shown(mailEn['unsub.btn']), [...fake.reqs].filter((r) => r.op === 'unsub-suggest').length + ' unsub-suggest');
 await clickText(mailEn['settings.section.autoReplies'], () => shown(mailEn['auto.on']));

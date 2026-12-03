@@ -79,6 +79,13 @@ export function Layer({ name, children }) {
   return createPortal(name === 'modal' && win?.id ? h(SheetBox, { win: win.id }, children) : children, c);
 }
 
+// <Portal host={view}>…</Portal>: draws its children inside another View of the same window (a page's sheet over the
+// whole pane instead of the column it was opened from). host: that View's instance (ref={setHost} with useState); none
+// yet: in place. Events bubble to the host, and what the host's ancestors say holds (handsDeny, protected).
+export function Portal({ host, children }) {
+  return host ? createPortal(children, host) : h(Fragment, null, children);
+}
+
 // ---- an app window's sheet ----
 
 const sizeOf = (inst) => { try { const r = inst ? lord.getLayout(inst.id) : null; return r && r[2] > 0 && r[3] > 0 ? { w: r[2], h: r[3] } : null; } catch (e) { return null; } };
