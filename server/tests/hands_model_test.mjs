@@ -291,7 +291,8 @@ yes('the prompt says a program of the account asked', /program running on your a
     yes('code: an X11 app counts', codeWindowKind(lin('xterm', { x11: true })) === 'linux');
     yes('code: a listed browser, by its id or its .desktop name, does not', ['firefox', 'Firefox', 'org.mozilla.firefox.desktop', 'chromium'].every((a) => codeWindowKind(lin(a)) === ''));
     yes('code: a lookalike id is not the browser', codeWindowKind(lin('firefox-shell')) === 'linux' && codeWindowKind(lin('xfirefox')) === 'linux');
-    yes('code: a LordOS web app and a LordOS package\'s own app do not', codeWindowKind(lin('lordos-web.x.y', { web: { app: 'x' } })) === '' && codeWindowKind(lin('mail', { pkg: true })) === '');
+    yes('code: a LordOS web app and a LordOS package\'s own app do not', codeWindowKind(lin('lordos-web.x.y', { web: { app: 'x' } })) === '' && codeWindowKind(lin('mail', { pkg: true, own: 'mail' })) === '');
+    yes('code: an app that only CLAIMS a LordOS app id (no word from lord-server) counts as any Linux app', codeWindowKind(lin('mail', { pkg: true })) === 'linux');
     yes('code: a machine\'s console, display and guest window count', codeWindowKind({ id: 'machines#vm1', app: 'machines', args: { machine: '/m', name: 'm' } }) === 'vm' &&
       codeWindowKind({ id: 'machines#h', app: 'machines', args: { head: { dir: '/m', k: 1 } } }) === 'vm' && codeWindowKind({ id: 'machines#g', app: 'machines', args: { guestWin: { dir: '/m', gid: 3 } } }) === 'vm' &&
       codeWindowKind({ id: 'machines#new', app: 'machines', args: {} }) === 'vm');
@@ -355,7 +356,7 @@ yes('the prompt says a program of the account asked', /program running on your a
 // (ws216 QA, bug O) an isolated LordOS app's window is named by its real app id and kind 'package'; its id stays linux#N;
 // a Linux or X11 app's window is named exactly as before, and the rules (appOfWindow, codeWindowKind) read what they read
 {
-  const mail = { id: 'linux#6', app: 'linux', title: 'Mail', args: { surface: 6, appId: 'mail', pkg: true }, x: 10, y: 20, w: 900, h: 600 };
+  const mail = { id: 'linux#6', app: 'linux', title: 'Mail', args: { surface: 6, appId: 'mail', pkg: true, own: 'mail' }, x: 10, y: 20, w: 900, h: 600 };
   const fox = { id: 'linux#7', app: 'linux', title: 'Firefox', args: { surface: 7, appId: 'firefox' }, x: 0, y: 0, w: 5, h: 5 };
   const xterm = { id: 'linux#8', app: 'linux', title: 'xterm', args: { surface: 8, appId: 'xterm', x11: true }, x: 0, y: 0, w: 5, h: 5 };
   const anon = { id: 'linux#9', app: 'linux', args: { surface: 9, appId: '' }, x: 0, y: 0, w: 5, h: 5 };
@@ -367,7 +368,8 @@ yes('the prompt says a program of the account asked', /program running on your a
   eq('windows: native and a package\'s native window as before', l.slice(4).map((w) => [w.app, w.kind]), [['notes', 'native'], ['someapp', 'package']]);
   eq('the rules still key on the window manager\'s word', [appOfWindow(mail), appOfWindow(fox)], ['linux', 'linux']);
   eq('the terminal and typed-text rule is untouched', [codeWindowKind(mail), codeWindowKind(fox), codeWindowKind(xterm), codeWindowKind(anon), codeWindowKind({ id: 'linux#3', args: { surface: 3, appId: 'code' } })], ['', '', 'linux', 'linux', 'linux']);
-  eq('an app id that is no id is not a name', [isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, appId: 'a b\n' } }), isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, appId: 7 } }), isolatedAppOf({ id: 'mail', args: { pkg: true, appId: 'mail' } }), isolatedAppOf(null)], ['', '', '', '']);
+  eq('an app id that is no id is not a name', [isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, own: 'a b\n' } }), isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, own: 7 } }), isolatedAppOf({ id: 'mail', args: { pkg: true, own: 'mail' } }), isolatedAppOf(null)], ['', '', '', '']);
+  eq('a client that sets app_id "mail" is not Mail', [isolatedAppOf({ id: 'linux#4', args: { surface: 4, pkg: true, appId: 'mail' } }), windowKind({ id: 'linux#4', args: { surface: 4, pkg: true, appId: 'mail' } })], ['', 'linux']);
   // under an allowlist the name stays the word the allowlist matched: listed for "linux", never for "mail"
   eq('allowlist: matched and named by the same word', [windowsList([mail, notes], { allow: ['linux'] }).map((w) => [w.id, w.app, w.kind]), windowsList([mail, notes], { allow: ['mail'] }).length, shownApp(mail, ['linux']), shownApp(mail, []), shownApp(mail)],
     [[['linux#6', 'linux', 'native']], 0, 'linux', 'mail', 'mail']);

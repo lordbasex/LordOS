@@ -10,6 +10,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands: "this window is LordOS's own app" comes from lord-server, not from the app id a program chose.** The shell marked
+  a Wayland window as an isolated LordOS app when its `app_id` matched one ("mail"), and any program can set that. Hands'
+  rule for typing into a Linux app's window (it may be a terminal: asked at level approve, refused at safe) trusted the
+  mark, and the new naming of isolated apps in `windows_context` and `open_app` would have too. The `map` event now carries
+  `own`: the id of the isolated app lord-server itself started for that client (its broker connection's pid), empty for
+  every other client; `codeWindowKind`, `isolatedAppOf` and so `windows_context`, the desktop events and `open_app` read
+  only that. A program that merely claims the id is a Linux app like any other. (`server/src/wl/wl.c`, `sdk/wayland.js`,
+  `sdk/handsmodel.js`, `tests/hands_model_test.mjs`.)
+
 - **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
   and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
   kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user

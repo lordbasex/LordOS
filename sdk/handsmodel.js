@@ -173,7 +173,7 @@ export function codeWindowKind(w) {
   if (!w) return '';
   const a = w.args || {};
   if (a.surface) {
-    if (a.pkg || a.web) return '';
+    if (a.own || a.web) return '';                                  // own: checked by lord-server (sdk/wayland.js), not the app_id
     const id = String(a.appId || '').toLowerCase().replace(/\.desktop$/, '');
     return id && TYPED_SAFE_LINUX_IDS.has(id) ? '' : 'linux';        // no app id: unknown, so it counts
   }
@@ -454,7 +454,7 @@ export const allowed = (allow, app) => !Array.isArray(allow) || !allow.length ||
 const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const isolatedAppOf = (w) => {
   const a = w && w.args;
-  const id = a && a.surface && a.pkg && typeof a.appId === 'string' ? a.appId : '';
+  const id = a && a.surface && typeof a.own === 'string' ? a.own : '';   // lord-server's word (sdk/wayland.js), never the app_id
   return APP_ID.test(id) ? id : '';
 };
 export const shownApp = (w, allow) => ((Array.isArray(allow) && allow.length) ? '' : isolatedAppOf(w)) || appOfWindow(w);

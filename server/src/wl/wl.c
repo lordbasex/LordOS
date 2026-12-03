@@ -4418,8 +4418,13 @@ static void emit_map(Surf *s, int w, int h) {
         const char *who = client_identity(s->client);
         char fp[KBI_ID_MAX + 8] = "";
         if (!strncmp(who, "flatpak:", 8)) json_str(fp, sizeof fp, who + 8);
-        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
-             t, a, fp, w, h, s->csd ? "true" : "false", s->owner || s->dlg ? "true" : "false", fixed ? "true" : "false",
+        /* one of lord-server's own isolated apps (`--app <id>`, known by its broker connection's pid): the shell and Hands
+         * take "this is LordOS's Mail" from here, never from the app_id, which any client may set to "mail" */
+        const char *mine = brokersrv_app_of_pid((int)client_pid(s->client));
+        char own[80] = "";
+        if (mine && *mine) json_str(own, sizeof own, mine);
+        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
+             t, a, fp, own, w, h, s->csd ? "true" : "false", s->owner || s->dlg ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */
