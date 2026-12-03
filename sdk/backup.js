@@ -10,6 +10,7 @@
 //                                     to 64 files and folders (#231): status.restore.index/count/current while it runs,
 //                                     .failed [{ rel, error }] after
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
+//   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //
 // A lord-server thread at the lowest priority does the copying; the status is pushed
 // (__lordBackup), never polled. When a run fails (or succeeds, if the user asked for it) the
@@ -76,6 +77,10 @@ export const backup = {
   remove: (id) => lord.backup.remove(id),
   // encryption (Monocypher): the passphrase becomes the key in the backup thread; kept only in memory
   unlock: (pass, create = false) => lord.backup.unlock(String(pass), !!create),
+  // the passphrase typed into secret fields (PasswordField, docs/TEXT-INPUT-SECRET.md): lord-server reads it from the
+  // field's buffer, never from JavaScript. handle: the field's (pass.take()); repeat: the second field's when it is
+  // typed twice (compared natively), else 0. false: the two differ
+  unlockSecret: (handle, repeat = 0, create = false) => lord.backup.unlockSecret(handle, repeat, !!create),
   lock: () => lord.backup.lock(),
 };
 

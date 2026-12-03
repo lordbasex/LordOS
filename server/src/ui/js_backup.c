@@ -17,6 +17,8 @@
 #include "js_backup.h"
 #include "js_err.h"
 #include "../backup/backup.h"
+#include "../secret/secfield.h"
+#include "../hw/pkfield.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,6 +169,38 @@ static JSValue f_unlock(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return r ? fail(c, pass ? err : "missing passphrase") : JS_TRUE;
 }
 
+/* lord.backup.unlockSecret(handle, repeatHandle, create): unlock with the passphrase typed into a secret field
+ * (secret/secfield.h, docs/TEXT-INPUT-SECRET.md): its text never was in JavaScript. The same backup_unlock as
+ * lord.backup.unlock(pass, create), given the field's buffer. repeatHandle (turning encryption on: the passphrase typed
+ * twice) must hold the same text, compared here; 0 when there is no second field. Every field named is wiped and
+ * closed whatever happens. */
+typedef struct { int create, r; char *err; size_t errn; } UnlockSecret;
+static void unlock_use(const char *text, size_t bytes, void *ctx) {
+    UnlockSecret *u = ctx;
+    char pass[PKF_MAX + 1];
+    if (bytes > PKF_MAX || memchr(text, 0, bytes)) return;
+    memcpy(pass, text, bytes);
+    pass[bytes] = 0;
+    u->r = backup_unlock(pass, u->create, u->err, u->errn);
+    explicit_bzero(pass, sizeof pass);
+}
+static JSValue f_unlock_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0, rep = 0;
+    if (argc > 0) JS_ToInt32(c, &h, argv[0]);
+    if (argc > 1) JS_ToInt32(c, &rep, argv[1]);
+    char err[256] = "";
+    UnlockSecret u = { argc > 2 && JS_ToBool(c, argv[2]) > 0, -1, err, sizeof err };
+    int typed = h > 0 && secfield_chars(h) > 0;
+    int same = rep <= 0 || secfield_same(h, rep);
+    if (typed && same) secfield_take(h, unlock_use, &u);
+    if (h > 0) secfield_close(h);
+    if (rep > 0) secfield_close(rep);
+    if (!typed) return fail(c, "missing passphrase");
+    if (!same) return JS_FALSE;                 /* the repeat differs: the app says so (it asked lord.secret.same first) */
+    return u.r ? fail(c, err) : JS_TRUE;
+}
+
 static JSValue f_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)c; (void)t; (void)argc; (void)argv;
     backup_lock();
@@ -186,6 +220,7 @@ static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("restore", 3, f_restore),
     JS_CFUNC_DEF("remove", 1, f_remove),
     JS_CFUNC_DEF("unlock", 2, f_unlock),
+    JS_CFUNC_DEF("unlockSecret", 3, f_unlock_secret),
     JS_CFUNC_DEF("lock", 0, f_lock),
 };
 
