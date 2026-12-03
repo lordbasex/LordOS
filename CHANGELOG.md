@@ -10,6 +10,53 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Secret fields, stage 1: the login screen, root's passwords, the installer, a machine's recovery key and sudo in
+  Terminal** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md). More password fields are typed
+  outside JavaScript: lord-server takes this computer's keys into a locked page and the native that needs the password
+  is given the field's handle. Each native builds, in C (`server/src/secret/secuse.c`), the same request JavaScript
+  sent before, for the same destination; nothing new is reachable and no root action accepts more than it did.
+  - **The login screen and the lock screen** (`themes/greeter`): `lord.greeter.login(user, handle)` sends
+    lord-sessiond's `{"t":"login"}` request from the field. The field takes the keys by itself whenever the screen
+    shows, after a wrong password and after lord-server closed it (its five-minute limit), so the mouse is never
+    needed. It is an ordinary password field, sending what it always sent, whenever a secret field can't be typed
+    into: no keyboard of this computer, the on-screen keyboard, someone at the remote desktop (asked again every
+    second), or no field to be had.
+  - **The Store's administrator rescue** (root's password): `lord.users.rescue(handle)` → `admin-rescue`.
+  - **Settings → Sharing**: the administrator's password of every "root over SSH" change, root's new password and its
+    repeat (`lord.sshroot.set`, `.key`, `.password` → `ssh-root`, `ssh-root-key`, `ssh-root-password`), and the TURN
+    password (`lord.remote.setIce` → `remote-ice`; only the `turn_pass` line comes from the field).
+  - **The installer and the first start's account**: `lord.install.start(action, job, password, repeat)` adds the
+    password to the job as its `"password"` member (a job that already has one is refused). The fields are the
+    wizard's, so what is typed on the account's step is still there at Install; a password that is gone by then (the
+    five-minute limit, or a failed attempt that used it) sends the person back to that step instead of sending a job
+    without one. The job with the password as text (an ordinary field) is now sent quietly: it was kept as the action
+    "in progress" until the installation ended.
+  - **A machine's recovery key** (`apps/machines/vmkey.jsx`): `lord.vm.keyEnterSecret`; whether what is typed is a key
+    is lord-server's answer (`lord.secret.check(handle, 'hex64')`), which enables the button as before.
+  - **Terminal's Files mode, sudo's password**: `lord.sftp.openRoot(sid, handle)`.
+  - **`lord.secret.check(handle, rule)`** (new): a closed rule's answer about a field's text (`server/src/secret/
+    seccheck.c`; today `hex64`), a yes or no, never text; the field is not consumed.
+  - All the new natives are refused on an AI agent's input (`hands_native_guard`). In these fields: no eye, no caret
+    movement or selection, and a failed request empties the field (as in the fields converted before).
+  - `PasswordField`: `hold`, `field.check(rule)`; a field that goes away with nothing typed holds nothing in
+    lord-server; when lord-server has no field to give, password fields are ordinary ones for ten minutes instead of
+    fields that can't be typed into.
+  - Tests: `build/secuse-test` (the new builders and the rule), `build/secfield-test` (a check consumes nothing),
+    `build/hands-test` and `tests/hands_deny_test.mjs` (the guard), and four scenes: `greeter_secret_scene`,
+    `secret_fields_s1_scene`, `installer_secret_scene`, `stream_address_scene`.
+- **A network stream's address is asked for in three fields: Address, User, Password** (the Player's "Open address…"
+  and the desktop's video widget; `sdk/streamfields.jsx`, `sdk/streammodel.js`). The password was typed in sight inside
+  `rtsp://user:password@host/…`. An address pasted or typed with credentials is split by itself and the Address field
+  is left without them; a password may hold an `@` or a `:` (the credentials end at the last `@` of the host part, and
+  are percent-decoded), an IPv6 host in brackets and `udp://@group` are left alone. The password is a hidden field. As
+  before it goes to the keyring (Passwords) and never to `settings.json`, and the full address is put together only
+  when the stream is opened, so playback is unchanged. The address shown while it plays, in the saved list, in a
+  list's channels and as the stream's title never carries credentials (`shownAddress`); a channel of an M3U list that
+  carries them plays as it is and is saved split. Nothing changes in how streams are stored: no migration.
+- **Hidden where they were in sight**: a PDF form's field marked as a password is typed hidden (`apps/pdf`); the
+  Secure Boot one-time password in the Store is `protected` (out of captures and an AI agent's tree); in Passwords, a
+  code's seed is typed hidden with the eye to look at it, and a hidden multi-line field (a private key, a seed phrase)
+  is dots while it is typed too, has the eye, and is `protected`.
 - **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
   `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
   tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
