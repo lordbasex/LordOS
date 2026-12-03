@@ -105,12 +105,15 @@ const char *kms_connector_type_name(uint32_t t) {
 }
 int kms_outputs(int fd, KmsOutput *o, int max) { (void)fd; int n = nouts < max ? nouts : max; memcpy(o, outs, sizeof *o * (size_t)n); return n; }
 void kms_outputs_free(KmsOutput *o, int n) { (void)o; (void)n; }
+static int probes;                      /* kms_request_probe calls: the kernel would read every monitor's EDID again */
+void kms_request_probe(void) { probes++; }
 int kms_gamma_size(Kms *k) { (void)k; return 0; }
 int kms_set_gamma(Kms *k, int n, const uint16_t *r, const uint16_t *g, const uint16_t *b) { (void)k; (void)n; (void)r; (void)g; (void)b; return 0; }
 int kms_dpms(Kms *k, int on) { (void)k; (void)on; return 0; }
 
 static Kms *host_kms(void) { return &card; }
-static void host_event(const char *kind, const char *json) { (void)kind; (void)json; }
+static int lists;                       /* "display" events: the list sent to the theme again */
+static void host_event(const char *kind, const char *json) { (void)json; if (!strcmp(kind, "display")) lists++; }
 static const DisplayHost host = { .kms = host_kms, .event = host_event };
 
 static void set_outputs(uint32_t panel_type, int panel, int ext, int ext2) {
@@ -265,6 +268,29 @@ int main(void) {
     }
     display_set_greeter(0);
     unsetenv("LORD_MAIN_SCALE");
+
+    /* a backlight uevent (every brightness step): the list again for its value, and nothing else: no probe of the
+     * monitors, no new plan, not a hot-plug */
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 0);
+    plan(&p);
+    display_take_resync();
+    int probes0 = probes, lists0 = lists;
+    unsigned seq0 = display_hotplug_seq();
+    for (int i = 0; i < 9; i++) display_backlight_changed();
+    check(probes == probes0, "a backlight change doesn't probe the monitors");
+    check(display_take_resync() == 0, "nor asks main.c for a new plan");
+    check(display_hotplug_seq() == seq0, "nor counts as a hot-plug");
+    check(lists == lists0 + 9, "the theme gets the list again (it carries the backlight)");
+
+    /* a DRM uevent: the connectors are probed and main.c makes a new plan */
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 1);
+    probes0 = probes; lists0 = lists;
+    display_hotplug();
+    check(probes == probes0 + 1, "a hot-plug probes the connectors");
+    check(display_hotplug_seq() == seq0 + 1, "and counts (a parked card is tried again)");
+    check(display_take_resync() == 1, "and asks main.c for a new plan");
+    check(lists == lists0 + 1, "and sends the list");
+    check(plan(&p) == 3 && in_plan(&p, 60), "the display plugged in is in the plan");
 
     char dir[64];                       /* displays.json is only written on "Keep" */
     snprintf(dir, sizeof dir, "%s/.config/lordos", home);
