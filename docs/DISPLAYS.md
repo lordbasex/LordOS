@@ -184,7 +184,30 @@ Like macOS's "Arrange Displays", with more than one display (extend mode):
 - **Hotplug**: a DRM uevent queues a resync; `main.c` builds the plan (`display_plan`) between
   frames, keeps `out[0]` (it owns the card's fd), opens a head on a free CRTC for a new display
   (`kms_head_open`), modesets the ones that changed and closes the ones that left. A plan
-  identical to the current one does nothing (backlight uevents).
+  identical to the current one does nothing.
+- **Probing**: `kms_outputs` reads the connectors' current state, as libdrm's
+  `drmModeGetConnectorCurrent` does, and makes the kernel probe them again only when asked
+  (`kms_request_probe`). A probe reads each monitor's EDID over DDC, hundreds of ms on HDMI, and
+  `kms_outputs` runs for every display list sent to the theme. A probe is asked for:
+  - at the start, and whenever the session comes back to the screen (`display_attach` in `main.c`:
+    after another session or a text console, and when lord-sessiond lends the monitor again after a
+    sleep), since the uevent of a monitor plugged in or out meanwhile went to nobody;
+  - on a DRM uevent of the card driven (`display_hotplug`);
+  - when the computer wakes (`display_resumed`, from logind's `PrepareForSleep(false)` in
+    `hw/sleeplock.c`): a monitor plugged in or out while it slept may come with no uevent at all;
+  - on a lid change (`display_set_lid`).
+- **Which uevents count** (`uevent_displays` in `hw/uevent.c`, `build/uevent-test`): any `drm` uevent
+  of the card driven probes and makes a new plan: `HOTPLUG=1`, a connector's own `change` or `add`,
+  and also a `drm` change that says nothing more or is cut short, because nothing proves the monitors
+  are the same and a probe too many costs less than a stale list. A `backlight` change alone only
+  sends the list. The battery, the lid's ACPI button and everything else don't touch the displays
+  (the lid comes from logind, below).
+- **Backlight uevents** (every brightness change: a key, the slider, another program) only send the
+  list again for its backlight value (`display_backlight_changed`): no probe, no resync. They used to
+  go through `display_hotplug`, and on a laptop with an HDMI monitor each step of the brightness
+  slider probed both displays several times and held the main loop for about 2 s; the slider
+  missed the button's release and followed the pointer until the next key (pull request #321, by
+  zdienos).
 - **Unplugging**: the theme gets the new `lord.screen.displays`; the SDK moves windows that are no
   longer on any display to the main one (centered) and keeps the others inside their display's
   work area.

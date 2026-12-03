@@ -117,7 +117,7 @@ int stfx_face_model(StFx *s, const void *model, size_t len, char *err, size_t er
     return s->face_nn ? 0 : -1;
 }
 
-static void free_sized(StFx *s) {
+static void stfx_free_sized(StFx *s) {
     free(s->gI); free(s->gp); free(s->ga); free(s->gb); free(s->gtmp); free(s->galpha);
     free(s->blur); free(s->blurtmp); free(s->xi); free(s->xl); free(s->rowa); free(s->rowb); free(s->rowbl); free(s->rowd);
     free(s->pic_fit); free(s->grgb); free(s->rowsum); free(s->rtmp); free(s->al); free(s->bg); free(s->fg);
@@ -135,7 +135,7 @@ void stfx_free(StFx *s) {
     stgl_free(s->gl);
     lnn_free(s->nn);
     lnn_free(s->face_nn);
-    free_sized(s);
+    stfx_free_sized(s);
     free(s->pic);
     free(s->rt_tmp);
     free(s);
@@ -214,7 +214,7 @@ int stfx_background(StFx *s, const uint8_t *bgra, int w, int h, int stride) {
 
 static int resize_to(StFx *s, int W, int H) {
     if (s->W == W && s->H == H) return 0;
-    free_sized(s);
+    stfx_free_sized(s);
     int gw = W / 4, gh = H / 4;
     if (gw < 16) gw = 16;
     if (gh < 16) gh = 16;
@@ -247,7 +247,7 @@ static int resize_to(StFx *s, int W, int H) {
     s->work = malloc((size_t)W * H * 4);
     if (!s->gI || !s->gp || !s->ga || !s->gb || !s->galpha || !s->gtmp || !s->blur || !s->blurtmp || !s->xi || !s->xl || !s->rowa ||
         !s->rowb || !s->rowbl || !s->rowd || !s->grgb || !s->rowsum || !s->rtmp || !s->al || !s->bg || !s->fg || !s->dil || !s->diltmp ||
-        !s->bgg || !s->bgy || !s->glight || !s->work) { free_sized(s); return -1; }
+        !s->bgg || !s->bgy || !s->glight || !s->work) { stfx_free_sized(s); return -1; }
     s->W = W;
     s->H = H;
     s->gw = gw;

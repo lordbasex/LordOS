@@ -59,6 +59,9 @@ double display_dark_ms(double now) { (void)now; return 2000; }
 static int activity_calls, idle_at_activity;
 static double activity_at;
 void display_activity(double now) { activity_calls++; activity_at = now; idle_at_activity = idle_events; }
+/* display_resumed: the monitors are probed again (one may have been plugged in or out while asleep) */
+static int resumed_calls, idle_at_resumed;
+void display_resumed(void) { resumed_calls++; idle_at_resumed = idle_events; }
 void hw_emit(const char *kind, const char *json) {
     if (strcmp(kind, "idle")) return;
     idle_events++;
@@ -130,6 +133,9 @@ int main(void) {
     /* GitHub #214: the screen is turned back on by the wake itself, after the theme heard resume (its lock first) */
     check(activity_calls == 1 && activity_at > 0, "waking turns the screen back on (display_activity)");
     check(idle_at_activity == 2, "after the theme heard resume, so a lock on waking is what shows");
+    /* a monitor plugged in or out while asleep may send no uevent: the wake asks for the connectors to be probed */
+    check(resumed_calls == 1, "waking has the monitors probed again (display_resumed), once");
+    check(idle_at_resumed == 1, "before the theme hears resume");
     check(give_inhibitor(&wr) == 0 && sleeplock_inhibitor() >= 0, "kept again");
 
     /* the monitor is never taken: let go after at most 4 s */
@@ -160,6 +166,7 @@ int main(void) {
     prepare(":1.4", 0, "b");
     check(idle_events == before, "not on the screen: no resume either");
     check(activity_calls == 3, "not on the screen: its screen is not turned on (another session has the monitor)");
+    check(resumed_calls == 4, "every wake asks for the probe (without the card it waits for the next look at it)");
 
     /* logind restarts: a new owner, a new inhibitor */
     int calls = inhibit_calls;
