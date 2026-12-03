@@ -17,13 +17,13 @@ import {
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
+import { saveCfg } from './saving.js';
 import { FIELDS, OPS_OF, CONDS_MAX, rulesOf, newRule, saveRule, removeRule, moveRule, parseRuleWords, describeRule, cleanRule, ruleOk } from './rulesmodel.js';
 
 function useCfg() {
   useStore(mailStatus);
   return mailConfig.get();
 }
-const saveCfg = (fn) => mailConfig.save(fn(mailConfig.get()));
 const dim = (th) => ({ fontSize: 12, color: th.textDim, textAlign: 'start', lineHeight: 1.45 });
 
 // ---------------------------------------------------------------- Rules
@@ -161,7 +161,7 @@ export function Rules() {
       <GroupBox>
         {list.length ? list.map((r, i) => (
           <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-            <Toggle on={r.on !== false} onChange={(on) => saveCfg((c) => saveRule(c, { ...r, on }).cfg)} />
+            <Toggle accessibilityLabel={r.name || t('mail.rules.untitled', { n: i + 1 })} on={r.on !== false} onChange={(on) => saveCfg((c) => saveRule(c, { ...r, on }).cfg)} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{r.name || t('mail.rules.untitled', { n: i + 1 })}</Text>
               <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{describeRule(r, t)}</Text>
@@ -187,7 +187,7 @@ export function Rules() {
         </View>
       </GroupBox>
       {edit ? <RuleSheet rule={edit} folders={folders} accounts={accounts} onClose={() => setEdit(null)}
-        onSave={(r) => { const res = saveRule(mailConfig.get(), r); if (res.ok) mailConfig.save(res.cfg); setEdit(null); }} /> : null}
+        onSave={async (r) => { const res = saveRule(mailConfig.get(), r); if (!res.ok || await saveCfg(() => res.cfg)) setEdit(null); }} /> : null}
     </View>
   );
 }
@@ -369,12 +369,15 @@ function FocusEditor({ fm, onChange }) {
   );
 }
 
+// handsDeny: the focus mode is a field of the accounts file only the person changes (lord-server refuses an AI agent's
+// input, brokermail.c), so the whole group is marked for Hands; a refused or failed save is said by the window (saving.js)
 export function FocusMode() {
   const cfg = useCfg();
   const profiles = mailProfiles(cfg);
   const [which, setWhich] = useState('');
   const fm = which ? (cfg.focusProfiles || {})[which] : cfg.focusMode;
   return (
+    <View handsDeny>
     <GroupBox title={t('mail.focus.title')} footer={t('mail.focus.hint')}>
       {profiles.length ? (
         <FormRow label={t('mail.focus.for')}>
@@ -383,6 +386,7 @@ export function FocusMode() {
       ) : null}
       <FocusEditor fm={fm} onChange={(v) => saveCfg((c) => setMailFocusMode(c, v, which))} />
     </GroupBox>
+    </View>
   );
 }
 export const focusModeNow = (cfg) => mailFocusModeOf(cfg);

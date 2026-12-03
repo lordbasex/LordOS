@@ -1225,7 +1225,7 @@
   "ribbon.layout.more": "기타 명령",
   "ribbon.layout.scroll": "리본 스크롤",
   "ribbon.core.painter": "서식 복사",
-  "ribbon.core.painterNext": "텍스트를 선택한 다음 «서식 복사»를 다시 누르세요.",
+  "ribbon.core.painterNext": "서식을 적용할 텍스트를 선택하세요.",
   "ribbon.core.size": "글꼴 크기",
   "ribbon.core.grow": "텍스트 크게",
   "ribbon.core.shrink": "텍스트 작게",

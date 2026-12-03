@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Diğer komutlar",
   "ribbon.layout.scroll": "Şeridi kaydır",
   "ribbon.core.painter": "Biçimi kopyala",
-  "ribbon.core.painterNext": "Metni seçin, sonra Biçimi kopyala'ya yeniden basın.",
+  "ribbon.core.painterNext": "Biçimlendirilecek metni seçin.",
   "ribbon.core.size": "Yazı tipi boyutu",
   "ribbon.core.grow": "Metni büyüt",
   "ribbon.core.shrink": "Metni küçült",

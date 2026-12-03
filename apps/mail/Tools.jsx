@@ -3,8 +3,9 @@
 // permission of each account, the command palette (Ctrl+K) and the Reply later list.
 import {
   View, Text, useTheme, t, Button, TextInput, Toggle, GroupBox, FormRow, Dropdown, mailRequest, mailAccounts, onMailEvent, isolatedPim,
-  pickFileFd, closeFileFd, ScrollView,
+  pickFileFd, closeFileFd, ScrollView, accountNames,
 } from '@lordos/sdk';
+import { updateAccount } from './saving.js';
 import { useEffect, useState } from 'react';
 import { useTools, setTools, seedApproved, toggleVip } from './tools.js';
 import { QUICK_ACTIONS, paletteMatch, normEmail } from './toolsmodel.js';
@@ -12,6 +13,9 @@ import { QUICK_ACTIONS, paletteMatch, normEmail } from './toolsmodel.js';
 // product names go in as parameters (tools/brand-check.mjs): the formats are theirs
 const BRANDS = { appleMail: 'Apple Mail', outlook: 'Outlook' };
 const mailAccts = () => { try { return mailAccounts.list().filter((a) => a.kind === 'mail'); } catch (e) { return []; } };
+// an account's own name: the person's label, else its address when a provider's name ("Outlook.com") is all it has, so
+// two accounts of one provider can be told apart (sdk accountNames, as the Notifications page names them)
+const acctName = (a) => { try { return accountNames(mailAccounts.list()).get(a.id) || a.email || a.name || a.id; } catch (e) { return a.email || a.name || a.id; } };
 
 function Toggled({ label, on, onChange, detail }) {
   const th = useTheme();
@@ -131,7 +135,7 @@ export function Transfer() {
   return (
     <>
       <GroupBox footer={t('mail.transfer.hint', BRANDS)}>
-        <FormRow label={t('mail.transfer.account')}><Dropdown value={acct} onChange={setAcct} options={accts.map((a) => [a.id, a.name || a.email])} /></FormRow>
+        <FormRow label={t('mail.transfer.account')}><Dropdown value={acct} onChange={setAcct} options={accts.map((a) => [a.id, acctName(a)])} /></FormRow>
         <FormRow label={t('mail.transfer.folder')}><TextInput value={folder} onChange={setFolder} style={{ width: 220 }} /></FormRow>
         <FormRow label={t('mail.transfer.format')}>
           <Dropdown value={fmt} onChange={setFmt} options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
@@ -144,7 +148,10 @@ export function Transfer() {
         {note ? <Text style={{ fontSize: 12, color: th.textDim, marginTop: 6, textAlign: 'start' }}>{note}</Text> : null}
       </GroupBox>
       <GroupBox title={t('mail.transfer.cacheTitle')}>
-        <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{cache ? t(`mail.transfer.cache.${cache}`) : '…'}</Text>
+        {/* a row of its own height: the box has no vertical padding, so a bare line of text was cut top and bottom */}
+        <View style={{ minHeight: 36, justifyContent: 'center', paddingVertical: 8 }}>
+          <Text style={{ fontSize: 13, lineHeight: 1.4, color: th.text, textAlign: 'start' }}>{cache ? t(`mail.transfer.cache.${cache}`) : '…'}</Text>
+        </View>
       </GroupBox>
     </>
   );
@@ -158,9 +165,10 @@ export function AccountExtras({ acct }) {
   const [email, setEmail] = useState('');
   if (!a) return null;
   const aliases = Array.isArray(a.aliases) ? a.aliases : [];
-  const save = (patch) => mailAccounts.update(acct, patch).catch(() => {});
+  // true when saved; a refused or failed save is said by the window (saving.js) and the fields keep what was typed
+  const save = (patch) => updateAccount(acct, patch);
   return (
-    <GroupBox title={t('mail.identities.title', { account: a.name || a.email })} footer={t('mail.identities.hint')}>
+    <GroupBox title={t('mail.identities.title', { account: acctName(a) })} footer={t('mail.identities.hint')}>
       {aliases.map((x) => (
         <View key={x.email} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
           <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{x.name ? `${x.name} <${x.email}>` : x.email}</Text>
@@ -171,9 +179,9 @@ export function AccountExtras({ acct }) {
         <TextInput value={name} onChange={setName} placeholder={t('mail.identities.name')} style={{ width: 150 }} />
         <TextInput value={email} onChange={setEmail} placeholder={t('mail.tools.address')} style={{ flex: 1 }} />
         <Button label={t('mail.tools.add')} disabled={!normEmail(email) || aliases.length >= 20}
-          onClick={() => { save({ aliases: [...aliases.filter((y) => y.email !== normEmail(email)), { name: name.trim().slice(0, 150), email: normEmail(email) }] }); setName(''); setEmail(''); }} />
+          onClick={async () => { if (await save({ aliases: [...aliases.filter((y) => y.email !== normEmail(email)), { name: name.trim().slice(0, 150), email: normEmail(email) }] })) { setName(''); setEmail(''); } }} />
       </View>
-      <Toggled label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={t('mail.network.hint')} />
+      <Toggled label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={a.networkOff ? t('mail.network.hint') : undefined} />
     </GroupBox>
   );
 }

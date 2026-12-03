@@ -193,6 +193,14 @@ has its own switch (`notify: false`), under Mail's global one. The session's new
 only the display fields named in `sec/brokermail.c` (`CFG_TOP_OK`, `CFG_ACCT_OK`), and these aren't among them (fail
 closed). Switching by activity or by time is not built yet.
 
+The Settings window says so instead of failing silently: every page saves the accounts file through
+`apps/mail/saving.js` (`saveCfg`, `updateAccount`; the logic is `savemodel.js`, `mail_save_model_test.mjs`), and a save
+that is refused (`hands.refused`) or fails shows its reason in the window's status line, over the page and its sheet,
+until the next save that goes well. The save answers false, so a form keeps what was typed and a sheet stays open. The
+controls whose save an agent can never make are marked `handsDeny` (which account or profile notifies, the focus mode),
+and every switch carries its row's label as its accessible name (`FormRow` gives it to `Toggle`), so Hands' UI tree
+tells them apart.
+
 ### Mail's view file
 
 Display choices with no security meaning, versioned (`v`, `apps/mail/prefsmodel.js` with its migrations list;

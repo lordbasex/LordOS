@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "További parancsok",
   "ribbon.layout.scroll": "A szalag görgetése",
   "ribbon.core.painter": "Formátum másolása",
-  "ribbon.core.painterNext": "Jelölje ki a szöveget, majd nyomja meg újra a Formátum másolása gombot.",
+  "ribbon.core.painterNext": "Jelölje ki a formázandó szöveget.",
   "ribbon.core.size": "Betűméret",
   "ribbon.core.grow": "Szöveg nagyítása",
   "ribbon.core.shrink": "Szöveg kicsinyítése",

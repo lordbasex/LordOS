@@ -10,6 +10,7 @@ import {
   View, Text, useTheme, t, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow, Dropdown,
   mailConfig, mailAccounts, mailStatus, mailRequest, onMailEvent, useStore, accountNames,
 } from '@lordos/sdk';
+import { updateAccount } from './saving.js';
 import { useEffect, useState } from 'react';
 import { msAccounts, graphServices, graphPatch, replyForm, replyProblem, replyObject, ruleForm, ruleProblem, ruleObject, msErrorKey } from './msmodel.js';
 import { CalendarPicker } from './Calendars.jsx';
@@ -35,9 +36,9 @@ function Services({ a }) {
   const svc = graphServices(a);
   const st = useGraphState(a.id, svc.on);
   const turn = (on) => {
-    mailAccounts.update(a.id, graphPatch(a, on));
-    // the consent for Graph comes with a new sign-in in the browser (the mailbox's own one keeps working meanwhile)
-    if (on) mailAccounts.signIn(a.id, t('mail.oauth.page', MS()));
+    // the consent for Graph comes with a new sign-in in the browser (the mailbox's own one keeps working meanwhile);
+    // none when the save was refused or failed (the window says so, saving.js)
+    updateAccount(a.id, graphPatch(a, on)).then((ok) => { if (ok && on) mailAccounts.signIn(a.id, t('mail.oauth.page', MS())); });
   };
   const state = !svc.on ? '' : st === 'consent' ? t('mail.ms.state.consent', MS()) : st === 'admin' ? t('mail.ms.state.admin', MS())
     : st === 'offline' ? t('mail.ms.state.offline') : st === 'ok' ? t('mail.ms.state.ok') : t('mail.ms.state.waiting');
@@ -46,9 +47,9 @@ function Services({ a }) {
       <FormRow label={t('mail.ms.graph', MS())}><Toggle on={svc.on} onChange={turn} /></FormRow>
       {svc.on ? (
         <>
-          <FormRow label={t('mail.ms.cal')}><Toggle on={svc.cal} onChange={(v) => mailAccounts.update(a.id, { cal: v })} /></FormRow>
-          <FormRow label={t('mail.ms.card')}><Toggle on={svc.card} onChange={(v) => mailAccounts.update(a.id, { card: v })} /></FormRow>
-          <FormRow label={t('mail.ms.tasks')}><Toggle on={svc.tasks} onChange={(v) => mailAccounts.update(a.id, { tasks: v })} /></FormRow>
+          <FormRow label={t('mail.ms.cal')}><Toggle on={svc.cal} onChange={(v) => updateAccount(a.id, { cal: v })} /></FormRow>
+          <FormRow label={t('mail.ms.card')}><Toggle on={svc.card} onChange={(v) => updateAccount(a.id, { card: v })} /></FormRow>
+          <FormRow label={t('mail.ms.tasks')}><Toggle on={svc.tasks} onChange={(v) => updateAccount(a.id, { tasks: v })} /></FormRow>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
             <Text style={{ flex: 1, fontSize: 12, color: st === 'consent' || st === 'admin' ? '#ff9f0a' : th.textDim, textAlign: 'start' }}>{state}</Text>
             {st === 'consent' || st === 'admin' ? <Button small label={t('mail.ms.signInAgain')} onClick={() => mailAccounts.signIn(a.id, t('mail.oauth.page', MS()))} /> : null}

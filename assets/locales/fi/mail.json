@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Lisää komentoja",
   "ribbon.layout.scroll": "Vieritä valintanauhaa",
   "ribbon.core.painter": "Kopioi muotoilu",
-  "ribbon.core.painterNext": "Valitse teksti ja paina Kopioi muotoilu uudelleen.",
+  "ribbon.core.painterNext": "Valitse muotoiltava teksti.",
   "ribbon.core.size": "Fonttikoko",
   "ribbon.core.grow": "Suurenna tekstiä",
   "ribbon.core.shrink": "Pienennä tekstiä",

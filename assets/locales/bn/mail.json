@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "আরও কমান্ড",
   "ribbon.layout.scroll": "রিবন স্ক্রোল করুন",
   "ribbon.core.painter": "বিন্যাস কপি করুন",
-  "ribbon.core.painterNext": "লেখা নির্বাচন করুন, তারপর আবার «বিন্যাস কপি করুন» চাপুন।",
+  "ribbon.core.painterNext": "যে লেখায় বিন্যাস দিতে চান তা নির্বাচন করুন।",
   "ribbon.core.size": "ফন্টের আকার",
   "ribbon.core.grow": "লেখা বড় করুন",
   "ribbon.core.shrink": "লেখা ছোট করুন",

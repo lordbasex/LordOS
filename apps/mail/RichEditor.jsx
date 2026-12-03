@@ -439,7 +439,10 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
         if (p.l || hi > lo) return paraOp((d, a2, b2) => indentDoc(d, a2, b2, e.shift ? -1 : 1));
         return insertTyped('    ');
       }
-      case 'Escape': if (hi > lo) return setSel({ a: sel.b, b: sel.b }); return onEscape?.();
+      case 'Escape':
+        if (st.current.painter) { st.current.painter = null; return setSel({ ...sel }); }      // the format painter gives up first
+        if (hi > lo) return setSel({ a: sel.b, b: sel.b });
+        return onEscape?.();
       default: break;
     }
     if (e.char && !e.ctrl && !e.meta && e.char >= ' ') insertTyped(e.char);
@@ -505,8 +508,11 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     // tables: false when it can't be done here (inside a table, past 20 columns or 200 rows, not in a table)
     insertTable: (r, c, opts) => { const res = docInsertTable(doc, hi, r, c, opts || {}); if (!res) return false; commit(res.doc, res.caret); return true; },
     tableOp: tableDo, table: tableHere,
-    // the format painter: copyFormat() gives the caret's character formats; applyFormat(style) puts them on the selection,
-    // or with none waits for the next one made with the mouse (applyFormat(null) gives up)
+    // the format painter: copyFormat() gives the caret's character formats (the selection's first character's, with one);
+    // applyFormat(style) puts them on the selection, or with none waits for the next one made with the mouse
+    // (applyFormat(null) gives up). armFormat(style) always waits for the next selection made with the mouse, also when
+    // the format was copied from a selection: the ribbon's Copy formatting, one press as in a word processor. While it
+    // waits, state().painter is true and Escape gives up.
     copyFormat: () => { const src = lo === hi ? { ...typingStyle(doc, lo), ...(st.current.pending || {}) } : styleOf(doc, lo); return Object.fromEntries(PAINT_KEYS.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])); },
     applyFormat: (style) => {
       if (!style) { st.current.painter = null; setSel({ ...sel }); return; }
@@ -514,10 +520,12 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
       st.current.painter = { ...style };
       setSel({ ...sel });
     },
+    armFormat: (style) => { st.current.painter = style ? { ...style } : null; setSel({ ...sel }); },
     // the description of the selected picture (one picture selected: fmt.img)
     imageAlt: (alt) => { if (hi !== lo + 1 || text[lo] !== OBJ || !styleOf(doc, lo).img) return false; commit(docFormat(doc, lo, hi, { alt: String(alt || '').trim() || null }), sel.a, sel.b); return true; },
   };
-  useEffect(() => { onSel?.(lo, hi); }, [lo, hi, doc]);
+  // also when the format painter starts or stops waiting, so the toolbar's state (state().painter) follows it
+  useEffect(() => { onSel?.(lo, hi); }, [lo, hi, doc, !!st.current.painter]);
   useEffect(() => {
     if (!focus) return undefined;
     ime.attach(token, () => st.current.caret(), { inline: true });

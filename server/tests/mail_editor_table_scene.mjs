@@ -5,6 +5,7 @@
 import React from 'react';
 import * as rt from '@lordos/runtime';
 import { RichEditor } from '../../apps/mail/RichEditor.jsx';
+import { COMMANDS } from '../../apps/mail/ribbon/registry.js';
 import { emptyDoc, docFromText, tablesOf, tableAt, cellRange, styleOf, OBJ } from '../../apps/mail/richdoc.js';
 
 const { parents, texts } = globalThis.__lordTest;
@@ -148,6 +149,34 @@ api.current.applyFormat(style); await flush();
 check('with no selection the painter waits', st().painter === true);
 api.current.applyFormat(null); await flush();
 check('applyFormat(null) gives up', st().painter === false);
+// Copy formatting as the ribbon does it (QA ws216): one press arms it, the next selection made with the mouse gets the
+// format and it turns off; a second press or Escape gives up. Every character is 10 px after the padding of 14.
+const painter = COMMANDS.find((c) => c.id === 'core.painter');
+const said = [];
+const rctx = { get ed() { return api.current; }, say: (x) => said.push(x) };
+const dbl = async (x, y, word) => { await sleep(450); const t = target(word); for (let i = 0; i < 2; i++) { __lordEvent('down', t, x, y, 0); await flush(); __lordEvent('up', t, x, y, 0); await flush(); } };
+await show(docFromText('plain text here'));
+api.current.format({ b: true, c: '#00aa00' }); await flush();
+check('the button is off before a press', painter.active(rctx) === false);
+painter.run(rctx); await flush();
+check('one press from the caret arms it and says what to do', st().painter === true && painter.active(rctx) === true && said.length === 1, JSON.stringify(said));
+check('nothing is formatted yet', styleOf(doc, 7).b === undefined);
+await dbl(14 + 75, 14 + 5, 'plain text here');
+check('the next selection made with the mouse gets the format', JSON.stringify(api.current.selRange()) === '[6,10]' && styleOf(doc, 7).b === true && styleOf(doc, 7).c === '#00aa00' && styleOf(doc, 1).b === undefined && styleOf(doc, 12).b === undefined,
+  `${JSON.stringify(api.current.selRange())} ${JSON.stringify(styleOf(doc, 7))}`);
+check('and the button turns off by itself', st().painter === false && painter.active(rctx) === false);
+// from a selection: the press arms it too (it used to need a second press, which formatted the source itself)
+const was = JSON.stringify(doc.runs || doc.paras);
+painter.run(rctx); await flush();
+check('one press with a selection as the source arms it, and leaves that selection alone', st().painter === true && painter.active(rctx) === true && said.length === 2 && JSON.stringify(doc.runs || doc.paras) === was);
+painter.run(rctx); await flush();
+check('a press while it waits gives up', st().painter === false && painter.active(rctx) === false && said.length === 2);
+painter.run(rctx); await flush();
+await key('Escape');
+check('Escape gives up, and keeps the selection', st().painter === false && JSON.stringify(api.current.selRange()) === '[6,10]', JSON.stringify(api.current.selRange()));
+await key('Escape');
+check('a second Escape does what it did before: the selection collapses', api.current.selRange()[0] === api.current.selRange()[1]);
+check('a click alone (no selection) keeps it waiting', await (async () => { painter.run(rctx); await flush(); await press(14 + 5, 14 + 5, 'plain text here'); const w = st().painter; api.current.applyFormat(null); await flush(); return w === true; })());
 // a picture and its description
 await show(emptyDoc());
 api.current.insertImage('k1'); await flush();

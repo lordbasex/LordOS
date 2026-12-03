@@ -98,6 +98,11 @@ import { Layer, Overlay, LAYERS } from '@lordos/sdk';
   every window, and while it shows anything no Linux app gets the keys (above), so Settings → AI's model sheet stayed
   over Thunderbird and the launcher (QA, BUG-D; `server/tests/window_sheet_scene.mjs` also checks that no app under
   `apps/` uses it). `children` may be a function of the sheet's area `{ x: 0, y: 0, w, h }` (`useWindowSheetArea()`).
+- **A sheet over one pane of a window.** `<Portal host={view}>` (`sdk/layers.js`) draws its children inside another
+  View of the same window: Mail's Settings window gives its pages a host of the size of the whole pane, so a page's
+  sheet (New Rule, a signature with Alma) dims the pane and stands over it whatever the height of the page it was
+  opened from (`apps/mail/Setup.jsx` `Sheet`, `SheetHostContext`). The host's ancestors still decide what holds there
+  (`handsDeny`, `protected`).
 - **A modal layer inside a window (0.8.8.7).** A `<Layer name="modal">` still rendered inside an app's window is drawn
   in a box of the layer's size registered as that window's (`wm.addSheet`, `wm.sheetNodes`). Screenshots' window
   capture paints those boxes over the window (`media.screenshot`'s `also`, `paint_capture_until`), so a window with

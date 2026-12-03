@@ -15,6 +15,15 @@ export function successor(neighbour, key) {
 
 export const sameMessage = (a, b) => !!a && !!b && a.acct === b.acct && a.folder === b.folder && a.uid === b.uid;
 
+// "Read / Unread" decides from the selection, so the selection must know what the window did to the message (QA ws216: an
+// open message, marked read by opening it, was "marked read" again instead of unread). A conversation carries unreadN.
+//   isUnread(it)        what the command sees: it marks read when true, unread when false
+//   withRead(x, read)   the selection after the command (and put back with !read when the server refuses)
+//   openedRead(x)       the selection after opening marked its message read: one unread less in a conversation
+export const isUnread = (it) => !!it && (it.unreadN !== undefined ? it.unreadN > 0 : !it.seen);
+export const withRead = (x, read) => ({ ...x, seen: !!read, ...(x.unreadN !== undefined ? { unreadN: read ? 0 : 1 } : {}) });
+export const openedRead = (x) => ({ ...x, seen: true, ...(x.unreadN !== undefined ? { unreadN: Math.max(0, x.unreadN - 1) } : {}) });
+
 // why a change was not made → { key, args } for t(): no connection has its own words; anything else shows what the
 // server said, as one clean line of at most 160 characters (it is the server's text: never markup, never long)
 export function failure(e) {

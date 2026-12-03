@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Fler kommandon",
   "ribbon.layout.scroll": "Rulla menyfliksområdet",
   "ribbon.core.painter": "Kopiera format",
-  "ribbon.core.painterNext": "Markera texten och tryck på Kopiera format igen.",
+  "ribbon.core.painterNext": "Markera texten som ska få formatet.",
   "ribbon.core.size": "Teckenstorlek",
   "ribbon.core.grow": "Större text",
   "ribbon.core.shrink": "Mindre text",

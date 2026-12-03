@@ -7,7 +7,7 @@ import { View, Text, addListener, displayAt } from '@lordos/runtime';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme, popupBg, stateBorder, bevelStyle } from './theme.js';
 import { PackIcon } from './appskins.jsx';
-import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus, finalOf } from './components.jsx';
+import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus, finalOf, RowLabelContext } from './components.jsx';
 import { wm } from './windows.js';
 import { useStore } from './store.js';
 import { dialogStack, dialogKey, choiceKey, defaultButton, keyOwner } from './dialogkeys.js';
@@ -367,7 +367,10 @@ export function FormRow({ label, children, labelWidth, minHeight = 36 }) {
     <View style={{ minHeight, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 6 }}>
       <Text style={labelWidth ? { width: labelWidth, fontSize: typeScale.body, color: t.textDim, textAlign: 'end' }
         : { fontSize: typeScale.body, color: t.text }}>{label}</Text>
-      <View style={{ flex: 1, alignItems: labelWidth ? 'flex-start' : 'flex-end' }}>{value}</View>
+      {/* the row's label names the switch in it (Toggle's accessibilityLabel: a screen reader, Hands' UI tree) */}
+      <View style={{ flex: 1, alignItems: labelWidth ? 'flex-start' : 'flex-end' }}>
+        <RowLabelContext.Provider value={typeof label === 'string' ? label : ''}>{value}</RowLabelContext.Provider>
+      </View>
     </View>
   );
 }

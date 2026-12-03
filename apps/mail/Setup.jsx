@@ -3,8 +3,8 @@
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
 import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, Checkbox, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
-  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm } from '@lordos/sdk';
-import { useEffect, useRef, useState } from 'react';
+  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm, Portal } from '@lordos/sdk';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { CalendarPicker, ServicesBox } from './Calendars.jsx';
 
@@ -12,16 +12,23 @@ import { CalendarPicker, ServicesBox } from './Calendars.jsx';
 // accounts panel) is the person's own, never an AI agent's at any Hands level ('never': a sign-in; docs/HANDS.md;
 // security scan 0.8.9.6.2, F3). Isolated,
 // Mail draws in its own process, so lord-server's broker refuses the save itself too (brokermail.c).
+// Inside Mail's Settings window a page's sheet is drawn in the pane's own host (SheetHostContext, Settings.jsx): it
+// dims the whole pane and stands over it, whatever the height of the page it was opened from (QA ws216).
+export const SheetHostContext = createContext(null);
 export function Sheet({ children, onClose, width = 460, handsDeny = false }) {
   const th = useTheme();
+  const host = useContext(SheetHostContext);
   return (
-    <View handsDeny={handsDeny || undefined} onMouseDown={(e) => { e.stopPropagation?.(); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.32)', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <View onClick={(e) => e.stopPropagation?.()} style={{ width, maxWidth: '94%', maxHeight: '92%', padding: 18, gap: 10, borderRadius: 14, backgroundColor: th.windowBg,
-        border: `1px solid ${th.separator}`, boxShadow: '0 20px 50px rgba(0,0,0,0.45)' }}>
-        {children}
-        {onClose ? null : null}
+    <Portal host={host}>
+      <View handsDeny={handsDeny || undefined} onMouseDown={(e) => { e.stopPropagation?.(); }} onClick={(e) => e.stopPropagation?.()}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.32)', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+        <View style={{ width, maxWidth: '94%', maxHeight: '92%', padding: 18, gap: 10, borderRadius: 14, backgroundColor: th.windowBg,
+          border: `1px solid ${th.separator}`, boxShadow: '0 20px 50px rgba(0,0,0,0.45)' }}>
+          {children}
+          {onClose ? null : null}
+        </View>
       </View>
-    </View>
+    </Portal>
   );
 }
 

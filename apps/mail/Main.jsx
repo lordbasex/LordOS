@@ -32,7 +32,7 @@ import { compose, replyDraft } from './actions.js';
 import { sayView, saySheet, sayOpened, sayOpenFailed } from './handsevents.js';
 import { useLabels, nameOf, LabelChip, labelMenuItems, LabelAlmaSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
 import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender as trustLabelSender } from './labelsmodel.js';
-import { successor, sameMessage, failure } from './actionmodel.js';
+import { successor, sameMessage, failure, isUnread, withRead, openedRead } from './actionmodel.js';
 import { InboxSummarySheet } from './Alma.jsx';
 import { AlmaPanel } from './AlmaPanel.jsx';
 import { mailAlma, useMailAlma, teachFocused } from './almastore.js';
@@ -187,7 +187,7 @@ export function MailMain() {
       // marked as read after a moment, like other mail apps (Settings → Reading: right away, or never)
       // (the selection learns it too: "Read / Unread" decides from it, and would mark an already read message read again)
       const mark = () => mailRequest('flag', { acct: it.acct, folder: it.folder, uids: [it.uid], add: ['seen'] })
-        .then(() => setSel((x) => (sameMessage(x, it) ? { ...x, seen: true, ...(x.unreadN !== undefined ? { unreadN: Math.max(0, x.unreadN - 1) } : {}) } : x))).catch(() => {});
+        .then(() => setSel((x) => (sameMessage(x, it) ? openedRead(x) : x))).catch(() => {});
       if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
       else if (!m.seen && prefs.markRead === 'open') mark();
     } catch (e) { sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
@@ -305,11 +305,10 @@ export function MailMain() {
     },
     unread: (it = sel) => {
       const tg = targets(it); if (!tg) return undefined;
-      const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
+      const unread = isUnread(it);
       const p = change('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) });
-      const flip = (x, was) => ({ ...x, seen: was, ...(x.unreadN !== undefined ? { unreadN: was ? 0 : 1 } : {}) });
-      if (it === sel) setSel(flip(sel, unread));
-      return p?.then ? p.then((ok) => { if (!ok) setSel((x) => (sameMessage(x, it) ? flip(x, !unread) : x)); return ok; }) : p;
+      if (it === sel) setSel(withRead(sel, unread));
+      return p?.then ? p.then((ok) => { if (!ok) setSel((x) => (sameMessage(x, it) ? withRead(x, !unread) : x)); return ok; }) : p;
     },
     label: (l, it = sel) => {
       const tg = targets(it); if (!tg) return undefined;
@@ -525,7 +524,7 @@ export function MailMain() {
     { label: t('mail.alma.panel'), run: () => setSheet('almaPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
     ...(sel ? tools.steps.map((st) => ({ label: t('mail.palette.step', { name: st.name }), run: () => quick(st, sel) })) : []),
     ...(sel ? [{ label: t('mail.snooze.tomorrow'), run: () => snoozeItems(sel)[1].onClick() }, { label: isLater(tools, sel) ? t('mail.later.remove') : t('mail.later.add'), run: () => toggleLater(sel) }] : []),
-    ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: a.name || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
+    ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: names.get(a.id) || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
   ];
 
   // A message's actions (labelsmodel.js messageMenu: one list, in one order), drawn by the row's menu, the reading
