@@ -116,6 +116,8 @@ export const keepSecret = (handle, tag, forever, target) => (handle > 0 && targe
 export const dropKept = (token) => { if (token > 0) call('keepDrop', false, token); };
 export const storeSecret = (source, where) => call('store', false, source, where) === true;
 export const saveKept = (token, tag, target, entry) => String(call('keepSave', 'bad', token, tag, String(target || ''), JSON.stringify(entry)));
+// secretBytes(handle) → how many bytes the field's text is (0: empty or unknown)
+export const secretBytes = (handle) => (handle > 0 ? Number(call('check', 0, handle, 'bytes')) || 0 : 0);
 export const wifiSecret = (handle, security) => (handle > 0 ? String(call('check', 'bad', handle, 'wifi', security)) : 'short');
 export function pasteSecret(handle) {
   const a = api();

@@ -24,6 +24,7 @@
 #include "js_vm.h"
 #include "js.h"
 #include "js_secret.h"
+#include "js_secsrc.h"
 #include "js_err.h"
 #include "../secret/secfield.h"
 #include "../hw/pkfield.h"
@@ -1039,12 +1040,13 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         JSValue vg = JS_GetPropertyStr(c, o, "guided");
         if (JS_IsBool(vg)) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"guided\":%s", JS_ToBool(c, vg) ? "true" : "false");
         JS_FreeValue(c, vg);
+        /* the password: a source (js_secsrc.h): a secret field's handle, or its text as before */
         JSValue vp = JS_GetPropertyStr(c, o, "password");
-        size_t pwn = 0;
-        char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
         char wp[260] = "";
-        if (pw && pw[0] && (strlen(pw) > 127 || win_password(pw, wp, sizeof wp))) ok = 0;
-        js_secret_free(pw, pwn);
+        if (pwn < 0 || (pwn > 0 && (pwn > 127 || win_password(pw, wp, sizeof wp)))) ok = 0;
+        explicit_bzero(pw, sizeof pw);
         JS_FreeValue(c, vp);
         n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"wpass\":\"%s\"", wp);
         explicit_bzero(wp, sizeof wp);
@@ -1054,10 +1056,10 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
     JS_FreeValue(c, vd);
     /* the password: only its hash leaves here */
     JSValue vp = win ? JS_UNDEFINED : JS_GetPropertyStr(c, o, "password");
-    size_t pwn = 0;
-    char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+    char pw[SECSRC_MAX] = "";
+    int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);       /* a secret field's handle, or its text as before */
     char hash[160] = "";
-    if (pw && pw[0] && strlen(pw) < 256) {
+    if (pwn > 0 && pwn < 256) {
         char salt[64];
         struct crypt_data cd;
         memset(&cd, 0, sizeof cd);
@@ -1065,7 +1067,7 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h);
         explicit_bzero(&cd, sizeof cd);
     }
-    js_secret_free(pw, pwn);
+    explicit_bzero(pw, sizeof pw);
     JS_FreeValue(c, vp);
     if (!win && !hash[0]) ok = 0;
     if (!win) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"hash\":\"%s\"}", hash);
@@ -1131,18 +1133,20 @@ static JSValue f_create(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
      * folder (firstboot.creds, 0600), until the machine's first clean shutdown */
     char hash[160] = "";
     JSValue vp = JS_GetPropertyStr(c, argv[0], "rootPassword");
-    if (ok && JS_IsString(vp)) {
-        size_t pwn = 0;
-        char *pw = js_secret_dup(c, vp, &pwn);
-        if (pw && pw[0]) {
+    {
+        /* a source (js_secsrc.h): a secret field's handle, or its text as before. A field named is spent whatever happens. */
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
+        if (pwn < 0) ok = 0;
+        if (ok && pwn > 0) {
             char salt[64];
             struct crypt_data cd;
             memset(&cd, 0, sizeof cd);
-            const char *h = strlen(pw) < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
+            const char *h = pwn < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
             if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h); else ok = 0;
             explicit_bzero(&cd, sizeof cd);
         }
-        js_secret_free(pw, pwn);
+        explicit_bzero(pw, sizeof pw);
     }
     JS_FreeValue(c, vp);
     /* an unattended install (only from an ISO) */

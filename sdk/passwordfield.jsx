@@ -56,7 +56,8 @@ import { windows, wm, activeDesktop } from './windows.js';
 import { oskState } from './osk.js';
 import { tabOn } from './focus.js';
 import { capsHint, capsFits, nativeDots, tabTarget, fieldKind } from './passwordfieldmodel.js';
-import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, secretStrength, pasteSecret, secretCaps, secretUsable, fillSecret, keepSecret, wifiSecret } from './secretfield.jsx';
+import { utf8Length } from './utf8.js';
+import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, secretStrength, pasteSecret, secretCaps, secretUsable, fillSecret, keepSecret, wifiSecret, secretBytes } from './secretfield.jsx';
 
 // ---- which kind every password field is now ----
 // lord-server had no field to give (no locked memory, every one taken): the fields are ordinary ones for a while, so a
@@ -122,6 +123,8 @@ function holder(redraw, plain) {
     },
     check(rule) { return !!(f.native && f.handle && f.chars && checkSecret(f.handle, rule)); },
     strength() { return f.native && f.handle && f.chars ? secretStrength(f.handle) : null; },
+    // how many bytes what is typed is (a limit some passwords have); an ordinary field's is counted here
+    bytes() { return f.native ? (f.handle && f.chars ? secretBytes(f.handle) : 0) : utf8Length(f.text); },
     setText(v) { f.text = String(v == null ? '' : v); f.chars = [...f.text].length; redraw(); },
   };
   return f;

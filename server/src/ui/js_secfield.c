@@ -225,6 +225,8 @@ static JSValue f_keep_saved(JSContext *c, JSValueConst t, int argc, JSValueConst
     return JS_NewInt32(c, id);
 }
 
+static int bytes_rule(const char *text, size_t bytes) { (void)text; return (int)bytes; }
+
 static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0;
@@ -241,6 +243,9 @@ static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         JS_FreeCString(c, name);
         return JS_NewString(c, seccheck_wifi_word(r < 0 ? SECWIFI_BAD : r));
     }
+    /* 'bytes': how many bytes the text is (a number; the characters are known already): a guest's or a card's password
+     * has a limit in bytes */
+    if (name && !strcmp(name, "bytes")) { JS_FreeCString(c, name); int r = secfield_check(h, bytes_rule); return JS_NewInt32(c, r < 0 ? 0 : r); }
     if (name) JS_FreeCString(c, name);
     if (strength) {                                     /* three numbers from lord-vault's estimate, or null */
         int score = 0, bits = 0, common = 0;
