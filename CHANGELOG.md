@@ -12,6 +12,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The login screen speaks the system's language unless you pick another** (`themes/greeter`). It saved the
+  system's language it found the first time as if the person had picked it in its language menu, and from then on
+  never looked at the system again: a login screen first shown while the computer was still in English stayed in
+  English after LordOS was installed in Portuguese, and it didn't follow a later change in Settings → Language &
+  Region → System either. Now it follows the system's language (`/etc/default/locale`) every time it shows; only a
+  language picked in its menu stays (`languageChosen` in the login screen's settings), and picking the system's own
+  language goes back to following the system. A language saved before this follows the system again. The rules are
+  in `themes/greeter/greeterlang.js`; test `server/tests/greeter_lang_test.mjs` (in `run_suites.sh`).
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
   version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
   the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a
