@@ -21,6 +21,8 @@
 #include "../fsops.h"
 #include "../sec/perms.h"
 #include "../vault/vclient.h"
+#include "../secret/secfield.h"
+#include "../secret/secuse.h"
 #include "../vault/fidodev.h"
 #include "../vault/vwire.h"
 #include "js_broker.h"
@@ -105,6 +107,28 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_NewInt32(c, id);
 }
 
+/* lord.vault.unlockLogin(handle): the keyring's unlock prompt with a secret field (secret/secfield.h,
+ * docs/TEXT-INPUT-SECRET.md). The request lord.vault.request sent before, {"op":"unlock","v":"login","method":
+ * "session","password":…}, built here from the field's buffer and sent to lord-vault the same way (the same kind of
+ * request, with a JavaScript request's rights); its id comes back and the answer arrives through poll like any other.
+ * The field is wiped and closed whatever happens. → the id, or 0: nothing typed or not an open field */
+static void unlock_send(const char *text, size_t bytes, void *ctx) {
+    int *id = ctx;
+    char j[SECUSE_MAX];
+    int n = secuse_keyring_unlock(j, sizeof j, text, bytes);
+    *id = n > 0 ? vc_request(j, (size_t)n, NULL, 0) : -1;
+    explicit_bzero(j, sizeof j);
+}
+static JSValue f_unlock_login(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0;
+    if (argc > 0) JS_ToInt32(c, &h, argv[0]);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    int id = -1;
+    if (h > 0) secfield_take(h, unlock_send, &id);
+    return JS_NewInt32(c, id > 0 ? id : 0);
+}
+
 static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     char *s = vc_poll();
@@ -175,6 +199,7 @@ static const JSCFunctionListEntry vault_funcs[] = {
     JS_CFUNC_DEF("fidoDevices", 0, f_fido_devices),
     JS_CFUNC_DEF("fidoAttach", 1, f_fido_attach),
     JS_CFUNC_DEF("promptDone", 2, f_prompt_done),
+    JS_CFUNC_DEF("unlockLogin", 1, f_unlock_login),
 };
 
 void js_vault_register(JSContext *c, JSValue lord) {

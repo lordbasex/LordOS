@@ -19,7 +19,8 @@ import { View, Text, mainBox } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t } from './i18n.js';
-import { TextInput, Button } from './components.jsx';
+import { Button } from './components.jsx';
+import { PasswordField, usePassword } from './passwordfield.jsx';
 import { Overlay } from './layers.js';
 import { launchApp } from './apps.js';
 import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel.js';
@@ -66,6 +67,19 @@ export function vaultRequest(op, args = {}, { files, fds } = {}) {
   try { id = lord.vault.request(JSON.stringify({ op, ...args }), files || fds ? { files, fds } : undefined); }
   // lord.vault.request throws translated errors with a code (server/src/ui/js_err.h)
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : 'file' })); }
+  startSlow();
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    if (!fast) fast = setInterval(pump, 8);
+  });
+}
+
+// The keyring's unlock with the password typed into a secret field (passwordfield.jsx): lord-server builds the request
+// from the field's buffer and wipes it; the password never is in JavaScript. handle: the field's (pass.take()).
+function unlockLoginSecret(handle) {
+  let id = 0;
+  try { id = has() && typeof lord.vault.unlockLogin === 'function' ? lord.vault.unlockLogin(handle) : 0; } catch (e) { id = 0; }
+  if (!(id > 0)) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
@@ -174,18 +188,20 @@ if (has()) {
 export function KeyringPrompt() {
   const th = useTheme();
   const q = useStore(prompts);
-  const [pw, setPw] = useState('');
+  // the password is typed into a secret field when it can be (passwordfield.jsx): then it never is in JavaScript
+  const pw = usePassword();
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const cur = q[0];
   // a new prompt clears the field; more of them queuing up behind it doesn't (they used to wipe what
   // was being typed)
-  useEffect(() => { setPw(''); setErr(''); }, [cur?.prompt, cur?.local]);
+  useEffect(() => { pw.clear(); setErr(''); }, [cur?.prompt, cur?.local]);
   if (!q.length) return null;
   // every queued prompt asks for the same keyring: one answer goes to all of them, so Cancel doesn't
   // bring the same box back once per request an app made
   const done = (ok) => {
     const all = prompts.get();
+    pw.clear();
     for (const p of all) {
       if (p.local) { p.local(!!ok); continue; }
       try { lord.vault.promptDone(p.prompt, ok); } catch (e) { /* */ }
@@ -193,9 +209,13 @@ export function KeyringPrompt() {
     prompts.set((l) => l.filter((p) => !all.includes(p)));
   };
   const submit = async () => {
+    if (busy) return;
     setBusy(true);
-    try { await vaultRequest('unlock', { v: 'login', method: 'session', password: pw }); setBusy(false); done(true); }
-    catch (e) { setBusy(false); setErr(t('passwords.keyring.wrong')); }
+    try {
+      if (pw.native) await unlockLoginSecret(pw.take());
+      else await vaultRequest('unlock', { v: 'login', method: 'session', password: pw.text });
+      setBusy(false); done(true);
+    } catch (e) { setBusy(false); pw.clear(); setErr(t('passwords.keyring.wrong')); }
   };
   return h(View, { style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100001 } },
@@ -204,7 +224,7 @@ export function KeyringPrompt() {
     boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
   h(Text, { style: { fontSize: 15, fontWeight: 700, color: th.text } }, t('passwords.keyring.title')),
   h(Text, { style: { fontSize: 12, color: th.textDim } }, t('passwords.keyring.body')),
-  h(TextInput, { value: pw, onChange: setPw, secure: true, autoFocus: true, placeholder: t('passwords.keyring.placeholder'), onSubmit: submit, onCancel: () => done(false) }),
+  h(PasswordField, { field: pw, autoFocus: true, placeholder: t('passwords.keyring.placeholder'), onSubmit: submit, onCancel: () => done(false) }),
   err ? h(Text, { style: { fontSize: 12, color: '#ff453a' } }, err) : null,
   h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
     h(Button, { label: t('passwords.cancel'), onClick: () => done(false) }),
