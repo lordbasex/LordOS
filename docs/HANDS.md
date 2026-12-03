@@ -418,7 +418,8 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 
 - **The ceiling is the person's**, per kind of agent (Claude Code, Alma, other programs), in Settings → Artificial
   intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
-  typing into a terminal now asks first. Claude Code may be given `full`.
+  typing into a terminal now asks first; Alma's starts at `readonly` and never counts for more than `approve` ("Alma
+  as a client"). Claude Code may be given `full`.
 - **A connection may ask for less, never more**: `SetLevel` (`lordos-mcp --level readonly|safe|approve|full`, or
   `LORDOS_MCP_LEVEL`). Asking for more than the ceiling changes nothing, and a connection that lowered itself can't go
   back up. It is accepted before the person's answer, so LordOS's prompt shows the level the connection will have.
@@ -757,8 +758,8 @@ namespace spells it differently) and checks the process is still alive afterward
 a wrong one, another program presenting the right one) asks the person with the system prompt as before.
 
 **The kind is what lord-server verified, never the name on the wire.** A token connection is `claude` only when the
-program that started `lordos-mcp` (its parent process, read from `/proc`) is a file named exactly `claude`; nothing
-gives `alma` yet (Alma will be lord-server's own client, vouched for there); everything else, and every connection
+program that started `lordos-mcp` (its parent process, read from `/proc`) is a file named exactly `claude`; no
+connection is ever `alma` (Alma is lord-server's own client: "Alma as a client"); everything else, and every connection
 without the token, is `other`. The name a connection reports ("Claude Code") is a label shown to the person and picks
 no ceiling. For every connection lord-server reads the program, its parent program and its controlling terminal,
 shows them in Settings → AI → Hands (the parent's whole path, so the person sees where that "claude" really is) and,
@@ -1274,90 +1275,158 @@ app's id as their `src`, which the reader checks against the agent's allowlist.
 
 ## Alma as a client
 
-In development. The maintainer approved on 2026-12-01 that Alma, the built-in assistant, uses Hands at level `approve`:
-it looks at the desktop and acts through Hands' own gate, with the same exclusions as any agent, and the person
-decides each input. **Alma is not connected to Hands yet.** What exists is the part that needed no new security
-decision; the connection itself waits for four of them ("What is not built").
+In development (unreleased). Alma, the built-in assistant, uses the desktop through Hands: it looks at the windows by
+itself and asks the person before every click, every text it types, every value it sets and every app it opens. The
+maintainer approved the connection on 2026-12-03, point by point (AGENTS.md "Alma as a Hands client"); this section is
+what is built. It was tested with a made-up model only: **no real model has driven it yet**, so nothing here says how
+well a small local model does the job, only what it can and cannot make happen.
 
-### What is built
+### The person's side
 
-**The tool loop** (`sdk/almahandsmodel.js`, pure). Alma's model is small and local: it will make mistakes, and what it
-reads on the screen may be written to mislead it. So the model calls nothing. It writes one JSON object per step, and
-the loop reads it strictly into one of nine closed tools, each of which is exactly one existing Hands call:
+- **The switch.** Settings → Artificial intelligence → Hands → "Let Alma use this computer", off by default. It is
+  part of the grant ("Staying on"): asked for like a ceiling and applied by the login password in LordOS's own prompt.
+  Off, Alma's client is never created. Where no grant can be in force (an account without a password, a session without
+  the root helper) Alma is not let in at all.
+- **The level.** The row "Alma" under "What each agent may do". A new grant starts Alma at **Read only**; a ceiling
+  already stored is never changed. Whatever the ceiling says, Alma never goes above **Ask me** (`approve`).
+- **The panel.** While the switch is on, "Ask Alma to act…" on that page opens Alma's panel: a card LordOS draws in the
+  agent layer (the system band: above every layer a theme draws in, `handsDeny: 'never'`, so no theme covers it and no
+  agent, Alma included, reads, clicks or sees it). The person types an order (at most 1,000 characters) and each step
+  shows as it happens. A look runs by itself. An act waits on a card: the tool, the window, the control by its role
+  and name, the text whole, all of them **what lord-server read of the target itself**, and apart, as Alma's own words,
+  the model's stated reason. **Approve** runs that step once; **Skip** tells the model the person said no. **Stop** is
+  Hands' own Stop. At most 12 steps for one order, then the final answer.
+- **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
+  key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
+  takes no order until the person's "Turn back on".
+
+### The model calls nothing
+
+Alma's model is small and local: it will make mistakes, and what it reads on the screen may be written to mislead it.
+So the model's answer is only text. `sdk/almahandsmodel.js` (pure) reads it strictly into one step of a closed set, and
+a step is exactly one existing Hands call:
 
 | Tool | Arguments | The Hands call it is | Risk |
 |---|---|---|---|
 | `windows` | — | `Windows` | read |
-| `read_window` | `window` (an id, or empty for the one in front) | `ReadWindow` | read |
+| `read_window` | `window` (an id, or empty for the one in front) | `ReadWindow`, interactive | read |
 | `find` | `window`, `query` (one line) | `Find` | read |
 | `events` | — | `Events` | read |
 | `click` | `ref` (one lord-server gave) | `Pointer`, a left click by ref | write |
 | `type` | `text` (one line, at most 160 bytes) | `Type` | write |
 | `set_value` | `ref`, `value` (one line, at most 160 bytes) | `SetValue` | write |
 | `open_app` | `app` (an id) | `OpenApp` | write |
-| `done` | `answer` | none: ends the request | — |
+| `done` | `answer` | none: ends the order | — |
 
 No coordinates, no keys or chords, no paste, no paths, no screenshot, no closing a window, no handoff, nothing that
 runs code. An answer that is not exactly one of these (another tool, another key, a second object, a longer text, a
-line break, a control or direction character, a ref that is not `ref_N`) is not run and not asked.
+line break, a control or direction character, a ref that is not `ref_N`) is not run and not asked. Every act needs the
+model's stated reason (`why`, one clean line, at most 200 bytes); it goes to the audit trail's `why` and no gate reads
+it. Two answers in a row that are no step, or three refusals in a row, end the order.
 
-- **Every act says why.** `click`, `type`, `set_value` and `open_app` need the model's stated reason (`why`, one clean
-  line, at most 200 bytes). It travels with the call (`Why`), so the audit trail's `why` holds it under the agent
-  `alma`. No gate reads it.
-- **Every act is asked first.** Before a `write` tool reaches Hands the loop shows it to the person as what it is (the
-  tool, the ref or the app, the text whole, the reason) and runs it only on their yes. No way to ask means no act.
-  This is the loop's own rule, on top of Hands': level `approve` by itself asks only for what is `danger` (text for a
-  terminal); a click or text into a LordOS app is `write` and would run unasked ("Levels").
-- **Hands still decides.** A yes only sends the call. It goes through the same gate, level, exclusions, rate limits
-  and approval prompt as any agent's, and a refusal reaches the model as Hands' closed word (`policy`, `approval`,
-  `person-only`…), never as a sentence.
-- **Never above `approve`.** The level the loop asks for is the person's ceiling for Alma or `approve`, whichever is
-  lower (`almaLevel`); at `readonly` the acting tools are neither named to the model nor accepted from it.
-- **Bounded.** At most 12 steps for one request (a caller may lower it, never raise it), 2 answers in a row that are
-  not a step, 3 refusals in a row. Stop (the panel's, or Hands' own: the banner, the panic key, a lock) ends it: a call
-  refused as `stopped` is the last one.
-- **The screen is data.** A tool's result reaches the model between `<<<DATA nonce` and `>>> nonce`, cut at 2,400
-  characters, and it cannot close its own fence; only the last four exchanges are sent again. A result that looks like
-  a step runs nothing: only the model's own next answer is parsed, and an act it asks for is shown to the person.
-- **The panel sees everything.** Each step is told as it happens (`asking`, `running`, `ok`, `refused` with the closed
-  word, `declined`), as closed fields plus the text that would be typed.
+**The model job** (`server/src/llm/agent.c`, `llm_submit_agent`). The only job in which the model reads a free order.
+Everything else of the request is fixed in C: the system text; at most four earlier exchanges, where what a tool
+returned is fenced as data between `<<<DATA nonce` and `>>> nonce` (a nonce per job, the closing mark broken inside
+the text, the newest result cut at 2,400 characters and older ones at 900 so the request fits the engine's context) and
+a refusal is one closed line (`refused: <word>`); and the answer held to the tools' JSON schema (without the acting
+tools when Alma's level is `readonly`). It runs in the same sandboxed engine as every other job; nothing goes online.
 
-**The switch.** Settings → Artificial intelligence → Hands → "Let Alma use this computer", off by default, the
-person's own (inside the page no level opens; an agent's input can't change it). It records the choice in
-`settings.json` (`hands.alma`) and says that Alma's agent is not connected yet. The level row "Alma" below it is the
-ceiling that already existed in the grant (default `approve`, like every kind).
+### Alma is lord-server's own client
 
-**Tests.** `tests/alma_hands_model_test.mjs`: a scripted model against a fake Hands (the closed set, 35 answers that
-are refused, the one call each tool is, asked-first, the bounds, both Stops, a result that looks like a step).
-`tests/hands_e2e.py` 19: the same loop (run by `tests/alma_hands_driver.mjs`) against the private desktop through the
-real `lordos-mcp`, with a scripted model and no real one: a look; a click asked, approved and done (the note exists,
-the trail says agent `alma` with the reason); a no that never reaches `lordos-mcp`; text for a terminal asked by the
-loop and then by LordOS's own prompt, allowed once by the person's click and refused when nobody answers; the step
-bound; the panel's Stop and the banner's. There the connection is the kind `alma` because on the QA desktop, and only
-there, the name picks the kind.
+No program is Alma. Alma is a client inside lord-server with no bus connection, under the reserved id `alma`, which
+no bus name can be: `Hello` with it is refused, and no connection is ever of the kind `alma`, with the token or on the
+QA desktop either (a program that calls itself "Alma" is `other`). The client exists only while all of these hold
+(`server/src/hands/hands.c`, "Alma"):
 
-### What is not built
+- Hands is on and not held;
+- the grant's "Let Alma use this computer" is on;
+- an order is being served that **started from the person's own input**: `lord.hands.almaAsk` with a new order is
+  refused under an agent's input and unless the person's real click or key came last, within the last 5 seconds.
 
-On a person's desktop nothing is the kind `alma`: a connection that says "Alma" is `other` ("Staying on"). Connecting
-Alma needs these decisions, each a change to a rule in AGENTS.md, so none of it was built:
+Its level is the lower of the person's ceiling for Alma and `approve`, fixed in C. With no model job running, no step
+queued or running and no card waiting for 3 seconds, the order is over and the client leaves (the banner goes).
 
-1. **Who is `alma`.** The intended answer is already written in `handsgrant.c`: Alma is lord-server's own client,
-   vouched for there. That means a client with no bus connection behind it: no uid from the bus, no process to hold,
-   no token. It would exist only while Hands is on and not held, the switch above is on, and the order came from the
-   person's own input; it would show in the banner and stop with Stop, the panic key, a lock and a user switch like
-   any other; its level would be the lower of the person's ceiling for Alma and `approve`, fixed in C.
-2. **The way in.** The shell would give each step to lord-server through one native of the desktop's own context that
-   takes a tool word and its arguments, checks them again in C against the same closed set, and makes the same call
-   `handsbus.c` makes, as that client. Today no JavaScript can reach Hands' gate; this would be the first.
-3. **Asked first, enforced by lord-server.** The card in Alma's panel would be a final control no agent reaches
-   (`handsDeny: 'never'`), and lord-server would run a `write` step only after it saw the person's real press on that
-   card for that step (a one-time mark made in C, refused under an agent's input), not because JavaScript said yes.
-4. **The model.** A new closed job in the engine: the person's order, the fixed system text, the last exchanges, and
-   an answer held to the tools' JSON schema, as Sentinela's is held to its own. Until now the model is never given a
-   free order ("no free-form prompt" in Mail's writing actions).
+**The three natives** (`lord.hands`, the desktop's own JavaScript context only: in no community theme's `lord` and no
+isolated app's; all three in `hands_native_guard`, refused when an agent's input set the run off):
 
-And one smaller: where the switch lives. For lord-server to obey it, it belongs in the grant (confirmed with the
-password like the ceilings), which changes that file's format.
+| Native | What it does |
+|---|---|
+| `almaAsk(model, order, turns)` | one question to the model for the person's order (the job above); a new order starts the client, the same order goes on, at most 40 questions |
+| `almaStep(tool, args, why)` | one step: one of the eight tool words, every argument checked again in C against the same closed shapes, queued and run by lord-server as the call `handsbus.c` makes for that method, as the client `alma` |
+| `almaApprove(card, yes)` | the person's press on a card: yes marks it once, no drops it |
+
+A step goes through `hands_call` like a call that came over the bus: the same gate, level, exclusions, rate limits,
+the person's-input-wins rule, the approval prompt and the audit trail. **One step at a time**: a step is queued and run
+from lord-server's own loop (never inside the JavaScript call that asked for it), and another asked meanwhile is
+refused (`busy`). At most 12 steps for one order, counted in C too. No other native reaches Hands' gate.
+
+### Asked first, enforced by lord-server
+
+A `write` step never runs because JavaScript said so.
+
+1. The first `almaStep` for it **only looks**: the target goes through the gates exactly as the call would (a ref
+   resolved, the place checked, the window that has the keys found) and nothing is delivered. What Hands would refuse
+   anyway (a password field, a person-only place, a final control, a covered ref, a place outside the allowlist) is
+   refused there with its word, and nobody is asked. Otherwise what lord-server read becomes **the card**
+   (`status().alma.card`: the window's id, app and title, the control's role and name, the ref, the text or value, the
+   app to open) and the step is answered refused, `approval`. The panel draws the card from that status, never from the
+   model's description; the model's own words appear only as its stated reason, labelled as such.
+2. The person's press on **Approve** is `almaApprove(card, true)`, made in that press's handler. lord-server takes it
+   only when the person's own click or key came last, just now (never an agent's input, never a callback after one).
+   It marks the card, once.
+3. The next `almaStep` with **the same tool, the same arguments and the same reason**, for the same order and under
+   the same grant, within 10 seconds, consumes the mark and runs. Any other step drops the mark (it is refused as
+   `approval` and asks again). While it runs, the gates compare where the action lands with the card: another window, or
+   another role or name under the same ref, is refused as `approval` and nothing is pressed.
+4. Hands' own approval prompt still follows for what is `danger` at `approve` (text going to a terminal): a second
+   question, in the system band, as for any agent. What `approve` never asks about (a click on a terminal's menus, a
+   value set there) gets no card either: refused as `policy`.
+
+A card waits 2 minutes; then it is a no. A mark that is not used, a change of the grant (its generation), a new order,
+Stop, a lock: the card and the mark are gone. A mark is never used twice.
+
+### The trail
+
+Everything is recorded under the agent `alma` ("The audit trail"): a `connect` record when an order starts (`what`
+`order`, with the order's length; **its text only while "Record what agents type" is on**), each look, each asking of a
+write step (refused, `approval`, with the real target and the model's reason as `why`), the person's no (`approval`
+`no`) or the card running out (`timeout`), and the step that ran (`approval` `yes`). What was typed follows the same
+switch as for any agent.
+
+### Limits, said plainly
+
+- **Not tried with a real model.** The unit and end-to-end tests drive the whole path with a made-up model. The
+  request's JSON schema was not sent to a real llama.cpp engine in this work; whether a small model picks sensible
+  steps is not known.
+- **The shell is trusted to carry the order.** lord-server checks that an order starts right after the person's own
+  click or key and never under an agent's input; it cannot check that the text is what they typed. That is the same
+  trust every person-only native places in LordOS's own signed code. A community theme and an isolated app have no
+  `lord.hands`.
+- **A look is not asked.** What Alma reads (the same trees any agent at its level reads) goes to the local model
+  without a card. A hostile page or mail can therefore talk to the model; it can make it propose a step, and the
+  person then sees that step's real target on the card. It cannot make a step run.
+- **Approving is a judgment.** The card shows the control's name as its app gives it. A button that lies about what
+  it does is as misleading to the person as it would be if they pressed it themselves.
+- **Text typed with `type` goes to whatever has the keys**, as for any agent; the card says which window that is and
+  the gates refuse it if another one has them when it runs.
+- **Human mode.** On a live desktop Alma's cursor glides like any agent's, and the person's own input stops an action
+  in progress. An approved step waits up to 2.5 seconds for the person's hand to leave the mouse before it starts.
+
+### Tests
+
+`build/hands-test` `alma_client()`: the closed shapes; off, the switch, an order without the person's fresh press or
+after an agent's input; the client's record and its place in the status; the reserved id; a look; one step at a time;
+a write step refused without the mark; the card's fields; a press that is not the person's; the mark single-use, bound
+to the tool and its arguments, to the control the card showed, to its time and to the grant; Skip's record; a terminal
+(the card, then Hands' own prompt); the step bound; `readonly`; person-only places; the order's end; Stop, a lock, the
+switch and the panic key; held after Stop; no connection is `alma`. `grant_format_step()`: a version 1 grant file
+still works and reads as off for Alma, its stored ceiling kept; the switch confirmed and written as version 2.
+`build/llm-engine-test` `agent_pure()` and one job through the fake engine. `tests/alma_hands_model_test.mjs`: the
+reader, the loop and the native path's pure parts. `tests/hands_e2e.py` 19: the real native path on the private
+desktop, with the person played by the test hooks (real keys and clicks) and a made-up model
+(`build/lord-server-test` only: `LORD_TEST_AGENT_MODEL`; the installed lord-server has no such code).
+`LORD_HANDS_QA_ALMA=1`, read only with `--hands-qa`, lets Alma in on the QA desktop, where the panel is open from the
+start.
 
 ## Code
 
@@ -1367,7 +1436,9 @@ password like the ceilings), which changes that file's format.
 | `server/src/hands/handsev.c` | the events' ring and alphabets (`handsev_emit`, `handsev_since_for`) |
 | `sdk/handseventsmodel.js` | the desktop's events from two looks |
 | `server/src/hands/handsaudit.c`, `hands.c` (`HandsRec`, `hands_rec_json`, `hands_why`) | the audit trail: its store (streams, rotation, settings, pages), and what a record holds |
-| `sdk/almahandsmodel.js` | Alma as a client, its pure part: the closed tools, the strict reader of the model's answer, the bounded loop ("Alma as a client"); not connected yet |
+| `sdk/almahandsmodel.js` | Alma as a client, its pure part: the closed tools, the strict reader of the model's answer, the bounded loop, the card's fields ("Alma as a client") |
+| `sdk/almahands.js`, `sdk/almapanel.jsx` | Alma's side in the shell: the natives called from one interval started in the person's press; the panel and its card |
+| `server/src/hands/hands.c` ("Alma", at its end), `ui/js_hands.c` (`almaAsk`, `almaStep`, `almaApprove`), `llm/agent.c`, `llm/engine.c` (`llm_submit_agent`) | Alma as lord-server's own client: when it exists, its queued step, the card and its mark; the natives; the model job |
 | `sdk/handsauditmodel.js`, `apps/logs/hands.jsx`, `apps/logs/list.jsx` | the trail as the person reads it: records checked, filters, sort, export; Logs → "Alma - Hands" |
 | `sdk/handslogmodel.js`, `server/src/hands/handslog.c` | the old `actions.log` (no longer written): its lines, still readable |
 | `server/src/hands/handsmotion.c`, `handscur.c` | human mode's motion (Fitts's law, the curve, typing's pace); the agent's cursor on the screen |
@@ -1412,7 +1483,8 @@ app, `by`, the rate), `tests/mail_hands_events_test.mjs` and `tests/app_hands_ev
 JavaScript can make: no content, all of it taken by lord-server's table) and scenario 18 of `tests/hands_e2e.py`
 (Notes, Settings, the Terminal, Calendar and Contacts on the private desktop).
 
-Alma as a client: `tests/alma_hands_model_test.mjs` and scenario 19 of `tests/hands_e2e.py` ("Alma as a client").
+Alma as a client: `build/hands-test` `alma_client()` and `grant_format_step()`, `build/llm-engine-test`,
+`tests/alma_hands_model_test.mjs` and scenario 19 of `tests/hands_e2e.py` ("Alma as a client", Tests).
 
 Levels: `tests/hands_test.c` `levels()` (the risk table, the level × risk matrix, lower-only, the approval's wait, no,
 yes and Stop, the exclusions at `full`, the refusal kinds, the old log's redaction and rotation, the tools a level is

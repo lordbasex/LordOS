@@ -10,27 +10,43 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-- **Alma as a Hands client: the tool loop and the person's switch, not the connection** (the maintainer's "Hands to
-  100 %" plan; docs/HANDS.md "Alma as a client"). In development; **Alma is not connected to Hands yet**. Built, because
-  it needed no new security decision:
-  - `sdk/almahandsmodel.js`: Alma's model never calls anything. It writes one JSON object per step and the loop reads it
-    strictly into one of nine closed tools, each exactly one existing Hands call (`windows`, `read_window`, `find`,
-    `events`, `click` by ref, `type`, `set_value`, `open_app`, and `done`): no coordinates, keys, paste, paths,
-    screenshots or anything that runs code. Every act needs the model's stated reason, which goes to the audit trail's
-    `why`; **every act is shown to the person and runs only on their yes**; the level asked for is never above
-    `approve`; a refusal reaches the model as Hands' closed word; at most 12 steps, 2 answers in a row that are not a
-    step and 3 refusals in a row; Stop ends it; what the screen says reaches the model fenced as data.
-  - Settings → Artificial intelligence → Hands → **"Let Alma use this computer"**, off by default, the person's own
-    (`settings.json` `hands.alma`, `sdk/hands.jsx` `handsAlmaSaved` / `setHandsAlma`), in all 35 languages. It says
-    plainly that Alma's agent is not connected yet.
-  - Tests with a scripted fake model, no real one: `tests/alma_hands_model_test.mjs` (107) and `tests/hands_e2e.py` 19
-    (34) against the private desktop through the real `lordos-mcp`: a look, a click asked and approved (agent `alma`
-    and the reason in the trail), a no that never reaches `lordos-mcp`, LordOS's own prompt allowed and unanswered for
-    text going to a terminal, the step bound, the panel's Stop and the banner's.
-  Not built, each needing the maintainer's approval (AGENTS.md): what makes a connection the kind `alma` on a person's
-  desktop (today nothing is), the native through which the shell would reach Hands' gate, lord-server enforcing the
-  person's yes per input (level `approve` alone asks only for what is `danger`), and the model job that takes a free
-  order.
+- **Alma uses the computer through Hands, asking before every act** (in development; approved by the maintainer on
+  2026-12-03, point by point; docs/HANDS.md "Alma as a client"). Tested with a made-up model only: no real model has
+  driven it yet.
+  - **The person's side.** Settings → Artificial intelligence → Hands → **"Let Alma use this computer"**, off by
+    default, now part of Hands' grant: turned on and off with the login password like a level. While it is on, "Ask Alma
+    to act…" opens **Alma's panel** (drawn by LordOS in the system band: no theme covers it, no agent reads it). The
+    person types an order; Alma looks at the windows by itself; a click, a text, a value or an app waits on a **card**
+    that says what LordOS itself would act on (the window, the control by its name, the text whole) with the model's
+    reason apart as its own words, **Approve** and **Skip**; **Stop**; at most 12 steps; the final answer. The banner
+    says "Alma is using your computer"; Stop, the panic key, a lock and a user switch end it, and Hands is then held
+    until "Turn back on". All 35 languages.
+  - **Alma's level** starts at **Read only** in a new grant (a ceiling already stored is not changed) and never counts
+    for more than **Ask me**, whatever it is set to.
+  - **Alma is lord-server's own client** (`server/src/hands/hands.c`): no bus connection, the reserved id `alma`, which
+    no connection can take; no program is ever the kind `alma`, on the QA desktop either. It exists only while Hands is
+    on and not held, the switch is on and an order started by the person's own fresh click or key is being served.
+  - **Three natives, the desktop's own context only** (`lord.hands.almaAsk`, `almaStep`, `almaApprove`; in
+    `hands_native_guard`; in no theme's `lord` and no isolated app's). `almaStep` takes one of eight tool words, checks
+    every argument again in C and makes the same call `org.lordos.Hands1` makes for that method: same gate, level,
+    exclusions, rate limits, approval prompt and audit trail; one step at a time, queued and run by lord-server.
+  - **Asked first, enforced by lord-server.** A write step first only looks: its target goes through the gates, what
+    lord-server read becomes the card, and the step is refused (`approval`). Only the person's own press on Approve
+    marks it, once; the same step then runs, and is refused if it would land on another window or control than the
+    card showed. A different step, 10 seconds, a change of the grant, a new order or Stop drop the mark. LordOS's own
+    approval prompt still follows for text going to a terminal.
+  - **The model job** (`llm_submit_agent`, `server/src/llm/agent.c`): the person's order (at most 1,000 characters),
+    a fixed system text, at most four earlier exchanges with what a tool returned fenced as data, and an answer held to
+    the tools' JSON schema; the same sandboxed engine, nothing online. The answer is only read by the strict step
+    reader (`sdk/almahandsmodel.js`), never executed.
+  - **The grant file** is now version 2 (`alma-use=`). A version 1 file keeps working as it was and reads as off for
+    Alma; it is written again at the next confirmed change. No migration is needed.
+  - **The audit trail**: agent `alma`; an order's length (its text only while "Record what agents type" is on); each
+    asking with the real target and the model's reason; the person's yes or no.
+  - Tests: `build/hands-test` 1157 (Alma's client and the grant's format step among them), `build/llm-engine-test`,
+    `tests/alma_hands_model_test.mjs` 122, `tests/hands_model_test.mjs` 162, and `tests/hands_e2e.py` 19 through the
+    real native path on the private desktop (38 checks; the person is the test hooks, the model a made-up one that
+    exists only in `build/lord-server-test`).
 - **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
   docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
   took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table
