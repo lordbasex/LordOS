@@ -10,6 +10,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail Settings → Import and export: the account pop-up shows a whole address** (QA ws219, UI-2;
+  `apps/mail/Tools.jsx`, `layoutmodel.js` `dropdownWidth`). It was 180 px wide whatever it held
+  ("iperfexteam@hotmail..."). The account and the format pop-ups are now as wide as their longest option needs,
+  measured with the real font, between the usual 180 px and 420 px (what fits beside the row's label; longer is cut
+  with an ellipsis as before). Test: `tests/mail_layout_model_test.mjs`.
 - **Mail compose: Copy formatting says its state at every change of it** (QA ws219, UI-1; `apps/mail/RichEditor.jsx`).
   The QA saw the toolbar's Copy formatting button stay pressed after the format had been applied to the next mouse
   selection, until something else drew the ribbon again. That was not reproduced on a private desktop with the isolated

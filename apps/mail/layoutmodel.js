@@ -44,6 +44,19 @@ export const estimate = (s, size = 13, weight = 400) => Math.ceil([...String(s |
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+// A pop-up button wide enough for its longest option (an account's address in Settings → Import and export was cut:
+// "iperfexteam@hotmail..."; QA ws219, UI-2): the text at the button's 13 px, its padding, the gap and the arrow, never
+// narrower than the SDK's own 180 nor wider than `max` (what fits beside the row's label in the Settings pane; a
+// longer label is cut with an ellipsis as before).
+export const DROPDOWN = { font: 13, pad: 9, gap: 6, arrow: 10, slack: 4, min: 180, max: 420 };
+export function dropdownWidth(labels, measure = estimate, max = DROPDOWN.max) {
+  const m = DROPDOWN;
+  let widest = 0;
+  for (const l of Array.isArray(labels) ? labels : []) widest = Math.max(widest, measure(String(l ?? ''), m.font, 400) || 0);
+  const top = Math.max(m.min, num(max) ?? m.max);
+  return Math.max(m.min, Math.min(top, Math.ceil(widest + 2 * m.pad + m.gap + m.arrow + m.slack)));
+}
+
 export function sideMin(labels, measure = estimate) {
   const m = SIDE_ROW;
   let widest = 0;

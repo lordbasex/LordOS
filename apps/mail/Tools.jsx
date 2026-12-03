@@ -9,6 +9,7 @@ import { updateAccount } from './saving.js';
 import { useEffect, useState } from 'react';
 import { useTools, setTools, seedApproved, toggleVip } from './tools.js';
 import { QUICK_ACTIONS, paletteMatch, normEmail } from './toolsmodel.js';
+import { dropdownWidth, estimate } from './layoutmodel.js';
 
 // product names go in as parameters (tools/brand-check.mjs): the formats are theirs
 const BRANDS = { appleMail: 'Apple Mail', outlook: 'Outlook' };
@@ -16,6 +17,9 @@ const mailAccts = () => { try { return mailAccounts.list().filter((a) => a.kind 
 // an account's own name: the person's label, else its address when a provider's name ("Outlook.com") is all it has, so
 // two accounts of one provider can be told apart (sdk accountNames, as the Notifications page names them)
 const acctName = (a) => { try { return accountNames(mailAccounts.list()).get(a.id) || a.email || a.name || a.id; } catch (e) { return a.email || a.name || a.id; } };
+
+// a pop-up button as wide as its longest option needs (layoutmodel.js dropdownWidth), measured with the real font
+const fitWidth = (labels) => dropdownWidth(labels, (s, size, weight) => { try { return lord.measureText(s, size, weight); } catch (e) { return estimate(s, size, weight); } });
 
 function Toggled({ label, on, onChange, detail, handsDeny }) {
   const th = useTheme();
@@ -135,10 +139,11 @@ export function Transfer() {
   return (
     <>
       <GroupBox footer={t('mail.transfer.hint', BRANDS)}>
-        <FormRow label={t('mail.transfer.account')}><Dropdown value={acct} onChange={setAcct} options={accts.map((a) => [a.id, acctName(a)])} /></FormRow>
+        <FormRow label={t('mail.transfer.account')}><Dropdown width={fitWidth(accts.map(acctName))} value={acct} onChange={setAcct} options={accts.map((a) => [a.id, acctName(a)])} /></FormRow>
         <FormRow label={t('mail.transfer.folder')}><TextInput value={folder} onChange={setFolder} style={{ width: 220 }} /></FormRow>
         <FormRow label={t('mail.transfer.format')}>
-          <Dropdown value={fmt} onChange={setFmt} options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
+          <Dropdown width={fitWidth([t('mail.transfer.mbox', BRANDS), t('mail.transfer.eml'), t('mail.transfer.pst', BRANDS)])} value={fmt} onChange={setFmt}
+            options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
         </FormRow>
         {!isolatedPim() ? <FormRow label={t('mail.transfer.path')}><TextInput value={path} onChange={setPath} style={{ width: 260 }} /></FormRow> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
