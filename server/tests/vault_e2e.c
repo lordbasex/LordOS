@@ -9,6 +9,7 @@
 #include "vault/vwire.h"
 #include "vault/smem.h"
 #include "secret/secuse_app.h"
+#include "secret/secvault.h"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -59,6 +60,15 @@ static const char *req(const char *json, int *fds, int nfds) {
     }
     snprintf(last, sizeof last, "{\"error\":\"timeout\"}");
     return last;
+}
+
+/* secret/secvault.c: what lord-server reads from lord-vault for a field or a native, kept here to look at */
+static char sv_got[256];
+static int sv_uses;
+static void sv_use(const char *text, size_t bytes, void *ctx) { (void)ctx; sv_uses++; snprintf(sv_got, sizeof sv_got, "%.*s", (int)bytes, text); }
+static void sv_drain(void) {                         /* a write's answer reaches nobody: taken off the private queue */
+    double t0 = now_ms();
+    while (vc_private_pending() && now_ms() - t0 < 5000) { uint32_t id; size_t n; char *x = vc_take_private(&id, &n); if (x) free(x); else usleep(2000); }
 }
 
 static int ok(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
@@ -276,6 +286,7 @@ int main(void) {
     /* keyring: it doesn't exist without the session password; it is created with it */
     r = req("{\"op\":\"kr-set\",\"owner\":\"mail\",\"service\":\"imap.example.com\",\"account\":\"ana\",\"secret\":\"s\"}", NULL, 0);
     check(err(r, "no-keyring"), "no session keyring yet");
+    check(secvault_keyring("settings", "wifi:Casa", "", sv_use, NULL) == SECVAULT_NOKEYRING && sv_uses == 0, "secvault: no keyring yet is said as such (the prompt can't open one)");
     vc_session_password("clave de la sesión");
     usleep(1500000);
     r = req("{\"op\":\"status\"}", NULL, 0);
@@ -297,6 +308,60 @@ int main(void) {
     check(ok(r), "share with the user's permission");
     r = req("{\"op\":\"kr-get\",\"owner\":\"settings\",\"service\":\"imap.example.com\",\"account\":\"ana\"}", NULL, 0);
     check(ok(r) && strstr(r, "secreto-imap"), "now it can see it");
+
+    /* ---- secret/secvault.c (stage 3 of docs/TEXT-INPUT-SECRET.md): lord-server's own reads and writes, with the real
+     * lord-vault: the keyring items of the desktop's own apps, a Passwords entry's password, a login saved to Passwords ---- */
+    {
+        check(secvault_owner_ok("settings") && secvault_owner_ok("files") && secvault_owner_ok("databases") && secvault_owner_ok("player") && secvault_owner_ok("mail")
+              && !secvault_owner_ok("cloud") && !secvault_owner_ok("machines") && !secvault_owner_ok("mail-oauth") && !secvault_owner_ok("app.mail") && !secvault_owner_ok("") && !secvault_owner_ok(NULL),
+              "secvault: the owners are a closed list");
+        /* written, then read back by its name */
+        check(!secvault_keyring_set("settings", "wifi:Casa \"1\"", "", "Wi-Fi Casa", "cl\"a\\ve ñ €", 14), "secvault: a keyring item is written (kr-set, private)");
+        sv_drain();
+        sv_uses = 0; sv_got[0] = 0;
+        check(secvault_keyring("settings", "wifi:Casa \"1\"", "", sv_use, NULL) == SECVAULT_OK && sv_uses == 1 && !strcmp(sv_got, "cl\"a\\ve ñ €"), "secvault: …and read back, the text as it was (quotes, a backslash, non-ASCII)");
+        r = req("{\"op\":\"kr-list\",\"owner\":\"settings\"}", NULL, 0);
+        check(ok(r) && strstr(r, "wifi:Casa") && strstr(r, "Wi-Fi Casa") && !strstr(r, "ve ñ"), "secvault: the item is the owner's, under its label; the list holds no secret");
+        check(!secvault_keyring_set("files", "smb://10.0.0.2/", "ana", "NAS", "otra clave", 10), "secvault: another owner's item");
+        sv_drain();
+        sv_uses = 0;
+        check(secvault_keyring("files", "smb://10.0.0.2/", "ana", sv_use, NULL) == SECVAULT_OK && !strcmp(sv_got, "otra clave") && secvault_keyring("files", "smb://10.0.0.2/", "beto", sv_use, NULL) == SECVAULT_NONE
+              && secvault_keyring("files", "smb://10.0.0.3/", "ana", sv_use, NULL) == SECVAULT_NONE && sv_uses == 1, "secvault: by service and account; an item that is not there is none");
+        check(secvault_keyring("settings", "smb://10.0.0.2/", "ana", sv_use, NULL) != SECVAULT_OK && sv_uses == 1, "secvault: one owner's item is not another's");
+        /* an owner outside the list: nothing is asked of lord-vault at all */
+        sv_uses = 0;
+        check(secvault_keyring("mail-oauth", "mail-oauth:a1", "b1:00", sv_use, NULL) == SECVAULT_BAD && secvault_keyring("cloud", "cloud:x", "", sv_use, NULL) == SECVAULT_BAD
+              && secvault_keyring("app.game", "s", "", sv_use, NULL) == SECVAULT_BAD && secvault_keyring_set("cloud", "cloud:x", "", "", "x", 1) == -1 && secvault_keyring_set("mail-oauth", "s", "", "", "x", 1) == -1 && sv_uses == 0,
+              "secvault: an owner outside the closed list is refused, to read and to write");
+        check(secvault_keyring("settings", "", "", sv_use, NULL) == SECVAULT_BAD && secvault_keyring_set("settings", "s", "", "", "", 0) == -1, "secvault: no service, or nothing to write: refused");
+        /* a Passwords entry's password */
+        sv_uses = 0; sv_got[0] = 0;
+        check(secvault_entry(id1, sv_use, NULL) == SECVAULT_OK && sv_uses == 1 && sv_got[0], "secvault: a Passwords entry's password (reveal)");
+        snprintf(p, sizeof p, "{\"op\":\"reveal\",\"id\":\"%s\",\"k\":\"password\"}", id1);
+        r = req(p, NULL, 0);
+        { char want[300]; snprintf(want, sizeof want, "\"value\":\"%s\"", sv_got); check(ok(r) && strstr(r, want), "secvault: …the same one a reveal gives"); }
+        check(secvault_entry("00000000000000000000000000000000", sv_use, NULL) == SECVAULT_NONE && secvault_entry("not an id", sv_use, NULL) == SECVAULT_BAD && secvault_entry("", sv_use, NULL) == SECVAULT_BAD && sv_uses == 1,
+              "secvault: an entry that is not there is none; what is not an id is refused");
+        /* a login saved to Passwords: the entry comes with its password empty, and is saved with the kept one */
+        const char *en = "{\"cat\":\"network\",\"title\":\"SMB ana@nas.example\",\"tags\":[],\"f\":[{\"k\":\"device\",\"t\":\"text\",\"v\":\"SMB\"},{\"k\":\"host\",\"t\":\"text\",\"v\":\"nas.example\"},"
+                         "{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
+        check(secvault_entry_save(en, strlen(en), "guardada \"2\"", 12) == SECVAULT_OK, "secvault: a login is saved to Passwords");
+        r = req("{\"op\":\"search\",\"q\":\"nas.example\"}", NULL, 0);
+        char sid2[40] = "";
+        { const char *q = strstr(r, "\"ids\":[\""); if (q) { memcpy(sid2, q + 8, 32); sid2[32] = 0; } }
+        sv_uses = 0; sv_got[0] = 0;
+        check(sid2[0] && secvault_entry(sid2, sv_use, NULL) == SECVAULT_OK && !strcmp(sv_got, "guardada \"2\""), "secvault: …with the password it was given, and the fields it came with");
+        const char *two = "{\"cat\":\"network\",\"title\":\"x\",\"f\":[]}";
+        check(secvault_entry_save(two, strlen(two), "x", 1) == SECVAULT_BAD && secvault_entry_save(en, strlen(en), "", 0) == SECVAULT_BAD, "secvault: an entry without the password's place, or no password: refused");
+        /* a locked vault: said as locked, nothing given */
+        req("{\"op\":\"lock\"}", NULL, 0);
+        sv_uses = 0;
+        check(secvault_entry(id1, sv_use, NULL) == SECVAULT_LOCKED && secvault_entry_save(en, strlen(en), "x", 1) == SECVAULT_LOCKED && sv_uses == 0, "secvault: Passwords locked: locked, to read and to save");
+        check(secvault_keyring("files", "smb://10.0.0.2/", "ana", sv_use, NULL) == SECVAULT_OK && sv_uses == 1, "secvault: …while the session keyring, which is open, still answers");
+        snprintf(p, sizeof p, "{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec);
+        r = req(p, NULL, 0);
+        check(ok(r), "unlock again after the secvault checks");
+    }
 
     /* sealed owner "mail-oauth" (vmodel.h vm_owner_sealed): only lord-server's own C code (vc_request_wait, VW_SREQ)
      * reaches it; every request JS can write (vc_request, VW_REQ), admin requests, shares and the generic vault
