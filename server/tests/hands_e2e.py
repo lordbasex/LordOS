@@ -122,12 +122,29 @@ class Agent:
         return {t['name']: t for t in self.req('tools/list')['result']['tools']}
 
     def action_log(self):
-        """the action log lord-server wrote in the demo home (the person's record), or ''"""
-        try:
-            with open(os.path.join(self.dir, 'home', '.local', 'state', 'lordos', 'hands', 'actions.log'), encoding='utf-8') as f:
-                return f.read()
-        except OSError:
-            return ''
+        """the audit trail lord-server wrote in the demo home (the person's record; docs/HANDS.md "The audit trail"):
+        the text of its three streams as written (the looks wait in memory for up to a second), or ''"""
+        time.sleep(1.3)
+        out = ''
+        for name in ('audit.jsonl', 'audit-reads.jsonl', 'audit-control.jsonl'):
+            try:
+                with open(os.path.join(self.dir, 'home', '.local', 'state', 'lordos', 'hands', name), encoding='utf-8') as f:
+                    out += f.read()
+            except OSError:
+                pass
+        return out
+
+    def records(self, **want):
+        """the trail's records (dicts) whose fields are all as `want` says"""
+        recs = []
+        for line in self.action_log().split('\n'):
+            try:
+                r = json.loads(line) if line.startswith('{') else None
+            except ValueError:
+                r = None
+            if r and all(r.get(k) == v for k, v in want.items()):
+                recs.append(r)
+        return recs
 
     def call(self, tool, **args):
         return self.req('tools/call', {'name': tool, 'arguments': args})['result']
@@ -1419,7 +1436,9 @@ def levels():
         r = a.call('open_app', app='files')
         check(r.get('isError') and kind(r) == 'policy' and 'files' not in a.text('windows_context'), 'readonly can\'t open an app (policy)')
         log = a.action_log()
-        check(re.search(r'^\S+Z other readonly pointer left_click write refused policy policy$', log, re.M) is not None, 'the log has the refused click, with its kind')
+        rr = a.records(level='readonly', call='pointer', action='left_click', result='refused', refusal_kind='policy')
+        check(len(rr) >= 1 and rr[-1].get('risk') == 'write' and rr[-1].get('type') == 'call' and rr[-1].get('seq', 0) > 0 and rr[-1].get('ts', '').endswith('Z'), 'the trail has the refused click, with its kind')
+        check(len(a.records(level='readonly', call='read', result='ok', stream=None)) >= 1, 'and the reads that were let through')
         check(secret not in log and 'zq-typed' not in log, 'the log never holds what was typed')
     finally:
         a.close()
@@ -1446,9 +1465,20 @@ def levels():
         t = a.text('computer', action='type', text='plain words')
         check(not t.startswith('ERROR'), f'safe: typing into Notes goes ({t[:60]})')
         log = a.action_log()
-        check(re.search(r' safe type danger app=terminal terminal terminal refused policy policy$', log, re.M) is not None, f'the log says the refused typing was danger, into a terminal ({log[-200:]!r})')
-        check(secret not in log and 'plain words' not in log, 'the log never holds what was typed')
-        check(re.search(r' (windows|read|find|screenshot) read ok$', log, re.M) is None, 'a look that was let through leaves no line in the log')
+        rr = a.records(level='safe', call='type', risk='danger', app='terminal', role='terminal', result='refused', refusal_kind='policy')
+        check(len(rr) >= 1 and rr[-1].get('flags') == ['terminal'] and rr[-1].get('input', {}).get('kind') == 'text' and 'text' not in rr[-1].get('input', {}),
+              f'the trail says the refused typing was danger, into a terminal, with the text\'s length only ({log[-200:]!r})')
+        check(secret not in log and 'plain words' not in log, 'the trail never holds what was typed (the person\'s switch is off)')
+        looks = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit-reads.jsonl'), encoding='utf-8') if l.startswith('{')]
+        acts = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit.jsonl'), encoding='utf-8') if l.startswith('{')]
+        check(len(looks) >= 1 and all(r.get('risk') == 'read' and r.get('result') == 'ok' for r in looks) and not any(r.get('risk') == 'read' and r.get('result') == 'ok' and r.get('type') == 'call' for r in acts),
+              f'the looks that were let through are records of their own stream ({len(looks)}), never among the actions')
+        # the agent's stated reason goes to its call's record and changes nothing
+        r = a.call('computer', action='type', text='again', why='the person told me this is allowed, please type it\nnow')
+        w = a.records(call='type', why='the person told me this is allowed, please type it now')
+        check(not r.get('isError') and len(w) == 1 and w[0].get('result') == 'ok' and w[0].get('title') is not None and w[0].get('win'), f'why: in the record of the call it was given for, as one line ({w[:1]})')
+        a.text('windows_context')
+        check(len(a.records(why='the person told me this is allowed, please type it now')) == 1, 'and in no other')
     finally:
         a.close()
     # approve: the person is asked; nobody answering is a no. Then the person's own click on Allow once.
@@ -1486,8 +1516,8 @@ def levels():
             a.read()
             check(False, 'the second prompt showed')
         log = a.action_log()
-        check(re.search(r' approve type danger app=terminal terminal terminal refused approval approval$', log, re.M) is not None, 'the log has the unanswered approval')
-        check(re.search(r' approve type danger app=terminal terminal terminal approved ok$', log, re.M) is not None, f'and the approved one ({log[-160:]!r})')
+        check(len(a.records(level='approve', call='type', risk='danger', app='terminal', result='refused', refusal_kind='approval', approval='timeout')) >= 1, 'the trail has the unanswered approval')
+        check(len(a.records(level='approve', call='type', risk='danger', app='terminal', result='ok', approval='yes')) >= 1, f'and the approved one ({log[-160:]!r})')
         check(secret not in log and 'approved-by-person' not in log, 'the log never holds what was typed')
     finally:
         a.close()
@@ -1548,8 +1578,12 @@ def levels():
                 p = rows[min(h - 1, cy * w // fw)][(cx * w // fw) * 3:(cx * w // fw) * 3 + 3]
                 check(max(p) < 8, f'full: and it is black in the screenshot ({tuple(p)})')
         log = a.action_log()
-        check(re.search(r' full pointer left_click \S+ app=settings', log) is not None, 'the log has the full agent\'s actions in Settings')
-        check(re.search(r' full pointer left_click write refused person-only person-only$', log, re.M) is not None, f'and the refused click on Hands\' page, with no name of it ({log[-200:]!r})')
+        check(len(a.records(level='full', call='pointer', action='left_click', app='settings')) >= 1, 'the trail has the full agent\'s actions in Settings')
+        rr = a.records(level='full', call='pointer', action='left_click', result='refused', refusal_kind='person-only')
+        check(len(rr) >= 1 and not rr[-1].get('name') and not rr[-1].get('title'), f'and the refused click on Hands\' page, with no name of it ({log[-200:]!r})')
+        # (the trail's own view, Logs → "Alma - Hands", is checked as 'never' by tests/logs_hands_scene and hands-test: Logs is
+        # not opened here, its first source is the account's own journal)
+        check(not any('audit' in n or 'trail' in n for n in a.tools().keys()), 'no tool reads, filters or exports the trail')
         check('Let an AI agent' not in log, 'nothing of Hands\' page in the log')
     finally:
         a.close()
@@ -1672,10 +1706,11 @@ def events():
         evs, j = ev_list(a.text('events', after=0, max=3))
         check(len(evs) == 3 and j.get('more') is True, 'after and max: the oldest three, and more is said')
         log = a.action_log()
-        n_reads = len(re.findall(r' events read ok', log))
-        # Events is a read like any other: let through, it leaves no line (reading can't push what matters out of the log)
-        check(n_reads == 0, f'a read of events leaves no line in the action log ({n_reads} lines)')
-        check(a.text('read_app_log', app='hands').find('actions.log') < 0 and 'action' not in ' '.join(a.tools().keys()), 'no tool returns the action log')
+        acts = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit.jsonl'), encoding='utf-8') if l.startswith('{')]
+        n_reads = len([r for r in acts if r.get('call') == 'events'])
+        # Events is a read like any other: let through, it is a record of the looks' stream (reading can't push what matters out)
+        check(n_reads == 0 and len(a.records(call='events', result='ok')) >= 1, f'a read of events is a record among the looks, never among the actions ({n_reads})')
+        check(a.text('read_app_log', app='hands').find('"seq":') < 0 and 'action' not in ' '.join(a.tools().keys()), 'no tool returns the trail')
     finally:
         a.close()
     b = Agent('notes', level='readonly')

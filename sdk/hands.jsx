@@ -152,6 +152,40 @@ export function handsLog() {
   if (!a || typeof a.log !== 'function') return [];
   try { const l = a.log(); return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(-400) : []; } catch (e) { return []; }
 }
+// ---- the audit trail (lord.hands.audit*, docs/HANDS.md "The audit trail"): the person's only. Every call here is
+// refused natively to an agent's input; a refusal reads as "nothing" (null, false, -1), never as an error on screen ----
+// {ready, schema, session, lastSeq, bytes: {actions, reads, control}, dropped, inputs, days, mb, limits} or null
+export function handsAuditInfo() {
+  const a = api();
+  if (!a || typeof a.auditInfo !== 'function') return null;
+  try { return a.auditInfo() || null; } catch (e) { return null; }
+}
+// one page of a stream ('actions', 'reads', 'control'): {text, seg, off, done} or null
+export function handsAuditPage(stream, seg = 0, off = 0, from = 0, to = 0, after = 0) {
+  const a = api();
+  if (!a || typeof a.auditRead !== 'function') return null;
+  try { return a.auditRead(String(stream), seg, off, from, to, after) || null; } catch (e) { return null; }
+}
+export function setHandsAudit({ inputs, days, mb }) {
+  const a = api();
+  if (!a || typeof a.auditSet !== 'function') return false;
+  try { return a.auditSet(!!inputs, Math.round(days), Math.round(mb)) === true; } catch (e) { return false; }
+}
+export function clearHandsAudit() {
+  const a = api();
+  if (!a || typeof a.auditClear !== 'function') return -1;
+  try { return a.auditClear(); } catch (e) { return -1; }
+}
+export function handsAuditExported(n, format, system) {
+  const a = api();
+  if (a && typeof a.auditExported === 'function') { try { a.auditExported(n, String(format), !!system); } catch (e) { /* refused */ } }
+}
+// what a failed call told the agent (this version's sentence), '' unknown
+export function handsAuditSentence(result, refusal) {
+  const a = api();
+  if (!a || typeof a.auditSentence !== 'function') return '';
+  try { return String(a.auditSentence(String(result || ''), String(refusal || '')) || ''); } catch (e) { return ''; }
+}
 // the window is a terminal's: LordOS's own, or a Linux terminal emulator's (its Wayland app id is a known emulator's, or
 // its .desktop entry says TerminalEmulator or Terminal=true): what is typed there runs
 // what is typed, pasted or dropped in the window may run: a terminal's, any Linux or X11 app's that is not a listed
@@ -171,6 +205,19 @@ const terminalWindow = (id) => {
 // a person-only app as the agent whose call is answered now sees it: at `full` only the ones no level opens
 const appClosed = (id) => (openLevel() ? appNever(id) : appDenied(id));
 const logApp = (id) => { const b = String(id || '').split('#')[0]; return /^[A-Za-z0-9._:@+-]{1,128}$/.test(b) ? b : ''; };
+
+// (the audit trail, docs/HANDS.md) a window for a record: its id, its kind in closed words and its title; no title of a
+// window whose inside an agent never sees (a person-only app, a protected window): the record says only which app
+const REC_ID = /^[A-Za-z0-9._:#@+-]{1,128}$/;
+function recWindow(id) {
+  const w = id ? wm.get(id) : null;
+  if (!w) return {};
+  const a = w.args || {};
+  const app = appOfWindow(w);
+  const wkind = a.surface ? (a.web ? 'web' : a.pkg ? 'package' : 'linux') : codeWindowKind(w) === 'vm' ? 'machine' : getApp(app)?.isolated ? 'isolated' : 'native';
+  const closed = !!w.protected || !!appDenied(app);
+  return { win: REC_ID.test(String(id)) ? String(id) : '', wkind, title: closed ? '' : String(windowTitle(w) || '').slice(0, 200) };
+}
 
 export function stopHands() { const a = api(); if (a) { try { a.stop(); } catch (e) { /* gone */ } } refreshHands(); }
 export function answerHands(bus, yes) { const a = api(); if (a) { try { a.answer(bus, !!yes); } catch (e) { /* gone */ } } refreshHands(); }
@@ -363,6 +410,11 @@ const OPS = {
       out.app = f ? logApp(appOfId(f)) : '';
       out.role = d.role;
       out.name = d.name;
+      // (the audit trail) the window it is in, and the control's own name and box
+      Object.assign(out, recWindow(f));
+      out.label = d.label || '';
+      const tb = d.node && !d.node.deleted ? boxOf(d.node) : null;
+      if (tb) out.tbox = tb.slice(0, 4).map((v) => Math.round(v));
       // a terminal view wherever it is embedded, and a machine's screen (its console, a display, a guest's window)
       out.terminal = d.terminal || (inst.type === 'media' && !!win && codeWindowKind(wm.get(win)) === 'vm');
       // a place that runs what it is given: a value set here, a middle click's paste or a drag's drop is one (hands.c)
@@ -404,8 +456,15 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '', win: f ? String(f) : '',
+    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '', ...recWindow(f), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
+  },
+  // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app
+  // and kind, and its title unless it is a person-only or protected one. Nothing of what is in it.
+  winfo(a) {
+    const id = String(a.window || frontWindow() || '');
+    if (!id || !wm.get(id) || !allowed(a.allow, appOfId(id))) return { win: /^[A-Za-z0-9._:#@+-]{1,128}$/.test(id) ? id : '' };
+    return { app: logApp(appOfId(id)), ...recWindow(id) };
   },
   setvalue(a) {
     const n = refs.nodeOf(a.ref);

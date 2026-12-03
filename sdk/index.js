@@ -27,8 +27,11 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog } from './hands.jsx';
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog,
+  handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
+// Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
+export * as handsAuditModel from './handsauditmodel.js';
 import { HandsPrompt, HandsApprove, HandsConfirm, HandsBanner, HandsCursor } from './hands.jsx';
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
