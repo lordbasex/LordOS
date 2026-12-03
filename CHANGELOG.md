@@ -10,6 +10,51 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands' action log becomes an audit trail, read in Logs as "Alma - Hands"** (asked for by the maintainer on
+  2026-12-03; docs/HANDS.md "The audit trail"). The short lines of `actions.log` gave way to one structured record
+  per agent call, so the person, or an AI agent handed the exported file, can see what was done, on what, how it
+  ended, how long it took and why the agent said it did it.
+  - *One record per call, the looks included.* Every input and every refusal, and now every read that was let through
+    (windows, a window's tree, find, a screenshot, an app's log, events) in a stream of its own. Also each connection
+    let in, the person's own doing, each catalog action and every change to the trail itself.
+  - *What a record holds* (JSON Lines, schema 1, closed keys): a sequence number that never repeats and whose gaps show
+    a missing record, the session and the connection, the time with milliseconds, the agent's kind and reported name,
+    the level in force, the call and its action, the risk, the window (id, app, kind, title), the control (role,
+    accessible name, ref, box), the point, human or machine motion, whether the person was asked and what they
+    answered, the result, the refusal's word and kind, the duration, the desktop events it produced, and `why`.
+  - *`why`.* Every recorded lordos-mcp tool takes an optional `why` (one clause, 200 bytes), sent with the new bus
+    method `Why` and kept as the agent's stated reason in that call's record. Nothing else reads it: no gate, no level,
+    no prompt. The reader marks it "stated by the agent, not verified".
+  - *"Record what agents type"* (Settings → AI → Hands, the person's alone, off by default, with a warning that typed
+    text can hold private data). Off, a record keeps an input's kind and length. On, it keeps the text, keys, values,
+    paths, queries and handoff messages. A refusal at a password field or any place no level opens keeps nothing of
+    what was aimed at it, not even its length; nothing typed inside a person-only surface is kept.
+  - *Widened on purpose:* a record now holds the window's title and the accessible name of whatever control the input
+    landed on (the old log named only buttons, switches, fields and the like, and no titles). Still nothing of a place
+    no level opens, and inside a person-only surface only that it was one.
+  - *Logs → "Alma - Hands".* A table (time, agent, action, target, result, duration) that draws only the rows in sight
+    (100,000 records filter in about 15 ms and sort in about 60 ms on the development machine); a search box; filters
+    by agent, action, app, window, result (ok, refused by kind, error), risk, level and approval; a time range (last
+    hour, today, yesterday, last 7 days, all, or from and to); sorting by any column; counters; the selected record
+    with every field and, folded, the system's log lines of the 5 seconds after it; Live.
+  - *Export* (the person's alone, to the file they choose): what is filtered, as JSON Lines (a header with the format,
+    the schema and the LordOS version and build, then the actions and, when asked, the system's log lines of the same
+    period, all in order) or as CSV (the system's lines in a second file; no cell can be a formula).
+  - *No agent reads its own trail.* The view and its sidebar row are `handsDeny: 'never'`, the natives
+    (`lord.hands.audit*`) are refused to an agent's input and exist only in the desktop's own context, and no bus
+    method or tool returns a record.
+  - *Kept bounded, and hard to push out.* Three streams in the same protected folder (actions, looks, control), 0600,
+    written by lord-server only. 64 MiB and 30 days by default, both the person's to change; looks rotate only among
+    themselves; actions keep their last day up to four times their share; refusals at the door are written at most
+    twice a second and the rest counted. Clearing is the person's, and the record of a clearing (like those of the
+    switch, the retention and each export) is in a control stream that Clear never touches.
+  - *Cheap.* No `fsync` on the frame's path: actions are written as they come (a crash of lord-server loses none),
+    looks are written within a second or 64 of them (a crash loses at most those).
+  - *The old log stays readable.* `actions.log` is no longer written; its lines show in the same view as "older
+    entries". Settings → AI → Hands shows the trail's settings and an "Open in Logs" button in place of the list.
+  - Tests: `build/handsaudit-test` (50 checks), `hands-test` `audit_trail()`, `tests/hands_audit_model_test.mjs`
+    (99 checks), `tests/app_scene_headless.sh logs_hands_scene`, and the trail's records in `tests/hands_e2e.py`.
+
 - **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
   and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
   kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user

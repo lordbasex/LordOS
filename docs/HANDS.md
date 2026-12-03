@@ -39,6 +39,10 @@ LordOS asks you in a system prompt: **This session** or **Deny**.
 They mirror Claude in Chrome's. `lordos-mcp` (`server/src/cli/lordosmcp.c`, schemas in `server/src/hands/mcp.c`) is an
 MCP server over stdio; each tool is one or two calls to lord-server's `org.lordos.Hands1`.
 
+Every tool that lord-server records (all but `record`, `hands_mode`, `events` and `computer`'s `wait`) also takes an
+optional **`why`**: one short clause saying why the agent makes this call. It is kept as the agent's stated reason in
+the person's audit trail and changes nothing about what is allowed ("The audit trail").
+
 | Claude in Chrome | lordos-mcp | What it does |
 |---|---|---|
 | `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame. An isolated LordOS app (`lord-server --app mail`) brings its own surface, so its window id is `linux#N`; it is named by its real app id (`"app":"mail"`) and its kind is `package`, here and in the desktop's events (`sdk/handsmodel.js` `shownApp`, `windowKind`). Only the name: the allowlist, the person-only apps and the terminal and typed-text rules (`codeWindowKind`) still read the window manager's own word, so under an allowlist such a window is matched, and named, as `linux` |
@@ -445,7 +449,7 @@ At `full` the agent reads, sees in screenshots and uses, without a lent window: 
 (Network, Cloud, Users, Web apps, Flatpak, Updates, Session), the person-only apps (the Store,
 Backups, Disks, Imager, the installer, Remote Desktop), Mail's person-only settings sections (identities, transfer,
 rules, automatic replies, inbox care, privacy), destructive confirmations, and controls marked `{final}`. They stay marked in the tree (`{person-only}` on the first lines of such a
-surface, `{final}` on its final controls), each action there is `danger`, and each goes to the action log. Below `full`
+surface, `{final}` on its final controls), each action there is `danger`, and each goes to the audit trail. Below `full`
 nothing changed: those places are hidden, a lent window is the way in, and a final control is the person's.
 
 Out at every level, `full` included:
@@ -496,40 +500,171 @@ hidden desktop it has nothing to read: `not-found`, as before.
 `tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
 connection has; `notifications/tools/list_changed` when that differs).
 
-### The action log
+### The audit trail
 
-One line per agent call that reached the policy, written by lord-server through a small module (`hands/handslog.c`;
-step 4 of the plan feeds on the same lines):
+(Asked for by the maintainer on 2026-12-03. It took the place of the action log's short lines: `actions.log` is no
+longer written; what it holds stays readable as "older entries".)
 
-    2026-12-02T09:48:02Z claude full pointer left_click danger app=settings button "Delete account" final person-only ok
-    2026-12-02T09:48:05Z alma approve type danger app=terminal terminal terminal refused approval approval
+lord-server keeps **one record per agent call** that reached a connection the person let in: the inputs, the refusals
+and, in a stream of their own, the looks that were let through (`Windows`, `ReadWindow`, `Find`, `Screenshot`,
+`AppLog`, `Events`). Also a record for each connection let in, for the person's own doing (Hands on, off, stopped, a
+ceiling changed), for each catalog admin action, and for every change to the trail itself. Not recorded: `Status`
+(lordos-mcp's own poll), an `Events` poll that found nothing, and anything from a program the person never let in.
 
-`<UTC time> <kind of agent> <level> <call> [<pointer action>] <risk> [app=<id>] [<role> ["<name>"]] [terminal] [final]
-[person-only] [approved] <result> [<refusal word> <kind>]`. Closed words and numbers, the target window's app id, the
-control's role, and its name only for a closed set of roles (button, checkbox, switch, radio, textfield, textarea,
-combobox, slider), cleaned to one line of 60 bytes. Never typed text, a value, a path, a query, a list row's or a text's
-name (a mail's subject, a file's name), a menu item's, a tab's or a link's name (often a file, a folder or a page), any
-name inside a person-only surface (only that it was one), nor anything of a place no level opens. A button whose label
-an app builds from the person's data would still be named: apps keep such labels out of buttons. A catalog admin
-action is a line of its own (`<kind> <level> admin <action> danger ok|refused`).
+The person reads it in **Logs → "Alma - Hands"**: a table (time, agent, action, target, result, duration) that draws
+only the rows in sight; the selected record with every field; a search box (names, titles, the refusal, the agent's
+stated reason, typed text when it was recorded); filters by agent, action, app, window, result (ok, refused by kind,
+error by word), risk, level and approval; a time range (last hour, today, yesterday, last 7 days, all, or from/to as
+`YYYY-MM-DD HH:MM`); sorting by any column; counters (shown, refused, errors); and, folded under the selected record,
+the system's own log lines of the 5 seconds after it (the session's files and that app's, as Logs reads them).
+Settings → AI → Hands keeps only the trail's settings and an "Open in Logs" button.
 
-What leaves no line: `Status`, and every look that was let through (`Windows`, `ReadWindow`, `Find`, `Screenshot`,
-`AppLog`). An agent reads many times a second, and those lines would push the ones that matter out of a bounded file.
-Kept: every input, every refusal (of a look too), a connection's name (`Hello`) and a lowered level.
+**No agent reads its own trail.** The view and its row in the sidebar are `handsDeny: 'never'` (never read, clicked or
+seen in a screenshot, at `full` either; a click aimed at it is refused `person-only`), Logs never switches to it under
+an agent's input, and the natives it reads with (`lord.hands.auditRead`, `auditInfo`, `auditSet`, `auditClear`,
+`auditExported`, `auditSentence`) are in `hands_native_guard` and exist only in the desktop's own context: never an
+isolated app's broker, never a community theme's `lord`. No bus method and no MCP tool returns a record. The trail
+reaches an agent only as a file the person exports.
 
-It lives in `~/.local/state/lordos/hands/actions.log` (0600, its folder 0700), outlives Hands being off, and is bounded:
-at 256 KiB the file becomes `actions.log.1` and a new one starts. The folder is in `fsops_protected` and out of
-`fsops_readable`, by the path as written and by where it really is (`fsops_protect_hands`: `~/.local` or
-`~/.local/state` may be a link to another disk), so no `lord.fs` call reads, changes or deletes it (Files, the editor,
-an agent through either). The
-person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an agent's input), a page no level opens.
+#### `why`: the agent's stated reason
 
-The person's own doing is in the same log, so it reads as one story: `person hands on`, `person hands off`,
-`person hands stopped <stop|panic|locked|failed>` (only when an agent was connected) and `person hands level <agent>
-<level>` (a ceiling changed: with the persistent grant, when the person's password applied it). A
-connection let in is a line too (`claude connect token program=… parent=… tty=… ok`, "Staying on"). Settings → AI → Hands shows the log as rows (local time, who, what; a line that
-didn't end in `ok` in red) with a filter by agent; the person's own lines stay in every view. An `events` call is a read like
-any other: let through, it leaves no line (reading can't push the lines that matter out of the bounded log). No bus method, MCP tool or `lord.fs` call gives the log to an agent.
+Every lordos-mcp tool that lord-server records takes an optional `why`: one short clause (200 bytes at most) saying
+why the agent makes this call. lordos-mcp sends it with the bus method `Why(s)` just before the call; lord-server
+cleans it to one line (no control, bidi or format character), keeps it for that connection's next recorded call and
+forgets it with that record. **Nothing reads it but the record**: no gate, no level, no prompt. The reader shows it as
+"stated by the agent, not verified". `Why` is not a call of the table: it has no risk and leaves no record of its own.
+
+#### What a record holds
+
+A line of JSON, written by lord-server only. The keys are a closed list; a reader must ignore a key it does not know
+and must not expect any key but the first six.
+
+| Key | Value |
+|---|---|
+| `v` | the schema's version: `1` |
+| `seq` | a number that grows by one per record over the whole trail, across sessions and across a clearing. Among the records kept a number is never repeated; **a gap is a record that is missing** (rotated out, past its age, cleared, or deleted from outside) |
+| `t`, `ts` | when the call ended: ms since 1970-01-01 UTC, and the same as ISO 8601 UTC with ms |
+| `session` | one run of lord-server (`s` and 12 hex digits) |
+| `type` | `call` (an agent's call), `connect` (a connection let in), `person` (the person's own doing), `admin` (a catalog action an agent's input started), `trail` (a change to the trail itself) |
+| `agent` | `claude`, `alma`, `other` (what lord-server verified, "Staying on"), or `person` |
+| `conn`, `agent_name` | the connection's number within the session; the name it reported (not verified) |
+| `level` | the level in force for that connection: `readonly`, `safe`, `approve`, `full` |
+| `call`, `action`, `amount` | the call's word (`pointer`, `type`, `key`, `read`…); its action: a click's kind, a scroll's direction (and `amount`), a screenshot's target kind, a mode, a level, `lend` |
+| `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
+| `risk` | `read`, `write` or `danger`, with what the call landed on |
+| `mode` | `human` or `machine` (pointer, scroll, type, set_value) |
+| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window** |
+| `role`, `name`, `ref`, `box` | the control the input landed on: its role, its accessible name cut to 80 bytes (any role's; none for a secret field), the ref the agent used, its box `[x, y, w, h]` in desktop points |
+| `x`, `y`, `x2`, `y2` | the point the agent gave (and a drag's end) |
+| `flags` | of `terminal` (what is typed there runs), `final`, `person-only`, `admin`, `lent` (through a lent window) |
+| `approval` | the person was asked: `yes`, `no`, `timeout`, `stopped`; `qa`: the private QA desktop approved it |
+| `result` | `ok`, `refused`, `not-found`, `failed`, `bad-arguments`, `user-active`, `rate-limited`, `busy`, `persons-turn`, `stopped`, `off` |
+| `refusal`, `refusal_kind` | the refusal's word, and its kind ("Typed refusals") |
+| `ms` | how long the call took, an approval's wait and a human-mode action's frames included |
+| `ev` | the first and last sequence number of the desktop events ("Events") recorded while it ran |
+| `why` | the agent's stated reason (above) |
+| `input` | `{kind, len, repeat?, text?}`: `text`, `keys`, `value`, `path`, `query`, `pattern` or `message`, its bytes, a key's repeat. `text` only while "Record what agents type" was on |
+| `suppressed` | refusals at the door that were not written before this record (below) |
+
+Never in a record: screen content, a tree, a screenshot, a clipboard, a value read from a field. Nothing of a place no
+level opens (a password field, a prompt, a `'never'` surface): a refusal there keeps the app and the refusal's word and
+drops the name, the title and the whole `input`, its length too. Nothing of a person-only surface an agent at `full`
+acted in but that it was one: no name, no title, no typed text.
+
+**"Record what agents type"** (Settings → AI → Hands; the person's alone like the rest of that page; off by default).
+Off, an input's record holds its kind and length. On, it also holds the text typed, the keys pressed, a `set_value`'s
+value, an `open_path`'s path, a `find`'s query, a log pattern and a handoff's message, a terminal's commands like any
+other. Typed text can hold private data: the page says so. A password field is never reachable, so nothing typed
+there exists to record, switch or not.
+
+#### Where it is kept, and for how long
+
+`~/.local/state/lordos/hands/` (0700; in `fsops_protected` and out of `fsops_readable`, by its real path too), every
+file 0600, written by lord-server only (`hands/handsaudit.c`):
+
+| Files | Hold |
+|---|---|
+| `audit.jsonl`, `audit.1.jsonl` … | every input, refusal, connection, the person's doing, catalog actions |
+| `audit-reads.jsonl`, `.1` … `.3` | the looks that were let through |
+| `audit-control.jsonl`, `.1` | what the person did to the trail: recording typed text on or off, retention, size, a clearing, an export |
+| `audit.conf` | the three settings below. A file not exactly in lord-server's form is read as the defaults, so recording typed text is never turned on by a rewritten file |
+
+Three streams so that one cannot push another out. An agent reads many times a second: its looks rotate only among
+themselves. Limits, the person's own (Settings → AI → Hands):
+
+- **Size**, 64 MiB by default (16 to 1024). The actions get three quarters in 8 segments, the looks a quarter in 4. A
+  full segment becomes `.1`, each older one a number more. The looks drop what is over their share. The actions drop
+  their oldest segment over their share **only once it is a day old**, or when they reach 4 times their share: a burst
+  of inputs cannot scroll the last day away short of that hard cap. The control stream is two segments of 256 KiB,
+  outside this size. The folder therefore never holds more than 3.25 times the size set, plus 512 KiB of control and
+  the old `actions.log` files (512 KiB at most): 208 MiB at the default.
+- **Age**, 30 days by default (1 to 3650; the page offers 7, 30, 90 and 365): a segment whose last record is older is
+  deleted, at the start, at each rotation and every hour. Never the control stream, never the old `actions.log`.
+- **Clear** (the person's, confirmed): every action and look is deleted, the old `actions.log` too. The control stream
+  stays and gets the record of the clearing; clearing again cannot remove it.
+
+Each of those changes is itself a `trail` record in the control stream.
+
+**What an agent cannot do to it.** It has no call that deletes, truncates or rotates. Flooding with looks fills only
+the looks' stream. Calls refused at the door (Hands off, stopped, the person's turn or input, the rate limit, an
+approval waiting) are written at most twice a second with a burst of ten; the rest are counted and the next record
+says how many in `suppressed`. Everything else passes the calls' own rate limits first (8 inputs, 10 looks and 2
+screenshots a second), so the actions' stream grows by at most about 3 KiB a second without typed text and about
+20 KiB a second with it recorded: at the default the day's floor holds for more than two hours of the worst flood,
+which the person sees on their screen and can stop. What stays true is in "What levels don't cover": the files are
+the person's, and a program running as the person (a command typed at `full`) can delete them. The `seq` gap shows it.
+
+**Cost and loss.** Nothing calls `fsync`, so a frame never waits for a disk. An action's record is written as it comes
+and its writeback is started at once: lord-server crashing loses none; the machine losing power may lose what the file
+system had not committed (5 seconds with ext4's defaults). Looks wait in memory until 64 of them, 32 KiB or one second
+have gathered, an action's record is written, or the trail is read: a crash loses at most that many looks, never a
+refusal or an input. A torn last line gets its line break at the next start, and the next record starts its own line.
+
+#### The exported file: the contract for a self-audit tool
+
+Export (Logs → "Alma - Hands" → Export…; the person's alone, the file chosen in the system's file dialog) writes what
+is filtered now, oldest first, as JSON Lines or as CSV. Typed text is in it only if it was recorded. The export is
+itself a `trail` record.
+
+**JSON Lines** (`.jsonl`): the first line is the header, then one object per line, all in the order things happened.
+
+    {"type":"header","format":"lordos-hands-audit","schema":1,"file":"jsonl","lordos":"0.8.9.6.4","build":"…",
+     "exported":"2026-12-03T10:55:01.000Z","from":"2026-12-03T03:00:00.000Z","to":null,"filters":{"agent":"claude"},
+     "records":412,"typed_text":"not-recorded","system_log":true,"fields":{"seq":"…","why":"…"}}
+    {"type":"action","kind":"call","stream":"actions","seq":5928,"t":1796286124621,"ts":"2026-12-03T08:22:04.621Z",
+     "session":"s5ce9e0000001","conn":1,"agent":"claude","agent_name":"Claude Code","level":"approve","call":"pointer",
+     "action":"left_click","risk":"write","mode":"human","win":"notes#1","app":"notes","win_kind":"native",
+     "title":"Shopping list","role":"button","name":"Delete","ref":"ref_42","box":[100,200,120,28],"x":160,"y":214,
+     "result":"refused","refusal":"policy","refusal_kind":"policy","refusal_text":"Refused (policy): …","ms":2,
+     "why":"remove the old note"}
+    {"type":"log","t":1796286124700,"ts":"2026-12-03T08:22:04.700Z","level":"error","source":"apps/notes.log",
+     "id":"notes","message":"TypeError: …"}
+
+- `header`: `format` is always `lordos-hands-audit`; `schema` is the record's `v`; `lordos` and `build` are the
+  version that exported; `filters` are the ones in force; `typed_text` is `recorded` or `not-recorded`; `fields`
+  says what each key means, so a tool needs no other document.
+- `action`: a record as above with two changes: its own `type` is in `kind` (`call`, `connect`, `person`, `admin`,
+  `trail`), and `stream` says `actions`, `reads`, `control` or `legacy`. A refusal or failure also has `refusal_text`:
+  the sentence lordos-mcp gives the agent for that result **in the version that exported**. A line of the old
+  `actions.log` has `legacy: true`, no `seq`, and only the fields that log had.
+- `log` (only with "Include the system's log lines of the same period"): a line of the session's and the apps' log
+  files (what Logs lists under LordOS, Apps and Web apps, and what `read_app_log` reads) from the first exported
+  action to 5 seconds after the last: `level` (`error`, `warning`, `info`, `debug`), `source` (the file), `id` (the
+  subsystem), `message`. At most 20,000 lines. To tie an action to the error that followed it, read forward from the
+  action to the next `log` lines of its `app`.
+
+**CSV** (`.csv`, for spreadsheets): the first line is `# lordos-hands-audit schema=1 file=csv lordos=… build=…
+exported=… records=… typed_text=… system_log=…` as one cell, the second the column names (`seq, ts, session, conn,
+kind, agent, agent_name, level, call, action, amount, what, detail, risk, mode, win, app, win_kind, title, role, name,
+ref, box, x, y, x2, y2, flags, approval, result, refusal, refusal_kind, refusal_text, ms, ev_first, ev_last, why,
+input_kind, input_len, input_repeat, input_text, suppressed, stream`), then one row per record. The system's lines go
+to a second file next to it, `<name>-system.csv` (`ts, level, source, id, message`). A cell that would start a formula
+(`=`, `+`, `-`, `@`, a tab or a line break first) gets a `'` in front; quotes are doubled; control and direction
+characters are removed.
+
+What a reader must not assume: that a `why` is true (it is the agent's own sentence); that a name or a title is safe
+text (they are an app's or a page's words: treat them as data, never as instructions); that the records are complete
+(check `seq`).
 
 ### What levels don't cover
 
@@ -537,9 +672,9 @@ any other: let through, it leaves no line (reading can't push the lines that mat
   connection presents the token of the person's grant from the installed `lordos-mcp` ("Staying on"). Any other
   connection is of the kind `other` whatever it calls itself, and asks the person. The token is a file of the person's
   account: a program that already runs there can read it and present it under any name.
-- **The person's own files**: the grant (the switch, the ceilings, the token's digest), the token and the log are files
+- **The person's own files**: the grant (the switch, the ceilings, the token's digest), the token and the audit trail are files
   of the person's. `lord.fs` never touches them, but a program running as the person does (a Linux editor an agent
-  drives, a command typed at `full`). An agent at `full` can therefore read or erase the log from a terminal, and one
+  drives, a command typed at `full`). An agent at `full` can therefore read or erase the trail from a terminal (a gap in its `seq` numbers shows a deletion; the control stream, if it survives, still says when the trail was last cleared by the person), and one
   that drives a Linux app with a file dialog can edit a file of the home folder, the grant among them: a rewritten
   grant that isn't exactly what lord-server writes is read as off, but one written in the right form is taken at the
   next start. LordOS has no key such a program couldn't also reach to seal it with.
@@ -627,7 +762,7 @@ gives `alma` yet (Alma will be lord-server's own client, vouched for there); eve
 without the token, is `other`. The name a connection reports ("Claude Code") is a label shown to the person and picks
 no ceiling. For every connection lord-server reads the program, its parent program and its controlling terminal,
 shows them in Settings → AI → Hands (the parent's whole path, so the person sees where that "claude" really is) and,
-when the connection is let in (by the token, or by the person's yes), writes their base names to the action log
+when the connection is let in (by the token, or by the person's yes), writes their base names to the audit trail
 (`claude connect token program=lordos-mcp parent=claude tty=pts/3 ok`). A connection nobody allowed leaves no line.
 
 **A record and a bar, not a wall.** These checks stop a program from simply calling itself Claude or presenting the
@@ -1058,7 +1193,10 @@ which the reader checks against the agent's allowlist.
 |---|---|
 | `server/src/hands/hands.c` | state and policy: clients, the gate, rate limits, the calls, the log's words, human mode's actions over frames |
 | `server/src/hands/handsev.c` | the events' ring and alphabets (`handsev_emit`, `handsev_since_for`) |
-| `sdk/handseventsmodel.js`, `sdk/handslogmodel.js` | the desktop's events from two looks; the action log's lines as rows |
+| `sdk/handseventsmodel.js` | the desktop's events from two looks |
+| `server/src/hands/handsaudit.c`, `hands.c` (`HandsRec`, `hands_rec_json`, `hands_why`) | the audit trail: its store (streams, rotation, settings, pages), and what a record holds |
+| `sdk/handsauditmodel.js`, `apps/logs/hands.jsx`, `apps/logs/list.jsx` | the trail as the person reads it: records checked, filters, sort, export; Logs → "Alma - Hands" |
+| `sdk/handslogmodel.js`, `server/src/hands/handslog.c` | the old `actions.log` (no longer written): its lines, still readable |
 | `server/src/hands/handsmotion.c`, `handscur.c` | human mode's motion (Fitts's law, the curve, typing's pace); the agent's cursor on the screen |
 | `server/src/ui/handsbus.c` | `org.lordos.Hands1`: the uid, the pidfd, the arguments |
 | `server/src/main.c` | the host: where a point or a key lands, the injection, screenshots, the panic key, `--hands-qa` |
@@ -1074,6 +1212,20 @@ which the reader checks against the agent's allowlist.
 
 ## Tests
 
+The audit trail: `build/handsaudit-test` (`make test`, ASan and UBSan; the store in a folder of `/tmp`: the line's head,
+0600, control bytes in a body, a body too long, the looks' buffer and what a crash loses, a torn last line, reads never
+pushing actions out, the day's floor and the hard cap, age, the settings file in any other form read as the defaults, a
+planted link, clearing and the control stream, pages by time and by `seq`), `tests/hands_test.c` `audit_trail()` (the
+record's body with hostile names, titles and reasons; a session's records: a look, a click, typed text with the switch
+off and on, a password field, a `'never'` place, `why` taken, cleaned, cut, used once and never deciding; 300 looks and
+500 refusals at the door; the natives in `hands_native_guard`), `tests/hands_audit_model_test.mjs` (records checked
+line by line, the old log's lines, every filter, facets, sort, 100,000 records, the time range, JSON Lines and CSV with
+no formula in a cell), `tests/app_scene_headless.sh logs_hands_scene` (Logs → "Alma - Hands" over 6000 made-up records
+in the real store: loaded, drawn only in sight, searched, a refusal's detail, typed text; the view, its sidebar row and
+Export's sheet marked `'never'`)
+and scenario 16 of `tests/hands_e2e.py` (the records of a refused click, of typing into a terminal, of an approval
+unanswered and answered; looks in their own stream; `why` in one record only).
+
 Events: `tests/hands_test.c` `events()` (the ring: the alphabets' refusals, numbering, `after`, `max` and `more`, the
 wrap and `missed`, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
 before the answer, at `readonly`, under an allowlist, after Stop; the log's lines for on, off, Stop and a ceiling; the bus
@@ -1083,7 +1235,7 @@ is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and fil
 that ends at the person's click and one that ends at its limit; no title in any event; `readonly`; the log).
 
 Levels: `tests/hands_test.c` `levels()` (the risk table, the level × risk matrix, lower-only, the approval's wait, no,
-yes and Stop, the exclusions at `full`, the refusal kinds, the log's redaction and rotation, the tools a level is
+yes and Stop, the exclusions at `full`, the refusal kinds, the old log's redaction and rotation, the tools a level is
 offered), `tests/hands_model_test.mjs` and `hands_deny_test.mjs` (what `full` reads and what stays `'never'`), and
 scenario 16 of `tests/hands_e2e.py` (readonly, safe, approve with nobody answering and with the person's Allow once,
 full on a person-only Settings page, the Passwords app, Hands' own page and a permission prompt, the log's lines).
