@@ -25,6 +25,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Alma is "she" (the maintainer's decision of 2026-12-02): the texts refer to her in the feminine in the languages
   that mark gender (articles, pronouns, adjectives, participles and verb forms), on the site and in the brand guide.
 
+  Tagline and acronym (the maintainer's, 2026-12-02), in the brand guide and the paper: "The soul of LordOS. Personal
+  System Intelligence"; ALMA, *Asistente Local de Memoria y Automatización*.
 - **Settings → Keyboard → App shortcuts** (GitHub #310; docs/SHORTCUTS.md "App shortcuts"). In development.
   A key combination of your own that opens an installed app, or brings its window to the front when it is already
   open (a switch per shortcut, on by default). Optional: there are none until you add one.

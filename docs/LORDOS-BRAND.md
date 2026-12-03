@@ -182,6 +182,10 @@ app icon, keep 10 % of its size. No text, edges or other marks go inside it. In 
 
 ## 6. Alma, the guardian of LordOS
 
+**A L M A — The soul of LordOS. Personal System Intelligence.** The name is a word ("soul" in Spanish and
+Portuguese) and an acronym: *Asistente Local de Memoria y Automatización* (local assistant for memory and
+automation). The tagline and the acronym are the maintainer's, of 2026-12-02; Alma is "she".
+
 Alma, the guardian of LordOS: a small celestial fox with white fur and violet highlights, who wears
 the LordOS crown and a violet cape as symbols of protection, freedom and control.
 
