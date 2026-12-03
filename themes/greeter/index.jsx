@@ -16,11 +16,12 @@ import { render, screen, mainBox, onScreenChange, addListener } from '@lordos/ru
 import {
   View, Text, Image, TextInput, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
-  regionOf, regionCountry, languageOfLocale,
+  regionOf, regionCountry, languageOfLocale, ScrollView,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
 import { makeInbox } from './inbox.js';
+import { popupLayout, ITEM_H, SEP_H, PAD, BORDER, BOTTOM } from './popuplist.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
 
@@ -177,19 +178,26 @@ function GlobeLabel({ text }) {
   );
 }
 
-function PopupList({ items, onPick, onClose, right }) {
+// A list above the buttons (language, keyboard): at most as tall as the main display above them, scrolling when it is
+// longer (the 35 languages on a 1366×768 laptop), opened at the marked row (themes/greeter/popuplist.js).
+function PopupList({ items, onPick, onClose, right, displayHeight }) {
+  const L = popupLayout(items, displayHeight);
+  const scroll = useRef(null);
+  useEffect(() => { if (L.offset) scroll.current?.scrollTo(L.offset); }, []);
   return (
     <View onClick={onClose} style={{ position: 'absolute', left: 0, top: 0, width: screen.width, height: screen.height }}>
-      <View onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right, bottom: 58, minWidth: 170, padding: 6, borderRadius: 12,
-        backgroundColor: 'rgba(30,22,40,0.92)', border: '1px solid rgba(255,255,255,0.14)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
-        {items.map(([id, label, on], i) => (id === '-'
-          ? <View key={`sep${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
-          : <View key={id} onClick={() => { onPick(id); onClose(); }} style={{ height: 30, paddingHorizontal: 10, borderRadius: 7, flexDirection: 'row',
-            alignItems: 'center', gap: 8, backgroundColor: on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
-            <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)' }}>{label}</Text>
-          </View>
-        ))}
+      <View onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right, bottom: BOTTOM, minWidth: 170, padding: PAD, borderRadius: 12,
+        backgroundColor: 'rgba(30,22,40,0.92)', border: `${BORDER}px solid rgba(255,255,255,0.14)`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
+        <ScrollView scrollRef={scroll} style={{ height: L.view, flex: 0 }}>
+          {items.map(([id, label, on], i) => (id === '-'
+            ? <View key={`sep${i}`} style={{ height: 1, marginVertical: (SEP_H - 1) / 2, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+            : <View key={id} onClick={() => { onPick(id); onClose(); }} style={{ height: ITEM_H, paddingHorizontal: 10, paddingRight: L.scrolls ? 16 : 10,
+              borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
+              <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
+              <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)' }}>{label}</Text>
+            </View>
+          ))}
+        </ScrollView>
       </View>
     </View>
   );
@@ -423,9 +431,9 @@ function Greeter() {
             </View>
           </View>
         ) : null}
-        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} onClose={() => setMenu(null)} onPick={(id) => setLanguage(id)}
+        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} displayHeight={H} onClose={() => setMenu(null)} onPick={(id) => setLanguage(id)}
           items={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])} /> : null}
-        {menu === 'kb' ? <PopupList right={20 + 100} onClose={() => setMenu(null)} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
+        {menu === 'kb' ? <PopupList right={20 + 100} displayHeight={H} onClose={() => setMenu(null)} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
           items={kbs.map((k, i) => [String(i), keyboard.list().find((x) => x.id === k.layout)?.name || k.layout, i === kbIdx])} /> : null}
         </View>
         <OskPanel />
