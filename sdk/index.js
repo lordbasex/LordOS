@@ -262,15 +262,15 @@ export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
-export { vaultAvailable, vaultRequest, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
+export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
 export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js';   // sign-in forms and Passwords: exact hosts, typed or filled
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
 // Databases: MySQL and MariaDB through the sandboxed helper lord-sql (docs/DATABASES.md)
 export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
-export { guideFor, cleanAppPassword } from './mailguidemodel.js';   // Mail's app-password steps per provider
+export { guideFor, cleanAppPassword, stripsSpaces } from './mailguidemodel.js';   // Mail's app-password steps per provider
 export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
-export { mailAvailable, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
+export { mailAvailable, mailSecretOk, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
 export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAccounts as mailScopeAccounts, addProfile as addMailProfile,
   updateProfile as updateMailProfile, removeProfile as removeMailProfile, switchProfile as switchMailProfile, notifyAllowed as mailNotifyAllowed, MAX_PROFILES as MAX_MAIL_PROFILES } from './mailprofilesmodel.js';
 export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';

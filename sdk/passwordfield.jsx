@@ -3,7 +3,7 @@
 // (secretfield.jsx, server/src/secret/secfield.h): this side learns the number of characters, draws that many dots and
 // hands the field's HANDLE to the native that needs the password, which reads it in C and wipes it.
 //
-//   const pass = usePassword();                         one per field of the form
+//   const pass = usePassword();                         one per field of the form ({ plain: true }: always an ordinary one)
 //   <PasswordField field={pass} placeholder onSubmit onCancel autoFocus hold style />
 //                    hold: the field takes the keys back when lord-server closed it under it (the time limit): the login
 //                    screen's, where nothing else can be typed into and a press of the mouse must never be needed
@@ -15,6 +15,7 @@
 //   pass.clear()     empties it (wiped and closed natively)
 //   pass.check(rule) native: a closed rule's answer about what is typed, from lord-server (secretfield.jsx checkSecret:
 //                    'hex64'); false when nothing is typed. NOT native: the form runs its own rule on pass.text
+//   pass.strength()  native: { score, bits, common } of what is typed (lord-vault's estimate; numbers only), or null
 //   samePasswords(a, b)   do two fields hold the same text (a password and its repeat)? Compared by lord-server for
 //                    secret fields: only yes or no comes back. Two empty fields are the same.
 //
@@ -27,6 +28,10 @@
 //   - no eye: showing the text would need it here. No caret movement, selection, copy, cut, undo or middle-click paste:
 //     there is no text on this side to act on. Nothing is typed by an AI agent, a remote-desktop viewer or the
 //     on-screen keyboard: only this computer's keyboards reach it.
+//
+// In an isolated system app (Passwords, Mail) the field is the session's all the same: lord.secret there asks the
+// session through the broker (server/src/sec/brokersecret.c), and the natives that use a password are the closed verbs
+// of server/src/secret/secuse_app.c (vaultRequestSecret, mailSecret).
 //
 // When it is an ordinary field: a secret field takes only the keys of this computer's keyboards. Without one, while
 // someone is connected to the remote desktop or the screen is shared through the API, or while the on-screen keyboard is
@@ -45,7 +50,7 @@ import { windows, wm, activeDesktop } from './windows.js';
 import { oskState } from './osk.js';
 import { tabOn } from './focus.js';
 import { capsHint, capsFits, nativeDots, tabTarget, fieldKind } from './passwordfieldmodel.js';
-import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, pasteSecret, secretCaps, secretUsable } from './secretfield.jsx';
+import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, secretStrength, pasteSecret, secretCaps, secretUsable } from './secretfield.jsx';
 
 // ---- which kind every password field is now ----
 // lord-server had no field to give (no locked memory, every one taken): the fields are ordinary ones for a while, so a
@@ -59,10 +64,10 @@ export function refreshPasswordKind() { const k = kindNow(); if (k !== kind.get(
 oskState.subscribe(refreshPasswordKind);
 
 // ---- a field's holder ----
-function holder(redraw) {
+function holder(redraw, plain) {
   const f = {
-    handle: 0, chars: 0, text: '', wantKeys: false, listen: null, rekey: null,
-    get native() { return kind.get() === 'secret'; },
+    handle: 0, chars: 0, text: '', wantKeys: false, listen: null, rekey: null, plain: !!plain,
+    get native() { return !f.plain && kind.get() === 'secret'; },
     get filled() { return f.chars > 0; },
     // the secret field behind it, opened when first needed (a field nobody touched holds nothing)
     open() {
@@ -89,15 +94,18 @@ function holder(redraw) {
       redraw();
     },
     check(rule) { return !!(f.native && f.handle && f.chars && checkSecret(f.handle, rule)); },
+    strength() { return f.native && f.handle && f.chars ? secretStrength(f.handle) : null; },
     setText(v) { f.text = String(v == null ? '' : v); f.chars = [...f.text].length; redraw(); },
   };
   return f;
 }
 
-export function usePassword() {
+// plain: always an ordinary field, for a form that has no native to give a handle to where it runs (Passwords and
+// Mail outside their isolated process)
+export function usePassword({ plain = false } = {}) {
   const [, bump] = useState(0);
   const ref = useRef(null);
-  if (!ref.current) ref.current = holder(() => bump((n) => n + 1));
+  if (!ref.current) ref.current = holder(() => bump((n) => n + 1), plain);
   const k = useStore(kind);
   // the kind changed under it (someone connected to the remote desktop, the keyboard was unplugged): what was typed is
   // wiped, and the field starts empty as the other kind
@@ -113,6 +121,9 @@ export function samePasswords(a, b) {
   if (a.chars !== b.chars) return false;
   return a.native ? sameSecret(a.handle, b.handle) : a.text === b.text;
 }
+
+// an isolated app's process (lord.secret asks the session through the broker)
+const IN_APP = typeof lord !== 'undefined' && typeof lord.appId === 'string';
 
 // ---- the secret kind, drawn ----
 let keysOwner = null;        // the token of the field lord-server types into now
@@ -176,8 +187,14 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, 
         if (field.handle && !field.chars) { closeSecret(field.handle); field.handle = 0; }
       }
     };
-    // its keys never come as events; a menu's row does (fromMenu), and anything else is nothing
-    const onKey = (e) => { if (e && e.fromMenu && e.base === 'v' && field.open()) pasteSecret(field.handle); };
+    // its keys never come as events; a menu's row does (fromMenu), and anything else is nothing. In an isolated app a
+    // Ctrl+V or Shift+Insert that does arrive is the compositor's own paste into this window (the clipboard panel): the
+    // session adds its copy of the clipboard for that one paste (server/src/sec/brokersecret.c)
+    const onKey = (e) => {
+      if (!e) return;
+      const sent = IN_APP && !e.fromMenu && e.type !== 'keyup' && ((e.ctrl && e.base === 'v') || (e.shift && e.key === 'Insert'));
+      if (((e.fromMenu && e.base === 'v') || sent) && field.open()) pasteSecret(field.handle);
+    };
     fieldFocus.add(token, onKey, sync, box, order);
     // the keys are its window's: when that window is no longer the one typed into, they go back
     const front = () => { if (fieldFocus.has(token) && win && win.id != null && !wm.hasKeyboard(win.id)) fieldFocus.drop(token); };
@@ -203,9 +220,16 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, 
 
   // a press asks again whether a secret field can be typed into (someone connected to the remote desktop since): if
   // not, it is drawn again as an ordinary field, with the keys
-  const onDown = () => { if (refreshPasswordKind() !== 'secret') { field.wantKeys = true; return; } fieldFocus.take(token, true); setBlink(true); };
+  const onDown = () => {
+    if (refreshPasswordKind() !== 'secret') { field.wantKeys = true; return; }
+    // already this field's: asked again all the same (in an isolated app the session takes the keys back when the
+    // window loses the keyboard, and gives them again only to the person's own input)
+    if (keysOwner === token && field.handle) focusSecret(field.handle);
+    fieldFocus.take(token, true); setBlink(true);
+  };
   const onMenu = (ev) => {
     ev.stopPropagation();
+    if (IN_APP) return;       // an app is given the clipboard only for a paste the person makes into its window: no row to offer
     try { const [bx, by] = lord.getLayout(box.current.id); setMenu({ x: ev.x - bx, y: ev.y - by }); } catch (e) { /* not laid out yet */ }
   };
   const dots = nativeDots(field.chars);
@@ -241,7 +265,7 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, 
 export function PasswordField({ field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size }) {
   const k = useStore(kind);
   useEffect(() => { refreshPasswordKind(); }, []);
-  if (k === 'secret') return h(SecretInput, { field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size });
+  if (k === 'secret' && !field.plain) return h(SecretInput, { field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size });
   // an ordinary password field, as before (see the top of this file)
   const keys = field.wantKeys;
   field.wantKeys = false;

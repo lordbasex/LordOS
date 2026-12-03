@@ -60,6 +60,27 @@ function pump() {
 // Events (auto-lock, Secret Service notices) arrive even when nobody is waiting for anything.
 function startSlow() { if (!slow && has()) slow = setInterval(pump, 600); }
 
+// A request whose secret members are typed into secret fields (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated
+// apps"), in the Passwords app: `verb` is one of the session's closed table ('vault.unlock', 'vault.create',
+// 'vault.password-change', 'vault.slot-add', 'vault.import', 'vault.import-vault', 'vault.mailkey-backup',
+// 'vault.mailkey-import'), `fields` { member: handle } (pass.take(); 0 or missing: not given; `repeat` is compared by
+// the session and never sent), `args` the plain members the verb allows. The session builds the request from the
+// fields and gives it to lord-vault as this app's own; the answer arrives like vaultRequest's. Rejects with code
+// 'mismatch' when a repeat differs (nothing was sent). Every field named is spent whatever happens.
+export const secretFields = (fields) => Object.entries(fields || {}).filter(([, h]) => h > 0).map(([k, h]) => `${k}=${h}`).join(',');
+export function vaultRequestSecret(verb, fields, args = {}, { fds } = {}) {
+  if (!has() || typeof lord.vault.requestSecret !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  let id;
+  try { id = lord.vault.requestSecret(verb, secretFields(fields), JSON.stringify(args), fds ? { fds } : undefined); }
+  catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : e.code === 'hands.refused' ? 'hands.refused' : 'bad-request' })); }
+  if (id === -2) return Promise.reject(Object.assign(new Error('mismatch'), { code: 'mismatch' }));
+  startSlow();
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    if (!fast) fast = setInterval(pump, 8);
+  });
+}
+
 export function vaultRequest(op, args = {}, { files, fds } = {}) {
   if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;

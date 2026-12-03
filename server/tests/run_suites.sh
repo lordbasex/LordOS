@@ -722,6 +722,7 @@ EOF
         run "secret-fields-s1-scene (apps/store/rescue.js, apps/settings/Sharing.jsx, apps/machines/vmkey.jsx)" node tests/textfield_menu_test.mjs secret_fields_s1_scene.mjs
         run "installer-secret-scene (apps/installer: the account's password as secret fields)" node tests/textfield_menu_test.mjs installer_secret_scene.mjs
         run "stream-address-scene (apps/player/streams.jsx, sdk/streamfields.jsx: Address, User, Password)" node tests/textfield_menu_test.mjs stream_address_scene.mjs
+        run "app-secret-scene (apps/passwords, apps/mail: secret fields in the isolated system apps)" node tests/textfield_menu_test.mjs app_secret_scene.mjs
     else skip "greeter-secret-scene, secret-fields-s1-scene, installer-secret-scene, stream-address-scene" "node and npm install"; fi
     if have node; then run "textarea-model-test (sdk/textareamodel.js)" node tests/textarea_model_test.mjs; fi
     if have node; then run "filekinds-test (sdk/filekinds.js)" node tests/filekinds_test.mjs; fi

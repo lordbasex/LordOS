@@ -232,6 +232,39 @@ async function savePassword(acct, password) {
   }
 }
 
+// ---- the password from a secret field (docs/TEXT-INPUT-SECRET.md "Isolated apps") ----
+// In Mail's own process a password is typed into a secret field, which is the session's: this code has its handle.
+// The session keeps the password in the keyring and gives it to lord-maild itself (the closed verbs "mail.auth" and
+// "mail.reauth" of server/src/secret/secuse_app.c, through lord.secret.use), so it never is in JavaScript.
+//   mailSecretOk()   can it be done here? (only in the isolated app; anywhere else the forms send the text, as before)
+//   a secret: { handle, strip } — handle: the field's (pass.take()); strip: the provider shows its app password in
+//   groups, so its spaces go away (mailguidemodel.js stripsSpaces), done by the session
+export const mailSecretOk = () => typeof lord !== 'undefined' && !!lord.secret && typeof lord.secret.use === 'function';
+const KR_TROUBLE = { 'keyring.locked': 'locked', 'keyring.noKeyring': 'no-keyring' };
+const keyLabel = (acct) => `${t('mail.keyring.label')} — ${acct.email || acct.user}`;
+// → null, or the keyringTrouble that kept it out of the keyring (lord-maild was given it all the same)
+function authSecret(acct, secret, also) {
+  const args = { acct: acct.id, user: acct.user, label: keyLabel(acct), ...(secret.strip ? { strip: 'spaces' } : {}),
+    ...(also ? { alsoAcct: also.id, alsoUser: also.user, alsoLabel: keyLabel(also) } : {}) };
+  try {
+    lord.secret.use('mail.auth', `password=${secret.handle}`, JSON.stringify(args));
+    mailStatus.set((s) => (s.keyringError ? { ...s, keyringError: null } : s));
+    return null;
+  } catch (e) {
+    const trouble = keyringTrouble(KR_TROUBLE[e.code] || 'error');
+    mailStatus.set((s) => ({ ...s, keyringError: trouble }));
+    return trouble;
+  }
+}
+// the password already kept for `acct` given to lord-maild by the session, and with `to` kept for that account too
+// (the provider's other account); never read here. → true, or false: the keyring has none, or can't be read
+function reauthKept(acct, to) {
+  try {
+    lord.secret.use('mail.reauth', '', JSON.stringify({ acct: acct.id, user: acct.user, ...(to ? { toAcct: to.id, toUser: to.user, toLabel: keyLabel(to) } : {}) }));
+    return true;
+  } catch (e) { return false; }
+}
+
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'account';
 
 export const mailAccounts = {
@@ -245,17 +278,22 @@ export const mailAccounts = {
   },
   // account: { id?, kind: 'mail'|'dav', name, email, fullName, user, imap, smtp, url, carddav, cal, card, sentSaved, signature, color }
   // (dav: url is where calendars are found, and contacts too unless carddav names their own address)
-  async add(account, password) {
+  // password: its text, or a secret { handle, strip } (above: the field's handle, used by the session); `also`: an
+  // account already added that takes the same password (the provider's calendars and contacts)
+  async add(account, password, also) {
     const acct = { kind: 'mail', auth: 'password', ...account, id: account.id || mailAccounts.newId(account.email || account.name || account.url) };
+    const secret = password && typeof password === 'object' ? password : null;
     forgetStatus(acct.id);
     // the keyring may be locked or missing (no login password, e.g. autologin): the account still
     // works for this session and Mail asks again next time
-    if (password) await savePassword(acct, password);
+    if (password && !secret) await savePassword(acct, password);
     const cfg = mailConfig.get();
     cfg.accounts = [...cfg.accounts.filter((a) => a.id !== acct.id), acct];
     mailConfig.save(cfg);
     lord.mail.start();
-    if (password) await mailRequest('auth', { acct: acct.id, password }).catch(() => {});
+    // a secret: the keyring item and lord-maild's sign-in are the session's to do, once the account exists
+    if (secret) authSecret(acct, secret, also ? mailAccounts.get(also) : null);
+    else if (password) await mailRequest('auth', { acct: acct.id, password }).catch(() => {});
     return acct.id;
   },
   async update(id, patch) {
@@ -279,19 +317,30 @@ export const mailAccounts = {
     const link = a ? linkedAccounts(mailAccounts.list(), a, autoconfig) : null;
     const p = link?.provider;
     if (!p || (kind === 'mail' && (!p.imap || link.mail)) || (kind === 'dav' && (!p.caldav || link.dav))) throw Object.assign(new Error('provider'), { code: 'provider' });
+    const user = a.user || a.email;
+    const acct = kind === 'mail' ? { kind: 'mail', name: user, email: user, fullName: '', user, imap: p.imap, smtp: p.smtp, sentSaved: !!p.sentSaved, auth: 'password' }
+      : { kind: 'dav', name: p.name, url: cal ? p.caldav : p.carddav || p.caldav, user, cal: !!cal, card: !!card, calendars: { mode: 'pick', on: [], known: [] },
+        ...(cal && card && p.carddav ? { carddav: p.carddav } : {}) };
+    if (mailSecretOk()) {
+      // the session reads the kept password and keeps it for the new account too: it never comes here
+      const id2 = await mailAccounts.add(acct);
+      if (reauthKept(a, mailAccounts.get(id2))) return id2;
+      await mailAccounts.remove(id2);
+      throw Object.assign(new Error('no-password'), { code: 'no-password' });
+    }
     const { password } = await passwordFor(a);
     if (!password) throw Object.assign(new Error('no-password'), { code: 'no-password' });
-    const user = a.user || a.email;
-    if (kind === 'mail') {
-      return mailAccounts.add({ kind: 'mail', name: user, email: user, fullName: '', user, imap: p.imap, smtp: p.smtp, sentSaved: !!p.sentSaved, auth: 'password' }, password);
-    }
-    const acct = { kind: 'dav', name: p.name, url: cal ? p.caldav : p.carddav || p.caldav, user, cal: !!cal, card: !!card, calendars: { mode: 'pick', on: [], known: [] } };
-    if (cal && card && p.carddav) acct.carddav = p.carddav;
     return mailAccounts.add(acct, password);
   },
+  // password: its text, or a secret { handle, strip } (above)
   async setPassword(id, password) {
     const a = mailAccounts.get(id);
     if (!a) return null;
+    if (password && typeof password === 'object') {
+      const trouble = authSecret(a, password);
+      mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [id]: false } }));
+      return trouble;
+    }
     const trouble = await savePassword(a, password);
     mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [id]: false } }));
     await mailRequest('auth', { acct: id, password });
@@ -433,6 +482,11 @@ export function trackMailStatus() {
       // the session answers too (and asks to unlock the keyring); here it only matters whether a
       // password can be read at all. A mark set here goes away with the account's next good status.
       const a = mailAccounts.get(ev.acct);
+      if (mailSecretOk()) {
+        // the session gives lord-maild the kept password itself: it is not read here
+        if (!a || !reauthKept(a)) mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));
+        return;
+      }
       const pw = a ? (await passwordFor(a)).password : null;
       if (pw) mailRequest('auth', { acct: ev.acct, password: pw }).catch(() => {});
       else mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));

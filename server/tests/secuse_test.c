@@ -2,6 +2,7 @@
  * built before, nothing that could end a line or the argument, nothing cut. Synthetic passwords only. */
 #include "../src/secret/secuse.h"
 #include "../src/secret/seccheck.h"
+#include "../src/secret/secuse_app.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -171,6 +172,82 @@ int main(void) {
         more[10] = '\n';
         CHECK(seccheck_hex64(more, 64) == 0);                                    /* only spaces and dashes are skipped */
         CHECK(seccheck_rule("hex64") == seccheck_hex64 && !seccheck_rule("hex") && !seccheck_rule("") && !seccheck_rule(NULL) && !seccheck_rule("HEX64"));
+    }
+    /* ---- stage 2: the closed table of what an isolated app's fields may be used for (secuse_app.c) ---- */
+    {
+        /* the verbs, each for its one app; nothing else is there */
+        static const char *const pw[] = { "vault.unlock", "vault.create", "vault.password-change", "vault.slot-add", "vault.import", "vault.import-vault", "vault.mailkey-backup", "vault.mailkey-import" };
+        CHECK(sua_count() == 10);
+        for (size_t i = 0; i < sizeof pw / sizeof pw[0]; i++) CHECK(sua_find(pw[i], "passwords") && sua_find(pw[i], "passwords")->dest == SUA_VAULT && !sua_find(pw[i], "mail") && !sua_find(pw[i], "game"));
+        CHECK(sua_find("mail.auth", "mail") && sua_find("mail.reauth", "mail") && !sua_find("mail.auth", "passwords") && !sua_find("mail.auth", "calendar"));
+        CHECK(!sua_find("vault.reveal", "passwords") && !sua_find("vault.save", "passwords") && !sua_find("vault.unlock ", "passwords") && !sua_find("", "passwords") && !sua_find(NULL, "mail") && !sua_find("mail.auth", NULL));
+        for (int i = 0; i < sua_count(); i++) {             /* no verb lets a plain member carry what a field carries */
+            const SuaVerb *v = sua_at(i);
+            for (int k = 0; k < SUA_FIELDS && v->secret[k].name; k++)
+                for (int q = 0; q < SUA_PLAIN && v->plain[q].name; q++) CHECK(strcmp(v->secret[k].name, v->plain[q].name));
+        }
+        const SuaVerb *un = sua_find("vault.unlock", "passwords"), *cr = sua_find("vault.create", "passwords"), *ch = sua_find("vault.password-change", "passwords");
+        const SuaVerb *sl = sua_find("vault.slot-add", "passwords"), *iv = sua_find("vault.import-vault", "passwords"), *ma = sua_find("mail.auth", "mail");
+        int h[SUA_FIELDS];
+        /* the fields named */
+        CHECK(!sua_handles(cr, "password=12,repeat=13,pin=7", h) && h[0] == 12 && h[1] == 13 && h[2] == 7 && h[3] == 0);
+        CHECK(!sua_handles(cr, "pin=7", h) && h[0] == 0 && h[2] == 7 && !sua_handles(cr, "", h) && h[0] == 0);
+        CHECK(!sua_handles(ch, "repeat=3,old=1,password=2", h) && h[0] == 1 && h[1] == 2 && h[2] == 3);          /* any order */
+        CHECK(sua_handles(cr, "password=12,password=13", h) == -1 && sua_handles(cr, "password=12,repeat=12", h) == -1);    /* a name twice, a handle twice */
+        CHECK(sua_handles(cr, "old=12", h) == -1 && sua_handles(un, "repeat=1", h) == -1 && sua_handles(cr, "Password=1", h) == -1);  /* a name that is not the verb's */
+        CHECK(sua_handles(cr, "password=0", h) == -1 && sua_handles(cr, "password=-1", h) == -1 && sua_handles(cr, "password=1x", h) == -1 && sua_handles(cr, "password=", h) == -1);
+        CHECK(sua_handles(cr, "password=1,", h) == -1 && sua_handles(cr, ",password=1", h) == -1 && sua_handles(cr, "password", h) == -1 && sua_handles(cr, "=1", h) == -1);
+        CHECK(sua_handles(cr, "password=99999999999", h) == -1 && sua_handles(cr, "password= 1", h) == -1 && sua_handles(NULL, "", h) == -1 && sua_handles(cr, NULL, h) == -1);
+        /* the plain members */
+        SuaArgs a;
+        #define ARGS(v, j) sua_args(v, j, strlen(j), &a)
+        CHECK(!ARGS(sl, "{\"method\":\"passkey\",\"label\":\"Llave de Ana ñ\",\"newkey\":true}") && a.n == 3 && !strcmp(sua_arg(&a, "method"), "passkey") && !strcmp(sua_arg(&a, "label"), "Llave de Ana ñ"));
+        CHECK(!ARGS(un, "{}") && a.n == 0 && !sua_arg(&a, "method") && !ARGS(un, " { \"method\" : \"password\" } "));
+        CHECK(ARGS(un, "{\"method\":\"password\",\"extra\":1}") == -1 && a.n == 0);                              /* a member the verb does not have */
+        CHECK(ARGS(un, "{\"method\":\"password\",\"password\":\"mine\"}") == -1 && ARGS(un, "{\"recovery\":\"x\"}") == -1 && ARGS(cr, "{\"repeat\":\"x\"}") == -1);   /* a field's member, plain */
+        CHECK(ARGS(un, "{\"method\":\"password\",\"method\":\"fido\"}") == -1);                                    /* twice */
+        CHECK(ARGS(un, "{\"method\":\"Pass word\"}") == -1 && ARGS(un, "{\"method\":\"\"}") == -1 && ARGS(un, "{\"method\":7}") == -1 && ARGS(un, "{\"method\":null}") == -1);
+        CHECK(ARGS(sl, "{\"newkey\":\"true\"}") == -1 && ARGS(sl, "{\"newkey\":1}") == -1 && ARGS(sl, "{\"label\":\"a\\nb\"}") == -1 && ARGS(sl, "{\"label\":[\"a\"]}") == -1);
+        CHECK(ARGS(un, "[]") == -1 && ARGS(un, "\"x\"") == -1 && ARGS(un, "") == -1 && ARGS(un, "{\"method\":\"password\"} x") == -1 && ARGS(un, "{\"method\":{\"a\":1}}") == -1);
+        { char lab[512]; int o = snprintf(lab, sizeof lab, "{\"label\":\""); memset(lab + o, 'x', 128); snprintf(lab + o + 128, 8, "\"}"); CHECK(!ARGS(sl, lab));
+          memset(lab + o, 'x', 129); snprintf(lab + o + 129, 8, "\"}"); CHECK(ARGS(sl, lab) == -1); }                                        /* a size */
+        { static char big[SUA_ARGS_MAX + 64]; memset(big, ' ', sizeof big); memcpy(big, "{\"method\":\"password\"}", 21); CHECK(sua_args(un, big, SUA_ARGS_MAX, &a) == 0 && sua_args(un, big, SUA_ARGS_MAX + 1, &a) == -1); }
+        CHECK(ARGS(ma, "{\"acct\":\"ana-example\",\"user\":\"ana@example.org\",\"label\":\"Mail — ana\",\"strip\":\"spaces\",\"alsoAcct\":\"ana-dav\",\"alsoUser\":\"ana\",\"alsoLabel\":\"x\"}") == 0 && a.n == 7);
+        CHECK(ARGS(ma, "{\"acct\":\"Ana Example\"}") == -1 && ARGS(ma, "{\"acct\":\"a/b\"}") == -1 && ARGS(ma, "{\"acct\":\"a\",\"method\":\"x\"}") == -1);
+        /* the request for lord-vault: the plain members, each field given as its member, never a repeat */
+        static char rq[SUA_REQ_MAX], ctl[2 * SUA_REQ_MAX + 128];
+        ARGS(cr, "{\"method\":\"passkey\",\"newkey\":true}");
+        { const char *t[SUA_FIELDS] = { "cl\"a\\ve ñ", "cl\"a\\ve ñ", "1234" }; size_t bt[SUA_FIELDS] = { 10, 10, 4 };
+          n = sua_vault_request(cr, &a, t, bt, rq, sizeof rq);
+          CHECK(is(rq, n, "{\"op\":\"create\",\"method\":\"passkey\",\"newkey\":true,\"password\":\"cl\\\"a\\\\ve ñ\",\"pin\":\"1234\"}"));
+          CHECK(sua_vault_request(cr, &a, t, bt, rq, (size_t)n) == n && sua_vault_request(cr, &a, t, bt, rq, (size_t)n - 1) == -1);     /* never cut */
+          int c = sua_vault_ctl(ctl, sizeof ctl, 9, 1234, rq, (size_t)n);
+          CHECK(c > 0 && !memcmp(ctl, "{\"op\":\"app-req\",\"tag\":9,\"rid\":1234,\"req\":\"{\\\"op\\\":\\\"create\\\",", 60) && !memcmp(ctl + c - 3, "}\"}", 3));
+          CHECK(!memmem(ctl, (size_t)c, "\"password\":\"", 12));       /* the request is one string of the control message: none of its members is one of the message's */
+          CHECK(sua_vault_ctl(ctl, sizeof ctl, 0, 5, rq, (size_t)n) == -1 && sua_vault_ctl(ctl, sizeof ctl, 9, 0, rq, (size_t)n) == -1 && sua_vault_ctl(ctl, 40, 9, 5, rq, (size_t)n) == -1); }
+        { const char *t[SUA_FIELDS] = { "ab" }; size_t bt[SUA_FIELDS] = { 2 };
+          ARGS(iv, "{}");
+          n = sua_vault_request(iv, &a, t, bt, rq, sizeof rq);
+          CHECK(is(rq, n, "{\"op\":\"import-vault\",\"password\":\"ab\",\"recovery\":\"\"}"));
+          const char *none[SUA_FIELDS] = { 0 }; size_t zero[SUA_FIELDS] = { 0 };
+          CHECK(sua_vault_request(iv, &a, none, zero, rq, sizeof rq) == -1);                 /* a use with nothing typed is no use */
+          const char *nul[SUA_FIELDS] = { "a\0b" }; size_t three[SUA_FIELDS] = { 3 };
+          CHECK(sua_vault_request(iv, &a, nul, three, rq, sizeof rq) == -1 && sua_vault_request(ma, &a, t, bt, rq, sizeof rq) == -1); }
+        /* only the old one and the new one are members of a change; the repeat was compared, not sent */
+        { const char *t[SUA_FIELDS] = { "vieja", "nueva", "nueva" }; size_t bt[SUA_FIELDS] = { 5, 5, 5 };
+          ARGS(ch, "{}");
+          n = sua_vault_request(ch, &a, t, bt, rq, sizeof rq);
+          CHECK(is(rq, n, "{\"op\":\"password-change\",\"old\":\"vieja\",\"password\":\"nueva\"}")); }
+        /* Mail: lord-maild's sign-in, and a password shown in groups */
+        n = sua_mail_auth(rq, sizeof rq, "ana-example", "cl\"ave", 6);
+        CHECK(is(rq, n, "{\"op\":\"auth\",\"acct\":\"ana-example\",\"password\":\"cl\\\"ave\"}"));
+        CHECK(sua_mail_auth(rq, sizeof rq, "Ana", "x", 1) == -1 && sua_mail_auth(rq, sizeof rq, "a\",\"op\":\"x", "x", 1) == -1 && sua_mail_auth(rq, sizeof rq, "ana", "", 0) == -1 && sua_mail_auth(rq, 20, "ana", "x", 1) == -1);
+        { char out[32]; n = sua_strip_spaces(out, sizeof out, "abcd efgh  ijkl mnop ", 21); CHECK(n == 16 && !memcmp(out, "abcdefghijklmnop", 16));
+          CHECK(sua_strip_spaces(out, 3, "ab cd", 5) == -1 && sua_strip_spaces(out, 4, "ab cd", 5) == 4 && sua_strip_spaces(out, sizeof out, "   ", 3) == 0); }
+        /* the strength request (secret/secstrength.c) */
+        n = secuse_strength(b, sizeof b, "a\"b", 3);
+        CHECK(is(b, n, "{\"op\":\"strength\",\"password\":\"a\\\"b\"}") && secuse_strength(b, sizeof b, "", 0) == -1 && secuse_strength(b, 20, "abc", 3) == -1);
+        #undef ARGS
     }
     printf("secuse-test: %d checks, %d failed\n", run, bad);
     return bad ? 1 : 0;

@@ -10,6 +10,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Secret fields, stage 2: Passwords and Mail** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md
+  "Isolated apps"). The password fields of the two isolated system apps are typed outside JavaScript too. The field
+  is the session's lord-server's (the keys reach it before any app), the app owns a handle, and the one use of a field
+  is a verb of a closed table in lord-server.
+  - **Passwords**: unlocking (the master password, a security key's PIN, the recovery key, which was typed in sight
+    and is now hidden), a new vault (with its strength bar, from numbers only), changing the password, adding a way
+    to unlock, importing a vault or a .kdbx file, and the passphrases of Mail keys' backup and import. Its entries,
+    the generator, reveal and the codes are as they were: showing them is what the app is for.
+  - **Mail**: an account's password when it is added and when it is asked again; the keyring item and lord-maild's
+    sign-in are done by lord-server (`mail.auth`; a provider's app password shown in groups loses its spaces there).
+    Mail no longer reads a password back from the keyring: adding the provider's other account (`addLinked`) and
+    answering lord-maild's "need-auth" are `mail.reauth`, where lord-server reads the kept password and gives it to
+    lord-maild itself.
+  - **`BOP_SECRET`** (system apps only; `server/src/sec/brokersecret.c`): `add`, `focus`, `close`, `chars`, `same`,
+    `paste`, `check`, `caps`, `usable`, `use`. A handle belongs to the connection that added it; no other connection
+    and not the shell can name it (`secfield.c` owners; 6 fields for one app, 16 in all). An app's field has the keys
+    only while one of its windows has the keyboard, and every field of an app is wiped when its connection closes.
+    `paste` takes, and uses up, the one paste the person gave that app's window. `add`, `focus` of a field, `paste`
+    and `use` are refused on an AI agent's input.
+  - **The closed table** (`server/src/secret/secuse_app.c`): `vault.unlock`, `vault.create`, `vault.password-change`,
+    `vault.slot-add`, `vault.import`, `vault.import-vault`, `vault.mailkey-backup`, `vault.mailkey-import` (Passwords),
+    `mail.auth`, `mail.reauth` (Mail): which field becomes which member, and which plain members may go beside them.
+  - **lord-vault `app-req`**: a request lord-server built from Passwords' fields is handled as that app's own (its
+    channel's role and checks) and answered to the app on its own channel. An app channel now has a tag.
+  - **`lord.secret.check(handle, 'strength')`**: lord-vault's estimate of what a field holds, three numbers.
+  - In these fields: no eye, no caret movement or selection, no menu; a failed request empties them.
+  - Tests: `build/brokersecret-test` (the real handler, fields and table: 109 checks), `build/secuse-test` (the table
+    and its builders), `build/secfield-test` (owners), `build/vault-e2e` (app-req against a real lord-vault in a
+    temporary home), `build/brokerkr-e2e` (the keyring item and the kept password), and the scene
+    `app_secret_scene` (Passwords and Mail).
 - **Secret fields, stage 1: the login screen, root's passwords, the installer, a machine's recovery key and sudo in
   Terminal** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md). More password fields are typed
   outside JavaScript: lord-server takes this computer's keys into a locked page and the native that needs the password

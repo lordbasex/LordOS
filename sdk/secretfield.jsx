@@ -21,6 +21,7 @@
 //   sameSecret(a, b) → bool         do two open fields hold the same text? Compared by lord-server; yes or no
 //   checkSecret(handle, rule) → bool  a closed rule's answer about what a field holds (server/src/secret/seccheck.h:
 //                                   'hex64'), asked of lord-server; never the text, and the field stays as it is
+//   secretStrength(handle) → { score, bits, common } | null   lord-vault's estimate of what a field holds: numbers only
 //   pasteSecret(handle) → bool      lord-server adds its own copy of what was copied to the field (never through here)
 //   secretCaps() → bool             Caps Lock as the last key a field took said
 //   secretUsable() → bool           can one be typed into now (a keyboard of this computer, nobody at the remote desktop)?
@@ -34,11 +35,13 @@ globalThis.__lordSecret = (handle, what, chars) => {
   const fn = listeners.get(handle);
   if (fn && typeof what === 'string') fn(what, Number.isFinite(chars) && chars > 0 ? Math.floor(chars) : 0);
 };
-const api = () => (typeof lord !== 'undefined' && lord.secret && typeof lord.secret.open === 'function' ? lord.secret : null);
+// the desktop's lord.secret, or an isolated system app's (the same natives through the broker, without `open`:
+// server/src/ui/js_brokersecret.c)
+const api = () => (typeof lord !== 'undefined' && lord.secret && (typeof lord.secret.open === 'function' || typeof lord.secret.add === 'function') ? lord.secret : null);
 
 export function openSecret(fn) {
   const a = api();
-  if (!a) return 0;
+  if (!a || typeof a.open !== 'function') return 0;
   let handle = 0;
   try { handle = a.open(); } catch (e) { handle = 0; }
   if (!(handle > 0)) return 0;
@@ -76,6 +79,12 @@ export function checkSecret(handle, rule) {
   const a = api();
   if (!a || typeof a.check !== 'function' || !(handle > 0)) return false;
   try { return a.check(handle, String(rule)) === true; } catch (e) { return false; }
+}
+// how strong is what a field holds: { score 0…4, bits, common } from lord-vault's estimate (numbers only), or null
+export function secretStrength(handle) {
+  const a = api();
+  if (!a || typeof a.check !== 'function' || !(handle > 0)) return null;
+  try { const r = a.check(handle, 'strength'); return r && typeof r === 'object' && Number.isFinite(r.score) ? { score: r.score, bits: r.bits || 0, common: !!r.common } : null; } catch (e) { return null; }
 }
 export function pasteSecret(handle) {
   const a = api();

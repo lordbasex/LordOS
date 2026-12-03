@@ -2,7 +2,7 @@
 // Lo descifrado vive en lord-vault; acá llega solo lo que se muestra: la lista liviana (sin
 // secretos), la entrada abierta (los ocultos sin valor) y un valor cuando el usuario lo pide
 // (mostrar, copiar, editar). Ver docs/PASSWORDS.md.
-import { createStore, vaultRequest, onVaultEvent, clipboard, t } from '@lordos/sdk';
+import { createStore, vaultRequest, vaultRequestSecret, onVaultEvent, clipboard, t } from '@lordos/sdk';
 
 export const APP_ID = 'passwords';
 
@@ -21,6 +21,12 @@ export const app = createStore({
 });
 
 export const req = (op, args, opts) => vaultRequest(op, args, opts);
+// A request whose passwords are typed into secret fields (docs/TEXT-INPUT-SECRET.md "Isolated apps"): only in the app's
+// own process, where the session builds the request from the fields (lord.vault.requestSecret). Anywhere else the
+// forms' password fields are ordinary ones (usePassword(PLAIN)) and send their text with req, as before.
+export const secretOk = () => typeof lord !== 'undefined' && !!lord.vault && typeof lord.vault.requestSecret === 'function';
+export const PLAIN = { get plain() { return !secretOk(); } };
+export const reqSecret = (verb, fields, args, opts) => vaultRequestSecret(verb, fields, args, opts && opts.fds ? { fds: opts.fds } : undefined);
 
 export async function refreshStatus() {
   try {

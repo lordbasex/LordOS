@@ -3,9 +3,9 @@
 // (the Passwords app is a person-only window): copy the public key, export an encrypted backup with a passphrase typed
 // here, revoke a key, and import a key file (.asc, .p12) with its passphrase. The vault hands the key and the passphrase
 // to lord-mailpriv, the sandboxed helper that reads and writes those formats; nothing else ever sees them.
-import { View, Text, useTheme, Button, TextInput, Segmented, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, Button, PasswordField, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { req, copyText, toast, errorText } from './api.js';
+import { req, reqSecret, PLAIN, copyText, toast, errorText } from './api.js';
 import { Sheet, Hint, Warning, FilePicker, Group, Label, RED, fileReq } from './ui.jsx';
 
 const DAY = 86400;
@@ -56,16 +56,20 @@ export function MailKeyPanel({ e, onChanged }) {
 }
 
 function BackupSheet({ e, kind, onClose }) {
-  const [p1, setP1] = useState('');
-  const [p2, setP2] = useState('');
+  // the passphrase and its repeat: secret fields in the app's own process (docs/TEXT-INPUT-SECRET.md "Isolated apps")
+  const p1 = usePassword(PLAIN), p2 = usePassword(PLAIN);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const ok = p1.length >= 8 && p1 === p2;
+  const same = samePasswords(p1, p2);
+  const ok = p1.chars >= 8 && same;
   const go = async (path) => {
     setPicking(false); setBusy(true); setErr('');
-    try { await req('mailkey-backup', { eid: e.id, pass: p1 }, fileReq([path, 'w'])); toast(t('passwords.mailkeys.backupDone')); onClose(); }
-    catch (x) { setErr(keyError(x.code)); }
+    try {
+      if (p1.native) await reqSecret('vault.mailkey-backup', { pass: p1.take(), repeat: p2.take() }, { eid: e.id }, fileReq([path, 'w']));
+      else await req('mailkey-backup', { eid: e.id, pass: p1.text }, fileReq([path, 'w']));
+      toast(t('passwords.mailkeys.backupDone')); onClose();
+    } catch (x) { setErr(x.code === 'mismatch' ? t('passwords.mailkeys.passDiffer') : keyError(x.code)); p1.clear(); p2.clear(); }
     setBusy(false);
   };
   return (
@@ -73,10 +77,10 @@ function BackupSheet({ e, kind, onClose }) {
       <Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
       <Button key="g" primary final disabled={!ok || busy} label={t('passwords.mailkeys.backupButton')} onClick={() => setPicking(true)} />]}>
       <Hint>{t('passwords.mailkeys.backupSheetHint')}</Hint>
-      <TextInput value={p1} onChange={setP1} secure autoFocus placeholder={t('passwords.mailkeys.newPass')} />
-      <TextInput value={p2} onChange={setP2} secure placeholder={t('passwords.mailkeys.repeatPass')} />
-      {p1 && p1.length < 8 ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passShort')}</Text> : null}
-      {p2 && p1 !== p2 ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passDiffer')}</Text> : null}
+      <PasswordField field={p1} autoFocus placeholder={t('passwords.mailkeys.newPass')} />
+      <PasswordField field={p2} placeholder={t('passwords.mailkeys.repeatPass')} />
+      {p1.filled && p1.chars < 8 ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passShort')}</Text> : null}
+      {p2.filled && !same ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passDiffer')}</Text> : null}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       {picking && <FilePicker save suggest={kind === 'smime' ? 'mail-key-backup.p12' : 'mail-key-backup.asc'} title={t('passwords.mailkeys.backup')} onClose={() => setPicking(false)} onPick={go} />}
     </Sheet>
@@ -109,14 +113,18 @@ function RevokeSheet({ e, kind, onClose, onDone }) {
 // Import a key file: the file and the passphrase go to lord-mailpriv through the vault; the bare key is stored
 export function MailKeyImportSheet({ onClose }) {
   const [kind, setKind] = useState('pgp');
-  const [pass, setPass] = useState('');
+  const pass = usePassword(PLAIN);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const go = async (path) => {
     setPicking(false); setBusy(true); setErr('');
-    try { await req('mailkey-import', { kind, pass }, fileReq([path, 'r'])); toast(t('passwords.mailkeys.imported')); onClose(); }
-    catch (x) { setErr(keyError(x.code)); }
+    try {
+      // a key file without a passphrase has no field to read: the request goes with an empty one, as before
+      if (pass.native && pass.filled) await reqSecret('vault.mailkey-import', { pass: pass.take() }, { kind }, fileReq([path, 'r']));
+      else await req('mailkey-import', { kind, pass: pass.text }, fileReq([path, 'r']));
+      toast(t('passwords.mailkeys.imported')); onClose();
+    } catch (x) { setErr(keyError(x.code)); pass.clear(); }
     setBusy(false);
   };
   return (
@@ -125,7 +133,7 @@ export function MailKeyImportSheet({ onClose }) {
       <Button key="g" primary final disabled={busy} label={t('passwords.mailkeys.chooseFile')} onClick={() => setPicking(true)} />]}>
       <Segmented appearance="neutral" fill value={kind} onChange={setKind} options={[['pgp', t('passwords.mailkeys.kindPgp')], ['smime', t('passwords.mailkeys.kindSmime')]]} />
       <Hint>{t('passwords.mailkeys.importHint')}</Hint>
-      <TextInput value={pass} onChange={setPass} secure placeholder={t('passwords.mailkeys.filePass')} />
+      <PasswordField field={pass} placeholder={t('passwords.mailkeys.filePass')} />
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       {picking && <FilePicker title={t('passwords.mailkeys.import')} onClose={() => setPicking(false)} onPick={go} />}
     </Sheet>

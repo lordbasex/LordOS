@@ -15,7 +15,9 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 | Piece | Where |
 |---|---|
 | The fields: buffers, keys, wipe | `server/src/secret/secfield.{c,h}` (each locked page is `hw/pkfield.c`'s) |
-| `lord.secret`: `open`, `add`, `focus`, `close`, `chars`, `same`, `check`, `paste`, `caps`, `usable` | `server/src/ui/js_secfield.c` (the desktop's own context only) |
+| `lord.secret`: `open`, `add`, `focus`, `close`, `chars`, `same`, `check`, `paste`, `caps`, `usable` | `server/src/ui/js_secfield.c` (the desktop's own context) |
+| The same for an isolated system app, through the broker (`BOP_SECRET`) | `server/src/sec/brokersecret.c` (the session), `server/src/ui/js_brokersecret.c` (the app) |
+| The closed table of what an app's fields may be used for | `server/src/secret/secuse_app.{c,h}` (pure; `build/secuse-test`) |
 | The requests built from a field's text | `server/src/secret/secuse.{c,h}` (pure; `build/secuse-test`) |
 | The closed rules a form may ask about a field's text | `server/src/secret/seccheck.{c,h}` (pure; `build/secuse-test`) |
 | A prompt's field, drawn | `sdk/secretfield.jsx` (`SecretField`, `openSecret`, `closeSecret`) |
@@ -46,8 +48,10 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
    compared in C (`secfield_same`, `lord.secret.same(a, b)`): the shell learns yes or no.
 5. A form that checked the text as it was typed asks lord-server instead: `lord.secret.check(handle, rule)` runs a
    rule of a **closed table** (`seccheck.c`) on the buffer and answers a closed word or a number, never text. Nothing
-   is consumed: the field stays as it is (`secfield_check`). Today's only rule is `hex64` (is it 64 hex digits, spaces
-   and dashes aside: a machine's recovery key), answered yes or no.
+   is consumed: the field stays as it is (`secfield_check`). The rules: `hex64` (is it 64 hex digits, spaces and
+   dashes aside: a machine's recovery key), answered yes or no; `strength` (how strong is it: lord-vault's own
+   estimate, asked from the buffer by `secret/secstrength.c`), answered with three numbers: a score from 0 to 4, the
+   bits, and whether it is one of the common passwords.
 
 ## Who uses one
 
@@ -66,6 +70,8 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 | The installer and the first start's account: the password and its repeat (`apps/installer`) | `lord.install.start(action, job, password, repeat)` | `install-run` / `install-account`: the job JavaScript built without it, with `"password"` added as its first member |
 | A machine's recovery key (`apps/machines/vmkey.jsx`) | `lord.vm.keyEnterSecret(id, handle, name)`; `lord.secret.check(handle, 'hex64')` enables the button | `vmkey_enter` (the session keyring, as `lord.vm.keyEnter`) |
 | Terminal's Files mode, sudo's password (`apps/terminal/FilesMode.jsx`) | `lord.sftp.openRoot(sid, handle)` | `sftp_request`'s `{"op":"open","sid":…,"root":true,"password":…}` |
+| Passwords (isolated): unlock (password, security key's PIN, recovery key), a new vault, its settings (change the password, add a way to unlock), importing a vault or a .kdbx file, Mail keys' passphrases | `lord.vault.requestSecret(verb, fields, json, { fds })` | lord-vault, as the app's own request ("Isolated apps") |
+| Mail (isolated): an account's password, when it is added and when it is asked again | `lord.secret.use('mail.auth', …)` | the keyring item and lord-maild's `auth` ("Isolated apps") |
 
 Each of these natives builds the same request the shell used to build with the string in it, from the field's
 buffer, and sends it where it went before: the same closed root actions with the same argument (validated on the
@@ -77,6 +83,56 @@ login request, the same `vmkey_enter` and `sftp_request`. Nothing new is reachab
 job must be one JSON object without a `password` member of its own (the root side would take the last one), and the
 TURN lines may not carry a `turn_pass` line: `secuse.c` refuses both. The request's answer arrives as any other (`admin.sent(id)` in `sdk/admin.js`,
 `lord.vault.poll`).
+
+## Isolated apps (stage 2)
+
+Passwords and Mail run in their own processes and reach lord-server only through the broker. Their password fields
+are secret fields all the same, **for the system apps only** (never a third-party or packaged app):
+
+- **The field is the session's.** The keys of this computer reach the session's lord-server before any Wayland
+  client, so a field with the keys takes exactly the keys that type and the app is sent none of them. The app's
+  process never holds a buffer: it has a **handle**.
+- **A handle is its owner's alone.** A field belongs to the connection that added it (its process). The functions the
+  shell's natives call see only the shell's fields, and an app's requests see only that app's (`secfield.c` `*_as`): a
+  number guessed names nothing. At most 6 fields for one app, 16 in all.
+- **The keys follow the app's window.** An app's field has the keys only while one of its windows has the
+  compositor's keyboard (`wl.c` → `brokersecret_wl_focus`): they are taken back the moment another window, or the
+  shell, gets it, and given again when the app's window does. An AI agent's input never gives a field the keys.
+- **What the app is told** is what the shell is told of its own fields: a handle, a closed word and a count (the
+  `secret` event). `lord.secret` in the app has no `open` (the prompt's field that wipes every other).
+- **Paste** from the app is refused unless the person just pasted into that app's window (the same one-time grant an
+  app's clipboard read takes, used up by it: the compositor saw Ctrl+V or Shift+Insert reach the window, or the
+  clipboard panel pasted into it). An app can't pull the clipboard into a field by itself, nor learn its length. Ctrl+V
+  typed into a field that has the keys is lord-server's own paste, as in the desktop. What is pasted follows the one
+  rule of every field: a secret on the clipboard is pasted (a password copied to be typed), and nothing is while an AI
+  agent is connected and the clipboard holds a secret. An app's field has no menu.
+- **Every field of an app is wiped** when its connection closes, besides the usual (five minutes, the lock, a use).
+- **The one use is a verb of a closed table** (`secuse_app.c`): the verb, the one app that may use it, which field
+  becomes which member of the request, and which plain members the app may add (each with a kind and a size;
+  anything else refuses the request). The app never builds the request.
+
+| Verb | App | Fields → members | Plain members | Where it goes (as before) |
+|---|---|---|---|---|
+| `vault.unlock` | Passwords | `password`, `recovery`, `pin` | `method`, `v` | lord-vault's `unlock` |
+| `vault.create` | Passwords | `password`, `repeat` (compared, not sent), `pin` | `method`, `newkey` | `create` |
+| `vault.password-change` | Passwords | `old`, `password`, `repeat` | | `password-change` |
+| `vault.slot-add` | Passwords | `password`, `repeat`, `pin` | `method`, `label`, `newkey` | `slot-add` |
+| `vault.import`, `vault.import-vault` | Passwords | `password` | `name` | `import`, `import-vault` |
+| `vault.mailkey-backup`, `vault.mailkey-import` | Passwords | `pass`, `repeat` | `eid` / `kind` | the same requests |
+| `mail.auth` | Mail | `password` | `acct`, `user`, `label`, `strip` (`spaces`), `alsoAcct`, `alsoUser`, `alsoLabel` | the keyring item (owner `mail`, service `mail:<acct>`) and lord-maild's `auth`; with `also`, the same for the provider's other account |
+| `mail.reauth` | Mail | none | `acct`, `user`, `toAcct`, `toUser`, `toLabel` | the password already kept for the account, read by lord-server and given to lord-maild (and kept for `to`); never to the app |
+
+Passwords talks to lord-vault on its own channel, which lord-server does not read. A vault verb is therefore handed
+to lord-vault on lord-server's control channel (`app-req`, with the tag of that app's channel) and **handled there as
+that app's own request**: the app's role, the same checks, and the answer goes to the app on its own channel under
+the id the app chose (`lord.vault.requestSecret` → `lord.vault.poll`). Nothing of the system channel's is reachable
+that way. Mail's verbs do what `sdk/mail.js` did: the same keyring item and the same `auth` request.
+
+`add`, `focus` of a field, `paste` and `use` are refused on an AI agent's input (except `mail.reauth` for the same
+account, which decides and shows nothing: it is what the session itself does when lord-maild asks).
+
+What does not move in Passwords, on purpose: its entries, the generator, reveal, the codes and the recovery kit.
+Showing and copying those is that app's purpose, and lord-vault gives them to it by design.
 
 ## A form's password field (`PasswordField`)
 
@@ -119,7 +175,9 @@ Only this computer's keyboards type into a secret field. Where that would make a
 - while someone is connected to the remote desktop, or the screen is shared through the API (their keys are never
   typed into a secret field, so they could not type the password at all);
 - while the on-screen keyboard is open (its taps are the shell's);
-- in an isolated app and in a community theme's restricted context, where `lord.secret` does not exist;
+- in a community theme's restricted context and in an app that is not a system app, where there is no `lord.secret`;
+- in a form whose native is not there where it runs (`usePassword({ plain: true })`: Passwords and Mail outside
+  their isolated process);
 - for ten minutes after lord-server had no field to give (no locked memory to be had, or every field taken): a
   password can always be typed.
 
@@ -174,8 +232,7 @@ agent's), with the value a JavaScript string. What each would need:
 
 | Field | Why not yet | What it needs |
 |---|---|---|
-| Passwords' vault unlock, new vault, its settings and imports (`apps/passwords`) | An isolated app: `lord.secret` is the desktop's own context only | Secret fields for isolated system apps: the app's keys taken by the session, a handle crossing the broker (stage 2, approved 2026-12-03). Its entries, generator and codes stay as they are: showing them is that app's purpose |
-| Mail's account password (`apps/mail` Setup) | Isolated app, as above; the password goes to the keyring and to lord-maild | The same, and a C builder for both (stage 2) |
+| Mail's kept password read by the **session's** shell when lord-maild asks (`sdk/mail.js` `answerNeedAuth`) | The shell reads the keyring item and sends `auth` itself (in the isolated Mail this is `mail.reauth`, and nothing is read) | A desktop native that does what `mail.reauth` does (stage 3, with the other "the saved one" sources) |
 | Wi-Fi password (Settings → Network) | It goes to two places (the keyring through `keyring.set`, and `net-wifi-connect`), it can be filled from Passwords (`AutofillButton`: the vault's text arrives in JavaScript), its length is checked in JavaScript, and it has the eye | A native that sends one field to both; a fill from lord-vault into a field in C; the length rule in C; a decision about the eye |
 | VPN credentials and secrets (Settings → Network) | Secrets are fields of a multi-line configuration built in JavaScript (`net-vpn-import`, `-edit`, `-credentials`), with the same autofill | A C builder per VPN type's configuration, and the autofill above |
 | Machines' guest passwords (`assistant.jsx`: an imported disk's root password, an unattended installation's) | Members of the object `lord.vm.create` takes | Handles beside the object (stage 4) |
