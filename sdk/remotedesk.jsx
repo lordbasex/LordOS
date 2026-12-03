@@ -621,6 +621,8 @@ function SessionWindow({ winId, devId, focused }) {
   const secret = useRef(null);
   const typed = useLoginSecret('rdesk', { forever: true });
   const started = useRef(false);
+  const again = useRef(0);                  // the retry after a dropped connection
+  useEffect(() => () => clearTimeout(again.current), []);
   const name = d ? titleOf(d) : '';
   useEffect(() => { if (name) wm.setTitle(winId, name); }, [name]);
   const live = st?.state === 'connected' && !!id;
@@ -643,7 +645,7 @@ function SessionWindow({ winId, devId, focused }) {
   }, [winId, id, live, full, d?.proto]);
   useEffect(() => () => { if (id && !windows.get().some((w) => w.id === winId)) lord.rdesk.close(id); }, [id]);
   const stop = () => { if (id) lord.rdesk.close(id); setId(0); setSt(null); setEntered(false); wm.setFullscreen(winId, false); };
-  const close = () => { stop(); secret.current = null; typed.done(); setSaveOffer(null); wm.close(winId); };
+  const close = () => { clearTimeout(again.current); stop(); secret.current = null; typed.done(); setSaveOffer(null); wm.close(winId); };
   const start = (sec) => {
     setError('');
     setPrompt(null);
@@ -700,7 +702,9 @@ function SessionWindow({ winId, devId, focused }) {
         if (p.state === 'dropped' && d.reconnect && retry < RETRIES && secret.current) {
           setRetry(retry + 1);
           const sec = secret.current;
-          timers.push(setTimeout(() => start(sec), 2000));
+          // (its own timer: this effect's cleanup runs as soon as stop() clears the session's id, and took the retry with it)
+          clearTimeout(again.current);
+          again.current = setTimeout(() => start(sec), 2000);
           return;
         }
         if (p.state === 'denied') { setPrompt({ note: tr('remotedesk.err.denied') }); return; }

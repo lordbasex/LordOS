@@ -708,7 +708,7 @@ function VpnPage({ net }) {
             </FieldRow>
           </Section>
           <Actions>
-            <Button label={tr('network.cancel')} onClick={() => setAuth(null)} />
+            <Button label={tr('network.cancel')} onClick={() => { apass.clear(); setAuth(null); }} />
             <Button primary label={tr('network.vpn.saveConnect')} onClick={() => {
               const a = auth;
               setAuth(null);

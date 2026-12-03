@@ -46,7 +46,7 @@ const resolve = (src, tag, owner, target) => {
   if (src.saved) { const v = ring.get(`${owner}|${src.saved.service}|${src.saved.account || ''}`); if (v == null) throw Object.assign(new Error('keyring.notFound'), { code: 'keyring.notFound' }); return { how: 'saved', text: v }; }
   throw new Error('bad');
 };
-const calls = { wifi: [], list: [], mount: [], store: [], keepSave: [], fill: [], admin: [], vault: [], stream: [], drop: [], keepSaved: [] };
+const calls = { wifi: [], list: [], mount: [], store: [], keepSave: [], fill: [], admin: [], vault: [], stream: [], drop: [], keepSaved: [], vpnSave: [], vpnCred: [] };
 lord.secret = {
   open: () => 0,
   add: () => { const k = sec.next++; sec.fields.set(k, ''); return k; },
@@ -76,9 +76,15 @@ lord.admin = { available: () => true, request: (action, arg) => { calls.admin.pu
   globalThis.__lordAdmin(id, 'LOG', JSON.stringify({ ssid: 'Casa', bssid: 'aa:bb', signal: -50, security: 'wpa2' }));
   globalThis.__lordAdmin(id, 'LOG', JSON.stringify({ ssid: 'Guardada', bssid: 'cc:dd', signal: -60, security: 'wpa2' }));
   globalThis.__lordAdmin(id, 'OK', '');
-}, 0); else okLater(id, action === 'share-mount' ? '/media/ana/Fotos' : 'ok'); return id; } };
+}, 0); else if (action === 'net-vpn-config') setTimeout(() => { globalThis.__lordAdmin(id, 'LOG', JSON.stringify({ name: 'viejo', type: 'pptp', values: { server: 'pptp.example', user: 'ana' }, secrets: ['password'] })); globalThis.__lordAdmin(id, 'OK', ''); }, 0);
+  else okLater(id, action === 'share-mount' ? '/media/ana/Fotos' : 'ok'); return id; } };
 lord.net = {
-  interfaces: () => [{ name: 'wlan0', type: 'wifi', addresses: [], up: true }], routes: () => [], dns: () => ({ servers: [] }), wifiKnown: () => [], vpnList: () => [], vpnTypes: () => [],
+  interfaces: () => [{ name: 'wlan0', type: 'wifi', addresses: [], up: true }], routes: () => [], dns: () => ({ servers: [] }), wifiKnown: () => [],
+  vpnList: () => [{ name: 'oficina', type: 'openvpn', needsAuth: true, server: 'vpn.example' }, { name: 'viejo', type: 'pptp', server: 'pptp.example', user: 'ana' }],
+  vpnTypes: () => [{ type: 'pptp', available: true }],
+  // as ui/js_net.c: the request is built in lord-server from the lines and the fields' handles; JavaScript gets its id
+  vpnSave: (mode, type, name, lines, handles) => { const texts = Object.fromEntries(Object.entries(handles).map(([k, hd]) => [k, spend(hd)])); calls.vpnSave.push({ mode, type, name, lines, handleTypes: Object.values(handles).map((x) => typeof x), texts }); const id = ++nextId; okLater(id); return id; },
+  vpnCredentials: (name, user, hd) => { calls.vpnCred.push({ name, user, type: typeof hd, text: spend(hd) }); const id = ++nextId; okLater(id); return id; },
   wifiConnect: (dev, ssid, src, words) => { const r = resolve(src); calls.wifi.push({ dev, ssid, how: r.how, text: r.text, words, srcType: typeof src }); const id = ++nextId; okLater(id); return id; },
 };
 lord.lan = new Proxy({
@@ -102,6 +108,7 @@ lord.vault = { available: () => true, pending: () => 0, promptDone: () => true,
   poll: () => (replies.length ? JSON.stringify(replies.splice(0)) : null) };
 // as ui/js_media.c: a kept password is used only for the camera it was kept for (the address's scheme and host)
 lord.media = new Proxy({ stream: (app, url, opts) => { const e = opts.password && opts.password.k ? kept.get(opts.password.k) : null; calls.stream.push({ app, url, user: opts.user, password: opts.password, text: e && e.tag === 'stream' && e.target === url.replace(/^([a-z]+:\/\/[^/?#]*).*$/, '$1') ? e.text : null }); return 7; } }, { get: (o, k) => (k in o ? o[k] : () => []) });
+lord.fs = new Proxy({ ...(lord.fs || {}), home: () => '/home/ana' }, { get: (o, k) => (k in o ? o[k] : () => []) });
 lord.system = { ...(lord.system || {}), info: () => ({ admin: true, user: 'ana', version: 'test' }) };
 
 const { NetworkSettings } = await import('../../apps/settings/Network.jsx');
@@ -114,7 +121,7 @@ function Stage() {
   rerender = () => bump((n) => n + 1);
   const v = stage.view;
   return h(rt.View, { lordWin: 'demo', style: { width: 900, height: 800 } },
-    v === 'wifi' ? h(NetworkSettings, { page: 'wifi' }) : v === 'share' ? h(ConnectSheet, { ask: { kind: 'smb', addr: '192.168.1.20', host: 'NAS', share: '' }, onClose: () => {}, onMounted: (at) => { stage.mounted = at; } })
+    v === 'wifi' ? h(NetworkSettings, { page: 'wifi' }) : v === 'vpn' ? h(NetworkSettings, { key: 'vpn', page: 'vpn' }) : v === 'share' ? h(ConnectSheet, { ask: { kind: 'smb', addr: '192.168.1.20', host: 'NAS', share: '' }, onClose: () => {}, onMounted: (at) => { stage.mounted = at; } })
       : v === 'stream' ? h(StreamsView, {}) : null);
 }
 const show = async (v) => { stage.view = v; rerender(); await flush(); await wait(40); await flush(); };
@@ -227,6 +234,50 @@ await settle();
 }
 
 // ======== the Player: a stream's password ========
+// ======== Settings > Network > VPN: the sign-in a VPN asks for, and the form's secrets ========
+await show(null); await show('vpn');
+await settle();
+check('the VPN page lists them', shown('oficina') && shown(N('vpn.credentials')) && shown('⋯'));
+// the sign-in OpenVPN asks for
+await clickText(N('vpn.credentials'), () => anyText(/^oficina needs a username/), -1);
+await settle();
+await clickText(N('vpn.user'), () => !!textFocusBox(), -1);
+for (const ch of 'ana') await key(ch, ch);
+check('the sign-in\'s password is a secret field', await press(N('vpn.password')));
+await type('clave vpn 1');
+// Cancel: what was typed for it is wiped
+await clickText(N('cancel'), () => !anyText(/^oficina needs a username/), -1);
+await settle();
+check('Cancel: nothing sent, and what was typed is wiped', calls.vpnCred.length === 0 && [...sec.fields.values()].every((v) => !/clave vpn/.test(v)) && sentText('net-vpn-credentials').length === 0, JSON.stringify([...sec.fields]));
+await clickText(N('vpn.credentials'), () => anyText(/^oficina needs a username/), -1);
+await settle();
+await clickText(N('vpn.user'), () => !!textFocusBox(), -1);
+for (const ch of 'ana') await key(ch, ch);
+await press(N('vpn.password'));
+await type('clave vpn 2');
+check('typed: dots, no text in the window', shown(dots(11)) && !leaked());
+await clickText(N('vpn.saveConnect'), () => calls.vpnCred.length > 0, -1);
+await settle();
+{
+  const c = calls.vpnCred[0];
+  check('Save and connect: lord.net.vpnCredentials is given the name, the user and the field\'s handle', !!c && c.name === 'oficina' && c.user === 'ana' && c.type === 'number' && c.text === 'clave vpn 2', JSON.stringify(c));
+  check('net-vpn-credentials was never sent with the password from JavaScript, nor the keyring written from here; then it connects', sentText('net-vpn-credentials').length === 0 && calls.vault.every((r) => r.op !== 'kr-set') && sentText('net-vpn-up').some((r) => r.arg === 'oficina') && !leaked());
+}
+// the form: a saved VPN edited, its password typed again
+await clickText('⋯', () => shown(N('vpn.edit')), -1);
+await clickText(N('vpn.edit'), () => anyText(/pptp\.example$/) && shown(N('vpn.unchanged')), -1);
+await settle();
+check('Edit: the form opens with the saved values; the password\'s field says it is kept', shown(N('vpn.unchanged')) && shown('pptp.example'), JSON.stringify([...texts].filter(([id]) => inTree(id)).map(([, x]) => String(x)).slice(-14)));
+check('…and it is a secret field', await press(N('vpn.unchanged')));
+await type('clave vpn 3');
+await clickText(N('vpn.save'), () => calls.vpnSave.length > 0, -1);
+await settle();
+{
+  const c = calls.vpnSave[0];
+  check('Save: lord.net.vpnSave is given the lines with the password\'s place empty and the field\'s handle', !!c && c.mode === 'edit' && c.type === 'pptp' && c.name === 'viejo' && /(^|\n)password=(\n|$)/.test(c.lines) && /server=pptp\.example/.test(c.lines)
+    && c.handleTypes.join() === 'number' && c.texts.password === 'clave vpn 3' && !/clave/.test(c.lines), JSON.stringify(c));
+  check('net-vpn-edit was never sent from JavaScript', sentText('net-vpn-edit').length === 0 && sentText('net-vpn-import').length === 0 && !leaked());
+}
 await show('stream');
 await clickText(playerEn['streams.open'], () => shown('rtsp://192.168.1.10:554/stream'), -1);
 await clickText('rtsp://192.168.1.10:554/stream', () => !!textFocusBox());

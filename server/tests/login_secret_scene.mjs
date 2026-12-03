@@ -74,6 +74,25 @@ lord.vault = { available: () => true, pending: () => 0, promptDone: () => true,
   request: (json) => { const r = JSON.parse(json); calls.vault.push(r); const id = ++nextId; vreplies.push({ id, kind: 'rep', data: r.op === 'kr-list' ? { items: [] } : {} }); return id; },
   poll: () => (vreplies.length ? JSON.stringify(vreplies.splice(0)) : null) };
 
+// Remote Desk: lord.rdesk.open names the target itself, its host (ui/js_rdesk.c)
+lord.fs = new Proxy({ ...(lord.fs || {}), home: () => '/home/ana' }, { get: (o, k) => (k in o ? o[k] : () => []) });
+const rd = { opens: [], states: [], nextState: 'denied' };
+lord.rdesk = new Proxy({
+  open: (proto, host, port, user, domain, src) => {
+    const e = src && src.k ? kept.get(src.k) : null;
+    if (src && src.k && (!e || e.tag !== 'rdesk' || e.target !== host)) { rd.opens.push({ host, refused: true }); const x = new Error('keyring.notFound'); x.code = 'keyring.notFound'; throw x; }
+    rd.opens.push({ proto, host, src, text: e ? e.text : typeof src === 'string' ? src : null });
+    rd.states.push(rd.nextState);
+    return 40 + rd.opens.length;
+  },
+  poll: () => (rd.states.length ? { state: rd.states.shift() } : null),
+  close: () => true, snapshot: () => false,
+}, { get: (o, k) => (k in o ? o[k] : () => 0) });
+const remotedeskEn = (await import('../../assets/locales/en/remotedesk.json', { with: { type: 'json' } })).default;
+const { settings } = await import('../../sdk/settings.js');
+settings.set({ remoteDesks: { v: 2, creds: [], devices: [{ id: 'd1', proto: 'vnc', host: '10.0.0.9', port: 5900, name: 'Taller', reconnect: true }] } });
+const { RemoteDeskApp } = await import('../../sdk/remotedesk.jsx');
+registerBuiltinApp({ id: 'rdemo', Component: () => h(rt.View, { lordWin: 'rdemo', style: { width: 900, height: 700 } }, h(RemoteDeskApp)) });
 const { Connect } = await import('../../apps/databases/connect.jsx');
 let connected = null;
 registerBuiltinApp({ id: 'demo', Component: () => h(rt.View, { lordWin: 'demo', style: { width: 1000, height: 800 } }, h(Probe), h(Connect, { onConnected: (s) => { connected = s; } })) });
@@ -81,7 +100,9 @@ const wid = wm.open('demo');
 wm.resize?.(wid, 1400, 900);
 { const { windows } = await import('../../sdk/windows.js'); windows.set((ws) => ws.map((w) => ({ ...w, w: 1400, h: 900 }))); }       // wide: the favourites show beside the form
 enableShellLayers();
-rt.render(h(rt.View, { style: { width: 1100, height: 900 } }, h(AppHost, { id: 'demo', focused: true })));
+let showApp = () => {};
+function Root() { const [app, setApp] = React.useState('demo'); showApp = setApp; return h(rt.View, { style: { width: 1100, height: 900 } }, h(AppHost, { key: app, id: app, focused: true })); }
+rt.render(h(Root));
 await flush(); await wait(80); await flush();
 
 const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };
@@ -176,4 +197,36 @@ await settle();
   check('…and then nothing of it is kept here', kept.size === 0 && sec.fields.size === 0 && !leaked(), JSON.stringify([...kept]));
 }
 check('no password was ever read from the keyring by JavaScript', calls.vault.every((r) => r.op !== 'kr-get' && r.op !== 'kr-set'));
+
+// ======== Remote Desk: the sign-in's password, kept for the session's computer ========
+{
+  const R = (k) => remotedeskEn[k];
+  lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'remotedesk' ? JSON.stringify(remotedeskEn) : lang === 'en' && ns === 'databases' ? JSON.stringify(databasesEn) : shellCatalog(lang, ns));
+  wm.close(wid);
+  await flush();
+  const rw = wm.open('rdemo', { args: { connect: 'd1' } });
+  showApp(rw);
+  await flush(); await wait(250); await flush();
+  check('Remote Desk: a VNC computer with nothing saved is tried, refused, and its password asked for', rd.opens.length === 1 && rd.opens[0].text === '' && anyText(/^Sign in to Taller$/), JSON.stringify(rd.opens));
+  await settle(); if (!sec.keys) await press(R('password'));
+  check('…in a secret field', sec.keys > 0);
+  await type('clave vnc');
+  rd.nextState = 'connected';
+  await word('submit');
+  await wait(200); await flush();
+  const o = rd.opens[1];
+  check('Connect: lord.rdesk.open is given a kept token for that host, never the text', !!o && o.host === '10.0.0.9' && typeof o.src.k === 'number' && o.text === 'clave vnc' && kept.get(o.src.k)?.target === '10.0.0.9' && kept.get(o.src.k).tag === 'rdesk' && !leaked(), JSON.stringify(o));
+  // the connection drops: signed in again with the same kept password, typed once
+  rd.states.push('dropped');
+  await wait(2400); await flush();
+  const o2 = rd.opens[2];
+  check('the connection drops: signed in again with the same token (typed once)', !!o2 && o2.src.k === o.src.k && o2.text === 'clave vnc' && kept.size === 1, JSON.stringify(rd.opens.slice(2)));
+  // the same token toward another computer: lord-server's refusal
+  let threw = null;
+  try { lord.rdesk.open('vnc', '10.0.0.66', 5900, '', '', { k: o.src.k }); } catch (e) { threw = e.code; }
+  check('that token toward another host is refused', threw === 'keyring.notFound');
+  wm.close(rw);
+  await flush(); await wait(60); await flush();
+  check('the window closed: the kept password is wiped', kept.size === 0, JSON.stringify([...kept]));
+}
 process.exit(0);
