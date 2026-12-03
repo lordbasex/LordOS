@@ -10,6 +10,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Secret fields, stage 3: Wi-Fi, VPN, Files' network, Remote Desk, Databases and streams; saved passwords stay in
+  lord-server** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 3").
+  - **A native's password is a source** (`server/src/ui/js_secsrc.c`): its text as before, a secret field's handle, a
+    kept one (`{ k }`) or the saved one (`{ saved }`, the keyring item's name: lord-server reads it). The forms no
+    longer read a saved password into JavaScript to prefill a field: they list the keyring by name.
+  - **A kept password** (`server/src/secret/seckeep.c`, `lord.secret.keep` / `keepDrop` / `store` / `keepSave`): a
+    password typed once and used more than once (list a server's shares then mount one; sign a remote desktop in
+    again after a drop; keep a database's only after the server took it; offer it to Passwords) lives in a locked page
+    under a token, for the natives of one family, ten minutes or its window's life, wiped with the fields.
+  - **Passwords into a field** (`lord.secret.fill`): the 🔑 button lists titles and user names, and the password
+    picked is read from lord-vault into the field by lord-server.
+  - **Settings → Network**: a Wi-Fi password and a hidden network's (`lord.net.wifiConnect`; the hidden one's length is
+    lord-server's answer, `lord.secret.check` `wifi`), a VPN form's secrets (`lord.net.vpnSave`: each secret's line is
+    a place lord-server completes, byte for byte what the form built) and a VPN's sign-in (`lord.net.vpnCredentials`).
+    The same closed actions of lord-netd, built in C.
+  - **Files → Network** (`lord.lan.listShares` / `mount` / `connect`), **Remote Desk** (`lord.rdesk.open`; a
+    credential's password and its move to another user name are written by lord-server), **Databases**
+    (`lord.sql.open`) and **streams** (the password field is a secret field; `lord.media.stream` is given the address
+    without credentials, the user and the keyring item's name, and lord-server joins them).
+  - **Mail in the session**: lord-maild's question is answered by `lord.mail.authKept` (lord-server reads the kept
+    password); the shell reads no `mail:*` item any more.
+  - In these fields: no eye, no caret movement or selection; a field filled from Passwords shows dots.
+  - Tests: `build/seckeep-test` (37 checks), `build/secuse-test` (219: Wi-Fi 3 and 4 lines, share-mount's six, the
+    VPN fixture shared with `tests/vpn_secret_lines_test.mjs`, the `wifi` rule with wifimodel's lengths, the vault's
+    requests, the stream address), `wifi_model_test`, and the scene `secret_fields_s3_scene` (25 checks).
 - **Secret fields, stage 2: Passwords and Mail** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md
   "Isolated apps"). The password fields of the two isolated system apps are typed outside JavaScript too. The field
   is the session's lord-server's (the keys reach it before any app), the app owns a handle, and the one use of a field

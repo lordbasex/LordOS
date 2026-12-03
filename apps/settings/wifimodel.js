@@ -69,7 +69,10 @@ export function hiddenError(form, passWord) {
   if (utf8Length(ssid) > 32) return 'network.wifi.errSsidLong';
   if (!HIDDEN_SECURITY.includes(f.security)) return 'network.wifi.errSecurity';
   if (f.security === 'open') return null;                     // the password field isn't shown; nothing is sent
-  if (passWord !== undefined) return { ok: null, chars: 'network.wifi.errPassChars', short: 'network.wifi.errPassShort', long: 'network.wifi.errPassLong' }[passWord] ?? 'network.wifi.errSecurity';
+  if (passWord !== undefined) {
+    if (passWord === 'ok') return null;
+    return { chars: 'network.wifi.errPassChars', short: 'network.wifi.errPassShort', long: 'network.wifi.errPassLong' }[passWord] || 'network.wifi.errSecurity';
+  }
   if (CONTROL.test(pass)) return 'network.wifi.errPassChars';
   const n = utf8Length(pass);
   if (n < 8) return 'network.wifi.errPassShort';

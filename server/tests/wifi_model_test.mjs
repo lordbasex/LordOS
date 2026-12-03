@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { wifiRows, markCurrent, currentOf, savedRows, utf8Length, hiddenError, connectArg, HIDDEN_SECURITY } = await import(path.join(here, '../../apps/settings/wifimodel.js'));
+const { wifiRows, markCurrent, currentOf, savedRows, utf8Length, hiddenError, connectArg, connectWords, HIDDEN_SECURITY } = await import(path.join(here, '../../apps/settings/wifimodel.js'));
 const { wifiBars } = await import(path.join(here, '../../sdk/menubarmodel.js'));
 
 let n = 0, bad = 0;
@@ -84,5 +84,13 @@ eq('arg unknown security dropped', connectArg('wlan0', 'Lab', 'pw123456', { secu
 eq('saved hidden keeps its mark, never in range', savedRows([{ ssid: 'Lab', security: 'psk', hidden: true }], [net('Lab', -50)])
   .map((r) => [r.ssid, r.hidden, r.inRange]), [['Lab', true, true]]);
 
+// a password typed into a secret field: lord-server's word about it stands in for the text (lord.secret.check 'wifi')
+eq('hidden: the field says ok', hiddenError({ ssid: 'Oculta', security: 'wpa2' }, 'ok'), null);
+eq('hidden: the field says short', hiddenError({ ssid: 'Oculta', security: 'wpa2' }, 'short'), 'network.wifi.errPassShort');
+eq('hidden: the field says long', hiddenError({ ssid: 'Oculta', security: 'wpa3' }, 'long'), 'network.wifi.errPassLong');
+eq('hidden: the field says chars', hiddenError({ ssid: 'Oculta', security: 'wpa2' }, 'chars'), 'network.wifi.errPassChars');
+eq('hidden: any other word is not a yes', hiddenError({ ssid: 'Oculta', security: 'wpa2' }, 'bad'), 'network.wifi.errSecurity');
+eq('hidden: the name is checked first, and an open network asks nothing of the field', [hiddenError({ ssid: '', security: 'wpa2' }, 'ok'), hiddenError({ ssid: 'Oculta', security: 'open' }, 'short')], ['network.wifi.errSsidEmpty', null]);
+eq('the request\'s fourth line alone', [connectWords({ hidden: true, security: 'wpa2' }), connectWords({ hidden: true }), connectWords(null), connectWords({ security: 'wpa3' })], ['hidden security=wpa2', 'hidden', '', 'security=wpa3']);
 console.log(`wifi-model-test: ${n - bad}/${n} ok`);
 process.exit(bad ? 1 : 0);

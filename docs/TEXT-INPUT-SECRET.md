@@ -15,7 +15,11 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 | Piece | Where |
 |---|---|
 | The fields: buffers, keys, wipe | `server/src/secret/secfield.{c,h}` (each locked page is `hw/pkfield.c`'s) |
-| `lord.secret`: `open`, `add`, `focus`, `close`, `chars`, `same`, `check`, `paste`, `caps`, `usable` | `server/src/ui/js_secfield.c` (the desktop's own context) |
+| `lord.secret`: `open`, `add`, `focus`, `close`, `chars`, `same`, `check`, `fill`, `keep`, `keepDrop`, `store`, `keepSave`, `paste`, `caps`, `usable` | `server/src/ui/js_secfield.c` (the desktop's own context) |
+| A password kept for more than one use | `server/src/secret/seckeep.{c,h}` (`build/seckeep-test`) |
+| lord-vault read and written by lord-server itself | `server/src/secret/secvault.{c,h}` |
+| A native's password as a source | `server/src/ui/js_secsrc.{c,h}` |
+| A sign-in form's password, used more than once | `sdk/loginsecret.js` (`useLoginSecret`) |
 | The same for an isolated system app, through the broker (`BOP_SECRET`) | `server/src/sec/brokersecret.c` (the session), `server/src/ui/js_brokersecret.c` (the app) |
 | The closed table of what an app's fields may be used for | `server/src/secret/secuse_app.{c,h}` (pure; `build/secuse-test`) |
 | The requests built from a field's text | `server/src/secret/secuse.{c,h}` (pure; `build/secuse-test`) |
@@ -51,7 +55,8 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
    is consumed: the field stays as it is (`secfield_check`). The rules: `hex64` (is it 64 hex digits, spaces and
    dashes aside: a machine's recovery key), answered yes or no; `strength` (how strong is it: lord-vault's own
    estimate, asked from the buffer by `secret/secstrength.c`), answered with three numbers: a score from 0 to 4, the
-   bits, and whether it is one of the common passwords.
+   bits, and whether it is one of the common passwords; `wifi` (may it be a Wi-Fi password for that security: 8 to
+   63 bytes, or 128 for WPA3, no control characters), answered `ok`, `short`, `long` or `chars`.
 
 ## Who uses one
 
@@ -134,11 +139,52 @@ account, which decides and shows nothing: it is what the session itself does whe
 What does not move in Passwords, on purpose: its entries, the generator, reveal, the codes and the recovery kit.
 Showing and copying those is that app's purpose, and lord-vault gives them to it by design.
 
+## Stage 3: a password used more than once, the saved one, and Passwords into a field
+
+**A native's password is a source** (`js_secsrc.h`). The natives that took a password as a string take, in its
+place: its text (as before: an ordinary field), a secret field's **handle**, a **kept** one (`{ k: token }`) or **the
+saved one** (`{ saved: { service, account } }`). Everything but text is refused on an AI agent's input.
+
+- **The saved one.** The forms used to read the keyring item into JavaScript to prefill the field (Files' shares,
+  Remote Desk, Databases, a stream's camera, Mail when lord-maild asks). Now they list the keyring by name (no secret
+  is in a list) and give the native the item's name; lord-server reads it (`secvault.c`) with the keyring owner the
+  native itself fixes, from a closed list (`settings`, `files`, `databases`, `player`, `mail`).
+- **A kept password** (`seckeep.c`). `lord.secret.keep(handle, tag)` moves a field's text to a locked page of its own
+  under a **token** that is never reused. It can be given to the natives of the one family it was kept for (`lan`,
+  `rdesk`, `sql`), written to the keyring (`lord.secret.store`) or saved as a Passwords entry's password
+  (`lord.secret.keepSave`: the entry comes with that field empty and lord-server fills it), and dropped. It is wiped
+  after ten minutes, or, for one that signs a session in again (Remote Desk), when its window drops it; and with the
+  fields at the lock, a user switch, the session leaving the monitor and the shell's end. At most 8.
+- **Passwords into a field** (`lord.secret.fill`). The 🔑 button lists titles and user names; the one picked is read
+  from lord-vault into the field by lord-server (`secfield_set`: one line, whole or not at all) and the form is told
+  only the user name.
+
+| Field | The native, with a source | Where it goes (as before) |
+|---|---|---|
+| Wi-Fi password, a hidden network's | `lord.net.wifiConnect(dev, ssid, source, words)` | the keyring (`wifi:<ssid>`) and `net-wifi-connect` (`dev \n ssid \n password [\n words]`) |
+| A VPN form's secrets | `lord.net.vpnSave(action, type, name, lines, { password, psk, 'key-password' })` | `net-vpn-import` / `net-vpn-edit`: each secret's line in `lines` is `<key>=`, completed here, byte for byte what `vpnform.js` built |
+| A VPN's sign-in | `lord.net.vpnCredentials(name, user, source)` | the keyring (`vpn:<name>`) and `net-vpn-credentials` |
+| Files, a share (SMB) | `lord.lan.listShares(addr, domain, user, source)`, `lord.lan.mount(kind, addr, share, user, domain, source)` | lord-lan's list; `share-mount` (six lines) |
+| Files, a server (SFTP, FTP, WebDAV) | `lord.lan.connect(kind, host, port, user, domain, source, path)` | `rconnect_start` |
+| Remote Desk | `lord.rdesk.open(…, source, …)`; a credential's password: `lord.secret.store` | lord-rdesk's request; the keyring (`rdesk://<id>/`) |
+| Databases | `lord.sql.open(json, source)` | lord-sql's `open` with `"password"` added |
+| A stream's password | `lord.secret.store`; `lord.media.stream(app, url, { user, password: source })` | the keyring (`stream:<scheme>://<host>`); the address joined here, percent-encoded |
+| Mail's kept password, when lord-maild asks (the session) | `lord.mail.authKept(acct, user)` | the keyring item read here and lord-maild's `auth` |
+
+`lord.net.*`, `lord.lan.mount` and `lord.secret.fill` / `keep` / `store` / `keepSave` are the person's only, as
+`lord.admin.request` and `lord.vault.request` were for the same requests.
+
+The Terminal's own "Save to Passwords?" (`term/tcapture.c`, `termfill.c`) was looked at and left as it is: its
+token names a password captured from a pty's input, with that session's own rules (the program must still be asking),
+not a field's text; `seckeep.c` is the store for everything else, and the two share lord-vault's private channel.
+
 ## A form's password field (`PasswordField`)
 
 `sdk/passwordfield.jsx` draws a secret field as a `TextInput` with `secure` looks, and the form keeps a holder per
 field (`usePassword()`): `chars`, `filled`, `take()` (the handle for the native; the field is empty afterwards),
-`clear()`, `check(rule)` (lord-server's answer to a closed rule) and `samePasswords(a, b)`. A holder belongs to
+`clear()`, `check(rule)` (lord-server's answer to a closed rule), `fill(source)` (a password from Passwords or the
+keyring, put there by lord-server), `keep(tag)` (its text kept for more than one use), `typed` (the person typed it:
+it was not filled) and `samePasswords(a, b)`. A holder belongs to
 whoever called `usePassword()`, not to the field drawn: the installer's are its wizard's, so the password typed on the
 account's step is still there when Install is pressed two steps later. A field that goes away with nothing typed
 holds nothing natively. `hold` (the login screen) makes the field take the keys back by itself when lord-server
@@ -232,15 +278,14 @@ agent's), with the value a JavaScript string. What each would need:
 
 | Field | Why not yet | What it needs |
 |---|---|---|
-| Mail's kept password read by the **session's** shell when lord-maild asks (`sdk/mail.js` `answerNeedAuth`) | The shell reads the keyring item and sends `auth` itself (in the isolated Mail this is `mail.reauth`, and nothing is read) | A desktop native that does what `mail.reauth` does (stage 3, with the other "the saved one" sources) |
 | Wi-Fi password (Settings → Network) | It goes to two places (the keyring through `keyring.set`, and `net-wifi-connect`), it can be filled from Passwords (`AutofillButton`: the vault's text arrives in JavaScript), its length is checked in JavaScript, and it has the eye | A native that sends one field to both; a fill from lord-vault into a field in C; the length rule in C; a decision about the eye |
 | VPN credentials and secrets (Settings → Network) | Secrets are fields of a multi-line configuration built in JavaScript (`net-vpn-import`, `-edit`, `-credentials`), with the same autofill | A C builder per VPN type's configuration, and the autofill above |
 | Machines' guest passwords (`assistant.jsx`: an imported disk's root password, an unattended installation's) | Members of the object `lord.vm.create` takes | Handles beside the object (stage 4) |
 | Cloud accounts (`apps/settings/Cloud.jsx`) | Any number of secret members per provider, a question's answer, an encrypted folder's passphrase with its strength | Handles per member and the `strength` rule (stage 4) |
-| Files' network sign-in, remote desktop and RDP sign-ins, Databases | Each is used more than once (list then mount, reconnect, kept after it worked), is filled from Passwords and is offered to it | A password kept in C under a token, and the fill in C (stage 3) |
 | A PDF's password (`apps/pdf`) | Kept for the window's life and sent again on every reopen | The same kept password (stage 4) |
 | The Imager (`apps/imager`) | Its own Show, a strength meter and rules as it is typed | The `strength` and length rules, and handle variants of `lord.imager.hashPassword` / `wifiPsk` (stage 4) |
-| A network stream's password (the Player, the video widget; `sdk/streamfields.jsx`) | An ordinary hidden field since 0.8.9.6.4 (it was typed in sight inside the address); it goes to the keyring from JavaScript, and comes back to it to open the stream | A keyring write from a field and the address joined in C (stage 3) |
+| A stream's password that came inside a pasted address (`sdk/streamfields.jsx`) | It was text in JavaScript already (part of the address on the clipboard): its field is then an ordinary hidden one | Nothing: only one typed in the Password field is a secret field's |
+| Files' and Remote Desk's passwords for an RDP or a share whose keyring item is from another owner (`cloud`, `machines`) | Not these forms' | Their own C |
 
 Not password fields, and left as text on purpose: a Bluetooth pairing code (`sdk/hardware.jsx`: short-lived and
 shown on the other device) and a Windows product key (`apps/machines/assistant.jsx`).
