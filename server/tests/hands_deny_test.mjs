@@ -101,8 +101,30 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
     yes('the password is sent as the field\'s handle', /a\.confirmPassword\(handle\) === true/.test(hj) && /secfield_take\(h, verify_send, &id\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
       !/JS_ToCString|JS_GetArrayBuffer|JS_GetTypedArrayBuffer/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8').split('static JSValue f_confirm_password')[1].split('\n}')[0]));
     yes('the SDK\'s secret field holds a count and a handle, never text', /const \[chars, setChars\] = useState\(0\);/.test(sf) && !/\bvalue\b|onChange|clipboard|selection/i.test(sf.replace(/\/\/.*$/gm, '')));
-    yes('lord.secret is open, close and chars: nothing returns what was typed',
-      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).join() === 'JS_CFUNC_DEF("open",JS_CFUNC_DEF("close",JS_CFUNC_DEF("chars"' && !/JS_NewString/.test(js));
+    // a closed list: handles, counts and yes or no. No native returns what was typed (no string is ever made here)
+    yes('lord.secret is a closed list of natives and nothing returns what was typed',
+      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,paste,caps,usable' && !/JS_NewString|JS_NewAtom|JS_NewArrayBuffer/.test(js));
+    {
+      const fn = (name) => js.split(`static JSValue ${name}(`)[1].split('\n}')[0];
+      yes('a secret field takes the keyboard, or the clipboard, only on the person\'s own input',
+        /if \(h == 0\) \{ secfield_focus\(0\); return JS_TRUE; \}[^\n]*\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(fn('f_focus')) &&
+        /if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(fn('f_paste')) && /"secret\.open", "secret\.paste",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+      // the natives that use a field take its handle: none of them reads a password from a JavaScript string
+      const sys = readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8'), vault = readFileSync(`${root}server/src/ui/js_vault.c`, 'utf8'), bk = readFileSync(`${root}server/src/ui/js_backup.c`, 'utf8');
+      const body = (src, name) => src.split(`static JSValue ${name}(`)[1].split('\n}')[0];
+      yes('Users\' password natives take handles, are the person\'s only and compare the repeat natively',
+        /secfield_same\(hn, hr\)/.test(body(sys, 'f_users_set_password')) && /secfield_take_all\(hs, hc > 0 \? 2 : 1, users_secret_send, &u\)/.test(body(sys, 'f_users_set_password')) &&
+        /secfield_same\(hp, hr\)/.test(body(sys, 'f_users_create')) && [body(sys, 'f_users_set_password'), body(sys, 'f_users_create')].every((b) => /hands_delivering\(\) \|\| hands_agent_owns_input\(\)/.test(b)) &&
+        /"users\.setPassword", "users\.create", "vault\.unlockLogin",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+      yes('…and send only the two actions they stand for', (sys.split('static void users_secret_send')[1].split('\n}')[0].match(/"user-[a-z]+"/g) || []).join() === '"user-add","user-passwd"');
+      yes('the keyring\'s unlock takes a handle and is the person\'s only', /secfield_take\(h, unlock_send, &id\)/.test(body(vault, 'f_unlock_login')) &&
+        /hands_delivering\(\) \|\| hands_agent_owns_input\(\)/.test(body(vault, 'f_unlock_login')) && !/JS_ToCString/.test(body(vault, 'f_unlock_login')));
+      yes('Backups\' unlock takes handles', /secfield_take\(h, unlock_use, &u\)/.test(body(bk, 'f_unlock_secret')) && /secfield_same\(h, rep\)/.test(body(bk, 'f_unlock_secret')) && !/JS_ToCString/.test(body(bk, 'f_unlock_secret')));
+      // the SDK's form field: a count and a handle on the secret side; an agent sees a password field with no value
+      const pf = readFileSync(`${root}sdk/passwordfield.jsx`, 'utf8');
+      yes('the form\'s password field is protected, secure and without a value or a way to set one',
+        /protected: true, accessibilityRole: 'textfield', accessibilityLabel: placeholder \|\| undefined, accessibilityState: \{ secure: true \}/.test(pf) && !/handsSetValue|accessibilityValue/.test(pf));
+    }
     yes('opening a secret field is the person\'s only', /"secret\.open",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
       /static JSValue f_open\([^)]*\) \{\n    \(void\)t; \(void\)argc; \(void\)argv;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(js));
     yes('this computer\'s keys reach a secret field before JavaScript; injected ones are dropped',

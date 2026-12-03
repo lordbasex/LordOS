@@ -10,6 +10,50 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **More password fields whose text never exists in JavaScript** (docs/TEXT-INPUT-SECRET.md). The *secret field*
+  made for Hands' password prompt (a field typed into a locked page of lord-server's own; the shell learns a handle
+  and a number of characters) now also takes: **Settings → Users** (change password: current, new and repeat; a new
+  user's password and its repeat), **the keyring's unlock prompt**, and **Backups' passphrase** (turning encryption on,
+  and unlocking). Each of them hands the field's *handle* to a native that builds, in C, the same request the shell
+  built before with the string in it, and sends it where it went before: `lord.users.setPassword` and
+  `lord.users.create` (the root helper's `user-passwd` and `user-add`, same argument, validated on the root side as
+  ever), `lord.vault.unlockLogin` (lord-vault's unlock request, with a JavaScript request's rights) and
+  `lord.backup.unlockSecret` (`backup_unlock`). No root action, helper or library is new, and no action accepts more
+  than before. The requests are put together by `server/src/secret/secuse.c` (pure, `build/secuse-test`, 21 checks).
+  - *Several fields at once.* `secfield.c` keeps up to 8 fields. A prompt's field (`lord.secret.open`, Hands) still
+    wipes every other and takes the keyboard at once. A form's field (`lord.secret.add`) stays beside the others and
+    takes this computer's keys only while it is given them (`lord.secret.focus`), so the rest of the form works; while
+    it has them, the keys that can never type stay the shell's (Ctrl, the left Alt, the logo key and what is pressed
+    with them, the function keys, the media keys), so the window switcher and the volume keys work with the caret in a
+    password field. Shift, AltGr, Caps Lock and every key that types are never passed on. Tab and Shift+Tab are told
+    to the shell, which moves the focus.
+  - *The repeat is compared in C* (`lord.secret.same(a, b)`: yes or no, both pages compared whole), and again in the
+    native that sends the request.
+  - *Paste works, without the shell.* Ctrl+V, Shift+Insert and the field's menu add lord-server's own copy of what
+    was copied (the text `lord.clipboard.get` gives the shell), in C: one line, no control characters, whole or not
+    at all; nothing while an AI agent is connected and the clipboard holds a secret. Before, a secret field had no
+    paste.
+  - *The "Caps Lock is on" hint* follows `lord.secret.caps()`.
+  - *An ordinary field when a secret one could not be typed into.* Only this computer's keyboards type into a secret
+    field. Without one, while someone is connected to the remote desktop or the screen is shared through the API, and
+    while the on-screen keyboard is open, `PasswordField` (`sdk/passwordfield.jsx`) is a `TextInput` with `secure` and
+    the form sends the text, exactly as before (`lord.secret.usable()`, answered in C).
+  - *What changes for the person.* These fields have no eye (showing the text would need it in JavaScript), no caret
+    movement, selection or undo, and no middle-click paste; a request that fails (a wrong current password, a wrong
+    passphrase) leaves the fields empty; Backups counts characters for its 8-character minimum.
+  - *Still never an AI agent's.* The field is `protected` and a password field with no value in the agent's tree;
+    taking the keyboard (`secret.open`, `secret.focus` of a field), `secret.paste` and the three natives that send a
+    root action or a vault request are refused on an agent's input; injected keys are dropped while a field has the
+    keys and never reach a buffer.
+  - Not moved, with what each needs (docs/TEXT-INPUT-SECRET.md "Password fields that have not moved"): Passwords and
+    Mail (isolated apps: a handle would have to cross the broker), Wi-Fi and VPN (two destinations, fill from
+    Passwords, the eye), a machine's recovery key (its format is checked in JavaScript), the login screen and the rest.
+  - Tests: `build/secfield-test` 89 checks (new: several fields, the keys given and taken back, same, the fields
+    of one request, paste, Caps Lock, what a form's field passes on), `build/secuse-test` 21,
+    `tests/secret_fields_scene.mjs` 51 (Users, the keyring's prompt and Backups over a stand-in `lord.secret`: handles
+    reach the natives, never a string; the ordinary-field path sends what it sent before), `hands_deny_test.mjs` 100
+    (the closed list of `lord.secret`, the person-only natives), `password_field_test.mjs` 46.
+
 - **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
   and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
   kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user
