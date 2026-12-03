@@ -82,7 +82,7 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
   const who = (g) => {
     if (g || nfs) return { user: '', domain: '', password: '' };
     const m = /^([^\\]+)\\(.+)$/.exec(user.trim());
-    return { user: m ? m[2] : user.trim(), domain: m ? m[1] : '', password: sec.source() };
+    return { user: m ? m[2] : user.trim(), domain: m ? m[1] : '', password: sec.source(ask.addr) };
   };
   const mount = async (name, g) => {
     if (!name || busy) return;
@@ -200,7 +200,7 @@ export function RemoteSheet({ ask, onClose, onMounted, onStore, onTerminal }) {
   const go = async () => {
     if (busy) return;
     setBusy(true); setError(''); setPkg('');
-    const r = await lan.connect({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim(), password: sec.source(), path: ask.path }, (print) => new Promise((res) => setConfirm({ print, res })));
+    const r = await lan.connect({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim(), password: sec.source(ask.host), path: ask.path }, (print) => new Promise((res) => setConfirm({ print, res })));
     setBusy(false);
     if (r.state === 'changed') { setError(tr('files.connect.err.changed')); return; }
     if (r.state === 'refused') return;

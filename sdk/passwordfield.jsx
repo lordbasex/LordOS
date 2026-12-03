@@ -17,8 +17,9 @@
 //                    'hex64'); false when nothing is typed. NOT native: the form runs its own rule on pass.text
 //   pass.fill(source) native: a password read from Passwords or the keyring into the field by lord-server → 'ok' | 'locked'
 //                    | 'none' | 'bad'; pass.typed: the person typed it (it was not filled)
-//   pass.keep(tag, forever) native: the text kept in lord-server for the natives of `tag`, to use more than once: a
-//                    token for { k: token } (0: nothing typed); the field is empty afterwards
+//   pass.keep(tag, forever, target) native: the text kept in lord-server for the natives of `tag` and for `target` (the
+//                    server or favourite it is for), to use more than once: a token for { k: token } (0: nothing
+//                    typed, or no target); the field is empty afterwards
 //   pass.wifi(security) native: 'ok' | 'short' | 'long' | 'chars' for a Wi-Fi password (lord-server's answer)
 //   pass.strength()  native: { score, bits, common } of what is typed (lord-vault's estimate; numbers only), or null
 //   samePasswords(a, b)   do two fields hold the same text (a password and its repeat)? Compared by lord-server for
@@ -96,13 +97,13 @@ function holder(redraw, plain) {
       return r;
     },
     // native: the text kept for the natives of `tag`, to use more than once ({ k: token }); the field is empty afterwards
-    keep(tag, forever) {
+    keep(tag, forever, target) {
       const handle = f.handle;
       if (handle) forgetSecret(handle);
       f.handle = 0; f.chars = 0; f.filledChars = 0;
       if (f.rekey) f.rekey();
       redraw();
-      return handle ? keepSecret(handle, tag, forever) : 0;
+      return handle ? keepSecret(handle, tag, forever, target) : 0;
     },
     wifi(security) { return f.native ? (f.handle && f.chars ? wifiSecret(f.handle, security) : 'short') : 'bad'; },
     take() {

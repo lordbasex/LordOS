@@ -89,19 +89,21 @@ export function secretStrength(handle) {
 // ---- stage 3: lord-vault into a field, and a password kept for more than one use (server/src/secret/seckeep.h) ----
 // fillSecret(handle, source) → 'ok' | 'locked' | 'none' | 'bad': a password read from lord-vault into the field by
 //   lord-server (never through here). source: { owner, service, account } (a keyring item) or { entry } (Passwords)
-// keepSecret(handle, tag, forever) → token (> 0) or 0: the field's text kept for the natives of `tag`; the field is spent
+// keepSecret(handle, tag, forever, target) → token (> 0) or 0: the field's text kept for the natives of `tag` and for
+//   `target` (the server's address, the favourite's id): a native uses it only toward that target, which it names
+//   itself from where the password is going. The field is spent
 // dropKept(token)                  wiped and gone
-// storeSecret(source, where) → bool: a field's (its handle) or a kept one's ({ k, tag }) text written to the keyring;
+// storeSecret(source, where) → bool: a field's (its handle) or a kept one's ({ k, tag, target }) text written to the keyring;
 //   where: { owner, service, account, label }
-// saveKept(token, tag, entry) → 'ok' | 'locked' | 'bad' | 'failed': a kept password saved to Passwords as the password
+// saveKept(token, tag, target, entry) → 'ok' | 'locked' | 'bad' | 'failed': a kept password saved to Passwords as the password
 //   of `entry` (sdk/loginmodel.js loginEntry with kept: true)
 // wifiSecret(handle, security) → 'ok' | 'short' | 'long' | 'chars' | 'bad'
 const call = (name, bad, ...args) => { const a = api(); if (!a || typeof a[name] !== 'function') return bad; try { return a[name](...args); } catch (e) { return bad; } };
 export const fillSecret = (handle, source) => (handle > 0 ? String(call('fill', 'bad', handle, source)) : 'bad');
-export const keepSecret = (handle, tag, forever = false) => (handle > 0 ? Number(call('keep', 0, handle, tag, !!forever)) || 0 : 0);
+export const keepSecret = (handle, tag, forever, target) => (handle > 0 && target ? Number(call('keep', 0, handle, tag, !!forever, String(target))) || 0 : 0);
 export const dropKept = (token) => { if (token > 0) call('keepDrop', false, token); };
 export const storeSecret = (source, where) => call('store', false, source, where) === true;
-export const saveKept = (token, tag, entry) => String(call('keepSave', 'bad', token, tag, JSON.stringify(entry)));
+export const saveKept = (token, tag, target, entry) => String(call('keepSave', 'bad', token, tag, String(target || ''), JSON.stringify(entry)));
 export const wifiSecret = (handle, security) => (handle > 0 ? String(call('check', 'bad', handle, 'wifi', security)) : 'short');
 export function pasteSecret(handle) {
   const a = api();

@@ -214,7 +214,7 @@ static JSValue f_stream(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         char user[256] = "", pw[SECSRC_MAX];
         opt_str(c, o, "user", user, sizeof user);
         JSValue pv = JS_GetPropertyStr(c, o, "password");
-        int pn = js_secsrc(c, pv, NULL, "player", pw, sizeof pw);
+        int pn = js_secsrc(c, pv, NULL, NULL, "player", pw, sizeof pw);
         JS_FreeValue(c, pv);
         if (pn == SECSRC_NONE) pn = 0;                  /* nothing kept for that camera: the user alone, as before */
         if (pn < 0) { ret = js_throw_code(c, pn == SECSRC_LOCKED ? "keyring.locked" : pn == SECSRC_REFUSED ? "hands.refused" : "media.streamAuth", NULL); goto out; }

@@ -134,7 +134,10 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
      * kept one of the family "rdesk" ({ k }: typed once, used again when the connection drops), or the saved one
      * ({ saved }: the keyring item Remote Desk kept, owner "files", read here) */
     char pw[SECSRC_MAX];
-    int pn = js_secsrc(c, argv[5], "rdesk", "files", pw, sizeof pw);
+    /* a kept password is this computer's only: its target is the host this session connects to */
+    const char *to = JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    int pn = js_secsrc(c, argv[5], "rdesk", to, "files", pw, sizeof pw);
+    if (to) JS_FreeCString(c, to);
     if (pn < 0) return js_secsrc_throw(c, pn);
     const char *proto = JS_ToCString(c, argv[0]), *host = JS_ToCString(c, argv[1]), *user = JS_ToCString(c, argv[3]), *dom = JS_ToCString(c, argv[4]);
     int port = 0, id = 0, slot = -1;

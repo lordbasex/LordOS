@@ -104,7 +104,7 @@ export const sqlPasswords = {
   async set(fav, password) {
     const where = { owner: 'databases', service: service(fav), account: fav.user || '', label: `${t('databases.keyring.label')} — ${fav.name}` };
     if (typeof password === 'number') return storeSecret(password, where);
-    if (password && typeof password === 'object') return password.saved ? true : storeSecret({ k: password.k, tag: 'sql' }, where);
+    if (password && typeof password === 'object') return password.saved ? true : storeSecret({ k: password.k, tag: 'sql', target: fav.id }, where);     // (kept for this favourite)
     try {
       await keyring.set('databases', { service: service(fav), account: fav.user || '', secret: password, label: `${t('databases.keyring.label')} — ${fav.name}` });
       return true;

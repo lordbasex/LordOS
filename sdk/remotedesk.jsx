@@ -76,11 +76,11 @@ async function secretOf(d, cred) {
   return null;
 }
 // password: its text (an ordinary field), a field's handle, or a kept one ({ k }); a saved one is kept already
-const rememberCred = (c, password) => {
+const rememberCred = (c, password, host) => {
   if (!password) return Promise.resolve();
   if (typeof password === 'string') return lan.remember('rdesk', c.id, '', c.user || '-', password, tr('remotedesk.keyring', { name: credText(c) || '—' })).catch(() => {});
   if (typeof password === 'number') storeSecret(password, credWhere(c));
-  else if (password.k) storeSecret({ k: password.k, tag: 'rdesk' }, credWhere(c));
+  else if (password.k) storeSecret({ k: password.k, tag: 'rdesk', target: host }, credWhere(c));      // (kept for that computer)
   return Promise.resolve();
 };
 const forgetCred = (c) => lan.forget('rdesk', c.id, '', c.user || '-');
@@ -684,7 +684,7 @@ function SessionWindow({ winId, devId, focused }) {
           setRetry(0);
           putDevice(d.id, { last: Date.now() });
           const sec = secret.current;
-          if (sec?.saveTo && sec.password) { rememberCred(sec.saveTo, sec.password); secret.current = { ...sec, saveTo: null }; }
+          if (sec?.saveTo && sec.password) { rememberCred(sec.saveTo, sec.password, d.host); secret.current = { ...sec, saveTo: null }; }
           if (sec?.offer) { setSaveOffer(sec.offer); secret.current = { ...secret.current, offer: null }; }
           if (d.full) wm.setFullscreen(winId, true);
           if (desksOf(settings.get()).pictures !== false) {
@@ -762,7 +762,7 @@ function SignIn({ d, cred, note, sec, onCancel, onGo }) {
     // the password goes to the keyring once the computer accepted it (SessionWindow), never a wrong one; so does the
     // offer to save it in Passwords, for one the person typed
     const who = rdp ? (c ? { user: c.user, domain: c.domain } : split) : { user: '', domain: '' };
-    const password = sec.source();          // its text (an ordinary field) or { k }: kept in lord-server
+    const password = sec.source(d.host);    // its text (an ordinary field) or { k }: kept in lord-server, for this computer
     const offer = sec.offer({ kind: d.proto, host: d.host, port: d.port, user: credText(who) });
     onGo({ user: who.user, domain: who.domain, password, saveTo: keep ? c : null, offer });
   };

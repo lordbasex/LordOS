@@ -31,17 +31,18 @@ const N = (k) => networkEn[k], F = (k) => filesEn[k];
 
 // ---- lord-server's side ----
 const sec = { fields: new Map(), next: 1, keys: 0 };
-const kept = new Map();                      // token → { tag, text }
+const kept = new Map();                      // token → { tag, target, text }
 let nextToken = 500;
 const ring = new Map([['settings|wifi:Guardada|', 'de la llave 9'], ['files|smb://192.168.1.20/|ana', 'clave vieja']]);   // the keyring, as lord-vault holds it
 const tell = (handle, what) => globalThis.__lordSecret(handle, what, [...(sec.fields.get(handle) || '')].length);
 const spend = (k) => { const v = sec.fields.get(k); sec.fields.delete(k); if (sec.keys === k) sec.keys = 0; return v; };
 // a source, as js_secsrc.c resolves it: → { how, text }
-const resolve = (src, tag, owner) => {
+// target: where the native is sending the password, as the native itself knows it
+const resolve = (src, tag, owner, target) => {
   if (src == null || src === '' || src === 0) return { how: 'none', text: '' };
   if (typeof src === 'string') return { how: 'text', text: src };
   if (typeof src === 'number') return { how: 'handle', text: spend(src) || '' };
-  if (src.k) { const e = kept.get(src.k); if (!e || e.tag !== tag) throw Object.assign(new Error('keyring.notFound'), { code: 'keyring.notFound' }); return { how: 'kept', text: e.text }; }
+  if (src.k) { const e = kept.get(src.k); if (!e || e.tag !== tag || e.target !== target) throw Object.assign(new Error('keyring.notFound'), { code: 'keyring.notFound' }); return { how: 'kept', text: e.text }; }
   if (src.saved) { const v = ring.get(`${owner}|${src.saved.service}|${src.saved.account || ''}`); if (v == null) throw Object.assign(new Error('keyring.notFound'), { code: 'keyring.notFound' }); return { how: 'saved', text: v }; }
   throw new Error('bad');
 };
@@ -55,10 +56,10 @@ lord.secret = {
   same: () => false, paste: () => false, caps: () => false, usable: () => true,
   check: (k, rule, arg) => { if (rule !== 'wifi') return false; const n = new TextEncoder().encode(sec.fields.get(k) || '').length; return n < 8 ? 'short' : n > (arg === 'wpa3' ? 128 : 63) ? 'long' : 'ok'; },
   fill: (k, source) => { calls.fill.push(source); const v = source.entry ? 'de passwords 7' : ring.get(`${source.owner}|${source.service}|${source.account || ''}`); if (v == null || !sec.fields.has(k)) return 'none'; sec.fields.set(k, v); tell(k, 'change'); return 'ok'; },
-  keep: (k, tag) => { const text = spend(k); if (!text) return 0; const tk = ++nextToken; kept.set(tk, { tag, text }); return tk; },
+  keep: (k, tag, forever, target) => { const text = spend(k); if (!text || !target) return 0; const tk = ++nextToken; kept.set(tk, { tag, target, text }); return tk; },
   keepDrop: (tk) => kept.delete(tk),
-  store: (src, where) => { const text = typeof src === 'number' ? spend(src) : kept.get(src.k)?.tag === src.tag ? kept.get(src.k).text : null; calls.store.push({ where, text, srcType: typeof src === 'number' ? 'handle' : 'kept' }); if (text) ring.set(`${where.owner}|${where.service}|${where.account || ''}`, text); return !!text; },
-  keepSave: (tk, tag, entry) => { const e = kept.get(tk); calls.keepSave.push({ entry: JSON.parse(entry), text: e && e.tag === tag ? e.text : null }); return e && e.tag === tag ? 'ok' : 'bad'; },
+  store: (src, where) => { const e = typeof src === 'number' ? null : kept.get(src.k); const text = typeof src === 'number' ? spend(src) : e && e.tag === src.tag && e.target === src.target ? e.text : null; calls.store.push({ where, text, srcType: typeof src === 'number' ? 'handle' : 'kept' }); if (text) ring.set(`${where.owner}|${where.service}|${where.account || ''}`, text); return !!text; },
+  keepSave: (tk, tag, target, entry) => { const e = kept.get(tk); const ok = e && e.tag === tag && e.target === target; calls.keepSave.push({ entry: JSON.parse(entry), text: ok ? e.text : null }); return ok ? 'ok' : 'bad'; },
 };
 const type = async (s) => { for (const ch of s) { if (!sec.keys) return false; sec.fields.set(sec.keys, sec.fields.get(sec.keys) + ch); tell(sec.keys, 'change'); } await flush(); return true; };
 const word = async (what) => { const k = sec.keys; tell(k, what); await flush(); };
@@ -74,9 +75,9 @@ lord.net = {
   wifiConnect: (dev, ssid, src, words) => { const r = resolve(src); calls.wifi.push({ dev, ssid, how: r.how, text: r.text, words, srcType: typeof src }); const id = ++nextId; okLater(id); return id; },
 };
 lord.lan = new Proxy({
-  listShares: (addr, domain, user, src) => { const r = resolve(src, 'lan', 'files'); calls.list.push({ addr, user, how: r.how, text: r.text, src }); return true; },
+  listShares: (addr, domain, user, src) => { const r = resolve(src, 'lan', 'files', addr); calls.list.push({ addr, user, how: r.how, text: r.text, src }); return true; },
   listPoll: () => JSON.stringify({ state: 'done', shares: [{ name: 'Fotos', comment: '' }] }),
-  mount: (kind, addr, share, user, domain, src) => { const r = resolve(src, 'lan', 'files'); calls.mount.push({ kind, addr, share, user, how: r.how, text: r.text, src }); const id = ++nextId; okLater(id, '/media/ana/Fotos'); return id; },
+  mount: (kind, addr, share, user, domain, src) => { const r = resolve(src, 'lan', 'files', addr); calls.mount.push({ kind, addr, share, user, how: r.how, text: r.text, src }); const id = ++nextId; okLater(id, '/media/ana/Fotos'); return id; },
 }, { get: (o, k) => (k in o ? o[k] : () => []) });
 // lord-vault for the desktop's JavaScript: the keyring's LIST (names, no secret); a `get` of a secret is recorded
 const replies = [];

@@ -38,6 +38,14 @@ static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return v;
 }
 
+/* the password's source, with the server it is going to (its address or host: the target a kept one must be for) */
+static int lan_source(JSContext *c, JSValueConst src, JSValueConst server, char *pw, size_t cap) {
+    const char *to = JS_IsString(server) ? JS_ToCString(c, server) : NULL;
+    int n = js_secsrc(c, src, "lan", to, "files", pw, cap);
+    if (to) JS_FreeCString(c, to);
+    return n;
+}
+
 /* The password of these three is a SOURCE (js_secsrc.h, docs/TEXT-INPUT-SECRET.md): its text as before, a secret
  * field's handle, a kept password of the family "lan" ({ k }: typed once, used to list the shares and then to mount
  * one), or the saved one ({ saved: { service, account } }: the keyring item Files kept, owner "files", read here). */
@@ -45,7 +53,7 @@ static JSValue f_list(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     (void)t;
     if (argc < 4) return JS_FALSE;
     char pw[SECSRC_MAX];
-    int n = js_secsrc(c, argv[3], "lan", "files", pw, sizeof pw);
+    int n = lan_source(c, argv[3], argv[0], pw, sizeof pw);     /* a kept one: for this server's address only */
     if (n < 0) return js_secsrc_throw(c, n);
     const char *v[3] = { 0 };
     int ok = 1;
@@ -63,7 +71,7 @@ static JSValue f_mount(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     (void)t;
     if (argc < 6) return JS_NewInt32(c, 0);
     char pw[SECSRC_MAX];
-    int n = js_secsrc(c, argv[5], "lan", "files", pw, sizeof pw);
+    int n = lan_source(c, argv[5], argv[1], pw, sizeof pw);
     if (hands_delivering() || hands_agent_owns_input()) { explicit_bzero(pw, sizeof pw); return js_throw_code(c, "hands.refused", NULL); }
     if (n < 0) return js_secsrc_throw(c, n);
     const char *part[6] = { 0 };
@@ -94,7 +102,7 @@ static JSValue f_connect(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     (void)t;
     if (argc < 7) return JS_FALSE;
     char pw[SECSRC_MAX];
-    int n = js_secsrc(c, argv[5], "lan", "files", pw, sizeof pw);
+    int n = lan_source(c, argv[5], argv[1], pw, sizeof pw);
     if (n < 0) return js_secsrc_throw(c, n);
     const char *k = JS_ToCString(c, argv[0]), *h = JS_ToCString(c, argv[1]), *u = JS_ToCString(c, argv[3]), *d = JS_ToCString(c, argv[4]),
                *w = JS_ToCString(c, argv[6]);

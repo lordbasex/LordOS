@@ -20,14 +20,15 @@
  *   lord.secret.fill(handle, source)  a password read from lord-vault INTO the field, in C (secret/secvault.h), in place of
  *                             what it held: source { owner, service, account } (a keyring item of the desktop's own
  *                             apps) or { entry } (a Passwords entry's password). → 'ok' | 'locked' | 'none' | 'bad'
- *   lord.secret.keep(handle, tag, forever)  the field's text moved to a kept page for the natives of `tag` (secret/
- *                             seckeep.h): its token (> 0), or 0. The field is spent. forever: no time limit (dropped by
+ *   lord.secret.keep(handle, tag, forever, target)  the field's text moved to a kept page for the natives of `tag` and for
+ *                             `target` (the server's address, the favourite's id: a native uses it only toward that
+ *                             target, which it names itself; secret/seckeep.h): its token (> 0), or 0. The field is spent. forever: no time limit (dropped by
  *                             keepDrop, the lock, the shell's end); else ten minutes
  *   lord.secret.keepDrop(token)       wiped and gone (never refused)
- *   lord.secret.store(source, { owner, service, account, label })  a field's (its handle), a kept password's ({ k, tag })
+ *   lord.secret.store(source, { owner, service, account, label })  a field's (its handle), a kept password's ({ k, tag, target })
  *                             or another keyring item's ({ from: { owner, service, account } }) text written to the
  *                             keyring (kr-set, built in C). → true when sent
- *   lord.secret.keepSave(token, tag, entry)  a kept password saved to Passwords as the password of `entry` (the entry's
+ *   lord.secret.keepSave(token, tag, target, entry)  a kept password saved to Passwords as the password of `entry` (the entry's
  *                             JSON with that field empty: secret/secuse.h secuse_entry_save) → 'ok' | 'locked' | 'bad' | 'failed'
  *   lord.secret.paste(handle) the clipboard's text added to the field, from lord-server's own copy (the field's menu;
  *                             Ctrl+V and Shift+Insert do it without the shell): true when added
@@ -109,18 +110,20 @@ static JSValue f_fill(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_NewString(c, r == SECVAULT_OK ? (f.r ? "bad" : "ok") : r == SECVAULT_LOCKED || r == SECVAULT_NOKEYRING ? "locked" : r == SECVAULT_NONE ? "none" : "bad");
 }
 
-typedef struct { const char *tag; int forever, token; } KeepTo;
-static void keep_use(const char *text, size_t bytes, void *ctx) { KeepTo *k = ctx; k->token = seckeep_put(k->tag, text, bytes, k->forever); }
+typedef struct { const char *tag, *target; int forever, token; } KeepTo;
+static void keep_use(const char *text, size_t bytes, void *ctx) { KeepTo *k = ctx; k->token = seckeep_put(k->tag, k->target, text, bytes, k->forever); }
 static JSValue f_keep(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0;
     if (argc > 0) JS_ToInt32(c, &h, argv[0]);
     if (refused()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
     const char *tag = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
-    KeepTo k = { tag, argc > 2 && JS_ToBool(c, argv[2]) > 0, -1 };
-    if (tag && h > 0) secfield_take(h, keep_use, &k);
+    const char *target = argc > 3 && JS_IsString(argv[3]) ? JS_ToCString(c, argv[3]) : NULL;
+    KeepTo k = { tag, target, argc > 2 && JS_ToBool(c, argv[2]) > 0, -1 };
+    if (tag && target && h > 0) secfield_take(h, keep_use, &k);
     if (h > 0) secfield_close(h);
     if (tag) JS_FreeCString(c, tag);
+    if (target) JS_FreeCString(c, target);
     return JS_NewInt32(c, k.token > 0 ? k.token : 0);
 }
 static JSValue f_keep_drop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -138,21 +141,22 @@ static void store_use(const char *text, size_t bytes, void *ctx) {
 static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0, token = 0;
-    const char *tag = NULL, *from_owner = NULL, *from_service = NULL, *from_account = NULL;
+    const char *tag = NULL, *target = NULL, *from_owner = NULL, *from_service = NULL, *from_account = NULL;
     if (argc > 0 && JS_IsNumber(argv[0])) JS_ToInt32(c, &h, argv[0]);
     else if (argc > 0 && JS_IsObject(argv[0])) {
         JSValue k = JS_GetPropertyStr(c, argv[0], "k"), from = JS_GetPropertyStr(c, argv[0], "from");
         JS_ToInt32(c, &token, k);
         JS_FreeValue(c, k);
         tag = prop_str(c, argv[0], "tag");
+        target = prop_str(c, argv[0], "target");
         /* { from: { owner, service, account } }: another keyring item's secret (an item moved to another account) */
         if (JS_IsObject(from)) { from_owner = prop_str(c, from, "owner"); from_service = prop_str(c, from, "service"); from_account = prop_str(c, from, "account"); }
         JS_FreeValue(c, from);
     }
     if (refused()) {
         if (h > 0) secfield_close(h);
-        const char *fr0[] = { tag, from_owner, from_service, from_account };
-        for (int i = 0; i < 4; i++) if (fr0[i]) JS_FreeCString(c, fr0[i]);
+        const char *fr0[] = { tag, target, from_owner, from_service, from_account };
+        for (int i = 0; i < 5; i++) if (fr0[i]) JS_FreeCString(c, fr0[i]);
         return js_throw_code(c, "hands.refused", NULL);
     }
     StoreTo s = { 0 };
@@ -162,12 +166,12 @@ static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     }
     if (s.owner && s.service && s.service[0] && secvault_owner_ok(s.owner)) {
         if (h > 0) secfield_take(h, store_use, &s);
-        else if (token > 0 && tag) seckeep_use(token, tag, store_use, &s);
+        else if (token > 0 && tag && target) seckeep_use(token, tag, target, store_use, &s);
         else if (from_owner && from_service) secvault_keyring(from_owner, from_service, from_account ? from_account : "", store_use, &s);
     }
     if (h > 0) secfield_close(h);
-    const char *fr[] = { tag, s.owner, s.service, s.account, s.label, from_owner, from_service, from_account };
-    for (int i = 0; i < 8; i++) if (fr[i]) JS_FreeCString(c, fr[i]);
+    const char *fr[] = { tag, target, s.owner, s.service, s.account, s.label, from_owner, from_service, from_account };
+    for (int i = 0; i < 9; i++) if (fr[i]) JS_FreeCString(c, fr[i]);
     return JS_NewBool(c, s.sent);
 }
 
@@ -177,12 +181,13 @@ static JSValue f_keep_save(JSContext *c, JSValueConst t, int argc, JSValueConst 
     (void)t;
     if (refused()) return js_throw_code(c, "hands.refused", NULL);
     int32_t token = 0;
-    if (argc < 3 || JS_ToInt32(c, &token, argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2])) return JS_NewString(c, "bad");
-    const char *tag = JS_ToCString(c, argv[1]);
+    if (argc < 4 || JS_ToInt32(c, &token, argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2]) || !JS_IsString(argv[3])) return JS_NewString(c, "bad");
+    const char *tag = JS_ToCString(c, argv[1]), *target = JS_ToCString(c, argv[2]);
     SaveTo s = { NULL, 0, SECVAULT_BAD };
-    s.entry = JS_ToCStringLen(c, &s.n, argv[2]);
-    if (tag && s.entry) seckeep_use(token, tag, save_use, &s);
+    s.entry = JS_ToCStringLen(c, &s.n, argv[3]);
+    if (tag && target && s.entry) seckeep_use(token, tag, target, save_use, &s);
     if (tag) JS_FreeCString(c, tag);
+    if (target) JS_FreeCString(c, target);
     if (s.entry) JS_FreeCString(c, s.entry);
     return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED || s.r == SECVAULT_NOKEYRING ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
 }
@@ -259,10 +264,10 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("same", 2, f_same),
     JS_CFUNC_DEF("check", 3, f_check),
     JS_CFUNC_DEF("fill", 2, f_fill),
-    JS_CFUNC_DEF("keep", 3, f_keep),
+    JS_CFUNC_DEF("keep", 4, f_keep),
     JS_CFUNC_DEF("keepDrop", 1, f_keep_drop),
     JS_CFUNC_DEF("store", 2, f_store),
-    JS_CFUNC_DEF("keepSave", 3, f_keep_save),
+    JS_CFUNC_DEF("keepSave", 4, f_keep_save),
     JS_CFUNC_DEF("paste", 1, f_paste),
     JS_CFUNC_DEF("caps", 0, f_caps),
     JS_CFUNC_DEF("usable", 0, f_usable),

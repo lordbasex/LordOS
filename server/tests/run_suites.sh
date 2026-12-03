@@ -724,6 +724,7 @@ EOF
         run "stream-address-scene (apps/player/streams.jsx, sdk/streamfields.jsx: Address, User, Password)" node tests/textfield_menu_test.mjs stream_address_scene.mjs
         run "app-secret-scene (apps/passwords, apps/mail: secret fields in the isolated system apps)" node tests/textfield_menu_test.mjs app_secret_scene.mjs
         run "secret-fields-s3-scene (Settings → Network, Files → Network, the Player's stream: sources, kept passwords, fill)" node tests/textfield_menu_test.mjs secret_fields_s3_scene.mjs
+        run "login-secret-scene (sdk/loginsecret.js, apps/databases: a kept password is one target's; the sheet's is wiped)" node tests/textfield_menu_test.mjs login_secret_scene.mjs
         run "vpn-secret-lines-test (apps/settings/vpnform.js: a secret's place in the lines; the fixture build/secuse-test reads)" node tests/vpn_secret_lines_test.mjs
     else skip "greeter-secret-scene, secret-fields-s1-scene, installer-secret-scene, stream-address-scene" "node and npm install"; fi
     if have node; then run "textarea-model-test (sdk/textareamodel.js)" node tests/textarea_model_test.mjs; fi

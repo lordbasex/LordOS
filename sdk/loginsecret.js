@@ -15,7 +15,9 @@
 //   <PasswordField field={sec.field} placeholder={sec.hasSaved ? t('remotedesk.passwordKeep') : ''} />
 //   <AutofillButton field={sec.field} onFill={sec.onFill((username) => …)} />
 //   sec.setSaved({ service, account })    the keyring item found for this server (its name only: no secret is read)
-//   sec.source()                          the source to give a native now ('' when there is none)
+//   sec.source(target)                    the source to give a native that sends the password to `target` (the server's
+//                                         address, the favourite's id) now; '' when there is none. What was typed or kept
+//                                         for another target is wiped, and lord-server refuses a kept one elsewhere
 //   sec.remember(owner, where)            → Promise: what was typed, kept in the keyring ({ service, account, label })
 //   sec.offer(login)                      the login to give <SaveLoginOffer>, or null: only what the person typed
 //   sec.done()                            the form is through with it: wiped (unmounting does it too)
@@ -26,24 +28,33 @@ import { keyring } from './vault.js';
 
 export function useLoginSecret(tag, { forever = false } = {}) {
   const field = usePassword();
-  const st = useRef({ token: 0, typed: false, saved: null, text: '', filledText: '' }).current;
+  // target: what the kept or typed password is FOR (a server's address, a favourite's id). lord-server binds a kept one
+  // to it and gives it only to a native that is sending the password there (seckeep.h); here, what was typed for one
+  // target is never offered for another either: a change of target wipes it.
+  const st = useRef({ token: 0, target: '', typed: false, saved: null, text: '', filledText: '' }).current;
   useEffect(() => () => { if (st.token) dropKept(st.token); st.token = 0; st.text = ''; }, []);
   const drop = () => { if (st.token) dropKept(st.token); st.token = 0; };
+  const forget = () => { drop(); st.text = ''; st.filledText = ''; st.typed = false; st.target = ''; };
   return {
     field, tag,
     setSaved(s) { st.saved = s && s.service ? { service: s.service, account: s.account || '' } : null; },
     get hasSaved() { return !!st.saved; },
     // is there anything to sign in with (typed now, kept from a moment ago, or saved)?
     get any() { return field.filled || !!st.token || !!st.text || !!st.saved; },
-    source() {
+    // the source to give a native that sends the password to `target`
+    source(target) {
+      const to = String(target || '');
+      if (!to) return '';
+      if (st.target && st.target !== to) forget();          // kept or typed for another target: gone
       if (field.native && field.filled) {
         st.typed = field.typed;
         drop();
-        st.token = field.keep(tag, forever);
+        st.token = field.keep(tag, forever, to);
         st.text = '';
+        st.target = to;
         return st.token ? { k: st.token } : '';
       }
-      if (!field.native && field.text) { st.text = field.text; st.typed = st.text !== st.filledText; drop(); return st.text; }
+      if (!field.native && field.text) { st.text = field.text; st.typed = st.text !== st.filledText; drop(); st.target = to; return st.text; }
       if (st.token) return { k: st.token };
       if (st.text) return st.text;
       return st.saved ? { saved: st.saved } : '';
@@ -56,16 +67,18 @@ export function useLoginSecret(tag, { forever = false } = {}) {
       };
     },
     remember(owner, where) {
-      if (st.token) return storeSecret({ k: st.token, tag }, { owner, ...where }) ? Promise.resolve(true) : Promise.reject(Object.assign(new Error('keyring'), { code: 'error' }));
+      if (st.token) return storeSecret({ k: st.token, tag, target: st.target }, { owner, ...where }) ? Promise.resolve(true) : Promise.reject(Object.assign(new Error('keyring'), { code: 'error' }));
       if (st.text) return keyring.set(owner, { service: where.service, account: where.account || '', secret: st.text, label: where.label || '' });
       return Promise.resolve(false);              // the saved one: it is there already
     },
     offer(login) {
       if (!st.typed) return null;
-      if (st.token) return { ...login, kept: { token: st.token, tag } };
+      if (st.token) return { ...login, kept: { token: st.token, tag, target: st.target } };
       return st.text ? { ...login, password: st.text } : null;
     },
     get kept() { return st.token; },
-    done() { drop(); st.text = ''; st.filledText = ''; st.typed = false; field.clear(); },
+    get target() { return st.target; },
+    // the form is through with it (used, cancelled, another target chosen): wiped
+    done() { forget(); st.saved = null; field.clear(); },
   };
 }

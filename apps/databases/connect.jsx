@@ -35,6 +35,9 @@ export function Connect({ onConnected }) {
   // (useLoginSecret, docs/TEXT-INPUT-SECRET.md); the sheet that asks again has its own, owned here so that it outlives it
   const sec = useLoginSecret('sql');
   const sheetSec = useLoginSecret('sql');
+  // Both are for ONE favourite (their target: lord-server refuses a kept password for another, seckeep.h) and are wiped
+  // as soon as that favourite is done with: connected, refused, cancelled, removed, or another one selected.
+  const wipe = () => { sec.done(); sheetSec.done(); };
   const [status, setStatus] = useState(null);         // { kind, text }
   const [busy, setBusy] = useState('');               // 'test' | 'connect'
   const [sheet, setSheet] = useState(null);
@@ -48,7 +51,7 @@ export function Connect({ onConnected }) {
   useEffect(() => {
     const f = sel === QUICK ? null : file.favorites.find((x) => x.id === sel);
     setDraft(f ? normalizeFavorite(f) : blankFavorite({ quick: true, host: '127.0.0.1' }));
-    setDirty(false); sec.done(); setStatus(nextStatus.current); nextStatus.current = null;
+    setDirty(false); wipe(); setStatus(nextStatus.current); nextStatus.current = null;
   }, [sel]);
   // the file changed (saved here, an import): the form shows what was saved, unless it has edits of its own
   useEffect(() => {
@@ -145,6 +148,7 @@ export function Connect({ onConnected }) {
     if (save({ ...cur, favorites: [...cur.favorites, f] })) setSel(f.id);
   }
   function remove(fav) {
+    wipe();                                           // nothing typed for a favourite outlives it
     const cur = readFavorites();
     if (save({ ...cur, favorites: cur.favorites.filter((x) => x.id !== fav.id) })) {
       sqlPasswords.remove(fav);
@@ -173,11 +177,14 @@ export function Connect({ onConnected }) {
     setBusy('connect'); setStatus(null);
     try {
       const s = await openSession(fav, pw);
-      if (keep && pw) sqlPasswords.set(fav, pw);
+      if (keep && pw) await sqlPasswords.set(fav, pw);
+      wipe();                                         // used (and kept in the keyring if asked): nothing of it stays
       setPrefs({ servers: { ...(prefs().servers || {}), [fav.id]: serverName(s.server) } });
       setSheet(null);
       onConnected?.(s);
     } catch (e) {
+      // a refused password is wiped; one that waits for a certificate or a host key to be accepted is still this favourite's
+      if (e.code !== 'hostkey_new' && e.code !== 'cert') wipe();
       if (e.code === 'auth') setSheet({ kind: 'password', fav, error: errText(e), keep: keep !== false });
       else if (e.code === 'hostkey_new' && store.get().hostkey?.fav === fav.id) setSheet({ kind: 'hostkey', fav, ev: store.get().hostkey, pw, keep });
       else if (e.code === 'cert') {
@@ -191,7 +198,7 @@ export function Connect({ onConnected }) {
     if (!avail) { setStatus({ kind: 'bad', text: errText({ code: 'unavailable' }) }); return; }
     const fav = dirty || draft.quick ? commit() : cleanFavorite(draft);
     if (!fav) return;
-    const typed = sec.source();
+    const typed = sec.source(fav.id);
     if (typed) { connect(fav, typed, false); return; }
     const kept = await sqlPasswords.source(fav);
     if (kept) connect(fav, kept, false);
@@ -203,7 +210,7 @@ export function Connect({ onConnected }) {
     if (!fav) return;
     setBusy('test'); setStatus(null);
     try {
-      const pw = sec.source() || (await sqlPasswords.source(fav)) || '';
+      const pw = sec.source(fav.id) || (await sqlPasswords.source(fav)) || '';
       const r = await testFavorite(fav, pw);
       const tls = r.tls ? tr('databases.test.tls', { version: r.tls.version || '' }) : tr('databases.test.noTls');
       setStatus({ kind: 'ok', text: tr('databases.test.ok', { tls, server: r.server?.version || '', ms: r.ms }) });
@@ -217,7 +224,7 @@ export function Connect({ onConnected }) {
     if (!sec.any) { setStatus({ kind: 'warn', text: tr('databases.pw.typeFirst') }); return; }
     const fav = dirty || draft.quick ? commit() : cleanFavorite(draft);
     if (!fav) return;
-    const okKept = await sqlPasswords.set(fav, sec.source());
+    const okKept = await sqlPasswords.set(fav, sec.source(fav.id));
     setStatus(okKept ? { kind: 'ok', text: tr('databases.pw.kept') } : { kind: 'bad', text: tr('databases.pw.notKept') });
   }
   function trust(sh) {
@@ -452,9 +459,9 @@ export function Connect({ onConnected }) {
       </ScrollView>
       {side.narrow && side.shown ? <SidebarOverlay width={260} onClose={side.close}>{favorites}</SidebarOverlay> : null}
 
-      {sheet?.kind === 'password' ? <PasswordSheet sheet={sheet} busy={busy === 'connect'} sec={sheetSec} onCancel={() => setSheet(null)} onGo={(pw, keep) => connect(sheet.fav, pw, keep)} /> : null}
-      {sheet?.kind === 'hostkey' ? <HostKeySheet sheet={sheet} onCancel={() => setSheet(null)} onTrust={() => trustHost(sheet)} /> : null}
-      {sheet?.kind === 'cert' ? <CertSheet sheet={sheet} onCancel={() => setSheet(null)} onTrust={() => trust(sheet)} /> : null}
+      {sheet?.kind === 'password' ? <PasswordSheet sheet={sheet} busy={busy === 'connect'} sec={sheetSec} onCancel={() => { wipe(); setSheet(null); }} onGo={(pw, keep) => connect(sheet.fav, pw, keep)} /> : null}
+      {sheet?.kind === 'hostkey' ? <HostKeySheet sheet={sheet} onCancel={() => { wipe(); setSheet(null); }} onTrust={() => trustHost(sheet)} /> : null}
+      {sheet?.kind === 'cert' ? <CertSheet sheet={sheet} onCancel={() => { wipe(); setSheet(null); }} onTrust={() => trust(sheet)} /> : null}
       {sheet?.kind === 'import' ? <ImportSheet files={sheet.files} onCancel={() => setSheet(null)} onImport={doImport} /> : null}
       {groupMenu ? <ContextMenu x={groupMenu.x} y={groupMenu.y} onClose={() => setGroupMenu(null)} items={[
         { label: tr('databases.fav.new'), onClick: () => newFavorite(groupMenu.group.id) },
@@ -557,13 +564,13 @@ function PasswordSheet({ sheet, busy, sec, onCancel, onGo }) {
   const f = sheet.fav;
   return (
     <Sheet title={tr('databases.pw.title', { name: f.name })} onCancel={onCancel} width={440}
-      actions={[<Btn key="c" label={tr('databases.cancel')} onClick={onCancel} />, <Btn key="g" primary disabled={busy} label={busy ? tr('databases.connecting') : tr('databases.connect')} onClick={() => onGo(sec.source(), keep)} />]}>
+      actions={[<Btn key="c" label={tr('databases.cancel')} onClick={onCancel} />, <Btn key="g" primary disabled={busy} label={busy ? tr('databases.connecting') : tr('databases.connect')} onClick={() => onGo(sec.source(f.id), keep)} />]}>
       <Text style={{ fontSize: 12.5, color: p.dim, lineHeight: 1.4, textAlign: 'start' }}>
         {tr('databases.pw.detail', { user: f.user || '—', server: f.type === 'socket' ? f.socket : `${f.host}:${f.port}` })}
       </Text>
       {f.imported?.from ? <Text style={{ fontSize: 12, color: p.dim, lineHeight: 1.4, textAlign: 'start' }}>{tr('databases.pw.imported')}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <PasswordField autoFocus field={sec.field} onSubmit={() => onGo(sec.source(), keep)} placeholder={tr('databases.f.password')} style={{ flex: 1 }} />
+        <PasswordField autoFocus field={sec.field} onSubmit={() => onGo(sec.source(f.id), keep)} placeholder={tr('databases.f.password')} style={{ flex: 1 }} />
         <PasswordsFill fav={f} field={sec.field} onFill={sec.onFill()} />
       </View>
       <Check on={keep} onChange={setKeep} label={tr('databases.pw.keepIn')} />

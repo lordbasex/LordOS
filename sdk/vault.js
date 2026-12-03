@@ -353,9 +353,9 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
   if (!st) return null;
   const save = async () => {
     setSt('busy');
-    // login.kept ({ token, tag }): the password is a kept one in lord-server, which writes the entry itself
+    // login.kept ({ token, tag, target }): the password is a kept one in lord-server, which writes the entry itself
     if (login.kept) {
-      const r = saveKept(login.kept.token, login.kept.tag, loginEntry({ ...login, kept: true }));
+      const r = saveKept(login.kept.token, login.kept.tag, login.kept.target, loginEntry({ ...login, kept: true }));
       if (r === 'ok') finish('saved'); else setSt(r === 'locked' ? 'locked' : 'failed');
       return;
     }

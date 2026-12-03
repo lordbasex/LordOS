@@ -3,7 +3,8 @@
  * JavaScript:
  *   "text"                           the text, as before (an ordinary field: nobody at this computer's keyboard…)
  *   handle (a number > 0)            a secret field's: consumed here, once (secret/secfield.h)
- *   { k: token }                     a kept password of this native's family (secret/seckeep.h): used, and still kept
+ *   { k: token }                     a kept password of this native's family, kept FOR where this native is sending it
+ *                                    (secret/seckeep.h: the target is the native's own to say, from its real destination)
  *   { saved: { service, account } }  the keyring item the desktop saved for it, read here (secret/secvault.h); the
  *                                    owner is the native's own, never JavaScript's to say
  *   undefined, null, 0, ""           none
@@ -19,10 +20,11 @@
 enum { SECSRC_BAD = -1, SECSRC_REFUSED = -2, SECSRC_LOCKED = -3, SECSRC_NONE = -4 };
 
 /* The password of source v into out (cap bytes, NUL-terminated; the caller wipes it): its length (0: none), or
- * SECSRC_*. tag: the keep family a token must be of (NULL: this native takes no token); owner: the keyring owner a
+ * SECSRC_*. tag: the keep family a token must be of (NULL: this native takes no token) and target: what the token must
+ * have been kept for (the server or favourite the password is going to, as this native knows it); owner: the keyring owner a
  * saved one is read from (NULL: it takes none). A line end or a NUL in it is SECSRC_BAD. A field named is spent
  * whatever is returned. */
-int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *owner, char *out, size_t cap);
+int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *target, const char *owner, char *out, size_t cap);
 /* the error a failed source throws: hands.refused, keyring.locked, keyring.notFound or sys.badArgument */
 JSValue js_secsrc_throw(JSContext *c, int r);
 /* 1 when v is a source that is not text (a handle, a token, a saved one) */

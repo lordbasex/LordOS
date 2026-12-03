@@ -13,6 +13,7 @@
  */
 #include "js_sql.h"
 #include "js_secsrc.h"
+#include "../sec/json.h"
 #include "../secret/secuse.h"
 #include "js_err.h"
 #include "../sql/sqlc.h"
@@ -66,11 +67,18 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
  * is refused). No source: the request as it is. */
 static JSValue f_open_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    char pw[SECSRC_MAX];
-    int n = argc > 1 ? js_secsrc(c, argv[1], "sql", "databases", pw, sizeof pw) : 0;
-    if (n < 0) return js_secsrc_throw(c, n);
+    char pw[SECSRC_MAX], fav[128] = "";
     size_t len = 0;
     const char *j = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &len, argv[0]) : NULL;
+    /* a kept password is one favourite's only: its target is the "fav" of the request it goes in */
+    JDoc d;
+    if (j && !json_parse(j, len, &d, NULL, 0)) {
+        const char *f = json_str(d.root, "fav");
+        if (f && strlen(f) < sizeof fav) snprintf(fav, sizeof fav, "%s", f);
+        json_free(&d);
+    }
+    int n = argc > 1 ? js_secsrc(c, argv[1], "sql", fav[0] ? fav : NULL, "databases", pw, sizeof pw) : 0;
+    if (n < 0) { if (j) JS_FreeCString(c, j); return js_secsrc_throw(c, n); }
     int id = -1;
     if (j && n == 0) id = sql_request(j, len);
     else if (j) {

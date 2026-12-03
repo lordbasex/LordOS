@@ -23,7 +23,7 @@ int js_secsrc_is(JSContext *c, JSValueConst v) {
     return JS_IsObject(v);
 }
 
-int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *owner, char *out, size_t cap) {
+int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *target, const char *owner, char *out, size_t cap) {
     if (!out || cap < 2) return SECSRC_BAD;
     out[0] = 0;
     if (JS_IsUndefined(v) || JS_IsNull(v)) return 0;
@@ -50,11 +50,11 @@ int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *owner, 
     if (agent) return SECSRC_REFUSED;
     JSValue k = JS_GetPropertyStr(c, v, "k"), sv = JS_GetPropertyStr(c, v, "saved");
     int r = SECSRC_BAD;
-    if (JS_IsNumber(k) && tag) {
+    if (JS_IsNumber(k) && tag && target) {
         int32_t token = 0;
         Take t = { out, cap, SECSRC_BAD };
-        if (!JS_ToInt32(c, &token, k) && !seckeep_use(token, tag, take, &t)) r = t.n;
-        else r = SECSRC_NONE;                               /* not a kept password of this family (or its time is up) */
+        if (!JS_ToInt32(c, &token, k) && !seckeep_use(token, tag, target, take, &t)) r = t.n;
+        else r = SECSRC_NONE;                               /* not a kept password of this family for this target (or its time is up) */
     } else if (JS_IsObject(sv) && owner) {
         JSValue js = JS_GetPropertyStr(c, sv, "service"), ja = JS_GetPropertyStr(c, sv, "account");
         const char *service = JS_IsString(js) ? JS_ToCString(c, js) : NULL, *account = JS_IsString(ja) ? JS_ToCString(c, ja) : NULL;

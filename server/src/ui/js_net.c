@@ -111,7 +111,7 @@ static JSValue f_wifi_connect(JSContext *c, JSValueConst t, int argc, JSValueCon
     (void)t;
     char pw[SECSRC_MAX];
     int from_field = argc > 2 && js_secsrc_is(c, argv[2]);
-    int n = argc > 2 ? js_secsrc(c, argv[2], NULL, NULL, pw, sizeof pw) : 0;       /* (a field named is spent whatever follows) */
+    int n = argc > 2 ? js_secsrc(c, argv[2], NULL, NULL, NULL, pw, sizeof pw) : 0;       /* (a field named is spent whatever follows) */
     if (net_refused()) { explicit_bzero(pw, sizeof pw); return js_throw_code(c, "hands.refused", NULL); }
     if (n < 0) return js_secsrc_throw(c, n);
     const char *dev = str_arg(c, argc, argv, 0), *ssid = str_arg(c, argc, argv, 1), *words = str_arg(c, argc, argv, 3);
@@ -148,7 +148,7 @@ static JSValue f_vpn_save(JSContext *c, JSValueConst t, int argc, JSValueConst *
         JSValue v = JS_GetPropertyStr(c, argv[4], keys[i]);
         if (!JS_IsUndefined(v) && !JS_IsNull(v)) {
             /* a field's handle only: a secret that is text goes in the lines, as before, through lord.admin.request */
-            int r = js_secsrc_is(c, v) && JS_IsNumber(v) ? js_secsrc(c, v, NULL, NULL, pw[n], sizeof pw[0]) : SECSRC_BAD;
+            int r = js_secsrc_is(c, v) && JS_IsNumber(v) ? js_secsrc(c, v, NULL, NULL, NULL, pw[n], sizeof pw[0]) : SECSRC_BAD;
             if (r < 0) bad = r; else { key[n] = keys[i]; val[n] = pw[n]; vn[n] = (size_t)r; n++; }
         }
         JS_FreeValue(c, v);
@@ -183,7 +183,7 @@ static JSValue f_vpn_credentials(JSContext *c, JSValueConst t, int argc, JSValue
     (void)t;
     char pw[SECSRC_MAX];
     int from_field = argc > 2 && js_secsrc_is(c, argv[2]);
-    int n = argc > 2 ? js_secsrc(c, argv[2], NULL, NULL, pw, sizeof pw) : SECSRC_BAD;
+    int n = argc > 2 ? js_secsrc(c, argv[2], NULL, NULL, NULL, pw, sizeof pw) : SECSRC_BAD;
     if (net_refused()) { explicit_bzero(pw, sizeof pw); return js_throw_code(c, "hands.refused", NULL); }
     if (n < 0) return js_secsrc_throw(c, n);
     const char *name = str_arg(c, argc, argv, 0), *user = str_arg(c, argc, argv, 1);
