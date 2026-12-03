@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The login and lock screens' language menu scrolls** (`themes/greeter`). It listed every shipped language (35, 30 px
+  each, about 1,070 px) in a box growing upward from the buttons with no height limit and no scrolling, so the top of
+  the list was above the display and couldn't be chosen: on a 1366×768 laptop about a dozen languages, English,
+  Español and Português first; on 1080p English. The menu is now at most as tall as the main display above the
+  buttons, its rows are in the SDK's `ScrollView` (wheel, touchpad, scroll bar), and it opens at the marked language.
+  The keyboard menu uses the same list. The sizes are in `themes/greeter/popuplist.js`; test
+  `server/tests/greeter_popup_test.mjs` (in `run_suites.sh`).
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
   version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
   the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a
