@@ -1285,7 +1285,7 @@
   "ribbon.layout.more": "أوامر أخرى",
   "ribbon.layout.scroll": "تمرير الشريط",
   "ribbon.core.painter": "نسخ التنسيق",
-  "ribbon.core.painterNext": "حدّد النص ثم اضغط «نسخ التنسيق» مرة أخرى.",
+  "ribbon.core.painterNext": "حدّد النص الذي تريد تنسيقه.",
   "ribbon.core.size": "حجم الخط",
   "ribbon.core.grow": "تكبير النص",
   "ribbon.core.shrink": "تصغير النص",

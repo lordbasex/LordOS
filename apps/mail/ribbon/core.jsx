@@ -15,8 +15,10 @@ const writes = (ctx) => !!(ctx.ed || ctx.md);              // the rich text edit
 // rich: the editor's method; md: Markdown's marks around the selection
 const mark = (key, md) => (ctx) => { if (ctx.ed) ctx.ed.toggle?.(key); else ctx.md?.wrap?.(md, md); };
 
-// Copy formatting: the first press takes the format at the caret, the second gives it to the selection
-let painted = null;
+// Copy formatting, as in a word processor: one press takes the format at the caret (or the selection's) and the editor
+// waits; the next selection made with the mouse gets it and the button turns off. A press while it waits, or Escape,
+// gives up. The waiting is the editor's own state (state().painter), never a copy kept here that could go stale.
+const painting = (ctx) => !!ctx.ed?.state?.()?.painter;
 
 const NAMED = ['small', 'normal', 'large', 'huge'];
 function FontBox({ ctx, layout }) {
@@ -52,11 +54,13 @@ export const commands = [
   { id: 'core.copy', ...both, group: 'clipboard', order: 21, label: 'mail.compose.copy', icon: ic('copy'), kind: 'button',
     enabled: (ctx) => !!ctx.body?.hasSelection?.(), run: (ctx) => ctx.body?.copy?.() },
   { id: 'core.painter', ...both, group: 'clipboard', order: 22, label: 'mail.ribbon.core.painter', icon: ic('painter'), kind: 'toggle', rich: true, simple: true,
-    active: () => !!painted,
+    active: painting,
     run: (ctx) => {
-      if (painted) { ctx.ed?.applyFormat?.(painted); painted = null; return; }
-      painted = ctx.ed?.copyFormat?.() || null;
-      if (painted) ctx.say(t('mail.ribbon.core.painterNext'));
+      if (painting(ctx)) { ctx.ed?.applyFormat?.(null); return; }
+      const style = ctx.ed?.copyFormat?.() || null;
+      if (!style || !ctx.ed.armFormat) return;
+      ctx.ed.armFormat(style);
+      ctx.say(t('mail.ribbon.core.painterNext'));
     } },
   { id: 'core.undo', ...both, group: 'clipboard', order: 30, label: 'shell.edit.undo', icon: ic('undo'), kind: 'button', simple: true,
     enabled: (ctx) => !!(ctx.body && ctx.body.undo), run: (ctx) => ctx.body?.undo?.() },

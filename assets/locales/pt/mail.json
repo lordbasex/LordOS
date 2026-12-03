@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Mais comandos",
   "ribbon.layout.scroll": "Rolar a faixa",
   "ribbon.core.painter": "Copiar formatação",
-  "ribbon.core.painterNext": "Selecione o texto e pressione Copiar formatação de novo.",
+  "ribbon.core.painterNext": "Selecione o texto que vai receber a formatação.",
   "ribbon.core.size": "Tamanho da fonte",
   "ribbon.core.grow": "Aumentar texto",
   "ribbon.core.shrink": "Diminuir texto",

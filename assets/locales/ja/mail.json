@@ -1225,7 +1225,7 @@
   "ribbon.layout.more": "その他のコマンド",
   "ribbon.layout.scroll": "リボンをスクロール",
   "ribbon.core.painter": "書式のコピー",
-  "ribbon.core.painterNext": "テキストを選択して、もう一度「書式のコピー」を押してください。",
+  "ribbon.core.painterNext": "書式を適用するテキストを選択してください。",
   "ribbon.core.size": "フォント サイズ",
   "ribbon.core.grow": "文字を大きく",
   "ribbon.core.shrink": "文字を小さく",

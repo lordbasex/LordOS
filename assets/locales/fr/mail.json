@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Autres commandes",
   "ribbon.layout.scroll": "Faire défiler le ruban",
   "ribbon.core.painter": "Copier la mise en forme",
-  "ribbon.core.painterNext": "Sélectionnez le texte, puis appuyez de nouveau sur Copier la mise en forme.",
+  "ribbon.core.painterNext": "Sélectionnez le texte à mettre en forme.",
   "ribbon.core.size": "Taille de police",
   "ribbon.core.grow": "Agrandir le texte",
   "ribbon.core.shrink": "Réduire le texte",

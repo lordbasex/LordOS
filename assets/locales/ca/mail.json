@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Més ordres",
   "ribbon.layout.scroll": "Desplaça la cinta",
   "ribbon.core.painter": "Copia el format",
-  "ribbon.core.painterNext": "Seleccioneu el text i torneu a prémer Copia el format.",
+  "ribbon.core.painterNext": "Seleccioneu el text al qual voleu donar el format.",
   "ribbon.core.size": "Mida de la lletra",
   "ribbon.core.grow": "Amplia el text",
   "ribbon.core.shrink": "Redueix el text",

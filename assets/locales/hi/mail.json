@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "और आदेश",
   "ribbon.layout.scroll": "रिबन स्क्रॉल करें",
   "ribbon.core.painter": "स्वरूप कॉपी करें",
-  "ribbon.core.painterNext": "पाठ चुनें, फिर «स्वरूप कॉपी करें» दोबारा दबाएँ।",
+  "ribbon.core.painterNext": "वह पाठ चुनें जिसे यह स्वरूप देना है।",
   "ribbon.core.size": "फ़ॉन्ट आकार",
   "ribbon.core.grow": "पाठ बड़ा करें",
   "ribbon.core.shrink": "पाठ छोटा करें",

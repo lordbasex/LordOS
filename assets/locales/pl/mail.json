@@ -1253,7 +1253,7 @@
   "ribbon.layout.more": "Więcej poleceń",
   "ribbon.layout.scroll": "Przewiń wstążkę",
   "ribbon.core.painter": "Kopiuj formatowanie",
-  "ribbon.core.painterNext": "Zaznacz tekst, a potem ponownie naciśnij Kopiuj formatowanie.",
+  "ribbon.core.painterNext": "Zaznacz tekst, który ma otrzymać formatowanie.",
   "ribbon.core.size": "Rozmiar czcionki",
   "ribbon.core.grow": "Powiększ tekst",
   "ribbon.core.shrink": "Pomniejsz tekst",

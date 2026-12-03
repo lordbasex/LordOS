@@ -1225,7 +1225,7 @@
   "ribbon.layout.more": "更多命令",
   "ribbon.layout.scroll": "滚动功能区",
   "ribbon.core.painter": "复制格式",
-  "ribbon.core.painterNext": "选择文本，然后再次按“复制格式”。",
+  "ribbon.core.painterNext": "选择要应用格式的文本。",
   "ribbon.core.size": "字号",
   "ribbon.core.grow": "增大文字",
   "ribbon.core.shrink": "缩小文字",

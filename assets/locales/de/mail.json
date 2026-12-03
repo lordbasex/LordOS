@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "Weitere Befehle",
   "ribbon.layout.scroll": "Menüband verschieben",
   "ribbon.core.painter": "Format übertragen",
-  "ribbon.core.painterNext": "Text auswählen, dann erneut auf „Format übertragen“ drücken.",
+  "ribbon.core.painterNext": "Wählen Sie den Text aus, der das Format erhalten soll.",
   "ribbon.core.size": "Schriftgröße",
   "ribbon.core.grow": "Text vergrößern",
   "ribbon.core.shrink": "Text verkleinern",

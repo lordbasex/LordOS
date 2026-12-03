@@ -1237,7 +1237,7 @@
   "ribbon.layout.more": "More commands",
   "ribbon.layout.scroll": "Scroll the ribbon",
   "ribbon.core.painter": "Copy formatting",
-  "ribbon.core.painterNext": "Select the text, then press Copy formatting again.",
+  "ribbon.core.painterNext": "Select the text to format.",
   "ribbon.core.size": "Font size",
   "ribbon.core.grow": "Larger text",
   "ribbon.core.shrink": "Smaller text",

@@ -1225,7 +1225,7 @@
   "ribbon.layout.more": "คำสั่งเพิ่มเติม",
   "ribbon.layout.scroll": "เลื่อนริบบอน",
   "ribbon.core.painter": "คัดลอกรูปแบบ",
-  "ribbon.core.painterNext": "เลือกข้อความ แล้วกด «คัดลอกรูปแบบ» อีกครั้ง",
+  "ribbon.core.painterNext": "เลือกข้อความที่ต้องการจัดรูปแบบ",
   "ribbon.core.size": "ขนาดแบบอักษร",
   "ribbon.core.grow": "ขยายข้อความ",
   "ribbon.core.shrink": "ย่อข้อความ",

@@ -1249,7 +1249,7 @@
   "ribbon.layout.more": "Інші команди",
   "ribbon.layout.scroll": "Прокрутити стрічку",
   "ribbon.core.painter": "Копіювати формат",
-  "ribbon.core.painterNext": "Виділіть текст і знову натисніть «Копіювати формат».",
+  "ribbon.core.painterNext": "Виділіть текст, до якого застосувати формат.",
   "ribbon.core.size": "Розмір шрифту",
   "ribbon.core.grow": "Збільшити текст",
   "ribbon.core.shrink": "Зменшити текст",
