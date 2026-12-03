@@ -92,6 +92,8 @@
   "settings.fullWarn": "Full control never includes passwords, the Passwords app, permission or password prompts, the lock screen or this page.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Let Alma use this computer",
+  "settings.almaUseHint": "Alma asks you before every click and every text it types, and never goes past its level below. In development: Alma’s own agent is not connected yet, so this changes nothing today.",
   "settings.persist": "Hands stays on until you turn it off here, even after you log out, restart or shut down.",
   "settings.paused": "Hands is paused for this session.",
   "settings.resume": "Turn back on",

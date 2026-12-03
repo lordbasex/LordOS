@@ -90,6 +90,8 @@
   "settings.fullWarn": "完全控制绝不包括密码、“密码”应用、权限或密码提示、锁定屏幕和本页面。",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "允许 Alma 使用这台电脑",
+  "settings.almaUseHint": "Alma 在每次点按和每次输入文字之前都会先询问你，并且绝不会超出下方为它设定的级别。开发中：Alma 自己的代理尚未接入，因此目前此开关不会改变任何事情。",
   "settings.persist": "“双手”会一直开启，直到你在这里将其关闭，即使注销、重新启动或关机后也是如此。",
   "settings.paused": "“双手”在本次会话中已暂停。",
   "settings.resume": "重新开启",

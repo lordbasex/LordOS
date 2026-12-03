@@ -92,6 +92,8 @@
   "settings.fullWarn": "Täysi hallinta ei koskaan sisällä salasanoja, Salasanat-sovellusta, lupa- tai salasanakyselyjä, lukitusnäyttöä tai tätä sivua.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Anna Alman käyttää tätä tietokonetta",
+  "settings.almaUseHint": "Alma kysyy sinulta ennen jokaista napsautusta ja jokaista kirjoittamaansa tekstiä eikä koskaan ylitä alla olevaa tasoaan. Kehitteillä: Alman omaa agenttia ei ole vielä yhdistetty, joten tämä ei muuta tänään mitään.",
   "settings.persist": "Tämä kytkin pysyy päällä, kunnes kytket sen pois täältä, myös uloskirjautumisen, uudelleenkäynnistyksen tai sammutuksen jälkeen.",
   "settings.paused": "Keskeytetty tämän istunnon ajaksi.",
   "settings.resume": "Kytke takaisin päälle",

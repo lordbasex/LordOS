@@ -10,6 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Alma as a Hands client: the tool loop and the person's switch, not the connection** (the maintainer's "Hands to
+  100 %" plan; docs/HANDS.md "Alma as a client"). In development; **Alma is not connected to Hands yet**. Built, because
+  it needed no new security decision:
+  - `sdk/almahandsmodel.js`: Alma's model never calls anything. It writes one JSON object per step and the loop reads it
+    strictly into one of nine closed tools, each exactly one existing Hands call (`windows`, `read_window`, `find`,
+    `events`, `click` by ref, `type`, `set_value`, `open_app`, and `done`): no coordinates, keys, paste, paths,
+    screenshots or anything that runs code. Every act needs the model's stated reason, which goes to the audit trail's
+    `why`; **every act is shown to the person and runs only on their yes**; the level asked for is never above
+    `approve`; a refusal reaches the model as Hands' closed word; at most 12 steps, 2 answers in a row that are not a
+    step and 3 refusals in a row; Stop ends it; what the screen says reaches the model fenced as data.
+  - Settings → Artificial intelligence → Hands → **"Let Alma use this computer"**, off by default, the person's own
+    (`settings.json` `hands.alma`, `sdk/hands.jsx` `handsAlmaSaved` / `setHandsAlma`), in all 35 languages. It says
+    plainly that Alma's agent is not connected yet.
+  - Tests with a scripted fake model, no real one: `tests/alma_hands_model_test.mjs` (107) and `tests/hands_e2e.py` 19
+    (34) against the private desktop through the real `lordos-mcp`: a look, a click asked and approved (agent `alma`
+    and the reason in the trail), a no that never reaches `lordos-mcp`, LordOS's own prompt allowed and unanswered for
+    text going to a terminal, the step bound, the panel's Stop and the banner's.
+  Not built, each needing the maintainer's approval (AGENTS.md): what makes a connection the kind `alma` on a person's
+  desktop (today nothing is), the native through which the shell would reach Hands' gate, lord-server enforcing the
+  person's yes per input (level `approve` alone asks only for what is `danger`), and the model job that takes a free
+  order.
 - **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
   docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
   took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table
@@ -39,8 +60,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (`sdk/mail.js` `setMailTap` in Calendar's and Contacts' own processes, `apps/notes/store.js` `setNotesTap`,
   `apps/terminal/state.js` `setTermTap`). Tests: `build/handsapp-test` (113 checks: every new kind, the refusals, no
   word for a person-only page or app), `tests/app_hands_events_test.mjs` (131: nothing of the fixtures' content in any
-  event, and lord-server's table takes every one), `tests/hands_e2e.py` 18 (16: Notes, Settings, the Terminal and
-  Calendar on the private desktop).
+  event, and lord-server's table takes every one), `tests/hands_e2e.py` 18 (17: Notes, Settings, the Terminal,
+  Calendar and Contacts on the private desktop).
 - **Hands: "this window is LordOS's own app" comes from lord-server, not from the app id a program chose.** The shell marked
   a Wayland window as an isolated LordOS app when its `app_id` matched one ("mail"), and any program can set that. Hands'
   rule for typing into a Linux app's window (it may be a terminal: asked at level approve, refused at safe) trusted the

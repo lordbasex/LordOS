@@ -92,6 +92,8 @@
   "settings.fullWarn": "Tam nəzarət heç vaxt parolları, Parollar tətbiqini, icazə və ya parol sorğularını, kilid ekranını və bu səhifəni əhatə etmir.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma-nın bu kompüterdən istifadə etməsinə icazə ver",
+  "settings.almaUseHint": "Alma hər klikdən və yazdığı hər mətndən əvvəl sizdən soruşur və aşağıdakı səviyyəsini heç vaxt keçmir. Hazırlanır: Alma-nın öz agenti hələ qoşulmayıb, ona görə bu gün heç nə dəyişmir.",
   "settings.persist": "Əllər burada söndürənədək açıq qalır; sessiyadan çıxsanız, yenidən başlatsanız və ya kompüteri söndürsəniz belə.",
   "settings.paused": "Əllər bu sessiya üçün dayandırılıb.",
   "settings.resume": "Yenidən aç",

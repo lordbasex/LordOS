@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsAlmaSaved, setHandsAlma, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -896,6 +896,15 @@ function HandsPage() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {apps.map((a) => <View key={a.id} style={{ width: 180 }}><Checkbox checked={allow.includes(a.id)} label={a.name} onChange={(v) => toggleApp(a.id, v)} /></View>)}
         </View>
+      </View>
+      {/* Alma as a Hands client (docs/HANDS.md "Alma as a client"): the person's own switch, off by default. Alma's
+          agent isn't connected yet; the row says so */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.almaUse')}</Text>
+          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.almaUseHint')}</Text>
+        </View>
+        <Toggle on={handsAlmaSaved()} onChange={(v) => setHandsAlma(v)} />
       </View>
       {/* the level of each kind of agent (docs/HANDS.md "Levels"): the person's ceiling; a connection may ask for less */}
       <View style={{ gap: 8 }}>

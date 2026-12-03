@@ -94,6 +94,8 @@
   "settings.fullWarn": "Visiškas valdymas niekada neapima slaptažodžių, programos „Slaptažodžiai“, leidimų ar slaptažodžio užklausų, užrakinimo ekrano ar šio puslapio.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Leisti Almai naudoti šį kompiuterį",
+  "settings.almaUseHint": "Alma jūsų klausia prieš kiekvieną spustelėjimą ir kiekvieną įvedamą tekstą ir niekada neviršija savo lygio žemiau. Kuriama: pačios Almos agentas dar neprijungtas, todėl šiandien tai nieko nekeičia.",
   "settings.persist": "Šis jungiklis lieka įjungtas, kol jį čia išjungsite, net atsijungus, paleidus iš naujo ar išjungus kompiuterį.",
   "settings.paused": "Pristabdyta šiam seansui.",
   "settings.resume": "Vėl įjungti",

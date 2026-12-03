@@ -92,6 +92,8 @@
   "settings.fullWarn": "Full kontroll omfattar aldrig lösenord, appen Lösenord, behörighets- eller lösenordsfrågor, låsskärmen eller den här sidan.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Låt Alma använda den här datorn",
+  "settings.almaUseHint": "Alma frågar dig före varje klick och varje text den skriver, och går aldrig över sin nivå nedan. Under utveckling: Almas egen agent är inte ansluten än, så i dag ändrar detta ingenting.",
   "settings.persist": "Det här reglaget förblir på tills du stänger av det här, även efter utloggning, omstart eller avstängning.",
   "settings.paused": "Pausat för den här sessionen.",
   "settings.resume": "Slå på igen",

@@ -90,6 +90,8 @@
   "settings.fullWarn": "Kawalan penuh tidak sekali-kali merangkumi kata laluan, apl Kata Laluan, gesaan kebenaran atau kata laluan, skrin kunci atau halaman ini.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Benarkan Alma menggunakan komputer ini",
+  "settings.almaUseHint": "Alma bertanya kepada anda sebelum setiap klik dan setiap teks yang ditaipnya, dan tidak pernah melepasi tahapnya di bawah. Dalam pembangunan: ejen Alma sendiri belum disambungkan, jadi hari ini tiada apa yang berubah.",
   "settings.persist": "Tangan kekal hidup sehingga anda mematikannya di sini, walaupun selepas log keluar, mula semula atau mematikan komputer.",
   "settings.paused": "Tangan dijeda untuk sesi ini.",
   "settings.resume": "Hidupkan semula",

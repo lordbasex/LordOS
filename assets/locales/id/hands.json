@@ -90,6 +90,8 @@
   "settings.fullWarn": "Kendali penuh tidak pernah mencakup kata sandi, aplikasi Kata Sandi, permintaan izin atau kata sandi, layar kunci, atau halaman ini.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Izinkan Alma memakai komputer ini",
+  "settings.almaUseHint": "Alma bertanya kepada Anda sebelum setiap klik dan setiap teks yang diketiknya, dan tidak pernah melampaui tingkatnya di bawah. Dalam pengembangan: agen milik Alma belum terhubung, jadi hari ini ini tidak mengubah apa pun.",
   "settings.persist": "Tangan tetap aktif sampai Anda mematikannya di sini, bahkan setelah keluar, memulai ulang, atau mematikan komputer.",
   "settings.paused": "Tangan dijeda untuk sesi ini.",
   "settings.resume": "Aktifkan lagi",

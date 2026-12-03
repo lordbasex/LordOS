@@ -94,6 +94,8 @@
   "settings.fullWarn": "Controlul total nu include niciodată parolele, aplicația Parole, solicitările de permisiune sau de parolă, ecranul de blocare sau această pagină.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Permite-i Almei să folosească acest computer",
+  "settings.almaUseHint": "Alma te întreabă înaintea fiecărui clic și a fiecărui text pe care îl tastează și nu depășește niciodată nivelul ei de mai jos. În dezvoltare: agentul propriu al Almei nu este încă conectat, așa că astăzi nu se schimbă nimic.",
   "settings.persist": "Acest comutator rămâne pornit până îl oprești aici, chiar și după deconectare, repornire sau oprirea calculatorului.",
   "settings.paused": "În pauză pentru această sesiune.",
   "settings.resume": "Pornește din nou",

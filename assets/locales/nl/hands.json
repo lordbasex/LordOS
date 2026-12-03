@@ -92,6 +92,8 @@
   "settings.fullWarn": "Volledige controle omvat nooit wachtwoorden, de app Wachtwoorden, toestemmings- of wachtwoordvragen, het vergrendelscherm of deze pagina.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma deze computer laten gebruiken",
+  "settings.almaUseHint": "Alma vraagt het je vóór elke klik en elke tekst die ze typt, en gaat nooit verder dan haar niveau hieronder. In ontwikkeling: Alma’s eigen agent is nog niet verbonden, dus dit verandert vandaag niets.",
   "settings.persist": "Deze schakelaar blijft aan totdat je hem hier uitzet, ook na afmelden, opnieuw opstarten of uitschakelen.",
   "settings.paused": "Gepauzeerd voor deze sessie.",
   "settings.resume": "Weer aanzetten",

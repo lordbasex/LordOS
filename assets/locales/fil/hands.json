@@ -92,6 +92,8 @@
   "settings.fullWarn": "Hindi kailanman saklaw ng buong kontrol ang mga password, ang app na Mga Password, ang mga prompt ng pahintulot o password, ang lock screen o ang pahinang ito.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Hayaang gamitin ni Alma ang computer na ito",
+  "settings.almaUseHint": "Nagtatanong sa iyo si Alma bago ang bawat click at bawat text na tina-type nito, at hindi kailanman lumalampas sa antas nito sa ibaba. Ginagawa pa: hindi pa nakakonekta ang sariling agent ni Alma, kaya wala itong binabago ngayon.",
   "settings.persist": "Nananatiling naka-on ang Mga Kamay hanggang i-off mo ito rito, kahit pagkatapos mag-log out, mag-restart o i-shut down ang computer.",
   "settings.paused": "Naka-pause ang Mga Kamay para sa session na ito.",
   "settings.resume": "I-on muli",

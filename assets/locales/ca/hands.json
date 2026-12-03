@@ -92,6 +92,8 @@
   "settings.fullWarn": "El control total no inclou mai contrasenyes, l'app Contrasenyes, els avisos de permisos o de contrasenya, la pantalla de bloqueig ni aquesta pàgina.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Deixa que Alma faci servir aquest ordinador",
+  "settings.almaUseHint": "Alma et pregunta abans de cada clic i de cada text que escriu, i no passa mai del seu nivell de sota. En desenvolupament: l’agent propi d’Alma encara no està connectat, així que avui això no canvia res.",
   "settings.persist": "Mans queda activat fins que el desactivis aquí, fins i tot després de tancar la sessió, reiniciar o apagar l’ordinador.",
   "settings.paused": "Mans està en pausa en aquesta sessió.",
   "settings.resume": "Torna a activar",

@@ -92,6 +92,8 @@
   "settings.fullWarn": "El control total nunca incluye contraseñas, la app Contraseñas, los avisos de permisos o de contraseña, la pantalla de bloqueo ni esta página.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Dejar que Alma use esta computadora",
+  "settings.almaUseHint": "Alma te pregunta antes de cada clic y de cada texto que escribe, y nunca pasa de su nivel de abajo. En desarrollo: el agente propio de Alma todavía no está conectado, así que hoy esto no cambia nada.",
   "settings.persist": "Manos queda encendido hasta que lo apagues acá, incluso después de cerrar sesión, reiniciar o apagar la computadora.",
   "settings.paused": "Manos está en pausa en esta sesión.",
   "settings.resume": "Volver a encender",

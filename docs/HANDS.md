@@ -1272,6 +1272,93 @@ does not have (a change to "Hands events", not built). Reminders, Photos, Monito
 vocabulary yet. An agent reads all of these with `events`, like the desktop's ("Events"): an app's events have that
 app's id as their `src`, which the reader checks against the agent's allowlist.
 
+## Alma as a client
+
+In development. The maintainer approved on 2026-12-01 that Alma, the built-in assistant, uses Hands at level `approve`:
+it looks at the desktop and acts through Hands' own gate, with the same exclusions as any agent, and the person
+decides each input. **Alma is not connected to Hands yet.** What exists is the part that needed no new security
+decision; the connection itself waits for four of them ("What is not built").
+
+### What is built
+
+**The tool loop** (`sdk/almahandsmodel.js`, pure). Alma's model is small and local: it will make mistakes, and what it
+reads on the screen may be written to mislead it. So the model calls nothing. It writes one JSON object per step, and
+the loop reads it strictly into one of nine closed tools, each of which is exactly one existing Hands call:
+
+| Tool | Arguments | The Hands call it is | Risk |
+|---|---|---|---|
+| `windows` | — | `Windows` | read |
+| `read_window` | `window` (an id, or empty for the one in front) | `ReadWindow` | read |
+| `find` | `window`, `query` (one line) | `Find` | read |
+| `events` | — | `Events` | read |
+| `click` | `ref` (one lord-server gave) | `Pointer`, a left click by ref | write |
+| `type` | `text` (one line, at most 160 bytes) | `Type` | write |
+| `set_value` | `ref`, `value` (one line, at most 160 bytes) | `SetValue` | write |
+| `open_app` | `app` (an id) | `OpenApp` | write |
+| `done` | `answer` | none: ends the request | — |
+
+No coordinates, no keys or chords, no paste, no paths, no screenshot, no closing a window, no handoff, nothing that
+runs code. An answer that is not exactly one of these (another tool, another key, a second object, a longer text, a
+line break, a control or direction character, a ref that is not `ref_N`) is not run and not asked.
+
+- **Every act says why.** `click`, `type`, `set_value` and `open_app` need the model's stated reason (`why`, one clean
+  line, at most 200 bytes). It travels with the call (`Why`), so the audit trail's `why` holds it under the agent
+  `alma`. No gate reads it.
+- **Every act is asked first.** Before a `write` tool reaches Hands the loop shows it to the person as what it is (the
+  tool, the ref or the app, the text whole, the reason) and runs it only on their yes. No way to ask means no act.
+  This is the loop's own rule, on top of Hands': level `approve` by itself asks only for what is `danger` (text for a
+  terminal); a click or text into a LordOS app is `write` and would run unasked ("Levels").
+- **Hands still decides.** A yes only sends the call. It goes through the same gate, level, exclusions, rate limits
+  and approval prompt as any agent's, and a refusal reaches the model as Hands' closed word (`policy`, `approval`,
+  `person-only`…), never as a sentence.
+- **Never above `approve`.** The level the loop asks for is the person's ceiling for Alma or `approve`, whichever is
+  lower (`almaLevel`); at `readonly` the acting tools are neither named to the model nor accepted from it.
+- **Bounded.** At most 12 steps for one request (a caller may lower it, never raise it), 2 answers in a row that are
+  not a step, 3 refusals in a row. Stop (the panel's, or Hands' own: the banner, the panic key, a lock) ends it: a call
+  refused as `stopped` is the last one.
+- **The screen is data.** A tool's result reaches the model between `<<<DATA nonce` and `>>> nonce`, cut at 2,400
+  characters, and it cannot close its own fence; only the last four exchanges are sent again. A result that looks like
+  a step runs nothing: only the model's own next answer is parsed, and an act it asks for is shown to the person.
+- **The panel sees everything.** Each step is told as it happens (`asking`, `running`, `ok`, `refused` with the closed
+  word, `declined`), as closed fields plus the text that would be typed.
+
+**The switch.** Settings → Artificial intelligence → Hands → "Let Alma use this computer", off by default, the
+person's own (inside the page no level opens; an agent's input can't change it). It records the choice in
+`settings.json` (`hands.alma`) and says that Alma's agent is not connected yet. The level row "Alma" below it is the
+ceiling that already existed in the grant (default `approve`, like every kind).
+
+**Tests.** `tests/alma_hands_model_test.mjs`: a scripted model against a fake Hands (the closed set, 35 answers that
+are refused, the one call each tool is, asked-first, the bounds, both Stops, a result that looks like a step).
+`tests/hands_e2e.py` 19: the same loop (run by `tests/alma_hands_driver.mjs`) against the private desktop through the
+real `lordos-mcp`, with a scripted model and no real one: a look; a click asked, approved and done (the note exists,
+the trail says agent `alma` with the reason); a no that never reaches `lordos-mcp`; text for a terminal asked by the
+loop and then by LordOS's own prompt, allowed once by the person's click and refused when nobody answers; the step
+bound; the panel's Stop and the banner's. There the connection is the kind `alma` because on the QA desktop, and only
+there, the name picks the kind.
+
+### What is not built
+
+On a person's desktop nothing is the kind `alma`: a connection that says "Alma" is `other` ("Staying on"). Connecting
+Alma needs these decisions, each a change to a rule in AGENTS.md, so none of it was built:
+
+1. **Who is `alma`.** The intended answer is already written in `handsgrant.c`: Alma is lord-server's own client,
+   vouched for there. That means a client with no bus connection behind it: no uid from the bus, no process to hold,
+   no token. It would exist only while Hands is on and not held, the switch above is on, and the order came from the
+   person's own input; it would show in the banner and stop with Stop, the panic key, a lock and a user switch like
+   any other; its level would be the lower of the person's ceiling for Alma and `approve`, fixed in C.
+2. **The way in.** The shell would give each step to lord-server through one native of the desktop's own context that
+   takes a tool word and its arguments, checks them again in C against the same closed set, and makes the same call
+   `handsbus.c` makes, as that client. Today no JavaScript can reach Hands' gate; this would be the first.
+3. **Asked first, enforced by lord-server.** The card in Alma's panel would be a final control no agent reaches
+   (`handsDeny: 'never'`), and lord-server would run a `write` step only after it saw the person's real press on that
+   card for that step (a one-time mark made in C, refused under an agent's input), not because JavaScript said yes.
+4. **The model.** A new closed job in the engine: the person's order, the fixed system text, the last exchanges, and
+   an answer held to the tools' JSON schema, as Sentinela's is held to its own. Until now the model is never given a
+   free order ("no free-form prompt" in Mail's writing actions).
+
+And one smaller: where the switch lives. For lord-server to obey it, it belongs in the grant (confirmed with the
+password like the ceilings), which changes that file's format.
+
 ## Code
 
 | Where | What |
@@ -1280,6 +1367,7 @@ app's id as their `src`, which the reader checks against the agent's allowlist.
 | `server/src/hands/handsev.c` | the events' ring and alphabets (`handsev_emit`, `handsev_since_for`) |
 | `sdk/handseventsmodel.js` | the desktop's events from two looks |
 | `server/src/hands/handsaudit.c`, `hands.c` (`HandsRec`, `hands_rec_json`, `hands_why`) | the audit trail: its store (streams, rotation, settings, pages), and what a record holds |
+| `sdk/almahandsmodel.js` | Alma as a client, its pure part: the closed tools, the strict reader of the model's answer, the bounded loop ("Alma as a client"); not connected yet |
 | `sdk/handsauditmodel.js`, `apps/logs/hands.jsx`, `apps/logs/list.jsx` | the trail as the person reads it: records checked, filters, sort, export; Logs → "Alma - Hands" |
 | `sdk/handslogmodel.js`, `server/src/hands/handslog.c` | the old `actions.log` (no longer written): its lines, still readable |
 | `server/src/hands/handsmotion.c`, `handscur.c` | human mode's motion (Fitts's law, the curve, typing's pace); the agent's cursor on the screen |
@@ -1318,6 +1406,13 @@ method's arguments), `tests/hands_events_model_test.mjs` (the shell's diff: ever
 is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and filter) and scenario 17 of
 `tests/hands_e2e.py` (a window opened, focused and closed and a dialog opened and closed, learnt from events; a wait
 that ends at the person's click and one that ends at its limit; no title in any event; `readonly`; the log).
+
+App events: `build/handsapp-test` (the table: every app's kinds, what is refused, no word for a person-only page or
+app, `by`, the rate), `tests/mail_hands_events_test.mjs` and `tests/app_hands_events_test.mjs` (what each app's
+JavaScript can make: no content, all of it taken by lord-server's table) and scenario 18 of `tests/hands_e2e.py`
+(Notes, Settings, the Terminal, Calendar and Contacts on the private desktop).
+
+Alma as a client: `tests/alma_hands_model_test.mjs` and scenario 19 of `tests/hands_e2e.py` ("Alma as a client").
 
 Levels: `tests/hands_test.c` `levels()` (the risk table, the level × risk matrix, lower-only, the approval's wait, no,
 yes and Stop, the exclusions at `full`, the refusal kinds, the old log's redaction and rotation, the tools a level is

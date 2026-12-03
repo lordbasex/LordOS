@@ -92,6 +92,8 @@
   "settings.fullWarn": "O controle total nunca inclui senhas, o app Senhas, os avisos de permissão ou de senha, a tela de bloqueio nem esta página.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Deixar a Alma usar este computador",
+  "settings.almaUseHint": "A Alma pergunta a você antes de cada clique e de cada texto que digita, e nunca passa do nível dela abaixo. Em desenvolvimento: o agente próprio da Alma ainda não está conectado, então hoje isto não muda nada.",
   "settings.persist": "O Mãos fica ligado até você desligá-lo aqui, mesmo depois de encerrar a sessão, reiniciar ou desligar o computador.",
   "settings.paused": "O Mãos está em pausa nesta sessão.",
   "settings.resume": "Ligar de novo",

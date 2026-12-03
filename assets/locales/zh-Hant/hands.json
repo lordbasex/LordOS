@@ -90,6 +90,8 @@
   "settings.fullWarn": "完全控制絕不包括密碼、「密碼」App、權限或密碼提示、鎖定畫面和本頁面。",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "允許 Alma 使用這台電腦",
+  "settings.almaUseHint": "Alma 在每次點按和每次輸入文字之前都會先詢問你，且絕不會超出下方為它設定的層級。開發中：Alma 自己的代理程式尚未接入，因此目前此開關不會改變任何事情。",
   "settings.persist": "「雙手」會一直開啟，直到你在這裡將其關閉，即使登出、重新啟動或關機後也是如此。",
   "settings.paused": "「雙手」在本次工作階段中已暫停。",
   "settings.resume": "重新開啟",

@@ -92,6 +92,8 @@
   "settings.fullWarn": "Il controllo completo non include mai le password, l'app Password, le richieste di permesso o di password, la schermata di blocco né questa pagina.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Consenti ad Alma di usare questo computer",
+  "settings.almaUseHint": "Alma ti chiede prima di ogni clic e di ogni testo che digita, e non supera mai il suo livello qui sotto. In sviluppo: l’agente di Alma non è ancora collegato, quindi oggi questo non cambia nulla.",
   "settings.persist": "Mani resta attivo finché non lo disattivi qui, anche dopo la disconnessione, un riavvio o lo spegnimento.",
   "settings.paused": "Mani è in pausa per questa sessione.",
   "settings.resume": "Riattiva",

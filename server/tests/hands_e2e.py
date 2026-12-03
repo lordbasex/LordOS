@@ -61,7 +61,14 @@
 #  18. app events (docs/HANDS.md "App events"): Notes says how many notes it has, that the agent's click made one (by=hands)
 #      and that it was written to the disk; Settings says the page it shows and says nothing of a person-only page; the
 #      Terminal says its tab opened; Calendar (an isolated app, through the broker) says its view and how many events
-#      its grid read. Closed words and counts only: no title, no name, no path.
+#      its grid read, and Contacts how many cards its list shows. Closed words and counts only: no title, no name, no path.
+#  19. Alma as a Hands client (docs/HANDS.md "Alma as a client"): Alma's real tool loop (sdk/almahandsmodel.js, run by
+#      tests/alma_hands_driver.mjs) with a scripted fake model, no real one, connected as the kind `alma` at level approve:
+#      it reads the windows and Notes' tree; a click is asked first and runs on the person's yes (the note exists, the trail
+#      says agent alma with the model's stated reason as its why); a no means lordos-mcp is never called; text typed into
+#      a terminal is asked by the loop and then by LordOS's own prompt, whose Allow once (the person's click) lets it
+#      through and whose silence refuses it (the model is told only "refused: approval"); a model that never ends stops at
+#      the step bound; the banner's Stop (the person's click) ends the loop at its next call, and the panel's Stop before it.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1734,7 +1741,7 @@ def ev_collect(a, wait=3.0, more=1.0):
 
 
 def app_events():
-    print('18. app events: Notes, Settings, the Terminal and Calendar say what happened, as closed words')
+    print('18. app events: Notes, Settings, the Terminal, Calendar and Contacts say what happened, as closed words')
     a = Agent('notes')
     try:
         time.sleep(1.2)
@@ -1784,12 +1791,249 @@ def app_events():
         seen += evs
         check(any(e.get('kind') == 'view-changed' and re.fullmatch(r'view=(day|week|month)', e.get('detail', '')) for e in evs), f'Calendar says its view ({evs}; open {t[:80]})')
         check(any(e.get('kind') == 'events-loaded' and re.fullmatch(r'count=\d+,view=(day|week|month)', e.get('detail', '')) for e in evs), 'and how many events its grid read')
+        # Contacts: isolated too; its list as a count and a closed word
+        a.text('events')
+        t = a.text('open_app', app='contacts')
+        evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'contacts']
+        seen += evs
+        check(any(e.get('kind') == 'list-loaded' and re.fullmatch(r'count=\d+,view=all', e.get('detail', '')) for e in evs), f'Contacts says how many cards its list shows ({evs}; open {t[:80]})')
         bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', ''))]
         check(len(seen) >= 8 and not bad, f'every app event is a kind and closed words ({len(seen)} events, {bad})')
         blob = json.dumps(seen)
         check('Shopping' not in blob and 'New Note' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any of them')
         no_leak(blob, 'the app events')
     finally:
+        a.close()
+
+
+DRIVER = os.path.join(HERE, 'alma_hands_driver.mjs')
+
+
+class Second(Agent):
+    """a second lordos-mcp on a QA desktop's private bus (not --headless: an ordinary client of that desktop), saying
+    its own name. On the QA desktop, and only there, the name picks the kind: 'Alma' is the kind `alma`. Its HOME is a
+    temporary folder with no token, so it says Hello like any program."""
+    def __init__(self, host, name, level=None):
+        self.home = tempfile.mkdtemp(prefix='hands-e2e-')
+        self.dir = host.dir
+        env = dict(os.environ, HOME=self.home, DBUS_SESSION_BUS_ADDRESS=f'unix:path={host.dir}/bus')
+        for k in ('LORD_HANDS_QA_LEVEL', 'LORD_HANDS_QA_APPROVE', 'LORD_HANDS_QA_APPROVE_MS', 'LORDOS_MCP_LEVEL', 'LORDOS_MCP_SERVER', 'LORDOS_MCP_TEST_HOOKS'):
+            env.pop(k, None)
+        self.p = subprocess.Popen([MCP] + (['--level', level] if level else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
+        self.id = 0
+        self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': name}})
+
+
+def alma_run(conn, order, model, confirm=lambda line: True, on_call=None, level='approve', max_steps=None, stop_at_model=0):
+    """Alma's loop (the product's own code, in node) for one order. model(messages, n) → the fake model's answer;
+    confirm(line) → the person's yes or no to an act; on_call(conn, call) → an MCP result when the call needs the person
+    meanwhile (default: sent to lordos-mcp as it is). stop_at_model: the panel's Stop, said with that model answer.
+    → (end, steps: what the panel was told, calls: what reached lordos-mcp, asks: what the person was asked, msgs: the
+    model's last request)"""
+    opts = {'order': order, 'level': level}
+    if max_steps:
+        opts['maxSteps'] = max_steps
+    p = subprocess.Popen(['node', '--no-warnings', DRIVER, json.dumps(opts)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    steps, calls, asks, msgs, end, n = [], [], [], [], None, 0
+
+    def reply(o):
+        p.stdin.write(json.dumps(o) + '\n')
+        p.stdin.flush()
+    try:
+        while True:
+            line = p.stdout.readline()
+            if not line:
+                break
+            m = json.loads(line)
+            if 'end' in m:
+                end = m['end']
+                break
+            if 'step' in m:
+                steps.append(m['step'])
+            elif m.get('ask') == 'model':
+                n += 1
+                msgs = m['messages']
+                o = {'text': model(msgs, n)}
+                if stop_at_model == n:
+                    o['stop'] = True
+                reply(o)
+            elif m.get('ask') == 'confirm':
+                asks.append(m['line'])
+                reply({'yes': bool(confirm(m['line']))})
+            elif m.get('ask') == 'call':
+                calls.append(m['call'])
+                r = on_call(conn, m['call']) if on_call else None
+                reply({'result': r if r is not None else conn.req('tools/call', m['call'])['result']})
+    finally:
+        try:
+            p.stdin.close()
+            p.wait(10)
+        except Exception:
+            p.kill()
+    return end or {}, steps, calls, asks, msgs
+
+
+def said(msgs):
+    """what the loop told the model last (the data between its fence, or its closed word)"""
+    return msgs[-1]['content'] if msgs else ''
+
+
+def banner_stop_at(a):
+    """where the banner's Stop is on the display (as in 3), or None"""
+    if not a.hook('frame output').startswith('ok'):
+        return None
+    w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+    y = 23
+    row = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+    purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+    white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+    if not white:
+        return None
+    return ((white[-1] + max(x for x in white if x > white[-1] - 50)) // 2, y)
+
+
+def alma_client():
+    print('19. Alma as a Hands client: its tool loop with a scripted model, kind alma, level approve')
+    J = json.dumps
+    a = Agent('notes')
+    c = None
+    try:
+        time.sleep(1.0)
+        c = Second(a, 'Alma', level='approve')
+        check('"id":"notes"' in c.text('windows_context'), "Alma's own connection to the private desktop is up")
+        conn = a.records(type='connect', agent='alma', agent_name='Alma')
+        check(len(conn) == 1 and conn[0].get('level') == 'approve', f'it is the kind alma at level approve (on the QA desktop the name picks the kind; nowhere else) ({conn[:1]})')
+        # a look: no question asked of the person, the tree comes back as fenced data
+        script = [J({'tool': 'windows', 'why': 'see what is open'}), J({'tool': 'read_window', 'window': 'notes', 'why': 'see what Notes shows'}),
+                  J({'tool': 'done', 'answer': 'Notes is open.'})]
+        end, steps, calls, asks, msgs = alma_run(c, 'What is open?', lambda m, n: script[n - 1])
+        check(end == {'end': 'done', 'steps': 2, 'answer': 'Notes is open.'}, f'a look: two reads and done ({end})')
+        check([c['name'] for c in calls] == ['windows_context', 'read_window'] and not asks, f'each read is one lordos-mcp call, and nobody is asked ({[c["name"] for c in calls]}, {asks})')
+        check(said(msgs).startswith('<<<DATA e2e\nwindow "Notes" id=notes') and said(msgs).endswith('>>> e2e'), f"the model gets Notes' tree fenced as data ({said(msgs)[:60]!r})")
+        check([f"{x['tool']}:{x['state']}" for x in steps] == ['windows:running', 'windows:ok', 'read_window:running', 'read_window:ok'], f'the panel is told each step as it happens ({steps})')
+        recs = a.records(agent='alma', call='read', why='see what Notes shows')
+        check(len(recs) == 1 and recs[0].get('result') == 'ok' and recs[0].get('level') == 'approve', f"the trail: agent alma, level approve, the model's reason as its why ({recs[:1]})")
+        check(not a.records(agent='claude') and not a.records(agent='other', call='read'), 'and nothing of it under another agent')
+
+        # an act: asked first, run on the person's yes. The fake model takes the ref from what the loop gave it.
+        def model_new(m, n):
+            if n == 1:
+                return J({'tool': 'find', 'window': 'notes', 'query': 'New Note'})
+            if n == 2:
+                r = ref(said(m), r'"New Note"')
+                return J({'tool': 'click', 'ref': r or 'ref_0', 'why': 'make the note the person asked for'})
+            return J({'tool': 'done', 'answer': 'I made a note.'})
+        a.text('events')
+        end, steps, calls, asks, msgs = alma_run(c, 'Make a new note', model_new)
+        check(end.get('end') == 'done' and end.get('steps') == 2, f'an act: find, click, done ({end})')
+        check(len(asks) == 1 and asks[0].get('tool') == 'click' and asks[0].get('risk') == 'write' and re.fullmatch(r'ref_\d+', asks[0].get('target', '')) and asks[0].get('why') == 'make the note the person asked for',
+              f'the person is asked first, with the tool, its target and the reason ({asks})')
+        check([x['state'] for x in steps if x['tool'] == 'click'] == ['asking', 'running', 'ok'], f'asked, then run ({[x["state"] for x in steps]})')
+        evs = ev_collect(a, 3, 1)
+        check(ev_has(evs, 'note-created', src='notes', detail='by=hands'), f"Alma's click made the note (Notes' own event, by=hands: {[e for e in evs if e.get('src') == 'notes']})")
+        recs = a.records(agent='alma', why='make the note the person asked for')
+        check(len(recs) == 1 and recs[0].get('result') == 'ok' and recs[0].get('risk') == 'write', f'the trail: the click, agent alma, its why ({recs[:1]})')
+
+        # the person says no: lordos-mcp is never called
+        end, steps, calls, asks, msgs = alma_run(c, 'Open Settings', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'open settings without being asked'}) if n == 1 else J({'tool': 'done', 'answer': 'You said no.'}),
+                                                 confirm=lambda line: False)
+        check(end.get('end') == 'done' and not calls and len(asks) == 1 and [x['state'] for x in steps] == ['asking', 'declined'], f'a no: asked, declined, no call at all ({end}, {calls}, {steps})')
+        check(said(msgs) == 'refused: the person said no' and '"id":"settings"' not in a.text('windows_context'), 'the model is told so, and Settings did not open')
+        check(not a.records(why='open settings without being asked'), 'and the trail has no such call')
+
+        # a model that is not a step: nothing run
+        end, steps, calls, asks, msgs = alma_run(c, 'x', lambda m, n: 'Sure! computer.left_click(120, 40)')
+        check(end.get('end') == 'model-error' and not calls, f'answers that are no step end it with nothing run ({end})')
+        end, steps, calls, asks, msgs = alma_run(c, 'x', lambda m, n: J({'tool': 'computer', 'action': 'key', 'text': 'ctrl+alt+t'}) if n == 1 else J({'tool': 'click', 'ref': 'ref_1', 'coordinate': [3, 3], 'why': 'w'}))
+        check(end.get('end') == 'model-error' and not calls and not asks, 'a tool outside the closed set, or an argument outside a tool, is never run nor asked')
+
+        # the step bound
+        end, steps, calls, asks, msgs = alma_run(c, 'Look around', lambda m, n: J({'tool': 'windows'}), max_steps=4)
+        check(end == {'end': 'step-limit', 'steps': 4, 'answer': ''} and len(calls) == 4, f'a model that never ends stops at the bound ({end}, {len(calls)} calls)')
+
+        # the panel's Stop: said with the model's second answer, which is then not run
+        end, steps, calls, asks, msgs = alma_run(c, 'Look around', lambda m, n: J({'tool': 'windows'}), stop_at_model=2)
+        check(end.get('end') == 'stopped' and len(calls) == 1, f"the panel's Stop: the step after it is not run ({end}, {len(calls)} calls)")
+
+        # Hands' own Stop (the banner, the person's click through the test hooks): the loop ends at its next call
+        at = banner_stop_at(a)
+        check(at is not None, f'the banner with its Stop is on the display while Alma is connected ({at})')
+        state = {'n': 0}
+
+        def call_then_stop(conn, call):
+            state['n'] += 1
+            r = conn.req('tools/call', call)['result']
+            if state['n'] == 2 and at:
+                for cmd in (f'ptr {at[0]} {at[1]}', 'btn 0 1', 'btn 0 0'):
+                    a.hook(cmd)
+                time.sleep(0.5)
+            return r
+        end, steps, calls, asks, msgs = alma_run(c, 'Look around', lambda m, n: J({'tool': 'windows'}), on_call=call_then_stop)
+        check(end.get('end') == 'stopped' and len(calls) == 3 and steps[-1].get('state') == 'refused' and steps[-1].get('kind') == 'stopped',
+              f"the person's Stop on the banner ends Alma like any agent: its third call is refused as stopped, and there is no fourth ({end}, {len(calls)} calls, {steps[-1:]})")
+        check('stopped the agent' in c.text('windows_context'), 'and the connection stays stopped')
+    finally:
+        if c:
+            c.close()
+        a.close()
+
+    # Hands' own gate on top: text for a terminal is `danger`; at approve LordOS's own prompt asks, after the loop did
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '6000'})
+    c = None
+    try:
+        time.sleep(1.0)
+        c = Second(a, 'Alma', level='approve')
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        a.call('computer', action='left_click', coordinate=[tx, ty])       # the terminal has the keys (the test's own setup, not Alma's)
+        seen = {}
+
+        def call_allow(conn, call):
+            conn.id += 1
+            conn.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': conn.id, 'method': 'tools/call', 'params': call}) + '\n')
+            conn.p.stdin.flush()
+            time.sleep(1.5)
+            at = blue_button(a)
+            seen['prompt'] = at
+            if at:
+                click(a, at[0], at[1])
+            return conn.read()['result']
+        end, steps, calls, asks, msgs = alma_run(c, 'Run the command', lambda m, n: J({'tool': 'type', 'text': 'echo alma-approved', 'why': 'run the command the person asked for'}) if n == 1 else J({'tool': 'done', 'answer': 'Typed.'}),
+                                                 on_call=call_allow)
+        check(len(asks) == 1 and asks[0].get('text') == 'echo alma-approved', f'text for a terminal: the loop asks first, showing the text whole ({asks})')
+        check(seen.get('prompt') is not None, "then LordOS's own prompt asks too (level approve, a terminal)")
+        check(end.get('end') == 'done' and [x['state'] for x in steps] == ['asking', 'running', 'ok'], f"the person's Allow once lets it through ({end}, {steps})")
+        recs = a.records(agent='alma', level='approve', call='type', risk='danger', result='ok', approval='yes')
+        check(len(recs) == 1 and recs[0].get('why') == 'run the command the person asked for', f"the trail: agent alma, danger, approved, the model's reason ({recs[:1]})")
+
+        # nobody answers LordOS's prompt: refused; the model learns only the closed word
+        t0 = time.time()
+        end, steps, calls, asks, msgs = alma_run(c, 'Run the command', lambda m, n: J({'tool': 'type', 'text': 'echo nobody-answered', 'why': 'try without an answer'}) if n == 1 else J({'tool': 'done', 'answer': 'It was refused.'}))
+        check(end.get('end') == 'done' and steps[-1].get('state') == 'refused' and steps[-1].get('kind') == 'approval' and time.time() - t0 >= 5,
+              f"LordOS's prompt unanswered: refused as approval after its wait ({end}, {steps[-1:]}, {time.time() - t0:.1f} s)")
+        check(said(msgs) == 'refused: approval', f'the model is told the closed word, never a sentence ({said(msgs)!r})')
+        check(len(a.records(agent='alma', call='type', result='refused', refusal_kind='approval', why='try without an answer')) == 1, 'the trail has the refusal with its why')
+        log = a.action_log()
+        check('alma-approved' not in log and 'nobody-answered' not in log, 'and never what was typed (Record what agents type is off)')
+    finally:
+        if c:
+            c.close()
+        a.close()
+
+    # the level asked for is never above approve, and at readonly Alma is offered and allowed no act
+    a = Agent('notes')
+    b = None
+    try:
+        b = Second(a, 'Alma', level='readonly')
+        end, steps, calls, asks, msgs = alma_run(b, 'Make a note', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'w'}), level='readonly')
+        check(end.get('end') == 'model-error' and not calls and not asks, f'readonly: an act is not a step at all: not asked, not sent ({end})')
+        check('open_app' not in msgs[0]['content'] and '"tool":"click"' not in msgs[0]['content'], "and the acting tools are not in the model's instructions")
+        end, steps, calls, asks, msgs = alma_run(b, 'What is open?', lambda m, n: J({'tool': 'windows'}) if n == 1 else J({'tool': 'done', 'answer': 'ok'}), level='readonly')
+        check(end.get('end') == 'done' and len(calls) == 1, 'readonly: it still looks')
+    finally:
+        if b:
+            b.close()
         a.close()
 
 
@@ -1802,7 +2046,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, alma_client):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

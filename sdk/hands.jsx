@@ -98,6 +98,16 @@ export function setHandsMotion(m) {
   const motion = m === 'machine' ? 'machine' : 'human';
   settings.set((s) => ({ ...s, hands: { ...(s.hands || {}), motion } }));
 }
+// Settings → AI → Hands, "Let Alma use this computer" (docs/HANDS.md "Alma as a client"): the person's own switch, off
+// unless they turned it on. It only records their choice today: Alma's own agent is not connected to Hands yet, and when
+// it is, off must mean Alma never connects. Changed only by the person (its row is inside the page no level opens, and
+// an agent's input is refused here too).
+export const handsAlmaSaved = () => (settings.get().hands || {}).alma === true;
+export function setHandsAlma(on) {
+  try { if (typeof lord !== 'undefined' && lord.hands?.injecting?.()) return false; } catch (e) { return false; }
+  settings.set((s) => ({ ...s, hands: { ...(s.hands || {}), alma: on === true } }));
+  return true;
+}
 // ---- levels (docs/HANDS.md "Levels"; step 2 of the Hands plan) ----
 // The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Part of the
 // persistent grant (lord-server's own file, hands/handsgrant.h), never of settings.json: a change is asked for with

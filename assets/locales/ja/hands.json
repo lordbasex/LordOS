@@ -90,6 +90,8 @@
   "settings.fullWarn": "フルコントロールでも、パスワード、パスワードアプリ、権限やパスワードの確認、ロック画面、このページは対象外です。",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma にこのコンピューターの使用を許可",
+  "settings.almaUseHint": "Alma はクリックや文字入力のたびに事前に確認し、下で選んだレベルを超えることはありません。開発中：Alma 自身のエージェントはまだ接続されていないため、現在は何も変わりません。",
   "settings.persist": "「手」は、ここでオフにするまでオンのままです。ログアウト、再起動、シャットダウンの後も同じです。",
   "settings.paused": "このセッションでは「手」は一時停止中です。",
   "settings.resume": "再びオンにする",

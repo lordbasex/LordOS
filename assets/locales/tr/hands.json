@@ -92,6 +92,8 @@
   "settings.fullWarn": "Tam denetim hiçbir zaman parolaları, Parolalar uygulamasını, izin veya parola istemlerini, kilit ekranını ya da bu sayfayı kapsamaz.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma’nın bu bilgisayarı kullanmasına izin ver",
+  "settings.almaUseHint": "Alma her tıklamadan ve yazdığı her metinden önce size sorar ve aşağıdaki düzeyini asla aşmaz. Geliştiriliyor: Alma’nın kendi aracısı henüz bağlı değil, bu yüzden bugün hiçbir şey değişmez.",
   "settings.persist": "Eller, burada kapatana kadar açık kalır; oturumu kapatsan, yeniden başlatsan veya bilgisayarı kapatsan bile.",
   "settings.paused": "Eller bu oturum için duraklatıldı.",
   "settings.resume": "Yeniden aç",

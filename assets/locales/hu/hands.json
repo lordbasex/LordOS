@@ -92,6 +92,8 @@
   "settings.fullWarn": "A teljes irányítás soha nem terjed ki a jelszavakra, a Jelszavak alkalmazásra, az engedély- vagy jelszókérésekre, a zárolási képernyőre és erre az oldalra.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma használhatja ezt a számítógépet",
+  "settings.almaUseHint": "Alma minden kattintás és minden begépelt szöveg előtt megkérdez, és soha nem lépi túl a lenti szintjét. Fejlesztés alatt: Alma saját ügynöke még nincs csatlakoztatva, így ez ma semmit sem változtat.",
   "settings.persist": "Ez a kapcsoló bekapcsolva marad, amíg itt ki nem kapcsolod, kijelentkezés, újraindítás vagy leállítás után is.",
   "settings.paused": "Szünetel ebben a munkamenetben.",
   "settings.resume": "Visszakapcsolás",

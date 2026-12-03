@@ -92,6 +92,8 @@
   "settings.fullWarn": "Le contrôle total n'inclut jamais les mots de passe, l'app Mots de passe, les demandes d'autorisation ou de mot de passe, l'écran de verrouillage ni cette page.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Laisser Alma utiliser cet ordinateur",
+  "settings.almaUseHint": "Alma vous demande avant chaque clic et chaque texte qu’elle saisit, et ne dépasse jamais son niveau ci-dessous. En développement : l’agent d’Alma n’est pas encore connecté, donc cela ne change rien aujourd’hui.",
   "settings.persist": "Mains reste activé jusqu’à ce que vous le désactiviez ici, même après une déconnexion, un redémarrage ou un arrêt.",
   "settings.paused": "Mains est en pause pour cette session.",
   "settings.resume": "Réactiver",

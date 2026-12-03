@@ -92,6 +92,8 @@
   "settings.fullWarn": "Volle Kontrolle umfasst nie Passwörter, die App Passwörter, Berechtigungs- oder Passwortabfragen, den Sperrbildschirm oder diese Seite.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Alma diesen Computer verwenden lassen",
+  "settings.almaUseHint": "Alma fragt dich vor jedem Klick und vor jedem Text, den sie tippt, und geht nie über ihre Stufe unten hinaus. In Entwicklung: Almas eigener Agent ist noch nicht verbunden, daher ändert das heute nichts.",
   "settings.persist": "Dieser Schalter bleibt an, bis du ihn hier ausschaltest, auch nach dem Abmelden, einem Neustart oder dem Ausschalten.",
   "settings.paused": "Für diese Sitzung pausiert.",
   "settings.resume": "Wieder einschalten",

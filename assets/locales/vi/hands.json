@@ -90,6 +90,8 @@
   "settings.fullWarn": "Toàn quyền không bao giờ gồm mật khẩu, ứng dụng Mật khẩu, lời nhắc cấp quyền hay mật khẩu, màn hình khóa hoặc trang này.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Cho phép Alma dùng máy tính này",
+  "settings.almaUseHint": "Alma hỏi bạn trước mỗi lần nhấp và mỗi đoạn văn bản nó gõ, và không bao giờ vượt quá mức của nó bên dưới. Đang phát triển: tác tử riêng của Alma chưa được kết nối, nên hôm nay tùy chọn này chưa thay đổi gì.",
   "settings.persist": "Tay vẫn bật cho đến khi bạn tắt nó tại đây, kể cả sau khi đăng xuất, khởi động lại hoặc tắt máy.",
   "settings.paused": "Tay đang tạm dừng trong phiên này.",
   "settings.resume": "Bật lại",

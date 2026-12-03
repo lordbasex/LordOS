@@ -92,6 +92,8 @@
   "settings.fullWarn": "Udhibiti kamili haujumuishi kamwe manenosiri, programu ya Manenosiri, maombi ya ruhusa au nenosiri, skrini ya kufunga au ukurasa huu.",
   "settings.agentClaude": "Claude Code",
   "settings.agentAlma": "Alma",
+  "settings.almaUse": "Ruhusu Alma atumie kompyuta hii",
+  "settings.almaUseHint": "Alma hukuuliza kabla ya kila mbofyo na kila maandishi anayoandika, na kamwe havuki kiwango chake hapa chini. Inaendelea kutengenezwa: wakala wa Alma mwenyewe bado hajaunganishwa, kwa hiyo leo hili halibadilishi chochote.",
   "settings.persist": "Mikono hubaki imewashwa hadi uizime hapa, hata baada ya kutoka, kuwasha upya au kuzima kompyuta.",
   "settings.paused": "Mikono imesitishwa kwa kipindi hiki.",
   "settings.resume": "Washa tena",
