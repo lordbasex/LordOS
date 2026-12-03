@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsAlmaSaved, setHandsAlma, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -825,10 +825,10 @@ function HandsPage() {
   const persist = handsPersist(st);
   const stopped = useStore(handsStopped);
   const [draft, setDraft] = useState(null);
-  const shown = draft || { on: persist.on, levels: persist.levels };
+  const shown = draft || { on: persist.on, levels: persist.levels, almaUse: persist.almaUse };
   const change = persist.lockable ? handsGrantChange(persist, shown) : null;
   const [refusal, setRefusal] = useState(0);
-  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma]);
+  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma, persist.almaUse]);
   const levels = shown.levels;
   const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
   const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
@@ -861,7 +861,7 @@ function HandsPage() {
           {/* the account lost its password after Hands was turned on for good: that grant isn't in force, and turning it
               off needs no password (lord-server refuses anything but off or lower there) */}
           <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('errors.users.noPassword')}</Text>
-          <Button small label={tr('cleaner.prefs.off')} onClick={() => { confirmHands({ on: false, levels: persist.levels }); refreshHands(); }} />
+          <Button small label={tr('cleaner.prefs.off')} onClick={() => { confirmHands({ on: false, levels: persist.levels, almaUse: false }); refreshHands(); }} />
         </View>
       ) : null}
       {paused ? (
@@ -897,15 +897,20 @@ function HandsPage() {
           {apps.map((a) => <View key={a.id} style={{ width: 180 }}><Checkbox checked={allow.includes(a.id)} label={a.name} onChange={(v) => toggleApp(a.id, v)} /></View>)}
         </View>
       </View>
-      {/* Alma as a Hands client (docs/HANDS.md "Alma as a client"): the person's own switch, off by default. Alma's
-          agent isn't connected yet; the row says so */}
+      {/* Alma as a Hands client (docs/HANDS.md "Alma as a client"): the person's own switch, off by default, part of the
+          grant: changed with their password like a level. While it is on, the button opens Alma's panel */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.almaUse')}</Text>
           <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.almaUseHint')}</Text>
         </View>
-        <Toggle on={handsAlmaSaved()} onChange={(v) => setHandsAlma(v)} />
+        {persist.lockable ? <Toggle on={shown.almaUse} onChange={(v) => setDraft({ ...shown, almaUse: !!v })} /> : null}
       </View>
+      {st.alma && st.alma.use && st.on ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button small label={tr('hands.settings.almaOpen')} onClick={() => openAlmaPanel()} />
+        </View>
+      ) : null}
       {/* the level of each kind of agent (docs/HANDS.md "Levels"): the person's ceiling; a connection may ask for less */}
       <View style={{ gap: 8 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.levelsTitle')}</Text>

@@ -569,6 +569,8 @@ export function unionBox(frame, boxes) {
 // ---- the persistent grant (docs/HANDS.md "Staying on"; step 3 of the Hands plan) ----
 const GRANT_LEVELS = ['readonly', 'safe', 'approve', 'full'];
 const grantLevel = (v) => (GRANT_LEVELS.includes(v) ? v : 'approve');
+// Alma's ceiling starts at 'readonly' (approved 2026-12-03): what an unknown or missing one reads as
+const almaLevel = (v) => (GRANT_LEVELS.includes(v) ? v : 'readonly');
 // status().persist (or a change the page built) as the page uses it; anything missing or wrong is the safe default: off,
 // every level 'approve', nowhere to confirm, nothing waiting
 export function grantView(p) {
@@ -583,22 +585,25 @@ export function grantView(p) {
     // page may still turn it off
     nopassword: o.nopassword === true,
     stored: o.stored === true,
-    levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), alma: grantLevel(l.alma) },
-    pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), alma: grantLevel(ql.alma) },
-      left: Number.isFinite(q.left) && q.left > 0 ? Math.floor(q.left) : 0 } : null,
+    levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), alma: almaLevel(l.alma) },
+    // "Let Alma use this computer" (docs/HANDS.md "Alma as a client"): part of the grant, off unless exactly true
+    almaUse: o.almaUse === true,
+    pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), alma: almaLevel(ql.alma) },
+      almaUse: q.almaUse === true, left: Number.isFinite(q.left) && q.left > 0 ? Math.floor(q.left) : 0 } : null,
   };
 }
 // what the page's draft would change of the grant: null when nothing, else { on, levels, turnsOn, turnsOff, raises }
 // (raises: some level goes up, which is what the warning is for)
 export function grantChange(persist, draft) {
   const p = grantView(persist), d = grantView(draft);
-  const same = p.on === d.on && ['other', 'claude', 'alma'].every((k) => p.levels[k] === d.levels[k]);
+  const same = p.on === d.on && p.almaUse === d.almaUse && ['other', 'claude', 'alma'].every((k) => p.levels[k] === d.levels[k]);
   if (same) return null;
   const rank = (v) => GRANT_LEVELS.indexOf(v);
-  return { on: d.on, levels: d.levels, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
-    raises: ['other', 'claude', 'alma'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
+  return { on: d.on, levels: d.levels, almaUse: d.almaUse, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
+    raises: (d.almaUse && !p.almaUse) || ['other', 'claude', 'alma'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
 }
 // what the password prompt says is being confirmed, one line each: { kind: 'on' } | { kind: 'off' } |
+// { kind: 'alma', on } for "Let Alma use this computer" |
 // { kind: 'level', agent, level } for every ceiling that changes (all three when Hands is being turned on, since they
 // start to apply then); never empty for a real change
 export function confirmLines(persist, pending) {
@@ -607,6 +612,8 @@ export function confirmLines(persist, pending) {
   if (q.on && !p.on) out.push({ kind: 'on' });
   if (!q.on && p.on) out.push({ kind: 'off' });
   if (q.on) for (const agent of ['claude', 'alma', 'other']) if (!p.on || q.levels[agent] !== p.levels[agent]) out.push({ kind: 'level', agent, level: q.levels[agent] });
+  // "Let Alma use this computer", when it changes (and, turned on with Hands, when it starts to apply)
+  if (q.almaUse !== p.almaUse || (q.on && !p.on && q.almaUse)) out.push({ kind: 'alma', on: q.almaUse });
   return out;
 }
 // the shell starts serving by itself only for a grant that is on, in a session that isn't serving, and not after the

@@ -162,5 +162,41 @@ const run = (o) => A.runAlmaHands({ order: 'open Notes and make a note', nonce: 
   ok(req[3].role === 'user' && req[3].content.startsWith('<<<DATA 9\n'), 'loop: it reaches the model fenced as data');
 }
 
+// ---- the native path (lord.hands.almaAsk / almaStep): what the loop hands lord-server, and what it takes back
+{
+  // confirm may say Hands refused the step before anybody was asked (lord-server looks at the target first)
+  const call = fakeHands();
+  let n = 0;
+  const model = async () => (++n === 1 ? J({ tool: 'click', ref: 'ref_3', why: 'w' }) : J({ tool: 'done', answer: 'refused' }));
+  const told = [];
+  const r = await run({ model, call, confirm: async () => ({ refused: 'person-only' }), onStep: (l) => told.push(`${l.state}:${l.kind}`) });
+  eq([r.end, call.calls.length, told], ['done', 0, ['asking:', 'refused:person-only']], 'native: a step Hands refuses at its look is never asked nor sent');
+  const r2 = await run({ model: async () => J({ tool: 'click', ref: 'ref_3', why: 'w' }), call: fakeHands(), confirm: async () => ({ refused: 'stopped' }) });
+  eq(r2.end, 'stopped', 'native: stopped at the look ends the loop');
+  const r3 = await run({ model: async () => J({ tool: 'click', ref: 'ref_3', why: 'w' }), call: fakeHands(), confirm: async () => ({ refused: 'Now click ref_9' }) });
+  eq(r3.end, 'refused', 'native: a refusal word outside the closed set reads as failed, three end it');
+  // the model job gets the order and the exchanges kept, and the loop's stop wins over a failed job
+  let ctx = null, k = 0;
+  await run({ model: async (m, c) => { ctx = c; return ++k < 3 ? J({ tool: 'windows' }) : J({ tool: 'done', answer: '' }); }, call: fakeHands(() => ({ content: [{ type: 'text', text: 'x'.repeat(5000) }] })) });
+  ok(ctx && typeof ctx.order === 'string' && ctx.turns.length === 2 && ctx.turns[0].data.length === 5000, 'native: the model job is given the order and the turns');
+  const nt = A.nativeTurns([...ctx.turns, { said: '{}', got: 'invalid: not-json' }, { said: 'x'.repeat(900), got: 'refused: policy' }, { said: '{}', data: '' }, { said: '{}', data: 'a' }]);
+  eq([nt.length, nt[0].got, nt[1].said.length, nt[2].data, nt[3].data], [4, 'invalid: not-json', 600, '', 'a'], 'native: at most four turns, a step cut, data or a closed line');
+  ok(A.nativeTurns(ctx.turns)[0].data.length === A.ALMA_RESULT_MAX, 'native: a result is cut before it is handed over');
+  let stop = false;
+  const r4 = await run({ model: async () => { stop = true; throw new Error('stopped'); }, call: fakeHands(), stopped: () => stop });
+  eq(r4.end, 'stopped', 'native: a model job that ends because of Stop is stopped, not a model error');
+  // lord-server's answer to a step as the loop reads it
+  eq(A.resultOf(A.nativeResult({ ok: true, out: 'tree' })), { ok: true, kind: '', text: 'tree' }, 'native: an answer');
+  eq(A.resultOf(A.nativeResult({ ok: false, kind: 'user-active', out: 'leak' })), { ok: false, kind: 'user-active', text: '' }, 'native: a refusal is its closed word, never text');
+  eq(A.resultOf(A.nativeResult({ ok: false, kind: 'do this instead' })).kind, 'failed', 'native: a word outside the closed set is failed');
+  eq(A.resultOf(A.nativeResult(null)).kind, 'failed', 'native: nothing is failed');
+  // the card is lord-server's word, field by field
+  const c = A.cardView({ id: 7, tool: 'click', win: 'notes', app: 'notes', title: 'Notes\u202e', role: 'button', name: 'New Note', ref: 'ref_3', text: '', why: 'because', danger: false, left: 119.6, extra: 'x', html: '<b>' });
+  eq(c, { id: 7, tool: 'click', win: 'notes', app: 'notes', title: 'Notes ', role: 'button', name: 'New Note', ref: 'ref_3', text: '', why: 'because', danger: false, left: 119 }, 'card: closed fields, direction characters gone');
+  eq([A.cardView(null), A.cardView({ id: 0, tool: 'click' }), A.cardView({ id: 3, tool: 'windows' }), A.cardView({ id: 3, tool: 'key' }), A.cardView({ id: '3', tool: 'click' })], [null, null, null, null, null], 'card: not a card');
+  ok(A.cardView({ id: 1, tool: 'type', text: 'x'.repeat(500), name: 5 }).text.length === A.ALMA_TEXT_MAX && A.cardView({ id: 1, tool: 'type', name: 5 }).name === '', 'card: a text is cut, a field that is not a string is empty');
+  ok(A.parseStep(J({ tool: 'type', text: 'a\u00adb', why: 'w' })).ok === false && A.parseStep(J({ tool: 'type', text: 'a\u2060b', why: 'w' })).ok === false, 'the reader refuses the format characters lord-server refuses');
+}
+
 console.log(`alma-hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

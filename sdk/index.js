@@ -26,13 +26,15 @@ export { spellVersion, spellOn, spellLangs, spellInstalled, spellDefaults, spell
 export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLanguages, spellWords, badRanges } from './spellmodel.js';
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
-export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, handsAlmaSaved, setHandsAlma, stopHands, answerHands, refreshHands,
+export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
   HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog,
   handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
 // Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
 export * as handsAuditModel from './handsauditmodel.js';
 import { HandsPrompt, HandsApprove, HandsConfirm, HandsBanner, HandsCursor } from './hands.jsx';
+import { AlmaPanel } from './almapanel.jsx';
+export { openAlmaPanel, closeAlmaPanel } from './almahands.js';
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
 export { handsEvent } from './handsevent.js';
@@ -573,7 +575,7 @@ function LocaleRoot({ children }) {
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
-    at('agent', HandsBanner, HandsCursor),
+    at('agent', HandsBanner, HandsCursor, AlmaPanel),
     at('input', OskPanel, ImeOverlay, ThemeSwitchOverlay));   // the style changing: over everything (themeswitch.jsx)
 }
 // the wallpaper slideshow (0.8.9; a theme turns it on in theme.json: sdk/thememeta.js)

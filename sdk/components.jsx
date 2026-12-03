@@ -474,7 +474,10 @@ const setFocus = (tok) => {
   noteTextField('input', tok !== null ? () => carets.get(tok)?.() || null : null);
 };
 
-addListener('pointerdown', () => { if (!focusedNow) setFocus(null); focusedNow = false; });
+// (a press inside a surface marked keepTextFocus leaves the keys where they are: the Approve button of Alma's card,
+// sdk/almapanel.jsx, must not take them from the field Alma is about to type into)
+const keepsTextFocus = (n) => { for (let p = n, i = 0; p && i < 256; p = p.parent || p.host, i++) if (p.props && p.props.keepTextFocus) return true; return false; };
+addListener('pointerdown', (e) => { if (!focusedNow && !(e && keepsTextFocus(e.target))) setFocus(null); focusedNow = false; });
 addListener('keydown', (e) => { if (focused && handlers.has(focused)) handlers.get(focused)(e); });
 
 export const hasTextFocus = () => focused !== null;

@@ -62,7 +62,8 @@ export const toolsFor = (level) => Object.keys(ALMA_TOOLS).filter((t) => ALMA_TO
 
 const bytes = (s) => { let n = 0; for (const ch of s) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
 // one clean line: no control, format or direction characters, no line break
-const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
+// (the same set lord-server refuses: hands.c format_char)
+const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/;
 const lineOk = (s, max) => typeof s === 'string' && s.length > 0 && !BAD_CHARS.test(s) && s.trim() === s && bytes(s) <= max;
 const KINDS = {
   ref: (v) => typeof v === 'string' && /^ref_[0-9]{1,6}$/.test(v),
@@ -133,7 +134,10 @@ export function mcpCall(step) {
 
 // Hands' closed refusal words (hands.c hands_refusal_kind): what the model is told of a refusal, never its sentence
 const REFUSALS = new Set(['policy', 'approval', 'person-only', 'stopped', 'off', 'asking', 'denied', 'active', 'rate', 'not-found', 'args', 'busy', 'turn',
-  'failed', 'refused', 'stale-ref', 'not-allowed', 'covered']);
+  'failed', 'refused', 'stale-ref', 'not-allowed', 'covered',
+  // lord-server's own words, as lord.hands.almaStep gives them (hands_refusal_kind)
+  'user-active', 'rate-limited', 'bad-arguments', 'persons-turn', 'obscured', 'app-settling', 'outside-desktop', 'not-editable', 'allowlist', 'pointer-locked', 'grant-ended']);
+export const refusalWord = (kind) => (REFUSALS.has(kind) ? kind : 'failed');
 export function resultOf(res) {
   const r = res && typeof res === 'object' ? res : {};
   const text = Array.isArray(r.content) ? r.content.filter((c) => c && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n') : '';
@@ -183,6 +187,25 @@ export function messagesFor(order, turns, nonce, level = ALMA_LEVEL) {
   return out;
 }
 
+// ---- the native path (lord.hands.almaAsk / almaStep, sdk/almahands.js) ----
+// the exchanges kept, as lord.hands.almaAsk takes them: { said, data } (a tool's result: lord-server fences and cuts it)
+// or { said, got } (one closed line)
+export const nativeTurns = (turns) => (turns || []).slice(-ALMA_KEEP).map((t) => (t.data != null
+  ? { said: String(t.said).slice(0, 600), data: String(t.data).slice(0, ALMA_RESULT_MAX) } : { said: String(t.said).slice(0, 600), got: String(t.got) }));
+// lord-server's answer to a step ({ ok, kind, out }) as the MCP result resultOf reads
+export const nativeResult = (r) => (r && r.ok === true ? { content: [{ type: 'text', text: typeof r.out === 'string' ? r.out : '' }] }
+  : { isError: true, content: [], _meta: { 'org.lordos/kind': r && typeof r.kind === 'string' ? r.kind : 'failed' } });
+// What lord-server says it would act on (status().alma.card), as the panel's card shows it: closed fields, each a plain
+// string cut to what a card holds. Never the model's words but `why`, which the card shows as Alma's own.
+const CARD_TOOLS = ['click', 'type', 'set_value', 'open_app'];
+const plain = (v, max) => (typeof v === 'string' ? v.replace(new RegExp(BAD_CHARS.source, 'g'), ' ').slice(0, max) : '');
+export function cardView(c) {
+  if (!c || typeof c !== 'object' || !Number.isInteger(c.id) || c.id <= 0 || !CARD_TOOLS.includes(c.tool)) return null;
+  return { id: c.id, tool: c.tool, win: plain(c.win, 128), app: plain(c.app, 128), title: plain(c.title, 120), role: plain(c.role, 24), name: plain(c.name, 80),
+    ref: plain(c.ref, 16), text: plain(c.text, ALMA_TEXT_MAX), why: plain(c.why, ALMA_WHY_MAX), danger: c.danger === true,
+    left: Number.isFinite(c.left) && c.left > 0 ? Math.floor(c.left) : 0 };
+}
+
 export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, confirm, stopped = () => false, onStep = () => {}, nonce = '0', maxSteps = ALMA_STEPS_MAX } = {}) {
   const lv = almaLevel(level);
   const limit = Math.min(Math.max(1, maxSteps | 0), ALMA_STEPS_MAX);
@@ -195,7 +218,9 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     if (stopped()) return end('stopped');
     if (steps >= limit) return end('step-limit');
     let text = null;
-    try { text = await model(messagesFor(order, turns, nonce, lv)); } catch (e) { return end('model-error'); }
+    // (the second argument: the order and the exchanges kept, for a model job that builds its own request: lord-server's)
+    try { text = await model(messagesFor(order, turns, nonce, lv), { order: String(order).slice(0, ALMA_ORDER_MAX), turns: turns.slice(-ALMA_KEEP) }); }
+    catch (e) { return end(stopped() ? 'stopped' : 'model-error'); }
     if (stopped()) return end('stopped');
     const p = parseStep(text, lv);
     if (!p.ok) {
@@ -211,10 +236,20 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     if (ALMA_TOOLS[step.tool].risk === 'write') {
       // asked first, every time: only the person's yes runs it
       tell(panelLine(steps, step, 'asking'));
+      // confirm → true (the person's yes), { refused: kind } (Hands refused the step before anybody was asked: lord-server
+      // looks at its target first), anything else a no
       let yes = false;
-      try { yes = typeof confirm === 'function' && (await confirm(panelLine(steps, step, 'asking'))) === true; } catch (e) { yes = false; }
+      try { yes = typeof confirm === 'function' ? await confirm(panelLine(steps, step, 'asking'), step) : false; } catch (e) { yes = false; }
       if (stopped()) return end('stopped');
-      if (!yes) {
+      if (yes && typeof yes === 'object' && typeof yes.refused === 'string') {
+        const kind = refusalWord(yes.refused);
+        tell(panelLine(steps, step, 'refused', kind));
+        if (ENDS[kind]) return end(ENDS[kind]);
+        turns.push({ said, got: `refused: ${kind}` });
+        if (++refused >= ALMA_REFUSED_MAX) return end('refused');
+        continue;
+      }
+      if (yes !== true) {
         tell(panelLine(steps, step, 'declined'));
         turns.push({ said, got: 'refused: the person said no' });
         if (++refused >= ALMA_REFUSED_MAX) return end('refused');
@@ -223,7 +258,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     }
     tell(panelLine(steps, step, 'running'));
     let r = null;
-    try { r = resultOf(await call(mcpCall(step))); } catch (e) { r = { ok: false, kind: 'failed', text: '' }; }
+    try { r = resultOf(await call(mcpCall(step), step)); } catch (e) { r = { ok: false, kind: 'failed', text: '' }; }
     tell(panelLine(steps, step, r.ok ? 'ok' : 'refused', r.kind));
     if (!r.ok && ENDS[r.kind]) return end(ENDS[r.kind]);
     if (stopped()) return end('stopped');

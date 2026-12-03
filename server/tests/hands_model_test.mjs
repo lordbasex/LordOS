@@ -312,10 +312,18 @@ yes('the prompt says a program of the account asked', /program running on your a
 {
   const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
   const off = grantView(undefined);
-  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'approve' }, pending: null });
+  eq('grant: nothing known is off, approve (Alma readonly and not let in), nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, pending: null });
   const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', alma: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
-  eq('grant: a level that is not one reads as approve', p.levels, { other: 'safe', claude: 'full', alma: 'approve' });
-  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'approve' }, left: 123 });
+  eq('grant: a level that is not one reads as approve, Alma\'s as readonly', p.levels, { other: 'safe', claude: 'full', alma: 'readonly' });
+  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'readonly' }, almaUse: false, left: 123 });
+  yes('grant: Let Alma use this computer only when exactly true', grantView({ almaUse: true }).almaUse === true && grantView({ almaUse: 1 }).almaUse === false && grantView({ pending: { almaUse: true } }).pending.almaUse === true);
+  {
+    const g = { on: true, lockable: true, levels: p.levels, almaUse: false };
+    const c = grantChange(g, { ...g, almaUse: true });
+    yes('grant: turning the Alma switch on is a change, and a raise', c && c.almaUse === true && c.raises && !c.turnsOn);
+    const c2 = grantChange({ ...g, almaUse: true }, g);
+    yes('grant: turning it off is a change, not a raise', c2 && c2.almaUse === false && !c2.raises);
+  }
   yes('grant: on only when exactly true', grantView({ on: 1 }).on === false && grantView({ on: 'true' }).on === false);
   eq('grant: the same draft changes nothing', grantChange(p, { on: true, levels: p.levels }), null);
   const up = grantChange({ on: false, levels: off.levels }, { on: true, levels: { ...off.levels, claude: 'full' } });
@@ -342,6 +350,9 @@ yes('the prompt says a program of the account asked', /program running on your a
       [{ kind: 'on' }, { kind: 'level', agent: 'claude', level: 'full' }, { kind: 'level', agent: 'alma', level: 'approve' }, { kind: 'level', agent: 'other', level: 'approve' }]);
     const onG = { on: true, levels: { other: 'approve', claude: 'full', alma: 'approve' } };
     eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', alma: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
+    eq('prompt: the Alma switch says itself', confirmLines(onG, { ...onG, almaUse: true }), [{ kind: 'alma', on: true }]);
+    eq('prompt: and off', confirmLines({ ...onG, almaUse: true }, onG), [{ kind: 'alma', on: false }]);
+    eq('prompt: turned on together with Hands, it is said too', confirmLines(offG, { on: true, levels: offG.levels, almaUse: true }).slice(-1), [{ kind: 'alma', on: true }]);
     eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', alma: 'full' } }), [{ kind: 'off' }]);
   }
   {
