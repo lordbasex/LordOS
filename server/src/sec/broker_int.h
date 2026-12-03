@@ -40,6 +40,10 @@ int  brokerkr_reauth(int conn, int fd, uint32_t reqid, const char *acct, const c
 /* lord-maild's "auth" for Mail's account, with a password lord-server holds (never one the app sent). 0 sent */
 int  brokermail_auth(int conn, int fd, const char *acct, const char *pass, size_t pass_n);
 
+/* The one paste the person gave `app` (the compositor saw Ctrl+V or Shift+Insert reach its window, or the clipboard
+ * panel pasted into it: brokersrv_paste_gesture), used up: 1 once, within its 2 seconds; 0 otherwise */
+int  brokersrv_paste_take(const char *app);
+
 /* ---- brokersecret.c: secret fields for the isolated system apps (BOP_SECRET) ---- */
 /* fds: received with the request; the handler closes or passes on every one of them. */
 void brokersecret_handle(int conn, int fd, uint32_t reqid, const char *app, int pid, unsigned vault_tag, char *payload, uint32_t len, int *fds, int nfds);

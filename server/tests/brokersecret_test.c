@@ -93,6 +93,12 @@ int secstrength_as(int owner, int handle, int *score, int *bits, int *common) {
     return 0;
 }
 
+/* the one paste the person gave an app (brokersrv_paste_take): granted here by name, used up when taken */
+static char paste_for[48];
+static int paste_takes;
+int brokersrv_paste_take(const char *app) { paste_takes++; if (!app || strcmp(app, paste_for)) return 0; paste_for[0] = 0; return 1; }
+static void person_pastes(const char *app) { snprintf(paste_for, sizeof paste_for, "%s", app); }
+
 static double clock_ms = 1000;
 static double now(void) { return clock_ms; }
 static const char *clip = "pegado";
@@ -161,7 +167,21 @@ int main(void) {
     CHECK(nevs == 2 && ev_conn == 1 && shell_evs == 0 && strstr(evs, "1 secret {\"h\":") && strstr(evs, "\"what\":\"change\",\"chars\":2,\"caps\":0}"));
     CHECK(!strstr(evs, "ab"));                                          /* a word and a count: never the text */
     CHECK(PWC(2, "chars", H(0, a)) == BST_OK && num() == 2);
-    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 1 && secfield_chars_as(PW, a) == 8);
+    /* paste: only the one paste the person just gave this app, and only once */
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 0 && secfield_chars_as(PW, a) == 2);      /* no gesture: the app can't pull the clipboard in by itself */
+    person_pastes("mail");
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 0 && secfield_chars_as(PW, a) == 2);      /* another app's paste is not this one's */
+    CHECK(!strcmp(paste_for, "mail"));                                                           /* …and is still that app's */
+    person_pastes("passwords");
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 1 && secfield_chars_as(PW, a) == 8);      /* the person pasted into its window: added */
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 0 && secfield_chars_as(PW, a) == 8);      /* used up: a second paste is refused */
+    person_pastes("passwords");
+    CHECK(PWC(2, "paste", "424242") == BST_OK && num() == 0 && !paste_for[0]);                   /* spent on a handle that is no field */
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 0 && secfield_chars_as(PW, a) == 8);
+    person_pastes("passwords");
+    clip = NULL;                                        /* nothing to paste, or not now (an agent connected and a secret on the clipboard) */
+    CHECK(PWC(2, "paste", H(0, a)) == BST_OK && num() == 0 && secfield_chars_as(PW, a) == 8 && !paste_for[0]);
+    clip = "pegado";
     CHECK(PWC(3, "check", H(0, a), "hex64") == BST_OK && num() == 0 && PWC(3, "check", H(0, a), "nope") == BST_OK && num() == 0);
     CHECK(PWC(3, "check", H(0, a), "strength") == BST_OK && !strcmp(rep, "3 61 0") && secfield_chars_as(PW, a) == 8);        /* numbers; nothing consumed */
     CHECK(PWC(1, "caps") == BST_OK && num() == 0);
@@ -173,6 +193,7 @@ int main(void) {
     CHECK(PWC(2, "focus", H(0, m)) == BST_OK && num() == 0 && secfield_active() == a);
     CHECK(PWC(2, "focus", H(0, s)) == BST_OK && num() == 0 && PWC(2, "close", H(0, m)) == BST_OK && num() == 0 && secfield_is(MAIL, m));
     CHECK(PWC(2, "chars", H(0, m)) == BST_OK && num() == 0 && PWC(3, "same", H(0, a), H(1, m)) == BST_OK && num() == 0);
+    person_pastes("passwords");
     CHECK(PWC(2, "paste", H(0, s)) == BST_OK && num() == 0 && secfield_chars(s) == 0);
     CHECK(PWC(2, "focus", "x") == BST_ERROR && PWC(2, "focus", "-1") == BST_ERROR && PWC(2, "focus", "99999999999") == BST_ERROR);
     /* at most SECFIELD_APP_MAX for one app */
@@ -216,7 +237,9 @@ int main(void) {
     CHECK(PWC(1, "add") == BST_ERROR && !strcmp(rep, "hands.refused") && secfield_count_of(PW) == 1);
     CHECK(PWC(2, "focus", "0") == BST_OK && secfield_active() == 0);    /* giving the keyboard back is never refused */
     CHECK(PWC(2, "focus", H(0, f1)) == BST_ERROR && !strcmp(rep, "hands.refused") && secfield_active() == 0);
-    CHECK(PWC(2, "paste", H(0, f1)) == BST_ERROR && secfield_chars_as(PW, f1) == 3);
+    person_pastes("passwords");
+    { int takes = paste_takes; CHECK(PWC(2, "paste", H(0, f1)) == BST_ERROR && !strcmp(rep, "hands.refused") && secfield_chars_as(PW, f1) == 3 && paste_takes == takes); }
+    paste_for[0] = 0;
     brokersecret_wl_focus(PW);                                          /* nor does a window an agent raised get the keys */
     CHECK(secfield_active() == 0);
     ctl_n = 0;
@@ -333,10 +356,11 @@ int main(void) {
     /* the kept password, to lord-maild: no field at all */
     CHECK(MLC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana@example.org\"}") == -1 && nre == 1 && !strcmp(re_acct, "ana-example") && !re_to[0]);
     CHECK(MLC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\",\"toAcct\":\"ana-mail\"}") == -1 && nre == 2 && !strcmp(re_to, "ana-mail") && !strcmp(re_to_user, "ana"));
-    agent = 1;
-    CHECK(MLC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\"}") == BST_ERROR && !strcmp(rep, "hands.refused") && nre == 2);
+    agent = 1;              /* an agent's input: the kept password still goes to its own account, but none is kept for another */
+    CHECK(MLC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\"}") == -1 && nre == 3);
+    CHECK(MLC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\",\"toAcct\":\"otra\"}") == BST_ERROR && !strcmp(rep, "hands.refused") && nre == 3);
     agent = 0;
-    CHECK(PWC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\"}") == BST_DENIED && nre == 2);
+    CHECK(PWC(5, "use", "mail.reauth", "", "0", "{\"acct\":\"ana-example\",\"user\":\"ana\"}") == BST_DENIED && nre == 3);
 
     /* ---- the app goes away with fields open: all of them wiped ---- */
     wl_pid = PW; brokersecret_wl_focus(PW);

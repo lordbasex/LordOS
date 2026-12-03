@@ -309,6 +309,8 @@ int brokersrv_quit(const char *id) {
 
 /* an AI agent's key or click is never a paste gesture of the person's (Hands, hands.h) */
 void brokersrv_paste_gesture(const char *app) { if (hands_agent_owns_input()) return; bclip_paste_gesture(app, mono_s()); }
+/* that one paste, used (brokerclip.h bclip_paste_take): 1 when `app` was just given a paste by the person, and it is spent */
+int brokersrv_paste_take(const char *app) { return app && bclip_paste_take(app, mono_s()); }
 
 /* Hands: an agent's point or key into the window of the isolated app whose process is `pid` (brokerhands.c) */
 static int slot_of_pid(int pid) {

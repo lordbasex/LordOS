@@ -15,7 +15,14 @@
  *   close\0<h>                → 1 | 0   wiped and closed (never refused)
  *   chars\0<h>                → count
  *   same\0<a>\0<b>            → 1 | 0
- *   paste\0<h>                → 1 | 0   lord-server's own copy of the clipboard, added here (the app's menu)
+ *   paste\0<h>                → 1 | 0   lord-server's own copy of the clipboard, added here. Only for a paste the
+ *                               person just gave this app (the compositor saw it reach the app's window, or the
+ *                               clipboard panel pasted into it: the same one-time grant BOP_CLIP_GET takes, used up
+ *                               here): an app can't pull the clipboard into a field by itself, nor learn its length.
+ *                               As for the desktop's own fields: a secret on the clipboard is pasted (a password
+ *                               copied to be typed here), but nothing is while an AI agent is connected and the
+ *                               clipboard holds a secret (main.c secfield_paste_text). Ctrl+V and Shift+Insert typed
+ *                               into a field that has the keys never come here: lord-server pastes by itself
  *   check\0<h>\0<rule>        → the rule's answer (secret/seccheck.h: "hex64" → 1 | 0; "strength" → "score bits common")
  *   caps | usable             → 1 | 0
  *   use\0<verb>\0<fields>\0<rid>\0<json>  (+ files)   the one use of the fields named: a verb of the CLOSED table in
@@ -23,7 +30,8 @@
  *                               lord-vault request id (vault verbs: the answer comes to the app on its vault channel
  *                               under it), else 0; <json>: the plain members the verb allows. → 1 sent | mismatch (a
  *                               repeat differs) | for mail.auth and mail.reauth, the keyring's answer (as BOP_KEYRING)
- * add, focus of a field, paste and use are the person's doing: refused while an AI agent's input is the last input. */
+ * add, focus of a field, paste and use are the person's doing: refused while an AI agent's input is the last input
+ * (but mail.reauth for the same account: lord-maild given the password already kept for it). */
 #include "broker_int.h"
 #include "../secret/secfield.h"
 #include "../secret/seccheck.h"
@@ -164,9 +172,14 @@ static void use(int conn, int fd, uint32_t reqid, const char *app, int pid, unsi
     }
     #define SPEND() do { for (int k = 0; k < n; k++) secfield_close_as(pid, take[k]); } while (0)
     if (!v) { say(fd, reqid, BST_DENIED, ""); return; }          /* not in the table, or not this app's */
-    if (hands_delivering() || hands_agent_owns_input()) { SPEND(); say(fd, reqid, BST_ERROR, "hands.refused"); return; }
     size_t jl = json ? (size_t)(p + len - json) : 0;
-    if (!ok || !mine || sua_args(v, json, jl, &args)) { SPEND(); say(fd, reqid, BST_ERROR, "sys.badArgument"); return; }
+    int parsed = ok && !sua_args(v, json, jl, &args);
+    /* The person's doing only: an AI agent's input uses no field and keeps no password for another account. (Giving
+     * lord-maild the password already kept for the same account decides nothing and shows nothing: it is what the
+     * session itself does when lord-maild asks, so it is not refused.) */
+    int plain_reauth = parsed && v->dest == SUA_MAIL_REAUTH && !n && !sua_arg(&args, "toAcct");
+    if ((hands_delivering() || hands_agent_owns_input()) && !plain_reauth) { SPEND(); say(fd, reqid, BST_ERROR, "hands.refused"); return; }
+    if (!parsed || !mine) { SPEND(); say(fd, reqid, BST_ERROR, "sys.badArgument"); return; }
     int rid = handle_of(rid_s);
     if (v->dest == SUA_MAIL_REAUTH) {
         const char *acct = sua_arg(&args, "acct"), *user = sua_arg(&args, "user"), *to = sua_arg(&args, "toAcct");
@@ -225,6 +238,8 @@ void brokersecret_handle(int conn, int fd, uint32_t reqid, const char *app, int 
         say_n(fd, reqid, h > 0 && b > 0 && secfield_same_as(pid, h, b) == 1);
     } else if (!strcmp(verb, "paste")) {
         if (agent) { say(fd, reqid, BST_ERROR, "hands.refused"); goto out; }
+        /* the grant is used up whatever the field is: one paste of the person's, one try */
+        if (!brokersrv_paste_take(app)) { say_n(fd, reqid, 0); goto out; }
         say_n(fd, reqid, h > 0 && !secfield_paste_as(pid, h));
     } else if (!strcmp(verb, "check")) {
         const char *rule = part(payload, len, 2);
