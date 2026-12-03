@@ -17,7 +17,7 @@
  * which lordos-mcp presents with Hello2. A connection that presents it, from the installed lordos-mcp, is granted with
  * no prompt and gets the level of the kind its name gives; any other connection is of the kind "other" whatever it
  * calls itself and asks the person as before. Turning Hands off deletes the token. lord-server keeps only the token's
- * SHA-256, with the switch and the three ceilings, in
+ * SHA-256, with the switch, the three ceilings and "Let Alma use this computer" (approved 2026-12-03), in
  *
  *     ~/.local/state/lordos/hands/grant      (0600)
  *
@@ -35,6 +35,7 @@
 typedef struct {
     int on;                     /* the person's switch */
     int level[3];               /* HANDS_L_* by HANDS_K_* (other, claude, alma) */
+    int alma;                   /* "Let Alma use this computer" (hands.h "Alma"): off unless the person turned it on */
 } HandsGrant;
 
 typedef struct {
@@ -49,7 +50,8 @@ typedef struct {
 } HandsGrantHost;
 
 void handsgrant_init(const HandsGrantHost *h);
-/* the grant now (loaded at the first call once the home is known; off with every level `approve` until then) */
+/* the grant now (loaded at the first call once the home is known; until then, and with no file, off: every ceiling
+ * `approve` but Alma's, which is `readonly`, and Alma not let in) */
 const HandsGrant *handsgrant_get(void);
 int  handsgrant_lockable(void);
 /* the person asks for a change (the caller made sure it is the person): kept until confirmed. 0, -1 a level that isn't
@@ -74,6 +76,9 @@ int  handsgrant_token_ok(const char *hex);
 void handsgrant_refresh(void);
 /* what the files hold, re-read (tests; a new lord-server) */
 void handsgrant_reload(void);
+/* a number that changes each time the grant in force does (a confirmed change, a lowering, a reload): what a mark made
+ * under one grant is bound to (hands.h "Alma") */
+unsigned handsgrant_applied(void);
 
 /* ---- who is on the other end (shown and logged, never an identity by itself) ---- */
 typedef struct {
@@ -93,5 +98,5 @@ size_t handsgrant_peer_line(const HandsPeer *p, char *out, size_t n);
  * a bar, not a wall: a program of the same account that starts lordos-mcp and speaks to it gets what it gets. */
 int  handsgrant_program_ok(const char *proc, long pid, const char *self);
 /* the kind of a connection that presented the token: HANDS_K_CLAUDE when its parent's program file is named exactly
- * "claude", else HANDS_K_OTHER (never from the name it reports; nothing gives HANDS_K_ALMA yet) */
+ * "claude", else HANDS_K_OTHER (never from the name it reports; never HANDS_K_ALMA: no connection is Alma) */
 int  handsgrant_kind(const HandsPeer *p);
