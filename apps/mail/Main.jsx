@@ -185,7 +185,9 @@ export function MailMain() {
         setThread(r.items || []);
       } else setThread([]);
       // marked as read after a moment, like other mail apps (Settings → Reading: right away, or never)
-      const mark = () => mailRequest('flag', { acct: it.acct, folder: it.folder, uids: [it.uid], add: ['seen'] }).catch(() => {});
+      // (the selection learns it too: "Read / Unread" decides from it, and would mark an already read message read again)
+      const mark = () => mailRequest('flag', { acct: it.acct, folder: it.folder, uids: [it.uid], add: ['seen'] })
+        .then(() => setSel((x) => (sameMessage(x, it) ? { ...x, seen: true, ...(x.unreadN !== undefined ? { unreadN: Math.max(0, x.unreadN - 1) } : {}) } : x))).catch(() => {});
       if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
       else if (!m.seen && prefs.markRead === 'open') mark();
     } catch (e) { sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
@@ -304,7 +306,10 @@ export function MailMain() {
     unread: (it = sel) => {
       const tg = targets(it); if (!tg) return undefined;
       const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
-      return change('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) });
+      const p = change('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) });
+      const flip = (x, was) => ({ ...x, seen: was, ...(x.unreadN !== undefined ? { unreadN: was ? 0 : 1 } : {}) });
+      if (it === sel) setSel(flip(sel, unread));
+      return p?.then ? p.then((ok) => { if (!ok) setSel((x) => (sameMessage(x, it) ? flip(x, !unread) : x)); return ok; }) : p;
     },
     label: (l, it = sel) => {
       const tg = targets(it); if (!tg) return undefined;
