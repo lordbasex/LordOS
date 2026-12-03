@@ -10,6 +10,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands' events: one app can no longer fill the ring, and a reader that is behind is given the present** (QA ws219,
+  EV-1; `server/src/hands/handsev.c`, docs/HANDS.md "Events"). With Mail repeating one event, the ring of 256 held
+  nothing else; an agent calling `events` got "missed 154" and then the oldest events that survived, call after call,
+  minutes behind and never reaching what had just happened. Three changes in lord-server:
+  - **The same event again is that event once more.** An event with the same source, kind, detail and ids as the last
+    one of that source and kind, within 10 s of it (`HANDSEV_SAME_MS`), takes no new place: it moves to the front
+    under a new number with a count (`"n":100`; `seq` and `t` are of the last time). A reader that had read it is told
+    again, so `wait` still returns when it happens.
+  - **No source owns the ring.** A source holds at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
+    oldest event goes, never another source's.
+  - **A reader behind gets the newest.** When events after the reader's number already left the ring, or it never read
+    (`after` 0), `Events` answers the newest `max` events, `missed` counts every event it was not given, `more` is
+    false and `last` is the present. A reader that is up to date still reads on in order with `more`. `missed` is
+    exact: lord-server keeps the numbers that left the ring as runs (an event said again leaves its old number, which
+    is not a loss).
+  The `events` tool's description and docs/HANDS.md say so. Tests: `build/hands-test` (`events()`: a reader behind,
+  a hundred identical events as one place, there-and-back as three, the window, 2,000 events of one app with another
+  source's 40 all kept and `missed` exact), `build/handsapp-test` (600 `list-loaded` at four a second: one event with
+  `n` 600, the note saved and the sync still in the ring).
 - **Mail no longer reads and draws its whole window again every time lord-maild speaks** (QA ws219 on the maintainer's
   desktop, bugs L and EV-1; three accounts, a unified inbox of about 14,800 messages). Mail's own log showed, for as
   long as it was open, `stall: 54.1 ms js __lordTick [shell; react made 0, changed 625]` alternating with `changed 0`,

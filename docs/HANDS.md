@@ -802,7 +802,7 @@ complement the tree and never replace it: an event says that something happened,
 - **Only while Hands is on.** `hands_serve` turns the ring on (`handsev_enable`), turning Hands off empties it. Nothing
   about the desktop is recorded while Hands is off, and the shell doesn't even look (its watcher runs only while Hands is
   on and an agent is connected).
-- **No content.** An event is `{seq, t, src, kind[, app][, win][, detail]}`: a source (`hands`, `desktop`, or an app's id
+- **No content.** An event is `{seq, t, src, kind[, app][, win][, detail][, n]}`: a source (`hands`, `desktop`, or an app's id
   for its own events), a kind from that source's closed vocabulary, the app's and the window's ids as `windows_context`
   gives them, and a detail of closed words and numbers (`key=value,key=value`). `handsev_emit` refuses any byte outside
   `[a-z0-9._:-]` in a source or a kind, outside that plus `= ,` and a space in a detail, and outside
@@ -816,6 +816,14 @@ complement the tree and never replace it: an event says that something happened,
   the desktop's that name no app, and those of the allowed apps; the rest are skipped and not counted as missed.
 - **Bounded.** A ring of 256 events (`HANDSEV_RING`); older ones are dropped and counted in `missed`. The shell tells at
   most 48 events per look. Sequence numbers only grow and are never reused in a session.
+- **Something happened, once.** The same event (source, kind, detail and ids) coming again within 10 s
+  (`HANDSEV_SAME_MS`) of the last time is that event happening again, not a new place in the ring: it moves to the
+  front under a new number with a count, `"n"`, and its `t` and `seq` are those of the last time. A reader that had
+  read it is told again (so `wait` still returns), and a hundred of them hold one place. An app tells an event when
+  something changed, not each time it reads the same thing again: a list read again that holds as many as before is
+  not `list-loaded` (QA ws219: Mail said it at every reload, several a second, and filled the ring).
+- **No source owns the ring.** A source may hold at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
+  oldest event goes, never another source's, so the last 64 events of everything else are always there to read.
 
 ### The vocabulary
 
@@ -851,10 +859,17 @@ refused like them before the grant, after Stop and during the person's turn) ans
     {"events":[{"seq":41,"t":123456,"src":"desktop","kind":"window-opened","app":"files","win":"files","detail":"kind=native"}],
      "last":41,"missed":0,"more":false}
 
-`after` 0 gives all the ring holds; `max` 0 means 100 (the most one call returns; `more` says there are others). The MCP
-tool `events(after, wait, max)` remembers the last number it was given, so a bare `events` continues from there. With
-`wait` (seconds, at most 10) lordos-mcp asks again every 250 ms until an event comes or the time is up; lord-server keeps
-no call waiting. `missed` > 0 means the agent should look at the desktop again.
+`max` 0 means 100 (the most one call returns). A reader that is up to date reads on in order: the next `max` events
+after `after`, and `more` says there are others. A reader that is **behind** is given the present instead: when events
+after `after` already left the ring, or `after` is 0 (it never read), the answer holds the **newest** `max` events,
+`missed` counts every event after `after` it was not given (pushed out of the ring, emptied when Hands went off, or
+older than the ones answered), `more` is false and `last` is the newest number, so the next call goes on from now.
+(Before QA ws219 it got the oldest events that survived and, with events still coming, never reached the present.)
+`missed` is exact for the losses lord-server still remembers (256 runs of numbers) and never more than were lost. An
+event with `"n":N` happened N times in a row. The MCP tool `events(after, wait, max)` remembers the last number it was
+given, so a bare `events` continues from there. With `wait` (seconds, at most 10) lordos-mcp asks again every 250 ms
+until an event comes or the time is up; lord-server keeps no call waiting. `missed` > 0 means the agent should look at
+the desktop again.
 
 The shell's side is `sdk/handseventsmodel.js` (pure: two looks at the desktop to a list of events) and the watcher in
 `sdk/hands.jsx`, which takes a look every 300 ms and at each change of the windows, the dialog stack and the banners,
@@ -1145,7 +1160,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `sync-requested` | `by` | the person or the agent asked for a sync (Mail → Synchronize) |
 | `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
 | `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
-| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read (once per source and reload, not per scroll) |
+| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before) |
 | `list-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the list could not be read |
 | `search-finished` | `count` 0–999999 | a search ended, with how many messages |
 | `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
@@ -1177,7 +1192,7 @@ process** (Files, Notes, Terminal, Settings, Text Editor) through `lord.hands.ap
 
 | Kind | Detail | When |
 |---|---|---|
-| `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read |
+| `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read: another place, or another number of entries (not for the same folder listed again with as many) |
 | `folder-failed` | — | the folder could not be read |
 | `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999; `by` | copies or moves ended |
 | `trash-finished` | `op` `trash`, `restore`; `count` 0–9999; `failed` 0–9999; `by` | items went to the Trash, or came back from it. Deleting for good and emptying the Trash are the person's own (their confirmations are `handsDeny`) and have no word |
@@ -1188,7 +1203,7 @@ the window's own calls):
 | Kind | Detail | When |
 |---|---|---|
 | `view-changed` | `view` `day`, `week`, `month` | the grid shows another view |
-| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read (again after every change) |
+| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read: another view, other days, or another number of events (not for the same days read again with as many) |
 | `load-failed` | — | they could not be read |
 | `editor-opened` | `mode` `new`, `edit`, `calendar` | the sheet of an event, or of a calendar's name and color, opened |
 | `editor-closed` | — | that sheet closed |
@@ -1312,7 +1327,8 @@ and scenario 16 of `tests/hands_e2e.py` (the records of a refused click, of typi
 unanswered and answered; looks in their own stream; `why` in one record only).
 
 Events: `tests/hands_test.c` `events()` (the ring: the alphabets' refusals, numbering, `after`, `max` and `more`, the
-wrap and `missed`, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
+wrap and `missed`, a reader behind given the newest with the true count, the same event again as one place with `n`,
+one source held to its share, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
 before the answer, at `readonly`, under an allowlist, after Stop; the log's lines for on, off, Stop and a ceiling; the bus
 method's arguments), `tests/hands_events_model_test.mjs` (the shell's diff: every kind, a person-only window, an id that
 is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and filter) and scenario 17 of

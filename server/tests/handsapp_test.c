@@ -194,6 +194,26 @@ int main(int argc, char **argv) {
     now -= 5000;                        /* a clock going back gives nothing */
     CHECK(emit("mail", "draft-saved", NULL) == HANDSAPP_LIMITED, "a clock going back gives no tokens");
 
+    /* QA ws219 (EV-1): Mail said "list-loaded count=14864,view=unified" at every reload, several a second for minutes.
+     * The same event again is one place in the ring with a count, and whatever else happened is still there to read. */
+    handsev_enable(0);
+    handsev_enable(1);
+    handsapp_reset();
+    now += 100000;
+    unsigned long long flood0 = handsev_last();
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "notes", "note-saved", NULL, 0, now) == HANDSAPP_OK && emit("mail", "sync-started", "acct=0") == HANDSAPP_OK, "two events of another kind first");
+    ok = 0;
+    for (int i = 0; i < 600; i++) { now += 250; if (emit("mail", "list-loaded", "count=14864,view=unified") == HANDSAPP_OK) ok++; }
+    CHECK(ok == 600, "600 reloads at four a second are all taken (%d)", ok);
+    {
+        char *j = handsev_since(flood0, 0);
+        int n = 0;
+        for (const char *q = j; q && (q = strstr(q, "\"seq\":")); q++) n++;
+        CHECK(j && n == 3 && strstr(j, "note-saved") && strstr(j, "sync-started") && strstr(j, "\"detail\":\"count=14864,view=unified\",\"n\":600") && strstr(j, "\"missed\":0"),
+              "and they are one event with n 600; the note saved and the sync are still in the ring, nothing missed: %s", j ? j : "");
+        free(j);
+    }
+
     /* off again: the ring is emptied and nothing more is taken */
     handsev_enable(0);
     CHECK(emit("mail", "draft-saved", NULL) == HANDSAPP_OFF && !has("draft-saved"), "off: dropped, the ring empty");

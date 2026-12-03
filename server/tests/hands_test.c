@@ -3258,12 +3258,109 @@ static void events(void) {
     CHECK(j && strstr(j, "\"events\":[]") && strstr(j, "\"missed\":0"), "a number from the future is the present: nothing, none missed");
     free(j);
     /* the ring wraps: the oldest are dropped and counted as missed */
-    for (int i = 0; i < HANDSEV_RING + 10; i++) handsev_emit("mail", "tick", NULL);
+    char det[32];
+    for (int i = 0; i < HANDSEV_RING + 10; i++) { snprintf(det, sizeof det, "n=%d", i); handsev_emit(i % 2 ? "mail" : "notes", "tick", det); }
     j = handsev_since(base, 0);
     char want[64];
     snprintf(want, sizeof want, "\"missed\":%d", 12);
     CHECK(j && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, want), "after a wrap: the ring's worth, and the dropped ones counted");
     free(j);
+    /* QA ws219 (EV-1): a reader whose place left the ring is given the present, the newest ones, and the true count of
+     * what it was not given; it used to get the oldest that survived and stayed minutes behind */
+    j = handsev_since(base, 5);
+    snprintf(want, sizeof want, "\"missed\":%d", 12 + HANDSEV_RING - 5);
+    char newest[64], lastis[64];
+    snprintf(newest, sizeof newest, "\"detail\":\"n=%d\"", HANDSEV_RING + 9);
+    snprintf(lastis, sizeof lastis, "\"last\":%llu,", handsev_last());
+    CHECK(j && count_of(j, "\"seq\":") == 5 && strstr(j, want) && strstr(j, newest) && strstr(j, lastis) && strstr(j, "\"more\":false") && !strstr(j, "\"detail\":\"n=10\""),
+          "a reader behind, max 5: the newest five, everything else counted as missed, at the present: %s", j ? j : "");
+    free(j);
+    j = handsev_since(handsev_last(), 5);
+    CHECK(j && strstr(j, "\"events\":[]") && strstr(j, "\"missed\":0"), "and its next call, from that last: nothing, none missed");
+    free(j);
+    j = handsev_since(0, 3);
+    CHECK(j && count_of(j, "\"seq\":") == 3 && strstr(j, newest) && strstr(j, "\"more\":false"), "a reader that never read (after 0): the newest, not the oldest");
+    free(j);
+    /* a reader that is up to date still reads on in order */
+    {
+        unsigned long long at = handsev_last();
+        for (int i = 0; i < 6; i++) { snprintf(det, sizeof det, "k=%d", i); handsev_emit("mail", "tock", det); }
+        j = handsev_since(at, 2);
+        CHECK(j && count_of(j, "\"seq\":") == 2 && strstr(j, "\"detail\":\"k=0\"") && strstr(j, "\"detail\":\"k=1\"") && strstr(j, "\"more\":true") && strstr(j, "\"missed\":0"),
+              "up to date, max 2: the next two in order, more to come, none missed");
+        free(j);
+    }
+    /* the same event again within HANDSEV_SAME_MS is that event once more: one place, a count, the newest number */
+    {
+        handsev_enable(0);
+        handsev_enable(1);
+        unsigned long long b0 = handsev_last();
+        CHECK(handsev_emit("notes", "note-saved", NULL) == 0 && handsev_emit("desktop", "window-focused", NULL) == 0, "two other events first");
+        for (int i = 0; i < 100; i++) { ev_ms += 300; CHECK(handsev_emit("mail", "list-loaded", "count=14864,view=unified") == 0, "a repeat is taken"); }
+        j = handsev_since(b0, 0);
+        snprintf(lastis, sizeof lastis, "\"seq\":%llu,", b0 + 102);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && count_of(j, "list-loaded") == 1 && strstr(j, "\"n\":100") && strstr(j, lastis) && strstr(j, "note-saved") && strstr(j, "window-focused") &&
+              strstr(j, "\"missed\":0"), "a hundred identical events hold one place with n 100 and the last number; the others are still there, none missed: %s", j ? j : "");
+        free(j);
+        /* a reader that had read it hears of it again */
+        unsigned long long seen = handsev_last();
+        ev_ms += 300;
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"n\":101") && strstr(j, "\"missed\":0"), "said again after a reader read it: given again, one more, nothing missed");
+        free(j);
+        /* another detail, another kind, another window or a later time is another event */
+        handsev_emit("mail", "list-loaded", "count=14865,view=unified");
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen + 1, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 2 && !strstr(j, "\"n\":"), "the count changed and came back: two events, not one more of the first");
+        free(j);
+        seen = handsev_last();
+        ev_ms += HANDSEV_SAME_MS + 1;
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && !strstr(j, "\"n\":"), "the same after the window: an event of its own");
+        free(j);
+        seen = handsev_last();
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        handsev_emit_win("desktop", "window-focused", NULL, "notes", "notes");
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && !strstr(j, "\"n\":"), "the focus going there and back is three events");
+        free(j);
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && strstr(j, "\"n\":2"), "the same window focused twice in a row: one event, twice");
+        free(j);
+    }
+    /* one source can't own the ring: past its share its own oldest goes, the others' last events stay */
+    {
+        handsev_enable(0);
+        handsev_enable(1);
+        unsigned long long b0 = handsev_last();
+        for (int i = 0; i < 40; i++) { snprintf(det, sizeof det, "n=%d", i); handsev_emit_win("desktop", "window-opened", det, "notes", "notes"); }
+        for (int i = 0; i < 2000; i++) { snprintf(det, sizeof det, "count=%d", i); handsev_emit("mail", "list-loaded", det); }
+        j = handsev_since(b0, 0);
+        snprintf(want, sizeof want, "\"missed\":%d", 2040 - HANDSEV_RING);
+        CHECK(j && count_of(j, "window-opened") == 40 && count_of(j, "list-loaded") == HANDSEV_RING - 40 && strstr(j, "\"detail\":\"count=1999\"") && strstr(j, want),
+              "2000 events of one app: the other source's 40 are all still in the ring, and the missed count is exact");
+        free(j);
+        /* and a source alone past its share still keeps the ring's worth of its newest */
+        handsev_enable(0);
+        handsev_enable(1);
+        b0 = handsev_last();
+        for (int i = 0; i < 1000; i++) { snprintf(det, sizeof det, "count=%d", i); handsev_emit("mail", "list-loaded", det); }
+        j = handsev_since(b0, 0);
+        CHECK(j && count_of(j, "list-loaded") == HANDSEV_RING && strstr(j, "\"detail\":\"count=999\"") && strstr(j, "\"missed\":744"), "alone, a source has the whole ring");
+        free(j);
+        /* a reader much further behind than the losses kept: counted by the numbers, never more than were lost */
+        j = handsev_since(0, 1);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"detail\":\"count=999\""), "a reader from 0: the newest one");
+        free(j);
+    }
+    handsev_enable(0);
+    handsev_enable(1);
+    handsev_emit("mail", "tick", NULL);
     /* off empties it; numbers go on */
     unsigned long long before_off = handsev_last();
     handsev_enable(0);
@@ -3305,7 +3402,8 @@ static void events(void) {
         handsev_enable(1);
         unsigned long long b0 = handsev_last();
         int okn = 0;
-        for (int i = 0; i < HANDSEV_RING; i++) okn += handsev_emit_win(src, kind, det, id, id) == 0;
+        /* (each a little different: the same event again would be one place, counted) */
+        for (int i = 0; i < HANDSEV_RING; i++) { det[0] = (char)('a' + i % 26); det[1] = (char)('a' + i / 26); okn += handsev_emit_win(i % 2 ? src : "desktop", kind, det, id, id) == 0; }
         j = handsev_since(b0, 0);
         CHECK(okn == HANDSEV_RING && j && !json_parse(j, strlen(j), &d, NULL, 0) && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, "\"more\":false"),
               "a full ring of the largest events is answered whole (%zu bytes)", j ? strlen(j) : (size_t)0);
