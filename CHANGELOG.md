@@ -1239,6 +1239,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The brightness slider no longer stalls the desktop on a laptop with an external monitor** (pull request #321, by
+  @zdienos, who found the cause and wrote the fix). Every brightness step makes the kernel send a `backlight` uevent,
+  and lord-server treated it as a monitor plugged in: it probed every connector (the kernel reads each monitor's EDID
+  over DDC, hundreds of ms on HDMI) and arranged the displays again, several times per step. On a Meteor Lake laptop
+  with an HDMI monitor the main loop stopped for about 2 s, the session log filled with "displays: hotplug", and in
+  Settings the slider missed the button's release and kept following the pointer until a key was pressed. Now:
+  - a backlight uevent only sends the display list again for its value (`display_backlight_changed`): no probe, no
+    new plan;
+  - `kms_outputs` reads the connectors' current state (one dummy mode slot, as libdrm's
+    `drmModeGetConnectorCurrent`) and probes only when asked (`kms_request_probe`). His numbers on that laptop:
+    "displays: hotplug" 8 → 0 and stalls of over 2 s 6 → 0 in one session of moving the slider.
+
+  On top of his change, from our review:
+  - the paths that used to probe by the way now ask for it, so the list is not left stale: the computer waking
+    (logind's `PrepareForSleep(false)`, `display_resumed`: a monitor plugged in or out while it slept may send no
+    uevent), the session coming back to the screen (`display_attach`: after another session or a text console, or the
+    monitor lent again after a sleep) and a lid change. A plan equal to what is shown still changes nothing;
+  - what each uevent asks of the displays is one function with tests (`uevent_displays`): any `drm` uevent of the card
+    driven probes (`HOTPLUG=1`, a connector's own change, and a change that says nothing more), a `backlight` change
+    alone only sends the list, a batch with both probes and sends the list once. A cut datagram under a `drm` folder
+    that names no subsystem now counts as a hot-plug instead of being dropped;
+  - `build/lid-test` links again (it replaces the card and lacked `kms_request_probe`), so `make -C server test` builds.
+
+  Not tested on hardware by us: the probe on waking and the hot-plug after his change are covered by unit tests only
+  (`build/lid-test`, `build/sleeplock-test`, `build/uevent-test`); a monitor plugged in while a laptop sleeps still
+  needs a check on a real one. `docs/DISPLAYS.md`, "Displays come and go".
+- **LordOS Studio builds with a newer C library** (pull request #323, by @zdienos). `stfx.c`'s own `free_sized` clashed
+  with the C23 function of that name that glibc 2.44 declares, and the build stopped there (CachyOS, GCC 16); it is
+  `stfx_free_sized` now. Debian 13's glibc 2.41 doesn't declare it, so LordOS's own builds were not affected.
 - **Machines: a first machine no longer fails to start for lack of permission on `/dev/kvm`** (#308). On a computer
   whose hardware virtualization is there but not yet allowed to the account, the assistant created a KVM machine
   without a word and its first start ended in lord-vm's "this computer's /dev/kvm can't be opened"; once a machine
@@ -1520,6 +1549,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Tests
 
+- `build/uevent-test`: 28 new checks on uevents as a laptop with an HDMI monitor sends them (backlight changes from
+  sysfs and from a key, drm hot-plugs with and without a connector, a connector added, drm changes without
+  `HOTPLUG`, cut datagrams, the lid's ACPI button and input device, the battery, the charger, a USB device, mixed
+  batches) against what each asks of the displays; it prints its count (57/57). `build/lid-test` (59, was 43): nine
+  backlight changes send the list nine times and probe nothing, a DRM uevent and a wake probe once and bring a new
+  plan, a lid change probes once. `build/sleeplock-test` (26, was 23): every wake asks for the probe, before the
+  theme hears "resume".
 - `build/mailpriv-test` (lord-mailpriv): the answer line read strictly with a fuzz pass; OpenPGP parsers on hostile input
   under ASan (every single-byte change of a message refused); and against GnuPG 2.4 and OpenSSL 3: keys made here used
   by gpg and keys gpg made (Ed25519, Curve25519, RSA, with passphrases) used here, signatures and messages both ways,
