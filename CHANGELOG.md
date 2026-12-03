@@ -10,6 +10,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
+  `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
+  tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
+  line now says `[app mail; …]`.
 - **Hands: `close_window` says what happened to the window** (QA ws219, H-1; `server/src/hands/hands.c` `wait_start`,
   `wait_answer`, `sdk/hands.jsx` `gone`). On a Mail compose window with unsaved text it answered `{"closed":false}`
   although the window closed: Mail saves the draft before it lets the window go (up to 6 s), and the answer was given
