@@ -102,7 +102,7 @@ Status: **beta**. See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/ROADMAP.md`](doc
 - `sdk/`: `@lordos/sdk`, the API for themes and apps.
 - `apps/`: the native apps. See [`apps/README.md`](apps/README.md).
 - `themes/`: complete desktops in React, swappable live. See [`themes/README.md`](themes/README.md).
-- `assets/`: fonts, icons, the brand and Lumo, and the UI texts per language.
+- `assets/`: fonts, icons, the brand and Alma, and the UI texts per language.
 - `tools/`: ISO and Raspberry Pi image builders, the Debian installer, release signing, the website.
 - `web/`: the [lordos.org](https://lordos.org) website.
 - `third_party/`: QuickJS, stb, Monocypher and word lists, vendored (see [`THIRD_PARTY.md`](THIRD_PARTY.md)).
@@ -136,7 +136,7 @@ LordOS is free and open source. If it makes your computer better, help us keep b
 
 ## Made by iPERFEX
 
-LordOS is developed by [iPERFEX](https://www.iperfex.com/?lang=en). Meet Lumo, the guardian of
+LordOS is developed by [iPERFEX](https://www.iperfex.com/?lang=en). Meet Alma, the guardian of
 LordOS, in the [brand guide](docs/LORDOS-BRAND.md). To work with us on LordOS (sponsorship,
 collaborations, custom apps or support), see [lordos.org/about](https://lordos.org/about/).
 
@@ -144,6 +144,6 @@ collaborations, custom apps or support), see [lordos.org/about](https://lordos.o
 
 MIT for LordOS's code (see [`LICENSE`](LICENSE)). Each third-party component keeps its own
 license (see [`THIRD_PARTY.md`](THIRD_PARTY.md) and [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md)).
-The LordOS name, logo and Lumo are covered by the [trademark policy](https://lordos.org/legal/trademark/).
+The LordOS name, logo and Alma are covered by the [trademark policy](https://lordos.org/legal/trademark/).
 
 Copyright © 2026 [iPERFEX](https://www.iperfex.com/?lang=en). All rights reserved for the website, brand and content; the code is free software under the MIT license.
