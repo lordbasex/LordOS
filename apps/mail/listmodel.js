@@ -9,6 +9,8 @@
 //   dateBounds(now, firstDay)       [{ key, ms }]: today, yesterday, this week, this month (each ≤ the one before)
 //   listArgs(src, opts)             the `list` request for a source ({ kind: 'unified' | 'folder' | 'search', … })
 //   focusApplies(src, folders)      Focused / Other only splits an inbox
+//   openSync(src, specialOf)        the `sync` request for a folder the person just opened, or null
+//   emptyKey(src, accounts, opts)   what an empty list says: no messages, not read yet, or not read because it failed
 //   sections(total, pinned, cuts, bounds)   [{ key, first, count }] in order, the empty ones left out
 //   layout(secs, row, head)         { height, secs: [{ …, y }] } (y: the section header's top)
 //   itemTop(lay, i, row, head)      the top of item i
@@ -47,6 +49,44 @@ export function listArgs(src, opts = {}) {
   const learned = tabbed && (opts.focusYes?.length || opts.focusNo?.length) ? { focusYes: opts.focusYes || [], focusNo: opts.focusNo || [] } : {};
   return { op: 'list', ...where, ...learned, threaded: opts.threaded !== false, filter, ...(src.label ? { label: src.label } : {}),
     offset: opts.offset || 0, count: opts.count || 60, ...(opts.bounds ? { bounds: opts.bounds.map((b) => b.ms) } : {}) };
+}
+
+// A folder the person opens is read again from the server at once (lord-maild's `sync` with a folder runs between two
+// batches of whatever is syncing). It is the only thing that ever reads Gmail's "All Mail", which the background sync
+// leaves out until then. Not the Inbox: IDLE keeps it current, and its new mail goes through the rules.
+export function openSync(src, specialOf = () => '') {
+  if (!src || src.kind !== 'folder' || !src.acct || !src.folder) return null;
+  if (specialOf(src.acct, src.folder) === 'inbox') return null;
+  return { op: 'sync', acct: src.acct, folder: src.folder };
+}
+
+// The text of an empty list. A folder lord-maild has not read yet is not an empty folder: `accounts` is its `folders`
+// answer ([{ id, status, folders: [{ name, special, noselect, sync }] }], sync: 'none' | 'run' | 'done' | 'failed'),
+// opts.statusOf(id) the account's live status, opts.scope the profile's account ids (null: all).
+//   'mail.search.none'       a search that found nothing
+//   'mail.ms.state.waiting'  not read yet ("Waiting for the first sync…")
+//   'mail.ms.state.offline'  not read: the last try failed or the account is offline
+//   'mail.empty'             read, and there is nothing in it
+export function emptyKey(src, accounts, opts = {}) {
+  if (!src) return 'mail.empty';
+  if (src.kind === 'search') return 'mail.search.none';
+  const want = [];
+  for (const a of accounts || []) {
+    if (!a || (opts.scope && !opts.scope.includes(a.id))) continue;
+    if (src.kind === 'folder' && a.id !== src.acct) continue;
+    for (const f of a.folders || []) {
+      if (!f || f.noselect) continue;
+      if (src.kind === 'folder' ? f.name === src.folder : f.special === (src.folder || 'inbox')) want.push({ a, f });
+    }
+  }
+  let waiting = false;
+  for (const { a, f } of want) {
+    if (!f.sync || f.sync === 'done') continue;               // an older lord-maild says nothing: as before
+    const status = (opts.statusOf && opts.statusOf(a.id)) || a.status;
+    if (f.sync === 'failed' || status === 'offline') return 'mail.ms.state.offline';
+    waiting = true;
+  }
+  return waiting ? 'mail.ms.state.waiting' : 'mail.empty';
 }
 
 export function sections(total, pinned = 0, cuts = null, bounds = []) {

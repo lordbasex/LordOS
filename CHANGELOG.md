@@ -10,6 +10,47 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
+  and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
+  kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user
+  folder "[Gmail]Papelera") and a 300,000-message `UID SEARCH`; no mailbox was read.
+  - *"All" was never read.* The background sync leaves the `\All` archive out on purpose (it is the whole mailbox a
+    second time) "until it is opened", and lord-maild has had the request for that since the first version (`sync` with
+    a folder), but Mail never sent it. Now opening a folder asks for it (`apps/mail/listmodel.js` `openSync`; not the
+    Inbox, which IDLE keeps current): it is read at once, between two batches of whatever is syncing, and from then on
+    with the other folders every 15 minutes (`jobq.c` `sync_all_takes`). The same request brings a folder the first
+    sync has not reached yet.
+  - *An empty list says why.* The folder list now tells whether each folder was read (`"sync"`: `none`, `run`, `done`,
+    `failed`; `jobq.c` `folder_sync_state`), and an empty list says "Waiting for the first sync…" or "Can't reach the
+    server right now. Mail tries again in a few minutes." instead of "No messages" (`listmodel.js` `emptyKey`; the
+    existing texts, in every language).
+  - *A very large folder.* `UID SEARCH ALL` of a folder of more than 200,000 messages is one line with more numbers
+    than a parsed response holds: it was dropped as unparsable and the folder taken for empty, which also dropped its
+    cache. The numbers are now read as numbers (`imapp.c` `imap_search_uids`, up to 4 million), and a search that
+    names nothing in a folder that has messages never empties it. A folder opened while the mailbox downloads brings
+    its newest 1,000 first and the rest as its own job, so it never keeps the next click waiting (`sync_part`). The
+    folder's index, written whole after every batch of 250, is written less often as the folder grows
+    (`sync_save_every`): 300,000 messages used to cost about 180 million lines written, now about 3 million.
+    And while such a download runs (a first sync of a large mailbox included), the Inbox is read once a minute between
+    two batches, so new mail no longer waits for the end of it (`imap.c` `inbox_between`).
+  - *What ends "syncing".* (1) A full sync cut by the connection was not started again: the folders it had not
+    reached waited for the next 15-minute round, which every new connection pushed 15 minutes further, so on a line
+    that drops often they could wait for hours. It now starts again with the next connection. (2) A connection that
+    ends before the account came to rest is tried again after 5, 10, 20 … 300 seconds, shown as offline meanwhile,
+    instead of at once and for ever (`reconnect_wait`). (3) A server without IDLE never left "syncing" (the mark was
+    only cleared on entering IDLE); a server that says what changed before IDLE's "+" was taken for a refusal, which
+    hung for the 60-second timeout and dropped the connection; a refused IDLE was asked again at once, for ever. (4) A
+    response that could not be read to its end (too big, a read error) left the connection in use with the rest of
+    that response still to come; it is closed now. (5) One folder the server refuses (`SELECT` or `UID SEARCH`
+    answered NO) no longer ends the whole sync: it is marked as failed and the next folder is read.
+  - *Not bugs:* "[Gmail]Papelera" has no "/" and is a folder of the person whose name starts like Gmail's (as are the
+    top-level "Borradores", "Elementos enviados" and "Correo electrónico no deseado", left by another mail program); the number beside a closed
+    "[Gmail]" is the unread mail of the folders it hides; the unified Drafts count grows when another account's Drafts
+    is read. Each now has a test.
+  - Tests: `build/mail-test` (the Gmail `LIST`, `imap_list_item` / `imap_list_display` now shared with lord-maild, the
+    large `SEARCH` with a fuzzer, the sync rules), `tests/mail_list_model_test.mjs`, `tests/mail_foldertree_test.mjs`.
+    No new exception, helper, native or broker verb; no new text.
+
 - **Appearance: Apply is always in view** (the maintainer's request of 2026-12-03). Apply was only in the large panel at
   the top of Settings → Appearance: someone who picked a style at the bottom of the gallery on a small screen saw nothing
   change and had to scroll up to find the button, and some took the pick for the change. Now a picked style gets a bar

@@ -27,6 +27,9 @@
 
 #define LINE_MAX_BYTES ((size_t)16 << 20)
 #define CHUNK 250
+#define SEARCH_MAX ((size_t)4 << 20)        /* messages of one folder a UID SEARCH ALL may name */
+
+typedef struct { uint32_t *u; size_t n, cap; } Uids;
 
 typedef struct {
     Account *a;
@@ -40,6 +43,11 @@ typedef struct {
     char text[512];                 /* text of the last tagged reply */
     char code[128];                 /* [CODE] of the last tagged reply */
     int depth;                      /* jobs running inside a sync (drain_urgent): 0 the worker's own job */
+    Uids *search;                   /* a UID SEARCH is running: its numbers go here, however many (imapp.h imap_search_uids) */
+    int search_bad;                 /* … and they did not fit */
+    int broken;                     /* a response could not be read: what follows on this connection means nothing */
+    int full_ok;                    /* the last J_SYNC_ALL read every folder it had to */
+    time_t inbox_at;                /* when the Inbox was last read on this connection (inbox_between) */
 } Imap;
 
 static int has_cap(const Imap *im, const char *cap) {
@@ -69,7 +77,7 @@ static void parse_caps(Imap *im, const char *line) {
 static char *read_raw(Imap *im, size_t *len) {
     char err[96];
     char *r = imap_read_response(im->c, len, LINE_MAX_BYTES, (size_t)64 << 20, err, sizeof err);
-    if (!r) snprintf(im->text, sizeof im->text, "%s", err);
+    if (!r) { snprintf(im->text, sizeof im->text, "%s", err); im->broken = 1; }
     return r;
 }
 
@@ -83,6 +91,11 @@ static int wait_tag(Imap *im, int tag, Untagged cb, void *u) {
         size_t len;
         char *raw = read_raw(im, &len);
         if (!raw) return -1;
+        if (im->search) {
+            int k = imap_search_uids(raw, len, &im->search->u, &im->search->n, &im->search->cap, SEARCH_MAX);
+            if (k < 0) im->search_bad = 1;
+            if (k) { free(raw); continue; }
+        }
         IResp r;
         if (imap_parse(raw, len, &r)) { dbg("unparsable IMAP response: %.120s", raw); free(raw); continue; }
         if (!strcmp(r.tag, "*")) {
@@ -326,15 +339,8 @@ typedef struct { Account *a; ListItem *it; int n, cap, full; int gmail; } ListCt
 
 static void on_list(Imap *im, IResp *r, void *u) {
     ListCtx *lc = u;
-    if (!iv_is(r->first, "LIST") && !iv_is(r->first, "XLIST")) return;
-    IVal *flags = iv_at(r->first, 1), *delim = iv_at(r->first, 2), *name = iv_at(r->first, 3);
-    if (!flags || flags->type != IV_LIST || !name) return;
-    char fl[512] = "", nm[512], d[8] = "";
-    size_t o = 0;
-    for (IVal *k = flags->kid; k; k = k->next) { o += (size_t)snprintf(fl + o, sizeof fl - o, "%.*s ", (int)k->n, k->s); if (o >= sizeof fl) break; }
-    iv_copy(name, nm, sizeof nm);
-    if (delim && delim->type != IV_NIL) iv_copy(delim, d, sizeof d);
-    if (!nm[0]) return;
+    char fl[512], nm[512], d[2] = "";
+    if (!imap_list_item(r, fl, sizeof fl, &d[0], nm, sizeof nm)) return;
     if (!strncasecmp(nm, "[Gmail]", 7) || !strncasecmp(nm, "[Google Mail]", 13)) lc->gmail = 1;
     if (lc->n == lc->cap) {
         int nc = lc->cap ? lc->cap * 2 : 64;
@@ -351,11 +357,8 @@ static void on_list(Imap *im, IResp *r, void *u) {
         size_t l = strlen(lc->it[dup].flags);
         snprintf(lc->it[dup].flags + l, sizeof lc->it[0].flags - l, "%s", fl);
     } else if (f) {
-        char disp[512];
-        imap_utf7_decode(f->name, disp, sizeof disp);
         /* show the last level ("[Gmail]/Sent Mail" → "Sent Mail"); the UI builds the tree */
-        const char *last = d[0] ? strrchr(disp, d[0]) : NULL;
-        snprintf(f->display, sizeof f->display, "%s", !strcasecmp(f->name, "INBOX") ? "INBOX" : last ? last + 1 : disp);
+        imap_list_display(f->name, d[0], f->display, sizeof f->display);
         f->delim = d[0];
         f->noselect = strcasestr(fl, "\\Noselect") || strcasestr(fl, "\\NonExistent");
         lc->it[lc->n].f = f;
@@ -558,8 +561,6 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     free(refs);
 }
 
-typedef struct { uint32_t *u; size_t n, cap; } Uids;
-
 static void on_search(Imap *im, IResp *r, void *u) {
     (void)im;
     Uids *s = u;
@@ -624,13 +625,17 @@ static void folder_event(Account *a, Folder *f, const char *ev) {
 }
 
 static int drain_urgent(Imap *im);
+static void queue_folder_sync(Account *a, const char *name);
+static int inbox_between(Imap *im, const Folder *cur);
 
-static int sync_folder(Imap *im, Folder *f) {
+/* One folder read from the server into the cache. 0 done (or done as far as asked: sync_part); 1 the server refused it
+ * or answered something that can't be right (the cache is left as it was); -1 the connection. *gone: the folder left
+ * the list meanwhile, nothing of it may be touched. */
+static int sync_folder_run(Imap *im, Folder *f, int *gone_out) {
     Account *a = im->a;
-    if (f->noselect) return 0;
     SelInfo si;
     int r = select_folder(im, f->name, &si, 0);
-    if (r) return r < 0 ? -1 : 0;
+    if (r) return r < 0 ? -1 : 1;
     pthread_mutex_lock(&G);
     uint32_t old_next = f->uidnext;
     int known = f->uidvalidity != 0;
@@ -643,7 +648,18 @@ static int sync_folder(Imap *im, Folder *f) {
     /* which uids exist on the server */
     Uids s = { 0 };
     if (im->exists) {
-        if (cmd(im, on_search, &s, "UID SEARCH ALL")) { free(s.u); return -1; }
+        uint32_t exists = im->exists;
+        im->search = &s;
+        im->search_bad = 0;
+        r = cmd(im, on_search, &s, "UID SEARCH ALL");
+        im->search = NULL;
+        /* refused, too many to keep, or none named in a folder that has messages: never "the folder is empty" (that
+         * would drop its whole cache and show "No messages") */
+        if (r || im->search_bad || (exists && !s.n)) {
+            dbg("%s: UID SEARCH ALL of a folder of %u gave %zu uids (%d): not synced", a->id, exists, s.n, r);
+            free(s.u);
+            return r < 0 ? -1 : 1;
+        }
         qsort(s.u, s.n, sizeof *s.u, cmp_u32);
     }
     /* gone from the server */
@@ -661,11 +677,14 @@ static int sync_folder(Imap *im, Folder *f) {
     memset(&fc, 0, sizeof fc);
     fc.a = a; fc.f = f; fc.old_uidnext = old_next; fc.fresh = known && !strcmp(f->special, "inbox");
     jb_init(&fc.news);
-    int rc = 0, gone = 0;
+    int rc = 0, gone = 0, refused = 0, since_save = 0;
     size_t off = 0;
     char fname[512];
     snprintf(fname, sizeof fname, "%s", f->name);
-    for (; want && off < nw && !a->stop; off += CHUNK) {
+    /* inside another sync (a folder the person opened while the mailbox downloads): its newest now, the rest as its own
+     * job, so one huge folder never keeps the next click waiting */
+    size_t part = sync_part(nw, im->depth > 0);
+    for (; want && off < part && !a->stop; off += CHUNK) {
         size_t n = nw - off < CHUNK ? nw - off : CHUNK, k = 0;
         uint32_t chunk[CHUNK];
         /* ascending for a compact set; without what a job run in between already brought (the same folder synced
@@ -681,32 +700,38 @@ static int sync_folder(Imap *im, Folder *f) {
                                     "REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED RETURN-PATH X-AUTO-RESPONSE-SUPPRESS "
                                     "X-PRIORITY IMPORTANCE PRIORITY)] BODY.PEEK[TEXT]<0.2048>)", set);
         if (rc < 0) break;
+        /* the index is the whole folder each time: written after every batch while it is small, less often as it grows */
         pthread_mutex_lock(&G);
-        store_save(a, f);
+        if (++since_save >= sync_save_every(f->n)) { store_save(a, f); since_save = 0; }
         pthread_mutex_unlock(&G);
         folder_event(a, f, "changed");
         /* what the person waits for (opening a message, a delete, a flag, a send, another folder they opened) runs
          * now, between two batches, and this sync goes on after: a mailbox of thousands of messages never makes a
          * click wait for more than the batch in flight */
-        if (drain_urgent(im)) {
+        int between = drain_urgent(im);
+        between += inbox_between(im, f);
+        if (between) {
             /* a job run in between may have read the folder list again (a new folder): is this one still there? */
             pthread_mutex_lock(&G);
             int there = store_folder(a, fname, 0) == f;
             pthread_mutex_unlock(&G);
             if (!there) { gone = 1; break; }
-            if (select_folder(im, f->name, NULL, 0)) { rc = -1; break; }
+            int sr = select_folder(im, f->name, NULL, 0);
+            if (sr) { if (sr < 0) rc = -1; else refused = 1; break; }
         }
     }
     if (gone) {                                             /* nothing of it is left to finish */
         free(want); free(s.u);
         jb_free(&fc.news);
         if (fc.fknown) focus_set_free(&fc.known);
+        *gone_out = 1;
         return 0;
     }
-    int complete = rc >= 0 && (!want || off >= nw);         /* every batch asked for (not stopped half way) */
+    int complete = rc >= 0 && !refused && (!want || off >= nw);     /* every batch asked for (not stopped half way) */
+    int more = rc >= 0 && !refused && want && part < nw && off >= part && !a->stop;     /* the rest: its own job */
     free(want);
     /* flags of what we already had */
-    if (rc >= 0 && cached) {
+    if (rc >= 0 && !refused && cached) {
         if (im->condstore && f->modseq && si.hms && !si.nomodseq)
             rc = cmd(im, on_fetch, &fc, "UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE %llu)", (unsigned long long)f->modseq);
         else if (s.n <= 6000) rc = cmd(im, on_fetch, &fc, "UID FETCH 1:* (UID FLAGS)");
@@ -740,7 +765,50 @@ static int sync_folder(Imap *im, Folder *f) {
     }
     jb_free(&fc.news);
     if (fc.fknown) focus_set_free(&fc.known);
-    return rc < 0 ? -1 : 0;
+    if (more) queue_folder_sync(a, fname);
+    return rc < 0 ? -1 : refused ? 1 : 0;
+}
+
+/* sync_folder_run, and the folder list knows meanwhile what an empty folder means (jobq.c folder_sync_state): being read,
+ * read, or not read because the last try failed. A refusal is that folder's own trouble: 0, the sync goes on with the
+ * next one; -1 only when the connection is gone. */
+static int sync_folder(Imap *im, Folder *f) {
+    Account *a = im->a;
+    if (f->noselect) return 0;
+    pthread_mutex_lock(&G);
+    int was_failed = f->failed;
+    int told = strcmp(folder_sync_state(0, f->failed, f->synced, f->uidvalidity), "done") != 0;
+    f->syncing = 1;
+    pthread_mutex_unlock(&G);
+    if (told) folder_event(a, f, "changed");                /* the list says "being read" from now */
+    if (!strcmp(f->special, "inbox")) im->inbox_at = time(NULL);
+    int gone = 0;
+    int r = sync_folder_run(im, f, &gone);
+    if (gone) return 0;
+    pthread_mutex_lock(&G);
+    f->syncing = 0;
+    f->failed = r != 0;
+    int tell = told || was_failed != f->failed;
+    pthread_mutex_unlock(&G);
+    if (r) dbg("%s: folder not synced (%s): %s", a->id, r < 0 ? "connection" : "refused", r < 0 && im->c ? conn_error(im->c) : im->text);
+    if (tell) folder_event(a, f, "changed");
+    return r < 0 ? -1 : 0;
+}
+
+/* A long download (the first sync of a large mailbox, a huge folder) must not hide new mail for as long as it lasts:
+ * between two batches of another folder the Inbox is read once a minute (nothing but a SELECT when it did not change),
+ * like a job run in between (the caller selects its own folder again). → 1 when it was read. */
+#define INBOX_BETWEEN_S 60
+static int inbox_between(Imap *im, const Folder *cur) {
+    if (im->depth || !strcmp(cur->special, "inbox") || time(NULL) - im->inbox_at < INBOX_BETWEEN_S) return 0;
+    pthread_mutex_lock(&G);
+    Folder *in = store_folder(im->a, "INBOX", 0);
+    pthread_mutex_unlock(&G);
+    if (!in || in == cur) return 0;
+    im->depth++;
+    sync_folder(im, in);
+    im->depth--;
+    return 1;
 }
 
 /* ---- bodies ---- */
@@ -985,9 +1053,10 @@ static void junk_blocked(Account *a) {
 
 static void run_job(Imap *im, Job *j);
 
+/* Nothing more can be said on this connection: it closed, timed out, or a response could not be read to its end (too
+ * big, a read error), after which the bytes that follow are not the answers to what is asked next. */
 static int conn_dead(const Imap *im) {
-    const char *e = im->c ? conn_error(im->c) : "closed";
-    return e[0] && (strstr(e, "closed") || strstr(e, "timeout") || strstr(e, "write"));
+    return !im->c || im->broken || conn_error(im->c)[0];
 }
 
 /* Between two batches of a sync, and between two folders: the waiting jobs someone looks at run now, on this same
@@ -1050,9 +1119,10 @@ static void run_job(Imap *im, Job *j) {
     int r = 0;
     switch (j->kind) {
     case J_SYNC_ALL: {
+        im->full_ok = 0;
         r = sync_folder_list(im);
         if (r < 0) break;
-        /* inbox first, then the rest (the "all mail" archive only when opened) */
+        /* inbox first, then the rest (the "all mail" archive only once the person has opened it: jobq.c sync_all_takes) */
         pthread_mutex_lock(&G);
         FolderList *fl = store_folders(a);
         int n = fl ? fl->n : 0;
@@ -1062,7 +1132,7 @@ static void run_job(Imap *im, Job *j) {
             for (int i = 0; i < n; i++) {
                 Folder *f = fl->f[i];
                 int inbox = !strcmp(f->special, "inbox");
-                if ((pass == 0) != inbox || !strcmp(f->special, "all") || f->noselect) continue;
+                if ((pass == 0) != inbox || !sync_all_takes(f->special, f->noselect, f->opened)) continue;
                 snprintf(names[k++], 512, "%s", f->name);
             }
         pthread_mutex_unlock(&G);
@@ -1077,7 +1147,8 @@ static void run_job(Imap *im, Job *j) {
             if (f && !strcmp(f->special, "inbox")) prefetch_newest(im, f, PREFETCH_FIRST, 1);
         }
         free(names);
-        if (r >= 0) {
+        if (r >= 0 && !a->stop) {
+            im->full_ok = 1;
             a->last_sync = time(NULL);
             a->initial_done = 1;
             /* more of the Inbox's newest bodies, for offline reading and full-text search: queued below everything
@@ -1289,6 +1360,8 @@ static int idle_wait(Imap *im, int *need_sync) {
     *need_sync = 0;
     if (strcmp(im->selected, "INBOX") && select_folder(im, "INBOX", NULL, 0)) return -1;
     if (!im->idle) {
+        /* no IDLE: the account rests all the same (it is not "syncing" between two polls) */
+        acct_status(a, "idle", "");
         int w = conn_wait(im->c, a->wake, 5 * 60 * 1000);
         if (w < 0) return -1;
         if (w == 1) { size_t l; char *x = read_raw(im, &l); if (!x) return -1; free(x); }
@@ -1296,14 +1369,30 @@ static int idle_wait(Imap *im, int *need_sync) {
         return 0;
     }
     int tag = ++im->tag;
+    char want[16];
+    snprintf(want, sizeof want, "A%04d ", tag);
     if (conn_printf(im->c, "A%04d IDLE\r\n", tag)) return -1;
     size_t len;
-    char *plus = read_raw(im, &len);
-    if (!plus) return -1;
-    int ok = plus[0] == '+';
-    free(plus);
-    if (!ok) return wait_tag(im, tag, NULL, NULL) < 0 ? -1 : 0;
+    /* "+" starts the IDLE. A server may say what changed in the mailbox first ("* 42 EXISTS"): that is not a refusal
+     * (waiting for a tagged answer then would hang until the timeout and drop the connection). The tagged answer is. */
+    for (;;) {
+        char *x = read_raw(im, &len);
+        if (!x) return -1;
+        int plus = x[0] == '+', refused = !strncmp(x, want, strlen(want));
+        if (!plus && !refused && (strcasestr(x, "EXISTS") || strcasestr(x, "EXPUNGE"))) *need_sync = 1;
+        free(x);
+        if (plus) break;
+        if (refused) {
+            /* no IDLE after all: poll from now on, instead of asking again at once, for ever */
+            im->idle = 0;
+            return 0;
+        }
+    }
     acct_status(a, "idle", "");
+    if (*need_sync) {                   /* told before the "+": out again, the inbox is read now */
+        if (conn_write(im->c, "DONE\r\n", 6)) return -1;
+        return wait_tag(im, tag, NULL, NULL) < 0 ? -1 : 0;
+    }
     for (;;) {
         int w = conn_wait(im->c, a->wake, 25 * 60 * 1000);
         if (w < 0) return -1;
@@ -1330,13 +1419,28 @@ void *mail_worker(void *arg) {
     int backoff = 5;
     Job *first = job_new(J_SYNC_ALL, 0, 1);
     if (first) job_push(a, first);
-    time_t last_full = 0;
+    time_t last_full = time(NULL);
+    /* full_pending: a full sync was started and has not ended well yet (the connection went half way): it starts again
+     * with the next connection, instead of leaving the folders it had not reached for the next 15-minute round.
+     * rested: this connection came to rest once (IDLE, or the poll without it); unsettled: how many connections in a
+     * row ended before that, which sets the wait before the next one (jobq.c reconnect_wait). */
+    int full_pending = 1, rested = 0, unsettled = 0;
+    time_t connected_at = 0;            /* a connection that worked for two minutes was not a quick failure either */
+#define DROPPED() (unsettled = rested || time(NULL) - connected_at >= 120 ? 0 : unsettled + 1)
     while (!a->stop) {
         if (!im.c) {
             char err[200];
+            if (unsettled) {
+                /* dropped before the work was done, again: not "syncing" while nothing is tried */
+                acct_status(a, "offline", "connection lost");
+                struct pollfd p = { a->wake, POLLIN, 0 };
+                poll(&p, 1, reconnect_wait(unsettled) * 1000);
+                if (a->stop) break;
+            }
             acct_status(a, "connecting", "");
             int r = imap_open(&im, err, sizeof err);
             if (r) {
+                unsettled = 0;          /* not connected at all: this path has its own wait (backoff) */
                 acct_status(a, r == -2 ? "auth" : r == -3 ? "cert" : r == -4 ? "connecting" : "offline", err);
                 /* fail the queued requests that need the server, keep the rest */
                 Job *j;
@@ -1352,25 +1456,42 @@ void *mail_worker(void *arg) {
                 continue;
             }
             backoff = 5;
+            rested = 0;
+            connected_at = time(NULL);
             acct_status(a, "sync", "");
-            last_full = time(NULL);
+            /* the full sync the last connection did not finish */
+            if (full_pending) {
+                pthread_mutex_lock(&a->qmu);
+                int queued = 0;
+                for (Job *q = a->jobs; q && !queued; q = q->next) queued = q->kind == J_SYNC_ALL;
+                pthread_mutex_unlock(&a->qmu);
+                Job *s = queued ? NULL : job_new(J_SYNC_ALL, 0, 1);
+                if (s) job_push(a, s);
+            }
         }
         uint64_t v;
         if (read(a->wake, &v, sizeof v) < 0) { /* nothing signalled */ }
         Job *j = job_pop(a);
         if (j) {
-            if (j->kind == J_SYNC_ALL) acct_status(a, "sync", "");
+            int full = j->kind == J_SYNC_ALL;
+            if (full) { acct_status(a, "sync", ""); full_pending = 1; last_full = time(NULL); }
             run_job(&im, j);
             job_free(j);
-            if (im.c && conn_error(im.c)[0] && (strstr(conn_error(im.c), "closed") || strstr(conn_error(im.c), "timeout") || strstr(conn_error(im.c), "write"))) {
-                conn_close(im.c); im.c = NULL;
+            if (full && im.full_ok) full_pending = 0;
+            if (full) last_full = time(NULL);
+            if (conn_dead(&im)) {
+                if (im.c) conn_close(im.c);
+                im.c = NULL;
+                DROPPED();
                 acct_status(a, "offline", "connection lost");
             }
             continue;
         }
         if (time(NULL) - last_full > 15 * 60) { Job *s = job_new(J_SYNC_ALL, 0, 1); if (s) job_push(a, s); last_full = time(NULL); continue; }
         int need_sync;
-        if (idle_wait(&im, &need_sync)) { conn_close(im.c); im.c = NULL; continue; }
+        if (idle_wait(&im, &need_sync)) { conn_close(im.c); im.c = NULL; DROPPED(); continue; }
+        rested = 1;
+        unsettled = 0;
         if (need_sync) {
             pthread_mutex_lock(&G);
             Folder *in = store_folder(a, "INBOX", 0);
@@ -1386,6 +1507,7 @@ void *mail_worker(void *arg) {
             }
         }
     }
+#undef DROPPED
     if (im.c) imap_close(&im);
     return NULL;
 }

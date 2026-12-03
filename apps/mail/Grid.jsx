@@ -72,7 +72,7 @@ function GridRow({ it, cols, selected, onClick, onDoubleClick, onRightClick, acc
 }
 
 // the same props as MessageList (List.jsx), plus width (the grid's own) and onOpen (a double click)
-export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu, colors, prefs, api, width, labels }) {
+export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu, colors, prefs, api, width, labels, empty }) {
   const th = useTheme();
   const box = useRef(null);
   const { h } = useSize(box);
@@ -230,7 +230,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
       ) : null}
       {!count && !data.loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'center' }}>{src.kind === 'search' ? t('mail.search.none') : t('mail.empty')}</Text>
+          <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'center' }}>{t(empty || (src.kind === 'search' ? 'mail.search.none' : 'mail.empty'))}</Text>
         </View>
       ) : null}
       {bar > 0 && <View onMouseDown={(e) => { drag.current = { py: e.y, y0: yy }; }} style={{ position: 'absolute', [rtl ? 'left' : 'right']: 2, width: 6, borderRadius: 3, height: bar,

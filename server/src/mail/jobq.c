@@ -20,6 +20,26 @@ Job *job_take(Job **head, int min_prio, int with_sync) {
     return NULL;
 }
 
+int sync_all_takes(const char *special, int noselect, int opened) {
+    if (noselect) return 0;
+    return opened || !special || strcmp(special, "all");
+}
+
+size_t sync_part(size_t want, int nested) { return nested && want > SYNC_NESTED_FIRST ? SYNC_NESTED_FIRST : want; }
+
+int sync_save_every(int n) { return n < 2500 ? 1 : n > 250000 ? 101 : 1 + n / 2500; }
+
+const char *folder_sync_state(int syncing, int failed, int synced, uint32_t uidvalidity) {
+    return syncing ? "run" : failed ? "failed" : synced || uidvalidity ? "done" : "none";
+}
+
+int reconnect_wait(int fails) {
+    if (fails <= 0) return 0;
+    int s = 5;
+    for (int i = 1; i < fails && s < 300; i++) s *= 2;
+    return s > 300 ? 300 : s;
+}
+
 /* The bodies queued ahead for the neighbourhood of the last opened message (no request waits for them: req 0, at
  * JOB_PREFETCH) leave the queue when the person opens another one: only the newest neighbourhood is worth fetching.
  * They come out as a list for the caller to free. → how many. */

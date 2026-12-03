@@ -44,7 +44,7 @@ import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 // the language a reply to msg goes out in, when Alma should translate it (Settings → Alma, and the sender's language
 // isn't the person's); '' otherwise
 const almaReplyLang = (msg) => (mailAlma.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
-import { focusApplies } from './listmodel.js';
+import { focusApplies, openSync, emptyKey } from './listmodel.js';
 import { useMailPrefs, setMailPref, setMailDue, setMailSize } from './prefs.js';
 import { dueKey, dueOf, duePresets } from './prefsmodel.js';
 import CalendarApp from '../calendar/index.jsx';
@@ -215,6 +215,13 @@ export function MailMain() {
   const acctFolders = (acct) => folders.find((a) => a.id === acct)?.folders || [];
   const specialOf = (acct, name) => acctFolders(acct).find((f) => f.name === name)?.special || '';
   const specialName = (acct, sp) => acctFolders(acct).find((f) => f.special === sp)?.name;
+  // a folder the person opens is read from the server now (listmodel.js openSync): the only thing that reads Gmail's
+  // "All Mail", and what brings a folder the first sync has not reached yet. Once the folder list knows the folder.
+  const openKey = src.kind === 'folder' && acctFolders(src.acct).some((f) => f.name === src.folder) ? `${src.acct}\u0000${src.folder}` : '';
+  useEffect(() => {
+    const rq = openKey ? openSync(src, specialOf) : null;
+    if (rq) mailRequest('sync', { acct: rq.acct, folder: rq.folder }).catch(() => {});
+  }, [openKey]);
   // ---- changes of the mailbox, shown at once (actionmodel.js) ----
   // lord-maild changes its cache when it takes the request and tells the server after, so nothing here waits for the
   // answer: the list is read again right away and the next message opens. If the server doesn't make the change
@@ -501,6 +508,8 @@ export function MailMain() {
   // the account's color on each row, when more than one account shows
   const inView = scope ? accounts.filter((a) => scope.includes(a.id)) : accounts;
   const colors = inView.length > 1 ? new Map(inView.map((a) => [a.id, accountColor(a)]).filter(([, c]) => c)) : null;
+  // an empty list of a folder that is not read yet says so, not "No messages" (listmodel.js emptyKey)
+  const emptyText = emptyKey(src, folders, { scope, statusOf: (id) => st.accounts[id]?.status });
   const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf, focusYes: almaPrefs.focusYes, focusNo: almaPrefs.focusNo };
 
   const snoozeItems = (it) => {
@@ -594,9 +603,9 @@ export function MailMain() {
             <Button primary label={t('mail.addAccount')} onClick={() => setSheet('setup')} />
           </View>
         ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} />
-          : gridOn ? <MessageGrid src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} width={L.bodyW} labels={labelsSt} extraOf={extraOf}
+          : gridOn ? <MessageGrid src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} width={L.bodyW} labels={labelsSt} extraOf={extraOf} empty={emptyText}
             onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />
-          : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} labels={labelsSt} extraOf={extraOf} onQuick={onQuick}
+          : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} labels={labelsSt} extraOf={extraOf} onQuick={onQuick} empty={emptyText}
             onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
     </View>
   );

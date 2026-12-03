@@ -1,7 +1,7 @@
 // Mail's message list: the request and the date sections over the virtual list (apps/mail/listmodel.js), from server/:
 // node tests/mail_list_model_test.mjs
 import assert from 'node:assert/strict';
-import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from '../../apps/mail/listmodel.js';
+import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf, openSync, emptyKey } from '../../apps/mail/listmodel.js';
 
 // ---- the bounds: today, yesterday, this week, this month, newest first ----
 const wed = new Date(2026, 10, 25, 15, 30);            // Wednesday 25 November 2026
@@ -96,5 +96,43 @@ assert.equal(scrollFor(40, ROW, 200, 500), 40);
 const day = 86400000, t0 = b[0].ms;
 assert.deepEqual(cutsOf([t0 + 5, t0 + 1, t0 - 10, t0 - 2 * day, t0 - 40 * day], b), [2, 3, 3 + (t0 - 2 * day >= b[2].ms ? 1 : 0), 4]);
 assert.deepEqual(cutsOf([], b), [0, 0, 0, 0]);
+
+// ---- a folder the person opens is read from the server (QA ws216: Gmail's "All" stayed empty for hours) ----
+// Gmail in Spanish: the \\All folder is "[Gmail]/Todos", never part of the background sync; opening it asks for it
+assert.deepEqual(openSync({ kind: 'folder', acct: 'g1', folder: '[Gmail]/Todos' }, specialOf), { op: 'sync', acct: 'g1', folder: '[Gmail]/Todos' });
+assert.deepEqual(openSync({ kind: 'folder', acct: 'g1', folder: '[Gmail]Papelera' }, specialOf), { op: 'sync', acct: 'g1', folder: '[Gmail]Papelera' });
+// the Inbox is kept current by IDLE; a unified list, a search and a half-made source ask for nothing
+assert.equal(openSync({ kind: 'folder', acct: 'g1', folder: 'INBOX' }, specialOf), null);
+assert.equal(openSync({ kind: 'unified', folder: 'inbox' }, specialOf), null);
+assert.equal(openSync({ kind: 'search', q: 'x' }, specialOf), null);
+assert.equal(openSync({ kind: 'folder', acct: 'g1' }, specialOf), null);
+assert.equal(openSync(null), null);
+
+// ---- an empty list: "No messages" only for a folder that was read ----
+const gmail = (sync, extra = {}) => [{ id: 'g1', status: 'sync', folders: [
+  { name: 'INBOX', special: 'inbox', sync: 'done' },
+  { name: '[Gmail]', special: '', noselect: true, sync: 'done' },
+  { name: '[Gmail]/Todos', special: 'all', sync, ...extra },
+  { name: '[Gmail]/Borradores', special: 'drafts', sync: 'done' },
+  { name: '[Gmail]Papelera', special: '', sync: 'none' },
+] }, { id: 'o1', status: 'idle', folders: [{ name: 'INBOX', special: 'inbox', sync: 'done' }, { name: 'Drafts', special: 'drafts', sync: 'run' }] }];
+const all = { kind: 'folder', acct: 'g1', folder: '[Gmail]/Todos' };
+assert.equal(emptyKey(all, gmail('none')), 'mail.ms.state.waiting');          // never read: not "No messages"
+assert.equal(emptyKey(all, gmail('run')), 'mail.ms.state.waiting');           // being read
+assert.equal(emptyKey(all, gmail('failed')), 'mail.ms.state.offline');        // the last try failed
+assert.equal(emptyKey(all, gmail('done')), 'mail.empty');                     // read, and empty
+assert.equal(emptyKey(all, gmail(undefined)), 'mail.empty');                  // an older lord-maild: as before
+// the account went offline before the folder was read (the live status wins over the folder list's)
+assert.equal(emptyKey(all, gmail('none'), { statusOf: () => 'offline' }), 'mail.ms.state.offline');
+assert.equal(emptyKey(all, gmail('done'), { statusOf: () => 'offline' }), 'mail.empty');
+// a folder whose name merely starts with "[Gmail]" is a folder like any other
+assert.equal(emptyKey({ kind: 'folder', acct: 'g1', folder: '[Gmail]Papelera' }, gmail('done')), 'mail.ms.state.waiting');
+// a unified list waits while one of its folders is still unread, in the profile's accounts only
+assert.equal(emptyKey({ kind: 'unified', folder: 'drafts' }, gmail('done')), 'mail.ms.state.waiting');
+assert.equal(emptyKey({ kind: 'unified', folder: 'drafts' }, gmail('done'), { scope: ['g1'] }), 'mail.empty');
+assert.equal(emptyKey({ kind: 'unified' }, gmail('done')), 'mail.empty');
+assert.equal(emptyKey({ kind: 'search', q: 'x' }, gmail('none')), 'mail.search.none');
+assert.equal(emptyKey({ kind: 'folder', acct: 'gone', folder: 'X' }, gmail('none')), 'mail.empty');
+assert.equal(emptyKey(null, null), 'mail.empty');
 
 console.log('mail-list-model-test: ok');

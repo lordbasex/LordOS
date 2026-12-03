@@ -1341,6 +1341,71 @@ static void test_folders(void) {
     const char *q[6];
     roles(g, 6, q);
     CHECKS(q[0], "inbox"); CHECKS(q[1], ""); CHECKS(q[2], "sent"); CHECKS(q[3], "all"); CHECKS(q[4], "trash"); CHECKS(q[5], "");
+    /* Gmail in Spanish, as its LIST answers it (QA ws216), in a mailbox another mail program used before: the localized [Gmail]
+     * folders carry the flags; "[Gmail]Papelera" (no "/": a folder of the person whose name merely starts like that) and
+     * that program's "Borradores", "Elementos enviados", "Correo electrónico no deseado" are ordinary folders */
+    {
+        static const char *const lines[] = {
+            "* LIST (\\HasNoChildren) \"/\" \"INBOX\"\r\n",
+            "* LIST (\\HasChildren \\Noselect) \"/\" \"[Gmail]\"\r\n",
+            "* LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/Todos\"\r\n",
+            "* LIST (\\Drafts \\HasNoChildren) \"/\" \"[Gmail]/Borradores\"\r\n",
+            "* LIST (\\HasNoChildren \\Trash) \"/\" \"[Gmail]/Papelera\"\r\n",
+            "* LIST (\\HasNoChildren) \"/\" \"[Gmail]Papelera\"\r\n",
+            "* LIST (\\HasNoChildren \\Sent) \"/\" \"[Gmail]/Enviados\"\r\n",
+            "* LIST (\\HasNoChildren \\Junk) \"/\" \"[Gmail]/Spam\"\r\n",
+            "* LIST (\\Flagged \\HasNoChildren) \"/\" \"[Gmail]/Destacados\"\r\n",
+            "* LIST (\\HasNoChildren \\Important) \"/\" \"[Gmail]/Importantes\"\r\n",
+            "* LIST (\\HasNoChildren) \"/\" \"Borradores\"\r\n",
+            "* LIST (\\HasNoChildren) \"/\" \"Elementos enviados\"\r\n",
+            "* LIST (\\HasNoChildren) \"/\" \"Correo electr&APM-nico no deseado\"\r\n",
+            "* LIST (\\HasNoChildren) \"/\" {15}\r\nCon \"comillas\" \r\n",          /* a name sent as a literal */
+        };
+        enum { NL = sizeof lines / sizeof lines[0] };
+        static char names[NL][128], flags[NL][128], disp[NL][128];
+        FolderRoleIn in[NL];
+        for (int i = 0; i < NL; i++) {
+            IResp lr;
+            char dl = 0;
+            CHECK(imap_parse(lines[i], strlen(lines[i]), &lr) == 0);
+            CHECK(imap_list_item(&lr, flags[i], sizeof flags[i], &dl, names[i], sizeof names[i]) == 1);
+            CHECK(dl == '/');
+            imap_list_display(names[i], dl, disp[i], sizeof disp[i]);
+            in[i] = (FolderRoleIn){ names[i], flags[i], dl, strstr(flags[i], "\\Noselect") != NULL };
+            imap_resp_free(&lr);
+        }
+        /* the names come out whole: the parent, its children, and the look-alike with no delimiter */
+        CHECKS(names[1], "[Gmail]"); CHECKS(names[2], "[Gmail]/Todos"); CHECKS(names[4], "[Gmail]/Papelera"); CHECKS(names[5], "[Gmail]Papelera");
+        CHECKS(flags[2], "\\All \\HasNoChildren "); CHECK(in[1].noselect && !in[2].noselect && !in[5].noselect);
+        /* the row's name is the last level; without the delimiter there is no level to cut */
+        CHECKS(disp[0], "INBOX"); CHECKS(disp[1], "[Gmail]"); CHECKS(disp[2], "Todos"); CHECKS(disp[4], "Papelera"); CHECKS(disp[5], "[Gmail]Papelera");
+        CHECKS(disp[12], "Correo electr\xc3\xb3nico no deseado"); CHECKS(names[13], "Con \"comillas\" "); CHECKS(disp[11], "Elementos enviados");
+        const char *gr[NL];
+        roles(in, NL, gr);
+        CHECKS(gr[0], "inbox"); CHECKS(gr[1], ""); CHECKS(gr[2], "all"); CHECKS(gr[3], "drafts"); CHECKS(gr[4], "trash"); CHECKS(gr[5], "");
+        CHECKS(gr[6], "sent"); CHECKS(gr[7], "junk"); CHECKS(gr[8], "flagged"); CHECKS(gr[9], "");
+        CHECKS(gr[10], ""); CHECKS(gr[11], ""); CHECKS(gr[12], ""); CHECKS(gr[13], "");
+        /* what a full sync reads: every folder but the container and, until the person opens it, the \All archive (the
+         * whole mailbox a second time); a folder named like Gmail's is read like any other */
+        int taken = 0;
+        for (int i = 0; i < NL; i++) taken += sync_all_takes(gr[i], in[i].noselect, 0);
+        CHECK(taken == NL - 2 && !sync_all_takes(gr[1], 1, 0) && !sync_all_takes(gr[2], 0, 0) && sync_all_takes(gr[5], 0, 0) && sync_all_takes(gr[9], 0, 0));
+        CHECK(sync_all_takes(gr[2], 0, 1) && !sync_all_takes(gr[1], 1, 1) && sync_all_takes(NULL, 0, 0) && sync_all_takes("", 0, 0));
+        /* not LIST answers, a LIST without a name, flags that do not fit */
+        IResp lr;
+        char dl = 'x', nm[64], fl2[16];
+        const char *bad1 = "* 3 EXISTS\r\n", *bad2 = "* LIST (\\Noselect) \"/\" \"\"\r\n", *bad3 = "* LIST \"/\" \"x\"\r\n";
+        const char *nil = "* LIST (\\HasNoChildren \\VeryLongFlagName) NIL Plain\r\n", *xl = "* XLIST (\\Inbox) \".\" \"Bandeja\"\r\n";
+        CHECK(imap_parse(bad1, strlen(bad1), &lr) == 0 && imap_list_item(&lr, fl2, sizeof fl2, &dl, nm, sizeof nm) == 0); imap_resp_free(&lr);
+        CHECK(imap_parse(bad2, strlen(bad2), &lr) == 0 && imap_list_item(&lr, fl2, sizeof fl2, &dl, nm, sizeof nm) == 0); imap_resp_free(&lr);
+        CHECK(imap_parse(bad3, strlen(bad3), &lr) == 0 && imap_list_item(&lr, fl2, sizeof fl2, &dl, nm, sizeof nm) == 0); imap_resp_free(&lr);
+        CHECK(imap_parse(nil, strlen(nil), &lr) == 0 && imap_list_item(&lr, fl2, sizeof fl2, &dl, nm, sizeof nm) == 1 && dl == 0); imap_resp_free(&lr);
+        CHECKS(nm, "Plain"); CHECKS(fl2, "\\HasNoChildren ");
+        imap_list_display(nm, 0, fl2, sizeof fl2); CHECKS(fl2, "Plain");
+        CHECK(imap_parse(xl, strlen(xl), &lr) == 0 && imap_list_item(&lr, fl2, sizeof fl2, &dl, nm, sizeof nm) == 1 && dl == '.'); imap_resp_free(&lr);
+        CHECK(imap_list_item(NULL, fl2, sizeof fl2, &dl, nm, sizeof nm) == 0);
+        imap_list_display("A/", '/', nm, sizeof nm); CHECKS(nm, "A/");
+    }
     /* localized names, modified UTF-7 ("Envoy&AOk-s" = "Envoyés"), accents without case */
     CHECKS(folder_name_role("Envoy&AOk-s", '/'), "sent");
     CHECKS(folder_name_role("INBOX.&AMk-l&AOk-ments envoy&AOk-s", '.'), "sent");
@@ -3402,6 +3467,68 @@ static void test_jobq(void) {
     while (q) { Job *nx = q->next; free(q); q = nx; }
     while (dropped) { Job *nx = dropped->next; free(dropped); dropped = nx; }
     free(open); free(del); free(flag); free(near); free(send);
+
+    /* ---- a very large folder (QA ws216: Gmail's \All) ---- */
+    {
+        /* UID SEARCH ALL of 300,000 messages is one line of 300,000 numbers: more values than a parsed response
+         * holds, so it used to be dropped as unparsable and the folder taken for empty. Read as numbers, it is whole. */
+        enum { BIG = 300000 };
+        size_t cap = 16 + (size_t)BIG * 8, len = 0;
+        char *line = malloc(cap);
+        len += (size_t)snprintf(line + len, cap - len, "* SEARCH");
+        for (unsigned i = 1; i <= BIG; i++) len += (size_t)snprintf(line + len, cap - len, " %u", i * 3);
+        len += (size_t)snprintf(line + len, cap - len, " (MODSEQ 917162500)\r\n");
+        IResp big;
+        CHECK(imap_parse(line, len, &big) == -1);
+        uint32_t *u = NULL;
+        size_t n = 0, ucap = 0;
+        CHECK(imap_search_uids(line, len, &u, &n, &ucap, 1u << 22) == 1 && n == BIG && u[0] == 3 && u[BIG - 1] == BIG * 3u);
+        /* a second SEARCH line adds to the first (a server may split its answer); the limit is never passed */
+        const char *more = "* search 4000000000 7 0 4294967296 99999999999 x12 12x\r\n";
+        CHECK(imap_search_uids(more, strlen(more), &u, &n, &ucap, 1u << 22) == 1 && n == BIG + 2 && u[BIG] == 4000000000u && u[BIG + 1] == 7);
+        CHECK(imap_search_uids(more, strlen(more), &u, &n, &ucap, BIG + 3) == -1 && n == BIG + 3);
+        free(u);
+        free(line);
+        /* empty answers, and responses that are not a SEARCH */
+        u = NULL; n = 0; ucap = 0;
+        CHECK(imap_search_uids("* SEARCH\r\n", 10, &u, &n, &ucap, 100) == 1 && n == 0);
+        CHECK(imap_search_uids("* SEARCH", 8, &u, &n, &ucap, 100) == 1 && n == 0);
+        CHECK(imap_search_uids("* SEARCH 5", 10, &u, &n, &ucap, 100) == 1 && n == 1 && u[0] == 5);
+        CHECK(imap_search_uids("* SEARCHX 5\r\n", 13, &u, &n, &ucap, 100) == 0 && imap_search_uids("* 5 EXISTS\r\n", 12, &u, &n, &ucap, 100) == 0);
+        CHECK(imap_search_uids("A0007 OK SEARCH completed\r\n", 27, &u, &n, &ucap, 100) == 0 && imap_search_uids("* ESEARCH (TAG \"A1\") UID ALL 1:5\r\n", 33, &u, &n, &ucap, 100) == 0);
+        CHECK(imap_search_uids("", 0, &u, &n, &ucap, 100) == 0 && n == 1);
+        free(u);
+        for (int k = 0; k < 3000; k++) {            /* hostile lines: bounded, never out of the buffer */
+            size_t ml;
+            char *m = mutate("* SEARCH 1 22 333 4444 (MODSEQ 5)\r\n", 35, &ml);
+            u = NULL; n = 0; ucap = 0;
+            int r = imap_search_uids(m, ml, &u, &n, &ucap, 4);
+            CHECK(r >= -1 && r <= 1 && n <= 4);
+            free(u);
+            free(m);
+        }
+        /* opened while the mailbox downloads (inside another sync), only its newest come now; as the worker's own
+         * job, all of them */
+        CHECK(sync_part(300000, 1) == SYNC_NESTED_FIRST && sync_part(300000, 0) == 300000 && sync_part(40, 1) == 40 && sync_part(0, 1) == 0);
+        /* the index (the whole folder each time) is written after every batch while the folder is small, and less often
+         * as it grows: downloading 300,000 messages writes a few times 300,000 lines, not 300,000 * 600 */
+        CHECK(sync_save_every(0) == 1 && sync_save_every(2499) == 1 && sync_save_every(2500) == 2 && sync_save_every(250000) == 101 && sync_save_every(5000000) == 101);
+        long long lines_written = 0;
+        int have = 0, since = 0;
+        while (have < 300000) { have += 250; if (++since >= sync_save_every(have)) { lines_written += have; since = 0; } }
+        CHECK(lines_written < 300000LL * 12);
+    }
+    /* what the folder list says of a folder, so that an empty list is "No messages" only when it was read */
+    CHECKS(folder_sync_state(0, 0, 0, 0), "none");          /* never read (Gmail's \All until it is opened) */
+    CHECKS(folder_sync_state(1, 0, 0, 0), "run");
+    CHECKS(folder_sync_state(1, 1, 1, 7), "run");
+    CHECKS(folder_sync_state(0, 1, 0, 0), "failed");
+    CHECKS(folder_sync_state(0, 1, 1, 7), "failed");
+    CHECKS(folder_sync_state(0, 0, 1, 0), "done");
+    CHECKS(folder_sync_state(0, 0, 0, 7), "done");          /* read in an earlier run: its cache is what it had */
+    /* connections that end before the account came to rest: at once the first time, then 5 s doubling up to 5 minutes */
+    CHECK(reconnect_wait(0) == 0 && reconnect_wait(-3) == 0 && reconnect_wait(1) == 5 && reconnect_wait(2) == 10 && reconnect_wait(3) == 20);
+    CHECK(reconnect_wait(7) == 300 && reconnect_wait(8) == 300 && reconnect_wait(1000000) == 300);
 
     /* messages on their way out: hidden like deleted ones (F_GONE), the unread count follows, twice changes nothing,
      * and coming back restores both */
