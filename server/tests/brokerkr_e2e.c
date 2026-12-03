@@ -34,6 +34,7 @@ void brokersrv_prompt_event(const char *json) { snprintf(prompt, sizeof prompt, 
 int brokersrv_conn_system(int conn) { return conn == 7; }
 /* Passwords in the Terminal (term/termfill.c) takes the private replies that aren't the broker's */
 int termfill_reply(uint32_t id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
+int secvault_reply(unsigned id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
 int termfill_pending(void) { return 0; }
 
 /* lord-maild's sign-in (sec/brokermail.c brokermail_auth): what lord-server gave it, kept here to look at */

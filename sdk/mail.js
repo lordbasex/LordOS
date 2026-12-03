@@ -30,6 +30,7 @@ import { createStore } from './store.js';
 import { keyring, askKeyringUnlock, onVaultEvent } from './vault.js';
 import { keyringTrouble, askUnlock, authAfterStatus } from './mailauthmodel.js';
 import { notify } from './notify.js';
+import { secretAnswer } from './secretasync.js';
 import { t } from './i18n.js';
 import { wm, getApp } from './windows.js';
 import { isAppOff } from './appsoff.js';
@@ -537,7 +538,9 @@ async function answerNeedAuth(id) {
   let password = null, trouble = null;
   if (typeof lord.mail.authKept === 'function') {
     // lord-server reads the kept password and gives it to lord-maild itself: it is not read here (docs/TEXT-INPUT-SECRET.md)
-    const r = lord.mail.authKept(a.id, a.user || '');
+    // (not waited for by lord-server either: at login lord-vault may still be opening the keyring)
+    const r = (await secretAnswer(lord.mail.authKept(a.id, a.user || ''))).word;
+    if (!mailAccounts.get(id)) { waitingKeyring.delete(id); return; }
     if (r === 'ok') { waitingKeyring.delete(id); return; }
     trouble = r === 'locked' ? 'locked' : r === 'missing' ? 'missing' : r === 'none' ? null : 'error';
   } else {

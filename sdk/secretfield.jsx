@@ -29,12 +29,24 @@
 // No selection, copy, cut or drag: there is no text here to act on. Only this computer's keyboards type into it.
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text } from '@lordos/runtime';
+import { secretAnswer } from './secretasync.js';
+export { secretAnswer };
 
 const listeners = new Map();
 globalThis.__lordSecret = (handle, what, chars) => {
   const fn = listeners.get(handle);
   if (fn && typeof what === 'string') fn(what, Number.isFinite(chars) && chars > 0 ? Math.floor(chars) : 0);
 };
+// keepSavedSecret(owner, where, tag, target) → Promise<{ word: 'ok' | 'locked' | 'none' | 'failed', token }>: a keyring
+// item's secret kept in lord-server for the natives of `tag` toward `target` ({ k: token }), read without stalling it.
+// null where lord-server has no such native.
+export function keepSavedSecret(owner, where, tag, target) {
+  const s = api();
+  if (!s || typeof s.keepSaved !== 'function') return null;
+  let id = 0;
+  try { id = Number(s.keepSaved(owner, where.service, where.account || '', tag, String(target || ''))) || 0; } catch (e) { id = 0; }
+  return secretAnswer(id);
+}
 // the desktop's lord.secret, or an isolated system app's (the same natives through the broker, without `open`:
 // server/src/ui/js_brokersecret.c)
 const api = () => (typeof lord !== 'undefined' && lord.secret && (typeof lord.secret.open === 'function' || typeof lord.secret.add === 'function') ? lord.secret : null);

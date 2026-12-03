@@ -103,7 +103,7 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
     yes('the SDK\'s secret field holds a count and a handle, never text', /const \[chars, setChars\] = useState\(0\);/.test(sf) && !/\bvalue\b|onChange|clipboard|selection/i.test(sf.replace(/\/\/.*$/gm, '')));
     // a closed list: handles, counts and yes or no. No native returns what was typed (no string is ever made here)
     yes('lord.secret is a closed list of natives and nothing returns what was typed',
-      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,check,fill,keep,keepDrop,store,keepSave,paste,caps,usable' && !/JS_NewStringLen|JS_NewAtom|JS_NewArrayBuffer/.test(js)
+      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,check,fill,keep,keepDrop,store,keepSave,keepSaved,paste,caps,usable' && !/JS_NewStringLen|JS_NewAtom|JS_NewArrayBuffer/.test(js)
       // (stage 3) the only texts made here are closed words: a literal, a choice of literals, or the wifi rule's word
       && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
     yes('(stage 3) reading lord-vault into a field, keeping, storing and saving are the person\'s only', /"secret\.open", "secret\.paste", "secret\.fill", "secret\.keep", "secret\.store", "secret\.keepSave",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))

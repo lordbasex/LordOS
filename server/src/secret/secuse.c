@@ -308,3 +308,18 @@ int secuse_stream_url(char *out, size_t cap, const char *url, const char *user, 
     puts_(&o, rest);
     return done(&o);
 }
+
+int secuse_stream_target(char *out, size_t cap, const char *url) {
+    if (!out || !url) return -1;
+    const char *sep = strstr(url, "://");
+    if (!sep || sep == url) return -1;
+    for (const char *p = url; p < sep; p++) if (*p < 'a' || *p > 'z') return -1;
+    const char *host = sep + 3;
+    if (*host == '@') host++;                               /* udp://@group: the same camera as udp://group */
+    size_t hn = strcspn(host, "/?#"), pre = (size_t)(sep + 3 - url);
+    if (!hn || memchr(host, '@', hn) || pre + hn + 1 > cap) return -1;
+    memcpy(out, url, pre);
+    for (size_t i = 0; i < hn; i++) out[pre + i] = host[i] >= 'A' && host[i] <= 'Z' ? (char)(host[i] - 'A' + 'a') : host[i];
+    out[pre + hn] = 0;
+    return (int)(pre + hn);
+}

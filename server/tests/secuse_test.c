@@ -358,6 +358,12 @@ int main(void) {
         CHECK(secuse_entry_save(b, sizeof b, en, strlen(en), "", 0) == -1 && secuse_entry_save(b, sizeof b, "[1]", 3, "x", 1) == -1 && secuse_entry_save(b, 60, en, strlen(en), "x", 1) == -1);
     }
     /* a stream's address joined with its credentials: sdk/streammodel.js withCredentials (tests/stream_model_test.mjs) */
+    /* what a stream's kept password is for: scheme and host, lower case, as the keyring's service names it */
+    CHECK(secuse_stream_target(b, sizeof b, "rtsp://Cam.Example:554/x?a=1") == 22 && !strcmp(b, "rtsp://cam.example:554"));
+    CHECK(secuse_stream_target(b, sizeof b, "udp://@239.0.0.1:1234") == 20 && !strcmp(b, "udp://239.0.0.1:1234"));
+    CHECK(secuse_stream_target(b, sizeof b, "rtsp://[2001:DB8::7]:554/x") > 0 && !strcmp(b, "rtsp://[2001:db8::7]:554"));
+    CHECK(secuse_stream_target(b, sizeof b, "https://h") == 9 && secuse_stream_target(b, sizeof b, "rtsp://u:p@h/x") == -1 && secuse_stream_target(b, sizeof b, "rtsp:///x") == -1
+          && secuse_stream_target(b, sizeof b, "h/x") == -1 && secuse_stream_target(b, sizeof b, "RTSP://h/x") == -1 && secuse_stream_target(b, 8, "rtsp://h/x") == -1 && secuse_stream_target(b, sizeof b, NULL) == -1);
     n = secuse_stream_url(b, sizeof b, "rtsp://h:554/x?a=1", "ana", "p@s:s/w?o#r%d 1", 15);
     CHECK(is(b, n, "rtsp://ana:p%40s%3As%2Fw%3Fo%23r%25d%201@h:554/x?a=1"));
     n = secuse_stream_url(b, sizeof b, "rtsp://h/x", "a@b", "p:w/d", 5);

@@ -1835,6 +1835,16 @@ char *js_hands_app_call(const char *json) {
 
 /* A secret field (secret/secfield.h): "change" with the number of characters, "submit", "cancel", "closed" →
  * __lordSecret(handle, what, chars). Never any text. */
+/* a read of lord-vault that lord-server did not wait for has its answer (lord.secret.keepSaved, lord.mail.authKept):
+ * __lordSecretAsync(id, word, token). A closed word and a number; never text. */
+void js_secret_async_event(int id, const char *word, int token) {
+    if (!ctx || !word) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, word), JS_NewInt32(ctx, token) };
+    JS_FreeValue(ctx, call_global("__lordSecretAsync", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
+}
+
 void js_secfield_event(int handle, const char *what, size_t chars) {
     if (!ctx || !what) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, handle), JS_NewString(ctx, what), JS_NewInt32(ctx, chars > 1024 ? 1024 : (int)chars) };

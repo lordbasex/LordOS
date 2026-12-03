@@ -46,7 +46,7 @@ const resolve = (src, tag, owner, target) => {
   if (src.saved) { const v = ring.get(`${owner}|${src.saved.service}|${src.saved.account || ''}`); if (v == null) throw Object.assign(new Error('keyring.notFound'), { code: 'keyring.notFound' }); return { how: 'saved', text: v }; }
   throw new Error('bad');
 };
-const calls = { wifi: [], list: [], mount: [], store: [], keepSave: [], fill: [], admin: [], vault: [], stream: [] };
+const calls = { wifi: [], list: [], mount: [], store: [], keepSave: [], fill: [], admin: [], vault: [], stream: [], drop: [], keepSaved: [] };
 lord.secret = {
   open: () => 0,
   add: () => { const k = sec.next++; sec.fields.set(k, ''); return k; },
@@ -57,7 +57,14 @@ lord.secret = {
   check: (k, rule, arg) => { if (rule !== 'wifi') return false; const n = new TextEncoder().encode(sec.fields.get(k) || '').length; return n < 8 ? 'short' : n > (arg === 'wpa3' ? 128 : 63) ? 'long' : 'ok'; },
   fill: (k, source) => { calls.fill.push(source); const v = source.entry ? 'de passwords 7' : ring.get(`${source.owner}|${source.service}|${source.account || ''}`); if (v == null || !sec.fields.has(k)) return 'none'; sec.fields.set(k, v); tell(k, 'change'); return 'ok'; },
   keep: (k, tag, forever, target) => { const text = spend(k); if (!text || !target) return 0; const tk = ++nextToken; kept.set(tk, { tag, target, text }); return tk; },
-  keepDrop: (tk) => kept.delete(tk),
+  keepDrop: (tk) => { calls.drop.push(tk); return kept.delete(tk); },
+  // as ui/js_secfield.c f_keep_saved: an id now, the answer later (lord-server does not wait for lord-vault)
+  keepSaved: (owner, service, account, tag, target) => {
+    const id = ++nextToken, st = calls.store.find((x) => x.where.owner === owner && x.where.service === service && x.where.account === account);
+    calls.keepSaved.push({ owner, service, account, tag, target });
+    setImmediate(() => { let tk = 0; if (st) { tk = ++nextToken; kept.set(tk, { tag, target, text: st.text }); } globalThis.__lordSecretAsync(id, st ? 'ok' : 'none', tk); });
+    return id;
+  },
   store: (src, where) => { const e = typeof src === 'number' ? null : kept.get(src.k); const text = typeof src === 'number' ? spend(src) : e && e.tag === src.tag && e.target === src.target ? e.text : null; calls.store.push({ where, text, srcType: typeof src === 'number' ? 'handle' : 'kept' }); if (text) ring.set(`${where.owner}|${where.service}|${where.account || ''}`, text); return !!text; },
   keepSave: (tk, tag, target, entry) => { const e = kept.get(tk); const ok = e && e.tag === tag && e.target === target; calls.keepSave.push({ entry: JSON.parse(entry), text: ok ? e.text : null }); return ok ? 'ok' : 'bad'; },
 };
@@ -93,7 +100,8 @@ lord.vault = { available: () => true, pending: () => 0, promptDone: () => true,
     return id;
   },
   poll: () => (replies.length ? JSON.stringify(replies.splice(0)) : null) };
-lord.media = new Proxy({ stream: (app, url, opts) => { calls.stream.push({ app, url, user: opts.user, password: opts.password }); return 7; } }, { get: (o, k) => (k in o ? o[k] : () => []) });
+// as ui/js_media.c: a kept password is used only for the camera it was kept for (the address's scheme and host)
+lord.media = new Proxy({ stream: (app, url, opts) => { const e = opts.password && opts.password.k ? kept.get(opts.password.k) : null; calls.stream.push({ app, url, user: opts.user, password: opts.password, text: e && e.tag === 'stream' && e.target === url.replace(/^([a-z]+:\/\/[^/?#]*).*$/, '$1') ? e.text : null }); return 7; } }, { get: (o, k) => (k in o ? o[k] : () => []) });
 lord.system = { ...(lord.system || {}), info: () => ({ admin: true, user: 'ana', version: 'test' }) };
 
 const { NetworkSettings } = await import('../../apps/settings/Network.jsx');
@@ -234,7 +242,9 @@ await settle();
 {
   const st = calls.store[nStore], s = calls.stream[0];
   check('Play: lord-server writes the password to the keyring from the field\'s handle', !!st && st.srcType === 'handle' && st.where.owner === 'player' && st.where.service === 'stream:rtsp://cam.example' && st.where.account === 'ana' && st.text === 's3creto', JSON.stringify(st));
-  check('…and opens the stream from the address, the user and the keyring item\'s name', !!s && s.url === 'rtsp://cam.example/a' && s.user === 'ana' && s.password?.saved?.service === 'stream:rtsp://cam.example' && !/s3creto/.test(JSON.stringify(s)), JSON.stringify(s));
+  check('…and opens the stream from the address, the user and the keyring item\'s name', !!s && s.url === 'rtsp://cam.example/a' && s.user === 'ana' && typeof s.password?.k === 'number' && s.text === 's3creto' && !/s3creto/.test(JSON.stringify({ ...s, text: '' })), JSON.stringify(s));
+  const ks = calls.keepSaved[0];
+  check('…the saved password read without lord-server waiting, kept for that camera only, and dropped once the stream was asked for', !!ks && ks.owner === 'player' && ks.service === 'stream:rtsp://cam.example' && ks.account === 'ana' && ks.tag === 'stream' && ks.target === 'rtsp://cam.example' && calls.drop.includes(s.password.k) && !kept.has(s.password.k), JSON.stringify(ks));
 }
 check('in the whole scene no secret was read from lord-vault by JavaScript, and none was sent as text', readSecret().length === 0 && calls.vault.every((r) => r.op !== 'kr-set' && r.op !== 'save') && !leaked(), JSON.stringify(calls.vault.map((r) => r.op)));
 process.exit(0);

@@ -428,7 +428,7 @@ int hands_native_guard(const char *name) {
          * with their password on the login screen; forgetting a change that waits (hands.confirmCancel) is never refused */
         "hands.confirm", "hands.confirmPassword",
         /* a secret field (secret/secfield.h) takes the keyboard for itself: opening one is the person's own doing */
-        "secret.open", "secret.paste", "secret.fill", "secret.keep", "secret.store", "secret.keepSave",
+        "secret.open", "secret.paste", "secret.fill", "secret.keep", "secret.store", "secret.keepSave", "secret.keepSaved",
         /* the handle variants of requests that were already the person's only (admin.request, vault.request): the
          * password comes from a secret field instead of a string (docs/TEXT-INPUT-SECRET.md) */
         "users.setPassword", "users.create", "vault.unlockLogin",

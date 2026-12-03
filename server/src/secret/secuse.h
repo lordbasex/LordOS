@@ -71,4 +71,8 @@ int secuse_entry_save(char *out, size_t cap, const char *entry, size_t entry_n, 
  * "://"; credentials already in it are refused). user may be empty only when there is a password. */
 int secuse_stream_url(char *out, size_t cap, const char *url, const char *user, const char *pass, size_t pass_n);
 
+/* What a stream's kept password is for: its scheme and host part, lower case ("rtsp://cam.example:554"), as sdk/
+ * streammodel.js hostKey names the keyring's service without its "stream:". url: without credentials. → its length, -1 */
+int secuse_stream_target(char *out, size_t cap, const char *url);
+
 #endif

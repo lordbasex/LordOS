@@ -66,6 +66,9 @@ static const char *req(const char *json, int *fds, int nfds) {
 static char sv_got[256];
 static int sv_uses;
 static void sv_use(const char *text, size_t bytes, void *ctx) { (void)ctx; sv_uses++; snprintf(sv_got, sizeof sv_got, "%.*s", (int)bytes, text); }
+static int sv_result = -99, sv_result2 = -99;
+static void sv_done(int r, const char *text, size_t bytes, void *ctx) { sv_result = r; if (r == SECVAULT_OK) sv_use(text, bytes, ctx); }
+static void sv_done2(int r, const char *text, size_t bytes, void *ctx) { (void)text; (void)bytes; (void)ctx; sv_result2 = r; }
 static void sv_drain(void) {                         /* a write's answer reaches nobody: taken off the private queue */
     double t0 = now_ms();
     while (vc_private_pending() && now_ms() - t0 < 5000) { uint32_t id; size_t n; char *x = vc_take_private(&id, &n); if (x) free(x); else usleep(2000); }
@@ -328,6 +331,21 @@ int main(void) {
         check(secvault_keyring("files", "smb://10.0.0.2/", "ana", sv_use, NULL) == SECVAULT_OK && !strcmp(sv_got, "otra clave") && secvault_keyring("files", "smb://10.0.0.2/", "beto", sv_use, NULL) == SECVAULT_NONE
               && secvault_keyring("files", "smb://10.0.0.3/", "ana", sv_use, NULL) == SECVAULT_NONE && sv_uses == 1, "secvault: by service and account; an item that is not there is none");
         check(secvault_keyring("settings", "smb://10.0.0.2/", "ana", sv_use, NULL) != SECVAULT_OK && sv_uses == 1, "secvault: one owner's item is not another's");
+        /* the read that is not waited for: asked now, answered from the main loop's private answers */
+        {
+            sv_uses = 0; sv_got[0] = 0; sv_result = -99;
+            check(!secvault_keyring_async("files", "smb://10.0.0.2/", "ana", sv_done, NULL) && sv_uses == 0 && sv_result == -99, "secvault: an asynchronous read returns at once, nothing given yet");
+            check(!secvault_keyring_async("files", "smb://10.0.0.9/", "ana", sv_done2, NULL), "secvault: a second one beside it");
+            double t0 = now_ms(); int mine = 0, other = 0;
+            while (mine < 2 && now_ms() - t0 < 5000) {
+                uint32_t id; size_t n; char *x = vc_take_private(&id, &n);
+                if (!x) { usleep(2000); continue; }
+                if (secvault_reply(id, x, n)) mine++; else other++;
+                free(x);
+            }
+            check(mine == 2 && sv_result == SECVAULT_OK && sv_uses == 1 && !strcmp(sv_got, "otra clave") && sv_result2 == SECVAULT_NONE, "secvault: …each answered once: the text for the one that is there, none for the other");
+            check(!secvault_reply(123456, "{\"ok\":true}", 11) && secvault_keyring_async("cloud", "x", "", sv_done, NULL) == -1 && secvault_keyring_async("files", "x", "", NULL, NULL) == -1, "secvault: an answer that is nobody's is left alone; a closed owner list here too");
+        }
         /* an owner outside the list: nothing is asked of lord-vault at all */
         sv_uses = 0;
         check(secvault_keyring("mail-oauth", "mail-oauth:a1", "b1:00", sv_use, NULL) == SECVAULT_BAD && secvault_keyring("cloud", "cloud:x", "", sv_use, NULL) == SECVAULT_BAD

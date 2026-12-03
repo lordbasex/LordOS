@@ -51,6 +51,8 @@
 #include "../secret/secvault.h"
 #include "../hw/pkfield.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include "../hands/hands.h"
 
 static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -192,6 +194,37 @@ static JSValue f_keep_save(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED || s.r == SECVAULT_NOKEYRING ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
 }
 
+/* lord.secret.keepSaved(owner, service, account, tag, target) → id (> 0), 0 not asked: a keyring item's secret read into
+ * a kept page WITHOUT lord-server waiting for lord-vault (secvault_keyring_async): for what starts by itself (a camera's
+ * widget with the session), when lord-vault may be deriving a key. The answer: __lordSecretAsync(id, word, token) with
+ * 'ok' and the token (kept ten minutes, for `tag` and `target`), or 'locked' | 'none' | 'failed' and 0. */
+static int async_seq;
+int js_secret_async_id(void) { if (async_seq >= 0x3fffffff) async_seq = 0; return ++async_seq; }
+typedef struct { int id; char tag[SECKEEP_TAG], target[SECKEEP_TARGET]; } KeepSaved;
+static void keep_saved_done(int r, const char *text, size_t bytes, void *ctx) {
+    KeepSaved *k = ctx;
+    int token = r == SECVAULT_OK ? seckeep_put(k->tag, k->target, text, bytes, 0) : -1;
+    js_secret_async_event(k->id, r == SECVAULT_OK ? (token > 0 ? "ok" : "failed") : r == SECVAULT_LOCKED || r == SECVAULT_NOKEYRING ? "locked" : r == SECVAULT_NONE ? "none" : "failed", token > 0 ? token : 0);
+    free(k);
+}
+static JSValue f_keep_saved(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (refused()) return js_throw_code(c, "hands.refused", NULL);
+    const char *a[5] = { 0 };
+    int ok = argc >= 5;
+    for (int i = 0; i < 5 && ok; i++) { a[i] = JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL; if (!a[i]) ok = 0; }
+    KeepSaved *k = ok && strlen(a[3]) < SECKEEP_TAG && strlen(a[4]) < SECKEEP_TARGET && a[4][0] ? calloc(1, sizeof *k) : NULL;
+    int id = 0;
+    if (k) {
+        k->id = js_secret_async_id();
+        snprintf(k->tag, sizeof k->tag, "%s", a[3]);
+        snprintf(k->target, sizeof k->target, "%s", a[4]);
+        if (secvault_keyring_async(a[0], a[1], a[2], keep_saved_done, k)) free(k); else id = k->id;
+    }
+    for (int i = 0; i < 5; i++) if (a[i]) JS_FreeCString(c, a[i]);
+    return JS_NewInt32(c, id);
+}
+
 static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0;
@@ -268,6 +301,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("keepDrop", 1, f_keep_drop),
     JS_CFUNC_DEF("store", 2, f_store),
     JS_CFUNC_DEF("keepSave", 4, f_keep_save),
+    JS_CFUNC_DEF("keepSaved", 5, f_keep_saved),
     JS_CFUNC_DEF("paste", 1, f_paste),
     JS_CFUNC_DEF("caps", 0, f_caps),
     JS_CFUNC_DEF("usable", 0, f_usable),

@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { media } from './media.js';
 import { keyring } from './vault.js';
 import { hostKey, retryDelay, fatal } from './streammodel.js';
-import { storeSecret } from './secretfield.jsx';
+import { storeSecret, keepSavedSecret, dropKept } from './secretfield.jsx';
 
 export const STREAM_KEYRING_APP = 'player';    // one owner for the widget and the Player: a camera's password is shared
 
@@ -52,13 +52,25 @@ export function useStream({ app = 'player', url, user = '', active = true, pause
       if (gen !== r.gen) return;
       let id = null;
       // a stream with a user: its password is the keyring's, read and joined to the address by lord-server
-      const cred = user ? { user, password: { saved: { service: hostKey(url), account: user } } } : null;
+      // (read without lord-server waiting for lord-vault: a widget starts with the session, while the keyring is being
+      // opened; the kept page is this camera's only, and dropped as soon as the stream was asked for)
+      const where = { service: hostKey(url), account: user };
+      let cred = null, token = 0;
+      if (user) {
+        const ans = await (keepSavedSecret(STREAM_KEYRING_APP, where, 'stream', where.service.replace(/^stream:/, '')) || { word: 'sync', token: 0 });
+        if (gen !== r.gen) { if (ans.token) dropKept(ans.token); return; }
+        if (ans.word === 'locked') { setSt((s) => ({ ...s, status: 'locked', error: 'locked' })); return; }
+        token = ans.token;
+        cred = ans.word === 'sync' ? { user, password: { saved: where } } : { user, ...(token ? { password: { k: token } } : {}) };
+      }
       try { id = media.stream(app, url, { audio, autoplay: true, name, volume: muted ? 0 : 1, ...cred }); } catch (e) {
         id = null;
+        if (token) dropKept(token);
         if (e.code === 'keyring.locked') { setSt((s) => ({ ...s, status: 'locked', error: 'locked' })); return; }
         fail(e.code || 'media.streamAddress');
         return;
       }
+      if (token) dropKept(token);
       if (!id) { fail('media.noStreamHelper'); return; }
       r.id = id;
       setSt((s) => ({ ...s, id }));

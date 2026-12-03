@@ -19,6 +19,16 @@ typedef void (*SecVaultUse)(const char *text, size_t bytes, void *ctx);
 int secvault_owner_ok(const char *owner);
 /* the keyring item's secret → use. SECVAULT_OK, or why not (locked, no such item, not an owner of the list…) */
 int secvault_keyring(const char *owner, const char *service, const char *account, SecVaultUse use, void *ctx);
+/* The same read WITHOUT waiting: for what is not the person's click (lord-maild asking at login, a camera's widget
+ * starting with the session), when lord-vault may be busy deriving a key and lord-server must not stand still for it.
+ * The answer comes later, from the main loop (secvault_reply): done(result, text, bytes, ctx) once, with the text only
+ * when result is SECVAULT_OK (then wiped). 0 asked, -1 not asked (done is not called). At most SECVAULT_ASYNC at once. */
+#define SECVAULT_ASYNC 8
+typedef void (*SecVaultDone)(int result, const char *text, size_t bytes, void *ctx);
+int secvault_keyring_async(const char *owner, const char *service, const char *account, SecVaultDone done, void *ctx);
+/* a private answer of lord-vault's (sec/brokerkr.c brokerkr_tick passes on what is not its own): 1 if it was one of
+ * these. The answer is the caller's to wipe and free. */
+int secvault_reply(unsigned id, const char *rep, size_t len);
 /* a Passwords entry's password → use */
 int secvault_entry(const char *entry, SecVaultUse use, void *ctx);
 /* kept in the keyring (kr-set); nobody is told the answer. 0 sent */

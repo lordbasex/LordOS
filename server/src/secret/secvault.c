@@ -1,4 +1,5 @@
 /* secvault.c — see secvault.h. */
+#include <time.h>
 #include "secvault.h"
 #include "secuse.h"
 #include "../sec/json.h"
@@ -38,6 +39,50 @@ static int ask(const char *req, size_t n, const char *member, const char *member
     explicit_bzero(rep, rl);
     free(rep);
     return r;
+}
+
+static struct { int id; time_t at; SecVaultDone done; void *ctx; } waiting[SECVAULT_ASYNC];
+#define SECVAULT_ASYNC_OLD 30          /* seconds: an answer that never came (lord-vault gone) gives its place back */
+static time_t mono(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec; }
+
+int secvault_keyring_async(const char *owner, const char *service, const char *account, SecVaultDone done, void *ctx) {
+    char j[SECUSE_MAX];
+    int slot = -1;
+    for (int i = 0; i < SECVAULT_ASYNC; i++) {
+        if (waiting[i].id && mono() - waiting[i].at > SECVAULT_ASYNC_OLD) {
+            SecVaultDone old = waiting[i].done; void *octx = waiting[i].ctx;
+            waiting[i].id = 0;
+            old(SECVAULT_FAILED, NULL, 0, octx);
+        }
+        if (!waiting[i].id && slot < 0) slot = i;
+    }
+    if (slot < 0 || !done || !secvault_owner_ok(owner)) return -1;
+    int n = secuse_kr_get(j, sizeof j, owner, service, account ? account : "");
+    int id = n > 0 ? vc_request_private(j, (size_t)n) : -1;
+    if (id <= 0) return -1;
+    waiting[slot].id = id; waiting[slot].at = mono(); waiting[slot].done = done; waiting[slot].ctx = ctx;
+    return 0;
+}
+
+int secvault_reply(unsigned id, const char *rep, size_t len) {
+    int k = -1;
+    for (int i = 0; i < SECVAULT_ASYNC && k < 0; i++) if (waiting[i].id > 0 && (unsigned)waiting[i].id == id) k = i;
+    if (k < 0) return 0;
+    SecVaultDone done = waiting[k].done;
+    void *ctx = waiting[k].ctx;
+    waiting[k].id = 0;
+    int r = SECVAULT_FAILED;
+    JDoc d;
+    if (rep && !json_parse(rep, len, &d, NULL, 0)) {
+        const JVal *v = json_get(json_get(d.root, "item"), "secret");
+        if (!json_bool(d.root, "ok", 0)) r = why(d.root);
+        else if (!v || v->type != J_STR || !v->len) r = SECVAULT_NONE;
+        else r = SECVAULT_OK;
+        done(r, r == SECVAULT_OK ? v->str : NULL, r == SECVAULT_OK ? v->len : 0, ctx);
+        if (v && v->type == J_STR) explicit_bzero((char *)v->str, v->len);
+        json_free(&d);
+    } else done(r, NULL, 0, ctx);
+    return 1;
 }
 
 int secvault_keyring(const char *owner, const char *service, const char *account, SecVaultUse use, void *ctx) {
