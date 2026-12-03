@@ -61,5 +61,20 @@ delete globalThis.lord;
 ok(handsEvent('files', 'folder-failed') === false, 'no lord at all (a test): nothing');
 Date.now = realNow;
 
+// QA ws219 (EV-1): an event says something happened; the same thing read again is not news
+{
+  const memo = {};
+  ok(M.isNews(memo, 'inbox|14864') === true, 'the first time is news');
+  let again = 0;
+  for (let i = 0; i < 100; i++) if (M.isNews(memo, 'inbox|14864')) again++;
+  eq(again, 0, 'a hundred reloads of the same list: not one event');
+  ok(M.isNews(memo, 'inbox|14865') === true, 'another count is news');
+  ok(M.isNews(memo, 'sent|14865') === true, 'another view is news');
+  ok(M.isNews(memo, 'inbox|14865') === true, 'back to the first view: news again');
+  M.forget(memo);
+  ok(M.isNews(memo, 'inbox|14865') === true, 'not recorded (Hands was off): told again next time');
+  ok(M.isNews(null, 'x') === false, 'no memo: nothing');
+}
+
 console.log(`hands-event-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

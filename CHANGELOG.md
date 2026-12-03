@@ -10,6 +10,38 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail no longer reads and draws its whole window again every time lord-maild speaks** (QA ws219 on the maintainer's
+  desktop, bugs L and EV-1; three accounts, a unified inbox of about 14,800 messages). Mail's own log showed, for as
+  long as it was open, `stall: 54.1 ms js __lordTick [shell; react made 0, changed 625]` alternating with `changed 0`,
+  and Hands' events bus got `mail list-loaded count=14864,view=unified` every few seconds, sometimes several a second.
+  Those stall lines were Mail's own process, not the desktop's: an isolated app has no window frame of its own in its
+  tree, so the stall detector calls its tree "shell". The cause was a chain, fixed at each link:
+  - **lord-maild** said `status` "idle" each time an account's worker went back to rest, that is after every job (each
+    body fetched ahead is one), and `changed` after reading every folder of every account at each full sync, whether
+    or not anything in it had changed (a server without CONDSTORE has every folder read in full each time). Now a
+    status is an event only when the status or its error differs from the last one said (`acct_status`,
+    `acct_status_same`), and a folder read again is `changed` only when its messages, its unread count or its "read at
+    least once" state changed (`sync_folder_run`, `folder_view_changed`).
+  - **Mail's window** (`apps/mail/Main.jsx`) answered every `changed`, `folders`, `status` and `ready` by reading the
+    folders and the list again and by changing its own state, which draws the whole window: every row, the folder
+    pane, the toolbar. Now `eventReload` (`listmodel.js`) says what an event needs (the same status again: nothing; a
+    new status: the folder pane; a folder changed: the list too); the folder list and the accounts file keep the same
+    state when the answer is the same; and the list reads itself again without the window knowing
+    (`List.jsx`/`Grid.jsx` `api.reload`) and keeps its state when the answer holds the rows it already shows
+    (`sameList`: the same version, total, sections and items). The account store (`sdk/mail.js`) is no longer told a
+    status or an unread count it already had.
+  - **`list-loaded`** is told when the view or its count changed, not at every reload; the same for Calendar's
+    `events-loaded` (the same days read again with as many events) and Files' `folder-loaded` (the same folder listed
+    again with as many entries), which had the same mistake. The other apps' emitters were checked and tell changes
+    only (`sdk/handseventmodel.js` `isNews`).
+  - lord-maild's list `version` is sent as a number JavaScript holds exactly (53 bits): past that, two versions one
+    change apart read as the same number, and the list could keep rows of the version before.
+  Measured on a private headless desktop with the isolated Mail over a made-up mailbox of 14,864 messages saying
+  `changed` twice a second and `idle` every two seconds: before, 15 whole-window redraws and 4,920 nodes restyled every
+  5 s, 31 `list-loaded` in 26 s; after, 0 redraws, 0 nodes, 1 `list-loaded`. Not measured: the maintainer's own desktop.
+  Tests: `tests/mail_list_model_test.mjs`, `tests/hands_event_model_test.mjs`, `tests/mail_window_scene.mjs` (twenty
+  `changed` and `idle` in a row: the list is read again, not one node is drawn, Hands is told nothing; a message marked
+  elsewhere redraws its row; a new message is `list-loaded` once), `build/mail-test` (`jobq`).
 - **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
   docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
   took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table

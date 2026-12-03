@@ -3519,6 +3519,19 @@ static void test_jobq(void) {
         CHECK(lines_written < 300000LL * 12);
     }
     /* what the folder list says of a folder, so that an empty list is "No messages" only when it was read */
+    /* QA ws219 (EV-1, L): an account that says the status it had, and a folder read again that holds what it held, are
+     * not events: each one had Mail read its folders and its list again and draw its whole window */
+    CHECK(!acct_status_same("idle", "", 0, "idle", ""));        /* the first one is always said */
+    CHECK(acct_status_same("idle", "", 1, "idle", ""));
+    CHECK(!acct_status_same("idle", "", 1, "sync", ""));
+    CHECK(!acct_status_same("offline", "connection lost", 1, "offline", "no route"));
+    CHECK(acct_status_same("offline", "connection lost", 1, "offline", "connection lost"));
+    CHECK(!acct_status_same("offline", "connection lost", 1, "offline", ""));
+    CHECK(!folder_view_changed(7, 100, 3, 1, 7, 100, 3, 1));
+    CHECK(folder_view_changed(7, 100, 3, 1, 8, 100, 3, 1));     /* a flag changed */
+    CHECK(folder_view_changed(7, 100, 3, 1, 7, 101, 3, 1));
+    CHECK(folder_view_changed(7, 100, 3, 1, 7, 100, 2, 1));
+    CHECK(folder_view_changed(7, 0, 0, 0, 7, 0, 0, 1));         /* an empty folder read for the first time: "No messages" now */
     CHECKS(folder_sync_state(0, 0, 0, 0), "none");          /* never read (Gmail's \All until it is opened) */
     CHECKS(folder_sync_state(1, 0, 0, 0), "run");
     CHECKS(folder_sync_state(1, 1, 1, 7), "run");

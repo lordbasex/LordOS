@@ -9,7 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, trashMenuItems, countTrash, handsEvent,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -309,13 +309,17 @@ export default function Files() {
     loc.type === 'network' ? prefs.pins : null, loc.type === 'network' ? !!prefs.netAllDevices : null, loc.type === 'network' ? cloudSt : null, loc.type === 'network' ? userSettings.cloudHidden : null]);
   // a slow folder still being listed: the status bar says so once it takes longer than a blink (no flicker on a fast one)
   const listBusy = !!entries.busy;
+  const folderTold = useRef({});
   // told to Hands' events bus (docs/HANDS.md "App events"): the folder shown was read, by the kind of place and how many
   // entries, never its path
   useEffect(() => {
     if (listBusy) return;
-    if (error) { handsEvent('files', 'folder-failed'); return; }
+    // told when the place shown, how many entries it has or whether it could be read changed: the same folder listed
+    // again (a file watched, a download growing) with as many entries is not news (QA ws219, EV-1)
     const place = loc.type === 'dir' ? (loc.path === fs.home() ? 'home' : 'folder') : ['recent', 'apps', 'trash', 'network', 'tag', 'search', 'archive'].includes(loc.type) ? loc.type : 'other';
-    handsEvent('files', 'folder-loaded', { count: entries.length, place });
+    if (!handsNews(folderTold.current, `${loc.type}\n${loc.path || ''}\n${loc.query || ''}\n${loc.color || ''}\n${loc.root || ''}\n${loc.inner || ''}\n${error ? 'failed' : entries.length}`)) return;
+    const told = error ? handsEvent('files', 'folder-failed') : handsEvent('files', 'folder-loaded', { count: entries.length, place });
+    if (!told) handsForget(folderTold.current);
   }, [entries, listBusy, !!error]);
   const [waitShown, setWaitShown] = useState(false);
   useEffect(() => {

@@ -173,6 +173,7 @@
   const outbox = globalThis.MAIL_FAKE_OUTBOX || [];
   const follow = globalThis.MAIL_FAKE_FOLLOW || [];
   const events = [];
+  globalThis.__mailFake.events = events;       // a scene says what lord-maild would ("changed", "status")
   function ymd(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
   let nextId = 1;
   const queue = [];

@@ -57,6 +57,48 @@ check('the unified inbox asks for Focused with the date bounds', first && first.
 check('Focused / Other tabs', shown(mailEn['tab.focused']) && shown(mailEn['tab.other']));
 check('the pinned section and Today', shown(mailEn['section.pinned']) && shown(mailEn['section.today']), [...texts.values()].filter((x) => /Pinned|Today/.test(String(x))).join('|'));
 check('Focused shows a known sender, not the shop', shown('Olga Ruiz') && !shown('Shop Weekly'));
+// ---- QA ws219 (EV-1, L): lord-maild says "changed" and "idle" again and again while nothing changes ----
+// With three accounts it did so every few seconds, and several times a second during a full sync. Each one had Mail
+// read its folders and its list again, draw its whole window (some 625 nodes, 50 to 90 ms) and tell Hands' events bus
+// "list-loaded" with the same count. Now the list is read again, nothing is drawn and nothing is told.
+{
+  const said = [];
+  const realHands = lord.hands;
+  lord.hands = { ...(realHands || {}), appEvent: (app, kind, d) => { said.push(`${app} ${kind} ${d}`); return 0; } };
+  const settle = async () => { await new Promise((res) => setTimeout(res, 1100)); await flush(); };
+  const lists = () => fake.reqs.filter((r) => r.op === 'list').length;
+  const loaded = () => said.filter((x) => x.startsWith('mail list-loaded')).length;
+  fake.events.push({ ev: 'changed', acct: 'w1', folder: 'INBOX' }, { ev: 'status', acct: 'w1', status: 'idle', error: '' });
+  await settle();
+  check('Hands is told the list on the screen once', loaded() === 1, said.join(' | '));
+  const ops0 = globalThis.__lordReactOps(), lists0 = lists(), said0 = said.length;
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i < 5; i++) fake.events.push({ ev: 'changed', acct: i % 2 ? 'w1' : 'h1', folder: 'INBOX' }, { ev: 'status', acct: 'w1', status: 'idle', error: '' });
+    await settle();
+  }
+  check('"changed" with nothing changed: the list is read again', lists() > lists0, `${lists0} → ${lists()}`);
+  check('and nothing is drawn again (not one node)', globalThis.__lordReactOps() === ops0, `${globalThis.__lordReactOps() - ops0} nodes`);
+  check('and Hands is told nothing more', said.length === said0, said.slice(said0).join(' | '));
+  // a message read elsewhere: its row is drawn again; the count is the same, so it is still not "list-loaded"
+  const first0 = fake.msgs.find((m) => m.folder === 'INBOX' && !m.bulk);
+  first0.seen = !first0.seen;
+  fake.events.push({ ev: 'changed', acct: first0.acct, folder: 'INBOX' });
+  await settle();
+  check('a message marked elsewhere: its row is drawn again', globalThis.__lordReactOps() > ops0);
+  check('the same count: still no "list-loaded"', loaded() === 1, said.join(' | '));
+  first0.seen = !first0.seen;
+  // a message arrived: the count changed, and that is told once
+  const extra = { ...first0, uid: 99001, subject: 'One more', date: first0.date + 1000 };
+  fake.msgs.push(extra);
+  fake.events.push({ ev: 'changed', acct: extra.acct, folder: 'INBOX' });
+  await settle();
+  check('a message arrived: "list-loaded" with the new count, once', loaded() === 2 && shown('One more'), said.join(' | '));
+  fake.msgs.splice(fake.msgs.indexOf(extra), 1);
+  fake.events.push({ ev: 'changed', acct: extra.acct, folder: 'INBOX' });
+  await settle();
+  check('and gone again: the list follows', !shown('One more') && loaded() === 3);
+  lord.hands = realHands;
+}
 await clickText(mailEn['tab.other'], () => lastList()?.filter === 'other');
 check('Other asks for filter other', lastList()?.filter === 'other');
 await flush();
