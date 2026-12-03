@@ -2,8 +2,12 @@
 // (lord.users) and makes changes through the administration helper: user-add, user-del, user-passwd,
 // user-admin, user-avatar, user-autologin. Passwords travel only in the action's argument
 // (never in argv) and with quiet, so they do not end up in the "in progress" notice.
+// The password fields are secret fields when they can be (PasswordField, docs/TEXT-INPUT-SECRET.md): what is typed
+// never is in JavaScript; lord.users.setPassword and lord.users.create are given the fields' handles and put the same
+// request together in C. When a secret field can't be typed into (no keyboard of this computer, someone at the remote
+// desktop, the on-screen keyboard) they are ordinary password fields and the request is built here, as before.
 import {
-  View, Text, Image, Button, Toggle, TextInput, useTheme, useLocale, admin, useSystemInfo, remote, fs, spacing, typeScale,
+  View, Text, Image, Button, Toggle, TextInput, PasswordField, usePassword, samePasswords, useTheme, useLocale, admin, useSystemInfo, remote, fs, spacing, typeScale,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, FieldRow, Note, Message, Actions } from './ui.jsx';
@@ -54,10 +58,11 @@ export function UsersSettings() {
   const users = isAdmin ? data.users : data.users.filter((u) => u.self);
   const cur = users.find((u) => u.name === sel) || users.find((u) => u.self) || users[0];
 
+  // arg: the action's argument, or a function that sends the request itself and gives its promise (secret fields)
   const run = (action, arg, ok) => {
     setBusy(true);
     setMsg(null);
-    return admin.run(action, arg, null, { quiet: true }).then(
+    return (typeof arg === 'function' ? new Promise((resolve) => resolve(arg())) : admin.run(action, arg, null, { quiet: true })).then(
       () => { setMsg({ ok: true, text: ok }); reload(); return true; },
       (e) => { setMsg({ ok: false, text: e.message }); return false; }).finally(() => setBusy(false));
   };
@@ -98,15 +103,19 @@ export function UsersSettings() {
 
 function AddUser({ onDone, run }) {
   const { t: tr } = useLocale();
-  const [f, setF] = useState({ full: '', name: '', pass: '', pass2: '', admin: false });
+  const [f, setF] = useState({ full: '', name: '', admin: false });
+  const pass = usePassword();
+  const pass2 = usePassword();
   const [nameTouched, setNameTouched] = useState(false);
   const put = (p) => setF((o) => ({ ...o, ...p }));
   // suggested user name from the full name
   const suggest = (full) => full.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/)[0].replace(/[^a-z0-9_-]/g, '').slice(0, 32);
-  const err = !NAME_RE.test(f.name) ? tr('settings.users.badName') : !f.pass ? tr('settings.users.noPass')
-    : f.pass !== f.pass2 ? tr('settings.users.mismatch') : /[:,=\n]/.test(f.full) ? tr('settings.users.badFull') : '';
-  const create = () => run('user-add', [f.name, f.full.trim(), f.pass, f.admin ? '1' : '0'].join('\n'), tr('settings.users.created'))
-    .then((ok) => ok && onDone(f.name));
+  const err = !NAME_RE.test(f.name) ? tr('settings.users.badName') : !pass.filled ? tr('settings.users.noPass')
+    : !samePasswords(pass, pass2) ? tr('settings.users.mismatch') : /[:,=\n]/.test(f.full) ? tr('settings.users.badFull') : '';
+  const create = () => run('user-add', pass.native
+    ? () => admin.sent(lord.users.create(f.name, f.full.trim(), pass.take(), pass2.take(), f.admin), 'user-add')
+    : [f.name, f.full.trim(), pass.text, f.admin ? '1' : '0'].join('\n'), tr('settings.users.created'))
+    .then((ok) => { pass.clear(); pass2.clear(); if (ok) onDone(f.name); });
   const field = { flex: 1 };
   return (
     <View style={{ gap: spacing.m }}>
@@ -119,10 +128,10 @@ function AddUser({ onDone, run }) {
           <TextInput spellCheck={false} value={f.name} placeholder={tr('settings.users.userName')} style={field} onChange={(name) => { setNameTouched(true); put({ name: name.toLowerCase() }); }} />
         </FieldRow>
         <FieldRow label={tr('settings.users.password')}>
-          <TextInput secure value={f.pass} placeholder={tr('settings.users.password')} style={field} onChange={(pass) => put({ pass })} />
+          <PasswordField field={pass} placeholder={tr('settings.users.password')} style={field} />
         </FieldRow>
         <FieldRow label={tr('settings.users.repeat')}>
-          <TextInput secure value={f.pass2} placeholder={tr('settings.users.repeat')} style={field} onChange={(pass2) => put({ pass2 })} onSubmit={() => !err && create()} />
+          <PasswordField field={pass2} placeholder={tr('settings.users.repeat')} style={field} onSubmit={() => !err && create()} />
         </FieldRow>
         <SettingRow label={tr('settings.users.makeAdmin')} hint={tr('settings.users.makeAdminHint')}><Toggle small final={false} on={f.admin} onChange={(admin) => put({ admin })} /></SettingRow>
       </Section>
@@ -137,13 +146,20 @@ function AddUser({ onDone, run }) {
 function UserDetail({ user, isAdmin, run, autologin, admins }) {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const [pw, setPw] = useState({ old: '', pass: '', pass2: '' });
+  const old = usePassword();
+  const pass = usePassword();
+  const pass2 = usePassword();
+  const clearPw = () => { old.clear(); pass.clear(); pass2.clear(); };
   const [editing, setEditing] = useState(false);       // the picture chooser and its fitting (AvatarEditor.jsx)
   const [del, setDel] = useState(false);
   const [keep, setKeep] = useState(true);
-  useEffect(() => { setPw({ old: '', pass: '', pass2: '' }); }, [user.name]);
+  useEffect(() => { clearPw(); }, [user.name]);
   const canEdit = isAdmin || user.self;
-  const pwErr = !pw.pass ? '' : pw.pass !== pw.pass2 ? tr('settings.users.mismatch') : user.self && !pw.old ? tr('settings.users.needOld') : '';
+  const pwErr = !pass.filled ? '' : !samePasswords(pass, pass2) ? tr('settings.users.mismatch') : user.self && !old.filled ? tr('settings.users.needOld') : '';
+  // the current password goes only with the person's own account, as before (an administrator changing another's sends none)
+  const change = () => run('user-passwd', pass.native
+    ? () => admin.sent(lord.users.setPassword(user.name, pass.take(), pass2.take(), user.self ? old.take() : 0), 'user-passwd')
+    : [user.name, pass.text, user.self ? old.text : ''].join('\n'), tr('settings.users.passwordChanged')).then(() => clearPw());
   const lastAdmin = user.admin && admins <= 1;
   const setColor = (c) => run('user-avatar', [user.name, c, ''].join('\n'), tr('settings.users.avatarSaved'));
   const field = { flex: 1 };
@@ -185,19 +201,18 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
           <Section title={tr('settings.users.changePassword')} footer={pwErr}>
             {user.self ? (
               <FieldRow label={tr('settings.users.current')}>
-                <TextInput secure value={pw.old} placeholder={tr('settings.users.current')} style={field} onChange={(old) => setPw((p) => ({ ...p, old }))} />
+                <PasswordField field={old} placeholder={tr('settings.users.current')} style={field} />
               </FieldRow>
             ) : null}
             <FieldRow label={tr('settings.users.newPassword')}>
-              <TextInput secure value={pw.pass} placeholder={tr('settings.users.newPassword')} style={field} onChange={(pass) => setPw((p) => ({ ...p, pass }))} />
+              <PasswordField field={pass} placeholder={tr('settings.users.newPassword')} style={field} />
             </FieldRow>
             <FieldRow label={tr('settings.users.repeat')}>
-              <TextInput secure value={pw.pass2} placeholder={tr('settings.users.repeat')} style={field} onChange={(pass2) => setPw((p) => ({ ...p, pass2 }))} />
+              <PasswordField field={pass2} placeholder={tr('settings.users.repeat')} style={field} />
             </FieldRow>
           </Section>
           <Actions>
-            <Button final label={tr('settings.users.changePassword')} disabled={!pw.pass || !!pwErr} onClick={() => !pwErr && pw.pass &&
-              run('user-passwd', [user.name, pw.pass, pw.old].join('\n'), tr('settings.users.passwordChanged')).then((ok) => ok && setPw({ old: '', pass: '', pass2: '' }))} />
+            <Button final label={tr('settings.users.changePassword')} disabled={!pass.filled || !!pwErr} onClick={() => !pwErr && pass.filled && change()} />
           </Actions>
         </View>
       )}
