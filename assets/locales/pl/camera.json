@@ -4,7 +4,6 @@
   "videoName": "Wideo {date}",
   "photo": "Zdjęcie",
   "video": "Wideo",
-  "capture": "Zrób zdjęcie",
   "mirror": "Lustro",
   "none": "Nie znaleziono kamery",
   "denied": "Aplikacja Kamera nie ma uprawnień do korzystania z kamery. Zmień to w Ustawienia → Prywatność.",

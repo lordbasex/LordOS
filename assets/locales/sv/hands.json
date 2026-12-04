@@ -216,7 +216,7 @@
   "skills.ways": "Sätt att be om det",
   "skills.more": "Färdigheter från andra utvecklare kommer med LordOS 1.0.",
   "skills.without": "LordOS-appar som avsiktligt inte anger några",
-  "skills.withoutWhy": "De arbetar med lösenord, diskar, programvara, skärmen, mikrofonen eller en terminal. Det stannar i dina händer, så Alma får inte veta något om dem.",
+  "skills.withoutWhy": "De arbetar med lösenord, diskar, programvara, skärmen, kameran, mikrofonen eller en terminal. Det stannar i dina händer, så Alma får inte veta något om dem.",
   "page.claude": "Agenten du startar i en terminal. Den ansluter via lordos-mcp.",
   "page.alma": "LordOS egen assistent. Den körs på den här datorn, med en lokal modell.",
   "page.other": "Alla andra program frågar dig varje gång de ansluter, vilket namn de än uppger.",

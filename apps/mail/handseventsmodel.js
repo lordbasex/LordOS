@@ -134,6 +134,52 @@ export function viewEvent(st, src) {
 export const listEvent = (src, total) => (viewOf(src) === 'search' ? { kind: 'search-finished', detail: { count: cap(total, 999999) } }
   : { kind: 'list-loaded', detail: { count: cap(total, 999999), view: viewOf(src) } });
 
+// ---- how often the list is told (QA ws224, F4) ----
+// "list-loaded" means: the view on the screen changed, or how many it holds changed. While lord-maild reads a big mailbox
+// the count grows with every batch, every few seconds for many minutes, and each one was an event: three quarters of
+// Hands' ring were Mail's. A new view is always told at once. The same view's new count is told at once only while
+// there is room: one in LIST_QUIET_MS while an account syncs, LIST_BURST otherwise (a message arrived, one was moved).
+// Past that the newest count is held and told once: when the sync ends, or when there is room again.
+//   listGate(memo, view, count, now, syncing) → 'tell' | 'hold' | 'same'      memo: {} kept by the list
+//   listDue(memo, now, syncing)   → ms until the held count may be told (0: now), -1: nothing held
+//   listFlush(memo, now, syncing, force) → the held count to tell now, or null (force: a sync just ended)
+//   listForget(memo)              the event was not recorded (Hands is off): the next read tells it again
+export const LIST_QUIET_MS = 60000;
+export const LIST_BURST = 3;
+const room = (syncing) => (syncing ? 1 : LIST_BURST);
+const recent = (memo, now) => (Array.isArray(memo.times) ? memo.times.filter((t) => now - t < LIST_QUIET_MS && t <= now) : []);
+export function listGate(memo, view, count, now, syncing) {
+  if (memo.view !== view) { memo.view = view; memo.count = count; memo.times = [now]; memo.pending = null; return 'tell'; }
+  if (memo.count === count) { memo.pending = null; return 'same'; }
+  const times = recent(memo, now);
+  memo.times = times;
+  if (times.length >= room(syncing)) { memo.pending = count; return 'hold'; }
+  times.push(now);
+  memo.count = count;
+  memo.pending = null;
+  return 'tell';
+}
+export function listDue(memo, now, syncing) {
+  if (memo.pending == null) return -1;
+  const times = recent(memo, now), n = room(syncing);
+  if (times.length < n) return 0;
+  return Math.max(0, times[times.length - n] + LIST_QUIET_MS - now);
+}
+export function listFlush(memo, now, syncing, force) {
+  if (memo.pending == null) return null;
+  const times = recent(memo, now);
+  if (!force && times.length >= room(syncing)) return null;
+  const count = memo.pending;
+  times.push(now);
+  memo.times = times;
+  memo.count = count;
+  memo.pending = null;
+  return count;
+}
+export function listForget(memo) { delete memo.view; delete memo.count; delete memo.times; delete memo.pending; }
+// an account is being read now (st.status: account id → lord-maild's last status)
+export const syncingNow = (st) => Object.values((st && st.status) || {}).some((s) => s === 'sync');
+
 // Main's sheets an agent may be told of. The account, password, sign-in and certificate sheets are the person's own
 // (handsDeny): nothing is said of them, not even that one opened.
 const SHEETS = { palette: 'palette', attachments: 'attachments', later: 'later', almaInbox: 'alma-inbox', almaPanel: 'alma-panel' };

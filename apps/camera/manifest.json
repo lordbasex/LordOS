@@ -3,43 +3,9 @@
   "version": "0.8.5",
   "name": "Camera",
   "description": "Webcam preview, photos and videos, with mirroring and camera choice",
-  "size": [
-    820,
-    560
-  ],
-  "minSize": [
-    480,
-    360
-  ],
+  "size": [820, 560],
+  "minSize": [480, 360],
   "dock": true,
   "category": "AudioVideo",
-  "permissions": [
-    "camera",
-    "microphone",
-    "fs:home:write"
-  ],
-  "skills": [
-    {
-      "id": "take-photo",
-      "risk": "write",
-      "how": "To take a photo: open_app camera, click \"{t:camera.photo}\", then click the button \"{t:camera.capture}\" once. Then done: the photo is saved in Pictures.",
-      "say": {
-        "en": [
-          "take a photo",
-          "take a picture",
-          "photo with the camera"
-        ],
-        "es": [
-          "sacar una foto",
-          "tomar una foto",
-          "foto con la cámara"
-        ],
-        "pt": [
-          "tirar uma foto",
-          "bater uma foto",
-          "foto com a câmera"
-        ]
-      }
-    }
-  ]
+  "permissions": ["camera", "microphone", "fs:home:write"]
 }

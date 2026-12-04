@@ -216,7 +216,7 @@
   "skills.ways": "Ways to ask",
   "skills.more": "Skills from other developers arrive with LordOS 1.0.",
   "skills.without": "LordOS apps that declare none, on purpose",
-  "skills.withoutWhy": "They work with passwords, disks, software, the screen, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them.",
+  "skills.withoutWhy": "They work with passwords, disks, software, the screen, the camera, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them.",
   "page.claude": "The agent you start in a terminal. It connects through lordos-mcp.",
   "page.alma": "LordOS's own assistant. It runs on this computer, with a local model.",
   "page.other": "Any other program asks you every time it connects, whatever name it gives.",

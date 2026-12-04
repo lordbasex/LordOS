@@ -216,7 +216,7 @@
   "skills.ways": "İstəmə yolları",
   "skills.more": "Digər tərtibatçıların bacarıqları LordOS 1.0 ilə gələcək.",
   "skills.without": "Qəsdən heç birini bildirməyən LordOS tətbiqləri",
-  "skills.withoutWhy": "Onlar parollar, disklər, proqram təminatı, ekran, mikrofon və ya terminalla işləyir. Bunlar sizin əlinizdə qalır, ona görə Almaya onlar haqqında heç nə deyilmir.",
+  "skills.withoutWhy": "Onlar parollar, disklər, proqram təminatı, ekran, kamera, mikrofon və ya terminalla işləyir. Bunlar sizin əlinizdə qalır, ona görə Almaya onlar haqqında heç nə deyilmir.",
   "page.claude": "Terminalda başlatdığınız agent. lordos-mcp vasitəsilə qoşulur.",
   "page.alma": "LordOS-un öz köməkçisi. Bu kompüterdə, yerli modellə işləyir.",
   "page.other": "Hər hansı başqa proqram, hansı adı verməsindən asılı olmayaraq, hər qoşulanda sizdən soruşur.",

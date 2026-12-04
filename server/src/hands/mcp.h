@@ -67,6 +67,13 @@ int mcp_shot_save_name(const char *save, char *out, size_t n);
 int mcp_write_export(const char *home, const char *name, const uint8_t *d, size_t n, char *out, size_t on);
 #define MCP_EXPORT_DIR "Pictures/LordOS QA"
 
+/* A call answered "Denied" on a connection that had been let in: nobody denied anything, lord-server no longer knows the
+ * connection (the person's Resume after a Stop or their unlock forgot it, hands.c stopped_forget; or lord-server
+ * started again). 1: say Hello again and make the call once more; what that Hello answers is then the truth (let in by
+ * the grant's token, asking, or really denied). 0 for Hello itself, for a connection not yet let in and for any other
+ * error. (QA ws224, F1: the first call after it said "The person denied access to this computer".) */
+int mcp_forgotten(const char *error, const char *member, int granted);
+
 /* MCP's JSON text helpers: a string quoted for JSON (malloc'd) */
 char *mcp_quote(const char *s);
 

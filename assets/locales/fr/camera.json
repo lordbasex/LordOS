@@ -4,7 +4,6 @@
   "videoName": "Vidéo {date}",
   "photo": "Photo",
   "video": "Vidéo",
-  "capture": "Capturer",
   "mirror": "Miroir",
   "none": "Aucune caméra trouvée",
   "denied": "L’app Caméra n’est pas autorisée à utiliser la caméra. Modifiez cela dans Réglages → Confidentialité.",

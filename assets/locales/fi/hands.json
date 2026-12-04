@@ -216,7 +216,7 @@
   "skills.ways": "Tapoja pyytää",
   "skills.more": "Muiden kehittäjien taidot tulevat LordOS 1.0:n myötä.",
   "skills.without": "LordOS-sovellukset, jotka eivät tarkoituksella ilmoita yhtään",
-  "skills.withoutWhy": "Ne käsittelevät salasanoja, levyjä, ohjelmistoja, näyttöä, mikrofonia tai päätettä. Ne pysyvät sinun käsissäsi, joten Almalle ei kerrota niistä mitään.",
+  "skills.withoutWhy": "Ne käsittelevät salasanoja, levyjä, ohjelmistoja, näyttöä, kameraa, mikrofonia tai päätettä. Ne pysyvät sinun käsissäsi, joten Almalle ei kerrota niistä mitään.",
   "page.claude": "Agentti, jonka käynnistät päätteessä. Se yhdistää lordos-mcp:n kautta.",
   "page.alma": "LordOSin oma avustaja. Se toimii tällä tietokoneella paikallisella mallilla.",
   "page.other": "Mikä tahansa muu ohjelma kysyy sinulta joka kerta yhdistäessään, antoipa se minkä nimen tahansa.",

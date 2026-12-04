@@ -644,7 +644,9 @@ export default function Editor() {
         </View>
       )}
       {confirmTab && (
-        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
+        // role "dialog": close_window tells an AI agent the window is asking (docs/HANDS.md, close_window's dialog:true)
+        <View accessibilityRole="dialog" accessibilityLabel={tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}
+          style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
           <View style={{ marginTop: 60, width: 400, maxWidth: '92%', padding: 20, gap: 8, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`,
             boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
             <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}</Text>

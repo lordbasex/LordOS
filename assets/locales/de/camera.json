@@ -4,7 +4,6 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
-  "capture": "Aufnehmen",
   "mirror": "Spiegeln",
   "none": "Keine Kamera gefunden",
   "denied": "Kamera darf die Kamera nicht verwenden. Ändere das unter Einstellungen → Datenschutz.",

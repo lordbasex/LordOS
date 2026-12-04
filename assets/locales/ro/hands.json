@@ -218,7 +218,7 @@
   "skills.ways": "Moduri de a cere",
   "skills.more": "Abilitățile altor dezvoltatori sosesc odată cu LordOS 1.0.",
   "skills.without": "Aplicații LordOS care nu declară niciuna, intenționat",
-  "skills.withoutWhy": "Lucrează cu parole, discuri, software, ecranul, microfonul sau un terminal. Acestea rămân în mâinile tale, așa că Almei nu i se spune nimic despre ele.",
+  "skills.withoutWhy": "Lucrează cu parole, discuri, software, ecranul, camera, microfonul sau un terminal. Acestea rămân în mâinile tale, așa că Almei nu i se spune nimic despre ele.",
   "page.claude": "Agentul pe care îl pornești într-un terminal. Se conectează prin lordos-mcp.",
   "page.alma": "Asistentul propriu al LordOS. Rulează pe acest computer, cu un model local.",
   "page.other": "Orice alt program te întreabă de fiecare dată când se conectează, indiferent ce nume dă.",

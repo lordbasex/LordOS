@@ -63,7 +63,7 @@
     {
       "id": "timer",
       "risk": "write",
-      "how": "To start a timer of N minutes (also when the order says in N minutes or N minutes from now): open_app clock, click the tab \"{t:clock.tab.timer}\", set_value \"{t:clock.timer.m}\" to N, then click the button \"{t:clock.timer.start}\". Then done.",
+      "how": "To start a timer of N minutes (also for \"in N minutes\" or \"N minutes from now\"): open_app clock; then click the tab \"{t:clock.tab.timer}\"; then set_value the spinbutton \"{t:clock.timer.m}\" to N; then click the button \"{t:clock.timer.start}\". One step at a time. Then done.",
       "say": {
         "en": [
           "timer of minutes",
@@ -89,7 +89,7 @@
     {
       "id": "new-alarm",
       "risk": "write",
-      "how": "An alarm needs a time like 7:30. With no time in the order: answer done and ask at what time. For a time from now use the timer. Else: open_app clock, click the tab \"{t:clock.tab.alarms}\", click \"{t:clock.alarm.add}\", set_value \"{t:clock.timer.h}\" to the hour and \"{t:clock.timer.m}\" to the minutes, as numbers. Then done: the person saves it.",
+      "how": "An alarm needs its time in the order. With no time: answer done and ask at what time. For a time from now use the timer. Else: open_app clock; click the tab \"{t:clock.tab.alarms}\"; click \"{t:clock.alarm.add}\"; set_value the spinbutton \"{t:clock.timer.h}\" to the hour asked and the spinbutton \"{t:clock.timer.m}\" to the minutes asked. Then done: the person saves it.",
       "say": {
         "en": [
           "new alarm",

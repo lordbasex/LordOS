@@ -14,19 +14,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
   `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, docs/HANDS.md "App skills", "What the loop does for
   a small model" and "The evaluation").
-  - **59 skills in 25 apps**, where six apps had 11: About LordOS, Camera, Cleaner, Contacts, Emoji & Symbols, Fonts,
-    Help, Logs, LordOS Studio, Machines, Mail, Monitor, PDF Viewer, Photos, Player, Reminders, Scanner, System
+  - **57 skills in 23 apps**, where six apps had 11: About LordOS, Cleaner, Contacts, Emoji & Symbols, Fonts,
+    Help, Logs, Machines, Mail, Monitor, PDF Viewer, Photos, Player, Reminders, Scanner, System
     Information and Text Editor declare their everyday actions ("new contact", "search mail", "find a process",
-    "large files", "take a photo"…), and Notes, Clock, Files and Calendar gained the ones that were missing (write in
+    "large files"…), and Notes, Clock, Files and Calendar gained the ones that were missing (write in
     the open note; a timer of N minutes, an alarm at a time, start the stopwatch; search, a new folder, a view;
     previous and next). Each is one sentence in terms of Alma's own eight steps, with every control under the name the
     app draws it with in the person's language.
   - **A skill only says what an agent may already do.** None names a final or destructive button, a password field, a
-    person-only page, a capture, the microphone or a terminal. Mail's three only search, show a folder and open the
-    New Message window: nothing sends, deletes or answers. **Fourteen apps declare none, on purpose**, each with its
+    person-only page, a capture, the camera, the microphone or a terminal. Mail's three only search, show a folder and open the
+    New Message window: nothing sends, deletes or answers. **Sixteen apps declare none, on purpose**, each with its
     reason in the test: Backups, Disks, LordOS Imager, Install LordOS, Remote Desk, the Store and Passwords
     (person-only); the Terminal (at Alma's level a click on its tabs, "+" or menus is refused, so "new tab" could not
-    be followed); Screenshots (an agent never takes a capture); Voice Recorder (it turns the microphone on);
+    be followed); Screenshots (an agent never takes a capture); the Camera and LordOS Studio (opening them turns the camera on, and
+    Alma is not taught to capture or to open what does; security review); Voice Recorder (it turns the microphone on);
     Databases (everything starts with a password and a connection); and the three hidden apps.
   - **Settings → AI → Hands → Skills → Available** now lists only those, as "LordOS apps that declare none, on
     purpose", with why. It no longer says more apps will declare skills in coming versions.
@@ -42,11 +43,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Fixed: Alma answered a question about the windows with internal ids** ("terminal, logs, store, mail…"). The
     list of windows it is given now names each window by its app's visible name in the desktop's language
     ("Terminal, Registros, Tienda, Mail…"), with the title when it says more.
-  - **Fixed: "poné una alarma" ended in "Listo." with no alarm made.** A bare "Done." is never shown as it is when the
+  - **Fixed: "poné una alarma" ended in "Listo." with no alarm made** (the "Listo."; asking for the time is in the
+    skill and the small model does not do it yet). A bare "Done." is never shown as it is when the
     order asked for an act: the panel says what was done ("This is what was done: Open Settings; Click “Displays”
     (row)."), or that only the app was opened and the rest was not done, or that nothing was done. The Clock's alarm
     skill asks for the time when the order gives none.
-  - **Fixed: "an alarm for 10 minutes from now" did nothing.** A time from now is a timer: the Clock declares "a
+  - **"An alarm for 10 minutes from now": declared, and still not done by the small model.** A time from now is a timer: the Clock declares "a
     timer of N minutes" (also "in N minutes", "dentro de N minutos", "daqui a N minutos"; "10minutos" is read as two
     words) and "an alarm at HH:MM", which sets the hour and the minutes in the sheet and leaves Save to the person
     (measured with Save in the skill, an order with no time saved an alarm at 07:00). The SDK's Stepper (hours, minutes, seconds; copies in the print dialog) is now a
@@ -62,20 +64,59 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **A follow-up leans on the order before it.** While the panel stays open, what was done for the previous order
     goes with the next one as one line ("opened Notes; pressed “Nueva nota”"), for ten minutes, so "write hello there"
     and "close it" have something to stand on.
-  - **Controls that had no name got one**: the Camera's shutter ("Capture", all 35 languages) and the switches of
-    LordOS Studio's rows.
   - **Measured with the real model** (Qwen3 1.7B, `tests/alma_eval.mjs`, each order on a private desktop; one run
-    each): @@NUMBERS@@
+    each): the 28 orders the loop was built against 27 → 28, 28, 28
+    (three runs); the 24 held-out ones 20 → 20, 18, 19 (no gain and no measured harm: the failing orders change from
+    run to run); 13 new held-out orders for the apps that had no skill 0 → 11, 11, 9; "which windows are open?" with
+    Files, the Text Editor and the Terminal open: "editor, terminal, files" → "Editor de texto, Terminal, Archivos";
+    his own orders of ws224 and their like in English and Portuguese (18) 4 → 9, 8, 7. **What it still does not do,
+    said plainly:** the Clock's timer and alarm (0 of 8 in the last runs: three and four steps are beyond this
+    model; with no time in the order it does not ask, it prepares an alarm it cannot save and stops at its step
+    limit), "cerrala" right after a new note, and "hola mundo pone y cerrala". The table and each failure are in
+    docs/HANDS.md "The evaluation".
   - No new tool word, native, broker verb or permission, and no change in lord-server. Tests:
     `tests/alma_hands_model_test.mjs` (every app has skills or is on the list with its reason; every key exists in
     every language; no phrase is shared; naming an app asks for no skill; the endings, the title bar's buttons, the
     order before), `tests/hands_skills_model_test.mjs` (the Markdown, the export names).
 
+- **Hands: seven findings of the QA pass on the real desktop** (in development; 0.8.9.6.4~ws224, an agent at level
+  `full` through `lordos-mcp`; docs/HANDS.md).
+  - **A window read by its id is that window only.** `read_window` and `find` with a `window_id` came with the menu
+    bar's titles and the status items of every display when the window was the one in front (about 40 of 60 lines on
+    three displays). Now a named window is its frame and the sheets, pop-ups and menus that are its own; `""` (the
+    window in front) still comes with the menu bar, but only the bar of the display that window is on; `"desktop"` is
+    unchanged (`sdk/handsmodel.js` `readParts`, `displayBoxOf`, `layerParts`; `sdk/hands.jsx` `rootsFor`). An agent
+    that needs a menu bar title reads `""`.
+  - **Mail no longer fills the events ring while a big mailbox syncs.** `list-loaded` was told with a growing count at
+    every batch, every 5 to 8 s for many minutes (three quarters of the ring). A new view is told at once; the same
+    view's new count once a minute while an account syncs and three a minute otherwise; past that the newest count is
+    held and told once, when the sync ends or when there is room again (`apps/mail/handseventsmodel.js` `listGate`,
+    `handsevents.js` `sayListNews`). The ring's own rules are unchanged.
+  - **`close_window` says `dialog:true` over an app's own "Save changes?" sheet.** The Text Editor and the Terminal
+    draw that sheet by hand inside the window, so the shell did not know one was open and the answer was
+    `closing:true` after 8 s. A hand-drawn sheet now says what it is with `accessibilityRole="dialog"` (both apps do),
+    the shell looks for it, and the answer comes as soon as the sheet shows; the tree has a `dialog "…"` line for it.
+  - **No more "The person denied access to this computer" when nobody denied anything.** After the person's Resume
+    following a Stop, an unlock, or a restart of lord-server, lord-server no longer knows the connection and answered
+    the agent's next call `denied`. `lordos-mcp` now says Hello again and makes that call once more (`mcp_forgotten`);
+    the call had not run, so nothing happens twice. `open_app passwords` itself is refused as `person-only`, in words
+    that never offer to lend it (checked end to end).
+  - **Names for controls that had none**: Clock's timer and alarm steppers read "hours 05", "hours −", "hours +"
+    (`Stepper` takes a `label`); Cleaner's item by the clock, an app's own status item and a Linux app's tray icon
+    are buttons with a name (existing texts, every language).
+  - **`lordos-mcp --headless` ends its terminals.** A private QA desktop left a shell and a terminal holder running
+    for every terminal opened on it (the holder outlives lord-server by design); after `make test` in a systemd unit
+    the unit waited 90 s to be killed. `lordos-mcp` now asks each holder of its own private desktop to close, over
+    its socket (`qa_end_terms`): no signal, no search by name.
+  - Tests: `tests/hands_model_test.mjs` (a window by its id, the bar of one display, another window's pop-up),
+    `tests/mail_hands_events_test.mjs` and `mail_window_scene.mjs` (ten minutes of batches, the sync's end),
+    `build/hands-test` (`mcp_forgotten`, the person-only words), `tests/hands_e2e.py` (scenario 20: the Editor's
+    Save sheet; scenario 1: the menu bar only with `""`; the suite fails when a terminal's holder is left behind).
+
 - **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
   mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
   `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
-  app declared a skill. Six system apps declared them then (Notes, Calculator, Clock, Settings, Calendar, Files); the
-  entry above brings it to 25.
+  app declared a skill. Six system apps declared them then (Notes, Calculator, Clock, Settings, Calendar, Files); the entry above brings it to 23.
   - **Installed** is a grid of cards, one per app that declares skills: its icon and name, its actions in a line and
     "N actions · from LordOS". Under the grid, the chosen app's table: **Action** (the first way people ask for it in
     the desktop's language, in English when the skill has none in that language), **How Alma does it** (the skill's

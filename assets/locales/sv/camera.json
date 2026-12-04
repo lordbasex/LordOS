@@ -4,7 +4,6 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
-  "capture": "Ta bild",
   "mirror": "Spegelvänd",
   "none": "Ingen kamera hittades",
   "denied": "Kamera får inte använda kameran. Ändra det i Inställningar → Integritet.",

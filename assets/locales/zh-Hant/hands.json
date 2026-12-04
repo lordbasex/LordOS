@@ -214,7 +214,7 @@
   "skills.ways": "提問方式",
   "skills.more": "其他開發者的技能將隨 LordOS 1.0 推出。",
   "skills.without": "特意不宣告任何技能的 LordOS App",
-  "skills.withoutWhy": "它們涉及密碼、磁碟、軟體、螢幕、麥克風或終端機。這些由你親自掌握，因此不會向 Alma 說明任何內容。",
+  "skills.withoutWhy": "它們涉及密碼、磁碟、軟體、螢幕、攝影機、麥克風或終端機。這些由你親自掌握，因此不會向 Alma 說明任何內容。",
   "page.claude": "你在終端機中啟動的代理程式。它透過 lordos-mcp 連線。",
   "page.alma": "LordOS 自己的助理。它在這部電腦上使用本機模型執行。",
   "page.other": "任何其他程式每次連線時都會詢問你，無論它自稱什麼名稱。",

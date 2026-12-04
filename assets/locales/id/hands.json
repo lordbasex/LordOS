@@ -214,7 +214,7 @@
   "skills.ways": "Cara memintanya",
   "skills.more": "Keterampilan dari pengembang lain hadir bersama LordOS 1.0.",
   "skills.without": "Aplikasi LordOS yang sengaja tidak menyatakan satu pun",
-  "skills.withoutWhy": "Aplikasi ini bekerja dengan kata sandi, disk, perangkat lunak, layar, mikrofon, atau terminal. Itu tetap di tangan Anda, jadi Alma tidak diberi tahu apa pun tentangnya.",
+  "skills.withoutWhy": "Aplikasi ini bekerja dengan kata sandi, disk, perangkat lunak, layar, kamera, mikrofon, atau terminal. Itu tetap di tangan Anda, jadi Alma tidak diberi tahu apa pun tentangnya.",
   "page.claude": "Agen yang Anda jalankan di terminal. Terhubung melalui lordos-mcp.",
   "page.alma": "Asisten milik LordOS sendiri. Berjalan di komputer ini, dengan model lokal.",
   "page.other": "Program lain mana pun bertanya kepada Anda setiap kali terhubung, apa pun nama yang diberikannya.",

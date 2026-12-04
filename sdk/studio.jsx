@@ -151,8 +151,7 @@ function Row({ th, label, detail, toggle, onToggle, onOpen }) {
         {detail ? <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: th.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail}</Text>
           : <View style={{ flex: 1 }} />}
       </View>
-      {/* the row's label names its switch (a screen reader, Hands' UI tree; the app's skill names it so) */}
-      {onToggle ? <Toggle small on={!!toggle} onChange={onToggle} accessibilityLabel={label} /> : null}
+      {onToggle ? <Toggle small on={!!toggle} onChange={onToggle} /> : null}
       {onOpen ? <View onClick={onOpen}><Chevron color={th.textDim} /></View> : null}
     </View>
   );

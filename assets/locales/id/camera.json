@@ -4,7 +4,6 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
-  "capture": "Ambil",
   "mirror": "Cermin",
   "none": "Tidak ada kamera yang ditemukan",
   "denied": "Kamera tidak diizinkan menggunakan kamera. Ubah di Pengaturan → Privasi.",

@@ -4,7 +4,6 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
-  "capture": "Scatta",
   "mirror": "Specchio",
   "none": "Nessuna fotocamera trovata",
   "denied": "Fotocamera non ha il permesso di usare la fotocamera. Modificalo in Impostazioni → Privacy.",

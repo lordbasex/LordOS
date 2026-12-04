@@ -216,7 +216,7 @@
   "skills.ways": "Manieren om het te vragen",
   "skills.more": "Vaardigheden van andere ontwikkelaars komen met LordOS 1.0.",
   "skills.without": "LordOS-apps die er bewust geen opgeven",
-  "skills.withoutWhy": "Ze werken met wachtwoorden, schijven, software, het scherm, de microfoon of een terminal. Dat blijft in jouw handen, dus Alma krijgt er niets over te horen.",
+  "skills.withoutWhy": "Ze werken met wachtwoorden, schijven, software, het scherm, de camera, de microfoon of een terminal. Dat blijft in jouw handen, dus Alma krijgt er niets over te horen.",
   "page.claude": "De agent die je in een terminal start. Hij maakt verbinding via lordos-mcp.",
   "page.alma": "De eigen assistent van LordOS. Ze draait op deze computer, met een lokaal model.",
   "page.other": "Elk ander programma vraagt het je bij elke verbinding, welke naam het ook opgeeft.",

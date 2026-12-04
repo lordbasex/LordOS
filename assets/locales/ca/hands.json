@@ -216,7 +216,7 @@
   "skills.ways": "Maneres de demanar-ho",
   "skills.more": "Les habilitats d’altres desenvolupadors arriben amb LordOS 1.0.",
   "skills.without": "Apps de LordOS que no en declaren cap, a propòsit",
-  "skills.withoutWhy": "Treballen amb contrasenyes, discos, programari, la pantalla, el micròfon o un terminal. Això queda a les teves mans, així que a l’Alma no se li diu res sobre elles.",
+  "skills.withoutWhy": "Treballen amb contrasenyes, discos, programari, la pantalla, la càmera, el micròfon o un terminal. Això queda a les teves mans, així que a l’Alma no se li diu res sobre elles.",
   "page.claude": "L’agent que inicies en un terminal. Es connecta mitjançant lordos-mcp.",
   "page.alma": "L’assistent propi de LordOS. Funciona en aquest ordinador, amb un model local.",
   "page.other": "Qualsevol altre programa et pregunta cada vegada que es connecta, sigui quin sigui el nom que doni.",

@@ -216,7 +216,7 @@
   "skills.ways": "Modi per chiederlo",
   "skills.more": "Le abilità di altri sviluppatori arrivano con LordOS 1.0.",
   "skills.without": "App di LordOS che non ne dichiarano nessuna, di proposito",
-  "skills.withoutWhy": "Lavorano con password, dischi, software, lo schermo, il microfono o un terminale. Questo resta nelle tue mani, quindi ad Alma non viene detto nulla su di esse.",
+  "skills.withoutWhy": "Lavorano con password, dischi, software, lo schermo, la fotocamera, il microfono o un terminale. Questo resta nelle tue mani, quindi ad Alma non viene detto nulla su di esse.",
   "page.claude": "L’agente che avvii in un terminale. Si collega tramite lordos-mcp.",
   "page.alma": "L’assistente proprio di LordOS. Funziona su questo computer, con un modello locale.",
   "page.other": "Qualsiasi altro programma ti chiede ogni volta che si collega, qualunque nome dichiari.",

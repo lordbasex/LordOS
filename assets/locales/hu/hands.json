@@ -216,7 +216,7 @@
   "skills.ways": "Így lehet kérni",
   "skills.more": "Más fejlesztők képességei a LordOS 1.0-val érkeznek.",
   "skills.without": "LordOS-alkalmazások, amelyek szándékosan egyet sem adnak meg",
-  "skills.withoutWhy": "Jelszavakkal, lemezekkel, szoftverekkel, a képernyővel, a mikrofonnal vagy terminállal dolgoznak. Ez az Ön kezében marad, ezért Alma semmit sem tud meg róluk.",
+  "skills.withoutWhy": "Jelszavakkal, lemezekkel, szoftverekkel, a képernyővel, a kamerával, a mikrofonnal vagy terminállal dolgoznak. Ez az Ön kezében marad, ezért Alma semmit sem tud meg róluk.",
   "page.claude": "Az ügynök, amelyet terminálban indítasz. A lordos-mcp-n keresztül csatlakozik.",
   "page.alma": "A LordOS saját asszisztense. Ezen a számítógépen fut, helyi modellel.",
   "page.other": "Minden más program minden csatlakozáskor megkérdez téged, bármilyen nevet ad is meg.",

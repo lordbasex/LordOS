@@ -214,7 +214,7 @@
   "skills.ways": "Các cách yêu cầu",
   "skills.more": "Kỹ năng từ nhà phát triển khác sẽ đến cùng LordOS 1.0.",
   "skills.without": "Các ứng dụng LordOS cố ý không khai báo kỹ năng nào",
-  "skills.withoutWhy": "Chúng làm việc với mật khẩu, ổ đĩa, phần mềm, màn hình, micrô hoặc terminal. Những việc đó nằm trong tay bạn, nên Alma không được cho biết gì về chúng.",
+  "skills.withoutWhy": "Chúng làm việc với mật khẩu, ổ đĩa, phần mềm, màn hình, camera, micrô hoặc terminal. Những việc đó nằm trong tay bạn, nên Alma không được cho biết gì về chúng.",
   "page.claude": "Tác nhân bạn khởi chạy trong terminal. Nó kết nối qua lordos-mcp.",
   "page.alma": "Trợ lý của chính LordOS. Chạy trên máy tính này, với một mô hình cục bộ.",
   "page.other": "Bất kỳ chương trình nào khác đều hỏi bạn mỗi lần kết nối, dù nó xưng tên gì.",

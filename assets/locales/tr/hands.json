@@ -216,7 +216,7 @@
   "skills.ways": "İsteme yolları",
   "skills.more": "Diğer geliştiricilerin becerileri LordOS 1.0 ile gelecek.",
   "skills.without": "Bilerek hiçbirini bildirmeyen LordOS uygulamaları",
-  "skills.withoutWhy": "Parolalarla, disklerle, yazılımla, ekranla, mikrofonla veya bir terminalle çalışırlar. Bunlar sizin elinizde kalır; bu yüzden Alma’ya onlar hakkında hiçbir şey söylenmez.",
+  "skills.withoutWhy": "Parolalarla, disklerle, yazılımla, ekranla, kamerayla, mikrofonla veya bir terminalle çalışırlar. Bunlar sizin elinizde kalır; bu yüzden Alma’ya onlar hakkında hiçbir şey söylenmez.",
   "page.claude": "Bir terminalde başlattığınız ajan. lordos-mcp üzerinden bağlanır.",
   "page.alma": "LordOS’un kendi asistanı. Bu bilgisayarda, yerel bir modelle çalışır.",
   "page.other": "Başka her program, hangi adı verirse versin, her bağlandığında size sorar.",

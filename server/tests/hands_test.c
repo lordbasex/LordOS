@@ -1206,6 +1206,21 @@ static void mcp(void) {
         CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "not-editable", big, sizeof big), "(not-editable)") && strstr(big, "no value an agent can set") &&
               strstr(big, "Click it instead") && !strstr(big, "never lets an agent"), "not-editable: %s", big);
         CHECK(!strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "not-editable"), "not-editable"), "not-editable: its kind");
+        /* QA ws224, F1: "Denied" on a connection that had been let in is lord-server having forgotten it (Resume after a
+         * Stop, an unlock, a restart): lordos-mcp says Hello again and calls once more, instead of telling the agent
+         * "The person denied access to this computer" */
+        CHECK(mcp_forgotten(HANDS_ERR_DENIED, "OpenApp", 1) == 1 && mcp_forgotten(HANDS_ERR_DENIED, "Read", 1) == 1, "let in, then Denied: forgotten, Hello again");
+        CHECK(mcp_forgotten(HANDS_ERR_DENIED, "Hello", 1) == 0 && mcp_forgotten(HANDS_ERR_DENIED, "Hello2", 1) == 0, "Hello's own Denied is the person's answer");
+        CHECK(mcp_forgotten(HANDS_ERR_DENIED, "OpenApp", 0) == 0, "not let in yet: Denied stands");
+        CHECK(mcp_forgotten(HANDS_ERR_STOPPED, "OpenApp", 1) == 0 && mcp_forgotten(HANDS_ERR_REFUSED, "OpenApp", 1) == 0 && mcp_forgotten(NULL, "OpenApp", 1) == 0 &&
+              mcp_forgotten(HANDS_ERR_DENIED, NULL, 1) == 0, "any other answer is what it says");
+        /* Passwords and the other places no level opens: person-only, with no word of lending (grant) and never "denied" */
+        {
+            char pb[512];
+            hands_error_text(HANDS_ERR_REFUSED, "person-only", pb, sizeof pb);
+            CHECK(!strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "person-only"), "person-only") && strstr(pb, "Refused (person-only)") && strstr(pb, "Passwords") && !strstr(pb, "grant") &&
+                  !strstr(pb, "denied"), "person-only: %s", pb);
+        }
         CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "app-settling", big, sizeof big), "try again") && !strstr(big, "is gone"), "app-settling: wait and retry");
     }
     CHECK(!strstr(mcp_error_text(HANDS_ERR_REFUSED, "a b\x01", b, sizeof b), "\x01"), "a word that isn't one is not echoed");
@@ -3199,6 +3214,11 @@ static void persistent_grant(void) {
     /* (2026-12-04) Resume is the way back for the agent that was stopped too: its connection is forgotten, so its next
      * Hello is a new connection's (the token checked again); one that had no token asks the person again. On record. */
     clock_ms += 5000;
+    /* (QA ws224, F1) until it says Hello again the door knows nothing of it and answers Denied, though nobody denied
+     * anything: lordos-mcp takes exactly that answer on a connection that had been let in as "forgotten", says Hello and
+     * makes the call once more (mcp_forgotten), so the agent is never told "The person denied access" for a Resume */
+    CHECK(call(":8.1", &rd, &why) == HANDS_E_DENIED && mcp_forgotten(hands_err_name(HANDS_E_DENIED), "Read", 1) == 1,
+          "resumed: the forgotten connection's call is Denied at the door, which lordos-mcp answers with a new Hello");
     CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, HANDS_K_CLAUDE, "", "/usr/bin/claude") == HANDS_OK && call(":8.1", &rd, &why) == HANDS_OK,
           "resumed: the connection Stop ended comes back with its token, and acts");
     clock_ms += 5000;

@@ -3,48 +3,9 @@
   "version": "0.8.9",
   "name": "LordOS Studio",
   "description": "Camera effects and Mic Mode, with a live preview",
-  "size": [
-    860,
-    600
-  ],
-  "minSize": [
-    700,
-    480
-  ],
+  "size": [860, 600],
+  "minSize": [700, 480],
   "dock": false,
   "category": "AudioVideo",
-  "permissions": [
-    "camera",
-    "microphone"
-  ],
-  "skills": [
-    {
-      "id": "effect",
-      "risk": "write",
-      "how": "Its camera effects are switches named \"{t:studio.portrait}\", \"{t:studio.background}\", \"{t:studio.faceLight}\" and \"{t:studio.autoFraming}\": open_app studio, then set_value the switch the order names to \"true\" (on) or \"false\" (off). Then done.",
-      "say": {
-        "en": [
-          "portrait mode",
-          "camera background",
-          "face light",
-          "auto framing",
-          "camera effects"
-        ],
-        "es": [
-          "modo retrato",
-          "fondo de la cámara",
-          "luz para el rostro",
-          "encuadre automático",
-          "efectos de cámara"
-        ],
-        "pt": [
-          "modo retrato",
-          "fundo da câmera",
-          "luz no rosto",
-          "enquadramento automático",
-          "efeitos de câmera"
-        ]
-      }
-    }
-  ]
+  "permissions": ["camera", "microphone"]
 }

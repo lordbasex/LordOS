@@ -4,7 +4,6 @@
   "videoName": "Vídeo {date}",
   "photo": "Foto",
   "video": "Vídeo",
-  "capture": "Captura",
   "mirror": "Mirall",
   "none": "No s’ha trobat cap càmera",
   "denied": "Càmera no té permís per fer servir la càmera. Canvia-ho a Configuració → Privadesa.",

@@ -218,7 +218,7 @@
   "skills.ways": "Sposoby proszenia",
   "skills.more": "Umiejętności innych twórców pojawią się wraz z LordOS 1.0.",
   "skills.without": "Aplikacje LordOS, które celowo nie deklarują żadnej",
-  "skills.withoutWhy": "Działają na hasłach, dyskach, oprogramowaniu, ekranie, mikrofonie lub terminalu. To pozostaje w Twoich rękach, więc Alma nic o nich nie wie.",
+  "skills.withoutWhy": "Działają na hasłach, dyskach, oprogramowaniu, ekranie, kamerze, mikrofonie lub terminalu. To pozostaje w Twoich rękach, więc Alma nic o nich nie wie.",
   "page.claude": "Agent, którego uruchamiasz w terminalu. Łączy się przez lordos-mcp.",
   "page.alma": "Własny asystent LordOS. Działa na tym komputerze, z lokalnym modelem.",
   "page.other": "Każdy inny program pyta cię przy każdym połączeniu, bez względu na to, jaką nazwę poda.",

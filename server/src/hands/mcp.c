@@ -164,6 +164,11 @@ const char *mcp_error_kind(const char *error, const char *word) {
 
 const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n) { return hands_error_text(error, word, buf, n); }
 
+int mcp_forgotten(const char *error, const char *member, int granted) {
+    if (!granted || !error || !member || strcmp(error, HANDS_ERR_DENIED)) return 0;
+    return strcmp(member, "Hello") && strcmp(member, "Hello2");
+}
+
 /* the agent's own text, to say it back: printable ASCII and UTF-8 only (no control or format bytes), " as ', at most
  * 64 bytes, cut at a character */
 static void echo_of(const char *s, char *out, size_t n) {

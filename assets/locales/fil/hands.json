@@ -216,7 +216,7 @@
   "skills.ways": "Mga paraan ng paghiling",
   "skills.more": "Darating ang mga kasanayan mula sa ibang developer kasama ng LordOS 1.0.",
   "skills.without": "Mga app ng LordOS na sadyang walang idinedeklara",
-  "skills.withoutWhy": "Gumagana ang mga ito sa mga password, disk, software, screen, mikropono o terminal. Nananatili iyon sa iyong mga kamay, kaya walang sinasabi kay Alma tungkol sa mga ito.",
+  "skills.withoutWhy": "Gumagana ang mga ito sa mga password, disk, software, screen, camera, mikropono o terminal. Nananatili iyon sa iyong mga kamay, kaya walang sinasabi kay Alma tungkol sa mga ito.",
   "page.claude": "Ang agent na sinisimulan mo sa terminal. Kumokonekta ito sa pamamagitan ng lordos-mcp.",
   "page.alma": "Ang sariling assistant ng LordOS. Tumatakbo ito sa computer na ito, gamit ang lokal na modelo.",
   "page.other": "Ang anumang ibang program ay nagtatanong sa iyo tuwing kumokonekta, anuman ang pangalang ibigay nito.",

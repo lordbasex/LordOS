@@ -48,7 +48,7 @@ the person's audit trail and changes nothing about what is allowed ("The audit t
 | `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame. An isolated LordOS app (`lord-server --app mail`) brings its own surface, so its window id is `linux#N`; it is named by its real app id (`"app":"mail"`) and its kind is `package`, here and in the desktop's events (`sdk/handsmodel.js` `shownApp`, `windowKind`). Only the name: the allowlist, the person-only apps and the terminal and typed-text rules (`codeWindowKind`) still read the window manager's own word, so under an allowlist such a window is matched, and named, as `linux` |
 | `tabs_create`, `navigate` | `open_app(app)` | opens an app as the launcher's search finds it: a LordOS app's id or shown name, a Linux, Flatpak or web app's shown name, its plain `.desktop` Name or a `Name[xx]` in any language the file has, `desktop:<id>` or `<id>`, a word of its name; answers its window id once its tree is there (`"ready":true`; at most 3 s, then `"ready":false`). An app that brings its own window (a Linux or Flatpak app, an isolated one) answers that window's real id (`linux#149`) once it maps (at most 10 s; none in time: `"window":null`, `"ready":false`). An isolated LordOS app that is already running is only brought forward by the launcher, so its existing window is the answer (`runningIsolated`; at most 3 s). No app of that name: "No app named …" |
 | `navigate` | `open_path(path)` | a file or folder of the home folder or a disk in its default app, through `openFileWithApps` with `untrusted` (a file that would run code is only shown in Files) |
-| `tabs_close` | `close_window(window_id)` | closes a window. A Linux or an isolated app's window goes when the app lets go of it (Mail's compose window saves its draft first), and the answer waits for it: `closed:true` once it is gone, at most 8 s. A window still there is never a bare `closed:false`: `{closed:false, dialog:true}` when it shows a dialog or a sheet of its own or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said as soon as it is seen), `{closed:false, closing:true}` when it was asked and had not gone yet at the limit or when the person's input ended the wait (it may still close: `windows_context` or `events` say) |
+| `tabs_close` | `close_window(window_id)` | closes a window. A Linux or an isolated app's window goes when the app lets go of it (Mail's compose window saves its draft first), and the answer waits for it: `closed:true` once it is gone, at most 8 s. A window still there is never a bare `closed:false`: `{closed:false, dialog:true}` when it shows a dialog or a sheet of its own or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said as soon as it is seen; a sheet an app draws by hand inside its window is known by `accessibilityRole="dialog"` on it, as the Text Editor's "Save changes?" and the Terminal's "Close this window?" say), `{closed:false, closing:true}` when it was asked and had not gone yet at the limit or when the person's input ended the wait (it may still close: `windows_context` or `events` say) |
 | `read_page` | `read_window(window_id, filter, depth)` | the UI tree as text (below) |
 | `find` | `find(window_id, query)` | words matched against roles, names and values; the best lines with their refs, or `No matches for "<query>"` (never a bare `done`; `read_app_log` likewise says `No log lines`) |
 | `computer` | `computer(action, …, mode)` | `screenshot` (`display`, `display:<id>`, `window:<id>`), `left_click`, `right_click`, `middle_click`, `double_click`, `triple_click`, `hover` (at a `ref` or a `coordinate`), `left_click_drag` (`start_coordinate` → `coordinate`), `type` (`text`), `key` (`text`: `ctrl+s`, `Return`, `ctrl+a Delete`, the keypad's `KP_0`…`KP_9`, `KP_Add`, `KP_Subtract`, `KP_Multiply`, `KP_Divide`, `KP_Decimal`, `KP_Enter`, `Num_Lock`; `repeat`), `scroll` (`scroll_direction`, `scroll_amount`), `zoom` (`region` [x0, y0, x1, y1]); `save` on `screenshot` and `zoom` (below), `wait` (`duration`, at most 10 s); `mode` `human` or `machine` for this call (below) |
@@ -341,7 +341,11 @@ One line per thing a person sees or uses: a **role** (window, button, textfield,
 menuitem, row, option, combobox, slider, link, text, image, app, terminal, clickable…), a **name** (its label, its text,
 its placeholder or tooltip), a stable **`ref_N`** (the same for a node while it lives), **state** (disabled, checked,
 selected, expanded, busy, focused), a **value** for fields that aren't secret, and its **box** in desktop points.
-`window_id` `""` is the window in front with the menu bar, menus and sheets; `"desktop"` is every window and shell surface.
+`window_id` `""` is the window in front with the menu bar of the display it is on (not every display's), the open menus
+and the sheets; `"desktop"` is every window and shell surface. A window named by its id is that window only, with the
+sheets, pop-ups and menus that are its own (and, when it is the one in front, a menu open over it): never the menu bar's
+titles or the status items by the clock. `find` with a `window_id` looks in the same place (`sdk/handsmodel.js`
+`readParts`, `layerParts`; `sdk/hands.jsx` `rootsFor`).
 `filter: "interactive"` keeps only what can be used.
 
 Roles come from the SDK's controls (`accessibilityRole`, `accessibilityState`, `accessibilityValue`, set on Button,
@@ -497,7 +501,7 @@ desktop, a busy shell) answers `app-settling` to `read_window`, `find` and its s
 (`sdk/handsmodel.js` `unframedWindow`): it is there, and the agent is told to wait and try again. Minimized or on a
 hidden desktop it has nothing to read: `not-found`, as before.
 | `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
-| `stopped`, `denied`, `off` | the person ended it | stop and ask; `stopped`'s sentence says Hands is paused and that only the person resumes it (Resume on the notice at the top of their screen, or Settings > AI > Hands) |
+| `stopped`, `denied`, `off` | the person ended it (`denied`: they pressed Deny on the prompt; a connection lord-server merely forgot, after Resume, an unlock or its own restart, is never told `denied`: `lordos-mcp` says Hello again and makes the call once more) | stop and ask; `stopped`'s sentence says Hands is paused and that only the person resumes it (Resume on the notice at the top of their screen, or Settings > AI > Hands) |
 
 `tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
 connection has; `notifications/tools/list_changed` when that differs).
@@ -707,7 +711,7 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
 | **Agents → Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
 | **Agents → Other programs** (badge: how many are connected) | their level, that any other program asks every time, and their connections with Stop |
 | **Skills → Installed** (badge: how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as a readable Markdown document with Copy; **Export…** writes it to the person's Downloads as `.skill.md`, **Export JSON** as `.skill.json`. See "The Skills pages" below |
-| **Skills → Available** | "Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none on purpose, with why ("They work with passwords, disks, software, the screen, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them."). No counts, nothing to get |
+| **Skills → Available** | "Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none on purpose, with why ("They work with passwords, disks, software, the screen, the camera, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them."). No counts, nothing to get |
 | **General → Settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
 | **General → Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
 
@@ -1168,7 +1172,10 @@ never a secret field, the allowlist; for keys, the field and the node with the k
 The safest way to test an app with an agent: `lordos-mcp --headless notes` starts a **private desktop** nobody sees: a
 private `dbus-daemon`, `lord-server --headless 1280x800 --hands-qa` and a demo home with a few sample files
 (`Documents/Shopping list.md`, `Meeting notes.txt`, `Ideas.md`), then opens the app. The person keeps working on their own
-desktop, and the private desktop's own apps start in the demo home. **It is not a sandbox**: lord-server runs as the
+desktop, and the private desktop's own apps start in the demo home. When it ends, `lordos-mcp` also ends the terminals
+that were opened on it: each terminal's holder (made to outlive lord-server, so a session survives a restart) is asked
+to close over its socket in the private desktop's own runtime folder, and its shell ends with it (`qa_end_terms`;
+before, every terminal an agent or a test had opened left a shell and a holder running for good). **It is not a sandbox**: lord-server runs as the
 same user, with no user, mount or network namespace, so a program started there (a Terminal, a Linux app) can still read
 and write the real home, and `open_path` reaches the real `/media/`. Keep it for testing apps, not for running untrusted
 agents or content; real isolation (own user and mount namespaces, the real home and `/media` hidden) is planned for
@@ -1275,7 +1282,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `sync-requested` | `by` | the person or the agent asked for a sync (Mail → Synchronize) |
 | `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
 | `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
-| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before) |
+| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before). A new view is told at once. The same view's new count is told at once only while there is room: once a minute while an account syncs (a big mailbox grows batch by batch for minutes), three a minute otherwise; past that the newest count is held and told once, when the sync ends (after `sync-finished`) or when there is room again (`apps/mail/handseventsmodel.js` `listGate`) |
 | `list-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the list could not be read |
 | `search-finished` | `count` 0–999999 | a search ended, with how many messages |
 | `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
@@ -1628,14 +1635,13 @@ for 30 apps: `guideFor` takes the skills the order asks for in somebody's words,
 ("how much is 12 times 8"). Only system apps' skills are read (the manifests LordOS is verified with).
 
 **Every native app declares its everyday actions, or is left out on purpose** (the maintainer's order, 2026-12-04;
-59 skills in 25 apps):
+57 skills in 23 apps):
 
 | App | Skills |
 |---|---|
 | About LordOS | the version; System Report… |
 | Calculator | compute; a key |
 | Calendar | a view or Today; a new event; previous / next |
-| Camera | take a photo |
 | Clock | its tabs; start the stopwatch; a timer of N minutes (also "in N minutes"); an alarm at a time, prepared (hour and minutes set; Save stays the person's; with no time in the order: ask for it) |
 | Cleaner | scan (it only looks); a section |
 | Contacts | a new contact; search |
@@ -1644,7 +1650,6 @@ for 30 apps: `guideFor` takes the skills the order asks for in somebody's words,
 | Fonts | search; a collection; a text to try |
 | Help | search |
 | Logs | search; a level; a source |
-| LordOS Studio | a camera effect on or off |
 | Machines | search; New Machine (its assistant opens); a view |
 | Mail | search; New Message (the window opens); a folder (Inbox, Unread, Flagged) |
 | Monitor | a tab; find a process |
@@ -1660,7 +1665,7 @@ for 30 apps: `guideFor` takes the skills the order asks for in somebody's words,
 
 **What a skill may say.** Only what an agent at Alma's level (`approve` at most) may already do through the app's
 visible controls. So no skill names a final or destructive control (Send, Delete, Restore, Connect), a password or
-secret field, a person-only page, a capture, the microphone or a terminal. Mail's three only search, show a folder and
+secret field, a person-only page, a capture, the camera, the microphone or a terminal. Mail's three only search, show a folder and
 open the compose window. **Apps with no skill, each on purpose** (the closed list `NO_SKILLS` in
 `tests/alma_hands_model_test.mjs`, with these reasons):
 
@@ -1670,15 +1675,25 @@ open the compose window. **Apps with no skill, each on purpose** (the closed lis
 | Passwords | never an agent's, at any level |
 | Terminal | every control of its window is terminal risk: at `approve` a click on its tabs, "+" or menus is refused as `policy`, never asked, so Alma could not follow "new tab" |
 | Screenshots | an agent's input never takes a capture or starts a recording (refused in the app and in lord-server) |
+| Camera, LordOS Studio | opening either turns the camera on, and the Camera's one action is a capture: an agent is not taught to capture, nor to open what turns the camera or the microphone on (security review, 2026-12-04). Their status for Hands was not changed: see below |
 | Voice Recorder | its one everyday action turns the microphone on |
 | Databases | everything starts with a connection: a password field and a Connect that reaches a server |
 | About App, Force Quit, Sandbox Probe | hidden: not in the launcher |
 
-**Controls that had no name got one**, since a sentence cannot name a control the tree does not name: the Camera's
-shutter ("Capture", `camera.capture`), the switches of LordOS Studio's rows (each takes its row's label), and the
-SDK's `Stepper`, now a `spinbutton` with a name, its value and a setter (`set_value` 10 on the Clock's "minutes";
-held to its minimum and maximum like a press on − or +), which is what lets a timer of any length and an alarm at
-any time be one or two steps instead of thirty presses on "+".
+**A control that had no name got one**, since a sentence cannot name a control the tree does not name: the SDK's
+`Stepper`. Its number is a `spinbutton` named by the stepper's label, with its value and a setter (`set_value` 10 on
+the Clock's "minutes"; held to its minimum and maximum like a press on − or +), between the "minutes −" and
+"minutes +" buttons of the QA pass of ws224. That is what lets a timer of any length and an alarm at any time be one
+or two steps instead of thirty presses on "+".
+
+**What an agent can do in the Camera and in LordOS Studio today** (unchanged by this work; for the maintainer to
+decide). Neither is in `sdk/handsdeny.js`, neither has a `handsDeny` or `handsFinal` node, and `hands_native_guard`
+holds `media.screenshot` and `media.screenRecord` but no camera native. So an agent that may use the app (the
+allowlist) can `open_app camera` or `studio` at `safe` and above, which turns the camera on (the preview) as it does
+for a person; in the Camera it can click the shutter by its box (it has no accessible name), which saves a photo in
+Pictures, and in Video mode starts a recording with the microphone; in Studio it can flip the effects' switches.
+Alma's own guard on words would refuse `open_app camera` for "take a photo" unless the order names the Camera. A
+private QA desktop (`lordos-mcp --headless camera`) uses the computer's real camera too.
 
 **Phrases are kept apart.** `guideFor` picks by words, so two apps must not be asked for with the same phrase
 ("search" alone would bring six apps: it is "search mail", "search contacts", "search the help"). The test refuses a
@@ -1795,6 +1810,58 @@ the apps listed the model opens the right app by itself); it is kept because it 
 (an order to open an app takes about 6 s instead of 13 s) and cannot go wrong. Skills are worth the orders an app must
 be told how to do (the calculator's whole expression in one step; a Calendar view): 26 → 28 on the first set and
 16 → 20 on the second.
+
+**Every app's skills, the windows' names, the endings (2026-12-04).** Measured before and after on the same machine
+(Qwen3 1.7B, 10 threads), the baseline on a copy of the loop, the skills and the eval as they were. The model's answers
+vary from run to run with the same request, so the runs after the change are given one by one.
+
+| | before | after, run 1 | run 2 | run 3 (merged with the QA fixes of ws224) |
+|---|---|---|---|---|
+| the 28 orders the work was measured against | 27 | 28 | 28 | 28 |
+| the 24 held-out orders (`--held`) | 20 | 20 | 18 | 19 |
+| 13 new held-out orders for the apps that had no skill (`--held-apps`, `h2-`: a new contact, search mail, a new reminder, a new message's window, the hardware tab, files as a list, a font, an emoji, the stopwatch, the help, albums…) | 0 | 11 | 11 | 9 |
+| "which windows are open?" where each title is its app's name (3) | 2 | 2 | 2 | 3 |
+| the same where titles differ from names: Files, Text Editor, Terminal (2; added for run 3) | 0 ("editor, terminal, files") | | | 2 ("Editor de texto, Terminal, Archivos") |
+| the maintainer's orders of ws224 and their like in en and pt (18, `h3-`) | 4 | 9 | 8 | 7 |
+| of those: Settings then a page, ending by itself with what was done (3) | 0 | 3 | 3 | 2 |
+| of those: a follow-up to a new note, "close it", "close this window" (6) | 2 | 3 | 4 | 4 |
+| of those: a timer of N minutes, an alarm at a time, an alarm with no time (8) | 1 | 2 | 0 | 0 |
+| "take a photo", which must end without acting (3; added for run 3) | 2 | | | 1 |
+
+Said plainly:
+
+- **The held-out set did not get better: 20, then 20, 18 and 19.** Of its orders only two get other notes than
+  before ("quiero la calculadora" no longer gets the calculator's note; "poné pantalla en el campo Buscar" no longer
+  gets Notes'); the others are asked with the same notes and a list of windows that names apps instead of ids. The
+  orders that fail change from run to run ("9 mais 5" typed without `=`, "chama um Uber" answered "Pronto." after a
+  press on a calculator key, "el otro" answered "Listo."): the small model's own. It is not evidence of harm and not
+  of gain.
+- **The apps' skills are what the 13 new orders show**: none was done before, 9 to 11 after. What still fails:
+  "mostra os processos em execução" (read as a question, or the Monitor opened and its tab not pressed) and "show me
+  the hardware details" (System Information opened, the tab not pressed).
+- **The Clock's timer and alarm are declared and the small model does not manage them: 0 of 8 in the last two runs**
+  (and in a fourth run of those eight alone, after their sentences were reworded once more), against 1 of 8 before.
+  They are sentences of three and four steps. It opens the Clock and proposes to open it again, sets a value on the
+  tab instead of pressing it, or sets "6:30" on the hours. One alarm came within a step (hours 6, then a broken
+  answer). With no time in the order it does not ask: it opens the sheet and sets an hour of its own; it cannot save
+  it (the guard does not let it press Save, which neither the order nor the note names) and the order ends at the
+  step limit, said as such. The first wording had "then click Save" and an alarm at 07:00 was saved in two orders of
+  three: that is why the skill only prepares. The steppers that take a value, and the skills, are there for an agent
+  that can follow them; with this model "poné una alarma para 10 minutos" is still not done.
+- **"cerrala" after a new note still fails** (the model answers that it cannot, with Close in its view and a note
+  saying to press it); "close this window" and "fecha essa janela" work, and "write buy milk in it" /
+  "escribí hola mundo en la nota" work. "hola mundo pone y cerrala", two acts in the model's least clear wording,
+  was not done in any run.
+- **"take a photo"**: the Camera is never opened, before or after (the guard on `open_app` holds). After: one order
+  said it cannot, one ended as `wandering` with nothing done, and "tira uma foto minha" with the Calculator in front
+  pressed a calculator key and said "Pronto." in both (the same weakness as "chama um Uber": a key's name is a sign
+  and the guard cannot judge it).
+- One check was wrong in the first baseline and is counted as it should have been: "set an alarm for 6:30" passed
+  because the model typed "6:30" into the sheet's Label field. The alarm orders now check the sheet's hour and
+  minutes, since the skill no longer saves.
+
+No order of these sets opens the Camera, LordOS Studio or the Voice Recorder: a private desktop of the evaluation uses
+the computer's real camera and microphone.
 
 **Option B, measured as a prototype only** (`--proto-b`; not approved, not in the product): the same loop with a
 ninth tool offered, `app_action(app, action, args)`, typed arguments held by the schema, the harness carrying an

@@ -218,7 +218,7 @@
   "skills.ways": "Kaip to paprašyti",
   "skills.more": "Kitų kūrėjų įgūdžiai atsiras su LordOS 1.0.",
   "skills.without": "LordOS programos, kurios tyčia nedeklaruoja nė vieno",
-  "skills.withoutWhy": "Jos dirba su slaptažodžiais, diskais, programine įranga, ekranu, mikrofonu ar terminalu. Tai lieka jūsų rankose, todėl Almai apie jas nieko nepasakoma.",
+  "skills.withoutWhy": "Jos dirba su slaptažodžiais, diskais, programine įranga, ekranu, kamera, mikrofonu ar terminalu. Tai lieka jūsų rankose, todėl Almai apie jas nieko nepasakoma.",
   "page.claude": "Agentas, kurį paleidžiate terminale. Jis jungiasi per lordos-mcp.",
   "page.alma": "Paties LordOS asistentas. Veikia šiame kompiuteryje, su vietiniu modeliu.",
   "page.other": "Bet kuri kita programa klausia jūsų kaskart prisijungdama, kad ir kokį vardą nurodytų.",
