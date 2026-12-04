@@ -30,7 +30,11 @@
 //   <HandsBanner />   in the agent layer (105, above every layer a theme draws in), on every display while an agent is
 //                     connected: "<client> is using your computer" and Stop. Ctrl+Alt+Esc stops every agent too. While
 //                     an agent has handed the turn to the person (Handoff): "Your turn", the agent's message as its own
-//                     words, "Done, continue" (lord.hands.resume, refused to an agent's input) and Stop.
+//                     words, "Done, continue" (lord.hands.resume, refused to an agent's input) and Stop. While the
+//                     agent is connected and silent (status().idle) it folds into a small pill, "<client> ·
+//                     connected", with its own Stop; whole again before the agent's next call is served. After a Stop
+//                     or the panic key: "Hands is paused" with Resume (lord.hands.unhold, the person's only) where
+//                     the bar was, until they resume; hidden, it stays as a small "Hands is paused" pill.
 //   <HandsCursor />   the agent's own cursor (docs/HANDS.md "The agent's cursor"): a violet arrow labelled with the name
 //                     the client gave, "· reported", in a layer of its own below the system band (99.5), built once out
 //                     of React's sight; lord-server moves it from C (server/src/hands/handscur.h). It also tells
@@ -54,7 +58,7 @@ import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
-  codeWindowKind,
+  codeWindowKind, pausedNotice, bannerSize,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -70,6 +74,18 @@ import { windowSheetCount } from './layers.js';
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
 export const handsStopped = createStore(null);          // why the agents were stopped last ('stop', 'panic', 'locked', 'off')
+// the banner's size as the person wants it (handsmodel.js bannerSize): null, 'open' (they clicked the pill) or 'fold'
+// (they made the bar smaller); forgotten whenever lord-server's word on idle changes, so a silent agent that calls
+// again always shows the whole bar
+const bannerWish = createStore(null);
+// the person hid the "Hands is paused" notice: it stays as a small pill; a new stop shows the notice again
+const pausedHidden = createStore(false);
+let idleSeen;
+handsStatus.subscribe(() => {
+  const st = handsStatus.get();
+  if (st.idle !== idleSeen) { idleSeen = st.idle; if (bannerWish.get() !== null) bannerWish.set(null); }
+  if (st.hold !== true && pausedHidden.get()) pausedHidden.set(false);
+});
 
 // ---- the person's choices ----
 
@@ -140,11 +156,13 @@ export function sendHandsPassword(handle) {
 }
 // "Turn back on" after a Stop, the panic key or a pause (no password: the grant never left): the token is taken again
 // and this session serves. Refused to an agent's input (lord.hands.unhold, lord.hands.serve)
+// → false when lord-server refused it (an agent's input came last): nothing changed, and the notice stays
 export function resumeHandsGrant() {
   const a = api();
-  if (a && typeof a.unhold === 'function') { try { a.unhold(); } catch (e) { /* refused */ } }
+  if (a && typeof a.unhold === 'function') { try { a.unhold(); } catch (e) { refreshHands(); return false; } }
   handsStopped.set(null);
   setHandsOn(true);
+  return true;
 }
 export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } handsConfirmResult.set(null); refreshHands(); }
 // the person's answer to an approval (lord.hands.approve: refused to an agent's input)
@@ -238,7 +256,7 @@ globalThis.__lordHandsEvent = (json) => {
   let e;
   try { e = JSON.parse(json); } catch (err) { return; }
   if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
-  else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
+  else if (e.t === 'stopped') { handsStopped.set(typeof e.why === 'string' ? e.why : 'stop'); pausedHidden.set(false); }
   else if (e.t === 'grant') { if (e.on === true) handsStopped.set(null); refreshHands(); }    // a confirmed change
   else if (e.t === 'confirm') {             // the root helper's word on the password typed (closed words and a number)
     const result = ['ok', 'wrong', 'locked', 'nopassword', 'busy', 'failed'].includes(e.result) ? e.result : 'failed';
@@ -952,11 +970,83 @@ function eventsWatch() {
 }
 handsStatus.subscribe(eventsWatch);
 
-// one pill at the top of every display while an agent is connected and granted (with the lent window, if any: whose,
-// how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person. Its eye hides
-// the agent's idle cursor until its next action (the person's only).
+// A hint under a control of the banner while the pointer is on it (what Stop does; what the small bar is)
+function Hint({ text, width = 260 }) {
+  return h(View, { style: { position: 'absolute', top: 30, end: 0, width, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7,
+    backgroundColor: 'rgba(30,20,40,0.95)', pointerEvents: 'none' } },
+  h(Text, { style: { fontSize: 11, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } }, text));
+}
+// Stop, in the bar: it says what it does before it is pressed (it was taken for "hide this bar": 2026-12-04)
+function StopButton() {
+  const [hover, setHover] = useState(false);
+  return h(View, { onClick: stopHands, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    accessibilityRole: 'button', accessibilityLabel: `${t('hands.banner.stop')}: ${t('hands.banner.stopHint')}`,
+    style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
+  h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop')),
+  hover ? h(Hint, { text: t('hands.banner.stopHint') }) : null);
+}
+// "Make this bar smaller": the bar folds into its pill (never hidden: the pill says who is connected and stops them)
+function FoldButton() {
+  const [hover, setHover] = useState(false);
+  return h(View, { onClick: () => bannerWish.set('fold'), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    accessibilityRole: 'button', accessibilityLabel: t('hands.banner.collapse'),
+    style: { width: 28, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: hover ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.18)' } },
+  h(View, { style: { width: 10, height: 2, borderRadius: 1, backgroundColor: '#ffffff', pointerEvents: 'none' } }),
+  hover ? h(Hint, { text: t('hands.banner.collapse'), width: 200 }) : null);
+}
+// the pill's own Stop: a small square, one press away as in the bar
+function PillStop() {
+  const [hover, setHover] = useState(false);
+  return h(View, { onClick: stopHands, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    accessibilityRole: 'button', accessibilityLabel: `${t('hands.banner.stop')}: ${t('hands.banner.stopHint')}`,
+    style: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff', boxShadow: hover ? '0 0 0 2px rgba(255,255,255,0.45)' : undefined } },
+  h(View, { style: { width: 7, height: 7, borderRadius: 1.5, backgroundColor: '#6b21a8', pointerEvents: 'none' } }),
+  hover ? h(Hint, { text: `${t('hands.banner.stop')}: ${t('hands.banner.stopHint')}` }) : null);
+}
+const PILL_W = 250, BAR_W = 500, PAUSED_W = 520, PEEK_LEAVE_MS = 700, PEEK_MAX_MS = 6000;
+
+// "Hands is paused" (handsmodel.js pausedNotice), said where it is needed with the one way back: Resume
+// (lord.hands.unhold: refused natively to an agent's input; no password, the grant never left). The same box in the
+// banner's place, in Alma's panel and at the top of Settings → AI → Hands. onHide: the banner's × (the notice becomes
+// a small pill); colors: the amber of "Your turn" (not the working violet), or the app's own for Settings.
+export function HandsPausedBox({ onHide, style, colors }) {
+  const c = colors || { title: AMBER, text: 'rgba(255,255,255,0.8)', button: AMBER, buttonText: '#2b2110', dot: AMBER, hide: 'rgba(255,255,255,0.12)', hideText: '#ffffff' };
+  return h(View, { handsDeny: 'never', style: { flexDirection: 'row', alignItems: 'center', gap: 10, ...style } },
+    h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.dot } }),
+    h(View, { style: { flex: 1, gap: 1 } },
+      h(Text, { style: { fontSize: 13, fontWeight: 700, color: c.title, textAlign: 'start' } }, t('hands.paused.title')),
+      h(Text, { style: { fontSize: 11, color: c.text, textAlign: 'start', lineHeight: 1.3 } }, t('hands.paused.detail'))),
+    h(View, { onClick: resumeHandsGrant, accessibilityRole: 'button', accessibilityLabel: t('hands.paused.resume'),
+      style: { paddingHorizontal: 14, height: 26, borderRadius: 13, justifyContent: 'center', backgroundColor: c.button } },
+    h(Text, { style: { fontSize: 12, fontWeight: 700, color: c.buttonText, whiteSpace: 'nowrap' } }, t('hands.paused.resume'))),
+    onHide ? h(View, { onClick: onHide, accessibilityRole: 'button', accessibilityLabel: t('hands.paused.dismiss'),
+      style: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.hide } },
+    h(Text, { style: { fontSize: 13, color: c.hideText } }, '×')) : null);
+}
+// after a Stop or the panic key, on every display where the bar was: the notice, or (hidden by the person) its pill
+function HandsPaused({ ds }) {
+  const hidden = useStore(pausedHidden);
+  return h(Fragment, null, ds.map((d) => (hidden
+    ? h(View, { key: d.id, handsDeny: 'never', onClick: () => pausedHidden.set(false), accessibilityRole: 'button', accessibilityLabel: t('hands.paused.title'),
+      style: { position: 'absolute', top: d.y + 5, left: d.x + Math.round(d.w / 2) - 110, width: 220, height: 24, flexDirection: 'row', alignItems: 'center', gap: 7,
+        paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(43,33,16,0.95)', border: `1px solid ${AMBER}`, boxShadow: '0 3px 10px rgba(0,0,0,0.3)' } },
+    h(View, { style: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: AMBER } }),
+    h(Text, { style: { flex: 1, fontSize: 11, fontWeight: 600, color: AMBER, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } }, t('hands.paused.title')))
+    : h(HandsPausedBox, { key: d.id, onHide: () => pausedHidden.set(true),
+      style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - Math.min(PAUSED_W, d.w - 24) / 2, width: Math.min(PAUSED_W, d.w - 24),
+        paddingVertical: 8, paddingHorizontal: 14, borderRadius: 17, backgroundColor: '#2b2110', border: `2px solid ${AMBER}`, boxShadow: '0 6px 18px rgba(0,0,0,0.35)' } }))));
+}
+
+// The banner at the top of every display while an agent is connected and granted. Whole ("<client> is using your
+// computer", Ctrl+Alt+Esc, the eye, the fold, Stop; with the lent window, if any: whose, how long, Take back and +15
+// min) while the agent calls; a small pill ("<client> · connected", with its own Stop) once it has been silent for
+// HANDS_IDLE_MS (lord-server's word, status().idle), whole again as soon as it calls. A pointer on the pill shows the
+// whole bar while it stays; a click keeps it. A card of its own while the agent has handed the turn to the person.
+// After a Stop: the "Hands is paused" notice with Resume.
 export function HandsBanner() {
   const st = useStore(handsStatus);
+  const wish = useStore(bannerWish);
   useStore(windows);
   const active = (st.clients || []).filter((c) => c.state === 'granted');
   const turn = st.turn && typeof st.turn === 'object' && active.find((c) => c.bus === st.turn.bus) ? st.turn : null;
@@ -973,17 +1063,49 @@ export function HandsBanner() {
     const id = setInterval(() => tick((n) => n + 1), 15000);
     return () => clearInterval(id);
   }, [grant ? grant.id : 0]);
-  if (!active.length) return null;
-  const who = [...new Set(active.map(clientName))].join(', ');
+  // a pointer on the pill: the whole bar while it stays on it (and a moment after it leaves; never longer than
+  // PEEK_MAX_MS without the pointer on the bar)
+  const [peek, setPeek] = useState(false);
+  const over = useRef(false), leaveT = useRef(0), maxT = useRef(0);
+  const peekEnd = () => { clearTimeout(leaveT.current); clearTimeout(maxT.current); over.current = false; setPeek(false); };
+  const peekStart = () => {
+    clearTimeout(leaveT.current); clearTimeout(maxT.current);
+    over.current = false;
+    setPeek(true);
+    const check = () => { if (over.current) maxT.current = setTimeout(check, PEEK_MAX_MS); else setPeek(false); };
+    maxT.current = setTimeout(check, PEEK_MAX_MS);
+  };
+  useEffect(() => () => { clearTimeout(leaveT.current); clearTimeout(maxT.current); }, []);
   const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height }];
+  if (!active.length) return pausedNotice(st) ? h(HandsPaused, { ds }) : null;
+  const who = [...new Set(active.map(clientName))].join(', ');
   // (0.8.9.6.3) the person's turn: the pill stays (it is what says Hands is on), waiting, with Stop; the card below it
   // carries the turn and the lent window's line
   const waiting = turn ? clientName(active.find((c) => c.bus === turn.bus)) : '';
   const pillGrant = turn ? null : grant;
   const lentTitle = pillGrant ? cut(String(windowTitle(wm.get(pillGrant.window)) || pillGrant.window), 40) : '';
+  const must = !!turn || !!pillGrant || !!(st.approve && typeof st.approve === 'object');
+  const size = bannerSize(st, { wish, peek, turn: !!turn, grant: !!pillGrant });
+  if (size === 'pill') {
+    // the agent is connected and silent (or the person made the bar smaller while it works: the pill says which)
+    const label = t(st.idle === true ? 'hands.banner.connected' : 'hands.banner.working', { client: cut(who, 40) });
+    return h(Fragment, null, ds.map((d) => h(View, {
+      key: d.id, handsDeny: 'never', onMouseEnter: peekStart,
+      style: { position: 'absolute', top: d.y + 5, left: d.x + Math.round(d.w / 2) - PILL_W / 2, width: PILL_W, height: 24, flexDirection: 'row', alignItems: 'center', gap: 7,
+        paddingStart: 10, paddingEnd: 3, borderRadius: 12, backgroundColor: 'rgba(191,90,242,0.92)', boxShadow: '0 3px 10px rgba(0,0,0,0.3)' },
+    },
+    h(View, { onClick: () => bannerWish.set('open'), accessibilityRole: 'button', accessibilityLabel: t('hands.banner.using', { client: who }),
+      style: { flex: 1, height: 24, flexDirection: 'row', alignItems: 'center', gap: 7 } },
+    h(View, { style: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: st.idle === true ? 'rgba(255,255,255,0.65)' : '#fff' } }),
+    h(Text, { style: { flex: 1, fontSize: 11, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } }, label)),
+    h(PillStop, null))));
+  }
   return h(Fragment, null, turn ? h(HandsTurn, { turn, grant, client: waiting }) : null, ds.map((d) => h(View, {
     key: d.id, handsDeny: 'never',
-    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (pillGrant ? 300 : 230), width: pillGrant ? 600 : 460, gap: 4,
+    onMouseEnter: () => { over.current = true; clearTimeout(leaveT.current); },
+    onMouseMove: () => { over.current = true; },
+    onMouseLeave: () => { over.current = false; if (peek) { clearTimeout(leaveT.current); leaveT.current = setTimeout(peekEnd, PEEK_LEAVE_MS); } },
+    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (pillGrant ? 300 : BAR_W / 2), width: pillGrant ? 600 : BAR_W, gap: 4,
       paddingVertical: pillGrant ? 6 : 0, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
   },
   h(View, { style: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 } },
@@ -992,8 +1114,9 @@ export function HandsBanner() {
       turn ? t('hands.banner.waiting', { client: cut(waiting, 40) }) : t('hands.banner.using', { client: who })),
     h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
     st.cursor === 'shown' || st.cursor === 'hidden' ? h(CursorEye, { hidden: st.cursor === 'hidden', who }) : null,
-    h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
-      h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop')))),
+    // the fold: only where the bar may be small (never during the person's turn, a lent window or an approval)
+    must || st.idle === undefined ? null : h(FoldButton, null),
+    h(StopButton, null)),
   pillGrant ? h(GrantLine, { grant: pillGrant, title: lentTitle, client: clientName(active.find((c) => c.bus === pillGrant.bus)), dark: false }) : null)));
 }
 

@@ -57,6 +57,7 @@
 #define HANDS_PATH_MAX    4096
 #define HANDS_ALLOW_MAX   16        /* apps in the allowlist */
 #define HANDS_YIELD_MS    3000      /* the person's input wins for this long */
+#define HANDS_IDLE_MS     20000     /* no call from any agent for this long: the banner folds into its small pill */
 #define HANDS_SHOT_MAXDIM 1568      /* a screenshot's longest side by default (and at most 2560) */
 #define HANDS_SHOT_NATIVE 65535u     /* Screenshot's maxdim for the capture at its own resolution (lordos-mcp's save) */
 #define HANDS_DEPTH_MAX   60

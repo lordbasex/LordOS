@@ -10,6 +10,50 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands: the banner folds while the agent is silent, and "paused" is said with the way back** (found with the
+  maintainer on his desktop, 2026-12-04, build ws221; `sdk/hands.jsx` `HandsBanner`, `HandsPausedBox`,
+  `sdk/handsmodel.js` `bannerSize`, `pausedNotice`, `server/src/hands/hands.c`, docs/HANDS.md "The banner"). The violet
+  bar stayed at the top of the screen for as long as an agent was connected, also when it had done nothing for
+  minutes, and its only button was Stop: he pressed it three times in two days to make the bar go away, each time
+  pausing Hands without a word on the screen, and found no way to resume but turning Hands off and on with his
+  password.
+  - **Two sizes.** While the agent calls: the whole bar, as before. After 20 seconds without a call from any agent
+    (`HANDS_IDLE_MS`; reads and screenshots count, `lordos-mcp`'s own `Status` poll doesn't): a small pill at the top
+    middle, "Claude Code · connected", with its own Stop. lord-server keeps the time and tells the shell
+    (`status().idle`); the first call after a silence tells it before anything of that call is looked at or
+    delivered, so the bar is whole in the frame that shows what the call did, at the latest (in human mode well
+    before the click). A pointer on the pill shows the whole bar while it stays, a click keeps it, and the bar has a
+    "Make this bar smaller" button. The person's turn, a lent window and an approval always show the whole bar. An
+    agent is never connected with nothing on the screen.
+  - **Stop says what it does**: "Stops the agent and pauses Hands until you resume" (its hint and accessible name).
+  - **After a Stop or the panic key**, where the bar was: "Hands is paused. The agent can't see or do anything until
+    you resume." with **Resume** and ×; hidden, it stays as a small amber "Hands is paused" pill. The same notice is
+    now the first thing on Settings → AI → Hands (it was a grey row between other notes) and in Alma's panel. Resume
+    is `lord.hands.unhold`, the person's only, with no password, as "Turn back on" was.
+  - **Resume brings the stopped agent back.** A connection that Stop ended stayed stopped for as long as its process
+    lived, so the running `lordos-mcp` kept answering `[stopped]` after "Turn back on" until the agent's program was
+    started again. The person's Resume (and their password after a lock) now forgets the stopped connections: the
+    same `lordos-mcp`'s next call is a new connection, its token and program checked again; one without the token
+    asks the person again. Until then a stopped connection stays stopped.
+  - **The agent is told how the person resumes**: the `[stopped]` sentence, `handoff`'s `stopped` result and the
+    tools' descriptions say Hands is paused and that only the person resumes it, from the notice at the top of their
+    screen or Settings > AI > Hands.
+  - **On record**: the person's Resume is a `person` record of the audit trail (`resumed`), as Stop is.
+  - Strings in the 35 languages; right to left checked in Arabic.
+- **Alma's panel: no order while Hands is paused, and each failure says what happened** (`sdk/almapanel.jsx`,
+  `sdk/almahands.js`, `sdk/almahandsmodel.js` `askEnd`, docs/HANDS.md "Alma as a client"). With Hands paused, an
+  order typed in "Ask Alma to act…" ended as "The model could not answer": the model was never asked, lord-server had
+  refused the order, and the panel called every failure of the ask the model's. While Hands is paused the panel now
+  shows the paused notice with the same Resume, takes no order (nothing is asked of lord-server or the model) and
+  keeps what was typed. Each way an order can fail has its own closed word and sentence: Hands paused, Hands off,
+  "Let Alma use this computer" off, no model installed, the AI engine not starting, the engine busy, an order that is
+  not the person's own, a model job that failed or timed out, answers that are no step, the step bound, the person's
+  Stop. No native changed: `lord.hands.almaAsk` already returned the closed word.
+- **Hands' app events: the Text Editor says its tabs closed with the window** (`apps/editor/index.jsx`): closing the
+  window sent no `tab-closed`, only the desktop's `window-closed`. It now sends `tab-closed tabs=0`, as the Terminal
+  does. Calendar's `events-loaded` and Contacts' `list-loaded` were checked for a zero told before the data arrived:
+  both are told only after lord-maild's answer, and a later sync that changes the count is told again (docs/HANDS.md
+  says so now).
 - **Docs: a study of desktop extensions** (`docs/EXTENSIONS.md`, linked from `docs/README.md` and from
   `docs/ROADMAP.md` "Before 1.0"). A feasibility study and a design proposal for JS-only extensions of the desktop:
   which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one

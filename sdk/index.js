@@ -27,7 +27,7 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog,
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog, HandsPausedBox,
   handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
 // Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
@@ -39,7 +39,7 @@ export { openAlmaPanel, closeAlmaPanel } from './almahands.js';
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
 export { handsEvent } from './handsevent.js';
 export { isNews as handsNews, forget as handsForget } from './handseventmodel.js';
-export { makeRefs as handsMakeRefs, grantChange as handsGrantChange, grantPaused as handsGrantPaused, peerOf as handsPeerOf } from './handsmodel.js';
+export { makeRefs as handsMakeRefs, grantChange as handsGrantChange, grantPaused as handsGrantPaused, pausedNotice as handsPausedNotice, peerOf as handsPeerOf } from './handsmodel.js';
 export { textFocusBox } from './components.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';
 export { writingEnabled, TRANSLATE_LANGS } from './writingmodel.js';

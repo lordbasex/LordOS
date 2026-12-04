@@ -625,6 +625,28 @@ export function grantPaused(status, stopped) {
   if (st.qa || !grantView(st.persist).on) return false;
   return st.hold === true || (!st.on && (stopped === 'panic' || stopped === 'off'));
 }
+// The "Hands is paused" notice (the banner's place, Alma's panel, the top of Settings → AI → Hands): lord-server holds
+// the token after the person's Stop, the panic key or a lock (status().hold), and Hands is still theirs to resume: it
+// serves in this session, or the grant is on. Never for Hands turned off (a hold is left there too, but nothing is
+// paused: it is off), never on the private QA desktop (nothing is ever held there).
+export function pausedNotice(status) {
+  const st = status && typeof status === 'object' ? status : {};
+  if (st.qa || st.hold !== true) return false;
+  return st.on === true || grantView(st.persist).on;
+}
+// The banner's size while an agent is connected (docs/HANDS.md "The banner"): 'full' ("<client> is using your
+// computer", Stop) or 'pill' (a small "<client> · connected" with its own Stop). lord-server says when no agent has
+// called for a while (status().idle, HANDS_IDLE_MS) and says it is over before the call that ends it is served; the
+// person's own wish ('open': they clicked the pill; 'fold': they made the bar smaller) lasts until idle changes. The
+// person's turn, a lent window and an approval that waits always show the whole bar, and so does a pointer on the pill
+// (peek). A lord-server that says nothing of idle: the whole bar, as before.
+export function bannerSize(status, { wish = null, peek = false, turn = false, grant = false } = {}) {
+  const st = status && typeof status === 'object' ? status : {};
+  if (turn || grant || (st.approve && typeof st.approve === 'object') || peek) return 'full';
+  if (wish === 'open') return 'full';
+  if (wish === 'fold') return 'pill';
+  return st.idle === true ? 'pill' : 'full';
+}
 export function shouldServe(status, stopped) {
   const st = status && typeof status === 'object' ? status : {};
   if (st.qa || st.on || st.hold === true) return false;      // hold: the person stopped the agents (lord-server's own word)

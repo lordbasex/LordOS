@@ -1494,6 +1494,12 @@ EOF
             run "hands-turn-scene-$th (sdk/hands.jsx HandsBanner's turn over themes/$th)" node tests/workspaces_test.mjs hands_turn_scene.mjs "$th"
         done
     else skip "hands-turn-scene" "node and the repository's node_modules (npm install)"; fi
+    # (2026-12-04) the banner's states: whole, the idle pill, paused with Resume, the notice hidden; Alma's panel paused
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "hands-banner-scene-$th (sdk/hands.jsx HandsBanner's sizes and the paused notice, sdk/almapanel.jsx, over themes/$th)" node tests/workspaces_test.mjs hands_banner_scene.mjs "$th"
+        done
+    else skip "hands-banner-scene" "node and the repository's node_modules (npm install)"; fi
     # always on top in every theme: drawing order apart from the keyboard, the window menu's item, skip pager
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces; do
