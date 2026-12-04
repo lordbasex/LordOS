@@ -15,8 +15,8 @@ import { getApp } from './windows.js';
 import { TextInput } from './components.jsx';
 import { handsStatus, HandsPausedBox } from './hands.jsx';
 import { pausedNotice } from './handsmodel.js';
-import { ALMA_TOOLS, ALMA_ORDER_MAX, cardView } from './almahandsmodel.js';
-import { almaHands, startAlmaOrder, answerAlmaCard, stopAlma, closeAlmaPanel, almaHandsModel } from './almahands.js';
+import { ALMA_TOOLS, ALMA_ORDER_MAX, cardView, stepLabel } from './almahandsmodel.js';
+import { almaHands, startAlmaOrder, answerAlmaCard, stopAlma, closeAlmaPanel, almaHandsModel, almaModelSmall } from './almahands.js';
 
 const W = 400, VIOLET = '#bf5af2', BG = '#241b2e', DIM = 'rgba(255,255,255,0.7)';
 let at = null;                          // where the person dragged it (this session)
@@ -40,9 +40,21 @@ function stateText(l) {
   if (l.state === 'refused') return t('hands.alma.state.refused', { why: l.kind || 'refused' });
   return t('hands.alma.state.running');
 }
-// a step's row: what it was, in LordOS's words (the model's target is only a ref or an id: shown as data on the card)
+// A step's row: what was done and on what, in LordOS's words. The control is named as the tree lord-server gave named
+// it (the card's own fields once a card came: sdk/almahands.js), the app by its name in the launcher, a typed text as
+// the data it is. Nothing here is the model's wording.
+export function stepWhat(l) {
+  const p = stepLabel(l);
+  const named = p.name ? (p.role ? t('hands.alma.did.named', { name: p.name, role: t(`hands.alma.role.${p.role}`) }) : t('hands.alma.did.name', { name: p.name })) : '';
+  if (p.key === 'open_app') { const x = getApp(p.app); return t('hands.alma.did.open_app', { app: cut((x && appName(x)) || p.app, 40) }); }
+  if (p.key === 'click') return t('hands.alma.did.click', { what: named });
+  if (p.key === 'type') return t('hands.alma.did.type', { text: p.text });
+  if (p.key === 'set_value') return t('hands.alma.did.set_value', { text: p.text, what: named });
+  if (p.key === 'find') return t('hands.alma.did.find', { text: p.text });
+  return isWrite(l.tool) ? t(`hands.alma.card.${l.tool}`) : t(`hands.alma.read.${l.tool}`);
+}
 function StepRow({ l }) {
-  const what = isWrite(l.tool) ? t(`hands.alma.card.${l.tool}`) : t(`hands.alma.read.${l.tool}`);
+  const what = stepWhat(l);
   const color = l.state === 'refused' ? '#ff9f0a' : l.state === 'declined' ? DIM : '#ffffff';
   return h(View, { style: { flexDirection: 'row', gap: 8 } },
     h(Text, { style: { width: 18, fontSize: 12, color: DIM, textAlign: 'end' } }, `${l.n}.`),
@@ -79,6 +91,9 @@ function endText(e) {
   if (e.end === 'stopped') return t('hands.alma.end.stopped');
   if (e.end === 'step-limit') return t('hands.alma.end.limit', { max: e.steps });
   if (e.end === 'refused') return t('hands.alma.end.refused');
+  // the loop's own guards (sdk/almahandsmodel.js): why Alma stopped, said plainly
+  if (e.end === 'wandering') return t('hands.alma.end.wandering');
+  if (e.end === 'repeating') return t('hands.alma.end.repeating');
   // each way an order can fail says what really happened (almahandsmodel.js askEnd); the model is blamed only when it
   // was asked: an answer that is no step (error), or a job that failed or ran out of time (model)
   if (e.end === 'paused') return t('hands.paused.title');
@@ -121,6 +136,8 @@ export function AlmaPanel() {
   const live = s.card ? cardView(alma.card) : null;
   const card = live && live.id === s.card.id ? live : null;
   const noModel = !s.running && !almaHandsModel();
+  // the installed model is below what this mode needs: said before the person watches it fail
+  const small = !s.running && !noModel ? almaModelSmall() : null;
   return h(View, {
     handsDeny: 'never', keepTextFocus: true,
     style: { position: 'absolute', left: place.x, top: place.y, width: W, paddingVertical: 12, paddingHorizontal: 14, gap: 8, borderRadius: 14,
@@ -129,7 +146,7 @@ export function AlmaPanel() {
   h(View, { onMouseDown: (e) => { drag.current = { x: place.x, y: place.y, px: e.x, py: e.y }; }, style: { flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'move' } },
     h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: VIOLET } }),
     h(Text, { style: { flex: 1, fontSize: 14, fontWeight: 700, color: '#ffffff', textAlign: 'start' } }, t('hands.alma.title')),
-    s.running ? h(Text, { style: { fontSize: 11, color: DIM, whiteSpace: 'nowrap' } }, t('hands.alma.steps', { n: Math.min(alma.steps || 0, alma.max || s.max), max: alma.max || s.max })) : null,
+    s.running ? h(Text, { style: { fontSize: 11, color: DIM, whiteSpace: 'nowrap' } }, t('hands.alma.steps', { n: Math.min(alma.steps || 0, alma.max || s.max), max: Math.min(alma.max || s.max, s.max) })) : null,
     h(View, { onClick: closeAlmaPanel, accessibilityRole: 'button', accessibilityLabel: t('shell.dialog.cancel'),
       style: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
     h(Text, { style: { fontSize: 13, color: '#ffffff' } }, '×'))),
@@ -141,12 +158,15 @@ export function AlmaPanel() {
   card ? h(Card, { card }) : null,
   s.thinking ? h(Line, { color: DIM }, t('hands.alma.thinking')) : null,
   s.end && !((s.end.end === 'paused' && paused) || (s.end.end === 'off' && held && !paused)) ? h(View, { style: { gap: 3 } },
+    // Alma's proposals were dropped and nothing ran: said before its last words, which a small model fills with "Done."
+    s.end.end === 'done' && !s.end.acts && s.end.dropped ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.nothing')) : null,
     s.end.end === 'done' && s.end.answer ? h(Line, { color: DIM, size: 11 }, t('hands.alma.end.answer')) : null,
     h(Line, { color: s.end.end === 'done' ? '#ffffff' : '#ff9f0a' }, cut(endText(s.end), 1000))) : null,
   s.running ? h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end' } }, h(Btn, { label: t('hands.banner.stop'), onClick: stopAlma }))
     : h(View, { style: { gap: 6 } },
       !s.order ? h(Line, { color: DIM, size: 11 }, t('hands.alma.intro')) : null,
       noModel && !(s.end && s.end.end === 'no-model') ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.settings.almaNeedsModel')) : null,
+      small ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.alma.smallModel', { model: small.model })) : null,
       h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
         h(View, { style: { flex: 1 } },
           h(TextInput, { value: text, onChange: (v) => setText(String(v).slice(0, ALMA_ORDER_MAX)), placeholder: t('hands.alma.placeholder'), onSubmit: send, autoFocus: !s.order && !held, spellCheck: false, writing: false })),

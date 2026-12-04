@@ -15,6 +15,9 @@ export const LLM_MODELS = [
     source: 'ggml-org/Qwen3-1.7B-GGUF', file: 'Qwen3-1.7B-Q4_K_M.gguf', bytes: 1282439264,
     sha256: 'd2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5',
     license: 'Apache-2.0', ramMb: 2300, recommended: true,
+    // Alma using the computer (Hands): measured with tests/alma_eval.mjs (docs/HANDS.md "The evaluation"). 'limited':
+    // short orders that name what they want work; the panel says so (sdk/almahands.js almaModelSmall)
+    hands: 'limited',
   },
   {
     id: 'qwen3-4b', name: 'Qwen3 4B', quant: 'Q4_K_M', package: 'lordos-llm-qwen3-4b',
