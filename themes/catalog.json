@@ -88,8 +88,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 9173,
-     "sha256": "318ea92c8c4ddf60d80858df784fb6d4f6226eb0ad8115a1b9aa62883ba0ae86"
+     "size": 9223,
+     "sha256": "21fbb391dccedcd89b90a13af4a682cf4f612b2dd293e6721ee83eb852724ede"
     },
     {
      "path": "index.jsx",
@@ -258,8 +258,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 18639,
-     "sha256": "2cb70c44508620c686a1aeeadae2eab6e9b37094a4ff90eedcbbe5f5bd7b8d65"
+     "size": 18913,
+     "sha256": "24e587fe23a80e0ed19526439c12ee878c6a9e706646c7ef74945b20763b3a11"
     },
     {
      "path": "glyphs.jsx",
@@ -478,8 +478,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 20285,
-     "sha256": "1a93201567ff390c6ffd3caccd8ab4a5aa5f3a54017c52bded4d91035be3e862"
+     "size": 20439,
+     "sha256": "c8c4b7f778b5d21b79575d6e46c1c3c4c9c485ee9902fad649dc59374b7a4590"
     },
     {
      "path": "glyphs.jsx",
@@ -693,8 +693,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 9348,
-     "sha256": "12d2891011d3c73510c1cef228875fc7865ca66c105d28035f179eec4e612534"
+     "size": 9502,
+     "sha256": "bcb4fcd03bdba2ff6acb4141488a42bbbc49299bbfa8313d79d159f37f1e271e"
     },
     {
      "path": "glyphs.jsx",
