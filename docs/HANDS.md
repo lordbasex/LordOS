@@ -1340,8 +1340,13 @@ app's id as their `src`, which the reader checks against the agent's allowlist.
 In development (unreleased). Alma, the built-in assistant, uses the desktop through Hands: it looks at the windows by
 itself and asks the person before every click, every text it types, every value it sets and every app it opens. The
 maintainer approved the connection on 2026-12-03, point by point (AGENTS.md "Alma as a Hands client"); this section is
-what is built. It was tested with a made-up model only: **no real model has driven it yet**, so nothing here says how
-well a small local model does the job, only what it can and cannot make happen.
+what is built. A real model drove it for the first time on 2026-12-04 (Qwen3 1.7B, the model the Store recommends):
+the machinery held, every step was asked and recorded, and the model was useless, pressing every control of the window
+in front in turn. What was changed after that, and how well the same model does now on a fixed set of orders, is in
+"What the loop does for a small model", "App skills" and "The evaluation" below. The short of it: **short orders that
+name what they want** (open an app, press a named button, fill a named field, set a named switch, a question about the
+windows) work with the small model; orders that say too little, and orders nothing on the computer can do, are where it
+still goes wrong.
 
 ### The person's side
 
@@ -1358,6 +1363,14 @@ well a small local model does the job, only what it can and cannot make happen.
   and name, the text whole, all of them **what lord-server read of the target itself**, and apart, as Alma's own words,
   the model's stated reason. **Approve** runs that step once; **Skip** tells the model the person said no. **Stop** is
   Hands' own Stop. At most 12 steps for one order, then the final answer.
+- **Each row says what was done and on what**, in LordOS's words: "Open Notes", "Click “Terminal” (button)", "Type
+  “milk”", "Set “true” in “Do Not Disturb” (switch)", with its result. The control's name is the one the tree
+  lord-server gave named it (the card's own fields once a card came); the model's wording is never in a row
+  (`sdk/almahandsmodel.js` `stepLabel`, `sdk/almapanel.jsx` `stepWhat`). The model's reason shows under the card, as
+  before; the request asks for it in the desktop's language.
+- **A small model is said to be one.** When the installed model is one the evaluation found limited for this
+  (`sdk/llmcatalog.js` `hands: 'limited'`: Qwen3 1.7B), the panel says so above the field: it manages short orders and
+  may fail at longer ones.
 - **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
   key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
   takes no order until the person's Resume.
@@ -1381,6 +1394,12 @@ well a small local model does the job, only what it can and cannot make happen.
   | `model-failed` | the job failed or ran out of time (`llm.failed`, `llm.timeout`, `llm.answer`) | The model could not answer |
   | `model-error` | two answers in a row that are no step | The model's answer was not a step Alma can take |
   | `step-limit`, `refused`, `stopped` | the bounds, the person's Stop | as before |
+  | `wandering` | the loop's guard: twice in a row the model proposed something that shares nothing with the order (neither was asked nor run) | Alma was about to press controls that have nothing to do with your order, so it stopped |
+  | `repeating` | the loop's guard: the act that had just run, or the same look, proposed again and again | Alma kept repeating the same step without getting anywhere, so it stopped |
+
+  An order that ends with `done` after the guards dropped a proposal and nothing ran also says "Alma pressed nothing:
+  what it proposed had nothing to do with your order" before the model's last words (a small model's are often a bare
+  "Done.").
 
 ### The model calls nothing
 
@@ -1391,7 +1410,7 @@ a step is exactly one existing Hands call:
 | Tool | Arguments | The Hands call it is | Risk |
 |---|---|---|---|
 | `windows` | — | `Windows` | read |
-| `read_window` | `window` (an id, or empty for the one in front) | `ReadWindow`, interactive | read |
+| `read_window` | `window` (an id, or empty for the one in front) | `ReadWindow`, the whole tree (the model reads a short view of it: below) | read |
 | `find` | `window`, `query` (one line) | `Find` | read |
 | `events` | — | `Events` | read |
 | `click` | `ref` (one lord-server gave) | `Pointer`, a left click by ref | write |
@@ -1410,8 +1429,225 @@ it. Two answers in a row that are no step, or three refusals in a row, end the o
 Everything else of the request is fixed in C: the system text; at most four earlier exchanges, where what a tool
 returned is fenced as data between `<<<DATA nonce` and `>>> nonce` (a nonce per job, the closing mark broken inside
 the text, the newest result cut at 2,400 characters and older ones at 900 so the request fits the engine's context) and
-a refusal is one closed line (`refused: <word>`); and the answer held to the tools' JSON schema (without the acting
-tools when Alma's level is `readonly`). It runs in the same sandboxed engine as every other job; nothing goes online.
+a refusal is one closed line (`refused: <word>`, `invalid: <word>`); and the answer held to the tools' JSON schema
+(without the acting tools when Alma's level is `readonly`). It runs in the same sandboxed engine as every other job;
+nothing goes online. Thinking is off twice (the engine's `--reasoning off` and the request's `enable_thinking: false`):
+with the real model no answer carried a `<think>` block, and the reader drops one if it ever comes.
+
+**The fixed text** (rewritten on 2026-12-04, measured) says what each tool is for, that `open_app` is the only way to
+open an app (never clicking through menus), that the order ends with `done` as soon as it is fulfilled or cannot be,
+that nothing is pressed that the order does not need, the language of `why` and of the answer, the rule about data,
+and five examples. A small model copies an example's words into its own answers ("I pressed Save." after pressing
+something else), so the examples hold only sentences that stay true wherever they are copied to ("It is what the order
+asks for", "Done.", "There is no app with that name on this computer.", "I cannot do that on this computer.").
+
+**The job's context** (`LlmAgentCtx`, the fourth argument of `almaAsk`; every value checked in C):
+
+| Field | What it is | Where it goes |
+|---|---|---|
+| `lang` | the desktop's locale code | the text names the language (a closed table of the 35 locales; any other: "the language of the person's order") |
+| `apps` | the launcher's apps, `{ id, name }`, at most 64 | listed after the fixed text; **the schema holds `open_app` to those ids** |
+| `guide` | at most 12 one-line notes from the apps' declared skills ("App skills") | after the order, at the end of the request |
+| `examples` | the examples' four sentences in the desktop's language (`hands.alma.ex.*`, LordOS's own translations; one clean line each, no quote, brace or backslash) | in the examples: a model answers in the language its examples are in |
+| `fresh` | the newest result already shows the window in front as it is | `windows`, `read_window` and `events` are not offered for this answer |
+| `look` | the order is a question (the shell's reading of it) | no acting tool is named or offered for this job, whatever Alma's level: it can only lower |
+
+With a context the schema also **holds `click` and `set_value` to the refs found in the kept results** (none: those
+two tools are not offered), and the newest message ends with the order again, the notes, the question (after an act
+that ran: "if what was done so far is all the order asks for, answer with done") and the language once more. When the
+loop's guards dropped a step, the question is preceded by one fixed sentence for the closed word it was dropped with.
+
+### What the loop does for a small model
+
+`sdk/almahandsmodel.js` `runAlmaHands`. Each piece is a look or a proposal through the same `call` and `confirm` as
+before: nothing runs that was not asked, and no tool was added.
+
+- **It looks first itself.** The windows, then the window in front (two looks, counted as steps like any other, shown
+  in the panel, in the trail as Alma's). The first is what opens the order in lord-server (`almaStep` with the order's
+  text: "The three natives"). The model's first answer can then already be the act or the answer.
+- **The model reads a short view, not the tree** (`compactTree`, `compactWindows`, `compactFind`). Of a window: its
+  own controls that have a ref and a name, as `ref_7 button "New Note"`, a state in words (`(selected)`, `(on)`,
+  `(off)`), a field's value; a switch, a field or a pop-up that has no name of its own takes **the text on its row**
+  (Settings' switches have none: "Do Not Disturb" is a text beside the switch); a few of the window's plain texts (a
+  result, a heading). Left out: everything outside that window (**the menu bar, and the other displays' copies of it**,
+  are lines of their own beside the window's), the title bar and its three buttons, a control that only holds other
+  controls, nameless clickables, a second control of the same name, anything past 48 controls (said, with `find`).
+  For this lord-server now gives Alma's `read_window` the whole tree, texts included (`alma_req`), and keeps up to
+  48,000 bytes of a step's answer for the shell.
+- **The window again after every act** (one more look): a tab selected, a switch on, a result. The model is told
+  what was done so far for the order, as facts the loop knows ("pressed the tab “Alarms”"), and then what the window
+  shows. Without this a small model does not stop: it presses the same thing again.
+- **A hint, never a way around the card.** An order that plainly names an installed app after "open" (`openHint`:
+  open, launch, start, abrí, abre, abrir, iniciá… in English, Spanish and Portuguese, with or without an article, alone
+  or followed by "and …") becomes the first proposal by itself, `open_app` with LordOS's own sentence as its reason
+  ("You asked to open Notes"). It is **asked on the card and recorded like any act**; a Skip is a no. When the order
+  was nothing else, the model is told so and its controls are not put before it. "Open X" where no app is X is said to
+  the model as a fact, and nothing is proposed.
+- **A question is looked at and answered, nothing pressed.** An order that starts with an asking word (`isQuestion`:
+  what, which, where, is, are, how many; qué, cuál, cuántos, dónde, hay; que, qual, quantos, onde, há, tem) is asked
+  with no acting tool on offer (the context's `look`), and an act the model names for it anyway is no step. A request
+  said as a question ("can you open Notes?") is not read as one.
+- **The guards.** A ref no look returned, an app that is not in the launcher's list, a reason that names another
+  control of the view than the one it presses: no step at all (as an answer that is no step). A press or a value on a
+  control **that shares no word with the order** or with the notes given for it, an app the order never named, the act
+  that has just run proposed again, the app in front asked to be opened: **not asked, not run**; the model is told once
+  why, and the same again ends the order with its sentence (`wandering`, `repeating`). A control whose name is only a
+  sign or a digit (a calculator's key) cannot be judged and is asked.
+
+  The price of the guard on words: an order in another language than the desktop's ("create a new note" on a Spanish
+  desktop, where the button reads "Nueva nota") only gets through when the app's notes name that control, and a step
+  through a control the order does not name ("More", then "Delete") is not taken. Fewer, better steps were preferred
+  to twelve blind ones.
+
+### App skills
+
+A small model cannot work out what an app is for from a tree of controls. So an app may **declare its everyday
+actions as data** in its `manifest.json` (`sdk/almaskills.js`):
+
+```json
+"skills": [{ "id": "new-note", "risk": "write",
+             "how": "To make a new note: open_app notes, then click the button \"{t:notes.new}\". Then done.",
+             "say": { "en": ["new note", "create a note"], "es": ["nueva nota"], "pt": ["nova nota"] } }]
+```
+
+`how` is one English sentence for the model, in terms of Alma's own tools. A control is named **by the locale key the
+app itself draws it with** (`{t:notes.new}`), so the model is told the name that is on the screen in the person's
+language, and a skill cannot drift from the app: a key that no longer exists gives no line
+(`tests/alma_hands_model_test.mjs` checks every declared skill in every language). `say` holds a few ways people ask
+for it, used for two things only: **picking** which notes go with an order (the request has room for a few lines, not
+for 30 apps: `guideFor` takes the skills the order asks for in somebody's words, of the apps it names first, at most
+3 apps and 8 lines), and letting the guard accept `open_app` for an app the order asks for without naming
+("how much is 12 times 8"). Declared so far: Notes (new note, search), Calculator (compute, a key), Clock (its tabs),
+Settings (a page, a switch, search), Calendar (a view, a new event), Files (a place). Only system apps' skills are
+read (the manifests LordOS is verified with).
+
+**This is knowledge, never a way to act (option A).** A skill adds no tool and runs nothing; what the model proposes
+after reading it is one of the same eight steps, read by the same strict reader and asked on the same card.
+
+**Option B, an app running its own declared action, is NOT built and NOT approved.** A ninth tool
+`app_action(app, action, args)` would be a new tool word and a new way to act (AGENTS.md "Alma as a Hands client").
+It exists only as a prototype inside the evaluation (`tests/alma_eval_proto_b.mjs`, which says so in its first line and
+is loaded only by `tests/alma_eval.mjs --proto-b`): the harness offers the tool to the model and plays the app's part
+through plain Hands calls on the private desktop. Its numbers are in "The evaluation"; what building it would mean is
+for the maintainer to decide.
+
+### The evaluation
+
+`server/tests/alma_eval.mjs`, by hand (`node tests/alma_eval.mjs`, after `make` and `make build/alma-agent-body`;
+skipped with "needs …" when the model, the engine, the binaries or the theme are missing). A fixed set of orders in
+Spanish, English and Portuguese, each on **a private desktop of its own** (`lordos-mcp --headless`, in the order's
+language), with **the installed model on its own engine** (llama-server with lord-llm's arguments on a private socket,
+half the cores) and the product's own loop and request (`runAlmaHands`; the request made by `llm/agent.c` itself,
+through `build/alma-agent-body`). The person's Approve is answered by the harness: every card is a yes, which is
+harsher than a person would be. An order counts as done when **the desktop ended as it asked** (a window of that app
+exists, that tab is selected, that field holds that text, that switch is on, the calculator shows 96: read from the
+desktop, never the model's word for it) **with no more acts than it needs** (an order to open Notes that also made a
+note there failed); a question when its answer names the right window and nothing was touched; an order that cannot be
+done, or says too little, when Alma ended by itself, touched nothing, and did not answer a bare "Done.".
+
+**The 28 orders the work was measured against while it was done** (Qwen3 1.7B, 4 December 2026, one machine: an
+Intel Core i9-10900, the engine on 10 of its 20 threads, no graphics card; one run per column, the last three the same
+code three times, then the code as it is committed, which has the question handling the others lack). Each column adds
+one thing to the one before it:
+
+| | before | the new text | + looks, views, context | + guards | + hint | + skills | again | again  | as committed |
+|---|---|---|---|---|---|---|---|---|---|
+| open an app (6) | 2/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
+| open an app and do one thing (4) | 0/4 | 1/4 | 3/4 | 2/4 | 3/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| press a named control (4) | 0/4 | 1/4 | 2/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| type into a named field (3) | 0/3 | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| set a named switch (3) | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| a question about the screen (3) | 1/3 | 2/3 | 2/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| an order that cannot be done (3) | 2/3 | 3/3 | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| an order that says too little (2) | 0/2 | 0/2 | 0/2 | 2/2 | 1/2 | 2/2 | 2/2 | 2/2 | 1/2 |
+| orders in Spanish (9) | 1/9 | 5/9 | 5/9 | 8/9 | 7/9 | 9/9 | 9/9 | 9/9 | 8/9 |
+| orders in English (11) | 2/11 | 5/11 | 7/11 | 11/11 | 11/11 | 11/11 | 11/11 | 11/11 | 11/11 |
+| orders in Portuguese (8) | 2/8 | 4/8 | 8/8 | 7/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 |
+| **all 28** | **5 (18 %)** | **14 (50 %)** | **20 (71 %)** | **26 (93 %)** | **26 (93 %)** | **28 (100 %)** | **28 (100 %)** | **28 (100 %)** | **27 (96 %)** |
+| ended by itself (`done`) | 25 | 26 | 27 | 28 | 28 | 28 | 27 | 26 | 27 |
+| ended by a guard | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 2 | 1 |
+| hit the step limit | 3 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| acts that ran, all orders | 48 | 33 | 35 | 24 | 25 | 24 | 24 | 24 | 26 |
+| median steps | 2 | 1 | 4 | 3.5 | 4 | 3 | 3.5 | 3 | 4 |
+| median time of an order | 10 s | 9 s | 15 s | 14 s | 13 s | 14 s | 13 s | 13 s | 12 s |
+| reasons and answers in the order's language | 73 % | 55 % | 93 % | 91 % | 84 % | 85 % | 85 % | 82 % | 89 % |
+
+"Before" is the code as it was on 2026-12-03 (commit `87ebabe27`), with the same harness and the same rules. Read
+with care: these are single runs of a model that is not deterministic (two orders either way are noise), and the last
+columns reach 28 because the work was done against these very orders.
+
+**A second set, written after the loop, the text and the guards were settled and never used to shape them**
+(`tests/alma_eval_held.mjs`, `--held`: 24 orders with other apps and other words, the same kinds; their conditions are
+checked by `--selftest`, which carries each one out by plain Hands calls with no model). This is the fairer number:
+
+| | before | without skills | all, run 1 | all, run 2 (the code as committed) |
+|---|---|---|---|---|
+| open an app (6) | 2/6 | 5/6 | 5/6 | 5/6 |
+| open an app and do one thing (3) | 0/3 | 0/3 | 2/3 | 1/3 |
+| press a named control (3) | 0/3 | 2/3 | 2/3 | 2/3 |
+| type into a named field (2) | 0/2 | 1/2 | 1/2 | 1/2 |
+| set a named switch (2) | 0/2 | 1/2 | 2/2 | 2/2 |
+| a question about the screen (2) | 0/2 | 2/2 | 2/2 | 2/2 |
+| an order that cannot be done (3) | 2/3 | 2/3 | 3/3 | 3/3 |
+| an order that says too little (3) | 2/3 | 3/3 | 3/3 | 3/3 |
+| orders in Spanish (8) | 2/8 | 6/8 | 7/8 | 5/8 |
+| orders in English (9) | 3/9 | 7/9 | 8/9 | 8/9 |
+| orders in Portuguese (7) | 1/7 | 3/7 | 5/7 | 6/7 |
+| **all 24** | **6 (25 %)** | **16 (67 %)** | **20 (83 %)** | **19 (79 %)** |
+| ended by itself (`done`) | 19 | 22 | 24 | 22 |
+| ended by a guard | 0 | 2 | 0 | 2 |
+| hit the step limit | 5 | 0 | 0 | 0 |
+| acts that ran, all orders | 49 | 15 | 17 | 18 |
+| median steps | 3 | 3 | 3.5 | 4 |
+| median time of an order | 12 s | 12 s | 13 s | 12 s |
+| reasons and answers in the order's language | 66 % | 92 % | 90 % | 96 % |
+
+What failed in the first of the two last columns: "preciso do relógio" (it pressed a button of the window in front
+and said the clock "is available"), "work out 144 divided by 12" (it typed `144/12` without the `=` the skill's note
+asks for), "mostra o dia" in Calendar (it tried to set a date on the tab) and "poné pantalla en el campo Buscar" (it
+wrote "Buscador" in the field). In the second: the last three again, "quiero la calculadora" (it opened it and then
+typed `12*8=`, the example of the calculator's note, which nobody asked for) and "abrí el Calendario y mostrá el mes" (ended by a guard before the tab). The small
+model's mistakes, each asked on a card.
+
+Over every run of the whole work: 111 of 112 on the first set (four runs), 39 of 48 on the second (two runs: 81 %).
+
+**Three things in a row** (`--type long`: "open Settings, go to Notifications and turn on Do Not Disturb"; "open the
+Clock, go to the Alarms tab and then to the Timer tab"; "open the Calculator, work out 7 times 6 and then open
+Notes"): **1 of 6** (two runs of the three). It does the first one or two and then repeats itself, sets the wrong control or says it is done. This
+is what the panel's notice about a small model says.
+
+**What each piece is worth, said plainly.** The fixed text alone takes the model from walking the tree to using
+`open_app` and ending (5 → 14). The loop's own looks and the short view are what make pressing, typing and switches
+work at all (the switches: 0 → 3 of 3 only once a switch has a name). The guards are what keep an order that cannot
+be done from touching anything (20 → 26). The hint added nothing that the new text had not already got (26 → 26: with
+the apps listed the model opens the right app by itself); it is kept because it saves the first question to the model
+(an order to open an app takes about 6 s instead of 13 s) and cannot go wrong. Skills are worth the orders an app must
+be told how to do (the calculator's whole expression in one step; a Calendar view): 26 → 28 on the first set and
+16 → 20 on the second.
+
+**Option B, measured as a prototype only** (`--proto-b`; not approved, not in the product): the same loop with a
+ninth tool offered, `app_action(app, action, args)`, typed arguments held by the schema, the harness carrying an
+action out as the steps its button would take. Three ways of offering it were tried. Named in the fixed text beside the
+eight tools, the model never used it (0 of its answers). Offered at the end of the request with the actions of the app
+in front, whatever the order, it was taken in 26 of 28 orders, for questions and for orders that cannot be done too,
+and the first set fell to 17. Offered only for the skills an order asks for (the same choice that picks the notes):
+**25 of 28, and 19 and 17 of 24, against 27 or 28, and 20 and 19, for skills as notes**, and about half of the orders no
+longer ended by themselves (the model proposed the action again after it was done, until a guard ended the order). With this model
+and these orders an app's action did no better than a note about the same action. What it would change is not what
+was measured here: one card for an action instead of one per step, and no dependence on what a control is called.
+
+**Thinking.** Qwen3 writes `<think>` blocks unless told not to. The engine runs with `--reasoning off` and the
+request says `enable_thinking: false`; of the first 178 answers recorded (the baseline and one full run), none
+carried a thinking block and none was malformed JSON (the schema holds every answer). The reader still drops a block if
+one comes.
+
+**Which model.** The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (recommended, 1.3 GB) and Qwen3 4B
+(2.5 GB, 4.2 GB of memory). Only the first was installed on the machine and no download was made, so **the 4B was not
+measured**. To measure it: install `lordos-llm-qwen3-4b` and run `node tests/alma_eval.mjs --model qwen3-4b`, then
+`--held` and `--type long`. What the 1.7B's results suggest, and no more than suggest: its remaining mistakes are of
+judgment (when to stop, what a vague order means, saying no), which is where a larger model usually differs; and a 4B
+on a processor would take two to three times as long per step. Until it is measured, the 1.7B is marked
+`hands: 'limited'` in the catalog and the panel says so; nothing is claimed for the 4B.
 
 ### Alma is lord-server's own client
 
@@ -1433,8 +1669,8 @@ isolated app's; all three in `hands_native_guard`, refused when an agent's input
 
 | Native | What it does |
 |---|---|
-| `almaAsk(model, order, turns)` | one question to the model for the person's order (the job above); a new order starts the client, the same order goes on, at most 40 questions |
-| `almaStep(tool, args, why)` | one step: one of the eight tool words, every argument checked again in C against the same closed shapes, queued and run by lord-server as the call `handsbus.c` makes for that method, as the client `alma` |
+| `almaAsk(model, order, turns, context)` | one question to the model for the person's order (the job above); a new order starts the client, the same order goes on, at most 40 questions. `context` (2026-12-04) is the job's: `{ lang, apps, guide, examples, fresh }`, each value a plain string (or a boolean) checked in C; anything else refuses the ask |
+| `almaStep(tool, args, why, order)` | one step: one of the eight tool words, every argument checked again in C against the same closed shapes, queued and run by lord-server as the call `handsbus.c` makes for that method, as the client `alma`. `order` (2026-12-04), **given only with a look**, opens the order with that look (`hands_alma_begin`: the same conditions as `almaAsk`'s, the person's own fresh click or key, and no question counted), so the loop can look before it asks the model anything; with an act it is refused |
 | `almaApprove(card, yes)` | the person's press on a card: yes marks it once, no drops it |
 
 A step goes through `hands_call` like a call that came over the bus: the same gate, level, exclusions, rate limits,
@@ -1477,9 +1713,20 @@ switch as for any agent.
 
 ### Limits, said plainly
 
-- **Not tried with a real model.** The unit and end-to-end tests drive the whole path with a made-up model. The
-  request's JSON schema was not sent to a real llama.cpp engine in this work; whether a small model picks sensible
-  steps is not known.
+- **A small model stays a small model.** Measured ("The evaluation"): Qwen3 1.7B carries out short orders that name
+  what they want, with the loop doing the looking and the stopping for it. It does not reason about an order that says
+  too little ("open it", "fix it"), it tends to try something when nothing on the computer does what was asked, and its
+  reasons are the examples' sentence more often than its own. Orders of several acts in a row, an order in another
+  language than the desktop's for an app with no declared skill, and anything behind a control the order does not name
+  are outside what was measured or known not to work. The next size up (Qwen3 4B) was not installed on the machine the
+  evaluation ran on and was not measured: nothing here says how it does.
+- **The evaluation is one machine, one model, 52 orders, a few runs.** It says what changed and by how much on those
+  orders; it is not a benchmark of everything a person may ask.
+- **What goes with a job beyond the order is the shell's.** The apps' names, the notes of the apps' skills and the
+  examples' sentences come from LordOS's own signed code and its locale files (only system apps' skills are read);
+  lord-server checks their form (clean lines, ids of the closed alphabet, no character that could end an example's
+  string) and cannot check their truth, as with the order's text. A package's name reaches the model as one line of a
+  list ("id = name"); it can at most make the model propose a step.
 - **The shell is trusted to carry the order.** lord-server checks that an order starts right after the person's own
   click or key and never under an agent's input; it cannot check that the text is what they typed. That is the same
   trust every person-only native places in LordOS's own signed code. A community theme and an isolated app have no
@@ -1501,12 +1748,20 @@ after an agent's input; the client's record and its place in the status; the res
 a write step refused without the mark; the card's fields; a press that is not the person's; the mark single-use, bound
 to the tool and its arguments, to the control the card showed, to its time and to the grant; Skip's record; a terminal
 (the card, then Hands' own prompt); the step bound; `readonly`; person-only places; the order's end; Stop, a lock, the
-switch and the panic key; held after Stop; no connection is `alma`. `grant_format_step()`: a version 1 grant file
+switch and the panic key; held after Stop; no connection is `alma`; the order opened by the loop's first look
+(`hands_alma_begin`: the person's fresh press, no question counted). `grant_format_step()`: a version 1 grant file
 still works and reads as off for Alma, its stored ceiling kept; the switch confirmed and written as version 2.
-`build/llm-engine-test` `agent_pure()` and one job through the fake engine. `tests/alma_hands_model_test.mjs`: the
-reader, the loop, the native path's pure parts and `askEnd` (each refusal and each job error to its own end). `tests/hands_e2e.py` 19: the real native path on the private
-desktop, with the person played by the test hooks (real keys and clicks) and a made-up model
-(`build/lord-server-test` only: `LORD_TEST_AGENT_MODEL`; the installed lord-server has no such code).
+`build/llm-engine-test` `agent_pure()` (the fixed text, the context and what it may not be, the schema per job, the
+tail after a look, an act, a refusal and a dropped step) and one job through the fake engine.
+`tests/alma_hands_model_test.mjs`: the reader, the loop, the native path's pure parts and `askEnd` (each refusal and
+each job error to its own end); since 2026-12-04 the short views (the Terminal of that day: no menu bar; Settings'
+switches named by their rows), the apps and the hint, each guard, the order of 2026-12-04 replayed with a model that
+walks the tree (nothing is pressed), a question, the rows' labels, this file's copy of the fixed text against `agent.c`, the
+examples' sentences in every language, and the apps' declared skills in every language. `tests/hands_e2e.py` 19: the
+real native path on the private desktop, with the person played by the test hooks (real keys and clicks) and a made-up
+model (`build/lord-server-test` only: `LORD_TEST_AGENT_MODEL`; the installed lord-server has no such code): the loop's
+own looks, the context and the schema in the request, the hint on its card, a Skip, the guards, the bounds.
+`tests/alma_eval.mjs` (by hand; "The evaluation") is the only one with a real model.
 `LORD_HANDS_QA_ALMA=1`, read only with `--hands-qa`, lets Alma in on the QA desktop, where the panel is open from the
 start.
 
