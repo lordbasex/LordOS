@@ -66,7 +66,9 @@
 #      where Alma is let in (LORD_HANDS_QA_ALMA=1) the person (the test hooks: real keys and clicks) types an order in
 #      Alma's panel; the model is made up (build/lord-server-test's LORD_TEST_AGENT_MODEL: each job's request is a file,
 #      its answer what the test writes), everything between is the product's (the panel, lord.hands.almaAsk / almaStep /
-#      almaApprove, hands.c). Looks run by themselves, fenced as data for the model; a click shows a card and is refused
+#      almaApprove, hands.c). The loop looks first by itself (the windows, the window in front) and hands the model
+#      their short views with the order, the language and the apps; an order that names an app is proposed by the loop
+#      itself, on a card; a control the order never spoke of is not asked. Looks are fenced as data; a click shows a card and is refused
 #      (approval) until the person's press on Approve, then runs (the note exists; the trail: agent alma, the real
 #      target, approved, the model's reason); Skip tells the model the person said no; answers that are no step ask
 #      nothing; twelve steps at most; the panel's Stop and the banner's end it; text for a terminal is asked on the card
@@ -2029,17 +2031,27 @@ def alma_client():
         c = None
 
         # a look: the person types, the model reads; nobody is asked
-        script = [J({'tool': 'windows'}), J({'tool': 'read_window', 'window': 'notes'}), J({'tool': 'done', 'answer': 'Notes is open.'})]
-        reqs, cards = alma_order(a, 'what is open', lambda m, n: script[n - 1], card=lambda n: 'wait')
-        check(len(reqs) == 3 and cards == 0, f'a look: three questions to the model, no card ({len(reqs)}, {cards})')
+        # (2026-12-04) the loop looks first itself (the windows, then the window in front) and hands both to the model
+        # with the order, each as the short view of it: the model's first answer can already be the last
+        reqs, cards = alma_order(a, 'what is open', lambda m, n: J({'tool': 'done', 'answer': 'Notes is open.'}), card=lambda n: 'wait')
+        check(len(reqs) == 1 and cards == 0, f'a look: the loop looks by itself, one question to the model, no card ({len(reqs)}, {cards})')
         m1 = reqs[0]['messages'] if reqs else []
-        check(len(m1) == 2 and m1[0]['role'] == 'system' and m1[0]['content'].startswith('You are Alma, the assistant of this LordOS computer.') and m1[1] == {'role': 'user', 'content': 'what is open'},
-              f"the model job: lord-server's fixed system text and the order the person typed ({m1[1:] if m1 else m1})")
-        check(reqs and '{"const": "click"}' in J(reqs[0]['response_format']) and '"additionalProperties": false' in J(reqs[0]['response_format']), "and the answer is held to the tools' schema")
-        d2 = said(reqs[1]['messages']) if len(reqs) > 1 else ''
-        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and '"id":"notes"' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a tool returned reaches the model fenced as data ({d2[:70]!r})')
-        d3 = said(reqs[2]['messages']) if len(reqs) > 2 else ''
-        check('window "Notes" id=notes' in d3 and reqs[2]['messages'][2] == {'role': 'assistant', 'content': '{"tool":"windows"}'}, f"then Notes' tree, after its own earlier step ({d3[:70]!r})")
+        check(len(m1) == 6 and m1[0]['role'] == 'system' and m1[0]['content'].startswith('You are Alma, the assistant of this LordOS computer.') and m1[1] == {'role': 'user', 'content': 'what is open'},
+              f"the model job: lord-server's fixed system text and the order the person typed ({m1[1:2] if m1 else m1})")
+        sysm = m1[0]['content'] if m1 else ''
+        check('Write "why" and "answer" in English.' in sysm and '\nnotes = Notes' in sysm and '\ncalculator = Calculator' in sysm and '"why":"It is what the order asks for"' in sysm,
+              "with the desktop's language, the examples in it and the launcher's apps")
+        rf = J(reqs[0]['response_format']) if reqs else ''
+        check('{"const": "click"}' in rf and '"additionalProperties": false' in rf and '"app": {"enum": [' in rf and '"ref": {"enum": ["ref_' in rf,
+              "and the answer is held to the tools' schema, open_app to the apps' ids, click to the refs given")
+        check('{"const": "read_window"}' not in rf and '{"const": "windows"}' not in rf and '{"const": "find"}' in rf, 'after a fresh view no other look is offered but find')
+        d2 = m1[3]['content'] if len(m1) > 3 else ''
+        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and 'window "Notes" (id notes, app notes) in front' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a look returned reaches the model fenced as data, as its short view ({d2[:70]!r})')
+        d3 = said(m1)
+        check('window "Notes" (id notes)\n' in d3 and 'button "New Note"' in d3 and 'LordOS' not in d3 and m1[2] == {'role': 'assistant', 'content': '{"tool":"windows"}'}
+              and m1[4] == {'role': 'assistant', 'content': '{"tool":"read_window","window":""}'},
+              f"then Notes' own controls by name, without the menu bar ({d3[:70]!r})")
+        check(re.search(r'\n>>> [0-9a-f]{16}\nThe order: what is open\nAnswer with the next step', d3), 'and the order again after the newest result')
         conn = a.records(type='connect', agent='alma')
         check(len(conn) == 1 and conn[0].get('what') == 'order' and conn[0].get('level') == 'approve' and conn[0].get('input') == {'kind': 'message', 'len': 12},
               f"the trail: Alma let in for the person's order, at approve, the order's length and not its text ({conn[:1]})")
@@ -2053,10 +2065,8 @@ def alma_client():
         # an act: lord-server looks first and the card shows what it read; only the person's press runs it
         def model_new(m, n):
             if n == 1:
-                return J({'tool': 'find', 'window': 'notes', 'query': 'New Note'})
-            if n == 2:
-                r = ref(said(m), r'"New Note"')
-                return J({'tool': 'click', 'ref': r or 'ref_0', 'why': 'make the note the person asked for'})
+                r = re.search(r'(ref_\d+) button "New Note"', said(m))
+                return J({'tool': 'click', 'ref': r.group(1) if r else 'ref_0', 'why': 'make the note the person asked for'})
             return J({'tool': 'done', 'answer': 'I made a note.'})
         a.text('events')
         seen = {}
@@ -2067,7 +2077,7 @@ def alma_client():
             seen['notes'] = a.text('find', window_id='notes', query='No notes yet')
             return 'approve'
         reqs, cards = alma_order(a, 'make a new note', model_new, card=card_new)
-        check(cards == 1 and len(reqs) == 3, f'an act: find, a card for the click, done ({len(reqs)} questions, {cards} card)')
+        check(cards == 1 and len(reqs) == 2, f'an act: a card for the click, done ({len(reqs)} questions, {cards} card)')
         asked = seen.get('asked', [])
         check(len(asked) == 1 and asked[0].get('result') == 'refused' and asked[0].get('refusal') == 'approval' and asked[0].get('name') == 'New Note' and asked[0].get('role') == 'button' and asked[0].get('win') == 'notes',
               f'before the press: refused as approval, with the real target lord-server read (button "New Note" in notes) ({asked[:1]})')
@@ -2076,26 +2086,53 @@ def alma_client():
         check(ev_has(evs, 'note-created', src='notes', detail='by=hands'), f"after the person's press on Approve, Alma's click made the note ({[e for e in evs if e.get('src') == 'notes']})")
         recs = a.records(agent='alma', call='pointer', why='make the note the person asked for', result='ok')
         check(len(recs) == 1 and recs[0].get('approval') == 'yes' and recs[0].get('risk') == 'write' and recs[0].get('name') == 'New Note', f"the trail: the click, agent alma, approved by the person, its why ({recs[:1]})")
-        check(len(reqs) == 3 and said(reqs[2]['messages']).startswith('<<<DATA '), 'the model then gets the result as data')
+        d = said(reqs[1]['messages']) if len(reqs) > 1 else ''
+        check(re.match(r'<<<DATA [0-9a-f]{16}\nDone so far for this order: pressed the button "New Note"\.\nThe window in front now:\nwindow "Notes" \(id notes\)', d) and 'tab "Edit" (selected)' in d,
+              f'the model then gets, as data, what was done and the window as it is now ({d[:90]!r})')
+        check('If what was done so far is all the order asks for, answer with done.' in d, 'and is asked whether that is all')
 
         # the person skips: nothing runs, the model is told so
-        reqs, cards = alma_order(a, 'open settings', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'open settings without being asked'}) if n == 1 else J({'tool': 'done', 'answer': 'You said no.'}),
-                                 card=lambda n: 'skip')
-        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']) == 'refused: the person said no', f"Skip: the model is told the person said no ({len(reqs)}, {cards}, {said(reqs[-1]['messages']) if reqs else ''!r})")
+        # (2026-12-04) "open settings" plainly names an app: the loop itself makes open_app the first proposal (a hint),
+        # which is asked on the card like any act; the model is asked only after the person's answer
+        reqs, cards = alma_order(a, 'open settings', lambda m, n: J({'tool': 'done', 'answer': 'You said no.'}), card=lambda n: 'skip')
+        check(cards == 1 and len(reqs) == 1 and said(reqs[0]['messages']).startswith('refused: the person said no\nThe order: open settings\n') and reqs[0]['messages'][-2] == {'role': 'assistant', 'content': '{"tool":"open_app","app":"settings"}'},
+              f"the hint is asked on a card; Skip: the model is told the person said no ({len(reqs)}, {cards}, {said(reqs[-1]['messages'])[:60] if reqs else ''!r})")
+        hinted = a.records(agent='alma', call='open-app')
+        check(hinted and hinted[0].get('why') == 'You asked to open Settings', f"the hint's reason in the trail is LordOS's own sentence ({[r.get('why') for r in hinted[:1]]})")
+        # and a model that proposes an app by itself is skipped the same way
+        reqs2, cards2 = alma_order(a, 'i want the settings', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'open settings without being asked'}) if n == 1 else J({'tool': 'done', 'answer': 'You said no.'}),
+                                   card=lambda n: 'skip')
+        check(cards2 == 1 and len(reqs2) == 2 and said(reqs2[1]['messages']).startswith('refused: the person said no\n'), f"a model's own proposal skipped: told the same ({len(reqs2)}, {cards2})")
         check('"id":"settings"' not in a.text('windows_context'), 'and Settings did not open')
         recs = a.records(agent='alma', call='open-app')
-        check([(r.get('result'), r.get('approval')) for r in recs] == [('refused', None), ('refused', 'no')], f"the trail: asked, and the person's no; never a run ({[(r.get('result'), r.get('approval')) for r in recs]})")
+        check([(r.get('result'), r.get('approval')) for r in recs] == [('refused', None), ('refused', 'no')] * 2, f"the trail: asked, and the person's no, twice; never a run ({[(r.get('result'), r.get('approval')) for r in recs]})")
 
         # answers that are no step: nothing asked of lord-server, nobody asked
         before = len(a.records(agent='alma', type='call'))
         reqs, cards = alma_order(a, 'do something', lambda m, n: 'Sure! computer.left_click(120, 40)' if n == 1 else J({'tool': 'computer', 'action': 'key', 'text': 'ctrl+alt+t'}), card=lambda n: 'approve')
-        check(len(reqs) == 2 and cards == 0 and len(a.records(agent='alma', type='call')) == before, f'a model that answers no step, or a tool outside the closed set: no card, no call ({len(reqs)}, {cards})')
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        check(len(reqs) == 2 and cards == 0 and made == ['windows', 'read'], f"a model that answers no step, or a tool outside the closed set: no card, no call but the loop's own two looks ({len(reqs)}, {cards}, {made})")
+        # (2026-12-04) the guards: a control the order never spoke of is not asked; the second such proposal ends the order
+        wander = {}
+
+        def model_wander(m, n):
+            r = re.search(r'(ref_\d+) button "New Note"', said(m))
+            wander['ref'] = r.group(1) if r else wander.get('ref', 'ref_0')
+            return J({'tool': 'click', 'ref': wander['ref'], 'why': 'Clicking on the next control'})
+        before = len(a.records(agent='alma', call='pointer'))
+        reqs, cards = alma_order(a, 'order a pizza', model_wander, card=lambda n: 'approve')
+        check(len(reqs) == 2 and cards == 0 and len(a.records(agent='alma', call='pointer')) == before and said(reqs[1]['messages']).startswith('invalid: unrelated\n'),
+              f'a model that presses what the order never spoke of: told once, then the order ends; no card, nothing pressed ({len(reqs)}, {cards})')
 
         # the step bound
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'look around', lambda m, n: J({'tool': 'find', 'window': 'notes', 'query': f'thing {n}'}), card=lambda n: 'wait', quiet=3.5)
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        check(len(reqs) == 10 and len(made) == 12 and made[:2] == ['windows', 'read'] and set(made[2:]) == {'find'}, f"a model that never ends stops at twelve steps, the loop's own two looks among them ({len(reqs)} questions, {made})")
         before = len(a.records(agent='alma', call='windows'))
-        reqs, cards = alma_order(a, 'look around', lambda m, n: J({'tool': 'windows'}), card=lambda n: 'wait', quiet=3.5)
+        reqs, cards = alma_order(a, 'look more', lambda m, n: J({'tool': 'windows'}), card=lambda n: 'wait', quiet=3.5)
         after = len(a.records(agent='alma', call='windows'))
-        check(len(reqs) == 12 and after - before == 12, f'a model that never ends stops at twelve steps ({len(reqs)} questions, {after - before} looks)')
+        check(len(reqs) == 3 and after - before == 3, f'a model that asks for the same look again and again is ended at the third ({len(reqs)} questions, {after - before} looks)')
 
         # the panel's Stop: Hands' own Stop
         reqs, cards = alma_order(a, 'look again', lambda m, n: J({'tool': 'windows'}), stop_at=2, quiet=3.0)
@@ -2127,7 +2164,7 @@ def alma_client():
             return J({'tool': 'windows'})
         reqs, cards = alma_order(a, 'look around', model_stop, quiet=3.0)
         check(state.get('at') is not None and len(reqs) == 2, f"the banner's Stop (the person's click) ends Alma's order: no question after it ({len(reqs)})")
-        check(len(a.records(agent='alma', call='windows')) == 1, 'and the step the model answered after it never ran')
+        check(len(a.records(agent='alma', call='windows')) == 2, "and the step the model answered after it never ran (the loop's own look and the model's first)")
     finally:
         a.close()
 
@@ -2167,7 +2204,7 @@ def alma_client():
             return J({'tool': 'done', 'answer': 'It was refused.'})
         t0 = time.time()
         reqs, cards = alma_order(a, 'run it again', model_type2, card=lambda n: 'approve', quiet=9.0)
-        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']) == 'refused: approval' and time.time() - t0 >= 5,
+        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']).startswith('refused: approval\nThe order: run it again\n') and time.time() - t0 >= 5,
               f"LordOS's prompt unanswered: refused after its wait, and the model is told the closed word, never a sentence ({cards}, {len(reqs)}, {said(reqs[-1]['messages']) if reqs else ''!r})")
         check(len(a.records(agent='alma', call='type', result='refused', refusal_kind='approval', why='try without an answer', approval='timeout')) == 1, 'the trail has that refusal with its why')
         log = a.action_log()
@@ -2180,13 +2217,19 @@ def alma_client():
     try:
         time.sleep(1.5)
         reqs, cards = alma_order(a, 'make a note', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'w'}), card=lambda n: 'approve')
-        check(len(reqs) == 2 and cards == 0 and not a.records(agent='alma', type='call'), f'readonly: an act is not a step at all: no card, no call ({len(reqs)}, {cards})')
+        time.sleep(1.2)
+        made = [(r.get('call'), r.get('result'), r.get('refusal')) for r in a.records(agent='alma', type='call')]
+        # (on this desktop no window is open: at readonly lordos-mcp's own open_app at the start is refused too, so the loop
+        # has no window in front to read)
+        check(len(reqs) == 2 and cards == 0 and [m[0] for m in made] == ['windows'], f"readonly: an act is not a step at all: no card, no call but the loop's own look ({len(reqs)}, {cards}, {made})")
         sysm = reqs[0]['messages'][0]['content'] if reqs else ''
-        check('open_app' not in sysm and '"tool":"click"' not in sysm and '{"const": "click"}' not in J(reqs[0]['response_format']) and '{"const": "windows"}' in J(reqs[0]['response_format']),
+        check('open_app' not in sysm and '"tool":"click"' not in sysm and '{"const": "click"}' not in J(reqs[0]['response_format']) and '{"const": "open_app"}' not in J(reqs[0]['response_format'])
+              and '{"const": "find"}' in J(reqs[0]['response_format']) and '{"const": "done"}' in J(reqs[0]['response_format']),
               "and the acting tools are neither in the model's instructions nor in its schema")
         reqs, cards = alma_order(a, 'what is open', lambda m, n: J({'tool': 'windows'}) if n == 1 else J({'tool': 'done', 'answer': 'ok'}))
         recs = a.records(agent='alma', type='call')
-        check(len(reqs) == 2 and len(recs) == 1 and recs[0].get('level') == 'readonly' and recs[0].get('result') == 'ok', f'readonly: it still looks ({recs})')
+        check(len(reqs) == 2 and [r.get('call') for r in recs] == ['windows'] * 3 and all(r.get('level') == 'readonly' and r.get('result') == 'ok' for r in recs),
+              f"readonly: it still looks (the loop's look of each order, and the model's own) ({[(r.get('call'), r.get('result')) for r in recs]})")
     finally:
         a.close()
 
