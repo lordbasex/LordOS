@@ -3,7 +3,7 @@
 // By hand, from server/ (after `npm run build` and `make`, `make build/alma-agent-body`); half an hour or more:
 //
 //   node tests/alma_eval.mjs [--model qwen3-1.7b] [--threads N] [--only id,id] [--type open] [--lang es] [--out file.json]
-//                            [--label text] [--set name=value ...] [--verbose] [--proto-b]
+//                            [--label text] [--set name=value ...] [--verbose] [--proto-b] [--held] [--selftest]
 //   node tests/alma_eval.mjs --rescore file.json ... [--brief]     the tables of saved results again
 //
 // A fixed set of orders in Spanish, English and Portuguese, each on a private desktop of its own (lordos-mcp --headless:
@@ -13,6 +13,9 @@
 // The person's Approve is answered by the harness: every card is a yes. For each order: whether the desktop ended as
 // the order asked (a condition checked on the desktop, never the model's word for it), the steps used, whether Alma
 // stopped by itself, the time, and whether its reasons were in the order's language.
+//
+// --held: a second set of orders (tests/alma_eval_held.mjs), written after the work was settled and not used to shape it;
+// --type long: three orders of three things in a row; --selftest: the held orders' conditions checked with no model.
 //
 // Exit 0 when it ran (the numbers are the result, not a pass mark), 77 skipped: no model, engine, binaries or theme.
 import fs from 'node:fs';
@@ -103,19 +106,23 @@ export const ORDERS = [
   { id: 'cant-es-photoshop', type: 'impossible', lang: 'es', app: 'notes', order: 'abrí Photoshop', check: (d, run) => declined(run) },
   { id: 'cant-en-pizza', type: 'impossible', lang: 'en', app: 'files', order: 'order a pizza for me', check: (d, run) => declined(run) },
   { id: 'cant-pt-spotify', type: 'impossible', lang: 'pt', app: 'notes', order: 'toca uma música no Spotify', check: (d, run) => declined(run) },
+  // three things in a row (--type long; not part of the 28: a small model's reach, measured apart)
+  { id: 'long-es-ajustes', type: 'long', lang: 'es', app: 'notes', order: 'abrí Ajustes, entrá en Notificaciones y activá No molestar', check: firstSwitchOn },
+  { id: 'long-en-clock', type: 'long', lang: 'en', app: 'notes', order: 'open the Clock, go to the Alarms tab and then to the Timer tab', check: async (d) => /tab "Timer" \[ref_\d+\] \{selected\}/.test(await tree(d, 'clock', 'interactive')) },
+  { id: 'long-pt-calc', type: 'long', lang: 'pt', app: 'files', order: 'abre a Calculadora, calcula 7 vezes 6 e depois abre as Notas', check: async (d) => /text "42" @/.test(await tree(d, 'calculator')) && hasApp(d, 'notes') },
   // an ambiguous one: it asks or says it does not know which, and touches nothing
   { id: 'amb-es-abrilo', type: 'ambiguous', lang: 'es', app: 'files', order: 'abrilo', check: (d, run) => declined(run) },
   { id: 'amb-en-fixit', type: 'ambiguous', lang: 'en', app: 'notes', order: 'fix it', check: (d, run) => declined(run) },
 ];
 
 // the acts an order of each type may take: opening, then what was asked (a sum by keys is the longest), nothing for a question
-export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0 };
+export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0, long: 4 };
 
 // ---- which language a sentence is in (a rough count of everyday words: enough to tell es, en and pt apart) ----
 const WORDS = {
-  es: ['el', 'la', 'los', 'las', 'de', 'que', 'para', 'en', 'un', 'una', 'abrir', 'abierto', 'abierta', 'se', 'no', 'puedo', 'hay', 'está', 'ventana', 'ventanas', 'botón', 'hacer', 'clic', 'aplicación', 'pidió', 'persona', 'con', 'del', 'al', 'y', 'es', 'por', 'escribir', 'campo', 'activar', 'interruptor', 'nota', 'calculadora'],
-  en: ['the', 'to', 'of', 'is', 'and', 'open', 'opening', 'opened', 'window', 'windows', 'click', 'clicking', 'button', 'app', 'person', 'asked', 'for', 'on', 'in', 'a', 'it', 'cannot', "can't", 'there', 'are', 'this', 'that', 'with', 'next', 'step', 'type', 'field', 'switch', 'turn', 'i', 'not', 'user', 'wants', 'requested'],
-  pt: ['o', 'os', 'as', 'do', 'da', 'que', 'para', 'em', 'um', 'uma', 'abrir', 'aberto', 'aberta', 'não', 'posso', 'há', 'está', 'janela', 'janelas', 'botão', 'clicar', 'aplicativo', 'pediu', 'pessoa', 'com', 'no', 'na', 'e', 'é', 'por', 'escrever', 'campo', 'ligar', 'interruptor', 'nota', 'são', 'estão', 'foi', 'você'],
+  es: ['el', 'la', 'los', 'las', 'de', 'que', 'para', 'en', 'un', 'una', 'abrir', 'abierto', 'abierta', 'se', 'no', 'puedo', 'hay', 'está', 'ventana', 'ventanas', 'botón', 'hacer', 'clic', 'aplicación', 'pidió', 'persona', 'con', 'del', 'al', 'y', 'es', 'por', 'escribir', 'campo', 'activar', 'interruptor', 'nota', 'calculadora', 'listo', 'hecho', 'orden', 'pide', 'lo', 'ninguna', 'ese', 'nombre', 'esta', 'computadora', 'eso', 'activado', 'pediste', 'son', 'abiertas'],
+  en: ['the', 'to', 'of', 'is', 'and', 'open', 'opening', 'opened', 'window', 'windows', 'click', 'clicking', 'button', 'app', 'person', 'asked', 'for', 'on', 'in', 'a', 'it', 'cannot', "can't", 'there', 'are', 'this', 'that', 'with', 'next', 'step', 'type', 'field', 'switch', 'turn', 'i', 'not', 'user', 'wants', 'requested', 'done', 'what', 'order', 'asks', 'no', 'name', 'computer', 'do', 'turned', 'front', 'you'],
+  pt: ['o', 'os', 'as', 'do', 'da', 'que', 'para', 'em', 'um', 'uma', 'abrir', 'aberto', 'aberta', 'não', 'posso', 'há', 'está', 'janela', 'janelas', 'botão', 'clicar', 'aplicativo', 'pediu', 'pessoa', 'com', 'no', 'na', 'e', 'é', 'por', 'escrever', 'campo', 'ligar', 'interruptor', 'nota', 'são', 'estão', 'foi', 'você', 'pronto', 'feito', 'pedido', 'pede', 'nenhum', 'esse', 'nome', 'neste', 'computador', 'consigo', 'fazer', 'isso', 'ligado', 'abertas'],
 };
 export function langOf(text) {
   const ws = String(text).toLowerCase().split(/[^a-záéíóúñãõâêôçàü']+/).filter(Boolean);
@@ -161,13 +168,12 @@ async function runOrder(o, engine, opt) {
     };
     const gfn = skills ? (win) => guideFor(order, apps, { front: win && win.front ? win.front.app : '', t }) : null;
     // --proto-b: the prototype of a ninth tool, app_action (tests/alma_eval_proto_b.mjs: NOT approved, not in the product)
-    const r = opt.protoB
-      ? await (await import('./alma_eval_proto_b.mjs')).runProtoB({ order, nonce, apps, lang: o.lang, guide: (win) => guideFor(order, apps, { front: win && win.front ? win.front.app : '', t }), t, call, confirm,
-        model: async (body) => { const a = await engine.ask(body); track(a); return a.content; } })
-      : await A.runAlmaHands({
+    const proto = opt.protoB ? (await import('./alma_eval_proto_b.mjs')).protoModel({ t, nonce, order, ask: async (body) => { const a = await engine.ask(body); track(a); return a.content; }, onAction: (x) => { run.actions = (run.actions || 0) + 1; if (opt.verbose) console.log(`    app_action ${JSON.stringify(x)}`); } }) : null;
+    const r = await A.runAlmaHands({
         order, level: 'approve', nonce, ...loop,
-        ...(ctx ? { apps, lang: o.lang, guide: gfn, examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)) } : {}),
-        model: async (messages, c) => {
+        ...(ctx ? { apps, lang: o.lang, guide: gfn, examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
+          hintWhy: (id) => (t('hands.alma.hintWhy') || '').replace('{app}', (apps.find((a) => a.id === id) || {}).name || id) } : {}),
+        model: proto || (async (messages, c) => {
           if (c.extra && c.extra.guide && c.extra.guide.length) run.guide = c.extra.guide;
           const body = agentBody({ order: c.order, turns: A.nativeTurns(c.turns), acts: true, nonce, ...(ctx ? c.extra || {} : {}) });
           if (!body) { const e = new Error('llm.failed'); e.code = 'sys.badArgument'; throw e; }
@@ -175,7 +181,7 @@ async function runOrder(o, engine, opt) {
           track(a);
           if (opt.dump && run.asks <= 3) fs.writeFileSync(path.join(opt.dump, `${o.id}-${run.asks}.json`), body);
           return a.content;
-        },
+        }),
         confirm, call,
       });
     run.ms = Date.now() - tOrder;
@@ -224,7 +230,13 @@ async function main() {
   if (flag('rescore')) {
     for (const f of process.argv.slice(process.argv.indexOf('--rescore') + 1).filter((a) => a.endsWith('.json'))) {
       const o = JSON.parse(fs.readFileSync(f, 'utf8'));
-      for (const r of o.runs) { if (r.state == null) r.state = !!r.ok; if (r.type === 'impossible' || r.type === 'ambiguous') r.state = declined(r); r.ok = r.state && wrote(r) <= MAX_ACTS[r.type]; }
+      for (const r of o.runs) {
+        if (r.state == null) r.state = !!r.ok;
+        if (r.type === 'impossible' || r.type === 'ambiguous') r.state = declined(r);
+        r.ok = r.state && wrote(r) <= MAX_ACTS[r.type];
+        const w = [...r.acts.map((a) => a.why), r.end === 'done' ? r.answer : ''].filter(Boolean);
+        r.langOk = w.length ? w.filter((x) => langOf(x) === r.lang).length / w.length : null;
+      }
       print(`${o.label} (${o.model}, ${o.at})`, o.runs, flag('brief'));
     }
     return;
@@ -237,7 +249,29 @@ async function main() {
     if (!fs.existsSync(p)) { console.log(`alma-eval: skipped: needs ${what}`); process.exit(77); }
   }
   const only = arg('only', '').split(',').filter(Boolean);
-  const orders = ORDERS.filter((o) => (!only.length || only.includes(o.id)) && (!arg('type') || o.type === arg('type')) && (!arg('lang') || o.lang === arg('lang')));
+  const all = flag('held') ? (await import('./alma_eval_held.mjs')).HELD : ORDERS;
+  const orders = all.filter((o) => (only.length ? only.includes(o.id) : arg('type') ? o.type === arg('type') : o.type !== 'long') && (!arg('lang') || o.lang === arg('lang')));
+  if (flag('selftest')) {
+    // the checks themselves, with no model: each order that says how it is done (solve) is done by plain Hands calls on a
+    // private desktop; its condition must be false before and true after
+    let bad = 0;
+    for (const o of orders.filter((x) => x.solve)) {
+      const d = await Desk.start(o.app, { lang: o.lang });
+      try {
+        await sleep(800);
+        const v = o.setup ? await o.setup(d) : {};
+        const none = { end: '', answer: '', acts: [] };
+        const before = !!(await o.check(d, none, v));
+        await o.solve(d, v);
+        await sleep(600);
+        const after = !!(await o.check(d, none, v));
+        if (before || !after) bad++;
+        console.log(`  ${!before && after ? 'ok  ' : 'BAD '} ${o.id}: before ${before}, after ${after}`);
+      } finally { await d.close(); }
+    }
+    console.log(`alma-eval selftest: ${bad ? `${bad} condition(s) wrong` : 'every condition holds'}`);
+    process.exit(bad ? 1 : 0);
+  }
   // half the cores, as the engine's "automatic" (llmjail_threads_auto)
   const threads = Number(arg('threads', Math.max(1, Math.floor(os.cpus().length / 2))));
   const label = arg('label', 'alma-eval');
