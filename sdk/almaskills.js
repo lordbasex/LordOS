@@ -18,6 +18,7 @@
 // it is one of the same eight steps, read by the same strict reader and asked on the same card.
 //
 //   skillsOf(app)                     the app's well-formed skills (anything else is dropped)
+//   declaredSkills(app)               whose skills are read at all: a system app's
 //   appWords(app)                     the ways it is asked for, for the guard on open_app
 //   guideFor(order, apps, { front, t, max })   → lines for the request (lord.hands.almaAsk's context `guide`), at most `max`
 //       apps: [{ id, name, skills }] (the launcher's); front: the app of the window in front; t(key) → the label
@@ -57,15 +58,24 @@ const words = (s) => foldText(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length
 const alike = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4));
 const shares = (ow, phrase) => { const pw = words(phrase); return pw.length > 0 && pw.every((p) => ow.some((o) => alike(o, p))); };
 
-// `how` with each {t:key} as the app's own label for it; null when a key has no label (the line would name nothing)
-export function skillLine(app, skill, t) {
+// the skills that are read of an app the launcher lists: a system app's only (the manifests LordOS is verified with).
+// The one rule for Alma's loop (almahands.js) and for the page that lists them (Settings → AI → Hands → Skills).
+export const declaredSkills = (app) => (app && app.system ? app.skills : null);
+
+// `how` with each {t:key} as the app's own label for it; null when a key has no label (the sentence would name nothing)
+export function skillHow(skill, t) {
   let ok = true;
   const how = skill.how.replace(/\{t:([A-Za-z0-9_.-]{1,80})\}/g, (m, key) => {
     const v = typeof t === 'function' ? t(key) : null;
     if (typeof v !== 'string' || !v || v === key || !label(v)) { ok = false; return ''; }
     return v.replace(/["{}<>]/g, ' ').trim();
   });
-  if (!ok) return null;
+  return ok ? how : null;
+}
+// the line the model is given: the app's id and that sentence; null when it names nothing or is too long
+export function skillLine(app, skill, t) {
+  const how = skillHow(skill, t);
+  if (how === null) return null;
   const line = `${app.id}: ${how}`;
   return bytes(line) <= SKILL_LINE_MAX ? line : null;
 }

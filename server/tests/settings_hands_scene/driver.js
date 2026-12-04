@@ -1,8 +1,8 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_hands_scene (2026-12-04): Settings →
 // Artificial intelligence → Hands, a column of its own and one short page per entry (apps/settings/HandsPage.jsx),
 // over a made-up status (pre.js: no agent is connected, the session's own Hands stays off, nothing is confirmed).
-// It walks every page (Claude Code, Alma, Other programs, Skills → Installed and Available, General → Settings and
-// Audit trail), checks that each control is there and asks lord-server for what it asked before (the grant's confirm
+// It walks every page (Claude Code, Alma, Other programs, Skills → Installed with its cards, the chosen app's table,
+// "View the declaration" and "Export…" into the private home's Downloads, Available, General → Settings and Audit trail), checks that each control is there and asks lord-server for what it asked before (the grant's confirm
 // with the levels and "Let Alma use this computer", Stop, Resume, agent motion, the allowed apps, the trail's settings,
 // Clear, Open in Logs, Copy, Ask Alma to act…), the column's badges and its side, the links that open a page ("hands",
 // "hands/alma", paused, a connected agent), the page remembered while the window is open, a search that opens the page
@@ -80,6 +80,10 @@
   // the Hands card of "What Alma can do" (Alma's chain of pieces says "Hands" too)
   const handsCard = () => textIds(tr('hands.name')).find((id) => { const b = box(up(id, 2)); return b && b[3] >= 100; }) || null;
   const go = async (label) => { const ok = click(entry(label)); await sleep(500); return ok; };
+  // the apps that declare skills, as the page lists them (LordOS's own, by name), and what a skill is called
+  const skilled = () => sdk.listApps().filter((a) => a.system && Array.isArray(a.skills) && a.skills.length).map((a) => ({ id: a.id, name: sdk.appName(a) || a.name, skills: a.skills }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const skillName = (k) => { const l = sdk.locale.get().lang; const p = ((k.say[l] || [])[0] || (k.say[l.split('-')[0]] || [])[0] || k.say.en[0]).trim(); const c = [...p][0]; return c.toUpperCase() + p.slice(c.length); };
   const pageBox = (page) => { const t0 = title(page); return t0 ? box(up(t0, 2)) : null; };
   // what an agent would read of the Settings window, at the highest level too
   const agentReads = (full) => { try { return String(JSON.parse(globalThis.__lordHands('read', JSON.stringify({ window: win().id, open: !!full }))).text || ''); } catch (e) { return `failed: ${e.message}`; } };
@@ -103,7 +107,8 @@
       step('the column: back, Hands and its line', !!entry(tr('settings.section.ai')) && has('hands.nav.sub') && textIds(tr('hands.name')).length >= 1);
       step('the column: Agents, Skills, General', has('hands.nav.agents') && has('hands.nav.skills') && textIds(tr('settings.section.general')).length >= 2);
       step('the column: its seven entries', names.every((k) => !!entry(tr(k))), names.filter((k) => !entry(tr(k))).join(','));
-      step('the column: Claude Code not connected, Alma local, no count', has('shell.cc.notConnected') && has('hands.nav.local') && !textId('1'));
+      step('the column: Claude Code not connected, Alma local, how many apps declare skills, no other count', has('shell.cc.notConnected') && has('hands.nav.local') && !textId('1')
+        && skilled().length >= 6 && textIds(sdk.formatNumber(skilled().length, 0)).some((id) => { const b = box(up(id, 1)); return b && b[2] <= 214; }), String(skilled().length));
       const cb = box(up(entry(tr('hands.settings.auditTitle')), 1)), tb = box(title('settings')), sb = box(textId(tr('settings.section.sound')));
       step(`the column is ${rtl ? 'right of the page and left of the sidebar' : 'between the sidebar and the page'}`, !!cb && !!tb && !!sb && (rtl ? cb[0] > tb[0] && cb[0] < sb[0] : cb[0] < tb[0] && cb[0] > sb[0]), `${sb && sb[0]} ${cb && cb[0]} ${tb && tb[0]}`);
       step('the column is 232 wide', !!cb && Math.abs(cb[2] - 212) <= 1, cb ? String(cb[2]) : '');
@@ -185,14 +190,66 @@
     await open('hands');
     step('a link to Hands comes back to Audit trail too', on('audit'));
 
-    // ---- 5. Skills: placeholders ----
-    for (const [p, k] of [['installed', 'settings.aiStore.filter.installed'], ['available', 'hands.nav.available']]) {
-      await go(tr(k));
-      const pb = pageBox(p);
-      // no list, no counts: the page is its name and one card of text
-      const digits = [...P.texts].some(([raw, s]) => { const pid = P.parent.get(raw); const b = pid ? box(pid) : null; return /\d/.test(s) && b && pb && b[0] >= pb[0] && b[1] >= pb[1] && b[1] + b[3] <= pb[1] + pb[3] && b[0] + b[2] <= pb[0] + pb[2]; });
-      step(`Skills → ${p}: an honest placeholder`, on(p) && has('hands.skills.what') && has('hands.skills.soon') && !digits && !!pb && pb[3] < 220, pb ? String(pb[3]) : '');
-      await shot(`skills-${p}`);
+    // ---- 5. Skills: what the installed apps declare, and what is to come ----
+    {
+      const apps = skilled();
+      const notes = apps.find((a) => a.id === 'notes'), first = apps[0];
+      const meta = (a) => `${tr('hands.settings.actions', { count: a.skills.length })} · ${tr('hands.skills.fromLordos')}`;
+      const anyText = (part) => [...P.texts.values()].some((x) => x.includes(part));
+      await size(1280, 880);
+      await go(tr('settings.aiStore.filter.installed'));
+      step('Skills → Installed: its page and a card per app that declares skills', on('installed') && has('hands.page.installed') && apps.length >= 6
+        && apps.every((a) => textIds(a.name, true).length >= 1 && textIds(a.skills.map(skillName).join(' · '), true).length === 1) && apps.every((a) => textIds(meta(a), true).length >= 1), apps.map((a) => a.id).join(','));
+      step('Installed: the first app\'s actions: Action, How Alma does it, Type, Who uses it', hasAny('hands.skills.colAction') && hasAny('hands.skills.colHow') && hasAny('hands.skills.colType') && hasAny('hands.skills.colWho')
+        && first.skills.every((k) => textIds(skillName(k), true).length >= 1) && hasAny('hands.skills.howNote'));
+      click(textIds(notes.name, true).find((id) => { const b = box(up(id, 2)); return b && b[2] >= 200 && b[2] <= 345; }));
+      await sleep(500);
+      const how = notes.skills[0].how.replace(/\{t:([A-Za-z0-9_.-]+)\}/g, (m, k) => tr(k));
+      step('Installed: a card chosen shows that app: each action, the sentence with the button\'s own name, its type', notes.skills.every((k) => textIds(skillName(k), true).length >= 1)
+        && !!textId(how, true) && !how.includes('{t:') && how.includes(tr('notes.new'))
+        && textIds(tr('hands.skills.write'), true).length === notes.skills.filter((k) => k.risk === 'write').length && textIds(tr('hands.skills.read'), true).length === notes.skills.filter((k) => k.risk === 'read').length
+        && textIds(tr('hands.settings.agentAlma'), true).length >= notes.skills.length, how);
+      step('Installed: nothing that edits, imports or switches a skill', hasAny('hands.skills.view') && hasAny('hands.skills.export') && !anyText('"app": "notes"'));
+      await shot('skills-installed');
+      click(textId(tr('hands.skills.view'), true));
+      await sleep(500);
+      const shownJson = [...P.texts.values()].find((x) => x.includes('"app": "notes"')) || '';
+      let parsed = null; try { parsed = JSON.parse(shownJson); } catch (e) { /* not JSON */ }
+      step('Installed: View the declaration shows the app\'s skills as JSON, with Copy', !!parsed && parsed.app === 'notes' && parsed.skills.length === notes.skills.length && parsed.skills[0].id === notes.skills[0].id
+        && hasAny('hands.skills.hide') && !hasAny('hands.skills.view') && !!textId(tr('shell.code.copy'), true));
+      sdk.clipboard.set('something else');
+      click(textId(tr('shell.code.copy'), true));
+      await sleep(350);
+      step('Installed: Copy puts that JSON on the clipboard', String(sdk.clipboard.get() || '').trim() === shownJson.trim() && shownJson.length > 50);
+      await shot('skills-declaration');
+      // Export…: into the private home's Downloads, never over a file that is there
+      const dl = `${lord.fs.home()}/Downloads`;
+      const read = (f) => { try { return lord.fs.read(`${dl}/${f}`, 'text'); } catch (e) { return null; } };
+      click(textId(tr('hands.skills.export'), true));
+      await sleep(500);
+      const one = read('notes.skill.json');
+      step('Installed: Export… writes notes.skill.json in Downloads and says where', !!one && one.trim() === shownJson.trim() && !!textId(tr('logs.exported', { path: '~/Downloads/notes.skill.json' }), true));
+      lord.fs.write(`${dl}/notes.skill.json`, 'mine\n');
+      click(textId(tr('hands.skills.export'), true));
+      await sleep(500);
+      step('Installed: a second Export… never replaces the file: notes-2.skill.json', read('notes.skill.json') === 'mine\n' && (read('notes-2.skill.json') || '').trim() === shownJson.trim()
+        && !!textId(tr('logs.exported', { path: '~/Downloads/notes-2.skill.json' }), true));
+      await shot('skills-exported');
+      click(textId(tr('hands.skills.hide'), true));
+      await sleep(400);
+      step('Installed: Hide the declaration', hasAny('hands.skills.view') && !anyText('"app": "notes"'));
+      for (const full of [false, true]) {
+        const text = agentReads(full);
+        const secret = [skillName(notes.skills[0]), tr('hands.skills.view'), tr('hands.skills.export'), tr('hands.skills.colHow'), tr('hands.skills.fromLordos'), 'notes.skill.json'];
+        const seen = secret.filter((x) => text.includes(x));
+        step(`Installed: an agent${full ? ' at Full control' : ''} reads none of it`, text.includes(tr('settings.section.sound')) && !seen.length, seen.join(' | ') || `${text.length} chars`);
+      }
+      await go(tr('hands.nav.available'));
+      const without = sdk.listApps().filter((a) => a.system && !apps.some((x) => x.id === a.id)).map((a) => sdk.appName(a) || a.name);
+      step('Skills → Available: what is to come, and LordOS\'s apps that declare none yet, by name', on('available') && has('hands.skills.more') && hasAny('hands.skills.without') && without.length > 0
+        && without.every((nm) => textIds(nm, true).length >= 1) && !hasAny('hands.skills.view') && !hasAny('hands.skills.export') && !anyText(` · ${tr('hands.skills.fromLordos')}`), `${without.length} ${without.filter((nm) => !textIds(nm, true).length).join('|')}`);
+      await shot('skills-available');
+      await size(1180, 800);
     }
 
     // ---- 6. Claude Code ----
@@ -353,6 +410,10 @@
     step('narrow: no column, the same entries as chips, the way back', on('claude') && !has('hands.nav.sub') && !!textId(`${rtl ? '›' : '‹'} ${tr('settings.section.ai')}`)
       && !!textId(tr('hands.settings.auditTitle')) && !!textId(`${tr('hands.nav.skills')} · ${tr('hands.nav.available')}`));
     await shot('narrow-chips');
+    click(textId(`${tr('hands.nav.skills')} · ${tr('settings.aiStore.filter.installed')}`));
+    await sleep(600);
+    step('narrow: Installed is a block per action, no table', hasAny('hands.skills.colHow') && !hasAny('hands.skills.colAction') && !hasAny('hands.skills.colType') && hasAny('hands.skills.view'));
+    await shot('narrow-skills-installed');
     click(textId(tr('hands.settings.auditTitle')));
     await sleep(500);
     step('narrow: a chip opens its page', on('audit'));

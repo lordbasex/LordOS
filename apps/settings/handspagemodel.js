@@ -3,6 +3,7 @@
 // (HandsPage.jsx), each a place of the AI section (subpage.js): "hands/claude", "hands/alma", "hands/other",
 // "hands/installed", "hands/available", "hands/settings", "hands/audit". A bare "hands" (the Hands card, an older link)
 // is turned into one of them where it is opened, never stored: the mouse's Back would otherwise walk into it again.
+import { skillsOf, skillHow, declaredSkills } from '../../sdk/almaskills.js';
 
 // The column, in its order: [group, pages]. A group's title is a text key, null for the agents' own names.
 export const HANDS_NAV = Object.freeze([
@@ -11,8 +12,8 @@ export const HANDS_NAV = Object.freeze([
   ['general', Object.freeze(['settings', 'audit'])],
 ]);
 export const HANDS_PAGES = Object.freeze(HANDS_NAV.flatMap(([, pages]) => pages));
-// the pages that are a placeholder today (docs/HANDS.md "Skills"): a real page replaces each without touching the column
-export const HANDS_SOON = Object.freeze(['installed', 'available']);
+// Skills' two pages (docs/HANDS.md "Its settings"): their title names the group too, "Skills · Installed"
+export const HANDS_SKILL_PAGES = Object.freeze(['installed', 'available']);
 // what each page is called: a text key (the agents' names and the trail's title are the ones the page always had)
 export const HANDS_LABEL = Object.freeze({
   claude: 'hands.settings.agentClaude', alma: 'hands.settings.agentAlma', other: 'hands.settings.agentOther',
@@ -67,5 +68,58 @@ export function handsSearchPage(query, words, own, fold = (s) => String(s || '')
   const q = fold(String(query || '').trim());
   if (!q || fold(own).includes(q)) return null;
   for (const p of HANDS_PAGES) if (words[p] && fold(words[p]).includes(q)) return p;
+  return null;
+}
+
+// ---- Skills (docs/HANDS.md "App skills"): what the installed apps declare, as the page lists it ----
+// Read through the rule Alma's loop reads them with (sdk/almaskills.js declaredSkills, skillsOf): a system app's
+// well-formed skills, nothing else. The page shows them and writes a copy; it changes none and adds no way to act.
+
+// apps: the launcher's (sdk listApps), nameOf(app) → its name in the desktop's language.
+// → the apps that declare skills, by name: [{ id, name, skills, Icon }]
+export function skillApps(apps, nameOf = (a) => a.name) {
+  const out = [];
+  for (const a of Array.isArray(apps) ? apps : []) {
+    if (!a || typeof a.id !== 'string') continue;
+    const skills = skillsOf({ skills: declaredSkills(a) });
+    if (skills.length) out.push({ id: a.id, name: String(nameOf(a) || a.name || a.id), skills, Icon: a.Icon });
+  }
+  return out.sort((x, y) => x.name.localeCompare(y.name) || (x.id < y.id ? -1 : 1));
+}
+// the names of LordOS's own apps that declare none yet (Skills → Available), in order
+export function skilllessApps(apps, nameOf = (a) => a.name) {
+  return (Array.isArray(apps) ? apps : []).filter((a) => a && typeof a.id === 'string' && a.system && !skillsOf(a).length)
+    .map((a) => String(nameOf(a) || a.name || a.id)).sort((x, y) => x.localeCompare(y));
+}
+// What a skill is called on the page: the first way people ask for it in the desktop's language ("zh-Hans", then "zh"),
+// else in English, else in any language, else its id; its first letter a capital.
+export function skillTitle(skill, lang) {
+  const say = (skill && skill.say) || {};
+  const l = typeof lang === 'string' ? lang : '';
+  const pick = [l, l.split('-')[0], 'en', ...Object.keys(say)].map((k) => (Array.isArray(say[k]) ? say[k][0] : null)).find((x) => typeof x === 'string' && x.trim());
+  const s = (pick || (skill && skill.id) || '').trim();
+  const first = [...s][0] || '';
+  return first.toUpperCase() + s.slice(first.length);
+}
+// The table of one app: [{ id, title, how, risk }]. `how` is the sentence Alma is given, each control under the name
+// the app draws it with (t); where a name is missing Alma gets no line, and the page shows the sentence with "…" there.
+export function skillRows(app, lang, t) {
+  return ((app && app.skills) || []).map((s) => ({ id: s.id, title: skillTitle(s, lang), risk: s.risk,
+    how: skillHow(s, t) ?? s.how.replace(/\{t:[^}]*\}/g, '…') }));
+}
+// a card's line: the app's actions, by their titles
+export const skillSummary = (app, lang) => ((app && app.skills) || []).map((s) => skillTitle(s, lang)).join(' · ');
+// "View the declaration" and "Export…": the skills as they were read, as JSON
+export const skillsDeclaration = (app) => `${JSON.stringify({ app: app.id, skills: app.skills }, null, 2)}\n`;
+// Where "Export…" writes: <dir>/<app-id>.skill.json, and never over a file that is there: "-2", "-3" … before the
+// extension. exists(path) → whether something has that name. null when no name is free.
+export const SKILL_EXPORT_TRIES = 999;
+export function skillExportPath(dir, id, exists) {
+  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(id) || id.includes('..')) return null;
+  const base = String(dir || '').replace(/\/+$/, '');
+  for (let n = 1; n <= SKILL_EXPORT_TRIES; n++) {
+    const path = `${base}/${id}${n > 1 ? `-${n}` : ''}.skill.json`;
+    if (!exists(path)) return path;
+  }
   return null;
 }

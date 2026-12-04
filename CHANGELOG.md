@@ -10,6 +10,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
+  mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
+  `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
+  app declared a skill. Six system apps declare them now (Notes, Calculator, Clock, Settings, Calendar, Files).
+  - **Installed** is a grid of cards, one per app that declares skills: its icon and name, its actions in a line and
+    "N actions · from LordOS". Under the grid, the chosen app's table: **Action** (the first way people ask for it in
+    the desktop's language, in English when the skill has none in that language), **How Alma does it** (the skill's
+    sentence with every button under the name it has on the screen), **Type** ("Only looks" or "Acts: asks first") and
+    **Who uses it** (Alma). The column shows how many apps declare skills.
+  - **It is the list Alma is given, not a copy of it.** The page reads the launcher's apps through the same rule as
+    Alma's loop (`declaredSkills` and `skillsOf`, now shared by `sdk/almahands.js` and the page): a system app's
+    well-formed skills only. `skillHow` is the sentence of Alma's own line (`skillLine` is built on it).
+  - **View the declaration** shows that app's skills as JSON in fixed-width text, with Copy. Nothing there can be
+    edited.
+  - **Export…** saves that JSON as `<app-id>.skill.json` in the Downloads folder and says where
+    ("Saved to ~/Downloads/notes.skill.json"). It never replaces a file: a second export is `notes-2.skill.json`. It
+    uses `lord.fs.write`, as every file Settings saves in the home folder; no new native and no new permission.
+  - **Available** says it as it is: more LordOS apps will declare skills in coming versions and skills from other
+    developers arrive with LordOS 1.0; then the names of LordOS's own apps that declare none yet. No counts.
+  - **Not built** (waiting for the maintainer's approval): editing a skill, importing one, switching one on or off,
+    skills from other developers. No button is drawn for them.
+  - **One thing differs from the mockup:** "Who uses it" says Alma only. The mockup added that Claude Code reads the
+    skills as a guide, but `lordos-mcp` does not hand them to Claude Code, so the page does not claim it.
+  - **Still never an agent's.** Both pages are drawn inside the `handsDeny: 'never'` root of Hands' pages and each is a
+    `'never'` root of its own (`tests/hands_deny_test.mjs`); the scene reads the window the way an agent does, at Full
+    control too, and finds no action's name, no button and no exported file's name.
+  - In a window under 1080 px the table is a block per action. Right to left: the table follows the desktop's
+    direction; the English sentence and the JSON stay left to right.
+  - Texts: 15 new keys in every language (35), the placeholder's two keys removed; the settings search finds the
+    pages by their rows (`tools/gen-settings-search.mjs`, `HandsInstalled` and `HandsAvailable`). Tests:
+    `tests/hands_skills_model_test.mjs` (new, 1303 checks: the rule, the titles, the sentences and the declaration of
+    every real manifest in every language, the export name), `tests/hands_page_model_test.mjs` (1327),
+    `tests/hands_deny_test.mjs` (119), `tests/alma_hands_model_test.mjs` (709), `tests/settings_hands_scene` (the
+    Skills pages on a private headless desktop, with a real export into its own home).
 - **Settings → Artificial intelligence → Hands: a column of its own and one short page per entry** (approved by the
   maintainer on 2026-12-04 from a mockup; `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js`,
   docs/HANDS.md "Its settings"). Hands' settings were one long page: the switch, the allowed apps, the three agents'
@@ -23,8 +57,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     a card before every action, 12 steps at most), the installed model with a link to the Brain's page, and "Ask Alma
     to act…". *Other programs* (how many are connected): their level, that any other program asks every time, and
     their connections.
-  - **Skills.** *Installed* and *Available* are there and say what they will be, with nothing made up: "Skills: what
-    each app declares it can do, so an agent picks an action instead of guessing. In development."
+  - **Skills.** *Installed* lists what the apps declare and *Available* says what is to come (the entry below).
   - **General.** *Settings*: "Hands is paused" with Resume first while it is paused, the switch, agent motion, "Record
     what agents type", the apps an agent may use, what an agent can and can never do. *Audit trail*: how long and how
     much is kept, "Clear the trail…" and "Open in Logs".

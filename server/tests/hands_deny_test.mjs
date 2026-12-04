@@ -78,12 +78,24 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   const root1 = (name) => /\n  return \(\n    <View handsDeny="never" style=/.test(fn(name));
   yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
   yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
-  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsSkills', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
+  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
   yes('every Hands page, the chips and the confirm box exist', pages.every((n) => fn(n).length > 0));
   // only HandsDetail and HandsColumn are exported components: a page can't be drawn outside the never root
   yes('only the two never roots are exported', (hp.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsColumn,HandsDetail');
   for (const n of pages) yes(`${n} is drawn only inside HandsDetail's tree`, !new RegExp(`<${n}\\b`).test(ai) && !new RegExp(`<${n}\\b`).test(settingsSrc) && !new RegExp(`<${n}\\b`).test(fn('HandsColumn')));
   yes('Settings draws the column itself and the AI page draws the pages', /\{handsColumn \? <HandsColumn \/> : null\}/.test(settingsSrc) && /body = <HandsDetail place=\{handsPlaceFor\(view\)\}/.test(ai) && (ai.match(/<HandsDetail\b/g) || []).length === 1);
+  // Skills' two pages are in a file of their own (HandsSkills.jsx): drawn by HandsDetail only, and each a never root
+  // itself, so neither could be read by an agent wherever it were drawn; nothing in them is a weaker deny
+  const hs = readFileSync(`${root}apps/settings/HandsSkills.jsx`, 'utf8');
+  const others = readdirSync(`${root}apps/settings`).filter((f) => /\.jsx?$/.test(f) && f !== 'HandsPage.jsx' && f !== 'HandsSkills.jsx').map((f) => readFileSync(`${root}apps/settings/${f}`, 'utf8')).join('\n');
+  for (const n of ['HandsInstalled', 'HandsAvailable']) {
+    const at = hs.search(new RegExp(`^export function ${n}\\(`, 'm')), body = at < 0 ? '' : hs.slice(at, hs.indexOf('\n}\n', at));
+    const returns = body.match(/\n\s+return \(\n\s+<[^\n]*/g) || [];
+    yes(`${n} is a never root at every return`, returns.length > 0 && returns.every((r) => /<View handsDeny="never" style=/.test(r)) && !/\n\s+return (?!\()/.test(body.replace(/\n\s+return;?\s*\}/g, '')));
+    yes(`${n} is drawn only inside HandsDetail's tree`, new RegExp(`<${n} />`).test(fn('HandsDetail')) && (hp.match(new RegExp(`<${n}\\b`, 'g')) || []).length === 1 && !new RegExp(`\\b${n}\\b`).test(others) && !new RegExp(`<${n}\\b`).test(hs));
+  }
+  yes('Skills\' pages export only their two pages as components', (hs.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsAvailable,HandsInstalled'
+    && !/handsDeny(=\{true\}| style|="person")/.test(hs));
   yes('the trail\'s Clear is asked in a never dialog', /<ConfirmDialog destructive handsDeny="never" title=\{tr\('hands\.settings\.auditClearTitle'\)\}/.test(hp));
 }
 {

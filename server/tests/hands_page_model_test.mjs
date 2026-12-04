@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  HANDS_NAV, HANDS_PAGES, HANDS_SOON, HANDS_LABEL, HANDS_GROUP, isHandsPlace, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsDefaultPage, handsResolve,
+  HANDS_NAV, HANDS_PAGES, HANDS_SKILL_PAGES, HANDS_LABEL, HANDS_GROUP, isHandsPlace, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsDefaultPage, handsResolve,
   handsLevelOptions, handsSearchPage,
 } from '../../apps/settings/handspagemodel.js';
 import { handsSearchFor, handsPageWords, foldSearch, sectionWords } from '../../apps/settings/searchmodel.js';
@@ -21,7 +21,7 @@ const eq = (name, a, b) => ok(`${name}: ${JSON.stringify(a)}`, JSON.stringify(a)
 // the column
 eq('the pages, in the column\'s order', HANDS_PAGES, ['claude', 'alma', 'other', 'installed', 'available', 'settings', 'audit']);
 eq('the groups', HANDS_NAV.map(([g]) => g), ['agents', 'skills', 'general']);
-eq('the placeholders are Skills\' two pages', HANDS_SOON, ['installed', 'available']);
+eq('Skills\' two pages', HANDS_SKILL_PAGES, ['installed', 'available']);
 ok('every page has a name and every group a title', HANDS_PAGES.every((p) => typeof HANDS_LABEL[p] === 'string') && HANDS_NAV.every(([g]) => typeof HANDS_GROUP[g] === 'string'));
 // places
 ok('a Hands place', isHandsPlace('hands') && isHandsPlace('hands/alma') && !isHandsPlace('voice') && !isHandsPlace(null) && !isHandsPlace('handsome'));
@@ -60,7 +60,8 @@ ok('every page has its generated keys', HANDS_PAGES.every((p) => Array.isArray(H
 ok('the rows are on their pages', HANDS_KEYS.settings.includes('hands.settings.toggle') && HANDS_KEYS.settings.includes('hands.settings.motionTitle') && HANDS_KEYS.settings.includes('hands.settings.allowTitle')
   && HANDS_KEYS.settings.includes('hands.settings.auditInputs') && HANDS_KEYS.audit.includes('hands.settings.auditDays') && HANDS_KEYS.audit.includes('hands.settings.auditOpen')
   && HANDS_KEYS.audit.includes('hands.settings.auditClear') && HANDS_KEYS.claude.includes('hands.settings.howTitle') && HANDS_KEYS.claude.includes('hands.settings.clients')
-  && HANDS_KEYS.alma.includes('hands.settings.almaUse') && HANDS_KEYS.alma.includes('hands.settings.almaOpen') && HANDS_KEYS.installed.includes('hands.skills.soon'));
+  && HANDS_KEYS.alma.includes('hands.settings.almaUse') && HANDS_KEYS.alma.includes('hands.settings.almaOpen') && HANDS_KEYS.installed.includes('hands.skills.view') && HANDS_KEYS.installed.includes('hands.skills.export')
+  && HANDS_KEYS.installed.includes('hands.skills.colHow') && HANDS_KEYS.available.includes('hands.skills.without'));
 ok('the AI section is still found by every one of them', Object.values(HANDS_KEYS).flat().every((k) => SECTION_KEYS.ai.includes(k)));
 ok('what Sentinela shows too stays the AI page\'s', !HANDS_KEYS.alma.includes('sentinela.settings.model'));
 // every language: the moved rows open their page; what the AI page says opens the AI page
@@ -69,7 +70,7 @@ const langs = fs.readdirSync(dir).filter((l) => fs.existsSync(path.join(dir, l, 
 const ROWS = [['hands.settings.motionTitle', 'settings'], ['hands.settings.allowTitle', 'settings'], ['hands.settings.auditInputs', 'settings'], ['hands.settings.toggle', 'settings'],
   ['hands.settings.auditDays', 'audit'], ['hands.settings.auditClear', 'audit'], ['hands.settings.auditOpen', 'audit'], ['hands.settings.auditTitle', 'audit'],
   ['hands.settings.howTitle', 'claude'], ['hands.settings.agentClaude', 'claude'], ['hands.settings.almaUse', 'alma'], ['hands.settings.almaOpen', 'alma'],
-  ['hands.settings.agentOther', 'other'], ['hands.skills.soon', 'installed'], ['hands.nav.available', 'available']];
+  ['hands.settings.agentOther', 'other'], ['hands.skills.view', 'installed'], ['hands.skills.colHow', 'installed'], ['hands.skills.without', 'available']];
 for (const l of langs) {
   const cat = {};
   for (const f of fs.readdirSync(path.join(dir, l)).filter((x) => x.endsWith('.json'))) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, l, f), 'utf8')))) cat[`${f.slice(0, -5)}.${k}`] = v;
