@@ -168,5 +168,17 @@
   "settings.auditClear": "Rensa loggen…",
   "settings.auditClearTitle": "Radera alla poster om vad agenter har gjort?",
   "settings.auditClearDetail": "Detta kan inte ångras. Att loggen rensades, och när, finns kvar registrerat.",
-  "settings.auditClearOk": "Rensa"
+  "settings.auditClearOk": "Rensa",
+  "nav.sub": "Styrning av skrivbordet: mus och tangentbord",
+  "nav.agents": "Agenter",
+  "nav.skills": "Färdigheter",
+  "nav.local": "lokal",
+  "nav.available": "Tillgängliga",
+  "skills.what": "Färdigheter: vad varje app uppger att den kan göra, så att en agent väljer en åtgärd i stället för att gissa.",
+  "skills.soon": "Under utveckling.",
+  "page.claude": "Agenten du startar i en terminal. Den ansluter via lordos-mcp.",
+  "page.alma": "LordOS egen assistent. Den körs på den här datorn, med en lokal modell.",
+  "page.other": "Alla andra program frågar dig varje gång de ansluter, vilket namn de än uppger.",
+  "page.settings": "Det som gäller för alla agenter: reglaget, hur de rör sig och vilka appar de får använda.",
+  "alma.ceiling": "Alma går aldrig över ”{level}”: den visar dig ett kort före varje åtgärd och stannar efter {max} steg."
 }

@@ -166,5 +166,17 @@
   "settings.auditClear": "清除审计记录…",
   "settings.auditClearTitle": "删除代理所做操作的全部记录？",
   "settings.auditClearDetail": "此操作无法撤销。审计记录已被清除这一事实及其时间会保留在案。",
-  "settings.auditClearOk": "清除"
+  "settings.auditClearOk": "清除",
+  "nav.sub": "控制桌面：鼠标和键盘",
+  "nav.agents": "智能体",
+  "nav.skills": "技能",
+  "nav.local": "本地",
+  "nav.available": "可用",
+  "skills.what": "技能：每个应用声明自己能做的事，让智能体选择操作而不是猜测。",
+  "skills.soon": "开发中。",
+  "page.claude": "你在终端中启动的智能体。它通过 lordos-mcp 连接。",
+  "page.alma": "LordOS 自己的助手。它在这台电脑上使用本地模型运行。",
+  "page.other": "任何其他程序每次连接时都会询问你，无论它自称什么名字。",
+  "page.settings": "适用于所有智能体的设置：开关、移动方式以及可以使用的应用。",
+  "alma.ceiling": "Alma 永远不会超过“{level}”：每次操作前都会向你显示一张卡片，并在 {max} 步后停止。"
 }

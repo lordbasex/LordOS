@@ -166,5 +166,17 @@
   "settings.auditClear": "監査ログを消去…",
   "settings.auditClearTitle": "エージェントの操作の記録をすべて削除しますか？",
   "settings.auditClearDetail": "この操作は取り消せません。監査ログが消去されたことと、その日時は記録に残ります。",
-  "settings.auditClearOk": "消去"
+  "settings.auditClearOk": "消去",
+  "nav.sub": "デスクトップの操作: マウスとキーボード",
+  "nav.agents": "エージェント",
+  "nav.skills": "スキル",
+  "nav.local": "ローカル",
+  "nav.available": "利用可能",
+  "skills.what": "スキル: 各アプリが自分にできることを宣言したものです。エージェントは推測せずに操作を選べます。",
+  "skills.soon": "開発中です。",
+  "page.claude": "ターミナルで起動するエージェントです。lordos-mcp 経由で接続します。",
+  "page.alma": "LordOS 自身のアシスタントです。このコンピュータ上で、ローカルモデルで動作します。",
+  "page.other": "その他のプログラムは、どんな名前を名乗っても、接続のたびに確認を求めます。",
+  "page.settings": "すべてのエージェントに共通の設定: スイッチ、動き方、使用できるアプリ。",
+  "alma.ceiling": "Alma が「{level}」を超えることはありません。操作のたびに事前にカードを表示し、{max} ステップで停止します。"
 }

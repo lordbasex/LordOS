@@ -170,5 +170,17 @@
   "settings.auditClear": "Golește jurnalul…",
   "settings.auditClearTitle": "Ștergi toate înregistrările despre ce au făcut agenții?",
   "settings.auditClearDetail": "Acțiunea nu poate fi anulată. Faptul că jurnalul a fost golit, și când, rămâne consemnat.",
-  "settings.auditClearOk": "Golește"
+  "settings.auditClearOk": "Golește",
+  "nav.sub": "Controlul desktopului: mouse și tastatură",
+  "nav.agents": "Agenți",
+  "nav.skills": "Abilități",
+  "nav.local": "local",
+  "nav.available": "Disponibile",
+  "skills.what": "Abilități: ce declară fiecare aplicație că știe să facă, pentru ca un agent să aleagă o acțiune în loc să ghicească.",
+  "skills.soon": "În dezvoltare.",
+  "page.claude": "Agentul pe care îl pornești într-un terminal. Se conectează prin lordos-mcp.",
+  "page.alma": "Asistentul propriu al LordOS. Rulează pe acest computer, cu un model local.",
+  "page.other": "Orice alt program te întreabă de fiecare dată când se conectează, indiferent ce nume dă.",
+  "page.settings": "Ce se aplică tuturor agenților: comutatorul, cum se mișcă și ce aplicații pot folosi.",
+  "alma.ceiling": "Alma nu trece niciodată de „{level}”: îți arată un card înaintea fiecărei acțiuni și se oprește după {max} pași."
 }

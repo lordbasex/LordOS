@@ -168,5 +168,17 @@
   "settings.auditClear": "Audit izini təmizlə…",
   "settings.auditClearTitle": "Agentlərin etdiklərinin bütün qeydləri silinsin?",
   "settings.auditClearDetail": "Bunu geri qaytarmaq olmur. Audit izinin təmizləndiyi və nə vaxt təmizləndiyi qeyddə qalır.",
-  "settings.auditClearOk": "Təmizlə"
+  "settings.auditClearOk": "Təmizlə",
+  "nav.sub": "İş masasının idarəsi: siçan və klaviatura",
+  "nav.agents": "Agentlər",
+  "nav.skills": "Bacarıqlar",
+  "nav.local": "yerli",
+  "nav.available": "Mövcud",
+  "skills.what": "Bacarıqlar: hər tətbiqin nə edə bildiyini bəyan etdiyi şeylər; beləliklə agent təxmin etmək əvəzinə əməl seçir.",
+  "skills.soon": "Hazırlanır.",
+  "page.claude": "Terminalda başlatdığınız agent. lordos-mcp vasitəsilə qoşulur.",
+  "page.alma": "LordOS-un öz köməkçisi. Bu kompüterdə, yerli modellə işləyir.",
+  "page.other": "Hər hansı başqa proqram, hansı adı verməsindən asılı olmayaraq, hər qoşulanda sizdən soruşur.",
+  "page.settings": "Bütün agentlərə aid olanlar: açar, necə hərəkət etdikləri və hansı tətbiqlərdən istifadə edə bildikləri.",
+  "alma.ceiling": "Alma heç vaxt “{level}” səviyyəsini keçmir: hər əməldən əvvəl sizə kart göstərir və {max} addımdan sonra dayanır."
 }

@@ -13,6 +13,9 @@ import {
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
+import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
+import { handsLast, handsPlaceFor } from './handsnav.js';
+import { isHandsPlace, handsPlace } from './handspagemodel.js';
 import { useEffect, useRef, useState } from 'react';
 import { SoundSettings } from './Sound.jsx';
 import { SharingSettings } from './Sharing.jsx';
@@ -46,7 +49,7 @@ import { FlatpakSettings } from './Flatpak.jsx';
 import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
-import { foldSearch, sectionWords } from './searchmodel.js';
+import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
 
 export function Icon({ size: s }) {
   const dark = '#3b3e46';
@@ -601,10 +604,21 @@ export default function Settings() {
     const sec = args?.section === 'themes' ? 'appearance' : args?.section;
     if (!sec || !SECTIONS.some(([id]) => id === sec)) return;
     setSection(sec);
-    if (sec === 'ai' && typeof args?.page === 'string' && /^[a-z]+$/.test(args.page)) subPage.set(args.page);
+    // Hands' pages are places of their own: 'hands/alma' opens Alma's, a bare 'hands' the one handsnav.js picks (General →
+    // Settings while Hands is paused)
+    if (sec === 'ai' && typeof args?.page === 'string' && /^[a-z]+(\/[a-z]+)?$/.test(args.page)) subPage.set(handsPlaceFor(args.page));
   }, [args?.nonce]);
+  // the Hands page chosen last is remembered while this window is open: closed, it is forgotten, and a Hands page left
+  // open is not where Settings comes back (the next visit opens the page that fits then: paused, an agent connected)
+  useEffect(() => () => { handsLast.set(null); if (isHandsPlace(subPage.get())) subPage.set(null); }, []);
+  // Hands' own column (HandsPage.jsx), beside the sidebar while one of its pages is shown in a window wide enough
+  const handsWide = useHandsColumn();
+  const handsColumn = section === 'ai' && isHandsPlace(sub) && !atHome && handsWide && !side.narrow;
   const [, Body] = SECTIONS.find(([id]) => id === section) || SECTIONS[0];
   const q = foldSearch(query.trim());
+  // a section picked from a search: a query that only one of Hands' pages answers ("audit", "agent motion") opens that
+  // page (searchmodel.js handsSearchFor); anything else opens the section as always
+  const pick = (id) => { const hp = id === 'ai' ? handsSearchFor(query, tr) : null; setSection(id); if (hp) subPage.set(handsPlace(hp)); };
   // Mouse & Trackpad always shows (its touchpad rows need a touchpad, which lord-sessiond lends with the monitor);
   // hasPad is still passed to sectionShown, which only hides Board firmware off a Raspberry Pi 5
   const hasPad = useTrackpads().some((d) => d.kind === 'touchpad');
@@ -638,7 +652,7 @@ export default function Settings() {
         <Hairline edge="end" />
         <View style={{ paddingHorizontal: 10, gap: spacing.s }}>
           <SearchField value={query} onChange={setQuery} placeholder={tr('settings.search')}
-            onSubmit={() => groups[0] && setSection(groups[0][0][0])} />
+            onSubmit={() => groups[0] && pick(groups[0][0][0])} />
           <UserCard onClick={() => setSection('users')} selected={section === 'users'} />
         </View>
         <ScrollView style={{ flex: 1, marginTop: spacing.xs }}>
@@ -646,7 +660,7 @@ export default function Settings() {
             {groups.map((g, i) => (
               <View key={i} style={{ gap: 1, marginTop: i ? spacing.m : 0 }}>
                 {g.map(([id, , color, glyph]) => (
-                  <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => setSection(id)}
+                  <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => pick(id)}
                     icon={<SectionIcon color={color} glyph={glyph} />} />
                 ))}
               </View>
@@ -659,6 +673,8 @@ export default function Settings() {
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="settings" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
+      {/* Hands' column is the person's own like its pages (handsDeny 'never', set in HandsColumn) */}
+      {handsColumn ? <HandsColumn /> : null}
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)

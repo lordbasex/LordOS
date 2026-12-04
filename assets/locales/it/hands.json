@@ -168,5 +168,17 @@
   "settings.auditClear": "Svuota il registro…",
   "settings.auditClearTitle": "Eliminare tutte le registrazioni di ciò che hanno fatto gli agenti?",
   "settings.auditClearDetail": "L’operazione non si può annullare. Resta registrato che il registro è stato svuotato, e quando.",
-  "settings.auditClearOk": "Svuota"
+  "settings.auditClearOk": "Svuota",
+  "nav.sub": "Controllo della scrivania: mouse e tastiera",
+  "nav.agents": "Agenti",
+  "nav.skills": "Abilità",
+  "nav.local": "locale",
+  "nav.available": "Disponibili",
+  "skills.what": "Abilità: ciò che ogni app dichiara di saper fare, così un agente sceglie un’azione invece di tirare a indovinare.",
+  "skills.soon": "In sviluppo.",
+  "page.claude": "L’agente che avvii in un terminale. Si collega tramite lordos-mcp.",
+  "page.alma": "L’assistente proprio di LordOS. Funziona su questo computer, con un modello locale.",
+  "page.other": "Qualsiasi altro programma ti chiede ogni volta che si collega, qualunque nome dichiari.",
+  "page.settings": "Ciò che vale per tutti gli agenti: l’interruttore, come si muovono e quali app possono usare.",
+  "alma.ceiling": "Alma non va mai oltre «{level}»: ti mostra una scheda prima di ogni azione e si ferma dopo {max} passi."
 }

@@ -168,5 +168,17 @@
   "settings.auditClear": "Wis het logboek…",
   "settings.auditClearTitle": "Alle records verwijderen van wat agents hebben gedaan?",
   "settings.auditClearDetail": "Dit kan niet ongedaan worden gemaakt. Dat het logboek is gewist, en wanneer, blijft vastgelegd.",
-  "settings.auditClearOk": "Wis"
+  "settings.auditClearOk": "Wis",
+  "nav.sub": "Bediening van het bureaublad: muis en toetsenbord",
+  "nav.agents": "Agents",
+  "nav.skills": "Vaardigheden",
+  "nav.local": "lokaal",
+  "nav.available": "Beschikbaar",
+  "skills.what": "Vaardigheden: wat elke app aangeeft te kunnen, zodat een agent een actie kiest in plaats van te raden.",
+  "skills.soon": "In ontwikkeling.",
+  "page.claude": "De agent die je in een terminal start. Hij maakt verbinding via lordos-mcp.",
+  "page.alma": "De eigen assistent van LordOS. Ze draait op deze computer, met een lokaal model.",
+  "page.other": "Elk ander programma vraagt het je bij elke verbinding, welke naam het ook opgeeft.",
+  "page.settings": "Wat voor elke agent geldt: de schakelaar, hoe ze bewegen en welke apps ze mogen gebruiken.",
+  "alma.ceiling": "Alma gaat nooit boven ‘{level}’: ze toont je een kaart vóór elke actie en stopt na {max} stappen."
 }

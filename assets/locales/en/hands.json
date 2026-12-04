@@ -168,5 +168,17 @@
   "settings.auditClear": "Clear the trail…",
   "settings.auditClearTitle": "Delete every record of what agents did?",
   "settings.auditClearDetail": "This cannot be undone. That the trail was cleared, and when, stays on record.",
-  "settings.auditClearOk": "Clear"
+  "settings.auditClearOk": "Clear",
+  "nav.sub": "Control of the desktop: mouse and keyboard",
+  "nav.agents": "Agents",
+  "nav.skills": "Skills",
+  "nav.local": "local",
+  "nav.available": "Available",
+  "skills.what": "Skills: what each app declares it can do, so an agent picks an action instead of guessing.",
+  "skills.soon": "In development.",
+  "page.claude": "The agent you start in a terminal. It connects through lordos-mcp.",
+  "page.alma": "LordOS's own assistant. It runs on this computer, with a local model.",
+  "page.other": "Any other program asks you every time it connects, whatever name it gives.",
+  "page.settings": "What applies to every agent: the switch, how they move and which apps they may use.",
+  "alma.ceiling": "Alma never goes above “{level}”: it shows you a card before every action and stops after {max} steps."
 }

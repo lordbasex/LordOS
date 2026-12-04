@@ -168,5 +168,17 @@
   "settings.auditClear": "Limpar o histórico…",
   "settings.auditClearTitle": "Apagar todos os registros do que os agentes fizeram?",
   "settings.auditClearDetail": "Isto não pode ser desfeito. Fica registrado que o histórico foi limpo, e quando.",
-  "settings.auditClearOk": "Limpar"
+  "settings.auditClearOk": "Limpar",
+  "nav.sub": "Controle da área de trabalho: mouse e teclado",
+  "nav.agents": "Agentes",
+  "nav.skills": "Habilidades",
+  "nav.local": "local",
+  "nav.available": "Disponíveis",
+  "skills.what": "Habilidades: o que cada app declara que sabe fazer, para que um agente escolha uma ação em vez de adivinhar.",
+  "skills.soon": "Em desenvolvimento.",
+  "page.claude": "O agente que você inicia em um terminal. Ele se conecta pelo lordos-mcp.",
+  "page.alma": "O assistente do próprio LordOS. Funciona neste computador, com um modelo local.",
+  "page.other": "Qualquer outro programa pergunta a você toda vez que se conecta, seja qual for o nome que der.",
+  "page.settings": "O que vale para todos os agentes: o interruptor, como eles se movem e quais apps podem usar.",
+  "alma.ceiling": "A Alma nunca passa de “{level}”: ela mostra um cartão antes de cada ação e para depois de {max} passos."
 }

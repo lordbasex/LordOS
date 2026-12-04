@@ -72,7 +72,9 @@ function Card({ card }) {
 
 // "Settings › AI › Hands" and "Settings › AI › Brain", in the person's language: where a refusal sends them
 const settingsPath = (leaf) => { const x = getApp('settings'); return `${x ? appName(x) : 'Settings'} › ${t('settings.section.ai')} › ${leaf}`; };
-const handsWhere = () => settingsPath(t('hands.name'));
+// Hands' settings are pages of their own (apps/settings/HandsPage.jsx): the switch is in General → Settings, "Let Alma
+// use this computer" on Alma's page
+const handsWhere = (page) => `${settingsPath(t('hands.name'))} › ${t(page === 'alma' ? 'hands.settings.agentAlma' : 'store.sub.settings')}`;
 function endText(e) {
   if (!e) return '';
   if (e.end === 'done') return e.answer || t('hands.alma.state.ok');
@@ -82,8 +84,8 @@ function endText(e) {
   // each way an order can fail says what really happened (almahandsmodel.js askEnd); the model is blamed only when it
   // was asked: an answer that is no step (error), or a job that failed or ran out of time (model)
   if (e.end === 'paused') return t('hands.paused.title');
-  if (e.end === 'off') return t('hands.alma.end.off', { where: handsWhere() });
-  if (e.end === 'alma-off') return t('hands.alma.end.almaOff', { setting: t('hands.settings.almaUse'), where: handsWhere() });
+  if (e.end === 'off') return t('hands.alma.end.off', { where: handsWhere('settings') });
+  if (e.end === 'alma-off') return t('hands.alma.end.almaOff', { setting: t('hands.settings.almaUse'), where: handsWhere('alma') });
   if (e.end === 'no-model') return t('hands.settings.almaNeedsModel');
   if (e.end === 'no-engine') return t('hands.alma.end.engine', { where: settingsPath(t('settings.aiStore.cap.brain')) });
   if (e.end === 'busy') return t('hands.alma.end.busy');
@@ -134,7 +136,7 @@ export function AlmaPanel() {
       style: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
     h(Text, { style: { fontSize: 13, color: '#ffffff' } }, '×'))),
   paused ? h(HandsPausedBox, { style: { padding: 10, borderRadius: 10, border: '1px solid #ffb020', backgroundColor: 'rgba(255,176,32,0.12)' } })
-    : held ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.off', { where: handsWhere() })) : null,
+    : held ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.off', { where: handsWhere('settings') })) : null,
   alma.level === 'readonly' ? h(Line, { color: DIM, size: 11 }, t('hands.alma.readonly')) : null,
   s.order ? h(View, { style: { gap: 3 } }, h(Line, { color: DIM, size: 11 }, t('hands.alma.you')), h(Data, null, cut(s.order, 400))) : null,
   lines.length ? h(View, { style: { gap: 3 } }, ...lines.map((l) => h(StepRow, { key: l.n, l }))) : null,

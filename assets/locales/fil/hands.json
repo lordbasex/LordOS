@@ -168,5 +168,17 @@
   "settings.auditClear": "I-clear ang trail…",
   "settings.auditClearTitle": "Burahin ang lahat ng rekord ng ginawa ng mga agent?",
   "settings.auditClearDetail": "Hindi na ito maibabalik. Mananatiling nakatala na na-clear ang trail, at kung kailan.",
-  "settings.auditClearOk": "I-clear"
+  "settings.auditClearOk": "I-clear",
+  "nav.sub": "Kontrol ng desktop: mouse at keyboard",
+  "nav.agents": "Mga agent",
+  "nav.skills": "Mga kasanayan",
+  "nav.local": "lokal",
+  "nav.available": "Available",
+  "skills.what": "Mga kasanayan: ang idinedeklara ng bawat app na kaya nitong gawin, para pumili ang agent ng aksyon sa halip na manghula.",
+  "skills.soon": "Ginagawa pa.",
+  "page.claude": "Ang agent na sinisimulan mo sa terminal. Kumokonekta ito sa pamamagitan ng lordos-mcp.",
+  "page.alma": "Ang sariling assistant ng LordOS. Tumatakbo ito sa computer na ito, gamit ang lokal na modelo.",
+  "page.other": "Ang anumang ibang program ay nagtatanong sa iyo tuwing kumokonekta, anuman ang pangalang ibigay nito.",
+  "page.settings": "Ang para sa lahat ng agent: ang switch, kung paano sila gumagalaw at kung aling mga app ang magagamit nila.",
+  "alma.ceiling": "Hindi kailanman lumalampas si Alma sa “{level}”: nagpapakita ito ng card bago ang bawat aksyon at humihinto pagkatapos ng {max} hakbang."
 }

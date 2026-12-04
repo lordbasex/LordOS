@@ -163,18 +163,18 @@
       key('Escape', 1);
       await sleep(1000);
     } else step('Sentinela card', false);
-    // (0.8.9.6.2) Hands: each command has Copy, which puts exactly that command on the clipboard and says Copied
-    sdk.wm.open('settings', { args: { section: 'ai', page: 'hands', nonce: Date.now() } });
+    // Hands has pages of its own (apps/settings/HandsPage.jsx; tests/settings_hands_scene walks them all). Here: Alma's
+    // switch on Alma's page, and each command of Claude Code's page has Copy, which puts exactly that command on the
+    // clipboard and says Copied
+    sdk.wm.open('settings', { args: { section: 'ai', page: 'hands/alma', nonce: Date.now() } });
     await sleep(2000);
     {
       // (2026-12-03) "Let Alma use this computer": the row and its hint are on the page (the switch is the grant's)
       step('Hands: Let Alma use this computer is shown', !!textId(sdk.t('hands.settings.almaUse')) && !!textId(sdk.t('hands.settings.almaUseHint')));
       await shot('hands-alma-switch');
+      sdk.wm.open('settings', { args: { section: 'ai', page: 'hands/claude', nonce: Date.now() } });
+      await sleep(1500);
       const CMD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
-      // to the bottom of the page, where the commands are
-      const title = textId(sdk.t('hands.settings.howTitle'));
-      if (title) { const b = box(title); for (let i = 0; i < 40; i++) { ev('wheel', title, b[0] + 5, b[1] + 5, -3); await sleep(30); } }
-      await sleep(600);
       const cmd = textId(CMD);
       step('Hands: the command with -s user is shown', !!cmd);
       step('Hands: the QA command is shown too', !!textId('lordos-mcp --headless notes'));

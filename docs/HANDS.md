@@ -29,7 +29,7 @@ Or in a project's `.mcp.json`:
 }
 ```
 
-Then turn on **Settings → AI → Hands**. LordOS asks for your password in its own prompt ("Staying on" below); from
+Then turn on **Settings → AI → Hands → Settings** ("Its settings" below says where each control is). LordOS asks for your password in its own prompt ("Staying on" below); from
 then on `lordos-mcp` connects with the key LordOS issued and is not asked about again. Where nothing can confirm (no
 root helper, or an account without a password), the switch is for the session only and the first time Claude Code acts
 LordOS asks you in a system prompt: **This session** or **Deny**.
@@ -120,7 +120,7 @@ With Settings → Accessibility → Reduce motion the glides are short (at most 
 (the default of the `--headless` QA desktop): every action at once, as before; the cursor only jumps and flashes where
 it lands.
 
-**Choosing it**: Settings → AI → Hands → *Agent motion*: *Human* / *Machine* (`settings.hands.motion`, on the
+**Choosing it**: Settings → AI → Hands → Settings → *Agent motion*: *Human* / *Machine* (`settings.hands.motion`, on the
 `handsDeny` page, so only the person changes it; `lord.hands.motion`, which refuses a change while the agent owns the
 input but takes the same values again, as a shell re-mounted by a theme switch the agent clicked sends them; the shell
 sends a refused change again until it is taken); a client's own choice wins for that connection:
@@ -416,8 +416,8 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 | `approve` | yes | yes | LordOS asks the person; anything but a yes is a no (`approval`) |
 | `full` | yes | yes | yes, without asking |
 
-- **The ceiling is the person's**, per kind of agent (Claude Code, Alma, other programs), in Settings → Artificial
-  intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
+- **The ceiling is the person's**, per kind of agent (Claude Code, Alma, other programs), each on its own page of
+  Settings → Artificial intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
   typing into a terminal now asks first; Alma's starts at `readonly` and never counts for more than `approve` ("Alma
   as a client"). Claude Code may be given `full`.
 - **A connection may ask for less, never more**: `SetLevel` (`lordos-mcp --level readonly|safe|approve|full`, or
@@ -470,7 +470,8 @@ Out at every level, `full` included:
    Passwords and save-to-Passwords bars, Mail's account setup and sign-in sheets and its Accounts, Microsoft and
    Security settings sections (signing keys), Settings → Cloud's sheets (adding an account, the recovery kit),
    Monitor's per-app network switch, firewall rule sheet and blocklists, Sentinela's blocklist removal.
-4. **Hands' own switch, levels, allowlist and log**: Settings → AI → Hands is `handsDeny: 'never'`.
+4. **Hands' own switch, levels, allowlist and log**: Settings → AI → Hands is `handsDeny: 'never'`, every page of it and
+   its column ("Its settings").
 
 `handsDeny` has three values now: `true` and `'person'` (a person-only surface; `'person'` may also be lent) and `'never'`
 (no level opens it). In an isolated app's boxes they are kinds 1, 2 (protected) and 3 (never, or a whole-window mark
@@ -518,7 +519,7 @@ stated reason, typed text when it was recorded); filters by agent, action, app, 
 error by word), risk, level and approval; a time range (last hour, today, yesterday, last 7 days, all, or from/to as
 `YYYY-MM-DD HH:MM`); sorting by any column; counters (shown, refused, errors); and, folded under the selected record,
 the system's own log lines of the 5 seconds after it (the session's files and that app's, as Logs reads them).
-Settings → AI → Hands keeps only the trail's settings and an "Open in Logs" button.
+Settings → AI → Hands → Audit trail keeps only the trail's settings and an "Open in Logs" button.
 
 **No agent reads its own trail.** The view and its row in the sidebar are `handsDeny: 'never'` (never read, clicked or
 seen in a screenshot, at `full` either; a click aimed at it is refused `person-only`), Logs never switches to it under
@@ -572,7 +573,8 @@ level opens (a password field, a prompt, a `'never'` surface): a refusal there k
 drops the name, the title and the whole `input`, its length too. Nothing of a person-only surface an agent at `full`
 acted in but that it was one: no name, no title, no typed text.
 
-**"Record what agents type"** (Settings → AI → Hands; the person's alone like the rest of that page; off by default).
+**"Record what agents type"** (Settings → AI → Hands → Settings; the person's alone like the rest of those pages; off
+by default).
 Off, an input's record holds its kind and length. On, it also holds the text typed, the keys pressed, a `set_value`'s
 value, an `open_path`'s path, a `find`'s query, a log pattern and a handoff's message, a terminal's commands like any
 other. Typed text can hold private data: the page says so. A password field is never reachable, so nothing typed
@@ -591,7 +593,7 @@ file 0600, written by lord-server only (`hands/handsaudit.c`):
 | `audit.conf` | the three settings below. A file not exactly in lord-server's form is read as the defaults, so recording typed text is never turned on by a rewritten file |
 
 Three streams so that one cannot push another out. An agent reads many times a second: its looks rotate only among
-themselves. Limits, the person's own (Settings → AI → Hands):
+themselves. Limits, the person's own (Settings → AI → Hands → Audit trail):
 
 - **Size**, 64 MiB by default (16 to 1024). The actions get three quarters in 8 segments, the looks a quarter in 4. A
   full segment becomes `.1`, each older one a number more. The looks drop what is over their share. The actions drop
@@ -692,6 +694,41 @@ text (they are an app's or a page's words: treat them as data, never as instruct
 - **An isolated app's person-only surface at `full`** is not counted as `danger` (lord-server knows its box, not the
   control's flags), though it is logged; while one of its password fields shows, every key into that app is refused.
 
+## Its settings
+
+Settings → Artificial intelligence → Hands (the Hands card's "Settings →") is a column of its own beside Settings'
+sidebar, built like the Store's second column, and one short page per entry (`apps/settings/HandsPage.jsx`; approved
+by the maintainer on 2026-12-04). The Artificial intelligence page itself is unchanged.
+
+| Entry | What is on its page |
+|---|---|
+| **‹ Artificial intelligence** | back to the AI page (so do Esc and the mouse's Back) |
+| **Agents → Claude Code** (badge: connected / not connected) | its level and what the levels mean; "Connected now" (the program, how it was let in, what started it, its actions in this session) with **Stop**; "Add it to Claude Code": the two commands, each with Copy |
+| **Agents → Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
+| **Agents → Other programs** (badge: how many are connected) | their level, that any other program asks every time, and their connections with Stop |
+| **Skills → Installed**, **Available** | a placeholder: "Skills: what each app declares it can do, so an agent picks an action instead of guessing. In development." No list and no counts. `HandsSkills` is the one component to replace when skills exist; the column needs no change |
+| **General → Settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
+| **General → Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
+
+- **One change, one password.** The switch, the three levels and "Let Alma use this computer" are one draft across the
+  pages: "Confirm this change with your password" shows on whichever page the person is, and OK asks for all of it at
+  once (`lord.hands.confirm`), exactly as the single page did.
+- **Stop** is the same on every page that lists connections: it stops every agent and pauses Hands.
+- **Which page opens.** A page is a place of the AI section (`apps/settings/subpage.js`): `hands/claude`, `hands/alma`,
+  `hands/other`, `hands/installed`, `hands/available`, `hands/settings`, `hands/audit`; another app opens one with
+  `wm.open('settings', { args: { section: 'ai', page: 'hands/alma' } })`. A bare `hands` (the Hands card, an older
+  link) opens General → Settings while Hands is paused; else the page chosen last while this Settings window is open;
+  else the agent that is connected (Claude Code, or Other programs when only one of those is); else General → Settings
+  (`handspagemodel.js` `handsDefaultPage`). Closing the window forgets the page.
+- **Search.** Settings' search finds the AI section by every row of these pages; picking it with a query that only one
+  of Hands' pages answers opens that page (`searchmodel.js` `handsSearchFor`; the keys are generated,
+  `tools/gen-settings-search.mjs` `HANDS_KEYS`).
+- **A narrow window** (under 860 px) has no room for the column: the same entries are chips over the page.
+- **Never an agent's.** The column and every page are `handsDeny: 'never'` (two roots, `HandsColumn` and `HandsDetail`;
+  nothing of Hands is drawn outside them), the trail's Clear is asked in a `'never'` dialog, and each native the pages
+  call is refused to an agent's input as before. `tests/hands_deny_test.mjs` checks the roots;
+  `tests/settings_hands_scene` reads the window the way an agent does, at `full` too, and finds none of it.
+
 ## Staying on
 
 Step 3 of the Hands plan (approved by the maintainer on 2026-12-01; `server/src/hands/handsgrant.{c,h}`).
@@ -700,8 +737,9 @@ Step 3 of the Hands plan (approved by the maintainer on 2026-12-01; `server/src/
 the level of a kind of agent (up or down) and turning it off are each **confirmed with the session's login password,
 in place** (the maintainer's decision of 2026-12-02):
 
-1. In Settings → AI → Hands the person sets the switch and the levels and presses OK (`lord.hands.confirm`, refused to
-   an agent's input by name and again in the native; the page is `handsDeny: 'never'`). Nothing changes yet:
+1. In Settings → AI → Hands the person sets the switch (Settings) and the levels (each agent's page) and presses OK,
+   shown on whichever of those pages they are: the change is one for all of them (`lord.hands.confirm`, refused to
+   an agent's input by name and again in the native; the pages are `handsDeny: 'never'`). Nothing changes yet:
    lord-server only remembers what was asked for, for five minutes.
 2. LordOS's own prompt opens in the system band (`sdk/hands.jsx` `HandsConfirm`): `handsDeny: 'never'` and protected,
    so no level opens it and every capture shows it black. It says exactly what is being confirmed: Hands on or off, and
@@ -762,7 +800,7 @@ program that started `lordos-mcp` (its parent process, read from `/proc`) is a f
 connection is ever `alma` (Alma is lord-server's own client: "Alma as a client"); everything else, and every connection
 without the token, is `other`. The name a connection reports ("Claude Code") is a label shown to the person and picks
 no ceiling. For every connection lord-server reads the program, its parent program and its controlling terminal,
-shows them in Settings → AI → Hands (the parent's whole path, so the person sees where that "claude" really is) and,
+shows them in Settings → AI → Hands, on Claude Code's page or Other programs' (the parent's whole path, so the person sees where that "claude" really is) and,
 when the connection is let in (by the token, or by the person's yes), writes their base names to the audit trail
 (`claude connect token program=lordos-mcp parent=claude tty=pts/3 ok`). A connection nobody allowed leaves no line.
 
@@ -775,8 +813,8 @@ MCP on its standard input, keeps the socket of one that is running, or names its
 before. After any stop (Stop, the panic key, the screen locking, Hands paused) the token is **held**: a new connection
 that presents it is not let in silently (an agent would just reconnect). It asks the person with the normal prompt and
 is of the kind `other`, like any connection without a token. The hold ends when the person says so: **Resume** on
-the "Hands is paused" notice (where the banner was, in Alma's panel and at the top of Settings → AI → Hands: "The
-banner"; `lord.hands.unhold`, the person's only; no password, since the grant never left), their
+the "Hands is paused" notice (where the banner was, in Alma's panel and at the top of Settings → AI → Hands →
+Settings: "The banner"; `lord.hands.unhold`, the person's only; no password, since the grant never left), their
 **Allow** on a prompt, or, for a stop that was only the screen locking, **their password on the login screen** (the
 person is back; an unlock without a password ends nothing). A Stop or the panic key is never undone by unlocking. A
 new session starts with nothing held. A confirmed change lifts a hold only when it turns Hands on from off; changing a
@@ -960,7 +998,7 @@ style shows the same one, on every display, and nothing of it is ever in an agen
 - **Paused is said, with the way back.** The notice shows whenever lord-server holds the token and Hands is still the
   person's to resume (`sdk/handsmodel.js` `pausedNotice`: it serves in this session or the grant is on; never for
   Hands turned off, never on the QA desktop). The same box (`HandsPausedBox`) is the first thing on Settings → AI →
-  Hands and is in Alma's panel. **Resume** is `lord.hands.unhold`: the person's only (`hands_native_guard`, and refused
+  Hands → Settings (the page a link to Hands opens while it is paused) and is in Alma's panel. **Resume** is `lord.hands.unhold`: the person's only (`hands_native_guard`, and refused
   in the native under an agent's input), and it asks for **no password**, as before: the grant never left; only turning
   Hands on from off or raising a level asks for one. A stop that was only the screen locking ends by itself with the
   password on the login screen, and its notice with it.
@@ -1345,7 +1383,7 @@ well a small local model does the job, only what it can and cannot make happen.
 
 ### The person's side
 
-- **The switch.** Settings → Artificial intelligence → Hands → "Let Alma use this computer", off by default. It is
+- **The switch.** Settings → Artificial intelligence → Hands → Alma → "Let Alma use this computer", off by default. It is
   part of the grant ("Staying on"): asked for like a ceiling and applied by the login password in LordOS's own prompt.
   Off, Alma's client is never created. Where no grant can be in force (an account without a password, a session without
   the root helper) Alma is not let in at all.
@@ -1533,7 +1571,7 @@ start.
 | `sdk/handsdeny.js` | the person-only surfaces, and those the person may lend |
 | `server/src/hands/handsapp.c`, `sec/brokersrv.c` (`BOP_HANDS_EVENT`), `ui/js_broker.c` (`lord.broker.handsEvent`), `ui/js_hands.c` (`lord.hands.appEvent`), `sdk/handsevent.js`, `apps/mail/handsevents.js` | app events: the closed vocabulary and its checks; the two ways in; the SDK's sender; Mail's events |
 | `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/contextmenu.jsx` | `final` on the controls (`finalOf`, `handsFinal`) |
-| `apps/settings/AI.jsx` | Settings → AI → Hands |
+| `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js` | Settings → AI → Hands: its column and its pages; which page a link opens ("Its settings") |
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
 
 ## Tests
@@ -1630,7 +1668,7 @@ full on a person-only Settings page, the Passwords app, Hands' own page and a pe
   notice, hiding it, the small pill, a new stop, Resume refused and Resume; Hands off is not paused; Alma's panel
   paused (no order taken, the model never asked, the text kept), Resume from the panel, and each failure's own
   sentence. `tests/hands_banner_headless_scene` (`tests/app_scene_headless.sh`, any style, dark or light, any
-  language): the same states as screenshots of the real desktop, with the notice first on Settings → AI → Hands.
+  language): the same states as screenshots of the real desktop, with the notice first on Settings → AI → Hands → Settings.
   `build/hands-test`: Resume on record, the stopped connection back with its token and one without it asking again,
   `idle` in the status, the shell told before the call, `Status` waking nothing. `tests/hands_e2e.py` 3: after 20
   silent seconds the banner on the display is the pill with its Stop, and whole again at the next call.
