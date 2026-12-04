@@ -2120,7 +2120,7 @@ def alma_client():
               'the order is a question: no acting tool is named or offered for it (the job is told to look only)')
         check('{"const": "read_window"}' not in rf and '{"const": "windows"}' not in rf and '{"const": "find"}' in rf, 'after a fresh view no other look is offered but find')
         d2 = m1[3]['content'] if len(m1) > 3 else ''
-        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and 'window "Notes" (id notes, app notes) in front' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a look returned reaches the model fenced as data, as its short view ({d2[:70]!r})')
+        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and 'window "Notes" (id notes) in front' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a look returned reaches the model fenced as data, as its short view ({d2[:70]!r})')
         d3 = said(m1)
         check('window "Notes" (id notes)\n' in d3 and 'button "New Note"' in d3 and 'LordOS' not in d3 and m1[2] == {'role': 'assistant', 'content': '{"tool":"windows"}'}
               and m1[4] == {'role': 'assistant', 'content': '{"tool":"read_window","window":""}'},
