@@ -486,6 +486,12 @@ function actDone(step, info, apps) {
   return 'a step';
 }
 
+// The order is a question about what is there (en, es, pt): it starts with an asking word. The loop then asks the model
+// with no acting tool on offer (lord.hands.almaAsk's context `look`): a question is looked at and answered, nothing
+// pressed. It can only lower what Alma may do. A request said as a question ("can you open Notes?") is not one of these.
+const ASKING = /^(?:what|which|who|where|when|is|are|how many|que|cual|cuales|cuantos|cuantas|quien|donde|cuando|hay|qual|quais|quantos|quantas|quem|onde|quando|ha|tem)\b/;
+export const isQuestion = (order) => ASKING.test(foldText(order).replace(/^[^\p{L}]+/u, '').trim());
+
 // ---- the guards ----
 const words = (s) => foldText(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const stem = (w) => (w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) : w);
@@ -520,6 +526,7 @@ export function reasonNamesOther(why, target, refs) {
 //   compact   the model reads the short view of a look (compactTree, compactWindows, compactFind), not the tree
 //   hint      an order that plainly names an app after "open" (openHint) is the first proposal, asked on the card
 //   autoread  after an app was opened, its window is read (a look) and given with the answer
+//   question  an order that is a question (isQuestion) is asked with no acting tool on offer, and an act is no step
 //   guards    unknown-ref, unknown-app, reason-mismatch (the step is dropped, as an answer that is no step); a press or
 //             a value on a control that shares nothing with the order (`unrelated`), the act that has just run proposed
 //             again (`already-done`), the app in front asked to be opened (`already-open`): never asked and never run,
@@ -529,7 +536,7 @@ export function reasonNamesOther(why, target, refs) {
 // lines or (windows) → lines; examples: the fixed text's four example sentences in the desktop's language (LordOS's
 // own translations); hintWhy(app) → the reason shown for the hint, in the person's language.
 export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, confirm, stopped = () => false, onStep = () => {}, nonce = '0', maxSteps = ALMA_STEPS_DEFAULT,
-  apps = [], lang = '', guide = null, examples = null, hintWhy = null, prestep = true, compact = true, hint = true, autoread = true, guards = true } = {}) {
+  apps = [], lang = '', guide = null, examples = null, hintWhy = null, prestep = true, compact = true, hint = true, autoread = true, guards = true, question = true } = {}) {
   const lv = almaLevel(level);
   const limit = Math.min(Math.max(1, maxSteps | 0), ALMA_STEPS_MAX);
   const turns = [];
@@ -541,7 +548,8 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
   const appList = almaApps(apps);
   let notes = Array.isArray(guide) ? guide : [];
   const exs = Array.isArray(examples) && examples.length === 4 && examples.every(exampleOk) ? examples.slice() : null;
-  const ctxOf = () => ({ lang: typeof lang === 'string' ? lang : '', apps: appList, guide: notes.slice(0, 12), fresh, ...(exs ? { examples: exs } : {}) });
+  const asks = question && isQuestion(order);
+  const ctxOf = () => ({ lang: typeof lang === 'string' ? lang : '', apps: appList, guide: asks ? [] : notes.slice(0, 12), fresh, ...(exs ? { examples: exs } : {}), ...(asks ? { look: true } : {}) });
   // acts: how many acts ran; dropped: how many proposals the guards did not let through (the panel says so when an
   // order ends with nothing done: a small model's "Done." after its proposal was dropped is no report of anything)
   const end = (why, answer = '') => ({ end: why, steps, answer, acts: ranActs, dropped });
@@ -566,7 +574,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     return r;
   };
   let pending = null, front = '', fresh = false;
-  const h = hint && lv !== 'readonly' ? openHint(order, appList) : null;
+  const h = hint && lv !== 'readonly' && !asks ? openHint(order, appList) : null;
   // the window in front as it is now, read by the loop itself (a look): what the model reads next is the screen's state
   const readFront = async (id = '') => {
     const t = await look('read_window', { window: KINDS.window(id) ? id : '' });
@@ -604,10 +612,10 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
       const ctx = ctxOf();
       // (the second argument: the order, the exchanges kept and the context, for a model job that builds its own request:
       // lord-server's, lord.hands.almaAsk)
-      try { text = await model(messagesFor(order, turns, nonce, lv, ctx), { order: String(order).slice(0, ALMA_ORDER_MAX), turns: turns.slice(-ALMA_KEEP), extra: ctx }); }
+      try { text = await model(messagesFor(order, turns, nonce, asks ? 'readonly' : lv, ctx), { order: String(order).slice(0, ALMA_ORDER_MAX), turns: turns.slice(-ALMA_KEEP), extra: ctx }); }
       catch (e) { return end(stopped() ? 'stopped' : askEnd(e && (e.code || e.message))); }
       if (stopped()) return end('stopped');
-      const p = parseStep(text, lv);
+      const p = parseStep(text, asks ? 'readonly' : lv);
       let error = p.ok ? '' : p.error;
       const acts = p.ok && ALMA_TOOLS[p.step.tool].risk === 'write';
       const mine = p.ok ? JSON.stringify({ tool: p.step.tool, ...p.step.args }) : '{}';

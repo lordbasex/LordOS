@@ -319,6 +319,7 @@ char *llm_agent_body(const char *order, const LlmTurn *turns, int nturns, int ac
     if (nl < 8 || nl > 32 || strspn(nonce, "0123456789abcdef") != nl) return NULL;
     if (nturns < 0 || nturns > LLM_AGENT_TURNS || (nturns && !turns)) return NULL;
     if (!llm_agent_ctx_ok(ctx)) return NULL;
+    if (ctx && ctx->look) acts = 0;     /* a question: looked at and answered, nothing pressed */
     for (int i = 0; i < nturns; i++) {
         if (!line_ok(turns[i].said, LLM_AGENT_SAID_MAX)) return NULL;
         if (!turns[i].data == !turns[i].got) return NULL;

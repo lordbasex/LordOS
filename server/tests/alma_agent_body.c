@@ -2,7 +2,7 @@
  * printed, for tests/alma_eval.mjs: the evaluation with a real model asks the engine exactly what the product asks.
  *
  * stdin: one JSON object {"order": text, "acts": true|false, "nonce": hex, "turns": [{"said", "got" | "data"}]} and,
- * for a job with a context (agent.h LlmAgentCtx), any of "lang": code, "apps": [{"id", "name"}], "guide": [line], "fresh": true, "examples": [four lines]
+ * for a job with a context (agent.h LlmAgentCtx), any of "lang": code, "apps": [{"id", "name"}], "guide": [line], "fresh": true, "look": true, "examples": [four lines]
  * stdout: the request's body. Exit 1 when the request is refused (a bad order, turn or nonce), 2 on bad input. */
 #include "../src/llm/agent.h"
 #include "../src/sec/json.h"
@@ -46,7 +46,7 @@ int main(void) {
     }
     static LlmAgentApp apps[LLM_AGENT_APPS + 1];
     static const char *guide[LLM_AGENT_GUIDE + 1];
-    LlmAgentCtx ctx = { .lang = json_str(root, "lang"), .apps = apps, .guide = guide, .fresh = json_bool(root, "fresh", 0) };
+    LlmAgentCtx ctx = { .lang = json_str(root, "lang"), .apps = apps, .guide = guide, .fresh = json_bool(root, "fresh", 0), .look = json_bool(root, "look", 0) };
     const JVal *as = json_get(root, "apps"), *gs = json_get(root, "guide");
     for (const JVal *a = as && as->type == J_ARR ? as->kid : NULL; a && ctx.napps <= LLM_AGENT_APPS; a = a->next) {
         apps[ctx.napps].id = json_str(a, "id");

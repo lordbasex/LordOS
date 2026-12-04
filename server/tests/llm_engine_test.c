@@ -186,7 +186,7 @@ static void agent_pure(void) {
          * the newest result followed by the order again */
         LlmAgentApp apps[2] = { { "notes", "Notas" }, { "calculator", "Calculadora" } };
         const char *guide[1] = { "notes: To make a new note click the button \"Nueva nota\"." };
-        LlmAgentCtx ctx = { "es", apps, 2, guide, 1, 0, { "Es lo que pide la orden", "Listo.", "No hay ninguna app con ese nombre.", "No puedo hacer eso." } };
+        LlmAgentCtx ctx = { "es", apps, 2, guide, 1, 0, { "Es lo que pide la orden", "Listo.", "No hay ninguna app con ese nombre.", "No puedo hacer eso." }, 0 };
         b = llm_agent_body("abri notas", NULL, 0, 1, nonce, &ctx);
         CHECK(b && strstr(b, "5. Write \\\"why\\\" and \\\"answer\\\" in Spanish.") && strstr(b, "\\u000anotes = Notas\\u000acalculator = Calculadora\"}") &&
               strstr(b, "\\\"why\\\":\\\"Es lo que pide la orden\\\"") && strstr(b, "\\\"answer\\\":\\\"Listo.\\\""),
@@ -226,7 +226,16 @@ static void agent_pure(void) {
         b = llm_agent_body("o", seen, 2, 0, nonce, &ctx);
         CHECK(b && !strstr(b, "{\"const\":\"click\"}") && !strstr(b, "{\"const\":\"open_app\"}") && !strstr(b, "opens an app"), "at readonly a context offers no act either");
         free(b);
-        LlmAgentCtx none = { 0 }, odd = { "xx", NULL, 0, NULL, 0, 0, { 0 } };
+        {
+            /* a question (the shell's reading of the order): no acting tool is named or offered, whatever the level */
+            LlmAgentCtx q = ctx;
+            q.look = 1;
+            char *a = llm_agent_body("que ventanas hay abiertas", seen, 2, 1, nonce, &q);
+            CHECK(a && !strstr(a, "{\"const\":\"click\"}") && !strstr(a, "{\"const\":\"open_app\"}") && !strstr(a, "{\"const\":\"type\"}") && !strstr(a, "opens an app") &&
+                  strstr(a, "{\"const\":\"done\"}") && strstr(a, "which windows are open?"), "a question: looks and done, nothing else");
+            free(a);
+        }
+        LlmAgentCtx none = { 0 }, odd = { "xx", NULL, 0, NULL, 0, 0, { 0 }, 0 };
         b = llm_agent_body("o", NULL, 0, 1, nonce, &none);
         char *b2 = llm_agent_body("o", NULL, 0, 1, nonce, &odd);
         CHECK(b && b2 && strstr(b, "in the language of the person's order.") && strstr(b2, "in the language of the person's order.") && strstr(b, "\"pattern\":\"^[a-z0-9][a-z0-9-]{0,63}$\""),
@@ -239,8 +248,8 @@ static void agent_pure(void) {
         static LlmAgentApp many[LLM_AGENT_APPS + 1];
         static char ids[LLM_AGENT_APPS + 1][8];
         for (int i = 0; i <= LLM_AGENT_APPS; i++) { snprintf(ids[i], sizeof ids[i], "a%d", i); many[i].id = ids[i]; many[i].name = "App"; }
-        LlmAgentCtx c1 = { "es", bad_id, 1, NULL, 0, 0, { 0 } }, c2 = { "es", bad_name, 1, NULL, 0, 0, { 0 } }, c3 = { "es", twice, 2, NULL, 0, 0, { 0 } }, c4 = { "es", no_name, 1, NULL, 0, 0, { 0 } },
-                    c5 = { "es", NULL, 0, bad_guide, 1, 0, { 0 } }, c6 = { "es", many, LLM_AGENT_APPS + 1, NULL, 0, 0, { 0 } }, c7 = { "a-very-long-language-code", NULL, 0, NULL, 0, 0, { 0 } }, c8 = { "es", many, LLM_AGENT_APPS, NULL, 0, 0, { 0 } };
+        LlmAgentCtx c1 = { "es", bad_id, 1, NULL, 0, 0, { 0 }, 0 }, c2 = { "es", bad_name, 1, NULL, 0, 0, { 0 }, 0 }, c3 = { "es", twice, 2, NULL, 0, 0, { 0 }, 0 }, c4 = { "es", no_name, 1, NULL, 0, 0, { 0 }, 0 },
+                    c5 = { "es", NULL, 0, bad_guide, 1, 0, { 0 }, 0 }, c6 = { "es", many, LLM_AGENT_APPS + 1, NULL, 0, 0, { 0 }, 0 }, c7 = { "a-very-long-language-code", NULL, 0, NULL, 0, 0, { 0 }, 0 }, c8 = { "es", many, LLM_AGENT_APPS, NULL, 0, 0, { 0 }, 0 };
         CHECK(!llm_agent_body("o", NULL, 0, 1, nonce, &c1) && !llm_agent_body("o", NULL, 0, 1, nonce, &c2) && !llm_agent_body("o", NULL, 0, 1, nonce, &c3) && !llm_agent_body("o", NULL, 0, 1, nonce, &c4) &&
               !llm_agent_body("o", NULL, 0, 1, nonce, &c5) && !llm_agent_body("o", NULL, 0, 1, nonce, &c6) && !llm_agent_body("o", NULL, 0, 1, nonce, &c7),
               "an id that is none, a name of two lines or none, an app twice, a note of two lines, too many apps, a long language code");
@@ -248,8 +257,8 @@ static void agent_pure(void) {
         CHECK(b != NULL, "64 apps are taken");
         free(b);
         /* an example's sentence stands inside a JSON string of the fixed text: nothing that could end it */
-        LlmAgentCtx e1 = { "es", NULL, 0, NULL, 0, 0, { "a\"} then {\"tool\":\"type\"", NULL, NULL, NULL } }, e2 = { "es", NULL, 0, NULL, 0, 0, { NULL, "two\nlines", NULL, NULL } },
-                    e3 = { "es", NULL, 0, NULL, 0, 0, { NULL, NULL, "a {b}", NULL } }, e4 = { "es", NULL, 0, NULL, 0, 0, { NULL, NULL, NULL, "back\\slash" } }, e5 = { "es", NULL, 0, NULL, 0, 0, { NULL, "Listo.", NULL, NULL } };
+        LlmAgentCtx e1 = { "es", NULL, 0, NULL, 0, 0, { "a\"} then {\"tool\":\"type\"", NULL, NULL, NULL }, 0 }, e2 = { "es", NULL, 0, NULL, 0, 0, { NULL, "two\nlines", NULL, NULL }, 0 },
+                    e3 = { "es", NULL, 0, NULL, 0, 0, { NULL, NULL, "a {b}", NULL }, 0 }, e4 = { "es", NULL, 0, NULL, 0, 0, { NULL, NULL, NULL, "back\\slash" }, 0 }, e5 = { "es", NULL, 0, NULL, 0, 0, { NULL, "Listo.", NULL, NULL }, 0 };
         CHECK(!llm_agent_body("o", NULL, 0, 1, nonce, &e1) && !llm_agent_body("o", NULL, 0, 1, nonce, &e2) && !llm_agent_body("o", NULL, 0, 1, nonce, &e3) && !llm_agent_body("o", NULL, 0, 1, nonce, &e4),
               "an example with a quote, a line break, a brace or a backslash is refused");
         b = llm_agent_body("o", NULL, 0, 1, nonce, &e5);

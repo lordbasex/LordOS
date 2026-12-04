@@ -69,7 +69,7 @@
  *                                  order at most 1,000 characters; turns at most four of { said, data } or { said, got };
  *                                  the system text, the fence around data and the answer's schema are C's; context
  *                                  (2026-12-04) the job's: { lang, apps: [{ id, name }], guide: [line], examples: [four
- *                                  lines], fresh }, each checked in C, or the ask is refused). A new order
+ *                                  lines], fresh, look }, each checked in C, or the ask is refused). A new order
  *                                  starts Alma's client, only right after the person's own click or key; the same order
  *                                  again goes on. → { ok: true, id } (the job: lord.sentinela.take(id)) or
  *                                  { ok: false, kind } (Hands' closed word, or 'failed' with error: an llm.* code)
@@ -458,7 +458,7 @@ static JSValue f_alma_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         if (bad) { n++; break; }
     }
     /* (2026-12-04) the fourth argument, the job's context (llm/agent.h LlmAgentCtx): { lang, apps: [{ id, name }],
-     * guide: [line], fresh, examples: [four lines] }. Every value is a plain string checked again by llm_agent_body; anything else refuses the ask. */
+     * guide: [line], fresh, look, examples: [four lines] }. Every value is a plain string checked again by llm_agent_body; anything else refuses the ask. */
     static char *aid[LLM_AGENT_APPS], *aname[LLM_AGENT_APPS], *gline[LLM_AGENT_GUIDE], *exs[LLM_AGENT_EX];
     LlmAgentApp apps[LLM_AGENT_APPS];
     char *lang = NULL;
@@ -500,6 +500,9 @@ static JSValue f_alma_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         JS_FreeValue(c, ve);
         JSValue vf = JS_GetPropertyStr(c, argv[3], "fresh");
         ctx.fresh = JS_IsBool(vf) && JS_ToBool(c, vf) > 0;
+        JS_FreeValue(c, vf);
+        vf = JS_GetPropertyStr(c, argv[3], "look");
+        ctx.look = JS_IsBool(vf) && JS_ToBool(c, vf) > 0;
         JS_FreeValue(c, vf);
         ctx.lang = lang; ctx.apps = apps; ctx.guide = (const char *const *)gline;
     }

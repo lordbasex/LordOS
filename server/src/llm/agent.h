@@ -41,12 +41,14 @@ typedef struct { const char *said, *got, *data; } LlmTurn;
  * fresh: the newest result already shows the window in front as it is now (the shell read it itself after the step), so
  * `windows`, `read_window` and `events` are not offered for this answer: a small model asked again and again for the
  * list it had just been given.
+ * look: the order is a question (the shell's reading of it): no acting tool is named or offered for this job, whatever
+ * Alma's level. It can only lower what the level allows.
  * ex: the four sentences the fixed text's examples hold (the reason of an act, the answer when done, when no app has
  * that name, when it cannot be done) in the desktop's language, from LordOS's own translations; each one clean line
  * with no quote, backslash, brace or angle bracket; NULL: English. A small model writes its reasons in the language
  * its examples are in. */
 typedef struct { const char *id, *name; } LlmAgentApp;
-typedef struct { const char *lang; const LlmAgentApp *apps; int napps; const char *const *guide; int nguide; int fresh; const char *ex[LLM_AGENT_EX]; } LlmAgentCtx;
+typedef struct { const char *lang; const LlmAgentApp *apps; int napps; const char *const *guide; int nguide; int fresh; const char *ex[LLM_AGENT_EX]; int look; } LlmAgentCtx;
 int llm_agent_ctx_ok(const LlmAgentCtx *ctx);
 const char *llm_agent_lang(const char *code);
 

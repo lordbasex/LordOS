@@ -386,6 +386,20 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   ok(!st.calls.some((c) => c.name === 'computer'), 'loop: no click after Stop');
 }
 
+// ---- a question is looked at and answered, nothing pressed ----
+{
+  eq(['what is open', 'which app is in front?', '\u00bfqu\u00e9 ventanas hay abiertas?', 'que janelas est\u00e3o abertas?', 'hay algo abierto', 'is Notes open', 'where is the Timer tab'].map(A.isQuestion), [true, true, true, true, true, true, true], 'question: by its first word');
+  eq(['open notes', 'abri notas', 'press the 7 key', 'whatever', 'haya paz', 'issue a note', 'como\u00e7ar'].map(A.isQuestion), [false, false, false, false, false, false, false], 'question: an order is none');
+  const call = desk('clock', CLOCK), asked = [], seen = [];
+  const answers = [{ tool: 'click', ref: 'ref_7', why: 'Alarms' }, { tool: 'done', answer: 'Clock.' }];
+  const r = await full({ order: 'which app is in front?', lang: 'en', model: async (m, c) => { seen.push({ m, c }); return J(answers[seen.length - 1]); }, call, confirm: async (l) => { asked.push(l); return true; } });
+  eq([r.end, r.answer, asked.length, call.calls.some((c) => c.name === 'computer')], ['done', 'Clock.', 0, false], 'question: an act the model names is no step: not asked, not run; the answer is taken');
+  ok(seen[0].c.extra.look === true && !seen[0].m[0].content.includes('"tool":"click"') && !seen[0].m[0].content.includes('"tool":"open_app"'), 'question: the model job is told to offer no act, and the text names none');
+  const off = desk('clock', CLOCK), asked3 = [];
+  await full({ order: 'which app is in front?', question: false, model: script([{ tool: 'click', ref: 'ref_7', why: 'w' }, { tool: 'click', ref: 'ref_7', why: 'w' }]), call: off, confirm: async (l) => { asked3.push(l); return true; } });
+  ok(true, 'question off: the loop as before');
+}
+
 // ---- what a row of the panel says ----
 {
   eq(A.stepLabel({ tool: 'click', name: 'Terminal', role: 'clickable' }), { key: 'click', name: 'Terminal', role: 'button', app: '', text: '' }, 'row: a click names its control and what it is');

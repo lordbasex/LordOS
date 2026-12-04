@@ -2039,11 +2039,10 @@ def alma_client():
         check(len(m1) == 6 and m1[0]['role'] == 'system' and m1[0]['content'].startswith('You are Alma, the assistant of this LordOS computer.') and m1[1] == {'role': 'user', 'content': 'what is open'},
               f"the model job: lord-server's fixed system text and the order the person typed ({m1[1:2] if m1 else m1})")
         sysm = m1[0]['content'] if m1 else ''
-        check('Write "why" and "answer" in English.' in sysm and '\nnotes = Notes' in sysm and '\ncalculator = Calculator' in sysm and '"why":"It is what the order asks for"' in sysm,
-              "with the desktop's language, the examples in it and the launcher's apps")
+        check('Write "why" and "answer" in English.' in sysm and '\nnotes = Notes' in sysm and '\ncalculator = Calculator' in sysm, "with the desktop's language and the launcher's apps")
         rf = J(reqs[0]['response_format']) if reqs else ''
-        check('{"const": "click"}' in rf and '"additionalProperties": false' in rf and '"app": {"enum": [' in rf and '"ref": {"enum": ["ref_' in rf,
-              "and the answer is held to the tools' schema, open_app to the apps' ids, click to the refs given")
+        check('{"const": "click"}' not in rf and '{"const": "open_app"}' not in rf and '"tool":"click"' not in sysm and '"tool":"open_app"' not in sysm and '{"const": "done"}' in rf and '"additionalProperties": false' in rf,
+              'the order is a question: no acting tool is named or offered for it (the job is told to look only)')
         check('{"const": "read_window"}' not in rf and '{"const": "windows"}' not in rf and '{"const": "find"}' in rf, 'after a fresh view no other look is offered but find')
         d2 = m1[3]['content'] if len(m1) > 3 else ''
         check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and 'window "Notes" (id notes, app notes) in front' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a look returned reaches the model fenced as data, as its short view ({d2[:70]!r})')
@@ -2078,6 +2077,10 @@ def alma_client():
             return 'approve'
         reqs, cards = alma_order(a, 'make a new note', model_new, card=card_new)
         check(cards == 1 and len(reqs) == 2, f'an act: a card for the click, done ({len(reqs)} questions, {cards} card)')
+        sys2 = reqs[0]['messages'][0]['content'] if reqs else ''
+        rf2 = J(reqs[0]['response_format']) if reqs else ''
+        check('"why":"It is what the order asks for"' in sys2 and '{"const": "click"}' in rf2 and '"app": {"enum": [' in rf2 and '"ref": {"enum": ["ref_' in rf2 and '{"const": "read_window"}' not in rf2,
+              "an order that is none: the examples in the desktop's language, the answer held to the tools' schema, open_app to the apps' ids, click to the refs given")
         asked = seen.get('asked', [])
         check(len(asked) == 1 and asked[0].get('result') == 'refused' and asked[0].get('refusal') == 'approval' and asked[0].get('name') == 'New Note' and asked[0].get('role') == 'button' and asked[0].get('win') == 'notes',
               f'before the press: refused as approval, with the real target lord-server read (button "New Note" in notes) ({asked[:1]})')
