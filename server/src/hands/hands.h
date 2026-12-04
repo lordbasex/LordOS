@@ -680,7 +680,7 @@ int  hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, s
 #define HANDS_ALMA_APP_MAX     64
 #define HANDS_ALMA_ORDER_CHARS 1000      /* characters of the person's order */
 #define HANDS_ALMA_ORDER_BYTES 4000
-#define HANDS_ALMA_OUT_MAX     9600      /* bytes of a step's answer kept for the shell (the model reads 2400 characters) */
+#define HANDS_ALMA_OUT_MAX     48000     /* bytes of a step's answer kept for the shell, which makes the short view of it the model reads (2400 characters) */
 #define HANDS_ALMA_PRESS_MS    5000      /* how fresh the person's own click or key must be to start an order or approve a card */
 #define HANDS_ALMA_CARD_MS     120000    /* a card waits this long for the person; then it is a no */
 #define HANDS_ALMA_MARK_MS     10000     /* an approved card's mark waits this long for its step */
@@ -710,6 +710,11 @@ void hands_alma_use(int on, unsigned grant_gen);
  * HANDS_ALMA_ASKS times). HANDS_OK, or HANDS_E_OFF, _STOPPED (held), _DENIED (the switch is off), _ARGS, _BUSY (no room
  * for a client), _RATE */
 int  hands_alma_order(const char *text, size_t len, int *why);
+/* (2026-12-04) the same, for the order's first step when it is a look the shell's loop makes before any question to the
+ * model (the windows, to hand them to the model with the order): the order is opened under the same conditions (the
+ * person's own fresh input, the switch, not held) and no question is counted. An order already being served with the
+ * same text simply goes on. */
+int  hands_alma_begin(const char *text, size_t len, int *why);
 /* one step of the order being served: queued (its number in *id; its answer comes in the status, "alma".result), or
  * refused at once: HANDS_E_OFF, _STOPPED, _DENIED (the switch is off, or no order of the person's), _BUSY (a step is
  * queued or running), _REFUSED with HANDS_WHY_NEVER (an agent's input) or HANDS_WHY_POLICY (the order's steps are used

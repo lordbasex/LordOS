@@ -57,7 +57,7 @@ int llm_submit_write(const char *model, const char *action, const char *target, 
  * person's (agent.h holds everything else of the request, fixed). A job id, or -1 (EINVAL: the model id, the order or a
  * turn is not what it must be; EBUSY). The result as an analysis's; its content is only ever read by the strict step
  * reader (sdk/almahandsmodel.js). */
-int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts);
+int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts, const LlmAgentCtx *ctx);
 /* 1 while that job is queued or being answered (its result not there yet) */
 int llm_running(int id);
 /* {"state":"writing","text":"…"} while it streams, {"state":"queued"|"starting"} before; NULL otherwise (malloc'd) */

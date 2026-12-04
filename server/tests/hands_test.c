@@ -3438,6 +3438,24 @@ static void alma_client(void) {
     }
     clock_ms += HANDS_ALMA_PRESS_MS + 1;
     CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "an order with no fresh click or key of the person's is refused");
+    /* (2026-12-04) the order opened by the loop's own first look (hands_alma_begin): the same conditions, no question counted */
+    CHECK(hands_alma_begin(order, strlen(order), &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && !strstr(alma_status_now(), "\"order\":true"),
+          "nor is it opened by a look with no fresh click or key of the person's");
+    {
+        hands_person_press();
+        CHECK(hands_alma_begin(order, strlen(order), &why) == HANDS_OK && strstr(alma_status_now(), "\"order\":true"), "the person's own press: the order is opened by its first look: %s", alma_st);
+        CHECK(hands_alma_step(&look, &id, &why) == HANDS_OK && id > 0, "and that look is taken");
+        for (int i = 0; i < 40; i++) { clock_ms += 20; hands_tick(); }
+        clock_ms += HANDS_ALMA_PRESS_MS + 1;
+        int ok = 1;
+        for (int i = 0; i < HANDS_ALMA_ASKS + 5 && ok; i++) ok = hands_alma_begin(order, strlen(order), &why) == HANDS_OK;
+        CHECK(ok && strstr(alma_status_now(), "\"order\":true"), "the same order's later looks go on, and count as no question to the model");
+        CHECK(hands_alma_begin("another order", 13, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "another order's text without the person's press opens nothing");
+        CHECK(hands_alma_begin("", 0, &why) == HANDS_E_ARGS && hands_alma_begin("a\x01", 2, &why) == HANDS_E_ARGS, "an empty order, a control byte");
+        clock_ms += HANDS_ALMA_LINGER_MS + 100;     /* nothing of it runs or waits: Alma leaves, as after any order */
+        hands_tick();
+        CHECK(!strstr(alma_status_now(), "\"order\":true"), "and the order ends when nothing of it is running");
+    }
     {
         /* an agent's input came last: never Alma's order */
         hands_hello(":9.1", "Claude Code", "/usr/bin/claude");
