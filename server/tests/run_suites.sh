@@ -269,6 +269,10 @@ EOF
     if have node; then run "mail-hands-events-test (apps/mail/handseventsmodel.js: what Mail tells Hands, no content, all of it in lord-server's table)" node tests/mail_hands_events_test.mjs; fi
     if have node; then run "app-hands-events-test (apps/{calendar,contacts,notes,terminal,settings,editor}/handseventsmodel.js: what each app tells Hands, no content, all of it in lord-server's table)" node tests/app_hands_events_test.mjs; fi
     if have node; then run "alma-hands-model-test (sdk/almahandsmodel.js: Alma's tool loop for Hands with a scripted model: closed tools, asked first, bounded, Stop)" node tests/alma_hands_model_test.mjs; fi
+    # Alma with a REAL model on a private desktop (tests/alma_eval.mjs: 28 orders, about ten minutes on half the cores): only
+    # when asked for with ALMA_EVAL=1, and then only where the model, the engine and build/alma-agent-body are (77: skipped)
+    if have node && [ -n "$ALMA_EVAL" ]; then node tests/alma_eval.mjs >"$T/out" 2>&1; rc=$?; if [ $rc = 0 ]; then ok "alma-eval (Alma's Hands loop with the installed model; its numbers: node tests/alma_eval.mjs)"; elif [ $rc = 77 ]; then skip "alma-eval" "$(sed -n 's/^alma-eval: skipped: needs //p' "$T/out" | head -n 1)"; else bad "alma-eval"; fi
+    else skip "alma-eval (Alma's Hands loop with a real model)" "ALMA_EVAL=1, the installed model and about ten minutes"; fi
     if have node; then run "hands-events-model-test (sdk/handseventsmodel.js, the desktop's events for Hands)" node tests/hands_events_model_test.mjs; fi
     if have node; then run "hands-log-model-test (sdk/handslogmodel.js, the action log's rows)" node tests/hands_log_model_test.mjs; fi
     if have node; then run "hands-audit-model-test (sdk/handsauditmodel.js, the audit trail's records, filters and export)" node tests/hands_audit_model_test.mjs; fi
