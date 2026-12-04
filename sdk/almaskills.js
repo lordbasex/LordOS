@@ -22,6 +22,7 @@
 //   guideFor(order, apps, { front, t, max })   → lines for the request (lord.hands.almaAsk's context `guide`), at most `max`
 //       apps: [{ id, name, skills }] (the launcher's); front: the app of the window in front; t(key) → the label
 import { foldText } from './almahandsmodel.js';
+import { utf8Length } from './utf8.js';
 
 export const SKILL_LINE_MAX = 400;      // bytes of one line (llm/agent.h LLM_AGENT_GUIDE_LINE)
 export const SKILL_LINES_MAX = 8;       // lines for one order
@@ -50,7 +51,7 @@ export function skillsOf(app) {
 // (sdk/almahandsmodel.js related): "calculate 12 times 8" may open the calculator though it does not name it
 export const appWords = (app) => skillsOf(app).flatMap((s) => Object.values(s.say).flat()).join('|');
 
-const bytes = (s) => new TextEncoder().encode(s).length;
+const bytes = (s) => utf8Length(s);
 const words = (s) => foldText(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
 // two words are the same thing said two ways (nota, notas; calcula, calcular): they share their first four letters
 const alike = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4));
