@@ -20,7 +20,8 @@ import { onDesktop } from './desktopmodel.js';
 import { desktopFx } from './desktops.js';
 import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview.jsx';
 import { settings } from './settings.js';
-import { direction } from './i18n.js';
+import { direction, t } from './i18n.js';
+import { WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
 import { appDeny } from './handsdeny.js';
 import { windowButtonsFor, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
 import { runningTheme } from './runningtheme.js';
@@ -41,6 +42,11 @@ export function useWindowButtons(themeStart) {
   const atStart = buttonsAtStart(pref, own, direction() === 'rtl');
   return { atStart, order: buttonOrder(atStart), size, px: (n) => scaledBar(n, size) };
 }
+// What a title bar's button is called (a screen reader, Hands' UI tree): spread on the button's own node by every
+// theme, so "close this window" can be asked of an agent that reads names (docs/HANDS.md "Alma as a client": the short
+// view offers them only when the order asks). kind: 'close' | 'minimize' | 'maximize'; a maximized window's is Restore.
+export const windowButtonName = (kind, win) => ({ accessibilityRole: 'button',
+  accessibilityLabel: t(WINDOW_BUTTON_KEYS[kind === 'maximize' && win && (win.maximized || win.snapped) ? 'restore' : kind] || WINDOW_BUTTON_KEYS.close) });
 // The same outside React: a theme's chrome for configureWindows (sdk/windows.js), read when a window opens or the app
 // resizes itself, so a Linux window gets its content size for the bar's height now.
 export const titleBarPx = (n) => scaledBar(n, windowButtonSizePref(settings.get()));

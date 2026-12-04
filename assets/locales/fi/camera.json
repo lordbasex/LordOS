@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Kuva",
   "video": "Video",
+  "capture": "Ota kuva",
   "mirror": "Peilaa",
   "none": "Kameraa ei löytynyt",
   "denied": "Kamera-sovelluksella ei ole lupaa käyttää kameraa. Muuta tätä kohdassa Asetukset → Yksityisyys.",

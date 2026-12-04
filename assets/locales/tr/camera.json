@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Fotoğraf",
   "video": "Video",
+  "capture": "Çek",
   "mirror": "Ayna",
   "none": "Kamera bulunamadı",
   "denied": "Kamera uygulamasının kamerayı kullanma izni yok. Bunu Ayarlar → Gizlilik bölümünden değiştirin.",

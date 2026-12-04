@@ -3,9 +3,83 @@
   "version": "0.8.6",
   "name": "Fonts",
   "description": "Font viewer and manager: samples, character map, install and remove user fonts",
-  "size": [960, 620],
-  "minSize": [480, 360],
+  "size": [
+    960,
+    620
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": false,
   "category": "Utility",
-  "permissions": ["fs:home:read", "fs:home:write"]
+  "permissions": [
+    "fs:home:read",
+    "fs:home:write"
+  ],
+  "skills": [
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the fonts: open_app fonts, then set_value the field \"{t:fonts.search}\" to the name asked for. Then done.",
+      "say": {
+        "en": [
+          "search fonts",
+          "find a font",
+          "look for a font"
+        ],
+        "es": [
+          "buscar una tipografía",
+          "buscar tipografías",
+          "buscar una fuente de letra"
+        ],
+        "pt": [
+          "buscar uma tipografia",
+          "procurar tipografias",
+          "procurar uma fonte de letra"
+        ]
+      }
+    },
+    {
+      "id": "collection",
+      "risk": "write",
+      "how": "Its collections are rows on the left (\"{t:fonts.coll.all}\", \"{t:fonts.coll.user}\", \"{t:fonts.coll.mono}\"): open_app fonts, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "monospaced fonts",
+          "user fonts",
+          "installed fonts"
+        ],
+        "es": [
+          "tipografías monoespaciadas",
+          "tipografías del usuario",
+          "tipografías instaladas"
+        ],
+        "pt": [
+          "tipografias monoespaçadas",
+          "tipografias do usuário",
+          "tipografias instaladas"
+        ]
+      }
+    },
+    {
+      "id": "try-text",
+      "risk": "write",
+      "how": "To try the font with a text: set_value the field \"{t:fonts.typeHere}\" to that text. Then done.",
+      "say": {
+        "en": [
+          "try the font",
+          "sample text of the font"
+        ],
+        "es": [
+          "probar la tipografía",
+          "texto de muestra"
+        ],
+        "pt": [
+          "testar a tipografia",
+          "texto de amostra"
+        ]
+      }
+    }
+  ]
 }

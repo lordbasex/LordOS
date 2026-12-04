@@ -10,10 +10,72 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
+  and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
+  `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, docs/HANDS.md "App skills", "What the loop does for
+  a small model" and "The evaluation").
+  - **59 skills in 25 apps**, where six apps had 11: About LordOS, Camera, Cleaner, Contacts, Emoji & Symbols, Fonts,
+    Help, Logs, LordOS Studio, Machines, Mail, Monitor, PDF Viewer, Photos, Player, Reminders, Scanner, System
+    Information and Text Editor declare their everyday actions ("new contact", "search mail", "find a process",
+    "large files", "take a photo"…), and Notes, Clock, Files and Calendar gained the ones that were missing (write in
+    the open note; a timer of N minutes, an alarm at a time, start the stopwatch; search, a new folder, a view;
+    previous and next). Each is one sentence in terms of Alma's own eight steps, with every control under the name the
+    app draws it with in the person's language.
+  - **A skill only says what an agent may already do.** None names a final or destructive button, a password field, a
+    person-only page, a capture, the microphone or a terminal. Mail's three only search, show a folder and open the
+    New Message window: nothing sends, deletes or answers. **Fourteen apps declare none, on purpose**, each with its
+    reason in the test: Backups, Disks, LordOS Imager, Install LordOS, Remote Desk, the Store and Passwords
+    (person-only); the Terminal (at Alma's level a click on its tabs, "+" or menus is refused, so "new tab" could not
+    be followed); Screenshots (an agent never takes a capture); Voice Recorder (it turns the microphone on);
+    Databases (everything starts with a password and a connection); and the three hidden apps.
+  - **Settings → AI → Hands → Skills → Available** now lists only those, as "LordOS apps that declare none, on
+    purpose", with why. It no longer says more apps will declare skills in coming versions.
+  - **Skills → Installed shows a skill as a person reads it, in Markdown, not JSON.** "View the declaration" is a
+    formatted document (the app's name, then each skill with its type, how Alma does it and the ways to ask for it in
+    the desktop's language), Copy copies the Markdown, **Export…** writes `<app-id>.skill.md` and a smaller **Export
+    JSON** writes the machine's form. The manifest stays JSON and stays the source.
+  - **Phrases are kept apart.** Two apps may not be asked for with the same phrase ("search" alone would bring six
+    apps; it is "search mail", "search contacts"). Notes and Settings shared "search field": Notes' now names the
+    notes. A phrase also counts only when the order has a word for it that is not the app's own name, so "open the
+    Calculator" no longer brings the calculator's note (the model used to type its example, `12*8=`); "minus" no
+    longer matches "minutos"; and a skill asked for in a whole phrase leaves out the one a single word brought.
+  - **Fixed: Alma answered a question about the windows with internal ids** ("terminal, logs, store, mail…"). The
+    list of windows it is given now names each window by its app's visible name in the desktop's language
+    ("Terminal, Registros, Tienda, Mail…"), with the title when it says more.
+  - **Fixed: "poné una alarma" ended in "Listo." with no alarm made.** A bare "Done." is never shown as it is when the
+    order asked for an act: the panel says what was done ("This is what was done: Open Settings; Click “Displays”
+    (row)."), or that only the app was opened and the rest was not done, or that nothing was done. The Clock's alarm
+    skill asks for the time when the order gives none.
+  - **Fixed: "an alarm for 10 minutes from now" did nothing.** A time from now is a timer: the Clock declares "a
+    timer of N minutes" (also "in N minutes", "dentro de N minutos", "daqui a N minutos"; "10minutos" is read as two
+    words) and "an alarm at HH:MM", which sets the hour and the minutes in the sheet and leaves Save to the person
+    (measured with Save in the skill, an order with no time saved an alarm at 07:00). The SDK's Stepper (hours, minutes, seconds; copies in the print dialog) is now a
+    named control with a value that can be set, for a screen reader and for Hands: one step instead of thirty presses
+    on "+".
+  - **Fixed: after doing what was asked Alma looked twice more and ended unsure.** Once an act ran in an app the
+    window as it is now is already before the model; looking again is told once and then ends the order as done, with
+    what was done.
+  - **"Close it" works.** The title bar's Close, Minimize and Maximize / Restore have accessible names in every theme
+    (Flow, Classic, Luna, Workspaces; they were nameless). Alma is shown one only when the order asks for it, and
+    closing is a click with its card like any other; the order gets one note naming the button. Other agents could already click them by position; the audit
+    trail now names them.
+  - **A follow-up leans on the order before it.** While the panel stays open, what was done for the previous order
+    goes with the next one as one line ("opened Notes; pressed “Nueva nota”"), for ten minutes, so "write hello there"
+    and "close it" have something to stand on.
+  - **Controls that had no name got one**: the Camera's shutter ("Capture", all 35 languages) and the switches of
+    LordOS Studio's rows.
+  - **Measured with the real model** (Qwen3 1.7B, `tests/alma_eval.mjs`, each order on a private desktop; one run
+    each): @@NUMBERS@@
+  - No new tool word, native, broker verb or permission, and no change in lord-server. Tests:
+    `tests/alma_hands_model_test.mjs` (every app has skills or is on the list with its reason; every key exists in
+    every language; no phrase is shared; naming an app asks for no skill; the endings, the title bar's buttons, the
+    order before), `tests/hands_skills_model_test.mjs` (the Markdown, the export names).
+
 - **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
   mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
   `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
-  app declared a skill. Six system apps declare them now (Notes, Calculator, Clock, Settings, Calendar, Files).
+  app declared a skill. Six system apps declared them then (Notes, Calculator, Clock, Settings, Calendar, Files); the
+  entry above brings it to 25.
   - **Installed** is a grid of cards, one per app that declares skills: its icon and name, its actions in a line and
     "N actions · from LordOS". Under the grid, the chosen app's table: **Action** (the first way people ask for it in
     the desktop's language, in English when the skill has none in that language), **How Alma does it** (the skill's
@@ -22,13 +84,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **It is the list Alma is given, not a copy of it.** The page reads the launcher's apps through the same rule as
     Alma's loop (`declaredSkills` and `skillsOf`, now shared by `sdk/almahands.js` and the page): a system app's
     well-formed skills only. `skillHow` is the sentence of Alma's own line (`skillLine` is built on it).
-  - **View the declaration** shows that app's skills as JSON in fixed-width text, with Copy. Nothing there can be
-    edited.
-  - **Export…** saves that JSON as `<app-id>.skill.json` in the Downloads folder and says where
-    ("Saved to ~/Downloads/notes.skill.json"). It never replaces a file: a second export is `notes-2.skill.json`. It
-    uses `lord.fs.write`, as every file Settings saves in the home folder; no new native and no new permission.
-  - **Available** says it as it is: more LordOS apps will declare skills in coming versions and skills from other
-    developers arrive with LordOS 1.0; then the names of LordOS's own apps that declare none yet. No counts.
+  - **View the declaration** shows that app's skills with Copy, and **Export…** saves them in the Downloads folder and
+    says where ("Saved to ~/Downloads/notes.skill.md"). It never replaces a file: a second export is
+    `notes-2.skill.md`. It uses `lord.fs.write`, as every file Settings saves in the home folder; no new native and no
+    new permission. (First built as JSON; the entry above makes it readable Markdown, with "Export JSON" beside it.)
+  - **Available** says it as it is: skills from other developers arrive with LordOS 1.0; then the names of LordOS's
+    own apps that declare none (on purpose, since the entry above). No counts.
   - **Not built** (waiting for the maintainer's approval): editing a skill, importing one, switching one on or off,
     skills from other developers. No button is drawn for them.
   - **One thing differs from the mockup:** "Who uses it" says Alma only. The mockup added that Claude Code reads the

@@ -39,6 +39,77 @@
           "relogio mundial"
         ]
       }
+    },
+    {
+      "id": "stopwatch-start",
+      "risk": "write",
+      "how": "To start the stopwatch: open_app clock, click the tab \"{t:clock.tab.stopwatch}\", then click the button \"{t:clock.sw.start}\". Then done.",
+      "say": {
+        "en": [
+          "start the stopwatch",
+          "run the stopwatch"
+        ],
+        "es": [
+          "iniciar el cronómetro",
+          "empezar el cronómetro",
+          "arrancar el cronómetro"
+        ],
+        "pt": [
+          "iniciar o cronômetro",
+          "começar o cronômetro"
+        ]
+      }
+    },
+    {
+      "id": "timer",
+      "risk": "write",
+      "how": "To start a timer of N minutes (also when the order says in N minutes or N minutes from now): open_app clock, click the tab \"{t:clock.tab.timer}\", set_value \"{t:clock.timer.m}\" to N, then click the button \"{t:clock.timer.start}\". Then done.",
+      "say": {
+        "en": [
+          "timer of minutes",
+          "minutes from now",
+          "alarm in minutes",
+          "wake me in minutes"
+        ],
+        "es": [
+          "temporizador de minutos",
+          "minutos a partir de ahora",
+          "alarma para minutos",
+          "alarma dentro de minutos",
+          "avisame en minutos"
+        ],
+        "pt": [
+          "temporizador de minutos",
+          "daqui a minutos",
+          "alarme em minutos",
+          "me avisa em minutos"
+        ]
+      }
+    },
+    {
+      "id": "new-alarm",
+      "risk": "write",
+      "how": "An alarm needs a time like 7:30. With no time in the order: answer done and ask at what time. For a time from now use the timer. Else: open_app clock, click the tab \"{t:clock.tab.alarms}\", click \"{t:clock.alarm.add}\", set_value \"{t:clock.timer.h}\" to the hour and \"{t:clock.timer.m}\" to the minutes, as numbers. Then done: the person saves it.",
+      "say": {
+        "en": [
+          "new alarm",
+          "add an alarm",
+          "set an alarm",
+          "alarm for"
+        ],
+        "es": [
+          "nueva alarma",
+          "agregar una alarma",
+          "poner una alarma",
+          "alarma para las"
+        ],
+        "pt": [
+          "novo alarme",
+          "adicionar um alarme",
+          "criar um alarme",
+          "alarme para as"
+        ]
+      }
     }
   ]
 }

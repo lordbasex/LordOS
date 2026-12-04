@@ -11,5 +11,49 @@
   "permissions": [
     "system:read"
   ],
-  "category": "System"
+  "category": "System",
+  "skills": [
+    {
+      "id": "version",
+      "risk": "write",
+      "how": "To tell the LordOS version: open_app about, then read_window: the version is in the text shown. Answer with it, then done.",
+      "say": {
+        "en": [
+          "LordOS version",
+          "which version",
+          "what version"
+        ],
+        "es": [
+          "versión de LordOS",
+          "qué versión",
+          "cuál versión"
+        ],
+        "pt": [
+          "versão do LordOS",
+          "qual versão",
+          "que versão"
+        ]
+      }
+    },
+    {
+      "id": "system-report",
+      "risk": "write",
+      "how": "To open the report of this computer: open_app about, then click the button \"{t:about.systemReport}\". Then done.",
+      "say": {
+        "en": [
+          "system report",
+          "report of this computer"
+        ],
+        "es": [
+          "informe de esta computadora",
+          "reporte de esta computadora",
+          "informe del equipo"
+        ],
+        "pt": [
+          "relatório do sistema",
+          "relatório deste computador"
+        ]
+      }
+    }
+  ]
 }

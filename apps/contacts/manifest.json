@@ -3,10 +3,62 @@
   "version": "0.8.7",
   "name": "Contacts",
   "description": "Address books, groups and contact cards",
-  "size": [880, 560],
-  "minSize": [480, 360],
+  "size": [
+    880,
+    560
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
   "permissions": [],
-  "process": "isolated"
+  "process": "isolated",
+  "skills": [
+    {
+      "id": "new-contact",
+      "risk": "write",
+      "how": "To start a new contact: open_app contacts, then click the button \"{t:contacts.newContact}\". Then done: the person fills it in.",
+      "say": {
+        "en": [
+          "new contact",
+          "add a contact",
+          "create a contact"
+        ],
+        "es": [
+          "nuevo contacto",
+          "agregar un contacto",
+          "crear un contacto"
+        ],
+        "pt": [
+          "novo contato",
+          "adicionar um contato",
+          "criar um contato"
+        ]
+      }
+    },
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the contacts: open_app contacts, then set_value the field \"{t:contacts.search}\" to the name asked for. Then done.",
+      "say": {
+        "en": [
+          "search contacts",
+          "find a contact",
+          "look up a contact"
+        ],
+        "es": [
+          "buscar un contacto",
+          "buscar en contactos",
+          "encontrar un contacto"
+        ],
+        "pt": [
+          "buscar um contato",
+          "procurar um contato",
+          "encontrar um contato"
+        ]
+      }
+    }
+  ]
 }

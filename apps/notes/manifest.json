@@ -50,17 +50,39 @@
         "en": [
           "search the notes",
           "find a note",
-          "search field"
+          "search field of the notes"
         ],
         "es": [
           "buscar en las notas",
           "buscar una nota",
-          "campo buscar"
+          "campo buscar de las notas"
         ],
         "pt": [
           "buscar nas notas",
           "procurar uma nota",
-          "campo de busca"
+          "campo de busca das notas"
+        ]
+      }
+    },
+    {
+      "id": "write",
+      "risk": "write",
+      "how": "To write in the note that is open: ONE type step with the whole text. Then done.",
+      "say": {
+        "en": [
+          "write in the note",
+          "put in the note",
+          "type in the note"
+        ],
+        "es": [
+          "escribir en la nota",
+          "poner en la nota",
+          "escribí en la nota"
+        ],
+        "pt": [
+          "escrever na nota",
+          "colocar na nota",
+          "põe na nota"
         ]
       }
     }

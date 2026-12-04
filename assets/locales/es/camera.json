@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
+  "capture": "Capturar",
   "mirror": "Espejo",
   "none": "No se encontró ninguna cámara",
   "denied": "Cámara no tiene permiso para usar la cámara. Cambialo en Ajustes → Privacidad.",

@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Photo",
   "video": "Video",
+  "capture": "Capture",
   "mirror": "Mirror",
   "none": "No camera was found",
   "denied": "Camera is not allowed to use the camera. Change it in Settings → Privacy.",

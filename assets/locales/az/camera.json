@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
+  "capture": "Çək",
   "mirror": "Güzgü",
   "none": "Kamera tapılmadı",
   "denied": "Kamera tətbiqinin kameradan istifadəsinə icazə verilmir. Bunu Parametrlər → Məxfilik bölməsində dəyişin.",

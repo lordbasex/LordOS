@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Ảnh",
   "video": "Video",
+  "capture": "Chụp",
   "mirror": "Lật gương",
   "none": "Không tìm thấy máy ảnh nào",
   "denied": "Ứng dụng Máy ảnh không được phép dùng máy ảnh. Hãy thay đổi trong Cài đặt → Quyền riêng tư.",

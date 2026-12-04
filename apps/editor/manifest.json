@@ -3,9 +3,59 @@
   "version": "0.8.8",
   "name": "Text Editor",
   "description": "TextMate-style code editor: project, tabs, multiple cursors, find and replace, syntax highlighting",
-  "size": [900, 600],
-  "minSize": [480, 340],
+  "size": [
+    900,
+    600
+  ],
+  "minSize": [
+    480,
+    340
+  ],
   "dock": true,
   "category": "Development",
-  "permissions": ["fs:read", "fs:write"]
+  "permissions": [
+    "fs:read",
+    "fs:write"
+  ],
+  "skills": [
+    {
+      "id": "write",
+      "risk": "write",
+      "how": "To write text in the editor: open_app editor, then ONE type step with the whole text. Then done.",
+      "say": {
+        "en": [
+          "write in the editor",
+          "type in the editor",
+          "write in the text editor"
+        ],
+        "es": [
+          "escribir en el editor",
+          "escribir en el editor de texto"
+        ],
+        "pt": [
+          "escrever no editor",
+          "escrever no editor de texto"
+        ]
+      }
+    },
+    {
+      "id": "open-folder",
+      "risk": "write",
+      "how": "To choose a project folder: open_app editor, then click the button \"{t:editor.cmd.openFolder}\". Then done: the person picks the folder.",
+      "say": {
+        "en": [
+          "open a folder in the editor",
+          "project folder"
+        ],
+        "es": [
+          "abrir una carpeta en el editor",
+          "carpeta del proyecto"
+        ],
+        "pt": [
+          "abrir uma pasta no editor",
+          "pasta do projeto"
+        ]
+      }
+    }
+  ]
 }

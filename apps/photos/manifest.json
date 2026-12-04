@@ -3,9 +3,80 @@
   "version": "0.8.7",
   "name": "Photos",
   "description": "Image viewer and library: zoom, rotate, slideshow and basic editing saved as a copy",
-  "size": [980, 640],
-  "minSize": [480, 360],
+  "size": [
+    980,
+    640
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Graphics",
-  "permissions": ["fs:home:read", "fs:home:write"]
+  "permissions": [
+    "fs:home:read",
+    "fs:home:write"
+  ],
+  "skills": [
+    {
+      "id": "rotate",
+      "risk": "write",
+      "how": "With a photo open, \"{t:photos.rotateLeft}\" and \"{t:photos.rotateRight}\" are buttons: click the one the order asks for. Then done.",
+      "say": {
+        "en": [
+          "rotate the photo",
+          "rotate the picture",
+          "turn the photo"
+        ],
+        "es": [
+          "rotar la foto",
+          "girar la foto"
+        ],
+        "pt": [
+          "girar a foto",
+          "rodar a foto"
+        ]
+      }
+    },
+    {
+      "id": "zoom",
+      "risk": "write",
+      "how": "With a photo open, \"{t:photos.zoomIn}\" and \"{t:photos.zoomOut}\" are buttons: click the one the order asks for. Then done.",
+      "say": {
+        "en": [
+          "zoom the photo",
+          "enlarge the photo"
+        ],
+        "es": [
+          "agrandar la foto",
+          "acercar la foto",
+          "zoom en la foto"
+        ],
+        "pt": [
+          "ampliar a foto",
+          "aumentar a foto",
+          "zoom na foto"
+        ]
+      }
+    },
+    {
+      "id": "slideshow",
+      "risk": "write",
+      "how": "To show the photos one after another: open_app photos, then click the button \"{t:photos.slideshow}\". Then done.",
+      "say": {
+        "en": [
+          "slideshow",
+          "photo slideshow"
+        ],
+        "es": [
+          "presentación de fotos",
+          "pase de diapositivas"
+        ],
+        "pt": [
+          "apresentação de fotos",
+          "slideshow de fotos"
+        ]
+      }
+    }
+  ]
 }

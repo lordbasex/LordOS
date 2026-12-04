@@ -2,24 +2,23 @@
 //   Installed   a card per app that declares skills (its name, its actions in a line, how many, "from LordOS") and,
 //               for the card chosen, a table: Action / How Alma does it / Type / Who uses it. "View the declaration"
 //               shows the skills as JSON with Copy; "Export…" writes that JSON to the person's Downloads.
-//   Available   said as it is: more LordOS apps will declare skills, other developers' arrive with 1.0; and the names
-//               of LordOS's apps that declare none yet.
+//   Available   said as it is: other developers' skills arrive with 1.0; and the names of LordOS's own apps that
+//               declare none on purpose (person-only apps, the Terminal, capture and the like), with why.
 // The list is read through the rule Alma's loop reads it with (sdk/almaskills.js declaredSkills + skillsOf, over the
 // launcher's apps): the page can't show a skill Alma would not be given. It only shows and copies: no skill is edited,
 // imported, switched or added here. Both pages are drawn inside HandsDetail's handsDeny 'never' (HandsPage.jsx) and each
 // is a 'never' root of its own, being exported: an agent reads and presses none of it, wherever one is drawn
 // (server/tests/hands_deny_test.mjs).
 import {
-  View, Text, Button, useTheme, useLocale, useNarrow, fs, userDirs, clipboard, listApps, appName, formatNumber, spacing, typeScale, t as text,
+  View, Text, Button, Markdown, useTheme, useLocale, useNarrow, fs, userDirs, clipboard, listApps, appName, formatNumber, spacing, typeScale, t as text,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Section, Note, Actions } from './ui.jsx';
-import { skillApps, skilllessApps, skillRows, skillSummary, skillsDeclaration, skillExportPath } from './handspagemodel.js';
+import { skillApps, skilllessApps, skillRows, skillSummary, skillsDeclaration, skillsMarkdown, skillExportPath } from './handspagemodel.js';
 
 // the window's width below which a skill is a block of its own instead of a table's row (Settings' sidebar, Hands'
 // column and four readable columns)
 const SKILLS_TABLE_AT = 1080;
-const MONO = 'monospace';
 // what "Export…" says afterwards: Logs' own sentences for a file it saved ("Saved to {path}")
 const SAVED = 'logs.exported', SAVE_FAILED = 'logs.exportFailed';
 // the SDK's CommandBlock's own words (Settings' search does not find this page by them)
@@ -112,8 +111,11 @@ function SkillTable({ app, lang }) {
   );
 }
 
-// The skills as JSON, to read and to copy: never a field (nothing here edits a skill)
-function SkillDeclaration({ json }) {
+// The skills as a person reads them: Markdown made from the validated skills (handspagemodel.js skillsMarkdown), drawn
+// with the SDK's own <Markdown> (headings, lists), and Copy copies that Markdown. Never a field: nothing here edits a
+// skill. The JSON is the machine's form: "Export JSON".
+function SkillDeclaration({ md }) {
+  const json = md;
   const t = useTheme();
   const { t: tr } = useLocale();
   const [copied, setCopied] = useState(false);
@@ -128,9 +130,7 @@ function SkillDeclaration({ json }) {
   };
   return (
     <View style={{ gap: 8, padding: 12, borderRadius: t.groupRadius, backgroundColor: t.control, border: `1px solid ${t.separator}` }}>
-      <View style={{ direction: 'ltr' }}>
-        <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 1.45, color: t.text, textAlign: 'left', whiteSpace: 'pre-wrap' }}>{json.trimEnd()}</Text>
-      </View>
+      <Markdown source={md} width={520} />
       <View style={{ flexDirection: 'row' }}>
         <Button small label={tr(copied ? COPIED : COPY)} onClick={copy} />
       </View>
@@ -157,16 +157,18 @@ export function HandsInstalled() {
       </View>
     );
   }
-  const json = skillsDeclaration(app);
-  // "Export…": a copy in the person's Downloads, as <app-id>.skill.json, never over a file that is there. Written by
-  // lord.fs like any file Settings saves in the home folder (sdk/fs.js; lord-server checks the path).
-  const save = () => {
+  const md = skillsMarkdown(app, lang, tr, { type: tr('hands.skills.colType'), read: tr('hands.skills.read'), write: tr('hands.skills.write'), how: tr('hands.skills.colHow'), ways: tr('hands.skills.ways') });
+  // "Export…": a copy in the person's Downloads, as <app-id>.skill.md (the readable form; "Export JSON": the
+  // manifest's own, <app-id>.skill.json), never over a file that is there. Written by lord.fs like any file Settings
+  // saves in the home folder (sdk/fs.js; lord-server checks the path).
+  const save = (ext) => {
+    const json = ext === 'json' ? skillsDeclaration(app) : md;
     const home = fs.home();
     let dir = '';
     try {
       dir = userDirs().downloads;
       try { fs.mkdir(dir); } catch (e) { /* it is there */ }
-      const path = skillExportPath(dir, app.id, (p) => { try { return !!fs.stat(p); } catch (e) { return false; } });
+      const path = skillExportPath(dir, app.id, (p) => { try { return !!fs.stat(p); } catch (e) { return false; } }, ext);
       if (!path) { setNotice({ ok: false, text: tr(SAVE_FAILED, { error: dir.replace(home, '~') }) }); return; }
       fs.write(path, json);
       setNotice({ ok: true, text: tr(SAVED, { path: path.replace(home, '~') }) });
@@ -180,15 +182,16 @@ export function HandsInstalled() {
       <SkillTable app={app} lang={lang} />
       <Actions start>
         <Button small label={shown ? tr('hands.skills.hide') : tr('hands.skills.view')} onClick={() => setShown(!shown)} />
-        <Button small label={tr('hands.skills.export')} onClick={save} />
+        <Button small label={tr('hands.skills.export')} onClick={() => save('md')} />
+        <Button small plain label={tr('hands.skills.exportJson')} onClick={() => save('json')} />
       </Actions>
       {notice ? <Note tone={notice.ok ? 'ok' : 'error'}>{notice.text}</Note> : null}
-      {shown ? <SkillDeclaration json={json} /> : null}
+      {shown ? <SkillDeclaration md={md} /> : null}
     </View>
   );
 }
 
-// Skills → Available: nothing to get yet, said as it is
+// Skills → Available: nothing to get yet, said as it is; and LordOS's own apps that declare no skill on purpose, with why
 export function HandsAvailable() {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -200,6 +203,7 @@ export function HandsAvailable() {
       </Section>
       {names.length ? (
         <Section title={tr('hands.skills.without')}>
+          <Text style={{ paddingTop: 12, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.skills.withoutWhy')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, paddingVertical: 12 }}>
             {names.map((n) => (
               <View key={n} style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 11, backgroundColor: t.hover }}>

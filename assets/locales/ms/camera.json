@@ -4,6 +4,7 @@
   "videoName": "Video {date}",
   "photo": "Foto",
   "video": "Video",
+  "capture": "Tangkap",
   "mirror": "Cermin",
   "none": "Tiada kamera ditemui",
   "denied": "Kamera tidak dibenarkan menggunakan kamera. Tukar dalam Tetapan → Privasi.",

@@ -4,6 +4,7 @@
   "videoName": "Videó {date}",
   "photo": "Fotó",
   "video": "Videó",
+  "capture": "Felvétel",
   "mirror": "Tükrözés",
   "none": "Nem található kamera",
   "denied": "A Kamera alkalmazás nem használhatja a kamerát. Módosítsa a Beállítások → Adatvédelem részben.",

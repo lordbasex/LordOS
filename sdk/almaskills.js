@@ -53,10 +53,17 @@ export function skillsOf(app) {
 export const appWords = (app) => skillsOf(app).flatMap((s) => Object.values(s.say).flat()).join('|');
 
 const bytes = (s) => utf8Length(s);
-const words = (s) => foldText(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
-// two words are the same thing said two ways (nota, notas; calcula, calcular): they share their first four letters
-const alike = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4));
-const shares = (ow, phrase) => { const pw = words(phrase); return pw.length > 0 && pw.every((p) => ow.some((o) => alike(o, p))); };
+// (a number written against its word is two words: "10minutos")
+const words = (s) => foldText(s).replace(/(\p{N})(\p{L})/gu, '$1 $2').replace(/(\p{L})(\p{N})/gu, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
+// two words are the same thing said two ways (nota, notas; calcula, calcular): they share their first five letters, or
+// the whole of the shorter one when it has four ("minus" is not "minutos": four letters alike made the calculator's
+// note go with every order about minutes)
+const alike = (a, b) => { if (a === b) return true; const n = Math.min(5, a.length, b.length); return n >= 4 && a.slice(0, n) === b.slice(0, n); };
+// own: the words of the app's own name. A phrase is asked for when the order has every word of it, and at least one
+// of them in a word that is not the app's name: "open the Calculator" does not ask to "calculate" (they start alike),
+// "calculá 12 por 8" does.
+// → how many words of the phrase the order has (0: it is not asked for)
+const shares = (ow, phrase, own = []) => { const pw = words(phrase); return pw.length > 0 && pw.every((p) => ow.some((o) => alike(o, p))) && pw.some((p) => ow.some((o) => alike(o, p) && !own.includes(o))) ? pw.length : 0; };
 
 // the skills that are read of an app the launcher lists: a system app's only (the manifests LordOS is verified with).
 // The one rule for Alma's loop (almahands.js) and for the page that lists them (Settings → AI → Hands → Skills).
@@ -92,7 +99,12 @@ export function guideFor(order, apps, { front = '', t = null, max = SKILL_LINES_
     const skills = skillsOf(app);
     if (!skills.length || typeof app.id !== 'string') continue;
     const isNamed = [app.name, app.id].some((n) => typeof n === 'string' && n && folded.includes(` ${foldText(n).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `));
-    const asked = skills.filter((s) => Object.values(s.say).some((list) => list.some((p) => shares(ow, p))));
+    const own = words(`${typeof app.name === 'string' ? app.name : ''} ${app.id}`);
+    // each skill by its best phrase; when one is asked for in two words or more ("alarma para minutos"), a skill
+    // of the same app that only one word brought ("alarmas": its tabs) is left out, and the best goes first
+    const got = skills.map((s) => ({ s, n: Math.max(0, ...Object.values(s.say).flat().map((p) => shares(ow, p, own))) })).filter((x) => x.n > 0);
+    const top = Math.max(0, ...got.map((x) => x.n));
+    const asked = got.filter((x) => top < 2 || x.n >= 2).sort((a, b) => b.n - a.n).map((x) => x.s);
     if (asked.length) scored.push({ app, named: isNamed, score: asked.length + (isNamed ? 4 : 0) + (app.id === front ? 2 : 0), skills: asked });
   }
   scored.sort((a, b) => b.score - a.score);

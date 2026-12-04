@@ -175,7 +175,7 @@ function CameraMain() {
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 6, overflow: 'hidden' }}>
           {shots.slice(0, 3).map((x) => <Shot key={x} path={x} onOpen={() => wm.open(/\.mp4$/.test(x) ? 'player' : 'photos', { new: true, args: { path: x } })} />)}
         </View>
-        <View onClick={shoot} style={{ width: 60, height: 60, borderRadius: 30, border: '3px solid #ffffff', alignItems: 'center', justifyContent: 'center', opacity: id ? 1 : 0.5 }}>
+        <View onClick={shoot} accessibilityRole="button" accessibilityLabel={tr('camera.capture')} style={{ width: 60, height: 60, borderRadius: 30, border: '3px solid #ffffff', alignItems: 'center', justifyContent: 'center', opacity: id ? 1 : 0.5 }}>
           <View style={{ width: recording ? 22 : 46, height: recording ? 22 : 46, borderRadius: recording ? 5 : 23,
             backgroundColor: mode === 'video' ? '#ff3b30' : '#ffffff' }} />
         </View>

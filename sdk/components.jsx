@@ -1284,7 +1284,9 @@ function useWheelStep() {
 
 // Number with − and + buttons (e.g. font size). One Tab stop: ↑ and → (← in right to left) add a step, ↓ and ← take one,
 // Page Up and Page Down ten, Home and End go to min and max. The wheel over it adds or takes a step.
-export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true }) {
+// accessibilityLabel: what it counts ("minutes"): its name for a screen reader and for Hands' UI tree, where it is a
+// spinbutton with its value that set_value sets (held to min and max like a press on − or +).
+export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true, accessibilityLabel }) {
   const t = useTheme();
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
   const w = useWheelStep();
@@ -1301,6 +1303,8 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
   );
   return (
     <View focusable={focusable} onKeyDown={onKey} onFocus={w.onFocus} onBlur={w.onBlur} onWheel={(e) => w.wheel(e, { value, min, max, step }, set)}
+      accessibilityRole="spinbutton" accessibilityLabel={accessibilityLabel || undefined} accessibilityValue={String(value)}
+      handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; set(n); return true; }}
       style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.control, borderRadius: t.controlRadius, height: 26 }}>
       <Btn label="−" d={-step} />
       <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>

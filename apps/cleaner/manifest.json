@@ -3,10 +3,64 @@
   "version": "0.8.9",
   "name": "Cleaner",
   "description": "Finds regenerable files, shows what they use and moves what you choose to the Trash",
-  "size": [1100, 700],
-  "minSize": [480, 360],
+  "size": [
+    1100,
+    700
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "ownFrame": true,
   "dock": false,
-  "permissions": ["fs:home"],
-  "category": "System"
+  "permissions": [
+    "fs:home"
+  ],
+  "category": "System",
+  "skills": [
+    {
+      "id": "scan",
+      "risk": "write",
+      "how": "To look for what can be cleaned: open_app cleaner, then click the round button \"{t:cleaner.scan}\" (the last one with that name). Then done: it only looks, cleaning is the person's.",
+      "say": {
+        "en": [
+          "scan the disk",
+          "what can be cleaned",
+          "free up space"
+        ],
+        "es": [
+          "analizar el disco",
+          "qué se puede limpiar",
+          "liberar espacio"
+        ],
+        "pt": [
+          "analisar o disco",
+          "o que pode ser limpo",
+          "liberar espaço"
+        ]
+      }
+    },
+    {
+      "id": "section",
+      "risk": "write",
+      "how": "Its sections are on the left (\"{t:cleaner.section.cleanup}\", \"{t:cleaner.section.large}\", \"{t:cleaner.section.storage}\", \"{t:cleaner.section.duplicates}\"): open_app cleaner, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "large files",
+          "duplicate files",
+          "storage use"
+        ],
+        "es": [
+          "archivos grandes",
+          "archivos duplicados",
+          "uso del almacenamiento"
+        ],
+        "pt": [
+          "arquivos grandes",
+          "arquivos duplicados",
+          "uso do armazenamento"
+        ]
+      }
+    }
+  ]
 }

@@ -706,8 +706,8 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
 | **Agents → Claude Code** (badge: connected / not connected) | its level and what the levels mean; "Connected now" (the program, how it was let in, what started it, its actions in this session) with **Stop**; "Add it to Claude Code": the two commands, each with Copy |
 | **Agents → Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
 | **Agents → Other programs** (badge: how many are connected) | their level, that any other program asks every time, and their connections with Stop |
-| **Skills → Installed** (badge: how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as JSON with Copy; **Export…** writes it to the person's Downloads. See "The Skills pages" below |
-| **Skills → Available** | "More LordOS apps will declare skills in coming versions. Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none yet. No counts, nothing to get |
+| **Skills → Installed** (badge: how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as a readable Markdown document with Copy; **Export…** writes it to the person's Downloads as `.skill.md`, **Export JSON** as `.skill.json`. See "The Skills pages" below |
+| **Skills → Available** | "Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none on purpose, with why ("They work with passwords, disks, software, the screen, the microphone or a terminal. Those stay in your hands, so Alma is told nothing about them."). No counts, nothing to get |
 | **General → Settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
 | **General → Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
 
@@ -733,13 +733,19 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
     package's or a Linux app's `skills` are not read, so they are not listed. The sentence in "How Alma does it" is
     `skillHow`, the same text that goes into Alma's line; it is English in every language, because it is written for
     the model, and the page says so under the table.
-  - **View the declaration** shows `{ "app": "<id>", "skills": [...] }`, the skills as they were read, in a box of
-    fixed-width text with **Copy**. It is text, never a field: the page has no way to change a skill. (The UI engine
-    has no selection in static text, so Copy is how the text is taken.)
-  - **Export…** writes that JSON as `<app-id>.skill.json` in the person's Downloads (xdg-user-dirs) with `lord.fs.write`,
-    the path every file Settings saves in the home folder goes through, and says "Saved to ~/Downloads/…". A file that
-    is there is never replaced: the next one is `<app-id>-2.skill.json`, then `-3` (`skillExportPath`). No new native,
-    no new permission.
+  - **View the declaration** shows the app's skills **as a person reads them, in Markdown, never as JSON** (the
+    maintainer's decision, 2026-12-04): `# <App name>`, then for each skill `## <title>`, its **Type** ("Only looks" or
+    "Acts: asks first"), **How Alma does it** (the sentence with every control under its name) and **Ways to ask** (the
+    phrases of the desktop's language, English when the skill has none in it). It is made from the validated skills by
+    a pure function (`handspagemodel.js` `skillsMarkdown`; a text of a manifest is one line and can start no heading,
+    list or emphasis of its own) and drawn with the SDK's own `<Markdown>` (headings, lists), as Notes and Help draw
+    theirs. **Copy** copies the Markdown. It is text, never a field: the page has no way to change a skill. The
+    manifest stays JSON and stays the source; `sdk/almaskills.js` validates it as before.
+  - **Export…** writes that Markdown as `<app-id>.skill.md` in the person's Downloads (xdg-user-dirs) with
+    `lord.fs.write`, the path every file Settings saves in the home folder goes through, and says "Saved to
+    ~/Downloads/…". **Export JSON**, a smaller button beside it, writes the machine's form, `<app-id>.skill.json`
+    (`{ "app": "<id>", "skills": [...] }`, the skills as they were read). A file that is there is never replaced:
+    the next one is `<app-id>-2.skill.md`, then `-3` (`skillExportPath`). No new native, no new permission.
   - **In a window under 1080 px** the table becomes a block per action (its name and type, then the sentence).
   - **Not built, waiting for the maintainer's approval:** editing a skill, importing one, switching one on or off, and
     skills from other developers. The pages draw no control for any of them.
@@ -1531,7 +1537,8 @@ before: nothing runs that was not asked, and no tool was added.
   `(off)`), a field's value; a switch, a field or a pop-up that has no name of its own takes **the text on its row**
   (Settings' switches have none: "Do Not Disturb" is a text beside the switch); a few of the window's plain texts (a
   result, a heading). Left out: everything outside that window (**the menu bar, and the other displays' copies of it**,
-  are lines of their own beside the window's), the title bar and its three buttons, a control that only holds other
+  are lines of their own beside the window's), the title bar and its three buttons (below: unless the order asks to
+  close, minimize or maximize), a control that only holds other
   controls, nameless clickables, a second control of the same name, anything past 48 controls (said, with `find`).
   For this lord-server now gives Alma's `read_window` the whole tree, texts included (`alma_req`), and keeps up to
   48,000 bytes of a step's answer for the shell.
@@ -1554,6 +1561,46 @@ before: nothing runs that was not asked, and no tool was added.
   that has just run proposed again, the app in front asked to be opened: **not asked, not run**; the model is told once
   why, and the same again ends the order with its sentence (`wandering`, `repeating`). A control whose name is only a
   sign or a digit (a calculator's key) cannot be judged and is asked.
+
+- **Windows are called what the person calls them.** The list of windows names each window of an app LordOS knows
+  by the app's visible name in the desktop's language, in quotes: `window "Registros" (id logs)`, and
+  `window "Archivos" (id files, title Descargas)` when the title says more. The id stays because `read_window` takes
+  it; the app's id is no longer in the line. On ws224 a Spanish desktop was told "terminal, logs, store, mail,
+  settings, notes, calculator": the model answers with what the list has in quotes, and that was the title beside the
+  app's id. A Linux app's window (its app id is the program's own word, never looked up) and an app that is not in
+  the launcher keep title, id and app id as before (`compactWindows(text, apps)`).
+- **The title bar's three buttons are named, and offered only when asked.** Every theme's Close, Minimize and
+  Maximize / Restore now have an accessible name (`sdk/windowshell.jsx` `windowButtonName`, the existing
+  `shell.classic.*` labels; Flow, Classic, Luna and Workspaces spread it on their own buttons), where they used to be
+  bare `clickable` lines. None of the eight tools closes a window, so "close it" is a click on Close: a `write` step
+  with its card like any click. The short view leaves the three out unless the order asks for what one does
+  (`chromeAsked`: close, cerrá, cerrala, fechar; minimize; maximize, restore), then puts that one first and marks its
+  ref, which is what lets it past the guard on words ("cerrala" shares no word with "Cerrar"). The same order gets one
+  note beside the apps' ("windows: To close the window in front, click its button “Cerrar”."), since the fixed text
+  has no word about closing: a guide line like the skills', made by the loop from the desktop's own label. Naming them gives no
+  agent anything it had not: they could always be clicked by their box, and the audit trail now says "button Close"
+  where it said nothing.
+- **The order before this one.** While the panel stays open, what was done for the previous order (the loop's own
+  facts, at most four: "opened the app “Notas”; pressed the button “Nueva nota”") goes beside the first look as one
+  line, fenced as data with it, for ten minutes (`priorLine`; `sdk/almahands.js` keeps it, closing the panel forgets
+  it). "cerrala", "write hello there" then have something to stand on. No new context value: `lord.hands.almaAsk`
+  takes the same turns as before.
+- **An order ends saying what happened, never a bare "Done." that is not true** (`endSay`). A small model answers
+  "Listo." to anything. When its answer says something, it stands. When it is bare (or the desktop's own
+  `hands.alma.ex.done`, which it copies from its examples): after acts beyond opening an app the panel lists them in
+  LordOS's words ("This is what was done: Open Settings; Click “Displays” (row)."); when the order asked for more and
+  opening the app is all that ran, it says so ("Clock is open, but the rest of what you asked was not done…"); when
+  nothing ran, "Nothing was done." A question and a plain "open X" keep the model's answer.
+- **After the act that was asked for, it stops.** Once an act ran in an app, the window as it is now is already
+  before the model; a `read_window` or `windows` proposed then is not run. The model is told once ("answer with
+  done"); the second time the order ends as done with the list above, instead of two more looks and an ending that
+  reads as not knowing what to do (ws224, "abrí Ajustes y mostrame Pantallas").
+- **What an order lacks is asked for by the skill's sentence.** The fixed text is lord-server's and was not changed.
+  The Clock's alarm skill says it: "With no time in the order: answer done and ask at what time." That skill also
+  only **prepares** an alarm (hour and minutes set in the sheet, "the person saves it"): measured with Save in the
+  sentence, "set an alarm" with no time saved one at 07:00 in two orders of three. A
+  time from now ("in 10 minutes", "a partir de ahora", "daqui a 15 minutos") is the timer's skill, since a small
+  model cannot add minutes to the clock; "10minutos" is read as two words.
 
   The price of the guard on words: an order in another language than the desktop's ("create a new note" on a Spanish
   desktop, where the button reads "Nueva nota") only gets through when the app's notes name that control, and a step
@@ -1578,9 +1625,71 @@ language, and a skill cannot drift from the app: a key that no longer exists giv
 for it, used for two things only: **picking** which notes go with an order (the request has room for a few lines, not
 for 30 apps: `guideFor` takes the skills the order asks for in somebody's words, of the apps it names first, at most
 3 apps and 8 lines), and letting the guard accept `open_app` for an app the order asks for without naming
-("how much is 12 times 8"). Declared so far: Notes (new note, search), Calculator (compute, a key), Clock (its tabs),
-Settings (a page, a switch, search), Calendar (a view, a new event), Files (a place). Only system apps' skills are
-read (the manifests LordOS is verified with). The person sees them in Settings → Artificial intelligence → Hands →
+("how much is 12 times 8"). Only system apps' skills are read (the manifests LordOS is verified with).
+
+**Every native app declares its everyday actions, or is left out on purpose** (the maintainer's order, 2026-12-04;
+59 skills in 25 apps):
+
+| App | Skills |
+|---|---|
+| About LordOS | the version; System Report… |
+| Calculator | compute; a key |
+| Calendar | a view or Today; a new event; previous / next |
+| Camera | take a photo |
+| Clock | its tabs; start the stopwatch; a timer of N minutes (also "in N minutes"); an alarm at a time, prepared (hour and minutes set; Save stays the person's; with no time in the order: ask for it) |
+| Cleaner | scan (it only looks); a section |
+| Contacts | a new contact; search |
+| Emoji & Symbols | search an emoji; its tabs |
+| Files | a place; search; a new folder; a view |
+| Fonts | search; a collection; a text to try |
+| Help | search |
+| Logs | search; a level; a source |
+| LordOS Studio | a camera effect on or off |
+| Machines | search; New Machine (its assistant opens); a view |
+| Mail | search; New Message (the window opens); a folder (Inbox, Unread, Flagged) |
+| Monitor | a tab; find a process |
+| Notes | a new note; search; write in the open note |
+| PDF Viewer | zoom; rotate; dark page |
+| Photos | rotate; zoom; slideshow |
+| Player | a list of the library |
+| Reminders | a new reminder; a list |
+| Scanner | preview; scan |
+| Settings | a page; a switch; search |
+| System Information | a tab; refresh |
+| Text Editor | write text; choose a project folder |
+
+**What a skill may say.** Only what an agent at Alma's level (`approve` at most) may already do through the app's
+visible controls. So no skill names a final or destructive control (Send, Delete, Restore, Connect), a password or
+secret field, a person-only page, a capture, the microphone or a terminal. Mail's three only search, show a folder and
+open the compose window. **Apps with no skill, each on purpose** (the closed list `NO_SKILLS` in
+`tests/alma_hands_model_test.mjs`, with these reasons):
+
+| App | Why |
+|---|---|
+| Backups, Disks, LordOS Imager, Install LordOS, Remote Desk, Store | person-only apps (`sdk/handsdeny.js`) |
+| Passwords | never an agent's, at any level |
+| Terminal | every control of its window is terminal risk: at `approve` a click on its tabs, "+" or menus is refused as `policy`, never asked, so Alma could not follow "new tab" |
+| Screenshots | an agent's input never takes a capture or starts a recording (refused in the app and in lord-server) |
+| Voice Recorder | its one everyday action turns the microphone on |
+| Databases | everything starts with a connection: a password field and a Connect that reaches a server |
+| About App, Force Quit, Sandbox Probe | hidden: not in the launcher |
+
+**Controls that had no name got one**, since a sentence cannot name a control the tree does not name: the Camera's
+shutter ("Capture", `camera.capture`), the switches of LordOS Studio's rows (each takes its row's label), and the
+SDK's `Stepper`, now a `spinbutton` with a name, its value and a setter (`set_value` 10 on the Clock's "minutes";
+held to its minimum and maximum like a press on − or +), which is what lets a timer of any length and an alarm at
+any time be one or two steps instead of thirty presses on "+".
+
+**Phrases are kept apart.** `guideFor` picks by words, so two apps must not be asked for with the same phrase
+("search" alone would bring six apps: it is "search mail", "search contacts", "search the help"). The test refuses a
+phrase two apps share once accents and case are folded, a skill whose `{t:…}` key is missing in any language, and an
+app that neither declares skills nor is on the list above. A phrase also counts only when the order has a word for it
+that is not the app's own name: "open the Calculator" asks for nothing, though "calculate" and "Calculator" start
+alike (it used to bring the calculator's note, and the model typed its example). Two words are the same when they
+share their first five letters, or the whole of the shorter one when it has four ("nota", "notas"; "calculá",
+"calcular"; but "minus" is not "minutos", which used to bring the calculator to every order about minutes). And when
+one skill of an app is asked for in two words or more, a skill of the same app that a single word brought is left out
+("poné una alarma para 10 minutos" gets the timer and the alarm, not the note about the Clock's tabs). The person sees them in Settings → Artificial intelligence → Hands →
 Skills → Installed ("Its settings", "The Skills pages").
 
 **This is knowledge, never a way to act (option A).** A skill adds no tool and runs nothing; what the model proposes

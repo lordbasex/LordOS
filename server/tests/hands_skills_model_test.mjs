@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skillApps, skilllessApps, skillTitle, skillRows, skillSummary, skillsDeclaration, skillExportPath, SKILL_EXPORT_TRIES } from '../../apps/settings/handspagemodel.js';
+import { skillApps, skilllessApps, skillTitle, skillRows, skillSummary, skillsDeclaration, skillsMarkdown, skillPhrases, skillExportPath, SKILL_EXPORT_TRIES } from '../../apps/settings/handspagemodel.js';
 import { skillsOf, declaredSkills, skillHow, skillLine } from '../../sdk/almaskills.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,11 +66,26 @@ const json = skillsDeclaration(list[1]);
 eq('declaration: the app and its skills as read, nothing else', JSON.parse(json), { app: 'notes', skills: skillsOf(notes) });
 ok('declaration: indented, ends with a line break, no icon', json.includes('\n  "skills": [') && json.endsWith('}\n') && !json.includes('icon'));
 
+// the declaration a person reads: Markdown made from the validated skills
+const W = { type: 'Tipo', read: 'Solo mira', write: 'Actúa: pregunta antes', how: 'Cómo lo hace Alma', ways: 'Formas de pedirlo' };
+eq('markdown: the app, then each skill with its type, its sentence and the ways to ask in the desktop\'s language', skillsMarkdown({ ...list[1], name: 'Notas' }, 'es', t, W),
+  ['# Notas', '', '## Nueva nota', '', '**Tipo:** Actúa: pregunta antes', '', '**Cómo lo hace Alma:** To make a new note: click the button "Nueva nota". Then done.', '', '**Formas de pedirlo:**', '', '- nueva nota',
+    '', '## Buscar en notas', '', '**Tipo:** Solo mira', '', '**Cómo lo hace Alma:** Type in the field "Buscar".', '', '**Formas de pedirlo:**', '', '- buscar en notas', ''].join('\n'));
+eq('markdown: a language the skill has no phrase in gets the English ones; English labels by default', skillsMarkdown(list[1], 'pt', t).split('\n').slice(-6), ['**How Alma does it:** Type in the field "Buscar".', '', '**Ways to ask:**', '', '- search notes', '']);
+eq('markdown: phrases of the language, its script\'s, English, any', [skillPhrases(s0, 'es'), skillPhrases(c0, 'zh-Hans'), skillPhrases(s1, 'pt'), skillPhrases({ say: { es: ['hola'] } }, 'de'), skillPhrases({}, 'en')], [['nueva nota'], ['计算'], ['search notes'], ['hola'], []]);
+{ const evil = { id: 'x', name: '# Not a [heading](http://x) *really*', skills: [{ id: 'a', risk: 'read', how: 'one\n## two `code` <b> | _x_', say: { en: ['- a list', '# h'] } }] };
+  const m = skillsMarkdown(evil, 'en', t);
+  eq('markdown: a text of a manifest starts no heading, list, link or emphasis of its own', m.split('\n').filter((l) => /^#{1,2} /.test(l)).length, 2);
+  ok('markdown: and stays one line', m.includes('one \\#\\# two \\`code\\` \\<b\\> \\| \\_x\\_') && m.includes('- - a list') && m.includes('- \\# h') && m.startsWith('# \\# Not a \\[heading\\](http://x) \\*really\\*')); }
+eq('markdown: an app with no skills is its name alone', skillsMarkdown({ id: 'x', name: 'X', skills: [] }, 'en', t), '# X\n');
+
 // Export…
 const taken = (names) => (p) => names.includes(p);
-eq('export: <app-id>.skill.json in the folder', skillExportPath('/home/demo/Downloads', 'notes', taken([])), '/home/demo/Downloads/notes.skill.json');
-eq('export: a taken name is never replaced', skillExportPath('/home/demo/Downloads/', 'notes', taken(['/home/demo/Downloads/notes.skill.json'])), '/home/demo/Downloads/notes-2.skill.json');
-eq('export: the next free number', skillExportPath('/d', 'notes', taken(['/d/notes.skill.json', '/d/notes-2.skill.json', '/d/notes-3.skill.json'])), '/d/notes-4.skill.json');
+eq('export: <app-id>.skill.md in the folder, the readable form; "Export JSON" writes .skill.json', [skillExportPath('/home/demo/Downloads', 'notes', taken([])), skillExportPath('/home/demo/Downloads', 'notes', taken([]), 'json')],
+  ['/home/demo/Downloads/notes.skill.md', '/home/demo/Downloads/notes.skill.json']);
+eq('export: no other kind of file', [skillExportPath('/d', 'notes', taken([]), 'sh'), skillExportPath('/d', 'notes', taken([]), '')], [null, null]);
+eq('export: a taken name is never replaced', skillExportPath('/home/demo/Downloads/', 'notes', taken(['/home/demo/Downloads/notes.skill.md'])), '/home/demo/Downloads/notes-2.skill.md');
+eq('export: the next free number', skillExportPath('/d', 'notes', taken(['/d/notes.skill.md', '/d/notes-2.skill.md', '/d/notes-3.skill.md'])), '/d/notes-4.skill.md');
 eq('export: no free name, no path', skillExportPath('/d', 'notes', () => true), null);
 { let asked = 0; skillExportPath('/d', 'notes', () => { asked++; return true; }); eq('export: it stops asking', asked, SKILL_EXPORT_TRIES); }
 eq('export: an id that is not a file name gives none', [skillExportPath('/d', '../x', taken([])), skillExportPath('/d', 'a/b', taken([])), skillExportPath('/d', '', taken([])), skillExportPath('/d', '.hidden', taken([])), skillExportPath('/d', null, taken([])), skillExportPath('/d', 'a..b', taken([]))],
@@ -86,7 +101,7 @@ eq('every system app is on one page or the other', withSkills.length + skillless
 const langs = fs.readdirSync(locDir).filter((l) => fs.existsSync(path.join(locDir, l, 'hands.json')));
 ok(`every UI language is checked (${langs.length})`, langs.length >= 35);
 const KEYS = ['page.installed', 'skills.fromLordos', 'skills.none', 'skills.colAction', 'skills.colHow', 'skills.colType', 'skills.colWho', 'skills.read', 'skills.write', 'skills.howNote',
-  'skills.view', 'skills.hide', 'skills.export', 'skills.more', 'skills.without', 'settings.actions', 'settings.agentAlma'];
+  'skills.view', 'skills.hide', 'skills.export', 'skills.exportJson', 'skills.ways', 'skills.more', 'skills.without', 'skills.withoutWhy', 'settings.actions', 'settings.agentAlma'];
 for (const l of langs) {
   const cat = {};
   for (const f of fs.readdirSync(path.join(locDir, l)).filter((x) => x.endsWith('.json'))) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(locDir, l, f), 'utf8')))) cat[`${f.slice(0, -5)}.${k}`] = v;
@@ -97,13 +112,14 @@ for (const l of langs) {
   for (const a of withSkills) {
     const rows = skillRows(a, l, tl);
     ok(`${l}: ${a.id} has a row per skill`, rows.length === a.skills.length && rows.length > 0);
-    for (const r of rows) ok(`${l}: ${a.id} ${r.id}: a title with a capital and a whole sentence`, r.title.length > 0 && r.title[0] === r.title[0].toUpperCase() && !r.how.includes('{t:') && !r.how.includes('…') && (r.risk === 'read' || r.risk === 'write'));
+    for (const r of rows) ok(`${l}: ${a.id} ${r.id}: a title with a capital and a whole sentence (every control has its name; a name may end in … as "Open folder…" does)`, r.title.length > 0 && r.title[0] === r.title[0].toUpperCase() && !r.how.includes('{t:') && skillHow(a.skills.find((s) => s.id === r.id), tl) === r.how && (r.risk === 'read' || r.risk === 'write'));
   }
 }
 for (const a of withSkills) {
   const back = JSON.parse(skillsDeclaration(a));
+  ok(`${a.id}: the readable declaration has a heading per skill and no JSON`, skillsMarkdown(a, 'en', (k) => k).split('\n').filter((l) => l.startsWith('## ')).length === a.skills.length && !skillsMarkdown(a, 'en', (k) => k).includes('{"'));
   ok(`${a.id}: the declaration reads back as the skills Alma is given`, back.app === a.id && JSON.stringify(skillsOf(back)) === JSON.stringify(a.skills));
-  ok(`${a.id}: an export name`, skillExportPath('/d', a.id, () => false) === `/d/${a.id}.skill.json`);
+  ok(`${a.id}: an export name`, skillExportPath('/d', a.id, () => false) === `/d/${a.id}.skill.md` && skillExportPath('/d', a.id, () => false, 'json') === `/d/${a.id}.skill.json`);
 }
 
 console.log(bad ? `hands-skills-model-test: ${bad} of ${n} failed` : `hands-skills-model-test: ${n} passed`);

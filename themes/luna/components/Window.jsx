@@ -7,7 +7,7 @@
 // click on the title bar, Alt+Space and a Linux app's own bar open it too (w.windowMenu). A Linux app's window gets no
 // strip of LordOS's menus: its own menus are the only row ("Show LordOS's menu row in this app" brings it back).
 import { View, Text, wm, AppHost, windowTitle, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems,
-  useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, solidOver, t as tr, buttonSizeScale, systemMenuItems, openWindowMenu, direction } from '@lordos/sdk';
+  useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, solidOver, t as tr, buttonSizeScale, systemMenuItems, openWindowMenu, direction, windowButtonName } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from '../../classic/components/Menu.jsx';
 import { FrameGlyph } from '../glyphs.jsx';
@@ -62,12 +62,12 @@ function AppMenuStrip(props) {
   return menus.length ? <MenuStrip {...props} menus={menus} /> : null;
 }
 
-function FrameButton({ t, kind, focused, onClick, size }) {
+function FrameButton({ t, kind, focused, onClick, size, a11y }) {
   const [hover, setHover] = useState(false);
   const k = buttonSizeScale(size);
   const s = Math.round(21 * k);
   return (
-    <View onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View {...a11y} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: s, height: s, borderRadius: 3, alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.85)',
         background: kind === 'close' ? t.closeBg : t.frameButtonBg, opacity: focused ? (hover ? 0.88 : 1) : 0.72 }}>
       <FrameGlyph kind={kind} size={s} />
@@ -120,9 +120,9 @@ function WindowFrame({ win, t, focused, app, font }) {
   }
 
   const Icon = windowIcon(win);
-  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} kind="close" size={size} focused={focused} onClick={() => wm.close(win.id)} />
-    : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} focused={focused} onClick={() => wm.minimize(win.id)} />
-      : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} focused={focused} onClick={() => wm.toggleMaximize(win.id)} />);
+  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} kind="close" size={size} focused={focused} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)} />
+    : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} focused={focused} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)} />
+      : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} focused={focused} a11y={windowButtonName('maximize', win)} onClick={() => wm.toggleMaximize(win.id)} />);
   const buttons = <View style={{ flexDirection: 'row', gap: 2 }}>{order.map(button)}</View>;
   const round = win.fullscreen ? 0 : 8;
   const border = app.transparent ? solidOver(edge, '#000000') : edge;
