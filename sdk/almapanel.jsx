@@ -87,8 +87,13 @@ const settingsPath = (leaf) => { const x = getApp('settings'); return `${x ? app
 // Hands' settings are pages of their own (apps/settings/HandsPage.jsx): the switch is in General → Settings, "Let Alma
 // use this computer" on Alma's page
 const handsWhere = (page) => `${settingsPath(t('hands.name'))} › ${t(page === 'alma' ? 'hands.settings.agentAlma' : 'store.sub.settings')}`;
-function endText(e) {
+// lines: the steps of the order (for the list of what was done)
+function endText(e, lines = []) {
   if (!e) return '';
+  // a small model's bare "Done." says nothing and is often untrue (almahandsmodel.js endSay): what really happened
+  if (e.end === 'done' && e.say === 'did') return t('hands.alma.end.did', { list: lines.filter((l) => l.state === 'ok' && isWrite(l.tool)).map(stepWhat).join('; ') });
+  if (e.end === 'done' && e.say === 'only-opened') { const x = getApp(e.opened); return t('hands.alma.end.onlyOpened', { app: cut((x && appName(x)) || e.opened || '', 40) }); }
+  if (e.end === 'done' && e.say === 'none') return t('hands.alma.end.none');
   if (e.end === 'done') return e.answer || t('hands.alma.state.ok');
   if (e.end === 'stopped') return t('hands.alma.end.stopped');
   if (e.end === 'step-limit') return t('hands.alma.end.limit', { max: e.steps });
@@ -162,8 +167,8 @@ export function AlmaPanel() {
   s.end && !((s.end.end === 'paused' && paused) || (s.end.end === 'off' && held && !paused)) ? h(View, { style: { gap: 3 } },
     // Alma's proposals were dropped and nothing ran: said before its last words, which a small model fills with "Done."
     s.end.end === 'done' && !s.end.acts && s.end.dropped ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.nothing')) : null,
-    s.end.end === 'done' && s.end.answer ? h(Line, { color: DIM, size: 11 }, t('hands.alma.end.answer')) : null,
-    h(Line, { color: s.end.end === 'done' ? '#ffffff' : '#ff9f0a' }, cut(endText(s.end), 1000))) : null,
+    s.end.end === 'done' && s.end.answer && !s.end.say ? h(Line, { color: DIM, size: 11 }, t('hands.alma.end.answer')) : null,
+    h(Line, { color: s.end.end === 'done' && s.end.say !== 'only-opened' && s.end.say !== 'none' ? '#ffffff' : '#ff9f0a' }, cut(endText(s.end, lines), 1000))) : null,
   s.running ? h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end' } }, h(Btn, { label: t('hands.banner.stop'), onClick: stopAlma }))
     : h(View, { style: { gap: 6 } },
       !s.order ? h(Line, { color: DIM, size: 11 }, t('hands.alma.intro')) : null,

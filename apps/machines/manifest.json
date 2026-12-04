@@ -3,11 +3,84 @@
   "version": "0.8.9-alpha.4",
   "name": "Machines",
   "description": "Runs other systems in windows, each in its own sandbox (alpha)",
-  "size": [760, 500],
-  "minSize": [480, 360],
+  "size": [
+    760,
+    500
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": false,
   "singleWindow": true,
-  "permissions": ["fs:home"],
+  "permissions": [
+    "fs:home"
+  ],
   "category": "System",
-  "optional": { "package": "lordos-machines", "store": "machines" }
+  "optional": {
+    "package": "lordos-machines",
+    "store": "machines"
+  },
+  "skills": [
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the machines: open_app machines, then set_value the field \"{t:machines.lib.searchMachines}\" to the name asked for. Then done.",
+      "say": {
+        "en": [
+          "search machines",
+          "find a machine"
+        ],
+        "es": [
+          "buscar una máquina",
+          "buscar máquinas"
+        ],
+        "pt": [
+          "buscar uma máquina",
+          "procurar máquinas"
+        ]
+      }
+    },
+    {
+      "id": "new-machine",
+      "risk": "write",
+      "how": "To start a new machine: open_app machines, then click \"{t:machines.newMachine}\". Then done: the person chooses what to install.",
+      "say": {
+        "en": [
+          "new machine",
+          "new virtual machine",
+          "create a virtual machine"
+        ],
+        "es": [
+          "nueva máquina",
+          "nueva máquina virtual",
+          "crear una máquina virtual"
+        ],
+        "pt": [
+          "nova máquina",
+          "nova máquina virtual",
+          "criar uma máquina virtual"
+        ]
+      }
+    },
+    {
+      "id": "view",
+      "risk": "write",
+      "how": "Its views are \"{t:machines.lib.viewGrid}\" and \"{t:machines.lib.viewList}\": open_app machines, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "machines as a list",
+          "machines as pictures"
+        ],
+        "es": [
+          "máquinas como lista",
+          "máquinas como imágenes"
+        ],
+        "pt": [
+          "máquinas como lista",
+          "máquinas como imagens"
+        ]
+      }
+    }
+  ]
 }

@@ -19,7 +19,7 @@ import {
   View, Text, addListener, wm, AppHost, windowTitle, windowAccent, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems, alwaysOnTopItem,
   solidOver, useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, desktopList, desktopName, activeDesktop, useStore, SeamCover, t as tr,
   buttonSizeScale, windowMenuTiling, settings, systemMenuItems, openWindowMenu, useLinuxMenuRow, ownMenusWindow, linuxMenuKey, direction,
-} from '@lordos/sdk';
+ windowButtonName } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MinimizeGlyph, MaximizeGlyph, RestoreGlyph, CloseGlyph, LockGlyph, ActivityIcon } from '../glyphs.jsx';
 import { flyout, FLYOUT_DELAY } from './SnapTargets.jsx';
@@ -85,13 +85,13 @@ function AppMenuStrip({ t, win, focused, transparent }) {
 }
 
 // size: Settings → Appearance → Window options → Window buttons: the button (its hit area) and its glyph grow with the bar
-function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal' }) {
+function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y }) {
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
   const k = buttonSizeScale(size), b = Math.round(BTN * k);
   const glyph = children(hover && danger ? '#ffffff' : t.text);
   return (
-    <View ref={ref} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} title={onHover ? undefined : label}
+    <View {...a11y} ref={ref} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} title={onHover ? undefined : label}
       onMouseEnter={() => { setHover(true); onHover?.(true, ref.current); }} onMouseLeave={() => { setHover(false); onHover?.(false, ref.current); }}
       style={{ width: b, height: b, borderRadius: b / 2, alignItems: 'center', justifyContent: 'center', opacity: focused || hover ? 1 : 0.6,
         backgroundColor: hover ? (danger ? t.closeHover : t.hover) : 'transparent' }}>
@@ -250,10 +250,10 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
   }
 
   function button(k) {
-    if (k === 'close') return <FrameButton key={k} t={t} focused={focused} size={size} danger label={tr('shell.classic.close')} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} size={11} />}</FrameButton>;
-    if (k === 'minimize') return <FrameButton key={k} t={t} focused={focused} size={size} label={tr('shell.classic.minimize')} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>;
+    if (k === 'close') return <FrameButton key={k} t={t} focused={focused} size={size} danger label={tr('shell.classic.close')} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} size={11} />}</FrameButton>;
+    if (k === 'minimize') return <FrameButton key={k} t={t} focused={focused} size={size} label={tr('shell.classic.minimize')} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>;
     return (
-      <FrameButton key={k} t={t} focused={focused} size={size} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }} onHover={maxHover}>
+      <FrameButton key={k} t={t} focused={focused} size={size} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} a11y={windowButtonName('maximize', win)} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }} onHover={maxHover}>
         {(c) => (win.maximized ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}
       </FrameButton>
     );

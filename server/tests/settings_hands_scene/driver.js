@@ -213,40 +213,46 @@
       await shot('skills-installed');
       click(textId(tr('hands.skills.view'), true));
       await sleep(500);
-      const shownJson = [...P.texts.values()].find((x) => x.includes('"app": "notes"')) || '';
-      let parsed = null; try { parsed = JSON.parse(shownJson); } catch (e) { /* not JSON */ }
-      step('Installed: View the declaration shows the app\'s skills as JSON, with Copy', !!parsed && parsed.app === 'notes' && parsed.skills.length === notes.skills.length && parsed.skills[0].id === notes.skills[0].id
+      // the declaration is a document a person reads (Markdown, drawn with headings and a list), never JSON
+      step('Installed: View the declaration shows the app\'s skills as a readable document, with Copy', !anyText('"app": "notes"') && !anyText('"skills"')
         && hasAny('hands.skills.hide') && !hasAny('hands.skills.view') && !!textId(tr('shell.code.copy'), true));
       sdk.clipboard.set('something else');
       click(textId(tr('shell.code.copy'), true));
       await sleep(350);
-      step('Installed: Copy puts that JSON on the clipboard', String(sdk.clipboard.get() || '').trim() === shownJson.trim() && shownJson.length > 50);
+      const shownMd = String(sdk.clipboard.get() || '');
+      step('Installed: Copy puts that Markdown on the clipboard', shownMd.startsWith(`# ${notes.name}\n`) && shownMd.split('\n').filter((l) => l.startsWith('## ')).length === notes.skills.length
+        && shownMd.includes(`**${tr('hands.skills.ways')}:**`) && shownMd.includes(how.replace(/_/g, '\\_')) && !shownMd.includes('{'), shownMd.slice(0, 120));
       await shot('skills-declaration');
       // Export…: into the private home's Downloads, never over a file that is there
       const dl = `${lord.fs.home()}/Downloads`;
       const read = (f) => { try { return lord.fs.read(`${dl}/${f}`, 'text'); } catch (e) { return null; } };
       click(textId(tr('hands.skills.export'), true));
       await sleep(500);
-      const one = read('notes.skill.json');
-      step('Installed: Export… writes notes.skill.json in Downloads and says where', !!one && one.trim() === shownJson.trim() && !!textId(tr('logs.exported', { path: '~/Downloads/notes.skill.json' }), true));
-      lord.fs.write(`${dl}/notes.skill.json`, 'mine\n');
+      const one = read('notes.skill.md');
+      step('Installed: Export… writes notes.skill.md in Downloads and says where', !!one && one === shownMd && !!textId(tr('logs.exported', { path: '~/Downloads/notes.skill.md' }), true));
+      lord.fs.write(`${dl}/notes.skill.md`, 'mine\n');
       click(textId(tr('hands.skills.export'), true));
       await sleep(500);
-      step('Installed: a second Export… never replaces the file: notes-2.skill.json', read('notes.skill.json') === 'mine\n' && (read('notes-2.skill.json') || '').trim() === shownJson.trim()
-        && !!textId(tr('logs.exported', { path: '~/Downloads/notes-2.skill.json' }), true));
+      step('Installed: a second Export… never replaces the file: notes-2.skill.md', read('notes.skill.md') === 'mine\n' && read('notes-2.skill.md') === shownMd
+        && !!textId(tr('logs.exported', { path: '~/Downloads/notes-2.skill.md' }), true));
+      click(textId(tr('hands.skills.exportJson'), true));
+      await sleep(500);
+      let parsed = null; try { parsed = JSON.parse(read('notes.skill.json')); } catch (e) { /* not JSON */ }
+      step('Installed: Export JSON writes the machine\'s form, notes.skill.json', !!parsed && parsed.app === 'notes' && parsed.skills.length === notes.skills.length && parsed.skills[0].id === notes.skills[0].id
+        && !!textId(tr('logs.exported', { path: '~/Downloads/notes.skill.json' }), true));
       await shot('skills-exported');
       click(textId(tr('hands.skills.hide'), true));
       await sleep(400);
-      step('Installed: Hide the declaration', hasAny('hands.skills.view') && !anyText('"app": "notes"'));
+      step('Installed: Hide the declaration', hasAny('hands.skills.view') && !hasAny('hands.skills.hide'));
       for (const full of [false, true]) {
         const text = agentReads(full);
-        const secret = [skillName(notes.skills[0]), tr('hands.skills.view'), tr('hands.skills.export'), tr('hands.skills.colHow'), tr('hands.skills.fromLordos'), 'notes.skill.json'];
+        const secret = [skillName(notes.skills[0]), tr('hands.skills.view'), tr('hands.skills.export'), tr('hands.skills.exportJson'), tr('hands.skills.colHow'), tr('hands.skills.fromLordos'), 'notes.skill.json', 'notes.skill.md'];
         const seen = secret.filter((x) => text.includes(x));
         step(`Installed: an agent${full ? ' at Full control' : ''} reads none of it`, text.includes(tr('settings.section.sound')) && !seen.length, seen.join(' | ') || `${text.length} chars`);
       }
       await go(tr('hands.nav.available'));
       const without = sdk.listApps().filter((a) => a.system && !apps.some((x) => x.id === a.id)).map((a) => sdk.appName(a) || a.name);
-      step('Skills → Available: what is to come, and LordOS\'s apps that declare none yet, by name', on('available') && has('hands.skills.more') && hasAny('hands.skills.without') && without.length > 0
+      step('Skills → Available: what is to come, and LordOS\'s apps that declare none on purpose, by name, with why', on('available') && has('hands.skills.more') && hasAny('hands.skills.without') && hasAny('hands.skills.withoutWhy') && without.length > 0
         && without.every((nm) => textIds(nm, true).length >= 1) && !hasAny('hands.skills.view') && !hasAny('hands.skills.export') && !anyText(` · ${tr('hands.skills.fromLordos')}`), `${without.length} ${without.filter((nm) => !textIds(nm, true).length).join('|')}`);
       await shot('skills-available');
       await size(1180, 800);

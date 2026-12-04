@@ -3,10 +3,96 @@
   "version": "0.8.10",
   "name": "Mail",
   "description": "Mail with IMAP and SMTP accounts, conversations, offline search and safe HTML",
-  "size": [1120, 640],
-  "minSize": [480, 360],
+  "size": [
+    1120,
+    640
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
-  "permissions": ["network", "fs:home"],
-  "process": "isolated"
+  "permissions": [
+    "network",
+    "fs:home"
+  ],
+  "process": "isolated",
+  "skills": [
+    {
+      "id": "search-mail",
+      "risk": "write",
+      "how": "To search the mail: open_app mail, then set_value the field \"{t:mail.search.placeholder}\" to the words asked for. Then done.",
+      "say": {
+        "en": [
+          "search mail",
+          "search my mail",
+          "find an email",
+          "search the emails"
+        ],
+        "es": [
+          "buscar correo",
+          "buscar un correo",
+          "buscar un mail",
+          "buscar en el correo"
+        ],
+        "pt": [
+          "buscar email",
+          "buscar um e-mail",
+          "procurar um email",
+          "buscar no correio"
+        ]
+      }
+    },
+    {
+      "id": "new-message",
+      "risk": "write",
+      "how": "To start a new message: open_app mail, then click the button \"{t:mail.compose.newMessage}\". Then done: the person writes it and sends it.",
+      "say": {
+        "en": [
+          "new message",
+          "new email",
+          "write an email",
+          "compose an email"
+        ],
+        "es": [
+          "mensaje nuevo",
+          "nuevo correo",
+          "escribir un correo",
+          "redactar un correo"
+        ],
+        "pt": [
+          "nova mensagem",
+          "novo email",
+          "escrever um email",
+          "redigir um email"
+        ]
+      }
+    },
+    {
+      "id": "folder",
+      "risk": "write",
+      "how": "Its folders are buttons on the left (\"{t:mail.folder.inbox}\", \"{t:mail.unread}\", \"{t:mail.flagged}\"): open_app mail, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "inbox",
+          "unread mail",
+          "unread emails",
+          "flagged mail"
+        ],
+        "es": [
+          "bandeja de entrada",
+          "correos no leídos",
+          "mails no leídos",
+          "correos marcados"
+        ],
+        "pt": [
+          "caixa de entrada",
+          "emails não lidos",
+          "mensagens não lidas",
+          "emails sinalizados"
+        ]
+      }
+    }
+  ]
 }

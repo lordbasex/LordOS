@@ -3,9 +3,45 @@
   "version": "0.8.6",
   "name": "Player",
   "description": "Videos and music: library by artist and album, queue, subtitles, full screen and picture in picture",
-  "size": [960, 600],
-  "minSize": [480, 320],
+  "size": [
+    960,
+    600
+  ],
+  "minSize": [
+    480,
+    320
+  ],
   "dock": true,
   "category": "AudioVideo",
-  "permissions": ["fs:home:read"]
+  "permissions": [
+    "fs:home:read"
+  ],
+  "skills": [
+    {
+      "id": "show",
+      "risk": "write",
+      "how": "Its lists are rows on the left (\"{t:player.nav.songs}\", \"{t:player.nav.artists}\", \"{t:player.nav.albums}\", \"{t:player.nav.videos}\", \"{t:player.nav.queue}\"): open_app player, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "my songs",
+          "my albums",
+          "my videos",
+          "music library",
+          "up next"
+        ],
+        "es": [
+          "mis canciones",
+          "mis álbumes",
+          "mis videos",
+          "biblioteca de música"
+        ],
+        "pt": [
+          "minhas músicas",
+          "meus álbuns",
+          "meus vídeos",
+          "biblioteca de música"
+        ]
+      }
+    }
+  ]
 }

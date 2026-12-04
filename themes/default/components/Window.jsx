@@ -8,7 +8,7 @@
 // (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
 // window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
 // systemMenuItems, flavor 'mac').
-import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu } from '@lordos/sdk';
+import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu, windowButtonName } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -45,7 +45,7 @@ function Lights({ win, t, focused, order, style, px }) {
       {order.map((key) => {
         const l = LIGHTS[key];
         return (
-          <View key={key} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
+          <View key={key} {...windowButtonName(key, win)} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
             style={{ width: size, height: size, borderRadius: size / 2, direction: 'ltr',
               backgroundColor: focused || hover ? l.color : t.lightOff }}>
             {hover && <LightGlyph l={l} px={px} />}

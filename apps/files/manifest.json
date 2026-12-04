@@ -44,6 +44,75 @@
           "pasta inicial"
         ]
       }
+    },
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the files of the folder shown: set_value the field \"{t:files.search}\" to the name asked for. Then done.",
+      "say": {
+        "en": [
+          "search files",
+          "find a file",
+          "look for a file"
+        ],
+        "es": [
+          "buscar un archivo",
+          "buscar archivos",
+          "encontrar un archivo"
+        ],
+        "pt": [
+          "buscar um arquivo",
+          "procurar arquivos",
+          "encontrar um arquivo"
+        ]
+      }
+    },
+    {
+      "id": "new-folder",
+      "risk": "write",
+      "how": "To make a new folder in the folder shown: click the button \"{t:files.menu.newFolder}\". Then done: the person names it.",
+      "say": {
+        "en": [
+          "new folder",
+          "create a folder",
+          "make a folder"
+        ],
+        "es": [
+          "carpeta nueva",
+          "crear una carpeta",
+          "hacer una carpeta"
+        ],
+        "pt": [
+          "nova pasta",
+          "criar uma pasta",
+          "fazer uma pasta"
+        ]
+      }
+    },
+    {
+      "id": "view",
+      "risk": "write",
+      "how": "Its views are the buttons \"{t:files.view.icons}\", \"{t:files.view.list}\", \"{t:files.view.columns}\" and \"{t:files.view.gallery}\": click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "files as a list",
+          "files as icons",
+          "list view",
+          "column view"
+        ],
+        "es": [
+          "archivos como lista",
+          "archivos como iconos",
+          "vista de lista",
+          "vista de columnas"
+        ],
+        "pt": [
+          "arquivos como lista",
+          "arquivos como ícones",
+          "vista de lista",
+          "vista de colunas"
+        ]
+      }
     }
   ]
 }

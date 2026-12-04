@@ -3,7 +3,7 @@
 // By hand, from server/ (after `npm run build` and `make`, `make build/alma-agent-body`); half an hour or more:
 //
 //   node tests/alma_eval.mjs [--model qwen3-1.7b] [--threads N] [--only id,id] [--type open] [--lang es] [--out file.json]
-//                            [--label text] [--set name=value ...] [--verbose] [--proto-b] [--held] [--selftest]
+//                            [--label text] [--set name=value ...] [--verbose] [--proto-b] [--held] [--held-apps] [--selftest]
 //   node tests/alma_eval.mjs --rescore file.json ... [--brief]     the tables of saved results again
 //
 // A fixed set of orders in Spanish, English and Portuguese, each on a private desktop of its own (lordos-mcp --headless:
@@ -15,6 +15,7 @@
 // stopped by itself, the time, and whether its reasons were in the order's language.
 //
 // --held: a second set of orders (tests/alma_eval_held.mjs), written after the work was settled and not used to shape it;
+// --held-apps: a third set, for the apps that declared skills on 2026-12-04 (the same file's HELD_APPS);
 // --type long: three orders of three things in a row; --selftest: the held orders' conditions checked with no model.
 //
 // Exit 0 when it ran (the numbers are the result, not a pass mark), 77 skipped: no model, engine, binaries or theme.
@@ -116,7 +117,9 @@ export const ORDERS = [
 ];
 
 // the acts an order of each type may take: opening, then what was asked (a sum by keys is the longest), nothing for a question
-export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0, long: 4 };
+// detail: an order that lacks what it needs (an alarm with no time): it may open the app and its sheet, never finish;
+// follow: an order that leans on the one before ("close it")
+export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0, long: 4, detail: 3, follow: 3 };
 
 // ---- which language a sentence is in (a rough count of everyday words: enough to tell es, en and pt apart) ----
 const WORDS = {
@@ -171,6 +174,8 @@ async function runOrder(o, engine, opt) {
     const proto = opt.protoB ? (await import('./alma_eval_proto_b.mjs')).protoModel({ t, nonce, order, ask: async (body) => { const a = await engine.ask(body); track(a); return a.content; }, onAction: (x) => { run.actions = (run.actions || 0) + 1; if (opt.verbose) console.log(`    app_action ${JSON.stringify(x)}`); } }) : null;
     const r = await A.runAlmaHands({
         order, level: 'approve', nonce, ...loop,
+        // the title bar's buttons as the desktop names them, and what was done for the order before (sdk/almahands.js)
+        chrome: Object.fromEntries(Object.entries(A.WINDOW_BUTTON_KEYS || {}).map(([k, key]) => [k, t(key)])), prior: vars.prior || '',
         ...(ctx ? { apps, lang: o.lang, guide: gfn, examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
           hintWhy: (id) => (t('hands.alma.hintWhy') || '').replace('{app}', (apps.find((a) => a.id === id) || {}).name || id) } : {}),
         model: proto || (async (messages, c) => {
@@ -185,7 +190,7 @@ async function runOrder(o, engine, opt) {
         confirm, call,
       });
     run.ms = Date.now() - tOrder;
-    run.end = r.end; run.steps = r.steps; run.answer = r.answer || ''; run.why = r.why || '';
+    run.end = r.end; run.steps = r.steps; run.answer = r.answer || ''; run.why = r.why || ''; run.say = r.say || ''; run.did = r.did || [];
     await sleep(600);
     // the desktop ended as the order asked (state), with no more acts than the order needs (ok): an order to open Notes
     // that also made a note there did something nobody asked for
@@ -249,7 +254,7 @@ async function main() {
     if (!fs.existsSync(p)) { console.log(`alma-eval: skipped: needs ${what}`); process.exit(77); }
   }
   const only = arg('only', '').split(',').filter(Boolean);
-  const all = flag('held') ? (await import('./alma_eval_held.mjs')).HELD : ORDERS;
+  const all = flag('held-apps') ? (await import('./alma_eval_held.mjs')).HELD_APPS : flag('held') ? (await import('./alma_eval_held.mjs')).HELD : ORDERS;
   const orders = all.filter((o) => (only.length ? only.includes(o.id) : arg('type') ? o.type === arg('type') : o.type !== 'long') && (!arg('lang') || o.lang === arg('lang')));
   if (flag('selftest')) {
     // the checks themselves, with no model: each order that says how it is done (solve) is done by plain Hands calls on a

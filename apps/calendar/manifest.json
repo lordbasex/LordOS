@@ -62,6 +62,33 @@
           "criar um evento"
         ]
       }
+    },
+    {
+      "id": "move",
+      "risk": "write",
+      "how": "\"{t:calendar.previous}\" and \"{t:calendar.next}\" are buttons that move one day, week or month: open_app calendar, then click the one the order asks for. Then done.",
+      "say": {
+        "en": [
+          "next week",
+          "next month",
+          "previous week",
+          "previous month"
+        ],
+        "es": [
+          "semana siguiente",
+          "mes siguiente",
+          "semana anterior",
+          "mes anterior",
+          "próxima semana",
+          "próximo mes"
+        ],
+        "pt": [
+          "próxima semana",
+          "próximo mês",
+          "semana anterior",
+          "mês anterior"
+        ]
+      }
     }
   ]
 }

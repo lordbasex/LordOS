@@ -364,7 +364,16 @@ const viewLine = (c) => `${c.ref} ${ROLE_WORD[c.role] || c.role}${c.name ? ` "${
 // buttons, a control that only holds other controls (its "name" is theirs run together), nameless clickables. A
 // switch, a field or a pop-up with no name of its own takes the text on its row. Then a few of the window's plain
 // texts (a result, a heading), and a cap. A text that is no tree is given back cut, with no refs.
-export function compactTree(text, { lines = ALMA_VIEW_LINES, texts = ALMA_VIEW_TEXTS } = {}) {
+// chrome: what the desktop calls a title bar's buttons ({ close, minimize, maximize, restore }: the shell's own labels)
+// and order: the person's order. A button of that name at the top of the window is one of the three: it is left out
+// unless the order asks for what it does (CHROME_ASK), and then its ref is marked (chrome: 'close'), which is what lets
+// the guard pass it though "close it" shares no word with "Close". A window is never closed because a small model
+// found a button for it.
+// (the keys the SDK names them with: sdk/windowshell.jsx windowButtonName)
+export const WINDOW_BUTTON_KEYS = { close: 'shell.classic.close', minimize: 'shell.classic.minimize', maximize: 'shell.classic.maximize', restore: 'shell.classic.restore' };
+const CHROME_ASK = { close: /\b(close|cerr\p{L}*|cierr\p{L}*|fech\p{L}*)\b/u, minimize: /\bminimi[zs]\p{L}*/u, maximize: /\b(maximi[zs]\p{L}*|restaur\p{L}*|restore)\b/u };
+export const chromeAsked = (order) => { const o = foldText(order); return Object.keys(CHROME_ASK).filter((k) => CHROME_ASK[k].test(o)); };
+export function compactTree(text, { lines = ALMA_VIEW_LINES, texts = ALMA_VIEW_TEXTS, chrome = null, order = '' } = {}) {
   const all = String(text == null ? '' : text).split('\n').map(treeLine);
   const wi = all.findIndex((n) => n && n.role === 'window' && n.depth === 0);
   const refs = new Map();
@@ -385,9 +394,14 @@ export function compactTree(text, { lines = ALMA_VIEW_LINES, texts = ALMA_VIEW_T
     return near ? near.name : '';
   };
   const kept = [], seen = new Set(), inside = new Set();
+  const bar = {};
+  for (const [k, v] of Object.entries(chrome && typeof chrome === 'object' ? chrome : {})) if (typeof v === 'string' && v) bar[foldText(v)] = k === 'restore' ? 'maximize' : k;
+  const wanted = chromeAsked(order);
   nodes.forEach((n, i) => {
     if (!n.ref || n.role === 'text' || holds(i)) return;
     let name = cleanName(n.name);
+    const part = n.role === 'button' && n.y < win.y + 64 && n.h <= 48 ? bar[foldText(name)] : undefined;
+    if (part && !wanted.includes(part)) return;
     if (!hasWord(name) && !KEY_NAME.test(name)) name = '';         // a glyph alone is no name, but a key's sign is (a calculator's)
     if (!name && NAMED_BY_ROW.has(n.role)) name = cleanName(rowText(n));
     if (!name && !NAMED_BY_ROW.has(n.role)) return;
@@ -395,10 +409,10 @@ export function compactTree(text, { lines = ALMA_VIEW_LINES, texts = ALMA_VIEW_T
     const key = `${n.role}\n${name}`;
     if (name && seen.has(key)) return;
     seen.add(key);
-    kept.push({ ref: n.ref, role: n.role, name, state: n.state, value: n.value });
+    kept[part ? 'unshift' : 'push']({ ref: n.ref, role: n.role, name, state: n.state, value: n.value, ...(part ? { chrome: part } : {}) });
   });
   const shown = kept.slice(0, Math.max(1, lines));
-  for (const c of shown) refs.set(c.ref, { role: c.role, name: c.name, state: c.state, value: c.value, win: win.id });
+  for (const c of shown) refs.set(c.ref, { role: c.role, name: c.name, state: c.state, value: c.value, win: win.id, ...(c.chrome ? { chrome: c.chrome } : {}) });
   const names = new Set(shown.map((c) => c.name));
   const more = [];
   for (const t of plain) {
@@ -412,14 +426,26 @@ export function compactTree(text, { lines = ALMA_VIEW_LINES, texts = ALMA_VIEW_T
   for (const t of more) out.push(`text "${t}"`);
   return { text: out.join('\n'), refs, window: { id: win.id, name: win.name } };
 }
-// `windows` → one line per window, the one in front first; front: { id, app, title } or null
-export function compactWindows(text) {
+// `windows` → one line per window, the one in front first; front: { id, app, title } or null.
+// apps: the launcher's list ([{ id, name }], almaApps). A window of an app LordOS knows is shown under the name the
+// person sees ("Registros", not its id "logs"): a question about the windows is answered with what the list has in
+// quotes, and a person does not know an app by its id (ws224, 2026-12-04: "terminal, logs, store, mail"). Its title
+// follows when it says something else (Files' folder, a document). The id stays: read_window takes it. A Linux app's
+// window (kind "linux": its app id is the program's own word) and an app that is not in the list keep title and id.
+export function compactWindows(text, apps = null) {
   let o = null;
   try { o = JSON.parse(String(text)); } catch (e) { o = null; }
   const ws = o && Array.isArray(o.windows) ? o.windows.filter((w) => w && typeof w.id === 'string') : null;
   if (!ws) return { text: String(text == null ? '' : text).slice(0, ALMA_RESULT_MAX), front: null, apps: [] };
   const f = ws.find((w) => w.focused && !w.minimized) || null;
-  const line = (w) => `window "${plainLine(w.title, 60)}" (id ${w.id}, app ${plainLine(w.app, 64)})${w === f ? ' in front' : w.minimized ? ' minimized' : ''}`;
+  const named = new Map((Array.isArray(apps) ? apps : []).filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string' && a.name).map((a) => [a.id, a.name]));
+  const state = (w) => (w === f ? ' in front' : w.minimized ? ' minimized' : '');
+  const line = (w) => {
+    const name = w.kind !== 'linux' && typeof w.app === 'string' ? named.get(w.app) : null;
+    if (!name) return `window "${plainLine(w.title, 60)}" (id ${w.id}, app ${plainLine(w.app, 64)})${state(w)}`;
+    const title = plainLine(w.title, 60).replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
+    return `window "${plainLine(name, 60)}" (id ${w.id}${title && foldText(title) !== foldText(name) ? `, title ${title}` : ''})${state(w)}`;
+  };
   return { text: ws.length ? [...(f ? [f] : []), ...ws.filter((w) => w !== f)].slice(0, 20).map(line).join('\n') : 'no window is open',
     front: f ? { id: f.id, app: String(f.app || ''), title: String(f.title || '') } : null, apps: ws.map((w) => String(w.app || '')) };
 }
@@ -486,6 +512,26 @@ function actDone(step, info, apps) {
   return 'a step';
 }
 
+// What the panel says where a model's bare "Done." would stand (the model's own words are kept when they say more).
+// A small model answers "Done." to anything; the person is told what really happened:
+//   'did'          acts ran beyond opening an app: the panel lists them ("Opened Settings; clicked “Displays”")
+//   'only-opened'  the order asked for more than opening an app, and opening it is all that ran
+//   'none'         nothing ran and nothing was proposed: nothing was done
+//   ''             the answer stands: it says something, or the order was a question, or only to open an app
+// done: the desktop's own "Done." (hands.alma.ex.done), which the model copies from its examples.
+const BARE = /^(?:done|listo|lista|pronto|hecho|feito|ok|okay|ready|finished|terminado|concluido)?[\s.!]*$/;
+export const bareDone = (answer, done = '') => { const a = foldText(answer).trim(); return BARE.test(a) || (!!done && a.replace(/[\s.!]+$/, '') === foldText(done).trim().replace(/[\s.!]+$/, '')); };
+export function endSay({ answer = '', acts = 0, opens = 0, dropped = 0, asks = false, whole = false, done = '' } = {}) {
+  if (asks || !bareDone(answer, done)) return '';
+  if (acts > opens) return 'did';
+  if (opens > 0) return whole ? '' : 'only-opened';
+  return dropped ? '' : 'none';
+}
+// The order before this one, of the same conversation, as one line beside the first look: what was done for it (the
+// loop's own facts: `did` of that run's end), so "close it", "put hello there" have something to stand on. Fenced
+// with the look as data, like everything the screen says.
+export const priorLine = (prior) => { const p = plainLine(Array.isArray(prior) ? prior.join('; ') : prior, 400).replace(/\s+/g, ' ').trim(); return p ? `\nFor the order before this one, a moment ago, this was done: ${p}.` : ''; };
+
 // The order is a question about what is there (en, es, pt): it starts with an asking word. The loop then asks the model
 // with no acting tool on offer (lord.hands.almaAsk's context `look`): a question is looked at and answered, nothing
 // pressed. It can only lower what Alma may do. A request said as a question ("can you open Notes?") is not one of these.
@@ -536,30 +582,40 @@ export function reasonNamesOther(why, target, refs) {
 // lines or (windows) → lines; examples: the fixed text's four example sentences in the desktop's language (LordOS's
 // own translations); hintWhy(app) → the reason shown for the hint, in the person's language.
 export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, confirm, stopped = () => false, onStep = () => {}, nonce = '0', maxSteps = ALMA_STEPS_DEFAULT,
-  apps = [], lang = '', guide = null, examples = null, hintWhy = null, prestep = true, compact = true, hint = true, autoread = true, guards = true, question = true } = {}) {
+  apps = [], lang = '', guide = null, examples = null, hintWhy = null, chrome = null, prior = '', prestep = true, compact = true, hint = true, autoread = true, guards = true, question = true } = {}) {
   const lv = almaLevel(level);
   const limit = Math.min(Math.max(1, maxSteps | 0), ALMA_STEPS_MAX);
   const turns = [];
   const tell = (line) => { try { onStep(line); } catch (e) { /* the panel never breaks the loop */ } };
   let steps = 0, bad = 0, refused = 0, same = 0, wander = 0, again = 0, last = '', ran = '';
   const did = [];                       // what was done for this order, as facts: said to the model with each new view
-  let ranActs = 0, dropped = 0;
+  let ranActs = 0, dropped = 0, opens = 0, idle = 0, openedApp = '';
   const refs = new Map();               // every ref a look returned, as the tree named its control
   const appList = almaApps(apps);
-  let notes = Array.isArray(guide) ? guide : [];
+  // an order that asks to close the window: said as a note beside the apps', with the button's own name (the fixed
+  // text has no word about closing; none of the eight tools closes a window)
+  const closing = chrome && typeof chrome.close === 'string' && chrome.close && chromeAsked(order).includes('close')
+    ? [`windows: To close the window in front, click its button "${plainLine(chrome.close, 60).replace(/["{}<>]/g, ' ').trim()}". Then done.`] : [];
+  const withClosing = (g) => [...closing, ...(Array.isArray(g) ? g : [])];
+  let notes = withClosing(Array.isArray(guide) ? guide : []);
   const exs = Array.isArray(examples) && examples.length === 4 && examples.every(exampleOk) ? examples.slice() : null;
   const asks = question && isQuestion(order);
+  const whole = openHint(order, appList);
   const ctxOf = () => ({ lang: typeof lang === 'string' ? lang : '', apps: appList, guide: asks ? [] : notes.slice(0, 12), fresh, ...(exs ? { examples: exs } : {}), ...(asks ? { look: true } : {}) });
   // acts: how many acts ran; dropped: how many proposals the guards did not let through (the panel says so when an
   // order ends with nothing done: a small model's "Done." after its proposal was dropped is no report of anything)
-  const end = (why, answer = '') => ({ end: why, steps, answer, acts: ranActs, dropped });
+  // say: what the panel must say in place of a bare "Done." (endSay): 'did' (acts ran: it lists them), 'only-opened' (the
+  // order asked for more than opening an app and only that ran), 'none' (nothing ran at all); did: the acts as facts,
+  // for the next order of the same conversation (`prior`)
+  const end = (why, answer = '') => ({ end: why, steps, answer, acts: ranActs, dropped,
+    say: why === 'done' ? endSay({ answer, acts: ranActs, opens, dropped, asks, whole: !!(whole && whole.whole), done: exs ? exs[1] : '' }) : '', opened: openedApp, did: did.slice(-4) });
   // the words an app is asked for with (its skills' ways of saying it), for the guard on open_app
   const alsoOf = (id) => { const a = (Array.isArray(apps) ? apps : []).find((x) => x && x.id === id); return a && typeof a.words === 'string' ? a.words.slice(0, 2000) : ''; };
   if (typeof order !== 'string' || !order.trim() || typeof model !== 'function' || typeof call !== 'function') return end('model-error');
   // what the model reads of a look's answer, and the refs it brings
   const view = (tool, text) => {
     if (!compact) return text;
-    const v = tool === 'read_window' ? compactTree(text) : tool === 'windows' ? compactWindows(text) : tool === 'find' ? compactFind(text) : { text: String(text).slice(0, ALMA_RESULT_MAX) };
+    const v = tool === 'read_window' ? compactTree(text, { chrome, order }) : tool === 'windows' ? compactWindows(text, appList) : tool === 'find' ? compactFind(text) : { text: String(text).slice(0, ALMA_RESULT_MAX) };
     if (v.refs) for (const [k, i] of v.refs) refs.set(k, i);
     return v.text;
   };
@@ -587,8 +643,8 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     if (r.ok) {
       const w = compactWindows(r.text);
       front = w.front ? w.front.app : '';
-      if (typeof guide === 'function') { try { notes = guide(w) || []; } catch (e) { notes = []; } }
-      turns.push({ said: '{"tool":"windows"}', data: view('windows', r.text) });
+      if (typeof guide === 'function') { try { notes = withClosing(guide(w)); } catch (e) { notes = withClosing([]); } }
+      turns.push({ said: '{"tool":"windows"}', data: view('windows', r.text) + priorLine(prior) });
       fresh = compact;
       // and its controls, unless the order starts by opening an app (that app's window is read then)
       if (compact && autoread && w.front && !(h && h.app) && steps < limit) {
@@ -598,7 +654,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
         if (t.text) turns.push({ said: '{"tool":"read_window","window":""}', data: t.text });
       }
     }
-  } else if (typeof guide === 'function') { try { notes = guide(null) || []; } catch (e) { notes = []; } }
+  } else if (typeof guide === 'function') { try { notes = withClosing(guide(null)); } catch (e) { notes = withClosing([]); } }
   if (h && h.app) pending = { tool: 'open_app', args: { app: h.app }, why: lineOk(hintWhy && hintWhy(h.app), ALMA_WHY_MAX) ? hintWhy(h.app) : `The order asks for ${h.app}` };
   // the order names an app that is none: a fact for the model, beside the windows it was given
   else if (h && h.missing && turns.length) turns[turns.length - 1].data += `\nNo app of this computer is called "${plainLine(h.missing, 60).replace(/"/g, ' ')}".`;
@@ -624,7 +680,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
         if (!info) error = 'unknown-ref';
         else if (reasonNamesOther(p.step.why, info, refs)) error = 'reason-mismatch';
         // a control the order never spoke of (nor the apps' notes for it); a text is also related when the order holds it
-        else if (!related(order, info.name, notes.join(' ')) && !(p.step.tool === 'set_value' && foldText(order).includes(foldText(p.step.args.value)))) error = 'unrelated';
+        else if (!info.chrome && !related(order, info.name, notes.join(' ')) && !(p.step.tool === 'set_value' && foldText(order).includes(foldText(p.step.args.value)))) error = 'unrelated';
       }
       if (p.ok && guards && p.step.tool === 'open_app' && appList.length && !appList.some((a) => a.id === p.step.args.app)) error = 'unknown-app';
       // an app the order never named (by its name, its id, or what its skills are asked for with)
@@ -636,6 +692,14 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
       if (p.ok && guards && compact && p.step.tool === 'open_app' && front && p.step.args.app === front && fresh) error = 'already-open';
       // the act that has just run, proposed again
       if (!error && guards && acts && mine === ran) error = 'already-done';
+      // after an act in an app (not just opening it) the window as it is now was put before the model: looking at it
+      // again is what a small model does when it does not know that it has finished. Told once; the second time the
+      // order ends as done, and the panel says what was done (ws224: "it didn't know what to do next")
+      if (!error && guards && compact && autoread && fresh && ranActs > opens && p.ok && (p.step.tool === 'read_window' || p.step.tool === 'windows')) {
+        if (++idle >= 2) return end('done', '');
+        turns.push({ said: mine, got: 'invalid: already-done' });
+        continue;
+      }
       if (error === 'unrelated' || error === 'already-done' || error === 'already-open') {
         // not asked, not run: the model is told once; the same kind of step again ends the order with its sentence
         dropped++;
@@ -692,7 +756,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     if (stopped()) return end('stopped');
     if (r.ok) {
       refused = 0;
-      if (ALMA_TOOLS[step.tool].risk === 'write') { ran = said; wander = 0; again = 0; ranActs++; }
+      if (ALMA_TOOLS[step.tool].risk === 'write') { ran = said; wander = 0; again = 0; ranActs++; idle = 0; if (step.tool === 'open_app') { opens++; openedApp = step.args.app; } }
       const write = ALMA_TOOLS[step.tool].risk === 'write';
       let data = !write ? view(step.tool, r.text) : r.text;
       fresh = false;

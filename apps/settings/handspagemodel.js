@@ -86,7 +86,8 @@ export function skillApps(apps, nameOf = (a) => a.name) {
   }
   return out.sort((x, y) => x.name.localeCompare(y.name) || (x.id < y.id ? -1 : 1));
 }
-// the names of LordOS's own apps that declare none yet (Skills → Available), in order
+// the names of LordOS's own apps that declare none (Skills → Available), in order. Since 2026-12-04 every app declares
+// its everyday actions unless it is left out on purpose (tests/alma_hands_model_test.mjs NO_SKILLS, with each reason)
 export function skilllessApps(apps, nameOf = (a) => a.name) {
   return (Array.isArray(apps) ? apps : []).filter((a) => a && typeof a.id === 'string' && a.system && !skillsOf(a).length)
     .map((a) => String(nameOf(a) || a.name || a.id)).sort((x, y) => x.localeCompare(y));
@@ -109,16 +110,43 @@ export function skillRows(app, lang, t) {
 }
 // a card's line: the app's actions, by their titles
 export const skillSummary = (app, lang) => ((app && app.skills) || []).map((s) => skillTitle(s, lang)).join(' · ');
-// "View the declaration" and "Export…": the skills as they were read, as JSON
+// "Export JSON": the skills as they were read, the machine's form (the manifest's own; it stays the source)
 export const skillsDeclaration = (app) => `${JSON.stringify({ app: app.id, skills: app.skills }, null, 2)}\n`;
-// Where "Export…" writes: <dir>/<app-id>.skill.json, and never over a file that is there: "-2", "-3" … before the
+// "View the declaration", Copy and "Export…": the same skills for a person, as Markdown (the maintainer's decision,
+// 2026-12-04: a skill is shown in human form, never as JSON). Made from the validated skills, never the other way:
+//   # <App name>
+//   ## <title>          the first way people ask for it, as on the table
+//   **Type:** Only looks | Acts: asks first
+//   **How Alma does it:** the sentence, each control under the name the app draws it with
+//   **Ways to ask:** and a list: the phrases of the desktop's language, English when the skill has none in it
+// words: the page's own labels { type, read, write, how, ways } (hands.skills.*), so this stays pure. A text of a
+// manifest is one line and cannot start a heading, a list or a link of its own (mdText).
+const mdText = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().replace(/([\\`*_~[\]<>#|])/g, '\\$1');
+export function skillPhrases(skill, lang) {
+  const say = (skill && skill.say) || {};
+  const l = typeof lang === 'string' ? lang : '';
+  const list = [l, l.split('-')[0], 'en', ...Object.keys(say)].map((k) => (Array.isArray(say[k]) ? say[k].filter((x) => typeof x === 'string' && x.trim()) : [])).find((x) => x.length);
+  return list || [];
+}
+export function skillsMarkdown(app, lang, t, words = {}) {
+  const w = { type: 'Type', read: 'Only looks', write: 'Acts: asks first', how: 'How Alma does it', ways: 'Ways to ask', ...words };
+  const out = [`# ${mdText((app && app.name) || (app && app.id) || '')}`];
+  for (const r of skillRows(app, lang, t)) {
+    const skill = app.skills.find((s) => s.id === r.id);
+    out.push('', `## ${mdText(r.title)}`, '', `**${mdText(w.type)}:** ${mdText(r.risk === 'read' ? w.read : w.write)}`, '', `**${mdText(w.how)}:** ${mdText(r.how)}`);
+    const ways = skillPhrases(skill, lang);
+    if (ways.length) out.push('', `**${mdText(w.ways)}:**`, '', ...ways.map((p) => `- ${mdText(p)}`));
+  }
+  return `${out.join('\n')}\n`;
+}
+// Where "Export…" writes: <dir>/<app-id>.skill.md ("Export JSON": .skill.json), and never over a file that is there: "-2", "-3" … before the
 // extension. exists(path) → whether something has that name. null when no name is free.
 export const SKILL_EXPORT_TRIES = 999;
-export function skillExportPath(dir, id, exists) {
-  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(id) || id.includes('..')) return null;
+export function skillExportPath(dir, id, exists, ext = 'md') {
+  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(id) || id.includes('..') || (ext !== 'md' && ext !== 'json')) return null;
   const base = String(dir || '').replace(/\/+$/, '');
   for (let n = 1; n <= SKILL_EXPORT_TRIES; n++) {
-    const path = `${base}/${id}${n > 1 ? `-${n}` : ''}.skill.json`;
+    const path = `${base}/${id}${n > 1 ? `-${n}` : ''}.skill.${ext}`;
     if (!exists(path)) return path;
   }
   return null;

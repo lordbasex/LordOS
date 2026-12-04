@@ -15,7 +15,7 @@
 // whatever else ran in the same tick. A promise's continuation has no such guarantee, so the loop's awaits only leave
 // a request here (`op`) and the interval carries it out.
 import { createStore } from './store.js';
-import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT } from './almahandsmodel.js';
+import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT, WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
 import { guideFor, appWords, declaredSkills } from './almaskills.js';
 import { llmModel } from './llmcatalog.js';
 import { listApps, getApp } from './windows.js';
@@ -35,7 +35,11 @@ export const almaHands = createStore({ open: false, running: false, order: '', l
 const patch = (p) => almaHands.set((s) => ({ ...s, ...p }));
 
 export function openAlmaPanel() { refreshHands(); patch({ open: true }); }
-export function closeAlmaPanel() { if (almaHands.get().running) stopAlma(); patch({ open: false }); }
+export function closeAlmaPanel() { if (almaHands.get().running) stopAlma(); before = null; patch({ open: false }); }
+// What was done for the order before this one, while the panel stays open (the loop's own facts: its end's `did`), for
+// ten minutes: "close it", "write hello there" lean on it (almahandsmodel.js priorLine). Closing the panel forgets it.
+let before = null;
+const PRIOR_MS = 600000;
 
 // the installed model Alma's functions use (Sentinela's chosen one when it is installed, else the first installed), or ''
 export function almaHandsModel() {
@@ -130,9 +134,13 @@ export function startAlmaOrder(text) {
   // what goes with the order (lord.hands.almaAsk's context; lord-server checks each again): the apps the launcher lists
   // by id and name, the desktop's language, and the notes of the apps this order may need (their declared skills)
   const apps = listApps().map((x) => ({ id: x.id, name: appName(x), skills: declaredSkills(x) })).map((x) => ({ ...x, words: appWords(x) }));
+  const prior = before && Date.now() - before.at < PRIOR_MS ? before.did : '';
   runAlmaHands({
     order, level,
     apps, lang: locale.get().lang,
+    // the title bar's buttons as this desktop names them (offered only when the order asks to close, minimize or
+    // maximize), and what was done for the order before
+    chrome: Object.fromEntries(Object.entries(WINDOW_BUTTON_KEYS).map(([k, key]) => [k, t(key)])), prior,
     guide: (win) => guideFor(order, apps, { front: win && win.front ? win.front.app : '', t: (key) => t(key) }),
     examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
     hintWhy: (id) => t('hands.alma.hintWhy', { app: appName(getApp(id)) || id }),
@@ -162,6 +170,7 @@ export function startAlmaOrder(text) {
       return yes === true;
     },
   }).then((end) => {
+    if (end && Array.isArray(end.did) && end.did.length) before = { did: end.did, at: Date.now() };
     if (timer) { clearInterval(timer); timer = null; }
     op = null;
     patch({ running: false, thinking: false, card: null, end });

@@ -1285,7 +1285,9 @@ function useWheelStep() {
 // Number with − and + buttons (e.g. font size). One Tab stop: ↑ and → (← in right to left) add a step, ↓ and ← take one,
 // Page Up and Page Down ten, Home and End go to min and max. The wheel over it adds or takes a step.
 // label: what the number is ("hours"), for a screen reader and an AI agent (Hands): the control reads "hours 05" and its
-// buttons "hours −" and "hours +" instead of three bare signs (QA ws224, F6)
+// buttons "hours −" and "hours +" instead of three bare signs (QA ws224, F6). The number between them is a spinbutton
+// named by the label alone, with its value, that set_value sets (held to min and max like a press on − or +): a timer
+// of 25 minutes is one step, not twenty presses (an app's skill names it so: docs/HANDS.md "App skills").
 export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true, label }) {
   const t = useTheme();
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
@@ -1307,7 +1309,10 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
       accessibilityLabel={label ? `${label} ${format(value)}` : undefined}
       style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.control, borderRadius: t.controlRadius, height: 26 }}>
       <Btn sign="−" d={-step} />
-      <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
+      <View accessibilityRole="spinbutton" accessibilityLabel={label || undefined} accessibilityValue={String(value)}
+        handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; set(n); return true; }}>
+        <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
+      </View>
       <Btn sign="+" d={step} />
     </View>
   );

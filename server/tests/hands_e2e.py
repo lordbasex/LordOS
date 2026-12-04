@@ -1728,7 +1728,7 @@ def events():
         check(not evs and 1.3 <= dt < 4, f'a wait with nothing new ends at its limit, empty ({dt:.1f} s, {evs})')
         # the person's own click on Files' minimize button while the agent waits: the wait ends with what it did
         t = a.text('read_window', window_id=w, filter='interactive')
-        lights = re.findall(r'clickable \[ref_\d+\] @(\d+),(\d+) 13x13', t)
+        lights = re.findall(r'(?:clickable|button "[^"]*") \[ref_\d+\] @(\d+),(\d+) 13x13', t)   # named since 2026-12-04 (windowButtonName)
         a.send('events', wait=8)
         time.sleep(0.6)
         t0 = time.time()
