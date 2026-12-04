@@ -4,8 +4,8 @@
 // the same model (listmodel.js), with the date sections while the order is lord-maild's own (newest first). A click on a
 // column's header sorts: that needs the whole list here, so it works up to GRID_SORT_MAX messages (a search comes
 // whole). From and Received are resized by their edge. A message opens in place of the grid (Main.jsx).
-import { View, Text, useTheme, t, mailRequest, addListener, direction, handsNews, handsForget } from '@lordos/sdk';
-import { sayList, sayListFailed } from './handsevents.js';
+import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
+import { sayListNews, dropList, sayListFailed } from './handsevents.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listDate } from './util.js';
 import { rowMarks } from './labelsmodel.js';
@@ -86,6 +86,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
   const want = useRef(null);
   const lastRev = useRef(rev);
   const told = useRef({});
+  useEffect(() => () => dropList(told.current), []);
   const again = useRef(null);            // reads what shows again without drawing (api.reload)
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => { const id = setInterval(() => setDay(new Date().toDateString()), 60000); return () => clearInterval(id); }, []);
@@ -143,9 +144,10 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
         const r = await mailRequest(op, op === 'search' ? args : { ...args, offset: first, count: last - first });
         if (!alive || want.current !== key) return;
         // told to Hands' events bus when the view or how many it holds changed: a list read again that holds the same is
-        // not news, and neither is a scroll (handsevents.js; QA ws219 EV-1: one event per reload filled the bus)
+        // not news, and neither is a scroll (QA ws219 EV-1: one event per reload filled the bus), and a count that grows
+        // batch by batch while a mailbox syncs is told once, when it ends (handsevents.js sayListNews; QA ws224 F4)
         const count = op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total;
-        if (handsNews(told.current, `${srcKey}|${count}`) && !sayList(src, count)) handsForget(told.current);
+        sayListNews(told.current, src, srcKey, count);
         setData((old) => {
           if (op !== 'search' && sameList(old, r, first, srcKey)) return old;      // read again, and nothing changed
           if (op === 'search') {

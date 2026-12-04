@@ -40,7 +40,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -102,7 +105,7 @@ static int bus_open(void) {
 }
 
 /* 1 a reply (m), 0 a D-Bus error (m, m->error), -1 no answer */
-static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) {
+static int call_once(const char *member, const char *sig, const DBuf *body, DMsg *m) {
     if (bus_open()) return -1;
     DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = member, .dest = HANDS_BUS_NAME,
                .sig = sig, .flags = DBUS_NO_AUTOSTART };
@@ -111,6 +114,23 @@ static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) 
     memset(m, 0, sizeof *m);
     int r = dbus_wait_reply(&bus, s, m, CALL_MS);
     if (r < 0) { dbus_close(&bus); bus_up = 0; hello_done = granted = 0; srv_mode = HANDS_MODE_DEFAULT; }
+    return r;
+}
+static int ready(char *why, size_t n);
+/* A connection lord-server let in and then forgot (the person's Resume after a Stop, their unlock, a lord-server that
+ * started again) is answered "Denied" at the door though nobody denied anything (mcp_forgotten; QA ws224, F1). Hello
+ * again, as the next call would have, and the call once more: the agent is told what is true now (done, asking, or
+ * really denied), never a refusal the person didn't give. The call itself was not run, so nothing happens twice. */
+static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) {
+    int r = call_once(member, sig, body, m);
+    if (r == 0 && mcp_forgotten(m->error, member, granted)) {
+        char why[256];
+        dbus_msg_free(m);
+        granted = 0;
+        srv_mode = HANDS_MODE_DEFAULT;
+        (void)ready(why, sizeof why);
+        r = call_once(member, sig, body, m);
+    }
     return r;
 }
 
@@ -856,8 +876,51 @@ static char qa_dir[1024];
 static pid_t qa_daemon, qa_server;
 
 static int rm_one(const char *p, const struct stat *st, int flag, struct FTW *f) { (void)st; (void)flag; (void)f; remove(p); return 0; }
+/* The private desktop's terminals: each has a holder (term/hold.c) made to outlive lord-server, so a session survives a
+ * restart. This desktop is not coming back: its holders and their shells stayed for good, a pair per terminal an agent
+ * or a test had opened (QA ws224, F7). Each one is asked to close its session the way lord-server does: over its socket
+ * in this desktop's own runtime folder (never the person's), taking the terminal's descriptor it hands over and
+ * closing it, then 'q'. The shell ends when the last descriptor of its terminal is closed. No signal, no search by name. */
+static void qa_end_terms(void) {
+    char dir[sizeof qa_dir + 16];
+    if (!qa_dir[0] || snprintf(dir, sizeof dir, "%s/lordos-term", qa_dir) >= (int)sizeof dir) return;
+    DIR *dd = opendir(dir);
+    if (!dd) return;
+    struct dirent *e;
+    while ((e = readdir(dd))) {
+        size_t n = strlen(e->d_name);
+        struct sockaddr_un addr;
+        memset(&addr, 0, sizeof addr);
+        addr.sun_family = AF_UNIX;
+        if (n < 6 || strcmp(e->d_name + n - 5, ".sock") || snprintf(addr.sun_path, sizeof addr.sun_path, "%s/%s", dir, e->d_name) >= (int)sizeof addr.sun_path) continue;
+        int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (s < 0) continue;
+        struct timeval tv = { 2, 0 };
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        if (!connect(s, (struct sockaddr *)&addr, sizeof addr)) {
+            char msg[64], cbuf[CMSG_SPACE(sizeof(int))];
+            struct iovec iov = { msg, sizeof msg };
+            struct msghdr m;
+            memset(&m, 0, sizeof m);
+            m.msg_iov = &iov;
+            m.msg_iovlen = 1;
+            m.msg_control = cbuf;
+            m.msg_controllen = sizeof cbuf;
+            ssize_t r = recvmsg(s, &m, MSG_CMSG_CLOEXEC);
+            struct cmsghdr *c = r > 0 ? CMSG_FIRSTHDR(&m) : NULL;
+            int fd = -1;
+            if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) memcpy(&fd, CMSG_DATA(c), sizeof fd);
+            if (fd >= 0) close(fd);
+            if (r > 0) (void)!send(s, "q", 1, MSG_NOSIGNAL);
+        }
+        close(s);
+    }
+    closedir(dd);
+}
 static void qa_end(void) {
     if (qa_server > 0) { kill(qa_server, SIGTERM); for (int i = 0; i < 30 && waitpid(qa_server, NULL, WNOHANG) == 0; i++) sleep_ms(100); kill(qa_server, SIGKILL); waitpid(qa_server, NULL, 0); }
+    qa_end_terms();
     if (qa_daemon > 0) { kill(qa_daemon, SIGTERM); waitpid(qa_daemon, NULL, 0); }
     qa_server = qa_daemon = 0;
     if (qa_dir[0] && !getenv("LORDOS_MCP_KEEP")) nftw(qa_dir, rm_one, 16, FTW_DEPTH | FTW_PHYS);

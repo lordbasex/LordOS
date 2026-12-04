@@ -12,6 +12,7 @@ import { MailMain } from '../../apps/mail/Main.jsx';
 import { MailSettings } from '../../apps/mail/Settings.jsx';
 import { setMailPref, mailPrefs } from '../../apps/mail/prefs.js';
 import { mailLabels } from '../../apps/mail/Labels.jsx';
+import { startHandsEvents } from '../../apps/mail/handsevents.js';
 import { makeRefs } from '../../sdk/handsmodel.js';
 import { appAnswer as handsAppAnswer } from '../../sdk/handsappmodel.js';
 import mailEn from '../../assets/locales/en/mail.json';
@@ -101,6 +102,38 @@ check('Focused shows a known sender, not the shop', shown('Olga Ruiz') && !shown
   fake.events.push({ ev: 'changed', acct: extra.acct, folder: 'INBOX' });
   await settle();
   check('and gone again: the list follows', !shown('One more') && loaded() === 3);
+  // ---- QA ws224 (F4): a big mailbox syncing. The count grows with every batch, every few seconds for minutes, and each
+  // one was a "list-loaded": three quarters of Hands' ring were Mail's. While an account syncs the batches are held, and
+  // the list is told once, with the count it ended with, when the sync is over.
+  {
+    // Mail's observer of lord-maild (apps/mail/index.jsx starts it): it learns the accounts from the next folders answer
+    startHandsEvents();
+    fake.events.push({ ev: 'changed', acct: first0.acct, folder: 'INBOX' });
+    await settle();
+    const l0 = loaded();
+    fake.events.push({ ev: 'status', acct: first0.acct, status: 'sync', error: '' });
+    await settle();
+    const batch = [];
+    for (let k = 0; k < 4; k++) {
+      const one = { ...first0, uid: 99100 + k, subject: `Batch ${k}`, date: first0.date + 2000 + k };
+      batch.push(one);
+      fake.msgs.push(one);
+      fake.events.push({ ev: 'changed', acct: one.acct, folder: 'INBOX' });
+      await settle();
+    }
+    check('the list follows each batch on the screen', shown('Batch 3'));
+    check('while it syncs, the batches are not told one by one', loaded() === l0, said.slice(-6).join(' | '));
+    fake.events.push({ ev: 'status', acct: first0.acct, status: 'idle', error: '' });
+    await settle();
+    await settle();
+    const lines = said.filter((x) => x.startsWith('mail list-loaded'));
+    const m = /count=(\d+)/.exec(lines[lines.length - 1] || ''), before = /count=(\d+)/.exec(lines[l0 - 1] || '');
+    check('the sync ended: told once, with the count it ended with', loaded() === l0 + 1 && m && before && Number(m[1]) === Number(before[1]) + 4, lines.slice(-3).join(' | '));
+    check('and the sync\'s own end is told before it', said.findIndex((x) => x.startsWith('mail sync-finished')) >= 0 && said.lastIndexOf(lines[lines.length - 1]) > said.findIndex((x) => x.startsWith('mail sync-finished')), said.slice(-6).join(' | '));
+    for (const one of batch) fake.msgs.splice(fake.msgs.indexOf(one), 1);
+    fake.events.push({ ev: 'changed', acct: first0.acct, folder: 'INBOX' });
+    await settle();
+  }
   lord.hands = realHands;
 }
 await clickText(mailEn['tab.other'], () => lastList()?.filter === 'other');

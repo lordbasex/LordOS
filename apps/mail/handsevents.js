@@ -3,7 +3,8 @@
 // what Mail does on the server; the window says the rest (the list on the screen, the message opened, a sheet, compose).
 // Every event is checked again by lord-server and dropped while Hands isn't recording (sdk/handsevent.js).
 import { handsEvent, setMailTap } from '@lordos/sdk';
-import { foldersState, requestEvents, mailEvents, viewEvent, listEvent, sheetId, settingsEvent, composeMode, whyOf } from './handseventsmodel.js';
+import { foldersState, requestEvents, mailEvents, viewEvent, listEvent, sheetId, settingsEvent, composeMode, whyOf,
+  listGate, listDue, listFlush, listForget, syncingNow } from './handseventsmodel.js';
 
 const st = { order: [], roles: {}, status: {} };
 const say = (e) => (e && e.kind ? handsEvent('mail', e.kind, e.detail) : false);
@@ -13,7 +14,13 @@ export function startHandsEvents() {
   if (started) return;
   started = true;
   setMailTap((r) => {
-    if (r.ev) { for (const e of mailEvents(st, r.ev)) say(e); return; }
+    if (r.ev) {
+      const was = syncingNow(st);
+      for (const e of mailEvents(st, r.ev)) say(e);
+      // the sync ended: the count a list held back is told once, after the list read what the sync left
+      if (was && !syncingNow(st)) for (const h of held) arm(h, SYNC_SETTLE_MS, true);
+      return;
+    }
     if (r.op === 'folders' && r.ok) {
       const accounts = Array.isArray(r.data?.accounts) ? r.data.accounts : [];
       st.order = accounts.map((a) => a?.id).filter((id) => typeof id === 'string');
@@ -27,8 +34,39 @@ export function startHandsEvents() {
 }
 
 export const sayView = (src) => say(viewEvent(st, src));
-// → true when Hands recorded it (the list tells the same view and count once: List.jsx, Grid.jsx)
-export const sayList = (src, total) => say(listEvent(src, total));
+// The list on the screen, read (List.jsx, Grid.jsx): told when the view or how many it holds changed, and no more often
+// than handseventsmodel.js listGate allows (QA ws224, F4: a big mailbox syncing said "list-loaded" with a growing count
+// every few seconds for minutes). memo: the list's own {}; view: what names the view (its source and options).
+const SYNC_SETTLE_MS = 1500;
+const held = new Set();                 // { memo, src, timer, force }: lists with a count waiting to be told
+const tellList = (memo, src, count) => { if (!say(listEvent(src, count))) listForget(memo); };
+function arm(h, ms, force) {
+  if (h.timer) clearTimeout(h.timer);
+  h.force = !!force;
+  h.timer = setTimeout(() => {
+    h.timer = null;
+    const count = listFlush(h.memo, Date.now(), syncingNow(st), h.force);
+    if (count != null) { held.delete(h); tellList(h.memo, h.src, count); return; }
+    const due = listDue(h.memo, Date.now(), syncingNow(st));
+    if (due < 0) held.delete(h); else arm(h, Math.max(due, 250), false);
+  }, ms);
+}
+const heldOf = (memo) => { for (const h of held) if (h.memo === memo) return h; return null; };
+export function sayListNews(memo, src, view, count) {
+  const now = Date.now();
+  const g = listGate(memo, view, count, now, syncingNow(st));
+  let h = heldOf(memo);
+  if (g === 'hold') {
+    if (!h) { h = { memo, src, timer: null, force: false }; held.add(h); }
+    h.src = src;
+    if (!h.timer) arm(h, Math.max(listDue(memo, now, syncingNow(st)), 250), false);
+    return;
+  }
+  if (h) { if (h.timer) clearTimeout(h.timer); held.delete(h); }
+  if (g === 'tell') tellList(memo, src, count);
+}
+// the list went away (its view was closed): nothing of it is told later
+export function dropList(memo) { const h = heldOf(memo); if (h) { if (h.timer) clearTimeout(h.timer); held.delete(h); } }
 export const sayListFailed = (code) => say({ kind: 'list-failed', detail: { why: whyOf(code) } });
 export const sayOpened = (m) => { for (const e of requestEvents(st, { op: 'open', ok: true, data: m || {} })) say(e); };
 export const sayOpenFailed = (code) => say({ kind: 'open-failed', detail: { why: whyOf(code) } });

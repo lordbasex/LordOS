@@ -10,6 +10,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands: seven findings of the QA pass on the real desktop** (in development; 0.8.9.6.4~ws224, an agent at level
+  `full` through `lordos-mcp`; docs/HANDS.md).
+  - **A window read by its id is that window only.** `read_window` and `find` with a `window_id` came with the menu
+    bar's titles and the status items of every display when the window was the one in front (about 40 of 60 lines on
+    three displays). Now a named window is its frame and the sheets, pop-ups and menus that are its own; `""` (the
+    window in front) still comes with the menu bar, but only the bar of the display that window is on; `"desktop"` is
+    unchanged (`sdk/handsmodel.js` `readParts`, `displayBoxOf`, `layerParts`; `sdk/hands.jsx` `rootsFor`). An agent
+    that needs a menu bar title reads `""`.
+  - **Mail no longer fills the events ring while a big mailbox syncs.** `list-loaded` was told with a growing count at
+    every batch, every 5 to 8 s for many minutes (three quarters of the ring). A new view is told at once; the same
+    view's new count once a minute while an account syncs and three a minute otherwise; past that the newest count is
+    held and told once, when the sync ends or when there is room again (`apps/mail/handseventsmodel.js` `listGate`,
+    `handsevents.js` `sayListNews`). The ring's own rules are unchanged.
+  - **`close_window` says `dialog:true` over an app's own "Save changes?" sheet.** The Text Editor and the Terminal
+    draw that sheet by hand inside the window, so the shell did not know one was open and the answer was
+    `closing:true` after 8 s. A hand-drawn sheet now says what it is with `accessibilityRole="dialog"` (both apps do),
+    the shell looks for it, and the answer comes as soon as the sheet shows; the tree has a `dialog "…"` line for it.
+  - **No more "The person denied access to this computer" when nobody denied anything.** After the person's Resume
+    following a Stop, an unlock, or a restart of lord-server, lord-server no longer knows the connection and answered
+    the agent's next call `denied`. `lordos-mcp` now says Hello again and makes that call once more (`mcp_forgotten`);
+    the call had not run, so nothing happens twice. `open_app passwords` itself is refused as `person-only`, in words
+    that never offer to lend it (checked end to end).
+  - **Names for controls that had none**: Clock's timer and alarm steppers read "hours 05", "hours −", "hours +"
+    (`Stepper` takes a `label`); Cleaner's item by the clock, an app's own status item and a Linux app's tray icon
+    are buttons with a name (existing texts, every language).
+  - **`lordos-mcp --headless` ends its terminals.** A private QA desktop left a shell and a terminal holder running
+    for every terminal opened on it (the holder outlives lord-server by design); after `make test` in a systemd unit
+    the unit waited 90 s to be killed. `lordos-mcp` now asks each holder of its own private desktop to close, over
+    its socket (`qa_end_terms`): no signal, no search by name.
+  - Tests: `tests/hands_model_test.mjs` (a window by its id, the bar of one display, another window's pop-up),
+    `tests/mail_hands_events_test.mjs` and `mail_window_scene.mjs` (ten minutes of batches, the sync's end),
+    `build/hands-test` (`mcp_forgotten`, the person-only words), `tests/hands_e2e.py` (scenario 20: the Editor's
+    Save sheet; scenario 1: the menu bar only with `""`; the suite fails when a terminal's holder is left behind).
+
 - **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
   mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
   `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
