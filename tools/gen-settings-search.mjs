@@ -69,7 +69,7 @@ for (const [id, comp] of sections) text += `  ${id}: ${JSON.stringify(keysOf(com
 text += '};\n';
 // Hands' settings are pages of their own inside the AI section (apps/settings/HandsPage.jsx, handspagemodel.js
 // HANDS_PAGES): the keys each page shows, so a search opens the page that has the row (searchmodel.js handsSearchFor)
-const HANDS_VIEWS = { claude: 'HandsClaude', alma: 'HandsAlma', other: 'HandsOther', installed: 'HandsSkills', available: 'HandsSkills', settings: 'HandsGeneral', audit: 'HandsAudit' };
+const HANDS_VIEWS = { claude: 'HandsClaude', alma: 'HandsAlma', other: 'HandsOther', installed: 'HandsInstalled', available: 'HandsAvailable', settings: 'HandsGeneral', audit: 'HandsAudit' };
 for (const comp of Object.values(HANDS_VIEWS)) if (!body(comp)) { console.error(`gen-settings-search: ${comp} not found in apps/settings`); process.exit(1); }
 text += '// the same for each of Hands\' pages (Settings → Artificial intelligence → Hands): a search opens the page that has the row\n'
   + 'export const HANDS_KEYS = {\n';

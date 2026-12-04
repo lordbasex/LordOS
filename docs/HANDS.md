@@ -706,7 +706,8 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
 | **Agents → Claude Code** (badge: connected / not connected) | its level and what the levels mean; "Connected now" (the program, how it was let in, what started it, its actions in this session) with **Stop**; "Add it to Claude Code": the two commands, each with Copy |
 | **Agents → Alma** (badge: local) | "Let Alma use this computer" (part of the grant: the password confirms it); its level, with **Full control** shown and not choosable, since Alma never goes above **Ask me** ("Alma as a client"), and the sentence about its cards and its 12 steps; the installed model with a link to the Brain's page; "Ask Alma to act…" |
 | **Agents → Other programs** (badge: how many are connected) | their level, that any other program asks every time, and their connections with Stop |
-| **Skills → Installed**, **Available** | a placeholder: "Skills: what each app declares it can do, so an agent picks an action instead of guessing. In development." No list and no counts. `HandsSkills` is the one component to replace when skills exist; the column needs no change |
+| **Skills → Installed** (badge: how many apps declare skills) | a card per app that declares skills (its icon and name, its actions in a line, "N actions · from LordOS"); for the card chosen, a table: **Action** (the first way people ask for it in the desktop's language, English when the skill has none), **How Alma does it** (the skill's `how` sentence, each control under the name the app draws it with), **Type** ("Only looks" for `read`, "Acts: asks first" for `write`) and **Who uses it** (Alma). **View the declaration** shows that app's skills as JSON with Copy; **Export…** writes it to the person's Downloads. See "The Skills pages" below |
+| **Skills → Available** | "More LordOS apps will declare skills in coming versions. Skills from other developers arrive with LordOS 1.0.", and the names of LordOS's own apps that declare none yet. No counts, nothing to get |
 | **General → Settings** | "Hands is paused" with **Resume** first while it is paused; the switch; agent motion (Human / Machine); "Record what agents type"; the apps an agent may use; what an agent can and can never do |
 | **General → Audit trail** | how long and how much is kept, "Clear the trail…", "Open in Logs" |
 
@@ -724,10 +725,32 @@ by the maintainer on 2026-12-04). The Artificial intelligence page itself is unc
   of Hands' pages answers opens that page (`searchmodel.js` `handsSearchFor`; the keys are generated,
   `tools/gen-settings-search.mjs` `HANDS_KEYS`).
 - **A narrow window** (under 860 px) has no room for the column: the same entries are chips over the page.
+- **The Skills pages** (`apps/settings/HandsSkills.jsx`; pure part in `handspagemodel.js`, tested by
+  `tests/hands_skills_model_test.mjs`; the mockup was approved by the maintainer on 2026-12-04). They show "App skills"
+  (below) and change nothing:
+  - **The same list Alma is given.** The page reads the launcher's apps through the rule Alma's loop reads them with
+    (`sdk/almaskills.js` `declaredSkills`, then `skillsOf`): a system app's well-formed skills and nobody else's. A
+    package's or a Linux app's `skills` are not read, so they are not listed. The sentence in "How Alma does it" is
+    `skillHow`, the same text that goes into Alma's line; it is English in every language, because it is written for
+    the model, and the page says so under the table.
+  - **View the declaration** shows `{ "app": "<id>", "skills": [...] }`, the skills as they were read, in a box of
+    fixed-width text with **Copy**. It is text, never a field: the page has no way to change a skill. (The UI engine
+    has no selection in static text, so Copy is how the text is taken.)
+  - **Export…** writes that JSON as `<app-id>.skill.json` in the person's Downloads (xdg-user-dirs) with `lord.fs.write`,
+    the path every file Settings saves in the home folder goes through, and says "Saved to ~/Downloads/…". A file that
+    is there is never replaced: the next one is `<app-id>-2.skill.json`, then `-3` (`skillExportPath`). No new native,
+    no new permission.
+  - **In a window under 1080 px** the table becomes a block per action (its name and type, then the sentence).
+  - **Not built, waiting for the maintainer's approval:** editing a skill, importing one, switching one on or off, and
+    skills from other developers. The pages draw no control for any of them.
+  - **Who uses them, as it is today:** Alma only. `lordos-mcp` does not hand the skills to Claude Code or to any other
+    program, so the page does not say they do.
+  - Each of the two pages is a `handsDeny: 'never'` root of its own besides being drawn inside `HandsDetail`'s.
 - **Never an agent's.** The column and every page are `handsDeny: 'never'` (two roots, `HandsColumn` and `HandsDetail`;
   nothing of Hands is drawn outside them), the trail's Clear is asked in a `'never'` dialog, and each native the pages
   call is refused to an agent's input as before. `tests/hands_deny_test.mjs` checks the roots;
-  `tests/settings_hands_scene` reads the window the way an agent does, at `full` too, and finds none of it.
+  `tests/settings_hands_scene` reads the window the way an agent does, at `full` too, and finds none of it (on
+  Skills → Installed as well: no action's name, no button, no exported file's name).
 
 ## Staying on
 
@@ -1557,7 +1580,8 @@ for 30 apps: `guideFor` takes the skills the order asks for in somebody's words,
 3 apps and 8 lines), and letting the guard accept `open_app` for an app the order asks for without naming
 ("how much is 12 times 8"). Declared so far: Notes (new note, search), Calculator (compute, a key), Clock (its tabs),
 Settings (a page, a switch, search), Calendar (a view, a new event), Files (a place). Only system apps' skills are
-read (the manifests LordOS is verified with).
+read (the manifests LordOS is verified with). The person sees them in Settings → Artificial intelligence → Hands →
+Skills → Installed ("Its settings", "The Skills pages").
 
 **This is knowledge, never a way to act (option A).** A skill adds no tool and runs nothing; what the model proposes
 after reading it is one of the same eight steps, read by the same strict reader and asked on the same card.

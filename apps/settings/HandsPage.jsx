@@ -6,7 +6,8 @@
 //   Claude Code     its level, the connection, "Add it to Claude Code" with Copy, Stop
 //   Alma            "Let Alma use this computer", its level (never above "Ask me"), the model, "Ask Alma to act…"
 //   Other programs  their level and their connections
-//   Skills          a placeholder for now (HandsSkills): what each app declares it can do. In development.
+//   Skills          Installed: the apps that declare skills, a card each, and the chosen one's actions; Available:
+//                   what is to come (HandsSkills.jsx)
 //   Settings        paused with Resume first, the switch, agent motion, the apps an agent may use, what agents type
 //   Audit trail     how long and how much is kept, Clear, "Open in Logs"
 // In a window too narrow for the column the same entries are chips over the page.
@@ -30,7 +31,8 @@ import { almaHandsModel } from '../../sdk/almahands.js';
 import { Section, SettingRow, ValueRow, Note, Actions, tint } from './ui.jsx';
 import { subPage } from './subpage.js';
 import { handsLast } from './handsnav.js';
-import { HANDS_NAV, HANDS_LABEL, HANDS_GROUP, HANDS_SOON, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsLevelOptions } from './handspagemodel.js';
+import { HandsInstalled, HandsAvailable, skillCountLabel } from './HandsSkills.jsx';
+import { HANDS_NAV, HANDS_LABEL, HANDS_GROUP, HANDS_SKILL_PAGES, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsLevelOptions } from './handspagemodel.js';
 
 // the commands the Claude Code page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project,
 // not only the folder the command runs in
@@ -61,12 +63,14 @@ function clientVia(tr, c) {
   return parts.join(' · ');
 }
 
-// what an entry says at its end: Claude Code connected or not, Alma runs here, how many other programs are connected
+// what an entry says at its end: Claude Code connected or not, Alma runs here, how many other programs are connected,
+// how many apps declare skills
 function navDetail(page, status, tr) {
   const n = handsConnected(status);
   if (page === 'claude') return tr(n.claude ? 'shell.cc.connected' : 'shell.cc.notConnected');
   if (page === 'alma') return tr('hands.nav.local');
   if (page === 'other') return n.other ? formatNumber(n.other, 0) : null;
+  if (page === 'installed') return skillCountLabel();
   return null;
 }
 
@@ -266,20 +270,6 @@ function HandsOther({ g }) {
   );
 }
 
-// Skills → Installed and Available: a placeholder, said as such. No list and no counts until apps declare skills.
-function HandsSkills() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  return (
-    <Section>
-      <View style={{ paddingVertical: 14, gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, color: t.text, lineHeight: 1.45, textAlign: 'start' }}>{tr('hands.skills.what')}</Text>
-        <Text style={{ fontSize: typeScale.caption, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{tr('hands.skills.soon')}</Text>
-      </View>
-    </Section>
-  );
-}
-
 // the audit trail's settings (docs/HANDS.md "The audit trail"), the person's alone like the rest of these pages
 function useHandsAudit(st) {
   const [audit, setAudit] = useState(() => handsAuditInfo());
@@ -386,8 +376,8 @@ function HandsAudit({ g }) {
   );
 }
 
-// what a page says under its name, in one line (a Skills page says it in its card)
-const PAGE_SUB = { claude: 'hands.page.claude', alma: 'hands.page.alma', other: 'hands.page.other', settings: 'hands.page.settings', audit: 'hands.settings.auditHint' };
+// what a page says under its name, in one line (Available says it in its card)
+const PAGE_SUB = { claude: 'hands.page.claude', alma: 'hands.page.alma', other: 'hands.page.other', installed: 'hands.page.installed', settings: 'hands.page.settings', audit: 'hands.settings.auditHint' };
 
 // The page of a Hands place (AI.jsx draws it for "hands/…"): its name, one line about it, the change waiting for the
 // person's password, and the page. onBrain: opens the Brain's page (the models).
@@ -399,7 +389,7 @@ export function HandsDetail({ place, onBrain }) {
   const page = handsPageOf(place) || 'settings';
   // remembered while this Settings window is open: the Hands card comes back to the page shown last
   useEffect(() => { handsLast.set(page); }, [page]);
-  const skills = HANDS_SOON.includes(page);
+  const skills = HANDS_SKILL_PAGES.includes(page);
   return (
     <View handsDeny="never" style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16 }}>
       {column ? null : <HandsChips page={page} />}
@@ -412,7 +402,8 @@ export function HandsDetail({ place, onBrain }) {
       {page === 'claude' ? <HandsClaude g={g} /> : null}
       {page === 'alma' ? <HandsAlma g={g} onBrain={onBrain} /> : null}
       {page === 'other' ? <HandsOther g={g} /> : null}
-      {skills ? <HandsSkills /> : null}
+      {page === 'installed' ? <HandsInstalled /> : null}
+      {page === 'available' ? <HandsAvailable /> : null}
       {page === 'settings' ? <HandsGeneral g={g} /> : null}
       {page === 'audit' ? <HandsAudit g={g} /> : null}
     </View>

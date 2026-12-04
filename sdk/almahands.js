@@ -16,7 +16,7 @@
 // a request here (`op`) and the interval carries it out.
 import { createStore } from './store.js';
 import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT } from './almahandsmodel.js';
-import { guideFor, appWords } from './almaskills.js';
+import { guideFor, appWords, declaredSkills } from './almaskills.js';
 import { llmModel } from './llmcatalog.js';
 import { listApps, getApp } from './windows.js';
 import { t, appName, locale } from './i18n.js';
@@ -129,7 +129,7 @@ export function startAlmaOrder(text) {
   const lineOf = (line) => almaHands.set((s) => { const was = s.lines.find((l) => l.n === line.n); return { ...s, lines: [...s.lines.filter((l) => l.n !== line.n), was && was.tool === line.tool && !line.name ? { ...line, name: was.name, role: was.role } : line] }; });
   // what goes with the order (lord.hands.almaAsk's context; lord-server checks each again): the apps the launcher lists
   // by id and name, the desktop's language, and the notes of the apps this order may need (their declared skills)
-  const apps = listApps().map((x) => ({ id: x.id, name: appName(x), skills: x.system ? x.skills : null })).map((x) => ({ ...x, words: appWords(x) }));
+  const apps = listApps().map((x) => ({ id: x.id, name: appName(x), skills: declaredSkills(x) })).map((x) => ({ ...x, words: appWords(x) }));
   runAlmaHands({
     order, level,
     apps, lang: locale.get().lang,
