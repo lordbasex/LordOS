@@ -3,9 +3,66 @@
   "version": "0.8.7",
   "name": "Notes",
   "description": "Notes and sticky notes on the desktop, with markdown, images and attachments",
-  "size": [860, 560],
-  "minSize": [480, 360],
+  "size": [
+    860,
+    560
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
-  "permissions": ["fs:home"]
+  "permissions": [
+    "fs:home"
+  ],
+  "skills": [
+    {
+      "id": "new-note",
+      "risk": "write",
+      "how": "To make a new note: open_app notes, then click the button \"{t:notes.new}\". Then done.",
+      "say": {
+        "en": [
+          "new note",
+          "create a note",
+          "make a note",
+          "write a note"
+        ],
+        "es": [
+          "nueva nota",
+          "crear una nota",
+          "hacer una nota",
+          "anotar"
+        ],
+        "pt": [
+          "nova nota",
+          "criar uma nota",
+          "fazer uma nota",
+          "anotar"
+        ]
+      }
+    },
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the notes: set_value the field \"{t:notes.search}\" to the words asked for. Then done.",
+      "say": {
+        "en": [
+          "search the notes",
+          "find a note",
+          "search field"
+        ],
+        "es": [
+          "buscar en las notas",
+          "buscar una nota",
+          "campo buscar"
+        ],
+        "pt": [
+          "buscar nas notas",
+          "procurar uma nota",
+          "campo de busca"
+        ]
+      }
+    }
+  ]
 }

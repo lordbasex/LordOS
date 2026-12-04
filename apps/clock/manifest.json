@@ -13,5 +13,32 @@
   ],
   "dock": false,
   "permissions": [],
-  "category": "Utility"
+  "category": "Utility",
+  "skills": [
+    {
+      "id": "show",
+      "risk": "write",
+      "how": "Its tabs are \"{t:clock.tab.world}\", \"{t:clock.tab.alarms}\", \"{t:clock.tab.timer}\" and \"{t:clock.tab.stopwatch}\": open_app clock, then click the tab the order names. Then done.",
+      "say": {
+        "en": [
+          "alarms",
+          "timer",
+          "stopwatch",
+          "world clock"
+        ],
+        "es": [
+          "alarmas",
+          "temporizador",
+          "cronometro",
+          "reloj mundial"
+        ],
+        "pt": [
+          "alarmes",
+          "temporizador",
+          "cronometro",
+          "relogio mundial"
+        ]
+      }
+    }
+  ]
 }

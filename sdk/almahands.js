@@ -15,7 +15,11 @@
 // whatever else ran in the same tick. A promise's continuation has no such guarantee, so the loop's awaits only leave
 // a request here (`op`) and the interval carries it out.
 import { createStore } from './store.js';
-import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_ORDER_MAX, ALMA_STEPS_MAX } from './almahandsmodel.js';
+import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT } from './almahandsmodel.js';
+import { guideFor, appWords } from './almaskills.js';
+import { llmModel } from './llmcatalog.js';
+import { listApps, getApp } from './windows.js';
+import { t, appName, locale } from './i18n.js';
 import { handsStatus, refreshHands } from './hands.jsx';
 import { pausedNotice } from './handsmodel.js';
 import { clearTextFocus } from './components.jsx';
@@ -27,7 +31,7 @@ const llm = () => (typeof lord !== 'undefined' && lord.sentinela && typeof lord.
 // what the panel shows: open; running (an order is being served); order; lines (the steps as they happen: panelLine);
 // card (cardView of lord-server's card, null none) with n its step; thinking (the model is being asked); end
 // ({ end, steps, answer } of the loop, null while it runs or before any); max the step bound
-export const almaHands = createStore({ open: false, running: false, order: '', lines: [], card: null, thinking: false, end: null, max: ALMA_STEPS_MAX });
+export const almaHands = createStore({ open: false, running: false, order: '', lines: [], card: null, thinking: false, end: null, max: ALMA_STEPS_DEFAULT });
 const patch = (p) => almaHands.set((s) => ({ ...s, ...p }));
 
 export function openAlmaPanel() { refreshHands(); patch({ open: true }); }
@@ -42,6 +46,15 @@ export function almaHandsModel() {
   if (!ok || !models.length) return '';
   const chosen = (settings.get().sentinela || {}).model;
   return models.some((m) => m.id === chosen) ? chosen : String(models[0].id || '');
+}
+
+// Is the installed model below what this mode needs (sdk/llmcatalog.js `hands`)? Measured with tests/alma_eval.mjs
+// (docs/HANDS.md "The evaluation"): the panel says so before an order, rather than letting the person watch it fail.
+// → { model: its name } or null
+export function almaModelSmall() {
+  const m = llmModel(almaHandsModel());
+  if (!m || m.hands !== 'limited') return null;
+  return { model: m.name };
 }
 
 const TICK_MS = 60, MODEL_MAX_MS = 320000, STEP_MAX_MS = 150000;
@@ -60,7 +73,7 @@ function tick() {
   try {
     if (op.kind === 'ask') {
       if (!op.job) {
-        const r = a.almaAsk(op.model, op.order, op.turns);
+        const r = a.almaAsk(op.model, op.order, op.turns, op.extra);
         // refused: lord-server's closed word (Hands held, off, Alma's switch off…), or the engine's code (llm.busy): the
         // loop ends with that reason (almahandsmodel.js askEnd), never as an answer the model failed to give
         if (!r || r.ok !== true) { op.refused = (r && (r.error || r.kind)) || 'failed'; fail(new Error(op.refused)); return; }
@@ -73,7 +86,9 @@ function tick() {
       return;
     }
     if (!op.id) {
-      const r = a.almaStep(op.step.tool, op.step.args, op.step.why || '');
+      // a look the loop makes before the model was asked anything (the windows, the window in front) carries the order's
+      // text: lord-server opens the order with it, under the same conditions as almaAsk (the person's own fresh press)
+      const r = op.open ? a.almaStep(op.step.tool, op.step.args, op.step.why || '', op.open) : a.almaStep(op.step.tool, op.step.args, op.step.why || '');
       if (!r || r.ok !== true) { finish({ ok: false, kind: (r && r.kind) || 'failed' }); return; }
       op.id = r.id;
       op.until = now + STEP_MAX_MS;
@@ -108,17 +123,30 @@ export function startAlmaOrder(text) {
   patch({ running: true, order, lines: [], card: null, thinking: false, end: null });
   if (timer) clearInterval(timer);
   timer = setInterval(tick, TICK_MS);
+  let asked0 = false;                   // the model was asked: the order is open in lord-server
   const level = almaLevel(st.alma.level);
-  const lineOf = (line) => almaHands.set((s) => ({ ...s, lines: [...s.lines.filter((l) => l.n !== line.n), line] }));
+  // (a later state of a step keeps the name the card gave it)
+  const lineOf = (line) => almaHands.set((s) => { const was = s.lines.find((l) => l.n === line.n); return { ...s, lines: [...s.lines.filter((l) => l.n !== line.n), was && was.tool === line.tool && !line.name ? { ...line, name: was.name, role: was.role } : line] }; });
+  // what goes with the order (lord.hands.almaAsk's context; lord-server checks each again): the apps the launcher lists
+  // by id and name, the desktop's language, and the notes of the apps this order may need (their declared skills)
+  const apps = listApps().map((x) => ({ id: x.id, name: appName(x), skills: x.system ? x.skills : null })).map((x) => ({ ...x, words: appWords(x) }));
   runAlmaHands({
     order, level,
+    apps, lang: locale.get().lang,
+    guide: (win) => guideFor(order, apps, { front: win && win.front ? win.front.app : '', t: (key) => t(key) }),
+    examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
+    hintWhy: (id) => t('hands.alma.hintWhy', { app: appName(getApp(id)) || id }),
     stopped: () => stop,
     onStep: lineOf,
     model: async (messages, ctx) => {
+      asked0 = true;
       patch({ thinking: true });
-      try { return await request({ kind: 'ask', model, order, turns: nativeTurns(ctx.turns) }); } finally { patch({ thinking: false }); }
+      try { return await request({ kind: 'ask', model, order, turns: nativeTurns(ctx.turns), extra: ctx.extra }); } finally { patch({ thinking: false }); }
     },
-    call: async (mcp, step) => nativeResult(await request({ kind: 'step', step })),
+    call: async (mcp, step) => {
+      const first = !asked0 && ALMA_TOOLS[step.tool].risk === 'read';
+      return nativeResult(await request({ kind: 'step', step, open: first ? order : '' }));
+    },
     // a write step: lord-server looks first and gives the card; only the person's press on it goes on
     confirm: async (line, step) => {
       const r = await request({ kind: 'step', step });
@@ -126,6 +154,8 @@ export function startAlmaOrder(text) {
       const yes = await new Promise((resolve) => {
         asked = { id: r.card.id, resolve, until: Date.now() + Math.max(5, r.card.left || 120) * 1000 };
         patch({ card: { ...r.card, n: line.n } });
+        // the row says what lord-server itself read of the target, as the card does
+        lineOf({ ...line, name: r.card.name || line.name, role: r.card.role || line.role });
       });
       asked = null;
       patch({ card: null });
