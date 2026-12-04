@@ -166,5 +166,17 @@
   "settings.auditClear": "Hapus jejak…",
   "settings.auditClearTitle": "Hapus semua catatan tentang yang dilakukan agen?",
   "settings.auditClearDetail": "Ini tidak dapat dibatalkan. Bahwa jejak dihapus, dan kapan, tetap tercatat.",
-  "settings.auditClearOk": "Hapus"
+  "settings.auditClearOk": "Hapus",
+  "nav.sub": "Kendali desktop: mouse dan keyboard",
+  "nav.agents": "Agen",
+  "nav.skills": "Keterampilan",
+  "nav.local": "lokal",
+  "nav.available": "Tersedia",
+  "skills.what": "Keterampilan: apa yang dinyatakan tiap aplikasi bisa dilakukannya, agar agen memilih tindakan alih-alih menebak.",
+  "skills.soon": "Dalam pengembangan.",
+  "page.claude": "Agen yang Anda jalankan di terminal. Terhubung melalui lordos-mcp.",
+  "page.alma": "Asisten milik LordOS sendiri. Berjalan di komputer ini, dengan model lokal.",
+  "page.other": "Program lain mana pun bertanya kepada Anda setiap kali terhubung, apa pun nama yang diberikannya.",
+  "page.settings": "Yang berlaku untuk semua agen: sakelar, cara mereka bergerak, dan aplikasi yang boleh mereka gunakan.",
+  "alma.ceiling": "Alma tidak pernah melebihi “{level}”: ia menampilkan kartu sebelum setiap tindakan dan berhenti setelah {max} langkah."
 }

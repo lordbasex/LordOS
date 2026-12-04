@@ -168,5 +168,17 @@
   "settings.auditClear": "Protokoll leeren…",
   "settings.auditClearTitle": "Alle Einträge darüber löschen, was Agenten getan haben?",
   "settings.auditClearDetail": "Das lässt sich nicht rückgängig machen. Dass das Protokoll geleert wurde und wann, bleibt festgehalten.",
-  "settings.auditClearOk": "Leeren"
+  "settings.auditClearOk": "Leeren",
+  "nav.sub": "Steuerung des Desktops: Maus und Tastatur",
+  "nav.agents": "Agenten",
+  "nav.skills": "Fähigkeiten",
+  "nav.local": "lokal",
+  "nav.available": "Verfügbar",
+  "skills.what": "Fähigkeiten: was jede App als ihr Können angibt, damit ein Agent eine Aktion wählt, statt zu raten.",
+  "skills.soon": "In Entwicklung.",
+  "page.claude": "Der Agent, den du in einem Terminal startest. Er verbindet sich über lordos-mcp.",
+  "page.alma": "Der eigene Assistent von LordOS. Er läuft auf diesem Computer, mit einem lokalen Modell.",
+  "page.other": "Jedes andere Programm fragt dich bei jeder Verbindung, egal welchen Namen es angibt.",
+  "page.settings": "Was für alle Agenten gilt: der Schalter, wie sie sich bewegen und welche Apps sie nutzen dürfen.",
+  "alma.ceiling": "Alma geht nie über „{level}“ hinaus: Sie zeigt dir vor jeder Aktion eine Karte und hält nach {max} Schritten an."
 }

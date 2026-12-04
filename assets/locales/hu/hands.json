@@ -168,5 +168,17 @@
   "settings.auditClear": "Napló törlése…",
   "settings.auditClearTitle": "Törlöd az összes bejegyzést arról, amit az ügynökök tettek?",
   "settings.auditClearDetail": "Ez nem vonható vissza. Az, hogy a naplót törölték, és hogy mikor, feljegyzésre kerül.",
-  "settings.auditClearOk": "Törlés"
+  "settings.auditClearOk": "Törlés",
+  "nav.sub": "Az asztal vezérlése: egér és billentyűzet",
+  "nav.agents": "Ügynökök",
+  "nav.skills": "Képességek",
+  "nav.local": "helyi",
+  "nav.available": "Elérhető",
+  "skills.what": "Képességek: amit az egyes appok megadnak magukról, hogy mire képesek, így az ügynök műveletet választ találgatás helyett.",
+  "skills.soon": "Fejlesztés alatt.",
+  "page.claude": "Az ügynök, amelyet terminálban indítasz. A lordos-mcp-n keresztül csatlakozik.",
+  "page.alma": "A LordOS saját asszisztense. Ezen a számítógépen fut, helyi modellel.",
+  "page.other": "Minden más program minden csatlakozáskor megkérdez téged, bármilyen nevet ad is meg.",
+  "page.settings": "Ami minden ügynökre érvényes: a kapcsoló, a mozgásuk és az, hogy mely appokat használhatják.",
+  "alma.ceiling": "Alma soha nem lép a(z) „{level}” szint fölé: minden művelet előtt kártyát mutat, és {max} lépés után megáll."
 }

@@ -166,5 +166,17 @@
   "settings.auditClear": "Kosongkan jejak…",
   "settings.auditClearTitle": "Padamkan setiap rekod tentang apa yang dilakukan oleh ejen?",
   "settings.auditClearDetail": "Ini tidak boleh dibuat asal. Hakikat bahawa jejak dikosongkan, dan bila, kekal dalam rekod.",
-  "settings.auditClearOk": "Kosongkan"
+  "settings.auditClearOk": "Kosongkan",
+  "nav.sub": "Kawalan desktop: tetikus dan papan kekunci",
+  "nav.agents": "Ejen",
+  "nav.skills": "Kemahiran",
+  "nav.local": "setempat",
+  "nav.available": "Tersedia",
+  "skills.what": "Kemahiran: apa yang setiap aplikasi isytiharkan boleh dilakukannya, supaya ejen memilih tindakan dan bukannya meneka.",
+  "skills.soon": "Dalam pembangunan.",
+  "page.claude": "Ejen yang anda mulakan di terminal. Ia bersambung melalui lordos-mcp.",
+  "page.alma": "Pembantu LordOS sendiri. Ia berjalan pada komputer ini, dengan model setempat.",
+  "page.other": "Mana-mana program lain bertanya kepada anda setiap kali bersambung, apa jua nama yang diberikannya.",
+  "page.settings": "Perkara yang terpakai kepada semua ejen: suis, cara mereka bergerak dan aplikasi yang boleh mereka gunakan.",
+  "alma.ceiling": "Alma tidak pernah melebihi “{level}”: ia menunjukkan kad sebelum setiap tindakan dan berhenti selepas {max} langkah."
 }

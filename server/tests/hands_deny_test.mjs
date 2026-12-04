@@ -70,8 +70,22 @@ yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(rea
 yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
-yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', /<View handsDeny="never" style/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')) &&
-  !/<View handsDeny style/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
+{
+  // (2026-12-04) Hands' settings are a column and one page per entry (apps/settings/HandsPage.jsx): every one of them is
+  // drawn under one of two roots, the column's and the pages', both handsDeny never; nothing of Hands is drawn elsewhere
+  const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8'), ai = readFileSync(`${root}apps/settings/AI.jsx`, 'utf8');
+  const fn = (name) => { const at = hp.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : hp.slice(at, hp.indexOf('\n}\n', at)); };
+  const root1 = (name) => /\n  return \(\n    <View handsDeny="never" style=/.test(fn(name));
+  yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
+  yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
+  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsSkills', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
+  yes('every Hands page, the chips and the confirm box exist', pages.every((n) => fn(n).length > 0));
+  // only HandsDetail and HandsColumn are exported components: a page can't be drawn outside the never root
+  yes('only the two never roots are exported', (hp.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsColumn,HandsDetail');
+  for (const n of pages) yes(`${n} is drawn only inside HandsDetail's tree`, !new RegExp(`<${n}\\b`).test(ai) && !new RegExp(`<${n}\\b`).test(settingsSrc) && !new RegExp(`<${n}\\b`).test(fn('HandsColumn')));
+  yes('Settings draws the column itself and the AI page draws the pages', /\{handsColumn \? <HandsColumn \/> : null\}/.test(settingsSrc) && /body = <HandsDetail place=\{handsPlaceFor\(view\)\}/.test(ai) && (ai.match(/<HandsDetail\b/g) || []).length === 1);
+  yes('the trail\'s Clear is asked in a never dialog', /<ConfirmDialog destructive handsDeny="never" title=\{tr\('hands\.settings\.auditClearTitle'\)\}/.test(hp));
+}
 {
   const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8');
   yes('Hands\' own prompt, approval, banner and turn card are never', !/handsDeny: true/.test(hj) && (hj.match(/handsDeny: 'never'/g) || []).length >= 6);

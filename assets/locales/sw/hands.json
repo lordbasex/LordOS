@@ -168,5 +168,17 @@
   "settings.auditClear": "Futa rekodi…",
   "settings.auditClearTitle": "Ungependa kufuta kila rekodi ya kile mawakala walichofanya?",
   "settings.auditClearDetail": "Hili haliwezi kutenduliwa. Kwamba rekodi zilifutwa, na lini, hubaki kwenye rekodi.",
-  "settings.auditClearOk": "Futa"
+  "settings.auditClearOk": "Futa",
+  "nav.sub": "Udhibiti wa eneo-kazi: kipanya na kibodi",
+  "nav.agents": "Mawakala",
+  "nav.skills": "Ujuzi",
+  "nav.local": "ya ndani",
+  "nav.available": "Zinazopatikana",
+  "skills.what": "Ujuzi: kile ambacho kila programu inatangaza inaweza kufanya, ili wakala achague kitendo badala ya kukisia.",
+  "skills.soon": "Inatengenezwa.",
+  "page.claude": "Wakala unayemwanzisha kwenye terminali. Huunganishwa kupitia lordos-mcp.",
+  "page.alma": "Msaidizi wa LordOS yenyewe. Hufanya kazi kwenye kompyuta hii, kwa modeli ya ndani.",
+  "page.other": "Programu nyingine yoyote hukuuliza kila inapounganishwa, bila kujali jina inalotoa.",
+  "page.settings": "Yanayohusu kila wakala: swichi, jinsi wanavyosogea na programu wanazoweza kutumia.",
+  "alma.ceiling": "Alma havuki kamwe “{level}”: hukuonyesha kadi kabla ya kila kitendo na husimama baada ya hatua {max}."
 }

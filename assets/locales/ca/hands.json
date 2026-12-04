@@ -168,5 +168,17 @@
   "settings.auditClear": "Esborra l’historial…",
   "settings.auditClearTitle": "Vols esborrar tots els registres del que han fet els agents?",
   "settings.auditClearDetail": "Això no es pot desfer. Queda constància que l’historial s’ha esborrat, i de quan.",
-  "settings.auditClearOk": "Esborra"
+  "settings.auditClearOk": "Esborra",
+  "nav.sub": "Control de l’escriptori: ratolí i teclat",
+  "nav.agents": "Agents",
+  "nav.skills": "Habilitats",
+  "nav.local": "local",
+  "nav.available": "Disponibles",
+  "skills.what": "Habilitats: el que cada app declara que sap fer, perquè un agent triï una acció en lloc d’endevinar.",
+  "skills.soon": "En desenvolupament.",
+  "page.claude": "L’agent que inicies en un terminal. Es connecta mitjançant lordos-mcp.",
+  "page.alma": "L’assistent propi de LordOS. Funciona en aquest ordinador, amb un model local.",
+  "page.other": "Qualsevol altre programa et pregunta cada vegada que es connecta, sigui quin sigui el nom que doni.",
+  "page.settings": "El que val per a tots els agents: l’interruptor, com es mouen i quines apps poden fer servir.",
+  "alma.ceiling": "Alma no passa mai de «{level}»: et mostra una targeta abans de cada acció i s’atura després de {max} passos."
 }

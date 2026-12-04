@@ -170,5 +170,17 @@
   "settings.auditClear": "Wyczyść dziennik…",
   "settings.auditClearTitle": "Usunąć wszystkie wpisy o tym, co zrobili agenci?",
   "settings.auditClearDetail": "Tego nie można cofnąć. To, że dziennik został wyczyszczony, i kiedy, pozostaje w zapisie.",
-  "settings.auditClearOk": "Wyczyść"
+  "settings.auditClearOk": "Wyczyść",
+  "nav.sub": "Sterowanie pulpitem: mysz i klawiatura",
+  "nav.agents": "Agenci",
+  "nav.skills": "Umiejętności",
+  "nav.local": "lokalnie",
+  "nav.available": "Dostępne",
+  "skills.what": "Umiejętności: to, co każda aplikacja deklaruje, że potrafi, aby agent wybierał działanie zamiast zgadywać.",
+  "skills.soon": "W przygotowaniu.",
+  "page.claude": "Agent, którego uruchamiasz w terminalu. Łączy się przez lordos-mcp.",
+  "page.alma": "Własny asystent LordOS. Działa na tym komputerze, z lokalnym modelem.",
+  "page.other": "Każdy inny program pyta cię przy każdym połączeniu, bez względu na to, jaką nazwę poda.",
+  "page.settings": "To, co dotyczy wszystkich agentów: przełącznik, sposób poruszania się i aplikacje, których mogą używać.",
+  "alma.ceiling": "Alma nigdy nie wychodzi ponad „{level}”: pokazuje ci kartę przed każdym działaniem i zatrzymuje się po {max} krokach."
 }

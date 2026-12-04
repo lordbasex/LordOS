@@ -166,5 +166,17 @@
   "settings.auditClear": "清除稽核紀錄…",
   "settings.auditClearTitle": "刪除代理程式所做操作的全部紀錄？",
   "settings.auditClearDetail": "此操作無法還原。稽核紀錄已被清除這件事及其時間會保留在案。",
-  "settings.auditClearOk": "清除"
+  "settings.auditClearOk": "清除",
+  "nav.sub": "控制桌面：滑鼠和鍵盤",
+  "nav.agents": "代理程式",
+  "nav.skills": "技能",
+  "nav.local": "本機",
+  "nav.available": "可用",
+  "skills.what": "技能：每個 App 宣告自己能做的事，讓代理程式選擇操作而不是猜測。",
+  "skills.soon": "開發中。",
+  "page.claude": "你在終端機中啟動的代理程式。它透過 lordos-mcp 連線。",
+  "page.alma": "LordOS 自己的助理。它在這部電腦上使用本機模型執行。",
+  "page.other": "任何其他程式每次連線時都會詢問你，無論它自稱什麼名稱。",
+  "page.settings": "適用於所有代理程式的設定：開關、移動方式以及可以使用的 App。",
+  "alma.ceiling": "Alma 永遠不會超過「{level}」：每次操作前都會向你顯示一張卡片，並在 {max} 步後停止。"
 }

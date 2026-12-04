@@ -168,5 +168,17 @@
   "settings.auditClear": "Effacer le journal…",
   "settings.auditClearTitle": "Supprimer tous les enregistrements de ce que les agents ont fait ?",
   "settings.auditClearDetail": "Cette action est irréversible. Le fait que le journal a été effacé, et quand, reste consigné.",
-  "settings.auditClearOk": "Effacer"
+  "settings.auditClearOk": "Effacer",
+  "nav.sub": "Contrôle du bureau : souris et clavier",
+  "nav.agents": "Agents",
+  "nav.skills": "Compétences",
+  "nav.local": "local",
+  "nav.available": "Disponibles",
+  "skills.what": "Compétences : ce que chaque app déclare savoir faire, pour qu’un agent choisisse une action au lieu de deviner.",
+  "skills.soon": "En développement.",
+  "page.claude": "L’agent que vous lancez dans un terminal. Il se connecte via lordos-mcp.",
+  "page.alma": "L’assistant propre à LordOS. Il fonctionne sur cet ordinateur, avec un modèle local.",
+  "page.other": "Tout autre programme vous demande à chaque connexion, quel que soit le nom qu’il donne.",
+  "page.settings": "Ce qui vaut pour tous les agents : l’interrupteur, leur façon de bouger et les apps qu’ils peuvent utiliser.",
+  "alma.ceiling": "Alma ne dépasse jamais « {level} » : elle vous montre une carte avant chaque action et s’arrête après {max} étapes."
 }

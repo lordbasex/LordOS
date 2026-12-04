@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
+  handsStatus,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -40,6 +40,9 @@ import { Stack, Section, SettingRow, Note, Actions, tint } from './ui.jsx';
 import { PersonalVoiceSheet } from './PersonalVoice.jsx';
 import { SentinelaSettings } from './Sentinela.jsx';
 import { subPage } from './subpage.js';
+import { HandsDetail } from './HandsPage.jsx';
+import { handsPlaceFor } from './handsnav.js';
+import { isHandsPlace } from './handspagemodel.js';
 
 const BACKENDS = ['auto', 'cpu', 'gpu'];
 const QUALITIES = ['auto', 'standard', 'hd'];
@@ -786,219 +789,7 @@ function WritingPage({ ready, onBrain }) {
   );
 }
 
-// ---- Hands: an AI agent using this computer (docs/HANDS.md) ----
-// The whole page is handsDeny 'never': an agent never reads it, clicks it or sees it in a screenshot at any level (`full`
-// included), so it can't turn itself on, widen its allowlist, raise its own level, read the action log or answer for the
-// person. On is for this session only (lord-server forgets it at the next login).
-
-// the commands the Hands page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project, not only
-// the folder the command runs in
-// what the audit trail's settings offer: days kept, and MiB (hands/handsaudit.h holds the bounds)
-const AUDIT_DAYS = [7, 30, 90, 365], AUDIT_MB = [16, 64, 256, 1024];
-export const HANDS_MCP_ADD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
-export const HANDS_MCP_QA = 'lordos-mcp --headless notes';
-
-// who is on the other end of a connection, as lord-server read it (reported, never an identity): how it was let in
-// (the grant's token, or the person's answer), the program that started it and the terminal it came from
-function clientVia(tr, c) {
-  const p = handsPeerOf(c.via);
-  const parts = [tr(c.token ? 'hands.settings.viaToken' : 'hands.settings.viaPrompt')];
-  // the whole path of the program that started it, as lord-server read it: what gives a token connection its kind is
-  // that program's file name, and any program can be named "claude", so the person sees where it really is
-  const parent = typeof c.parent === 'string' && c.parent.startsWith('/') ? c.parent.slice(0, 200) : p.parent;
-  if (parent) parts.push(tr('hands.settings.viaParent', { program: parent }));
-  if (p.tty) parts.push(tr('hands.settings.viaTty', { tty: p.tty }));
-  return parts.join(' · ');
-}
-
-const PAUSED_AMBER = '#ffb020';
-function HandsPage() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  useStore(settings);
-  const st = useStore(handsStatus);
-  useEffect(() => { refreshHands(); }, []);
-  const allow = handsAllowSaved();
-  const motion = handsMotionSaved();
-  // (step 3) the grant as lord-server holds it, and what the person is choosing here: nothing changes until their
-  // password confirms it in LordOS's own prompt (sdk/hands.jsx HandsConfirm). Where nothing can confirm (lockable false:
-  // no root helper, or an account with no password) Hands is this session's only.
-  const persist = handsPersist(st);
-  const stopped = useStore(handsStopped);
-  const [draft, setDraft] = useState(null);
-  const shown = draft || { on: persist.on, levels: persist.levels, almaUse: persist.almaUse };
-  const change = persist.lockable ? handsGrantChange(persist, shown) : null;
-  const [refusal, setRefusal] = useState(0);
-  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma, persist.almaUse]);
-  const levels = shown.levels;
-  const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
-  const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
-  const ask = () => setRefusal(confirmHands(shown));
-  // paused: the person's Stop or the panic key holds Hands (or it was paused for this session): said first on the page
-  const paused = handsGrantPaused(st, stopped) || handsPausedNotice(st);
-  // the audit trail (docs/HANDS.md "The audit trail"): read and exported in Logs; here only its settings, the person's
-  // alone like the rest of this page: recording what agents type (off by default), how long and how much is kept, Clear
-  const [audit, setAudit] = useState(() => handsAuditInfo());
-  const [clearing, setClearing] = useState(false);
-  useEffect(() => { setAudit(handsAuditInfo()); }, [st.events, (st.clients || []).length, !!st.on]);
-  const auditSet = (patch) => { if (!audit) return; setHandsAudit({ inputs: audit.inputs, days: audit.days, mb: audit.mb, ...patch }); setAudit(handsAuditInfo()); };
-  const auditBytes = audit ? (audit.bytes.actions || 0) + (audit.bytes.reads || 0) + (audit.bytes.control || 0) : 0;
-  const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
-  const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
-  const clients = (st.clients || []).filter((c) => c.state !== 'free');
-  const line = (k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>;
-  return (
-    <View handsDeny="never" style={{ gap: 14 }}>
-      {/* (2026-12-04) paused is the first thing the page says, with the way back: the same notice and Resume as where
-          the banner was (sdk/hands.jsx HandsPausedBox; lord.hands.unhold, the person's only, no password) */}
-      {paused ? (
-        <HandsPausedBox style={{ padding: 14, borderRadius: 12, border: `2px solid ${PAUSED_AMBER}`, backgroundColor: t.control }}
-          colors={{ title: t.text, text: t.textDim, button: PAUSED_AMBER, buttonText: '#2b2110', dot: PAUSED_AMBER }} />
-      ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, border: `1px solid ${t.separator}`, backgroundColor: t.control }}>
-        <Text style={{ fontSize: 24 }}>🖐</Text>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.toggle')}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.what')}</Text>
-        </View>
-        <Toggle on={persist.lockable ? shown.on : !!st.on} onChange={setOn} />
-      </View>
-      <Note>{tr(persist.lockable ? 'hands.settings.persist' : 'hands.settings.session')}</Note>
-      {persist.nopassword && persist.stored ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
-          {/* the account lost its password after Hands was turned on for good: that grant isn't in force, and turning it
-              off needs no password (lord-server refuses anything but off or lower there) */}
-          <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('errors.users.noPassword')}</Text>
-          <Button small label={tr('cleaner.prefs.off')} onClick={() => { confirmHands({ on: false, levels: persist.levels, almaUse: false }); refreshHands(); }} />
-        </View>
-      ) : null}
-      {change && !persist.pending ? (
-        <View style={{ gap: 8, padding: 12, borderRadius: 10, border: `1px solid ${t.accent}`, backgroundColor: t.control }}>
-          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.confirmTitle')}</Text>
-          {refusal === -4 ? <Text style={{ fontSize: typeScale.caption, color: tint.error, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmRefused')}</Text> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button small primary label={tr('contacts.ok')} onClick={ask} />
-            <Button small label={tr('shell.dialog.cancel')} onClick={() => { setDraft(null); setRefusal(0); }} />
-          </View>
-        </View>
-      ) : null}
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.can')}</Text>
-        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'].map(line)}
-      </View>
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.never')}</Text>
-        {['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4'].map(line)}
-      </View>
-      <Note>{tr('hands.settings.stop')}</Note>
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.allowTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>
-          {allow.length ? tr('hands.settings.allowSome', { count: allow.length }) : tr('hands.settings.allowAll')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {apps.map((a) => <View key={a.id} style={{ width: 180 }}><Checkbox checked={allow.includes(a.id)} label={a.name} onChange={(v) => toggleApp(a.id, v)} /></View>)}
-        </View>
-      </View>
-      {/* Alma as a Hands client (docs/HANDS.md "Alma as a client"): the person's own switch, off by default, part of the
-          grant: changed with their password like a level. While it is on, the button opens Alma's panel */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.almaUse')}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.almaUseHint')}</Text>
-        </View>
-        {persist.lockable ? <Toggle on={shown.almaUse} onChange={(v) => setDraft({ ...shown, almaUse: !!v })} /> : null}
-      </View>
-      {st.alma && st.alma.use && st.on ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Button small label={tr('hands.settings.almaOpen')} onClick={() => openAlmaPanel()} />
-        </View>
-      ) : null}
-      {/* the level of each kind of agent (docs/HANDS.md "Levels"): the person's ceiling; a connection may ask for less */}
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.levelsTitle')}</Text>
-        {HANDS_AGENTS.map((a) => (
-          <View key={a} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>
-              {tr(a === 'claude' ? 'hands.settings.agentClaude' : a === 'alma' ? 'hands.settings.agentAlma' : 'hands.settings.agentOther')}</Text>
-            <Segmented small value={levels[a]} onChange={(v) => { if (persist.lockable) setLevel(a, v); }}
-              options={HANDS_LEVELS.map((l) => [l, tr(`hands.level.${l}`), !persist.lockable && l !== levels[a]])} />
-          </View>
-        ))}
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr(persist.lockable ? 'hands.settings.levelsHint' : 'hands.settings.levelsSession')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.tokenHint')}</Text>
-        <Note>{tr('hands.settings.fullWarn')}</Note>
-      </View>
-      {/* how the agent's cursor moves (docs/HANDS.md "The agent's cursor"): like a person, or at once */}
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.motionTitle')}</Text>
-        <View style={{ flexDirection: 'row' }}>
-          <Segmented small value={motion} onChange={setHandsMotion}
-            options={[['human', tr('hands.settings.motionHuman')], ['machine', tr('hands.settings.motionMachine')]]} />
-        </View>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>
-          {tr(motion === 'machine' ? 'hands.settings.motionMachineHint' : 'hands.settings.motionHumanHint')}</Text>
-      </View>
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ flex: 1, fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.clients')}</Text>
-          {clients.length ? <Button small destructive label={tr('hands.banner.stop')} onClick={stopHands} /> : null}
-        </View>
-        {clients.length ? clients.map((c) => (
-          <View key={c.bus} style={{ padding: 10, gap: 2, borderRadius: 10, backgroundColor: t.control }}>
-            <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{`${c.name} · ${tr(`hands.state.${c.state}`)}`}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', direction: 'ltr' }}>{c.exe || tr('hands.prompt.unknownProgram')}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{clientVia(tr, c)}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.actions', { count: c.actions || 0 })}</Text>
-          </View>
-        )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.noClients')}</Text>}
-      </View>
-      {/* the audit trail (hands/handsaudit.h): read, filtered and exported in Logs → "Alma - Hands"; its settings here */}
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.auditHint')}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Button small label={tr('hands.settings.auditOpen')} onClick={() => wm.open('logs', { new: true, args: { source: 'hands' } })} />
-          {audit ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.auditUse', { size: formatBytes(auditBytes) })}</Text> : null}
-        </View>
-        {audit && audit.ready ? (
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Toggle small on={!!audit.inputs} onChange={(v) => auditSet({ inputs: !!v })} accessibilityLabel={tr('hands.settings.auditInputs')} />
-              <Text style={{ flex: 1, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditInputs')}</Text>
-            </View>
-            <Note>{tr('hands.settings.auditInputsHint')}</Note>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditDays')}</Text>
-              <Segmented small value={audit.days} onChange={(v) => auditSet({ days: v })}
-                options={AUDIT_DAYS.map((d) => [d, tr('hands.settings.auditDaysN', { n: formatNumber(d, 0) })])} />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditSize')}</Text>
-              <Segmented small value={audit.mb} onChange={(v) => auditSet({ mb: v })}
-                options={AUDIT_MB.map((m) => [m, formatBytes(m * 1024 * 1024)])} />
-            </View>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.auditKeepHint')}</Text>
-            <View style={{ flexDirection: 'row' }}>
-              <Button small destructive label={tr('hands.settings.auditClear')} onClick={() => setClearing(true)} />
-            </View>
-          </View>
-        ) : null}
-        {clearing ? (
-          <ConfirmDialog destructive handsDeny="never" title={tr('hands.settings.auditClearTitle')} detail={tr('hands.settings.auditClearDetail')}
-            okLabel={tr('hands.settings.auditClearOk')} onCancel={() => setClearing(false)}
-            onOk={() => { setClearing(false); clearHandsAudit(); setAudit(handsAuditInfo()); }} />
-        ) : null}
-      </View>
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.howTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.how')}</Text>
-        <CommandBlock text={HANDS_MCP_ADD} />
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.qa')}</Text>
-        <CommandBlock text={HANDS_MCP_QA} />
-      </View>
-    </View>
-  );
-}
+// ---- Hands: an AI agent using this computer (docs/HANDS.md): HandsPage.jsx, a column of its own and one page per entry ----
 
 // ---- the page ----
 
@@ -1007,8 +798,8 @@ export function AISettings({ alert }) {
   const { t: tr, lang: uiLang } = useLocale();
   const t = useTheme();
   useStore(settings);
-  const view = useStore(subPage);                      // a capability's page, 'sentinela', or null: the store
-  const setView = (v) => subPage.set(v || null);
+  const view = useStore(subPage);                      // a capability's page, 'sentinela', a Hands place ('hands/alma'), or null: the store
+  const setView = (v) => subPage.set(handsPlaceFor(v) || null);   // 'hands' opens one of Hands' own pages (handsnav.js)
   const eng = useStore(sentinelaEngine);
   const [conf, setConf] = useState(voiceConf);
   const [scan, setScan] = useState(scanVoices);
@@ -1173,13 +964,9 @@ export function AISettings({ alert }) {
   const avail = width;
 
   let body;
-  if (view === 'hands') {
-    body = (
-      <View style={{ gap: 20 }}>
-        <Crumb here={tr('hands.name')} onBack={() => setView(null)} />
-        <HandsPage />
-      </View>
-    );
+  if (isHandsPlace(view)) {
+    // Hands: its own column (index.jsx draws it) and one short page per entry; a bare 'hands' shows what it stands for
+    body = <HandsDetail place={handsPlaceFor(view)} onBrain={() => setView('brain')} />;
   } else if (view === 'writing') {
     body = (
       <View style={{ gap: 20 }}>

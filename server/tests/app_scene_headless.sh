@@ -43,6 +43,9 @@
 # paper, a screenshot each, with how long each took to show and the longest the app stayed busy; SCENE_SIZE=1600x2400).
 # hands_banner_headless_scene (2026-12-04: Hands' banner whole, its idle pill, the "Hands is paused" notice and its small pill,
 # the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
+# settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
+# the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
+# style, dark and light, ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

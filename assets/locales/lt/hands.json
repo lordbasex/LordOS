@@ -170,5 +170,17 @@
   "settings.auditClear": "Išvalyti žurnalą…",
   "settings.auditClearTitle": "Ištrinti visus įrašus apie tai, ką darė agentai?",
   "settings.auditClearDetail": "To anuliuoti negalima. Tai, kad žurnalas buvo išvalytas, ir kada, lieka įrašyta.",
-  "settings.auditClearOk": "Išvalyti"
+  "settings.auditClearOk": "Išvalyti",
+  "nav.sub": "Darbalaukio valdymas: pelė ir klaviatūra",
+  "nav.agents": "Agentai",
+  "nav.skills": "Įgūdžiai",
+  "nav.local": "vietinis",
+  "nav.available": "Galimi",
+  "skills.what": "Įgūdžiai: ką kiekviena programa skelbia galinti daryti, kad agentas pasirinktų veiksmą, o ne spėliotų.",
+  "skills.soon": "Kuriama.",
+  "page.claude": "Agentas, kurį paleidžiate terminale. Jis jungiasi per lordos-mcp.",
+  "page.alma": "Paties LordOS asistentas. Veikia šiame kompiuteryje, su vietiniu modeliu.",
+  "page.other": "Bet kuri kita programa klausia jūsų kaskart prisijungdama, kad ir kokį vardą nurodytų.",
+  "page.settings": "Kas galioja visiems agentams: jungiklis, kaip jie juda ir kuriomis programomis gali naudotis.",
+  "alma.ceiling": "Alma niekada neviršija lygio „{level}“: prieš kiekvieną veiksmą parodo jums kortelę ir sustoja po {max} žingsnių."
 }

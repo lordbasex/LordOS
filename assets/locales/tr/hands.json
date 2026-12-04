@@ -168,5 +168,17 @@
   "settings.auditClear": "Denetim izini temizle…",
   "settings.auditClearTitle": "Ajanların yaptıklarına ait tüm kayıtlar silinsin mi?",
   "settings.auditClearDetail": "Bu geri alınamaz. Denetim izinin temizlendiği ve ne zaman temizlendiği kayıtlarda kalır.",
-  "settings.auditClearOk": "Temizle"
+  "settings.auditClearOk": "Temizle",
+  "nav.sub": "Masaüstünün denetimi: fare ve klavye",
+  "nav.agents": "Ajanlar",
+  "nav.skills": "Beceriler",
+  "nav.local": "yerel",
+  "nav.available": "Kullanılabilir",
+  "skills.what": "Beceriler: her uygulamanın yapabildiğini bildirdiği şeyler; böylece ajan tahmin etmek yerine bir eylem seçer.",
+  "skills.soon": "Geliştiriliyor.",
+  "page.claude": "Bir terminalde başlattığınız ajan. lordos-mcp üzerinden bağlanır.",
+  "page.alma": "LordOS’un kendi asistanı. Bu bilgisayarda, yerel bir modelle çalışır.",
+  "page.other": "Başka her program, hangi adı verirse versin, her bağlandığında size sorar.",
+  "page.settings": "Bütün ajanlar için geçerli olanlar: anahtar, nasıl hareket ettikleri ve hangi uygulamaları kullanabilecekleri.",
+  "alma.ceiling": "Alma hiçbir zaman “{level}” düzeyini aşmaz: her eylemden önce size bir kart gösterir ve {max} adımdan sonra durur."
 }

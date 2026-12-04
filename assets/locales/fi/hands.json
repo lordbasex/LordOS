@@ -168,5 +168,17 @@
   "settings.auditClear": "Tyhjennä kirjausketju…",
   "settings.auditClearTitle": "Poistetaanko kaikki kirjaukset agenttien toimista?",
   "settings.auditClearDetail": "Tätä ei voi kumota. Tieto siitä, että kirjausketju tyhjennettiin ja milloin, jää talteen.",
-  "settings.auditClearOk": "Tyhjennä"
+  "settings.auditClearOk": "Tyhjennä",
+  "nav.sub": "Työpöydän hallinta: hiiri ja näppäimistö",
+  "nav.agents": "Agentit",
+  "nav.skills": "Taidot",
+  "nav.local": "paikallinen",
+  "nav.available": "Saatavilla",
+  "skills.what": "Taidot: mitä kukin sovellus ilmoittaa osaavansa, jotta agentti valitsee toiminnon arvaamisen sijaan.",
+  "skills.soon": "Kehitteillä.",
+  "page.claude": "Agentti, jonka käynnistät päätteessä. Se yhdistää lordos-mcp:n kautta.",
+  "page.alma": "LordOSin oma avustaja. Se toimii tällä tietokoneella paikallisella mallilla.",
+  "page.other": "Mikä tahansa muu ohjelma kysyy sinulta joka kerta yhdistäessään, antoipa se minkä nimen tahansa.",
+  "page.settings": "Kaikkia agentteja koskevat asiat: kytkin, miten ne liikkuvat ja mitä sovelluksia ne saavat käyttää.",
+  "alma.ceiling": "Alma ei koskaan ylitä tasoa ”{level}”: se näyttää sinulle kortin ennen jokaista toimintoa ja pysähtyy {max} vaiheen jälkeen."
 }

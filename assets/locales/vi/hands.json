@@ -166,5 +166,17 @@
   "settings.auditClear": "Xóa nhật ký kiểm toán…",
   "settings.auditClearTitle": "Xóa mọi bản ghi về những gì tác nhân đã làm?",
   "settings.auditClearDetail": "Không thể hoàn tác. Việc nhật ký kiểm toán đã bị xóa, và vào lúc nào, vẫn được lưu lại.",
-  "settings.auditClearOk": "Xóa"
+  "settings.auditClearOk": "Xóa",
+  "nav.sub": "Điều khiển màn hình nền: chuột và bàn phím",
+  "nav.agents": "Tác nhân",
+  "nav.skills": "Kỹ năng",
+  "nav.local": "cục bộ",
+  "nav.available": "Có sẵn",
+  "skills.what": "Kỹ năng: những gì mỗi ứng dụng khai báo là nó làm được, để tác nhân chọn một thao tác thay vì đoán.",
+  "skills.soon": "Đang phát triển.",
+  "page.claude": "Tác nhân bạn khởi chạy trong terminal. Nó kết nối qua lordos-mcp.",
+  "page.alma": "Trợ lý của chính LordOS. Chạy trên máy tính này, với một mô hình cục bộ.",
+  "page.other": "Bất kỳ chương trình nào khác đều hỏi bạn mỗi lần kết nối, dù nó xưng tên gì.",
+  "page.settings": "Những gì áp dụng cho mọi tác nhân: công tắc, cách chúng di chuyển và các ứng dụng chúng được dùng.",
+  "alma.ceiling": "Alma không bao giờ vượt quá “{level}”: nó hiện một thẻ trước mỗi thao tác và dừng sau {max} bước."
 }
