@@ -330,9 +330,56 @@ function walkTree(roots, opts, visit) {
       if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: wst, value: null, box: b, depth: 0, win: r.win }) === false) break;
       if (isProtected(r.node)) continue;
       for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win, rctx);
-    } else walk(r.node, 0, Array.isArray(opts.clip) ? opts.clip : null, null, { lent: false, soft: false, keys, said: false });
+    } else walk(r.node, 0, Array.isArray(r.clip) ? r.clip : Array.isArray(opts.clip) ? opts.clip : null, null, { lent: false, soft: false, keys, said: false });
     if (stop) break;
   }
+}
+
+// What a read of one window is made of besides its frame (sdk/hands.jsx rootsFor; QA ws224, F2: a window named by its id
+// came with the menu bar titles and the status items of every display, 40 of 60 lines).
+//   window '' (the one in front)   'front':  the menu bar of the display that window is on, the open menus and sheets
+//   a window's id                  'window': that window only, with the menus, sheets and pop-ups that are its own
+//                                            (tied to it by handsWin), and, when it is the one in front, what is open
+//                                            in the popover and modal layers and tied to no window (its context menu)
+// → { bar: bool (the menu bar layer, cut to the window's display), open: 'all' | 'own' | 'tied' }
+export function readParts(window, isFront) {
+  if (!window) return { bar: true, open: 'all' };
+  return { bar: false, open: isFront ? 'own' : 'tied' };
+}
+// the display a window is on, as a box [x, y, w, h]: where its centre is, else the first; null with no display
+export function displayBoxOf(frame, displays) {
+  const ds = Array.isArray(displays) ? displays.filter((d) => d && d.w > 0 && d.h > 0) : [];
+  if (!ds.length) return null;
+  const f = frame || {};
+  const cx = (f.x || 0) + (f.w || 0) / 2, cy = (f.y || 0) + (f.h || 0) / 2;
+  const d = ds.find((x) => cx >= x.x && cx < x.x + x.w && cy >= x.y && cy < x.y + x.h) || ds[0];
+  return [d.x, d.y, d.w, d.h];
+}
+// a layer's own children that go with a read of window `id` (parts.open): 'all' every one; 'tied' those tied to it;
+// 'own' those and the ones tied to no window. Never one tied to another window.
+export function layerParts(layerNode, id, open) {
+  const out = [];
+  for (let c = layerNode ? layerNode.first : null; c && out.length < 64; c = c.next) {
+    const w = own(c.props, 'handsWin');
+    const tied = typeof w === 'string' && w !== '';
+    if (open === 'all' || (tied ? w === id : open === 'own')) out.push(c);
+  }
+  return out;
+}
+
+// A window's own sheet drawn by hand inside its frame (the Text Editor's "Save changes?", the Terminal's "Close this
+// window?") is told by its role: accessibilityRole "dialog" on the sheet's box. true when the frame holds one that shows.
+// The shell's sheets and dialogs are known without it (WindowSheet, ConfirmDialog, wm.addSheet); this is how close_window
+// knows an app is asking when it drew the question itself (QA ws224, F5: it answered "closing" over a Save sheet).
+export function hasDialog(frame, max = 20000) {
+  let left = max, found = false;
+  const walk = (n, d) => {
+    if (found || !n || d > 4096 || left-- <= 0 || hidden(n)) return;
+    if (own(n.props, 'accessibilityRole') === 'dialog') { found = true; return; }
+    for (let c = n.first; c && !found; c = c.next) walk(c, d + 1);
+  };
+  walk(frame, 0);
+  return found;
 }
 
 // the walk itself, for a caller that makes its own lines (sdk/handsappmodel.js: an isolated app's answer to the session):

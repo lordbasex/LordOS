@@ -56,7 +56,7 @@ import { openFileWithApps } from './sysopen.js';
 import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
-  serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
+  serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind, pausedNotice, bannerSize,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
@@ -341,8 +341,8 @@ const frameInst = (id) => { const node = wm.frameNode(id); return node ? instanc
 const noFrame = (id) => { const w = wm.get(id); let shown = false; try { shown = !!w && onActiveDesktop(w); } catch (e) { shown = false; } return unframedWindow(w, shown); };
 const layer = (z) => hostRoots().find((r) => r.z === z);
 
-// the roots to read: "desktop" every layer below the system band; a window (or "" the one in front) with the menu
-// bar, the menus and the sheets when it is in front
+// the roots to read: "desktop" every layer below the system band; "" the window in front with the menu bar of its
+// display, the open menus and the sheets; a window by its id that window and what is its own (handsmodel.js readParts)
 function rootsFor(window, allow) {
   if (window === 'desktop') {
     if (Array.isArray(allow) && allow.length) {
@@ -359,7 +359,22 @@ function rootsFor(window, allow) {
   const f = frameInst(id);
   if (!f) return { error: noFrame(id) };
   const roots = [{ node: f, z: 0, win: id, title: windowTitle(wm.get(id)) }];
-  if (id === frontWindow()) for (const z of [20, 50, 60]) { const l = layer(z); if (l && l.node.first) roots.push(l); }
+  const front = id === frontWindow();
+  // a window named by its id is that window and what is its own; only "" (the one in front) comes with the menu bar,
+  // and with the bar of the display it is on, not every display's (handsmodel.js readParts; QA ws224, F2)
+  const parts = readParts(window, front);
+  if (parts.bar) {
+    const l = layer(20);
+    if (l && l.node.first) roots.push({ ...l, clip: displayBoxOf(shownFrame(wm.get(id)), screen.displays) });
+  }
+  for (const z of [50, 60]) {
+    const l = layer(z);
+    if (!l || !l.node.first) continue;
+    if (parts.open === 'all') roots.push(l);
+    else for (const n of layerParts(l.node, id, parts.open)) roots.push({ node: n, z });
+  }
+  // its surfaces in any other layer (a sheet or a pop-up drawn outside 50 and 60), and those nested deeper there
+  if (parts.open !== 'all') for (const n of windowSurfaces(id)) if (!roots.some((r) => r.node === n)) roots.push({ node: n, z: 50 });
   return { roots };
 }
 
@@ -614,7 +629,9 @@ const OPS = {
     let asking = false;
     try {
       asking = dialogStack.get().some((d) => d.win === id) || wm.sheetNodes(id).length + windowSheetCount(id) > 0
-        || windows.get().some((x) => x.id !== id && x.args && x.args.parent === id);
+        || windows.get().some((x) => x.id !== id && x.args && x.args.parent === id)
+        // a sheet the app drew by hand inside its window says so with its role (handsmodel.js hasDialog; QA ws224, F5)
+        || hasDialog(frameInst(id));
     } catch (e) { asking = false; }
     return { gone: false, asking };
   },

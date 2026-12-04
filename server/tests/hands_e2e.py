@@ -74,6 +74,9 @@
 #      nothing; twelve steps at most; the panel's Stop and the banner's end it; text for a terminal is asked on the card
 #      and then by LordOS's own prompt (Allow once lets it through, silence refuses it); at readonly no act is offered
 #      or taken; a program that calls itself Alma is the kind other; the order is never in the trail.
+#  20. (QA ws224) close_window on the Text Editor with unsaved text answers dialog:true as soon as its own Save sheet
+#      shows (the sheet says it is a dialog by its role), the sheet is read in the window's tree and "Don't save" closes
+#      it; scenario 1 also checks that a window read or searched by its id comes without the menu bar ("" has it).
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -93,6 +96,33 @@ def check(ok, name):
     else:
         fails += 1
         print(f'  FAIL  {name}')
+
+
+# every private desktop's runtime folder this run made (holders_left)
+QA_DIRS = []
+
+
+def holders_left():
+    """the terminal holders (lord-server --term-holder, term/hold.c) of this run's private desktops that still run: a
+    holder outlives lord-server by design, so lordos-mcp must end its own desktop's (QA ws224, F7). Found by their own
+    runtime folder, never by name alone: the person's terminals are not looked at."""
+    left = []
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                argv = f.read().split(b'\0')
+            if len(argv) < 2 or argv[1] != b'--term-holder':
+                continue
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                env = f.read().split(b'\0')
+        except OSError:
+            continue
+        rt = next((e[16:].decode(errors='replace') for e in env if e.startswith(b'XDG_RUNTIME_DIR=')), '')
+        if rt in QA_DIRS:
+            left.append(int(pid))
+    return left
 
 
 class Agent:
@@ -116,6 +146,7 @@ class Agent:
             m = re.search(r'demo home (\S+)/home', line)
             if m:
                 self.dir = m.group(1)
+                QA_DIRS.append(self.dir)
                 break
         self.id = 0
         self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': 'claude-code'}})
@@ -294,8 +325,15 @@ def notes_import():
         check('"id":"notes"' in w, 'windows_context lists Notes')
         t = a.text('read_window', window_id='notes', filter='interactive')
         check(t.startswith('window "Notes" id=notes'), 'read_window: the window and its refs')
+        # (QA ws224, F2) a window named by its id is that window only: the menu bar comes with "" (the window in front)
+        check('"File"' not in t and '"Help"' not in t, f'read_window by id: no menu bar title among its lines ({t[:300]!r})')
+        ft = a.text('find', window_id='notes', query='File')
+        check(ref(ft, r'clickable "File"') is None, f'find in a window by its id finds no menu bar title ({ft[:120]!r})')
+        check(ref(a.text('find', query='File'), r'clickable "File"') is not None, 'find with "" finds it')
+        tb = a.text('read_window', filter='interactive')
+        check(tb.startswith('window "Notes" id=notes') and ref(tb, r'clickable "File"') is not None, 'read_window "": the window in front with the menu bar')
         a.text('record', action='start')
-        check(not a.text('computer', action='left_click', ref=ref(t, r'clickable "File"')).startswith('ERROR'), 'File clicked')
+        check(not a.text('computer', action='left_click', ref=ref(tb, r'clickable "File"')).startswith('ERROR'), 'File clicked')
         time.sleep(0.5)
         t = a.text('find', query='Import')
         check(not a.text('computer', action='left_click', ref=ref(t, r'"Import…"')).startswith('ERROR'), 'Import… clicked')
@@ -1578,6 +1616,9 @@ def levels():
         check(shot is not None, 'full: the page is in the window\'s screenshot')
         r = a.call('open_app', app='passwords')
         check(r.get('isError') and kind(r) == 'person-only' and 'passwords' not in a.text('windows_context'), f'full: the Passwords app is never opened ({r["content"][0]["text"][:70]})')
+        # (QA ws224, F1) and the words are the person-only ones: nobody "denied" anything, and Passwords is never lent
+        pt = r['content'][0]['text']
+        check('denied' not in pt.lower() and 'grant' not in pt and 'Refused (person-only)' in pt, f'in the words of a place no level opens, with no word of lending it ({pt[:120]})')
         # Hands' own page: Settings → Artificial intelligence → Hands
         wm_ = re.search(r'"id":"settings"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
         t = a.text('read_window', window_id='settings', filter='interactive')
@@ -1845,6 +1886,40 @@ def app_events():
         blob = json.dumps(seen)
         check('Shopping' not in blob and 'New Note' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any of them')
         no_leak(blob, 'the app events')
+    finally:
+        a.close()
+
+
+def close_asks():
+    print('20. (QA ws224, F5) close_window on a window that asks about unsaved changes says dialog:true')
+    a = Agent('editor')
+    try:
+        time.sleep(1.0)
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        ew = m.group(1) if m else 'editor'
+        sw = next(x for x in json.loads(a.text('windows_context'))['windows'] if x['id'] == ew)
+        a.text('computer', action='left_click', coordinate=[sw['x'] + sw['w'] // 2, sw['y'] + sw['h'] // 2], mode='machine')
+        a.text('computer', action='type', text='unsaved words', mode='machine')
+        time.sleep(0.5)
+        t0 = time.time()
+        c = a.text('close_window', window_id=ew)
+        dt = time.time() - t0
+        check('"closed":false' in c and '"dialog":true' in c, f"the Text Editor's own Save sheet: closed false, dialog true ({c})")
+        check(dt < 4, f'answered as soon as the sheet is seen, not at the 8 s limit ({dt:.1f} s)')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check("Don't save" in t and 'Cancel' in t and 'Save' in t, f'and the sheet is in the window\'s own tree ({t[-300:]!r})')
+        full = a.text('read_window', window_id=ew)
+        check(re.search(r'dialog "Save changes', full) is not None, 'under a dialog line that names it')
+        r = ref(t, r'button "Don\'t save"')
+        check(r is not None and not a.text('computer', action='left_click', ref=r, mode='machine').startswith('ERROR'), "Don't save pressed")
+        time.sleep(1.0)
+        check(f'"id":"{ew}"' not in a.text('windows_context'), 'and the window closed')
+        # a window with nothing to ask closes at once
+        a.text('open_app', app='editor')
+        time.sleep(0.8)
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        c = a.text('close_window', window_id=m.group(1) if m else 'editor')
+        check('"closed":true' in c, f'a window with nothing unsaved: closed true ({c})')
     finally:
         a.close()
 
@@ -2246,9 +2321,14 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, alma_client):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client):
         if not only or f.__name__ in only:
             f()
+    # (QA ws224, F7) the Terminals these desktops opened ended with them: no shell and holder left for systemd to kill
+    t0 = time.time()
+    while holders_left() and time.time() - t0 < 5:
+        time.sleep(0.2)
+    check(not holders_left(), f'no terminal holder of a private desktop is left running ({len(holders_left())} of {len(QA_DIRS)} desktops)')
     print(f'hands-e2e: {passes} passed, {fails} failed')
     return 1 if fails else 0
 

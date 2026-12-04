@@ -5,7 +5,7 @@
 import * as M from '../../apps/mail/handseventsmodel.js';
 import { eventDetail } from '../../sdk/handseventmodel.js';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log(`FAIL ${m}`); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
@@ -130,6 +130,57 @@ if (existsSync(bin)) {
   try { execFileSync(bin, ['--check', 'mail', 'messages-moved', 'count=1,by=hands'], { stdio: 'ignore' }); } catch (err) { refused = true; }
   ok(refused, 'and by=hands from an app');
 } else console.log('skipped: lord-server\'s table (needs build/handsapp-test)');
+
+// ---- QA ws224, F4: a big mailbox syncing said "list-loaded" with a growing count every 5 to 8 s for minutes ----
+{
+  const tell = (memo, view, count, now, syncing, said) => { const g = M.listGate(memo, view, count, now, syncing); if (g === 'tell') said.push(count); return g; };
+  // ten minutes of a first sync: a batch every 6 s, the count growing each time
+  let memo = {}, said = [], now = 1000000;
+  eq(tell(memo, 'unified', 0, now, true, said), 'tell', 'a view just opened is told at once');
+  let count = 0;
+  for (let i = 0; i < 100; i++) {
+    now += 6000; count += 41;
+    tell(memo, 'unified', count, now, true, said);
+    const c = M.listFlush(memo, now, true, false);          // the list's own timer, when it is due
+    if (c != null) said.push(c);
+  }
+  ok(said.length <= 12, `ten minutes of batches while it syncs: at most one a minute, not one a batch (${said.length} of 101)`);
+  ok(said.every((c, i) => i === 0 || c > said[i - 1]), 'each one newer than the last');
+  // the sync ends: the newest count is told once, whatever the room
+  now += 6000; count += 41;
+  eq(tell(memo, 'unified', count, now, true, said), 'hold', 'the last batch is held');
+  eq(M.listDue(memo, now, true) > 0, true, 'and not due yet');
+  eq(M.listFlush(memo, now, true, false), null, 'nothing told before it is due');
+  eq(M.listFlush(memo, now + 1500, false, true), count, 'the sync ended: the held count is told');
+  eq(M.listFlush(memo, now + 1500, false, true), null, 'once');
+  eq(M.listDue(memo, now + 1500, false), -1, 'and nothing is held any more');
+  eq(tell(memo, 'unified', count, now + 3000, false, said), 'same', 'the same count read again is not news');
+  // not syncing: a message arrived, one moved, one deleted are told at once; a flood is held and the newest wins
+  memo = {}; said = []; now = 5000000;
+  tell(memo, 'folder', 10, now, false, said);
+  eq([tell(memo, 'folder', 11, now + 1000, false, said), tell(memo, 'folder', 10, now + 2000, false, said)], ['tell', 'tell'], 'a message arrived and went: both told at once');
+  eq([tell(memo, 'folder', 12, now + 3000, false, said), tell(memo, 'folder', 13, now + 4000, false, said)], ['hold', 'hold'], 'past the burst the count is held');
+  eq(said, [10, 11, 10], 'three told');
+  ok(M.listDue(memo, now + 4000, false) > 50000, 'due when the oldest of the burst is a minute old');
+  eq(M.listFlush(memo, now + 61000, false, false), 13, 'then the newest count, once');
+  // a held count that came back to what was told is forgotten
+  memo = {}; now = 9000000;
+  M.listGate(memo, 'v', 5, now, true);
+  M.listGate(memo, 'v', 6, now + 10, true);
+  eq(M.listGate(memo, 'v', 5, now + 20, true), 'same', 'back to the told count');
+  eq(M.listDue(memo, now + 20, true), -1, 'nothing held');
+  // another view is always told, and starts its own count
+  eq(M.listGate(memo, 'w', 5, now + 30, true), 'tell', 'another view: told at once, even while it syncs');
+  // not recorded (Hands is off): forgotten, so the next read tells it
+  M.listForget(memo);
+  eq(M.listGate(memo, 'w', 5, now + 40, true), 'tell', 'forgotten: told again');
+  eq([M.syncingNow({ status: { a: 'idle', b: 'sync' } }), M.syncingNow({ status: { a: 'idle', b: 'offline' } }), M.syncingNow({}), M.syncingNow(null)], [true, false, false, false], 'syncing: any account being read');
+  // the lists really go through the gate (List.jsx, Grid.jsx), not straight to the bus
+  for (const f of ['List.jsx', 'Grid.jsx']) {
+    const src = readFileSync(new URL(`../../apps/mail/${f}`, import.meta.url), 'utf8');
+    ok(src.includes('sayListNews(told.current, src, srcKey, count)') && !/\bsayList\(/.test(src), `${f} tells its list through the gate`);
+  }
+}
 
 console.log(`mail-hands-events-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -525,7 +525,8 @@ export function Overlays({ t, wid, w, sid, tab }) {
       {p?.kind === 'title' && tab && <EditTitle t={t} wid={wid} tab={tab} />}
       {w.composer && <Composer t={t} wid={wid} sid={sid} w={w} />}
       {w.dialog && (
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center',
+        // role "dialog": close_window tells an AI agent the window is asking (docs/HANDS.md, close_window's dialog:true)
+        <View accessibilityRole="dialog" accessibilityLabel={w.dialog.text} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.35)' }}>
           <View style={{ width: 340, padding: 20, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`,
             boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}>

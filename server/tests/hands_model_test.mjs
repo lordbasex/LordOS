@@ -413,5 +413,56 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('banner: there is no size that hides it', ['full', 'pill'].includes(bannerSize({ idle: true }, { wish: 'none' })) && ['full', 'pill'].includes(bannerSize({ idle: true }, { wish: 'hide' })));
 }
 
+// ---- QA ws224, F2: a window named by its id is that window only; "" comes with the bar of its own display ----
+{
+  const { readParts, displayBoxOf, layerParts } = await import('../../sdk/handsmodel.js');
+  eq('"" (the window in front): the menu bar and everything open', readParts('', true), { bar: true, open: 'all' });
+  eq('a window by its id, in front: no menu bar; its own surfaces and the untied open ones', readParts('clock', true), { bar: false, open: 'own' });
+  eq('a window by its id, behind: no menu bar; only the surfaces tied to it', readParts('clock', false), { bar: false, open: 'tied' });
+  const displays = [{ id: 1, x: 0, y: 0, w: 1920, h: 1080 }, { id: 2, x: 1920, y: 0, w: 2560, h: 1440 }, { id: 3, x: 4480, y: 0, w: 1920, h: 1080 }];
+  eq('the display a window is on: where its centre is', displayBoxOf({ x: 2000, y: 100, w: 600, h: 400 }, displays), [1920, 0, 2560, 1440]);
+  eq('a window off every display: the first', displayBoxOf({ x: -5000, y: 0, w: 10, h: 10 }, displays), [0, 0, 1920, 1080]);
+  eq('no display: no box', displayBoxOf({ x: 0, y: 0, w: 10, h: 10 }, []), null);
+  // three displays, each with its bar (titles and a status item), as a theme draws them in the menu bar layer
+  const bar = (x, w, n) => node('view', {}, [
+    node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text(`Window${n}`)], [x + 80, 0, 60, 24]),
+    node('view', { accessibilityRole: 'button', accessibilityLabel: `Cloud${n}`, onClick: noop }, [], [x + w - 60, 0, 26, 24]),
+  ], [x, 0, w, 24]);
+  const barLayer = node('view', {}, displays.map((d, i) => bar(d.x, d.w, i + 1)), [0, 0, 6400, 1440]);
+  const cw = node('view', { lordWin: 'clock' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Start')], [2100, 300, 80, 28])], [2000, 100, 600, 400]);
+  const tiedMine = node('view', { handsWin: 'clock' }, [node('view', { accessibilityRole: 'option', onClick: noop }, [text('Radar')], [2100, 340, 120, 24])], [2100, 340, 120, 24]);
+  const tiedOther = node('view', { handsWin: 'notes' }, [node('view', { accessibilityRole: 'option', onClick: noop }, [text('OtherWindowsList')], [100, 340, 120, 24])], [100, 340, 120, 24]);
+  const untied = node('view', {}, [node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text('Copy')], [2200, 300, 120, 24])], [2200, 300, 120, 24]);
+  const pop = node('view', {}, [tiedMine, tiedOther, untied], [0, 0, 6400, 1440]);
+  eq('layer parts, all', layerParts(pop, 'clock', 'all').length, 3);
+  eq('layer parts, own: its own and the untied, never another window\'s', layerParts(pop, 'clock', 'own').map((n) => n.id), [tiedMine.id, untied.id]);
+  eq('layer parts, tied: its own only', layerParts(pop, 'clock', 'tied').map((n) => n.id), [tiedMine.id]);
+  // the roots sdk/hands.jsx rootsFor builds from those
+  const rootsOf = (window, front) => {
+    const parts = readParts(window, front);
+    const r = [{ node: cw, z: 0, win: 'clock', title: 'Clock' }];
+    if (parts.bar) r.push({ node: barLayer, z: 20, clip: displayBoxOf({ x: 2000, y: 100, w: 600, h: 400 }, displays) });
+    if (parts.open === 'all') r.push({ node: pop, z: 50 });
+    else for (const n of layerParts(pop, 'clock', parts.open)) r.push({ node: n, z: 50 });
+    return r;
+  };
+  const byId = serializeTree(rootsOf('clock', true), { box, refs: makeRefs() }).text;
+  yes(`read_window "clock": the window, its pop-up and its menu; no menu bar, no status item, nothing of another window (${byId})`,
+    byId.includes('"Start"') && byId.includes('"Radar"') && byId.includes('"Copy"') && !/Window\d|Cloud\d|OtherWindowsList/.test(byId));
+  const behind = serializeTree(rootsOf('clock', false), { box, refs: makeRefs() }).text;
+  yes('read_window of a window behind: the window and what is tied to it only', behind.includes('"Start"') && behind.includes('"Radar"') && !behind.includes('"Copy"') && !/Window\d|Cloud\d/.test(behind));
+  const frontRead = serializeTree(rootsOf('', true), { box, refs: makeRefs() }).text;
+  yes(`read_window "": the bar of the display the window is on, once, not every display's (${frontRead})`,
+    frontRead.includes('"Window2"') && frontRead.includes('"Cloud2"') && !/Window[13]|Cloud[13]/.test(frontRead) && frontRead.includes('"Copy"'));
+  const found = findNodes(rootsOf('clock', true), 'window', { box, refs: makeRefs() }).text;
+  yes(`find in a window by its id finds nothing of the menu bar (${found})`, !/Window\d/.test(found));
+  yes('find with "" still finds the bar\'s title of that display', /Window2/.test(findNodes(rootsOf('', true), 'Window2', { box, refs: makeRefs() }).text));
+  // sdk/hands.jsx really builds its roots this way (so the model above cannot pass alone)
+  const src = readFileSync(fileURLToPath(new URL('../../sdk/hands.jsx', import.meta.url)), 'utf8');
+  const fn = src.slice(src.indexOf('function rootsFor('), src.indexOf('// where a window really is'));
+  yes('rootsFor uses readParts, the display\'s clip and layerParts, and no longer hands a named window the layers whole',
+    fn.includes('readParts(window, front)') && fn.includes('displayBoxOf(') && fn.includes('layerParts(') && !/id === frontWindow\(\)\) for \(const z of \[20, 50, 60\]\)/.test(fn));
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

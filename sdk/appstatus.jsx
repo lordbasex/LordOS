@@ -39,7 +39,9 @@ function AppItem({ app, height }) {
   }, [open]);
   const dir = pkgs.find((p) => p.id === app)?.dir;
   if (!spec || !dir) return null;
-  return h(View, { ref: btn, onClick: () => setOpen((o) => !o), style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
+  // its name for a screen reader and an AI agent (Hands): the title the app gave, else the app's own name
+  const name = spec.title || pkgs.find((p) => p.id === app)?.name || undefined;
+  return h(View, { ref: btn, onClick: () => setOpen((o) => !o), accessibilityRole: 'button', accessibilityLabel: name, style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
     h(Image, { src: `${dir}/${spec.icon}`, style: { width: 16, height: 16, objectFit: 'contain' } }),
     spec.alert ? h(View, { style: { position: 'absolute', right: 3, top: 3, width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff453a' } }) : null,
     open ? h(Overlay, { anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Menu, { app, spec, th, close: () => setOpen(false) }))) : null);

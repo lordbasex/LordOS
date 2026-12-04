@@ -1284,7 +1284,9 @@ function useWheelStep() {
 
 // Number with − and + buttons (e.g. font size). One Tab stop: ↑ and → (← in right to left) add a step, ↓ and ← take one,
 // Page Up and Page Down ten, Home and End go to min and max. The wheel over it adds or takes a step.
-export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true }) {
+// label: what the number is ("hours"), for a screen reader and an AI agent (Hands): the control reads "hours 05" and its
+// buttons "hours −" and "hours +" instead of three bare signs (QA ws224, F6)
+export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true, label }) {
   const t = useTheme();
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
   const w = useWheelStep();
@@ -1294,17 +1296,19 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
     if (v !== value) set(v);
     return true;
   };
-  const Btn = ({ label, d }) => (
-    <View onClick={() => set(value + d)} style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{label}</Text>
+  const Btn = ({ sign, d }) => (
+    <View onClick={() => set(value + d)} accessibilityRole="button" accessibilityLabel={label ? `${label} ${sign}` : undefined}
+      style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{sign}</Text>
     </View>
   );
   return (
     <View focusable={focusable} onKeyDown={onKey} onFocus={w.onFocus} onBlur={w.onBlur} onWheel={(e) => w.wheel(e, { value, min, max, step }, set)}
+      accessibilityLabel={label ? `${label} ${format(value)}` : undefined}
       style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.control, borderRadius: t.controlRadius, height: 26 }}>
-      <Btn label="−" d={-step} />
+      <Btn sign="−" d={-step} />
       <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
-      <Btn label="+" d={step} />
+      <Btn sign="+" d={step} />
     </View>
   );
 }
