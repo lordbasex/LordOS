@@ -65,14 +65,18 @@
  *   (Alma as a Hands client, approved 2026-12-03; hands/hands.h "Alma", docs/HANDS.md "Alma as a client". The desktop's
  *   own context only; in hands_native_guard and refused here while an agent's input is delivered. No other native
  *   reaches Hands' gate.)
- *   lord.hands.almaAsk(model, order, turns)  one question to the model for the person's order (llm/agent.h: the order at
- *                                  most 1,000 characters; turns at most four of { said, data } or { said, got }; the
- *                                  system text, the fence around data and the answer's schema are C's). A new order
+ *   lord.hands.almaAsk(model, order, turns, context)  one question to the model for the person's order (llm/agent.h: the
+ *                                  order at most 1,000 characters; turns at most four of { said, data } or { said, got };
+ *                                  the system text, the fence around data and the answer's schema are C's; context
+ *                                  (2026-12-04) the job's: { lang, apps: [{ id, name }], guide: [line], examples: [four
+ *                                  lines], fresh, look }, each checked in C, or the ask is refused). A new order
  *                                  starts Alma's client, only right after the person's own click or key; the same order
  *                                  again goes on. → { ok: true, id } (the job: lord.sentinela.take(id)) or
  *                                  { ok: false, kind } (Hands' closed word, or 'failed' with error: an llm.* code)
- *   lord.hands.almaStep(tool, args, why)  one step of that order: tool one of the eight words, args exactly that tool's
- *                                  (strings), why the model's reason (required for click, type, set_value, open_app).
+ *   lord.hands.almaStep(tool, args, why, order)  one step of that order: tool one of the eight words, args exactly that
+ *                                  tool's (strings), why the model's reason (required for click, type, set_value,
+ *                                  open_app). order (2026-12-04): given with a look only, it opens the order with that
+ *                                  look, under almaAsk's own conditions and with no question counted (hands_alma_begin).
  *                                  Checked again in C and queued: → { ok: true, id }, its answer later in
  *                                  status().alma.result; or { ok: false, kind, word } at once. A write step without the
  *                                  person's mark answers kind 'approval' and status().alma.card says what lord-server
@@ -453,17 +457,70 @@ static JSValue f_alma_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         JS_FreeValue(c, vs); JS_FreeValue(c, vg); JS_FreeValue(c, vd); JS_FreeValue(c, e);
         if (bad) { n++; break; }
     }
+    /* (2026-12-04) the fourth argument, the job's context (llm/agent.h LlmAgentCtx): { lang, apps: [{ id, name }],
+     * guide: [line], fresh, look, examples: [four lines] }. Every value is a plain string checked again by llm_agent_body; anything else refuses the ask. */
+    static char *aid[LLM_AGENT_APPS], *aname[LLM_AGENT_APPS], *gline[LLM_AGENT_GUIDE], *exs[LLM_AGENT_EX];
+    LlmAgentApp apps[LLM_AGENT_APPS];
+    char *lang = NULL;
+    LlmAgentCtx ctx = { 0 };
+    int with = argc > 3 && JS_IsObject(argv[3]);
+    if (with && !bad) {
+        JSValue vl = JS_GetPropertyStr(c, argv[3], "lang"), va = JS_GetPropertyStr(c, argv[3], "apps"), vg = JS_GetPropertyStr(c, argv[3], "guide");
+        if (JS_IsString(vl)) { lang = alma_str(c, vl, 12); if (!lang) bad = 1; }
+        for (int pass = 0; pass < 2 && !bad; pass++) {
+            JSValueConst arr = pass ? vg : va;
+            if (JS_IsUndefined(arr) || JS_IsNull(arr)) continue;
+            int32_t k = 0, max = pass ? LLM_AGENT_GUIDE : LLM_AGENT_APPS;
+            JSValue kl = JS_IsArray(c, arr) ? JS_GetPropertyStr(c, arr, "length") : JS_UNDEFINED;
+            if (JS_IsUndefined(kl) || JS_ToInt32(c, &k, kl) || k < 0 || k > max) bad = 1;
+            JS_FreeValue(c, kl);
+            for (int32_t i = 0; !bad && i < k; i++) {
+                JSValue e = JS_GetPropertyUint32(c, arr, (uint32_t)i);
+                if (pass) { gline[i] = alma_str(c, e, LLM_AGENT_GUIDE_LINE); if (!gline[i]) bad = 1; else ctx.nguide = i + 1; }
+                else {
+                    JSValue vi = JS_GetPropertyStr(c, e, "id"), vn = JS_GetPropertyStr(c, e, "name");
+                    aid[i] = alma_str(c, vi, 64);
+                    aname[i] = alma_str(c, vn, LLM_AGENT_APP_NAME);
+                    JS_FreeValue(c, vi); JS_FreeValue(c, vn);
+                    if (!aid[i] || !aname[i]) bad = 1; else { apps[i].id = aid[i]; apps[i].name = aname[i]; ctx.napps = i + 1; }
+                }
+                JS_FreeValue(c, e);
+            }
+        }
+        JS_FreeValue(c, vl); JS_FreeValue(c, va); JS_FreeValue(c, vg);
+        JSValue ve = JS_GetPropertyStr(c, argv[3], "examples");
+        if (JS_IsArray(c, ve)) {
+            for (int i = 0; i < LLM_AGENT_EX && !bad; i++) {
+                JSValue e = JS_GetPropertyUint32(c, ve, (uint32_t)i);
+                if (JS_IsString(e)) { exs[i] = alma_str(c, e, LLM_AGENT_EX_LINE); if (!exs[i]) bad = 1; else ctx.ex[i] = exs[i]; }
+                else if (!JS_IsUndefined(e) && !JS_IsNull(e)) bad = 1;
+                JS_FreeValue(c, e);
+            }
+        } else if (!JS_IsUndefined(ve) && !JS_IsNull(ve)) bad = 1;
+        JS_FreeValue(c, ve);
+        JSValue vf = JS_GetPropertyStr(c, argv[3], "fresh");
+        ctx.fresh = JS_IsBool(vf) && JS_ToBool(c, vf) > 0;
+        JS_FreeValue(c, vf);
+        vf = JS_GetPropertyStr(c, argv[3], "look");
+        ctx.look = JS_IsBool(vf) && JS_ToBool(c, vf) > 0;
+        JS_FreeValue(c, vf);
+        ctx.lang = lang; ctx.apps = apps; ctx.guide = (const char *const *)gline;
+    }
     JSValue out;
     int why = 0, rc = bad ? HANDS_E_ARGS : hands_alma_order(order, strlen(order), &why);
     if (rc) out = alma_no(c, rc, why, NULL);
     else {
         /* the acting tools are offered to the model only when Alma's level lets it act at all */
         int lvl = hands_level_ceiling(HANDS_K_ALMA);
-        int id = llm_submit_agent(model, order, turns, n, lvl >= HANDS_L_SAFE);
+        int id = llm_submit_agent(model, order, turns, n, lvl >= HANDS_L_SAFE, with ? &ctx : NULL);
         if (id < 0) out = alma_no(c, 0, 0, errno == EBUSY ? "llm.busy" : "sys.badArgument");
         else { alma_job = id; out = alma_yes(c, id); }
     }
     for (int i = 0; i < LLM_AGENT_TURNS; i++) { free(said[i]); free(got[i]); free(data[i]); }
+    for (int i = 0; i < LLM_AGENT_APPS; i++) { free(aid[i]); free(aname[i]); aid[i] = aname[i] = NULL; }
+    for (int i = 0; i < LLM_AGENT_GUIDE; i++) { free(gline[i]); gline[i] = NULL; }
+    for (int i = 0; i < LLM_AGENT_EX; i++) { free(exs[i]); exs[i] = NULL; }
+    free(lang);
     free(model);
     free(order);
     return out;
@@ -496,16 +553,23 @@ static JSValue f_alma_step(JSContext *c, JSValueConst t, int argc, JSValueConst 
             js_free(c, tab);
         }
     } else if (!JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) bad = 1;
+    /* (2026-12-04) the fourth argument, the order's text: given with a look, it opens the order (hands_alma_begin: the
+     * person's own fresh input, as almaAsk's) so the loop can look before it asks the model anything. Never with an act. */
+    char *order = argc > 3 && JS_IsString(argv[3]) ? alma_str(c, argv[3], LLM_AGENT_ORDER_BYTES) : NULL;
+    if (argc > 3 && !JS_IsUndefined(argv[3]) && !JS_IsNull(argv[3]) && !order) bad = 1;
     HandsAlmaStep s;
     JSValue out;
     if (bad || hands_alma_parse(tool, (const char *const *)keys, (const char *const *)vals, n, why, &s)) out = alma_no(c, HANDS_E_ARGS, 0, NULL);
     else {
-        int id = 0, w = 0, rc = hands_alma_step(&s, &id, &w);
+        int id = 0, w = 0, rc = HANDS_OK;
+        if (order) rc = hands_call_risk(hands_alma_tool_call(s.tool)) == HANDS_R_READ ? hands_alma_begin(order, strlen(order), &w) : HANDS_E_ARGS;
+        if (!rc) rc = hands_alma_step(&s, &id, &w);
         out = rc ? alma_no(c, rc, w, NULL) : alma_yes(c, id);
     }
     for (int i = 0; i < 3; i++) { free(keys[i]); free(vals[i]); }
     free(tool);
     free(why);
+    free(order);
     return out;
 }
 
@@ -712,8 +776,8 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("confirmPassword", 1, f_confirm_password),
     JS_CFUNC_DEF("unhold", 0, f_unhold),
     JS_CFUNC_DEF("approve", 2, f_approve),
-    JS_CFUNC_DEF("almaAsk", 3, f_alma_ask),
-    JS_CFUNC_DEF("almaStep", 3, f_alma_step),
+    JS_CFUNC_DEF("almaAsk", 4, f_alma_ask),
+    JS_CFUNC_DEF("almaStep", 4, f_alma_step),
     JS_CFUNC_DEF("almaApprove", 2, f_alma_approve),
     JS_CFUNC_DEF("log", 0, f_log),
     JS_CFUNC_DEF("auditRead", 6, f_audit_read),

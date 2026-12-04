@@ -18,5 +18,32 @@
   "minSize": [
     480,
     360
+  ],
+  "skills": [
+    {
+      "id": "open-place",
+      "risk": "write",
+      "how": "Its places are buttons on the left (\"{t:files.place.home}\", \"{t:files.place.documents}\", \"{t:files.place.downloads}\", \"{t:files.place.trash}\"): open_app files, then click the place the order names. Then done.",
+      "say": {
+        "en": [
+          "documents folder",
+          "downloads folder",
+          "trash",
+          "home folder"
+        ],
+        "es": [
+          "carpeta documentos",
+          "carpeta descargas",
+          "papelera",
+          "carpeta de inicio"
+        ],
+        "pt": [
+          "pasta documentos",
+          "pasta downloads",
+          "lixeira",
+          "pasta inicial"
+        ]
+      }
+    }
   ]
 }

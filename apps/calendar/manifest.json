@@ -3,10 +3,65 @@
   "version": "0.8.7",
   "name": "Calendar",
   "description": "Day, week and month views of your local and synced calendars",
-  "size": [960, 600],
-  "minSize": [480, 360],
+  "size": [
+    960,
+    600
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
   "permissions": [],
-  "process": "isolated"
+  "process": "isolated",
+  "skills": [
+    {
+      "id": "view",
+      "risk": "write",
+      "how": "Its views are the tabs \"{t:calendar.view.day}\", \"{t:calendar.view.week}\" and \"{t:calendar.view.month}\"; \"{t:calendar.today}\" goes to today: open_app calendar, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "day view",
+          "week view",
+          "month view",
+          "today"
+        ],
+        "es": [
+          "vista de dia",
+          "vista de semana",
+          "vista de mes",
+          "hoy"
+        ],
+        "pt": [
+          "vista de dia",
+          "vista de semana",
+          "vista de mes",
+          "hoje"
+        ]
+      }
+    },
+    {
+      "id": "new-event",
+      "risk": "write",
+      "how": "To start a new event: open_app calendar, then click the button \"{t:calendar.newEvent}\". Then done: the person fills it in.",
+      "say": {
+        "en": [
+          "new event",
+          "add an event",
+          "create an event"
+        ],
+        "es": [
+          "nuevo evento",
+          "agregar un evento",
+          "crear un evento"
+        ],
+        "pt": [
+          "novo evento",
+          "adicionar um evento",
+          "criar um evento"
+        ]
+      }
+    }
+  ]
 }

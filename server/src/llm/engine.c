@@ -1169,7 +1169,7 @@ int llm_submit_write(const char *model, const char *action, const char *target, 
 /* (2026-12-03) Alma as a Hands client (agent.h): the person's order, the fixed system text, at most LLM_AGENT_TURNS
  * earlier exchanges with what a tool returned fenced as data, the answer held to the tools' schema. acts 0: only the
  * looking tools (Alma at `readonly`). Its result is an analysis's: {"ok":true,"content":"…",…}. */
-int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts) {
+int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts, const LlmAgentCtx *ctx) {
     if (!llm_model_id_ok(model)) { errno = EINVAL; return -1; }
     uint8_t rnd[8];
     char nonce[17];
@@ -1177,7 +1177,7 @@ int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns,
     for (int i = 0; i < 8; i++) snprintf(nonce + 2 * i, 3, "%02x", rnd[i]);
     Job j = { .kind = J_AGENT };
     snprintf(j.model, sizeof j.model, "%s", model);
-    j.user = llm_agent_body(order, turns, nturns, acts, nonce);
+    j.user = llm_agent_body(order, turns, nturns, acts, nonce, ctx);
     if (!j.user) { errno = EINVAL; return -1; }
     int id = submit(&j);
     if (id < 0) free(j.user);

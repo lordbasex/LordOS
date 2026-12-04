@@ -4152,7 +4152,9 @@ static void alma_req(const HandsAlmaStep *s, HandsReq *r) {
     r->call = ALMA_TOOLS[s->tool].call;
     r->x = r->y = r->x2 = r->y2 = -1;
     switch (s->tool) {
-    case HANDS_AT_READ: snprintf(r->window, sizeof r->window, "%s", s->window); r->filter = 1; r->depth = 30; break;
+    /* (2026-12-04) the whole tree, texts included: the shell's short view for the model (sdk/almahandsmodel.js
+     * compactTree) names a switch or a field that has no name of its own by the text on its row */
+    case HANDS_AT_READ: snprintf(r->window, sizeof r->window, "%s", s->window); r->filter = 0; r->depth = 30; break;
     case HANDS_AT_FIND: snprintf(r->window, sizeof r->window, "%s", s->window); r->text = (char *)s->text; r->text_len = strlen(s->text); break;
     case HANDS_AT_EVENTS: r->after = AL.ev_after; r->amount = HANDS_EVENTS_MAX; break;
     case HANDS_AT_CLICK: r->action = HANDS_P_LEFT; snprintf(r->ref, sizeof r->ref, "%s", s->ref); break;
@@ -4237,7 +4239,9 @@ static unsigned long long alma_hash(const char *s, size_t n) {
     for (size_t i = 0; i < n; i++) { h ^= (unsigned char)s[i]; h *= 1099511628211ULL; }
     return h;
 }
-int hands_alma_order(const char *text, size_t len, int *why) {
+/* ask 1: a question to the model for the order (lord.hands.almaAsk); ask 0: the order opened by the loop's own first
+ * look (hands_alma_begin): the same checks, no question counted */
+static int alma_order(const char *text, size_t len, int *why, int ask) {
     int w = 0;
     if (!why) why = &w;
     *why = 0;
@@ -4251,6 +4255,7 @@ int hands_alma_order(const char *text, size_t len, int *why) {
     Client *k = client_of(HANDS_ALMA_BUS);
     if (AL.order && k && k->st == CS_GRANTED && AL.order_hash == h && AL.order_len == len) {
         /* the same order goes on: one more question to the model */
+        if (!ask) { alma_touch(); return HANDS_OK; }
         if (++AL.asks > HANDS_ALMA_ASKS) { alma_close(HANDS_E_RATE); return HANDS_E_RATE; }
         memset(&AL.card, 0, sizeof AL.card);        /* a card was for the step before this question */
         alma_touch();
@@ -4273,7 +4278,7 @@ int hands_alma_order(const char *text, size_t len, int *why) {
     AL.order_hash = h;
     AL.order_len = len;
     AL.steps = 0;
-    AL.asks = 1;
+    AL.asks = ask ? 1 : 0;
     AL.ev_after = handsev_last();
     free(AL.res.out);
     memset(&AL.res, 0, sizeof AL.res);
@@ -4300,6 +4305,8 @@ int hands_alma_order(const char *text, size_t len, int *why) {
     tell();
     return HANDS_OK;
 }
+int hands_alma_order(const char *text, size_t len, int *why) { return alma_order(text, len, why, 1); }
+int hands_alma_begin(const char *text, size_t len, int *why) { return alma_order(text, len, why, 0); }
 
 int hands_alma_step(const HandsAlmaStep *s, int *id, int *why) {
     int w = 0, n = 0;

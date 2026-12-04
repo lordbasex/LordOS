@@ -44,6 +44,72 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - New texts in every language (12 keys). Tests: `tests/hands_page_model_test.mjs` (1257 checks, every language),
     `tests/settings_hands_scene` (67 checks a run; Flow dark and light, Classic, Arabic), `tests/hands_deny_test.mjs`,
     `tests/settings_search_test.mjs`, `tests/settings_ai_scene`, `tests/hands_banner_headless_scene`.
+- **Alma can now carry out simple orders with the small local model, and it is measured** (in development; found with
+  the maintainer on his desktop on 2026-12-04, build ws221; docs/HANDS.md "What the loop does for a small model", "App
+  skills", "The evaluation"; `sdk/almahandsmodel.js`, `sdk/almaskills.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
+  `server/src/llm/agent.c`, `server/src/ui/js_hands.c`, `server/src/hands/hands.c`). The first run of "Alma as a Hands
+  client" with a real model (Qwen3 1.7B) held as designed and was useless: asked "abri notas", it read the Terminal in
+  front and proposed a click on each of its controls in turn, the menu bar first, until the 12-step bound; every step
+  was asked and recorded, none did what was asked, and it never used `open_app`.
+  - **Measured first.** `server/tests/alma_eval.mjs` runs the installed model on its own engine against a private
+    desktop per order (`lordos-mcp --headless`; never the person's desktop or engine), with the product's own loop and
+    request and every card answered yes by the harness. On a fixed set of 28 orders in Spanish, English and
+    Portuguese (open an app, open it and do one thing, press a named control, fill a named field, set a named switch, a
+    question about the windows, an order that cannot be done, one that says too little), judged by the desktop's state
+    and with no stray act allowed: **5 of 28 before; 28, 28, 28 and 27 of 28 after** (four runs). On a second set of 24
+    orders written afterwards and never used to shape the work: **6 of 24 before; 20 and 19 of 24 after**. Piece by
+    piece on the first set: the new fixed text alone 14, with the loop's looks and short views 20, with the guards 26,
+    with the hint 26, with the skills 28. A median of 3 steps and 13 s per order, the engine on half the threads of an
+    Intel Core i9-10900 with no graphics card; the largest request was 2,471 of the 4,096 tokens.
+  - **The loop does for a small model what it cannot do for itself**, with the same eight tools and the same card. It
+    looks first itself (the windows, the window in front) and again after every act; the model reads **a short view**
+    of a window instead of its tree (the window's own named controls; a switch or a field with no name of its own named
+    by the text on its row; no menu bar, nor the other displays' copies of it; no title bar buttons; a cap); the
+    launcher's apps and the desktop's language go with each question; the model is told what was done so far and
+    asked whether that is all.
+  - **A question is answered, nothing pressed.** An order that starts with an asking word (what, which, is, qué, cuál,
+    hay, que, qual, tem…) is put to the model with no acting tool on offer.
+  - **A hint, never a way around the card.** An order that plainly names an installed app after "open" (in English,
+    Spanish or Portuguese) becomes the first proposal by itself, asked on the card and recorded like any act.
+  - **Guards.** A ref no look returned, an app that is not installed, a reason that names another control: no step. A
+    press, a value or an app that shares no word with the order, the act that has just run proposed again: not asked
+    and not run; the model is told once, and the same again ends the order with a sentence that says why ("Alma was
+    about to press controls that have nothing to do with your order, so it stopped").
+  - **The fixed text and the schema** (`llm/agent.c`): what each tool is for, `open_app` as the only way to open an
+    app, `done` as soon as the order is fulfilled or cannot be, five examples whose words stay true wherever a small
+    model copies them, given in the desktop's language. The answer's schema is made per job: `open_app` only takes an
+    installed app's id, `click` and `set_value` only a ref the model was given, and right after a fresh view no other
+    look is offered. No answer of the real model carried a thinking block or was malformed (thinking is off in the
+    engine and in the request).
+  - **App skills** (`manifest.json` `"skills"`, `sdk/almaskills.js`): an app declares its everyday actions as data, one
+    sentence each in terms of Alma's own tools, every control named by the locale key the app draws it with (so a
+    skill cannot drift from the app), plus a few ways people ask for it. Knowledge only: the notes of the skills an
+    order asks for go with the question; nothing is added that can act. Declared for Notes, Calculator, Clock,
+    Settings, Calendar and Files.
+  - **The panel** names what each step did and on what ("Open Notes", "Click “Terminal” (button)", "Type “milk”"),
+    says why a guard stopped an order, and says when the installed model is a small one for this. All 35 languages.
+  - **Two arguments more, no tool more.** `lord.hands.almaAsk` takes the job's context (the language, the apps, the
+    notes, the examples' sentences, whether the view is fresh, whether the order is a question), each value checked in C; `lord.hands.almaStep` takes
+    the order's text with a look, which opens the order under `almaAsk`'s own conditions so the loop can look before it
+    asks the model. The eight tool words, the card before every act, the level and the bounds are as they were. To be
+    recorded in AGENTS.md "Alma as a Hands client" by the maintainer.
+  - **Not built: an app running its own declared action** (a ninth tool, `app_action`). It is a new way to act and
+    needs the maintainer's approval; it exists only as a prototype inside the evaluation
+    (`tests/alma_eval_proto_b.mjs`), where it was measured. With the small model it did no better than
+    skills as notes (25 of 28, and 19 and 17 of 24, when offered for the skills an order asks for; 17 of 28 when offered
+    with every order, which it then took for questions too).
+  - **What a small model still cannot do**: three things asked in one order (1 of 6 measured); an order that
+    says too little, or that nothing on the computer does, when no guard catches its first proposal; an order in another
+    language than the desktop's for an app with no declared skill; and its reasons are mostly the examples' sentence, not
+    its own. The next model up (Qwen3 4B) was not installed on the machine and was not measured: nothing is claimed for
+    it.
+  - Tests: `tests/alma_hands_model_test.mjs` (709 checks: the views, the hint, each guard, a question, the order of
+    2026-12-04 replayed with a model that walks the tree, the rows, the fixed text against `agent.c`, the skills and the
+    examples' sentences in every language), `build/llm-engine-test`, `build/hands-test` (1,305), `tests/hands_e2e.py`
+    19 (48, the real native path with a made-up model), `tests/alma_eval.mjs` (by hand, the real model; `--held` the
+    second set, `--selftest` its conditions checked with no model). Also run by hand: the product's own path with the
+    real model on a private desktop (the panel, the natives, lord-server's own sandboxed engine, the person played by
+    the test hooks): "open notes" was proposed, approved on its card and done; "what is open" was answered.
 
 - **Hands: the banner folds while the agent is silent, and "paused" is said with the way back** (found with the
   maintainer on his desktop, 2026-12-04, build ws221; `sdk/hands.jsx` `HandsBanner`, `HandsPausedBox`,

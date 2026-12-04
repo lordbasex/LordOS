@@ -55,3 +55,8 @@ build/alma-test: build/alma tests/alma_test.c src/llm/alma.c src/llm/writing.c s
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/alma_test.c src/llm/alma.c src/llm/writing.c src/ui/writebus.c src/vault/dbus.c src/sec/json.c
 	./$@ || { rm -f $@; exit 1; }
+
+# the request of Alma's Hands job, printed (tests/alma_eval.mjs: the evaluation with the real engine and model, by hand)
+build/alma-agent-body: tests/alma_agent_body.c src/llm/agent.c src/llm/agent.h src/sec/json.c src/sec/json.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/alma_agent_body.c src/llm/agent.c src/sec/json.c
