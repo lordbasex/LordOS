@@ -726,6 +726,7 @@ EOF
         run "secret-fields-s3-scene (Settings → Network, Files → Network, the Player's stream: sources, kept passwords, fill)" node tests/textfield_menu_test.mjs secret_fields_s3_scene.mjs
         run "cloud-secret-scene (apps/settings/Cloud.jsx: a provider's secret fields, rclone's question, an encrypted folder's passphrase)" node tests/textfield_menu_test.mjs cloud_secret_scene.mjs
         run "pdf-secret-scene (apps/pdf: a protected document's password, kept for that file)" node tests/textfield_menu_test.mjs pdf_secret_scene.mjs
+        run "imager-secret-scene (apps/imager: the card's password and the Wi-Fi password, derived at Next)" node tests/textfield_menu_test.mjs imager_secret_scene.mjs
         run "login-secret-scene (sdk/loginsecret.js, apps/databases: a kept password is one target's; the sheet's is wiped)" node tests/textfield_menu_test.mjs login_secret_scene.mjs
         run "vpn-secret-lines-test (apps/settings/vpnform.js: a secret's place in the lines; the fixture build/secuse-test reads)" node tests/vpn_secret_lines_test.mjs
     else skip "greeter-secret-scene, secret-fields-s1-scene, installer-secret-scene, stream-address-scene" "node and npm install"; fi
