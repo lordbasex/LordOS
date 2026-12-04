@@ -10,6 +10,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Secret fields, stage 4: Cloud, Machines' guest passwords, a PDF's password and the Imager** (approved by the
+  maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4"). In development.
+  - **Cloud** (Settings → Cloud): the person's own client secret, every field a provider marks secret, the password
+    rclone asks for, and an encrypted folder's passphrase, its repeat and an existing folder's salt are typed into
+    secret fields. `lord.cloud.beginSignIn`, `add` (`{ secrets: { name: handle } }`), `answer` and `cryptDraft` take
+    the fields' handles; lord-server writes the texts into the request itself, refuses a name the provider does not
+    mark secret, compares the repeat, and the strength line comes from lord-vault's numbers.
+  - **Machines**: an imported disk's root password and the account's password of an install without questions (every
+    kind of guest) are secret fields; `lord.vm.create` takes their handles and keeps only what it kept before (a hash,
+    or the answer file's encoded password).
+  - **PDF**: a protected document's password is a secret field, kept in lord-server for that file
+    (`lord.doc.keepPassword`; the file is named by lord-server from its device and inode) and written into `open`
+    there. Reopen needs no second typing; a wrong password, another file and closing the window drop it.
+  - **Imager**: the card's user password, its repeat and the Wi-Fi password are secret fields on LordOS; Next gives
+    `lord.imager.hashPassword` and `lord.imager.wifiPsk` their handles and only the hash and the key are kept until the
+    write (before, the three texts stayed in memory until then). Its Show button is gone there.
+  - `lord.secret.check(handle, 'bytes')`: how many bytes a field's text is (a number).
+- **A kept password is one target's** (found by the security review of stage 3). A password kept in lord-server for
+  more than one use (Files' shares, Remote Desk, Databases, a stream) is bound to the server, the computer, the
+  favourite or the camera it was typed for, and the native that sends it names that target itself: Databases'
+  password sheet could leave one favourite's password kept and offer it to another. Both of Databases' fields are now
+  wiped when the favourite is done with or another is selected.
+- **Saved passwords read without stalling the desktop.** Mail's kept passwords at login and a camera widget's password
+  are read from lord-vault without lord-server waiting for it (before, each could hold every frame for up to 1.5 s
+  while the keyring's key was being derived).
+- **Fixed**: the VPN sign-in's Cancel left what was typed in its field; Remote Desk never signed in again after a
+  dropped connection (its retry was cancelled by its own cleanup).
 - **Secret fields, stage 3: Wi-Fi, VPN, Files' network, Remote Desk, Databases and streams; saved passwords stay in
   lord-server** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 3").
   - **A native's password is a source** (`server/src/ui/js_secsrc.c`): its text as before, a secret field's handle, a

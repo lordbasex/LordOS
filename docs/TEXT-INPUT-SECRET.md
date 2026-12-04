@@ -149,9 +149,16 @@ saved one** (`{ saved: { service, account } }`). Everything but text is refused 
   Remote Desk, Databases, a stream's camera, Mail when lord-maild asks). Now they list the keyring by name (no secret
   is in a list) and give the native the item's name; lord-server reads it (`secvault.c`) with the keyring owner the
   native itself fixes, from a closed list (`settings`, `files`, `databases`, `player`, `mail`).
-- **A kept password** (`seckeep.c`). `lord.secret.keep(handle, tag)` moves a field's text to a locked page of its own
-  under a **token** that is never reused. It can be given to the natives of the one family it was kept for (`lan`,
-  `rdesk`, `sql`), written to the keyring (`lord.secret.store`) or saved as a Passwords entry's password
+- **A kept password** (`seckeep.c`). `lord.secret.keep(handle, tag, forever, target)` moves a field's text to a locked
+  page of its own under a **token** that is never reused. It is kept for one family of natives (`lan`, `rdesk`, `sql`,
+  `stream`, `doc`) **and for one target**: the server's address, the computer's host, the favourite's id, the camera's
+  scheme and host, the document's file. A native uses it only toward that target, and names the target itself from
+  where the password is really going (`lord.lan.*`: the address it connects to; `lord.rdesk.open`: its host;
+  `lord.sql.open`: the `fav` of the request; `lord.media.stream`: the address; `lord.doc`: the file the session
+  opened), so a password typed for one server can never be sent to another, whatever a form does.
+  `sdk/loginsecret.js` (`useLoginSecret`) also wipes what was typed or kept as soon as it is asked for another target,
+  and a form drops it when its target is done with (connected, refused, cancelled, removed, another one selected).
+  It can be given to those natives, written to the keyring (`lord.secret.store`) or saved as a Passwords entry's password
   (`lord.secret.keepSave`: the entry comes with that field empty and lord-server fills it), and dropped. It is wiped
   after ten minutes, or, for one that signs a session in again (Remote Desk), when its window drops it; and with the
   fields at the lock, a user switch, the session leaving the monitor and the shell's end. At most 8.
@@ -177,6 +184,35 @@ saved one** (`{ saved: { service, account } }`). Everything but text is refused 
 The Terminal's own "Save to Passwords?" (`term/tcapture.c`, `termfill.c`) was looked at and left as it is: its
 token names a password captured from a pty's input, with that session's own rules (the program must still be asking),
 not a field's text; `seckeep.c` is the store for everything else, and the two share lord-vault's private channel.
+
+### Reads that do not stall lord-server
+
+A saved password is read from lord-vault by lord-server. For what the person clicks (Connect, the 🔑) the read waits
+for the answer, up to 1.5 s: the keyring is open by then and the answer takes a few milliseconds; if lord-vault is
+busy, the click that asked is what waits. For what starts **by itself** that wait would be felt by everything: at
+login lord-maild asks for each account's password and a camera's widget opens its stream while lord-vault is still
+deriving the keyring's key (hundreds of milliseconds, on a Raspberry Pi more), and each read would hold every frame
+for up to 1.5 s. Those two do not wait: `secvault_keyring_async` asks and returns, and the answer is taken from
+lord-vault's private answers in the main loop (`brokerkr_tick` → `secvault_reply`). `lord.mail.authKept` returns an
+id; `lord.secret.keepSaved(owner, service, account, tag, target)` reads a keyring item into a kept page for one target
+and answers with its token; both answer through `__lordSecretAsync(id, word, token)`: a closed word and a number
+(`sdk/secretasync.js`). At most 8 at once; an answer that never comes gives its place back after 30 s.
+
+## Stage 4: Cloud, Machines' guests, a PDF's password, the Imager
+
+| Field | The native, with the field's handle | What lord-server does with it |
+|---|---|---|
+| Cloud: the person's own client secret | `lord.cloud.beginSignIn(kind, name, { clientId, clientSecret: handle })` | given to the sign-in as before (kept in the keyring) |
+| Cloud: a provider's secret fields (a password, a key, a token) | `lord.cloud.add(kind, name, fields, { secrets: { name: handle } })` | written into `fields` here; a name the provider does **not** mark secret (`cloud_field_secret`) is refused, so nothing else can be taken from a field |
+| Cloud: the password rclone asks for | `lord.cloud.answer(state, handle)` | the answer |
+| Cloud: an encrypted folder's passphrase, its repeat, an existing folder's salt | `lord.cloud.cryptDraft(parent, folder, opts, { passphrase, again, salt })` | the repeat is compared here (what differs is not used); the passphrase and the salt are written into the options. The strength line is lord-vault's estimate (`check('strength')`: numbers) |
+| Machines: an imported disk's root password; the account of an install without questions (Linux, Windows) | `lord.vm.create(req)` with `rootPassword` / `unattended.password` a handle | hashed (SHA-512 crypt) or encoded for Windows' answer file, as before; the request never holds the text. The form checks the password's shape: is there one, and `check('bytes')` |
+| A protected PDF's password | `lord.doc.keepPassword(path, handle)` → token; `lord.doc.request(sid, 'open', json, prio, timeout, { k: token })` | kept for **that file** (device and inode, read here: JavaScript never names the target) and written into `open` as its `password`, only in a session of that file; Reopen needs no second typing; a wrong one, another file and the window's close drop it |
+| The Imager: the card's user password and its repeat, the Wi-Fi password | `lord.imager.hashPassword(handle)`, `lord.imager.wifiPsk(ssid, handle)`, at **Next** | the yescrypt hash and the WPA2 key; only those are kept until the write (before, the three texts stayed in the app's state until then). The repeat (`same`), the Wi-Fi rule (`check('wifi')`) and the length (`check('bytes')`) are lord-server's answers. The Imager's own Show button is gone on LordOS |
+
+A handle given to these natives is spent whatever they answer: after an error the password is typed again. Where a
+secret field can't be had (the on-screen keyboard, a remote viewer typing, the Imager outside LordOS) each of these
+forms sends the text it always sent.
 
 ## A form's password field (`PasswordField`)
 
@@ -274,18 +310,15 @@ run it would remove core files and `gdb -p` as the same user, which is what thos
 ## Password fields that have not moved
 
 Each still uses `TextInput` with `secure` (hidden, protected in captures, off the input method, never an AI
-agent's), with the value a JavaScript string. What each would need:
+agent's), with the value a JavaScript string:
 
-| Field | Why not yet | What it needs |
-|---|---|---|
-| Wi-Fi password (Settings → Network) | It goes to two places (the keyring through `keyring.set`, and `net-wifi-connect`), it can be filled from Passwords (`AutofillButton`: the vault's text arrives in JavaScript), its length is checked in JavaScript, and it has the eye | A native that sends one field to both; a fill from lord-vault into a field in C; the length rule in C; a decision about the eye |
-| VPN credentials and secrets (Settings → Network) | Secrets are fields of a multi-line configuration built in JavaScript (`net-vpn-import`, `-edit`, `-credentials`), with the same autofill | A C builder per VPN type's configuration, and the autofill above |
-| Machines' guest passwords (`assistant.jsx`: an imported disk's root password, an unattended installation's) | Members of the object `lord.vm.create` takes | Handles beside the object (stage 4) |
-| Cloud accounts (`apps/settings/Cloud.jsx`) | Any number of secret members per provider, a question's answer, an encrypted folder's passphrase with its strength | Handles per member and the `strength` rule (stage 4) |
-| A PDF's password (`apps/pdf`) | Kept for the window's life and sent again on every reopen | The same kept password (stage 4) |
-| The Imager (`apps/imager`) | Its own Show, a strength meter and rules as it is typed | The `strength` and length rules, and handle variants of `lord.imager.hashPassword` / `wifiPsk` (stage 4) |
-| A stream's password that came inside a pasted address (`sdk/streamfields.jsx`) | It was text in JavaScript already (part of the address on the clipboard): its field is then an ordinary hidden one | Nothing: only one typed in the Password field is a secret field's |
-| Files' and Remote Desk's passwords for an RDP or a share whose keyring item is from another owner (`cloud`, `machines`) | Not these forms' | Their own C |
+| Field | Why |
+|---|---|
+| A stream's password that came inside a pasted address (`sdk/streamfields.jsx`) | It was text in JavaScript already (part of the address on the clipboard). Only one typed in the Password field is a secret field's |
+| A PDF form's own password field (`apps/pdf`: a field the document marks as a password) | It is the document's content: it goes back into the PDF as the field's value, and the viewer shows it as the document asks |
+| An SFTP key file's contents (Cloud) | Read from a file the person picks, not typed |
+| Passwords: a secret shown or edited on purpose (an entry's fields in the editor, the generator's result) | The app whose job is to show them; inside its isolated process, where the vault's text already is |
+| Files' and Remote Desk's passwords whose keyring item is another owner's (`cloud`, `machines`) | Not these forms' to read: their own C |
 
 Not password fields, and left as text on purpose: a Bluetooth pairing code (`sdk/hardware.jsx`: short-lived and
 shown on the other device) and a Windows product key (`apps/machines/assistant.jsx`).
