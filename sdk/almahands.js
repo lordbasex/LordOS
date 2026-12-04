@@ -17,6 +17,7 @@
 import { createStore } from './store.js';
 import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_ORDER_MAX, ALMA_STEPS_MAX } from './almahandsmodel.js';
 import { handsStatus, refreshHands } from './hands.jsx';
+import { pausedNotice } from './handsmodel.js';
 import { clearTextFocus } from './components.jsx';
 import { settings } from './settings.js';
 
@@ -60,7 +61,9 @@ function tick() {
     if (op.kind === 'ask') {
       if (!op.job) {
         const r = a.almaAsk(op.model, op.order, op.turns);
-        if (!r || r.ok !== true) { op.refused = (r && r.kind) || 'failed'; fail(new Error(op.refused)); return; }
+        // refused: lord-server's closed word (Hands held, off, Alma's switch off…), or the engine's code (llm.busy): the
+        // loop ends with that reason (almahandsmodel.js askEnd), never as an answer the model failed to give
+        if (!r || r.ok !== true) { op.refused = (r && (r.error || r.kind)) || 'failed'; fail(new Error(op.refused)); return; }
         op.job = r.id;
         op.until = now + MODEL_MAX_MS;
         return;
@@ -95,6 +98,9 @@ export function startAlmaOrder(text) {
   const st = handsStatus.get();
   const model = almaHandsModel();
   if (!a || !order || almaHands.get().running || !st.alma || !st.alma.use) return false;
+  // Hands is paused (the person's Stop) or off: no order is taken at all, nothing is asked of lord-server or the model.
+  // The panel says so with the way back (Resume) and keeps what was typed.
+  if (pausedNotice(st) || st.hold === true || !st.on) return false;
   if (!model) { patch({ end: { end: 'no-model', steps: 0, answer: '' }, order, lines: [], card: null }); return false; }
   clearTextFocus();                     // the keys leave the panel's own field: what Alma types never lands here
   stop = false;

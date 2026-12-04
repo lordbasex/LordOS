@@ -115,7 +115,8 @@ eq(EDI.openedEvent(false), { kind: 'open-failed', detail: { by: 'person' } }, 'e
 eq(EDI.savedEvent(true), { kind: 'file-saved', detail: { by: 'person' } }, 'editor: saved');
 eq(EDI.savedEvent(false), { kind: 'save-failed', detail: { by: 'person' } }, 'editor: not saved');
 eq(EDI.closedEvent(1), { kind: 'tab-closed', detail: { tabs: 1, by: 'person' } }, 'editor: a tab closed');
-keep('editor', EDI.openedEvent(true, 1), EDI.openedEvent(true, 5000), EDI.openedEvent(false), EDI.savedEvent(true), EDI.savedEvent(false), EDI.closedEvent(1));
+eq(EDI.closedEvent(0), { kind: 'tab-closed', detail: { tabs: 0, by: 'person' } }, 'editor: the window closed with its tabs: tabs=0');
+keep('editor', EDI.openedEvent(true, 1), EDI.openedEvent(true, 5000), EDI.openedEvent(false), EDI.savedEvent(true), EDI.savedEvent(false), EDI.closedEvent(1), EDI.closedEvent(0));
 
 // nothing made above holds anything of the fixtures' content
 const text = JSON.stringify(all.map(([app, e]) => [app, e.kind, eventDetail(e.detail)]));

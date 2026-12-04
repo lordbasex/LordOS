@@ -167,7 +167,8 @@ static char *shell(const char *op, const char *json) {
     else snprintf(b, sizeof b, "{\"text\":\"[]\"}");
     return strdup(b);
 }
-static void event(const char *j) { snprintf(last_event, sizeof last_event, "%s", j); }
+static char last_clients[4096];      /* the last status told to the shell ({"t":"clients",…}) */
+static void event(const char *j) { snprintf(last_event, sizeof last_event, "%s", j); if (strstr(j, "\"t\":\"clients\"")) snprintf(last_clients, sizeof last_clients, "%s", j); }
 static void size(int *w, int *h) { *w = 1280; *h = 800; }
 static int plocked(void) { return 0; }
 static int place(double x, double y, int *node) { (void)x; open_seen |= hands_open_now(); *node = y < 30 ? 99 : 7; return y < 30 ? HANDS_WHY_SYSTEM : place_why; }
@@ -1452,7 +1453,8 @@ static void human_mode(void) {
     free(o2);
     CHECK(run_until_done(3000) == 1 && done_rc == HANDS_OK && done_call == HANDS_C_POINTER && buttons == 2, "it arrives, hovers and clicks (%d)", buttons);
     CHECK(moves >= 2 && cur_lx == 200 && cur_ly == 200 && cur_last == HANDS_CUR_CLICK, "a hover over the target, a ripple where it clicked");
-    CHECK(!hands_acting() && hands_timeout() < 0, "done");
+    /* (nothing to animate: the loop sleeps until the banner folds, HANDS_IDLE_MS after the agent's last call) */
+    CHECK(!hands_acting() && (hands_timeout() < 0 || hands_timeout() > 1000), "done (%.0f)", hands_timeout());
     /* the person's input stops a glide at once: nothing pressed */
     clock_ms += 10000;
     buttons = 0; done_n = 0;
@@ -3191,8 +3193,50 @@ static void persistent_grant(void) {
     hands_hold_unlocked();
     CHECK(hands_hold(), "the password on the login screen doesn't undo a Stop");
     CHECK(hands_unhold() == 0 && !hands_hold() && hands_unhold() == -1, "the person's Turn back on");
+    CHECK(strstr(audit_all, "person hands resumed") && strstr(rec_last, "\"type\":\"person\",\"agent\":\"person\",\"what\":\"resumed\""), "the person's Resume is in the log and the trail, once: %s", rec_last);
     clock_ms += 5000;
     CHECK(hands_hello_token(":8.6", "Claude Code", "/usr/bin/lordos-mcp", 1, HANDS_K_CLAUDE, "", "/usr/bin/claude") == HANDS_OK, "resumed: the token is taken again");
+    /* (2026-12-04) Resume is the way back for the agent that was stopped too: its connection is forgotten, so its next
+     * Hello is a new connection's (the token checked again); one that had no token asks the person again. On record. */
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, HANDS_K_CLAUDE, "", "/usr/bin/claude") == HANDS_OK && call(":8.1", &rd, &why) == HANDS_OK,
+          "resumed: the connection Stop ended comes back with its token, and acts");
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.2", "Claude Code", "/tmp/evil", 0, HANDS_K_CLAUDE, "program=evil parent=bash tty=-", "/usr/bin/bash") == HANDS_E_ASKING && call(":8.2", &rd, &why) == HANDS_E_ASKING,
+          "resumed: a stopped connection without the token asks the person again");
+    /* the banner's two sizes: whole while an agent calls, folded after HANDS_IDLE_MS of silence; a call tells the shell
+     * before it is served; Status is no call of the agent's */
+    {
+        clock_ms += 5000;
+        CHECK(call(":8.1", &rd, &why) == HANDS_OK, "a call");
+        char *j = hands_status_json();
+        CHECK(j && strstr(j, "\"idle\":false"), "an agent that just called: not idle: %s", j ? j : "");
+        free(j);
+        CHECK(hands_timeout() >= 0 && hands_timeout() <= HANDS_IDLE_MS, "the loop wakes for the fold (%.0f)", hands_timeout());
+        clock_ms += HANDS_IDLE_MS - 2000;      /* (the helper's call already moved the clock a second on) */
+        hands_tick();
+        j = hands_status_json();
+        CHECK(j && strstr(j, "\"idle\":false"), "not idle before its time: %s", j ? j : "");
+        free(j);
+        clock_ms += 1001;
+        last_clients[0] = 0;
+        hands_tick();
+        hands_tick();
+        CHECK(strstr(last_clients, "\"idle\":true"), "silent for HANDS_IDLE_MS: the shell is told idle: %s", last_clients);
+        HandsReq sq = { .call = HANDS_C_STATUS };
+        last_clients[0] = 0;
+        CHECK(call(":8.1", &sq, &why) == HANDS_OK && !last_clients[0], "Status (lordos-mcp's own poll) wakes nothing");
+        j = hands_status_json();
+        CHECK(j && strstr(j, "\"idle\":true"), "still idle: %s", j ? j : "");
+        free(j);
+        last_clients[0] = 0;
+        CHECK(call(":8.1", &rd, &why) == HANDS_OK && strstr(last_clients, "\"idle\":false"), "a read ends the idle time, and the shell is told: %s", last_clients);
+        clock_ms += HANDS_IDLE_MS + 1;
+        hands_tick();
+        j = hands_status_json();
+        CHECK(j && strstr(j, "\"idle\":true"), "idle again: %s", j ? j : "");
+        free(j);
+    }
     hands_lost();
     hands_away();
     clock_ms += 5000;

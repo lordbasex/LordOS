@@ -398,6 +398,24 @@ def banner_stop():
         check(len(purple) > 100, f'the banner is on the display ({len(purple)} purple pixels on its row)')
         white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
         check(bool(white), 'its Stop button')
+        # (2026-12-04) an agent that makes no call for HANDS_IDLE_MS (20 s): the banner folds into its small pill, still
+        # there with its own Stop; whole again at the agent's next call
+        full = purple[-1] - purple[0] if purple else 0
+        time.sleep(21.5)
+        a.hook('frame output')
+        _, _, px2 = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        pp = [x for x in range(w) if px2[(y * w + x) * 3] > 150 and px2[(y * w + x) * 3 + 1] < 130 and px2[(y * w + x) * 3 + 2] > 190]
+        small = pp[-1] - pp[0] if pp else 0
+        whites = sum(1 for x in range(w // 2 - 140, w // 2 + 140) if all(c > 225 for c in px2[(17 * w + x) * 3:(17 * w + x) * 3 + 3]))
+        check(len(pp) > 100 and 150 < small < full - 150, f'idle for 20 s: the banner is a small pill ({small} px wide, {full} whole)')
+        check(whites >= 8, f'the pill has its own Stop ({whites} white pixels on its row)')
+        a.text('windows_context')
+        time.sleep(0.5)
+        a.hook('frame output')
+        _, _, px2 = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        pp = [x for x in range(w) if px2[(y * w + x) * 3] > 150 and px2[(y * w + x) * 3 + 1] < 130 and px2[(y * w + x) * 3 + 2] > 190]
+        again = pp[-1] - pp[0] if pp else 0
+        check(again > full - 10, f'the agent\'s next call: the whole banner again ({again} px wide)')
         sx = (white[-1] + max(x for x in white if x > white[-1] - 50)) // 2 if white else w // 2
         # the screenshot an agent takes never shows it
         sw, sh, rows = png_rgb(a.png())
@@ -1164,7 +1182,7 @@ def cursor_eye():
         img = frame()
         shown = violetish(img) - base
         check(shown > 40, f'its cursor rests where it clicked ({shown})')
-        # the eye: the translucent button left of Stop in the banner's row
+        # the eye: the translucent button left of the fold and Stop in the banner's row
         w, h, d = img
         y = 23
         row = [d[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
@@ -1180,7 +1198,8 @@ def cursor_eye():
                     break
                 stop_left = x
         check(stop_left is not None, f'the banner\'s Stop (left edge {stop_left})')
-        ex = (stop_left or w // 2) - 10 - 14
+        # (2026-12-04: the fold button, 28 wide, is between the eye and Stop)
+        ex = (stop_left or w // 2) - 10 - 28 - 10 - 14
         click(a, ex, y)
         time.sleep(1.0)
         hidden = violetish(frame()) - base
@@ -1808,6 +1827,17 @@ def app_events():
         evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'contacts']
         seen += evs
         check(any(e.get('kind') == 'list-loaded' and re.fullmatch(r'count=\d+,view=all', e.get('detail', '')) for e in evs), f'Contacts says how many cards its list shows ({evs}; open {t[:80]})')
+        # the Text Editor: closing its window says the tabs went with it (tab-closed tabs=0; QA ws221: only the desktop's
+        # window-closed said so)
+        a.text('events')
+        t = a.text('open_app', app='editor')
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        ew = m.group(1) if m else 'editor'
+        ev_collect(a, 2, 0.5)
+        a.text('close_window', window_id=ew)
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'editor']
+        seen += evs
+        check(ev_has(evs, 'tab-closed', detail='tabs=0,by=hands'), f'the Text Editor says its tabs closed with the window ({evs}; open {t[:80]})')
         bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', ''))]
         check(len(seen) >= 8 and not bad, f'every app event is a kind and closed words ({len(seen)} events, {bad})')
         blob = json.dumps(seen)
@@ -2072,6 +2102,10 @@ def alma_client():
         check(2 <= len(reqs) <= 3, f"the panel's Stop ends the loop ({len(reqs)} questions)")
         check('stopped the agent' in a.text('windows_context'), 'and it is Hands\' own Stop: every agent is stopped')
         check(any(r.get('what') == 'stopped' for r in a.records(type='person')), 'the trail has the person\'s Stop')
+        # (2026-12-04) the panel takes no order while Hands is paused; the private QA desktop holds nothing after a
+        # Stop, so there the next order is taken at once (the paused panel: build/hands-test, tests/hands_banner_scene.mjs)
+        reqs, cards = alma_order(a, 'once more', lambda m, n: J({'tool': 'done', 'answer': 'ok'}))
+        check(len(reqs) == 1, f'after the Stop the QA desktop takes a new order: nothing is held there ({len(reqs)} questions)')
     finally:
         if c:
             c.close()

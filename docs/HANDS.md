@@ -496,7 +496,7 @@ desktop, a busy shell) answers `app-settling` to `read_window`, `find` and its s
 (`sdk/handsmodel.js` `unframedWindow`): it is there, and the agent is told to wait and try again. Minimized or on a
 hidden desktop it has nothing to read: `not-found`, as before.
 | `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
-| `stopped`, `denied`, `off` | the person ended it | stop and ask |
+| `stopped`, `denied`, `off` | the person ended it | stop and ask; `stopped`'s sentence says Hands is paused and that only the person resumes it (Resume on the notice at the top of their screen, or Settings > AI > Hands) |
 
 `tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
 connection has; `notifications/tools/list_changed` when that differs).
@@ -551,7 +551,7 @@ and must not expect any key but the first six.
 | `conn`, `agent_name` | the connection's number within the session; the name it reported (not verified) |
 | `level` | the level in force for that connection: `readonly`, `safe`, `approve`, `full` |
 | `call`, `action`, `amount` | the call's word (`pointer`, `type`, `key`, `read`…); its action: a click's kind, a scroll's direction (and `amount`), a screenshot's target kind, a mode, a level, `lend` |
-| `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
+| `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `resumed` (the person's Resume after a stop), `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
 | `risk` | `read`, `write` or `danger`, with what the call landed on |
 | `mode` | `human` or `machine` (pointer, scroll, type, set_value) |
 | `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
@@ -774,8 +774,9 @@ MCP on its standard input, keeps the socket of one that is running, or names its
 **Stopping is never behind the password, and Stop stays a kill switch.** The banner's Stop and the panic key work as
 before. After any stop (Stop, the panic key, the screen locking, Hands paused) the token is **held**: a new connection
 that presents it is not let in silently (an agent would just reconnect). It asks the person with the normal prompt and
-is of the kind `other`, like any connection without a token. The hold ends when the person says so: **"Turn back on"**
-in Settings → AI → Hands (`lord.hands.unhold`, the person's only; no password, since the grant never left), their
+is of the kind `other`, like any connection without a token. The hold ends when the person says so: **Resume** on
+the "Hands is paused" notice (where the banner was, in Alma's panel and at the top of Settings → AI → Hands: "The
+banner"; `lord.hands.unhold`, the person's only; no password, since the grant never left), their
 **Allow** on a prompt, or, for a stop that was only the screen locking, **their password on the login screen** (the
 person is back; an unlock without a password ends nothing). A Stop or the panic key is never undone by unlocking. A
 new session starts with nothing held. A confirmed change lifts a hold only when it turns Hands on from off; changing a
@@ -901,9 +902,11 @@ and gives each event to lord-server through `lord.hands.event(kind, detail, app,
   verified, and **This session** / **Deny**. Only the person's real input answers it (the agent can't reach the system
   layer). The grant is that connection's: it ends when the connection closes or its process exits (lord-server keeps
   the bus's `ProcessFD` pidfd only for that), and a new connection asks again.
-- **The banner**: while a granted agent is connected, every display shows "<client> is using your computer" with
-  **Stop**, in the `agent` layer (105, part of the system band, above every layer a theme draws in; it doesn't take the
-  keyboard).
+- **The banner**: while a granted agent is connected, every display shows it, in the `agent` layer (105, part of the
+  system band, above every layer a theme draws in; it doesn't take the keyboard). It has two sizes and one state after
+  it ("The banner", below): the whole bar "<client> is using your computer" with **Stop** while the agent calls, a
+  small pill "<client> · connected" with its own Stop once it has been silent for 20 seconds, and, after a Stop,
+  "Hands is paused" with **Resume**.
 - **The panic key**: **Ctrl+Alt+Esc** on a real keyboard (`on_input`, before any JavaScript, the keyboard asked whether
   Ctrl and Alt are really held) stops every agent and turns Hands off for the session. Locking the screen, switching
   user and turning the switch off stop every agent too.
@@ -925,6 +928,50 @@ and gives each event to lord-server through `lord.hands.event(kind, detail, app,
   refused (`Invalid arguments`).
 - **Logged**: each call is a line of closed words in `shell.log` (`hands: claude pointer left_click refused password`),
   never text, names or values.
+
+### The banner
+
+The banner is the indicator that an agent can see and act. It is the SDK's (`sdk/hands.jsx` `HandsBanner`), so every
+style shows the same one, on every display, and nothing of it is ever in an agent's tree or screenshot.
+
+| State | What the person sees | How it is left |
+|---|---|---|
+| **Working** (`status().idle` false) | the violet bar: "<client> is using your computer", `Ctrl+Alt+Esc`, the eye (the agent's cursor), a fold button and **Stop** | the agent makes no call for `HANDS_IDLE_MS` (20 s) → connected; the fold → the pill, saying "working" |
+| **Connected, silent** (`idle` true) | a small violet pill at the top middle, 250 by 24 points: "<client> · connected" and a small **Stop** | the agent's next call → working; a pointer on the pill shows the whole bar while it stays; a click keeps it |
+| **The person's turn, a lent window, an approval waiting** | always the whole bar (and the Your turn card, the lent window's line) | when it ends |
+| **Paused** (`status().hold`, after Stop or the panic key) | amber, where the bar was: "Hands is paused. The agent can't see or do anything until you resume.", **Resume** and × | **Resume**; × leaves a small amber "Hands is paused" pill, and a click on it shows the notice again |
+
+- **Idle is lord-server's word, not the shell's.** `hands.c` keeps when the last call came (`busy_touch`: every call
+  that passed the door but `Status`, which is `lordos-mcp`'s own poll; reads, screenshots and `events` count) and tells
+  the shell when 20 seconds went by without one. An action in progress, an approval and the person's turn are never
+  idle. The main loop wakes for it (`hands_timeout`).
+- **Whole before the action shows.** The first call after a silence tells the shell (`"idle":false`) **before**
+  anything of that call is looked at, gated or delivered. The shell draws the bar in its next frame, which is the frame
+  that shows what the call did, at the latest; in human mode the cursor glides first, so the bar is up well before the
+  click. What is not promised: a frame with the whole bar strictly before a machine-mode click is delivered (the call
+  is not held back for a frame).
+- **Never hidden.** There is no state in which an agent is connected and nothing shows: the smallest is the pill, which
+  names the client and carries Stop. Stop is one press away in both sizes, and the panic key is unchanged. The fold
+  ("Make this bar smaller") only makes the pill; it is forgotten when idle changes, so an agent that was silent and
+  calls again always shows the whole bar.
+- **Stop says what it does.** Its hint and its accessible name read "Stops the agent and pauses Hands until you
+  resume": on 2026-12-04 it had been taken for "hide this bar" three times in two days, each time pausing Hands without
+  a word on the screen.
+- **Paused is said, with the way back.** The notice shows whenever lord-server holds the token and Hands is still the
+  person's to resume (`sdk/handsmodel.js` `pausedNotice`: it serves in this session or the grant is on; never for
+  Hands turned off, never on the QA desktop). The same box (`HandsPausedBox`) is the first thing on Settings → AI →
+  Hands and is in Alma's panel. **Resume** is `lord.hands.unhold`: the person's only (`hands_native_guard`, and refused
+  in the native under an agent's input), and it asks for **no password**, as before: the grant never left; only turning
+  Hands on from off or raising a level asks for one. A stop that was only the screen locking ends by itself with the
+  password on the login screen, and its notice with it.
+- **Resume brings the stopped agent back.** A connection that Stop ended used to stay stopped for as long as its
+  process lived, so after "Turn back on" the running `lordos-mcp` still answered `[stopped]` until the agent's program
+  was started again. Now the person's Resume (and the password after a lock) forgets the stopped connections
+  (`hands.c` `stopped_forget`): the same `lordos-mcp`'s next call says Hello again and is treated as a new connection,
+  its token and program checked again; one that had no token asks the person again. Nothing is gained by it: with the
+  hold off, a new connection with the token is let in anyway. Until Resume, a stopped connection stays stopped.
+- **On record.** Stop (`person stopped stop|panic`) and Resume (`person resumed`) are in the audit trail; the banner's
+  size, a pointer on the pill and hiding the notice are not (they change nothing an agent may do).
 
 ### Never
 
@@ -1204,7 +1251,7 @@ the window's own calls):
 | Kind | Detail | When |
 |---|---|---|
 | `view-changed` | `view` `day`, `week`, `month` | the grid shows another view |
-| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read: another view, other days, or another number of events (not for the same days read again with as many) |
+| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read: another view, other days, or another number of events (not for the same days read again with as many). The first one is told when lord-maild answered, never before: its count is what the local store holds then, and a sync that brings more is told as a new count |
 | `load-failed` | — | they could not be read |
 | `editor-opened` | `mode` `new`, `edit`, `calendar` | the sheet of an event, or of a calendar's name and color, opened |
 | `editor-closed` | — | that sheet closed |
@@ -1270,7 +1317,7 @@ intelligence → Hands (the page `ai` is told, its Hands section never).
 | `open-failed` | `by` | a file could not be opened (too big, not text, unreadable) |
 | `file-saved` | `by` | the tab's text is on the disk |
 | `save-failed` | `by` | it could not be written |
-| `tab-closed` | `tabs` 0–999; `by` | a tab closed |
+| `tab-closed` | `tabs` 0–999; `by` | a tab closed; `tabs` is how many are left (closing the last one leaves an empty tab: 1); 0 when the window closed and its tabs went with it |
 
 **Adding an app or a kind** is a change to `handsapp.c`'s table and to this section, reviewed as a security rule
 (AGENTS.md): only what the app already shows an agent in its tree, as numbers and closed words, and nothing of a
@@ -1313,7 +1360,27 @@ well a small local model does the job, only what it can and cannot make happen.
   Hands' own Stop. At most 12 steps for one order, then the final answer.
 - **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
   key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
-  takes no order until the person's "Turn back on".
+  takes no order until the person's Resume.
+- **While Hands is paused the panel takes no order.** It shows the "Hands is paused" notice with the same person-only
+  **Resume** (`lord.hands.unhold`), Send is disabled, Enter does nothing, and nothing is asked of lord-server or of the
+  model; what was typed stays in the field and can be sent as soon as Hands resumes. While Hands is off the panel says
+  so and where to turn it on.
+- **Each way an order can fail has its own sentence** (`sdk/almahandsmodel.js` `askEnd`, from the closed word
+  `lord.hands.almaAsk` already returns or the model job's error code). Before, every failure of the ask read "The
+  model could not answer", also when lord-server had refused the order and the model was never asked.
+
+  | End | When | The panel says |
+  |---|---|---|
+  | `paused` | `almaAsk` refused `stopped` (Hands held) | Hands is paused (with Resume) |
+  | `off` | refused `off` | Hands is off, and where to turn it on |
+  | `alma-off` | refused `denied` (the switch) | "Let Alma use this computer" is off, and where |
+  | `no-model` | no model installed (`llm.noModel`, or none listed) | Alma needs an AI model: Settings → Artificial intelligence → Brain |
+  | `no-engine` | `llm.noEngine`, `llm.start` | the AI engine could not start, and where to look |
+  | `busy` | `llm.busy` | the AI engine is busy with something else |
+  | `person-only` | refused because the order is not the person's own fresh press | LordOS takes an order only when you type and send it yourself |
+  | `model-failed` | the job failed or ran out of time (`llm.failed`, `llm.timeout`, `llm.answer`) | The model could not answer |
+  | `model-error` | two answers in a row that are no step | The model's answer was not a step Alma can take |
+  | `step-limit`, `refused`, `stopped` | the bounds, the person's Stop | as before |
 
 ### The model calls nothing
 
@@ -1437,7 +1504,7 @@ to the tool and its arguments, to the control the card showed, to its time and t
 switch and the panic key; held after Stop; no connection is `alma`. `grant_format_step()`: a version 1 grant file
 still works and reads as off for Alma, its stored ceiling kept; the switch confirmed and written as version 2.
 `build/llm-engine-test` `agent_pure()` and one job through the fake engine. `tests/alma_hands_model_test.mjs`: the
-reader, the loop and the native path's pure parts. `tests/hands_e2e.py` 19: the real native path on the private
+reader, the loop, the native path's pure parts and `askEnd` (each refusal and each job error to its own end). `tests/hands_e2e.py` 19: the real native path on the private
 desktop, with the person played by the test hooks (real keys and clicks) and a made-up model
 (`build/lord-server-test` only: `LORD_TEST_AGENT_MODEL`; the installed lord-server has no such code).
 `LORD_HANDS_QA_ALMA=1`, read only with `--hands-qa`, lets Alma in on the QA desktop, where the panel is open from the
@@ -1556,6 +1623,17 @@ full on a person-only Settings page, the Passwords app, Hands' own page and a pe
   delivered input; no window named: a title changing never ending the turn; `app`: only with grant, never with a marker
   or a window, an app never lent not found, a Settings page by its name, the window in front never lent for it, another
   window or another page refused, the window opened for it lent; `Handoff3`'s parsing.
+- `tests/hands_banner_scene.mjs` (Flow, Classic and Workspaces, `tests/workspaces_test.mjs`; 54 checks each): the
+  banner's states over the real shell with a made-up `lord.hands`: the whole bar, Stop's hint, the pill on every
+  display (small, `handsDeny`, its own Stop), a pointer on it, a click, the fold, whole again when idle ends, never
+  folded during the person's turn, a lent window or an approval, an older lord-server; Stop from the pill, the paused
+  notice, hiding it, the small pill, a new stop, Resume refused and Resume; Hands off is not paused; Alma's panel
+  paused (no order taken, the model never asked, the text kept), Resume from the panel, and each failure's own
+  sentence. `tests/hands_banner_headless_scene` (`tests/app_scene_headless.sh`, any style, dark or light, any
+  language): the same states as screenshots of the real desktop, with the notice first on Settings → AI → Hands.
+  `build/hands-test`: Resume on record, the stopped connection back with its token and one without it asking again,
+  `idle` in the status, the shell told before the call, `Status` waking nothing. `tests/hands_e2e.py` 3: after 20
+  silent seconds the banner on the display is the pill with its Stop, and whole again at the next call.
 - `tests/hands_turn_scene.mjs` (Flow and Classic, `tests/workspaces_test.mjs`): the pill while the agent works, the Your
   turn card when the turn is the person's (with the pill staying, waiting, with Stop), every node of it `handsDeny`, the agent's message cut under the line that
   says whose words they are, a chime once, Done calling `lord.hands.resume` and Stop `lord.hands.stop`, the pill again

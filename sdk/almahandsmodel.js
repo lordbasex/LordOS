@@ -30,7 +30,10 @@
 //   systemText(level) / messagesFor(order, turns, nonce)   the fixed request
 //   runAlmaHands({ order, level, model, call, confirm, stopped, onStep, nonce }) → { end, steps, answer }
 //       model(messages) → the model's text; call(mcpCall) → an MCP result; confirm(line) → true only on the person's yes
-//       end: 'done' | 'stopped' | 'step-limit' | 'model-error' | 'refused' | 'off'
+//       end: 'done' | 'stopped' | 'step-limit' | 'refused' | 'model-error' (answers that are no step), or why the
+//       model could not be asked or did not answer (askEnd): 'paused' | 'off' | 'alma-off' | 'no-model' | 'no-engine' |
+//       'busy' | 'person-only' | 'model-failed'
+//   askEnd(word)                  lord.hands.almaAsk's closed refusal word or the model job's error code → that end
 
 export const ALMA_LEVEL = 'approve';
 export const ALMA_STEPS_MAX = 12;
@@ -146,7 +149,18 @@ export function resultOf(res) {
   if (!kind && /stopped the agent/.test(text)) kind = 'stopped';
   return { ok: false, kind: REFUSALS.has(kind) ? kind : 'failed', text: '' };
 }
-const ENDS = { stopped: 'stopped', off: 'off', denied: 'off', asking: 'off' };
+const ENDS = { stopped: 'stopped', off: 'off', denied: 'alma-off', asking: 'off' };
+// Why an order could not be asked, or the model did not answer, as one closed word of its own (the panel has a sentence
+// for each; before, every one of them read "The model could not answer", also when the model was never asked):
+// lord.hands.almaAsk's refusal (hands.c hands_alma_order: Hands held → stopped, off, Alma's switch off → denied, not the
+// person's own fresh order → person-only, too many questions for one order → rate-limited), llm_submit_agent's error
+// (llm.busy) or the model job's (llm/engine.c: llm.noModel, llm.noEngine, llm.start, llm.timeout, llm.failed, llm.answer).
+const ASK_ENDS = { stopped: 'paused', off: 'off', asking: 'off', denied: 'alma-off', 'person-only': 'person-only', 'hands.refused': 'person-only', refused: 'person-only',
+  'rate-limited': 'step-limit', busy: 'busy', 'llm.busy': 'busy', 'llm.noModel': 'no-model', 'llm.noEngine': 'no-engine', 'llm.start': 'no-engine', 'llm.stopped': 'stopped' };
+export function askEnd(word) {
+  const w = typeof word === 'string' ? word : '';
+  return Object.prototype.hasOwnProperty.call(ASK_ENDS, w) ? ASK_ENDS[w] : 'model-failed';
+}
 
 // What Alma's panel shows of a step, as it happens: closed fields. `target` is the ref or id the model named; `text` is
 // what would be typed or set, shown whole as data (it is at most ALMA_TEXT_MAX bytes); `why` the model's stated reason.
@@ -220,7 +234,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
     let text = null;
     // (the second argument: the order and the exchanges kept, for a model job that builds its own request: lord-server's)
     try { text = await model(messagesFor(order, turns, nonce, lv), { order: String(order).slice(0, ALMA_ORDER_MAX), turns: turns.slice(-ALMA_KEEP) }); }
-    catch (e) { return end(stopped() ? 'stopped' : 'model-error'); }
+    catch (e) { return end(stopped() ? 'stopped' : askEnd(e && (e.code || e.message))); }
     if (stopped()) return end('stopped');
     const p = parseStep(text, lv);
     if (!p.ok) {

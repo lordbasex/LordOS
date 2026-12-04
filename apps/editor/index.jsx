@@ -243,6 +243,9 @@ export default function Editor() {
   const th = useTheme();
   const { t: tr } = useLocale();
   const { id: wid, args, focused } = useAppWindow();
+  // the window went, with whatever tabs it had: told as the last tab-closed, tabs=0 (as the Terminal says it). Before,
+  // only the desktop's window-closed said so and an agent waiting for the tabs to close never heard it (QA ws221)
+  useEffect(() => () => { say(closedEvent(0)); }, []);
   const [, bump] = useReducer((x) => x + 1, 0);
   const [tabs, setTabs] = useState(() => [newTab(null, '')]);
   const [activeId, setActiveId] = useState(tabs[0].id);

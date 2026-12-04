@@ -725,7 +725,7 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
     if (!strcmp(e, HANDS_ERR_OFF)) snprintf(buf, n, "Hands is off. Ask the person to turn on Settings > AI > Hands for this session, then try again.");
     else if (!strcmp(e, HANDS_ERR_ASKING)) snprintf(buf, n, "Waiting for the person to answer LordOS's prompt (This session / Deny) on their screen. Try again in a moment.");
     else if (!strcmp(e, HANDS_ERR_DENIED)) snprintf(buf, n, "The person denied access to this computer. Do not retry; ask them.");
-    else if (!strcmp(e, HANDS_ERR_STOPPED)) snprintf(buf, n, "The person stopped the agent (Stop or Ctrl+Alt+Esc). Do not retry; ask them what to do.");
+    else if (!strcmp(e, HANDS_ERR_STOPPED)) snprintf(buf, n, "The person stopped the agent (Stop or Ctrl+Alt+Esc): Hands is paused. Do not retry; ask them what to do. Only they resume it: Resume on the notice at the top of their screen, or Settings > AI > Hands.");
     else if (!strcmp(e, HANDS_ERR_ACTIVE)) snprintf(buf, n, "user is active: the person is using the computer right now. Wait a few seconds and try again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "protected-dialog"))
         snprintf(buf, n, "Refused (protected-dialog): a protected dialog is open; only the person answers it. Ask them.");
@@ -985,6 +985,8 @@ static struct {
     int ev_quiet;                       /* the Events call answered now found nothing: not logged */
     int on, qa, injecting;
     int hold;                           /* (step 3) HANDS_HOLD_*: the person stopped the agents; the grant's token asks again */
+    int busy;                           /* an agent called within HANDS_IDLE_MS (the banner is whole; idle, it is a small pill) */
+    double busy_at;                     /* when the last of those calls came */
     int shell_depth;                    /* inside a shell call made for the agent (ask, shell_pass) */
     char allow[HANDS_ALLOW_MAX][HANDS_ID_MAX + 1];
     int nallow;
@@ -1436,6 +1438,8 @@ char *hands_status_json(void) {
     Jb b = { 0 };
     jb_s(&b, S.hold ? "{\"hold\":true,\"on\":" : "{\"hold\":false,\"on\":");
     jb_s(&b, S.on ? "true" : "false");
+    /* no agent has called for HANDS_IDLE_MS: the banner may fold into its small pill (sdk/hands.jsx) */
+    jb_s(&b, S.busy ? ",\"idle\":false" : ",\"idle\":true");
     jb_s(&b, ",\"qa\":");
     jb_s(&b, S.qa ? "true" : "false");
     jb_s(&b, ",\"allow\":[");
@@ -1568,6 +1572,24 @@ static void tell(void) {
     char *j = jb_take(&b);
     if (j) S.h->event(j);
     free(j);
+}
+
+/* The banner's two sizes (docs/HANDS.md "The banner"). An agent that calls after HANDS_IDLE_MS of silence is told to
+ * the shell here, before anything of that call is looked at or delivered: the banner is whole again in the frame that
+ * shows what the call did, at the latest. Reads and pictures count; Status (lordos-mcp's own poll) doesn't. */
+static void busy_touch(void) {
+    S.busy_at = now();
+    if (S.busy) return;
+    S.busy = 1;
+    tell();
+}
+static void busy_tick(void) {
+    if (!S.busy) return;
+    /* an action in progress, an approval or the person's turn: not idle, and the time counts from its end */
+    if (S.P.on || A.on || T.on) { S.busy_at = now(); return; }
+    if (now() - S.busy_at < HANDS_IDLE_MS) return;
+    S.busy = 0;
+    tell();
 }
 
 static void log_call(int kind, int call, int action, int result, int why) {
@@ -1703,6 +1725,7 @@ void hands_answer(const char *bus, int allow) {
     k->st = allow ? CS_GRANTED : CS_DENIED;
     if (allow) { audit_connect(k); ev_kind("agent-connected", "agent", hands_kind_word(k->kind)); }
     if (allow) S.hold = 0;                      /* the person let an agent in again: the stop is over */
+    if (allow) { S.busy = 1; S.busy_at = now(); }   /* a new agent: the banner whole */
     tell();
 }
 
@@ -1713,8 +1736,22 @@ void hands_answer(const char *bus, int allow) {
  * screen (hands_hold_unlocked, from lord-sessiond's verified-password notice). */
 enum { HANDS_HOLD_NONE = 0, HANDS_HOLD_LOCKED, HANDS_HOLD_STOP };
 int  hands_hold(void) { return S.hold != HANDS_HOLD_NONE; }
-int  hands_unhold(void) { if (!S.hold) return -1; S.hold = 0; tell(); return 0; }
-void hands_hold_unlocked(void) { if (S.hold == HANDS_HOLD_LOCKED) { S.hold = 0; tell(); } }
+/* the person took the hold off: the connections that stop ended are forgotten, so the same lordos-mcp's next Hello is a
+ * new connection's (the token and its program are checked again; one without the token asks the person again). Before,
+ * they stayed stopped for as long as their process lived, and "Resume" brought nothing back until the agent's program
+ * was started again. Nothing is gained by it: with the hold off a new connection with the token is let in anyway. */
+static void stopped_forget(void) {
+    for (int i = 0; i < HANDS_CLIENTS; i++) if (S.c[i].st == CS_STOPPED) memset(&S.c[i], 0, sizeof S.c[i]);
+}
+int  hands_unhold(void) {
+    if (!S.hold) return -1;
+    S.hold = 0;
+    stopped_forget();
+    audit_person("resumed", NULL, NULL);
+    tell();
+    return 0;
+}
+void hands_hold_unlocked(void) { if (S.hold == HANDS_HOLD_LOCKED) { S.hold = 0; stopped_forget(); tell(); } }
 
 void hands_stop(const char *why_word) {
     if (!S.qa) {
@@ -1806,6 +1843,7 @@ int hands_hello_token(const char *bus, const char *name, const char *exe, int to
         if (k->token || S.qa) audit_connect(k); /* one the person answers is logged at their yes (hands_answer) */
         /* the event says the kind the connection really has: "other" without the token, whatever it calls itself */
         if (k->st == CS_GRANTED) ev_kind("agent-connected", "agent", hands_kind_word(k->kind));
+        if (k->st == CS_GRANTED) { S.busy = 1; S.busy_at = now(); }     /* a new agent: the banner whole */
         log_call(k->kind, HANDS_C_HELLO, 0, k->st == CS_GRANTED ? HANDS_OK : k->st == CS_DENIED ? HANDS_E_DENIED : HANDS_E_ASKING, 0);
         tell();
     }
@@ -3451,6 +3489,7 @@ void hands_tick(void) {
     grant_tick();
     approve_tick();
     alma_tick();
+    busy_tick();
     grant_lost_plan();
     if (!S.P.on || !S.h) return;
     grant_apply(S.P.bus, 0);            /* the lent window's roots for its agent's action in progress, none for another's */
@@ -3596,6 +3635,11 @@ double hands_timeout(void) {
         double a = AL.q.on && !AL.q.running ? 20 : 250;
         if (tt < 0 || a < tt) tt = a;
     }
+    if (S.busy && hands_active()) {     /* the banner folds when its agent has been silent long enough */
+        double i = S.busy_at + HANDS_IDLE_MS - now();
+        if (i < 0) i = 0;
+        if (tt < 0 || i < tt) tt = i;
+    }
     if (!S.P.on) return tt;
     if (S.P.phase == PH_GLIDE || S.P.phase == PH_DRAG) return 8;     /* a frame (the loop paints at the display's pace) */
     double d = S.P.next - now();
@@ -3674,6 +3718,7 @@ static int hands_call_in(const char *bus, const HandsReq *r, char **out, uint8_t
         door_record(k, r, rc);
         return rc;
     }
+    if (r->call != HANDS_C_STATUS) busy_touch();        /* the banner whole before anything of the call happens */
     look_window(r);
     /* the connection's level against the call's own risk: what it never allows is refused here, before anything is
      * looked at (the target's risk comes at the gate) */
@@ -4251,6 +4296,7 @@ int hands_alma_order(const char *text, size_t len, int *why) {
     if (S.h->audit) S.h->audit("alma connect order ok");
     ev_kind("agent-connected", "agent", hands_kind_word(HANDS_K_ALMA));
     log_call(HANDS_K_ALMA, HANDS_C_HELLO, 0, HANDS_OK, 0);
+    S.busy = 1; S.busy_at = now();      /* a new order: the banner whole */
     tell();
     return HANDS_OK;
 }

@@ -136,7 +136,28 @@ const run = (o) => A.runAlmaHands({ order: 'open Notes and make a note', nonce: 
   const r2 = await run({ model: script(['hm', { tool: 'windows' }, 'hm', { tool: 'done', answer: 'a' }]), call: fakeHands() });
   eq([r2.end, r2.steps], ['done', 1], 'loop: one bad answer is told and forgiven');
   const r3 = await run({ model: async () => { throw new Error('engine'); }, call });
-  eq(r3.end, 'model-error', 'loop: the model failing ends it');
+  eq(r3.end, 'model-failed', 'loop: the model job failing ends it, and is not called an answer that was no step');
+  // (2026-12-04) each way an order can't be asked, or the model doesn't answer, ends with its own closed word: before,
+  // all of them read "The model could not answer", also when lord-server refused the order and the model was never asked
+  const ends = { stopped: 'paused', off: 'off', asking: 'off', denied: 'alma-off', 'person-only': 'person-only', 'hands.refused': 'person-only', 'rate-limited': 'step-limit',
+    'llm.busy': 'busy', busy: 'busy', 'llm.noModel': 'no-model', 'llm.noEngine': 'no-engine', 'llm.start': 'no-engine', 'llm.timeout': 'model-failed', 'llm.failed': 'model-failed',
+    'llm.answer': 'model-failed', 'sys.badArgument': 'model-failed', failed: 'model-failed', gone: 'model-failed', '': 'model-failed', toString: 'model-failed', constructor: 'model-failed' };
+  for (const [word, want] of Object.entries(ends)) eq(A.askEnd(word), want, `askEnd: ${word || '(nothing)'}`);
+  eq([A.askEnd(null), A.askEnd(undefined), A.askEnd(7), A.askEnd({})], ['model-failed', 'model-failed', 'model-failed', 'model-failed'], 'askEnd: anything that is no word');
+  for (const [word, want] of [['stopped', 'paused'], ['off', 'off'], ['denied', 'alma-off'], ['llm.noModel', 'no-model'], ['llm.timeout', 'model-failed']]) {
+    const c = fakeHands();
+    const r = await run({ model: async () => { throw new Error(word); }, call: c });
+    eq([r.end, r.steps, c.calls.length], [want, 0, 0], `loop: the ask refused as ${word} ends as ${want}, nothing run`);
+  }
+  { // an error that carries a code (lord-server's own throw: hands.refused, an agent's input came last)
+    const e = new Error('refused'); e.code = 'hands.refused';
+    eq((await run({ model: async () => { throw e; }, call })).end, 'person-only', 'loop: lord-server refusing the ask itself is the person-only end');
+  }
+  { // the model fails after steps were taken: still the job's failure, with the steps counted
+    let n = 0;
+    const r = await run({ model: async () => { if (n++) throw new Error('llm.timeout'); return J({ tool: 'windows' }); }, call: fakeHands() });
+    eq([r.end, r.steps], ['model-failed', 1], 'loop: a job that times out after a step');
+  }
   eq((await A.runAlmaHands({ order: '  ', model: script([]), call })).end, 'model-error', 'loop: no order');
 }
 { // Stop: the panel's, and Hands' own

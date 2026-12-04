@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -811,6 +811,7 @@ function clientVia(tr, c) {
   return parts.join(' · ');
 }
 
+const PAUSED_AMBER = '#ffb020';
 function HandsPage() {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -833,7 +834,8 @@ function HandsPage() {
   const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
   const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
   const ask = () => setRefusal(confirmHands(shown));
-  const paused = handsGrantPaused(st, stopped);
+  // paused: the person's Stop or the panic key holds Hands (or it was paused for this session): said first on the page
+  const paused = handsGrantPaused(st, stopped) || handsPausedNotice(st);
   // the audit trail (docs/HANDS.md "The audit trail"): read and exported in Logs; here only its settings, the person's
   // alone like the rest of this page: recording what agents type (off by default), how long and how much is kept, Clear
   const [audit, setAudit] = useState(() => handsAuditInfo());
@@ -847,6 +849,12 @@ function HandsPage() {
   const line = (k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>;
   return (
     <View handsDeny="never" style={{ gap: 14 }}>
+      {/* (2026-12-04) paused is the first thing the page says, with the way back: the same notice and Resume as where
+          the banner was (sdk/hands.jsx HandsPausedBox; lord.hands.unhold, the person's only, no password) */}
+      {paused ? (
+        <HandsPausedBox style={{ padding: 14, borderRadius: 12, border: `2px solid ${PAUSED_AMBER}`, backgroundColor: t.control }}
+          colors={{ title: t.text, text: t.textDim, button: PAUSED_AMBER, buttonText: '#2b2110', dot: PAUSED_AMBER }} />
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, border: `1px solid ${t.separator}`, backgroundColor: t.control }}>
         <Text style={{ fontSize: 24 }}>🖐</Text>
         <View style={{ flex: 1, gap: 3 }}>
@@ -862,12 +870,6 @@ function HandsPage() {
               off needs no password (lord-server refuses anything but off or lower there) */}
           <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('errors.users.noPassword')}</Text>
           <Button small label={tr('cleaner.prefs.off')} onClick={() => { confirmHands({ on: false, levels: persist.levels, almaUse: false }); refreshHands(); }} />
-        </View>
-      ) : null}
-      {paused ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
-          <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.paused')}</Text>
-          <Button small label={tr('hands.settings.resume')} onClick={resumeHandsGrant} />
         </View>
       ) : null}
       {change && !persist.pending ? (

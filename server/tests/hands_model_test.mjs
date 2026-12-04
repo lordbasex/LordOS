@@ -394,5 +394,24 @@ yes('the prompt says a program of the account asked', /program running on your a
     [setterError(refused), setterError(new Error('x')), setterError(null), setterError('hands.refused'), setterError({ get code() { return 'hands.refused'; } })], ['person-only', 'not-editable', 'not-editable', 'not-editable', 'not-editable']);
 }
 
+{ // (2026-12-04) the banner's two sizes and the "Hands is paused" notice
+  const { pausedNotice, bannerSize, grantPaused } = await import('../../sdk/handsmodel.js');
+  yes('paused: a Stop holds a session that serves', pausedNotice({ on: true, hold: true }) === true);
+  yes('paused: the panic key with the grant on (Hands off for the session, held)', pausedNotice({ on: false, hold: true, persist: { on: true } }) === true);
+  yes('paused: not while nothing is held', pausedNotice({ on: true, hold: false, persist: { on: true } }) === false && pausedNotice({ on: true }) === false);
+  yes('paused: Hands turned off is off, not paused (a hold is left there too)', pausedNotice({ on: false, hold: true, persist: { on: false } }) === false && pausedNotice({ on: false, hold: true }) === false);
+  yes('paused: never on the QA desktop', pausedNotice({ qa: true, on: true, hold: true }) === false);
+  yes('paused: junk is not paused', pausedNotice(null) === false && pausedNotice('x') === false && pausedNotice({ hold: 'true', on: true }) === false);
+  yes('paused: Settings\' older word still holds (a pause with the grant on)', grantPaused({ on: false, persist: { on: true } }, 'off') === true);
+  yes('banner: whole while the agent calls', bannerSize({ idle: false }) === 'full');
+  yes('banner: a pill once lord-server says idle', bannerSize({ idle: true }) === 'pill');
+  yes('banner: a lord-server that says nothing of idle keeps the whole bar', bannerSize({}) === 'full' && bannerSize(null) === 'full' && bannerSize({ idle: 'true' }) === 'full');
+  yes('banner: the person\'s turn, a lent window and an approval always show it whole', bannerSize({ idle: true }, { turn: true }) === 'full' && bannerSize({ idle: true }, { grant: true }) === 'full'
+    && bannerSize({ idle: true, approve: { id: 1 } }) === 'full' && bannerSize({ idle: true }, { wish: 'fold', turn: true }) === 'full');
+  yes('banner: a pointer on the pill shows it whole', bannerSize({ idle: true }, { peek: true }) === 'full' && bannerSize({ idle: false }, { wish: 'fold', peek: true }) === 'full');
+  yes('banner: the person\'s click keeps it whole, their fold makes it small while the agent works', bannerSize({ idle: true }, { wish: 'open' }) === 'full' && bannerSize({ idle: false }, { wish: 'fold' }) === 'pill');
+  yes('banner: there is no size that hides it', ['full', 'pill'].includes(bannerSize({ idle: true }, { wish: 'none' })) && ['full', 'pill'].includes(bannerSize({ idle: true }, { wish: 'hide' })));
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
