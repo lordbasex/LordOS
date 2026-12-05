@@ -15,6 +15,7 @@ import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js'
 import { settings } from './settings.js';
 import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
 import { packAppIcon } from './appskins.jsx';
+import { hiddenBars, withBarStrip } from './menubarmodel.js';
 import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight } from './desktopmodel.js';
 
 export { SNAP_ZONES, snapRect };
@@ -32,9 +33,7 @@ const rebuild = () => {
   appRegistry.set((v) => v + 1);
 };
 // Work area of each display (docs/DISPLAYS.md): the theme gives a function display → rect (menu bar
-// and Dock margins), or the main display's rect as before; other displays then use all of theirs. The function is
-// called on demand, so it may read live state (Flow's reads the windows when its menu bar hides over a maximized one):
-// it must never call wm.frame or workAreaOf itself, since a maximized window's frame is this area.
+// and Dock margins), or the main display's rect as before; other displays then use all of theirs.
 let areaFn = null;
 let area = { x: 0, y: 0, w: screen.width, h: screen.height };
 let chrome = { w: 0, h: 0 };
@@ -42,13 +41,9 @@ let chrome = { w: 0, h: 0 };
 const pointer = { x: -1, y: -1 };
 addListener('pointermove', (e) => { pointer.x = e.x; pointer.y = e.y; });
 addListener('pointerdown', (e) => { pointer.x = e.x; pointer.y = e.y; });
-// opts: { steady: true } is the area with every bar the theme draws left out, even one it hides over a maximized window
-// now (Flow's menuBar.autohide, sdk/menubarmodel.js barReserved): for what must not move each time a window is
-// maximized or restored (the desktop widgets' grid). The theme's function gets opts as its second argument; one that
-// hides nothing ignores it.
-export function workAreaOf(d, opts) {
+export function workAreaOf(d) {
   d = d || mainDisplay();
-  if (areaFn) return areaFn(d, opts);
+  if (areaFn) return areaFn(d);
   return d.main ? area : { x: d.x, y: d.y, w: d.w, h: d.h };
 }
 // The display under the pointer (the main one before the pointer moves): Classic opens the start menu there
@@ -56,6 +51,31 @@ export function workAreaOf(d, opts) {
 export const pointerDisplay = () => (pointer.x >= 0 ? displayAt(pointer.x, pointer.y) : mainDisplay());
 // Work area of the display under the pointer (where a new window opens).
 export const pointerWorkArea = () => workAreaOf(pointerDisplay());
+// A bar that hides over a maximized window (Flow's menu bar, settings.menuBar.hide; sdk/menubarmodel.js). The theme
+// says which strip of a display its bar gives up while hidden (configureWindows({ barStrip }): display → { edge, size },
+// or null where there is no bar or it never hides). The work area above never changes for it: only a maximized
+// window's frame takes the strip (maxAreaOf, used by wm.frame), so nothing else moves when a bar hides or returns.
+// The SDK, not the theme, decides which bars are hidden now (hiddenBarIds): the capture indicator's corner pill
+// (sdk/capturestatus.jsx) and the theme's bar both read it from here.
+let barStripFn = null;
+export function barStripOf(d) {
+  if (!barStripFn) return null;
+  let k = null;
+  try { k = barStripFn(d || mainDisplay()); } catch (e) { k = null; }
+  return k && k.size > 0 && ['top', 'bottom', 'left', 'right'].includes(k.edge) ? { edge: k.edge, size: k.size } : null;
+}
+export const maxAreaOf = (d) => withBarStrip(workAreaOf(d), barStripOf(d || mainDisplay()));
+export function hiddenBarIds(list) {
+  if (!barStripFn) return [];
+  return hiddenBars(screen.displays, barStripOf, list || windows.get(), activeDesktop.get(), overviewShowing.get());
+}
+// (a hook) the ids of the displays whose bar is hidden now, joined by commas: redraws only when the answer changes
+export function useHiddenBars() {
+  useStore(settings, (s) => JSON.stringify([s && s.menuBar && s.menuBar.hide, s && s.menuBarAllDisplays]));
+  useStore(activeDesktop);
+  useStore(overviewShowing);
+  return useStore(windows, (l) => hiddenBarIds(l).join(','));
+}
 // The display an app's new windows open on: the one the user assigned it to in the Dock (Options ›
 // Assign to, sdk/dock.js sets the hook), else the one under the pointer.
 let assignHook = null;
@@ -182,12 +202,14 @@ const menuRecs = new Map();          // window id → what its menu bar entry is
 // ways to move, resize, maximize, minimize, snap or close it refuse (see "Locked windows" below).
 // snapThirds: true (Workspaces) turns a left or right half into a third after the pointer rests on that edge for
 // SNAP_DWELL_MS while dragging; off, nothing changes for the other themes.
-export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds }) {
+// barStrip: (display) => { edge, size } | null, the strip a bar that hides over a maximized window gives it (see barStripOf).
+export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds, barStrip }) {
   themeApps = apps;
   rebuild();
   if (typeof workArea === 'function') areaFn = workArea;
   else if (workArea) { area = workArea; areaFn = null; }
   if (c) chrome = c;
+  if (typeof barStrip === 'function') barStripFn = barStrip;
   if (snap != null) snapOn = !!snap;
   if (typeof locked === 'function') lockedFn = locked;
   if (snapThirds != null) thirdsOn = !!snapThirds;
@@ -641,7 +663,8 @@ export const wm = {
   },
   stopScript: () => { if (typeof lord !== 'undefined' && lord.wm) lord.wm.cancel(); },
   // Effective geometry (a maximized window takes the work area).
-  frame: (w) => { if (!w.maximized) return w; const a = areaOfWindow(w); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
+  // a maximized window fills its display's work area, and the strip of a bar that hides over it (maxAreaOf)
+  frame: (w) => { if (!w.maximized) return w; const a = maxAreaOf(displayFor(w)); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
   // The radius of the frame's corners in logical px, as the theme draws it now (0: square, or not drawn).
   cornerRadius: (id) => frameRadii.get(id) || 0,
   // The node of the window's frame (WindowShell), 0 when the theme doesn't draw one: media.screenshot's

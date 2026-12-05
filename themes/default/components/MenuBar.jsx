@@ -10,10 +10,11 @@
 // bar's whole height, so the pointer pushed against the top of the display is on it (Fitts's law; #190: the 22 px
 // items, centered in the 28 px bar, left the top 3 px of the display on the bar itself, where a click did nothing).
 // Hidden over a maximized window (Settings → Desktop & Dock → Menu Bar → "Hide the menu bar when a window is
-// maximized", off unless turned on; sdk/menubarmodel.js barReserved decides which displays): the window takes the bar's
-// height and the bar comes back over it at the top edge (useReveal below).
+// maximized", settings.menuBar.hide, 'never' unless chosen): the SDK says which displays' bars are hidden
+// (sdk/windows.js useHiddenBars) and gives the maximized window the bar's strip; the bar stays mounted, out of view,
+// and comes back over the window at the top edge (sdk/barreveal.js useEdgeReveal).
 import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
-  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, addListener, moveGrab, setBarInView, useCapturePanelOpen } from '@lordos/sdk';
+  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -76,83 +77,18 @@ function BarCovered({ area, height, onChange }) {
   return null;
 }
 
-// The bar hidden over a maximized window, brought back by the pointer: the Dock's auto-hide (Dock.jsx useAutohide) for
-// the top edge of one display. on: the switch is on (off: the bar is always shown and nothing listens); may: a
-// maximized window has the bar's height on this display now. The pointer resting REVEAL_MS on the display's top edge
-// shows the bar over the window; it hides HIDE_MS after the pointer leaves it (with a margin), never while keepOpen
-// (one of its menus, the keyboard's included, or its Control Center or clock panel is open), and COVER_MS after a
-// window is maximized under it. A window being dragged to the top edge (to maximize it) doesn't bring it. The state
-// changes only when crossing those limits: moving the pointer elsewhere draws nothing. Reduce motion: no slide.
-// Returns how much of the bar is in view, 0 … 1.
-const REVEAL_MS = 120, HIDE_MS = 500, COVER_MS = 300, SLIDE_MS = 180, OVER = 8;
-function useReveal(on, may, areaRef, height, keepOpen, reduce) {
-  const [p, setP] = useState(on && may ? 0 : 1);
-  const want = useRef(!(on && may));
-  const keep = useRef(keepOpen);
-  keep.current = keepOpen;
-  const mayHide = useRef(may);
-  mayHide.current = may;
-  const still = useRef(reduce);
-  still.current = reduce;
-  const api = useRef(null);
-  useEffect(() => {
-    if (!on) { want.current = true; setP(1); return undefined; }
-    want.current = !mayHide.current || keep.current;
-    setP(want.current ? 1 : 0);
-    let timer = 0, raf = 0, cur = want.current ? 1 : 0, px = -1, py = -1;
-    const animate = (to) => {
-      cancelAnimationFrame(raf);
-      if (still.current) { cur = to; setP(to); return; }
-      const from = cur, t0 = performance.now();
-      const step = (now) => {
-        const k = Math.min(1, (now - t0) / SLIDE_MS), e = 1 - (1 - k) * (1 - k);
-        cur = from + (to - from) * e;
-        setP(cur);
-        if (k < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    };
-    const set = (show) => { if (want.current !== show) { want.current = show; animate(show ? 1 : 0); } };
-    const stop = () => { if (timer) { clearTimeout(timer); timer = 0; } };
-    const isOver = () => {
-      const A = areaRef.current;
-      return px >= A.x && px < A.x + A.w && py >= A.y && py < A.y + height + OVER;
-    };
-    // hides after ms unless, by then, the pointer is on it, a menu or panel of it is open or no window has its height
-    const hideSoon = (ms) => {
-      if (!timer) timer = setTimeout(() => { timer = 0; if (!keep.current && mayHide.current && !isOver()) set(false); }, ms);
-    };
-    api.current = {
-      show: () => { stop(); set(true); },
-      cover: (yes) => {
-        stop();
-        if (!yes) set(true);
-        else if (want.current && !keep.current && !isOver()) hideSoon(COVER_MS);
-      },
-      release: () => { if (want.current && mayHide.current && !isOver()) hideSoon(HIDE_MS); },
-    };
-    const off = addListener('pointermove', (e) => {
-      px = e.x; py = e.y;
-      const A = areaRef.current;
-      const edge = e.x >= A.x && e.x < A.x + A.w && e.y >= A.y && e.y <= A.y + 1 && !moveGrab.get();
-      if (!want.current) {
-        if (edge && mayHide.current && !timer) timer = setTimeout(() => { timer = 0; set(true); }, REVEAL_MS);
-        else if (!edge) stop();
-      } else if (!isOver() && !keep.current && mayHide.current) hideSoon(HIDE_MS);
-      else stop();
-    });
-    return () => { off(); stop(); cancelAnimationFrame(raf); api.current = null; };
-  }, [on]);
-  useEffect(() => { if (on) api.current?.cover(may); }, [may, on]);
-  useEffect(() => { if (on) { if (keepOpen) api.current?.show(); else api.current?.release(); } }, [keepOpen, on]);
-  return on ? p : 1;
-}
+// The bar hidden over a maximized window comes back when the pointer rests on the display's top edge (the SDK's
+// useEdgeReveal, the hook the Dock's auto-hide uses too): after BAR_DWELL_MS, longer than the Dock's, because the top
+// edge is where a maximized window has its buttons and a browser its tabs; never with a button down (a click or a tab
+// being dragged there) nor while a window is dragged to the top; a press begun on the edge and pulled down brings it
+// (a finger). OVER: the margin under the bar the pointer may stray into.
+const OVER = 8;
 
 // area: the display it is on (global coordinates; the main one, or each one with "menu bar on every display")
 // clockPanel / controlCenter: that panel is open from this bar; unread: a notification came since it was last opened
 // onClock(at) / onControlCenter(at): at is the clicked item's [x, width], for the panel to open under it
 // active: the app's menus are lit here (false: dimmed, and a click first calls onActivate to light this bar)
-// hidden: a maximized window has this display's bar height now (menuBar.autohide on): the bar comes back at the edge
+// hidden: a maximized window has this display's bar strip now (settings.menuBar.hide): the bar comes back at the edge
 export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, controlCenter, onClock, clockPanel, unread, area = { x: 0, y: 0, w: screen.width, h: screen.height }, active = true, onActivate, hidden = false }) {
   const clock = useStore(clockTicker);
   const [s] = useSettings();         // the active keyboard layout lives in the settings
@@ -164,7 +100,8 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   const [covered, setCovered] = useState(false);
   const watch = lookPrefs.solidCovered && lookPrefs.opacity < 100 && t0.effects !== false;
   const look = barSurface({ bg: t0.menuBg, blur: t0.blur, text: t0.menuText, textDim: t0.menuTextDim, hover: t0.menuHover }, lookPrefs, { effects: t0.effects !== false, covered: watch && covered });
-  const t = look.clear ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
+  // (a bar brought back over a maximized window is always the style's own look: a thinned one can't be read there)
+  const t = look.clear && !hidden ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
   // (GitHub #311) the movable items in the person's order (settings.menuBar.order); without one the bar is as always
   const statusList = useStore(statusItems);
   const savedOrder = savedBarOrder(s);
@@ -209,14 +146,30 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   }), []);
   const areaRef = useRef(area);
   areaRef.current = area;
-  // the privacy panel (which apps capture, each with its Stop) keeps the bar too: it hangs from the bar's indicator
+  // It may hide (the mode) and does now (hidden: a maximized window has this display's bar strip). Shown and kept
+  // while one of its menus (the keyboard's too), its Control Center, its clock panel or the privacy panel is open;
+  // held, once in view, while any pop-up of the shell is (a status item's panel or menu, the clipboard's panel).
+  const hides = barHideMode(s) !== 'never';
   const privacyPanel = useCapturePanelOpen();
-  const shown = useReveal(bar.autohide, hidden, areaRef, height, !!open || !!controlCenter || !!clockPanel || privacyPanel, !!s.reduceMotion);
+  const popups = useBarsHeld();
+  const clipPanel = !!useStore(clipboardPanel);
+  const reveal = useEdgeReveal({
+    enabled: hides, may: hidden, dwell: BAR_DWELL_MS, press: true, reduce: !!s.reduceMotion,
+    atEdge: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y <= A.y + 1; },
+    isOver: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y < A.y + height + OVER; },
+    blocked: () => !!moveGrab.get(),
+    show: !!open || !!controlCenter || !!clockPanel || privacyPanel,
+    hold: popups || clipPanel,
+  });
   // The capture indicator must never leave the screen with the bar: the SDK draws its corner pill on a display whose
   // bar is hidden (sdk/capturestatus.jsx CaptureCorner) until this bar says it is wholly in view, and again as soon as
   // it starts to go (and when it is gone for good: a display unplugged).
-  const inView = shown >= 1;
+  const inView = reveal >= 1;
   useEffect(() => { setBarInView(area.id, inView); return () => setBarInView(area.id, false); }, [area.id, inView]);
+  // going out of view, the bar is still drawn in full until the SDK has heard it (useBarInView): its own pill and the
+  // corner pill change places in the same pass, so there is no moment without an indicator (Reduce motion has no slide)
+  const told = useBarInView(area.id);
+  const shown = reveal < 1 && told ? 1 : reveal;
 
   const menus = {
     logo: { items: [
@@ -256,10 +209,10 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
 
   const cur = open && menus[open.name];
   const anchor = open && refOf(open.name);
-  // with the switch on, the bar slides inside a box of its own size, so it never shows on a display above this one, and
-  // isn't drawn at all while it is hidden (its menus need it shown: keepOpen)
-  const clip = bar.autohide;
-  if (clip && shown <= 0 && !cur) return null;
+  // while it may hide, the bar slides inside a box of its own size, so it never shows on a display above this one. Out
+  // of view it stays mounted (its items keep their state and places) but is not laid out or hit (display: none)
+  const clip = hides;
+  const away = clip && shown <= 0 && !cur;
   const strip = (
     <View style={{
       position: 'absolute', left: clip ? 0 : area.x, top: clip ? -Math.round((1 - shown) * height) : area.y, width: area.w, height,
@@ -290,11 +243,11 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
         const bell = bar.bell ? <BarItem key="bell" t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null;
         const cc = <BarItem key="cc" t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>;
         // the bar's own order: the layout, the status items, the privacy indicators, search, Control Center, the bell
-        if (!savedOrder) return [kb, <StatusItems key="status" color={t.menuText} />, <PrivacyIndicators key="privacy" />, search, cc, bell];
+        if (!savedOrder) return [kb, <StatusItems key="status" color={t.menuText} />, (away ? null : <PrivacyIndicators key="privacy" />), search, cc, bell];
         // the person's order for what moves; the privacy indicators, the Control Center and the clock stay at the end
         const own = { keyboard: kb, search, bell };
         const ids = barOrder(['keyboard', ...shownStatusIds(statusList, s), 'search', 'bell'], savedOrder);
-        return [...ids.map((id) => (id in own ? own[id] : <StatusItems key={id} only={id} color={t.menuText} />)), <PrivacyIndicators key="privacy" />, cc];
+        return [...ids.map((id) => (id in own ? own[id] : <StatusItems key={id} only={id} color={t.menuText} />)), (away ? null : <PrivacyIndicators key="privacy" />), cc];
       })()}
       <BarItem t={t} active={clockPanel} anchorRef={refs.clock} onClick={() => onClock(itemAt(refs.clock))}><Label t={t}>{clock}</Label></BarItem>
     </View>
@@ -302,7 +255,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
       {watch ? <BarCovered area={area} height={height} onChange={setCovered} /> : null}
-      {clip ? <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height, overflow: 'hidden' }}>{strip}</View> : strip}
+      {clip ? <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height, overflow: 'hidden', display: away ? 'none' : 'flex' }}>{strip}</View> : strip}
       {cur && <Menu key={open.name} x={open.x} y={area.y + height + 2} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} />}
     </View>
   );
@@ -312,8 +265,8 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
 // screenDisplays(); every: menuBarEveryDisplay(settings); mirror: screen.mirror. control / clock: the display id
 // whose Control Center / clock panel is open. onControlCenter(display, at) and onClock(display, at) open them there.
 // Adding or removing a monitor re-renders the shell (startShell's screen revision): its bar comes and goes with it.
-// hidden: the ids of the displays whose bar hides over a maximized window, joined by commas (sdk/menubarmodel.js
-// hiddenBars; a string, so the memo below compares it by value)
+// hidden: the ids of the displays whose bar is hidden over a maximized window, joined by commas (sdk/windows.js
+// useHiddenBars; a string, so the memo below compares it by value)
 function MenuBarsOf({ t, height, displays, every, mirror, focused, focusRect, control, clock, unread, onClock, onControlCenter, onLaunchpad, hidden = '' }) {
   const [pin, setPin] = useState(null);       // the dimmed bar the user clicked (sdk/menubarmodel.js pinBar)
   const bars = barDisplays(displays, every, mirror);

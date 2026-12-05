@@ -9,7 +9,7 @@ import {
   findWallpaper, wallpaperIdFor, wallpaperSrc, MotionWallpaper, useShortcuts, AppSwitcher, openSwitcher, switcherKeys, switcherGrabs, switcherHold, cycleAppWindows, hideApp, hideOthers,
   toggleShowDesktop, appSettingsItem, flowDesktopKeys, flowGrabs, desktopSwipe, DesktopHud, OverviewBackdrop, OverviewChrome,
   openOverview, closeOverview, toggleOverview, LevelHud, useStore, notifyHistory, menuBarEveryDisplay, hasBar, displayAt, keepWindowsInWorkAreas,
-  menuBarPrefs, barReserved, hiddenBars, windows as windowList, activeDesktop, captureCornerForHiddenBars,
+  barHideMode, useHiddenBars,
   snapPreview, titleBarPx,
   guestAppsMode,
   windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
@@ -35,13 +35,8 @@ const DOCK_ORDER = ['files', DOCK_LAUNCHER, 'terminal', 'calculator', 'settings'
 // Several displays (docs/DISPLAYS.md): the Dock goes on the main one; the menu bar on every display (each one's work
 // area starts below its own bar) unless Settings → Desktop & Dock → Menu Bar → "Show the menu bar on every display"
 // is off or the displays are mirrored, then only on the main one (sdk/menubarmodel.js hasBar).
-// Menu Bar → "Hide the menu bar when a window is maximized" (menuBar.autohide, off unless turned on): a display with a
-// maximized window in view gives it the bar's height too, and the bar comes back over it at the top edge
-// (sdk/menubarmodel.js barReserved, MenuBar.jsx useReveal). The SDK asks this function on demand (wm.frame, snapping,
-// the Wayland side's work areas), so it reads the windows as they are then; it never asks for a window's frame, which
-// is this area. o.steady: as if every bar were shown (sdk/windows.js workAreaOf: the desktop widgets stay put).
-function workAreaFor(p, d, reserved) {
-  const bar = reserved ? MENU_H : 0;
+function workAreaFor(p, d, every) {
+  const bar = hasBar(d, every, screen.mirror) ? MENU_H : 0;
   const a = { x: d.x, y: d.y + bar, w: d.w, h: d.h - bar };
   if (!d.main || p.dockAutohide) return a;
   const k = dockThickness(p.dockSize);
@@ -50,17 +45,17 @@ function workAreaFor(p, d, reserved) {
   else a.h -= k;
   return a;
 }
-// The capture indicator is a security indicator and lives in the bar: while a bar is hidden the SDK draws its corner
-// pill on that display, as on full screen (sdk/capturestatus.jsx CaptureCorner; MenuBar.jsx says when a bar is in view).
-captureCornerForHiddenBars();
-const barHide = (s, o) => (menuBarPrefs(s).autohide && !(o && o.steady) ? { windows: windowList.get(), active: activeDesktop.get(), displays: screen.displays } : null);
-const areaFn = (d, o) => { const s = settings.get(); return workAreaFor(dockPrefs(s), d, barReserved(d, menuBarEveryDisplay(s), screen.mirror, barHide(s, o))); };
+const areaFn = (d) => { const s = settings.get(); return workAreaFor(dockPrefs(s), d, menuBarEveryDisplay(s)); };
+// Menu Bar → "Hide the menu bar when a window is maximized" (settings.menuBar.hide): the strip of a display its bar
+// gives a maximized window while hidden. The work area above doesn't change with it: the SDK adds the strip to a
+// maximized window's frame alone and decides which bars are hidden (sdk/windows.js maxAreaOf, useHiddenBars).
+const barStrip = (d) => { const s = settings.get(); return barHideMode(s) !== 'never' && hasBar(d, menuBarEveryDisplay(s), screen.mirror) ? { edge: 'top', size: MENU_H } : null; };
 
 // chrome: borders (1 + 1) and title bar (40 + 1 separator) of Window.jsx's frame, the bar at the size Settings → Appearance →
 // Window options asks (titleBarPx)
 // snap (0.8.8.10, GitHub #182): a window dragged to a side of the screen takes that half, near a corner a quarter, to the
 // top it fills the screen (sdk/snap.js); Settings → Desktop & Dock → Windows turns it off (settings.windowSnap)
-configureWindows({ apps, workArea: areaFn, chrome: () => ({ w: 2, h: titleBarPx(TITLE_H) + 3 }), snap: true });
+configureWindows({ apps, workArea: areaFn, barStrip, chrome: () => ({ w: 2, h: titleBarPx(TITLE_H) + 3 }), snap: true });
 
 // Where a dragged window would snap: a translucent rounded rectangle with the accent's edge, under the window.
 function SnapPreview({ t }) {
@@ -141,7 +136,7 @@ function App() {
   // the same tokens until a setting they read changes: a window's title or a timer re-rendering the desktop must not
   // re-render every window and widget with it (0.8.9.6.2 QA: ~4300 nodes a second while a terminal's title spun)
   const t = useMemo(() => makeTheme(s), [s]);
-  const { windows, mounted, focused, desktop } = useWindows();
+  const { windows, mounted, focused } = useWindows();
   const preview = useStore(snapPreview);
   const top = mounted[mounted.length - 1];
   const minimizing = useMinimizing(windows);
@@ -169,18 +164,8 @@ function App() {
   useEffect(() => { if (barsWere.current !== every) { barsWere.current = every; keepWindowsInWorkAreas(); } }, [every]);
   const main = mainDisplay();
   const all = screenDisplays();
-  // the bars hidden over a maximized window now (sdk/menubarmodel.js hiddenBars, from the windows this render draws).
-  // The work area follows by itself (areaFn reads the windows); a bar that comes back (its last maximized window was
-  // restored, minimized, closed or moved away, the desktop changed, the switch was turned off) moves the windows left
-  // at the top of that display below it, as when the bar is turned on for every display
-  const autohide = menuBarPrefs(s).autohide;
-  const hidden = hiddenBars(all, every, screen.mirror, autohide ? { windows, active: desktop, displays: all } : null).join(',');
-  const hiddenWere = useRef(hidden);
-  useEffect(() => {
-    const was = hiddenWere.current ? hiddenWere.current.split(',') : [], now = hidden ? hidden.split(',') : [];
-    hiddenWere.current = hidden;
-    if (was.some((id) => !now.includes(id))) keepWindowsInWorkAreas();
-  }, [hidden]);
+  // the bars hidden over a maximized window now (the SDK's answer; nothing else moves when one hides or returns)
+  const hidden = useHiddenBars();
   // a panel opened from a bar goes on that bar's display, under the item; the same item again closes it
   const panelToggle = (set, other) => (d, at) => { other(null); set((v) => (v && v.area.id === d.id ? null : { area: d, at })); };
   // the focused window's frame decides which bar has the app's menus lit (sdk/menubarmodel.js activeBarId)

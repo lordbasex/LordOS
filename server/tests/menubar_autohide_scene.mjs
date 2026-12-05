@@ -1,20 +1,22 @@
 // menubar_autohide_scene.mjs — a scene of tests/menubar_test.mjs (not run by itself): Flow's menu bar hidden over a
 // maximized window (Settings → Desktop & Dock → Menu Bar → "Hide the menu bar when a window is maximized",
-// menuBar.autohide). Two monitors side by side over the stub `lord` (the bundle's banner); <MenuBars> from
-// themes/default/components/MenuBar.jsx and the real SDK's window store, with a work area function built like Flow's
-// (themes/default/index.jsx areaFn, without the Dock: it can't be imported without starting the shell). It checks that
-// nothing changes with the switch off, that a maximized window takes its display's bar height (and only there, and only
-// on the desktop in view), that the desktop widgets' steady area keeps it, that the pointer at the top edge brings the
-// bar back and that it goes when the pointer leaves, that an open menu keeps it, and that restoring or minimizing the
-// window gives the bar its place back. Prints one line per check: "ok <name>" or "FAIL <name> <detail>".
+// settings.menuBar.hide). Two monitors side by side over the stub `lord` (the bundle's banner); <MenuBars> from
+// themes/default/components/MenuBar.jsx and the real SDK's window store, configured as Flow does (a steady work area
+// and the bar's strip; themes/default/index.jsx can't be imported without starting the shell). It checks that nothing
+// changes with the mode 'never'; that with 'maximized' the work area stays the same and only the maximized window's
+// frame takes the bar's strip, on its own display and desktop; that a floating window can't go above the work area;
+// that the bar stays mounted but out of view; that the pointer resting on the top edge brings it back only after the
+// dwell, never with a button down, and that a press begun on the edge and pulled down does; that a menu, any pop-up
+// of the shell and the privacy panel keep it; that it goes when the pointer leaves; that the Overview shows it; and
+// that restoring or minimizing gives the bar back with no window moved. One line per check: "ok <name>" or "FAIL …".
 import React from 'react';
 import * as rt from '@lordos/runtime';
 import { enableShellLayers } from '../../sdk/layers.js';
 import { settings } from '../../sdk/settings.js';
-import { windows, activeDesktop, configureWindows, workAreaOf, wm, keepWindowsInWorkAreas } from '../../sdk/windows.js';
+import { windows, configureWindows, workAreaOf, wm, overviewShowing } from '../../sdk/windows.js';
 import { MenuBars } from '../../themes/default/components/MenuBar.jsx';
 import { makeTheme } from '../../themes/default/tokens.js';
-import { ThemeProvider, useStore, menuBarPrefs, menuBarPatch, menuBarEveryDisplay, barReserved, hiddenBars } from '../../sdk/index.js';
+import { ThemeProvider, hasBar, barHideMode, barHidePatch, useHiddenBars, hiddenBarIds, maxAreaOf, holdBars, BAR_DWELL_MS } from '../../sdk/index.js';
 
 // node has no animation frames: lord-server's QuickJS does (server/src/ui/js.c)
 globalThis.requestAnimationFrame = (fn) => setTimeout(() => fn(performance.now()), 16);
@@ -45,53 +47,64 @@ lord.screen.width = 4480;
 lord.screen.height = 1440;
 globalThis.__lordScreen();
 
-// Flow's work area without the Dock (themes/default/index.jsx workAreaFor / areaFn)
+// Flow's work area without the Dock, and its bar's strip (themes/default/index.jsx areaFn / barStrip)
 const MENU_H = 28;
-const barHide = (s, o) => (menuBarPrefs(s).autohide && !(o && o.steady) ? { windows: windows.get(), active: activeDesktop.get(), displays: rt.displays() } : null);
-configureWindows({ apps: [], workArea: (d, o) => {
-  const s = settings.get();
-  const bar = barReserved(d, menuBarEveryDisplay(s), rt.screen.mirror, barHide(s, o)) ? MENU_H : 0;
-  return { x: d.x, y: d.y + bar, w: d.w, h: d.h - bar };
-} });
-const areaY = (d, o) => workAreaOf(d, o).y;
+const bar = (d) => (hasBar(d, true, rt.screen.mirror) ? MENU_H : 0);
+configureWindows({ apps: [],
+  workArea: (d) => ({ x: d.x, y: d.y + bar(d), w: d.w, h: d.h - bar(d) }),
+  barStrip: (d) => (barHideMode(settings.get()) !== 'never' && bar(d) ? { edge: 'top', size: MENU_H } : null) });
+const areaY = (d) => workAreaOf(d).y;
 
 enableShellLayers();
 const t = makeTheme({ mode: 'dark', accent: 'azul', effects: true });
 function Scene() {
-  const list = useStore(windows), active = useStore(activeDesktop), s = useStore(settings);
+  const hidden = useHiddenBars();
   const all = rt.displays();
-  const hidden = hiddenBars(all, true, false, menuBarPrefs(s).autohide ? { windows: list, active, displays: all } : null).join(',');
   return h(ThemeProvider, { tokens: t },
     h(MenuBars, { t, height: MENU_H, displays: all, every: true, mirror: false, hidden, focused: null, focusRect: null,
       control: null, clock: null, unread: false, onClock: () => {}, onControlCenter: () => {}, onLaunchpad: () => {} }));
 }
 rt.render(h(Scene));
 await flush();
-const bars = () => textNodes('⌕').length;
+// a bar is in view when its search glyph hangs from no node that is not laid out (display: none) and its strip isn't
+// slid out of its box
+const inView = (id) => { for (let n = id; n; n = parents.get(n)) { const st = styles.get(n) || {}; if (st.display === 'none' || (typeof st.top === 'number' && st.top <= -MENU_H)) return false; } return true; };
+const mounted = () => textNodes('⌕').length;
+const bars = () => textNodes('⌕').filter(inView).length;
+const down = async (x, y) => { globalThis.__lordEvent('down', 0, x, y, 0); await flush(); };
+const up = async (x, y) => { globalThis.__lordEvent('up', 0, x, y, 0); await flush(); };
+const DWELL = BAR_DWELL_MS;
 
-// a window maximized on the main display, the switch off: as before
+// a window maximized on the main display, the mode 'never': as before
 windows.set([{ id: 'files', app: 'files', x: 2100, y: 200, w: 900, h: 600, desktop: 1, maximized: true }]);
 await flush();
-check('off: the main display keeps the bar\'s height', areaY(M), 28);
-check('off: the maximized window starts below the bar', wm.frame(wm.get('files')).y, 28);
-check('off: both bars drawn', bars(), 2);
+check('never: the main display keeps the bar\'s height', areaY(M), 28);
+check('never: the maximized window starts below the bar', wm.frame(wm.get('files')).y, 28);
+check('never: both bars in view, none hidden', [bars(), hiddenBarIds()], [2, []]);
 
-// the switch on: the maximized window takes the main display's bar height; the left display keeps its bar
-settings.set(menuBarPatch(settings.get(), 'autohide', true));
+// 'maximized': the work area is the same; only the maximized window takes the strip; the left display keeps its bar
+settings.set(barHidePatch(settings.get(), 'maximized'));
 await wait(20);
-check('on: the main display\'s work area starts at its top', [areaY(M), workAreaOf(M).h], [0, 1440]);
+check('on: the work area does not change', [areaY(M), workAreaOf(M).h, areaY(L)], [28, 1412, 28]);
 check('on: the maximized window covers the top', wm.frame(wm.get('files')), { x: 1920, y: 0, w: 2560, h: 1440 });
-check('on: the left display, with no maximized window, keeps its bar', areaY(L), 28);
-check('on: the desktop widgets\' steady area keeps the bar', areaY(M, { steady: true }), 28);
-check('on: the main display\'s bar is not drawn', bars(), 1);
+check('on: the area a maximized window fills, per display', [maxAreaOf(M).y, maxAreaOf(L).y], [0, 0]);
+check('on: only the main display\'s bar is hidden', hiddenBarIds(), [42]);
+check('on: that bar is out of view but still mounted', [bars(), mounted()], [1, 2]);
 
-// the pointer at the top edge of the main display brings it back over the window; leaving it, it goes
+// a floating window can't be moved above the work area while the bar is hidden (nothing to push down later)
+windows.set((ws) => [...ws, { id: 'notes', app: 'notes', x: 2200, y: 300, w: 600, h: 400, desktop: 1 }]);
+await flush();
+wm.move('notes', 2200, 0);
+await flush();
+check('a floating window stays below the bar\'s place', wm.get('notes').y, 28);
+
+// the pointer resting on the top edge of the main display brings the bar back, after the dwell
 await pointer(2600, 0);
-await wait(60);
-check('edge: not yet (it waits a moment)', bars(), 1);
-await wait(300);
-check('edge: the bar comes back', bars(), 2);
-check('edge: the work area doesn\'t change with it', areaY(M), 0);
+await wait(150);
+check('edge: not at the Dock\'s 120 ms (the top edge has tabs and window buttons)', bars(), 1);
+await wait(DWELL + 250);
+check('edge: the bar comes back after the dwell', bars(), 2);
+check('edge: nothing is resized by it', [areaY(M), wm.frame(wm.get('files')).y], [28, 0]);
 await pointer(2600, 20);
 await wait(700);
 check('on the bar: it stays', bars(), 2);
@@ -100,12 +113,44 @@ await wait(800);
 check('the pointer left: it goes', bars(), 1);
 // the top edge of the other display does nothing to this one
 await pointer(500, 0);
-await wait(300);
+await wait(DWELL + 250);
 check('the left display\'s edge: the main bar stays hidden', bars(), 1);
+
+// a button down is never the dwell: a click on a tab at the edge, a drag held there
+await pointer(2600, 300);
+await down(2600, 300);
+await pointer(2600, 0);
+await wait(DWELL + 250);
+check('a drag held at the edge brings nothing', bars(), 1);
+await up(2600, 0);
+await pointer(2700, 0);
+await down(2700, 0);
+await wait(60);
+await up(2700, 0);
+await wait(DWELL + 250);
+check('a click at the edge brings nothing by itself', bars(), 1);
+await pointer(2701, 0);
+await wait(DWELL + 250);
+check('resting there afterwards does', bars(), 2);
+await pointer(2600, 700);
+await wait(800);
+// a press begun on the edge and pulled down (a finger on a touchscreen)
+await pointer(2600, 0);
+await down(2600, 0);
+await pointer(2600, 10);
+await wait(40);
+check('a press on the edge pulled 10 px: not yet', bars(), 1);
+await pointer(2600, 24);
+await wait(300);
+check('pulled past 16 px: the bar comes', bars(), 2);
+await up(2600, 24);
+await pointer(2600, 700);
+await wait(800);
+check('and goes when the pointer leaves', bars(), 1);
 
 // an open menu keeps it while the pointer is elsewhere
 await pointer(2600, 0);
-await wait(300);
+await wait(DWELL + 250);
 const logo = () => textNodes('LordOS');
 await click(logo()[1]);
 await pointer(2600, 700);
@@ -116,46 +161,62 @@ await pointer(2600, 701);
 await wait(800);
 check('the menu closed: it goes', bars(), 1);
 
+// any pop-up of the shell holds a bar that is in view (a status item's panel, a menu), and does not bring a hidden one
+const release = holdBars();
+await wait(100);
+check('a pop-up open elsewhere does not bring a hidden bar', bars(), 1);
+await pointer(2600, 0);
+await wait(DWELL + 250);
+await pointer(2600, 700);
+await wait(900);
+check('a pop-up open keeps a bar that is in view', bars(), 2);
+release();
+await wait(900);
+check('the pop-up closed: it goes', bars(), 1);
+
+// the Overview is the desktop: every bar shows, and no frame changes
+overviewShowing.set(true);
+await wait(300);
+check('Overview: both bars, the window\'s frame unchanged', [bars(), hiddenBarIds(), wm.frame(wm.get('files')).y], [2, [], 0]);
+overviewShowing.set(false);
+await wait(700);
+check('Overview closed: hidden again', bars(), 1);
+
 // a window on another desktop changes nothing on this one
 windows.set((ws) => ws.map((w) => (w.id === 'files' ? { ...w, desktop: 2 } : w)));
 await wait(20);
-check('on another desktop: the bar is back', [areaY(M), bars()], [28, 2]);
+check('on another desktop: the bar is back', [hiddenBarIds(), bars()], [[], 2]);
 windows.set((ws) => ws.map((w) => (w.id === 'files' ? { ...w, desktop: 1 } : w)));
 await wait(700);     // it slides away a moment after a window is maximized under it
-check('back on this desktop: hidden again', [areaY(M), bars()], [0, 1]);
+check('back on this desktop: hidden again', [hiddenBarIds(), bars()], [[42], 1]);
 
-// a floating window dragged to the very top while the bar is hidden, then the maximized one restored
-windows.set((ws) => [...ws, { id: 'notes', app: 'notes', x: 2200, y: 0, w: 600, h: 400, desktop: 1 }]);
-await flush();
-check('a floating window may sit at the top over the maximized one', wm.get('notes').y, 0);
+// restored: the bar is back and no other window moved
+const before = JSON.stringify(wm.get('notes'));
 wm.toggleMaximize('files');
 await wait(250);
-check('restored: the bar\'s place and the bar are back', [areaY(M), bars()], [28, 2]);
-keepWindowsInWorkAreas();     // what Flow's desktop does when a bar comes back (themes/default/index.jsx)
-check('restored: the floating window moves below the bar', wm.get('notes').y, 28);
+check('restored: the bar is back', [hiddenBarIds(), bars(), wm.frame(wm.get('files')).y >= 28], [[], 2, true]);
+check('restored: the floating window did not move', JSON.stringify(wm.get('notes')), before);
 
 // maximized again, then minimized: the bar comes back
 wm.toggleMaximize('files');
 await wait(700);
-check('maximized again: hidden', [areaY(M), bars()], [0, 1]);
+check('maximized again: hidden', [hiddenBarIds(), bars()], [[42], 1]);
 wm.minimize('files');
 await wait(250);
-check('minimized: the bar is back', [areaY(M), bars()], [28, 2]);
+check('minimized: the bar is back', [hiddenBarIds(), bars()], [[], 2]);
 
 // Reduce motion: the bar is there at once, with no slide
-wm.toggleMaximize('files');
 windows.set((ws) => ws.map((w) => (w.id === 'files' ? { ...w, minimized: false, maximized: true } : w)));
 settings.set({ reduceMotion: true });
 await wait(700);
 check('reduce motion: hidden', bars(), 1);
 await pointer(3000, 1);
-await wait(150);
-const strip = parents.get(parents.get(parents.get(textNodes('⌕')[1] || 0)));
-check('reduce motion: shown in place right after the wait', [bars(), (styles.get(strip) || {}).top], [2, 0]);
+await wait(DWELL + 60);
+check('reduce motion: in view right after the dwell', bars(), 2);
 
-// the switch off again: everything as before
-settings.set(menuBarPatch(settings.get(), 'autohide', false));
+// the mode 'never' again: everything as before
+settings.set(barHidePatch(settings.get(), 'never'));
 await wait(20);
-check('off again: the bar\'s height is reserved', [areaY(M), wm.frame(wm.get('files')).y], [28, 28]);
-check('off again: both bars drawn', bars(), 2);
+check('never again: the maximized window is below the bar', [areaY(M), wm.frame(wm.get('files')).y], [28, 28]);
+check('never again: both bars in view', bars(), 2);
 process.exit(0);

@@ -48,6 +48,7 @@ import { AppWindowContext } from './components.jsx';
 import { direction } from './i18n.js';
 import { wm, windows } from './windows.js';
 import { useStore } from './store.js';
+import { useBarHold } from './barreveal.js';
 
 export const LAYERS = Object.freeze({
   dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
@@ -144,6 +145,8 @@ export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
   const close = useRef(onClose);
   close.current = onClose;
   const a = anchor && typeof anchor === 'object' && 'current' in anchor ? anchor.current : anchor;
+  // a pop-up of the shell itself (a status item's panel, the privacy panel): a bar that hides stays while it is open
+  useBarHold(shell && !win);
   useEffect(() => {
     if (!onClose) return undefined;
     const offPtr = addListener('pointerdown', (e) => {

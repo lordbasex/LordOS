@@ -379,11 +379,10 @@ startShell(<App />);
 - `workArea`: a function `display → { x, y, w, h }`, the free area for windows on that display
   (without the bar and the Dock). Maximize, snapping, new windows and `wm.beginMove`'s top limit use
   it. An object is still accepted and means the main display's area. Call it again when the bar or
-  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size). The SDK calls the
-  function whenever it needs the area, so it may read live state (Flow's reads the window list when its bar hides over
-  a maximized window, `barReserved`), but it must never call `wm.frame` or `workAreaOf`: a maximized window's frame is
-  this area. It gets a second argument, `opts`: `{ steady: true }` asks for the area with every bar shown (the desktop
-  widgets' grid); a theme that hides nothing ignores it.
+  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size). A bar
+  that hides over a maximized window (Flow's menu bar) doesn't change this area: the theme passes `barStrip`
+  (display → `{ edge, size }` or `null`) and the SDK adds the strip to a maximized window's frame alone and says which
+  bars are hidden (`useHiddenBars`); `barStrip` is LordOS's own themes' for now, not in the community facade.
 - `chrome: { w, h }`: how much the frame adds around the content (borders plus title bar), so a
   Linux window opens at the size it asked for.
 - `snap: true`: window snapping (drag to the edges, `wm.snap`, `wm.snapKey`, the `snapPreview`
@@ -580,8 +579,8 @@ Flow draws a menu bar on every display (`<MenuBars>` in `themes/default/componen
 off with `settings.menuBarAllDisplays === false`, read it with `menuBarEveryDisplay(settings)`):
 `barDisplays`, `hasBar`, `activeBarId`, `pinBar` and `panelLeft` (`sdk/menubarmodel.js`) say which
 displays get a bar, which work areas reserve it, which bar has the app's menus lit and where a panel
-opens; with `settings.menuBar.autohide` (Flow's "Hide the menu bar when a window is maximized"), `barReserved` and
-`hiddenBars` say which bars give their height to a maximized window now ([DOCK.md](DOCK.md#the-menu-bar-over-a-maximized-window)); `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
+opens; with `settings.menuBar.hide` (Flow's "Hide the menu bar when a window is maximized"), `useHiddenBars()` says
+which bars are hidden now and `useEdgeReveal` (`sdk/barreveal.js`) brings one back at its edge ([DOCK.md](DOCK.md#the-menu-bar-over-a-maximized-window)); `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
 opens Search on that display. Classic draws a taskbar on every display under the same setting
 (`themes/classic/placement.js`; each bar registers its own `registerDockTarget`, and a drop goes to the first
 bar that is hit). Your `workArea` function receives each display; `workAreaOf(d)` and

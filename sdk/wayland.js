@@ -428,12 +428,9 @@ function sync() {
 }
 windows.subscribe(sync);
 windowLocks.subscribe(sync);
-// (after the theme set its work area, configureWindows; again when the displays change, and after a setting the theme's
-// work area reads, the Dock's or the menu bar's, changed: the theme's function reads them when asked. A change of the
-// windows, which Flow's hidden menu bar follows (sdk/menubarmodel.js barReserved), reaches it through sync above.)
+// (after the theme set its work area, configureWindows; again when the displays change)
 setTimeout(sendWorkAreas, 0);
 onScreenChange(() => setTimeout(sendWorkAreas, 0));
-settings.subscribe(() => setTimeout(sendWorkAreas, 0));
 activeDesktop.subscribe(sync);
 overviewShowing.subscribe(sync);
 if (typeof onShellKeyboard === 'function') onShellKeyboard(() => sync());

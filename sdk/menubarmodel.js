@@ -3,7 +3,7 @@
 // server/tests/menubar_model_test.mjs.
 //
 //   menuBarPrefs(settings)        { keyboard, osk, bell, calendar, ccSystem, ccNetwork, ccWifi, ccBluetooth, ccDnd, ccNight,
-//                                   ccBrightness, ccLogout, ccMedia, clipboard, backup, autohide }
+//                                   ccBrightness, ccLogout, ccMedia, clipboard, backup }
 //   menuBarPatch(settings, k, v)  the settings change that turns one of them on or off
 //   outputChoices(soundState)     the outputs a sound panel offers, the default one marked
 //   monthCells(year, month, first) the days of a month calendar, padded to whole weeks
@@ -23,17 +23,18 @@
 //   inBar(x, y, area, height)                a point on that display's bar
 //   insideDisplay(x, y, w, h, display, m)    a menu's top-left corner moved inside one display
 //
-// Hiding the bar over a maximized window (menuBar.autohide, off unless turned on): Flow gives a display's bar height
-// to its maximized window and shows the bar again over it when the pointer reaches the top edge.
+// Hiding the bar over a maximized window (settings.menuBar.hide, 'never' unless chosen):
 //
-//   maximizedOn(windows, active, displays, id)   a maximized window in view on that display
-//   barReserved(display, every, mirror, hide)    whether its work area leaves the bar's height out now
-//   hiddenBars(displays, every, mirror, hide)    the ids of the displays whose bar is hidden over a window
+//   barHideMode(settings) / barHidePatch(settings, mode)   'never' | 'maximized'
+//   maximizedOn(windows, active, displays, id)             a maximized window in view on that display
+//   hiddenBars(displays, strips, windows, active, overview) the ids of the displays whose bar is hidden now
+//   withBarStrip(area, strip)                              the area a maximized window fills there
+//   edgeDwells / edgePulled                                when the pointer at the edge brings the bar back
 //
 // Everything is on unless the user turned it off, so a settings.json without "menuBar" (every version before
-// 0.8.8.6) shows the bar as it was: no migration. The exceptions are the clipboard icon (#288, 0.8.9.6.3), Backups'
-// item (0.8.9.6.4) and hiding the bar over a maximized window (autohide): off unless turned on, so they too need no
-// migration. The Cleaner item (the crown) keeps its own key,
+// 0.8.8.6) shows the bar as it was: no migration. The exceptions are the clipboard icon (#288, 0.8.9.6.3) and Backups'
+// item (0.8.9.6.4): off unless turned on, so they too need no migration (hiding the bar over a maximized window is
+// its own key, menuBar.hide, 'never' when absent). The Cleaner item (the crown) keeps its own key,
 // cleaner.menuItem, which Cleaner → Settings already writes; the Settings row writes the same key.
 import { onDesktop } from './desktopmodel.js';
 
@@ -60,8 +61,6 @@ export const MENUBAR_DEFAULTS = {
   search: true,         // the search button (the magnifier): Super+Space and Ctrl+Space still open the search
   battery: true,        // the battery's item (sdk/hardware.jsx), on a computer with one
   network: true,        // the network's item (sdk/netstatus.jsx); the Control Center keeps its tiles
-  autohide: false,      // Flow: a maximized window takes the bar's height and the bar comes back at the top edge
-                        // (barReserved below); OFF until turned on, so every desktop stays as it was
 };
 
 export function menuBarPrefs(s) {
@@ -197,19 +196,27 @@ export function barDisplays(displays, every, mirror) {
 
 export const hasBar = (d, every, mirror) => !!d && (!!d.main || (!!every && !mirror));
 
-// ---- hiding the bar over a maximized window (menuBar.autohide) ----
-// With the switch on, a display whose bar has a maximized window in view under it gives that window the bar's height:
-// its work area starts at the top of the display, so the window (a LordOS app, a Linux app through the Wayland side)
-// covers it, and the bar is drawn only while the pointer brings it back at the top edge, over the window. With no
-// such window the bar is shown and reserved exactly as without the switch. Showing it over the window never changes
-// the work area, so no app is resized by the pointer: only maximizing, restoring, minimizing, closing a window or
-// moving it to another desktop or display does, as it would with the bar.
+// ---- hiding the bar over a maximized window (settings.menuBar.hide) ----
+// A mode, not a switch, so a later "always" needs no migration: 'never' (the default: every desktop as it was) or
+// 'maximized'. With 'maximized', a display with a maximized window in view hides its bar and that window takes the
+// bar's strip; the bar is drawn over it only while the pointer brings it back at the edge (sdk/barreveal.js). Nothing
+// else changes: the work area every other window, snap zone, widget and Linux app is given stays the one with the bar
+// (sdk/windows.js maxAreaOf is the one place the strip is added), so no window moves or is resized when a bar hides
+// or returns, and showing the bar over the window resizes nothing either.
+export const BAR_HIDE_MODES = Object.freeze(['never', 'maximized']);
+export function barHideMode(s) {
+  const v = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar.hide : null;
+  return BAR_HIDE_MODES.includes(v) ? v : 'never';
+}
+export function barHidePatch(s, mode) {
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  return { menuBar: { ...own, hide: BAR_HIDE_MODES.includes(mode) ? mode : 'never' } };
+}
 
 // A window of `windows` that is maximized on display `id` and in view on desktop `active`: not minimized, not full
 // screen (the SDK draws a full-screen window above every layer; a Linux app's full screen is lord-server's and changes
 // nothing here), not picture-in-picture. Its display is the one holding most of its own frame (displayIdFor, the rule
-// of the runtime's displayFor that sdk/windows.js gives a maximized window its work area by), never its maximized
-// frame, which is what depends on the answer.
+// of the runtime's displayFor that sdk/windows.js gives a maximized window its area by), never its maximized frame.
 export function maximizedOn(windows, active, displays, id) {
   for (const w of Array.isArray(windows) ? windows : []) {
     if (!w || !w.maximized || w.minimized || w.fullscreen || w.pip || !onDesktop(w, active)) continue;
@@ -218,21 +225,33 @@ export function maximizedOn(windows, active, displays, id) {
   return false;
 }
 
-// Whether display d's work area leaves out the bar's height now. hide: null with the switch off (then this is hasBar),
-// else { windows, active, displays }: the window list, the desktop in view and screenDisplays(). The theme's work area
-// function calls it on demand, so it reads the windows as they are when it is asked (inside windows.set too: the list
-// before the change, consistently for every window of that change).
-export function barReserved(d, every, mirror, hide = null) {
-  if (!hasBar(d, every, mirror)) return false;
-  return !hide || !maximizedOn(hide.windows, hide.active, hide.displays, d.id);
+// The ids of the displays whose bar is hidden over a maximized window (in the order of displays). strips: display →
+// the strip its bar gives up ({ edge, size }) or null when that display has no bar or its bar never hides; overview:
+// the Overview is showing (it is the desktop: every bar is shown).
+export function hiddenBars(displays, strips, windows, active, overview = false) {
+  if (overview || typeof strips !== 'function') return [];
+  const ds = Array.isArray(displays) ? displays : [];
+  return ds.filter((d) => { const k = d && strips(d); return !!k && k.size > 0 && maximizedOn(windows, active, ds, d.id); }).map((d) => d.id);
 }
 
-// The ids of the displays whose bar is hidden over a maximized window (in the order of displays): the bars that come
-// back at the top edge. [] with the switch off.
-export function hiddenBars(displays, every, mirror, hide = null) {
-  if (!hide) return [];
-  return (displays || []).filter((d) => d && hasBar(d, every, mirror) && !barReserved(d, every, mirror, hide)).map((d) => d.id);
+// A work area grown by the strip its hidden bar gives up: what a maximized window fills.
+export function withBarStrip(a, strip) {
+  if (!a || !strip || !(strip.size > 0)) return a;
+  const k = strip.size;
+  if (strip.edge === 'top') return { x: a.x, y: a.y - k, w: a.w, h: a.h + k };
+  if (strip.edge === 'bottom') return { x: a.x, y: a.y, w: a.w, h: a.h + k };
+  if (strip.edge === 'left') return { x: a.x - k, y: a.y, w: a.w + k, h: a.h };
+  if (strip.edge === 'right') return { x: a.x, y: a.y, w: a.w + k, h: a.h };
+  return a;
 }
+
+// Bringing a hidden bar back with the pointer (sdk/barreveal.js useEdgeReveal uses these, so they are tested here).
+// A press is never the dwell: with a button down the pointer at the edge brings nothing (a browser tab being clicked
+// or dragged, a selection reaching the top), except a press that began on the edge itself and is pulled away from it
+// by PULL px, which is how a finger brings the bar on a touchscreen (the emulated pointer, docs/TRACKPAD.md).
+export const BAR_DWELL_MS = 400, BAR_PULL_PX = 16;
+export function edgeDwells(atEdge, buttonDown, blocked) { return !!atEdge && !buttonDown && !blocked; }
+export function edgePulled(pressAtEdge, travel) { return !!pressAtEdge && travel >= BAR_PULL_PX; }
 
 // The same rule as runtime/index.js displayFor (most of the rectangle; else the display nearest its center), on a
 // plain list so it can be tested. Returns the display's id, or null without displays.

@@ -16,10 +16,11 @@
 // this). A share's frames wait for it: lord-server sends none until an indicator is on screen (lord.share.shown,
 // lord.portal.castShown), and the screen-sharing API's share ends if every indicator leaves. When a window is full screen
 // the bars may be under it, so a small copy of the pill stays in the corner of each display (CaptureCorner).
-// The same holds for a bar its theme hides over a maximized window (Flow's menuBar.autohide, sdk/menubarmodel.js
-// hiddenBars): while that display's bar is not in view the corner pill is drawn there, as on full screen. The SDK
-// works out those displays itself from the windows; the theme only says that it hides its bar (captureCornerForHiddenBars)
-// and when a bar is back in view (setBarInView), so a theme that forgets to say so leaves the corner pill on.
+// The same holds for a bar its theme hides over a maximized window (Flow's menu bar, settings.menuBar.hide): while
+// that display's bar is not in view the corner pill is drawn there, as on full screen. Which bars are hidden is the
+// SDK's own answer (sdk/windows.js hiddenBarIds), never the theme's word; the bar only says when it is wholly back in
+// view (setBarInView), so a bar that says nothing leaves the corner pill on. The indicator never depends on a bar
+// being shown, so no setting that hides a bar (an agent could switch one on) hides it.
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, MediaView, screen } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -28,9 +29,7 @@ import { t, appName, direction } from './i18n.js';
 import { Overlay } from './layers.js';
 import { statusPanelAt, statusPanelRoom } from './statusitems.js';
 import { ScrollView } from './components.jsx';
-import { wm, windows, getApp, activeDesktop } from './windows.js';
-import { settings } from './settings.js';
-import { menuBarPrefs, menuBarEveryDisplay, hiddenBars } from './menubarmodel.js';
+import { wm, windows, getApp, useHiddenBars } from './windows.js';
 import { linuxAppFor, flatpakAppFor } from './apps.js';
 import { share, shareHolder } from './share.js';
 import { castRuns, castShown, castStop, shotTaken, castAppName } from './screencast.jsx';
@@ -334,34 +333,24 @@ function Handshake() { useShownHandshake(); return null; }
 // theme shows or hides (sdk/themeapi.js, docs/THEMES-GUIDE.md "Community themes").
 let cornerAlways = false;
 export function captureCornerAlways() { cornerAlways = true; }
-// A bar hidden over a maximized window (menuBar.autohide): the running theme hides its bar that way (Flow says so once,
-// when it starts), and which of those bars is wholly in view right now, brought back by the pointer, a menu or a panel
-// (the bar says so; ids joined by commas). The corner pill covers every display whose bar is hidden and not in view.
-let barHides = false;
-export function captureCornerForHiddenBars() { barHides = true; }
+// A bar hidden over a maximized window: which of those bars is wholly in view right now, brought back by the pointer,
+// a menu or a panel (the bar says so; display ids joined by commas). The corner pill covers every display whose bar is
+// hidden (useHiddenBars) and not in view.
 const barsInView = createStore('');
 export function setBarInView(id, on) {
   const key = String(id);
   barsInView.set((v) => { const l = v ? v.split(',') : [], has = l.includes(key); return !!on === has ? v : (on ? [...l, key] : l.filter((x) => x !== key)).join(','); });
 }
-// the ids of the displays whose bar is hidden over a maximized window now, joined by commas ('' when the theme doesn't
-// hide its bar or the switch is off); the bars in view are taken out by the caller
-const hiddenBarIds = (list) => {
-  if (!barHides) return '';
-  const s = settings.get();
-  if (!menuBarPrefs(s).autohide) return '';
-  const ds = screen.displays?.length ? screen.displays : [];
-  return hiddenBars(ds, menuBarEveryDisplay(s), screen.mirror, { windows: list, active: activeDesktop.get(), displays: ds }).join(',');
-};
+// (a hook) whether the SDK has that bar as in view: a bar going out of view draws itself in full until this turns
+// false, so its own pill and the corner pill change places in one pass and there is no moment without an indicator
+export const useBarInView = (id) => useStore(barsInView, (v) => (v ? v.split(',') : []).includes(String(id)));
 // The privacy panel is open (from any bar): a bar that hides must stay while the person reads it or presses a Stop.
 export const useCapturePanelOpen = () => useStore(openAt, (v) => !!v);
 export function CaptureCorner() {
   const rows = useCaptureRows();
   const glyph = captureGlyph(rows);
   const full = useStore(windows, (l) => l.some((w) => w.fullscreen && !w.minimized));
-  useStore(settings, (s) => !!menuBarPrefs(s).autohide + (menuBarEveryDisplay(s) ? 2 : 0));
-  useStore(activeDesktop);
-  const hidden = useStore(windows, hiddenBarIds);
+  const hidden = useHiddenBars();
   const inView = useStore(barsInView);
   const shown = inView ? inView.split(',') : [];
   const under = (hidden ? hidden.split(',') : []).filter((id) => !shown.includes(id));
