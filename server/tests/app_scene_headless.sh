@@ -46,6 +46,12 @@
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).
+# greeter_scene (0.8.9.6.4, #337 and #341: the login and lock screen over a made-up lord-sessiond: the language list fits
+# the display and scrolls, every key, Arabic, the keyboard list; a saved English gives way to the computer's language,
+# a pick stays; run it with the greeter theme at SCENE_SIZE=1024x768, 1366x768 and 1920x1080; GREETER_LANG=pt_BR.UTF-8).
+# settings_appearance_narrow_scene (0.8.9.6.4, #328: Settings → Appearance with its page 760, 880 and 1000 px wide: the
+# panel's buttons end inside it and the search row starts under it; then the bar under the page in a narrow window;
+# SCENE_SIZE=1600x1000, run it in fr too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

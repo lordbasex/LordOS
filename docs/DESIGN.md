@@ -396,6 +396,20 @@ Check every pass on the VM with:
 - **`flex: 0`** is React Native's: the box keeps its `width`/`height` and doesn't grow or shrink (it
   used to mean a zero basis, which collapsed a box with a `width`). `flex: 1` and a `width` on the same
   box still mean "grow from 0" (the `width` is ignored): pass one or the other.
+- **A wrapping row with a growing child** (`flexDirection: 'row', flexWrap: 'wrap'` and a child of
+  `flex: 1, minWidth: N`: a picture with a column of text beside it, a name between a picture and
+  buttons). Since 0.8.9.6.4 (GitHub #328) the row is as tall as the child's text at the width the child
+  really gets, and lines are broken on `max(flexBasis, minWidth)` (within `maxWidth`), as CSS does: when
+  the `minWidth` doesn't fit beside what comes before, the child goes to the next line and takes it whole.
+  Before, the child counted as 0 px wide, never left its line, and its height was measured at the whole
+  row's width, so the row came out too short and what followed was painted over its last lines. What is
+  still not CSS: (1) only growing children are measured again; a child with a `flexBasis` and no
+  `flexGrow` whose text is wider than the basis still gives its line the height of the unwrapped text,
+  so give such a card a `width` instead; (2) on a line with several growing children, one that hits its
+  `minWidth` doesn't hand the difference back to the others (no second pass), so that line can end past
+  the row's edge: give those children the same `minWidth` or put them in a row of their own; (3) a
+  wrapping column (`flexDirection: 'column'` with `flexWrap`) breaks on the same sizes but is not
+  measured again.
 
 ## Pending (engine)
 

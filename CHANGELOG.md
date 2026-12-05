@@ -1749,6 +1749,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
+  #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
+  The panel at the top is a wrapping row: a picture and a column of `flex: 1, minWidth: 280`. `measure()` measured
+  the column at the whole row's width and, unlike a row that doesn't wrap (0.8.2), never again at the width it gets
+  beside the picture, where its texts take more lines; `layout_node` gave the line that same height. The panel came
+  out shorter than its column, whose last row ("In use", "Style Settings") spilled under it and was painted over by
+  the search row. Measured in the headless scene: the buttons ended 52, 6 and 4 px past the panel's inside at 760,
+  880 and 1000 px in English, 67, 52 and 21 px in French, 67, 38 and 4 px in German; now -1 px (inside) at each.
+  - **The engine**: each line's growing children are measured again at the width `layout_line` gives them (their
+    share of the line's free space, within min and max), in `measure()` (`wrap_line_cross`) and in `layout_node`,
+    so the row's own height and its lines agree.
+  - **Second case, the new bar under the page** (the picked style, Apply, Style Settings): lines were broken on the
+    `flexBasis` alone, so its name box (`flex: 1, minWidth: 120`) counted as 0 px wide, stayed on a line with no
+    room for its 120 px and pushed the last button past the bar's padding (3 px in French in a 480 px window; the
+    engine test shows 120 px with wider buttons). Lines are now broken on the basis within the child's `minWidth`
+    and `maxWidth`, as CSS does: what doesn't fit goes to a second line (the bar is 96 px high there).
+  - **What else moves**: a growing child whose `minWidth` doesn't fit beside what precedes it now goes to the next
+    line and takes it whole, instead of overflowing. Compared before and after on 143 screenshots of 16 existing
+    scenes (Settings' Appearance, Region, Wallpaper, AI, Hands and Flatpak pages, About, Notes, Mail, Menus, Files,
+    Store, Monitor, a theme's tour; en, es, de, ar; Flow and Classic): every check line is the same, and the only
+    pixels that moved are Appearance's panel (the fix) and things that change by themselves (clocks, free disk
+    space, a build id, a caret). `docs/DESIGN.md` "Engine notes" states the rule and three limits that remain.
+  - Tests: `build/engine-test` 10,507 checks, 0 failures (`test_wrap_grow_height`, `test_wrap_min_width`: 17 of
+    their checks fail on the old `layout.c`; `test_damage_fuzz` and `test_damage_pipeline` pass); the scene
+    `tests/app_scene_headless.sh settings_appearance_narrow_scene` (38 checks; en, fr, de, ar and Classic in fr: 0
+    missing; 3 to 4 missing before).
+
 - **The login and lock screen's language list fits the screen and scrolls** (GitHub #337; `themes/greeter/index.jsx`
   `PopupList`, `themes/greeter/popup.js`). The list opened upward from the bottom buttons with no height limit, no
   scrolling and no keyboard: 35 languages are 1,071 px, so on a 1366×768 or 1024×768 display the first twelve rows
