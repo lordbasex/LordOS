@@ -386,5 +386,7 @@
   "trash.settings": "Mipangilio ya Tupio…",
   "confirm.restoreAll": "Rudisha kila kitu kilicho kwenye Tupio?",
   "confirm.restoreAllDetail": "Kila kipengee kinarudi kwenye folda kilimokuwa.",
-  "trash.emptyAsk": "Safisha Tupio…"
+  "trash.emptyAsk": "Safisha Tupio…",
+  "col.resize": "Badilisha upana wa safu wima {name}",
+  "sidebar.resize": "Badilisha upana wa utepe wa kando"
 }

@@ -69,5 +69,6 @@
   "color.green": "Grön",
   "color.blue": "Blå",
   "color.purple": "Lila",
-  "color.gray": "Grå"
+  "color.gray": "Grå",
+  "textArea": "Anteckningens text"
 }

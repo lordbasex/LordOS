@@ -69,5 +69,6 @@
   "color.green": "Grün",
   "color.blue": "Blau",
   "color.purple": "Lila",
-  "color.gray": "Grau"
+  "color.gray": "Grau",
+  "textArea": "Notiztext"
 }

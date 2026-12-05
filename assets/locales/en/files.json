@@ -386,5 +386,7 @@
   "trash.settings": "Trash Settings…",
   "confirm.restoreAll": "Put back everything in the Trash?",
   "confirm.restoreAllDetail": "Each item goes back to the folder it was in.",
-  "trash.emptyAsk": "Empty Trash…"
+  "trash.emptyAsk": "Empty Trash…",
+  "col.resize": "Resize the column {name}",
+  "sidebar.resize": "Resize the sidebar"
 }

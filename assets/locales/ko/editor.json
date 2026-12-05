@@ -81,5 +81,6 @@
   "find.case": "대소문자 구분",
   "recent.none": "최근 파일 없음",
   "recent.clear": "메뉴 지우기",
-  "recent.gone": "{name}이(가) 더 이상 없어 최근 항목 열기에서 제거했습니다"
+  "recent.gone": "{name}이(가) 더 이상 없어 최근 항목 열기에서 제거했습니다",
+  "textArea": "문서 내용"
 }

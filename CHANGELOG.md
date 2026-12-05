@@ -191,6 +191,69 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
     `GPU.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
     (`web/content/hardware/gpus.*.md`).
+- **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (in
+  development; a QA pass with `lordos-mcp` at level `full` on 0.8.9.6.4~ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
+  `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/fileparts.jsx`, `apps/notes`, `apps/editor`, `apps/mail`,
+  `apps/files`, `apps/clock`, docs/HANDS.md "read_window", "Events" and "App events").
+  - **Notes' editor, the Text Editor, Mail's message and the query editor of Databases read as a `textarea`** (F3,
+    open since ws224). They draw their rows by hand, so Hands (and a screen reader) saw a `clickable` whose name was
+    the text itself, with no role and no label, and `set_value` answered `not-editable`: an agent could write only by
+    clicking and typing. Each now has a name in the person's language ("Note text", "Document text", "Message"), the
+    beginning of its text as its value (one line of at most 200 characters, as any field's; the rows in sight stay
+    readable as texts under it, so nothing more and nothing less of the text is read than before) and a setter.
+    `set_value` **replaces the whole text** through the editor's own edit path: one step of its Undo, the note saved
+    as after any edit, the document marked changed (the Text Editor still asks before closing), Mail's draft changed.
+    Refused, and said so: Notes in Read mode (there is no text area then), the Text Editor while its own sheet covers
+    the text, Mail's rich editor when the message holds a picture or a table. No password field, `'never'` surface or
+    final control gained a setter. The `write` skills of Notes and the Text Editor still say "ONE type step": typing
+    adds to what is there, `set_value` would replace it, and the real-model evaluation was no better with it
+    (qwen3-1.7b: the four follow-up orders 2/4 with either wording, the 28 dev orders 27/28 with either).
+  - **Notes: the six colours of a note's toolbar have names** (F8): six 14 px controls with nothing to read, right
+    after Read / Edit. They are radios named Yellow, Pink, Green, Blue, Purple and Gray, on a desktop note too. A note
+    in the list is a `row`, selected or not.
+  - **The Text Editor's and the Terminal's own sheets tell events** (F9). A sheet an app draws by hand in its window
+    ("Save changes?", "Close this window?") is marked `dialog`; `close_window` already answered `dialog:true`, but the
+    events ring said nothing, while the shell's own dialogs and sheets do. They now tell the same two closed words,
+    `dialog-opened` and `dialog-closed`, with the window's id and app and nothing of what the sheet asks. Never from a
+    person-only or protected window, nor from inside a person-only place of a window.
+  - **Clock → World Clock: a city's ✕ is "Remove <city>"** (F10); every row's read `clickable "✕"`.
+  - **Files** (F11): a file, a folder and a sidebar place are `row`s (selected or not) where they read `clickable`; a
+    folder's arrow in the list is a button named Expand or Collapse; the size slider is "Icon and text size"; a
+    column's resizer is "Resize the column <name>" and the sidebar's edge "Resize the sidebar". Nothing changes for the
+    mouse: the same nodes take the same presses.
+  - **Mail: one last `list-loaded` when the list settles** (F12). After `sync-finished` the list went on growing
+    (2244, 2375, 2505 …) and said so three times a minute. The list was honest: lord-maild says `sync` for the whole
+    mailbox's read and goes on reading one big folder batch by batch after `idle` (and an account read over the Graph API never
+    says `sync`), so there was no word for "still filling". A list that changes more than three times in a row, each within
+    12 s of the last, now counts as filling: it is told once a minute at most, and the count it ends with once, 12 s
+    after it stopped. A single message arriving later is told at once, as before.
+  - **The same class, swept.** A new test mounts each native app an agent may open and fails on any control without a
+    name, and a scenario of the end-to-end suite does it on a private desktop with the real apps (never Camera,
+    LordOS Studio, the Voice Recorder or a person-only app). What it found and fixed: every `Tooltip` wrapped its
+    control in a second, nameless `clickable` (Screenshots' bar, Cleaner's sections: now `accessibilityRole="none"`,
+    no line of its own); a `Disclosure` arrow had no name anywhere (Logs, Monitor, Files); a `TextInput`, `TextArea`
+    or `Slider` with no placeholder had none (now the label of the row it is in; Databases' User and Port, Photos'
+    size, brightness and contrast); Cleaner's own close, minimize and zoom dots and its drag strips; the PDF viewer's
+    page label with no document open (no longer a control); scroll bars (every `ScrollView`'s own, the Text Editor's, Logs' and
+    Files' column view: not controls, an agent scrolls the view); Fonts' sample size slider; Calendar's empty day
+    columns and all-day cells ("New event: <date>").
+  - **An approval card nobody answers is a "no", not a Stop** (F13). At level `approve` the card waits 60 s, but
+    `lordos-mcp` waited only 30 s for a call: it gave up first, closed its connection (so the trail said the approval
+    was "stopped") and told the agent "No LordOS session answers on this bus". `lordos-mcp` now waits longer than the
+    card (75 s, built from the card's own time so the two can't drift apart), so the agent is told the truth: refused,
+    kind `approval`, the person did not answer; the trail says `timeout`. The card is taken down at its time and a
+    late press on it runs nothing; the agent stays let in and its next call works. A call that truly gets no answer
+    while LordOS is there now says that, and no longer claims there is no session.
+  - **Refusals reach the agent whole** (F14). `lordos-mcp` kept a refusal's sentence in 256 bytes, so the two longest
+    (`policy` and `hidden-from-agent`) arrived cut mid-sentence. The buffer is 1,024 bytes and a test checks that
+    every sentence a refusal can say fits and ends in a full stop.
+  - New texts in every language: `notes.textArea`, `editor.textArea`, `clock.world.remove`,
+    `shell.disclosure.expand`, `shell.disclosure.collapse`, `files.col.resize`, `files.sidebar.resize`.
+  - Tests: `tests/hands_editors_scene.mjs`, `tests/hands_app_names_scene.mjs`, `tests/hands_model_test.mjs`
+    (`handsLines`, role `none`, `handDialogs`), `tests/mail_hands_events_test.mjs` (a fill with no account syncing:
+    31 events in ten minutes before, the burst and one a minute now, then the last count once), `build/hands-test`
+    (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 22, 23 and 24 of
+    `tests/hands_e2e.py`.
 
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,

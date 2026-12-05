@@ -370,7 +370,7 @@ function TimeGrid({ dates, days, cals, now, onOpen, onSlot, onDay }) {
           <Text style={{ fontSize: 10, lineHeight: 12, color: th.textDim, textAlign: 'end', marginHorizontal: 8 }}>{t('calendar.allDay')}</Text>
         </View>
         {dates.map((d, i) => (
-          <View key={ymd(d)} onClick={() => onSlot(d, null)} style={{ flex: 1, padding: 2, gap: 2, overflow: 'hidden' }}>
+          <View key={ymd(d)} onClick={() => onSlot(d, null)} accessibilityLabel={`${t('calendar.newEvent')}: ${t('calendar.allDay')}, ${formatDate(d)}`} style={{ flex: 1, padding: 2, gap: 2, overflow: 'hidden' }}>
             {sep('s')}
             {allDay[i].slice(0, 4).map((ev) => <AllDayChip key={`${ev.cal}${ev.uid}${ev.start}`} ev={ev} color={colorOf(ev, cals)} onOpen={onOpen} />)}
             {allDay[i].length > 4 ? <Text style={{ fontSize: 10, color: th.textDim, marginHorizontal: 4 }}>{t('calendar.more', { count: allDay[i].length - 4 })}</Text> : null}
@@ -397,7 +397,7 @@ function TimeGrid({ dates, days, cals, now, onOpen, onSlot, onDay }) {
               const segs = layoutDay(d, days.get(ymd(d)) || []);
               const today = sameDay(d, nowD);
               return (
-                <View key={ymd(d)} ref={i === 0 ? colRef : undefined} style={{ flex: 1 }}
+                <View key={ymd(d)} ref={i === 0 ? colRef : undefined} style={{ flex: 1 }} accessibilityLabel={`${t('calendar.newEvent')}: ${formatDate(d)}`}
                   onClick={(e) => { const y = e.local(e.currentTarget).y; onSlot(d, Math.max(0, Math.min(23 * 60 + 30, Math.floor(y / (HOUR / 2)) * 30))); }}>
                   {sep('s')}
                   {segs.map((s) => {

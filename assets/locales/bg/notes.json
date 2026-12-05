@@ -69,5 +69,6 @@
   "color.green": "Зелен",
   "color.blue": "Син",
   "color.purple": "Лилав",
-  "color.gray": "Сив"
+  "color.gray": "Сив",
+  "textArea": "Текст на бележката"
 }

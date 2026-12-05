@@ -83,5 +83,6 @@
   "find.case": "Distinguir mayúsculas y minúsculas",
   "recent.none": "No hay archivos recientes",
   "recent.clear": "Borrar menú",
-  "recent.gone": "{name} ya no está; se quitó de Abrir recientes"
+  "recent.gone": "{name} ya no está; se quitó de Abrir recientes",
+  "textArea": "Texto del documento"
 }

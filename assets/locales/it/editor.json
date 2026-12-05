@@ -83,5 +83,6 @@
   "find.case": "Maiuscole/minuscole",
   "recent.none": "Nessun file recente",
   "recent.clear": "Cancella menu",
-  "recent.gone": "{name} non c’è più; rimosso da Apri recenti"
+  "recent.gone": "{name} non c’è più; rimosso da Apri recenti",
+  "textArea": "Testo del documento"
 }

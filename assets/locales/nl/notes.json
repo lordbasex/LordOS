@@ -69,5 +69,6 @@
   "color.green": "Groen",
   "color.blue": "Blauw",
   "color.purple": "Paars",
-  "color.gray": "Grijs"
+  "color.gray": "Grijs",
+  "textArea": "Tekst van de notitie"
 }

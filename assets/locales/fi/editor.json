@@ -83,5 +83,6 @@
   "find.case": "Sama kirjainkoko",
   "recent.none": "Ei viimeaikaisia tiedostoja",
   "recent.clear": "Tyhjennä valikko",
-  "recent.gone": "{name} ei ole enää paikallaan; poistettu viimeaikaisista"
+  "recent.gone": "{name} ei ole enää paikallaan; poistettu viimeaikaisista",
+  "textArea": "Asiakirjan teksti"
 }

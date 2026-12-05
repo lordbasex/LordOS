@@ -52,5 +52,6 @@
   "sw.stop": "Pysäytä",
   "sw.lap": "Kierros",
   "sw.reset": "Nollaa",
-  "sw.lapN": "Kierros {n}"
+  "sw.lapN": "Kierros {n}",
+  "world.remove": "Poista {city}"
 }

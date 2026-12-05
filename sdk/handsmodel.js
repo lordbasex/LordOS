@@ -21,7 +21,11 @@
 //     only the person presses it (the gate refuses it in C);
 //   - a protected node (a password field, a protected window: props.protected) shows as `protected` with its label and
 //     never its value, text or children; a field marked secure has no value either.
-// A role comes from accessibilityRole (the SDK's controls set it), else from what the node does: a View with a click
+// A field's value is one line of at most VALUE_MAX (200) characters, a name NAME_MAX (80), a text TEXT_MAX (160). An
+// app's own editor says what it is with accessibilityRole "textarea", a name, its text's beginning as accessibilityValue
+// (editorValue) and handsSetValue (its own edit path: undoable, the document marked changed; false when it can't be set);
+// handsLines keeps the rows it shows readable as texts under it.
+// A role comes from accessibilityRole (the SDK's controls set it; "none": not a control, only what it holds), else from what the node does: a View with a click
 // handler or focusable is a button, a Text is text, an Image an image, a Surface a Linux app's window (no tree: use a
 // screenshot), a Terminal a terminal.
 
@@ -192,6 +196,9 @@ export function roleOf(n) {
   const p = n.props;
   const r = own(p, 'accessibilityRole');
   if (typeof r === 'string' && ROLES.has(r)) return r;
+  // "none": a box that takes the pointer for its own sake (a Tooltip's wrapper watches the press to hide its hint) and is
+  // not a control: no line of its own, what it holds is read as always
+  if (r === 'none') return '';
   if (own(p, 'lordWin')) return 'window';
   if (n.type === 'text') return 'text';
   if (n.type === 'image') return own(p, 'accessibilityLabel') ? 'image' : '';
@@ -246,6 +253,18 @@ function valueOf(n, role) {
   if (v === undefined || v === null) return null;
   return clean(typeof v === 'object' ? own(v, 'text') ?? own(v, 'now') : v, VALUE_MAX);
 }
+
+// What a hand-made editor gives as its accessibilityValue: the beginning of its text (the tree cuts it to VALUE_MAX
+// anyway; this keeps a document of megabytes out of a prop). lines: the text, or its lines.
+export const EDITOR_VALUE_MAX = 400;
+export function editorValue(lines) {
+  if (typeof lines === 'string') return lines.length > EDITOR_VALUE_MAX ? lines.slice(0, EDITOR_VALUE_MAX) : lines;
+  let s = '';
+  for (let i = 0; Array.isArray(lines) && i < lines.length && s.length < EDITOR_VALUE_MAX; i++) s += (i ? '\n' : '') + str(lines[i]);
+  return s.length > EDITOR_VALUE_MAX ? s.slice(0, EDITOR_VALUE_MAX) : s;
+}
+// the text an agent's set_value gave an editor: a string, line ends as the editor keeps them
+export const editorText = (v) => String(v ?? '').replace(/\r\n?/g, '\n');
 
 export function makeRefs() {
   let next = 1;
@@ -309,7 +328,9 @@ function walkTree(roots, opts, visit) {
         try { sub = opts.app(n, entry.box, depth + 1, entry.win || inWin); } catch (e) { sub = null; }
         for (const e of Array.isArray(sub) ? sub : []) if (e && e.depth <= maxDepth + 1 && visit(e) === false) { stop = true; return; }
       }
-      if (LEAF_ROLES.has(role) || depth >= maxDepth) return;
+      // a hand-made editor (Notes, the Text Editor, Mail's message) is a textarea whose rows in sight are still read as
+      // texts below it (handsLines): its value is cut like any field's, and what it shows was readable before it had a role
+      if ((LEAF_ROLES.has(role) && !(role === 'textarea' && own(n.props, 'handsLines') === true)) || depth >= maxDepth) return;
       // a final container (a row that acts at once) makes what is in it final too
       const inner = own(n.props, 'handsFinal') === true ? { ...ctx, fin: true } : ctx;
       for (let c = n.first; c; c = c.next) walk(c, depth + 1, nextClip, entry.win || inWin, inner);
@@ -380,6 +401,24 @@ export function hasDialog(frame, max = 20000) {
   };
   walk(frame, 0);
   return found;
+}
+// The same sheets, counted for the desktop's events (sdk/hands.jsx eventsLook; QA ws226, F9: the Text Editor's sheet
+// opened and closed and no event said so, while the shell's own dialogs and sheets do): how many hand-drawn dialogs the
+// frame shows, and whether one of them is the person's own (marked handsDeny or protected: the event says
+// `person-only=1` and nothing else). Nothing is looked for inside a person-only or protected place that is not itself
+// the dialog: what goes on in there is not told (docs/HANDS.md "Events"). A dialog inside a dialog is one. max bounds
+// the walk: the look runs several times a second while an agent is connected.
+export function handDialogs(frame, max = 6000) {
+  let left = max, count = 0, guarded = false;
+  const walk = (n, d) => {
+    if (!n || d > 4096 || left-- <= 0 || hidden(n)) return;
+    const closed = !!own(n.props, 'handsDeny') || isProtected(n);
+    if (own(n.props, 'accessibilityRole') === 'dialog') { count++; if (closed) guarded = true; return; }
+    if (closed) return;
+    for (let c = n.first; c; c = c.next) walk(c, d + 1);
+  };
+  walk(frame, 0);
+  return { count, guarded };
 }
 
 // the walk itself, for a caller that makes its own lines (sdk/handsappmodel.js: an isolated app's answer to the session):

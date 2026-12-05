@@ -996,5 +996,7 @@
   "voice.dictate.noMicrophone": "Немає доступного мікрофона",
   "voice.dictate.timeout": "Запис диктовки тривав надто довго",
   "voice.dictate.failed": "Не вдалося записати диктовку",
-  "portalShortcuts.problem.needKeys": "{keys} не спрацювало б поверх будь-якої програми: використовуйте ❖ з Ctrl, Alt або Shift і ще однією клавішею."
+  "portalShortcuts.problem.needKeys": "{keys} не спрацювало б поверх будь-якої програми: використовуйте ❖ з Ctrl, Alt або Shift і ще однією клавішею.",
+  "disclosure.expand": "Розгорнути",
+  "disclosure.collapse": "Згорнути"
 }

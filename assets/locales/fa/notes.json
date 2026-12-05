@@ -69,5 +69,6 @@
   "color.green": "سبز",
   "color.blue": "آبی",
   "color.purple": "بنفش",
-  "color.gray": "خاکستری"
+  "color.gray": "خاکستری",
+  "textArea": "متن یادداشت"
 }

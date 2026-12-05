@@ -982,5 +982,7 @@
   "voice.dictate.noMicrophone": "利用できるマイクがありません",
   "voice.dictate.timeout": "音声入力の書き起こしに時間がかかりすぎました",
   "voice.dictate.failed": "音声入力を書き起こせませんでした",
-  "portalShortcuts.problem.needKeys": "{keys} はすべてのアプリの上では働きません：❖ と Ctrl、Alt、Shift のいずれか、さらにもう 1 つのキーを使ってください。"
+  "portalShortcuts.problem.needKeys": "{keys} はすべてのアプリの上では働きません：❖ と Ctrl、Alt、Shift のいずれか、さらにもう 1 つのキーを使ってください。",
+  "disclosure.expand": "展開",
+  "disclosure.collapse": "折りたたむ"
 }

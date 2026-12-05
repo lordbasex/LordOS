@@ -52,5 +52,6 @@
   "sw.stop": "Leállítás",
   "sw.lap": "Kör",
   "sw.reset": "Nullázás",
-  "sw.lapN": "{n}. kör"
+  "sw.lapN": "{n}. kör",
+  "world.remove": "{city} eltávolítása"
 }

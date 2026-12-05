@@ -218,7 +218,7 @@ export function Query({ s, db, tables }) {
     <View style={{ flex: 1, minHeight: 0 }}>
       <View ref={box} style={{ height: edH, flexDirection: 'row' }}>
         <EditorView doc={doc} lang={SQL} t={tokens} palette={paletteFor(p.dark ? 'dark' : 'light')} settings={{ tabSize: 2, useTabs: false }} matches={null}
-          onChange={onChange} onCommand={onCommand} apiRef={api} overlay={!!comp || !!confirm} />
+          onChange={onChange} onCommand={onCommand} apiRef={api} overlay={!!comp || !!confirm} label={tr('databases.pane.query')} />
         {comp ? (
           <View style={{ position: 'absolute', left: Math.max(4, comp.x), top: comp.y, width: 300, padding: 4, borderRadius: 8, backgroundColor: p.dark ? '#2c2c31' : '#ffffff',
             border: `1px solid ${p.line}`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)', zIndex: 30 }}>

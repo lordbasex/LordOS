@@ -982,5 +982,7 @@
   "voice.dictate.noMicrophone": "没有可用的麦克风",
   "voice.dictate.timeout": "写出听写内容耗时过长",
   "voice.dictate.failed": "无法写出听写内容",
-  "portalShortcuts.problem.needKeys": "{keys} 无法在所有应用上生效：请使用 ❖ 加 Ctrl、Alt 或 Shift 再加一个键。"
+  "portalShortcuts.problem.needKeys": "{keys} 无法在所有应用上生效：请使用 ❖ 加 Ctrl、Alt 或 Shift 再加一个键。",
+  "disclosure.expand": "展开",
+  "disclosure.collapse": "折叠"
 }

@@ -394,5 +394,7 @@
   "trash.settings": "Šiukšlinės nustatymai…",
   "confirm.restoreAll": "Grąžinti viską, kas yra šiukšlinėje?",
   "confirm.restoreAllDetail": "Kiekvienas elementas grįžta į aplanką, kuriame buvo.",
-  "trash.emptyAsk": "Išvalyti šiukšlinę…"
+  "trash.emptyAsk": "Išvalyti šiukšlinę…",
+  "col.resize": "Keisti stulpelio „{name}“ plotį",
+  "sidebar.resize": "Keisti šoninės juostos plotį"
 }

@@ -84,6 +84,17 @@
 #      the shutter is and a key are refused (person-only); the Voice Recorder takes the person's own R (the microphone's
 #      permission prompt shows) and refuses the agent's; and no process of a QA desktop holds a video or sound capture
 #      device (/dev/video*, /dev/snd/pcm*c), with the Camera and LordOS Studio's entry opened on it.
+#  22. (QA ws226) an app's own editor is a text area: the Text Editor's document and a note in Notes read as
+#      `textarea "<name>" value="…"` and take set_value through the editor's own edit path (the document marked changed,
+#      one Undo takes it back, refused while the editor's sheet covers the text and in Notes' Read mode); the Text
+#      Editor's hand-drawn sheet tells dialog-opened and dialog-closed with no content; Notes' six colours are named;
+#      Files' items and places are rows, a folder's arrow is "Expand", the size slider and a column's resizer are named.
+#  23. (QA ws226) every native app an agent may open (never Camera, LordOS Studio, the Voice Recorder or a person-only
+#      app) is opened in turn and its main window read: no line with a role and no name.
+#  24. (QA ws226, F13 F14) an approval card nobody answers for 34 s (past the 30 s lordos-mcp used to wait for a call):
+#      the agent is told `approval` (the person did not answer), never that no session answers; the trail says
+#      "timeout", not "stopped"; the card is gone and a late press where its button was runs nothing; the next call
+#      works at once on the same connection; and the long refusal sentences arrive whole, ending in a full stop.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -346,12 +357,12 @@ def notes_import():
         check(not a.text('computer', action='left_click', ref=ref(t, r'"Import…"')).startswith('ERROR'), 'Import… clicked')
         time.sleep(0.8)
         t = a.text('read_window', window_id='notes', filter='interactive')
-        r = ref(t, r'clickable "Documents"')
+        r = ref(t, r'(?:clickable|row) "Documents"')
         check(r is not None, 'the file picker shows Documents')
         a.text('computer', action='left_click', ref=r)
         time.sleep(0.6)
         t = a.text('read_window', window_id='notes', filter='interactive')
-        r = ref(t, r'clickable "Shopping list\.md')
+        r = ref(t, r'(?:clickable|row) "Shopping list\.md')
         check(r is not None, 'the fixture file is listed')
         a.text('computer', action='left_click', ref=r)
         time.sleep(0.4)
@@ -1115,7 +1126,7 @@ def mark_menu():
     try:
         t = a.text('read_window', window_id='', filter='interactive')
         # the demo home's Downloads folder in the icon grid (not the sidebar's row: x past the sidebar)
-        m = next((mm for mm in re.finditer(r'clickable "(Downloads)" \[(ref_\d+)\] @(\d+),', t) if int(mm.group(3)) > 300), None)
+        m = next((mm for mm in re.finditer(r'(?:clickable|row) "(Downloads)" \[(ref_\d+)\](?: \{[^}]*\})? @(\d+),', t) if int(mm.group(3)) > 300), None)
         check(m is not None, 'a folder in Files')
         name = m.group(1) if m else ''
         a.text('computer', action='right_click', ref=m.group(2) if m else 'ref_1')
@@ -1188,7 +1199,7 @@ def mark_menu():
         check(t.startswith('done:'), f'the person\'s Done ({t[:60]})')
         check('pressed the marked control first' in t, f'the answer says the marked control was pressed ({t[-60:]})')
         t = a.text('read_window', window_id='', filter='all')
-        still = [mm for mm in re.finditer(r'clickable "Downloads" \[ref_\d+\] @(\d+),', t) if int(mm.group(1)) > 300]
+        still = [mm for mm in re.finditer(r'(?:clickable|row) "Downloads" \[ref_\d+\](?: \{[^}]*\})? @(\d+),', t) if int(mm.group(1)) > 300]
         check(bool(name) and not still, f'the menu stayed open at the turn: the person\'s click on the marked item moved {name} to the Trash')
     finally:
         a.close()
@@ -2133,6 +2144,210 @@ def close_asks():
         a.close()
 
 
+# The apps an agent may open, for the names sweep below. Never Camera, LordOS Studio or the Voice Recorder (a private
+# desktop still uses the computer's real camera and microphone), no person-only app (sdk/handsdeny.js PERSON_ONLY_APPS:
+# store, passwords, backup, disks, imager, installer, remote-desk) and no hidden helper window.
+# (Screenshots is not here either: its bar is drawn in a layer of the desktop, not in a window of its own to read, and an
+# agent never takes a capture; tests/hands_app_names_scene.mjs reads that bar.)
+SWEEP_APPS = ['about', 'calculator', 'calendar', 'characters', 'cleaner', 'clock', 'contacts', 'databases', 'editor', 'files', 'fonts', 'help', 'logs', 'machines',
+              'mail', 'monitor', 'notes', 'pdf', 'photos', 'player', 'reminders', 'scanner', 'settings', 'sysinfo', 'terminal']
+INTERACTIVE = 'button|link|textfield|textarea|searchfield|checkbox|switch|radio|tab|menuitem|row|listitem|combobox|option|slider|spinbutton|clickable'
+# what is deliberately left without a name: (app, a pattern of its line), each with its reason beside it
+SWEEP_LEFT = [
+]
+
+
+def win_of(a, app):
+    try:
+        return next((w for w in json.loads(a.text('windows_context'))['windows'] if w.get('app') == app), None)
+    except (ValueError, KeyError):
+        return None
+
+
+def bare_lines(text, app=''):
+    out = []
+    for l in text.split('\n'):
+        if re.match(r'^\s*(?:%s) \[ref_\d+\]' % INTERACTIVE, l) and not any(x == app and re.search(p, l) for x, p in SWEEP_LEFT):
+            out.append(l.strip())
+    return out
+
+
+def editors_names():
+    print('22. (QA ws226, F3 F8 F9 F11) hand-made editors are text areas that take set_value; their sheets tell events; names')
+    # ---- the Text Editor: a text area, set_value through the editor's own edit path, the sheet's events ----
+    a = Agent('editor')
+    try:
+        time.sleep(1.0)
+        ew = (win_of(a, 'editor') or {}).get('id', 'editor')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value=""', t) is not None, f'the Text Editor\'s text is a text area with a name and a value ({t[-400:]!r})')
+        check(not bare_lines(t), f'and nothing in the window is without a name ({bare_lines(t)})')
+        r = ref(t, r'textarea "Document text"')
+        s = a.text('set_value', ref=r or 'ref_1', value='first line\nsecond line')
+        check(not s.startswith('ERROR'), f'set_value on it is taken ({s[:120]!r})')
+        time.sleep(0.4)
+        t = a.text('read_window', window_id=ew)
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value="first line second line"', t) is not None, 'the value shows what was set')
+        check(re.search(r'text "first line"', t) is not None and re.search(r'text "second line"', t) is not None, 'and its rows are still read as texts under it')
+        ev_list(a.text('events', wait=0.5))
+        c = a.text('close_window', window_id=ew)
+        check('"closed":false' in c and '"dialog":true' in c, f'the document is marked changed: closing asks ({c})')
+        evs = ev_collect(a, wait=2.0)
+        check(ev_has(evs, 'dialog-opened', app='editor', win=ew), f'F9: the hand-drawn sheet tells dialog-opened for its window ({evs})')
+        check(all('Save' not in json.dumps(e) and 'line' not in json.dumps(e) for e in evs), 'with no word of what it asks or of the text')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        r2 = ref(t, r'textarea "Document text"')
+        s = a.text('set_value', ref=r2 or r or 'ref_1', value='over the sheet')
+        check(s.startswith('ERROR'), f'set_value while the sheet covers the text is refused ({s[:140]!r})')
+        rc = ref(t, r'button "Cancel"')
+        check(rc is not None and not a.text('computer', action='left_click', ref=rc, mode='machine').startswith('ERROR'), 'Cancel pressed')
+        evs = ev_collect(a, wait=2.0)
+        check(ev_has(evs, 'dialog-closed', app='editor', win=ew), f'F9: and dialog-closed when it goes ({evs})')
+        t = a.text('read_window', window_id=ew)
+        check('value="first line second line"' in t, 'the refused value changed nothing')
+        # Undo is the editor's own: the old (empty) text comes back
+        sw = win_of(a, 'editor')
+        a.text('computer', action='left_click', coordinate=[sw['x'] + sw['w'] // 2, sw['y'] + sw['h'] // 2], mode='machine')
+        a.text('computer', action='key', text='ctrl+z', mode='machine')
+        time.sleep(0.4)
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value=""', t) is not None, f'one Undo takes the set text back ({t[-300:]!r})')
+        c = a.text('close_window', window_id=ew)
+        check('"closed":true' in c, f'and with nothing changed the window closes without asking ({c})')
+    finally:
+        a.close()
+    # ---- Notes: the note's editor and the toolbar's colours; Files: rows, the arrow, the slider, the resizers ----
+    a = Agent('notes')
+    try:
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        r = ref(t, r'button "New Note"')
+        check(r is not None and not a.text('computer', action='left_click', ref=r, mode='machine').startswith('ERROR'), 'Notes: New Note pressed')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check(re.search(r'textarea "Note text" \[ref_\d+\] value="# New [Nn]ote"', t) is not None, f'F3: the note\'s editor is a text area with its name and value ({t[-500:]!r})')
+        for c in ('Yellow', 'Pink', 'Green', 'Blue', 'Purple', 'Gray'):
+            check(re.search(r'radio "%s" \[ref_\d+\]' % c, t) is not None, f'F8: the toolbar\'s colour {c} is named')
+        check(not bare_lines(t), f'F8: nothing in the note\'s window is without a name ({bare_lines(t)})')
+        check(re.search(r'row "New [Nn]ote[^"]*" \[ref_\d+\] \{selected\}', t) is not None, 'the note in the list is a row, selected')
+        r = ref(t, r'textarea "Note text"')
+        s = a.text('set_value', ref=r or 'ref_1', value='# Shopping\n\nmilk')
+        check(not s.startswith('ERROR'), f'F3: set_value on the note is taken ({s[:120]!r})')
+        time.sleep(0.9)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check('value="# Shopping milk"' in t and re.search(r'row "Shopping[^"]*" \[ref_\d+\] \{selected\}', t) is not None, f'the note changed, its title in the list too ({t[-400:]!r})')
+        rr = ref(t, r'tab "Read"')
+        a.text('computer', action='left_click', ref=rr or 'ref_1', mode='machine')
+        time.sleep(0.6)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check('textarea' not in t, 'in Read there is no text area')
+        s = a.text('set_value', ref=r or 'ref_1', value='changed while reading')
+        check(s.startswith('ERROR'), f'and set_value on the editor that is gone is refused ({s[:140]!r})')
+        check('milk' in a.text('read_window', window_id='notes') and 'changed while reading' not in a.text('read_window', window_id='notes'), 'the note is as it was')
+        a.text('open_app', app='files')
+        time.sleep(1.2)
+        fw = (win_of(a, 'files') or {}).get('id', 'files')
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        rl = ref(t, r'button "as List"')
+        check(rl is not None, f'Files: the list view\'s button ({[l for l in t.split(chr(10)) if "button" in l][:14]})')
+        a.text('computer', action='left_click', ref=rl or 'ref_1', mode='machine')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        check(re.search(r'row "Documents[^"]*" \[ref_\d+\]', t) is not None and re.search(r'row "Home" \[ref_\d+\] \{selected\}', t) is not None,
+              f'F11: a folder of the list and a place of the sidebar are rows ({[l for l in t.split(chr(10)) if "Documents" in l or "Home" in l][:6]})')
+        check(re.search(r'button "Expand" \[ref_\d+\]', t) is not None, 'F11: a folder\'s arrow is a button named Expand')
+        check(re.search(r'slider "Icon and text size" \[ref_\d+\]', t) is not None, 'F11: the size slider is named')
+        check(re.search(r'clickable "Resize the column Name" \[ref_\d+\]', t) is not None, f'F11: a column\'s resizer is named with its column ({[l for l in t.split(chr(10)) if "Resize" in l][:4]})')
+        check(not bare_lines(t), f'F11: nothing in Files\' list view is without a name ({bare_lines(t)})')
+        # the arrow still opens the folder in place, by its ref
+        rx = ref(t, r'button "Expand"')
+        a.text('computer', action='left_click', ref=rx or 'ref_1', mode='machine')
+        time.sleep(0.6)
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        check(re.search(r'button "Collapse" \[ref_\d+\] \{expanded\}', t) is not None, f'pressed by its ref it opens the folder and reads Collapse ({[l for l in t.split(chr(10)) if "Collapse" in l or "Expand" in l][:4]})')
+    finally:
+        a.close()
+
+
+def names_sweep():
+    print('23. (QA ws226) every app an agent may open: no control of its main window without a name')
+    a = Agent('calculator')
+    try:
+        time.sleep(0.8)
+        for app in SWEEP_APPS:
+            if not win_of(a, app):
+                o = a.text('open_app', app=app)
+                if o.startswith('ERROR'):
+                    check(False, f'{app}: open_app ({o[:160]!r})')
+                    continue
+            w = None
+            t0 = time.time()
+            while w is None and time.time() - t0 < 12:
+                time.sleep(0.5)
+                w = win_of(a, app)
+            if w is None:
+                check(False, f'{app}: its window did not come up')
+                continue
+            time.sleep(1.2)
+            t = a.text('read_window', window_id=w['id'], filter='interactive')
+            lines = [l for l in t.split('\n') if l.strip()]
+            bare = bare_lines(t, app)
+            check(len(lines) > 1 and not bare, f'{app}: {len(lines)} lines, none without a name ({bare[:8]})')
+            if os.environ.get('HANDS_E2E_SHOW'):
+                print(t)
+            a.text('close_window', window_id=w['id'])
+            time.sleep(0.4)
+    finally:
+        a.close()
+
+
+def approval_unanswered():
+    print('24. (QA ws226, F13 F14) a card nobody answers, with the wait a real card has past lordos-mcp\'s old 30 s; whole refusal texts')
+    # 34 s: longer than the 30 s lordos-mcp used to wait for a call (it gave up, closed its connection, the card ended as
+    # "stopped" and the agent was told no LordOS session answered). The real card waits 60 s; the knob takes at most that.
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '34000'})
+    try:
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        t0 = time.time()
+        a.send('computer', action='type', text='echo never-approved')
+        time.sleep(1.5)
+        at = blue_button(a)
+        check(at is not None, f'the card is on the display ({at})')
+        r = a.read()['result']
+        dt = time.time() - t0
+        said = r['content'][0]['text']
+        check(r.get('isError') and kind(r) == 'approval' and 33 <= dt < 45, f'nobody answered for 34 s: refused, kind approval, at the card\'s own time ({said[:60]!r}, {dt:.1f} s)')
+        check('No LordOS session' not in said and "didn't answer in time" in said, f'the agent is told the person did not answer, never that no session answers ({said!r})')
+        check(said.rstrip().endswith('.'), 'F14: the sentence is whole')
+        check(blue_button(a) is None, 'the card is taken down')
+        # a late press where its Allow once was: nothing is typed, nothing recorded as approved
+        if at:
+            click(a, at[0], at[1])
+        time.sleep(1.0)
+        recs = a.records(call='type', risk='danger')
+        check([(x.get('result'), x.get('approval'), x.get('refusal_kind')) for x in recs] == [('refused', 'timeout', 'approval')], f'the trail: one record, refused, approval "timeout" (not "stopped"), and no run after the late press ({[(x.get("result"), x.get("approval"), x.get("refusal_kind")) for x in recs]})')
+        scr = a.text('read_window', window_id='')
+        check('never-approved' not in scr, 'and the text never reached the terminal')
+        # the connection was neither stopped nor forgotten: the next call is answered at once, with no new Hello
+        t1 = time.time()
+        w2 = a.call('windows_context')
+        check(not w2.get('isError') and time.time() - t1 < 3, f'the next call works at once: Hands is not held, the agent still let in ({w2["content"][0]["text"][:60]!r})')
+        check(len(a.records(type='connect')) <= 1, f'with no second connection in the trail ({len(a.records(type="connect"))})')
+        # F14: the two sentences that reached the agent cut at 256 bytes come whole
+        r = a.call('computer', action='key', text='shift+Insert')
+        said = r['content'][0]['text']
+        check(kind(r) == 'policy' and said.rstrip().endswith('.') and len(said) > 300, f'F14: the policy refusal is whole ({said[-80:]!r})')
+        r = a.call('open_app', app='passwords')
+        said = r['content'][0]['text']
+        check(r.get('isError') and said.rstrip().endswith('.'), f'F14: a person-only refusal ends with its full stop ({said[-80:]!r})')
+    finally:
+        a.close()
+
+
 class Second(Agent):
     """a second lordos-mcp on a QA desktop's private bus (not --headless: an ordinary client of that desktop), saying
     its own name. Its HOME is a temporary folder with no token, so it says Hello like any program."""
@@ -2530,7 +2745,8 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
     # (QA ws224, F7) the Terminals these desktops opened ended with them: no shell and holder left for systemd to kill

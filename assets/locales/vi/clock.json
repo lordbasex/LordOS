@@ -52,5 +52,6 @@
   "sw.stop": "Dừng",
   "sw.lap": "Vòng",
   "sw.reset": "Đặt lại",
-  "sw.lapN": "Vòng {n}"
+  "sw.lapN": "Vòng {n}",
+  "world.remove": "Xóa {city}"
 }

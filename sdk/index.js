@@ -39,7 +39,7 @@ export { openAlmaPanel, closeAlmaPanel } from './almahands.js';
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
 export { handsEvent } from './handsevent.js';
 export { isNews as handsNews, forget as handsForget } from './handseventmodel.js';
-export { makeRefs as handsMakeRefs, grantChange as handsGrantChange, grantPaused as handsGrantPaused, pausedNotice as handsPausedNotice, peerOf as handsPeerOf } from './handsmodel.js';
+export { makeRefs as handsMakeRefs, editorValue as handsEditorValue, editorText as handsEditorText, grantChange as handsGrantChange, grantPaused as handsGrantPaused, pausedNotice as handsPausedNotice, peerOf as handsPeerOf } from './handsmodel.js';
 export { textFocusBox } from './components.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';
 export { writingEnabled, TRANSLATE_LANGS } from './writingmodel.js';
@@ -223,7 +223,7 @@ export { useDirectory } from './fs.js';
 export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } from './theme.js';
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
-  Button, Toggle, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
+  Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
   AppHost, useAppWindow, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)

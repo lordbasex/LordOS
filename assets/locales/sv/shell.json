@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Ingen mikrofon tillgänglig",
   "voice.dictate.timeout": "Det tog för lång tid att skriva ut dikteringen",
   "voice.dictate.failed": "Dikteringen kunde inte skrivas ut",
-  "portalShortcuts.problem.needKeys": "{keys} skulle inte fungera över alla appar: använd ❖ med Ctrl, Alt eller Skift och en tangent till."
+  "portalShortcuts.problem.needKeys": "{keys} skulle inte fungera över alla appar: använd ❖ med Ctrl, Alt eller Skift och en tangent till.",
+  "disclosure.expand": "Visa mer",
+  "disclosure.collapse": "Visa mindre"
 }

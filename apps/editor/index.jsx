@@ -566,7 +566,7 @@ export default function Editor() {
         </SkinRegion>
         <EditorView key={tab.id} doc={doc} lang={lang} t={t} palette={palette} settings={{ tabSize: tab.tabSize, useTabs: tab.useTabs }}
           matches={find.open ? found.list.map((m, i) => ({ ...m, current: i === current })) : null}
-          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} wrap={wrapOn} />
+          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} wrap={wrapOn} label={tr('editor.textArea')} />
         {find.open && <FindBar t={t} tr={tr} find={find} setFind={setFind} count={found.list.length} current={current} error={found.error}
           onNext={nextMatch} onPrev={prevMatch} onReplace={replaceOne} onReplaceAll={replaceAll} onClose={() => setFind((f) => ({ ...f, open: false }))} />}
         {ctx && (

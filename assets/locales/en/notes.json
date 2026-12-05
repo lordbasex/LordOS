@@ -69,5 +69,6 @@
   "color.green": "Green",
   "color.blue": "Blue",
   "color.purple": "Purple",
-  "color.gray": "Gray"
+  "color.gray": "Gray",
+  "textArea": "Note text"
 }

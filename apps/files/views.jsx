@@ -51,8 +51,10 @@ function Name({ e, ctx, center, color, lines = 1, font, line, fieldW, room }) {
   );
 }
 
+// (Hands, a screen reader) an item is a row, selected or not; its name is what it shows
 function itemHandlers(e, ctx) {
   return {
+    accessibilityRole: 'row', accessibilityState: { selected: !!ctx.selected?.has?.(e.path) },
     onMouseDown: (ev) => { ev.stopPropagation(); ctx.onItemDown(e, ev); },
     onDoubleClick: (ev) => { ev.stopPropagation(); ctx.onOpen(e); },
     onContextMenu: (ev) => { ev.stopPropagation(); ctx.onContext(e, ev); },
@@ -224,14 +226,14 @@ function Header({ sort, onSort, t, ctx, columns, onColumns, nameW }) {
     <View ref={row} onContextMenu={(ev) => { ev.stopPropagation(); ctx.onHeaderMenu(ev); }} style={{ flexDirection: 'row', height: 27, alignItems: 'center', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: t.separator }}>
       <View onMouseDown={(ev) => start(ev, 'name', false)} style={{ width: live?.columns?.nameWidth ?? nameW, height: 26, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20 }}>
         {label('name')}
-        <View onMouseDown={(ev) => start(ev, 'name', true)} style={{ position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, width: 8, cursor: 'ew-resize' }} />
+        <View onMouseDown={(ev) => start(ev, 'name', true)} accessibilityLabel={tr('files.col.resize', { name: title('name') })} style={{ position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, width: 8, cursor: 'ew-resize' }} />
       </View>
       {visible(cols).map((k) => (
         <View key={k} onMouseDown={(ev) => start(ev, k, false)} style={{ width: cols.width[k], height: 26, flexDirection: 'row', alignItems: 'center', gap: 4, overflow: 'hidden',
           justifyContent: k === 'size' ? 'flex-end' : 'flex-start', paddingHorizontal: 8, opacity: live?.moving === k ? 0.5 : 1 }}>
           <View style={{ position: 'absolute', top: 6, bottom: 6, insetInlineStart: 0, width: 1, backgroundColor: t.separator }} />
           {label(k)}
-          <View onMouseDown={(ev) => start(ev, k, true)} style={{ position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, width: 8, cursor: 'ew-resize' }} />
+          <View onMouseDown={(ev) => start(ev, k, true)} accessibilityLabel={tr('files.col.resize', { name: title(k) })} style={{ position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, width: 8, cursor: 'ew-resize' }} />
         </View>
       ))}
       {ctx.cloud?.on ? (
@@ -340,7 +342,7 @@ export function ListView({ groups, ctx, sort, onSort }) {
       </View>
       {over ? (
         <View style={{ height: 10, justifyContent: 'center', paddingHorizontal: 2 }}>
-          <View onMouseDown={(ev) => { ev.stopPropagation(); bar.current = { at: ev.x, x0: x, over, k: over / Math.max(1, room - thumb) }; }}
+          <View accessibilityRole="none" onMouseDown={(ev) => { ev.stopPropagation(); bar.current = { at: ev.x, x0: x, over, k: over / Math.max(1, room - thumb) }; }}
             style={{ width: thumb, height: 6, borderRadius: 3, backgroundColor: t.textDim, opacity: 0.5, [direction() === 'rtl' ? 'marginRight' : 'marginLeft']: (x / over) * (room - thumb - 4) }} />
         </View>
       ) : null}
@@ -463,7 +465,7 @@ export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths
             </ScrollView>
             </View>
             {/* the divider: drag to widen, double click to fit the longest name */}
-            <View onMouseDown={(ev) => startDrag(ev, dir)} onDoubleClick={(ev) => fit(ev, dir, items)}
+            <View onMouseDown={(ev) => startDrag(ev, dir)} onDoubleClick={(ev) => fit(ev, dir, items)} accessibilityLabel={tr('files.col.resize', { name: dir.split('/').pop() || '/' })}
               style={{ width: 5, alignItems: 'center', cursor: 'ew-resize' }}>
               <View style={{ width: 1, flex: 1, backgroundColor: live?.dir === dir ? t.accent : t.separator }} />
             </View>
@@ -474,7 +476,7 @@ export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths
     </View>
     {strip.over ? (
       <View style={{ height: 10, justifyContent: 'center', paddingHorizontal: 2 }}>
-        <View onMouseDown={(ev) => { ev.stopPropagation(); bar.current = { at: ev.x, x0: x, over: strip.over, k: strip.over / Math.max(1, avail - thumb) }; }}
+        <View accessibilityRole="none" onMouseDown={(ev) => { ev.stopPropagation(); bar.current = { at: ev.x, x0: x, over: strip.over, k: strip.over / Math.max(1, avail - thumb) }; }}
           style={{ width: thumb, height: 6, borderRadius: 3, backgroundColor: t.textDim, opacity: 0.5, marginLeft: (x / strip.over) * (avail - thumb - 4) }} />
       </View>
     ) : null}

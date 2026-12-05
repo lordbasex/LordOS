@@ -5,7 +5,7 @@
 //
 // The engine has no italic face: italic text is drawn in a tint (the HTML that is sent has real <i>). The editor's mouse
 // x is left to right (direction: 'ltr'), as BodyEditor's.
-import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   docEdit, docFormat, intern, typingStyle, rangeHas, rangeValue, toggleList, toggleQuote, indent as indentDoc, docPara, docSlice,
@@ -666,13 +666,18 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   const caretRow = rows[rowOf(sel.b)];
   const caretIdx = rowOf(sel.b);
   return (
-    // Hands (docs/HANDS.md "Isolated apps"): the body is a text area with its text as its value, and set_value writes it
-    // (QA ws226, E4: an agent could not write a message's text; typing with keys stays refused while a person-only
-    // control such as Dictate is in the window). The whole text is replaced in one step the person can undo.
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu}
-      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={doc.text.split(OBJ).join(' ').slice(0, 2000)}
-      handsSetValue={(v) => { replace(0, doc.text.length, String(v).replace(/\r\n?/g, '\n'), 'edit'); return true; }}
-      style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}>
+    // (QA ws226, E4 and F3: an agent could not write a message's text; typing with keys stays refused while a person-only
+    // control such as Dictate is in the window.) For a screen reader and Hands: a text area with its name and the beginning of its text; its rows stay readable. The
+    // setter replaces the text through replace (one undo step, in the style typed at the start) and refuses a message
+    // that holds a picture or a table: plain text can't put those back, so that one is edited with the keyboard
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(text.split(OBJ).join(' '))} handsLines
+      handsSetValue={(v) => {
+        const next = handsEditorText(v);
+        if (text.includes(OBJ) || next.includes(OBJ) || tablesOf(doc).length) return false;
+        if (next !== text) replace(0, text.length, next, 'edit');
+        return true;
+      }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

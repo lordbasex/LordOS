@@ -2,7 +2,7 @@
 // one caret with selection, undo, and markdown shortcuts (Ctrl+B, Ctrl+I, Ctrl+K, lists). It is
 // the editor of the Notes app (apps/notes/NoteEditor.jsx), kept as a copy because apps cannot
 // import each other; the font is monospaced so every width is measured once per character.
-import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { richStyles, richWeight, B, I, S, C, M, L, H, Q } from './richmodel.js';
 
@@ -66,7 +66,7 @@ function lineStyle(s, inCode) {
 
 // rich: one proportional-font area with the formatting drawn in place (bold, italic, strike, code, links, headings,
 // quotes) and the markdown marks faint (richmodel.js); else the monospace markdown editor.
-export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null, rich = false }) {
+export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null, rich = false, label }) {
   const area = useRef(null);
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200 });
@@ -439,7 +439,11 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   }
   const caretRow = rowOf(sel.b);
   return (
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}>
+    // for a screen reader and Hands (docs/HANDS.md "Reading"): a text area with its name, the beginning of its text and a
+    // setter that replaces the text through commit (one undo step, the draft changed like any edit); its rows stay readable
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(text)} handsLines
+      handsSetValue={(v) => { const next = handsEditorText(v); if (next !== text) commit(next, next.length, next.length, 'edit'); return true; }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

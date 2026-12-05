@@ -386,5 +386,7 @@
   "trash.settings": "Impostazioni del Cestino…",
   "confirm.restoreAll": "Ripristinare tutto ciò che è nel Cestino?",
   "confirm.restoreAllDetail": "Ogni elemento torna nella cartella in cui si trovava.",
-  "trash.emptyAsk": "Svuota il Cestino…"
+  "trash.emptyAsk": "Svuota il Cestino…",
+  "col.resize": "Ridimensiona la colonna {name}",
+  "sidebar.resize": "Ridimensiona la barra laterale"
 }

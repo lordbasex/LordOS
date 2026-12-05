@@ -618,7 +618,7 @@ export default function PdfViewer() {
           <TextInput autoFocus value={goto} onChange={setGoto} placeholder={tr('pdf.goPlaceholder')} onCancel={() => setGoto(null)}
             onSubmit={() => { const v = Number(goto); setGoto(null); if (v >= 1) goPage(v - 1); }} style={{ width: 96 }} />
         ) : (
-          <View onClick={() => doc && setGoto('')} style={{ paddingHorizontal: 4, overflow: 'hidden', flexShrink: 1 }}>
+          <View onClick={doc ? () => setGoto('') : undefined} style={{ paddingHorizontal: 4, overflow: 'hidden', flexShrink: 1 }}>
             <Text style={{ fontSize: 12, color: th.textDim, whiteSpace: 'nowrap' }}>{winW < 640 ? (n ? `${page + 1} / ${n}` : '') : pageLabel}</Text>
           </View>
         )}
