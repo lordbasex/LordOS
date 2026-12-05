@@ -141,8 +141,8 @@ def daemon(name, app, theme, lang, size):
                     k = k[0] if isinstance(k, tuple) else k
                     if chx == '@':
                         # the private desktop takes this machine's layout (Latin American here): AltGr+Q
-                        for c in ('key 100 1', 'key 16 1', 'key 16 0', 'key 100 0'):
-                            a.hook(c)
+                        for one in ('key 100 1', 'key 16 1', 'key 16 0', 'key 100 0'):
+                            a.hook(one)
                         continue
                     if k is None:
                         continue

@@ -1596,6 +1596,27 @@ Folder roles and the folder tree (issue #28) were checked on VM 116 against two 
 SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests in
 `server/tests/mail_test.c` (part "folder") and `server/tests/mail_foldertree_test.mjs`.
 
+## Testing on this computer, without a mail server
+
+Since 0.8.9.6.4 (QA of ws226) the real `lord-maild` can be tried against two made-up servers that listen on 127.0.0.1
+only, with synthetic mail under `.example` and nothing relayed anywhere:
+
+- `server/tests/mail_fixture/make_fixture.py STATE` writes the mailbox (14 messages: read mail from a known sender, a
+  newsletter, a read-receipt request, a phishing message, tracking and misleading links, OpenPGP and S/MIME signed mail,
+  an invitation, an invoice), and `fake_mail_servers.py --state STATE [--bulk Big:10000]` serves it over IMAP and takes
+  mail over SMTP, both with a self-signed certificate whose fingerprint the test's `accounts.json` trusts (`trust`).
+  A file dropped in `STATE/incoming/<Folder>/` is delivered within a second; stopping the program is the test's "no
+  network". `STATE/imap.log` and `STATE/smtp.log` say what lord-maild asked.
+- **Without a desktop**: `build/maild-cli` (it reaches servers again: it is its own network connector, as lord-server
+  is). `python3 tests/mail_fixture/screener_scenario.py` runs the arrival rules "with Mail closed" this way (12 checks).
+- **With the real Mail window**: `tests/qa_note/qa_session.py` keeps a private headless desktop (`lordos-mcp --headless`,
+  `lord-server-test --hands-qa --test-hooks`) between commands; `QA_SEED=DIR` copies an accounts file (or a
+  `settings.json` with `"theme"`) into its demo home before it starts. The agent's steps go through Hands; what only the
+  person may do (the password, Settings → Security, Show Anyway) goes through the test hooks, as `tests/hands_e2e.py`
+  does. Never point it at a real account.
+- `node tests/mail_label_eval.mjs` measures "Label with Alma" with the real model on
+  `tests/mail_fixture/label_cases.json` (28 messages in English, Spanish and Portuguese).
+
 ## Not done / not tested
 
 - The four built-in providers and the iCloud calendars and contacts preset: settings from the
