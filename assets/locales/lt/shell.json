@@ -996,5 +996,7 @@
   "voice.dictate.noMicrophone": "Nėra prieinamo mikrofono",
   "voice.dictate.timeout": "Diktavimo užrašymas užtruko per ilgai",
   "voice.dictate.failed": "Nepavyko užrašyti diktavimo",
-  "portalShortcuts.problem.needKeys": "{keys} neveiktų virš kiekvienos programos: naudokite ❖ su Ctrl, Alt arba Shift ir dar vienu klavišu."
+  "portalShortcuts.problem.needKeys": "{keys} neveiktų virš kiekvienos programos: naudokite ❖ su Ctrl, Alt arba Shift ir dar vienu klavišu.",
+  "disclosure.expand": "Išskleisti",
+  "disclosure.collapse": "Suskleisti"
 }

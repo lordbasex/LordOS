@@ -83,5 +83,6 @@
   "find.case": "Itugma ang case",
   "recent.none": "Walang kamakailang file",
   "recent.clear": "I-clear ang menu",
-  "recent.gone": "Wala na roon ang {name}; inalis sa Buksan ang kamakailan"
+  "recent.gone": "Wala na roon ang {name}; inalis sa Buksan ang kamakailan",
+  "textArea": "Teksto ng dokumento"
 }

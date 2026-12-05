@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Nenhum microfone disponível",
   "voice.dictate.timeout": "Escrever o ditado demorou demais",
   "voice.dictate.failed": "Não foi possível escrever o ditado",
-  "portalShortcuts.problem.needKeys": "{keys} não funcionaria sobre todos os apps: use ❖ com Ctrl, Alt ou Shift e mais uma tecla."
+  "portalShortcuts.problem.needKeys": "{keys} não funcionaria sobre todos os apps: use ❖ com Ctrl, Alt ou Shift e mais uma tecla.",
+  "disclosure.expand": "Expandir",
+  "disclosure.collapse": "Recolher"
 }

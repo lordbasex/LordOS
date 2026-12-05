@@ -69,5 +69,6 @@
   "color.green": "Verde",
   "color.blue": "Albastru",
   "color.purple": "Mov",
-  "color.gray": "Gri"
+  "color.gray": "Gri",
+  "textArea": "Textul notei"
 }

@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "No hay micrófono disponible",
   "voice.dictate.timeout": "Escribir el dictado tardó demasiado",
   "voice.dictate.failed": "No se pudo escribir el dictado",
-  "portalShortcuts.problem.needKeys": "{keys} no funcionaría sobre todas las apps: usá ❖ con Ctrl, Alt o Mayús y una tecla más."
+  "portalShortcuts.problem.needKeys": "{keys} no funcionaría sobre todas las apps: usá ❖ con Ctrl, Alt o Mayús y una tecla más.",
+  "disclosure.expand": "Expandir",
+  "disclosure.collapse": "Contraer"
 }

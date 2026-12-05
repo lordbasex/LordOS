@@ -46,6 +46,9 @@ export function deviceKeys(system) {
   return out;
 }
 
+// The version a snapshot row is compared on: its first four parts at most. LordOS's version has five parts since
+// 0.8.9.6.1, but the snapshot files a report under four (tools/hwreport/catalog.mjs snapVersion: the readers of
+// 0.8.9.6.3 and older refuse a snapshot that names a five-part version), so 0.8.9.6.3 reads the rows of 0.8.9.6.
 const base = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+)?)/.exec(String(v || '')); return m ? m[1] : ''; };
 
 // For each Compatibility row, what the snapshot says about this machine's devices with this LordOS version:
@@ -58,14 +61,19 @@ export function communityFor(snapshot, system, lordos) {
   const v = base(lordos);
   if (!v) return out;
   const index = new Map();
+  const n = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
   for (const d of sn.devices) {
     if (!d || typeof d.key !== 'string' || typeof d.component !== 'string' || base(d.lordos) !== v) continue;
-    index.set(`${d.component} ${d.key}`, d);
+    // one row per device and release; a later snapshot may carry several patches of one release: their counts add up
+    const id = `${d.component} ${d.key}`, e = index.get(id);
+    if (!e) { index.set(id, d); continue; }
+    const sum = { ...e };
+    for (const k of ['works', 'limits', 'no', 'reports', 'references']) sum[k] = n(e[k]) + n(d[k]);
+    index.set(id, sum);
   }
   for (const dev of deviceKeys(system)) {
     const d = index.get(`${dev.component} ${dev.key}`);
     if (!d) continue;
-    const n = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
     (out[dev.component] = out[dev.component] || []).push({
       name: dev.name, works: n(d.works), limits: n(d.limits), no: n(d.no), reports: n(d.reports), references: n(d.references),
     });

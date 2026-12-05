@@ -378,5 +378,7 @@
   "trash.settings": "휴지통 설정…",
   "confirm.restoreAll": "휴지통의 모든 항목을 되돌려 놓으시겠습니까?",
   "confirm.restoreAllDetail": "각 항목은 원래 있던 폴더로 돌아갑니다.",
-  "trash.emptyAsk": "휴지통 비우기…"
+  "trash.emptyAsk": "휴지통 비우기…",
+  "col.resize": "{name} 열 너비 변경",
+  "sidebar.resize": "사이드바 너비 변경"
 }

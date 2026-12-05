@@ -83,5 +83,6 @@
   "find.case": "Büyük/küçük harf eşleştir",
   "recent.none": "Son kullanılan dosya yok",
   "recent.clear": "Menüyü temizle",
-  "recent.gone": "{name} artık orada değil; Son kullanılanı aç menüsünden kaldırıldı"
+  "recent.gone": "{name} artık orada değil; Son kullanılanı aç menüsünden kaldırıldı",
+  "textArea": "Belge metni"
 }

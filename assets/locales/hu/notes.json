@@ -69,5 +69,6 @@
   "color.green": "Zöld",
   "color.blue": "Kék",
   "color.purple": "Lila",
-  "color.gray": "Szürke"
+  "color.gray": "Szürke",
+  "textArea": "A jegyzet szövege"
 }

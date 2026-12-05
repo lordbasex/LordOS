@@ -69,5 +69,6 @@
   "color.green": "绿色",
   "color.blue": "蓝色",
   "color.purple": "紫色",
-  "color.gray": "灰色"
+  "color.gray": "灰色",
+  "textArea": "备忘录正文"
 }

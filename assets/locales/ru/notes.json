@@ -69,5 +69,6 @@
   "color.green": "Зеленый",
   "color.blue": "Синий",
   "color.purple": "Фиолетовый",
-  "color.gray": "Серый"
+  "color.gray": "Серый",
+  "textArea": "Текст заметки"
 }

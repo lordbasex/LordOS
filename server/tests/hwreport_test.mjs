@@ -233,19 +233,49 @@ ok('form version: no note when they agree', !commentBody(checkReport(laptop, sch
 
 // ---- the catalogue (catalog.mjs) ----
 const entries = readReports(REPORTS_DIR, schema);
+// N1 (2026-12-04): LordOS's version has five parts since 0.8.9.6.1, and the checker refused every report made on one
+eq('versions: three to five parts, with or without a suffix', ['0.8.7', '0.8.7-beta', '0.8.9.6', '0.8.9.6-beta', '0.8.9.6.3', '0.8.9.6.3-beta', '0.8.9.6.3-beta.2']
+  .map((v) => valid(variant((r) => { r.lordos = v; r.system.software.lordos = v; if (r.bench) r.bench.lordos = v; }))), [true, true, true, true, true, true, true]);
+eq('versions: two or six parts, an empty part, another suffix', ['0.8', '0.8.9.6.3.1', '0.8..9', '0.8.9.6.3.', '0.8.9.6.3-BETA', 'v0.8.9.6.3']
+  .map((v) => valid(variant((r) => { r.lordos = v; }))), [false, false, false, false, false, false]);
+{
+  const five = variant((r) => { r.lordos = '0.8.9.6.3-beta'; r.system.software.lordos = '0.8.9.6.3-beta'; if (r.bench) r.bench.lordos = '0.8.9.6.3-beta'; });
+  eq('a five-part report is valid for the checker', checkReport(five, schema, { today: five.createdAt, form: '0.8.9.6.3-beta' }).status, 'valid');
+  eq('the form names another patch of the same release: report:check', checkReport(five, schema, { today: five.createdAt, form: '0.8.9.6.2-beta' }).flags.map((f) => f.id), ['form-version']);
+  const raw5 = { ...raw, software: { ...raw.software, lordos: '0.8.9.6.3-beta' } };
+  eq('a bench of another patch is left out, the same patch kept', [buildShareReport({ report: raw5, bench: { ...bench, lordos: '0.8.9.6.2-beta' }, compat: [], schema, date: '2026-12-04' }).bench,
+    !!buildShareReport({ report: raw5, bench: { ...bench, lordos: '0.8.9.6.3-beta' }, compat: [], schema, date: '2026-12-04' }).bench], [null, true]);
+  // the snapshot: installed 0.8.9.6.3 and older verify it with a reader that takes three or four parts and refuse the
+  // whole file otherwise, so a five-part report is filed under its first four parts (snapshot format 1 kept)
+  const s5 = buildSnapshot([{ report: five }, { report: variant((r) => { r.lordos = '0.8.9.6.1'; }) }, { report: variant((r) => { r.lordos = '0.8.9.6-beta'; }) }]);
+  const gpu5 = s5.devices.filter((d) => d.key === 'pci:8086:46a8' && d.component === 'gpu');
+  eq('snapshot: five-part reports are filed under four parts, with their release', gpu5.map((d) => [d.lordos, d.reports]), [['0.8.9.6', 3]]);
+  ok('snapshot: every version is one the old readers take', s5.devices.length > 0 && s5.devices.every((d) => /^\d{1,4}\.\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(d.lordos)));
+  eq('community data: 0.8.9.6.3 finds its release\'s reports', communityFor(s5, laptop.system, '0.8.9.6.3-beta').gpu?.map((d) => d.reports), [3]);
+  eq('community data: another release doesn\'t', communityFor(s5, laptop.system, '0.8.9.7.1-beta'), {});
+  // a later snapshot that carries five parts (once no supported release reads with the old check): counted once per row
+  const later = { ...s5, devices: [{ ...gpu5[0], lordos: '0.8.9.6.3', works: 1, limits: 0, no: 0, reports: 1 }, { ...gpu5[0], lordos: '0.8.9.6', works: 2, limits: 0, no: 0, reports: 2 }] };
+  eq('community data: a snapshot with four- and five-part rows of one release adds them', communityFor(later, laptop.system, '0.8.9.6.3').gpu?.map((d) => [d.works, d.reports]), [[3, 3]]);
+}
+// #343: the first accepted report made on a five-part version
+{
+  const r343 = readJson('web/content/hardware/reports/community-343-zebronics-g41.json');
+  eq('#343: made on 0.8.9.6.3-beta, valid', [r343.lordos, checkReport(r343, schema, { today: '2026-12-04', form: '0.8.9.6.3-beta' }).status], ['0.8.9.6.3-beta', 'valid']);
+}
 const ACCEPTED = [[105, 'asus-k72f'], [129, 'hp-elitebook-840-g6'], [135, 'teclast-x98pro'], [136, 'apple-macbookpro11-4'], [137, 'hampoo-p02bd6'],
   [155, 'apple-macbookpro12-1'], [156, 'asus-rog-strix-x570-e'], [212, 'asus-k72f'], [221, 'asus-f1a55-m-lx'], [224, 'gigabyte-b760m-c'], [230, 'asus-k72f'],
-  [245, 'acer-aspire-r3-131t'], [249, 'huawei-crefg-xx'], [272, 'dell-inspiron-15-3511'], [42, 'dell-latitude-7480']];
+  [245, 'acer-aspire-r3-131t'], [249, 'huawei-crefg-xx'], [272, 'dell-inspiron-15-3511'], [343, 'zebronics-g41'], [42, 'dell-latitude-7480']];
 eq('the accepted reports', entries.map((e) => [e.file, e.report.source, e.issue]),
   [...ACCEPTED.map(([n, slug]) => [`community-${n}-${slug}.json`, 'community', n]), ['reference-pi5-16gb.json', 'reference', null], ['reference-vm116.json', 'reference', null]]);
 const snap = buildSnapshot(entries);
 eq('the snapshot shipped is the one the reports give', fs.readFileSync(SNAPSHOT_FILE, 'utf8'), snapshotText(snap));
-eq('snapshot header', [snap.format, snap.version, snap.generated, snap.reports], ['lordos-hwsnapshot', 1, '2026-11-26', 17]);
+eq('snapshot header', [snap.format, snap.version, snap.generated, snap.reports], ['lordos-hwsnapshot', 1, '2026-12-03', 18]);
 ok('snapshot entries add up', snap.devices.every((d) => d.works + d.limits + d.no === d.reports && d.references <= d.reports && /^\d+\.\d+\.\d+(\.\d+)?$/.test(d.lordos)));
 ok('the snapshot is deterministic', snapshotText(buildSnapshot(readReports(REPORTS_DIR, schema))) === snapshotText(snap));
 eq('the virtio GPU is "works with limits" on VM 116', snap.devices.find((d) => d.key === 'pci:1af4:1050'), { key: 'pci:1af4:1050', component: 'gpu', name: 'Red Hat, Inc. Virtio 1.0 GPU', lordos: '0.8.5', works: 0, limits: 1, no: 0, reports: 1, references: 1 });
 eq('the first community report (#42) counts as community, not reference', snap.devices.find((d) => d.key === 'pci:8086:5916'), { key: 'pci:8086:5916', component: 'gpu', name: 'Intel Corporation HD Graphics 620', lordos: '0.8.8.4', works: 1, limits: 0, no: 0, reports: 1, references: 0 });
 eq('#249: Iris Xe on Raptor Lake-P works on 0.8.9.6', snap.devices.filter((d) => d.key === 'pci:8086:a7a0'), [{ key: 'pci:8086:a7a0', component: 'gpu', name: 'Intel Corporation Raptor Lake-P [Iris Xe Graphics]', lordos: '0.8.9.6', works: 1, limits: 0, no: 0, reports: 1, references: 0 }]);
+eq('#343: the G41 graphics, made on 0.8.9.6.3-beta, are filed under 0.8.9.6 for the old readers', snap.devices.filter((d) => d.key === 'pci:8086:2e32').map((d) => [d.component, d.lordos, d.works, d.reports, d.references]), [['gpu', '0.8.9.6', 1, 1, 0]]);
 eq('#272: Iris Xe on Tiger Lake-LP works on 0.8.9', snap.devices.filter((d) => d.key === 'pci:8086:9a49'), [{ key: 'pci:8086:9a49', component: 'gpu', name: 'Intel Corporation TigerLake-LP GT2 [Iris Xe Graphics]', lordos: '0.8.9', works: 1, limits: 0, no: 0, reports: 1, references: 0 }]);
 eq('one machine reported on three versions keeps one row per version', snap.devices.filter((d) => d.key === 'machine:ASUSTeK Computer Inc.|K72F' && d.component === 'display').map((d) => [d.lordos, d.works, d.reports]), [['0.8.8.7', 1, 1], ['0.8.9.2', 1, 1], ['0.8.9.5', 1, 1]]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hwreport-test-'));
@@ -262,6 +292,7 @@ try {
   await throws('an invalid report stops the build', () => readReports(tmp, schema), /b\.json/);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 const model = buildModel(entries);
+eq('#343: the catalogue shows its full version', model.machines.find((m) => m.issue === 343)?.lordos, '0.8.9.6.3-beta');
 eq('the page model', model.machines.map((m) => [m.name, m.kind, m.source, m.perf.map((p) => p.cat)]),
   [['QEMU Standard PC (Q35 + ICH9, 2009)', 'vm', 'reference', ['cpu', 'memory', 'gpu', 'storage']], ['Raspberry Pi 5 Model B Rev 1.1', 'board', 'reference', ['cpu', 'memory', 'gpu', 'storage']],
     ['Acer Aspire R3-131T', 'laptop', 'community', ['cpu', 'memory', 'gpu']],
@@ -269,9 +300,9 @@ eq('the page model', model.machines.map((m) => [m.name, m.kind, m.source, m.perf
     ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []], ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []], ['ASUSTeK Computer Inc. K72F', 'laptop', 'community', []],
     ['Dell Inc. Inspiron 15 3511', 'laptop', 'community', []], ['Dell Inc. Latitude 7480', 'laptop', 'community', []], ['Gigabyte Technology Co., Ltd. B760M C', 'desktop', 'community', []], ['Hampoo P02BD6_HI-122LP', 'desktop', 'community', []],
     ['HP HP EliteBook 840 G6', 'laptop', 'community', []], ['HUAWEI CREFG-XX', 'laptop', 'community', []], ['TECLAST X98Pro', 'desktop', 'community', []],
-    ['', 'desktop', 'community', []], ['', 'desktop', 'community', ['cpu', 'memory', 'gpu']]]);
+    ['', 'desktop', 'community', []], ['', 'desktop', 'community', ['cpu', 'memory', 'gpu']], ['', 'desktop', 'community', []]]);
 eq('no system name: sorted by the motherboard', model.machines.filter((m) => !m.name).map((m) => [m.issue, m.board]),
-  [[221, 'ASUSTeK COMPUTER INC. F1A55-M LX'], [156, 'ASUSTeK COMPUTER INC. ROG STRIX X570-E GAMING']]);
+  [[221, 'ASUSTeK COMPUTER INC. F1A55-M LX'], [156, 'ASUSTeK COMPUTER INC. ROG STRIX X570-E GAMING'], [343, 'ZEBRONICS G41']]);
 ok('named machines carry their board too, but are shown by name', model.machines.every((m) => typeof m.board === 'string'));
 eq('problems listed', model.problems.map((p) => [p.id, p.state, p.note]),
   [['power', 'limits', 'batteryWorn'], ['gpu', 'limits', 'cpu.rotated'], ['gpu', 'limits', 'cpu.no-context'], ['network', 'limits', 'notConnected'], ['power', 'limits', 'batteryWorn'], ['gpu', 'limits', 'cpu.software']]);

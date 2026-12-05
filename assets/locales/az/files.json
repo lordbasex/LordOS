@@ -386,5 +386,7 @@
   "trash.settings": "Zibil qutusu parametrləri…",
   "confirm.restoreAll": "Zibil qutusundakı hər şey geri qoyulsun?",
   "confirm.restoreAllDetail": "Hər element olduğu qovluğa qayıdır.",
-  "trash.emptyAsk": "Zibil qutusunu boşalt…"
+  "trash.emptyAsk": "Zibil qutusunu boşalt…",
+  "col.resize": "{name} sütununun enini dəyiş",
+  "sidebar.resize": "Yan panelin enini dəyiş"
 }

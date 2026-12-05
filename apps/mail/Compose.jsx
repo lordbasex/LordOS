@@ -872,7 +872,7 @@ export function Compose({ draft: initial }) {
               onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')} onCommand={bodyCommand}
               onContextMenu={(e) => openMenu(e)} />
           ) : (
-            <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0}
+            <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} label={t('mail.auto.text')} autoFocus={!!d.to.length} padding={14} caret={0}
               onCommand={bodyCommand} onContextMenu={(e) => openMenu(e)} />
           )}
           {ctx && (

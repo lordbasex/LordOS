@@ -1,7 +1,7 @@
 // The pieces the Databases screens share (the approved mocks: Main, Structure, Content, Query, Table Info, Console):
 // the palette from the theme's tokens, icons drawn from boxes, the mocks' buttons, check boxes, pop-up fields, form
 // rows, boxes, sheets, the footer bar and its icon buttons.
-import { View, Text, MenuButton, Overlay, addListener, useTheme, t as tr } from '@lordos/sdk';
+import { View, Text, MenuButton, Overlay, addListener, useTheme, t as tr, RowLabelContext } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
 // surfaces: the theme's tokens, with the mocks' darker bars in dark mode
@@ -215,7 +215,8 @@ export function Field({ label, children, labelWidth = 120, top }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: top ? 'flex-start' : 'center', gap: 12, minHeight: 28 }}>
       <Text style={{ width: labelWidth, fontSize: 13, color: p.dim, textAlign: 'end', marginTop: top ? 6 : 0 }}>{label}</Text>
-      <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
+      {/* the label names the field in it (a screen reader, Hands' UI tree), as a FormRow's does */}
+      <View style={{ flex: 1, minWidth: 0 }}><RowLabelContext.Provider value={typeof label === 'string' ? label : ''}>{children}</RowLabelContext.Provider></View>
     </View>
   );
 }

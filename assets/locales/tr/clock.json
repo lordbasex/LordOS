@@ -52,5 +52,6 @@
   "sw.stop": "Durdur",
   "sw.lap": "Tur",
   "sw.reset": "Sıfırla",
-  "sw.lapN": "Tur {n}"
+  "sw.lapN": "Tur {n}",
+  "world.remove": "{city} kaldırılsın"
 }

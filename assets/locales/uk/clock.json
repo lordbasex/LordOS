@@ -52,5 +52,6 @@
   "sw.stop": "Зупинити",
   "sw.lap": "Коло",
   "sw.reset": "Скинути",
-  "sw.lapN": "Коло {n}"
+  "sw.lapN": "Коло {n}",
+  "world.remove": "Вилучити: {city}"
 }

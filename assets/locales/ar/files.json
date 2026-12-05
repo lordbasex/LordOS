@@ -418,5 +418,7 @@
   "trash.settings": "إعدادات سلة المهملات…",
   "confirm.restoreAll": "إرجاع كل ما في سلة المهملات؟",
   "confirm.restoreAllDetail": "يعود كل عنصر إلى المجلد الذي كان فيه.",
-  "trash.emptyAsk": "إفراغ سلة المهملات…"
+  "trash.emptyAsk": "إفراغ سلة المهملات…",
+  "col.resize": "تغيير عرض العمود {name}",
+  "sidebar.resize": "تغيير عرض الشريط الجانبي"
 }

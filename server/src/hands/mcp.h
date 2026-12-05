@@ -4,6 +4,11 @@
 #ifndef LORD_HANDS_MCP_H
 #define LORD_HANDS_MCP_H
 
+#include "hands.h"
+/* how long lordos-mcp waits for one call's answer: longer than the approval card's wait (hands.h) */
+#define MCP_CALL_MS (HANDS_APPROVE_MS + HANDS_CALL_SLACK_MS)
+/* the sentence for a call lord-server did not answer in MCP_CALL_MS, though it is there (never "no session") */
+const char *mcp_noanswer_text(int timed_out, char *buf, size_t n);
 #include <stddef.h>
 #include <stdint.h>
 

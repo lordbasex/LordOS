@@ -83,5 +83,6 @@
   "find.case": "Matcha skiftläge",
   "recent.none": "Inga senaste filer",
   "recent.clear": "Rensa menyn",
-  "recent.gone": "{name} finns inte längre; borttagen från Öppna senaste"
+  "recent.gone": "{name} finns inte längre; borttagen från Öppna senaste",
+  "textArea": "Dokumentets text"
 }

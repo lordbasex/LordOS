@@ -152,7 +152,8 @@ export function Disclosure({ state, color, onToggle, onDown = false, size = DISC
   if (state !== 'open' && state !== 'closed') return <View style={box} />;
   const press = (e) => { e?.stopPropagation?.(); onToggle?.(); };
   return (
-    <View {...(onDown ? { onMouseDown: press } : { onClick: press })} style={box}>
+    <View {...(onDown ? { onMouseDown: press } : { onClick: press })} style={box}
+      accessibilityRole="button" accessibilityLabel={tr(state === 'open' ? 'shell.disclosure.collapse' : 'shell.disclosure.expand')} accessibilityState={{ expanded: state === 'open' }}>
       <DisclosureGlyph open={state === 'open'} color={color} size={size} width={width} height={Math.min(height, width + 4)} />
     </View>
   );
@@ -637,7 +638,7 @@ export function Tooltip({ text, children, delay = 550, style }) {
     }
   }
   return (
-    <View ref={ref} style={style} onMouseEnter={() => { why.current.hover = true; update(); }}
+    <View ref={ref} style={style} accessibilityRole="none" onMouseEnter={() => { why.current.hover = true; update(); }}
       onMouseLeave={() => { why.current.hover = false; update(); }} onMouseDown={() => { why.current.hover = false; update(); }}>
       {children}
       {place ? (

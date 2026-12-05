@@ -438,7 +438,8 @@ export function ScrollView({ style, contentStyle, children, scrollRef, gutter, r
         <ScrollReveal.Provider value={reveal}>{children}</ScrollReveal.Provider>
       </View>
       {geom && (
-        <View onMouseDown={(e) => {
+        // the scroll bar is not a control for Hands or a screen reader (role "none"): they scroll the view itself
+        <View accessibilityRole="none" onMouseDown={(e) => {
           if (!outer.current) return;
           e.stopPropagation();
           st.current.grab = along(e.x, e.y, lord.getLayout(outer.current.id)) - geom.top;
@@ -647,7 +648,10 @@ function spellAt(ranges, value, pos, set) {
 // Where the caret and the selection go comes from the text as drawn (lord.text.carets): in Hebrew or Arabic with numbers
 // or Latin the selection may be several boxes and ← → move on screen, and the caret never stops inside an emoji, a flag
 // or a letter with its accents.
-export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, onBlur, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true }) {
+// accessibilityLabel: the field's name for a screen reader and Hands' UI tree when it has no placeholder that says it; with
+// neither, the label of the <FormRow> it is in (RowLabelContext), as a Toggle's.
+export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, onBlur, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const token = useRef({}).current;
@@ -943,7 +947,7 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
       // Hands (docs/HANDS.md): a text field with its placeholder as its name and its value, never a password's. `secret`:
       // a password field whose app shows it in clear on the person's own "Show" (secure false then): still protected,
       // still without a value and still a password for an AI agent and every capture, at every Hands level
-      accessibilityRole="textfield" accessibilityLabel={placeholder || undefined} accessibilityState={{ secure: !!secure || !!secret }}
+      accessibilityRole="textfield" accessibilityLabel={accessibilityLabel || placeholder || rowLabel || undefined} accessibilityState={{ secure: !!secure || !!secret }}
       accessibilityValue={secure || secret ? undefined : value || ''}
       handsSetValue={secure || secret ? undefined : (v) => { latest.current.onChange?.(String(v)); return true; }}
       style={[{ height: Math.max(28, size + 15), paddingHorizontal: 10, borderRadius: t.controlRadius, flexDirection: 'row', alignItems: 'center',
@@ -1019,7 +1023,8 @@ function FieldTip({ text }) {
 // in one piece with the caret and the selection over it. A paste keeps its line breaks. Grows with its rows. A triple
 // click selects the line (up to its line breaks, not the row); Undo, Redo, the right-click menu and the primary selection
 // (select to copy, middle click to paste) work as in a TextInput.
-export function TextArea({ value, onChange, placeholder, onCancel, style, size = 13, minRows = 3, spellCheck = true, writing: allowWriting = true }) {
+export function TextArea({ value, onChange, placeholder, onCancel, style, size = 13, minRows = 3, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const token = useRef({}).current;
@@ -1219,7 +1224,7 @@ export function TextArea({ value, onChange, placeholder, onCancel, style, size =
   return (
     <View ref={box} onMouseDown={onDown} onDoubleClick={onDouble} onClick={onClick} onContextMenu={onMenu}
       focusable focusRing={false} onFocus={onKeyFocus}
-      accessibilityRole="textarea" accessibilityLabel={placeholder || undefined} accessibilityValue={value || ''}
+      accessibilityRole="textarea" accessibilityLabel={accessibilityLabel || placeholder || rowLabel || undefined} accessibilityValue={value || ''}
       handsSetValue={(v) => { onChange?.(String(v)); return true; }}
       style={[{ minHeight: minRows * lineH + 2 * pad, padding: pad, borderRadius: t.controlRadius, direction: 'ltr',
         backgroundColor: t.inputBg, border: `1px solid ${isFocused && t.inputFocus !== 'underline' ? t.accent : t.separator}`, overflow: 'hidden' }, style]}>
@@ -1327,7 +1332,9 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
 // A Tab stop: ← → (swapped in right to left) and ↓ ↑ move it by step (a twentieth of the range unless given), Page Down
 // and Page Up by a tenth, Home and End to the ends. The wheel over it moves it by step too. track: the bar's color when
 // t.control wouldn't show (a slider on a box that is t.control itself).
-export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, focusable = true, track }) {
+// accessibilityLabel: what the slider sets, for a screen reader and Hands' UI tree; in a <FormRow> the row's label by itself
+export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, focusable = true, track, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const rtl = direction() === 'rtl';
   const w = useWheelStep();
@@ -1355,7 +1362,7 @@ export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, f
   const f = (value - min) / (max - min || 1);
   return (
     <View ref={ref} onMouseDown={(e) => { drag.current = true; at(e.x); }} focusable={focusable} onKeyDown={onKey}
-      accessibilityRole="slider" accessibilityValue={String(Math.round(value * 1000) / 1000)}
+      accessibilityRole="slider" accessibilityLabel={accessibilityLabel || rowLabel || undefined} accessibilityValue={String(Math.round(value * 1000) / 1000)}
       handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; onChange(Math.max(min, Math.min(max, n))); return true; }}
       onFocus={w.onFocus} onBlur={w.onBlur} onWheel={(e) => w.wheel(e, { value, min, max, step: step || (max - min) / 20 }, onChange)}
       style={{ width, height: 20, borderRadius: 10, justifyContent: 'center', direction: 'ltr' }}>

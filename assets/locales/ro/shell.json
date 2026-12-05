@@ -996,5 +996,7 @@
   "voice.dictate.noMicrophone": "Niciun microfon disponibil",
   "voice.dictate.timeout": "Transcrierea dictării a durat prea mult",
   "voice.dictate.failed": "Dictarea nu a putut fi transcrisă",
-  "portalShortcuts.problem.needKeys": "{keys} nu ar funcționa peste orice aplicație: folosește ❖ cu Ctrl, Alt sau Shift și încă o tastă."
+  "portalShortcuts.problem.needKeys": "{keys} nu ar funcționa peste orice aplicație: folosește ❖ cu Ctrl, Alt sau Shift și încă o tastă.",
+  "disclosure.expand": "Extinde",
+  "disclosure.collapse": "Restrânge"
 }

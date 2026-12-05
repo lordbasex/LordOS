@@ -394,5 +394,7 @@
   "trash.settings": "Ustawienia Kosza…",
   "confirm.restoreAll": "Przywrócić całą zawartość Kosza?",
   "confirm.restoreAllDetail": "Każdy element wraca do folderu, w którym był.",
-  "trash.emptyAsk": "Opróżnij Kosz…"
+  "trash.emptyAsk": "Opróżnij Kosz…",
+  "col.resize": "Zmień szerokość kolumny {name}",
+  "sidebar.resize": "Zmień szerokość paska bocznego"
 }

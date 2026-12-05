@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Hakuna maikrofoni",
   "voice.dictate.timeout": "Kuandika imla kulichukua muda mrefu mno",
   "voice.dictate.failed": "Imla haikuweza kuandikwa",
-  "portalShortcuts.problem.needKeys": "{keys} haingefanya kazi juu ya kila programu: tumia ❖ pamoja na Ctrl, Alt au Shift na kitufe kimoja zaidi."
+  "portalShortcuts.problem.needKeys": "{keys} haingefanya kazi juu ya kila programu: tumia ❖ pamoja na Ctrl, Alt au Shift na kitufe kimoja zaidi.",
+  "disclosure.expand": "Panua",
+  "disclosure.collapse": "Kunja"
 }

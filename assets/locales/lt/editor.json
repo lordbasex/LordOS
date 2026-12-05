@@ -85,5 +85,6 @@
   "find.case": "Skirti didžiąsias ir mažąsias raides",
   "recent.none": "Naujausių failų nėra",
   "recent.clear": "Išvalyti meniu",
-  "recent.gone": "{name} nebėra; pašalintas iš naujausių"
+  "recent.gone": "{name} nebėra; pašalintas iš naujausių",
+  "textArea": "Dokumento tekstas"
 }

@@ -36,6 +36,19 @@ eq('3D abort, guest stop without tools: no 2D offer', offers2d(stateView('stoppe
 // GitHub #267: the window closes once the machine stops cleanly, only when asked; a failure keeps it open
 eq('close on stop: off by default', M.closesOnStop({}, 'stopped', 'guest-shutdown'), false);
 eq('close on stop: clean stops', ['guest-shutdown', 'host-shutdown', 'poweroff'].map((r) => M.closesOnStop({ closeOnStop: true }, 'stopped', r)), [true, true, true]);
+// the rest of #267: a guest with 3D graphics and no tools shut down from inside ('qemu-3d-stop': QEMU aborts at that
+// moment) and a Shut Down the guest ignored ('forced') are stops the person asked for too; a lost supervisor is an
+// error to read, a suspended machine isn't stopped, and every reason lord-vm knows is decided here
+eq('close on stop: a 3D guest shut down from inside, a forced stop', ['qemu-3d-stop', 'forced'].map((r) => M.closesOnStop({ closeOnStop: true }, 'stopped', r)), [true, true]);
+eq('close on stop: the switch off, those stops too', ['qemu-3d-stop', 'forced'].map((r) => M.closesOnStop({ closeOnStop: false }, 'stopped', r)), [false, false]);
+{
+  const all = ['none', 'guest-shutdown', 'host-shutdown', 'forced', 'poweroff', 'qemu-failed', 'qemu-signal', 'out-of-memory', 'start-failed', 'guest-panic',
+    'supervisor-lost', 'reset', 'user', 'suspended', 'resume-failed', 'installed', 'qemu-3d-crash', 'qemu-3d-stop', 'session-full'];
+  eq('close on stop: every reason of a stopped machine', all.filter((r) => M.closesOnStop({ closeOnStop: true }, 'stopped', r)),
+    ['guest-shutdown', 'host-shutdown', 'forced', 'poweroff', 'qemu-3d-stop']);
+  eq('close on stop: never a crashed machine, whatever the reason', all.filter((r) => M.closesOnStop({ closeOnStop: true }, 'crashed', r)), []);
+  eq('close on stop: never a machine still on', ['running', 'paused', 'starting', 'stopping'].filter((st) => all.some((r) => M.closesOnStop({ closeOnStop: true }, st, r))), []);
+}
 eq('close on stop: never a failure, a reset or the installer\'s restart', [M.closesOnStop({ closeOnStop: true }, 'crashed', 'qemu-3d-crash'), M.closesOnStop({ closeOnStop: true }, 'stopped', 'qemu-exit'),
   M.closesOnStop({ closeOnStop: true }, 'stopped', 'reset'), M.closesOnStop({ closeOnStop: true }, 'stopped', 'installed'), M.closesOnStop({ closeOnStop: true }, 'failed', 'guest-shutdown')], [false, false, false, false, false]);
 eq('restart again: stopped by a reset only', [restartsAgain('stopped', 'reset'), restartsAgain('crashed', 'qemu-3d-crash'), restartsAgain('stopped', 'qemu-3d-stop'),

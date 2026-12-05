@@ -81,5 +81,6 @@
   "find.case": "Phân biệt hoa thường",
   "recent.none": "Không có tệp gần đây",
   "recent.clear": "Xóa menu",
-  "recent.gone": "{name} không còn ở đó; đã xóa khỏi Mở gần đây"
+  "recent.gone": "{name} không còn ở đó; đã xóa khỏi Mở gần đây",
+  "textArea": "Nội dung tài liệu"
 }

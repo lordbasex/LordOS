@@ -69,5 +69,6 @@
   "color.green": "Zielony",
   "color.blue": "Niebieski",
   "color.purple": "Fioletowy",
-  "color.gray": "Szary"
+  "color.gray": "Szary",
+  "textArea": "Tekst notatki"
 }

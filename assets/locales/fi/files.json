@@ -386,5 +386,7 @@
   "trash.settings": "Roskakorin asetukset…",
   "confirm.restoreAll": "Palautetaanko kaikki roskakorissa oleva?",
   "confirm.restoreAllDetail": "Jokainen kohde palaa kansioon, jossa se oli.",
-  "trash.emptyAsk": "Tyhjennä roskakori…"
+  "trash.emptyAsk": "Tyhjennä roskakori…",
+  "col.resize": "Muuta sarakkeen {name} leveyttä",
+  "sidebar.resize": "Muuta sivupalkin leveyttä"
 }

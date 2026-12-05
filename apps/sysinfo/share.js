@@ -87,7 +87,8 @@ export function pick(v, s, root = s) {
 
 // ---- the report ----
 
-const baseVersion = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+)?)/.exec(String(v || '')); return m ? m[1] : ''; };
+// the version without its suffix: three to five parts (0.8.7, 0.8.9.6, 0.8.9.6.3; five since 0.8.9.6.1)
+const baseVersion = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+){0,2})/.exec(String(v || '')); return m ? m[1] : ''; };
 export const sameVersion = (a, b) => !!baseVersion(a) && baseVersion(a) === baseVersion(b);
 
 // report: lord.sysinfo.report(); bench / desktop: the last LordBench peak and desktop results (or null);

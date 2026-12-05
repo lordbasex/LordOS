@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Kullanılabilir mikrofon yok",
   "voice.dictate.timeout": "Diktenin yazılması çok uzun sürdü",
   "voice.dictate.failed": "Dikte yazılamadı",
-  "portalShortcuts.problem.needKeys": "{keys} her uygulamanın üzerinde çalışmaz: ❖ tuşunu Ctrl, Alt veya Shift ve bir tuşla birlikte kullan."
+  "portalShortcuts.problem.needKeys": "{keys} her uygulamanın üzerinde çalışmaz: ❖ tuşunu Ctrl, Alt veya Shift ve bir tuşla birlikte kullan.",
+  "disclosure.expand": "Genişlet",
+  "disclosure.collapse": "Daralt"
 }

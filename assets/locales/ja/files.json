@@ -378,5 +378,7 @@
   "trash.settings": "ゴミ箱の設定…",
   "confirm.restoreAll": "ゴミ箱の中身をすべて戻しますか？",
   "confirm.restoreAllDetail": "各項目は元のフォルダに戻ります。",
-  "trash.emptyAsk": "ゴミ箱を空にする…"
+  "trash.emptyAsk": "ゴミ箱を空にする…",
+  "col.resize": "列「{name}」の幅を変更",
+  "sidebar.resize": "サイドバーの幅を変更"
 }

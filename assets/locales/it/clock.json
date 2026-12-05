@@ -52,5 +52,6 @@
   "sw.stop": "Ferma",
   "sw.lap": "Giro",
   "sw.reset": "Azzera",
-  "sw.lapN": "Giro {n}"
+  "sw.lapN": "Giro {n}",
+  "world.remove": "Rimuovi {city}"
 }

@@ -83,5 +83,6 @@
   "find.case": "Respecter la casse",
   "recent.none": "Aucun fichier récent",
   "recent.clear": "Effacer le menu",
-  "recent.gone": "{name} n’existe plus ; retiré des fichiers récents"
+  "recent.gone": "{name} n’existe plus ; retiré des fichiers récents",
+  "textArea": "Texte du document"
 }

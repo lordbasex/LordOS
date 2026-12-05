@@ -269,7 +269,7 @@ export default function Fonts() {
                   <TextInput value={text} onChange={setText} placeholder={tr('fonts.typeHere')} style={{ flex: 1, minWidth: 0 }} />
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, direction: 'ltr' }}>
                     <Text style={{ fontSize: 11, color: th.textDim }}>A</Text>
-                    <Slider value={size} min={8} max={120} onChange={(v) => setSize(Math.round(v))} width={sb.narrow ? 90 : 120} />
+                    <Slider accessibilityLabel={tr('fonts.sizeTip')} value={size} min={8} max={120} onChange={(v) => setSize(Math.round(v))} width={sb.narrow ? 90 : 120} />
                     <Text style={{ fontSize: 17, color: th.textDim }}>A</Text>
                   </View>
                   <Text style={{ width: 48, fontSize: 12, color: th.textDim, textAlign: 'end' }}>{`${size} px`}</Text>

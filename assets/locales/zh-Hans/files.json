@@ -378,5 +378,7 @@
   "trash.settings": "废纸篓设置…",
   "confirm.restoreAll": "将废纸篓中的所有内容放回原处？",
   "confirm.restoreAllDetail": "每个项目都会回到原来所在的文件夹。",
-  "trash.emptyAsk": "清倒废纸篓…"
+  "trash.emptyAsk": "清倒废纸篓…",
+  "col.resize": "调整“{name}”列的宽度",
+  "sidebar.resize": "调整边栏宽度"
 }

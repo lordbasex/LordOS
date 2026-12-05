@@ -161,8 +161,60 @@ if (existsSync(bin)) {
   eq([tell(memo, 'folder', 11, now + 1000, false, said), tell(memo, 'folder', 10, now + 2000, false, said)], ['tell', 'tell'], 'a message arrived and went: both told at once');
   eq([tell(memo, 'folder', 12, now + 3000, false, said), tell(memo, 'folder', 13, now + 4000, false, said)], ['hold', 'hold'], 'past the burst the count is held');
   eq(said, [10, 11, 10], 'three told');
-  ok(M.listDue(memo, now + 4000, false) > 50000, 'due when the oldest of the burst is a minute old');
-  eq(M.listFlush(memo, now + 61000, false, false), 13, 'then the newest count, once');
+  // (QA ws226, F12) the held count is due when the list has been still for LIST_SETTLE_MS, not a minute later
+  eq(M.listDue(memo, now + 4000, false), M.LIST_SETTLE_MS, 'due when the list has settled');
+  eq(M.listFlush(memo, now + 4000 + M.LIST_SETTLE_MS - 1, false, false), null, 'not before');
+  eq(M.listFlush(memo, now + 4000 + M.LIST_SETTLE_MS, false, false), 13, 'then the newest count, once');
+  eq(M.listDue(memo, now + 4000 + M.LIST_SETTLE_MS, false), -1, 'nothing held after it');
+  // ---- QA ws226, F12: the list kept growing after "sync-finished" (2244, 2375, 2505 …), three "list-loaded" a minute.
+  // No account is in "sync" (lord-maild reads one big folder on after it said "idle"): the list is "filling" by what
+  // it does. Ten minutes of a batch every 6 s, then it stops.
+  {
+    const run = (gap, batches) => {
+      const m = {}, out = [];
+      let t = 7000000, n = 2244, due = null;
+      const fire = (until) => {           // the list's own timer (handsevents.js arm): fires when listDue said, re-arms
+        while (due != null && due <= until) {
+          const at = due, c = M.listFlush(m, at, false, false);
+          if (c != null) { out.push([at, c]); due = null; } else { const d = M.listDue(m, at, false); due = d < 0 ? null : at + Math.max(d, 250); }
+        }
+      };
+      if (M.listGate(m, 'folder', n, t, false) === 'tell') out.push([t, n]);
+      for (let i = 0; i < batches; i++) {
+        t += gap; n += 130;
+        fire(t);
+        const g = M.listGate(m, 'folder', n, t, false);
+        if (g === 'tell') { out.push([t, n]); due = null; } else if (g === 'hold' && due == null) due = t + Math.max(M.listDue(m, t, false), 250);
+      }
+      const end = t;
+      fire(t + 10 * 60000);
+      return { out, end, last: n };
+    };
+    const r = run(6000, 100);
+    const during = r.out.filter(([at]) => at <= r.end), after = r.out.filter(([at]) => at > r.end);
+    ok(during.length <= 4 + 10, `ten minutes of batches with no account syncing: the burst, then one a minute (${during.length} of 101, was ${3 * 10 + 1})`);
+    const perMinute = (list) => Math.max(0, ...list.map(([at]) => list.filter(([x]) => x >= at && x < at + 60000).length));
+    ok(perMinute(during.slice(4)) <= 1, `past the burst never more than one in a minute (${perMinute(during.slice(4))})`);
+    eq(after.length, 1, 'when it stops: one more, once');
+    eq(after[0] && after[0][1], r.last, 'with the count the list ended with');
+    eq(after[0] && after[0][0] - r.end, M.LIST_SETTLE_MS, 'told when the list has been still for LIST_SETTLE_MS');
+    // batches slower than the settle time are not a run: each is a change of its own, three a minute as before
+    const slow = run(M.LIST_SETTLE_MS + 3000, 20);
+    ok(slow.out[slow.out.length - 1][1] === slow.last, 'slow batches: the last count is always told');
+    ok(perMinute(slow.out) <= M.LIST_BURST + 1, `and never more than the burst and one in a minute (${perMinute(slow.out)})`);
+    // a sync ending in the middle of a fill: its forced word, then the rest held until the list settles
+    const m = {};
+    let t = 8000000;
+    M.listGate(m, 'folder', 100, t, true);
+    for (let i = 1; i <= 5; i++) M.listGate(m, 'folder', 100 + i * 50, t + i * 5000, true);
+    t += 25000;
+    eq(M.listFlush(m, t + 1500, false, true), 350, 'the sync ended: its count told');
+    eq([M.listGate(m, 'folder', 480, t + 6000, false), M.listGate(m, 'folder', 610, t + 12000, false)], ['hold', 'hold'], 'the folder goes on growing after "idle": held, not told one by one');
+    eq(M.listDue(m, t + 12000, false), M.LIST_SETTLE_MS, 'until it settles');
+    eq(M.listFlush(m, t + 12000 + M.LIST_SETTLE_MS, false, false), 610, 'then its real count, once');
+    // one message arriving a minute later is news again, told at once
+    eq(M.listGate(m, 'folder', 611, t + 90000, false), 'tell', 'a message that arrives later is told at once');
+  }
   // a held count that came back to what was told is forgotten
   memo = {}; now = 9000000;
   M.listGate(memo, 'v', 5, now, true);

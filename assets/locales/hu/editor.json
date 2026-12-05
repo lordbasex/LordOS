@@ -83,5 +83,6 @@
   "find.case": "Kis- és nagybetű megkülönböztetése",
   "recent.none": "Nincsenek legutóbbi fájlok",
   "recent.clear": "Menü törlése",
-  "recent.gone": "{name} már nincs meg; eltávolítva a Legutóbbiak közül"
+  "recent.gone": "{name} már nincs meg; eltávolítva a Legutóbbiak közül",
+  "textArea": "A dokumentum szövege"
 }

@@ -386,5 +386,7 @@
   "trash.settings": "Mga Setting ng Basurahan…",
   "confirm.restoreAll": "Ibalik ang lahat ng nasa Basurahan?",
   "confirm.restoreAllDetail": "Babalik ang bawat item sa folder kung saan ito dati.",
-  "trash.emptyAsk": "Alisan ng Laman ang Basurahan…"
+  "trash.emptyAsk": "Alisan ng Laman ang Basurahan…",
+  "col.resize": "Baguhin ang lapad ng column na {name}",
+  "sidebar.resize": "Baguhin ang lapad ng sidebar"
 }

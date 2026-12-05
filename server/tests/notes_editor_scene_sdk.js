@@ -9,3 +9,4 @@ export const clipboard = { get: () => lord.clipboard.get(), set: (s) => lord.cli
 // spelling (sdk/editorextras.jsx): the stub lord has no lord.spell, so nothing is underlined
 export { useTheme } from '../../sdk/theme.js';
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '../../sdk/editorextras.jsx';
+export { editorValue as handsEditorValue, editorText as handsEditorText } from '../../sdk/handsmodel.js';
