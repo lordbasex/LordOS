@@ -23,7 +23,7 @@ import {
   direction, settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
   handsPersist, confirmHands, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
-  LLM_MODELS,
+  LLM_MODELS, llmHandsModel,
 } from '@lordos/sdk';
 import { appNever } from '../../sdk/handsdeny.js';
 
@@ -242,6 +242,9 @@ function HandsAlma({ g, onBrain }) {
   // the installed model Alma's functions use (sdk/almahands.js), by its catalog name
   const id = almaHandsModel();
   const model = id ? (LLM_MODELS.find((m) => m.id === id) || {}).name || id : '';
+  // the model measured for acting (sdk/llmcatalog.js `hands: 'recommended'`), with the memory it needs
+  const best = llmHandsModel();
+  const brainLink = <Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text>;
   return (
     <>
       <Section>
@@ -255,11 +258,13 @@ function HandsAlma({ g, onBrain }) {
       <HandsLevel g={g} agent="alma" />
       <Note>{tr('hands.alma.ceiling', { level: tr('hands.level.approve'), max: formatNumber(ALMA_STEPS_MAX, 0) })}</Note>
       <Section title={tr('sentinela.settings.model')}>
-        {model ? <ValueRow label={model}><Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text></ValueRow> : (
-          <SettingRow label={tr('hands.settings.almaNeedsModel')}>
-            <Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text>
+        {model ? <ValueRow label={model}>{brainLink}</ValueRow> : <SettingRow label={tr('hands.settings.almaNeedsModel')}>{brainLink}</SettingRow>}
+        {best ? (
+          <SettingRow label={tr('hands.settings.almaRecommended', { model: best.name })}
+            hint={tr(best.id === id ? 'hands.settings.almaRecommendedInUse' : 'hands.settings.almaRecommendedHint', { size: formatBytes(best.ramMb * 1048576) })}>
+            {best.id === id ? null : brainLink}
           </SettingRow>
-        )}
+        ) : null}
       </Section>
     </>
   );

@@ -10,6 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
+  2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
+  `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
+  - **The catalog.** `qwen3-4b` carries `hands: 'recommended'`; `qwen3-1.7b` stays `hands: 'limited'`, the light
+    option for a computer with little memory, and keeps the Brain's general "recommended". New pure helpers
+    `llmHandsModel()` and `llmHandsSmall(id, installed)`.
+  - **Alma's panel.** The notice that the installed model is small gains "For longer orders, install Qwen3 4B." (the
+    name comes from the catalog), or "For longer orders, use Qwen3 4B: it is already installed." when it is there and
+    only not the one in use. With the 4B in use the panel shows no notice.
+  - **Settings → AI → Hands → Alma → Local model.** Under the model in use: "Recommended for acting: Qwen3 4B", the
+    memory it needs (about 4.2 GB) and "Open Brain", or "In use" when it is the one in use.
+  - **Settings → AI → Brain.** The model's card carries the mark "ALMA'S ACTIONS", its page says "Recommended for
+    Alma's actions", and so does its row in Sentinela's model list.
+  - **Measured** with `server/tests/alma_eval.mjs` (one run of each set, the machine under load, 10 threads, no
+    graphics card): 26 of 28 on the first set, 23 of 24 held out, 30 of 39 on the apps' set, three things in a row
+    3 of 3 (1 of 6 with the 1.7B); a median of about 44 s per order against 12 to 14 s, and about 4.2 GB of memory
+    against 2.3 GB. Still open: an alarm with no time is not asked about (0 of 3), and "take a photo" ended without
+    acting in 1 of 3 (the Camera is never opened).
+  - `ALMA_EVAL_MODEL_DIR` gives `alma_eval.mjs` another folder of models, to measure one that is not installed.
+  - All 35 languages. Tests: `tests/alma_hands_model_test.mjs` (the helpers: no notice with the 4B, the model to
+    install or to use).
 - **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
   #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
   `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").

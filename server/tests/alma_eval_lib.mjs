@@ -82,7 +82,9 @@ export class Desk {
 }
 
 // ---- the engine ----
-export const MODEL_DIR = '/usr/share/lordos/llm';
+// ALMA_EVAL_MODEL_DIR: another folder of <id>.gguf files, to measure a model that is not installed (the 4B run of
+// 2026-12-04)
+export const MODEL_DIR = process.env.ALMA_EVAL_MODEL_DIR || '/usr/share/lordos/llm';
 export const ENGINE = '/usr/bin/llama-server';
 // lord-llm's arguments for the processor (src/llm/llmjail.c LJ_COMMON, argv_cpu): the same context, one request, no
 // prompt cache, no thinking, nothing online
