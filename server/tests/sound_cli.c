@@ -6,7 +6,7 @@
  *   sound-cli default sink <name>
  *   sound-cli port sink 36 <port>
  *   sound-cli move input 51 40
- *   sound-cli profile 57 a2dp-sink     a Bluetooth card's profile (state "cards")
+ *   sound-cli profile 57 a2dp-sink     a card's profile, one of its own (state "cards")
  *   sound-cli meter <input> [seconds]
  *   sound-cli play pop|notify|error
  *   sound-cli watch [seconds]          prints every "state" (to see changes made by others) */

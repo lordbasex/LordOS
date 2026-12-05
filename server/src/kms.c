@@ -743,6 +743,35 @@ void kms_flip_abandon(Kms *k) {
     k->recover_bg = 1;
 }
 
+/* when a flip pending may be dropped: past its limit, and past the grace after displays that were off came back */
+static uint64_t flip_watch_at(const Kms *k, uint64_t lit_ns, uint64_t limit_ns, uint64_t grace_ns) {
+    uint64_t at = k->flip_submit_ns + limit_ns + 1;
+    if (lit_ns > k->flip_submit_ns && lit_ns + grace_ns > at) at = lit_ns + grace_ns;
+    return at;
+}
+
+uint64_t kms_flip_watch_due(const KmsFlipWatch *w, const Kms *k, int on, int dark, uint64_t lit_ns, uint64_t limit_ns, uint64_t grace_ns) {
+    if (!on || dark || !k->flip_pending || k->recover || !k->flip_submit_ns || w->tried == k->flip_submit_ns) return 0;
+    return flip_watch_at(k, lit_ns, limit_ns, grace_ns);
+}
+
+int kms_flip_watch(KmsFlipWatch *w, Kms *k, int on, int dark, uint64_t now_ns, uint64_t lit_ns, uint64_t limit_ns, uint64_t grace_ns,
+                   int *recovers, int max) {
+    if (!on || !k->flip_pending) { w->told = w->tried = 0; return 0; }
+    if (!kms_flip_stuck(k, now_ns, limit_ns)) return 0;
+    int r = 0;
+    if (w->told != k->flip_submit_ns) { w->told = k->flip_submit_ns; r |= KMS_FW_SAY; }
+    if (dark || w->tried == k->flip_submit_ns || now_ns < flip_watch_at(k, lit_ns, limit_ns, grace_ns)) return r;
+    w->tried = k->flip_submit_ns;
+    if (*recovers >= max) {
+        if ((*recovers)++ == max) r |= KMS_FW_GIVEUP;
+        return r;
+    }
+    (*recovers)++;
+    kms_flip_abandon(k);
+    return r | KMS_FW_RECOVER;
+}
+
 /* ---- hardware cursor ---- */
 
 /* The cursor plane's size: the driver's DRM_CAP_CURSOR_WIDTH/HEIGHT (64 when it doesn't say). Some

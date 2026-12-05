@@ -10,6 +10,53 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
+  #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
+  `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
+  - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
+    dropped every other one), so when a built-in card sat on `pro-audio` or `off`, Settings → Sound could neither
+    show it nor change it. How the reporter's card got there is not known.
+  - **Settings → Sound → Sound cards.** A row per built-in or USB card with a pop-up of its modes under plain names
+    ("Analog stereo + microphone", "HDMI stereo (2)", "HDMI surround 7.1", "Pro Audio", "Off"); outputs with nothing
+    connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
+    card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
+    state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
+  - **A card found on Pro Audio or off gets its best profile once**, 3 s after it is seen that way, with a notice
+    and **Undo**. Never a Bluetooth card, never one with nothing usable (a graphics card's HDMI audio with no display),
+    never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
+    in the session on the monitor.
+  - **A default output with nothing connected gives way to one that has**, when its port says so and another card's
+    output can play; never away from the output you chose last, once per output and session, with a notice and Undo.
+  - **A Bluetooth headset that connects "off"** gets its high fidelity mode (or headset mode when that is all it
+    has), like one that connects in headset mode (#78).
+  - **Packages.** `lordos` now recommends `pipewire-alsa` and `alsa-ucm-conf` (an install over Debian without
+    Recommends could lack them; the images had them).
+  - **Tests.** `build/sound-test` (card replies as pipewire-pulse sends them: every card kept, the bounds, which
+    profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
+    `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
+    state, with a real headset or on the reporter's computer.
+- **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
+  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
+  watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
+  where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
+  dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
+  dropped 0.3 s after the displays are on again (time for the kernel to send an event it held), the next frame is a
+  full modeset, and the loop wakes for it by itself. The hand-off between sessions (the black frame of 0.8.8.7) is
+  untouched. `build/kms-recover-test` drives it without a card (62 checks). Whether this is what the reporter's
+  Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
+  not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
+  boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
+- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
+  #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
+  firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
+  `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
+  `lordos` package recommends it and `firmware-sof-signed` on amd64. For #345 (a MAX98090 Chromebook whose
+  headphones play and speakers don't) the kernel driver and the ALSA use case profile are Debian's and present; the
+  speakers are a port of the same output, chosen in Settings → Sound → Port, and the card's mode shows in the new
+  Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
+  `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
+  sound" section. `tests/iso_firmware_test.mjs` checks the lists.
+
 - **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
   `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera

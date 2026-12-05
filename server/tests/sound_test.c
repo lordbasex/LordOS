@@ -115,8 +115,89 @@ static void card_tests(void) {
     ts_free(&o);
 }
 
+/* A built-in card as pipewire-pulse lists it (issue #332: the report's card sat on "pro-audio"), with nprof profiles
+ * in all: "off" first, "pro-audio" last, and between them the analog ones and HDMI outputs with nothing plugged. */
+static void put_alsa_card(TsOut *o, uint32_t index, const char *name, const char *active, int nprof) {
+    ts_u32(o, index);
+    ts_str(o, name);
+    ts_u32(o, PA_INVALID_INDEX);
+    ts_str(o, "module-pipewire");
+    ts_u32(o, (uint32_t)nprof);
+    put_profile(o, "off", "Off", 0, 0, 0, 1);
+    put_profile(o, "output:analog-stereo+input:analog-stereo", "Analog Stereo Duplex", 1, 1, 6565, 1);
+    put_profile(o, "output:analog-stereo", "Analog Stereo Output", 1, 0, 6500, 1);
+    for (int i = 3; i < nprof - 1; i++) {
+        char pn[64], pd[64];
+        snprintf(pn, sizeof pn, "output:hdmi-stereo-extra%d", i - 2);
+        snprintf(pd, sizeof pd, "Digital Stereo (HDMI %d) Output", i - 1);
+        put_profile(o, pn, pd, 1, 0, (uint32_t)(5700 - i), 0);
+    }
+    put_profile(o, "pro-audio", "Pro Audio", 4, 1, 1, 1);
+    ts_str(o, active);
+    const char *kv[] = { "device.api", "alsa", "device.bus", "pci", "device.description", "Built-in Audio" };
+    ts_proplist(o, kv, 3);
+    ts_u32(o, 0);                                   /* ports */
+}
+
+/* The cards of the state and what SET_CARD_PROFILE accepts (sndcard.h, issue #332). */
+static void card_list_tests(void) {
+    TsOut o;
+    ts_init(&o);
+    put_card(&o, 57, "bluez_card.00_AA_01_01_00_01", "bluez5", "bluetooth", "a2dp-sink");
+    put_alsa_card(&o, 46, "alsa_card.pci-0000_00_1f.3", "pro-audio", 6);
+    put_alsa_card(&o, 47, "alsa_card.pci-0000_01_00.1", "off", 70);          /* more profiles than are kept */
+    put_card(&o, 48, "alsa_card.usb-Test_Mic-00", "alsa", "usb", "off");     /* and the next card still reads */
+    size_t n = ts_finish(&o);
+    TsIn t;
+    ts_in(&t, o.d + PA_DESCRIPTOR_SIZE, n - PA_DESCRIPTOR_SIZE);
+    static SndCardList l;
+    static SndCard c;
+    while (!ts_eof(&t) && !t.err && snd_card_parse(&t, &c) == 0) snd_cards_upsert(&l, &c);
+    CHECK(!t.err && ts_eof(&t));
+    /* every card is kept, not only the Bluetooth one: a built-in card on "pro-audio" can be seen and changed */
+    CHECK(l.n == 4);
+    const SndCard *a = snd_cards_find(&l, 46);
+    CHECK(a && !strcmp(a->active, "pro-audio") && a->nprofiles == 6 && !snd_card_is_bluetooth(a) && !strcmp(a->desc, "Built-in Audio"));
+    CHECK(a && snd_card_profile(a, "output:hdmi-stereo-extra1") && !snd_card_profile(a, "output:hdmi-stereo-extra1")->available);
+    const SndCard *big = snd_cards_find(&l, 47);
+    CHECK(big && big->nprofiles == SND_MAX_PROFILES && !strcmp(big->active, "off"));
+    CHECK(snd_cards_find(&l, 48) && snd_cards_find(&l, 57) && !snd_cards_find(&l, 49));
+    /* a profile is accepted only for a card of the list and only by one of that card's own names */
+    CHECK(snd_cards_can_set(&l, 46, "output:analog-stereo+input:analog-stereo"));
+    CHECK(snd_cards_can_set(&l, 46, "off") && snd_cards_can_set(&l, 46, "pro-audio"));
+    CHECK(snd_cards_can_set(&l, 57, "headset-head-unit-cvsd"));
+    CHECK(!snd_cards_can_set(&l, 46, "a2dp-sink"));                 /* another card's */
+    CHECK(!snd_cards_can_set(&l, 57, "output:analog-stereo"));
+    CHECK(!snd_cards_can_set(&l, 46, "output:analog"));             /* a prefix is not a name */
+    CHECK(!snd_cards_can_set(&l, 46, "output:analog-stereo "));
+    CHECK(!snd_cards_can_set(&l, 46, "") && !snd_cards_can_set(&l, 46, NULL));
+    CHECK(!snd_cards_can_set(&l, 49, "off") && !snd_cards_can_set(&l, PA_INVALID_INDEX, "off"));
+    CHECK(!snd_cards_can_set(&l, 47, "output:hdmi-stereo-extra67"));   /* past SND_MAX_PROFILES: read and dropped */
+    /* the same index again replaces the card (its profile changed) */
+    ts_free(&o);
+    ts_init(&o);
+    put_alsa_card(&o, 46, "alsa_card.pci-0000_00_1f.3", "output:analog-stereo+input:analog-stereo", 4);
+    n = ts_finish(&o);
+    ts_in(&t, o.d + PA_DESCRIPTOR_SIZE, n - PA_DESCRIPTOR_SIZE);
+    CHECK(snd_card_parse(&t, &c) == 0);
+    snd_cards_upsert(&l, &c);
+    a = snd_cards_find(&l, 46);
+    CHECK(l.n == 4 && a && !strcmp(a->active, "output:analog-stereo+input:analog-stereo") && a->nprofiles == 4);
+    CHECK(!snd_cards_can_set(&l, 46, "output:hdmi-stereo-extra2"));   /* no longer one of its profiles */
+    /* a card that went away takes its profiles with it */
+    snd_cards_remove(&l, 46);
+    CHECK(l.n == 3 && !snd_cards_find(&l, 46) && !snd_cards_can_set(&l, 46, "off") && snd_cards_can_set(&l, 57, "a2dp-sink"));
+    snd_cards_remove(&l, 46);
+    CHECK(l.n == 3);
+    /* the list is bounded */
+    for (uint32_t i = 100; i < 100 + 2 * SND_MAX_CARDS; i++) { c.index = i; snd_cards_upsert(&l, &c); }
+    CHECK(l.n == SND_MAX_CARDS && snd_cards_find(&l, 100) && !snd_cards_find(&l, 100 + 2 * SND_MAX_CARDS - 1));
+    ts_free(&o);
+}
+
 int main(void) {
     card_tests();
+    card_list_tests();
     TsOut o;
     ts_init(&o);
     ts_u32(&o, 0xdeadbeef);
