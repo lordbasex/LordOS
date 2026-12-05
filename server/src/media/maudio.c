@@ -7,6 +7,7 @@
  * Recording: the capture stream belongs to lord-server (after the microphone permission) and it's
  * written into a ring that lord-media reads. That way lord-media never has the PipeWire socket. */
 #include "media_int.h"
+#include "../sec/capgate.h"
 #include "aring.h"
 #include "mpulse.h"
 
@@ -91,6 +92,8 @@ static int start(MAudio *a) {
 }
 
 MAudio *maudio_open(int rec, const char *app, const char *title, const char *role_or_source, int *ring_fd) {
+    /* a QA desktop records nothing (sec/capgate.h): no microphone and no monitor of what the person's session plays */
+    if (rec && capgate_closed()) return NULL;
     MAudio *a = calloc(1, sizeof *a);
     if (!a) return NULL;
     a->rec = rec;

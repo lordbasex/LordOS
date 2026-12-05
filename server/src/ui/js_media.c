@@ -13,6 +13,7 @@
  *     or screen recording runs stops it at once (media_restricted below);
  *   - the decoder (lord-media) never receives a path: lord-server opens the file and passes the fd. */
 #include "../media/streamurl.h"
+#include "../sec/capgate.h"
 #include "js_media.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
@@ -1050,7 +1051,7 @@ static JSValue f_camera(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         ret = JS_NewInt32(c, s->id);
         goto out;
     }
-    int fd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    int fd = capgate_video_open(dev, O_RDWR | O_NONBLOCK);     /* sec/capgate.h: never on a QA desktop */
     if (fd < 0) { ret = js_throw_code(c, "camera.openFailed", NULL); goto out; }
     MediaSrc *s = media_src_new(SK_CAMERA, app);
     if (!s) { close(fd); ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
@@ -1099,6 +1100,9 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
         return JS_NewBool(c, r == 0);
     }
     if (tmp[0]) return JS_FALSE;
+    /* starting a video is the person's own at every Hands level (hands.c hands_native_guard has the other capture
+     * natives by name; this one also ends a recording, above, which is never refused) */
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     int mic = opt_int(c, o, "mic", 1, 0, 1);
     if (mic && (perm_get(s->app, PERM_MICROPHONE) != PERM_ALLOW || restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC))) mic = 0;    /* no permission: video without sound */

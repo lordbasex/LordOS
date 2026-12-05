@@ -41,6 +41,7 @@
 #include "sound/snd.h"
 #include "ui/wave.h"
 #include "sec/json.h"
+#include "sec/capgate.h"
 #include "keyboard.h"
 #include "ui/js_sys.h"
 #include "canvas.h"
@@ -3727,6 +3728,14 @@ int main(int argc, char **argv) {
     /* a test's session (--timeout, the test hooks) never drives LordOS Studio's loopback: /dev/video50 is the whole
      * computer's, and the person's own session may be feeding it to a video call */
     if (timeout_ms > 0) mstudio_hub_off();
+    /* a QA desktop (--hands-qa: a private desktop only an agent uses) gets no camera and no microphone (maintainer,
+     * 2026-12-04; sec/capgate.h): closed here, before anything looks for a device, and never opened again. What it
+     * starts is not pointed at the person's sound server either */
+    if (hands_qa_flag) {
+        capgate_close();
+        mstudio_hub_off();
+        unsetenv("PULSE_SERVER"); unsetenv("PULSE_RUNTIME_PATH"); unsetenv("PIPEWIRE_REMOTE"); unsetenv("PIPEWIRE_RUNTIME_DIR");
+    }
 #ifdef LORD_TEST_HOOKS
     if (test_hooks) mstudio_hub_off();
 #endif

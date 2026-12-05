@@ -529,8 +529,10 @@ export function StudioPanel({ th, room, onBack, onOpenApp }) {
   const pv = usePreview(status);
   const [page, go] = useState('main');
   const P = PAGES()[page];
+  // handsDeny 'never' (sdk/handsdeny.js CAPTURE_APPS): the live preview is the camera, and what is here turns it on for
+  // every app; never read, pressed or seen by an AI agent, at any level
   return (
-    <View style={{ width: 320, padding: 12, maxHeight: room }}>
+    <View handsDeny="never" style={{ width: 320, padding: 12, maxHeight: room }}>
       <ScrollView style={{ flexShrink: 1 }}>
         {P ? <P th={th} cfg={cfg} status={status} go={go} /> : <MainPage th={th} cfg={cfg} status={status} pv={pv} go={go} onBack={onBack} onOpenApp={onOpenApp} />}
       </ScrollView>
@@ -547,7 +549,7 @@ export function MicModePanel({ th, room, onBack, onOpenApp }) {
   const s = useStore(settings);
   const cfg = normalizeStudio(s.studio);
   return (
-    <View style={{ width: 320, padding: 12, maxHeight: room }}>
+    <View handsDeny="never" style={{ width: 320, padding: 12, maxHeight: room }}>
       <ScrollView style={{ flexShrink: 1 }}>
         <View style={{ gap: 10 }}>
           <Header th={th} title={t('studio.name')} onBack={onBack} />

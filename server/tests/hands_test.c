@@ -996,14 +996,21 @@ static void native_guard(void) {
                               "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt",
                               "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit",     /* #265: an encrypted folder's key and kit */
                               "webapps.setPermission", "webapps.setUserAgent",             /* F1 of the 0.8.9.6.3 scan */
-                              "vm.setTransferWrite" };                                     /* #292: a machine writing into its transfer folder */
+                              "vm.setTransferWrite",                                       /* #292: a machine writing into its transfer folder */
+                              /* (2026-12-04) the camera and the microphone are the person's at every level */
+                              "media.camera", "media.photo", "media.audioRecord", "studio.preview" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
                             "media.saveImage", "media.copyImage", "media.crop", "media.screenshotx",
                             "mail.config", "mail.request", "mail.saveConfigx", "cloud.status", "cloud.list", "cloud.links", "cloud.unlink",
                             "cloud.cancelSignIn", "cloud.rename", "cloud.pause", "cloud.keep", "cloud.free", "cloud.setOptions",
-                            "webapps.list", "webapps.setPermissionx", "webapps.launch", "vm.transferWrite", "vm.transferFolder" };
+                            "webapps.list", "webapps.setPermissionx", "webapps.launch", "vm.transferWrite", "vm.transferFolder",
+                            /* ending a capture, the list of cameras and LordOS Studio's settings are never refused by name
+                             * (the shell re-sends the settings whenever they change); a video's start is refused in
+                             * the native (media.cameraRecord with a file), its end is not */
+                            "media.close", "media.stop", "media.cameras", "media.camerasAsync", "media.cameraRecord", "media.camerax",
+                            "studio.endPreview", "studio.status", "studio.set", "studio.setBackground" };
     for (size_t i = 0; i < sizeof free_ / sizeof free_[0]; i++) CHECK(hands_native_guard(free_[i]) == HANDS_G_NONE, "lord.%s left alone", free_[i]);
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in

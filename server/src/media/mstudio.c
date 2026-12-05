@@ -1,5 +1,6 @@
 /* mstudio.c — LordOS Studio from lord-server (see mstudio.h and docs/CAMERA-STUDIO-PLAN.md). */
 #include "mstudio.h"
+#include "../sec/capgate.h"
 #include "mstudiohub.h"
 #include "media_int.h"
 #include "proto.h"
@@ -78,7 +79,7 @@ int mstudio_is_loopback_card(const char *card) { return studio_card_is_ours(card
 
 /* a V4L2 device that captures and streams, and isn't LordOS Studio's own loopback; name: its card (or NULL) */
 static int is_camera_named(const char *dev, char *name, size_t n) {
-    int fd = open(dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    int fd = capgate_video_open(dev, O_RDONLY | O_NONBLOCK);
     if (fd < 0) return 0;
     struct v4l2_capability cap;
     memset(&cap, 0, sizeof cap);
@@ -107,7 +108,7 @@ static int open_real_camera(char *name, size_t n, const char **code) {
     char dev[32];
     if (cfg.camera[0] && is_camera_named(cfg.camera, name, n)) snprintf(dev, sizeof dev, "%s", cfg.camera);
     else if (first_camera(dev, sizeof dev) || !is_camera_named(dev, name, n)) { *code = "studio.noCamera"; return -1; }
-    int fd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    int fd = capgate_video_open(dev, O_RDWR | O_NONBLOCK);
     if (fd < 0) *code = "camera.openFailed";
     return fd;
 }
@@ -115,7 +116,7 @@ static int open_real_camera(char *name, size_t n, const char **code) {
 /* The loopback: /dev/video50, a V4L2 character device (major 81) whose driver is v4l2loopback and whose card is
  * "LordOS Studio" (the package's modprobe.d file). Opened read-write for its one writer or a reader; -1 otherwise. */
 static int loopback_open(void) {
-    int fd = open(STUDIO_LOOPBACK_DEV, O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    int fd = capgate_video_open(STUDIO_LOOPBACK_DEV, O_RDWR | O_NONBLOCK | O_NOFOLLOW);
     if (fd < 0) return -1;
     struct stat st;
     struct v4l2_capability cap;

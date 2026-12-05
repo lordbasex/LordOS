@@ -31,7 +31,39 @@ yes('lendable apps are person-only apps', LENDABLE_APPS.every((id) => PERSON_ONL
 yes('the Store, the installer, Remote Desktop and Imager are never lent', ['store', 'installer', 'remote-desk', 'imager'].every((id) => appDeny(id) === true));
 // (levels, docs/HANDS.md) what no level opens, `full` included
 yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'never' && appDeny('passwords#2') === 'never' && appNever('passwords') && NEVER_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
-yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => id !== 'passwords').every((id) => !appNever(id) && appDeny(id) !== 'never'));
+{
+  // (maintainer, 2026-12-04) the camera and the microphone are the person's at every level: the Camera, LordOS Studio and
+  // the Voice Recorder are 'never' like Passwords (not opened, read, clicked or lent; black in a screenshot), and the
+  // natives that start a camera or a microphone or take a capture are refused to an agent's input (hands.c)
+  const { CAPTURE_APPS } = await import('../../sdk/handsdeny.js');
+  yes('the three capture apps', [...CAPTURE_APPS].sort().join() === 'camera,recorder,studio');
+  yes('Camera, LordOS Studio and the Voice Recorder are never an agent\'s, at any level',
+    CAPTURE_APPS.every((id) => appDenied(id) && appNever(id) && appDeny(id) === 'never' && appDeny(`${id}#2`) === 'never' && PERSON_ONLY_APPS.includes(id) && NEVER_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
+  yes('each declares the camera or the microphone', CAPTURE_APPS.every((id) => { const m = JSON.parse(readFileSync(`${root}apps/${id}/manifest.json`, 'utf8')); return (m.permissions || []).some((p) => p === 'camera' || p === 'microphone'); }));
+  // every LordOS app whose manifest asks for the camera is one of them (a new camera app must be decided here)
+  const camApps = readdirSync(`${root}apps`).filter((id) => { try { return (JSON.parse(readFileSync(`${root}apps/${id}/manifest.json`, 'utf8')).permissions || []).includes('camera'); } catch (e) { return false; } });
+  yes(`an app that asks for the camera is a capture app (${camApps.join(', ')})`, camApps.length >= 2 && camApps.every((id) => CAPTURE_APPS.includes(id)));
+  yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => id !== 'passwords' && !CAPTURE_APPS.includes(id)).every((id) => !appNever(id) && appDeny(id) !== 'never'));
+  yes('what no level opens', [...NEVER_APPS].sort().join() === 'camera,passwords,recorder,studio');
+  const hc = readFileSync(`${root}server/src/hands/hands.c`, 'utf8'), jm = readFileSync(`${root}server/src/ui/js_media.c`, 'utf8'), jv = readFileSync(`${root}server/src/ui/js_voice.c`, 'utf8');
+  yes('the capture natives are on the closed list an agent\'s input never sets off', /"media\.camera", "media\.photo", "media\.audioRecord", "studio\.preview",/.test(hc) && /"media\.screenshot", "media\.screenRecord",/.test(hc));
+  yes('a video\'s start is refused in the native, its end never',
+    /static JSValue f_camera_record\([\s\S]{0,500}?MM_RECORD, 2, NULL, NULL, 0, NULL, 0\);\s*return JS_NewBool\(c, r == 0\);\s*\}\s*if \(tmp\[0\]\) return JS_FALSE;[\s\S]{0,400}?if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(jm));
+  yes('Dictation is refused in the native too', /if \(hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
+  const bc = readFileSync(`${root}server/src/sec/brokercam.c`, 'utf8'), bs = readFileSync(`${root}server/src/sec/brokersrv.c`, 'utf8');
+  yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
+  // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)
+  const sj = readFileSync(`${root}sdk/studio.jsx`, 'utf8');
+  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<View handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
+    !/<View style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/.test(sj));
+  // Settings → Hands: the list of apps an agent may be kept to offers none that no level opens, and says so
+  const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8');
+  yes('"Only these apps" offers no app that no level opens', /const apps = listApps\(\)\.filter\(\(a\) => !appNever\(a\.id\)\)/.test(hp));
+  yes('the page says the camera and the microphone are never an agent\'s', /'hands\.settings\.never5'/.test(hp) && (hp.match(/tr\('hands\.settings\.fullWarnCapture', captureNames\(tr\)\)/g) || []).length === 2);
+  // a QA desktop has no camera and no microphone (server/src/sec/capgate.h; build/capgate-test has the rest)
+  const mainc = readFileSync(`${root}server/src/main.c`, 'utf8');
+  yes('--hands-qa closes the capture gate', /if \(hands_qa_flag\) \{\s*capgate_close\(\);\s*mstudio_hub_off\(\);/.test(mainc));
+}
 yes('Flatpak, Updates and Session are never lent', ['flatpak', 'updates', 'session'].every((id) => settingsPageDeny(id) === true));
 {
   const { NEVER_SETTINGS, settingsPageNever } = await import('../../sdk/handsdeny.js');

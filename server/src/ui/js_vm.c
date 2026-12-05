@@ -57,6 +57,7 @@
 #include "../sec/json.h"
 #include "../sec/perms.h"
 #include "../sec/restrict.h"
+#include "../sec/capgate.h"
 #include "../sec/cgroup.h"
 #include "../vm/vmwatch.h"
 #include "../sound/snd.h"
@@ -2734,6 +2735,7 @@ static void init_sess(Sess *s, const char *dir) {
  * not only in the app), and the guest records now. Otherwise the guest reads silence (lord-vmdisplay). */
 #define BUILTIN_FWID "lordos"           /* built-in apps' firewall id (docs/FIREWALL.md), as js_media.c */
 static int mic_permitted(void) {
+    if (capgate_closed()) return 0;                 /* a QA desktop has no microphone (sec/capgate.h) */
     uint32_t rf = restrict_flag_of(PERM_MICROPHONE);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", PERM_MICROPHONE) == PERM_ALLOW;
@@ -2787,6 +2789,7 @@ static const char *snd_target(int kind, const char *chosen) {
 static struct { int admin_id, sess, bus, dev; unsigned vendor, product; char id[37]; } usb_pend[8];
 
 static int usb_perm_ok(int perm) {
+    if (capgate_closed()) return 0;                 /* nor a USB camera or sound device for its machines */
     uint32_t rf = restrict_flag_of(perm);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", perm) == PERM_ALLOW;
