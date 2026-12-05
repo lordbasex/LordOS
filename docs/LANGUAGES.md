@@ -19,6 +19,18 @@ LordOS isn't translated into yet (`sdk/langnames.js`): picking one says so and w
 The login screen's language button (a globe and the language's name) shows English, Español and
 Português first and then the other languages LordOS ships.
 
+**The login and lock screen's language** (`themes/greeter/language.js`, since 0.8.9.6.4, GitHub #341) is the
+computer's: `LANG` of `/etc/default/locale`, which the installer, the Raspberry Pi's first start and Settings →
+Language & Region → System write and lord-sessiond sends in every hello, so a change there shows on the login
+screen within 10 seconds, without a restart. A language picked from the screen's own button wins over it and is
+kept in the screen's settings as `loginLanguage` (the screen runs as `lordos-greeter`, home
+`/var/lib/lordos-greeter`); picking the computer's own language there removes the pick, so the screen follows the
+computer again. English is shown when the computer's language is one LordOS doesn't ship, or a partial one
+without the screen's texts yet. Before, the first language the screen worked out was saved as if it had been
+picked, and the computer's was never read again. After the update a saved language without `loginLanguage` counts
+as worked out, not picked: the screen shows the computer's language, also where someone had picked another one on
+the login screen before (nothing told the two apart; they pick it once more).
+
 | Layer | What it does | Where |
 |---|---|---|
 | LordOS interface | Theme, app and SDK text with `t('key')`; plurals; dates and numbers | `sdk/i18n.js`, `assets/locales/` |

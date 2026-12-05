@@ -1749,6 +1749,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The login and lock screen follows the computer's language** (GitHub #341: the login screen stayed in English on
+  a system in Portuguese; `themes/greeter/language.js`, `themes/greeter/index.jsx`). At lord-sessiond's first hello
+  the screen worked out a language (the computer's, or English) and saved it in its settings exactly as a pick
+  from its language button does; from then on the saved language was a shipped one, the check was never true again
+  and the computer's language (`LANG` of `/etc/default/locale`, sent in every hello) was ignored for good. So a
+  screen first shown on an English system stayed in English: the Raspberry Pi image (it ships `en_US` and asks for
+  the language at its first start), `install.sh` over an English Debian, and any computer whose language was changed
+  later in Settings → Language & Region → System. The region (the clock and the date) was already followed.
+  - **Now** the screen shows the computer's language at every hello, so a change in Settings reaches it within 10
+    seconds. Only a language picked from the screen's own button wins, and it is kept in a key of its own
+    (`loginLanguage`, set by nothing else); picking the computer's own language removes the pick, so the screen
+    follows the computer again (no new menu entry or text). English when LordOS doesn't ship the computer's
+    language or the screen's texts aren't translated to it yet, as before.
+  - **After the update**: a saved language has no `loginLanguage` beside it, so it counts as worked out and the
+    screen shows the computer's language at its next hello: Portuguese on the reporter's system, with nothing to
+    do. Someone who had picked, on the login screen, a language other than the computer's sees the computer's
+    language once and picks theirs again: before, nothing told a pick from the automatic value. No migration
+    script: the new key is only ever added.
+  - A clean ISO install in Portuguese was right before too by the code (the installer writes the locale before the
+    first start, and the screen's home starts empty); not run on a VM here.
+  - Tests: `server/tests/greeter_language_test.mjs` (36 checks, in `run_suites.sh`: the cases above, zh_TW,
+    a right-to-left language, no locale file, a partial language, a pick LordOS no longer ships, the reported
+    sequence), and the headless login screen with a made-up lord-sessiond (`tests/greeter_scene`, with the next
+    entry's fix): English saved, the computer in Portuguese.
+
 - **Hardware reports made on 0.8.9.6.1 or later are accepted** (found on 2026-12-04 while recording #343; no issue of
   its own). LordOS's version has five parts since 0.8.9.6.1, and three places took three or four: the report's schema
   (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue (`tools/hwreport/catalog.mjs` `base`,
