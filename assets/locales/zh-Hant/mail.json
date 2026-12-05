@@ -1391,5 +1391,6 @@
   "alma.cmd.label": "已標示為 {folder}（{count}）",
   "action.failed": "伺服器沒有執行這項變更，因此 Mail 已將其恢復原狀：{reason}",
   "action.failedPlain": "伺服器沒有執行這項變更，因此 Mail 已將其恢復原狀。",
-  "action.failedOffline": "沒有連線：變更未執行，Mail 已將其恢復原狀。"
+  "action.failedOffline": "沒有連線：變更未執行，Mail 已將其恢復原狀。",
+  "compose.body": "郵件內文"
 }

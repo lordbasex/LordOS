@@ -2,7 +2,7 @@
 // selections, multiple cursors and search matches; and handles keyboard, mouse, wheel and
 // the input method. The font is monospaced (JetBrains Mono): the width of a cell is
 // measured with lord.measureText and positions with wide characters (CJK, emoji) are measured for real.
-import { View, Text, useAppWindow, addListener, ime, clipboard, hasTextFocus } from '@lordos/sdk';
+import { View, Text, useAppWindow, addListener, ime, clipboard, hasTextFocus, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { cmp, head, anchor, hasSel, selStart, selEnd, cursorAt } from './buffer.js';
 import { tokenizeLine } from './syntax.js';
@@ -108,7 +108,7 @@ const Line = memo(function Line({ tokens, top, left, palette, tab, col0 = 0 }) {
 // wrap (GitHub #264, View → Wrap Long Lines): long lines are wrapped at the view's width (wrapmodel.js), with no
 // sideways scroll; ↑ ↓ and Page Up/Down move by visual row, Home and End go to the row's start or end and a second
 // press to the logical line's. Line numbers, the find bar's matches, go to line and the selection follow the rows.
-export function EditorView({ doc, lang, t, palette, settings, matches, onChange, onCommand, apiRef, overlay, onContextMenu, wrap = false }) {
+export function EditorView({ doc, lang, t, palette, settings, matches, onChange, onCommand, apiRef, overlay, onContextMenu, wrap = false, label }) {
   const { focused } = useAppWindow();
   const area = useRef(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
@@ -763,7 +763,22 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
   const hl = wrap ? { top: idx.start(primary.l) * LH, height: idx.rows(primary.l) * LH } : { top: primary.l * LH, height: LH };
 
   return (
+    // for a screen reader and Hands (docs/HANDS.md "Reading"): a text area with its name (label), the beginning of its
+    // text and a setter that replaces the whole text as Select All and typing would: one undo step, the document marked
+    // changed through onChange. Refused (false) while a sheet of the window covers the text. Its rows stay readable.
     <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(doc.lines)} handsLines
+      handsSetValue={(v) => {
+        if (overlay) return false;
+        const next = handsEditorText(v);
+        if (next === doc.lines.join('\n')) return true;
+        doc.seal();
+        const l = doc.lineCount - 1;
+        doc.cursors = [{ l, c: doc.line(l).length, al: 0, ac: 0, goal: -1 }];
+        doc.insert(next, 'edit');
+        changed(true);
+        return true;
+      }}
       style={{ flex: 1, overflow: 'hidden', backgroundColor: t.editorBg, direction: 'ltr' }}>
       {/* current line */}
       {!doc.cursors.some(hasSel) && primary.l >= first && primary.l <= last && (
@@ -788,13 +803,13 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
         ))}
       </View>
       {hthumb && (
-        <View onMouseDown={hbarDown} style={{ position: 'absolute', left: gutter + PAD, bottom: 0, height: BAR_COL, width: textW(), backgroundColor: t.editorBg }}>
+        <View accessibilityRole="none" onMouseDown={hbarDown} style={{ position: 'absolute', left: gutter + PAD, bottom: 0, height: BAR_COL, width: textW(), backgroundColor: t.editorBg }}>
           <View style={{ position: 'absolute', bottom: 2, left: hthumb.pos, height: BAR - 2, width: hthumb.size, borderRadius: (BAR - 2) / 2,
             backgroundColor: t.scrollThumb }} />
         </View>
       )}
       {thumb && (
-        <View onMouseDown={barDown} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: BAR_COL, backgroundColor: t.editorBg }}>
+        <View accessibilityRole="none" onMouseDown={barDown} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: BAR_COL, backgroundColor: t.editorBg }}>
           <View style={{ position: 'absolute', right: 2, top: thumb.pos, width: BAR - 2, height: thumb.size, borderRadius: (BAR - 2) / 2,
             backgroundColor: t.scrollThumb }} />
         </View>

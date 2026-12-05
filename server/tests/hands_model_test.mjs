@@ -464,5 +464,54 @@ yes('the prompt says a program of the account asked', /program running on your a
     fn.includes('readParts(window, front)') && fn.includes('displayBoxOf(') && fn.includes('layerParts(') && !/id === frontWindow\(\)\) for \(const z of \[20, 50, 60\]\)/.test(fn));
 }
 
+// QA ws226, F9: a sheet an app drew by hand (role "dialog") is counted for the desktop's events, as hasDialog finds it for
+// close_window: the Text Editor's "Save changes?" told no dialog-opened / dialog-closed. Nothing is looked for inside a
+// person-only or protected place; a dialog that is itself the person's own says only that (guarded → person-only=1).
+{
+  const { handDialogs, hasDialog, editorValue, editorText } = await import('../../sdk/handsmodel.js');
+  const { desktopEvents } = await import('../../sdk/handseventsmodel.js');
+  const sheet = node('view', { accessibilityRole: 'dialog', accessibilityLabel: 'Save changes to notes.txt?' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Save')])]);
+  const plainFrame = node('view', { lordWin: 'editor#1' }, [node('view', {}, [text('some text')])]);
+  const asking = node('view', { lordWin: 'editor#1' }, [node('view', {}, [text('some text')]), sheet]);
+  eq('no hand-drawn dialog in a plain window', handDialogs(plainFrame), { count: 0, guarded: false });
+  eq('the editor\'s sheet is one dialog', handDialogs(asking), { count: 1, guarded: false });
+  yes('close_window\'s look agrees', hasDialog(asking) && !hasDialog(plainFrame));
+  const own2 = node('view', { lordWin: 'x#1' }, [node('view', { accessibilityRole: 'dialog', handsDeny: true }, [text('Delete for good?')])]);
+  eq('a hand-drawn dialog that is the person\'s own is guarded', handDialogs(own2), { count: 1, guarded: true });
+  const inside = node('view', { lordWin: 'settings#1' }, [node('view', { handsDeny: 'person' }, [node('view', { accessibilityRole: 'dialog' }, [text('Join network')])]),
+    node('view', { protected: true }, [node('view', { accessibilityRole: 'dialog' }, [])])]);
+  eq('a dialog inside a person-only or protected place is not told', handDialogs(inside), { count: 0, guarded: false });
+  const gone = node('view', { lordWin: 'e#1' }, [Object.assign(node('view', { accessibilityRole: 'dialog' }, []), { hidden: true })]);
+  eq('a hidden one is not there', handDialogs(gone), { count: 0, guarded: false });
+  const nested = node('view', { lordWin: 'e#1' }, [node('view', { accessibilityRole: 'dialog' }, [node('view', { accessibilityRole: 'dialog' }, [])])]);
+  eq('a dialog in a dialog is one', handDialogs(nested).count, 1);
+  const big = node('view', { lordWin: 'e#1' }, [...Array.from({ length: 50 }, () => node('view', {}, [])), sheet]);
+  eq('the walk is bounded', handDialogs(big, 10).count, 0);
+  // the look sdk/hands.jsx eventsLook makes of that window, before and after: the same closed words as a shell dialog
+  const W = (dialogs, guarded = false) => ({ windows: [{ id: 'editor#1', app: 'editor', focused: true, minimized: false, kind: 'native', quiet: false, dialogs, guarded, sheets: 0 }], desktopDialogs: 0, prompt: false, notes: [] });
+  const look = (frame) => { const hd = handDialogs(frame); return W(hd.count, hd.guarded); };
+  eq('the sheet opening is dialog-opened of that window, no content', desktopEvents(look(plainFrame), look(asking)), [{ kind: 'dialog-opened', detail: '', app: 'editor', win: 'editor#1' }]);
+  eq('and its closing is dialog-closed', desktopEvents(look(asking), look(plainFrame)), [{ kind: 'dialog-closed', detail: '', app: 'editor', win: 'editor#1' }]);
+  eq('the person\'s own says person-only=1 and nothing else', desktopEvents(look(plainFrame), look(own2))[0].detail, 'person-only=1');
+  const src = readFileSync(fileURLToPath(new URL('../../sdk/hands.jsx', import.meta.url)), 'utf8');
+  const fn = src.slice(src.indexOf('function eventsLook('), src.indexOf('let eventsPrev'));
+  yes('eventsLook counts them, never in a quiet or minimized window', fn.includes('handDialogs(frameInst(w.id))') && fn.includes('!quiet && !w.minimized') && fn.includes('mine.length + hand.count'));
+  // QA ws226, F3: a hand-made editor is a textarea with a cut value whose rows stay readable (handsLines); role "none" is no line
+  const rowsOf = () => [text('first row', [0, 0, 100, 20]), text('second row', [0, 20, 100, 20])];
+  const ed = node('view', { accessibilityRole: 'textarea', accessibilityLabel: 'Note text', accessibilityValue: editorValue('first row\nsecond row'), handsLines: true, onMouseDown: noop, handsSetValue: noop }, rowsOf(), [0, 0, 400, 300]);
+  const plainArea = node('view', { accessibilityRole: 'textarea', accessibilityLabel: 'Comment', accessibilityValue: 'typed', onMouseDown: noop }, [text('typed')], [0, 300, 400, 60]);
+  const wrapper = node('view', { accessibilityRole: 'none', onMouseDown: noop }, [node('view', { accessibilityRole: 'button', accessibilityLabel: 'Full screen', onClick: noop }, [], [0, 400, 30, 30])], [0, 400, 30, 30]);
+  const w2 = node('view', { lordWin: 'notes#1' }, [ed, plainArea, wrapper], [0, 0, 400, 500]);
+  const all = serializeTree([{ node: w2, z: 0 }], { box, refs: makeRefs() }).text;
+  yes(`an editor reads as a named textarea with a value (${all})`, /textarea "Note text" \[ref_\d+\] value="first row second row"/.test(all));
+  yes('its rows are read as texts under it (handsLines)', /text "first row"/.test(all) && /text "second row"/.test(all));
+  yes('a plain text area stays a leaf: its text is its value only', !/text "typed"/.test(all) && /textarea "Comment" \[ref_\d+\] value="typed"/.test(all));
+  const inter = serializeTree([{ node: w2, z: 0 }], { box, refs: makeRefs(), filter: 'interactive' }).text;
+  yes(`role "none" has no line of its own, what it holds has (${inter})`, /button "Full screen"/.test(inter) && !/clickable/.test(inter) && inter.split('\n').length === 4);
+  eq('roleOf "none"', roleOf(wrapper), '');
+  eq('an editor\'s value is cut to 200 characters in the tree', [.../value="([^"]*)"/.exec(serializeTree([{ node: node('view', { accessibilityRole: 'textarea', accessibilityValue: editorValue('é'.repeat(900)) }, [], [0, 0, 9, 9]), z: 0 }], { box, refs: makeRefs() }).text)[1]].length, 200);
+  eq('set_value\'s text: line ends as the editor keeps them', editorText('a\r\nb\rc'), 'a\nb\nc');
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

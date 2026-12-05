@@ -52,5 +52,6 @@
   "sw.stop": "Hentikan",
   "sw.lap": "Putaran",
   "sw.reset": "Atur ulang",
-  "sw.lapN": "Putaran {n}"
+  "sw.lapN": "Putaran {n}",
+  "world.remove": "Hapus {city}"
 }

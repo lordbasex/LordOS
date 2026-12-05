@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "{folder} लेबल लगाया गया ({count})",
   "action.failed": "सर्वर ने यह बदलाव नहीं किया, इसलिए Mail ने इसे पहले जैसा कर दिया: {reason}",
   "action.failedPlain": "सर्वर ने यह बदलाव नहीं किया, इसलिए Mail ने इसे पहले जैसा कर दिया।",
-  "action.failedOffline": "कनेक्शन नहीं है: बदलाव नहीं हुआ और Mail ने इसे पहले जैसा कर दिया।"
+  "action.failedOffline": "कनेक्शन नहीं है: बदलाव नहीं हुआ और Mail ने इसे पहले जैसा कर दिया।",
+  "compose.body": "संदेश"
 }

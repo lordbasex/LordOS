@@ -52,5 +52,6 @@
   "sw.stop": "Detener",
   "sw.lap": "Vuelta",
   "sw.reset": "Reiniciar",
-  "sw.lapN": "Vuelta {n}"
+  "sw.lapN": "Vuelta {n}",
+  "world.remove": "Quitar {city}"
 }

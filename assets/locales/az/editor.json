@@ -83,5 +83,6 @@
   "find.case": "Hərf registrinə uyğun",
   "recent.none": "Son fayl yoxdur",
   "recent.clear": "Menyunu təmizlə",
-  "recent.gone": "{name} artıq orada deyil; Sonuncuları aç siyahısından silindi"
+  "recent.gone": "{name} artıq orada deyil; Sonuncuları aç siyahısından silindi",
+  "textArea": "Sənədin mətni"
 }

@@ -386,5 +386,7 @@
   "trash.settings": "Réglages de la Corbeille…",
   "confirm.restoreAll": "Remettre en place tout le contenu de la Corbeille ?",
   "confirm.restoreAllDetail": "Chaque élément retourne dans le dossier où il se trouvait.",
-  "trash.emptyAsk": "Vider la Corbeille…"
+  "trash.emptyAsk": "Vider la Corbeille…",
+  "col.resize": "Redimensionner la colonne {name}",
+  "sidebar.resize": "Redimensionner la barre latérale"
 }

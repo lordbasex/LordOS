@@ -56,7 +56,7 @@ import { openFileWithApps } from './sysopen.js';
 import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
-  serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
+  serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind, pausedNotice, bannerSize,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
@@ -949,9 +949,15 @@ function eventsLook() {
       const mine = dl.filter((d) => d.win === w.id);
       let sheetCount = 0;
       try { sheetCount = wm.sheetNodes(w.id).length + windowSheetCount(w.id); } catch (e) { sheetCount = 0; }
+      const quiet = !!appDenied(app) || !!w.protected;
+      // a sheet the app drew by hand inside its window (role "dialog": the Text Editor's "Save changes?", the Terminal's
+      // "Close this window?") counts as a dialog of the window, like one of the shell's (QA ws226, F9). Not looked for in
+      // a window nothing is told of, nor in a minimized one.
+      let hand = { count: 0, guarded: false };
+      if (!quiet && !w.minimized) { try { hand = handDialogs(frameInst(w.id)); } catch (e) { hand = { count: 0, guarded: false }; } }
       // named by its real app id (an isolated LordOS app's window; handsmodel.js shownApp); `quiet` keeps the rule's own id
-      return { id: w.id, app: shownApp(w, st.allow), focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet: !!appDenied(app) || !!w.protected,
-        dialogs: mine.length, guarded: mine.some(guardedDialog), sheets: sheetCount };
+      return { id: w.id, app: shownApp(w, st.allow), focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet,
+        dialogs: mine.length + hand.count, guarded: mine.some(guardedDialog) || hand.guarded, sheets: sheetCount };
     }),
     desktopDialogs: dl.filter((d) => d.win === null).length,
     prompt: hostRoots().some((r) => (r.z === 100 || r.z === 120) && r.node && !!r.node.first),

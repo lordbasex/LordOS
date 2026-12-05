@@ -982,5 +982,7 @@
   "voice.dictate.noMicrophone": "ไม่มีไมโครโฟน",
   "voice.dictate.timeout": "การเขียนคำที่บอกใช้เวลานานเกินไป",
   "voice.dictate.failed": "ไม่สามารถเขียนคำที่บอกได้",
-  "portalShortcuts.problem.needKeys": "{keys} จะใช้ไม่ได้เหนือทุกแอป: ใช้ ❖ ร่วมกับ Ctrl, Alt หรือ Shift และอีกหนึ่งปุ่ม"
+  "portalShortcuts.problem.needKeys": "{keys} จะใช้ไม่ได้เหนือทุกแอป: ใช้ ❖ ร่วมกับ Ctrl, Alt หรือ Shift และอีกหนึ่งปุ่ม",
+  "disclosure.expand": "ขยาย",
+  "disclosure.collapse": "ยุบ"
 }

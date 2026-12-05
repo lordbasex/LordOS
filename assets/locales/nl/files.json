@@ -386,5 +386,7 @@
   "trash.settings": "Instellingen prullenmand…",
   "confirm.restoreAll": "Alles in de prullenmand terugzetten?",
   "confirm.restoreAllDetail": "Elk onderdeel gaat terug naar de map waarin het stond.",
-  "trash.emptyAsk": "Leeg prullenmand…"
+  "trash.emptyAsk": "Leeg prullenmand…",
+  "col.resize": "Breedte van kolom {name} wijzigen",
+  "sidebar.resize": "Breedte van de zijbalk wijzigen"
 }

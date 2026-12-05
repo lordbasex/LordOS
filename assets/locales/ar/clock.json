@@ -52,5 +52,6 @@
   "sw.stop": "إيقاف",
   "sw.lap": "لفة",
   "sw.reset": "إعادة تعيين",
-  "sw.lapN": "اللفة {n}"
+  "sw.lapN": "اللفة {n}",
+  "world.remove": "إزالة {city}"
 }

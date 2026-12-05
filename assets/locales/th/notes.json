@@ -69,5 +69,6 @@
   "color.green": "เขียว",
   "color.blue": "น้ำเงิน",
   "color.purple": "ม่วง",
-  "color.gray": "เทา"
+  "color.gray": "เทา",
+  "textArea": "ข้อความของโน้ต"
 }

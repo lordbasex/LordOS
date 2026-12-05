@@ -7,7 +7,7 @@
 // window (store.js editBody); only the line being edited is wrapped again (a per-line cache); only the rows in sight
 // are drawn, each a memoized Row that redraws only when its text, place or style changes; the caret and the selection
 // are drawn over them.
-import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { makeMeasure, wrapText, rowAt, xIn, offsetAt, display } from './wrapmodel.js';
 
@@ -42,7 +42,7 @@ function lineStyle(s, inCode) {
   return 'text';
 }
 
-export function NoteEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, initialSize }) {
+export function NoteEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, initialSize, label }) {
   const area = useRef(null);
   const token = useRef({}).current;
   // the first frame's size: the place it opens in (Notes' reading view, measured), until lord-server has laid the area out
@@ -379,7 +379,11 @@ export function NoteEditor({ value, onChange, size = 14, colors, onPasteImage, e
   }
   const caretRow = rowOf(sel.b);
   return (
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}>
+    // for a screen reader and Hands (docs/HANDS.md "Reading"): a text area with its name, the beginning of its text and a
+    // setter that replaces the text through commit (one undo step, told to onChange like any edit); its rows stay readable
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(text)} handsLines
+      handsSetValue={(v) => { const next = handsEditorText(v); if (next !== text) commit(next, next.length, next.length, 'edit'); return true; }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

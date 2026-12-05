@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Etiketterade som {folder} ({count})",
   "action.failed": "Servern gjorde inte den ändringen, så Mail återställde den: {reason}",
   "action.failedPlain": "Servern gjorde inte den ändringen, så Mail återställde den.",
-  "action.failedOffline": "Ingen anslutning: ändringen gjordes inte och Mail återställde den."
+  "action.failedOffline": "Ingen anslutning: ändringen gjordes inte och Mail återställde den.",
+  "compose.body": "Meddelande"
 }

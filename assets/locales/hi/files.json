@@ -386,5 +386,7 @@
   "trash.settings": "ट्रैश सेटिंग्स…",
   "confirm.restoreAll": "ट्रैश में सब कुछ वापस रखें?",
   "confirm.restoreAllDetail": "हर आइटम उसी फ़ोल्डर में लौटता है जहाँ वह था।",
-  "trash.emptyAsk": "ट्रैश खाली करें…"
+  "trash.emptyAsk": "ट्रैश खाली करें…",
+  "col.resize": "कॉलम {name} की चौड़ाई बदलें",
+  "sidebar.resize": "साइडबार की चौड़ाई बदलें"
 }

@@ -49,7 +49,9 @@
 #include <unistd.h>
 
 #define LINE_MAX_BYTES (4u << 20)
-#define CALL_MS 30000
+/* longer than any wait lord-server holds a call for (the approval card: mcp.h, hands.h; QA ws226, F13) */
+#define CALL_MS MCP_CALL_MS
+_Static_assert(MCP_CALL_MS >= HANDS_APPROVE_MS + 10000, "a call must outlast the approval card");
 #define ASK_MS 120000                   /* how long a first call waits for the person's answer */
 #define REC_MAX 200
 
@@ -104,6 +106,7 @@ static int bus_open(void) {
     return 0;
 }
 
+static int call_timed_out;          /* the last call got no answer because its wait ran out (not: nobody on the bus) */
 /* 1 a reply (m), 0 a D-Bus error (m, m->error), -1 no answer */
 static int call_once(const char *member, const char *sig, const DBuf *body, DMsg *m) {
     if (bus_open()) return -1;
@@ -112,7 +115,12 @@ static int call_once(const char *member, const char *sig, const DBuf *body, DMsg
     uint32_t s = dbus_send(&bus, &h, body);
     if (!s) return -1;
     memset(m, 0, sizeof *m);
+    struct timespec c0, c1;
+    clock_gettime(CLOCK_MONOTONIC, &c0);
     int r = dbus_wait_reply(&bus, s, m, CALL_MS);
+    clock_gettime(CLOCK_MONOTONIC, &c1);
+    /* no answer: the session is gone, or (the whole wait went by with the connection up) it did not answer in time */
+    call_timed_out = r < 0 && (c1.tv_sec - c0.tv_sec) * 1000 + (c1.tv_nsec - c0.tv_nsec) / 1000000 >= CALL_MS - 500;
     if (r < 0) { dbus_close(&bus); bus_up = 0; hello_done = granted = 0; srv_mode = HANDS_MODE_DEFAULT; }
     return r;
 }
@@ -124,7 +132,7 @@ static int ready(char *why, size_t n);
 static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) {
     int r = call_once(member, sig, body, m);
     if (r == 0 && mcp_forgotten(m->error, member, granted)) {
-        char why[256];
+        char why[HANDS_ERROR_TEXT_MAX];
         dbus_msg_free(m);
         granted = 0;
         srv_mode = HANDS_MODE_DEFAULT;
@@ -146,6 +154,10 @@ static const char *err_text(const char *error, const char *word, char *buf, size
     return mcp_error_text(error, word, buf, n);
 }
 
+static const char *noanswer(char *buf, size_t n) {
+    snprintf(err_kind, sizeof err_kind, "failed");
+    return mcp_noanswer_text(call_timed_out, buf, n);
+}
 static void sleep_ms(int ms) { struct timespec ts = { ms / 1000, (long)(ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
 
 /* the error's sentence for the agent; the message of a D-Bus error from Hands1 is one closed word */
@@ -214,7 +226,7 @@ static int ready(char *why, size_t n) {
     }
     if (r == -2) r = call("Hello", "s", &b, &m);
     dw_free(&b);
-    if (r < 0) { err_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return -1; }
+    if (r < 0) { noanswer(why, n); return -1; }
     if (r == 0) { err_of(&m, why, n); dbus_msg_free(&m); return -1; }
     DRd d;
     dr_init(&d, &m);
@@ -227,7 +239,7 @@ static int ready(char *why, size_t n) {
         sleep_ms(500);
         r = call("Status", NULL, NULL, &m);
         if (r == 1) { dbus_msg_free(&m); asking = 0; break; }
-        if (r < 0) { err_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return -1; }
+        if (r < 0) { noanswer(why, n); return -1; }
         int still = m.error && !strcmp(m.error, HANDS_ERR_ASKING);
         if (!still) { err_of(&m, why, n); dbus_msg_free(&m); return -1; }
         dbus_msg_free(&m);
@@ -242,7 +254,7 @@ static int call_s(const char *member, const char *sig, const DBuf *body, char **
     *out = NULL;
     DMsg m;
     int r = call(member, sig, body, &m);
-    if (r < 0) { err_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return 0; }
+    if (r < 0) { noanswer(why, n); return 0; }
     if (r == 0) {
         err_of(&m, why, n);
         if (m.error && (!strcmp(m.error, HANDS_ERR_STOPPED) || !strcmp(m.error, HANDS_ERR_DENIED))) granted = 0;
@@ -344,7 +356,7 @@ static int point_arg(const JVal *a, const char *k, double *x, double *y) {
 
 /* empty: the tool's name for its answer when lord-server sends back nothing (mcp_empty_text), and empty_arg what to echo */
 static char *tool_simple_as(const char *empty, const char *empty_arg, const char *member, const char *arg, const char *sig2, const char *arg2, unsigned u) {
-    char why[256], none[192];
+    char why[HANDS_ERROR_TEXT_MAX], none[192];
     if (ready(why, sizeof why)) return text_result(why, 1);
     DBuf b;
     dw_init(&b);
@@ -365,7 +377,7 @@ static char *tool_simple_as(const char *empty, const char *empty_arg, const char
 #define EVENTS_POLL_MS 250
 static unsigned long long ev_seen;
 static char *events(const JVal *a) {
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (ready(why, sizeof why)) return text_result(why, 1);
     const JVal *af = a ? json_get(a, "after") : NULL;
     unsigned long long after = af && af->type == J_NUM && af->num >= 0 && af->num < 9e15 ? (unsigned long long)af->num : ev_seen;
@@ -417,7 +429,7 @@ static int shot_call(const char *target, double x, double y, double w, double h,
     dw_u32(&b, maxdim);
     int r = call("Screenshot", "siiiiu", &b, m);
     dw_free(&b);
-    if (r < 0) { err_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, wn); return 0; }
+    if (r < 0) { noanswer(why, wn); return 0; }
     if (r == 0) { err_of(m, why, wn); dbus_msg_free(m); return 0; }
     DRd d;
     dr_init(&d, m);
@@ -431,7 +443,7 @@ static int shot_call(const char *target, double x, double y, double w, double h,
 /* save: the same capture again at its own resolution (lord-server's same path: the same black areas, never more of the
  * screen than the agent's image shows), written as a new file in ~/Pictures/LordOS QA; the sentence for the result */
 static void shot_save(const char *target, double x, double y, double w, double h, const char *file, char *say, size_t sn) {
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     DMsg m;
     const uint8_t *png = NULL;
     const char *meta = NULL;
@@ -451,7 +463,7 @@ static void shot_save(const char *target, double x, double y, double w, double h
 }
 
 static char *screenshot(const char *target, double x, double y, double w, double h, int maxdim, int keep, const char *save) {
-    char why[256], file[128];
+    char why[HANDS_ERROR_TEXT_MAX], file[128];
     if (save && mcp_shot_save_name(save, file, sizeof file))
         return text_result("save must be a bare file name (letters, digits, spaces, . _ -), no folders.", 1);
     if (ready(why, sizeof why)) return text_result(why, 1);
@@ -486,7 +498,7 @@ static char *computer(const JVal *a) {
     if (!act) return text_result("action is required.", 1);
     const char *ref = str_arg(a, "ref");
     if (ref && !hands_ref_ok(ref)) return text_result("ref must look like ref_12 (from read_window or find).", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (!strcmp(act, "wait")) {
         double s = a ? json_num(a, "duration", 1) : 1;
         if (s < 0) s = 0;
@@ -577,7 +589,7 @@ static char *set_value(const JVal *a) {
     if (!val) return text_result("value must be a string, a boolean or a number.", 1);
     int mode = mode_arg(a);
     if (mode < 0) return text_result("mode must be human or machine.", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (ready(why, sizeof why) || !use_mode(mode, why, sizeof why)) return text_result(why, 1);
     char *r = tool_simple("SetValue", ref, "s", val, 0);
     rec_frame();
@@ -653,7 +665,7 @@ static char *handoff(const JVal *a) {
     if (det && hands_hint_of(det) < 0) return text_result("detect must be auto, closed, title, surface or none.", 1);
     double to = a ? json_num(a, "timeout", HANDS_TURN_DEFAULT_S) : HANDS_TURN_DEFAULT_S;
     if (to < 10 || to > HANDS_TURN_MAX_S) return text_result("timeout must be 10 to 3600 seconds.", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (ready(why, sizeof why)) return text_result(why, 1);
     rec_frame();
     struct timespec t0, t1;
@@ -751,7 +763,7 @@ static char *tools_call(const JVal *params) {
     if (!strcmp(name, "read_window")) {
         const char *w = str_arg(a, "window_id"), *f = str_arg(a, "filter");
         double depth = a ? json_num(a, "depth", 0) : 0;
-        char why[256];
+        char why[HANDS_ERROR_TEXT_MAX];
         if (ready(why, sizeof why)) return text_result(why, 1);
         DBuf b;
         dw_init(&b);
@@ -786,7 +798,7 @@ static char *tools_call(const JVal *params) {
         const char *m = str_arg(a, "mode");
         int k = m ? hands_mode_of(m) : -1;
         if (k < 0 || !m[0]) return text_result("mode must be human, machine or default.", 1);
-        char why[256];
+        char why[HANDS_ERROR_TEXT_MAX];
         if (ready(why, sizeof why)) return text_result(why, 1);
         session_mode = k;
         DBuf b;
@@ -1037,7 +1049,7 @@ static int qa_start(const char *app) {
     }
     setenv("DBUS_SESSION_BUS_ADDRESS", addr, 1);
     /* the desktop is up when Hands1 answers Status (its shell answers too) */
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     booting = 1;
     for (int i = 0; i < 300; i++) {
         if (waitpid(qa_server, NULL, WNOHANG) == qa_server) { qa_server = 0; fprintf(stderr, "lordos-mcp: lord-server ended (see %s/server.log)\n", qa_dir); return -1; }

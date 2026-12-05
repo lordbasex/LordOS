@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "No hi ha cap micròfon disponible",
   "voice.dictate.timeout": "Escriure el dictat ha trigat massa",
   "voice.dictate.failed": "No s'ha pogut escriure el dictat",
-  "portalShortcuts.problem.needKeys": "{keys} no funcionaria sobre totes les apps: feu servir ❖ amb Ctrl, Alt o Maj i una tecla més."
+  "portalShortcuts.problem.needKeys": "{keys} no funcionaria sobre totes les apps: feu servir ❖ amb Ctrl, Alt o Maj i una tecla més.",
+  "disclosure.expand": "Expandeix",
+  "disclosure.collapse": "Replega"
 }

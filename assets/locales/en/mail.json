@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Labelled {folder} ({count})",
   "action.failed": "The server did not make that change, so Mail put it back as it was: {reason}",
   "action.failedPlain": "The server did not make that change, so Mail put it back as it was.",
-  "action.failedOffline": "No connection: the change was not made, and Mail put it back as it was."
+  "action.failedOffline": "No connection: the change was not made, and Mail put it back as it was.",
+  "compose.body": "Message"
 }

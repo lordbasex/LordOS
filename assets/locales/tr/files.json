@@ -386,5 +386,7 @@
   "trash.settings": "Çöp Kutusu Ayarları…",
   "confirm.restoreAll": "Çöp Kutusundaki her şey geri konsun mu?",
   "confirm.restoreAllDetail": "Her öğe bulunduğu klasöre geri döner.",
-  "trash.emptyAsk": "Çöp Kutusunu Boşalt…"
+  "trash.emptyAsk": "Çöp Kutusunu Boşalt…",
+  "col.resize": "{name} sütununun genişliğini değiştir",
+  "sidebar.resize": "Kenar çubuğunun genişliğini değiştir"
 }

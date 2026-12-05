@@ -83,5 +83,6 @@
   "find.case": "Distingeix majúscules",
   "recent.none": "No hi ha fitxers recents",
   "recent.clear": "Buida el menú",
-  "recent.gone": "{name} ja no hi és; s’ha tret d’Obre’n un de recent"
+  "recent.gone": "{name} ja no hi és; s’ha tret d’Obre’n un de recent",
+  "textArea": "Text del document"
 }

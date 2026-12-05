@@ -394,5 +394,7 @@
   "trash.settings": "Настройки Корзины…",
   "confirm.restoreAll": "Восстановить всё содержимое Корзины?",
   "confirm.restoreAllDetail": "Каждый объект вернётся в папку, где он был.",
-  "trash.emptyAsk": "Очистить Корзину…"
+  "trash.emptyAsk": "Очистить Корзину…",
+  "col.resize": "Изменить ширину столбца «{name}»",
+  "sidebar.resize": "Изменить ширину боковой панели"
 }

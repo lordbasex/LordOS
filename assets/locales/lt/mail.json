@@ -1415,5 +1415,6 @@
   "alma.cmd.label": "Pažymėta etikete {folder} ({count})",
   "action.failed": "Serveris šio pakeitimo neatliko, todėl „Mail“ jį atšaukė: {reason}",
   "action.failedPlain": "Serveris šio pakeitimo neatliko, todėl „Mail“ jį atšaukė.",
-  "action.failedOffline": "Nėra ryšio: pakeitimas neatliktas ir „Mail“ jį atšaukė."
+  "action.failedOffline": "Nėra ryšio: pakeitimas neatliktas ir „Mail“ jį atšaukė.",
+  "compose.body": "Laiškas"
 }

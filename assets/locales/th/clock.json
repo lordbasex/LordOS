@@ -52,5 +52,6 @@
   "sw.stop": "หยุด",
   "sw.lap": "รอบ",
   "sw.reset": "รีเซ็ต",
-  "sw.lapN": "รอบ {n}"
+  "sw.lapN": "รอบ {n}",
+  "world.remove": "เอา {city} ออก"
 }

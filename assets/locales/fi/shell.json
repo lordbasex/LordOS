@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Mikrofonia ei ole saatavilla",
   "voice.dictate.timeout": "Sanelun kirjoittaminen kesti liian kauan",
   "voice.dictate.failed": "Sanelua ei voitu kirjoittaa",
-  "portalShortcuts.problem.needKeys": "{keys} ei toimisi kaikkien appien päällä: käytä ❖-näppäintä yhdessä Ctrl-, Alt- tai Vaihto-näppäimen ja yhden muun näppäimen kanssa."
+  "portalShortcuts.problem.needKeys": "{keys} ei toimisi kaikkien appien päällä: käytä ❖-näppäintä yhdessä Ctrl-, Alt- tai Vaihto-näppäimen ja yhden muun näppäimen kanssa.",
+  "disclosure.expand": "Laajenna",
+  "disclosure.collapse": "Supista"
 }

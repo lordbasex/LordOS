@@ -5,7 +5,7 @@
 //
 // The engine has no italic face: italic text is drawn in a tint (the HTML that is sent has real <i>). The editor's mouse
 // x is left to right (direction: 'ltr'), as BodyEditor's.
-import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   docEdit, docFormat, intern, typingStyle, rangeHas, rangeValue, toggleList, toggleQuote, indent as indentDoc, docPara, docSlice,
@@ -33,7 +33,7 @@ const SMALL = 0.7;                    // subscript and superscript: this much of
 let richClip = null;
 
 export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding = 14, spellCheck = true, onContextMenu, imgs = {}, renderImage,
-  onPasteImage, onLinkRequest, autocorrect = null, onSel, onEscape, minHeight = 0, onCommand }) {
+  onPasteImage, onLinkRequest, autocorrect = null, onSel, onEscape, minHeight = 0, onCommand, label }) {
   const area = useRef(null);
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200, pending: null, auto: null });
@@ -666,7 +666,17 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   const caretRow = rows[rowOf(sel.b)];
   const caretIdx = rowOf(sel.b);
   return (
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}>
+    // for a screen reader and Hands: a text area with its name and the beginning of its text; its rows stay readable. The
+    // setter replaces the text through replace (one undo step, in the style typed at the start) and refuses a message
+    // that holds a picture or a table: plain text can't put those back, so that one is edited with the keyboard
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(text.split(OBJ).join(' '))} handsLines
+      handsSetValue={(v) => {
+        const next = handsEditorText(v);
+        if (text.includes(OBJ) || next.includes(OBJ) || tablesOf(doc).length) return false;
+        if (next !== text) replace(0, text.length, next, 'edit');
+        return true;
+      }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

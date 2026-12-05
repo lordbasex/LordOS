@@ -1391,5 +1391,6 @@
   "alma.cmd.label": "Diberi label {folder} ({count})",
   "action.failed": "Server tidak melakukan perubahan itu, jadi Mail mengembalikannya seperti semula: {reason}",
   "action.failedPlain": "Server tidak melakukan perubahan itu, jadi Mail mengembalikannya seperti semula.",
-  "action.failedOffline": "Tidak ada koneksi: perubahan tidak dilakukan dan Mail mengembalikannya seperti semula."
+  "action.failedOffline": "Tidak ada koneksi: perubahan tidak dilakukan dan Mail mengembalikannya seperti semula.",
+  "compose.body": "Pesan"
 }

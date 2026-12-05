@@ -386,5 +386,7 @@
   "trash.settings": "Configuración de la Papelera…",
   "confirm.restoreAll": "¿Restaurar todo lo que hay en la Papelera?",
   "confirm.restoreAllDetail": "Cada ítem vuelve a la carpeta donde estaba.",
-  "trash.emptyAsk": "Vaciar Papelera…"
+  "trash.emptyAsk": "Vaciar Papelera…",
+  "col.resize": "Cambiar el ancho de la columna {name}",
+  "sidebar.resize": "Cambiar el ancho de la barra lateral"
 }

@@ -1415,5 +1415,6 @@
   "alma.cmd.label": "Etichetate cu {folder} ({count})",
   "action.failed": "Serverul nu a făcut această modificare, așa că Mail a anulat-o: {reason}",
   "action.failedPlain": "Serverul nu a făcut această modificare, așa că Mail a anulat-o.",
-  "action.failedOffline": "Fără conexiune: modificarea nu a fost făcută și Mail a anulat-o."
+  "action.failedOffline": "Fără conexiune: modificarea nu a fost făcută și Mail a anulat-o.",
+  "compose.body": "Mesaj"
 }

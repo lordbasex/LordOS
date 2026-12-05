@@ -386,5 +386,7 @@
   "trash.settings": "Kuka beállításai…",
   "confirm.restoreAll": "Visszahelyezed a Kuka teljes tartalmát?",
   "confirm.restoreAllDetail": "Minden elem visszakerül abba a mappába, ahol volt.",
-  "trash.emptyAsk": "Kuka ürítése…"
+  "trash.emptyAsk": "Kuka ürítése…",
+  "col.resize": "A(z) {name} oszlop szélességének módosítása",
+  "sidebar.resize": "Az oldalsáv szélességének módosítása"
 }

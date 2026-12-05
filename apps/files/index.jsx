@@ -1388,7 +1388,7 @@ export default function Files() {
       {sb.narrow ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />
         <SkinRegion app="files" region="sidebar" model={vm}>{sideScroll}</SkinRegion>
-        <View onMouseDown={startSide} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
+        <View onMouseDown={startSide} accessibilityLabel={tr('files.sidebar.resize')} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
       </View>}
 
       <View style={{ flex: 1, minWidth: 0 }}>

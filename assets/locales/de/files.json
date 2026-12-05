@@ -386,5 +386,7 @@
   "trash.settings": "Papierkorb-Einstellungen …",
   "confirm.restoreAll": "Alles im Papierkorb zurücklegen?",
   "confirm.restoreAllDetail": "Jedes Objekt kommt in den Ordner zurück, in dem es war.",
-  "trash.emptyAsk": "Papierkorb leeren…"
+  "trash.emptyAsk": "Papierkorb leeren…",
+  "col.resize": "Breite der Spalte {name} ändern",
+  "sidebar.resize": "Breite der Seitenleiste ändern"
 }

@@ -52,5 +52,6 @@
   "sw.stop": "Διακοπή",
   "sw.lap": "Γύρος",
   "sw.reset": "Μηδενισμός",
-  "sw.lapN": "Γύρος {n}"
+  "sw.lapN": "Γύρος {n}",
+  "world.remove": "Αφαίρεση: {city}"
 }

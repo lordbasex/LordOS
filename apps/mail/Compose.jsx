@@ -826,13 +826,13 @@ export function Compose({ draft: initial }) {
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View ref={bodyBox} style={{ flex: 1 }}>
           {d.format === 'rich' ? (
-            <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
+            <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} label={t('mail.compose.body')} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
               onSel={(a) => { setCaret(a); setFmt(ed.current?.state?.() || null); }}
               renderImage={(k, w, h) => <InlinePicture k={k} pic={d.pics[k]} w={w} h={h} onSize={(key, sz) => setImgs((m) => (m[key] && m[key].w === sz.w ? m : { ...m, [key]: sz }))} />}
               onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')} onCommand={bodyCommand}
               onContextMenu={(e) => openMenu(e)} />
           ) : (
-            <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0}
+            <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} label={t('mail.compose.body')} autoFocus={!!d.to.length} padding={14} caret={0}
               onCommand={bodyCommand} onContextMenu={(e) => openMenu(e)} />
           )}
           {ctx && (

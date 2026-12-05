@@ -69,5 +69,6 @@
   "color.green": "Yeşil",
   "color.blue": "Mavi",
   "color.purple": "Mor",
-  "color.gray": "Gri"
+  "color.gray": "Gri",
+  "textArea": "Not metni"
 }

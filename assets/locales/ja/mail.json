@@ -1391,5 +1391,6 @@
   "alma.cmd.label": "ラベル {folder} を付けました（{count}）",
   "action.failed": "サーバーがこの変更を行わなかったため、Mail は元に戻しました: {reason}",
   "action.failedPlain": "サーバーがこの変更を行わなかったため、Mail は元に戻しました。",
-  "action.failedOffline": "接続がありません: 変更は行われず、Mail は元に戻しました。"
+  "action.failedOffline": "接続がありません: 変更は行われず、Mail は元に戻しました。",
+  "compose.body": "メッセージ"
 }

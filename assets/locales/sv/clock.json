@@ -52,5 +52,6 @@
   "sw.stop": "Stoppa",
   "sw.lap": "Varv",
   "sw.reset": "Nollställ",
-  "sw.lapN": "Varv {n}"
+  "sw.lapN": "Varv {n}",
+  "world.remove": "Ta bort {city}"
 }

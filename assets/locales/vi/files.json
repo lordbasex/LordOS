@@ -378,5 +378,7 @@
   "trash.settings": "Cài đặt Thùng rác…",
   "confirm.restoreAll": "Khôi phục mọi thứ trong Thùng rác?",
   "confirm.restoreAllDetail": "Mỗi mục sẽ trở về thư mục nơi nó đã ở.",
-  "trash.emptyAsk": "Dọn sạch Thùng rác…"
+  "trash.emptyAsk": "Dọn sạch Thùng rác…",
+  "col.resize": "Đổi độ rộng cột {name}",
+  "sidebar.resize": "Đổi độ rộng thanh bên"
 }

@@ -81,5 +81,6 @@
   "find.case": "Cocokkan huruf besar/kecil",
   "recent.none": "Tidak ada berkas terbaru",
   "recent.clear": "Bersihkan menu",
-  "recent.gone": "{name} sudah tidak ada; dihapus dari Buka terbaru"
+  "recent.gone": "{name} sudah tidak ada; dihapus dari Buka terbaru",
+  "textArea": "Teks dokumen"
 }

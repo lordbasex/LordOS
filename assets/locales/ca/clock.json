@@ -52,5 +52,6 @@
   "sw.stop": "Atura",
   "sw.lap": "Volta",
   "sw.reset": "Restableix",
-  "sw.lapN": "Volta {n}"
+  "sw.lapN": "Volta {n}",
+  "world.remove": "Treu {city}"
 }

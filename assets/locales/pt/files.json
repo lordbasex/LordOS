@@ -386,5 +386,7 @@
   "trash.settings": "Configurações do Lixo…",
   "confirm.restoreAll": "Restaurar tudo o que está no Lixo?",
   "confirm.restoreAllDetail": "Cada item volta para a pasta onde estava.",
-  "trash.emptyAsk": "Esvaziar Lixo…"
+  "trash.emptyAsk": "Esvaziar Lixo…",
+  "col.resize": "Redimensionar a coluna {name}",
+  "sidebar.resize": "Redimensionar a barra lateral"
 }

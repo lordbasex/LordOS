@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Nincs elérhető mikrofon",
   "voice.dictate.timeout": "A diktálás leírása túl sokáig tartott",
   "voice.dictate.failed": "Nem sikerült leírni a diktálást",
-  "portalShortcuts.problem.needKeys": "A(z) {keys} nem működne minden alkalmazás fölött: használd a ❖ billentyűt Ctrl, Alt vagy Shift és még egy billentyű társaságában."
+  "portalShortcuts.problem.needKeys": "A(z) {keys} nem működne minden alkalmazás fölött: használd a ❖ billentyűt Ctrl, Alt vagy Shift és még egy billentyű társaságában.",
+  "disclosure.expand": "Kibontás",
+  "disclosure.collapse": "Összecsukás"
 }

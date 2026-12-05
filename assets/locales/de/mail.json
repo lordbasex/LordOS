@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Etikettiert als {folder} ({count})",
   "action.failed": "Der Server hat diese Änderung nicht übernommen, deshalb hat Mail sie zurückgenommen: {reason}",
   "action.failedPlain": "Der Server hat diese Änderung nicht übernommen, deshalb hat Mail sie zurückgenommen.",
-  "action.failedOffline": "Keine Verbindung: Die Änderung wurde nicht übernommen und Mail hat sie zurückgenommen."
+  "action.failedOffline": "Keine Verbindung: Die Änderung wurde nicht übernommen und Mail hat sie zurückgenommen.",
+  "compose.body": "Nachricht"
 }

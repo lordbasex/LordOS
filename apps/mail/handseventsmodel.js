@@ -139,36 +139,51 @@ export const listEvent = (src, total) => (viewOf(src) === 'search' ? { kind: 'se
 // the count grows with every batch, every few seconds for many minutes, and each one was an event: three quarters of
 // Hands' ring were Mail's. A new view is always told at once. The same view's new count is told at once only while
 // there is room: one in LIST_QUIET_MS while an account syncs, LIST_BURST otherwise (a message arrived, one was moved).
-// Past that the newest count is held and told once: when the sync ends, or when there is room again.
+// Past that the newest count is held and told once: when the sync ends, when the list has settled, or when there is room again.
 //   listGate(memo, view, count, now, syncing) → 'tell' | 'hold' | 'same'      memo: {} kept by the list
 //   listDue(memo, now, syncing)   → ms until the held count may be told (0: now), -1: nothing held
 //   listFlush(memo, now, syncing, force) → the held count to tell now, or null (force: a sync just ended)
 //   listForget(memo)              the event was not recorded (Hands is off): the next read tells it again
 export const LIST_QUIET_MS = 60000;
 export const LIST_BURST = 3;
-const room = (syncing) => (syncing ? 1 : LIST_BURST);
+// (QA ws226, F12) A list may go on growing with no account in the state "sync": lord-maild says "sync" for the whole
+// mailbox's read, and goes on reading one big folder (the one the person opened, the rest of a long one) batch by batch
+// after it said "idle"; a Microsoft account never says "sync". So a list is also "filling" by what it does: more than
+// LIST_BURST changes in a row, each within LIST_SETTLE_MS of the one before. While it fills it is told as while an
+// account syncs (one a minute), and the count it ends with is told once, when it has been still for LIST_SETTLE_MS
+// (one place past the burst is kept for that, so the last word is the list's real count).
+export const LIST_SETTLE_MS = 12000;
+const room = (busy) => (busy ? 1 : LIST_BURST);
 const recent = (memo, now) => (Array.isArray(memo.times) ? memo.times.filter((t) => now - t < LIST_QUIET_MS && t <= now) : []);
+const still = (memo, now) => !(typeof memo.changed === 'number' && now - memo.changed < LIST_SETTLE_MS && now >= memo.changed);
+const filling = (memo, now) => (memo.run | 0) > LIST_BURST && !still(memo, now);
 export function listGate(memo, view, count, now, syncing) {
-  if (memo.view !== view) { memo.view = view; memo.count = count; memo.times = [now]; memo.pending = null; return 'tell'; }
+  if (memo.view !== view) { memo.view = view; memo.count = count; memo.times = [now]; memo.pending = null; memo.run = 0; delete memo.changed; return 'tell'; }
+  if (memo.count === count && memo.pending == null) return 'same';
+  if (memo.pending !== count) { memo.run = still(memo, now) ? 1 : (memo.run | 0) + 1; memo.changed = now; }
   if (memo.count === count) { memo.pending = null; return 'same'; }
   const times = recent(memo, now);
   memo.times = times;
-  if (times.length >= room(syncing)) { memo.pending = count; return 'hold'; }
+  if (times.length >= room(syncing || filling(memo, now))) { memo.pending = count; return 'hold'; }
   times.push(now);
   memo.count = count;
   memo.pending = null;
   return 'tell';
 }
+// the held count may be told for having settled: not while an account syncs (its end tells it), one place past the burst
+const settled = (memo, now, syncing, times) => !syncing && still(memo, now) && times.length < LIST_BURST + 1;
 export function listDue(memo, now, syncing) {
   if (memo.pending == null) return -1;
-  const times = recent(memo, now), n = room(syncing);
-  if (times.length < n) return 0;
-  return Math.max(0, times[times.length - n] + LIST_QUIET_MS - now);
+  const times = recent(memo, now), n = room(syncing || filling(memo, now));
+  if (times.length < n || settled(memo, now, syncing, times)) return 0;
+  const byRoom = Math.max(0, times[times.length - n] + LIST_QUIET_MS - now);
+  const bySettle = !syncing && times.length < LIST_BURST + 1 && typeof memo.changed === 'number' ? Math.max(0, memo.changed + LIST_SETTLE_MS - now) : Infinity;
+  return Math.min(byRoom, bySettle);
 }
 export function listFlush(memo, now, syncing, force) {
   if (memo.pending == null) return null;
   const times = recent(memo, now);
-  if (!force && times.length >= room(syncing)) return null;
+  if (!force && times.length >= room(syncing || filling(memo, now)) && !settled(memo, now, syncing, times)) return null;
   const count = memo.pending;
   times.push(now);
   memo.times = times;
@@ -176,7 +191,7 @@ export function listFlush(memo, now, syncing, force) {
   memo.pending = null;
   return count;
 }
-export function listForget(memo) { delete memo.view; delete memo.count; delete memo.times; delete memo.pending; }
+export function listForget(memo) { delete memo.view; delete memo.count; delete memo.times; delete memo.pending; delete memo.run; delete memo.changed; }
 // an account is being read now (st.status: account id → lord-maild's last status)
 export const syncingNow = (st) => Object.values((st && st.status) || {}).some((s) => s === 'sync');
 

@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "{folder} címkével megjelölve ({count})",
   "action.failed": "A kiszolgáló nem hajtotta végre ezt a módosítást, ezért a Mail visszaállította: {reason}",
   "action.failedPlain": "A kiszolgáló nem hajtotta végre ezt a módosítást, ezért a Mail visszaállította.",
-  "action.failedOffline": "Nincs kapcsolat: a módosítás nem történt meg, a Mail visszaállította."
+  "action.failedOffline": "Nincs kapcsolat: a módosítás nem történt meg, a Mail visszaállította.",
+  "compose.body": "Üzenet"
 }

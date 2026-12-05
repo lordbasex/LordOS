@@ -52,5 +52,6 @@
   "sw.stop": "Simamisha",
   "sw.lap": "Mzunguko",
   "sw.reset": "Weka upya",
-  "sw.lapN": "Mzunguko {n}"
+  "sw.lapN": "Mzunguko {n}",
+  "world.remove": "Ondoa {city}"
 }

@@ -153,7 +153,7 @@ function NoteBody({ note, mode, onMode, editorApi, compact, showToc, size = 14, 
   if (mode === 'edit') {
     return (
       <View ref={box} style={{ flex: 1 }}>
-        <NoteEditor value={note.body} onChange={(body) => editBody(note.slug, body)} size={size} colors={ink} autoFocus initialSize={size0.current}
+        <NoteEditor value={note.body} onChange={(body) => editBody(note.slug, body)} size={size} colors={ink} autoFocus initialSize={size0.current} label={t('notes.textArea')}
           apiRef={editorApi} emojiSearch={searchEmoji} padding={compact ? 8 : 14}
           onPasteImage={() => pasteClipboardImage(note.slug)} onEscape={() => onMode('read')} onBlur={compact ? () => { if (!menuOpen.current && !hold?.current) onMode('read'); } : undefined}
           onCommand={(b) => { if (b === 'e') onMode('read'); else onCommand?.(b); }}
@@ -220,8 +220,9 @@ function ChecklistGlyph({ color }) {
 
 // ---- note on the desktop ----
 
-function Dot({ color, selected, onClick, size = 12 }) {
-  return <View onClick={onClick} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: PAPER[color][0], border: `1.5px solid ${selected ? '#333' : 'rgba(0,0,0,0.25)'}` }} />;
+// label: the colour's name, for a screen reader and Hands (QA ws226, F8: six 14 px controls with no name in the toolbar)
+function Dot({ color, selected, onClick, size = 12, label }) {
+  return <View onClick={onClick} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: !!selected }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: PAPER[color][0], border: `1.5px solid ${selected ? '#333' : 'rgba(0,0,0,0.25)'}` }} />;
 }
 
 function HeadBtn({ label, onClick, title }) {
@@ -275,7 +276,7 @@ function NoteCard({ widget }) {
           backgroundColor: showHead ? head : bg }}>
           {showHead ? (
             <>
-              {COLORS.map((c) => <Dot key={c} color={c} size={11} selected={c === note.color} onClick={() => updateNote(note.slug, { color: c }, { touch: false })} />)}
+              {COLORS.map((c) => <Dot key={c} color={c} size={11} label={t(`notes.color.${c}`)} selected={c === note.color} onClick={() => updateNote(note.slug, { color: c }, { touch: false })} />)}
               <View style={{ flex: 1 }} />
               <HeadBtn label={mode === 'edit' ? '👁' : '✎'} onClick={() => setMode(mode === 'edit' ? 'read' : 'edit')} />
               <HeadBtn label="😀" onClick={() => { setMode('edit'); setEmoji(!emoji); }} />
@@ -557,7 +558,8 @@ export default function Notes() {
           const on = note && n.slug === note.slug;
           const pv = previewOf(n.body);
           return (
-            <View key={n.slug} onClick={() => { setSel(n.slug); setMode('read'); if (sb.narrow) sb.close(); }} style={{ flexDirection: 'row', gap: 10, paddingVertical: 9, paddingHorizontal: 10,
+            <View key={n.slug} onClick={() => { setSel(n.slug); setMode('read'); if (sb.narrow) sb.close(); }} accessibilityRole="row" accessibilityState={{ selected: !!on }}
+              style={{ flexDirection: 'row', gap: 10, paddingVertical: 9, paddingHorizontal: 10,
               borderRadius: 8, marginBottom: 2, backgroundColor: on ? th.accent : 'transparent' }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 5, backgroundColor: PAPER[n.color][1], border: '1px solid rgba(0,0,0,0.12)' }} />
               <View style={{ flex: 1, gap: 2 }}>
@@ -609,7 +611,7 @@ export default function Notes() {
             {sb.narrow && <SidebarToggle shown={sb.shown} onClick={sb.toggle} />}
             <Segmented appearance="neutral" value={mode} onChange={setMode} options={[['read', tr('notes.read')], ['edit', tr('notes.edit')]]} />
             {!compact && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginLeft: 8 }}>
-              {COLORS.map((c) => <Dot key={c} color={c} size={14} selected={c === note.color} onClick={() => updateNote(note.slug, { color: c }, { touch: false })} />)}
+              {COLORS.map((c) => <Dot key={c} color={c} size={14} label={tr(`notes.color.${c}`)} selected={c === note.color} onClick={() => updateNote(note.slug, { color: c }, { touch: false })} />)}
             </View>}
             <ToolbarButton icon={<ChecklistGlyph color={th.text} />} title={tr('notes.fmt.task')} onClick={checklist} />
             <ToolbarSpacer />

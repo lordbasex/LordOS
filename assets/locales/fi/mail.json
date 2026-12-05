@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Tunnisteella {folder} merkityt ({count})",
   "action.failed": "Palvelin ei tehnyt tätä muutosta, joten Mail palautti sen ennalleen: {reason}",
   "action.failedPlain": "Palvelin ei tehnyt tätä muutosta, joten Mail palautti sen ennalleen.",
-  "action.failedOffline": "Ei yhteyttä: muutosta ei tehty, ja Mail palautti sen ennalleen."
+  "action.failedOffline": "Ei yhteyttä: muutosta ei tehty, ja Mail palautti sen ennalleen.",
+  "compose.body": "Viesti"
 }

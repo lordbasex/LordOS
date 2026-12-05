@@ -69,5 +69,6 @@
   "color.green": "Hijau",
   "color.blue": "Biru",
   "color.purple": "Ungu",
-  "color.gray": "Kelabu"
+  "color.gray": "Kelabu",
+  "textArea": "Teks nota"
 }

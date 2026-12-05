@@ -52,5 +52,6 @@
   "sw.stop": "停止",
   "sw.lap": "计次",
   "sw.reset": "复位",
-  "sw.lapN": "计次 {n}"
+  "sw.lapN": "计次 {n}",
+  "world.remove": "移除{city}"
 }

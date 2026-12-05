@@ -1494,6 +1494,12 @@ EOF
             run "hands-names-scene-$th (accessible names over themes/$th)" node tests/workspaces_test.mjs hands_names_scene.mjs "$th"
         done
     else skip "hands-names-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA ws226) every native app an agent may open, mounted over a stub: no control without a name (F8, F10, F11 and their
+    # class); and the hand-made editors are text areas that take set_value through their own edit path (F3)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "hands-app-names-scene (apps/*: every control of an app's main window has a name; never Camera, Studio, Recorder or a person-only app)" node tests/menubar_test.mjs hands_app_names_scene.mjs
+        run "hands-editors-scene (apps/notes/NoteEditor.jsx, apps/editor/EditorView.jsx, apps/mail/BodyEditor.jsx, RichEditor.jsx: textarea, value, set_value, Undo)" node tests/menubar_test.mjs hands_editors_scene.mjs
+    else skip "hands-app-names-scene" "node and the repository's node_modules (npm install)"; fi
     # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic; do

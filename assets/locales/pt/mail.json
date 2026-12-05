@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Etiquetadas como {folder} ({count})",
   "action.failed": "O servidor não fez essa alteração, por isso o Mail a deixou como estava: {reason}",
   "action.failedPlain": "O servidor não fez essa alteração, por isso o Mail a deixou como estava.",
-  "action.failedOffline": "Sem conexão: a alteração não foi feita e o Mail a deixou como estava."
+  "action.failedOffline": "Sem conexão: a alteração não foi feita e o Mail a deixou como estava.",
+  "compose.body": "Mensagem"
 }

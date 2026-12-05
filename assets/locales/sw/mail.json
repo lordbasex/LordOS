@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "Zimewekewa lebo {folder} ({count})",
   "action.failed": "Seva haikufanya badiliko hilo, kwa hiyo Mail imelirudisha kama lilivyokuwa: {reason}",
   "action.failedPlain": "Seva haikufanya badiliko hilo, kwa hiyo Mail imelirudisha kama lilivyokuwa.",
-  "action.failedOffline": "Hakuna muunganisho: badiliko halikufanywa na Mail imelirudisha kama lilivyokuwa."
+  "action.failedOffline": "Hakuna muunganisho: badiliko halikufanywa na Mail imelirudisha kama lilivyokuwa.",
+  "compose.body": "Ujumbe"
 }

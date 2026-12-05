@@ -52,5 +52,6 @@
   "sw.stop": "Itigil",
   "sw.lap": "Lap",
   "sw.reset": "I-reset",
-  "sw.lapN": "Lap {n}"
+  "sw.lapN": "Lap {n}",
+  "world.remove": "Alisin ang {city}"
 }

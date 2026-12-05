@@ -1403,5 +1403,6 @@
   "alma.cmd.label": "{folder} kimi etiketləndi ({count})",
   "action.failed": "Server bu dəyişikliyi etmədi, ona görə Mail onu əvvəlki halına qaytardı: {reason}",
   "action.failedPlain": "Server bu dəyişikliyi etmədi, ona görə Mail onu əvvəlki halına qaytardı.",
-  "action.failedOffline": "Bağlantı yoxdur: dəyişiklik edilmədi və Mail onu əvvəlki halına qaytardı."
+  "action.failedOffline": "Bağlantı yoxdur: dəyişiklik edilmədi və Mail onu əvvəlki halına qaytardı.",
+  "compose.body": "Mesaj"
 }

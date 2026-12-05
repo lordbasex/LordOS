@@ -52,5 +52,6 @@
   "sw.stop": "Sustabdyti",
   "sw.lap": "Ratas",
   "sw.reset": "Iš naujo",
-  "sw.lapN": "{n} ratas"
+  "sw.lapN": "{n} ratas",
+  "world.remove": "Pašalinti: {city}"
 }

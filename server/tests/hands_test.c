@@ -2448,10 +2448,69 @@ static void levels(void) {
     }
     CHECK(call(":7.1", &cl, &why) == HANDS_E_BUSY && call(":7.1", &rd, &why) == HANDS_OK, "while it waits: no other action, reads go on");
     CHECK(hands_approve_answer(999999, 1) == -1 && keys == k0, "an answer to another approval: nothing");
-    clock_ms += HANDS_APPROVE_MS + 10;
+    int late_id = 0;
+    { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; if (q) late_id = atoi(q + 16); free(st); }
+    /* (QA ws226, F13) shortly before the card's time it still waits: a client that waits MCP_CALL_MS is still there */
+    int d1 = done_n;
+    clock_ms += HANDS_APPROVE_MS - 4000;            /* (the two calls above took 2 s of the test's clock) */
     hands_tick();
+    CHECK(done_n == d1 && late_id > 0, "two seconds before its time the card still waits (%d, %d, id %d)", done_n, d1, late_id);
+    CHECK(MCP_CALL_MS >= HANDS_APPROVE_MS + 10000, "lordos-mcp waits for a call's answer longer than the card waits for the person (%d ms, %d ms)", MCP_CALL_MS, HANDS_APPROVE_MS);
+    clock_ms += 2010;
+    hands_tick();
+    dn = d1;
     CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && keys == k0, "nobody answered: refused (approval), nothing delivered");
     CHECK(strstr(audit_last, "claude approve key danger app=terminal terminal") && strstr(audit_last, "refused approval approval"), "its log line: [%s]", audit_last);
+    /* (QA ws226, F13) an unanswered card is not a Stop: it is taken down, a late press on it runs nothing, the agent
+     * is still let in and Hands is not held */
+    {
+        char *st = hands_status_json();
+        CHECK(st && !strstr(st, "\"approve\":{\"id\":"), "the card is off the status when its time is up: %s", st ? st : "");
+        free(st);
+        int d0 = done_n;
+        CHECK(hands_approve_answer(late_id, 1) == -1, "a late Allow on the card that timed out is not taken");
+        clock_ms += 500;
+        hands_tick();
+        CHECK(keys == k0 && done_n == d0, "and nothing runs after the agent was told no");
+        clock_ms += 5000;
+        CHECK(call(":7.1", &rd, &why) == HANDS_OK, "the connection is still let in after the timeout: a read goes on (not stopped, not forgotten)");
+        char e[HANDS_ERROR_TEXT_MAX];
+        CHECK(strstr(hands_error_text(HANDS_ERR_REFUSED, "approval", e, sizeof e), "didn't answer in time") && !strstr(e, "No LordOS session"), "what the agent is told: the person did not answer (%s)", e);
+        CHECK(strstr(mcp_noanswer_text(1, e, sizeof e), "did not answer this call in time") && !strstr(e, "No LordOS session"), "a call lordos-mcp gave up waiting for is never \"no session\" (%s)", e);
+        CHECK(strstr(mcp_noanswer_text(0, e, sizeof e), "No LordOS session"), "nobody on the bus still is");
+    }
+    /* (QA ws226, F14) every sentence a refusal can tell the agent is whole: it fits lordos-mcp's buffer (two were cut at
+     * 256 bytes, mid-sentence) and ends with a full stop */
+    {
+        static const char *const ERRS[] = { HANDS_ERR_OFF, HANDS_ERR_ASKING, HANDS_ERR_DENIED, HANDS_ERR_STOPPED, HANDS_ERR_ACTIVE, HANDS_ERR_RATE, HANDS_ERR_NOTFOUND,
+            HANDS_ERR_FAILED, HANDS_ERR_BUSY, HANDS_ERR_TURN, HANDS_ERR_ACCESS, HANDS_ERR_ARGS, "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NoReply", "" };
+        char big[4096], e[HANDS_ERROR_TEXT_MAX];
+        size_t longest = 0;
+        int whole = 1, over256 = 0;
+        const char *bad = "";
+        for (size_t i = 0; i < sizeof ERRS / sizeof ERRS[0] + HANDS_WHY_COUNT + 2; i++) {
+            const char *err = i < sizeof ERRS / sizeof ERRS[0] ? ERRS[i] : HANDS_ERR_REFUSED;
+            size_t wi = i - sizeof ERRS / sizeof ERRS[0];
+            const char *word = i < sizeof ERRS / sizeof ERRS[0] ? NULL : wi < HANDS_WHY_COUNT ? hands_why_word((int)wi) : wi == HANDS_WHY_COUNT ? "a-word-lord-server-never-says" : NULL;
+            if (i >= sizeof ERRS / sizeof ERRS[0] + HANDS_WHY_COUNT + 2) break;
+            hands_error_text(err, word, big, sizeof big);
+            mcp_error_text(err, word, e, sizeof e);
+            size_t l = strlen(big);
+            if (l > longest) longest = l;
+            if (l > 255) over256++;
+            if (!l || big[l - 1] != '.' || strcmp(big, e)) { whole = 0; bad = word ? word : err; }
+        }
+        for (int t = 0; t < 2; t++) {
+            mcp_noanswer_text(t, big, sizeof big);
+            mcp_noanswer_text(t, e, sizeof e);
+            size_t l = strlen(big);
+            if (l > longest) longest = l;
+            if (!l || big[l - 1] != '.' || strcmp(big, e)) { whole = 0; bad = "no answer"; }
+        }
+        CHECK(whole, "every refusal's sentence reaches the agent whole, ending in a full stop (cut or unfinished: %s)", bad);
+        CHECK(longest + 64 < HANDS_ERROR_TEXT_MAX, "the longest (%zu bytes) fits lordos-mcp's buffer with room (%d)", longest, HANDS_ERROR_TEXT_MAX);
+        CHECK(over256 >= 2, "and some are longer than the 256 bytes they were cut at (%d)", over256);
+    }
     /* a no */
     clock_ms += 5000;
     o = NULL;
