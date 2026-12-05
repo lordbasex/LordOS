@@ -35,6 +35,7 @@ const DEFAULTS = {
   keyboards: null,       // [{ layout, variant }] from xkb-data
   keyboardIndex: 0,
   language: null,        // interface language ('es', 'en', 'pt', 'fr', 'it', 'zh-Hant'…); null = the region's
+  loginLanguage: null,   // the login screen's own settings only (themes/greeter/language.js, #341): the language picked in its menu; null = the computer's
   languages: null,       // preferred languages in order, the first is `language` (Settings → Language & Region); null = en, es, pt
   region: '',            // formats region ('es_AR'…); '' = the language's
   theme: null,           // id of the chosen theme (folder in themes/)

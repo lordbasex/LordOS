@@ -17,7 +17,22 @@ LordOS and its apps (the login screen keeps the one chosen on it); when a text i
 order, then English (`settings.languages`, `sdk/i18n.js`). The **+** list also names the languages
 LordOS isn't translated into yet (`sdk/langnames.js`): picking one says so and where to ask for it.
 The login screen's language button (a globe and the language's name) shows English, Español and
-Português first and then the other languages LordOS ships.
+Português first and then the other languages LordOS ships. The list is never taller than the main display
+allows and scrolls (the wheel, its bar, ↑ ↓, Home, End, Page Up and Page Down, a name's first letters; Enter
+chooses, Esc closes), and it opens with the language in use in sight (`themes/greeter/popup.js`; since
+0.8.9.6.4, GitHub #337: with 35 languages the first rows were above the top of a 768 or 1080 px display).
+
+**The login and lock screen's language** (`themes/greeter/language.js`, since 0.8.9.6.4, GitHub #341) is the
+computer's: `LANG` of `/etc/default/locale`, which the installer, the Raspberry Pi's first start and Settings →
+Language & Region → System write and lord-sessiond sends in every hello, so a change there shows on the login
+screen within 10 seconds, without a restart. A language picked from the screen's own button wins over it and is
+kept in the screen's settings as `loginLanguage` (the screen runs as `lordos-greeter`, home
+`/var/lib/lordos-greeter`); picking the computer's own language there removes the pick, so the screen follows the
+computer again. English is shown when the computer's language is one LordOS doesn't ship, or a partial one
+without the screen's texts yet. Before, the first language the screen worked out was saved as if it had been
+picked, and the computer's was never read again. After the update a saved language without `loginLanguage` counts
+as worked out, not picked: the screen shows the computer's language, also where someone had picked another one on
+the login screen before (nothing told the two apart; they pick it once more).
 
 | Layer | What it does | Where |
 |---|---|---|

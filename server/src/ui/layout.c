@@ -76,6 +76,30 @@ static float pad_v(const Node *n) { const float *p = node_padding(n); return p[E
 
 static char text_buf[8192];
 
+static void measure(Node *n, float aw, float ah, float *ow, float *oh);
+
+/* A wrapping row's growing children (flex: 1 beside a picture, GitHub #328). g[i].base: the width the child starts
+ * from, as layout_node has it (its flexBasis, its width, or its measured width), without margins; g[i].w: the width
+ * its height was measured at. */
+enum { GROW_MAX = 16 };
+typedef struct { Node *n; float base, mv, w; } GrowKid;
+
+/* One line of a wrapping row is complete: the cross size of the line once each growing child is as wide as
+ * layout_line will make it (its share of `free`, the line's length less its children's starting widths, margins and
+ * gaps, then its min/max), when that is narrower than what it was measured at: text inside it takes more lines there.
+ * line_c: the line's cross size as measured at the whole row's width; iah: the row's inner height (NAN: free). */
+static float wrap_line_cross(const GrowKid *g, int ng, float grow_sum, float free, float lim, float iah, float line_c) {
+    for (int i = 0; i < ng; i++) {
+        float sz = g[i].base + (free > 0 && grow_sum > 0 ? free * g[i].n->s.grow / grow_sum : 0);
+        sz = clamp_dim(sz, g[i].n->s.min_w, g[i].n->s.max_w, lim);
+        if (g[i].w <= sz + 0.5f) continue;              /* it fits: same height */
+        float c_w, c_h;
+        measure(g[i].n, sz, isnan(iah) ? NAN : iah - g[i].mv, &c_w, &c_h);
+        if (c_h + g[i].mv > line_c) line_c = c_h + g[i].mv;
+    }
+    return line_c;
+}
+
 /* Intrinsic size (border-box) given the container's available space. */
 static void measure(Node *n, float aw, float ah, float *ow, float *oh) {
     const Style *s = &n->s;           /* the caller ran prepare(n) */
@@ -122,10 +146,14 @@ static void measure(Node *n, float aw, float ah, float *ow, float *oh) {
              * is measured again below at the width layout_line gives them, or wrapping text inside
              * them (a list item's text next to its bullet) is taller than measured and overlaps
              * what follows (0.8.2: Store → Updates, "What's new") */
-            enum { GROW_MAX = 16 };
             Node *gk[GROW_MAX];
             float gbase[GROW_MAX], gmv[GROW_MAX], gw[GROW_MAX], fixed_m = 0, grow_sum = 0;
             int ng = 0, grow_over = 0;
+            /* with wrap, the same per line (wrap_line_cross): the line's growing children, their grow factors and
+             * what the line's children start from (margins and gaps included) */
+            GrowKid lg[GROW_MAX];
+            int lng = 0;
+            float lgrow = 0, lused = 0;
             for (Node *c = n->first; c; c = c->next) {
                 if (!in_flow(c)) continue;
                 prepare(c);
@@ -140,15 +168,28 @@ static void measure(Node *n, float aw, float ah, float *ow, float *oh) {
                      * summary measures wider than its basis; breaking with that made a grid of cards
                      * measure more lines than it lays out, a blank band under it: 0.8.8.4, #37) */
                     float b = res(c->s.basis, lim), e = res(s->row ? c->s.width : c->s.height, lim);
-                    float cm = !isnan(b) ? b + (s->row ? mh : mv) : !isnan(e) ? e + (s->row ? mh : mv) : s->row ? c_w : c_h;
+                    float mm = s->row ? mh : mv;
+                    /* what the child starts from (layout_node's base), and what a line is broken with: that size
+                     * within the child's min and max, as CSS breaks lines. A child of flex: 1, minWidth: 120 counted
+                     * as 0 wide and stayed on a line with no room for its 120, pushing what follows past the row's
+                     * edge (#328, Settings → Appearance's Apply bar) */
+                    float base = !isnan(b) ? b : !isnan(e) ? e : (s->row ? c_w : c_h) - mm;
+                    float cm = clamp_dim(base, s->row ? c->s.min_w : c->s.min_h, s->row ? c->s.max_w : c->s.max_h, lim) + mm;
                     float cc = s->row ? c_h : c_w;
                     if (in_line && line_m + s->gap + cm > lim + 0.5f) {
+                        if (s->row) line_c = wrap_line_cross(lg, lng, lgrow, lim - lused, lim, iah, line_c);
                         if (line_m > tot_m) tot_m = line_m;
                         tot_c += line_c + s->gap;
                         line_m = line_c = 0;
                         in_line = 0;
+                        lng = 0; lgrow = lused = 0;
                     }
                     line_m += (in_line ? s->gap : 0) + cm;
+                    lused += (in_line ? s->gap : 0) + base + mm;
+                    if (s->row && c->s.grow > 0) {
+                        lgrow += c->s.grow;
+                        if (lng < GROW_MAX) lg[lng++] = (GrowKid){ c, base, mv, c_w - mh };
+                    }
                     if (cc > line_c) line_c = cc;
                     in_line++;
                     continue;
@@ -186,6 +227,7 @@ static void measure(Node *n, float aw, float ah, float *ow, float *oh) {
                 }
             }
             if (wrap) {
+                if (s->row && in_line) line_c = wrap_line_cross(lg, lng, lgrow, lim - lused, lim, iah, line_c);
                 if (line_m > tot_m) tot_m = line_m;
                 tot_c += line_c;
                 if (s->row) { cw = tot_m; ch = tot_c; } else { ch = tot_m; cw = tot_c; }
@@ -340,6 +382,7 @@ static void layout_node(Node *n, float w, float h) {
 
     Node *kids[MAX_KIDS];
     float size_main[MAX_KIDS], meas_cross[MAX_KIDS], outer_cross[MAX_KIDS];
+    float meas_main[MAX_KIDS];          /* a wrapping row: the width each child's height was measured at */
     int k = 0;
     for (Node *c = n->first; c && k < MAX_KIDS; c = c->next) {
         if (!in_flow(c)) continue;
@@ -355,6 +398,7 @@ static void layout_node(Node *n, float w, float h) {
         float base = !isnan(basis) ? basis : !isnan(em) ? em : (row ? mw : mh);
         kids[k] = c;
         size_main[k] = base;
+        meas_main[k] = mw;
         meas_cross[k] = row ? mh : mw;
         float ec = res(row ? cs->height : cs->width, cross);
         outer_cross[k] = (!isnan(ec) ? ec : meas_cross[k]) + mc;
@@ -368,15 +412,39 @@ static void layout_node(Node *n, float w, float h) {
         float off = 0;
         while (start < k) {
             int end = start;
-            float len = 0, lc = 0;
+            float len = 0, lc = 0, used = 0, grow = 0;
             while (end < k) {
+                const Style *cs = &kids[end]->s;
                 const float *mg = node_margin(kids[end]);
                 float mm = row ? mg[EDGE_L] + mg[EDGE_R] : mg[EDGE_T] + mg[EDGE_B];
-                float add = (end > start ? s->gap : 0) + size_main[end] + mm;
+                /* broken on the size within the child's min and max, as measure() counts the lines */
+                float hyp = clamp_dim(size_main[end], row ? cs->min_w : cs->min_h, row ? cs->max_w : cs->max_h, main);
+                float add = (end > start ? s->gap : 0) + hyp + mm;
                 if (end > start && len + add > main + 0.5f) break;
                 len += add;
+                used += (end > start ? s->gap : 0) + size_main[end] + mm;
+                grow += cs->grow;
                 if (outer_cross[end] > lc) lc = outer_cross[end];
                 end++;
+            }
+            /* a row's growing children, at the width layout_line is about to give them: one that ends up narrower
+             * than it was measured at (text beside a picture) is taller there, and the line with it (#328; measure()
+             * does the same in wrap_line_cross, so the row's own height agrees) */
+            if (row && grow > 0) {
+                float free = main - used;
+                for (int i = start; i < end; i++) {
+                    Node *c = kids[i];
+                    const Style *cs = &c->s;
+                    if (!(cs->grow > 0) || !isnan(res(cs->height, cross))) continue;
+                    float sz = clamp_dim(size_main[i] + (free > 0 ? free * cs->grow / grow : 0), cs->min_w, cs->max_w, main);
+                    if (meas_main[i] <= sz + 0.5f) continue;
+                    const float *cm = node_margin(c);
+                    float mc = cm[EDGE_T] + cm[EDGE_B], mw, mh;
+                    measure(c, sz, ih - mc, &mw, &mh);
+                    meas_cross[i] = mh;
+                    outer_cross[i] = mh + mc;
+                    if (outer_cross[i] > lc) lc = outer_cross[i];
+                }
             }
             layout_line(n, kids + start, size_main + start, meas_cross + start, end - start, main, lc, off, cross, ix, iy, ih);
             off += lc + s->gap;

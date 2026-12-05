@@ -184,8 +184,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
     (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
     or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
-    same file with a four-part version is `report:valid`). Not fixed here; #343 is in the report table and the counts,
-    not in `web/content/hardware/reports/` or the snapshot.
+    same file with a four-part version is `report:valid`). Fixed the same day, see "Hardware reports made on
+    0.8.9.6.1 or later are accepted" under Fixed: #343's file is in `web/content/hardware/reports/` and the snapshot.
   - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
     5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
     the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
@@ -1863,6 +1863,123 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+
+- **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
+  #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
+  The panel at the top is a wrapping row: a picture and a column of `flex: 1, minWidth: 280`. `measure()` measured
+  the column at the whole row's width and, unlike a row that doesn't wrap (0.8.2), never again at the width it gets
+  beside the picture, where its texts take more lines; `layout_node` gave the line that same height. The panel came
+  out shorter than its column, whose last row ("In use", "Style Settings") spilled under it and was painted over by
+  the search row. Measured in the headless scene: the buttons ended 52, 6 and 4 px past the panel's inside at 760,
+  880 and 1000 px in English, 67, 52 and 21 px in French, 67, 38 and 4 px in German; now -1 px (inside) at each.
+  - **The engine**: each line's growing children are measured again at the width `layout_line` gives them (their
+    share of the line's free space, within min and max), in `measure()` (`wrap_line_cross`) and in `layout_node`,
+    so the row's own height and its lines agree.
+  - **Second case, the new bar under the page** (the picked style, Apply, Style Settings): lines were broken on the
+    `flexBasis` alone, so its name box (`flex: 1, minWidth: 120`) counted as 0 px wide, stayed on a line with no
+    room for its 120 px and pushed the last button past the bar's padding (3 px in French in a 480 px window; the
+    engine test shows 120 px with wider buttons). Lines are now broken on the basis within the child's `minWidth`
+    and `maxWidth`, as CSS does: what doesn't fit goes to a second line (the bar is 96 px high there).
+  - **What else moves**: a growing child whose `minWidth` doesn't fit beside what precedes it now goes to the next
+    line and takes it whole, instead of overflowing. Compared before and after on 143 screenshots of 16 existing
+    scenes (Settings' Appearance, Region, Wallpaper, AI, Hands and Flatpak pages, About, Notes, Mail, Menus, Files,
+    Store, Monitor, a theme's tour; en, es, de, ar; Flow and Classic): every check line is the same, and the only
+    pixels that moved are Appearance's panel (the fix) and things that change by themselves (clocks, free disk
+    space, a build id, a caret). `docs/DESIGN.md` "Engine notes" states the rule and three limits that remain.
+  - Tests: `build/engine-test` 10,507 checks, 0 failures (`test_wrap_grow_height`, `test_wrap_min_width`: 17 of
+    their checks fail on the old `layout.c`; `test_damage_fuzz` and `test_damage_pipeline` pass); the scene
+    `tests/app_scene_headless.sh settings_appearance_narrow_scene` (38 checks; en, fr, de, ar and Classic in fr: 0
+    missing; 3 to 4 missing before).
+
+- **The login and lock screen's language list fits the screen and scrolls** (GitHub #337; `themes/greeter/index.jsx`
+  `PopupList`, `themes/greeter/popup.js`). The list opened upward from the bottom buttons with no height limit, no
+  scrolling and no keyboard: 35 languages are 1,071 px, so on a 1366×768 or 1024×768 display the first twelve rows
+  were above the top of the screen (English, Español and Português among them) and on 1920×1080 the first one and
+  a half, with no way to choose them. The lock screen is the same screen.
+  - **Now** the list is at most as tall as the main display allows (12 px stay free above it) and scrolls inside:
+    with the wheel, a scroll bar that is always shown when the list doesn't fit, ↑ ↓ (round the list), Home, End,
+    Page Up, Page Down and by typing a name's first letters (the SDK's menu rules, `sdk/menunav.js`); Enter or Space
+    chooses, Esc closes. It opens with the language in use in sight and highlighted, and the pointer highlights the
+    row under it. In a right-to-left language its rows are mirrored (the check mark and the bar change sides).
+  - While the list is open it has the keyboard and the password field does not, so no key typed there lands in the
+    password; when it closes, by any way, the keys go back to the password field (before, after opening a list the
+    field had to be clicked again).
+  - **With several displays** the list is measured and placed against the main display, where the buttons are.
+    It was hung from the whole desktop's height: with a taller display beside the main one it opened below the main
+    display's bottom edge, out of sight.
+  - The keyboard layout list is the same component and got the same. The other things this screen opens were
+    checked and have no such fault: the restart and power confirmation is a fixed card of two buttons, and the boot
+    test's card is fixed too; the screen has no session or desktop chooser.
+  - Tests: `server/tests/greeter_popup_test.mjs` (68 checks, in `run_suites.sh`: with the 35 shipped languages every
+    row can be brought into sight at 1024×768, 1366×768, 1280×800, 1920×1080 and 1024×600, and the list opens with
+    the checked one in sight) and the headless scene `tests/app_scene_headless.sh greeter_scene` over a made-up
+    lord-sessiond, 33 checks at each of 1024×768, 1366×768 and 1920×1080 (the wheel, every key, a pick, Arabic, the
+    keyboard list, #341's sequence, and that nothing but hellos is sent to lord-sessiond).
+
+- **The login and lock screen follows the computer's language** (GitHub #341: the login screen stayed in English on
+  a system in Portuguese; `themes/greeter/language.js`, `themes/greeter/index.jsx`). At lord-sessiond's first hello
+  the screen worked out a language (the computer's, or English) and saved it in its settings exactly as a pick
+  from its language button does; from then on the saved language was a shipped one, the check was never true again
+  and the computer's language (`LANG` of `/etc/default/locale`, sent in every hello) was ignored for good. So a
+  screen first shown on an English system stayed in English: the Raspberry Pi image (it ships `en_US` and asks for
+  the language at its first start), `install.sh` over an English Debian, and any computer whose language was changed
+  later in Settings → Language & Region → System. The region (the clock and the date) was already followed.
+  - **Now** the screen shows the computer's language at every hello, so a change in Settings reaches it within 10
+    seconds. Only a language picked from the screen's own button wins, and it is kept in a key of its own
+    (`loginLanguage`, set by nothing else); picking the computer's own language removes the pick, so the screen
+    follows the computer again (no new menu entry or text). English when LordOS doesn't ship the computer's
+    language or the screen's texts aren't translated to it yet, as before.
+  - **After the update**: a saved language has no `loginLanguage` beside it, so it counts as worked out and the
+    screen shows the computer's language at its next hello: Portuguese on the reporter's system, with nothing to
+    do. Someone who had picked, on the login screen, a language other than the computer's sees the computer's
+    language once and picks theirs again: before, nothing told a pick from the automatic value. No migration
+    script: the new key is only ever added.
+  - A clean ISO install in Portuguese was right before too by the code (the installer writes the locale before the
+    first start, and the screen's home starts empty); not run on a VM here.
+  - Tests: `server/tests/greeter_language_test.mjs` (36 checks, in `run_suites.sh`: the cases above, zh_TW,
+    a right-to-left language, no locale file, a partial language, a pick LordOS no longer ships, the reported
+    sequence), and the headless login screen with a made-up lord-sessiond (`tests/greeter_scene`, with the next
+    entry's fix): English saved, the computer in Portuguese.
+
+- **Hardware reports made on 0.8.9.6.1 or later are accepted** (found on 2026-12-04 while recording #343; no issue of
+  its own). LordOS's version has five parts since 0.8.9.6.1, and three places took three or four: the report's schema
+  (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue (`tools/hwreport/catalog.mjs` `base`,
+  `VERSION_RE`, `cmpVer`) and the signed snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`). The
+  workflow labelled every such report `report:invalid` ("/lordos: has characters or a form that is not allowed"), so
+  no report from the current release could join lordos.org/hardware or the Compatibility panel's data.
+  - **Reports**: three to five parts, with the same optional suffix as before. System Information's "a LordBench
+    result is kept only if it was measured with this version" (`apps/sysinfo/share.js`) and the checker's version
+    comparisons now tell 0.8.9.6.2 from 0.8.9.6.3 (before, both were cut to 0.8.9.6).
+  - **The signed snapshot still writes four parts at most** (`catalog.mjs` `snapVersion`): a report made on 0.8.9.6.3
+    is filed with its release, 0.8.9.6. An installed 0.8.9.6.3 or older refuses the whole snapshot if one entry names
+    a five-part version (its Compatibility panel would lose the community column), and `lordos-hwdata` reaches those
+    systems between releases; with four parts they read it as before, and since their panel already compared on the
+    first four parts of the running version, 0.8.9.6.3 shows the reports of the whole 0.8.9.6 line as its own. The
+    site shows each report's full version.
+  - **The reader takes three to five parts from this version on**, and the panel adds up the rows of one release, so
+    the snapshot can move to five parts once no supported release reads it with the old check (docs/HARDWARE-REPORT.md,
+    "Version numbers").
+  - **#343's report file joined the catalogue**, byte for byte as attached (`community-343-zebronics-g41.json`, 9,874
+    bytes; `validate.mjs`: `report:valid`, `kind:desktop`, `gpu:intel`, `cpu:intel`, `installed`, `boot:usb`), and
+    `assets/hwreport/snapshot.json` was rebuilt: 18 reports (16 community, 2 reference), 112 device entries, newest
+    report 2026-12-03. The snapshot is not signed or published yet (the maintainer signs it:
+    `tools/release/sign-hwsnapshot.sh`).
+  - Tests: `tests/hwreport_test.mjs` 224 checks (was 211: versions of two to six parts, a five-part report through
+    the checker, a bench of another patch, the snapshot under four parts, the panel on 0.8.9.6.3, #343),
+    `build/hwsnap-test` 70 (was 61: three accepted forms, six refused).
+
+- **Machines: "Close the window when the machine stops" also closes it after a shutdown from inside a 3D guest and
+  after a forced stop** (GitHub #267, what was left after 0.8.9.6.3: the switch was on and saved, and the window
+  stayed open). The window closed for three of lord-vm's stop reasons only (`guest-shutdown`, `host-shutdown`,
+  `poweroff`). Two more stops are the person's or the guest's own and left it open: a guest with 3D graphics and no
+  LordOS tools shut down from inside, where QEMU's display aborts and lord-vm records `qemu-3d-stop` (the usual case
+  for a Linux guest with 3D), and a Shut Down the guest ignored until lord-vm turned it off (`forced`; the machines
+  list still says "It didn't shut down in time and was turned off"). Both close the window now
+  (`apps/machines/model.js` `closesOnStop`). Unchanged on purpose: a crash or a lost supervisor keeps the window open
+  with its error, the installer's restart and the guest's own restart start the machine again, and a suspended machine
+  keeps its window. A `qemu-3d-stop` can also be a restart nobody could name (no tools in the guest): with the switch
+  on the window closes then too and the machine stays off, as it did before with the window open. Test:
+  `server/tests/vm_model_test.mjs` decides every reason lord-vm knows (935 checks).
 
 - **The brightness slider no longer stalls the desktop on a laptop with an external monitor** (pull request #321, by
   @zdienos, who found the cause and wrote the fix). Every brightness step makes the kernel send a `backlight` uevent,

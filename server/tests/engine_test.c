@@ -2673,6 +2673,203 @@ static void test_wrap_in_max_width(void) {
     CHECK(next->ay >= grid->ay + grid->h - 0.5f, "the next item (y %g) overlaps the grid (ends at %g)", next->ay, grid->ay + grid->h);
 }
 
+/* A wrapping row with a growing child (GitHub #328, Settings → Appearance's panel at page widths of 760 to 1000 px): a
+ * picture and a column of flex: 1, minWidth: 280 that holds wrapping text. The column was measured at the whole row's
+ * width (fewer lines of text) and never again at the width it gets beside the picture, as a row that doesn't wrap has
+ * done since 0.8.2 (test_grow_wrap_height): the panel came out shorter than its column, whose last row (the buttons)
+ * was painted over by what follows. */
+static Node *wrap_words(Node *in, int count, float w, float h) {
+    Node *words = view(in);
+    ss(words, "flexDirection", "row"); ss(words, "flexWrap", "wrap");
+    for (int i = 0; i < count; i++) { Node *x = view(words); sn(x, "width", w); sn(x, "height", h); }
+    return words;
+}
+static void test_wrap_grow_height(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 760);
+    Node *hero = view(root);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap");
+    sn(hero, "gap", 24);
+    sn(hero, "paddingLeft", 16); sn(hero, "paddingRight", 16); sn(hero, "paddingTop", 16); sn(hero, "paddingBottom", 16);
+    Node *pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    Node *col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    Node *words = wrap_words(col, 30, 60, 20);
+    Node *buttons = view(col);
+    sn(buttons, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 760, 2000);
+    /* 728 inside; the column gets 728 - 380 - 24 = 324: 5 words per line, 6 lines (at 728 it would be 12 per line, 3) */
+    CHECK(fabsf(col->w - 324) < 0.5f && fabsf(col->x - (16 + 380 + 24)) < 0.5f, "the column: x %g, %g wide, want 420 and 324", col->x, col->w);
+    CHECK(fabsf(words->h - 120) < 0.5f, "the words beside the picture: %g high, want 120", words->h);
+    CHECK(fabsf(col->h - 148) < 0.5f, "the column: %g high, want 148", col->h);
+    CHECK(fabsf(hero->h - (148 + 32)) < 0.5f, "the panel: %g high, want %d (its column and the padding)", hero->h, 148 + 32);
+    CHECK(buttons->ay + buttons->h <= hero->ay + hero->h - 16 + 0.5f, "the buttons (end at %g) leave the panel (inside ends at %g)", buttons->ay + buttons->h, hero->ay + hero->h - 16);
+    CHECK(next->ay >= buttons->ay + buttons->h - 0.5f, "the next item (y %g) covers the buttons (end at %g)", next->ay, buttons->ay + buttons->h);
+
+    /* the same row inside a column that only measures it (a ScrollView's content, a centred column): the measured height
+     * is the laid-out one */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 760);
+    Node *content = view(root);
+    ss(content, "alignItems", "center");
+    Node *page = view(content);
+    ss(page, "width", "100%");
+    hero = view(page);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap"); ss(hero, "alignItems", "flex-start");
+    sn(hero, "gap", 24);
+    pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    words = wrap_words(col, 30, 60, 20);
+    next = view(page);
+    sn(next, "height", 10);
+    layout_root(root, 760, 2000);
+    /* 760 - 380 - 24 = 356: 5 per line, 6 lines */
+    CHECK(fabsf(words->h - 120) < 0.5f && fabsf(hero->h - 120) < 0.5f, "measured: the words %g and the row %g high, want 120 both", words->h, hero->h);
+    CHECK(content->h >= 130 - 0.5f, "the content (%g) is shorter than the row and what follows (130)", content->h);
+    CHECK(next->ay >= words->ay + words->h - 0.5f, "the next item (y %g) covers the words (end at %g)", next->ay, words->ay + words->h);
+
+    /* wide enough for one line of words: nothing changes */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 2400);
+    hero = view(root);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap");
+    sn(hero, "gap", 24);
+    pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    words = wrap_words(col, 30, 60, 20);
+    layout_root(root, 2400, 2000);
+    CHECK(fabsf(col->w - (2400 - 380 - 24)) < 0.5f && fabsf(words->h - 20) < 0.5f && fabsf(hero->h - 30) < 0.5f,
+          "a wide row: the column %g wide, the words %g high, the row %g high (want 1996, 20, 30)", col->w, words->h, hero->h);
+
+    /* two growing columns on one line share it; both are measured at their half */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 620);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    sn(row, "gap", 20);
+    Node *c1 = view(row), *c2 = view(row);
+    sn(c1, "flexGrow", 1); sn(c1, "flexBasis", 0); sn(c2, "flexGrow", 1); sn(c2, "flexBasis", 0);
+    Node *w1 = wrap_words(c1, 8, 100, 10), *w2 = wrap_words(c2, 12, 100, 10);
+    next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 620, 2000);
+    /* 300 each: 3 words per line; 8 words in 3 lines, 12 in 4 */
+    CHECK(fabsf(c1->w - 300) < 0.5f && fabsf(c2->w - 300) < 0.5f, "two columns: %g and %g wide, want 300 each", c1->w, c2->w);
+    CHECK(fabsf(w1->h - 30) < 0.5f && fabsf(w2->h - 40) < 0.5f && fabsf(row->h - 40) < 0.5f, "two columns: words %g and %g high, the row %g (want 30, 40, 40)", w1->h, w2->h, row->h);
+    CHECK(next->ay >= row->ay + 40 - 0.5f, "the next item (y %g) covers the taller column (ends at %g)", next->ay, row->ay + 40);
+
+    /* the growing column on the second line of three: each line has its own height, and the lines after it move down */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 400);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    Node *a = view(row);
+    sn(a, "width", 400); sn(a, "height", 10);
+    Node *b = view(row);
+    sn(b, "width", 250); sn(b, "height", 10);
+    col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0);
+    words = wrap_words(col, 6, 50, 10);
+    Node *last = view(row);
+    sn(last, "width", 400); sn(last, "height", 10);
+    layout_root(root, 400, 2000);
+    /* the column: 150 wide beside b, 3 words per line, 2 lines */
+    CHECK(fabsf(col->w - 150) < 0.5f && fabsf(col->y - 10) < 0.5f && fabsf(words->h - 20) < 0.5f, "second line: the column %g wide at y %g, its words %g high (want 150, 10, 20)", col->w, col->y, words->h);
+    CHECK(fabsf(last->y - 30) < 0.5f && fabsf(row->h - 40) < 0.5f, "third line at y %g, the row %g high (want 30 and 40)", last->y, row->h);
+}
+
+/* Lines are broken on what a child will take at least: a flexBasis below its minWidth counts as the minWidth (CSS's
+ * hypothetical main size). A child of flex: 1, minWidth: 120 counted as 0 wide, stayed on the line whatever was left,
+ * was then widened to its 120 and pushed what follows past the row's edge (Settings → Appearance's Apply bar at
+ * content widths of 440 to 550 px, #328). Now what doesn't fit goes to the next line. */
+static void test_wrap_min_width(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 300);
+    Node *bar = view(root);
+    ss(bar, "flexDirection", "row"); ss(bar, "flexWrap", "wrap");
+    sn(bar, "gap", 12);
+    Node *pic = view(bar);
+    sn(pic, "width", 64); sn(pic, "height", 36);
+    Node *name = view(bar);
+    sn(name, "flexGrow", 1); sn(name, "flexShrink", 1); sn(name, "flexBasis", 0); sn(name, "minWidth", 120); sn(name, "height", 20);
+    Node *apply = view(bar);
+    sn(apply, "width", 90); sn(apply, "height", 28);
+    Node *settings = view(bar);
+    sn(settings, "width", 110); sn(settings, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 300, 600);
+    /* 64 + 12 + 120 + 12 + 90 = 298 fit; the second button doesn't: it starts the second line */
+    CHECK(name->w >= 120 - 0.5f, "the name: %g wide, under its minWidth", name->w);
+    CHECK(fabsf(apply->x + apply->w - 300) < 0.5f && fabsf(apply->y) < 0.5f, "Apply ends at x %g on y %g, want 300 and 0", apply->x + apply->w, apply->y);
+    CHECK(settings->x + settings->w <= 300 + 0.5f, "the second button ends at x %g, past the row (300)", settings->x + settings->w);
+    CHECK(fabsf(settings->x) < 0.5f && fabsf(settings->y - 48) < 0.5f, "the second button: x %g y %g, want 0 and 48 (the second line)", settings->x, settings->y);
+    CHECK(fabsf(bar->h - (36 + 12 + 28)) < 0.5f, "the bar: %g high, want 76 (two lines)", bar->h);
+    CHECK(next->ay >= settings->ay + settings->h - 0.5f, "the next item (y %g) covers the second line (ends at %g)", next->ay, settings->ay + settings->h);
+
+    /* a growing child whose minWidth doesn't fit beside the picture goes under it and takes the whole line */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 400);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    pic = view(row);
+    sn(pic, "width", 200); sn(pic, "height", 50);
+    Node *col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 250); sn(col, "height", 30);
+    layout_root(root, 400, 600);
+    CHECK(fabsf(col->x) < 0.5f && fabsf(col->y - 50) < 0.5f && fabsf(col->w - 400) < 0.5f, "the column: x %g y %g, %g wide (want 0, 50, 400: under the picture)", col->x, col->y, col->w);
+    CHECK(fabsf(row->h - 80) < 0.5f, "the row: %g high, want 80", row->h);
+
+    /* wide enough: one line, as before */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 460);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    pic = view(row);
+    sn(pic, "width", 200); sn(pic, "height", 50);
+    col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 250); sn(col, "height", 30);
+    layout_root(root, 460, 600);
+    CHECK(fabsf(col->x - 200) < 0.5f && fabsf(col->y) < 0.5f && fabsf(col->w - 260) < 0.5f && fabsf(row->h - 50) < 0.5f,
+          "one line: the column x %g y %g, %g wide, the row %g high (want 200, 0, 260, 50)", col->x, col->y, col->w, row->h);
+
+    /* a maxWidth under the flexBasis counts too: three cards of basis 500, maxWidth 100 fit one line of 320 */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 320);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    Node *k[3];
+    for (int i = 0; i < 3; i++) { k[i] = view(row); sn(k[i], "flexBasis", 500); sn(k[i], "flexShrink", 1); sn(k[i], "maxWidth", 100); sn(k[i], "height", 20); }
+    layout_root(root, 320, 600);
+    CHECK(fabsf(k[2]->y) < 0.5f && k[2]->x + k[2]->w <= 320 + 0.5f && fabsf(row->h - 20) < 0.5f,
+          "maxWidth cards: the third at x %g y %g, %g wide, the row %g high (want one line inside 320, 20 high)", k[2]->x, k[2]->y, k[2]->w, row->h);
+}
+
 /* GPU path: a Linux window in a scaled node goes through the raster like the rest of the subtree, with
  * wl.c told the transform and asked to open the hole before the blend. It used to refuse the raster,
  * and the whole window was painted at full size: past the screen's edge in the Overview (Pi 5, 0.8.7). */
@@ -4970,6 +5167,8 @@ int main(int argc, char **argv) {
     test_month_rows();
     test_wrap_basis_height();
     test_wrap_in_max_width();
+    test_wrap_grow_height();
+    test_wrap_min_width();
     test_overlay_scrollbar();
     test_transform_restyle();
     test_image_cache();
