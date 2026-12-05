@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "De privacy-indicatoren, de snelle instellingen en de klok houden altijd hun plaats.",
   "dock.menubar.orderReset": "Herstel volgorde",
   "dock.menubar.trayItem": "App-pictogram",
+  "dock.menubar.autohide": "Verberg de menubalk als een venster gemaximaliseerd is",
+  "dock.menubar.autohideHint": "Het venster krijgt ook de ruimte van de balk. Beweeg de aanwijzer naar de bovenrand van het beeldscherm om de balk te tonen.",
   "dock.cc.title": "Bedieningspaneel",
   "dock.cc.footer": "Donkere modus, transparantie, geluid, de accentkleur en de achtergrond blijven altijd staan.",
   "dock.windows.title": "Titelbalken",

@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Gli indicatori di privacy, le impostazioni rapide e l’orologio mantengono sempre il loro posto.",
   "dock.menubar.orderReset": "Ripristina ordine",
   "dock.menubar.trayItem": "Icona dell’app",
+  "dock.menubar.autohide": "Nascondi la barra dei menu quando una finestra è ingrandita",
+  "dock.menubar.autohideHint": "La finestra occupa anche lo spazio della barra. Porta il puntatore sul bordo superiore dello schermo per mostrarla.",
   "dock.cc.title": "Centro di controllo",
   "dock.cc.footer": "La modalità scura, la trasparenza, l’audio, il colore principale e lo sfondo restano sempre.",
   "dock.windows.title": "Barre del titolo",

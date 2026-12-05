@@ -1,7 +1,7 @@
 // What the bar shows (sdk/menubarmodel.js, issue #58): the choices' defaults, the settings patch, the outputs a sound
 // panel offers and the month calendar's cells. node server/tests/menubar_model_test.mjs
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
-  menuBarEveryDisplay, barDisplays, hasBar, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
+  menuBarEveryDisplay, barDisplays, hasBar, barReserved, hiddenBars, maximizedOn, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
   wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue,
   BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds } from '../../sdk/menubarmodel.js';
 import { sharedTicker } from '../../sdk/ticker.js';
@@ -142,6 +142,40 @@ eq('hasBar: secondary, on', hasBar(L, true, false), true);
 eq('hasBar: secondary, off', hasBar(L, false, false), false);
 eq('hasBar: main, off', hasBar(M, false, false), true);
 eq('hasBar: secondary, mirrored', hasBar(R, true, true), false);
+
+// ---- the bar hidden over a maximized window (menuBar.autohide) ----
+eq('autohide: off by default', menuBarPrefs({}).autohide, false);
+eq('autohide: turned on', menuBarPrefs({ menuBar: { autohide: true } }).autohide, true);
+eq('autohide: patch keeps the rest', menuBarPatch({ menuBar: { osk: false } }, 'autohide', true), { menuBar: { osk: false, autohide: true } });
+// a maximized window on the right display (its own frame there), a floating one on the main display
+const maxR = { id: 'chrome', x: 4600, y: 100, w: 1200, h: 800, maximized: true, desktop: 1 };
+const floatM = { id: 'files', x: 2000, y: 0, w: 800, h: 600, desktop: 1 };
+const hide = (windows, active = 1) => ({ windows, active, displays: three });
+eq('maximizedOn: on its display', maximizedOn([maxR, floatM], 1, three, 43), true);
+eq('maximizedOn: not on the others', [maximizedOn([maxR, floatM], 1, three, 41), maximizedOn([maxR, floatM], 1, three, 42)], [false, false]);
+eq('maximizedOn: minimized', maximizedOn([{ ...maxR, minimized: true }], 1, three, 43), false);
+eq('maximizedOn: on a desktop not in view', maximizedOn([{ ...maxR, desktop: 2 }], 1, three, 43), false);
+eq('maximizedOn: no desktop is the first', maximizedOn([{ ...maxR, desktop: undefined }], 1, three, 43), true);
+eq('maximizedOn: full screen (the SDK draws it above everything)', maximizedOn([{ ...maxR, fullscreen: true }], 1, three, 43), false);
+eq('maximizedOn: picture-in-picture', maximizedOn([{ ...maxR, pip: { x: 0, y: 0, w: 10, h: 10 } }], 1, three, 43), false);
+eq('maximizedOn: its display is the one holding most of its own frame', maximizedOn([{ ...maxR, x: 4300, w: 1000 }], 1, three, 43), true);
+eq('maximizedOn: a broken list', [maximizedOn(null, 1, three, 43), maximizedOn([null, {}], 1, three, 43)], [false, false]);
+eq('reserved: switch off, as hasBar', three.map((d) => barReserved(d, true, false, null)), [true, true, true]);
+eq('reserved: switch off, every display off', three.map((d) => barReserved(d, false, false)), [false, true, false]);
+eq('reserved: on, the maximized window\'s display gives it the bar', three.map((d) => barReserved(d, true, false, hide([maxR, floatM]))), [true, true, false]);
+eq('reserved: on, no maximized window: as before', three.map((d) => barReserved(d, true, false, hide([floatM]))), [true, true, true]);
+eq('reserved: on, no windows at all', three.map((d) => barReserved(d, true, false, hide([]))), [true, true, true]);
+eq('reserved: a display without a bar reserves nothing', barReserved(R, false, false, hide([])), false);
+eq('reserved: the window minimized gives it back', barReserved(R, true, false, hide([{ ...maxR, minimized: true }])), true);
+eq('reserved: the window restored gives it back', barReserved(R, true, false, hide([{ ...maxR, maximized: false }])), true);
+eq('reserved: another desktop in view gives it back', barReserved(R, true, false, hide([maxR], 2)), true);
+const maxM = { ...maxR, id: 'term', x: 2100 };
+eq('reserved: mirrored, the main display alone', three.map((d) => barReserved(d, true, true, hide([maxM]))), [false, false, false]);
+eq('hidden bars: the right one', hiddenBars(three, true, false, hide([maxR, floatM])), [43]);
+eq('hidden bars: two displays', hiddenBars(three, true, false, hide([maxR, maxM])), [42, 43]);
+eq('hidden bars: every display off, only the main one has a bar', hiddenBars(three, false, false, hide([maxR, maxM])), [42]);
+eq('hidden bars: switch off', hiddenBars(three, true, false, null), []);
+eq('hidden bars: no displays', hiddenBars(null, true, false, hide([maxR])), []);
 
 eq('displayIdFor: inside the right one', displayIdFor(three, { x: 4600, y: 100, w: 800, h: 600 }), 43);
 eq('displayIdFor: spanning, the bigger part', displayIdFor(three, { x: 1500, y: 100, w: 1000, h: 600 }), 42);

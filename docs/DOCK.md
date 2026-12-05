@@ -223,7 +223,7 @@ Each theme calls `configureWindows({ apps, workArea })` again when the position,
 - notifications (`NotificationBanner`) adjust on their own.
 
 With "auto-hide" (either hiding mode) the area is the whole screen minus the menu bar. Windows that were
-already open don't move.
+already open don't move. The menu bar can give its height to a maximized window too (below).
 
 If there are many apps, the icons shrink so the Dock fits on the screen, counting how much it grows
 with magnification.
@@ -256,6 +256,48 @@ window covering its whole display. LordOS apps and Linux windows (Wayland and X1
 The Dock is only on the main display, so a window on another display never covers it. The pointer at
 the edge still brings it over the windows, and it goes again 500 ms after the pointer leaves. A window
 moved by the mouse is moved by lord-server with no JS per frame, so the Dock answers when it is dropped.
+
+### The menu bar over a maximized window
+
+Settings → Desktop & Dock → Menu Bar → **Hide the menu bar when a window is maximized** (Flow only; off unless turned
+on, `settings.menuBar.autohide`, so a settings file without it keeps the bar as it was, with no migration). With it
+on, a display whose bar has a maximized window in view gives that window the bar's 28 px as well: the window covers
+the whole display but the Dock's side, and the bar is drawn only when the pointer brings it back.
+
+- **Which displays.** `barReserved(display, every, mirror, hide)` in `sdk/menubarmodel.js` (tested in
+  `server/tests/menubar_model_test.mjs`) decides it, next to `hasBar`: a display that has a bar reserves it unless a
+  window there is maximized, not minimized, on the desktop in view, not full screen and not picture-in-picture
+  (`maximizedOn`; its display is the one holding most of its own frame, the rule `wm.frame` uses). `hiddenBars` gives
+  the ids of the displays whose bar is hidden now. Each display decides for itself, with "Show the menu bar on every
+  display" and with mirrored displays as before.
+- **The work area.** Flow's work area function (`themes/default/index.jsx` `areaFn`) asks `barReserved` with the
+  window list and the desktop in view as they are when the SDK asks it (`wm.frame`, snapping, `wm.move`'s top limit,
+  new windows, the Wayland side), so it needs no event of its own: it never asks for a window's frame, which is what
+  depends on it. A maximized window's frame (`windowFrameKey`) changes in the same render as the window that made the
+  bar hide or come back; a Linux window then gets a configure with its new size like after any resize, and its own
+  answer for a maximized window is ignored (`sdk/wayland.js` `geometry`), so nothing loops. `sync()` sends the work
+  areas to lord-server again on that same change (`configure_bounds`, `_NET_WORKAREA`), and after a settings change.
+- **Showing it.** `useReveal` in `themes/default/components/MenuBar.jsx`, the Dock's auto-hide for one display's top
+  edge: the pointer resting 120 ms on that edge (not while a window is dragged there to maximize it) shows the bar with
+  a 180 ms slide, inside a box of its own size so it never shows on a display above; it goes 500 ms after the pointer
+  leaves it (with an 8 px margin), and 300 ms after a window is maximized under it. It stays while one of its menus is
+  open (from the keyboard too: F10 or ⌥ opens the lit bar's menu and brings it), and while its Control Center or its
+  clock panel is open. Reduce motion: it appears and goes with no slide. Showing it never changes the work area, so
+  no app is resized by the pointer. While hidden it isn't drawn and no pointer work is done beyond the edge test.
+- **Coming back.** With the window restored, minimized, closed or moved to another desktop or display (or the switch
+  turned off), the bar is reserved again at once and Flow's desktop runs `keepWindowsInWorkAreas()`, so a window left
+  at the very top of that display (dragged there while the bar was hidden) moves below the bar, as when the bar is
+  turned on for every display.
+- **What keeps its place.** The Dock keeps its top margin (`top={MENU_H}`) and the Control Center and the clock panel
+  open under the bar, which is shown while they are open. The desktop widgets lay out on `workAreaOf(d, { steady:
+  true })`, the area with every bar shown, so they don't move each time a window is maximized. Notification banners
+  follow the main display's work area: with the bar hidden they come down from the top of the display, over the
+  window. The Overview uses the same work area, so its strip of desktops starts at the top of the display while the
+  bar is hidden there. Snapping to a half or a quarter takes the work area as it is: next to a maximized window it
+  starts at the top of the display. The on-screen keyboard keeps the window with the field in view in the same area.
+- **Not covered.** A Linux app's own full screen is lord-server's and changes nothing here. A status item's own panel
+  (from `registerStatusItem`) doesn't keep the bar: the bar may slide away while it stays open. Classic, Workspaces,
+  Luna and community styles don't offer the switch (Settings shows the row on Flow's page only).
 
 ## Above and below
 

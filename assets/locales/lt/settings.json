@@ -619,6 +619,8 @@
   "dock.menubar.orderHint": "Privatumo indikatoriai, spartieji nustatymai ir laikrodis visada lieka savo vietoje.",
   "dock.menubar.orderReset": "Atkurti tvarką",
   "dock.menubar.trayItem": "Programos piktograma",
+  "dock.menubar.autohide": "Slėpti meniu juostą, kai langas išdidintas",
+  "dock.menubar.autohideHint": "Langas užima ir juostos vietą. Norėdami parodyti juostą, nuveskite žymeklį prie viršutinio ekrano krašto.",
   "dock.cc.title": "Valdymo centras",
   "dock.cc.footer": "Tamsus režimas, skaidrumas, garsas, akcento spalva ir darbalaukio fonas lieka visada.",
   "dock.windows.title": "Pavadinimo juostos",

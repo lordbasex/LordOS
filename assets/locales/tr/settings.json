@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Gizlilik göstergeleri, hızlı ayarlar ve saat her zaman yerini korur.",
   "dock.menubar.orderReset": "Sırayı sıfırla",
   "dock.menubar.trayItem": "Uygulama simgesi",
+  "dock.menubar.autohide": "Bir pencere ekranı kapladığında menü çubuğunu gizle",
+  "dock.menubar.autohideHint": "Pencere, çubuğun yerini de kullanır. Çubuğu göstermek için işaretçiyi ekranın üst kenarına götürün.",
   "dock.cc.title": "Denetim Merkezi",
   "dock.cc.footer": "Koyu mod, saydamlık, ses, vurgu rengi ve duvar kâğıdı her zaman kalır.",
   "dock.windows.title": "Başlık çubukları",

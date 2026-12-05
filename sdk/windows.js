@@ -32,7 +32,9 @@ const rebuild = () => {
   appRegistry.set((v) => v + 1);
 };
 // Work area of each display (docs/DISPLAYS.md): the theme gives a function display → rect (menu bar
-// and Dock margins), or the main display's rect as before; other displays then use all of theirs.
+// and Dock margins), or the main display's rect as before; other displays then use all of theirs. The function is
+// called on demand, so it may read live state (Flow's reads the windows when its menu bar hides over a maximized one):
+// it must never call wm.frame or workAreaOf itself, since a maximized window's frame is this area.
 let areaFn = null;
 let area = { x: 0, y: 0, w: screen.width, h: screen.height };
 let chrome = { w: 0, h: 0 };
@@ -40,9 +42,13 @@ let chrome = { w: 0, h: 0 };
 const pointer = { x: -1, y: -1 };
 addListener('pointermove', (e) => { pointer.x = e.x; pointer.y = e.y; });
 addListener('pointerdown', (e) => { pointer.x = e.x; pointer.y = e.y; });
-export function workAreaOf(d) {
+// opts: { steady: true } is the area with every bar the theme draws left out, even one it hides over a maximized window
+// now (Flow's menuBar.autohide, sdk/menubarmodel.js barReserved): for what must not move each time a window is
+// maximized or restored (the desktop widgets' grid). The theme's function gets opts as its second argument; one that
+// hides nothing ignores it.
+export function workAreaOf(d, opts) {
   d = d || mainDisplay();
-  if (areaFn) return areaFn(d);
+  if (areaFn) return areaFn(d, opts);
   return d.main ? area : { x: d.x, y: d.y, w: d.w, h: d.h };
 }
 // The display under the pointer (the main one before the pointer moves): Classic opens the start menu there

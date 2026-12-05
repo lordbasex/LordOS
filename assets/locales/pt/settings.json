@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Os indicadores de privacidade, os ajustes rápidos e o relógio sempre mantêm o lugar.",
   "dock.menubar.orderReset": "Redefinir ordem",
   "dock.menubar.trayItem": "Ícone de aplicativo",
+  "dock.menubar.autohide": "Ocultar a barra de menus quando uma janela está maximizada",
+  "dock.menubar.autohideHint": "A janela também ocupa o espaço da barra. Leve o ponteiro até a borda superior da tela para mostrar a barra.",
   "dock.cc.title": "Central de controle",
   "dock.cc.footer": "O modo escuro, a transparência, o som, a cor de destaque e o papel de parede ficam sempre.",
   "dock.windows.title": "Barras de título",

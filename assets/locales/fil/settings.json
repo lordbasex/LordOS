@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Laging nananatili sa kanilang puwesto ang mga indicator ng privacy, ang mabibilis na setting at ang orasan.",
   "dock.menubar.orderReset": "I-reset ang pagkakasunod-sunod",
   "dock.menubar.trayItem": "Icon ng app",
+  "dock.menubar.autohide": "Itago ang menu bar kapag naka-maximize ang isang window",
+  "dock.menubar.autohideHint": "Makukuha rin ng window ang espasyo ng bar. Ilipat ang pointer sa itaas na gilid ng display para ipakita ang bar.",
   "dock.cc.title": "Control Center",
   "dock.cc.footer": "Palaging nananatili ang dark mode, transparency, tunog, kulay ng accent at wallpaper.",
   "dock.windows.title": "Mga title bar",

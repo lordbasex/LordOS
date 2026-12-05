@@ -605,6 +605,8 @@
   "dock.menubar.orderHint": "개인정보 표시기, 빠른 설정, 시계는 항상 제자리를 지킵니다.",
   "dock.menubar.orderReset": "순서 재설정",
   "dock.menubar.trayItem": "앱 아이콘",
+  "dock.menubar.autohide": "윈도우가 최대화되면 메뉴 막대 가리기",
+  "dock.menubar.autohideHint": "윈도우가 메뉴 막대 공간까지 사용합니다. 포인터를 디스플레이 위쪽 가장자리로 옮기면 메뉴 막대가 나타납니다.",
   "dock.cc.title": "제어 센터",
   "dock.cc.footer": "다크 모드, 투명도, 사운드, 강조 색상, 배경화면은 항상 표시됩니다.",
   "dock.windows.title": "제목 막대",

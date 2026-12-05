@@ -81,7 +81,11 @@ const MAX_WIDGETS = 48;
 const all = () => (Array.isArray(settings.get().deskWidgets) ? settings.get().deskWidgets.filter((w) => w && BODIES[w.type]) : []);
 const dkOf = (d) => (d && typeof d.connector === 'string' && d.connector ? d.connector : `#${d?.id ?? 0}`);
 const shown = () => (screenDisplays() || []).filter((d) => !screen.mirror || d.main);
-const gridFor = (d) => gridOf(workAreaOf(d));
+// the work area as if every bar were shown (workAreaOf's steady): a widget stays where it is when a window is maximized
+// under a bar that hides over it (Flow's menuBar.autohide), and publish() below needn't follow the windows
+const STEADY = { steady: true };
+const areaOf = (d) => workAreaOf(d, STEADY);
+const gridFor = (d) => gridOf(areaOf(d));
 // a size the kind no longer has: its nearest one (the clock's 4×2 row of cities became the 4×1 wide one), else its first
 const RENAMED = { xl: 'w' };
 const sizeOf = (w) => {
@@ -123,7 +127,7 @@ export function addDeskWidget(type, size, display) {
   if (type === 'weather') opts.city = cityOk(settings.get().weather?.city);
   // a pinned one needs no free block; it still gets one to go back to when it is dragged
   // never under a pinned one either (the sound wave along the bottom): its cells count as taken
-  const spot = firstFree(gridFor(d), [...placed(desk, d), ...pinBlocks(gridFor(d), workAreaOf(d), pinnedOn(desk, d))], sz) || (opts.pin ? { col: 0, row: 0 } : null);
+  const spot = firstFree(gridFor(d), [...placed(desk, d), ...pinBlocks(gridFor(d), areaOf(d), pinnedOn(desk, d))], sz) || (opts.pin ? { col: 0, row: 0 } : null);
   if (!spot) return null;
   const id = `${type}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`;
   settings.set({ deskWidgets: [...all(), { id, type, size: sz, desk, dk: dkOf(d), ...spot, opts }].slice(-MAX_WIDGETS) });
@@ -137,7 +141,7 @@ export function resizeDeskWidget(id, size) {
   const d = shown().find((x) => dkOf(x) === w?.dk) || mainDisplay();
   if (!w || !d) return false;
   if (pinOf(w)) { setDeskWidget(id, { size }); return true; }
-  const g = gridFor(d), others = [...placed(deskOf(w), d).filter((x) => x.id !== id), ...pinBlocks(g, workAreaOf(d), pinnedOn(deskOf(w), d))];
+  const g = gridFor(d), others = [...placed(deskOf(w), d).filter((x) => x.id !== id), ...pinBlocks(g, areaOf(d), pinnedOn(deskOf(w), d))];
   const spot = fits(g, occupancy(others), w.col, w.row, size) ? { col: w.col, row: w.row } : nearestFree(g, others, size, w.col, w.row);
   if (!spot) return false;
   setDeskWidget(id, { size, ...spot });
@@ -169,7 +173,7 @@ export function startDeskWidgets() {
         (byType[w.type] ||= []).push({ id: w.id, x: r.x, y: r.y, w: r.w, h: r.h, size: w.size, kind: w.type, opts: w.opts || {}, dk: dkOf(d) });
       }
       for (const w of pinnedOn(desk, d)) {
-        const r = pinnedRect(workAreaOf(d), w.size, pinOf(w));
+        const r = pinnedRect(areaOf(d), w.size, pinOf(w));
         if (r) (byType[w.type] ||= []).push({ id: w.id, x: r.x, y: r.y, w: r.w, h: r.h, size: w.size, kind: w.type, opts: w.opts || {}, dk: dkOf(d) });
       }
     }

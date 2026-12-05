@@ -10,6 +10,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Flow: hide the menu bar when a window is maximized** (Settings → Desktop & Dock → Menu Bar, off unless turned on,
+  `settings.menuBar.autohide`). On a laptop every row counts: with the switch on, a display with a maximized window in
+  view gives it the bar's 28 px too (its work area starts at the top of the display, so a LordOS app and a Linux app,
+  Wayland or X11, get the taller size), and the bar comes back over the window when the pointer rests at the top edge
+  of that display, the way the Dock's auto-hide does at its edge (120 ms, then a 180 ms slide; none with Reduce
+  motion). It stays while the pointer is on it and while one of its menus (from the keyboard too, F10 or ⌥), its
+  Control Center or its clock panel is open, and goes 500 ms after the pointer leaves. Each display decides for itself;
+  with no maximized window, or with the window restored, minimized, closed or moved to another desktop or display,
+  the bar is shown and reserved exactly as before, and windows left at the top of that display move below it
+  (`keepWindowsInWorkAreas`). Showing the bar over the window never resizes an app. The decision is
+  `sdk/menubarmodel.js` `barReserved` / `hiddenBars` / `maximizedOn` (`server/tests/menubar_model_test.mjs`); the
+  bar's behaviour is checked by `server/tests/menubar_autohide_scene.mjs` (in `menubar_test.mjs`). `workAreaOf(d, {
+  steady: true })` is the area with every bar shown, which the desktop widgets keep so they don't move with each
+  window; the Wayland side sends the work areas again after a setting changes, too. [docs/DOCK.md](docs/DOCK.md) "The
+  menu bar over a maximized window".
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
   `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").

@@ -605,6 +605,8 @@
   "dock.menubar.orderHint": "Indikator privasi, pengaturan cepat, dan jam selalu tetap di tempatnya.",
   "dock.menubar.orderReset": "Atur ulang urutan",
   "dock.menubar.trayItem": "Ikon aplikasi",
+  "dock.menubar.autohide": "Sembunyikan bilah menu saat jendela dimaksimalkan",
+  "dock.menubar.autohideHint": "Jendela juga mendapat ruang bilah menu. Arahkan penunjuk ke tepi atas layar untuk menampilkan bilah menu.",
   "dock.cc.title": "Pusat Kontrol",
   "dock.cc.footer": "Mode gelap, transparansi, suara, warna aksen, dan wallpaper selalu ada.",
   "dock.windows.title": "Bilah judul",
