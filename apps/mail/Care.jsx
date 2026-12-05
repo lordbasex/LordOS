@@ -206,7 +206,9 @@ export function AutoReplies() {
   const [sel, setSel] = useState(mail[0]?.id || '');
   const a = mail.find((x) => x.id === sel);
   const cur = a?.autoReply || {};
-  const [f, setF] = useState(null);
+  const [f, setFState] = useState(null);
+  const [savedNote, setSavedNote] = useState(false);   // "Saved." beside the button, until the form changes (QA ws226: Save said nothing)
+  const setF = (v) => { setSavedNote(false); setFState(v); };
   useEffect(() => { setF({ on: !!cur.on, subject: cur.subject || '', text: cur.text || '', from: ymd(cur.from), until: ymd(cur.until), days: cur.days || 4, knownOnly: !!cur.knownOnly }); }, [sel]);
   if (!mail.length) return <Text style={dim(th)}>{t('mail.auto.noImap')}</Text>;
   if (!f) return null;
@@ -215,7 +217,7 @@ export function AutoReplies() {
   const save = () => {
     if (bad) return;
     const v = { on: f.on, subject: f.subject.trim(), text: f.text, from: from || 0, until: until || 0, days: Math.max(1, Math.min(30, Number(f.days) || 4)), knownOnly: f.knownOnly };
-    saveCfg((c) => ({ ...c, accounts: c.accounts.map((x) => (x.id === a.id ? { ...x, autoReply: v } : x)) }));
+    Promise.resolve(saveCfg((c) => ({ ...c, accounts: c.accounts.map((x) => (x.id === a.id ? { ...x, autoReply: v } : x)) }))).then((ok) => setSavedNote(!!ok));
   };
   return (
     <View style={{ gap: 12 }}>
@@ -236,7 +238,10 @@ export function AutoReplies() {
         <FormRow label={t('mail.auto.knownOnly')}><Toggle on={f.knownOnly} onChange={(knownOnly) => setF({ ...f, knownOnly })} /></FormRow>
       </GroupBox>
             {bad && (f.from || f.until || f.on) ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{t('mail.auto.bad')}</Text> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Button primary handsDeny label={t('mail.compose.save')} disabled={bad} onClick={save} /></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
+        {savedNote ? <Text accessibilityRole="status" style={{ fontSize: 12, color: '#30a46c' }}>{`✓ ${t('mail.ms.saved')}`}</Text> : null}
+        <Button primary handsDeny label={t('mail.compose.save')} disabled={bad} onClick={save} />
+      </View>
     </View>
   );
 }

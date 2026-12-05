@@ -1387,6 +1387,7 @@
   "labels.alma": "Etichetează cu Alma",
   "labels.almaWorking": "Alma citește…",
   "labels.almaNone": "Nicio etichetă nu se potrivește.",
+  "labels.almaSmall": "Modelul de pe acest computer este mic și poate greși etichetele: verificați-le înainte de a le aplica.",
   "labels.almaApply": "Aplică",
   "labels.almaNew": "Alma analizează e-mailurile noi",
   "labels.almaNewHint": "E-mailurile noi primesc etichetele bifate „O aplică Alma”, pe acest computer, cât timp Mail este deschis sau minimizat. Înșelătorie și Spam doar marchează mesajul: nimic nu este mutat sau șters.",

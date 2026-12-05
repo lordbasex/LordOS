@@ -50,4 +50,17 @@ static inline int keyrepeat_due(KeyRepeat *r, double now) {
     return r->code;
 }
 
+/* The wheel in an isolated app. The compositor sends one wl_pointer.axis event for all the steps of a frame, 10 units
+ * a step (wl_input.c wl_input_wheel: a mouse that turned three notches at once, the remote desktop, an AI agent's
+ * scroll of N steps). Each event counted as one step, whatever it held, so Hands' scroll over an isolated app's list
+ * answered "done" and moved it one step (QA ws226, E4). → the steps the theme's handlers get (+ up, as the session's
+ * wheel); a small value (a high-resolution wheel's part of a notch) is one step, as before. Pure: tests/keyrepeat_test.c. */
+static inline int appwheel_steps(double v) {
+    double a = v < 0 ? -v : v;
+    if (a == 0) return 0;
+    int n = a < 15 ? 1 : (int)(a / 10 + 0.5);
+    if (n > 100) n = 100;
+    return v > 0 ? -n : n;
+}
+
 #endif

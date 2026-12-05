@@ -23,3 +23,43 @@ export function recipientSuggestions(typed, found, have) {
   const same = rest.find((x) => x.email.toLowerCase() === q.toLowerCase());
   return [same || { name: '', email: q }, ...rest.filter((x) => x !== same)].slice(0, 8);
 }
+
+// What was typed into a recipients field: "Name <address>" or an address.
+export function parseTyped(s) {
+  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(String(s || ''));
+  if (m) return { name: m[1].trim(), email: m[2].trim() };
+  return { name: '', email: String(s || '').trim() };
+}
+
+// The text still in a recipients field when the focus leaves it, or when the draft is saved, sent or closed (found by
+// the QA of ws226: an address typed and left there, with no Enter or Tab, was in no draft). Every piece of it (pieces
+// are parted by commas and semicolons) that is a complete address becomes a recipient, once; what is not an address yet
+// stays text for the person to finish. → { list, rest }; list is the same array when nothing was added.
+export function commitTyped(list, typed) {
+  const have = Array.isArray(list) ? list : [];
+  const taken = new Set(have.map((y) => String(y?.email || '').toLowerCase()));
+  const added = [], rest = [];
+  for (const piece of String(typed || '').split(/[,;]/)) {
+    if (!piece.trim()) continue;
+    const a = parseTyped(piece);
+    if (!emailOk(a.email)) { rest.push(piece.trim()); continue; }
+    if (taken.has(a.email.toLowerCase())) continue;
+    taken.add(a.email.toLowerCase());
+    added.push({ name: recipientName(a), email: a.email });
+  }
+  return { list: added.length ? [...have, ...added] : have, rest: rest.join(', ') };
+}
+
+// A draft with what its three fields still hold as text: → { draft, rest: { to, cc, bcc }, changed, left } (left: the
+// first text that is no address, '' when there is none). draft is the same object when nothing was added.
+export function mergeTyped(draft, typed) {
+  const out = {}, rest = {};
+  let changed = false;
+  for (const k of ['to', 'cc', 'bcc']) {
+    const r = commitTyped(draft?.[k], typed?.[k]);
+    out[k] = r.list;
+    rest[k] = r.rest;
+    if (r.list !== (Array.isArray(draft?.[k]) ? draft[k] : null) && r.list.length !== (draft?.[k] || []).length) changed = true;
+  }
+  return { draft: changed ? { ...draft, ...out } : draft, rest, changed, left: rest.to || rest.cc || rest.bcc || '' };
+}

@@ -1363,6 +1363,7 @@
   "labels.alma": "Labelkan dengan Alma",
   "labels.almaWorking": "Alma sedang membaca…",
   "labels.almaNone": "Tiada label yang sesuai.",
+  "labels.almaSmall": "Model pada komputer ini kecil dan boleh tersilap label: semak dahulu sebelum menggunakannya.",
   "labels.almaApply": "Guna",
   "labels.almaNew": "Alma menganalisis mel baharu",
   "labels.almaNewHint": "Mel baharu mendapat label yang ditanda “Alma menggunakannya”, pada komputer ini, semasa Mail dibuka atau diminimumkan. Penipuan dan Spam hanya menandai mesej: tiada apa yang dialih atau dipadam.",

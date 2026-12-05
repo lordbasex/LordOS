@@ -185,5 +185,69 @@ const tr = (k, v = {}) => (TR[k] || '').replace(/\{(\w+)\}/g, (_, n) => String(v
   for (let i = 0; i < M.TRUSTED_MAX + 5; i++) full = M.trustSender(full, `u${i}@many.example`);
   ok(full.trusted.length === M.TRUSTED_MAX && full.trusted.at(-1) === `u${M.TRUSTED_MAX + 4}@many.example`, 'at most 500, the oldest go');
 }
+
+// ---- (QA ws226, 9.5) what Mail knows decides what it can; Alma chooses among the rest, and "none" is an answer ----
+{
+  const st = M.normalizeLabels(null, null), list = M.almaList(st);
+  const slot = (k) => st.labels.find((l) => l.key === k).slot;
+  const plain = { from: 'Maria Lopez', email: 'maria@partner.example', subject: 'Signed contract attached soon', text: 'I will send it on Monday.' };
+  // Scam and Spam are never Alma's to give: Mail's own checks decide Scam, and nothing here gives Spam
+  let p = M.almaPlan(st, list, { ...plain, safety: 'none', verified: true });
+  ok(!p.ask.some((l) => l.key === 'scam' || l.key === 'spam'), 'Alma is not shown Scam or Spam');
+  ok(!p.ask.some((l) => ['newsletters', 'notifications', 'invoices'].includes(l.key)), 'nor the labels Mail decides by itself');
+  eq(p.rule, [], 'a plain message from a known sender: Mail itself gives nothing');
+  eq(M.almaPlan(st, list, { ...plain, safety: 'danger' }).rule, [slot('scam')], 'a message Mail\'s checks call a scam: Scam, by Mail');
+  eq(M.almaPlan(st, list, { ...plain, safety: 'danger' }).ask, [], 'and Alma is not asked about a scam');
+  eq(M.almaPlan(st, list, { ...plain, safety: 'caution' }).rule, [], 'a caution is no scam');
+  p = M.almaPlan(st, list, { from: 'Shop Weekly', email: 'news@shop.example', subject: 'This week', text: 'offers', bulk: true });
+  eq(p.rule, [slot('newsletters')], 'list mail: Newsletters, by Mail');
+  eq(p.ask, [], 'and Alma is not asked who a mailing list is');
+  p = M.almaPlan(st, list, { from: 'Tickets', email: 'no-reply@tickets.example', subject: 'Your ticket was updated', text: 'x' });
+  eq(p.rule, [slot('notifications')], 'a no-reply sender: Notifications');
+  eq(M.almaPlan(st, list, { from: 'x', email: 'nao-responder@servicos.example', subject: 'Extrato', text: 'x' }).rule, [slot('notifications')], 'in Portuguese too');
+  eq(M.almaPlan(st, list, { from: 'x', email: 'no-responder@servicios.example', subject: 'Resumen', text: 'x' }).rule, [slot('notifications')], 'and in Spanish');
+  p = M.almaPlan(st, list, { from: 'Garnet', email: 'billing@garnet.example', subject: 'Invoice 2026-118', text: 'x' });
+  eq(p.rule, [slot('invoices')], 'an invoice by its subject or sender: Invoices & payments');
+  ok(p.ask.some((l) => l.key === 'suppliers'), 'and Alma still says who it is from');
+  eq(M.almaPlan(st, list, { from: 'Shop', email: 'billing@shop.example', subject: 'Your receipt', text: 'x', bulk: true }).rule, [slot('invoices')], 'a receipt sent as list mail is a receipt, not a newsletter');
+  const own = M.addLabel(st, 'Obra', null, tr).st;
+  ok(M.almaPlan(own, M.almaList(own), plain).ask.some((l) => !l.key), 'a label the person made is Alma\'s to judge');
+  eq(M.almaPlan(st, list.filter((l) => l.key !== 'scam'), { ...plain, safety: 'danger' }).rule, [], 'a label that is not in the list is never given');
+  // the request: the labels with what each means, "0" for none, the mail last
+  const req = M.almaRequest(M.almaPlan(st, list, plain).ask, plain, tr);
+  ok(/^Labels:\n0\. None of these\n1\. /.test(req), 'the list starts with "0. None of these"');
+  ok(req.includes(': a first message from a person'), 'each of LordOS\'s labels carries its meaning');
+  ok(req.endsWith('I will send it on Monday.'), 'the mail goes last');
+  // the answer: at most two, 0 is none
+  const ask = M.almaPlan(st, list, plain).ask;
+  eq(M.almaPick('0', ask), [], '0: none');
+  eq(M.almaPick('2', ask), [ask[1].slot], 'one');
+  eq(M.almaPick('2, 1', ask), [ask[1].slot, ask[0].slot], 'two');
+  eq(M.almaPick('1, 2, 3', ask), [], 'three is not an answer: none');
+  eq(M.almaPick('Leads', ask), [], 'words are not an answer');
+  eq(M.almaPick('99', ask), [], 'a number outside the list voids it');
+  // together, capped, without what the message already has
+  eq(M.almaProposals({ rule: [slot('invoices')], ask }, '1', []), [slot('invoices'), ask[0].slot], 'Mail\'s first, then Alma\'s');
+  eq(M.almaProposals({ rule: [slot('invoices')], ask }, '1', [slot('invoices')]), [ask[0].slot], 'not the ones it has');
+  eq(M.almaProposals({ rule: [slot('scam')], ask: [] }, '', []), [slot('scam')], 'no answer needed when Alma was not asked');
+  ok(M.almaProposals({ rule: [1, 2], ask }, '1, 2', []).length <= M.ALMA_PICK_MAX, 'never more than the cap');
+  // asked twice, the list the other way round the second time: only what it names both times
+  const [o1, o2] = M.almaOrders(ask);
+  eq(o2.map((l) => l.slot), [...ask].reverse().map((l) => l.slot), 'the second list is the first one reversed');
+  eq(M.almaProposals({ rule: [], ask }, ['1, 2', `${ask.length}`], []), [ask[0].slot], 'named both times (1 of the first list is the last of the second): kept; the other is dropped');
+  eq(M.almaProposals({ rule: [], ask }, ['1', '1'], []), [], 'the first number both times is the list\'s position, not the mail: nothing');
+  eq(M.almaProposals({ rule: [slot('invoices')], ask }, ['0', '0'], []), [slot('invoices')], 'none twice: Mail\'s own only');
+  // a label Alma gives to nearly everything says nothing: it is dropped while it keeps doing so
+  let h = [];
+  for (let i = 0; i < 8; i++) h = M.almaSeen(h, [8, i % 2 ? 10 : 13]);
+  ok(M.almaOverused(h, 8), 'given to every one of the last eight: overused');
+  ok(!M.almaOverused(h, 10), 'given to half of them: not overused');
+  eq(M.almaKeep(h, [8, 10]), [10], 'the overused one is left out of a proposal');
+  ok(!M.almaOverused(M.almaSeen([], [8]), 8), 'too few answers to tell');
+  ok(M.almaSeen(Array.from({ length: 40 }, () => [1]), [2]).length <= M.ALMA_SEEN_MAX, 'the memory is bounded');
+  for (let i = 0; i < 8; i++) h = M.almaSeen(h, []);
+  ok(!M.almaOverused(h, 8), 'it stops being overused when Alma stops giving it');
+}
+
 console.log(`mail-labels-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

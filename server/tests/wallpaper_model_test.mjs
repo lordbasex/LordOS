@@ -1,6 +1,6 @@
 // wallpaper_model_test.mjs — one wallpaper per display (sdk/wallpapermodel.js): which picture each display shows,
 // what choosing one for all displays or for one writes, and the displays' names. node server/tests/wallpaper_model_test.mjs
-import { displayWallpaperKey, wallpaperIdFor, wallpaperPatch, displayLabel, DEFAULT_WALLPAPER } from '../../sdk/wallpapermodel.js';
+import { displayWallpaperKey, wallpaperIdFor, wallpaperPatch, displayLabel, wallpaperEnglishName, DEFAULT_WALLPAPER } from '../../sdk/wallpapermodel.js';
 
 let ok = 0, bad = 0;
 const eq = (name, a, b) => {
@@ -32,6 +32,18 @@ eq('a display\'s own picture over the theme\'s default', wallpaperIdFor({ wallpa
 eq('labels: three of one model add the connector', [L, M, R].map((d) => displayLabel(d, [L, M, R])), ['S27F350 · DP-2', 'S27F350 · HDMI-A-1', 'S27F350 · DP-3']);
 eq('labels: different models, the name alone', displayLabel({ id: 1, name: 'U2720Q', connector: 'DP-1' }, [{ id: 1, name: 'U2720Q', connector: 'DP-1' }, L]), 'U2720Q');
 eq('labels: no name, the connector', displayLabel({ id: 2, name: '', connector: 'eDP-1' }, []), 'eDP-1');
+// (QA ws226, E3) the English fallback of a wallpaper's name: the collection's prefix is no part of it. The ids of Alma's
+// wallpapers kept their first name (lumo-…) when the mascot was renamed, and Settings → Appearance then said "Lumo Celestial".
+import fs from 'node:fs';
+eq('lumo-celestial', wallpaperEnglishName('lumo-celestial'), 'Celestial');
+eq('lumo-aurora', wallpaperEnglishName('lumo-aurora'), 'Aurora');
+eq('alma-dawn', wallpaperEnglishName('alma-dawn'), 'Dawn');
+eq('cyberpunk-sky-terrace', wallpaperEnglishName('cyberpunk-sky-terrace'), 'Sky Terrace');
+eq('crystal-crown', wallpaperEnglishName('crystal-crown'), 'Crystal Crown');
+const ids = JSON.parse(fs.readFileSync(new URL('../../assets/wallpapers/index.json', import.meta.url), 'utf8')).map((e) => e.id);
+eq('no bundled wallpaper is called Lumo', ids.filter((id) => /lumo/i.test(wallpaperEnglishName(id))), []);
+const en = JSON.parse(fs.readFileSync(new URL('../../assets/locales/en/shell.json', import.meta.url), 'utf8'));
+eq('every bundled wallpaper has its translated name', ids.filter((id) => !en[`wallpaper.${id}`]), []);
 
 console.log(bad ? `wallpaper-model-test: ${bad} FAILED` : `wallpaper-model-test: ${ok} ok`);
 if (bad) process.exit(1);

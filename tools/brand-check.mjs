@@ -92,6 +92,13 @@ export function checkBrands({ quiet = false } = {}) {
       problems.push({ file, line, name: m[0] });
     }
   }
+  // the assistant and mascot is Alma (#312): its first name is in no text people read. The changelog and the README may
+  // tell the story; wallpaper ids (lumo-…, lower case) and the category id stay
+  for (const file of files()) {
+    if (file === 'CHANGELOG.md' || file === 'README.md') continue;
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const m of text.matchAll(/(?<![\w-])Lumo(?![\w])/g)) problems.push({ file, line: text.slice(0, m.index).split('\n').length, name: m[0] });
+  }
   // a theme's own name, never "Lord …"
   const LORD_NAME = /^\s*Lord\b/;
   for (const file of files()) {

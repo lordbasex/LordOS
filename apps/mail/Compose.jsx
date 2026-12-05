@@ -22,14 +22,14 @@ import { ScheduleSheet, whenText } from './Schedule.jsx';
 import { Sheet } from './Setup.jsx';
 import { CloudLinkSheet, LARGE_ATTACHMENT } from './CloudLink.jsx';
 import { HtmlView } from './HtmlView.jsx';
-import { dueSaves, recoveryEntry, worthKeeping } from './draftmodel.js';
+import { dueSaves, recoveryEntry, worthKeeping, saveReason } from './draftmodel.js';
 import { claimSlot, releaseSlot, putRecovery, dropRecovery } from './draftstore.js';
 import { originalOf, originalText, withOriginal, previewTree, packOriginal, unpackOriginal } from './quotemodel.js';
 import { LinkSheet } from './FormatBar.jsx';
 import { Ribbon } from './ribbon/Ribbon.jsx';
 import { normOptions, formatOf } from './ribbon/ribbonmodel.js';
 import { requestOptions } from './ribbon/optionsmodel.js';
-import { recipientName, recipientLabel, recipientSuggestions } from './recipientmodel.js';
+import { emailOk, recipientName, recipientLabel, recipientSuggestions, parseTyped, commitTyped, mergeTyped } from './recipientmodel.js';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
 import { mailPrefs, useMailPrefs, setMailPref } from './prefs.js';
@@ -56,13 +56,6 @@ function attSize(p) {
   try { return fs.stat(p)?.size || 0; } catch (e) { return 0; }
 }
 
-const emailOk = (e) => /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(e);
-
-function parseTyped(s) {
-  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(s);
-  if (m) return { name: m[1].trim(), email: m[2].trim() };
-  return { name: '', email: s.trim() };
-}
 
 // a dictionary's name: "es_AR" → "Spanish (Argentina)" in the interface language
 function tagName(tag) {
@@ -87,18 +80,40 @@ function Pill({ th, on, color, label, onClick }) {
 }
 
 // One recipients row: chips + a field that suggests addresses as you type.
-function Recipients({ label, list, onChange, autoFocus, locks }) {
+// typed / onTyped: the text still in the field (the window keeps it: a draft saved, sent or closed takes the complete
+// addresses of it, recipientmodel.js commitTyped). When the keys leave the field its complete addresses become chips, the
+// list of suggestions closes (it stayed open over Subject, QA ws226) and a text that is no address stays, said so.
+function Recipients({ label, list, onChange, autoFocus, locks, typed = '', onTyped }) {
   const th = useTheme();
-  const [q, setQ] = useState('');
+  const q = typed;
+  const setQ = (v) => onTyped?.(v);
   const [sugg, setSugg] = useState([]);
   const [i, setI] = useState(0);
+  const [left, setLeft] = useState(false);            // the keys left the field with a text that is no address
+  const live = useRef({ q, list, away: false });
+  live.current.q = q; live.current.list = list;
   useEffect(() => {
-    let live = true;
+    let on = true;
+    setLeft(false);
     if (q.trim().length < 1) { setSugg([]); return undefined; }
-    contacts.autocomplete(q.trim()).then((r) => { if (live) { setSugg(recipientSuggestions(q, r, list)); setI(0); } }).catch(() => { if (live) setSugg(recipientSuggestions(q, [], list)); });
-    return () => { live = false; };
+    live.current.away = false;
+    const show = (r) => { if (on && !live.current.away) { setSugg(recipientSuggestions(q, r, list)); setI(0); } };
+    contacts.autocomplete(q.trim()).then(show).catch(() => show([]));
+    return () => { on = false; };
   }, [q]);
   const add = (a) => { if (a?.email && emailOk(a.email)) onChange([...list, { ...a, name: recipientName(a) }]); setQ(''); setSugg([]); };
+  // a moment later: a press on a suggestion takes the keys from the field first, and that suggestion is what was meant
+  const onBlur = () => {
+    live.current.away = true;
+    setTimeout(() => {
+      if (!live.current.away) return;
+      setSugg([]);
+      const r = commitTyped(live.current.list, live.current.q);
+      if (r.list !== live.current.list) onChange(r.list);
+      if (r.rest !== live.current.q) setQ(r.rest);
+      setLeft(!!r.rest);
+    }, 120);
+  };
   return (
     <View style={{ zIndex: sugg.length ? 20 : 1 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12 }}>
@@ -113,6 +128,7 @@ function Recipients({ label, list, onChange, autoFocus, locks }) {
         ))}
         <View style={{ flex: 1, minWidth: 140 }}>
           <TextInput value={q} onChange={(v) => { if (/[,;]$/.test(v)) add(parseTyped(v.slice(0, -1))); else setQ(v); }} autoFocus={autoFocus} spellCheck={false} writing={false}
+            onBlur={onBlur}
             onSubmit={() => (sugg[i] ? add(sugg[i]) : q.trim() && add(parseTyped(q)))}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && sugg.length) { setI((i + 1) % sugg.length); return true; }
@@ -135,6 +151,7 @@ function Recipients({ label, list, onChange, autoFocus, locks }) {
         </View>
       )}
     </View>
+    {left && q.trim() ? <Text style={{ fontSize: 11, color: '#ff453a', paddingHorizontal: 78, paddingBottom: 4, textAlign: 'start' }}>{t('mail.compose.badAddress', { addr: q.trim() })}</Text> : null}
     <View style={{ height: 1, backgroundColor: th.separator }} />
     </View>
   );
@@ -319,6 +336,20 @@ export function Compose({ draft: initial }) {
   const set = (patch) => { touch(); setD((x) => ({ ...x, ...patch })); };
   const dRef = useRef(d);
   dRef.current = d;
+  // what To, Cc and Bcc still hold as text (QA ws226, E1: an address typed and left without Enter was in no draft).
+  // whole(): the draft with the complete addresses of that text, for every copy that is saved; commitRecipients(): the
+  // same made real (chips) when the person saves, sends or closes; → mergeTyped's answer
+  const [typed, setTypedState] = useState({ to: '', cc: '', bcc: '' });
+  const typedRef = useRef(typed);
+  typedRef.current = typed;
+  const setTyped = (k, v) => { if (typedRef.current[k] === v) return; touch(); typedRef.current = { ...typedRef.current, [k]: v }; setTypedState(typedRef.current); };
+  const whole = (x = dRef.current) => mergeTyped(x, typedRef.current).draft;
+  const commitRecipients = () => {
+    const r = mergeTyped(dRef.current, typedRef.current);
+    if (r.changed) { dRef.current = r.draft; setD((x) => ({ ...x, to: r.draft.to, cc: r.draft.cc, bcc: r.draft.bcc })); }
+    if (JSON.stringify(r.rest) !== JSON.stringify(typedRef.current)) { typedRef.current = r.rest; setTypedState(r.rest); }
+    return r;
+  };
   const prefs = mailPrefs.get();
   const view = useMailPrefs();                           // the ribbon's layout and tab (drawn again when they change)
   const account = accounts.find((a) => a.id === d.acct);
@@ -395,7 +426,7 @@ export function Compose({ draft: initial }) {
   // The copy on this computer (lord-maild's cache, sealed: draftstore.js): a moment after the person stops typing, and
   // whenever a save on the server fails. true: the copy has everything written so far.
   const keepLocal = async () => {
-    const at = sv.changedAt, x = dRef.current;
+    const at = sv.changedAt, x = whole();
     const entry = recoveryEntry(srcOf({}, x), { at: Date.now(), draftUid: x.draftUid || 0, draftFolder: x.draftFolder || '',
       attachments: x.attachments.length, pictures: Object.keys(x.pics || {}).length });
     if (!worthKeeping(entry)) { sv.localAt = at; sv.unsavedSince = 0; return true; }
@@ -420,7 +451,8 @@ export function Compose({ draft: initial }) {
       return sv.again;
     }
     sv.saving = true;
-    const at = sv.changedAt, x = dRef.current;
+    if (!quiet) commitRecipients();              // the person's own Save: what was typed whole becomes a recipient
+    const at = sv.changedAt, x = whole();
     sv.pending = (async () => {
       try {
         const p = payload(x);
@@ -435,7 +467,8 @@ export function Compose({ draft: initial }) {
       } catch (e) {
         const kept = await keepLocal();
         sv.unsyncedSince = Date.now();           // tried again after SERVER_MAX_MS, or sooner after the next pause
-        setDraftErr({ kept, reason: e.message || e.code || '' });
+        const why = saveReason(e);               // a sentence, never lord-maild's code word (QA ws226)
+        setDraftErr({ kept, reason: why ? (why.text || t(why.key, why.params)) : '' });
         return false;
       } finally { sv.saving = false; sv.pending = null; }
     })();
@@ -491,8 +524,13 @@ export function Compose({ draft: initial }) {
   // "When they'll read it": the hour the first recipient usually writes back (Schedule Send at it, the person's click)
   const usual = useUsualHour(d.to.length === 1 ? d.to[0].email : '');
   // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
+  const sendRef = useRef(null);
   const send = async (sendAt, { skipSpell = false, translated = null } = {}) => {
     setErr('');
+    // an address still in a field as text goes with the message; a text that is no address stops it, said
+    const ty = commitRecipients();
+    if (ty.left) { setErr(t('mail.compose.badAddress', { addr: ty.left })); return; }
+    if (ty.changed) { setTimeout(() => sendRef.current?.(sendAt, { skipSpell, translated }), 0); return; }
     const all = [...d.to, ...d.cc, ...d.bcc];
     if (!all.length) { setErr(t('mail.compose.noRecipients')); return; }
     const bad = all.find((a) => !emailOk(a.email));
@@ -526,6 +564,7 @@ export function Compose({ draft: initial }) {
       setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
     } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.code === 'crypto' || e.code === 'hands.refused' ? cryptoError(e) : sendErrorKey(e.code) ? t(sendErrorKey(e.code), { reason: e.message && e.message !== e.code ? e.message : '?' }) : e.message}`); }
   };
+  sendRef.current = send;
   // Undo send: the countdown, then the window closes (the message is lord-maild's: it goes even if the window closes)
   useEffect(() => {
     if (!held) return undefined;
@@ -546,6 +585,7 @@ export function Compose({ draft: initial }) {
       if (sv.force || held || !dirty.current || sv.changedAt <= sv.serverAt) return true;
       if (sv.closing) return false;
       sv.closing = true;
+      commitRecipients();
       setBusy(t('mail.compose.draftSaving'));
       const local = keepLocal();
       let done = false;
@@ -755,7 +795,7 @@ export function Compose({ draft: initial }) {
           <FromPicker accounts={accounts} value={d.acct} onChange={changeAccount} />
           {/* an identity of this account (Mail stage 7, Settings → Identities) */}
           {Array.isArray(account?.aliases) && account.aliases.length ? (
-            <Dropdown small width={200} value={d.fromEmail || ''} onChange={(v) => set({ fromEmail: v })}
+            <Dropdown small width={Math.min(420, Math.max(200, 44 + Math.max(account.email.length, ...account.aliases.map((a) => (a.name ? a.name.length + a.email.length + 3 : a.email.length))) * 7))} value={d.fromEmail || ''} onChange={(v) => set({ fromEmail: v })}
               options={[['', account.email], ...account.aliases.map((a) => [a.email, a.name ? `${a.name} <${a.email}>` : a.email])]} />
           ) : null}
           <View style={{ flex: 1 }} />
@@ -799,9 +839,9 @@ export function Compose({ draft: initial }) {
           </View>
         </View>
       ) : null}
-      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} autoFocus={!d.to.length} locks={cr.encrypt ? ks : null} />
-      {ccShown ? <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} locks={cr.encrypt ? ks : null} /> : null}
-      {bccShown ? <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} locks={cr.encrypt ? ks : null} /> : null}
+      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} typed={typed.to} onTyped={(v) => setTyped('to', v)} autoFocus={!d.to.length} locks={cr.encrypt ? ks : null} />
+      {ccShown ? <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} typed={typed.cc} onTyped={(v) => setTyped('cc', v)} locks={cr.encrypt ? ks : null} /> : null}
+      {bccShown ? <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} typed={typed.bcc} onTyped={(v) => setTyped('bcc', v)} locks={cr.encrypt ? ks : null} /> : null}
       {!ccShown && !bccShown ? (
         <Text onClick={() => { setShowCc(true); if (show.cc != null || show.bcc != null) set({ options: { ...normOptions(d.options), show: { ...show, cc: true, bcc: true } } }); }}
           style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: fromShown ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
@@ -826,7 +866,7 @@ export function Compose({ draft: initial }) {
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View ref={bodyBox} style={{ flex: 1 }}>
           {d.format === 'rich' ? (
-            <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
+            <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} label={t('mail.auto.text')} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
               onSel={(a) => { setCaret(a); setFmt(ed.current?.state?.() || null); }}
               renderImage={(k, w, h) => <InlinePicture k={k} pic={d.pics[k]} w={w} h={h} onSize={(key, sz) => setImgs((m) => (m[key] && m[key].w === sz.w ? m : { ...m, [key]: sz }))} />}
               onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')} onCommand={bodyCommand}
@@ -905,7 +945,7 @@ export function Compose({ draft: initial }) {
             {!busy && !held ? <SendTimeHint hour={usual} onSchedule={(at) => send(at)} /> : null}
             {draftErr && !busy ? (
               <Text accessibilityRole="alert" style={{ fontSize: 12, color: draftErr.kept ? '#ff9f0a' : '#ff453a', textAlign: 'end' }}>
-                {t(draftErr.kept ? 'mail.compose.draftFailed' : 'mail.compose.draftFailedBoth')}{draftErr.reason ? ` (${draftErr.reason})` : ''}
+                {t(draftErr.kept ? 'mail.compose.draftFailed' : 'mail.compose.draftFailedBoth')}{draftErr.reason ? ` ${draftErr.reason}` : ''}
               </Text>
             ) : <Text style={{ fontSize: 12, color: th.textDim }}>{busy || (savedAt ? t('mail.compose.savedAt', { time: formatTime(new Date(savedAt)) }) : '')}</Text>}
           </>

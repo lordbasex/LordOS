@@ -517,7 +517,8 @@ static void p_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fix
         js_gesture("scroll", "update", n ? n->id : 0, (float)px_hx, (float)px_hy, h ? val : 0, h ? 0 : val, 0, 0);
         return;
     }
-    if (a == WL_POINTER_AXIS_VERTICAL_SCROLL) { Node *n = hit_at(); js_pointer("wheel", n ? n->id : 0, (float)px_hx, (float)px_hy, wl_fixed_to_double(v) > 0 ? -1 : 1); }
+    /* every step the event holds (keyrepeat.h appwheel_steps): an agent's scroll or a fast wheel sends several at once */
+    if (a == WL_POINTER_AXIS_VERTICAL_SCROLL) { Node *n = hit_at(); int st = appwheel_steps(wl_fixed_to_double(v)); if (st) js_pointer("wheel", n ? n->id : 0, (float)px_hx, (float)px_hy, st); }
 }
 static void p_frame(void *d, struct wl_pointer *p) { (void)d; (void)p; axis_src = -1; }
 static void p_noop2(void *d, struct wl_pointer *p, uint32_t a, int32_t b) { (void)d; (void)p; (void)a; (void)b; }

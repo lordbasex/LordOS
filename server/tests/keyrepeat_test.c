@@ -59,6 +59,14 @@ int main(void) {
     keyrepeat_key(&r, 14, 1, 1, 60000);
     CHECK(keyrepeat_wait(&r, 60000) == KEYREPEAT_DELAY);
 
+    /* the wheel's steps in an isolated app (QA ws226, E4): the compositor's 10 units a step, down is positive */
+    CHECK(appwheel_steps(10) == -1 && appwheel_steps(-10) == 1);
+    CHECK(appwheel_steps(100) == -10);          /* Hands' scroll of 10 steps down: ten steps, not one */
+    CHECK(appwheel_steps(-30) == 3);
+    CHECK(appwheel_steps(1.25) == -1);          /* a part of a notch: one step, as before */
+    CHECK(appwheel_steps(0) == 0);
+    CHECK(appwheel_steps(1e9) == -100);         /* bounded */
+
     if (fails) return 1;
     printf("keyrepeat_test: ok\n");
     return 0;

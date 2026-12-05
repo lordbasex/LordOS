@@ -1375,6 +1375,7 @@
   "labels.alma": "Lisää tunnisteet Almalla",
   "labels.almaWorking": "Alma lukee…",
   "labels.almaNone": "Mikään tunniste ei sovi.",
+  "labels.almaSmall": "Tämän tietokoneen malli on pieni ja voi erehtyä tunnisteissa: tarkista ne ennen käyttöä.",
   "labels.almaApply": "Käytä",
   "labels.almaNew": "Alma analysoi uuden postin",
   "labels.almaNewHint": "Uusi posti saa tunnisteet, joissa on valittuna ”Alma lisää sen”, tällä tietokoneella, kun Mail on auki tai pienennettynä. Huijaus ja Roskaposti vain merkitsevät viestin: mitään ei siirretä eikä poisteta.",

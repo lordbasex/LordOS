@@ -33,7 +33,7 @@ const SMALL = 0.7;                    // subscript and superscript: this much of
 let richClip = null;
 
 export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding = 14, spellCheck = true, onContextMenu, imgs = {}, renderImage,
-  onPasteImage, onLinkRequest, autocorrect = null, onSel, onEscape, minHeight = 0, onCommand }) {
+  onPasteImage, onLinkRequest, autocorrect = null, onSel, onEscape, minHeight = 0, onCommand, label }) {
   const area = useRef(null);
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200, pending: null, auto: null });
@@ -666,7 +666,13 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   const caretRow = rows[rowOf(sel.b)];
   const caretIdx = rowOf(sel.b);
   return (
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}>
+    // Hands (docs/HANDS.md "Isolated apps"): the body is a text area with its text as its value, and set_value writes it
+    // (QA ws226, E4: an agent could not write a message's text; typing with keys stays refused while a person-only
+    // control such as Dictate is in the window). The whole text is replaced in one step the person can undo.
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={doc.text.split(OBJ).join(' ').slice(0, 2000)}
+      handsSetValue={(v) => { replace(0, doc.text.length, String(v).replace(/\r\n?/g, '\n'), 'edit'); return true; }}
+      style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

@@ -1375,6 +1375,7 @@
   "labels.alma": "Lagyan ng label gamit si Alma",
   "labels.almaWorking": "Nagbabasa si Alma…",
   "labels.almaNone": "Walang label na bagay.",
+  "labels.almaSmall": "Maliit ang modelo sa computer na ito at maaaring magkamali sa mga label: suriin muna bago ilapat.",
   "labels.almaApply": "Ilapat",
   "labels.almaNew": "Sinusuri ni Alma ang bagong mail",
   "labels.almaNewHint": "Nakakatanggap ang bagong mail ng mga label na may tsek sa “Inilalagay ni Alma”, sa computer na ito, habang bukas o naka-minimize ang Mail. Minamarkahan lang ng Scam at Spam ang mensahe: walang inililipat o binubura.",

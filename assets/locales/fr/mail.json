@@ -1375,6 +1375,7 @@
   "labels.alma": "Étiqueter avec Alma",
   "labels.almaWorking": "Alma lit…",
   "labels.almaNone": "Aucune étiquette ne convient.",
+  "labels.almaSmall": "Le modèle de cet ordinateur est petit et peut se tromper d'étiquette : vérifiez-les avant d'appliquer.",
   "labels.almaApply": "Appliquer",
   "labels.almaNew": "Alma analyse le nouveau courrier",
   "labels.almaNewHint": "Le nouveau courrier reçoit les étiquettes cochées « Alma l’applique », sur cet ordinateur, tant que Mail est ouvert ou réduit. Arnaque et Spam ne font que marquer le message : rien n’est déplacé ni supprimé.",

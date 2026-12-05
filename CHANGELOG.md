@@ -56,6 +56,48 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
   `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
   sound" section. `tests/iso_firmware_test.mjs` checks the lists.
+- **Mail: what the QA of ws226 found** (in development; checklist 0.8.9.6.4, items 12.6, 9.5, 5.4 and seven findings
+  beside them; a made-up IMAP and SMTP server for the real `lord-maild`, `server/tests/mail_fixture/`, docs/MAIL.md
+  "Testing on this computer, without a mail server").
+  - **The first mail after "Screen new senders" or a blocked sender is turned on is sorted with Mail closed.** lord-maild
+    set its arrival mark at the first Inbox sync after the rules existed, which was the sync that brought that mail: it
+    stayed in the Inbox (and could get an automatic reply). The mark is now set when the rules turn on, to the Inbox's
+    top at that moment; it survives a restart, old mail is never sorted, an account added later starts at its first sync
+    (`server/src/mail/toolsd.c`, `toolsp.c` `tools_mark_start` / `tools_mark_sync`; `build/toolsp-test` 39 checks,
+    `tests/mail_fixture/screener_scenario.py` 12 checks with the real lord-maild).
+  - **Settings → Security → Import Public Key… works.** The broker let no file go with `key-import` and answered "That
+    location is outside your home folder" for every file (`server/src/sec/brokermail.c`; `build/brokermail-test` 131).
+    **Paste Key from Clipboard** asks for Mail's clipboard permission, as the editors' Paste does, instead of always
+    saying "The clipboard has no public key". With a contact's key imported a signed message shows "✓ Signed by …",
+    and a changed one "⚠ The signature doesn't match".
+  - **An address typed in To, Cc or Bcc and left there is no longer lost.** When the keys leave the field (a click on
+    Subject or the text), and when the draft is saved, sent or closed, a complete address becomes a recipient; a text
+    that is no address stays and is said in red; the list of suggestions closes instead of staying over Subject
+    (`apps/mail/recipientmodel.js` `commitTyped` / `mergeTyped`, `Compose.jsx`; the SDK's `TextInput` has `onBlur`;
+    `tests/mail_recipient_model_test.mjs` 28).
+  - **A save that fails says why in a sentence**: "The server could not be reached." instead of "(connect)"; the
+    password, the certificate and an agent's input have theirs, and what the server itself answered is shown as it
+    said it (`apps/mail/draftmodel.js` `saveReason`; no new text: the sentences of Add Account).
+  - **Label with Alma: Mail decides what its own facts decide.** Scam only when lord-maild's own checks call the
+    message dangerous, never from the model; Spam is not proposed; Newsletters for list mail, Notifications for a
+    no-reply sender, Invoices & payments for an invoice or a receipt. Alma is asked only about the other labels, each
+    with its meaning, "None of these" first, twice with the list the other way round, and only what it names both
+    times counts; at most two of its own; a label it gives to nearly every message is left out. Measured with the 1.7B
+    model on 28 synthetic messages in English, Spanish and Portuguese (`tests/mail_label_eval.mjs`): labels given 52 →
+    15, right 10 → 13 (precision 19 % → 87 %), Scam or Spam on legitimate mail 14 → 0, messages with no wrong label 10
+    → 26. The model still adds almost nothing of its own (recall 29 % → 38 %, all of it Mail's own rules), so the sheet
+    says the model is small and to check before applying (`apps/mail/labelsmodel.js` `almaPlan`, `writing.c`).
+  - **Hands in Mail.** `scroll` over an isolated app's list moves it the steps asked (the app counted every wheel event
+    as one step, `server/src/app/appclient.c`); a press an agent may not make on the scam warning (Show Anyway, Block,
+    Report) is said in Mail's notice instead of doing nothing; the message's text is a text area an agent writes with
+    `set_value` (typing with keys in that window stays refused while Dictate, a person-only control, is in it).
+  - **No "Lumo" on screen.** Settings → Appearance said "Theme wallpaper: Lumo Celestial": the English fallback of a
+    wallpaper's name kept the collection's old prefix. It says "Celestial", and the translated name is used
+    (`sdk/wallpapermodel.js` `wallpaperEnglishName`); `tools/brand-check.mjs` now refuses the word in the locale files,
+    Help, manifests and theme files.
+  - **Smaller things.** Automatic Replies says "✓ Saved." after Save; the strip of drafts that were not saved on the
+    server also appears while Mail is open (read again every few seconds), not only at its next start; the identity
+    box next to From is as wide as its longest name (up to 420 px); `build/maild-cli` reaches servers again.
 
 - **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
