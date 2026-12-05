@@ -51,7 +51,7 @@ export { scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoi
 export { dictation, dictationAvailable, dictationModels, startDictation, stopDictation, cancelDictation } from './dictation.js';   // speaking instead of typing (lord-stt; docs/VOICE.md "Dictation")
 export { dictateLang, dictateView, dictateClock, insertDictation, dictateErrorKey, DICTATE_MAX_SECONDS } from './dictatemodel.js';
 // Sentinela, the process guard (docs/SENTINELA.md): its models, its rules and its session service
-export { LLM_MODELS, ENGINE_PACKAGE, llmModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
+export { LLM_MODELS, ENGINE_PACKAGE, llmModel, llmHandsModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
 export { TRIGGERS, ACTIONS, SENTINELA_DEFAULTS, factLines, presentAlert, INVESTIGATE_ACTIONS, RISKS } from './sentinelamodel.js';
 export { VM_ACTIONS, vmWhy, vmFactLines } from './sentinelavm.js';
 export {

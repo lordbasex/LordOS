@@ -14,6 +14,9 @@
 // the order asked (a condition checked on the desktop, never the model's word for it), the steps used, whether Alma
 // stopped by itself, the time, and whether its reasons were in the order's language.
 //
+// ALMA_EVAL_MODEL_DIR=<folder>: the model is taken from <folder>/<id>.gguf instead of /usr/share/lordos/llm, to measure
+// one that is not installed.
+//
 // --held: a second set of orders (tests/alma_eval_held.mjs), written after the work was settled and not used to shape it;
 // --held-apps: a third set, for the apps that declared skills on 2026-12-04 (the same file's HELD_APPS);
 // --type long: three orders of three things in a row; --selftest: the held orders' conditions checked with no model.

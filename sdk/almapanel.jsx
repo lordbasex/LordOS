@@ -174,6 +174,8 @@ export function AlmaPanel() {
       !s.order ? h(Line, { color: DIM, size: 11 }, t('hands.alma.intro')) : null,
       noModel && !(s.end && s.end.end === 'no-model') ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.settings.almaNeedsModel')) : null,
       small ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.alma.smallModel', { model: small.model })) : null,
+      // the model measured for longer orders, by its catalog name: to install, or only to choose when it is there
+      small && small.better ? h(Line, { color: '#ff9f0a', size: 11 }, t(small.have ? 'hands.alma.smallModelUse' : 'hands.alma.smallModelInstall', { model: small.better })) : null,
       h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
         h(View, { style: { flex: 1 } },
           h(TextInput, { value: text, onChange: (v) => setText(String(v).slice(0, ALMA_ORDER_MAX)), placeholder: t('hands.alma.placeholder'), onSubmit: send, autoFocus: !s.order && !held, spellCheck: false, writing: false })),

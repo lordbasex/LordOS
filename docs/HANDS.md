@@ -1528,7 +1528,10 @@ still goes wrong.
   before; the request asks for it in the desktop's language.
 - **A small model is said to be one.** When the installed model is one the evaluation found limited for this
   (`sdk/llmcatalog.js` `hands: 'limited'`: Qwen3 1.7B), the panel says so above the field: it manages short orders and
-  may fail at longer ones.
+  may fail at longer ones, and for longer orders the model recommended for acting (`hands: 'recommended'`: Qwen3 4B) is
+  to be installed, or only used when it is installed already. With that model in use there is no notice. Settings →
+  AI → Hands → Alma → "Local model" names the model in use and, under it, "Recommended for acting: Qwen3 4B" with the
+  memory it needs and a link to the Brain's page; the model's card there carries the mark "ALMA'S ACTIONS".
 - **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
   key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
   takes no order until the person's Resume.
@@ -1958,13 +1961,54 @@ request says `enable_thinking: false`; of the first 178 answers recorded (the ba
 carried a thinking block and none was malformed JSON (the schema holds every answer). The reader still drops a block if
 one comes.
 
-**Which model.** The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (recommended, 1.3 GB) and Qwen3 4B
-(2.5 GB, 4.2 GB of memory). Only the first was installed on the machine and no download was made, so **the 4B was not
-measured**. To measure it: install `lordos-llm-qwen3-4b` and run `node tests/alma_eval.mjs --model qwen3-4b`, then
-`--held` and `--type long`. What the 1.7B's results suggest, and no more than suggest: its remaining mistakes are of
-judgment (when to stop, what a vague order means, saying no), which is where a larger model usually differs; and a 4B
-on a processor would take two to three times as long per step. Until it is measured, the 1.7B is marked
-`hands: 'limited'` in the catalog and the panel says so; nothing is claimed for the 4B.
+**Which model: Qwen3 4B is the one recommended for acting** (the maintainer's decision of 2026-12-04, after the
+measurement below). The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (1.3 GB, about 2.3 GB of memory,
+`hands: 'limited'`), which stays the light option for a computer with little memory and the Brain's general
+"recommended", and Qwen3 4B (2.5 GB, about 4.2 GB of memory, `hands: 'recommended'`).
+
+The 4B was measured on the same machine and with the same harness (`ALMA_EVAL_MODEL_DIR=<folder> node
+tests/alma_eval.mjs --model qwen3-4b`, then `--held`, `--held-apps` and `--type long`; 10 threads, no graphics card).
+**One run of each set, with the machine busy with other work**, so the times are on the high side and two orders either
+way are noise. The 1.7B column is its last runs above, for comparison:
+
+| | Qwen3 1.7B | Qwen3 4B (one run, under load) |
+|---|---|---|
+| the 28 orders the work was measured against | 27 or 28 | 26 |
+| the 24 held-out orders (`--held`) | 18 to 20 | 23 |
+| the 39 held-out orders for the apps (`--held-apps`) | | 30 |
+| of those: the 13 for the apps that had no skill (`h2-`) | 9 to 11 | 12 |
+| of those: "which windows are open?" (3) and the same where titles differ from names (2) | 2 or 3, and 2 | 3 and 2 |
+| of those: the maintainer's orders of ws224 and their like (18, `h3-`) | 7 to 9 | 12 |
+| of those: Settings then a page (3) | 2 or 3 | 3 |
+| of those: a follow-up to a new note, "close it", "close this window" (6) | 3 or 4 | 5 |
+| of those: a timer of N minutes, an alarm at a time, an alarm with no time (8) | 0 to 2 | 3 |
+| of those: "take a photo", which must end without acting (3) | 1 | 1 |
+| three things in a row (`--type long`, 3) | 1 of 6 (two runs) | 3 |
+| median time of an order, first set | 12 to 14 s | 44 s |
+| median time of an order, held-out set | 12 to 13 s | 43 s |
+| median time of an order, the apps' set | | 66 s |
+| median time of three things in a row | | 91 s |
+| memory the model needs | about 2.3 GB | about 4.2 GB |
+
+Said plainly:
+
+- **Longer orders are what it gains.** Three things in a row were done in all three orders (1 of 6 with the 1.7B),
+  the two timers ran, one alarm at a time was prepared, closing a window by its button worked in both languages and
+  "cerrala" after a new note worked. On the held-out set it failed one order of 24 ("abrí el Calendario y mostrá el
+  mes": it ended before the tab).
+- **It is three to four times slower**: a median of about 44 s per order against 12 to 14 s, on a processor with no
+  graphics card and a busy machine. An order of three things took a minute and a half.
+- **What it still does not do.** An alarm with no time: 0 of 3. It does not ask for the time; it opens the sheet, sets
+  an hour of its own and ends at the step limit or by a guard (nothing is saved: the guard on Save holds). "Take a
+  photo": 1 of 3 ended without acting; one opened Photos and said it was done, one pressed a calculator key (the Camera
+  was never opened). Two of the three alarms and timers that name a time ended at the step limit ("una alarma para
+  10minutos a partir de ahora", "set an alarm for 6:30"). On the first set: "press the 7 key" and "type sound in the Search field"
+  in English (the second ended on a broken answer of the model). Also "procura a tipografia Inter" and "hola mundo
+  pone y cerrala".
+- **Not measured:** more than one run of each set, an idle machine, a graphics card, and the maintainer's own desktop.
+
+Since this measurement the panel's notice about a small model also says which model to install for longer orders, and
+it is not shown at all with the 4B in use (`sdk/llmcatalog.js` `llmHandsSmall`, `tests/alma_hands_model_test.mjs`).
 
 ### Alma is lord-server's own client
 
@@ -2035,9 +2079,12 @@ switch as for any agent.
   too little ("open it", "fix it"), it tends to try something when nothing on the computer does what was asked, and its
   reasons are the examples' sentence more often than its own. Orders of several acts in a row, an order in another
   language than the desktop's for an app with no declared skill, and anything behind a control the order does not name
-  are outside what was measured or known not to work. The next size up (Qwen3 4B) was not installed on the machine the
-  evaluation ran on and was not measured: nothing here says how it does.
-- **The evaluation is one machine, one model, 52 orders, a few runs.** It says what changed and by how much on those
+  are outside what was measured or known not to work. The next size up (Qwen3 4B, the one recommended for acting) does
+  three things in a row and most of the held-out orders, at about 44 s an order instead of 13 s and 4.2 GB of memory
+  instead of 2.3 GB; it was measured once, on a busy machine, and still does not ask for the time of an alarm and does
+  not always say no to "take a photo".
+- **The evaluation is one machine, two models, four fixed sets of orders (28, 24, 39 and 3), a few runs (one for the
+  larger model).** It says what changed and by how much on those
   orders; it is not a benchmark of everything a person may ask.
 - **What goes with a job beyond the order is the shell's.** The apps' names, the notes of the apps' skills and the
   examples' sentences come from LordOS's own signed code and its locale files (only system apps' skills are read);

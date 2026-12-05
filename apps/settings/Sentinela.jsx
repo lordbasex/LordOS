@@ -60,7 +60,7 @@ export function SentinelaSettings({ alertId }) {
   const modelRow = (m) => {
     const has = installed.has(m.id), inUse = chosen === m.id;
     const hint = [m.quant, formatBytes(m.bytes), tr('sentinela.settings.ram', { size: formatBytes(m.ramMb * 1048576) }),
-      m.recommended ? tr('sentinela.settings.recommended') : null, inUse ? tr('sentinela.settings.inUse') : null].filter(Boolean).join(' · ');
+      m.recommended ? tr('sentinela.settings.recommended') : null, m.hands === 'recommended' ? tr('settings.aiStore.hands') : null, inUse ? tr('sentinela.settings.inUse') : null].filter(Boolean).join(' · ');
     return (
       <SettingRow key={m.id} label={m.name} hint={hint}>
         {job && job.id === m.id ? <Text style={{ fontSize: typeScale.caption, color: th.textDim }}>{tr('sentinela.settings.downloading', { pct })}</Text>

@@ -24,10 +24,28 @@ export const LLM_MODELS = [
     source: 'ggml-org/Qwen3-4B-GGUF', file: 'Qwen3-4B-Q4_K_M.gguf', bytes: 2497280640,
     sha256: 'ab27b9bfa375a178d6cba48f3ad892b94b7739659dcc7aae8058ce0ffed6b328',
     license: 'Apache-2.0', ramMb: 4200, recommended: false,
+    // Alma using the computer (Hands): 'recommended', the model to install for Alma to act (maintainer, 2026-12-04).
+    // Measured with tests/alma_eval.mjs (docs/HANDS.md "The evaluation"; single runs, the machine under load): 26/28
+    // of the development orders, 23/24 held, 30/39 held-apps, three things in a row 3/3; a median of about 44 s per
+    // order against 12-14 s for 1.7B. `recommended` above stays 1.7B's: it is the general mark of the Brain's cards
+    // (the light model every function runs on), not Alma's
+    hands: 'recommended',
   },
 ];
 
 export const llmModel = (id) => LLM_MODELS.find((m) => m.id === id) || null;
+
+// the model recommended for Alma to act on the computer (`hands: 'recommended'`), or null
+export const llmHandsModel = () => LLM_MODELS.find((m) => m.hands === 'recommended') || null;
+
+// Is the model Alma would use (id) below what acting needs (`hands: 'limited'`)? → null, or { model: its name, better:
+// the recommended model's name or null, have: whether that one is already installed (installed: the installed ids) }
+export function llmHandsSmall(id, installed) {
+  const m = llmModel(id);
+  if (!m || m.hands !== 'limited') return null;
+  const r = llmHandsModel();
+  return { model: m.name, better: r ? r.name : null, have: !!r && (installed || []).includes(r.id) };
+}
 
 // the packages Settings installs for a model: the engine first when it is missing
 export function packagesForModel(id, engineInstalled) {
