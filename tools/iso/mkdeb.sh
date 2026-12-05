@@ -680,6 +680,11 @@ FIRMWARERECS=", firmware-mediatek"
 TOOLKITRECS=", python3-gi, gir1.2-gtk-3.0, gir1.2-gtk-4.0, python3-pyqt5, python3-pyqt6, qtwayland5, qt6-wayland, qgnomeplatform-qt5, qgnomeplatform-qt6"
 # Intel graphics firmware (i915/xe DMC, GuC, HuC), split out of firmware-misc-nonfree the same way: amd64 only
 [ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ] && FIRMWARERECS="$FIRMWARERECS, firmware-intel-graphics"
+# Intel sound DSP firmware, amd64 only: firmware-sof-signed (Sound Open Firmware, most laptops since 2019; the images
+# carry it) and firmware-intel-sound (the older SST DSPs: Bay Trail and Cherry Trail, such as the MAX98090 Chromebooks
+# of #345, and Skylake/Kaby Lake's dsp_fw_*; Debian's kernel has no SOF for Bay Trail, so without it those cards never
+# appear). Recommends for the same reason as the two above: an install over Debian, or an update of an older image.
+[ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ] && FIRMWARERECS="$FIRMWARERECS, firmware-sof-signed, firmware-intel-sound"
 SIZE=$(du -sk "$PKG/usr" | awk '{s += $1} END {print s}')
 cat > "$PKG/DEBIAN/control" <<C
 Package: lordos

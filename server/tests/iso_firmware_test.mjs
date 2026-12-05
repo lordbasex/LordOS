@@ -33,7 +33,10 @@ const mkdeb = readFileSync(path.join(repo, 'tools/iso/mkdeb.sh'), 'utf8');
 const recs = (mkdeb.match(/^FIRMWARERECS="([^"]*)"/m) || [, ''])[1];
 check('firmware-mediatek in the lordos package\'s Recommends (tools/iso/mkdeb.sh FIRMWARERECS)', /(^|, )firmware-mediatek(,|$)/.test(recs) && /^Recommends: .*\$FIRMWARERECS(\$[A-Z]+)*$/m.test(mkdeb));
 check('firmware-intel-graphics in the lordos package\'s Recommends on amd64', /FIRMWARERECS="\$FIRMWARERECS, firmware-intel-graphics"/.test(mkdeb));
-// sound (#332): the ALSA use case files and PipeWire's ALSA plugin, which an install over Debian without Recommends would lack
+// sound (#332, #345): the ISO carries both Intel DSP firmware packages and the package recommends them on amd64, with
+// the ALSA use case files and PipeWire's ALSA plugin an install over Debian without Recommends would lack
+check('firmware-sof-signed and firmware-intel-sound in the ISO (Intel sound DSPs)', iso.has('firmware-sof-signed') && iso.has('firmware-intel-sound'));
+check('both in the lordos package\'s Recommends on amd64', /FIRMWARERECS="\$FIRMWARERECS, firmware-sof-signed, firmware-intel-sound"/.test(mkdeb));
 const recLine = (mkdeb.match(/^Recommends: .*$/m) || [''])[0];
 for (const p of ['pipewire-pulse', 'pipewire-alsa', 'wireplumber', 'alsa-ucm-conf', 'libspa-0.2-bluetooth']) check(`${p} in the lordos package's Recommends`, new RegExp(`[ ,]${p}(,|$)`).test(recLine));
 const lordosPkgs = (build.match(/^PKGS_LORDOS="([^"]*)"/m) || [, ''])[1].split(/\s+/);

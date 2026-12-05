@@ -46,6 +46,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
   not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
   boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
+- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
+  #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
+  firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
+  `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
+  `lordos` package recommends it and `firmware-sof-signed` on amd64. For #345 (a MAX98090 Chromebook whose
+  headphones play and speakers don't) the kernel driver and the ALSA use case profile are Debian's and present; the
+  speakers are a port of the same output, chosen in Settings → Sound → Port, and the card's mode shows in the new
+  Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
+  `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
+  sound" section. `tests/iso_firmware_test.mjs` checks the lists.
+
 - **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
   `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
