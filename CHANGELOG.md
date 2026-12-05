@@ -1749,6 +1749,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The login and lock screen's language list fits the screen and scrolls** (GitHub #337; `themes/greeter/index.jsx`
+  `PopupList`, `themes/greeter/popup.js`). The list opened upward from the bottom buttons with no height limit, no
+  scrolling and no keyboard: 35 languages are 1,071 px, so on a 1366×768 or 1024×768 display the first twelve rows
+  were above the top of the screen (English, Español and Português among them) and on 1920×1080 the first one and
+  a half, with no way to choose them. The lock screen is the same screen.
+  - **Now** the list is at most as tall as the main display allows (12 px stay free above it) and scrolls inside:
+    with the wheel, a scroll bar that is always shown when the list doesn't fit, ↑ ↓ (round the list), Home, End,
+    Page Up, Page Down and by typing a name's first letters (the SDK's menu rules, `sdk/menunav.js`); Enter or Space
+    chooses, Esc closes. It opens with the language in use in sight and highlighted, and the pointer highlights the
+    row under it. In a right-to-left language its rows are mirrored (the check mark and the bar change sides).
+  - While the list is open it has the keyboard and the password field does not, so no key typed there lands in the
+    password; when it closes, by any way, the keys go back to the password field (before, after opening a list the
+    field had to be clicked again).
+  - **With several displays** the list is measured and placed against the main display, where the buttons are.
+    It was hung from the whole desktop's height: with a taller display beside the main one it opened below the main
+    display's bottom edge, out of sight.
+  - The keyboard layout list is the same component and got the same. The other things this screen opens were
+    checked and have no such fault: the restart and power confirmation is a fixed card of two buttons, and the boot
+    test's card is fixed too; the screen has no session or desktop chooser.
+  - Tests: `server/tests/greeter_popup_test.mjs` (68 checks, in `run_suites.sh`: with the 35 shipped languages every
+    row can be brought into sight at 1024×768, 1366×768, 1280×800, 1920×1080 and 1024×600, and the list opens with
+    the checked one in sight) and the headless scene `tests/app_scene_headless.sh greeter_scene` over a made-up
+    lord-sessiond, 33 checks at each of 1024×768, 1366×768 and 1920×1080 (the wheel, every key, a pick, Arabic, the
+    keyboard list, #341's sequence, and that nothing but hellos is sent to lord-sessiond).
+
 - **The login and lock screen follows the computer's language** (GitHub #341: the login screen stayed in English on
   a system in Portuguese; `themes/greeter/language.js`, `themes/greeter/index.jsx`). At lord-sessiond's first hello
   the screen worked out a language (the computer's, or English) and saved it in its settings exactly as a pick

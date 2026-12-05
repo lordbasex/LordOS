@@ -16,12 +16,13 @@ import { render, screen, mainBox, onScreenChange, addListener } from '@lordos/ru
 import {
   View, Text, Image, TextInput, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
-  regionOf, regionCountry,
+  regionOf, regionCountry, ScrollView, direction, takeTextFocus, keepTextFocus, releaseTextFocus, menuAction, stepIndex, edgeIndex, typeAhead, matchIndex,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
 import { makeInbox } from './inbox.js';
 import { loginLanguage, menuPick } from './language.js';
+import { ROW_H, PAD, BORDER, ANCHOR_BOTTOM, listHeight, viewHeight, offsetToShow, openOffset, navItems, pageIndex } from './popup.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
 
@@ -178,21 +179,60 @@ function GlobeLabel({ text }) {
   );
 }
 
-function PopupList({ items, onPick, onClose, right }) {
+// A list that opens above the bottom buttons (the languages, the keyboard layouts). box: the main display inside the
+// desktop ({ left, top, width, height }): the list is never taller than it allows and scrolls inside (popup.js, #337),
+// opening with the checked row in sight. While it is open it has the keyboard, as the SDK's menus do: ↑ ↓ (round the
+// list), Home, End, Page Up and Page Down, a name's first letters, Enter or Space to choose, Esc to close. The rows
+// follow the language's direction (the check mark and the bar change sides in Arabic); the list itself stays where
+// the buttons are.
+function PopupList({ items, onPick, onClose, right, box }) {
+  const view = viewHeight(items, box.height);
+  const scroll = useRef(null);
+  const [active, setActive] = useState(() => items.findIndex((it) => it[0] !== '-' && it[2]));
+  const st = useRef(null);
+  st.current = { items, active, onPick, onClose, view };
+  const show = (i) => { const sc = scroll.current; if (sc && i >= 0) sc.scrollTo(offsetToShow(st.current.items, i, sc.offset(), st.current.view)); };
+  const tok = useRef(null);
+  if (!tok.current) tok.current = {};
+  useEffect(() => {
+    scroll.current?.scrollTo(openOffset(items, view));
+    let typed = null;
+    const onKey = (e) => {
+      const { items: list, active: a, onPick: pickIt, onClose: close, view: v } = st.current;
+      const nav = navItems(list);
+      const act = e.key === 'PageDown' || e.key === 'PageUp' ? 'page' : menuAction(e, false);
+      if (act !== 'type') typed = null;
+      let to = -1;
+      if (act === 'next' || act === 'prev') to = stepIndex(nav, a, act === 'next' ? 1 : -1);
+      else if (act === 'first' || act === 'last') to = edgeIndex(nav, act === 'last');
+      else if (act === 'page') to = pageIndex(list, a, e.key === 'PageDown' ? 1 : -1, v);
+      else if (act === 'type') { typed = typeAhead(typed, e.char, Date.now()); to = matchIndex(nav, a, typed.buf); }
+      else if (act === 'activate') { if (a >= 0 && list[a] && list[a][0] !== '-') { pickIt(list[a][0]); close(); } }
+      else if (act === 'close') close();
+      if (to >= 0) { setActive(to); show(to); }
+    };
+    takeTextFocus(tok.current, onKey);
+    return () => releaseTextFocus(tok.current);
+  }, []);
   return (
-    <View onClick={onClose} style={{ position: 'absolute', left: 0, top: 0, width: screen.width, height: screen.height }}>
-      <View onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right, bottom: 58, minWidth: 170, padding: 6, borderRadius: 12,
-        backgroundColor: 'rgba(30,22,40,0.92)', border: '1px solid rgba(255,255,255,0.14)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
-        {items.map(([id, label, on], i) => (id === '-'
-          ? <View key={`sep${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
-          : <View key={id} onClick={() => { onPick(id); onClose(); }} style={{ height: 30, paddingHorizontal: 10, borderRadius: 7, flexDirection: 'row',
-            alignItems: 'center', gap: 8, backgroundColor: on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
-            <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)' }}>{label}</Text>
-          </View>
-        ))}
+    <>
+      {/* a click anywhere else, on any display, closes it */}
+      <View onClick={onClose} style={{ position: 'absolute', left: -box.left, top: -box.top, width: screen.width, height: screen.height }} />
+      <View onMouseDown={() => keepTextFocus(tok.current)} style={{ position: 'absolute', right, bottom: ANCHOR_BOTTOM, minWidth: 170, maxWidth: Math.max(170, box.width - right - 12),
+        borderRadius: 12, overflow: 'hidden', direction: direction(),
+        backgroundColor: 'rgba(30,22,40,0.92)', border: `${BORDER}px solid rgba(255,255,255,0.14)`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
+        <ScrollView scrollRef={scroll} focusable={false} gutter={listHeight(items) > view} style={{ maxHeight: view }} contentStyle={{ padding: PAD }}>
+          {items.map(([id, label, on], i) => (id === '-'
+            ? <View key={`sep${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+            : <View key={id} onClick={() => { onPick(id); onClose(); }} onMouseEnter={() => setActive(i)} style={{ height: ROW_H, paddingHorizontal: 10, borderRadius: 7, flexDirection: 'row',
+              alignItems: 'center', gap: 8, backgroundColor: i === active ? 'rgba(255,255,255,0.2)' : on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
+              <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
+              <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap', textAlign: 'start' }}>{label}</Text>
+            </View>
+          ))}
+        </ScrollView>
       </View>
-    </View>
+    </>
   );
 }
 
@@ -312,6 +352,8 @@ function Greeter() {
   };
   const pick = (name) => { chosen.current = Date.now(); reselect.current = false; setSel(name); setPass(''); setMsg(''); };
   const anyOpen = info.users.some((u) => u.open);
+  // a list closed: the keys go back to the password field (the press that opened the list took them from it)
+  const closeMenu = () => { setMenu(null); setFocusRev((v) => v + 1); };
   const power = (a) => { if (anyOpen && confirm !== a) setConfirm(a); else { setConfirm(null); send({ t: 'power', a }); } };
 
   // with several displays the clock, the user and the buttons go on the main one (they used to be laid
@@ -337,7 +379,8 @@ function Greeter() {
   return (
     <ThemeProvider tokens={{ mode: 'dark', accent: '#ffffff', text: '#ffffff', textDim: 'rgba(255,255,255,0.55)',
       inputBg: 'rgba(255,255,255,0.16)', separator: 'rgba(255,255,255,0.22)',
-      panelBg: 'rgba(30,22,40,0.94)', control: 'rgba(255,255,255,0.18)', sidebarBg: 'rgba(255,255,255,0.09)' }}>
+      panelBg: 'rgba(30,22,40,0.94)', control: 'rgba(255,255,255,0.18)', sidebarBg: 'rgba(255,255,255,0.09)',
+      scrollBars: 'always' /* a list that doesn't fit shows it at once (#337) */ }}>
       <View style={{ width: screen.width, height: screen.height, direction: 'ltr' }}>
         {/* one picture per display, each covering its own display at its own shape and pixels (GitHub #173): one picture over
             the whole desktop showed a slice of it on each display of a laptop and an ultrawide side by side */}
@@ -428,9 +471,9 @@ function Greeter() {
             </View>
           </View>
         ) : null}
-        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} onClose={() => setMenu(null)} onPick={(id) => { settings.set({ loginLanguage: menuPick(id, systemLang) }); setLanguage(id); }}
+        {menu === 'lang' ? <PopupList box={M} right={20 + (kbs.length > 1 ? 160 : 100)} onClose={closeMenu} onPick={(id) => { settings.set({ loginLanguage: menuPick(id, systemLang) }); setLanguage(id); }}
           items={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])} /> : null}
-        {menu === 'kb' ? <PopupList right={20 + 100} onClose={() => setMenu(null)} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
+        {menu === 'kb' ? <PopupList box={M} right={20 + 100} onClose={closeMenu} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
           items={kbs.map((k, i) => [String(i), keyboard.list().find((x) => x.id === k.layout)?.name || k.layout, i === kbIdx])} /> : null}
         </View>
         <OskPanel />

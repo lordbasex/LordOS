@@ -17,7 +17,10 @@ LordOS and its apps (the login screen keeps the one chosen on it); when a text i
 order, then English (`settings.languages`, `sdk/i18n.js`). The **+** list also names the languages
 LordOS isn't translated into yet (`sdk/langnames.js`): picking one says so and where to ask for it.
 The login screen's language button (a globe and the language's name) shows English, Español and
-Português first and then the other languages LordOS ships.
+Português first and then the other languages LordOS ships. The list is never taller than the main display
+allows and scrolls (the wheel, its bar, ↑ ↓, Home, End, Page Up and Page Down, a name's first letters; Enter
+chooses, Esc closes), and it opens with the language in use in sight (`themes/greeter/popup.js`; since
+0.8.9.6.4, GitHub #337: with 35 languages the first rows were above the top of a 768 or 1080 px display).
 
 **The login and lock screen's language** (`themes/greeter/language.js`, since 0.8.9.6.4, GitHub #341) is the
 computer's: `LANG` of `/etc/default/locale`, which the installer, the Raspberry Pi's first start and Settings →
