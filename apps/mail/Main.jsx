@@ -6,12 +6,13 @@
 // "List" layout shows the messages as a full-width grid of columns (Grid.jsx).
 // The rail's Calendar, Contacts and Tasks are the Calendar, Contacts and Reminders apps' own views, drawn in this window
 // over the same lord-maild requests Mail already makes (no new broker request); the standalone apps stay.
+import { trySaveNow, isRefused } from './savemodel.js';
 import { withShown, withBlocked, withReport } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
-  accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale,
+  accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale, errorText,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
@@ -368,16 +369,23 @@ export function MailMain() {
   };
 
   // the scam warning's buttons (safetymodel.js): every choice goes into the accounts file
+  // A save lord-server refuses (an AI agent's input never makes these choices, brokermail.c) or that fails is said in
+  // the notice over the list, and nothing else of the button happens (QA ws226: the press did nothing and said nothing).
+  const saySave = (e) => {
+    if (!e) return;
+    setNotice(isRefused(e) ? t('mail.crypto.err.hands') : errorText(e) || String(e.message || e.code || e));
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => { noticeTimer.current = null; setNotice(''); }, 9000);
+  };
+  const ownSave = (next) => { const ok = trySaveNow(() => mailConfig.save(next), saySave); if (ok) setCfg(mailConfig.get()); return ok; };
   const onSafety = {
-    show: (m) => { mailConfig.save(withShown(mailConfig.get(), m)); setCfg(mailConfig.get()); },
+    show: (m) => { ownSave(withShown(mailConfig.get(), m)); },
     junkBlock: async (m) => {
-      mailConfig.save(withBlocked(mailConfig.get(), m.from?.[0]?.email));
-      setCfg(mailConfig.get());
+      if (!ownSave(withBlocked(mailConfig.get(), m.from?.[0]?.email))) return;
       await act.junk({ acct: m.acct, folder: m.folder, uid: m.uid });
     },
     report: async (m) => {
-      mailConfig.save(withReport(mailConfig.get(), m, Date.now()));
-      setCfg(mailConfig.get());
+      if (!ownSave(withReport(mailConfig.get(), m, Date.now()))) return;
       await act.junk({ acct: m.acct, folder: m.folder, uid: m.uid });
     },
   };
