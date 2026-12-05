@@ -1749,6 +1749,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: "Close the window when the machine stops" also closes it after a shutdown from inside a 3D guest and
+  after a forced stop** (GitHub #267, what was left after 0.8.9.6.3: the switch was on and saved, and the window
+  stayed open). The window closed for three of lord-vm's stop reasons only (`guest-shutdown`, `host-shutdown`,
+  `poweroff`). Two more stops are the person's or the guest's own and left it open: a guest with 3D graphics and no
+  LordOS tools shut down from inside, where QEMU's display aborts and lord-vm records `qemu-3d-stop` (the usual case
+  for a Linux guest with 3D), and a Shut Down the guest ignored until lord-vm turned it off (`forced`; the machines
+  list still says "It didn't shut down in time and was turned off"). Both close the window now
+  (`apps/machines/model.js` `closesOnStop`). Unchanged on purpose: a crash or a lost supervisor keeps the window open
+  with its error, the installer's restart and the guest's own restart start the machine again, and a suspended machine
+  keeps its window. A `qemu-3d-stop` can also be a restart nobody could name (no tools in the guest): with the switch
+  on the window closes then too and the machine stays off, as it did before with the window open. Test:
+  `server/tests/vm_model_test.mjs` decides every reason lord-vm knows (935 checks).
+
 - **The brightness slider no longer stalls the desktop on a laptop with an external monitor** (pull request #321, by
   @zdienos, who found the cause and wrote the fix). Every brightness step makes the kernel send a `backlight` uevent,
   and lord-server treated it as a monitor plugged in: it probed every connector (the kernel reads each monitor's EDID
