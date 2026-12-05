@@ -49,8 +49,8 @@ That code was only read to follow the format: it isn't linked or copied.
 - **Handshake.** It sends `AUTH` (protocol 32, without shared memory, so the data goes over the
   socket) and `SET_CLIENT_NAME` ("LordOS", `org.lordos.Server`).
 - **State.** It subscribes to changes of sinks, sources, apps, server and cards, and requests the
-  five lists. With each notification it requests only what changed. Of the cards it keeps only the
-  Bluetooth ones, with their profiles (`sound/sndcard.c`; see "Bluetooth headsets" below).
+  five lists. With each notification it requests only what changed. Every card is kept, with its
+  profiles (`sound/sndcard.c`; see "Bluetooth headsets" and "Sound cards and their modes" below).
 - **Notifications to JS.** When something changed and all the replies have arrived, JS is
   notified with a `state` carrying the full state.
 - **Reconnection.** If PipeWire crashes or restarts, `snd_fd()` becomes a timer and it retries
@@ -75,7 +75,7 @@ That code was only read to follow the format: it isn't linked or copied.
 | `setDefault('sink' \| 'source', name)` | default output or input |
 | `setPort('sink' \| 'source', index, port)` | speakers ↔ headphones, etc. (a port from `ports`) |
 | `move('input', app, sink)` / `move('output', app, source)` | moves an app to another output or input |
-| `setProfile(card, profile)` | a Bluetooth card's profile (one of `cards`, one of its `profiles`): high fidelity or headset mode |
+| `setProfile(card, profile)` | a card's profile: a card of `cards` and one of that card's own `profiles`, by its exact name (a headset's high fidelity or headset mode; a built-in card's mode). Anything else is refused in C (`snd_cards_can_set`) |
 | `meter(sourceIndex)` / `meter(-1)` | turns the meter on or off; for an output, its `monitor` is used |
 | `spectrum('sink' \| 'input' \| 'source', index)` / `spectrum(null)` | what the sound wave widget listens to, one at a time: the desktop (an output's monitor; `-1` = the default output), one app playing (its `inputs` index) or a microphone (`-1` = the default input); `null` turns it off. See "Sound wave" below |
 | `play('pop' \| 'notify' \| 'error' \| 'chime' \| 'ping' \| 'drop')` | system sound (the per-app notification sound is chosen from `sdk/notifytones.js`) |
@@ -109,7 +109,7 @@ Shape of the state:
   inputs:  [{ index, name, app, appId, icon, binary, role, pid, sink,
               volume, level, mute, corked, hasVolume, volumeWritable }],   // apps playing
   outputs: [{ …the same, with source instead of sink }],                    // apps recording
-  cards:   [{ index, name, description, api, bus, activeProfile,          // Bluetooth cards only
+  cards:   [{ index, name, description, api, bus, activeProfile,          // every card (api 'bluez5' or bus 'bluetooth': a headset)
               profiles: [{ name, description, sinks, sources, priority, available }] }],
 }
 ```
@@ -174,7 +174,7 @@ switched the headset to SCO audio, which that adapter can't carry.
     chosen) is moved to high fidelity, once per appearance.
   Profiles are picked like WirePlumber does: the highest priority among the available ones.
 
-`build/sound-cli profile <card> <profile>` switches one by hand.
+`build/sound-cli profile <card> <profile>` switches one by hand (any card, since 0.8.9.6.4).
 
 **Tested with a real headset by the people who reported it:** a Bose QuietComfort 35 plays on three laptops since
 0.8.8.7 (#78, confirmed; [HARDWARE-REPORT.md](HARDWARE-REPORT.md)); not by us (no Bluetooth audio device at hand): the profile rules are covered
@@ -183,6 +183,58 @@ PulseAudio's `card_fill_tagstruct` for protocol 32), and the WirePlumber setting
 WirePlumber 0.5.8's own scripts (`monitors/bluez.lua`, `device/autoswitch-bluetooth-profile.lua`) and
 its file parsed with `spa-json-dump` (PipeWire 1.4.2). If a headset never offers `a2dp-sink`
 (BlueZ didn't connect A2DP), LordOS can't switch to it, and the output stays in headset mode.
+
+## Sound cards and their modes (0.8.9.6.4, issue #332)
+
+A built-in or USB card is one PipeWire card with one profile per way of using it: analog stereo with or without
+its microphone, each HDMI output in stereo or surround, `pro-audio` (every channel raw, for music tools: no jack
+detection, so plugging headphones or a display changes nothing) and `off`. On cards described by ALSA's use case
+files (`alsa-ucm-conf`) the profiles are named `HiFi…` instead.
+
+**The report.** No sound after installing: the card sat on `pro-audio`, the default output was an HDMI output with
+nothing that plays, and a Bluetooth headset offered no high fidelity. LordOS never sets `pro-audio` (how that card
+got there is not known: a kept home folder with WirePlumber's saved profile, or another tool), but it kept only the
+Bluetooth cards, so Settings → Sound could neither show that state nor change it.
+
+**What LordOS does now.**
+
+- Every card is kept (up to 16, 64 profiles each) and `setProfile` takes any of them, still only with one of the
+  card's own profile names.
+- **Settings → Sound → Sound cards** has a row per card that isn't Bluetooth and has a mode to use now (a graphics card's HDMI audio
+  that is off because no display is connected has none), with a
+  pop-up of its modes under a person's names ("Analog stereo + microphone", "HDMI stereo (2)", "Pro Audio", "Off";
+  `sdk/soundcardmodel.js` `modeLabel`; a name it doesn't know keeps PipeWire's description). A profile with nothing
+  connected is left out unless it is the active one. A card on Pro Audio or off says what that means. A choice made
+  there is remembered (`settings.sound.modes`, by the card's name) and LordOS never changes that card by itself.
+- **A card found on `pro-audio` or `off` gets its best profile, once** (`cardRepair`): the highest priority profile
+  that is available and plays, what WirePlumber would choose (`bestProfile`). Only when all of this holds: it isn't a
+  Bluetooth card; it has such a profile (a graphics card's HDMI audio that is off because no display is connected has
+  none, and is left alone); the person never chose a mode for it; it was never repaired before
+  (`settings.sound.fixed`, kept across sessions, so a card put back on Pro Audio by any means stays there); the state
+  is still the same 3 s after it was first seen (WirePlumber picks a profile by itself a moment after a card
+  appears); and the session is the one on the monitor (never the login screen or a session without a display). A
+  notice says what was changed, with **Undo**, which puts the card back and records that as the person's choice.
+- **A default output with nothing connected gives way to one that has** (`outputMove`): only when the default
+  output's port says nothing is connected (an output whose port can't tell is never taken as dead), another output
+  of a real card can play (one whose port says something is connected goes first), the default is not the output the
+  person chose last (any list of outputs records it, `settings.sound.output`), and at most once per output and
+  session. Also after the 3 s, with a notice and Undo. WirePlumber does this by itself when a port reports its
+  state; this covers the cases where its saved default wins.
+- **A Bluetooth headset that shows up `off`** gets what one that shows up in headset mode gets: its high fidelity
+  profile, or headset mode when that is all it can do; one still connecting (no profile available yet) is handled
+  when its profiles arrive (`sdk/btaudiomodel.js` `arrivals`).
+- **Packages.** The `lordos` package now recommends `pipewire-alsa` and `alsa-ucm-conf` (the images already had
+  them; an install over Debian without Recommends could lack them) and, on amd64, `firmware-sof-signed` and
+  `firmware-intel-sound`; the ISO gains `firmware-intel-sound` (Bay Trail, Cherry Trail and Skylake-era sound DSPs,
+  #345).
+
+**Tested:** `build/sound-test` (canned card replies as pipewire-pulse sends them: every card kept, the bounds, and
+which profile names `setProfile` accepts), `tests/sound_card_model_test.mjs` (names, the pop-up's rows, both
+repairs and every reason not to make one), `tests/sound_repair_test.mjs` (the wait, the notice, Undo, the memory,
+over a made-up sound server), `tests/bt_audio_model_test.mjs` (a headset that arrives off) and the scene
+`tests/settings_sound_scene` (Settings → Sound over a made-up sound server, with screenshots). **Not tested:** on a
+real card that is on `pro-audio` (the maintainer's machine is not to be reconfigured, and the VM's card was not
+used), with a real Bluetooth headset, or on the reporter's computer; why that headset offered no A2DP is not known.
 
 ## Tests
 
@@ -346,10 +398,8 @@ does no harm.
   `setPort` (Line Out ↔ Speakers) was tested with `pactl`. Whether it is actually audible can't
   be checked in a VM with no audio on the host (`driver=none`); it still needs testing on a
   physical machine.
-- **Card profiles of non-Bluetooth cards** (stereo, HDMI, duplex): the protocol commands
-  (`GET_CARD_INFO_LIST`, `SET_CARD_PROFILE`) exist and are used for Bluetooth cards
-  (`setProfile`), but only Bluetooth cards are kept (`server/src/sound/sndcard.h`), so other
-  cards' profiles are not offered.
+- **A card with more than 64 profiles** keeps the first 64 the server lists; `pro-audio`, listed last, would then
+  not be offered (no such card has been seen).
 - **Volume of virtual inputs.** The volume of a virtual input
   (`media.class=Audio/Source/Virtual`) doesn't change, not even with `pactl`: that's how it is in
   PipeWire 1.4.

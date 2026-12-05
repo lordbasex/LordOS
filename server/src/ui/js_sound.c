@@ -118,7 +118,8 @@ static JSValue f_move(JSContext *c, JSValueConst this_val, int argc, JSValueCons
     return JS_NewBool(c, snd_move(kind, idx, dev) == 0);
 }
 
-/* setProfile(card, profile): a Bluetooth card's profile, one of the state's "cards" (issue #78). */
+/* setProfile(card, profile): a card's profile: a card of the state's "cards" and one of that card's own "profiles"
+ * (a headset's high fidelity or headset mode, issue #78; a built-in card's output mode, issue #332). */
 static JSValue f_set_profile(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     uint32_t idx;

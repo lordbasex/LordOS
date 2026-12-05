@@ -72,3 +72,22 @@ const SndProfile *snd_card_profile(const SndCard *c, const char *name) {
     for (int i = 0; i < c->nprofiles; i++) if (name && !strcmp(c->profiles[i].name, name)) return &c->profiles[i];
     return NULL;
 }
+
+void snd_cards_remove(SndCardList *l, uint32_t index) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == index) { l->c[i] = l->c[--l->n]; break; }
+}
+
+void snd_cards_upsert(SndCardList *l, const SndCard *c) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == c->index) { l->c[i] = *c; return; }
+    if (l->n < SND_MAX_CARDS) l->c[l->n++] = *c;
+}
+
+const SndCard *snd_cards_find(const SndCardList *l, uint32_t index) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == index) return &l->c[i];
+    return NULL;
+}
+
+int snd_cards_can_set(const SndCardList *l, uint32_t card, const char *profile) {
+    const SndCard *c = snd_cards_find(l, card);
+    return c && profile && *profile && snd_card_profile(c, profile) != NULL;
+}

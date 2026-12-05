@@ -10,6 +10,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
+  #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
+  `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
+  - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
+    dropped every other one), so when a built-in card sat on `pro-audio` or `off`, Settings → Sound could neither
+    show it nor change it. How the reporter's card got there is not known.
+  - **Settings → Sound → Sound cards.** A row per built-in or USB card with a pop-up of its modes under plain names
+    ("Analog stereo + microphone", "HDMI stereo (2)", "HDMI surround 7.1", "Pro Audio", "Off"); outputs with nothing
+    connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
+    card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
+    state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
+  - **A card found on Pro Audio or off gets its best profile once**, 3 s after it is seen that way, with a notice
+    and **Undo**. Never a Bluetooth card, never one with nothing usable (a graphics card's HDMI audio with no display),
+    never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
+    in the session on the monitor.
+  - **A default output with nothing connected gives way to one that has**, when its port says so and another card's
+    output can play; never away from the output you chose last, once per output and session, with a notice and Undo.
+  - **A Bluetooth headset that connects "off"** gets its high fidelity mode (or headset mode when that is all it
+    has), like one that connects in headset mode (#78).
+  - **Packages.** `lordos` now recommends `pipewire-alsa` and `alsa-ucm-conf` (an install over Debian without
+    Recommends could lack them; the images had them).
+  - **Tests.** `build/sound-test` (card replies as pipewire-pulse sends them: every card kept, the bounds, which
+    profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
+    `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
+    state, with a real headset or on the reporter's computer.
 - **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
   `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera

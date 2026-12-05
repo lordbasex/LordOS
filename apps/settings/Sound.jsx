@@ -1,7 +1,7 @@
 // Settings → Sound: outputs, inputs (with meter), per-app volume (PipeWire, sdk/sound.js).
 import {
-  View, Text, useTheme, useLocale, Slider, Toggle, Button, Segmented, useSound, useSoundPeak, sound, defaultSink,
-  microphones, defaultSource, headsetMics, spacing, typeScale,
+  View, Text, useTheme, useLocale, Slider, Toggle, Button, Segmented, Dropdown, useSound, useSoundPeak, sound, defaultSink,
+  microphones, defaultSource, headsetMics, spacing, typeScale, setCardMode, modeChoices, hasModes, stuckProfile, isBluetoothCard,
 } from '@lordos/sdk';
 import { useEffect } from 'react';
 import { Stack, Section, SettingRow, Note, tint } from './ui.jsx';
@@ -68,6 +68,21 @@ function Ports({ kind, dev }) {
   );
 }
 
+// A built-in or USB card's mode (issue #332): analog, an HDMI output, with or without its microphone, Pro Audio, off.
+// A card left on Pro Audio or off says what that means; the choice made here is remembered (sdk/soundcards.js), so
+// LordOS never changes that card by itself.
+function cardRows(cards, tr) {
+  return cards.map((c) => {
+    const stuck = stuckProfile(c);
+    return (
+      <SettingRow key={c.index} label={c.description || c.name} labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden' }}
+        hint={stuck === 'pro-audio' ? tr('settings.sound.mode.proHint') : stuck === 'off' ? tr('settings.sound.mode.offHint') : undefined}>
+        <Dropdown small width={250} value={c.activeProfile} options={modeChoices(c, tr)} onChange={(p) => p !== c.activeProfile && setCardMode(c.index, p)} />
+      </SettingRow>
+    );
+  });
+}
+
 function Meter({ source }) {
   const t = useTheme();
   const peak = useSoundPeak();
@@ -97,6 +112,7 @@ export function SoundSettings() {
   const mic = defaultSource(st);
   const headsets = headsetMics(st);
   const apps = st.inputs;
+  const modeCards = (st.cards || []).filter(hasModes);
   return (
     <Stack>
       <Section title={tr('settings.sound.output')}>
@@ -110,11 +126,12 @@ export function SoundSettings() {
           <SettingRow label={tr('settings.sound.test')}><Button small label={tr('settings.sound.play')} onClick={() => sound.play('notify')} /></SettingRow>
         </Section>
       )}
+      {modeCards.length > 0 && <Section title={tr('settings.sound.cards')}>{cardRows(modeCards, tr)}</Section>}
       <Section title={tr('settings.sound.input')}>
         {mics.length + headsets.length === 0 ? <SettingRow label={tr('settings.sound.noInputs')} disabled />
           : [...deviceRows('source', mics, t), ...headsetMicRows(headsets, tr)]}
       </Section>
-      {headsets.length > 0 || mics.some((m) => m.default && st.cards?.some((c) => c.index === m.card)) ? <Note>{tr('settings.sound.headsetHint')}</Note> : null}
+      {headsets.length > 0 || mics.some((m) => m.default && st.cards?.some((c) => isBluetoothCard(c) && c.index === m.card)) ? <Note>{tr('settings.sound.headsetHint')}</Note> : null}
       {mic && (
         <Section>
           <SettingRow label={tr('settings.sound.volume')}><Volume kind="source" item={mic} /></SettingRow>

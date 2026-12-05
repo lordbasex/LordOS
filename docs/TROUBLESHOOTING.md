@@ -27,7 +27,8 @@ lordos-issue
 ```
 
 It only reads and sends nothing. It saves `~/lordos-issue-<date>.txt` with the LordOS version, the hardware (PCI and
-USB devices, CPU, memory, disks, displays, input devices, network, sound and drivers), an integrity check (LordOS's
+USB devices, CPU, memory, disks, displays, input devices, network, sound (since 0.8.9.6.4 also the sound packages and
+the card profile and default devices WirePlumber saved, without Bluetooth entries) and drivers), an integrity check (LordOS's
 signed code, each app's signature, changed files, kernel taint and software sources), failed services, firmware
 messages, the session's and the shell's logs and the previous session's, the last lines the five most recent apps
 printed (`apps/<app>.log`) and Xwayland's log (`xwayland.log`, without its keymap warnings), all from
@@ -264,8 +265,38 @@ on Proxmox, where `open-vm-tools` is inactive.
 
 What has been run and what was found, machine by machine, is in [HARDWARE-REPORT.md](HARDWARE-REPORT.md) (22
 machines). Known workarounds from it: Intel HD 620 hard lockups soon after login with `firmware-intel-graphics` →
-boot with `i915.enable_dc=0` (#42); Cherry Trail tablets' sound needs the audio driver installed by hand (#137, #60);
+boot with `i915.enable_dc=0` (#42); Cherry Trail tablets' sound needs the audio driver installed by hand (#137, #60;
+`firmware-intel-sound`, on the images from 0.8.9.6.4);
 a Wi-Fi card blocked by the laptop's wireless key is turned on with that key, not Settings (#106).
+
+## No sound
+
+Since 0.8.9.6.4 (in development), **Settings → Sound → Sound cards** shows each built-in or USB card's mode and
+lets you change it (docs/SOUND.md, "Sound cards and their modes").
+
+- **The card reads "Pro Audio" or "Off".** Choose "Analog stereo + microphone" (speakers and headphone jack) or the
+  HDMI output your display is on. LordOS does this once by itself for a card it finds that way and says so in a
+  notice with Undo (#332).
+- **Sound goes to the wrong output.** Choose the output under **Output**; with more than one port (Speakers,
+  Headphones), choose it in **Port**. On some laptops and Chromebooks the headphone jack always reads as plugged, so
+  the card stays on Headphones until Speakers is chosen there (#345).
+- **A Bluetooth headset plays badly or not at all.** It is in headset mode: choose it again under Output, which
+  gives it its high fidelity mode (#78). If it never offers it, the headset didn't connect A2DP: remove it in
+  Settings → Bluetooth and pair it again.
+- **No card at all** (`cat /proc/asound/cards` is empty or lists only HDMI): Intel laptops need DSP firmware.
+  `sudo apt install firmware-sof-signed firmware-intel-sound alsa-ucm-conf`, then restart. The images carry
+  `firmware-sof-signed`; `firmware-intel-sound` (Bay Trail and Cherry Trail, such as the tablets of #137 and the
+  Chromebooks of #345) is on the images from 0.8.9.6.4 and recommended by the `lordos` package.
+
+For a report, `lordos-issue` lists the cards, those packages and the profile and default output WirePlumber saved.
+These help too (the first needs `sudo apt install pulseaudio-utils`):
+
+```sh
+pactl list cards            # each card's profiles, the active one, and its ports
+wpctl status                # outputs, inputs and the default ones
+journalctl --user -u wireplumber -u pipewire -b --no-pager | tail -n 80
+sudo dmesg | grep -i -E 'sof|sst|max98090|byt|snd_|firmware'
+```
 
 ## Known issues in 0.8.5
 
