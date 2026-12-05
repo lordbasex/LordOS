@@ -555,6 +555,12 @@ int  hands_injecting(void);
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */
 int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
+/* (maintainer, 2026-12-04) The camera and the microphone are the person's at every level. For a setting that is one
+ * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
+ * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last
+ * input); turning it off, or leaving it as it was, is never refused. The one place this is decided for such settings;
+ * the natives that only start a capture are in hands_native_guard by name. */
+int  hands_capture_on_refused(int was_on, int now_on);
 int  hands_active(void);                     /* a Hands client is granted and connected */
 /* Where a JavaScript run came from, for the security-state natives (js.c prof_call; BUG-10 of the 0.8.9.6.2 QA: the
  * shell's own refreshes were refused while the agent's input was sticky, 237 times in one session).

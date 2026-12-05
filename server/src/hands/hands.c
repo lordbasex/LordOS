@@ -481,6 +481,10 @@ int hands_native_guard(const char *name) {
          * no file ends one and ending is never refused; so is Dictation (voice.dictateStart, ui/js_voice.c). Closing a
          * source and stopping a recording (media.close, media.stop, studio.endPreview) are never refused */
         "media.camera", "media.photo", "media.audioRecord", "studio.preview",
+        /* a web app's question for the camera, the microphone, the screen, the location or notifications: the answer is
+         * the person's (the question is drawn in the system band, which no agent reaches; this is the native under it,
+         * as perms.set and share.answer are for theirs) */
+        "webapps.answer",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;
@@ -1213,6 +1217,10 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
+int hands_capture_on_refused(int was_on, int now_on) {
+    if (!now_on || was_on) return 0;                /* off, or already on: nothing is turned on */
+    return S.injecting || S.shell_depth > 0 || hands_agent_owns_input();
+}
 
 int hands_delivering(void) { return S.injecting || S.shell_depth > 0; }
 int hands_origin_refused(int origin) {

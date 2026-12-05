@@ -510,6 +510,34 @@ the other:
   nothing readable in it), Settings → AI → Voice's "record your own voice" sheet is an ordinary window, and an app of
   tomorrow may forget its mark. **Ending is never refused**: closing a source, stopping a recording, letting go of the
   microphone, so nothing the person started is kept running by an agent being connected.
+- **Settings that are one call for on and for off** are decided in one place (`hands.c` `hands_capture_on_refused`):
+  refused only when an agent's input turns capture on, never when it turns it off or leaves it as it was. In
+  **Machines** (`ui/js_vm.c`; its windows are ordinary ones an agent may use): a machine's **microphone** switched on
+  (`lord.vm.sound`, running or off), a **USB camera or sound device** given to a machine (`lord.vm.usbAttach`: a
+  webcam, a headset; a device that can't be told is treated as one), and a rule that gives a device to a machine by
+  itself (`lord.vm.usbAuto`, and a new rule in `lord.vm.set`'s list: a rule names a maker and a product, never what the
+  device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
+  wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
+  sees a still meter.
+- **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
+  system band, and the native under it (`lord.webapps.answer`) is on the closed list too.
+
+What else starts a capture, and what an agent's input can do with it (the sweep of 2026-12-04):
+
+| Path | An agent's input |
+|---|---|
+| Camera, LordOS Studio (window and bar panels), Voice Recorder | refused: `'never'`, and the natives |
+| Settings → AI → Voice, "record your own voice" (`media.audioRecord`) | refused by the native (before: it recorded) |
+| Dictation (`voice.dictateStart`, the broker's `dictate-start`; Mail's Dictate) | refused (since 0.8.9.6.4) |
+| Screenshots: a capture, a screen recording with or without the microphone (`media.screenshot`, `media.screenRecord`) | refused (since 0.8.9.6.2) |
+| An isolated app's camera, photo, video, call microphone (`BOP_CAMERA`, `BOP_MIC`) | refused in the broker |
+| Machines: the microphone, a USB camera or sound device, an auto-connect rule | refused when turned on (before: allowed) |
+| Machines: recording a machine's window (its picture and the guest's sound, not the microphone) | not a camera or microphone capture: unchanged |
+| Settings → Sound: the input meter, a microphone's wave | refused when turned on (before: the stream opened) |
+| A web app's `getUserMedia`: LordOS's question | the system band, and `webapps.answer` refused; a permission the person already saved is used by the page itself (below) |
+| Remote Desk (the RDP and VNC client) | plays the other computer's sound only: no microphone or camera goes out |
+| Screen sharing and the remote desktop server (sound of this computer for a viewer) | started by the person's answer (`share.answer`, refused) or by a viewer who signed in, never by an agent's input |
+| A Linux app (Flatpak included) | opens the devices itself: not covered (below) |
 
 The person's own use is unchanged: their click or key is theirs (the input that came last decides), so all three
 apps work as before while an agent is connected, and a recording they started goes on while an agent works elsewhere.

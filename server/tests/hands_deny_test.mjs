@@ -50,6 +50,17 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   yes('a video\'s start is refused in the native, its end never',
     /static JSValue f_camera_record\([\s\S]{0,500}?MM_RECORD, 2, NULL, NULL, 0, NULL, 0\);\s*return JS_NewBool\(c, r == 0\);\s*\}\s*if \(tmp\[0\]\) return JS_FALSE;[\s\S]{0,400}?if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(jm));
   yes('Dictation is refused in the native too', /if \(hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
+  // Machines: a machine's microphone, a USB camera or sound device, a rule that gives one by itself (one place: hands.c)
+  const vmc = readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8');
+  yes('a machine\'s microphone is not turned on by an agent\'s input', /if \(hands_capture_on_refused\(m\.microphone, mi\)\) return JS_NULL;/.test(vmc));
+  yes('nor a USB camera or sound device given to it', /if \(usb_capture_refused\(s, bus, dev\)\) return JS_NewString\(c, "hands\.refused"\);/.test(vmc) &&
+    /int capture = vmusb_find\(VMUSB_SYS, bus, dev, &d\) \? 1 : \(d\.flags & \(VMUSB_F_VIDEO \| VMUSB_F_AUDIO\)\) != 0;\s*return capture && hands_capture_on_refused\(0, 1\);/.test(vmc));
+  yes('nor a rule that gives a device by itself, with the machine running or off', /if \(hands_capture_on_refused\(0, JS_ToBool\(c, argv\[2\]\)\)\) return JS_FALSE;/.test(vmc) &&
+    /if \(ok && !usb_rule_known\(dir, ua\[i\]\) && hands_capture_on_refused\(0, 1\)\) ok = 0;/.test(vmc));
+  const sndc = readFileSync(`${root}server/src/ui/js_sound.c`, 'utf8');
+  yes('the input level meter and a microphone\'s wave are not turned on by an agent\'s input', /if \(hands_capture_on_refused\(0, idx != 0xffffffffu\)\) return JS_FALSE;/.test(sndc) && /if \(hands_capture_on_refused\(0, kind == SND_SOURCE\)\) return JS_FALSE;/.test(sndc));
+  yes('a web app\'s permission question is answered by the person only', /"webapps\.answer",/.test(hc));
+  yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
   const bc = readFileSync(`${root}server/src/sec/brokercam.c`, 'utf8'), bs = readFileSync(`${root}server/src/sec/brokersrv.c`, 'utf8');
   yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
   // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)

@@ -412,6 +412,12 @@ static void policy(void) {
     CHECK(call(":1.1", &pv, &why) == HANDS_OK, "ctrl+v goes when the clipboard holds no secret");
     /* fail closed: after the agent's input, security-state actions refuse until the person's own click or key */
     CHECK(hands_active() && hands_agent_owns_input(), "just after the agent's key: the agent's");
+    /* (2026-12-04) the camera and the microphone: a setting that is one call for on and off (a machine's microphone, a
+     * USB camera or sound device for a machine, a rule that gives one by itself; ui/js_vm.c) is refused to the agent's
+     * input only when it turns capture on */
+    CHECK(hands_capture_on_refused(0, 1), "capture: the agent's input never turns a machine's microphone or a USB camera on");
+    CHECK(!hands_capture_on_refused(1, 0) && !hands_capture_on_refused(0, 0), "capture: turning it off, or leaving it off, is never refused");
+    CHECK(!hands_capture_on_refused(1, 1), "capture: one that is on already (another setting saved with it) is not turned on");
     clock_ms += 600000;
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
@@ -424,10 +430,12 @@ static void policy(void) {
     CHECK(hands_agent_owns_input(), "nor the person's motion");
     hands_person_press();
     CHECK(!hands_agent_owns_input(), "the person's own click or key: theirs again");
+    CHECK(!hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the person's own click turns it on, and off");
     CHECK(!hands_origin_refused(HANDS_ORIGIN_OTHER) && !hands_origin_refused(HANDS_ORIGIN_SHELL), "the person's again: callbacks and the shell's runs go");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "a timer the agent's click set stays the agent's after the person's click");
     clock_ms += 4000;                       /* past the pause the person's input asks for */
     CHECK(call(":1.1", &pv, &why) == HANDS_OK && hands_agent_owns_input(), "the agent's key again: the agent's");
+    CHECK(hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the agent's again: on refused, off not");
     hands_gone(":1.1");
     CHECK(!hands_active() && hands_agent_owns_input(), "the agent disconnecting never gives the input back");
     hands_hello(":1.1", "Claude Code", "");
@@ -998,7 +1006,7 @@ static void native_guard(void) {
                               "webapps.setPermission", "webapps.setUserAgent",             /* F1 of the 0.8.9.6.3 scan */
                               "vm.setTransferWrite",                                       /* #292: a machine writing into its transfer folder */
                               /* (2026-12-04) the camera and the microphone are the person's at every level */
-                              "media.camera", "media.photo", "media.audioRecord", "studio.preview" };
+                              "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
@@ -1010,7 +1018,12 @@ static void native_guard(void) {
                              * (the shell re-sends the settings whenever they change); a video's start is refused in
                              * the native (media.cameraRecord with a file), its end is not */
                             "media.close", "media.stop", "media.cameras", "media.camerasAsync", "media.cameraRecord", "media.camerax",
-                            "studio.endPreview", "studio.status", "studio.set", "studio.setBackground" };
+                            "studio.endPreview", "studio.status", "studio.set", "studio.setBackground",
+                            /* Machines: one call turns a microphone or a USB device on and off, so the natives decide
+                             * (hands_capture_on_refused, ownership test above), never the name */
+                            "vm.sound", "vm.usbAttach", "vm.usbDetach", "vm.usbAuto", "vm.set",
+                            /* the level meter and the wave of a microphone: refused in the natives when turned on */
+                            "sound.meter", "sound.spectrum", "webapps.asks", "webapps.answerx" };
     for (size_t i = 0; i < sizeof free_ / sizeof free_[0]; i++) CHECK(hands_native_guard(free_[i]) == HANDS_G_NONE, "lord.%s left alone", free_[i]);
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in

@@ -27,6 +27,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     on the Dock that opens the Recorder's window starts nothing, and Settings → Artificial intelligence → Voice's
     "record your own voice" no longer records for an agent (it did, at any level). Stopping and closing are never
     refused, and your own click or key works as always, with an agent connected or not.
+  - **Machines and Sound too** (found by the security review of this change). An agent's input no longer switches a
+    machine's microphone on, gives a machine a USB camera, webcam or headset, or adds a rule that connects a USB device
+    to a machine by itself (`lord.vm.sound`, `usbAttach`, `usbAuto`, `set`); switching the microphone off, taking a
+    device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
+    for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
+    refused in lord-server as well (`lord.webapps.answer`).
   - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
     level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
     that no level opens (it listed Passwords). In every language.
