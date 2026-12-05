@@ -10,7 +10,7 @@ import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
-  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, Dropdown, SidebarItem, SearchField,
+  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, requestPermission, Dropdown, SidebarItem, SearchField,
 } from '@lordos/sdk';
 import { saveCfg, updateAccount, saveNotice, clearSaveNotice } from './saving.js';
 import { SheetHostContext } from './Setup.jsx';
@@ -519,7 +519,15 @@ function PgpKeys({ keys, reload }) {
   const paste = async () => {
     setErr('');
     let txt = '';
-    try { txt = String(clipboard.get() || ''); } catch (e) { /* no clipboard */ }
+    // The isolated Mail reads the clipboard after the person's own Ctrl+V or with the clipboard permission, and a press
+    // on this button is neither: the read was refused, swallowed, and the button always said "no public key" (QA
+    // ws226). As the editors' Paste menu does: ask for the permission, then read; a refusal is said as what it is.
+    try { txt = String(clipboard.get() || ''); } catch (e) {
+      let allowed = false;
+      try { allowed = await requestPermission('mail', 'clipboard'); } catch (e2) { allowed = false; }
+      if (!allowed) { setErr(e.message || t('mail.sec.pasteNone')); return; }
+      try { txt = String(clipboard.get() || ''); } catch (e2) { setErr(e2.message || t('mail.sec.pasteNone')); return; }
+    }
     if (!isArmoredPublicKey(txt)) { setErr(t('mail.sec.pasteNone')); return; }
     try { await mailRequest('key-import', { name: 'clipboard.asc', data: txt }); reload(); }
     catch (e) { failed(e); }
