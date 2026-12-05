@@ -346,6 +346,8 @@ static void each_source(void (*fn)(int sock)) {
 
 static int c100(int v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
 
+int mstudio_on(const char **camera) { if (camera) *camera = cfg.camera; return cfg.on; }
+
 int mstudio_set(const MStudioSet *c) {
     if (!c || (c->camera && *c->camera && !dev_ok(c->camera))) return -1;
     if (c->camera) snprintf(cfg.camera, sizeof cfg.camera, "%s", c->camera);

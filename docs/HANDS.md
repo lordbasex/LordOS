@@ -519,6 +519,15 @@ the other:
   device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
   wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
   sees a still meter.
+- **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
+  a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
+  (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output
+  device and the volume stay free. The same for LordOS Studio's camera for every app and the camera chosen for it
+  (`lord.studio.set`: refused only when `on` goes on or the camera changes, so the shell re-sending the same settings
+  is never refused), and in sound: un-muting a microphone or an app's recording (`setMute`), another default
+  microphone (`setDefault` of a source), another port of an input (`setPort`), an app's recording moved to another
+  microphone (`move`). Muting, and everything of an output, is never refused. Choosing another camera in the Camera
+  is `media.camera` again, refused by name.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
   system band, and the native under it (`lord.webapps.answer`) is on the closed list too.
 

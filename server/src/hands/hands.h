@@ -561,6 +561,10 @@ int  hands_agent_recent(void);
  * input); turning it off, or leaving it as it was, is never refused. The one place this is decided for such settings;
  * the natives that only start a capture are in hands_native_guard by name. */
 int  hands_capture_on_refused(int was_on, int now_on);
+/* "was on" for a capture that names its device (a machine's input, LordOS Studio's camera): on before, and on that very
+ * device. Another device while it is (or becomes) on is another capture source going on, so it counts as turning on.
+ * "" is the system's default device; NULL is read as "". */
+int  hands_capture_same(int was_on, const char *was_dev, const char *now_dev);
 int  hands_active(void);                     /* a Hands client is granted and connected */
 /* Where a JavaScript run came from, for the security-state natives (js.c prof_call; BUG-10 of the 0.8.9.6.2 QA: the
  * shell's own refreshes were refused while the agent's input was sticky, 237 times in one session).

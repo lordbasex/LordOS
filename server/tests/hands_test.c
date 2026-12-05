@@ -418,6 +418,17 @@ static void policy(void) {
     CHECK(hands_capture_on_refused(0, 1), "capture: the agent's input never turns a machine's microphone or a USB camera on");
     CHECK(!hands_capture_on_refused(1, 0) && !hands_capture_on_refused(0, 0), "capture: turning it off, or leaving it off, is never refused");
     CHECK(!hands_capture_on_refused(1, 1), "capture: one that is on already (another setting saved with it) is not turned on");
+    /* a capture that names its device (a machine's input, LordOS Studio's camera): another device while it is on is
+     * another source going on */
+    CHECK(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a") && hands_capture_same(1, "", "") && hands_capture_same(1, NULL, ""),
+          "capture: on, and on the same device (the default is a device too)");
+    CHECK(!hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b") && !hands_capture_same(1, "", "alsa_input.usb-b") && !hands_capture_same(1, "alsa_input.usb-a", ""),
+          "capture: another device is not the same capture");
+    CHECK(!hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a") && !hands_capture_same(0, "", ""), "capture: off before is never the same");
+    CHECK(hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: the agent's input never moves a machine's microphone to another device");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: the same device again (the output or the volume changed) goes");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0), "capture: off with another device named is still off");
+    CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: a live session that has it off decides, whatever the file says");
     clock_ms += 600000;
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
@@ -431,6 +442,7 @@ static void policy(void) {
     hands_person_press();
     CHECK(!hands_agent_owns_input(), "the person's own click or key: theirs again");
     CHECK(!hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the person's own click turns it on, and off");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: and chooses another microphone");
     CHECK(!hands_origin_refused(HANDS_ORIGIN_OTHER) && !hands_origin_refused(HANDS_ORIGIN_SHELL), "the person's again: callbacks and the shell's runs go");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "a timer the agent's click set stays the agent's after the person's click");
     clock_ms += 4000;                       /* past the pause the person's input asks for */
@@ -1023,7 +1035,7 @@ static void native_guard(void) {
                              * (hands_capture_on_refused, ownership test above), never the name */
                             "vm.sound", "vm.usbAttach", "vm.usbDetach", "vm.usbAuto", "vm.set",
                             /* the level meter and the wave of a microphone: refused in the natives when turned on */
-                            "sound.meter", "sound.spectrum", "webapps.asks", "webapps.answerx" };
+                            "sound.meter", "sound.spectrum", "sound.setMute", "sound.setDefault", "sound.setPort", "sound.move", "webapps.asks", "webapps.answerx" };
     for (size_t i = 0; i < sizeof free_ / sizeof free_[0]; i++) CHECK(hands_native_guard(free_[i]) == HANDS_G_NONE, "lord.%s left alone", free_[i]);
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in
