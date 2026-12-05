@@ -10,6 +10,47 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
+  after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
+  `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
+  and the microphone" and "QA mode").
+  - **The Camera, LordOS Studio and the Voice Recorder are yours only, at every Hands level, Full control included.**
+    They joined the Passwords app in the class no level opens: an agent's `open_app` is refused as person-only (for
+    Alma too), their windows are not read, are black in an agent's screenshots, take no click and no key from it, and
+    can't be lent with a handoff. Before, they were ordinary apps: at "safe" and above an agent could open the Camera
+    (which turns the camera on), click the shutter by its position and start a video with sound. LordOS Studio's
+    panels in the bar's capture popover (the live preview, its camera for every app, Mic Mode) are closed the same way.
+  - **No agent input starts a camera or a recording by any other path.** lord-server itself refuses, to what an
+    agent's input set off, the calls that start a camera, take a photo, start a video or a recording of the microphone
+    and open LordOS Studio's preview (`lord.media.camera`, `photo`, `audioRecord`, `cameraRecord` with a file,
+    `lord.studio.preview`; Dictation already was), and the same requests of an isolated app in the broker. So a click
+    on the Dock that opens the Recorder's window starts nothing, and Settings → Artificial intelligence → Voice's
+    "record your own voice" no longer records for an agent (it did, at any level). Stopping and closing are never
+    refused, and your own click or key works as always, with an agent connected or not.
+  - **Machines and Sound too** (found by the security review of this change). An agent's input no longer switches a
+    machine's microphone on, gives a machine a USB camera, webcam or headset, or adds a rule that connects a USB device
+    to a machine by itself (`lord.vm.sound`, `usbAttach`, `usbAuto`, `set`); switching the microphone off, taking a
+    device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
+    for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
+    refused in lord-server as well (`lord.webapps.answer`).
+  - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
+    level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
+    that no level opens (it listed Passwords). In every language.
+  - **A QA desktop (`lordos-mcp --headless`) has no camera and no microphone.** Before, the Camera opened on that
+    hidden desktop used the computer's real camera. `lord-server --hands-qa` now closes one gate at start
+    (`sec/capgate.h`): it lists no camera, opens no video device (the Camera, LordOS Studio and its loopback, an
+    isolated app's camera, the decoder probe), makes no capture stream (recordings, Dictation, calls, a machine's
+    microphone, the level meter, a monitor of what your own session plays), gives a machine no USB camera or sound
+    device, and takes the sound server's addresses out of what it starts. The apps show what a computer without a
+    camera shows. It is still not a sandbox: a Terminal or a Linux app started there can open the devices itself until
+    the QA desktop gets its own namespaces.
+  - Not covered: a Linux app or a web app that you already allowed to use the camera opens the device by itself, so an
+    agent that may click in it can start its video; the capture indicator shows it.
+  - Tests: `build/capgate-test` (new: the gate, and that nothing else under `src/` opens a video node),
+    `build/hands-test`, `build/broker-restrict-test`, `tests/hands_deny_test.mjs`, `tests/alma_hands_model_test.mjs`
+    and scenario 21 of `tests/hands_e2e.py` (the three apps at safe, approve and full; the person's own use; no capture
+    device on a QA desktop).
+
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
   `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, docs/HANDS.md "App skills", "What the loop does for

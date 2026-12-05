@@ -442,6 +442,32 @@ int main(void) {
     check(app_event(needle), "camera: the app gets \"closed … revoked\"");
     restrict_app("lpk:game", 0);
 
+    /* ---- Hands: the camera and the microphone are never turned on by an AI agent's input (2026-12-04) ---- */
+    {
+        agent_owns = 1;
+        int sp0 = studio_spawns;
+        check(CALLS(BOP_CAMERA, "open /dev/video9 640 480") && denied_with("hands.refused"), "hands: an agent's input opens no camera");
+        check(CALLS(BOP_CAMERA, "open studio 1280 720") && denied_with("hands.refused") && studio_spawns == sp0, "hands: nor LordOS Studio's camera");
+        check(call(BOP_MIC, "1", 1) && denied_with("hands.refused"), "hands: nor the microphone");
+        check(CALLS(BOP_CAMERA, "list") && strstr(got, "video9"), "hands: the list of cameras is still answered");
+        agent_owns = 0;
+        check(CALLS(BOP_CAMERA, "open /dev/video9 640 480") && got_status == BST_OK, "hands: the person's own input opens the camera");
+        int hsid = atoi(got);
+        char hc[64];
+        agent_owns = 1;
+        snprintf(hc, sizeof hc, "photo %d 0 shot.jpg", hsid);
+        check(CALLS(BOP_CAMERA, hc) && denied_with("hands.refused") && !has_event("shot.jpg"), "hands: an agent's input takes no photo of a camera the person opened");
+        snprintf(hc, sizeof hc, "record %d 0 1 clip.mp4", hsid);
+        check(CALLS(BOP_CAMERA, hc) && denied_with("hands.refused"), "hands: nor starts a video");
+        check(call(BOP_MIC, "0", 1) && got_status == BST_OK, "hands: letting go of the microphone is never refused");
+        snprintf(hc, sizeof hc, "close %d", hsid);
+        check(CALLS(BOP_CAMERA, hc) && got_status == BST_OK, "hands: nor closing a camera");
+        agent_owns = 0;
+        check(call(BOP_MIC, "1", 1) && got_status == BST_OK, "hands: the person's own input turns the microphone on");
+        call(BOP_MIC, "0", 1);
+        app_event("");
+    }
+
     /* ---- files: the picker and the camera's save dialog ---- */
     check(call(BOP_PICK, "0\0x.txt", 7) == 0 && has_event("pick"), "files: the picker opens without the restriction");
     unsigned pick = 0;

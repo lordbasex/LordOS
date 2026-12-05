@@ -25,6 +25,11 @@ import {
   handsPersist, confirmHands, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
   LLM_MODELS,
 } from '@lordos/sdk';
+import { appNever } from '../../sdk/handsdeny.js';
+
+// the three apps that turn the camera or the microphone on, as this desktop names them (never5, fullWarnCapture): the
+// person's own at every level (sdk/handsdeny.js CAPTURE_APPS)
+const captureNames = (tr) => ({ camera: tr('apps.camera'), studio: tr('apps.studio'), recorder: tr('apps.recorder') });
 import { useEffect, useState } from 'react';
 import { ALMA_STEPS_MAX } from '../../sdk/almahandsmodel.js';
 import { almaHandsModel } from '../../sdk/almahands.js';
@@ -213,6 +218,7 @@ function HandsClaude({ g }) {
     <>
       <HandsLevel g={g} agent="claude" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
+      <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="claude" />
       <Note>{tr('hands.settings.tokenHint')}</Note>
       <Section title={tr('hands.settings.howTitle')}>
@@ -265,6 +271,7 @@ function HandsOther({ g }) {
     <>
       <HandsLevel g={g} agent="other" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
+      <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="other" />
     </>
   );
@@ -286,12 +293,14 @@ function HandsGeneral({ g }) {
   const { audit, set: auditSet } = useHandsAudit(st);
   const allow = handsAllowSaved();
   const motion = handsMotionSaved();
-  const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
+  // the apps an agent may be kept to: never one that no level opens (sdk/handsdeny.js NEVER_APPS: Passwords, and the
+  // Camera, LordOS Studio and the Voice Recorder), which a tick here would only seem to allow
+  const apps = listApps().filter((a) => !appNever(a.id)).map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const list = (title, keys) => (
     <View style={{ flex: 1, minWidth: 240, gap: 4 }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
-      {keys.map((k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>)}
+      {keys.map((k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k, captureNames(tr))}`}</Text>)}
     </View>
   );
   return (
@@ -334,7 +343,7 @@ function HandsGeneral({ g }) {
       </Section>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, paddingHorizontal: spacing.xs }}>
         {list(tr('hands.settings.can'), ['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'])}
-        {list(tr('hands.settings.never'), ['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4'])}
+        {list(tr('hands.settings.never'), ['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4', 'hands.settings.never5'])}
       </View>
       <Note>{tr('hands.settings.stop')}</Note>
     </>

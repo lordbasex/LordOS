@@ -14,6 +14,7 @@
  *      Pi 5 only lists HEVC there, so VP9 and AV1 come out "no".
  * No driver, no profiles or a helper that doesn't answer within 5 s: "no". */
 #include "hwdec.h"
+#include "../sec/capgate.h"
 #include "media_int.h"
 
 #include <dirent.h>
@@ -112,7 +113,7 @@ static void v4l2_probe(void) {
     for (int i = 0; i < 64; i++) {
         char p[32];
         snprintf(p, sizeof p, "/dev/video%d", i);
-        int fd = open(p, O_RDWR | O_CLOEXEC | O_NONBLOCK);
+        int fd = capgate_video_open(p, O_RDWR | O_NONBLOCK);    /* sec/capgate.h: no video node on a QA desktop */
         if (fd < 0) continue;
         struct v4l2_capability cap;
         memset(&cap, 0, sizeof cap);

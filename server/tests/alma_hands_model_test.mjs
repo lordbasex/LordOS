@@ -506,9 +506,11 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     // (security review, 2026-12-04) an agent is not taught to capture, nor to open an app that turns the camera or the
     // microphone on: no skill for the Camera (its shutter; opening it starts the camera), for LordOS Studio (its live
     // preview starts the camera) or for the Voice Recorder
-    camera: 'opening it turns the camera on and its one action is a capture: never something Alma is taught',
-    studio: 'opening it turns the camera on (the live preview): never something Alma is taught',
-    recorder: 'its one everyday action turns the microphone on, which is never an agent\'s (as Mail\'s Dictate)',
+    // (maintainer, 2026-12-04) and they are never an agent's at any level, like Passwords (sdk/handsdeny.js CAPTURE_APPS):
+    // open_app is refused as person-only for Alma as for every agent, and the natives refuse an agent's input
+    camera: 'never an agent\'s: opening it turns the camera on and its one action is a capture',
+    studio: 'never an agent\'s: opening it turns the camera on (the live preview)',
+    recorder: 'never an agent\'s: its one everyday action turns the microphone on (as Mail\'s Dictate)',
     databases: 'everything in it starts with a connection: a password field and a Connect that reaches a server',
     appabout: 'hidden: one app\'s About sheet, not in the launcher',
     forcequit: 'hidden; its one action ends an app',
@@ -541,6 +543,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     }
   }
   ok(declared >= 50 && withSkills >= 23, `the apps declare skills (${declared} in ${withSkills} apps)`);
+  for (const id of ['camera', 'studio', 'recorder', 'passwords']) ok(D.appNever(id) && D.appDeny(id) === 'never' && /^never an agent's/.test(NO_SKILLS[id]), `apps/${id}: no level opens it, for Alma either`);
   for (const id of Object.keys(NO_SKILLS)) ok(fs.existsSync(new URL(`apps/${id}/manifest.json`, root)), `the list of apps with no skills names a real app (${id})`);
   // an order that only names an app still gets no line, with every app's skills in (its name alone asks for nothing)
   const real = fs.readdirSync(new URL('apps', root)).map((id) => { try { return JSON.parse(fs.readFileSync(new URL(`apps/${id}/manifest.json`, root), 'utf8')); } catch (e) { return null; } }).filter((m) => m && m.skills);

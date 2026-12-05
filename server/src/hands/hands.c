@@ -405,7 +405,8 @@ int hands_chords(const char *s, HandsChord *c, int max, int *n) {
  * the vault's requests (vault.request: reveal, copy, edit…), the keyring, filling a password into a terminal, the
  * firewall's changes, permissions, administrator actions (admin.request), Sentinela's
  * blocklist, theme trust and removal, signing keys, screen-sharing answers, Hands' own switch, power, a screen capture or
- * recording (Screenshots: unredacted, unlike Hands' own Screenshot); lord.clipboard.get
+ * recording (Screenshots: unredacted, unlike Hands' own Screenshot), starting a camera, a photo, a recording of the
+ * microphone; lord.clipboard.get
  * answers "" while the clipboard holds a secret. A name ending in "." covers its whole namespace.
  * lord.hands.cursor and lord.hands.motion are not on it: a shell that re-mounts while the agent owns the input (a theme
  * switch the agent clicked) registers its cursor again and re-sends the person's motion. The cursor's nodes are checked
@@ -472,6 +473,18 @@ int hands_native_guard(const char *name) {
         "webapps.setPermission", "webapps.setUserAgent",
         /* (0.8.9.6.4, #292) whether a machine may write into its transfer folder (vm/xferwrite.h): the person's answer */
         "vm.setTransferWrite",
+        /* (maintainer, 2026-12-04) the camera and the microphone are the person's at every level, `full` included: no
+         * agent's input starts a camera (the Camera, LordOS Studio's camera and its live preview), takes a photo or
+         * starts a recording of the microphone, whatever window or path it took. The Camera, LordOS Studio and the
+         * Voice Recorder are also handsDeny 'never' (sdk/handsdeny.js CAPTURE_APPS). Starting a video
+         * (media.cameraRecord with a file) is refused in the native itself (ui/js_media.c), since the same call with
+         * no file ends one and ending is never refused; so is Dictation (voice.dictateStart, ui/js_voice.c). Closing a
+         * source and stopping a recording (media.close, media.stop, studio.endPreview) are never refused */
+        "media.camera", "media.photo", "media.audioRecord", "studio.preview",
+        /* a web app's question for the camera, the microphone, the screen, the location or notifications: the answer is
+         * the person's (the question is drawn in the system band, which no agent reaches; this is the native under it,
+         * as perms.set and share.answer are for theirs) */
+        "webapps.answer",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;
@@ -1204,6 +1217,10 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
+int hands_capture_on_refused(int was_on, int now_on) {
+    if (!now_on || was_on) return 0;                /* off, or already on: nothing is turned on */
+    return S.injecting || S.shell_depth > 0 || hands_agent_owns_input();
+}
 
 int hands_delivering(void) { return S.injecting || S.shell_depth > 0; }
 int hands_origin_refused(int origin) {

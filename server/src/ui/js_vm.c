@@ -57,6 +57,8 @@
 #include "../sec/json.h"
 #include "../sec/perms.h"
 #include "../sec/restrict.h"
+#include "../sec/capgate.h"
+#include "../hands/hands.h"
 #include "../sec/cgroup.h"
 #include "../vm/vmwatch.h"
 #include "../sound/snd.h"
@@ -1589,6 +1591,14 @@ static JSValue f_budget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
  *            shares: [{ tag, path, writable }], bootOrder: "auto"|"network,disk"…, bootMenu, pointer: "lordos"|"guest", captureFullscreen, perfProfile,
  *            cpuPin: "off"|"auto", automation, kernelBoot, kernel, initrd: path|"none", cmdline }) → job id: lord-vm --set on a
  * machine that is off (Configure). shares replaces the list ([] empties it); lord-vm decides which folders may be shared */
+/* machine.json has this usb_auto rule already (set's usbAuto sends the whole list: only a new rule turns something on) */
+static int usb_rule_known(const char *dir, const char *rule) {
+    VmMachine m;
+    if (vm_machine_load(dir, &m, NULL, 0)) return 0;
+    for (int i = 0; i < m.n_usb_auto; i++) if (!strcmp(m.usb_auto[i], rule)) return 1;
+    return 0;
+}
+
 static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     char dir[PATH_MAX];
@@ -1786,6 +1796,8 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
             const char *rs = JS_IsString(e) ? JS_ToCString(c, e) : NULL;
             if (rs && vm_usb_rule_valid(rs)) { snprintf(ua[i], sizeof ua[i], "%s", rs); args[n++] = "--usb-auto"; args[n++] = ua[i]; }
             else ok = 0;
+            /* a rule the machine does not have yet (f_usb_auto: never an agent's input); one that can't be compared is new */
+            if (ok && !usb_rule_known(dir, ua[i]) && hands_capture_on_refused(0, 1)) ok = 0;
             if (rs) JS_FreeCString(c, rs);
             JS_FreeValue(c, e);
         }
@@ -2734,6 +2746,7 @@ static void init_sess(Sess *s, const char *dir) {
  * not only in the app), and the guest records now. Otherwise the guest reads silence (lord-vmdisplay). */
 #define BUILTIN_FWID "lordos"           /* built-in apps' firewall id (docs/FIREWALL.md), as js_media.c */
 static int mic_permitted(void) {
+    if (capgate_closed()) return 0;                 /* a QA desktop has no microphone (sec/capgate.h) */
     uint32_t rf = restrict_flag_of(PERM_MICROPHONE);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", PERM_MICROPHONE) == PERM_ALLOW;
@@ -2787,6 +2800,7 @@ static const char *snd_target(int kind, const char *chosen) {
 static struct { int admin_id, sess, bus, dev; unsigned vendor, product; char id[37]; } usb_pend[8];
 
 static int usb_perm_ok(int perm) {
+    if (capgate_closed()) return 0;                 /* nor a USB camera or sound device for its machines */
     uint32_t rf = restrict_flag_of(perm);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", perm) == PERM_ALLOW;
@@ -4780,6 +4794,15 @@ static JSValue f_usb_devices(JSContext *c, JSValueConst t, int argc, JSValueCons
     return arr;
 }
 
+/* Hands (hands.h hands_capture_on_refused): an agent's input never gives a machine a USB camera or sound device */
+static int usb_capture_refused(Sess *s, int bus, int dev) {
+    VmUsbDev d;
+    int h = usb_holder(bus, dev);
+    if (h >= 0 && h == (int)(s - sess)) return 0;           /* this machine has it already: nothing changes */
+    int capture = vmusb_find(VMUSB_SYS, bus, dev, &d) ? 1 : (d.flags & (VMUSB_F_VIDEO | VMUSB_F_AUDIO)) != 0;
+    return capture && hands_capture_on_refused(0, 1);
+}
+
 /* usbAttach(id, bus, dev) → "" asked (poll's usb says how it went), or why not: an errors.json code (vm.usbCameraPerm and
  * vm.usbMicPerm: the app asks for the permission and tries again) */
 static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -4788,6 +4811,9 @@ static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst
     int bus = argc >= 3 ? ival(c, argv[1]) : 0, dev = argc >= 3 ? ival(c, argv[2]) : 0;
     if (!s) return JS_NewString(c, "vm.usbBusy");
     if (bus < 1 || bus > VMUSB_BUS_MAX || dev < 1 || dev > VMUSB_DEV_MAX) return JS_NewString(c, "vm.usbGone");
+    /* a camera or a sound device (a webcam, a headset: its microphone) given to a machine is the person's own doing at
+     * every Hands level; a device that can't be told is treated as one (fail closed). Taking one out is never refused */
+    if (usb_capture_refused(s, bus, dev)) return JS_NewString(c, "hands.refused");
     const char *why = usb_attach(s, bus, dev, 1);
     if (why[0]) { snprintf(s->usb_err, sizeof s->usb_err, "%s", why); s->usb_errs++; }
     return JS_NewString(c, why);
@@ -4807,6 +4833,9 @@ static JSValue f_usb_auto(JSContext *c, JSValueConst t, int argc, JSValueConst *
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     if (!s || s->vm < 0 || !JS_IsString(argv[1])) return JS_FALSE;
+    /* a rule names a maker and a product, never what the device is, and it gives the device to the machine by itself
+     * from then on (a camera too): a new rule is the person's own doing at every Hands level; removing one never is */
+    if (hands_capture_on_refused(0, JS_ToBool(c, argv[2]))) return JS_FALSE;
     const char *r = JS_ToCString(c, argv[1]);
     int ok = r && vm_usb_rule_valid(r);
     if (ok) {
@@ -5062,6 +5091,8 @@ static JSValue f_sound(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (JS_IsNumber(v)) { double d = 0; JS_ToFloat64(c, &d, v); if (d >= 0 && d <= 100) vo = (int)(d + 0.5); else ok = 0; } else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     if (!ok) return JS_NULL;
+    /* the machine's microphone turned on is the person's own doing at every Hands level (hands.h); off is never refused */
+    if (hands_capture_on_refused(m.microphone, mi)) return JS_NULL;
     int live = 0, job = 0;
     for (int i = 0; i < MAX_SESS; i++) {
         Sess *s = &sess[i];

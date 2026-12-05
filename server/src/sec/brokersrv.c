@@ -785,6 +785,14 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         if (!want) { if (a->mic) { maudio_close(a->mic); a->mic = NULL; } send_reply(fd, h->reqid, BST_OK, NULL, 0); break; }
         if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_MIC)) break;
         if (perm_get(a->id, PERM_MICROPHONE) != PERM_ALLOW) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        /* the microphone is never turned on by what an AI agent's input set off (Hands, every level; brokercam.c) */
+        if (!a->mic && hands_agent_owns_input()) {
+            fprintf(stderr, "broker: %s: the microphone refused (an AI agent's input, Hands)\n", a->id);
+            char line[160];
+            lerr_set(line, sizeof line, "hands.refused", NULL);
+            send_reply(fd, h->reqid, BST_DENIED, line, (uint32_t)strlen(line));
+            break;
+        }
         if (!a->mic) {
             int rfd = -1;
             a->mic = maudio_open(1, a->id, a->id, NULL, &rfd);

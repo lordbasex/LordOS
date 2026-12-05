@@ -14,6 +14,7 @@
  * recording stream, of the desktop, one app or a microphone; only band levels leave here) and system
  * sounds synthesized here (uploaded once to the server's sample cache and then played with PLAY_SAMPLE). */
 #include "snd.h"
+#include "../sec/capgate.h"
 #include "pulse.h"
 #include "sndcard.h"
 #include "spectrum.h"
@@ -985,6 +986,7 @@ int snd_meter(uint32_t source) {
     S.meter_source = source;
     S.peak = 0;
     if (source == PA_INVALID_INDEX) return 0;
+    if (capgate_closed()) { S.meter_source = PA_INVALID_INDEX; return -1; }   /* a QA desktop hears nothing (sec/capgate.h) */
     if (!S.connected) return 0;                     /* created on connect */
     if (!dev_exists(SND_SOURCE, NULL, source)) { S.meter_source = PA_INVALID_INDEX; return -1; }
     TsOut t;
@@ -1069,7 +1071,7 @@ static void spec_close(void) {
 static void spec_refresh(void) {
     if (!S.connected) return;
     uint32_t src, direct;
-    int ok = spec_want(&src, &direct);
+    int ok = spec_want(&src, &direct) && !capgate_closed();     /* no capture stream on a QA desktop (sec/capgate.h) */
     if (ok && src == S.spec_source && direct == S.spec_direct) return;   /* already that one (or on its way) */
     if (!ok && S.spec_source == PA_INVALID_INDEX) return;
     if (S.spec_pending) { S.spec_again = 1; return; }   /* once it is open, compared again (R_SPEC) */

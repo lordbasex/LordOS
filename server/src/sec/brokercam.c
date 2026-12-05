@@ -11,6 +11,7 @@
  * dialog (powerbox): lord-server opens it and gives the fd to lord-media, never to the app.
  * Revoking the permission kills the helper and closes the stream at once. */
 #include "broker_int.h"
+#include "capgate.h"
 #include "perms.h"
 #include "restrict.h"
 #include "../fw/rules.h"
@@ -243,6 +244,16 @@ static void live_open(int conn, int fd, uint32_t reqid, const char *app, const c
     brokersrv_reply(fd, reqid, BST_OK, r, (uint32_t)n, -1);
 }
 
+/* (maintainer, 2026-12-04) the camera and the microphone are the person's at every Hands level: what an AI agent's
+ * input set off (brokersrv_hands_owns) never starts one, takes a photo or starts a video, in an isolated app either
+ * (the desktop's own apps: hands.c hands_native_guard). Closing and stopping are never refused. */
+static void hands_refuse(int fd, uint32_t reqid, const char *app, const char *what) {
+    char line[160];
+    lerr_set(line, sizeof line, "hands.refused", NULL);
+    fprintf(stderr, "broker[%s]: %s refused (an AI agent's input, Hands)\n", app ? app : "?", what);
+    brokersrv_reply(fd, reqid, BST_DENIED, line, (uint32_t)strlen(line), -1);
+}
+
 /* "mic sid 0|1": the microphone of a live stream, with the permission checked here and not in the app. */
 static void live_mic(Cam *c, MediaSrc *s, int fd, uint32_t reqid, const char *app, int on) {
     if (!c->live || !s || s->sock < 0) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
@@ -252,6 +263,7 @@ static void live_mic(Cam *c, MediaSrc *s, int fd, uint32_t reqid, const char *ap
         return;
     }
     if (restrict_perm_pkg(app, PERM_MICROPHONE) != PERM_ALLOW || restrict_blocks_pkg(app, FW_R_NO_MIC)) { brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); return; }
+    if (!s->mic && brokersrv_hands_owns()) { hands_refuse(fd, reqid, app, "microphone"); return; }   /* never an agent's input */
     if (!s->mic) {
         int ring = -1;
         s->mic = maudio_open(1, app, "Call", "", &ring);
@@ -291,6 +303,7 @@ void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uin
             return;
         }
         if (!allowed) { brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); return; }
+        if (brokersrv_hands_owns()) { hands_refuse(fd, reqid, app, "camera"); return; }
         int studio = !strcmp(dev, STUDIO_DEVICE);          /* LordOS Studio (media/mstudio.c): the same checks */
         if (!studio && !dev_ok(dev)) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
         if (w < 160 || w > 3840) w = 1280;
@@ -307,7 +320,7 @@ void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uin
             if (!s) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
             if (mstudio_open(s, w, h, &code)) { media_src_close(s); brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
         } else {
-            int dfd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+            int dfd = capgate_video_open(dev, O_RDWR | O_NONBLOCK);     /* capgate.h: never on a QA desktop */
             if (dfd < 0) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
             s = media_src_new(SK_CAMERA, app);
             if (!s) { close(dfd); brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
@@ -404,6 +417,7 @@ void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uin
             return;
         }
         if (!s || s->sock < 0 || !allowed || c->pick_req) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
+        if (brokersrv_hands_owns()) { hands_refuse(fd, reqid, app, cmd[0] == 'p' ? "a photo" : "a video"); return; }
         clean_name(rest, cmd[0] == 'p' ? "foto.jpg" : "video.mp4", c->out_name, sizeof c->out_name);
         /* the save dialog is the system's; the chosen file is opened here and goes to lord-media */
         c->pick_req = 0x80000000u | (next_pick++ & 0x3fffffffu);   /* never the keyring's 0xC0000000 tag */

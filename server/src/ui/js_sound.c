@@ -3,6 +3,7 @@
  * Each command validates its type and index; changes arrive later as a "state" event to
  * __lordSound (see docs/SOUND.md). */
 #include "js_sound.h"
+#include "../hands/hands.h"
 #include "../sound/snd.h"
 
 #include <stdlib.h>
@@ -138,6 +139,9 @@ static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueCon
         JS_ToFloat64(c, &d, argv[0]);
         if (d >= 0 && arg_index(c, argv[0], &idx)) return JS_FALSE;
     }
+    /* the meter is a capture stream on that microphone (only its peak comes out): turning it on is never an AI agent's
+     * input (hands.h hands_capture_on_refused); turning it off is never refused */
+    if (hands_capture_on_refused(0, idx != 0xffffffffu)) return JS_FALSE;
     return JS_NewBool(c, snd_meter(idx) == 0);
 }
 
@@ -156,6 +160,9 @@ static JSValue f_spectrum(JSContext *c, JSValueConst this_val, int argc, JSValue
         JS_ToFloat64(c, &d, argv[1]);
         if (d >= 0 && arg_index(c, argv[1], &idx)) return JS_FALSE;
     }
+    /* a microphone's wave is a capture stream on it (only band levels come out): never turned on by an AI agent's
+     * input; what an output or an app plays is not a microphone */
+    if (hands_capture_on_refused(0, kind == SND_SOURCE)) return JS_FALSE;
     return JS_NewBool(c, snd_spectrum(kind, idx) == 0);
 }
 

@@ -13,6 +13,7 @@
  *     (F_SEAL_SHRINK): otherwise, a compromised helper could bring down lord-server with
  *     SIGBUS by truncating it. */
 #include "media_int.h"
+#include "../sec/capgate.h"
 #include "hwdec.h"
 #include "svgicon.h"
 #include "../fsops.h"
@@ -1101,7 +1102,7 @@ static size_t scan_cameras(char *json, size_t n, size_t o, int *any) {
     for (int i = 0; i < 64 && o + 300 < n; i++) {
         char dev[32];
         snprintf(dev, sizeof dev, "/dev/video%d", i);
-        int fd = open(dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        int fd = capgate_video_open(dev, O_RDONLY | O_NONBLOCK);    /* none on a QA desktop (sec/capgate.h) */
         if (fd < 0) continue;
         struct v4l2_capability cap;
         memset(&cap, 0, sizeof cap);
