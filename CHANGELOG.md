@@ -33,6 +33,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
     for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
     refused in lord-server as well (`lord.webapps.answer`).
+  - **Another microphone or camera is another capture.** While a machine's microphone is on, an agent's input can't
+    point it at another input device (the output and the volume stay free; what is on is read from the running
+    machine, not only from its file). Nor can it turn on LordOS Studio's camera for every app or choose another camera
+    for it, un-mute a microphone or an app's recording, change the default microphone or an input's port, or move an
+    app's recording to another microphone. Muting and everything about outputs still work.
   - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
     level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
     that no level opens (it listed Passwords). In every language.

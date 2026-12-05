@@ -1217,6 +1217,9 @@ int hands_agent_owns_input(void) {
     return S.agent_seq && S.press_seq < S.agent_seq;
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
+int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
+    return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
+}
 int hands_capture_on_refused(int was_on, int now_on) {
     if (!now_on || was_on) return 0;                /* off, or already on: nothing is turned on */
     return S.injecting || S.shell_depth > 0 || hands_agent_owns_input();
