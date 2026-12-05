@@ -126,7 +126,8 @@ function styleWallpaper(e) {
     return it ? { thumb: stillThumb(it), name: tOptional(`settings.wallpaperItem.${it.id}`) || it.name || it.id } : null;
   }
   const w = (lordosWallpapers || []).find((x) => x.id === ref);
-  return w ? { thumb: wallpaperThumb(w), name: tOptional(`settings.wallpaperItem.${w.id}`) || w.name || w.id } : null;
+  // a bundled wallpaper's own translated name (shell.wallpaper.<id>, what Settings → Wallpaper shows), before the English one
+  return w ? { thumb: wallpaperThumb(w), name: tOptional(`settings.wallpaperItem.${w.id}`) || (w.nameKey && tOptional(w.nameKey)) || w.name || w.id } : null;
 }
 
 // A style's real screenshot (the catalog's, checked by lord-server against its SHA-256): the path once it is here.

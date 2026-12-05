@@ -1375,6 +1375,7 @@
   "labels.alma": "Etikettera med Alma",
   "labels.almaWorking": "Alma läser…",
   "labels.almaNone": "Ingen etikett passar.",
+  "labels.almaSmall": "Modellen på den här datorn är liten och kan ta fel på etiketter: kontrollera dem innan du använder dem.",
   "labels.almaApply": "Använd",
   "labels.almaNew": "Alma analyserar ny e-post",
   "labels.almaNewHint": "Ny e-post får de etiketter som har ”Alma sätter den” ikryssat, på den här datorn, medan Mail är öppet eller minimerat. Bedrägeri och Skräppost markerar bara meddelandet: inget flyttas eller raderas.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Etiketterade som {folder} ({count})",
   "action.failed": "Servern gjorde inte den ändringen, så Mail återställde den: {reason}",
   "action.failedPlain": "Servern gjorde inte den ändringen, så Mail återställde den.",
-  "action.failedOffline": "Ingen anslutning: ändringen gjordes inte och Mail återställde den.",
-  "compose.body": "Meddelande"
+  "action.failedOffline": "Ingen anslutning: ändringen gjordes inte och Mail återställde den."
 }

@@ -15,8 +15,7 @@ import { Sheet } from './Setup.jsx';
 import { addActivity } from './almastore.js';
 import {
   normalizeLabels, labelName, bySlot, shown, labelFlag, addLabel, renameLabel, recolorLabel, moveLabel, removeLabel, setLabelFlag, COLORS, MAX_SLOT,
-  almaList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, needsSafety, isSuspectSlot, trustSender,
-} from './labelsmodel.js';
+  almaList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, needsSafety, isSuspectSlot, trustSender, almaPlan, almaRequest, almaProposals, almaSeen, almaPick, almaOrders, almaAgree } from './labelsmodel.js';
 
 const legacy = () => { try { return mailConfig.get()?.categories || null; } catch (e) { return null; } };
 export const mailLabels = fileStore('labels.json', 'mailLabels', (raw) => normalizeLabels(raw, legacy()));
@@ -130,13 +129,29 @@ const ask = (text) => new Promise((resolve, reject) => {
   if (!stop) reject(new Error('writing.off'));
 });
 
-// One message → the slots Alma proposes (labels it doesn't have yet). forNew: only the ones ticked "Alma applies it".
+// One message → the slots proposed (labels it doesn't have yet). forNew: only the ones ticked "Alma applies it".
+// Mail's own facts decide what they can (labelsmodel.js almaPlan: Scam only from lord-maild's checks, never from the
+// model; Newsletters, Notifications and Invoices from the list's marks and the subject); Alma is asked about the rest
+// with "none" as an answer, and a label it gives to nearly every message is left out while it does (QA ws226).
+let almaHistory = [];
 export async function almaPropose(it, forNew = false) {
   const st = mailLabels.get();
   const list = almaList(st, forNew);
   if (!list.length) return [];
-  const answer = await ask(labelRequest(list, { from: it.from, email: it.email, subject: it.subject, text: it.text, preview: it.preview }, tr));
-  return proposals(answer, list, it.labels || []);
+  let safety = '';
+  try { safety = (await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid }))?.safety?.level || ''; } catch (e) { safety = ''; }
+  const msg = { from: it.from, email: it.email, subject: it.subject, text: it.text, preview: it.preview, bulk: !!it.bulk, safety };
+  const plan = almaPlan(st, list, msg);
+  let answer = '';
+  if (plan.ask.length) {
+    // twice, the list the other way round the second time: only a label named both times counts (labelsmodel.js almaAgree)
+    const [first, second] = almaOrders(plan.ask);
+    answer = [await ask(almaRequest(first, msg, tr)), await ask(almaRequest(second, msg, tr))];
+    const out = almaProposals(plan, answer, it.labels || [], almaHistory);
+    almaHistory = almaSeen(almaHistory, almaAgree(almaPick(answer[0], first), almaPick(answer[1], second)));
+    return out;
+  }
+  return almaProposals(plan, '', it.labels || []);
 }
 
 // what Alma did, for the activity list and its Undo (commandmodel.js undoOf, verb 'label')
@@ -188,6 +203,8 @@ export function LabelAlmaSheet({ items, onClose, onDone }) {
     <Sheet width={480}>
       <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{`✦ ${t('mail.labels.alma')}`}</Text>
       {!ready ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.alma.off')}</Text> : null}
+      {/* measured (tests/mail_label_eval.mjs, the 1.7B model): what Mail decides by itself is right, what the model adds often is not */}
+      {ready ? <Text style={{ fontSize: 11, color: '#ff9f0a', textAlign: 'start' }}>{t('mail.labels.almaSmall')}</Text> : null}
       <View style={{ gap: 8, maxHeight: 360, overflow: 'hidden' }}>
         {rows.slice(0, 12).map((r, i) => (
           <View key={`${r.it.acct}|${r.it.folder}|${r.it.uid}`} style={{ gap: 4 }}>

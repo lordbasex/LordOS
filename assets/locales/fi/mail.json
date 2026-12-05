@@ -1375,6 +1375,7 @@
   "labels.alma": "Lisää tunnisteet Almalla",
   "labels.almaWorking": "Alma lukee…",
   "labels.almaNone": "Mikään tunniste ei sovi.",
+  "labels.almaSmall": "Tämän tietokoneen malli on pieni ja voi erehtyä tunnisteissa: tarkista ne ennen käyttöä.",
   "labels.almaApply": "Käytä",
   "labels.almaNew": "Alma analysoi uuden postin",
   "labels.almaNewHint": "Uusi posti saa tunnisteet, joissa on valittuna ”Alma lisää sen”, tällä tietokoneella, kun Mail on auki tai pienennettynä. Huijaus ja Roskaposti vain merkitsevät viestin: mitään ei siirretä eikä poisteta.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Tunnisteella {folder} merkityt ({count})",
   "action.failed": "Palvelin ei tehnyt tätä muutosta, joten Mail palautti sen ennalleen: {reason}",
   "action.failedPlain": "Palvelin ei tehnyt tätä muutosta, joten Mail palautti sen ennalleen.",
-  "action.failedOffline": "Ei yhteyttä: muutosta ei tehty, ja Mail palautti sen ennalleen.",
-  "compose.body": "Viesti"
+  "action.failedOffline": "Ei yhteyttä: muutosta ei tehty, ja Mail palautti sen ennalleen."
 }

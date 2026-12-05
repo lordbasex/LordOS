@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import * as A from '../../sdk/almahandsmodel.js';
 import * as K from '../../sdk/almaskills.js';
 import * as D from '../../sdk/handsdeny.js';
+import { LLM_MODELS, llmHandsModel, llmHandsSmall } from '../../sdk/llmcatalog.js';
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log(`FAIL ${name}`); } };
@@ -506,9 +507,11 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     // (security review, 2026-12-04) an agent is not taught to capture, nor to open an app that turns the camera or the
     // microphone on: no skill for the Camera (its shutter; opening it starts the camera), for LordOS Studio (its live
     // preview starts the camera) or for the Voice Recorder
-    camera: 'opening it turns the camera on and its one action is a capture: never something Alma is taught',
-    studio: 'opening it turns the camera on (the live preview): never something Alma is taught',
-    recorder: 'its one everyday action turns the microphone on, which is never an agent\'s (as Mail\'s Dictate)',
+    // (maintainer, 2026-12-04) and they are never an agent's at any level, like Passwords (sdk/handsdeny.js CAPTURE_APPS):
+    // open_app is refused as person-only for Alma as for every agent, and the natives refuse an agent's input
+    camera: 'never an agent\'s: opening it turns the camera on and its one action is a capture',
+    studio: 'never an agent\'s: opening it turns the camera on (the live preview)',
+    recorder: 'never an agent\'s: its one everyday action turns the microphone on (as Mail\'s Dictate)',
     databases: 'everything in it starts with a connection: a password field and a Connect that reaches a server',
     appabout: 'hidden: one app\'s About sheet, not in the launcher',
     forcequit: 'hidden; its one action ends an app',
@@ -541,6 +544,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     }
   }
   ok(declared >= 50 && withSkills >= 23, `the apps declare skills (${declared} in ${withSkills} apps)`);
+  for (const id of ['camera', 'studio', 'recorder', 'passwords']) ok(D.appNever(id) && D.appDeny(id) === 'never' && /^never an agent's/.test(NO_SKILLS[id]), `apps/${id}: no level opens it, for Alma either`);
   for (const id of Object.keys(NO_SKILLS)) ok(fs.existsSync(new URL(`apps/${id}/manifest.json`, root)), `the list of apps with no skills names a real app (${id})`);
   // an order that only names an app still gets no line, with every app's skills in (its name alone asks for nothing)
   const real = fs.readdirSync(new URL('apps', root)).map((id) => { try { return JSON.parse(fs.readFileSync(new URL(`apps/${id}/manifest.json`, root), 'utf8')); } catch (e) { return null; } }).filter((m) => m && m.skills);
@@ -610,6 +614,29 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   const seen7 = [];
   await full({ order: 'creá una nota', chrome: CH, guide: ['notes: x'], model: async (m, c) => { seen7.push(c); return J({ tool: 'done', answer: 'x' }); }, call: desk('notes', NOTES), confirm: async () => true });
   eq(seen7[0].extra.guide, ['notes: x'], 'chrome: no such note for any other order');
+}
+
+// ---- which model for acting (sdk/llmcatalog.js `hands`): the panel's notice and Settings' "Recommended for acting" ----
+eq(LLM_MODELS.map((m) => [m.id, m.hands]), [['qwen3-1.7b', 'limited'], ['qwen3-4b', 'recommended']], 'catalog: 1.7B limited, 4B recommended for acting');
+eq(LLM_MODELS.filter((m) => m.recommended).map((m) => m.id), ['qwen3-1.7b'], 'catalog: the general mark stays the light model\'s');
+eq([llmHandsModel().id, llmHandsModel().name, llmHandsModel().ramMb], ['qwen3-4b', 'Qwen3 4B', 4200], 'the model recommended for acting, with its memory');
+eq(llmHandsSmall('qwen3-4b', ['qwen3-1.7b', 'qwen3-4b']), null, 'no small-model notice with the 4B in use');
+eq(llmHandsSmall('qwen3-4b', []), null, 'nor whatever is said to be installed');
+eq(llmHandsSmall('qwen3-1.7b', ['qwen3-1.7b']), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: false }, 'the 1.7B alone: small, and the model to install');
+eq(llmHandsSmall('qwen3-1.7b', ['qwen3-1.7b', 'qwen3-4b']), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: true }, 'the 4B installed but not in use: to use, not to install');
+eq(llmHandsSmall('qwen3-1.7b'), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: false }, 'no list of installed models');
+eq([llmHandsSmall(''), llmHandsSmall('other-model', ['qwen3-4b']), llmHandsSmall(undefined)], [null, null, null], 'no model, or one the catalog does not know: no notice');
+{
+  // every language has the sentences, each with the model's name as {model} and none with a model's name written in
+  const dir = new URL('../../assets/locales/', import.meta.url);
+  const bad = [];
+  for (const l of fs.readdirSync(dir)) {
+    const h = JSON.parse(fs.readFileSync(new URL(`${l}/hands.json`, dir), 'utf8'));
+    for (const k of ['alma.smallModelInstall', 'alma.smallModelUse', 'settings.almaRecommended'])
+      if (typeof h[k] !== 'string' || !h[k].includes('{model}') || /Qwen|\d ?B\b/.test(h[k])) bad.push(`${l}:${k}`);
+    for (const k of ['settings.almaRecommendedHint', 'settings.almaRecommendedInUse']) if (typeof h[k] !== 'string' || !h[k].includes('{size}')) bad.push(`${l}:${k}`);
+  }
+  eq(bad, [], 'the notice and the Settings row in every language, the name from the catalog');
 }
 
 console.log(`alma-hands-model-test: ${pass} passed, ${fail} failed`);

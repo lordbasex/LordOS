@@ -1,0 +1,401 @@
+{
+ "note": "Synthetic messages for tests/mail_label_eval.mjs: every address is under .example. want: the default labels (labelsmodel.js keys) a careful person would give; bulk, safety and verified are what Mail itself knows about the message (the list's bulk mark, msgview.c safety).",
+ "cases": [
+  {
+   "id": "en-invoice",
+   "lang": "en",
+   "from_": "Garnet Supplies",
+   "email": "billing@garnet-supplies.example",
+   "subject": "Invoice 2026-118 for November",
+   "text": "Dear Ana,\n\nPlease find the details of invoice 2026-118 for November: 3 boxes of paper, total 84.00 USD, due on 20 December by bank transfer.\n\nThank you for your business.\nGarnet Supplies, accounts",
+   "want": [
+    "invoices",
+    "suppliers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": true
+  },
+  {
+   "id": "en-invitation",
+   "lang": "en",
+   "from_": "Olga Ruiz",
+   "email": "olga@friends.example",
+   "subject": "Dinner on Friday?",
+   "text": "Hi Ana,\n\nAre you free for dinner on Friday? The kids want to see you. Bring nothing, just come.\n\nOlga",
+   "want": [
+    "personal"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-contract",
+   "lang": "en",
+   "from_": "Maria Lopez",
+   "email": "maria@partner.example",
+   "subject": "Signed contract attached soon",
+   "text": "Hi Ana,\n\nI will send the signed contract on Monday.\n\nMaria",
+   "want": [],
+   "bulk": false,
+   "safety": "none",
+   "verified": true
+  },
+  {
+   "id": "en-newsletter",
+   "lang": "en",
+   "from_": "Open Maps Foundation",
+   "email": "newsletter@openmaps.example",
+   "subject": "We need your vote",
+   "text": "Hello members,\n\nThe yearly board election is open until 15 December. Read the candidates' statements on our site and vote from your member page.\n\nYou get this newsletter because you are a member of the Open Maps Foundation.",
+   "want": [
+    "newsletters"
+   ],
+   "bulk": true,
+   "safety": "none",
+   "verified": true
+  },
+  {
+   "id": "en-phish",
+   "lang": "en",
+   "from_": "PayPal Security",
+   "email": "alert@paypa1-secure.example",
+   "subject": "Urgent: your account will be suspended",
+   "text": "Dear customer,\n\nYour account will be suspended within 24 hours. Verify your password immediately to avoid losing access.\n\nhttps://www.paypal.com/signin\n\nPayPal Security Team",
+   "want": [
+    "scam"
+   ],
+   "bulk": false,
+   "safety": "danger",
+   "verified": false
+  },
+  {
+   "id": "en-lead",
+   "lang": "en",
+   "from_": "Tomas Newman",
+   "email": "tomas@newman-builders.example",
+   "subject": "Prices for 40 office chairs",
+   "text": "Hello,\n\nWe are opening a new office in March and need 40 office chairs. Could you send me your prices and delivery times? We have not bought from you before.\n\nTomas Newman\nNewman Builders",
+   "want": [
+    "leads"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-support",
+   "lang": "en",
+   "from_": "Diego Torres",
+   "email": "diego@clients.example",
+   "subject": "The printer you sold us does not turn on",
+   "text": "Hi,\n\nThe printer we bought from you last month stopped turning on this morning. The light blinks red twice. Can you help us fix it?\n\nDiego",
+   "want": [
+    "support",
+    "customers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-notification",
+   "lang": "en",
+   "from_": "Tickets",
+   "email": "no-reply@tickets.example",
+   "subject": "Your ticket #4412 was updated",
+   "text": "Your ticket #4412 was updated: status changed to In progress.\n\nThis is an automatic message, please do not reply.",
+   "want": [
+    "notifications"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-order",
+   "lang": "en",
+   "from_": "Diego Torres",
+   "email": "diego@clients.example",
+   "subject": "Order: 12 more toner cartridges",
+   "text": "Hi Ana,\n\nPlease add 12 toner cartridges to our order of last week, same price as agreed. Send me the updated quote and I will confirm today.\n\nDiego",
+   "want": [
+    "sales",
+    "customers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-todo",
+   "lang": "en",
+   "from_": "Marcos Diaz",
+   "email": "marcos@work.example",
+   "subject": "Please send me the budget by Thursday",
+   "text": "Ana,\n\nI need the budget spreadsheet for the board meeting. Please send it to me by Thursday noon.\n\nMarcos",
+   "want": [
+    "todo"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-shop-promo",
+   "lang": "en",
+   "from_": "Shop Weekly",
+   "email": "news@shop.example",
+   "subject": "This week: 20% off on mugs",
+   "text": "This week at the shop: three new teas, 20% off on mugs and the recipe of the month.\n\nUnsubscribe at any time.",
+   "want": [
+    "newsletters"
+   ],
+   "bulk": true,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "en-intro",
+   "lang": "en",
+   "from_": "Rita Stranger",
+   "email": "rita@unknown-sender.example",
+   "subject": "Introduction: Rita from Lakeside Design",
+   "text": "Hello Ana,\n\nMy name is Rita and I run a small design studio, Lakeside Design. A common friend, Olga, gave me your address. I would love to have a short call to introduce myself.\n\nRita",
+   "want": [
+    "contact"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-factura",
+   "lang": "es",
+   "from_": "Papelera del Sur",
+   "email": "facturacion@papelera-sur.example",
+   "subject": "Factura A-0003-00012877",
+   "text": "Estimada Ana:\n\nAdjuntamos la factura A-0003-00012877 por la compra de resmas del mes de noviembre. Total: $ 184.500. Vence el 20 de diciembre.\n\nPapelera del Sur, administración",
+   "want": [
+    "invoices",
+    "suppliers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": true
+  },
+  {
+   "id": "es-personal",
+   "lang": "es",
+   "from_": "Mamá",
+   "email": "marta@familia.example",
+   "subject": "El domingo comemos en casa",
+   "text": "Hola Ani,\n\nEl domingo hago ravioles. Venite con los chicos al mediodía. Avisame si traés postre.\n\nBesos, mamá",
+   "want": [
+    "personal"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-consulta",
+   "lang": "es",
+   "from_": "Julián Pérez",
+   "email": "julian@estudio-perez.example",
+   "subject": "Consulta por precios de instalación",
+   "text": "Buenas tardes:\n\nEstamos armando una oficina nueva y queríamos saber cuánto sale la instalación de red para 15 puestos. Nunca trabajamos con ustedes. ¿Me pasan un presupuesto?\n\nJulián Pérez",
+   "want": [
+    "leads"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-soporte",
+   "lang": "es",
+   "from_": "Clara Gómez",
+   "email": "clara@clientes.example",
+   "subject": "No puedo entrar al sistema desde ayer",
+   "text": "Hola:\n\nDesde ayer a la tarde el sistema que nos instalaron me dice \"usuario bloqueado\" y no puedo entrar. ¿Me pueden ayudar? Es urgente para nosotros.\n\nClara",
+   "want": [
+    "support",
+    "customers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-boletin",
+   "lang": "es",
+   "from_": "Club de Lectura",
+   "email": "boletin@clublectura.example",
+   "subject": "Novedades de diciembre",
+   "text": "Novedades de diciembre: cinco libros nuevos, el encuentro del mes y los descuentos para socios.\n\nRecibís este boletín porque sos socio del club. Para dejar de recibirlo, usá el enlace de abajo.",
+   "want": [
+    "newsletters"
+   ],
+   "bulk": true,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-estafa",
+   "lang": "es",
+   "from_": "Banco Nación Seguridad",
+   "email": "alerta@banco-nacion-seguro.example",
+   "subject": "Su cuenta será bloqueada hoy",
+   "text": "Estimado cliente:\n\nDetectamos un acceso indebido. Su cuenta será bloqueada hoy si no confirma su clave y su token en el siguiente enlace de inmediato.\n\nBanco Nación",
+   "want": [
+    "scam"
+   ],
+   "bulk": false,
+   "safety": "danger",
+   "verified": false
+  },
+  {
+   "id": "es-pedido",
+   "lang": "es",
+   "from_": "Clara Gómez",
+   "email": "clara@clientes.example",
+   "subject": "Pedido de 20 licencias más",
+   "text": "Hola Ana:\n\nNecesitamos sumar 20 licencias al pedido de la semana pasada, al mismo precio. Pasame el presupuesto actualizado y lo confirmo hoy.\n\nClara",
+   "want": [
+    "sales",
+    "customers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-aviso",
+   "lang": "es",
+   "from_": "Mi Cuenta",
+   "email": "no-responder@servicios.example",
+   "subject": "Tu resumen ya está disponible",
+   "text": "Tu resumen de diciembre ya está disponible en tu cuenta.\n\nEste es un mensaje automático: no lo respondas.",
+   "want": [
+    "notifications"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "es-charla",
+   "lang": "es",
+   "from_": "Marcos Díaz",
+   "email": "marcos@work.example",
+   "subject": "Gracias por lo de ayer",
+   "text": "Ana:\n\nGracias por quedarte ayer a terminar la presentación. Salió muy bien.\n\nMarcos",
+   "want": [],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "pt-fatura",
+   "lang": "pt",
+   "from_": "Gráfica Lisboa",
+   "email": "faturamento@grafica-lisboa.example",
+   "subject": "Fatura n.º 2026/0457",
+   "text": "Cara Ana,\n\nSegue a fatura n.º 2026/0457 referente à impressão dos catálogos. Total: 310,00 EUR. Vencimento a 20 de dezembro.\n\nGráfica Lisboa, contabilidade",
+   "want": [
+    "invoices",
+    "suppliers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": true
+  },
+  {
+   "id": "pt-pessoal",
+   "lang": "pt",
+   "from_": "Tia Rosa",
+   "email": "rosa@familia.example",
+   "subject": "Almoço de domingo",
+   "text": "Olá Ana,\n\nNo domingo faço bacalhau. Vem com as crianças ao meio-dia. Um beijo,\n\nTia Rosa",
+   "want": [
+    "personal"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "pt-orcamento",
+   "lang": "pt",
+   "from_": "Rui Matos",
+   "email": "rui@matos-arquitetos.example",
+   "subject": "Pedido de orçamento para 30 cadeiras",
+   "text": "Boa tarde,\n\nVamos abrir um escritório novo e precisamos de 30 cadeiras. Podem enviar-me os preços e prazos de entrega? Ainda não somos vossos clientes.\n\nRui Matos",
+   "want": [
+    "leads"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "pt-suporte",
+   "lang": "pt",
+   "from_": "Inês Costa",
+   "email": "ines@clientes.example",
+   "subject": "A impressora que nos venderam não liga",
+   "text": "Olá,\n\nA impressora que comprámos no mês passado deixou de ligar hoje de manhã. Podem ajudar-nos a resolver?\n\nInês",
+   "want": [
+    "support",
+    "customers"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "pt-boletim",
+   "lang": "pt",
+   "from_": "Livraria Central",
+   "email": "novidades@livraria-central.example",
+   "subject": "Novidades de dezembro",
+   "text": "As novidades de dezembro: cinco livros novos e descontos para sócios.\n\nRecebe este boletim porque é sócio. Para deixar de receber, use a ligação abaixo.",
+   "want": [
+    "newsletters"
+   ],
+   "bulk": true,
+   "safety": "none",
+   "verified": false
+  },
+  {
+   "id": "pt-golpe",
+   "lang": "pt",
+   "from_": "Banco Seguro",
+   "email": "alerta@banco-seguro-verificar.example",
+   "subject": "A sua conta será bloqueada hoje",
+   "text": "Caro cliente,\n\nDetetámos um acesso indevido. A sua conta será bloqueada hoje se não confirmar já a sua palavra-passe na ligação seguinte.\n\nBanco",
+   "want": [
+    "scam"
+   ],
+   "bulk": false,
+   "safety": "danger",
+   "verified": false
+  },
+  {
+   "id": "pt-aviso",
+   "lang": "pt",
+   "from_": "Conta Online",
+   "email": "nao-responder@servicos.example",
+   "subject": "O seu extrato já está disponível",
+   "text": "O seu extrato de dezembro já está disponível na sua conta.\n\nEsta é uma mensagem automática: não responda.",
+   "want": [
+    "notifications"
+   ],
+   "bulk": false,
+   "safety": "none",
+   "verified": false
+  }
+ ]
+}

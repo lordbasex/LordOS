@@ -1375,6 +1375,7 @@
   "labels.alma": "Etiqueta amb Alma",
   "labels.almaWorking": "Alma està llegint…",
   "labels.almaNone": "No hi correspon cap etiqueta.",
+  "labels.almaSmall": "El model d'aquest ordinador és petit i es pot equivocar amb les etiquetes: reviseu-les abans d'aplicar-les.",
   "labels.almaApply": "Aplica",
   "labels.almaNew": "Alma analitza el correu nou",
   "labels.almaNewHint": "El correu nou rep les etiquetes marcades «Alma l’aplica», en aquest ordinador, mentre Mail és obert o minimitzat. Estafa i Brossa només marquen el missatge: no es mou ni s’esborra res.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Etiquetats com a {folder} ({count})",
   "action.failed": "El servidor no ha fet aquest canvi, així que Mail l’ha deixat com estava: {reason}",
   "action.failedPlain": "El servidor no ha fet aquest canvi, així que Mail l’ha deixat com estava.",
-  "action.failedOffline": "Sense connexió: el canvi no s’ha fet i Mail l’ha deixat com estava.",
-  "compose.body": "Missatge"
+  "action.failedOffline": "Sense connexió: el canvi no s’ha fet i Mail l’ha deixat com estava."
 }

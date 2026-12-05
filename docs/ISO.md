@@ -654,8 +654,10 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
     (lord-sessiond also creates it if it's missing).
 - **Network:** LordOS's own DHCP, in `lord-netd` from boot (`NETWORK.md`). No ifupdown,
   systemd-networkd or NetworkManager.
-- **Sound:** PipeWire, pipewire-pulse, WirePlumber, alsa-ucm-conf and the SOF firmware (audio on
-  Intel laptops).
+- **Sound:** PipeWire, pipewire-pulse, pipewire-alsa, WirePlumber, alsa-ucm-conf, the SOF firmware
+  (`firmware-sof-signed`, audio on Intel laptops) and, since 0.8.9.6.4, `firmware-intel-sound` (the older
+  Intel sound DSPs: Bay Trail and Cherry Trail, Skylake and Kaby Lake; #345). The `lordos` package
+  recommends all of them, the two firmware packages on amd64 only.
 - **GPU:** Mesa (radeonsi, iris, nouveau, llvmpipe and RADV/ANV/NVK for Vulkan), `libgbm1`,
   `libegl1`, `libgles2`, `firmware-amd-graphics` and `firmware-misc-nonfree`. To test it:
   `glmark2-es2-wayland`, `eglinfo`/`glxinfo` (mesa-utils) and `vulkaninfo`.

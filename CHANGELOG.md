@@ -10,6 +10,187 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
+  2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
+  `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
+  - **The catalog.** `qwen3-4b` carries `hands: 'recommended'`; `qwen3-1.7b` stays `hands: 'limited'`, the light
+    option for a computer with little memory, and keeps the Brain's general "recommended". New pure helpers
+    `llmHandsModel()` and `llmHandsSmall(id, installed)`.
+  - **Alma's panel.** The notice that the installed model is small gains "For longer orders, install Qwen3 4B." (the
+    name comes from the catalog), or "For longer orders, use Qwen3 4B: it is already installed." when it is there and
+    only not the one in use. With the 4B in use the panel shows no notice.
+  - **Settings → AI → Hands → Alma → Local model.** Under the model in use: "Recommended for acting: Qwen3 4B", the
+    memory it needs (about 4.2 GB) and "Open Brain", or "In use" when it is the one in use.
+  - **Settings → AI → Brain.** The model's card carries the mark "ALMA'S ACTIONS", its page says "Recommended for
+    Alma's actions", and so does its row in Sentinela's model list.
+  - **Measured** with `server/tests/alma_eval.mjs` (one run of each set, the machine under load, 10 threads, no
+    graphics card): 26 of 28 on the first set, 23 of 24 held out, 30 of 39 on the apps' set, three things in a row
+    3 of 3 (1 of 6 with the 1.7B); a median of about 44 s per order against 12 to 14 s, and about 4.2 GB of memory
+    against 2.3 GB. Still open: an alarm with no time is not asked about (0 of 3), and "take a photo" ended without
+    acting in 1 of 3 (the Camera is never opened).
+  - `ALMA_EVAL_MODEL_DIR` gives `alma_eval.mjs` another folder of models, to measure one that is not installed.
+  - All 35 languages. Tests: `tests/alma_hands_model_test.mjs` (the helpers: no notice with the 4B, the model to
+    install or to use).
+- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
+  #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
+  `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
+  - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
+    dropped every other one), so when a built-in card sat on `pro-audio` or `off`, Settings → Sound could neither
+    show it nor change it. How the reporter's card got there is not known.
+  - **Settings → Sound → Sound cards.** A row per built-in or USB card with a pop-up of its modes under plain names
+    ("Analog stereo + microphone", "HDMI stereo (2)", "HDMI surround 7.1", "Pro Audio", "Off"); outputs with nothing
+    connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
+    card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
+    state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
+  - **A card found on Pro Audio or off gets its best profile once**, 3 s after it is seen that way, with a notice
+    and **Undo**. Never a Bluetooth card, never one with nothing usable (a graphics card's HDMI audio with no display),
+    never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
+    in the session on the monitor.
+  - **A default output with nothing connected gives way to one that has**, when its port says so and another card's
+    output can play; never away from the output you chose last, once per output and session, with a notice and Undo.
+  - **A Bluetooth headset that connects "off"** gets its high fidelity mode (or headset mode when that is all it
+    has), like one that connects in headset mode (#78).
+  - **Packages.** `lordos` now recommends `pipewire-alsa` and `alsa-ucm-conf` (an install over Debian without
+    Recommends could lack them; the images had them).
+  - **Tests.** `build/sound-test` (card replies as pipewire-pulse sends them: every card kept, the bounds, which
+    profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
+    `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
+    state, with a real headset or on the reporter's computer.
+- **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
+  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
+  watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
+  where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
+  dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
+  dropped 0.3 s after the displays are on again (time for the kernel to send an event it held), the next frame is a
+  full modeset, and the loop wakes for it by itself. The hand-off between sessions (the black frame of 0.8.8.7) is
+  untouched. `build/kms-recover-test` drives it without a card (62 checks). Whether this is what the reporter's
+  Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
+  not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
+  boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
+- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
+  #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
+  firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
+  `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
+  `lordos` package recommends it and `firmware-sof-signed` on amd64. For #345 (a MAX98090 Chromebook whose
+  headphones play and speakers don't) the kernel driver and the ALSA use case profile are Debian's and present; the
+  speakers are a port of the same output, chosen in Settings → Sound → Port, and the card's mode shows in the new
+  Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
+  `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
+  sound" section. `tests/iso_firmware_test.mjs` checks the lists.
+- **Mail: what the QA of ws226 found** (in development; checklist 0.8.9.6.4, items 12.6, 9.5, 5.4 and seven findings
+  beside them; a made-up IMAP and SMTP server for the real `lord-maild`, `server/tests/mail_fixture/`, docs/MAIL.md
+  "Testing on this computer, without a mail server").
+  - **The first mail after "Screen new senders" or a blocked sender is turned on is sorted with Mail closed.** lord-maild
+    set its arrival mark at the first Inbox sync after the rules existed, which was the sync that brought that mail: it
+    stayed in the Inbox (and could get an automatic reply). The mark is now set when the rules turn on, to the Inbox's
+    top at that moment; it survives a restart, old mail is never sorted, an account added later starts at its first sync
+    (`server/src/mail/toolsd.c`, `toolsp.c` `tools_mark_start` / `tools_mark_sync`; `build/toolsp-test` 39 checks,
+    `tests/mail_fixture/screener_scenario.py` 12 checks with the real lord-maild).
+  - **Settings → Security → Import Public Key… works.** The broker let no file go with `key-import` and answered "That
+    location is outside your home folder" for every file (`server/src/sec/brokermail.c`; `build/brokermail-test` 131).
+    **Paste Key from Clipboard** asks for Mail's clipboard permission, as the editors' Paste does, instead of always
+    saying "The clipboard has no public key". With a contact's key imported a signed message shows "✓ Signed by …",
+    and a changed one "⚠ The signature doesn't match".
+  - **An address typed in To, Cc or Bcc and left there is no longer lost.** When the keys leave the field (a click on
+    Subject or the text), and when the draft is saved, sent or closed, a complete address becomes a recipient; a text
+    that is no address stays and is said in red; the list of suggestions closes instead of staying over Subject
+    (`apps/mail/recipientmodel.js` `commitTyped` / `mergeTyped`, `Compose.jsx`; the SDK's `TextInput` has `onBlur`;
+    `tests/mail_recipient_model_test.mjs` 28).
+  - **A save that fails says why in a sentence**: "The server could not be reached." instead of "(connect)"; the
+    password, the certificate and an agent's input have theirs, and what the server itself answered is shown as it
+    said it (`apps/mail/draftmodel.js` `saveReason`; no new text: the sentences of Add Account).
+  - **Label with Alma: Mail decides what its own facts decide.** Scam only when lord-maild's own checks call the
+    message dangerous, never from the model; Spam is not proposed; Newsletters for list mail, Notifications for a
+    no-reply sender, Invoices & payments for an invoice or a receipt. Alma is asked only about the other labels, each
+    with its meaning, "None of these" first, twice with the list the other way round, and only what it names both
+    times counts; at most two of its own; a label it gives to nearly every message is left out. Measured with the 1.7B
+    model on 28 synthetic messages in English, Spanish and Portuguese (`tests/mail_label_eval.mjs`): labels given 52 →
+    15, right 10 → 13 (precision 19 % → 87 %), Scam or Spam on legitimate mail 14 → 0, messages with no wrong label 10
+    → 26. The model still adds almost nothing of its own (recall 29 % → 38 %, all of it Mail's own rules), so the sheet
+    says the model is small and to check before applying (`apps/mail/labelsmodel.js` `almaPlan`, `writing.c`).
+  - **Hands in Mail.** `scroll` over an isolated app's list moves it the steps asked (the app counted every wheel event
+    as one step, `server/src/app/appclient.c`); a press an agent may not make on the scam warning (Show Anyway, Block,
+    Report) is said in Mail's notice instead of doing nothing; the message's text is a text area an agent writes with
+    `set_value` (typing with keys in that window stays refused while Dictate, a person-only control, is in it).
+  - **No "Lumo" on screen.** Settings → Appearance said "Theme wallpaper: Lumo Celestial": the English fallback of a
+    wallpaper's name kept the collection's old prefix. It says "Celestial", and the translated name is used
+    (`sdk/wallpapermodel.js` `wallpaperEnglishName`); `tools/brand-check.mjs` now refuses the word in the locale files,
+    Help, manifests and theme files.
+  - **Smaller things.** Automatic Replies says "✓ Saved." after Save; the strip of drafts that were not saved on the
+    server also appears while Mail is open (read again every few seconds), not only at its next start; the identity
+    box next to From is as wide as its longest name (up to 420 px); `build/maild-cli` reaches servers again.
+
+- **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
+  after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
+  `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
+  and the microphone" and "QA mode").
+  - **The Camera, LordOS Studio and the Voice Recorder are yours only, at every Hands level, Full control included.**
+    They joined the Passwords app in the class no level opens: an agent's `open_app` is refused as person-only (for
+    Alma too), their windows are not read, are black in an agent's screenshots, take no click and no key from it, and
+    can't be lent with a handoff. Before, they were ordinary apps: at "safe" and above an agent could open the Camera
+    (which turns the camera on), click the shutter by its position and start a video with sound. LordOS Studio's
+    panels in the bar's capture popover (the live preview, its camera for every app, Mic Mode) are closed the same way.
+  - **No agent input starts a camera or a recording by any other path.** lord-server itself refuses, to what an
+    agent's input set off, the calls that start a camera, take a photo, start a video or a recording of the microphone
+    and open LordOS Studio's preview (`lord.media.camera`, `photo`, `audioRecord`, `cameraRecord` with a file,
+    `lord.studio.preview`; Dictation already was), and the same requests of an isolated app in the broker. So a click
+    on the Dock that opens the Recorder's window starts nothing, and Settings → Artificial intelligence → Voice's
+    "record your own voice" no longer records for an agent (it did, at any level). Stopping and closing are never
+    refused, and your own click or key works as always, with an agent connected or not.
+  - **Machines and Sound too** (found by the security review of this change). An agent's input no longer switches a
+    machine's microphone on, gives a machine a USB camera, webcam or headset, or adds a rule that connects a USB device
+    to a machine by itself (`lord.vm.sound`, `usbAttach`, `usbAuto`, `set`); switching the microphone off, taking a
+    device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
+    for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
+    refused in lord-server as well (`lord.webapps.answer`).
+  - **Another microphone or camera is another capture.** While a machine's microphone is on, an agent's input can't
+    point it at another input device (the output and the volume stay free; what is on is read from the running
+    machine, not only from its file). Nor can it turn on LordOS Studio's camera for every app or choose another camera
+    for it, un-mute a microphone or an app's recording, change the default microphone or an input's port, or move an
+    app's recording to another microphone. Muting and everything about outputs still work.
+  - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
+    level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
+    that no level opens (it listed Passwords). In every language.
+  - **A QA desktop (`lordos-mcp --headless`) has no camera and no microphone.** Before, the Camera opened on that
+    hidden desktop used the computer's real camera. `lord-server --hands-qa` now closes one gate at start
+    (`sec/capgate.h`): it lists no camera, opens no video device (the Camera, LordOS Studio and its loopback, an
+    isolated app's camera, the decoder probe), makes no capture stream (recordings, Dictation, calls, a machine's
+    microphone, the level meter, a monitor of what your own session plays), gives a machine no USB camera or sound
+    device, and takes the sound server's addresses out of what it starts. The apps show what a computer without a
+    camera shows. It is still not a sandbox: a Terminal or a Linux app started there can open the devices itself until
+    the QA desktop gets its own namespaces.
+  - Not covered: a Linux app or a web app that you already allowed to use the camera opens the device by itself, so an
+    agent that may click in it can start its video; the capture indicator shows it.
+  - Tests: `build/capgate-test` (new: the gate, and that nothing else under `src/` opens a video node),
+    `build/hands-test`, `build/broker-restrict-test`, `tests/hands_deny_test.mjs`, `tests/alma_hands_model_test.mjs`
+    and scenario 21 of `tests/hands_e2e.py` (the three apps at safe, approve and full; the person's own use; no capture
+    device on a QA desktop).
+- **Hardware reports: #343 and the graphics card reports #331 and #346 (`docs/HARDWARE-REPORT.md`, updated
+  2026-12-04).** All three on 0.8.9.6.3-beta.
+  - **#343**, a desktop on a ZEBRONICS G41 board (no system vendor in the firmware): Intel Core 2 Quad Q9550, the
+    board's Intel 4 Series G41 graphics (`8086:2e32`, `i915`), 8 GB, started through legacy BIOS from a USB storage
+    device, a Dell P2419H on VGA at 1920×1080. GPU composition (`Mesa Intel(R) G41 (ELK)`), display, storage, Ethernet,
+    audio and isolation work; no Wi-Fi, Bluetooth or battery; suspend unchecked. The reporter says the interface lags
+    when switching while one window is busy (nothing measured). The first Core 2 machine and the oldest graphics
+    reported (2008).
+  - **#331**, an Intel UHD Graphics 600 (Gemini Lake, `8086:3185`): the desktop composed on the GPU, smooth, with no
+    glitches; games were tried. The reporter adds that the computer crashed several times while it was updated to that
+    version and that the update was in place at the next start (no log).
+  - **#346**, an Intel Iris Xe (Raptor Lake-P, `8086:a7a1`) with Secure Boot on: the desktop composed on the GPU,
+    "quite a bit of lag", with no details.
+  - **Not added:** #317, a Monitor → GPU report of a GeForce RTX 3060 Mobile (`10de:2520`) with no kernel driver bound
+    and nothing about the GPU that draws the desktop, the machine or what was tried.
+  - **Found while adding #343: reports made on 0.8.9.6.1 or later can't join the catalogue.** Their version number has
+    five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
+    (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
+    or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
+    same file with a four-part version is `report:valid`). Not fixed here; #343 is in the report table and the counts,
+    not in `web/content/hardware/reports/` or the snapshot.
+  - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
+    5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
+    the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
+    `GPU.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
+    (`web/content/hardware/gpus.*.md`).
 - **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (in
   development; a QA pass with `lordos-mcp` at level `full` on 0.8.9.6.4~ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
   `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/fileparts.jsx`, `apps/notes`, `apps/editor`, `apps/mail`,
@@ -66,12 +247,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Refusals reach the agent whole** (F14). `lordos-mcp` kept a refusal's sentence in 256 bytes, so the two longest
     (`policy` and `hidden-from-agent`) arrived cut mid-sentence. The buffer is 1,024 bytes and a test checks that
     every sentence a refusal can say fits and ends in a full stop.
-  - New texts in every language: `notes.textArea`, `editor.textArea`, `mail.compose.body`, `clock.world.remove`,
+  - New texts in every language: `notes.textArea`, `editor.textArea`, `clock.world.remove`,
     `shell.disclosure.expand`, `shell.disclosure.collapse`, `files.col.resize`, `files.sidebar.resize`.
   - Tests: `tests/hands_editors_scene.mjs`, `tests/hands_app_names_scene.mjs`, `tests/hands_model_test.mjs`
     (`handsLines`, role `none`, `handDialogs`), `tests/mail_hands_events_test.mjs` (a fill with no account syncing:
     31 events in ten minutes before, the burst and one a minute now, then the last count once), `build/hands-test`
-    (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 21, 22 and 23 of
+    (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 22, 23 and 24 of
     `tests/hands_e2e.py`.
 
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order

@@ -161,6 +161,8 @@ function ModelCard({ e, w, ctx }) {
   const percent = ctx.percentOf(e.id);
   const facts = [e.bytes ? formatBytes(e.bytes) : null, e.ramMb ? tr('settings.aiStore.ram', { size: formatBytes(e.ramMb * 1048576) }) : null, e.license || null].filter(Boolean);
   const dim = e.state === 'soon';
+  // the model measured for Alma to act on the computer (sdk/llmcatalog.js `hands: 'recommended'`)
+  const handsMark = e.kind === 'llm' && e.model && e.model.hands === 'recommended';
   return (
     <View focusable onClick={() => ctx.open(e)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') ctx.open(e); }}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
@@ -170,6 +172,7 @@ function ModelCard({ e, w, ctx }) {
         <View style={{ position: 'absolute', top: 7, insetInlineEnd: 7, flexDirection: 'row', gap: 4 }}>
           {e.inUse ? <Tag tone="dark" label={tr('settings.aiStore.tag.inUse')} /> : null}
           {e.recommended && !e.inUse ? <Tag tone="dark" label={tr('settings.aiStore.tag.recommended')} /> : null}
+          {handsMark ? <Tag tone="dark" label={tr('settings.aiStore.tag.hands')} /> : null}
           {e.state === 'soon' ? <Tag tone="dark" label={tr('settings.aiStore.tag.soon')} /> : null}
         </View>
         {e.state === 'soon' || percent != null ? null : (
@@ -544,7 +547,8 @@ function Sheet({ e, ctx, onClose }) {
   const percent = ctx.percentOf(e.id);
   const busy = !!ctx.job;
   const installed = e.state === 'installed', soon = e.state === 'soon';
-  const sub = [tr(`settings.aiStore.cap.${e.cap}`), tr(`settings.aiStore.tech.${e.cap}`), e.recommended ? tr('settings.aiStore.recommended') : null].filter(Boolean).join(' · ');
+  const sub = [tr(`settings.aiStore.cap.${e.cap}`), tr(`settings.aiStore.tech.${e.cap}`), e.recommended ? tr('settings.aiStore.recommended') : null,
+    e.kind === 'llm' && e.model && e.model.hands === 'recommended' ? tr('settings.aiStore.hands') : null].filter(Boolean).join(' · ');
   // the brain's models: the functions that really use the model, from the list of functions, and Monitor's Investigate
   const used = e.cap === 'brain' && e.kind !== 'engine'
     ? tr('writing.brain.usedBy', { list: llmFunctions().map((f) => fnName(f, tr)).join(', ') })

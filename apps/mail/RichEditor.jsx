@@ -666,7 +666,8 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   const caretRow = rows[rowOf(sel.b)];
   const caretIdx = rowOf(sel.b);
   return (
-    // for a screen reader and Hands: a text area with its name and the beginning of its text; its rows stay readable. The
+    // (QA ws226, E4 and F3: an agent could not write a message's text; typing with keys stays refused while a person-only
+    // control such as Dictate is in the window.) For a screen reader and Hands: a text area with its name and the beginning of its text; its rows stay readable. The
     // setter replaces the text through replace (one undo step, in the style typed at the start) and refuses a message
     // that holds a picture or a table: plain text can't put those back, so that one is edited with the keyboard
     <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, minHeight, overflow: 'hidden', direction: 'ltr', cursor: 'text' }}

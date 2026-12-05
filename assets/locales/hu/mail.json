@@ -1375,6 +1375,7 @@
   "labels.alma": "Címkézés a Almával",
   "labels.almaWorking": "A Alma olvas…",
   "labels.almaNone": "Egyik címke sem illik rá.",
+  "labels.almaSmall": "A számítógépen lévő modell kicsi, és tévedhet a címkékben: alkalmazás előtt ellenőrizze őket.",
   "labels.almaApply": "Alkalmaz",
   "labels.almaNew": "A Alma elemzi az új leveleket",
   "labels.almaNewHint": "Az új levelek megkapják azokat a címkéket, amelyeknél be van jelölve „A Alma alkalmazza”, ezen a számítógépen, amíg a Mail nyitva van vagy kis méretű. A Csalás és a Spam csak megjelöli az üzenetet: semmi sem kerül áthelyezésre vagy törlésre.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "{folder} címkével megjelölve ({count})",
   "action.failed": "A kiszolgáló nem hajtotta végre ezt a módosítást, ezért a Mail visszaállította: {reason}",
   "action.failedPlain": "A kiszolgáló nem hajtotta végre ezt a módosítást, ezért a Mail visszaállította.",
-  "action.failedOffline": "Nincs kapcsolat: a módosítás nem történt meg, a Mail visszaállította.",
-  "compose.body": "Üzenet"
+  "action.failedOffline": "Nincs kapcsolat: a módosítás nem történt meg, a Mail visszaállította."
 }

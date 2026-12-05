@@ -51,7 +51,7 @@ export { scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoi
 export { dictation, dictationAvailable, dictationModels, startDictation, stopDictation, cancelDictation } from './dictation.js';   // speaking instead of typing (lord-stt; docs/VOICE.md "Dictation")
 export { dictateLang, dictateView, dictateClock, insertDictation, dictateErrorKey, DICTATE_MAX_SECONDS } from './dictatemodel.js';
 // Sentinela, the process guard (docs/SENTINELA.md): its models, its rules and its session service
-export { LLM_MODELS, ENGINE_PACKAGE, llmModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
+export { LLM_MODELS, ENGINE_PACKAGE, llmModel, llmHandsModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
 export { TRIGGERS, ACTIONS, SENTINELA_DEFAULTS, factLines, presentAlert, INVESTIGATE_ACTIONS, RISKS } from './sentinelamodel.js';
 export { VM_ACTIONS, vmWhy, vmFactLines } from './sentinelavm.js';
 export {
@@ -163,6 +163,9 @@ export { BROWSERS as PROFILE_BROWSERS, isProfileBrowser, profileChoice, cleanPro
 export { sound, useSound, useSoundPeak, soundState, defaultSink, defaultSource, microphones, headsetMics } from './sound.js';
 export { nearbyDevices, lowEnergySide, btErrorKey } from './btlistmodel.js';   // Settings → Bluetooth's nearby list (issue #78)
 export { NO_SELECTION, clickSelect, keepShown } from './listmodel.js';   // a list's pointer selection (Shift range, Ctrl toggle), e.g. Backups' restore browser (#231)
+export { setCardMode } from './soundcards.js';         // (#332) a sound card's output mode, and a card found on "pro-audio" or "off"
+export { modeChoices, modeLabel, hasModes, stuckProfile, isModeCard } from './soundcardmodel.js';
+export { isBluetoothCard } from './btaudiomodel.js';
 export { SoundOutputList, useSoundOutputs } from './soundoutputs.js';   // choosing the output by the volume (issue #58)
 export { monitor, useMonitor, monitorSamples, monitorProcesses, monitorConnections, monitorDevices, monitorDetail, MONITOR_HISTORY, diskTempHistory, DISK_TEMP_HISTORY, firewall, firewallState } from './monitor.js';
 export * as fwRule from './fwrule.js';            // checks what the user types for a firewall rule
@@ -207,6 +210,7 @@ export { help } from './help.js';
 import { NotificationBanner } from './notify.js';
 import { startAlarms } from './alarms.js';
 import { startDiskWatch } from './diskwatch.js';
+import { startSoundCards } from './soundcards.js';
 import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
@@ -505,6 +509,7 @@ export function startShell(element) {
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
+  startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
   startVideo();                         // browser video without hardware decoding (video.js, docs/VIDEO.md)
   startBrowserFrame();                  // "Browsers: tabs in the title bar" left for Chromium to quit (browserframe.js)

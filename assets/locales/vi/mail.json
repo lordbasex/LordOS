@@ -1363,6 +1363,7 @@
   "labels.alma": "Gắn nhãn bằng Alma",
   "labels.almaWorking": "Alma đang đọc…",
   "labels.almaNone": "Không có nhãn nào phù hợp.",
+  "labels.almaSmall": "Mô hình trên máy tính này nhỏ và có thể gắn nhãn sai: hãy kiểm tra trước khi áp dụng.",
   "labels.almaApply": "Áp dụng",
   "labels.almaNew": "Alma phân tích thư mới",
   "labels.almaNewHint": "Thư mới được gắn các nhãn đã đánh dấu “Alma tự gắn”, trên máy tính này, khi Mail đang mở hoặc thu nhỏ. Lừa đảo và Spam chỉ đánh dấu thư: không có gì bị di chuyển hay xóa.",
@@ -1391,6 +1392,5 @@
   "alma.cmd.label": "Đã gắn nhãn {folder} ({count})",
   "action.failed": "Máy chủ không thực hiện thay đổi đó nên Mail đã đưa về như cũ: {reason}",
   "action.failedPlain": "Máy chủ không thực hiện thay đổi đó nên Mail đã đưa về như cũ.",
-  "action.failedOffline": "Không có kết nối: thay đổi chưa được thực hiện và Mail đã đưa về như cũ.",
-  "compose.body": "Thư"
+  "action.failedOffline": "Không có kết nối: thay đổi chưa được thực hiện và Mail đã đưa về như cũ."
 }

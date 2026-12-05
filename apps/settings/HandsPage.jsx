@@ -23,8 +23,13 @@ import {
   direction, settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
   handsPersist, confirmHands, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
-  LLM_MODELS,
+  LLM_MODELS, llmHandsModel,
 } from '@lordos/sdk';
+import { appNever } from '../../sdk/handsdeny.js';
+
+// the three apps that turn the camera or the microphone on, as this desktop names them (never5, fullWarnCapture): the
+// person's own at every level (sdk/handsdeny.js CAPTURE_APPS)
+const captureNames = (tr) => ({ camera: tr('apps.camera'), studio: tr('apps.studio'), recorder: tr('apps.recorder') });
 import { useEffect, useState } from 'react';
 import { ALMA_STEPS_MAX } from '../../sdk/almahandsmodel.js';
 import { almaHandsModel } from '../../sdk/almahands.js';
@@ -213,6 +218,7 @@ function HandsClaude({ g }) {
     <>
       <HandsLevel g={g} agent="claude" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
+      <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="claude" />
       <Note>{tr('hands.settings.tokenHint')}</Note>
       <Section title={tr('hands.settings.howTitle')}>
@@ -236,6 +242,9 @@ function HandsAlma({ g, onBrain }) {
   // the installed model Alma's functions use (sdk/almahands.js), by its catalog name
   const id = almaHandsModel();
   const model = id ? (LLM_MODELS.find((m) => m.id === id) || {}).name || id : '';
+  // the model measured for acting (sdk/llmcatalog.js `hands: 'recommended'`), with the memory it needs
+  const best = llmHandsModel();
+  const brainLink = <Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text>;
   return (
     <>
       <Section>
@@ -249,11 +258,13 @@ function HandsAlma({ g, onBrain }) {
       <HandsLevel g={g} agent="alma" />
       <Note>{tr('hands.alma.ceiling', { level: tr('hands.level.approve'), max: formatNumber(ALMA_STEPS_MAX, 0) })}</Note>
       <Section title={tr('sentinela.settings.model')}>
-        {model ? <ValueRow label={model}><Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text></ValueRow> : (
-          <SettingRow label={tr('hands.settings.almaNeedsModel')}>
-            <Text onClick={onBrain} style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent, whiteSpace: 'nowrap' }}>{tr('writing.settings.openBrain')}</Text>
+        {model ? <ValueRow label={model}>{brainLink}</ValueRow> : <SettingRow label={tr('hands.settings.almaNeedsModel')}>{brainLink}</SettingRow>}
+        {best ? (
+          <SettingRow label={tr('hands.settings.almaRecommended', { model: best.name })}
+            hint={tr(best.id === id ? 'hands.settings.almaRecommendedInUse' : 'hands.settings.almaRecommendedHint', { size: formatBytes(best.ramMb * 1048576) })}>
+            {best.id === id ? null : brainLink}
           </SettingRow>
-        )}
+        ) : null}
       </Section>
     </>
   );
@@ -265,6 +276,7 @@ function HandsOther({ g }) {
     <>
       <HandsLevel g={g} agent="other" />
       <Note>{tr('hands.settings.fullWarn')}</Note>
+      <Note>{tr('hands.settings.fullWarnCapture', captureNames(tr))}</Note>
       <HandsClients st={g.st} kind="other" />
     </>
   );
@@ -286,12 +298,14 @@ function HandsGeneral({ g }) {
   const { audit, set: auditSet } = useHandsAudit(st);
   const allow = handsAllowSaved();
   const motion = handsMotionSaved();
-  const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
+  // the apps an agent may be kept to: never one that no level opens (sdk/handsdeny.js NEVER_APPS: Passwords, and the
+  // Camera, LordOS Studio and the Voice Recorder), which a tick here would only seem to allow
+  const apps = listApps().filter((a) => !appNever(a.id)).map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const list = (title, keys) => (
     <View style={{ flex: 1, minWidth: 240, gap: 4 }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
-      {keys.map((k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>)}
+      {keys.map((k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k, captureNames(tr))}`}</Text>)}
     </View>
   );
   return (
@@ -334,7 +348,7 @@ function HandsGeneral({ g }) {
       </Section>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.l, paddingHorizontal: spacing.xs }}>
         {list(tr('hands.settings.can'), ['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'])}
-        {list(tr('hands.settings.never'), ['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4'])}
+        {list(tr('hands.settings.never'), ['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4', 'hands.settings.never5'])}
       </View>
       <Note>{tr('hands.settings.stop')}</Note>
     </>

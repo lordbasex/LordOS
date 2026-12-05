@@ -1375,6 +1375,7 @@
   "labels.alma": "Etichetta con Alma",
   "labels.almaWorking": "Alma sta leggendo…",
   "labels.almaNone": "Nessuna etichetta adatta.",
+  "labels.almaSmall": "Il modello di questo computer è piccolo e può sbagliare le etichette: controllale prima di applicarle.",
   "labels.almaApply": "Applica",
   "labels.almaNew": "Alma analizza la posta nuova",
   "labels.almaNewHint": "La posta nuova riceve le etichette spuntate “La applica Alma”, su questo computer, mentre Mail è aperto o ridotto a icona. Truffa e Spam contrassegnano soltanto il messaggio: niente viene spostato o eliminato.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Etichettati come {folder} ({count})",
   "action.failed": "Il server non ha fatto questa modifica, quindi Mail l’ha annullata: {reason}",
   "action.failedPlain": "Il server non ha fatto questa modifica, quindi Mail l’ha annullata.",
-  "action.failedOffline": "Nessuna connessione: la modifica non è stata fatta e Mail l’ha annullata.",
-  "compose.body": "Messaggio"
+  "action.failedOffline": "Nessuna connessione: la modifica non è stata fatta e Mail l’ha annullata."
 }

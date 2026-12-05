@@ -41,6 +41,7 @@
 #include "sound/snd.h"
 #include "ui/wave.h"
 #include "sec/json.h"
+#include "sec/capgate.h"
 #include "keyboard.h"
 #include "ui/js_sys.h"
 #include "canvas.h"
@@ -346,7 +347,20 @@ static void prep_undo_all(Server *s) { for (int i = 0; i < OUT_MAX; i++) prep_un
 
 /* the watchdog's full modesets for a display whose page flip never completed, since one last completed (main loop) */
 #define FLIP_RECOVER_MAX 3
+#define FLIP_STUCK_NS 2000000000ull         /* a page flip pending this long is stuck */
+#define FLIP_WAKE_GRACE_NS 300000000ull     /* and one from before the displays went off, this long after they are on again */
 static int flip_recover[OUT_MAX];
+static KmsFlipWatch flip_watch[OUT_MAX];    /* kms_flip_watch's memory of each display's flip (kms.h) */
+/* When the displays were last turned on again after being off (CLOCK_MONOTONIC ns; 0: never off). Seen from the loop:
+ * the wake itself comes from an input event (display_wake). */
+static uint64_t displays_lit_ns(void) {
+    static int was_off;
+    static uint64_t at;
+    int off = display_is_off();
+    if (was_off && !off) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); at = (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+    was_off = off;
+    return at;
+}
 
 static int any_flip_pending(const Server *s) {
     for (int i = 0; i < OUT_MAX; i++) if (s->out[i].on && s->out[i].kms.flip_pending) return 1;
@@ -3727,6 +3741,14 @@ int main(int argc, char **argv) {
     /* a test's session (--timeout, the test hooks) never drives LordOS Studio's loopback: /dev/video50 is the whole
      * computer's, and the person's own session may be feeding it to a video call */
     if (timeout_ms > 0) mstudio_hub_off();
+    /* a QA desktop (--hands-qa: a private desktop only an agent uses) gets no camera and no microphone (maintainer,
+     * 2026-12-04; sec/capgate.h): closed here, before anything looks for a device, and never opened again. What it
+     * starts is not pointed at the person's sound server either */
+    if (hands_qa_flag) {
+        capgate_close();
+        mstudio_hub_off();
+        unsetenv("PULSE_SERVER"); unsetenv("PULSE_RUNTIME_PATH"); unsetenv("PIPEWIRE_REMOTE"); unsetenv("PIPEWIRE_RUNTIME_DIR");
+    }
 #ifdef LORD_TEST_HOOKS
     if (test_hooks) mstudio_hub_off();
 #endif
@@ -4203,6 +4225,18 @@ int main(int argc, char **argv) {
         if (ui.theme_request[0] && (wait < 0 || wait > 16)) wait = 16;     /* a theme switch waits for its overlay's frames */
         /* a modeset after a dropped flip, still on its thread (kms.h): its answer is looked for every 50 ms */
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
+        /* a page flip that is taking long: the watch below looks again when it may drop it (kms_flip_watch), also
+         * right after a wake with nothing else to wake the loop (issue #329) */
+        if (!s.headless) {
+            int dark = display_is_off();
+            uint64_t lit = displays_lit_ns(), nowns = mono_ns();
+            for (int i = 0; i < OUT_MAX; i++) {
+                uint64_t due = kms_flip_watch_due(&flip_watch[i], &s.out[i].kms, s.out[i].on, dark, lit, FLIP_STUCK_NS, FLIP_WAKE_GRACE_NS);
+                if (!due) continue;
+                int left = due > nowns ? (int)((due - nowns) / 1000000ull) + 1 : 0;
+                if (wait < 0 || wait > left) wait = left;
+            }
+        }
         if (timeout_ms > 0) {
             double left = start + timeout_ms - now_ms();
             if (left <= 0) { end_why = "the end of --timeout"; break; }
@@ -4341,29 +4375,27 @@ int main(int argc, char **argv) {
          * (QA 0.8.9.6.2, BUG-B: virtio-gpu after an s2idle suspend never completed it, and the greeter never
          * showed) recovered: the flip is taken as done and the next frame, painted whole, is a full modeset
          * (kms_flip_abandon). At most FLIP_RECOVER_MAX times until one of its flips completes again, and never
-         * while the displays are off (a modeset would light them). */
+         * while the displays are off (a modeset would light them): a flip that sticks then is dropped once they
+         * are on again (kms_flip_watch, issue #329: it used to be marked as handled while they were off, and
+         * after the wake no frame was drawn again). */
         if (!s.headless) {
-            static uint64_t flip_told[OUT_MAX];
-            int recovered = 0;
+            int recovered = 0, dark = display_is_off();
+            uint64_t lit = displays_lit_ns();
             for (int i = 0; i < OUT_MAX; i++) {
                 Kms *k = &s.out[i].kms;
                 if (k->recover) { kms_recover_poll(k); if (!k->recover) recovered = 1; }   /* its modeset answered */
-                if (!s.out[i].on || !k->flip_pending) { flip_told[i] = 0; continue; }
-                if (flip_told[i] != k->flip_submit_ns && kms_flip_stuck(k, loop_wake, 2000000000ull)) {
-                    flip_told[i] = k->flip_submit_ns;
-                    fprintf(stderr, "lord-server: watchdog: %s: its page flip has not completed for %.1f s\n",
-                            s.out[i].d.connector, (loop_wake - k->flip_submit_ns) / 1e9);
-                    if (display_is_off()) continue;
-                    if (flip_recover[i] >= FLIP_RECOVER_MAX) {
-                        if (flip_recover[i]++ == FLIP_RECOVER_MAX)
-                            fprintf(stderr, "lord-server: watchdog: %s: still no page flip after %d full modesets: left as it is\n",
-                                    s.out[i].d.connector, FLIP_RECOVER_MAX);
-                        continue;
-                    }
-                    flip_recover[i]++;
+                uint64_t queued = k->flip_submit_ns;
+                int r = kms_flip_watch(&flip_watch[i], k, s.out[i].on, dark, loop_wake, lit, FLIP_STUCK_NS, FLIP_WAKE_GRACE_NS,
+                                       &flip_recover[i], FLIP_RECOVER_MAX);
+                if (r & KMS_FW_SAY)
+                    fprintf(stderr, "lord-server: watchdog: %s: its page flip has not completed for %.1f s%s\n",
+                            s.out[i].d.connector, (loop_wake - queued) / 1e9, dark ? " (the displays are off: left until they are on again)" : "");
+                if (r & KMS_FW_GIVEUP)
+                    fprintf(stderr, "lord-server: watchdog: %s: still no page flip after %d full modesets: left as it is\n",
+                            s.out[i].d.connector, FLIP_RECOVER_MAX);
+                if (r & KMS_FW_RECOVER) {
                     fprintf(stderr, "lord-server: watchdog: %s: the flip is dropped and the next frame is a full modeset (%d of %d)\n",
                             s.out[i].d.connector, flip_recover[i], FLIP_RECOVER_MAX);
-                    kms_flip_abandon(k);
                     recovered = 1;
                 }
             }

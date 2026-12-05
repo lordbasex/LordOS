@@ -1375,6 +1375,7 @@
   "labels.alma": "Weka lebo kwa Alma",
   "labels.almaWorking": "Alma inasoma…",
   "labels.almaNone": "Hakuna lebo inayofaa.",
+  "labels.almaSmall": "Modeli kwenye kompyuta hii ni ndogo na inaweza kukosea lebo: zikague kabla ya kuzitumia.",
   "labels.almaApply": "Tumia",
   "labels.almaNew": "Alma huchanganua barua mpya",
   "labels.almaNewHint": "Barua mpya hupata lebo zilizowekewa tiki “Alma huiweka”, kwenye kompyuta hii, Mail ikiwa wazi au imepunguzwa. Ulaghai na Barua taka huweka alama tu kwenye ujumbe: hakuna kinachohamishwa wala kufutwa.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Zimewekewa lebo {folder} ({count})",
   "action.failed": "Seva haikufanya badiliko hilo, kwa hiyo Mail imelirudisha kama lilivyokuwa: {reason}",
   "action.failedPlain": "Seva haikufanya badiliko hilo, kwa hiyo Mail imelirudisha kama lilivyokuwa.",
-  "action.failedOffline": "Hakuna muunganisho: badiliko halikufanywa na Mail imelirudisha kama lilivyokuwa.",
-  "compose.body": "Ujumbe"
+  "action.failedOffline": "Hakuna muunganisho: badiliko halikufanywa na Mail imelirudisha kama lilivyokuwa."
 }

@@ -64,8 +64,10 @@ PKGS_LORDOS="libwayland-server0 libwayland-client0 libxkbcommon0 xkb-data pipewi
 # firmware-mediatek and firmware-intel-graphics were split out of firmware-misc-nonfree, which only Recommends
 # them, and this list installs without Recommends: without them a MediaTek MT7921/MT7922 card binds mt7921e but
 # never gets a Wi-Fi interface (#227) and i915 runs without its DMC firmware (server/tests/iso_firmware_test.mjs)
+# firmware-intel-sound (#345, #332): the SST sound DSPs older than Sound Open Firmware (Bay Trail and Cherry Trail
+# laptops and Chromebooks, Skylake and Kaby Lake's dsp_fw_*); Debian's kernel drives Bay Trail sound only with it
 PKGS_FIRMWARE="firmware-amd-graphics firmware-misc-nonfree firmware-iwlwifi firmware-realtek firmware-atheros
- firmware-brcm80211 firmware-mediatek firmware-intel-graphics firmware-sof-signed wireless-regdb bluez-firmware"
+ firmware-brcm80211 firmware-mediatek firmware-intel-graphics firmware-sof-signed firmware-intel-sound wireless-regdb bluez-firmware"
 PKGS_GPU="libgl1-mesa-dri libegl1 libgles2 libgbm1 mesa-vulkan-drivers mesa-utils vulkan-tools glmark2-es2-wayland"
 # preinstalled browsers (Linux apps; they draw their own bar with LordOS's window buttons, see docs/WAYLAND.md)
 PKGS_APPS="foot featherpad qt6-wayland chromium firefox-esr"

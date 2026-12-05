@@ -52,3 +52,28 @@ int tools_arrival(const ToolsRules *r, const char *email, const char *subject) {
     if (r->receipts && tools_is_receipt(subject, email)) return TA_RECEIPT;
     return TA_NONE;
 }
+
+int tools_rules_on(const ToolsRules *r) { return r && (r->screener || r->receipts || r->blocked.n); }
+
+void tools_mark_start(ToolsMark *m, uint32_t validity, uint32_t top) {
+    if (!validity) { m->validity = 0; m->uid = 0; return; }
+    m->validity = validity;
+    m->uid = top;
+}
+
+int tools_mark_sync(ToolsMark *m, uint32_t validity, uint32_t maxuid, uint32_t *from, int *changed) {
+    *changed = 0;
+    *from = 0;
+    if (!validity) return 0;
+    if (!m->validity || m->validity != validity) {          /* no mark, or the Inbox was rebuilt: from now on */
+        m->validity = validity;
+        m->uid = maxuid;
+        *changed = 1;
+        return 0;
+    }
+    if (maxuid <= m->uid) return 0;
+    *from = m->uid;
+    m->uid = maxuid;
+    *changed = 1;
+    return 1;
+}

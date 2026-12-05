@@ -83,10 +83,12 @@ static int op_allowed(int role, const char *op) {
 }
 
 /* Requests that take files (attachments, a contact photo, an .ics/.vcf to import, a picture for the compose window or a
- * signature: read-only fds of files the person picked, decoded inside lord-maild). */
+ * signature, a contact's public key for Settings → Security: read-only fds of files the person picked, decoded inside
+ * lord-maild or its helpers). */
 static int op_takes_files(const char *op) {
     return !strcmp(op, "send") || !strcmp(op, "draft") || !strcmp(op, "contact-save") || !strcmp(op, "contact-import") || !strcmp(op, "ev-import") ||
-           !strcmp(op, "image-file") || !strcmp(op, "sig-image-put");
+           !strcmp(op, "image-file") || !strcmp(op, "sig-image-put") ||
+           !strcmp(op, "key-import");      /* a contact's public key or certificate the person picked (Settings → Security) */
 }
 
 /* ---- Hands: what of the accounts file an AI agent's input may change (security scan 0.8.9.6.2, F3) ----

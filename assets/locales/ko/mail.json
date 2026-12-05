@@ -1363,6 +1363,7 @@
   "labels.alma": "Alma로 레이블 지정",
   "labels.almaWorking": "Alma가 읽는 중…",
   "labels.almaNone": "맞는 레이블이 없습니다.",
+  "labels.almaSmall": "이 컴퓨터의 모델은 작아서 레이블을 틀릴 수 있습니다. 적용하기 전에 확인하세요.",
   "labels.almaApply": "적용",
   "labels.almaNew": "Alma가 새 메일 분석",
   "labels.almaNewHint": "새 메일에는 Mail이 열려 있거나 최소화되어 있는 동안 이 컴퓨터에서 “Alma가 적용”에 체크한 레이블이 붙습니다. 사기와 스팸은 메시지에 표시만 하며, 아무것도 옮기거나 삭제하지 않습니다.",
@@ -1391,6 +1392,5 @@
   "alma.cmd.label": "{folder} 레이블 지정됨({count})",
   "action.failed": "서버가 이 변경을 하지 않아 Mail이 원래대로 되돌렸습니다: {reason}",
   "action.failedPlain": "서버가 이 변경을 하지 않아 Mail이 원래대로 되돌렸습니다.",
-  "action.failedOffline": "연결되지 않음: 변경되지 않았고 Mail이 원래대로 되돌렸습니다.",
-  "compose.body": "메시지"
+  "action.failedOffline": "연결되지 않음: 변경되지 않았고 Mail이 원래대로 되돌렸습니다."
 }

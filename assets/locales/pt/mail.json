@@ -1375,6 +1375,7 @@
   "labels.alma": "Etiquetar com a Alma",
   "labels.almaWorking": "A Alma está lendo…",
   "labels.almaNone": "Nenhuma etiqueta se aplica.",
+  "labels.almaSmall": "O modelo deste computador é pequeno e pode errar nas etiquetas: revise-as antes de aplicar.",
   "labels.almaApply": "Aplicar",
   "labels.almaNew": "A Alma analisa os e-mails novos",
   "labels.almaNewHint": "Os e-mails novos recebem as etiquetas marcadas “A Alma aplica”, neste computador, enquanto o Mail está aberto ou minimizado. Golpe e Spam só marcam a mensagem: nada é movido nem apagado.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Etiquetadas como {folder} ({count})",
   "action.failed": "O servidor não fez essa alteração, por isso o Mail a deixou como estava: {reason}",
   "action.failedPlain": "O servidor não fez essa alteração, por isso o Mail a deixou como estava.",
-  "action.failedOffline": "Sem conexão: a alteração não foi feita e o Mail a deixou como estava.",
-  "compose.body": "Mensagem"
+  "action.failedOffline": "Sem conexão: a alteração não foi feita e o Mail a deixou como estava."
 }

@@ -5,6 +5,7 @@
  * Each request waits for its answer; events are printed as they come. The accounts come from
  * ~/.config/lordos/mail/accounts.json; a password can be given with {"op":"auth",…}. */
 #include "mail/mailc.h"
+#include "sec/netconn.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,9 @@ static int wait_for(int id, double seconds) {
 }
 
 int main(int argc, char **argv) {
+    /* Mail's sockets are made by its connector (sec/netconn.c), which is this same program started again with
+     * --net-connector, as lord-server is: without this line no server was ever reached (QA ws226) */
+    if (argc > 1 && !strcmp(argv[1], "--net-connector")) return netconn_main(argc, argv);
     clock_gettime(CLOCK_MONOTONIC, &t_start);
     if (mail_start()) { fprintf(stderr, "lord-maild did not start (is it next to this binary?)\n"); return 1; }
     for (int i = 1; i < argc; i++) {

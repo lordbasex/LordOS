@@ -1363,6 +1363,7 @@
   "labels.alma": "用 Alma 加上標籤",
   "labels.almaWorking": "Alma 正在閱讀…",
   "labels.almaNone": "沒有合適的標籤。",
+  "labels.almaSmall": "這台電腦上的模型較小，標籤可能出錯：套用前請先檢查。",
   "labels.almaApply": "套用",
   "labels.almaNew": "Alma 分析新郵件",
   "labels.almaNewHint": "在 Mail 開啟或最小化時，新郵件會在這部電腦上獲得勾選了「由 Alma 加上」的標籤。詐騙和垃圾郵件只會標示郵件：不會移動或刪除任何內容。",
@@ -1391,6 +1392,5 @@
   "alma.cmd.label": "已標示為 {folder}（{count}）",
   "action.failed": "伺服器沒有執行這項變更，因此 Mail 已將其恢復原狀：{reason}",
   "action.failedPlain": "伺服器沒有執行這項變更，因此 Mail 已將其恢復原狀。",
-  "action.failedOffline": "沒有連線：變更未執行，Mail 已將其恢復原狀。",
-  "compose.body": "郵件內文"
+  "action.failedOffline": "沒有連線：變更未執行，Mail 已將其恢復原狀。"
 }

@@ -1363,6 +1363,7 @@
   "labels.alma": "Beri label dengan Alma",
   "labels.almaWorking": "Alma sedang membaca…",
   "labels.almaNone": "Tidak ada label yang cocok.",
+  "labels.almaSmall": "Model di komputer ini kecil dan bisa keliru memberi label: periksa dulu sebelum menerapkannya.",
   "labels.almaApply": "Terapkan",
   "labels.almaNew": "Alma menganalisis email baru",
   "labels.almaNewHint": "Email baru mendapat label yang dicentang “Diterapkan Alma”, di komputer ini, selama Mail terbuka atau diminimalkan. Penipuan dan Spam hanya menandai pesan: tidak ada yang dipindahkan atau dihapus.",
@@ -1391,6 +1392,5 @@
   "alma.cmd.label": "Diberi label {folder} ({count})",
   "action.failed": "Server tidak melakukan perubahan itu, jadi Mail mengembalikannya seperti semula: {reason}",
   "action.failedPlain": "Server tidak melakukan perubahan itu, jadi Mail mengembalikannya seperti semula.",
-  "action.failedOffline": "Tidak ada koneksi: perubahan tidak dilakukan dan Mail mengembalikannya seperti semula.",
-  "compose.body": "Pesan"
+  "action.failedOffline": "Tidak ada koneksi: perubahan tidak dilakukan dan Mail mengembalikannya seperti semula."
 }

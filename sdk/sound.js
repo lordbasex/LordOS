@@ -51,12 +51,19 @@ globalThis.__lordSound = (type, data) => {
 };
 if (has()) onState(soundState.get());
 
+// The person's choice of a default device is told to sdk/soundcards.js, which remembers the chosen output (#332).
+let choiceHook = null;
+export const setSoundChoiceHook = (fn) => { choiceHook = typeof fn === 'function' ? fn : null; };
+const chose = (kind, name) => { try { choiceHook?.(kind, name); } catch (e) { /* the choice itself still goes on */ } };
+
 export const sound = {
   available: has,
   setVolume: (kind, index, v) => call('setVolume', kind, index, v),
   setMute: (kind, index, on) => call('setMute', kind, index, !!on),
   // the default output or input; a Bluetooth headset's card gets the profile that choice needs first
-  setDefault: (kind, name) => apply(planDefault(soundState.get(), kind, name)),
+  setDefault: (kind, name) => { chose(kind, name); return apply(planDefault(soundState.get(), kind, name)); },
+  // a card's profile, one of its own (state.cards[].profiles); Settings sets a card's mode with setCardMode (soundcards.js)
+  setProfile: (card, profile) => call('setProfile', card, profile),
   // a headset's microphone that only exists in headset mode (headsetMics): switches it, then makes it the default
   useHeadsetMic: (card) => apply(planMic(soundState.get(), card)),
   setPort: (kind, index, port) => call('setPort', kind, index, port),

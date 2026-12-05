@@ -1363,6 +1363,7 @@
   "labels.alma": "用 Alma 添加标签",
   "labels.almaWorking": "Alma 正在阅读…",
   "labels.almaNone": "没有合适的标签。",
+  "labels.almaSmall": "这台电脑上的模型较小，标签可能出错：应用前请先检查。",
   "labels.almaApply": "应用",
   "labels.almaNew": "Alma 分析新邮件",
   "labels.almaNewHint": "在 Mail 打开或最小化时，新邮件会在这台电脑上获得勾选了“由 Alma 添加”的标签。诈骗和垃圾邮件只会标记邮件：不会移动或删除任何内容。",
@@ -1391,6 +1392,5 @@
   "alma.cmd.label": "已标记为 {folder}（{count}）",
   "action.failed": "服务器没有执行这项更改，因此 Mail 已将其恢复原状：{reason}",
   "action.failedPlain": "服务器没有执行这项更改，因此 Mail 已将其恢复原状。",
-  "action.failedOffline": "没有连接：更改未执行，Mail 已将其恢复原状。",
-  "compose.body": "邮件正文"
+  "action.failedOffline": "没有连接：更改未执行，Mail 已将其恢复原状。"
 }

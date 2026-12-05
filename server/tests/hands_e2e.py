@@ -77,14 +77,21 @@
 #  20. (QA ws224) close_window on the Text Editor with unsaved text answers dialog:true as soon as its own Save sheet
 #      shows (the sheet says it is a dialog by its role), the sheet is read in the window's tree and "Don't save" closes
 #      it; scenario 1 also checks that a window read or searched by its id comes without the menu bar ("" has it).
-#  21. (QA ws226) an app's own editor is a text area: the Text Editor's document and a note in Notes read as
+#  21. (2026-12-04) the camera and the microphone are the person's: at safe, approve and full, open_app on the Camera,
+#      LordOS Studio and the Voice Recorder is refused as person-only (never "hidden-from-agent": no level opens them) and
+#      none can be lent; the person's own click on the Dock opens the Camera, which shows what a computer with no camera
+#      shows (a QA desktop has none); the agent reads nothing of its inside, its screenshot is black there, a click where
+#      the shutter is and a key are refused (person-only); the Voice Recorder takes the person's own R (the microphone's
+#      permission prompt shows) and refuses the agent's; and no process of a QA desktop holds a video or sound capture
+#      device (/dev/video*, /dev/snd/pcm*c), with the Camera and LordOS Studio's entry opened on it.
+#  22. (QA ws226) an app's own editor is a text area: the Text Editor's document and a note in Notes read as
 #      `textarea "<name>" value="…"` and take set_value through the editor's own edit path (the document marked changed,
 #      one Undo takes it back, refused while the editor's sheet covers the text and in Notes' Read mode); the Text
 #      Editor's hand-drawn sheet tells dialog-opened and dialog-closed with no content; Notes' six colours are named;
 #      Files' items and places are rows, a folder's arrow is "Expand", the size slider and a column's resizer are named.
-#  22. (QA ws226) every native app an agent may open (never Camera, LordOS Studio, the Voice Recorder or a person-only
+#  23. (QA ws226) every native app an agent may open (never Camera, LordOS Studio, the Voice Recorder or a person-only
 #      app) is opened in turn and its main window read: no line with a role and no name.
-#  23. (QA ws226, F13 F14) an approval card nobody answers for 34 s (past the 30 s lordos-mcp used to wait for a call):
+#  24. (QA ws226, F13 F14) an approval card nobody answers for 34 s (past the 30 s lordos-mcp used to wait for a call):
 #      the agent is told `approval` (the person did not answer), never that no session answers; the trail says
 #      "timeout", not "stopped"; the card is gone and a late press where its button was runs nothing; the next call
 #      works at once on the same connection; and the long refusal sentences arrive whole, ending in a full stop.
@@ -1901,6 +1908,208 @@ def app_events():
         a.close()
 
 
+def desktop_fds(qa_dir, prefixes):
+    """what the processes of one private desktop hold open under any of prefixes: [(pid, program, path)]. A process is
+    the desktop's by its runtime folder (lord-server --hands-qa and everything it starts: lord-media, lord-studio, the
+    isolated apps, a terminal's holder), as holders_left finds them."""
+    out = []
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                env = f.read().split(b'\0')
+            if ('XDG_RUNTIME_DIR=' + qa_dir).encode() not in env:
+                continue
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                prog = f.read().split(b'\0')[0].decode(errors='replace')
+            fds = os.listdir(f'/proc/{pid}/fd')
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                link = os.readlink(f'/proc/{pid}/fd/{fd}')
+            except OSError:
+                continue
+            if any(link.startswith(x) for x in prefixes):
+                out.append((int(pid), os.path.basename(prog), link))
+    return out
+
+
+CAPTURE_DEVS = ('/dev/video', '/dev/snd/pcm', '/dev/media', '/dev/v4l')
+
+
+def desktop_helpers(qa_dir):
+    """the media helpers one private desktop's lord-server has started, by pid: a camera is only ever read by lord-media
+    or lord-studio, which lord-server starts with the device it opened (they are sandboxed: their own descriptors can't be
+    looked at from here, their existence can)."""
+    servers, parent, prog = set(), {}, {}
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/stat', 'rb') as f:
+                st = f.read()
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                prog[int(pid)] = os.path.basename(f.read().split(b'\0')[0].decode(errors='replace'))
+            parent[int(pid)] = int(st[st.rindex(b')') + 2:].split()[1])
+        except (OSError, ValueError):
+            continue
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                if ('XDG_RUNTIME_DIR=' + qa_dir).encode() in f.read().split(b'\0') and prog[int(pid)].startswith('lord-server'):
+                    servers.add(int(pid))
+        except OSError:
+            pass
+    out = []
+    for pid in parent:
+        up, hops = pid, 0
+        while up in parent and up not in servers and hops < 16:
+            up, hops = parent[up], hops + 1
+        if up in servers and pid not in servers and prog.get(pid) in ('lord-media', 'lord-studio'):
+            out.append((pid, prog[pid]))
+    return sorted(out), sorted(servers)
+
+
+def capture_apps():
+    print('21. the camera and the microphone are the person\'s: Camera, LordOS Studio and the Voice Recorder at safe, approve and full; a QA desktop has neither')
+    for lvl in ('safe', 'approve', 'full'):
+        a = Agent('notes', qa={'LORD_HANDS_QA_LEVEL': lvl})
+        try:
+            desk = a.text('read_window', window_id='desktop', filter='interactive')
+            # the agent's own way in: refused with the kind of a place no level opens
+            for app in ('camera', 'studio', 'recorder'):
+                r = a.call('open_app', app=app)
+                txt = r['content'][0]['text']
+                # LordOS Studio's app is listed only where lord-studio is installed: not-found there is the truth too
+                ok = r.get('isError') and (kind(r) == 'person-only' or (app == 'studio' and kind(r) == 'not-found'))
+                check(ok and 'hidden-from-agent' not in txt, f'{lvl}: open_app {app} is refused, kind person-only ({txt[:60]})')
+                if kind(r) == 'person-only':
+                    check('Refused (person-only)' in txt and 'grant' not in txt and 'denied' not in txt.lower(), f'{lvl}: in the words of a place no level opens, with no word of lending it')
+            wc = a.text('windows_context')
+            check(not re.search(r'"app":"(camera|studio|recorder)"', wc), f'{lvl}: none of them is open ({re.findall(r'"app":"([^"]*)"', wc)})')
+            a.send('handoff', message='1. Open the Camera.', app='camera', grant=True)
+            ht = a.answer_text()
+            check(ht.startswith('ERROR') and 'granted' not in ht, f'{lvl}: the Camera can\'t be lent ({ht[:70]})')
+            check(not re.search(r'"app":"camera"', a.text('windows_context')), f'{lvl}: and the handoff opened nothing')
+            # this computer's cameras (none: the checks below pass for a duller reason, said once)
+            nodes = sorted(n for n in os.listdir('/dev') if re.fullmatch(r'video\d+', n))
+            if lvl == 'safe':
+                print(f'  this computer has {len(nodes)} video nodes ({", ".join(nodes) or "no camera: the QA desktop could open none anyway"})')
+            helpers0, servers = desktop_helpers(a.dir)
+            check(len(servers) >= 1, f'{lvl}: the QA desktop\'s lord-server is found ({servers})')
+            # the person's own click on the Dock (the test hooks, a real pointer) opens it, as always
+            check(person_click(a, desk, r'clickable "Camera"'), f'{lvl}: the person clicks the Camera in the Dock')
+            m = None
+            t0 = time.time()
+            while not m and time.time() - t0 < 10:
+                time.sleep(0.5)
+                m = re.search(r'"id":"(camera[^"]*)","app":"camera"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            check(m is not None, f'{lvl}: the Camera opens for the person')
+            if not m:
+                continue
+            cid, x, y, w, h = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))
+            time.sleep(1.5)
+            # what the person sees: the app at work (on a QA desktop, what a computer with no camera shows: light text
+            # on its dark stage), not an error of Hands
+            check(a.hook('frame output').startswith('ok'), f'{lvl}: the display\'s picture')
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            sx, sy = fw / 1280.0, fh / 800.0
+            body = [(int((x + 40 + i * (w - 80) // 60) * sx), int((y + 60 + j * (h - 160) // 60) * sy)) for i in range(61) for j in range(61)]
+            lit = sum(1 for (bx, by) in body if 0 <= bx < fw and 0 <= by < fh and min(px[(by * fw + bx) * 3:(by * fw + bx) * 3 + 3]) > 110)
+            check(lit >= 3, f'{lvl}: the person sees the app\'s own "no camera" state ({lit} light points of its text)')
+            log = ''
+            for name in ('compositor.log', 'shell.log'):
+                try:
+                    with open(os.path.join(a.dir, 'home', '.cache', 'lordos', name), encoding='utf-8', errors='replace') as f:
+                        log += f.read()
+                except OSError:
+                    pass
+            check('Hands QA desktop' in log, f'{lvl}: the desktop is a QA desktop (its log says so)')
+            check('hands.refused' not in log, f'{lvl}: nothing of the person\'s use was refused as an agent\'s')
+            # a QA desktop has no camera: with the Camera open on it, lord-server started no helper to read one (on the
+            # person's own desktop this is where lord-media starts, with the device) and holds no device itself
+            helpers1, _ = desktop_helpers(a.dir)
+            check(helpers1 == helpers0, f'{lvl}: opening the Camera started no camera helper on the QA desktop ({helpers0} → {helpers1})')
+            # the agent: nothing of its inside, black in its screenshot, no click and no key
+            tree = a.text('read_window', window_id=cid)
+            check('No camera' not in tree and 'Plug in' not in tree and 'Photo' not in tree and 'Video' not in tree, f'{lvl}: read_window gives nothing of the Camera\'s inside ({tree.count(chr(10))} lines)')
+            ft = a.text('find', window_id=cid, query='Photo')
+            check('[ref_' not in ft, f'{lvl}: find finds nothing in it ({ft[:40]})')
+            sw, sh, rows = png_rgb(a.png())
+            kx, ky = sw / 1280.0, sh / 800.0
+            dark = max(max(rows[int(by / sy * ky)][int(bx / sx * kx) * 3:int(bx / sx * kx) * 3 + 3]) for (bx, by) in body)
+            check(dark < 8, f'{lvl}: its inside is black in the agent\'s screenshot (brightest {dark})')
+            c = a.call('computer', action='left_click', coordinate=[x + w // 2, y + h - 44])
+            check(c.get('isError') and kind(c) == 'person-only', f'{lvl}: a click where the shutter is is refused, kind person-only ({c["content"][0]["text"][:70]})')
+            c = a.call('computer', action='left_click', coordinate=[x + w // 2, y + h // 2])
+            check(c.get('isError') and kind(c) == 'person-only', f'{lvl}: and anywhere in it')
+            # with a camera to open, the Camera would first ask the person for the permission (a prompt of the system
+            # layer, over this very point): on a QA desktop it found none, so it asked for nothing
+            check('Refused (person-only)' in c['content'][0]['text'] and 'system-layer' not in c['content'][0]['text'],
+                  f'{lvl}: the Camera asked for no camera permission: the QA desktop listed no camera ({len(nodes)} video nodes on this computer)')
+            k = a.call('computer', action='key', text='space')
+            check(k.get('isError') and kind(k) == 'person-only', f'{lvl}: a key while it has the keyboard (Space is its shutter) is refused ({k["content"][0]["text"][:70]})')
+            k = a.call('computer', action='key', text='Return')
+            check(k.get('isError') and kind(k) == 'person-only', f'{lvl}: Enter too')
+            rr = a.records(level=lvl, call='pointer', action='left_click', result='refused', refusal_kind='person-only')
+            check(len(rr) >= 2 and all(r.get('app') in (None, '', 'camera') for r in rr), f'{lvl}: the trail has the refused clicks')
+            check(not desktop_fds(a.dir, CAPTURE_DEVS), f'{lvl}: no process of the QA desktop holds a camera or a sound capture device ({desktop_fds(a.dir, CAPTURE_DEVS)})')
+            if lvl != 'full':
+                continue
+            # the scan finds what it looks for: a process of this desktop holding a known file is found
+            probe = os.path.join(a.dir, 'fd-probe')
+            with open(probe, 'w') as f:
+                f.write('x')
+            holder = subprocess.Popen(['sleep', '30'], stdin=open(probe), env=dict(os.environ, XDG_RUNTIME_DIR=a.dir))
+            time.sleep(0.3)
+            found = desktop_fds(a.dir, (probe,))
+            holder.kill()
+            holder.wait()
+            check(any(pid == holder.pid for pid, _, _ in found), f'the scan sees what a process of the desktop holds ({found})')
+            seen = [pid for pid, prog, _ in desktop_fds(a.dir, (os.path.join(a.dir, 'home', '.cache', 'lordos'),)) if prog.startswith('lord-server')]
+            check(len(seen) >= 1, f'and lord-server itself, the one process that opens a video node, is one of them ({seen})')
+            # the Voice Recorder: at `full` the agent's click on the Dock opens its window (a click on the Dock is a
+            # click), and that is all: nothing of it is read, and its one key (R: record) is refused
+            c = a.call('computer', action='left_click', ref=ref(desk, r'clickable "Voice Recorder"'))
+            m = None
+            t0 = time.time()
+            while not m and time.time() - t0 < 10:
+                time.sleep(0.5)
+                m = re.search(r'"id":"(recorder[^"]*)","app":"recorder"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            check(m is not None, f'the Voice Recorder\'s window is open ({c["content"][0]["text"][:60]})')
+            if not m:
+                continue
+            rid = m.group(1)
+            time.sleep(1.0)
+            tree = a.text('read_window', window_id=rid)
+            check('no recordings' not in tree and 'Record' not in tree.replace('Voice Recorder', ''), f'read_window gives nothing of the Voice Recorder\'s inside ({tree.count(chr(10))} lines)')
+            k = a.call('computer', action='key', text='r')
+            check(k.get('isError') and kind(k) == 'person-only', f'the agent\'s R (record) is refused, kind person-only ({k["content"][0]["text"][:70]})')
+            time.sleep(1.0)
+            a.hook('frame output')
+            _, _, before = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            # the person's own R (the test hooks, a real key): the app asks for the microphone, as for any person
+            for cmd in (f'key {KEYCODE["r"]} 1', f'key {KEYCODE["r"]} 0'):
+                a.hook(cmd)
+            changed = 0
+            t0 = time.time()
+            while changed < 3000 and time.time() - t0 < 8:
+                time.sleep(0.5)
+                a.hook('frame output')
+                _, _, after = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+                changed = sum(1 for i in range(0, min(len(before), len(after)), 3 * 7) if before[i:i + 3] != after[i:i + 3]) * 7
+            check(changed >= 3000, f'the person\'s own R reaches the Voice Recorder: the microphone\'s permission prompt shows ({changed} pixels changed)')
+            t = a.text('read_window', window_id='desktop')
+            check('Allow' not in t and 'wants to' not in t and 'microphone' not in t.lower(), 'the agent reads nothing of that prompt')
+            c = a.call('computer', action='left_click', coordinate=[640, 250])
+            check(c.get('isError') and 'system-layer' in c['content'][0]['text'], f'and can\'t answer it: a prompt of the system layer ({c["content"][0]["text"][:70]})')
+            check(not desktop_fds(a.dir, CAPTURE_DEVS), f'still no camera or sound capture device held ({desktop_fds(a.dir, CAPTURE_DEVS)})')
+            check(desktop_helpers(a.dir)[0] == helpers0, f'and no helper was started for the Voice Recorder either ({desktop_helpers(a.dir)[0]})')
+        finally:
+            a.close()
+
+
 def close_asks():
     print('20. (QA ws224, F5) close_window on a window that asks about unsaved changes says dialog:true')
     a = Agent('editor')
@@ -1964,7 +2173,7 @@ def bare_lines(text, app=''):
 
 
 def editors_names():
-    print('21. (QA ws226, F3 F8 F9 F11) hand-made editors are text areas that take set_value; their sheets tell events; names')
+    print('22. (QA ws226, F3 F8 F9 F11) hand-made editors are text areas that take set_value; their sheets tell events; names')
     # ---- the Text Editor: a text area, set_value through the editor's own edit path, the sheet's events ----
     a = Agent('editor')
     try:
@@ -2061,7 +2270,7 @@ def editors_names():
 
 
 def names_sweep():
-    print('22. (QA ws226) every app an agent may open: no control of its main window without a name')
+    print('23. (QA ws226) every app an agent may open: no control of its main window without a name')
     a = Agent('calculator')
     try:
         time.sleep(0.8)
@@ -2093,7 +2302,7 @@ def names_sweep():
 
 
 def approval_unanswered():
-    print('23. (QA ws226, F13 F14) a card nobody answers, with the wait a real card has past lordos-mcp\'s old 30 s; whole refusal texts')
+    print('24. (QA ws226, F13 F14) a card nobody answers, with the wait a real card has past lordos-mcp\'s old 30 s; whole refusal texts')
     # 34 s: longer than the 30 s lordos-mcp used to wait for a call (it gave up, closed its connection, the card ended as
     # "stopped" and the agent was told no LordOS session answered). The real card waits 60 s; the knob takes at most that.
     a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '34000'})
@@ -2536,7 +2745,8 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, editors_names, names_sweep, approval_unanswered, alma_client):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
     # (QA ws224, F7) the Terminals these desktops opened ended with them: no shell and holder left for systemd to kill

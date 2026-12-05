@@ -13,8 +13,9 @@
 export const PERSON_ONLY_SETTINGS = Object.freeze(['network', 'sharing', 'cloud', 'privacy', 'users', 'webapps', 'flatpak', 'updates', 'session']);
 
 // Whole apps (apps/<id>): the Store (software), Passwords (the vault and the keyring), Backups (destinations and their
-// encryption), Disks and Imager (formatting and writing disks), the installer, the remote desktop client (credentials).
-export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk']);
+// encryption), Disks and Imager (formatting and writing disks), the installer, the remote desktop client (credentials),
+// and the three apps that turn the camera or the microphone on (Camera, LordOS Studio, the Voice Recorder; see CAPTURE_APPS).
+export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk', 'camera', 'studio', 'recorder']);
 
 export const settingsPageDenied = (id) => PERSON_ONLY_SETTINGS.includes(id);
 export const appDenied = (id) => PERSON_ONLY_APPS.includes(String(id || '').split('#')[0]);
@@ -37,6 +38,13 @@ export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (settingsPageN
 // (step 2 of the Hands plan, 2026-12-01: levels) What no level opens, `full` included: the Passwords app (sign-ins and
 // secrets go through the handoff, the person's own hands). Its window's handsDeny is 'never'. Settings → AI → Hands, the
 // Hands prompts and the permission sheets mark themselves 'never' where they are drawn.
-export const NEVER_APPS = Object.freeze(['passwords']);
+// (maintainer, 2026-12-04) The camera and the microphone are the person's at every level: opening the Camera or LordOS
+// Studio starts the camera, the Voice Recorder's one action starts the microphone, and what they make is a photo or a
+// recording of the person and the room. `full` opens every person-only app that is not 'never', so these three are
+// 'never' like Passwords: not opened, not read, not clicked, not lent, black in a screenshot. The natives that start a
+// camera or a microphone or take a capture are refused to an agent's input as well (hands.c hands_native_guard), for
+// every other path to them (Studio's popover in the bar, a window the person left open, an app of tomorrow).
+export const CAPTURE_APPS = Object.freeze(['camera', 'studio', 'recorder']);
+export const NEVER_APPS = Object.freeze(['passwords', ...CAPTURE_APPS]);
 export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[0]);
 export const appDeny = (id) => (appDenied(id) ? (appNever(id) ? 'never' : appLendable(id) ? 'person' : true) : undefined);

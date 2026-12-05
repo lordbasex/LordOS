@@ -650,7 +650,7 @@ function spellAt(ranges, value, pos, set) {
 // or a letter with its accents.
 // accessibilityLabel: the field's name for a screen reader and Hands' UI tree when it has no placeholder that says it; with
 // neither, the label of the <FormRow> it is in (RowLabelContext), as a Toggle's.
-export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
+export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, onBlur, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
   const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const win = useContext(AppWindowContext);
@@ -694,7 +694,8 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
   const [caps, setCaps] = useState(capsLock);          // Caps Lock, for a password field's hint
   const [eyeTip, setEyeTip] = useState(false);
   const eyeRef = useRef(null);
-  latest.current = { value, onChange, onSubmit, onCancel, onKeyDown };
+  latest.current = { value, onChange, onSubmit, onCancel, onKeyDown, onBlur };
+  const hadFocus = useRef(false);
   // what is selected becomes the primary selection (never a password field's)
   const publish = () => { const r = primaryStep(prim.current, at.current, secureRef.current); prim.current = r.last; publishPrimary(r.text); };
   const order = useContext(FieldOrder);
@@ -729,6 +730,10 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
     const caretRect = () => { if (!caret.current) return null; const [x, y, , h] = lord.getLayout(caret.current.id); return { x, y, h }; };
     const sync = () => {
       setIsFocused(focused === token);
+      // onBlur: the keys just left this field (a press elsewhere, Tab, another field), told once
+      const left = hadFocus.current && focused !== token;
+      hadFocus.current = focused === token;
+      if (left) { try { latest.current?.onBlur?.(); } catch (e) { /* the field's owner */ } }
       if (focused !== token) setRevealed((r) => revealAfter(r, 'blur'));    // the eye closes with the focus
       if (focused === token && !secureRef.current) ime.attach(token, caretRect, { inline: true }); else ime.detach(token);
     };

@@ -1375,6 +1375,7 @@
   "labels.alma": "Labelen met Alma",
   "labels.almaWorking": "Alma leest…",
   "labels.almaNone": "Geen label past.",
+  "labels.almaSmall": "Het model op deze computer is klein en kan zich in labels vergissen: controleer ze voordat je ze toepast.",
   "labels.almaApply": "Toepassen",
   "labels.almaNew": "Alma analyseert nieuwe e-mail",
   "labels.almaNewHint": "Nieuwe e-mail krijgt de labels waarbij ‘Alma past het toe’ is aangevinkt, op deze computer, zolang Mail open of geminimaliseerd is. Oplichting en Spam markeren het bericht alleen: er wordt niets verplaatst of verwijderd.",
@@ -1403,6 +1404,5 @@
   "alma.cmd.label": "Gelabeld als {folder} ({count})",
   "action.failed": "De server heeft die wijziging niet doorgevoerd, dus Mail heeft haar teruggedraaid: {reason}",
   "action.failedPlain": "De server heeft die wijziging niet doorgevoerd, dus Mail heeft haar teruggedraaid.",
-  "action.failedOffline": "Geen verbinding: de wijziging is niet doorgevoerd en Mail heeft haar teruggedraaid.",
-  "compose.body": "Bericht"
+  "action.failedOffline": "Geen verbinding: de wijziging is niet doorgevoerd en Mail heeft haar teruggedraaid."
 }

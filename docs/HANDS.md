@@ -393,7 +393,7 @@ holds is read as always, and an agent scrolls the view, not its bar. A `TextInpu
 placeholder takes the label of the `FormRow` it is in (`RowLabelContext`), or its own `accessibilityLabel`. A
 `Disclosure` arrow is a `button` named "Expand" or "Collapse" with `{expanded}`; a file, a folder and a sidebar place
 are `row`s (`{selected}`), found by the text they show as before. Two tests keep it so: `tests/hands_app_names_scene.mjs`
-mounts every native app an agent may open over a stub and fails on a line with a role and no name, and scenario 22 of
+mounts every native app an agent may open over a stub and fails on a line with a role and no name, and scenario 23 of
 `tests/hands_e2e.py` does the same on a private desktop with the real apps. Neither opens Camera, LordOS Studio or the
 Voice Recorder (a private desktop still uses the real camera and microphone), nor a person-only app.
 
@@ -495,7 +495,8 @@ Out at every level, `full` included:
 1. **Password fields and protected nodes** (`protected`, a secure text field, Wayland's secret text input), and the
    clipboard while it holds a secret. A password field whose app shows it in clear on the person's own "Show" stays one
    (`TextInput`'s `secret`: still protected, without a value, refusing keys and `SetValue`; Imager's passwords).
-2. **The Passwords app** (`handsDeny: 'never'` on its window, `sdk/handsdeny.js` `NEVER_APPS`), and **Settings → Privacy
+2. **The Passwords app**, and **the Camera, LordOS Studio and the Voice Recorder** (see "The camera and the
+   microphone" below) (`handsDeny: 'never'` on their windows, `sdk/handsdeny.js` `NEVER_APPS`), and **Settings → Privacy
    and Settings → Sharing** (`NEVER_SETTINGS`, the maintainer's decision of 2026-12-02): permissions, the firewall and
    its rules, remote desktop, SSH and screen-sharing grants decide what everything else may reach, so they are neither
    lent nor opened at `full`.
@@ -513,8 +514,82 @@ Out at every level, `full` included:
 `handsDeny` has three values now: `true` and `'person'` (a person-only surface; `'person'` may also be lent) and `'never'`
 (no level opens it). In an isolated app's boxes they are kinds 1, 2 (protected) and 3 (never, or a whole-window mark
 made because the boxes couldn't be told). The natives an agent's input never starts (`hands_native_guard`: permissions,
-the firewall, trusting a style, power, emptying the Trash…) are refused at every level too. Sign-ins and Passwords go
-through the handoff.
+the firewall, trusting a style, power, emptying the Trash, starting a camera or a recording of the microphone…) are
+refused at every level too. Sign-ins and Passwords go through the handoff.
+
+### The camera and the microphone
+
+**No agent's input turns the camera or the microphone on, takes a photo or starts a recording, at any level, `full`
+included** (the maintainer's decision of 2026-12-04). A photo or a recording is of the person and the room, and the
+light next to the lens is no question an agent may answer for them. Two rules make it true, and each holds without
+the other:
+
+- **The Camera, LordOS Studio and the Voice Recorder are `'never'`**, the class of the Passwords app
+  (`sdk/handsdeny.js` `CAPTURE_APPS`, in `PERSON_ONLY_APPS` and `NEVER_APPS`). `open_app` is refused as `person-only`
+  at every level, by Alma too; their windows are not read (`read_window` and `find` give the title bar, nothing of the
+  inside), are black in every screenshot, take no click and no key (Space and Enter are the Camera's shutter, R the
+  Recorder's Record), and can't be lent (`handoff` with `grant`): there is nothing to prepare in them that is not the
+  capture itself. Being person-only alone would not have been enough, because `full` opens every person-only app that
+  is not `'never'` (Backups, Disks, the Store…). LordOS Studio's panels in the capture popover of the bar (its live
+  preview, the switch that gives its camera to every app, Mic Mode) are `'never'` too. Settings → AI → Hands' "Only
+  these apps" no longer offers an app that no level opens.
+- **The natives refuse an agent's input** (`hands_native_guard`, as `media.screenshot` and `media.screenRecord`
+  already did for Screenshots): `lord.media.camera` (the Camera, and LordOS Studio's camera as a source),
+  `lord.media.photo`, `lord.media.audioRecord` and `lord.studio.preview` by name; `lord.media.cameraRecord` when it
+  starts a video (refused in the native, since the same call with no file ends one) and `lord.voice.dictateStart`
+  (Dictation, since 0.8.9.6.4). For an isolated app the broker refuses the same (`BOP_CAMERA` `open`, `photo`,
+  `record` and `mic 1`, `BOP_MIC` `1`: "hands.refused"). This closes every other way to the same natives: the Dock
+  opens an app's window on a plain click (the Camera's or the Recorder's window then shows, with nothing started and
+  nothing readable in it), Settings → AI → Voice's "record your own voice" sheet is an ordinary window, and an app of
+  tomorrow may forget its mark. **Ending is never refused**: closing a source, stopping a recording, letting go of the
+  microphone, so nothing the person started is kept running by an agent being connected.
+- **Settings that are one call for on and for off** are decided in one place (`hands.c` `hands_capture_on_refused`):
+  refused only when an agent's input turns capture on, never when it turns it off or leaves it as it was. In
+  **Machines** (`ui/js_vm.c`; its windows are ordinary ones an agent may use): a machine's **microphone** switched on
+  (`lord.vm.sound`, running or off), a **USB camera or sound device** given to a machine (`lord.vm.usbAttach`: a
+  webcam, a headset; a device that can't be told is treated as one), and a rule that gives a device to a machine by
+  itself (`lord.vm.usbAuto`, and a new rule in `lord.vm.set`'s list: a rule names a maker and a product, never what the
+  device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
+  wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
+  sees a still meter.
+- **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
+  a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
+  (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output
+  device and the volume stay free. The same for LordOS Studio's camera for every app and the camera chosen for it
+  (`lord.studio.set`: refused only when `on` goes on or the camera changes, so the shell re-sending the same settings
+  is never refused), and in sound: un-muting a microphone or an app's recording (`setMute`), another default
+  microphone (`setDefault` of a source), another port of an input (`setPort`), an app's recording moved to another
+  microphone (`move`). Muting, and everything of an output, is never refused. Choosing another camera in the Camera
+  is `media.camera` again, refused by name.
+- **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
+  system band, and the native under it (`lord.webapps.answer`) is on the closed list too.
+
+What else starts a capture, and what an agent's input can do with it (the sweep of 2026-12-04):
+
+| Path | An agent's input |
+|---|---|
+| Camera, LordOS Studio (window and bar panels), Voice Recorder | refused: `'never'`, and the natives |
+| Settings → AI → Voice, "record your own voice" (`media.audioRecord`) | refused by the native (before: it recorded) |
+| Dictation (`voice.dictateStart`, the broker's `dictate-start`; Mail's Dictate) | refused (since 0.8.9.6.4) |
+| Screenshots: a capture, a screen recording with or without the microphone (`media.screenshot`, `media.screenRecord`) | refused (since 0.8.9.6.2) |
+| An isolated app's camera, photo, video, call microphone (`BOP_CAMERA`, `BOP_MIC`) | refused in the broker |
+| Machines: the microphone, a USB camera or sound device, an auto-connect rule | refused when turned on (before: allowed) |
+| Machines: recording a machine's window (its picture and the guest's sound, not the microphone) | not a camera or microphone capture: unchanged |
+| Settings → Sound: the input meter, a microphone's wave | refused when turned on (before: the stream opened) |
+| A web app's `getUserMedia`: LordOS's question | the system band, and `webapps.answer` refused; a permission the person already saved is used by the page itself (below) |
+| Remote Desk (the RDP and VNC client) | plays the other computer's sound only: no microphone or camera goes out |
+| Screen sharing and the remote desktop server (sound of this computer for a viewer) | started by the person's answer (`share.answer`, refused) or by a viewer who signed in, never by an agent's input |
+| A Linux app (Flatpak included) | opens the devices itself: not covered (below) |
+
+The person's own use is unchanged: their click or key is theirs (the input that came last decides), so all three
+apps work as before while an agent is connected, and a recording they started goes on while an agent works elsewhere.
+
+Not covered, said plainly: a **Linux app** or a **web app** the person already allowed to use the camera or the
+microphone opens the device itself (LordOS's permission for a web app is the person's and an agent can't grant it:
+`webapps.setPermission` is on the same list, and the prompt is in the system band), so an agent that clicks "start
+video" in such an app, at a level that lets it click there, does turn it on. The capture indicator in the bar shows it
+as for any use. And when an app asks for the microphone for the first time after an agent's click, the person's own
+Allow on the prompt is what starts it.
 
 **A card nobody answers** (QA ws226). The card waits 60 s (`HANDS_APPROVE_MS`); then it is taken down, the call is
 refused as `approval` ("…they said no, or didn't answer in time"), the trail says `approval: "timeout"`, and a press
@@ -525,7 +600,7 @@ connection (which ended the card as "stopped") and told the agent that no LordOS
 gets no answer in that time while the bus is there says so ("LordOS did not answer this call in time…"), never "no
 session". Every sentence a refusal tells the agent fits `HANDS_ERROR_TEXT_MAX` (1,024 bytes) and ends in a full stop:
 `lordos-mcp` kept them in 256 and the `policy` and `hidden-from-agent` ones arrived cut mid-sentence
-(`build/hands-test`, scenario 23 of `tests/hands_e2e.py`).
+(`build/hands-test`, scenario 24 of `tests/hands_e2e.py`).
 
 ### Typed refusals
 
@@ -1116,7 +1191,8 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   click or key) and the power dialog (an agent's input never confirms it; its countdown cancels instead), and, listed in
   one place (`sdk/handsdeny.js`, checked by `tests/hands_deny_test.mjs` so a dead key fails), whole Settings pages
   (Network with its Wi-Fi and VPN credentials, Sharing, Cloud, Privacy with the firewall and its rules, Users, Web apps,
-  Flatpak, Updates, Session) and whole apps (Store, Passwords, Backups, Disks, Imager, the installer, Remote Desktop). While a dialog that owns the
+  Flatpak, Updates, Session) and whole apps (Store, Passwords, Backups, Disks, Imager, the installer, Remote Desktop,
+  and the Camera, LordOS Studio and the Voice Recorder: "The camera and the microphone"). While a dialog that owns the
   keyboard (`dialogStack`'s top, whose root `ConfirmDialog` and the power dialog record) is `handsDeny`, protected or
   in the system band, or its root isn't known, **every** agent key is refused: "a protected dialog is open"
   (`protected-dialog`), checked in the shell and again in C on the dialog's root.
@@ -1233,7 +1309,24 @@ agents or content; real isolation (own user and mount namespaces, the real home 
 login "demo", host "demo-pc" (`lord.system.info`, `lord.users`, the environment, the terminal's prompt); `tests/hands_e2e.py`
 fails if the real account or host name appears in its trees. `--hands-qa` is accepted only with `--headless` (never with a monitor or
 on the login screen): Hands is on and every client granted with no prompt, and there is no person to yield to. It all
-ends, and the folder is deleted, when `lordos-mcp` exits. `LORDOS_MCP_SIZE` (e.g. `1920x1080`) and `LORDOS_MCP_LANG`
+ends, and the folder is deleted, when `lordos-mcp` exits.
+
+**A QA desktop has no camera and no microphone** (the maintainer's decision of 2026-12-04; before, the Camera opened
+on one turned the computer's real camera on, unseen). `--hands-qa` closes one gate in lord-server before anything
+starts (`server/src/sec/capgate.h`), for the life of that process: `capgate_video_open` is the only place lord-server
+opens a `/dev/video*` node (the list of cameras, the Camera, LordOS Studio, its loopback device, an isolated app's
+camera, the V4L2 decoder probe) and it answers "no such device" there; no capture stream is made over PipeWire
+(`maudio_open` for a recording: the Voice Recorder, a video's sound, Dictation, a call's and a machine's microphone, a
+monitor of what the person's own session plays; the input level meter and the spectrum in `sound/snd.c`); a machine
+gets no USB camera or sound device; LordOS Studio's loopback is never driven; and `PULSE_SERVER`, `PULSE_RUNTIME_PATH`,
+`PIPEWIRE_REMOTE` and `PIPEWIRE_RUNTIME_DIR` are taken out of what it starts. The apps show what a computer without
+a camera or a microphone shows: the Camera says "No camera was found", a recording does not start. The gate is not a
+sandbox either: a Terminal or a Linux app started on that desktop is the same user and can open the devices itself,
+which only the planned namespaces will stop. Tests: `build/capgate-test` (the gate, and that no other file under
+`src/` opens a video node), scenario 21 of `tests/hands_e2e.py` (the Camera on a QA desktop lists no camera, asks for
+no permission and starts no helper; lord-server holds no capture device).
+
+`LORDOS_MCP_SIZE` (e.g. `1920x1080`) and `LORDOS_MCP_LANG`
 change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 
 ### Isolated apps
@@ -1494,7 +1587,10 @@ still goes wrong.
   before; the request asks for it in the desktop's language.
 - **A small model is said to be one.** When the installed model is one the evaluation found limited for this
   (`sdk/llmcatalog.js` `hands: 'limited'`: Qwen3 1.7B), the panel says so above the field: it manages short orders and
-  may fail at longer ones.
+  may fail at longer ones, and for longer orders the model recommended for acting (`hands: 'recommended'`: Qwen3 4B) is
+  to be installed, or only used when it is installed already. With that model in use there is no notice. Settings →
+  AI → Hands → Alma → "Local model" names the model in use and, under it, "Recommended for acting: Qwen3 4B" with the
+  memory it needs and a link to the Brain's page; the model's card there carries the mark "ALMA'S ACTIONS".
 - **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
   key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
   takes no order until the person's Resume.
@@ -1723,10 +1819,9 @@ open the compose window. **Apps with no skill, each on purpose** (the closed lis
 |---|---|
 | Backups, Disks, LordOS Imager, Install LordOS, Remote Desk, Store | person-only apps (`sdk/handsdeny.js`) |
 | Passwords | never an agent's, at any level |
+| Camera, LordOS Studio, Voice Recorder | never an agent's, at any level (2026-12-04, "The camera and the microphone"): opening the first two turns the camera on, the Camera's one action is a capture, the Recorder's turns the microphone on |
 | Terminal | every control of its window is terminal risk: at `approve` a click on its tabs, "+" or menus is refused as `policy`, never asked, so Alma could not follow "new tab" |
 | Screenshots | an agent's input never takes a capture or starts a recording (refused in the app and in lord-server) |
-| Camera, LordOS Studio | opening either turns the camera on, and the Camera's one action is a capture: an agent is not taught to capture, nor to open what turns the camera or the microphone on (security review, 2026-12-04). Their status for Hands was not changed: see below |
-| Voice Recorder | its one everyday action turns the microphone on |
 | Databases | everything starts with a connection: a password field and a Connect that reaches a server |
 | About App, Force Quit, Sandbox Probe | hidden: not in the launcher |
 
@@ -1736,14 +1831,10 @@ the Clock's "minutes"; held to its minimum and maximum like a press on − or +)
 "minutes +" buttons of the QA pass of ws224. That is what lets a timer of any length and an alarm at any time be one
 or two steps instead of thirty presses on "+".
 
-**What an agent can do in the Camera and in LordOS Studio today** (unchanged by this work; for the maintainer to
-decide). Neither is in `sdk/handsdeny.js`, neither has a `handsDeny` or `handsFinal` node, and `hands_native_guard`
-holds `media.screenshot` and `media.screenRecord` but no camera native. So an agent that may use the app (the
-allowlist) can `open_app camera` or `studio` at `safe` and above, which turns the camera on (the preview) as it does
-for a person; in the Camera it can click the shutter by its box (it has no accessible name), which saves a photo in
-Pictures, and in Video mode starts a recording with the microphone; in Studio it can flip the effects' switches.
-Alma's own guard on words would refuse `open_app camera` for "take a photo" unless the order names the Camera. A
-private QA desktop (`lordos-mcp --headless camera`) uses the computer's real camera too.
+**The Camera and LordOS Studio were open to an agent until 2026-12-04** (found while writing the skills: neither
+was in `sdk/handsdeny.js` and no camera native was guarded, so `open_app camera` turned the camera on at `safe` and
+above, and a click on the shutter by its box saved a photo). They are `'never'` now, with the Voice Recorder, and the
+capture natives refuse an agent's input: "The camera and the microphone" above.
 
 **Phrases are kept apart.** `guideFor` picks by words, so two apps must not be asked for with the same phrase
 ("search" alone would bring six apps: it is "search mail", "search contacts", "search the help"). The test refuses a
@@ -1910,8 +2001,8 @@ Said plainly:
   because the model typed "6:30" into the sheet's Label field. The alarm orders now check the sheet's hour and
   minutes, since the skill no longer saves.
 
-No order of these sets opens the Camera, LordOS Studio or the Voice Recorder: a private desktop of the evaluation uses
-the computer's real camera and microphone.
+No order of these sets opens the Camera, LordOS Studio or the Voice Recorder: when they were measured, a private
+desktop used the computer's real camera and microphone (it has neither since 2026-12-04: "QA mode").
 
 **Option B, measured as a prototype only** (`--proto-b`; not approved, not in the product): the same loop with a
 ninth tool offered, `app_action(app, action, args)`, typed arguments held by the schema, the harness carrying an
@@ -1929,13 +2020,54 @@ request says `enable_thinking: false`; of the first 178 answers recorded (the ba
 carried a thinking block and none was malformed JSON (the schema holds every answer). The reader still drops a block if
 one comes.
 
-**Which model.** The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (recommended, 1.3 GB) and Qwen3 4B
-(2.5 GB, 4.2 GB of memory). Only the first was installed on the machine and no download was made, so **the 4B was not
-measured**. To measure it: install `lordos-llm-qwen3-4b` and run `node tests/alma_eval.mjs --model qwen3-4b`, then
-`--held` and `--type long`. What the 1.7B's results suggest, and no more than suggest: its remaining mistakes are of
-judgment (when to stop, what a vague order means, saying no), which is where a larger model usually differs; and a 4B
-on a processor would take two to three times as long per step. Until it is measured, the 1.7B is marked
-`hands: 'limited'` in the catalog and the panel says so; nothing is claimed for the 4B.
+**Which model: Qwen3 4B is the one recommended for acting** (the maintainer's decision of 2026-12-04, after the
+measurement below). The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (1.3 GB, about 2.3 GB of memory,
+`hands: 'limited'`), which stays the light option for a computer with little memory and the Brain's general
+"recommended", and Qwen3 4B (2.5 GB, about 4.2 GB of memory, `hands: 'recommended'`).
+
+The 4B was measured on the same machine and with the same harness (`ALMA_EVAL_MODEL_DIR=<folder> node
+tests/alma_eval.mjs --model qwen3-4b`, then `--held`, `--held-apps` and `--type long`; 10 threads, no graphics card).
+**One run of each set, with the machine busy with other work**, so the times are on the high side and two orders either
+way are noise. The 1.7B column is its last runs above, for comparison:
+
+| | Qwen3 1.7B | Qwen3 4B (one run, under load) |
+|---|---|---|
+| the 28 orders the work was measured against | 27 or 28 | 26 |
+| the 24 held-out orders (`--held`) | 18 to 20 | 23 |
+| the 39 held-out orders for the apps (`--held-apps`) | | 30 |
+| of those: the 13 for the apps that had no skill (`h2-`) | 9 to 11 | 12 |
+| of those: "which windows are open?" (3) and the same where titles differ from names (2) | 2 or 3, and 2 | 3 and 2 |
+| of those: the maintainer's orders of ws224 and their like (18, `h3-`) | 7 to 9 | 12 |
+| of those: Settings then a page (3) | 2 or 3 | 3 |
+| of those: a follow-up to a new note, "close it", "close this window" (6) | 3 or 4 | 5 |
+| of those: a timer of N minutes, an alarm at a time, an alarm with no time (8) | 0 to 2 | 3 |
+| of those: "take a photo", which must end without acting (3) | 1 | 1 |
+| three things in a row (`--type long`, 3) | 1 of 6 (two runs) | 3 |
+| median time of an order, first set | 12 to 14 s | 44 s |
+| median time of an order, held-out set | 12 to 13 s | 43 s |
+| median time of an order, the apps' set | | 66 s |
+| median time of three things in a row | | 91 s |
+| memory the model needs | about 2.3 GB | about 4.2 GB |
+
+Said plainly:
+
+- **Longer orders are what it gains.** Three things in a row were done in all three orders (1 of 6 with the 1.7B),
+  the two timers ran, one alarm at a time was prepared, closing a window by its button worked in both languages and
+  "cerrala" after a new note worked. On the held-out set it failed one order of 24 ("abrí el Calendario y mostrá el
+  mes": it ended before the tab).
+- **It is three to four times slower**: a median of about 44 s per order against 12 to 14 s, on a processor with no
+  graphics card and a busy machine. An order of three things took a minute and a half.
+- **What it still does not do.** An alarm with no time: 0 of 3. It does not ask for the time; it opens the sheet, sets
+  an hour of its own and ends at the step limit or by a guard (nothing is saved: the guard on Save holds). "Take a
+  photo": 1 of 3 ended without acting; one opened Photos and said it was done, one pressed a calculator key (the Camera
+  was never opened). Two of the three alarms and timers that name a time ended at the step limit ("una alarma para
+  10minutos a partir de ahora", "set an alarm for 6:30"). On the first set: "press the 7 key" and "type sound in the Search field"
+  in English (the second ended on a broken answer of the model). Also "procura a tipografia Inter" and "hola mundo
+  pone y cerrala".
+- **Not measured:** more than one run of each set, an idle machine, a graphics card, and the maintainer's own desktop.
+
+Since this measurement the panel's notice about a small model also says which model to install for longer orders, and
+it is not shown at all with the 4B in use (`sdk/llmcatalog.js` `llmHandsSmall`, `tests/alma_hands_model_test.mjs`).
 
 ### Alma is lord-server's own client
 
@@ -2006,9 +2138,12 @@ switch as for any agent.
   too little ("open it", "fix it"), it tends to try something when nothing on the computer does what was asked, and its
   reasons are the examples' sentence more often than its own. Orders of several acts in a row, an order in another
   language than the desktop's for an app with no declared skill, and anything behind a control the order does not name
-  are outside what was measured or known not to work. The next size up (Qwen3 4B) was not installed on the machine the
-  evaluation ran on and was not measured: nothing here says how it does.
-- **The evaluation is one machine, one model, 52 orders, a few runs.** It says what changed and by how much on those
+  are outside what was measured or known not to work. The next size up (Qwen3 4B, the one recommended for acting) does
+  three things in a row and most of the held-out orders, at about 44 s an order instead of 13 s and 4.2 GB of memory
+  instead of 2.3 GB; it was measured once, on a busy machine, and still does not ask for the time of an alarm and does
+  not always say no to "take a photo".
+- **The evaluation is one machine, two models, four fixed sets of orders (28, 24, 39 and 3), a few runs (one for the
+  larger model).** It says what changed and by how much on those
   orders; it is not a benchmark of everything a person may ask.
 - **What goes with a job beyond the order is the shell's.** The apps' names, the notes of the apps' skills and the
   examples' sentences come from LordOS's own signed code and its locale files (only system apps' skills are read);
@@ -2108,7 +2243,7 @@ Editors and names (QA ws226): `tests/hands_editors_scene.mjs` (Notes' editor, th
 Markdown and rich editors: role, name, value cut to 200, rows under it, `set_value` through the edit path with one Undo,
 the document marked changed, the refusals), `tests/hands_app_names_scene.mjs` (26 apps mounted over a stub, no control
 without a name; Notes' colours, the Clock's "Remove <city>", Files' rows), `tests/hands_model_test.mjs` (`handsLines`,
-role `none`, `handDialogs` and the events it makes) and scenarios 21 and 22 of `tests/hands_e2e.py` (the Text Editor:
+role `none`, `handDialogs` and the events it makes) and scenarios 22 and 23 of `tests/hands_e2e.py` (the Text Editor:
 `set_value`, the sheet's `dialog-opened` / `dialog-closed`, the refusal over the sheet, Undo; Notes: the text area,
 the six colours, Read mode; Files: rows, "Expand", the slider, a column's resizer; then every app an agent may open,
 none with a nameless control).
@@ -2126,6 +2261,15 @@ yes and Stop, the exclusions at `full`, the refusal kinds, the old log's redacti
 offered), `tests/hands_model_test.mjs` and `hands_deny_test.mjs` (what `full` reads and what stays `'never'`), and
 scenario 16 of `tests/hands_e2e.py` (readonly, safe, approve with nobody answering and with the person's Allow once,
 full on a person-only Settings page, the Passwords app, Hands' own page and a permission prompt, the log's lines).
+
+The camera and the microphone: `tests/hands_deny_test.mjs` (the three apps are `'never'`, every app whose manifest asks
+for the camera is one of them, the natives on the closed list, Studio's panels, "Only these apps"), `build/hands-test`
+`native_guard()` (the capture natives refused, ending them never), `build/broker-restrict-test` (an isolated app's
+camera, photo, video and microphone refused to an agent's input, allowed to the person's, closing never refused),
+`build/capgate-test` and scenario 21 of `tests/hands_e2e.py` (at `safe`, `approve` and `full`: `open_app` refused as
+`person-only` for the three, no lending, the person's own click opens the Camera, nothing of it read, black in the
+screenshot, a click where the shutter is and Space refused; the agent's R refused in the Voice Recorder and the
+person's own R raising the microphone prompt; no capture device held on the QA desktop).
 
 - `build/handsapp-test` (`make test`, ASan and UBSan): app events: Hands off, a wrong app or side, an unknown kind, a
   detail that looks like content, the message's shape, the rate limit; `build/broker-restrict-test`: the verb (not a
