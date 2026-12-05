@@ -13,7 +13,7 @@
 // maximized", off unless turned on; sdk/menubarmodel.js barReserved decides which displays): the window takes the bar's
 // height and the bar comes back over it at the top edge (useReveal below).
 import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
-  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, addListener, moveGrab } from '@lordos/sdk';
+  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, addListener, moveGrab, setBarInView, useCapturePanelOpen } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -209,7 +209,14 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   }), []);
   const areaRef = useRef(area);
   areaRef.current = area;
-  const shown = useReveal(bar.autohide, hidden, areaRef, height, !!open || !!controlCenter || !!clockPanel, !!s.reduceMotion);
+  // the privacy panel (which apps capture, each with its Stop) keeps the bar too: it hangs from the bar's indicator
+  const privacyPanel = useCapturePanelOpen();
+  const shown = useReveal(bar.autohide, hidden, areaRef, height, !!open || !!controlCenter || !!clockPanel || privacyPanel, !!s.reduceMotion);
+  // The capture indicator must never leave the screen with the bar: the SDK draws its corner pill on a display whose
+  // bar is hidden (sdk/capturestatus.jsx CaptureCorner) until this bar says it is wholly in view, and again as soon as
+  // it starts to go (and when it is gone for good: a display unplugged).
+  const inView = shown >= 1;
+  useEffect(() => { setBarInView(area.id, inView); return () => setBarInView(area.id, false); }, [area.id, inView]);
 
   const menus = {
     logo: { items: [

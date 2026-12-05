@@ -25,6 +25,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   steady: true })` is the area with every bar shown, which the desktop widgets keep so they don't move with each
   window; the Wayland side sends the work areas again after a setting changes, too. [docs/DOCK.md](docs/DOCK.md) "The
   menu bar over a maximized window".
+  - **The capture indicator never leaves with the bar** (our change on top of the contribution; a security indicator).
+    While a display's bar is hidden and not brought back, the green pill is drawn in that display's top right corner,
+    as on full screen (`sdk/capturestatus.jsx` `CaptureCorner`: the SDK works out the hidden bars itself with
+    `hiddenBars`; Flow says once that it hides its bar, `captureCornerForHiddenBars`, and each bar says when it is
+    wholly in view, `setBarInView`, so a bar that says nothing leaves the corner pill on). A screen share therefore
+    keeps an indicator on screen and is not ended by the bar hiding. The privacy panel (which apps capture, each with
+    its Stop) keeps the bar shown while it is open (`useCapturePanelOpen`). Hands' banner, its pill, the "Hands is
+    paused" notice and the "Your turn" card are in the agent layer and never depended on the bar; the scene
+    `tests/menubar_autohide_headless_scene` now fails if any of them, or the capture indicator, is missing while the
+    bar is hidden, during the slide or with Reduce motion.
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
   `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").

@@ -3,7 +3,7 @@
 // The switch off and on with a maximized Text Editor; the pointer at the top edge; a menu keeping the bar; leaving;
 // what the capture indicator, Hands' banner, a status item's panel, a notification, the Overview, a see-through bar and
 // a Dock on the left do while the bar is hidden; restore; a Linux window (client.sh) maximized and restored. A
-// screenshot of each. "STATE" lines only describe; "missing" fails the scene. Lines start with "APP-SCENE".
+// screenshot of each. "STATE" lines only describe; "missing" fails the scene (the capture indicator and Hands' surfaces are steps). Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene;
@@ -92,10 +92,12 @@
       const pills = () => [...P.styles].filter(([id, s]) => s.borderRadius === 9 && s.width === 30 && s.height === 18 && box(id)).map(([id]) => id);
       const corner = () => [...P.styles].filter(([id, s]) => s.width === 25.5 && box(id)).length;
       const names = () => textIds(sdk.appName(sdk.getApp('editor'))).length;
-      state('microphone in use, bar hidden', `bar shown ${barShown()}, pills in a bar ${pills().length}, corner pills ${corner()}`);
+      // the capture indicator is a security indicator: with the bar hidden its corner pill is on the display, as on full screen
+      step('microphone in use, bar hidden: the corner pill is on screen', !barShown() && pills().length === 0 && corner() === 1, `bar shown ${barShown()}, pills in a bar ${pills().length}, corner pills ${corner()}`);
+      { const c = [...P.styles].filter(([id, st]) => st.width === 25.5 && box(id)).map(([id]) => box(id))[0]; step('the corner pill is in the top right corner of the display', !!c && c[1] >= 0 && c[1] < 28 && c[0] > W() - 60 && c[0] + c[2] <= W(), c ? c.join(',') : 'none'); }
       await shot('capture-hidden');
       pointer(W() / 2, 0); await sleep(600);
-      state('microphone in use, bar revealed', `pills in a bar ${pills().length}, corner pills ${corner()}`);
+      step('microphone in use, bar revealed: the bar\'s own pill, no second one in the corner', barShown() && pills().length === 1 && corner() === 0, `pills in a bar ${pills().length}, corner pills ${corner()}`);
       await shot('capture-revealed');
       // its panel (which apps, each with its Stop): opened, then the pointer goes down into it
       const before = names();
@@ -103,8 +105,29 @@
       state('capture panel opened', `texts naming the app ${before} -> ${names()}`);
       await shot('capture-panel-open');
       pointer(W() - 160, 90); await sleep(1300);
-      state('pointer inside the capture panel for 1.3 s', `bar shown ${barShown()}, pills ${pills().length}, texts naming the app ${names()}`);
+      step('the capture panel stays, and the bar with it, while the pointer is in the panel', barShown() && pills().length === 1 && names() > before, `bar shown ${barShown()}, pills ${pills().length}, texts naming the app ${names()}`);
       await shot('capture-panel-after');
+      globalThis.__lordKey(1, 1, 'Escape', '', 'escape', 0); globalThis.__lordKey(1, 0, 'Escape', '', '', 0);
+      await sleep(300);
+      if (names() > before && pills()[0]) { click(P.parent.get(pills()[0]) || pills()[0]); await sleep(300); }
+      pointer(W() / 2, H() / 2); await sleep(1300);
+      step('the panel closed and the pointer away: the bar hides and the corner pill is back', !barShown() && corner() === 1, `bar shown ${barShown()}, corner pills ${corner()}`);
+      await shot('capture-corner-back');
+      // every moment of the slide has an indicator: sampled while the bar comes and goes
+      { let worst = 9; pointer(W() / 2, 0); for (let i = 0; i < 30; i++) { await sleep(20); worst = Math.min(worst, pills().length + corner()); }
+        pointer(W() / 2, H() / 2); for (let i = 0; i < 50; i++) { await sleep(20); worst = Math.min(worst, pills().length + corner()); }
+        step('an indicator is on screen at every moment of the slide', worst >= 1, `fewest ${worst}`); }
+      // Reduce motion (no slide): the same
+      sdk.settings.set({ reduceMotion: true }); await sleep(300);
+      { let worst = 9; pointer(W() / 2, 0); for (let i = 0; i < 20; i++) { await sleep(20); worst = Math.min(worst, pills().length + corner()); }
+        pointer(W() / 2, H() / 2); for (let i = 0; i < 45; i++) { await sleep(20); worst = Math.min(worst, pills().length + corner()); }
+        step('Reduce motion: an indicator at every moment', worst >= 1 && corner() === 1, `fewest ${worst}, corner ${corner()}`); }
+      sdk.settings.set({ reduceMotion: false }); await sleep(300);
+      // minimized (the bar is back for good): the bar's pill alone; then maximized in view again
+      sdk.wm.minimize(find(ed).id); await sleep(900);
+      step('the window minimized: the bar\'s pill, none in the corner', barShown() && pills().length === 1 && corner() === 0, `pills ${pills().length}, corner ${corner()}`);
+      sdk.wm.focus(find(ed).id); await sleep(1300);
+      step('the window back: hidden bar, corner pill', !barShown() && corner() === 1, `bar shown ${barShown()}, corner ${corner()}, minimized ${!!find(ed).minimized}`);
       pointer(W() / 2, H() / 2); await sleep(1100);
       sdk.markDeviceUse('editor', 'microphone', false);
       // 7. Hands' banner, its pill and the paused notice while hidden (a made-up status; no agent is connected)
@@ -117,17 +140,28 @@
       lord.hands.status = () => fake || real();
       const tell = async (patch) => { fake = { ...(fake || base), ...patch }; sdk.handsStatus.set(fake); await sleep(600); };
       await tell({});
-      step('hidden bar: Hands\' whole banner shows', textIds(sdk.t('hands.banner.using', { client: 'Claude Code' })).length > 0 && textIds(sdk.t('hands.banner.stop')).length > 0 && !barShown());
+      { const id = textIds(sdk.t('hands.banner.stop'))[0], b = id ? box(id) : null;
+        step('hidden bar: Hands\' whole banner shows, its Stop at the top', textIds(sdk.t('hands.banner.using', { client: 'Claude Code' })).length > 0 && !!b && b[1] >= 0 && b[1] < 60 && !barShown(), b ? b.join(',') : 'none'); }
       await shot('hands-banner-hidden');
       await tell({ idle: true });
       step('hidden bar: Hands\' idle pill shows', textIds(sdk.t('hands.banner.connected', { client: 'Claude Code' })).length > 0 && !barShown());
       await shot('hands-pill-hidden');
       await tell({ hold: true, clients: [] });
-      step('hidden bar: "Hands is paused" shows', textIds(sdk.t('hands.paused.title')).length > 0 && !barShown());
+      const topBox = (label) => { const id = textIds(label)[0]; return id ? box(id) : null; };
+      { const b = topBox(sdk.t('hands.paused.title')); step('hidden bar: "Hands is paused" shows, at the top of the display', !!b && b[1] >= 0 && b[1] < 60 && !barShown(), b ? b.join(',') : 'none'); }
       await shot('hands-paused-hidden');
       pointer(W() / 2, 0); await sleep(600);
       state('the edge under the paused notice', `bar shown ${barShown()}`);
       await shot('hands-paused-revealed');
+      pointer(W() / 2, H() / 2); await sleep(1100);
+      // the person's turn: the "Your turn" card and the waiting pill, the bar hidden
+      await tell({ hold: false, clients: [client], idle: false, turn: { bus: ':1.7', message: '1. Sign in\n2. Press Done', window: '', front: '' } });
+      { const b = topBox(sdk.t('hands.turn.title')); step('hidden bar: the "Your turn" card shows', !!b && b[1] >= 0 && b[1] < H() && !barShown(), b ? b.join(',') : 'none'); }
+      step('hidden bar: the waiting pill with its Stop shows', textIds(sdk.t('hands.banner.stop')).length > 0);
+      await shot('hands-turn-hidden');
+      pointer(W() / 2, 0); await sleep(600);
+      step('the bar revealed: the card and the pill are still there', barShown() && textIds(sdk.t('hands.turn.title')).length > 0 && textIds(sdk.t('hands.banner.stop')).length > 0);
+      await shot('hands-turn-revealed');
       pointer(W() / 2, H() / 2); await sleep(1100);
       fake = null; lord.hands.status = real; sdk.handsStatus.set(real());
       await sleep(500);

@@ -9,7 +9,7 @@ import {
   findWallpaper, wallpaperIdFor, wallpaperSrc, MotionWallpaper, useShortcuts, AppSwitcher, openSwitcher, switcherKeys, switcherGrabs, switcherHold, cycleAppWindows, hideApp, hideOthers,
   toggleShowDesktop, appSettingsItem, flowDesktopKeys, flowGrabs, desktopSwipe, DesktopHud, OverviewBackdrop, OverviewChrome,
   openOverview, closeOverview, toggleOverview, LevelHud, useStore, notifyHistory, menuBarEveryDisplay, hasBar, displayAt, keepWindowsInWorkAreas,
-  menuBarPrefs, barReserved, hiddenBars, windows as windowList, activeDesktop,
+  menuBarPrefs, barReserved, hiddenBars, windows as windowList, activeDesktop, captureCornerForHiddenBars,
   snapPreview, titleBarPx,
   guestAppsMode,
   windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
@@ -50,6 +50,9 @@ function workAreaFor(p, d, reserved) {
   else a.h -= k;
   return a;
 }
+// The capture indicator is a security indicator and lives in the bar: while a bar is hidden the SDK draws its corner
+// pill on that display, as on full screen (sdk/capturestatus.jsx CaptureCorner; MenuBar.jsx says when a bar is in view).
+captureCornerForHiddenBars();
 const barHide = (s, o) => (menuBarPrefs(s).autohide && !(o && o.steady) ? { windows: windowList.get(), active: activeDesktop.get(), displays: screen.displays } : null);
 const areaFn = (d, o) => { const s = settings.get(); return workAreaFor(dockPrefs(s), d, barReserved(d, menuBarEveryDisplay(s), screen.mirror, barHide(s, o))); };
 

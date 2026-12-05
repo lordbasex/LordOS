@@ -106,7 +106,7 @@ export { inhibitShortcuts } from './kbinhibit.js';
 export { shortcutsWho } from './kbinhibitmodel.js';
 export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, PermissionPrompt, registerPrivacySection, privacySections, PERMISSIONS, onPermissionRevoked, micStart, micStop, micLevel, shortcutsWhoText } from './privacy.js';
 // the capture indicator by the clock (screen, camera, microphone): themes draw it as <PrivacyIndicators />
-export { PrivacyIndicators, CaptureGlyph, useCaptureRows } from './capturestatus.jsx';
+export { PrivacyIndicators, CaptureGlyph, useCaptureRows, captureCornerForHiddenBars, setBarInView, useCapturePanelOpen } from './capturestatus.jsx';
 export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp } from './studio.jsx';
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
