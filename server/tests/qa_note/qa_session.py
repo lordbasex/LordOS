@@ -3,6 +3,10 @@
 # between commands, for QA by hand or by a script (a test tool, never installed). Nothing of the person's is read: the
 # desktop has its own bus, its own demo home (seeded from QA_SEED when given) and its own runtime folder.
 #   qa_session.py start NAME APP [theme] [lang] [WxH]     → the daemon; prints the demo home's folder
+#     QA_SEED=DIR: its files are copied into the demo home before the desktop starts (qa-lord-server.sh);
+#     QA_RUN=DIR: where the sessions' sockets and runtime folders go (default /var/tmp/lordos-qa-note/run)
+#   qa_session.py NAME real FILE.png                      → what the display itself shows (the person's view)
+#   qa_session.py NAME type 'text'                        → the person's typing (test hooks; a US layout, @ for LatAm)
 #   qa_session.py NAME call TOOL '{json args}'            → the tool's text
 #   qa_session.py NAME shot FILE.png ['{json args}']      → computer screenshot kept as FILE.png (+ its text)
 #   qa_session.py NAME hook 'ptr 10 10'                   → the person's own input (test hooks)
@@ -21,12 +25,12 @@ def sockpath(name):
 
 class Agent:
     def __init__(self, app, theme, lang, size):
-        env = dict(os.environ, LORDOS_MCP_SERVER=os.path.join(SERVER, 'build/qa-lord-server.sh'), LORDOS_MCP_TEST_HOOKS='1',
+        env = dict(os.environ, LORDOS_MCP_SERVER=os.path.join(HERE, 'qa-lord-server.sh'), LORDOS_MCP_TEST_HOOKS='1',
                    HOME=os.path.join(RUN, 'mcp-home'), XDG_RUNTIME_DIR=RUN, LORDOS_MCP_LANG=lang, LORDOS_MCP_SIZE=size)
         os.makedirs(env['HOME'], exist_ok=True)
-        if theme and theme != 'default':
-            env['LORDOS_MCP_THEME'] = os.path.join(SERVER, '..', 'themes', theme, 'theme.bundle.js')
-            env['LORDOS_MCP_THEME'] = os.path.abspath(env['LORDOS_MCP_THEME'])
+        # the bundle the desktop starts from (lordos-mcp looks for it next to its server, which here is the wrapper); a
+        # style other than Flow also needs "theme" in the seeded settings.json (QA_SEED): the shell loads the chosen one
+        env['LORDOS_MCP_THEME'] = os.path.abspath(os.path.join(SERVER, '..', 'themes', theme or 'default', 'theme.bundle.js'))
         for k in ('DBUS_SESSION_BUS_ADDRESS', 'WAYLAND_DISPLAY', 'DISPLAY', 'LORD_HANDS_QA_LEVEL', 'LORDOS_MCP_LEVEL'):
             env.pop(k, None)
         self.p = subprocess.Popen([os.path.join(SERVER, 'build/lordos-mcp'), '--headless', app, '--level', 'full'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
