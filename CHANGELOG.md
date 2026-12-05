@@ -10,6 +10,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hardware reports: #343 and the graphics card reports #331 and #346 (`docs/HARDWARE-REPORT.md`, updated
+  2026-12-04).** All three on 0.8.9.6.3-beta.
+  - **#343**, a desktop on a ZEBRONICS G41 board (no system vendor in the firmware): Intel Core 2 Quad Q9550, the
+    board's Intel 4 Series G41 graphics (`8086:2e32`, `i915`), 8 GB, started through legacy BIOS from a USB storage
+    device, a Dell P2419H on VGA at 1920×1080. GPU composition (`Mesa Intel(R) G41 (ELK)`), display, storage, Ethernet,
+    audio and isolation work; no Wi-Fi, Bluetooth or battery; suspend unchecked. The reporter says the interface lags
+    when switching while one window is busy (nothing measured). The first Core 2 machine and the oldest graphics
+    reported (2008).
+  - **#331**, an Intel UHD Graphics 600 (Gemini Lake, `8086:3185`): the desktop composed on the GPU, smooth, with no
+    glitches; games were tried. The reporter adds that the computer crashed several times while it was updated to that
+    version and that the update was in place at the next start (no log).
+  - **#346**, an Intel Iris Xe (Raptor Lake-P, `8086:a7a1`) with Secure Boot on: the desktop composed on the GPU,
+    "quite a bit of lag", with no details.
+  - **Not added:** #317, a Monitor → GPU report of a GeForce RTX 3060 Mobile (`10de:2520`) with no kernel driver bound
+    and nothing about the GPU that draws the desktop, the machine or what was tried.
+  - **Found while adding #343: reports made on 0.8.9.6.1 or later can't join the catalogue.** Their version number has
+    five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
+    (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
+    or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
+    same file with a four-part version is `report:valid`). Not fixed here; #343 is in the report table and the counts,
+    not in `web/content/hardware/reports/` or the snapshot.
+  - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
+    5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
+    the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
+    `GPU.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
+    (`web/content/hardware/gpus.*.md`).
+
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
   `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, docs/HANDS.md "App skills", "What the loop does for
