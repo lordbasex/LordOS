@@ -143,7 +143,7 @@ done
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" alma-agent-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
  lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
- vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
+ vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 writing-body "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
            grep -vE 'test|check|bench$|cli$|fuzz|harness|dump|demo|probe|fake|scene|walk|e2e|-client$|\.o$' | sort -u); do
