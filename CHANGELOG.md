@@ -69,8 +69,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
     (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
     or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
-    same file with a four-part version is `report:valid`). Not fixed here; #343 is in the report table and the counts,
-    not in `web/content/hardware/reports/` or the snapshot.
+    same file with a four-part version is `report:valid`). Fixed the same day, see "Hardware reports made on
+    0.8.9.6.1 or later are accepted" under Fixed: #343's file is in `web/content/hardware/reports/` and the snapshot.
   - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
     5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
     the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
@@ -1748,6 +1748,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+
+- **Hardware reports made on 0.8.9.6.1 or later are accepted** (found on 2026-12-04 while recording #343; no issue of
+  its own). LordOS's version has five parts since 0.8.9.6.1, and three places took three or four: the report's schema
+  (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue (`tools/hwreport/catalog.mjs` `base`,
+  `VERSION_RE`, `cmpVer`) and the signed snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`). The
+  workflow labelled every such report `report:invalid` ("/lordos: has characters or a form that is not allowed"), so
+  no report from the current release could join lordos.org/hardware or the Compatibility panel's data.
+  - **Reports**: three to five parts, with the same optional suffix as before. System Information's "a LordBench
+    result is kept only if it was measured with this version" (`apps/sysinfo/share.js`) and the checker's version
+    comparisons now tell 0.8.9.6.2 from 0.8.9.6.3 (before, both were cut to 0.8.9.6).
+  - **The signed snapshot still writes four parts at most** (`catalog.mjs` `snapVersion`): a report made on 0.8.9.6.3
+    is filed with its release, 0.8.9.6. An installed 0.8.9.6.3 or older refuses the whole snapshot if one entry names
+    a five-part version (its Compatibility panel would lose the community column), and `lordos-hwdata` reaches those
+    systems between releases; with four parts they read it as before, and since their panel already compared on the
+    first four parts of the running version, 0.8.9.6.3 shows the reports of the whole 0.8.9.6 line as its own. The
+    site shows each report's full version.
+  - **The reader takes three to five parts from this version on**, and the panel adds up the rows of one release, so
+    the snapshot can move to five parts once no supported release reads it with the old check (docs/HARDWARE-REPORT.md,
+    "Version numbers").
+  - **#343's report file joined the catalogue**, byte for byte as attached (`community-343-zebronics-g41.json`, 9,874
+    bytes; `validate.mjs`: `report:valid`, `kind:desktop`, `gpu:intel`, `cpu:intel`, `installed`, `boot:usb`), and
+    `assets/hwreport/snapshot.json` was rebuilt: 18 reports (16 community, 2 reference), 112 device entries, newest
+    report 2026-12-03. The snapshot is not signed or published yet (the maintainer signs it:
+    `tools/release/sign-hwsnapshot.sh`).
+  - Tests: `tests/hwreport_test.mjs` 224 checks (was 211: versions of two to six parts, a five-part report through
+    the checker, a bench of another patch, the snapshot under four parts, the panel on 0.8.9.6.3, #343),
+    `build/hwsnap-test` 70 (was 61: three accepted forms, six refused).
 
 - **Machines: "Close the window when the machine stops" also closes it after a shutdown from inside a 3D guest and
   after a forced stop** (GitHub #267, what was left after 0.8.9.6.3: the switch was on and saved, and the window

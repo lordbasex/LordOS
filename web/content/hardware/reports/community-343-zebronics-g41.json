@@ -1,0 +1,403 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-03",
+  "source": "community",
+  "lordos": "0.8.9.6.3-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "",
+      "product": "",
+      "version": "",
+      "boardVendor": "ZEBRONICS",
+      "boardName": "G41",
+      "chassis": "desktop",
+      "model": "",
+      "biosVendor": "American Megatrends Inc.",
+      "biosVersion": "080015",
+      "biosDate": "12/18/2020",
+      "firmware": "bios",
+      "secureBoot": null,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "Intel(R) Core(TM)2 Quad CPU    Q9550  @ 2.83GHz",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 4,
+      "threads": 4,
+      "minMHz": 0,
+      "maxMHz": 0,
+      "governor": "",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 6144,
+      "l3KB": 0
+    },
+    "memory": {
+      "totalKB": 8070128,
+      "swapKB": 2097148,
+      "zram": []
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "8086",
+        "deviceId": "2e32",
+        "vendor": "Intel Corporation",
+        "device": "4 Series Chipset Integrated Graphics Controller",
+        "driver": "i915",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 1,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "VGA-1",
+        "enabled": true,
+        "name": "DELL P2419H",
+        "manufacturer": "DEL",
+        "product": "d0d8",
+        "year": 2018,
+        "widthCm": 53,
+        "heightCm": 30,
+        "diagonalTenths": 240,
+        "nativeWidth": 1920,
+        "nativeHeight": 1080,
+        "mode": "1920x1080"
+      }
+    ],
+    "storage": [
+      {
+        "model": "ST3160215ACE",
+        "vendor": "ATA",
+        "bytes": 160040803840,
+        "rotational": true,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      },
+      {
+        "model": "STORAGE DEVICE",
+        "vendor": "Generic",
+        "bytes": 15476981760,
+        "rotational": true,
+        "removable": true,
+        "transport": "usb",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "8086",
+        "deviceId": "2e30",
+        "vendor": "Intel Corporation",
+        "device": "4 Series Chipset DRAM Controller",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "2e31",
+        "vendor": "Intel Corporation",
+        "device": "4 Series Chipset PCI Express Root Port",
+        "driver": "pcieport"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "8086",
+        "deviceId": "2e32",
+        "vendor": "Intel Corporation",
+        "device": "4 Series Chipset Integrated Graphics Controller",
+        "driver": "i915"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "8086",
+        "deviceId": "27d8",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family High Definition Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "27d0",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family PCI Express Port 1",
+        "driver": "pcieport"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "27c8",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family USB UHCI Controller #1",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "27c9",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family USB UHCI Controller #2",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "27ca",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family USB UHCI Controller #3",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0300",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "27cb",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family USB UHCI Controller #4",
+        "driver": "uhci_hcd"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "27cc",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family USB2 EHCI Controller",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "060401",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "244e",
+        "vendor": "Intel Corporation",
+        "device": "82801 PCI Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "8086",
+        "deviceId": "27b8",
+        "vendor": "Intel Corporation",
+        "device": "82801GB/GR (ICH7 Family) LPC Interface Bridge",
+        "driver": "lpc_ich"
+      },
+      {
+        "class": "01018a",
+        "className": "IDE interface",
+        "vendorId": "8086",
+        "deviceId": "27df",
+        "vendor": "Intel Corporation",
+        "device": "82801G (ICH7 Family) IDE Controller",
+        "driver": "ata_piix"
+      },
+      {
+        "class": "01018f",
+        "className": "IDE interface",
+        "vendorId": "8086",
+        "deviceId": "27c0",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family SATA Controller [IDE mode]",
+        "driver": "ata_piix"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "8086",
+        "deviceId": "27da",
+        "vendor": "Intel Corporation",
+        "device": "NM10/ICH7 Family SMBus Controller",
+        "driver": "i801_smbus"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "10ec",
+        "deviceId": "8161",
+        "vendor": "Realtek Semiconductor Co., Ltd.",
+        "device": "RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller",
+        "driver": "r8169"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "10ec",
+        "deviceId": "8136",
+        "vendor": "Realtek Semiconductor Co., Ltd.",
+        "device": "RTL810xE PCI Express Fast Ethernet controller",
+        "driver": "r8169"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "05e3",
+        "productId": "0747",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 480,
+        "driver": "usb-storage"
+      },
+      {
+        "vendorId": "c0f4",
+        "productId": "0af5",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 1,
+        "driver": "usbhid"
+      },
+      {
+        "vendorId": "30fa",
+        "productId": "0300",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 1,
+        "driver": "usbhid"
+      }
+    ],
+    "network": [
+      {
+        "kind": "ethernet",
+        "driver": "r8169",
+        "up": true,
+        "speedMbps": 100
+      },
+      {
+        "kind": "ethernet",
+        "driver": "r8169",
+        "up": false,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HDA Intel"
+    ],
+    "bluetooth": [],
+    "power": [],
+    "thermal": [
+      {
+        "sensor": "coretemp",
+        "milliC": null,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.118+deb13-amd64",
+      "lordos": "0.8.9.6.3-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "usb",
+      "bootLinkMbps": 480,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "Mesa Intel(R) G41 (ELK)",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null
+}

@@ -62,6 +62,10 @@ static void test_check(void) {
     char err[160], sig[100];
     CHECK(check_signed(GOOD, err, sizeof err) == HWSNAP_OK, "a good snapshot");
     CHECK(check_signed(SNAP(""), err, sizeof err) == HWSNAP_OK, "an empty device list");
+    /* versions of three, four and five parts (LordOS's has five since 0.8.9.6.1; this reader takes them since 0.8.9.6.4) */
+    CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "0.8.9.6", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "a four-part version");
+    CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.3", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "a five-part version");
+    CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "10.20.30.40.9999", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "five parts at their limits");
 
     /* the signature, before anything is parsed */
     CHECK(hwsnap_check(GOOD, strlen(GOOD), NULL, 0, pub, err, sizeof err) == HWSNAP_UNSIGNED, "no signature");
@@ -96,6 +100,12 @@ static void test_check(void) {
         SNAP(DEV("pci:1:2", "camera", "0.8.7", 1, 0, 0, 1, 0)),
         SNAP(DEV("pci:1:2", "gpu", "0.8", 1, 0, 0, 1, 0)),
         SNAP(DEV("pci:1:2", "gpu", "0.8.7-beta", 1, 0, 0, 1, 0)),
+        SNAP(DEV("pci:1:2", "gpu", "0.8", 1, 0, 0, 1, 0)),             /* two parts */
+        SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.3.1", 1, 0, 0, 1, 0)),     /* six parts */
+        SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.", 1, 0, 0, 1, 0)),
+        SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.12345", 1, 0, 0, 1, 0)),   /* a part of five digits */
+        SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.3-beta", 1, 0, 0, 1, 0)),
+        SNAP(DEV("pci:1:2", "gpu", "0.8.9..3", 1, 0, 0, 1, 0)),
         SNAP(DEV("pci:1:2", "gpu", "0.8.7", 1.5, 0, 0, 1, 0)),
         SNAP(DEV("pci:1:2", "gpu", "0.8.7", -1, 0, 0, 1, 0)),
         SNAP(DEV("pci:1:2", "gpu", "0.8.7", 1, 0, 0, 2, 0)),           /* counts don't add up */
