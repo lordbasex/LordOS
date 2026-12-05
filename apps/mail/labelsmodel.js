@@ -18,9 +18,15 @@
 //   parseLabelAnswer(text, n)         Alma's answer → indexes into that list (at most 3), or []
 //   proposals(answer, list, have)     → the slots to add
 //   autoSlots(slots, st)              of those, the ones applied without asking (ticked "automatic")
+//   almaPlan(st, list, msg)           what Mail itself decides for a message ({ rule: slots }) and what Alma is asked ({ ask: labels })
+//   almaRequest(ask, msg, tr)         the text Alma is sent for that list ("0. None of these" first)
+//   almaPick / almaProposals          Alma's answer → slots (at most two of its own), and the whole proposal
+//   almaSeen / almaOverused / almaKeep    a label Alma gives to nearly everything is left out while it does
 //   pending(items, marks, max)        the new messages still to classify, oldest first, and the marks after them
 //   alertQueue / alertPush / alertTake    the spoken alerts: merged counts, one sentence at most every 2 minutes
 //   alertSentence(batch, st, tr)      the sentence: a fixed template, the count and the label's own name
+
+import { isReceipt } from './toolsmodel.js';
 
 export const MAX_SLOT = 38;
 export const NAME_MAX = 40;
@@ -258,6 +264,90 @@ export function proposals(answer, list, have = []) {
   return parseLabelAnswer(answer, list.length).map((i) => list[i].slot).filter((s) => !have.includes(s));
 }
 export const autoSlots = (slots, st) => slots.filter((s) => bySlot(st, s)?.auto);
+
+// ---- what Mail knows, and what is left for Alma (QA ws226, 9.5) ----
+//
+// The 1.7B model given the whole list answered "Leads" for four messages of five and "Scam" for an invoice and for a
+// verified sender. So: Mail decides what its own facts decide, and Alma is asked only about the rest, with "none" as
+// the first choice.
+//   Scam           only when lord-maild's own checks call the message dangerous (msgview.c safety: 'danger'); never Alma
+//   Spam           never proposed here (a model can't tell "unwanted", and the address alone can be forged)
+//   Newsletters    list mail (the list's `bulk` mark: List-Id, List-Unsubscribe, Precedence)
+//   Notifications  a no-reply sender
+//   Invoices       a receipt or an invoice by its subject or its billing sender (toolsmodel.js isReceipt)
+// and Alma is not asked who list mail, a machine or a scam is from. msg: { from, email, subject, text | preview, bulk,
+// safety: 'danger' | 'caution' | 'none' | '' }.
+const BY_MAIL = ['scam', 'spam', 'newsletters', 'notifications', 'invoices'];
+const NO_REPLY = /^(no[-_.]?reply|noreply|do[-_.]?not[-_.]?reply|donotreply|no[-_.]?responder|nao[-_.]?responder|no[-_.]?contestar|ne[-_.]?pas[-_.]?repondre|notifications?|notificaciones|notificacoes|alerts?|mailer-daemon|postmaster|bounces?)([+._-][^@]*)?@/i;
+export const ALMA_MODEL_MAX = 2;          // labels of Alma's own in one answer
+export const ALMA_SEEN_MAX = 16;          // answers remembered to tell an overused label
+const ALMA_SEEN_MIN = 8, ALMA_OVERUSED = 0.6;
+
+export function almaPlan(st, list, msg) {
+  const have = new Map((list || []).filter((l) => l.key).map((l) => [l.key, l.slot]));
+  const rule = [];
+  const give = (k) => { if (have.has(k)) rule.push(have.get(k)); };
+  const m = { subject: msg?.subject, email: msg?.email };
+  const danger = msg?.safety === 'danger', receipt = isReceipt(m), machine = NO_REPLY.test(String(msg?.email || '').trim());
+  if (danger) give('scam');
+  else if (receipt) give('invoices');
+  else if (msg?.bulk) give('newsletters');
+  else if (machine) give('notifications');
+  const ask = danger || msg?.bulk || machine ? [] : (list || []).filter((l) => !BY_MAIL.includes(l.key));
+  return { rule, ask };
+}
+
+// The text Alma is sent for a plan's `ask` list: "0. None of these", the labels with what each means, then the mail.
+export function almaRequest(ask, msg, tr) {
+  const lines = ask.map((l, i) => {
+    const hint = l.key && DEF.get(l.key)?.hint;
+    return `${i + 1}. ${oneLine(labelName(l, tr), NAME_MAX)}${hint ? `: ${hint}` : ''}`;
+  });
+  const from = oneLine(msg?.from || msg?.email || '', 120), subj = oneLine(msg?.subject || '', 200);
+  const body = [...String(msg?.text || msg?.preview || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')].slice(0, ALMA_TEXT_MAX).join('').trim();
+  return `Labels:\n0. None of these\n${lines.join('\n')}\n\nEmail:\nFrom: ${from}\nSubject: ${subj}\n\n${body}`;
+}
+
+// Alma's answer for that list → slots: one or two numbers of it, or 0. Anything else is no answer.
+export function almaPick(answer, ask) {
+  const s = String(answer ?? '').trim().replace(/\.$/, '');
+  if (!s || s.length > 12 || !/^\d{1,2}(\s*[,;]?\s*\d{1,2})?$/.test(s)) return [];
+  const out = [];
+  for (const m of s.match(/\d{1,2}/g)) {
+    const k = Number(m);
+    if (k === 0) continue;
+    if (k < 1 || k > ask.length) return [];
+    if (!out.includes(ask[k - 1].slot)) out.push(ask[k - 1].slot);
+  }
+  return out.slice(0, ALMA_MODEL_MAX);
+}
+
+// A small model leans to the first numbers of a list whatever the mail says (measured: "1" for 9 messages of 17). So it is
+// asked twice, the second time with the list the other way round, and only a label it names both times counts.
+export const almaOrders = (ask) => [ask, [...ask].reverse()];
+export const almaAgree = (first, second) => (first || []).filter((s) => (second || []).includes(s));
+
+// → the slots to propose: Mail's own first, then Alma's, without the ones the message has, at most ALMA_PICK_MAX.
+// answer: Alma's text for plan.ask, or its two texts [for almaOrders(plan.ask)[0], …[1]].
+export function almaProposals(plan, answer, have = [], history = null) {
+  const two = Array.isArray(answer) ? almaOrders(plan.ask) : null;
+  const model = !plan.ask.length ? [] : two ? almaAgree(almaPick(answer[0], two[0]), almaPick(answer[1], two[1])) : almaPick(answer, plan.ask);
+  const kept = history ? almaKeep(history, model) : model;
+  const out = [];
+  for (const s of [...plan.rule, ...kept]) if (!have.includes(s) && !out.includes(s)) out.push(s);
+  return out.slice(0, ALMA_PICK_MAX);
+}
+
+// A label Alma gives to nearly every message says nothing about any of them. history: Alma's own picks for the last
+// messages it was asked about ([[slot…]…], newest last; an empty answer counts).
+export const almaSeen = (history, picks) => [...(Array.isArray(history) ? history : []), [...(picks || [])]].slice(-ALMA_SEEN_MAX);
+export function almaOverused(history, slot) {
+  const h = Array.isArray(history) ? history : [];
+  if (h.length < ALMA_SEEN_MIN) return false;
+  return h.filter((p) => p.includes(slot)).length / h.length >= ALMA_OVERUSED;
+}
+export const almaKeep = (history, picks) => (picks || []).filter((s) => !almaOverused(history, s));
+
 
 // New mail still to classify. items: an Inbox's newest messages ([{ acct, folder, uid, … }]); marks: "acct|folder" → the
 // highest uid already seen. A folder seen for the first time only sets its mark: mail that was already there is never

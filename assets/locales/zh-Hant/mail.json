@@ -1363,6 +1363,7 @@
   "labels.alma": "用 Alma 加上標籤",
   "labels.almaWorking": "Alma 正在閱讀…",
   "labels.almaNone": "沒有合適的標籤。",
+  "labels.almaSmall": "這台電腦上的模型較小，標籤可能出錯：套用前請先檢查。",
   "labels.almaApply": "套用",
   "labels.almaNew": "Alma 分析新郵件",
   "labels.almaNewHint": "在 Mail 開啟或最小化時，新郵件會在這部電腦上獲得勾選了「由 Alma 加上」的標籤。詐騙和垃圾郵件只會標示郵件：不會移動或刪除任何內容。",

@@ -1375,6 +1375,7 @@
   "labels.alma": "Weka lebo kwa Alma",
   "labels.almaWorking": "Alma inasoma…",
   "labels.almaNone": "Hakuna lebo inayofaa.",
+  "labels.almaSmall": "Modeli kwenye kompyuta hii ni ndogo na inaweza kukosea lebo: zikague kabla ya kuzitumia.",
   "labels.almaApply": "Tumia",
   "labels.almaNew": "Alma huchanganua barua mpya",
   "labels.almaNewHint": "Barua mpya hupata lebo zilizowekewa tiki “Alma huiweka”, kwenye kompyuta hii, Mail ikiwa wazi au imepunguzwa. Ulaghai na Barua taka huweka alama tu kwenye ujumbe: hakuna kinachohamishwa wala kufutwa.",

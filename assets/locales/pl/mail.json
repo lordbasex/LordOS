@@ -1391,6 +1391,7 @@
   "labels.alma": "Oznacz etykietami z Alma",
   "labels.almaWorking": "Alma czyta…",
   "labels.almaNone": "Żadna etykieta nie pasuje.",
+  "labels.almaSmall": "Model na tym komputerze jest mały i może pomylić etykiety: sprawdź je przed zastosowaniem.",
   "labels.almaApply": "Zastosuj",
   "labels.almaNew": "Alma analizuje nową pocztę",
   "labels.almaNewHint": "Nowa poczta dostaje etykiety z zaznaczonym „Nadaje ją Alma”, na tym komputerze, gdy Mail jest otwarty lub zminimalizowany. Oszustwo i Spam tylko oznaczają wiadomość: nic nie jest przenoszone ani usuwane.",
