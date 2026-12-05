@@ -32,7 +32,8 @@ the card profile and default devices WirePlumber saved, without Bluetooth entrie
 signed code, each app's signature, changed files, kernel taint and software sources), failed services, firmware
 messages, the session's and the shell's logs and the previous session's, the last lines the five most recent apps
 printed (`apps/<app>.log`) and Xwayland's log (`xwayland.log`, without its keymap warnings), all from
-`/var/log/lordos/users/<you>`, and this boot's errors. Addresses, your user and computer names and home paths are
+`/var/log/lordos/users/<you>`, this boot's errors and (since 0.8.9.6.4) how the computer sleeps and the previous boot's
+last 40 kernel lines. Addresses, your user and computer names and home paths are
 replaced; serial numbers, Wi-Fi names and paired devices are left out. It asks for your password to read the kernel
 log and every package file; without it (or with `--no-root`) the report is shorter. `--print` also shows it.
 **Read the file before posting it**, since issues are public, and paste it in the issue form's **Logs** box
@@ -297,6 +298,25 @@ wpctl status                # outputs, inputs and the default ones
 journalctl --user -u wireplumber -u pipewire -b --no-pager | tail -n 80
 sudo dmesg | grep -i -E 'sof|sst|max98090|byt|snd_|firmware'
 ```
+
+## The screen stays dark after it turned itself off
+
+After the time set by "Turn display off when inactive" in Settings, the displays are turned off, and any key, click or pointer
+movement turns them on again. If nothing does:
+
+- **Is the computer alive?** Press Caps Lock: if its light still toggles, or the computer answers `ping`/`ssh`,
+  the system runs and only the picture is missing. Until 0.8.9.6.3 a page flip the graphics driver never completed
+  while the displays were off was never recovered after the wake, which left exactly that (#329); since 0.8.9.6.4
+  (in development) lord-server drops that flip 0.3 s after the displays are back and draws again with a full
+  modeset, and `/var/log/lordos/users/<you>/compositor.log` says `watchdog: … the flip is dropped`.
+- **Nothing answers** (no Caps Lock light, no network): the kernel hung, outside LordOS. Known on Intel HD/UHD 620
+  laptops with the display firmware loaded (#42): boot with `i915.enable_dc=0` (at the boot menu press `e`, add it to
+  the line that starts with `linux`, then F10). Laptops with a second NVIDIA card on NVIDIA's own driver are not
+  tested for sleep (docs/NVIDIA-PLAN.md).
+
+For a report, after restarting: `lordos-issue` (it now includes the previous boot's last kernel lines and how the
+computer sleeps), plus `sudo journalctl -k -b -1 --no-pager | tail -n 200` and
+`/var/log/lordos/users/<you>/compositor.log.prev`.
 
 ## Known issues in 0.8.5
 

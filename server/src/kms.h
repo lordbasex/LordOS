@@ -93,6 +93,26 @@ int  kms_flip_fb(Kms *k, uint32_t fb, void *data);
 int  kms_flip_stuck(const Kms *k, uint64_t now_ns, uint64_t limit_ns);
 void kms_flip_abandon(Kms *k);
 
+/* The main loop's watch over one display's page flip (main.c calls it every pass), here so a test can drive it without
+ * a card (tests/kms_recover_test.c). Returns what happened, as bits:
+ *   KMS_FW_SAY      the flip has been pending for more than limit_ns: said once per flip;
+ *   KMS_FW_RECOVER  it was dropped (kms_flip_abandon) and the next frame is a full modeset; *recovers counts them;
+ *   KMS_FW_GIVEUP   *recovers had reached max with no flip completing in between: left as it is, said once.
+ * Never while the displays are off (dark: a modeset would light them), but a flip that sticks then is not forgotten
+ * (issue #329: it was marked as handled while the displays were off, so after the wake nothing dropped it, no frame
+ * was ever drawn again and the screen stayed dark with the system alive): it is dropped once the displays have been
+ * on again for grace_ns, which gives the kernel time to send the event it may have held. lit_ns: when the displays
+ * were last turned on again (0: never off). on: the display is in use. The caller zeroes *recovers when a flip of
+ * the display completes. kms_flip_watch_due: when the watch next has something to do (CLOCK_MONOTONIC ns), 0 when it
+ * has not, so the loop's poll does not sleep past it. */
+typedef struct { uint64_t told, tried; } KmsFlipWatch;
+#define KMS_FW_SAY 1
+#define KMS_FW_RECOVER 2
+#define KMS_FW_GIVEUP 4
+int kms_flip_watch(KmsFlipWatch *w, Kms *k, int on, int dark, uint64_t now_ns, uint64_t lit_ns, uint64_t limit_ns, uint64_t grace_ns,
+                   int *recovers, int max);
+uint64_t kms_flip_watch_due(const KmsFlipWatch *w, const Kms *k, int on, int dark, uint64_t lit_ns, uint64_t limit_ns, uint64_t grace_ns);
+
 /* That full modeset may block in the kernel too: virtio-gpu after an s2idle wake held SETCRTC with the whole desktop
  * (QA ws174). So the one after kms_flip_abandon runs on a thread: the caller waits for it at most KMS_RECOVER_WAIT_MS
  * (a real card's modeset answers well within it, and goes on as before). Past that, the frame counts as a flip pending

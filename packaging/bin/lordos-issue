@@ -483,6 +483,16 @@ have() { command -v "$1" >/dev/null 2>&1; }
     if have journalctl; then journalctl -b -p warning --no-pager -o short-monotonic 2>/dev/null | tail -n 80; else echo "no journal"; fi
     end
 
+    # (#329) a computer that didn't come back from a dark screen or from sleep was restarted since: how it sleeps, and
+    # the kernel's last words before that restart
+    section "Sleep and the previous boot's kernel log (last 40)"
+    if [ -r /sys/power/mem_sleep ]; then echo "mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null)"; fi
+    if have systemctl; then
+        for u in nvidia-suspend nvidia-resume nvidia-hibernate; do s=$(systemctl is-enabled "$u.service" 2>/dev/null | head -n 1); echo "$u.service: ${s:-absent}"; done
+    fi
+    if have journalctl; then journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null | tail -n 40; else echo "no journal"; fi
+    end
+
     section "Kernel errors in this boot (last 40)"
     if [ "$(id -u)" = 0 ]; then dmesg --level=err,warn 2>/dev/null | tail -n 40
     else dmesg --level=err,warn 2>/dev/null | tail -n 40; echo "(without root this may be incomplete)"; fi

@@ -35,6 +35,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
     `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
     state, with a real headset or on the reporter's computer.
+- **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
+  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
+  watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
+  where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
+  dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
+  dropped 0.3 s after the displays are on again (time for the kernel to send an event it held), the next frame is a
+  full modeset, and the loop wakes for it by itself. The hand-off between sessions (the black frame of 0.8.8.7) is
+  untouched. `build/kms-recover-test` drives it without a card (62 checks). Whether this is what the reporter's
+  Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
+  not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
+  boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
 - **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
   `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
