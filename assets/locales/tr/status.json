@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Kalıp, imzalı SHA-256 değeriyle eşleşiyor",
   "imager.written": "Yazıldı ve doğrulandı",
   "install.chownWarning": "Uyarı: bir dosyanın sahibi değiştirilemedi",
+  "install.dryRun": "Deneme çalıştırması: hiçbir şey yazılmadı; {count} yazma yapılacaktı",
   "install.done": "LordOS {dev} üzerine kuruldu",
   "install.homedirsWarning": "Uyarı: kullanıcının klasörleri oluşturulamadı",
   "install.installingTo": "{dev} üzerine kuruluyor",

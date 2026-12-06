@@ -25,6 +25,7 @@
   "imager.verifiedImage": "The image matches its signed SHA-256",
   "imager.written": "Written and verified",
   "install.chownWarning": "Warning: could not change the owner of a file",
+  "install.dryRun": "Dry run: nothing was written; {count} writes would be made",
   "install.done": "LordOS was installed on {dev}",
   "install.homedirsWarning": "Warning: could not create the user's folders",
   "install.installingTo": "Installing on {dev}",

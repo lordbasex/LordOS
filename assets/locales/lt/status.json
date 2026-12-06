@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Atvaizdas atitinka pasirašytą SHA-256",
   "imager.written": "Įrašyta ir patikrinta",
   "install.chownWarning": "Įspėjimas: nepavyko pakeisti failo savininko",
+  "install.dryRun": "Bandomasis vykdymas: nieko neįrašyta; būtų atlikta įrašymų: {count}",
   "install.done": "LordOS įdiegta į {dev}",
   "install.homedirsWarning": "Įspėjimas: nepavyko sukurti naudotojo aplankų",
   "install.installingTo": "Diegiama į {dev}",

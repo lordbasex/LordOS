@@ -25,6 +25,7 @@
   "imager.verifiedImage": "ایمیج با SHA-256 امضاشده‌اش مطابقت دارد",
   "imager.written": "نوشته و تأیید شد",
   "install.chownWarning": "هشدار: تغییر مالک یک فایل ممکن نشد",
+  "install.dryRun": "اجرای آزمایشی: چیزی نوشته نشد؛ {count} نوشتن انجام می‌شد",
   "install.done": "LordOS روی {dev} نصب شد",
   "install.homedirsWarning": "هشدار: ساختن پوشه‌های کاربر ممکن نشد",
   "install.installingTo": "در حال نصب روی {dev}",

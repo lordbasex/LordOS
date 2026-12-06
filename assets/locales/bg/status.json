@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Образът съвпада с подписания си SHA-256",
   "imager.written": "Записано и проверено",
   "install.chownWarning": "Внимание: собственикът на файл не можа да бъде променен",
+  "install.dryRun": "Пробно изпълнение: нищо не е записано; биха се направили {count} записа",
   "install.done": "LordOS е инсталирана на {dev}",
   "install.homedirsWarning": "Внимание: папките на потребителя не можаха да бъдат създадени",
   "install.installingTo": "Инсталиране на {dev}",

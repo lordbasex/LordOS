@@ -25,6 +25,7 @@
   "imager.verifiedImage": "امیج اپنے دستخط شدہ SHA-256 سے مطابقت رکھتی ہے",
   "imager.written": "لکھ دی گئی اور تصدیق ہو گئی",
   "install.chownWarning": "انتباہ: کسی فائل کا مالک تبدیل نہیں ہو سکا",
+  "install.dryRun": "آزمائشی رن: کچھ نہیں لکھا گیا؛ {count} تحریریں کی جاتیں",
   "install.done": "LordOS کو {dev} پر انسٹال کر دیا گیا",
   "install.homedirsWarning": "انتباہ: صارف کے فولڈر نہیں بن سکے",
   "install.installingTo": "{dev} پر انسٹال ہو رہا ہے",

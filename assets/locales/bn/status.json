@@ -25,6 +25,7 @@
   "imager.verifiedImage": "ইমেজটি তার স্বাক্ষরিত SHA-256-এর সাথে মিলেছে",
   "imager.written": "লেখা ও যাচাই করা হয়েছে",
   "install.chownWarning": "সতর্কতা: একটি ফাইলের মালিক বদলানো যায়নি",
+  "install.dryRun": "পরীক্ষামূলক চালনা: কিছুই লেখা হয়নি; {count}টি লেখা করা হতো",
   "install.done": "{dev}-এ LordOS ইনস্টল করা হয়েছে",
   "install.homedirsWarning": "সতর্কতা: ব্যবহারকারীর ফোল্ডারগুলো তৈরি করা যায়নি",
   "install.installingTo": "{dev}-এ ইনস্টল করা হচ্ছে",

@@ -25,6 +25,7 @@
   "imager.verifiedImage": "A lemezkép megegyezik az aláírt SHA-256 értékével",
   "imager.written": "Kiírva és ellenőrizve",
   "install.chownWarning": "Figyelem: egy fájl tulajdonosát nem sikerült módosítani",
+  "install.dryRun": "Próbafuttatás: semmi sem lett kiírva; {count} írás történne",
   "install.done": "A LordOS telepítve lett ide: {dev}",
   "install.homedirsWarning": "Figyelem: a felhasználó mappáit nem sikerült létrehozni",
   "install.installingTo": "Telepítés ide: {dev}",

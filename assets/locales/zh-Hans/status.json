@@ -25,6 +25,7 @@
   "imager.verifiedImage": "映像与其签名的 SHA-256 一致",
   "imager.written": "已写入并验证",
   "install.chownWarning": "警告：无法更改某个文件的所有者",
+  "install.dryRun": "试运行：未写入任何内容；将进行 {count} 次写入",
   "install.done": "LordOS 已安装到 {dev}",
   "install.homedirsWarning": "警告：无法创建用户的文件夹",
   "install.installingTo": "正在安装到 {dev}",

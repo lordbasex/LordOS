@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Imej sepadan dengan SHA-256 yang ditandatangani",
   "imager.written": "Ditulis dan disahkan",
   "install.chownWarning": "Amaran: tidak dapat menukar pemilik sesuatu fail",
+  "install.dryRun": "Larian cubaan: tiada apa-apa ditulis; {count} penulisan akan dibuat",
   "install.done": "LordOS telah dipasang pada {dev}",
   "install.homedirsWarning": "Amaran: tidak dapat mencipta folder pengguna",
   "install.installingTo": "Memasang pada {dev}",

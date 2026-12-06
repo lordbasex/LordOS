@@ -25,6 +25,7 @@
   "imager.verifiedImage": "อิมเมจตรงกับ SHA-256 ที่ลงนามไว้",
   "imager.written": "เขียนและตรวจสอบแล้ว",
   "install.chownWarning": "คำเตือน: ไม่สามารถเปลี่ยนเจ้าของไฟล์ได้",
+  "install.dryRun": "ทดลองรัน: ไม่ได้เขียนอะไรเลย จะมีการเขียน {count} ครั้ง",
   "install.done": "ติดตั้ง LordOS บน {dev} แล้ว",
   "install.homedirsWarning": "คำเตือน: ไม่สามารถสร้างโฟลเดอร์ของผู้ใช้ได้",
   "install.installingTo": "กำลังติดตั้งบน {dev}",

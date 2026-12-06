@@ -25,6 +25,7 @@
   "imager.verifiedImage": "이미지가 서명된 SHA-256과 일치합니다",
   "imager.written": "기록 및 확인 완료",
   "install.chownWarning": "경고: 파일 소유자를 변경하지 못했습니다",
+  "install.dryRun": "시험 실행: 아무것도 쓰지 않았습니다. {count}개의 쓰기가 이루어집니다",
   "install.done": "LordOS가 {dev}에 설치되었습니다",
   "install.homedirsWarning": "경고: 사용자 폴더를 만들지 못했습니다",
   "install.installingTo": "{dev}에 설치하는 중",

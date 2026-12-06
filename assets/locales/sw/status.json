@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Taswira inalingana na SHA-256 yake iliyotiwa sahihi",
   "imager.written": "Imeandikwa na kuthibitishwa",
   "install.chownWarning": "Onyo: haikuweza kubadilisha mmiliki wa faili",
+  "install.dryRun": "Jaribio: hakuna kilichoandikwa; maandiko {count} yangefanywa",
   "install.done": "LordOS imesakinishwa kwenye {dev}",
   "install.homedirsWarning": "Onyo: haikuweza kuunda folda za mtumiaji",
   "install.installingTo": "Inasakinisha kwenye {dev}",

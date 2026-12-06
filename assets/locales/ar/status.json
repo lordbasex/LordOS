@@ -25,6 +25,7 @@
   "imager.verifiedImage": "صورة القرص تطابق قيمة SHA-256 الموقّعة",
   "imager.written": "تمت الكتابة والتحقق",
   "install.chownWarning": "تحذير: تعذّر تغيير مالك أحد الملفات",
+  "install.dryRun": "تشغيل تجريبي: لم يُكتب شيء؛ ستُنفَّذ {count} عمليات كتابة",
   "install.done": "تم تثبيت LordOS على {dev}",
   "install.homedirsWarning": "تحذير: تعذّر إنشاء مجلدات المستخدم",
   "install.installingTo": "جارٍ التثبيت على {dev}",

@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Levykuva vastaa allekirjoitettua SHA-256-tiivistettään",
   "imager.written": "Kirjoitettu ja tarkistettu",
   "install.chownWarning": "Varoitus: tiedoston omistajaa ei voitu vaihtaa",
+  "install.dryRun": "Kuivaharjoitus: mitään ei kirjoitettu; {count} kirjoitusta tehtäisiin",
   "install.done": "LordOS asennettiin laitteelle {dev}",
   "install.homedirsWarning": "Varoitus: käyttäjän kansioita ei voitu luoda",
   "install.installingTo": "Asennetaan laitteelle {dev}",

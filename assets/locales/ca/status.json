@@ -25,6 +25,7 @@
   "imager.verifiedImage": "La imatge coincideix amb el seu SHA-256 signat",
   "imager.written": "Escrit i verificat",
   "install.chownWarning": "Avís: no s’ha pogut canviar el propietari d’un fitxer",
+  "install.dryRun": "Prova sense escriure: no s'ha escrit res; es farien {count} escriptures",
   "install.done": "LordOS s’ha instal·lat a {dev}",
   "install.homedirsWarning": "Avís: no s’han pogut crear les carpetes de l’usuari",
   "install.installingTo": "S’està instal·lant a {dev}",

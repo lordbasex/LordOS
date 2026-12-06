@@ -25,6 +25,7 @@
   "imager.verifiedImage": "La imagen coincide con su SHA-256 firmado",
   "imager.written": "Grabada y verificada",
   "install.chownWarning": "Aviso: no se pudo cambiar el dueño de un archivo",
+  "install.dryRun": "Prueba sin escribir: no se escribió nada; se harían {count} escrituras",
   "install.done": "LordOS quedó instalado en {dev}",
   "install.homedirsWarning": "Aviso: no se pudieron crear las carpetas del usuario",
   "install.installingTo": "Instalando en {dev}",

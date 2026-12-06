@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Tugma ang image sa naka-sign nitong SHA-256",
   "imager.written": "Naisulat at na-verify",
   "install.chownWarning": "Babala: hindi mapalitan ang may-ari ng isang file",
+  "install.dryRun": "Pagsubok lang: walang naisulat; {count} pagsulat ang gagawin",
   "install.done": "Na-install ang LordOS sa {dev}",
   "install.homedirsWarning": "Babala: hindi magawa ang mga folder ng user",
   "install.installingTo": "Ini-install sa {dev}",

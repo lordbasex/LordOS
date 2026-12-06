@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Ảnh đĩa khớp với SHA-256 đã ký",
   "imager.written": "Đã ghi và xác minh",
   "install.chownWarning": "Cảnh báo: không thể đổi chủ sở hữu của một tệp",
+  "install.dryRun": "Chạy thử: chưa ghi gì; sẽ có {count} lần ghi",
   "install.done": "Đã cài LordOS trên {dev}",
   "install.homedirsWarning": "Cảnh báo: không thể tạo các thư mục của người dùng",
   "install.installingTo": "Đang cài trên {dev}",

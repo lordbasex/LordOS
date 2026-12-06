@@ -25,6 +25,7 @@
   "imager.verifiedImage": "इमेज अपने हस्ताक्षरित SHA-256 से मेल खाती है",
   "imager.written": "लिखा गया और सत्यापित किया गया",
   "install.chownWarning": "चेतावनी: किसी फ़ाइल का स्वामी नहीं बदला जा सका",
+  "install.dryRun": "परीक्षण रन: कुछ भी नहीं लिखा गया; {count} लेखन किए जाते",
   "install.done": "LordOS {dev} पर इंस्टॉल किया गया",
   "install.homedirsWarning": "चेतावनी: उपयोगकर्ता के फ़ोल्डर नहीं बनाए जा सके",
   "install.installingTo": "{dev} पर इंस्टॉल किया जा रहा है",

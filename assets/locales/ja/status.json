@@ -25,6 +25,7 @@
   "imager.verifiedImage": "イメージは署名済みの SHA-256 と一致しています",
   "imager.written": "書き込みと検証が完了しました",
   "install.chownWarning": "警告: ファイルの所有者を変更できませんでした",
+  "install.dryRun": "テスト実行: 何も書き込まれていません。{count} 件の書き込みが行われます",
   "install.done": "LordOS を {dev} にインストールしました",
   "install.homedirsWarning": "警告: ユーザーのフォルダーを作成できませんでした",
   "install.installingTo": "{dev} にインストールしています",
