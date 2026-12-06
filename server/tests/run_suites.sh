@@ -1157,6 +1157,9 @@ EOF
     # (0.8.8.6) Monitor → Memory: the processes grouped by app (apps/monitor/memtop.js)
     if have node; then run "monitor-memtop-test (apps/monitor/memtop.js)" node tests/monitor_memtop_test.mjs
     else skip "monitor-memtop-test" "node"; fi
+    # (0.8.10) Monitor's charts: the QuickJS-friendly drawArea draws the same pixels as the per-pixel one (apps/monitor/draw.js)
+    if have node; then run "monitor-draw-test (apps/monitor/draw.js)" node tests/monitor_draw_test.mjs
+    else skip "monitor-draw-test" "node"; fi
     # (0.8.9.6) Monitor → Processes: Grouped, the steady list, who started it and the origin badges (apps/monitor/procgroupmodel.js)
     if have node; then run "monitor-procgroup-test (apps/monitor/procgroupmodel.js, seal.js)" node tests/monitor_procgroup_test.mjs
     else skip "monitor-procgroup-test" "node"; fi
