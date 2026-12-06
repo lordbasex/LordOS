@@ -51,7 +51,10 @@ static JSValue f_state(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     return v;
 }
 
-/* setVolume(kind, index, level | [per channel]): 1 = 100 %, up to 1.5. */
+/* setVolume(kind, index, level | [per channel]): 1 = 100 %, up to 1.5.
+ * (Hands, review 2026-12-05) a microphone, or an app's recording, raised from silence is turned on, like un-muting:
+ * refused under an agent's input (hands.h hands_capture_on_refused); lowering, and anything of an output or an app
+ * that plays, is never refused */
 static JSValue f_set_volume(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     uint32_t idx;
@@ -60,6 +63,7 @@ static JSValue f_set_volume(JSContext *c, JSValueConst this_val, int argc, JSVal
     if (JS_IsNumber(argv[2])) {
         double v;
         if (JS_ToFloat64(c, &v, argv[2])) return JS_FALSE;
+        if (hands_capture_on_refused(0, (kind == SND_SOURCE || kind == SND_OUTPUT) && snd_level_from_zero(kind, idx, &v, 1), js_run_origin())) return JS_FALSE;
         return JS_NewBool(c, snd_set_level(kind, idx, v) == 0);
     }
     if (!JS_IsArray(c, argv[2])) return JS_FALSE;
@@ -76,6 +80,7 @@ static JSValue f_set_volume(JSContext *c, JSValueConst this_val, int argc, JSVal
         JS_FreeValue(c, e);
         if (bad) return JS_FALSE;
     }
+    if (hands_capture_on_refused(0, (kind == SND_SOURCE || kind == SND_OUTPUT) && snd_level_from_zero(kind, idx, vol, n), js_run_origin())) return JS_FALSE;
     return JS_NewBool(c, snd_set_volume(kind, idx, vol, n) == 0);
 }
 

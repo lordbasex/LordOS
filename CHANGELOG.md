@@ -45,6 +45,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     fewer inputs, stays allowed. "Use the headset's microphone" drops its pending choice when the switch is refused, so
     no later sound state makes that microphone the default by itself. Tests: `build/sound-test` (7 checks),
     `tests/sound_pending_test.mjs` (new, in `run_suites.sh`), `tests/hands_deny_test.mjs`.
+  - **Hands: a microphone raised from silence is not an agent's input** (`js_sound.c` `setVolume`, `sndcard.c`
+    `snd_vol_from_zero`, `snd.c` `snd_level_from_zero`). A microphone at 0 % was as good as muted, but raising its
+    level was allowed where un-muting was refused. Raising a microphone, or an app's recording, from silence to any
+    level is now refused under an agent's input or an agent-origin run; lowering is always allowed, and outputs and
+    apps that play are never refused. Tests: `build/sound-test` (4 checks), `tests/hands_deny_test.mjs`.
   - **Mail: S/MIME certificates count against the 200 imported keys** (`server/src/mail/keydir.c`, used by
     `mailsigd.c` `key_import` and `key_list`). The limit counted only `keys/*.asc`; certificates kept as `.pem` were
     unlimited. Both kinds now count together, through one helper that also says which files are keys. Test:

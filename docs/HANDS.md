@@ -566,7 +566,9 @@ the other:
   microphone (`move`), and a card's **profile with more inputs than its active one** (`setProfile`: a headset's
   headset mode, a card's "with microphone" mode; decided by the card's own profile data, `sndcard.c`
   `snd_cards_adds_inputs`; review 2026-12-05). Settings → Sound's "use the headset's microphone" then leaves nothing
-  waiting, so no later state makes that microphone the default (`sdk/sound.js` `apply`). Muting, a profile that only
+  waiting, so no later state makes that microphone the default (`sdk/sound.js` `apply`). A microphone's or an app's
+  recording's **level raised from silence** (`setVolume` from 0 to more than 0, `snd_vol_from_zero`) is turned on like
+  un-muting and refused too; lowering it is never refused. Muting, a profile that only
   changes outputs or has fewer inputs, and everything of an output, is never refused. Choosing another camera in the Camera
   is `media.camera` again, refused by name.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the

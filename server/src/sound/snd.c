@@ -931,6 +931,11 @@ int snd_set_port(int kind, uint32_t index, const char *port) {
 }
 
 int snd_profile_adds_inputs(uint32_t card, const char *profile) { return snd_cards_adds_inputs(&S.cards, card, profile); }
+int snd_level_from_zero(int kind, uint32_t index, const double *v, int n) {
+    uint8_t ch = 0;
+    const uint32_t *cur = (const uint32_t *)find_vol(kind, index, &ch);
+    return snd_vol_from_zero(cur, ch, v, n);
+}
 
 /* A card's profile: only a card in the state and one of that card's own profiles (sndcard.h). */
 int snd_set_profile(uint32_t card, const char *profile) {

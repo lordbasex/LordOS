@@ -99,3 +99,13 @@ int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profi
     const SndProfile *now = snd_card_profile(c, c->active);     /* none known ("off" not listed): no inputs now */
     return to->sources > (now ? now->sources : 0);
 }
+
+int snd_vol_from_zero(const uint32_t *cur, int ch, const double *v, int n) {
+    if (!cur || ch < 1 || !v || n < 1) return 0;
+    for (int i = 0; i < ch; i++) if (cur[i]) return 0;          /* heard already: not turned on */
+    for (int i = 0; i < ch; i++) {
+        double x = v[i < n ? i : n - 1];
+        if (x >= 0 && x * PA_VOLUME_NORM + 0.5 >= 1) return 1;  /* snd.c to_vol gives it a step above 0 */
+    }
+    return 0;
+}

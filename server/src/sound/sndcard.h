@@ -56,4 +56,9 @@ int snd_cards_can_set(const SndCardList *l, uint32_t card, const char *profile);
  * outputs or has fewer inputs, and for a card or profile the list doesn't have (it can't be set). */
 int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profile);
 
+/* 1 when a level change turns a capture on: every channel is silent now (cur, ch channels) and one of the new values
+ * (v, n; fewer values repeat the last, as snd_set_volume) is heard (at least the smallest step above 0). NULL or no
+ * channels: 0 (snd_set_volume refuses those anyway). */
+int snd_vol_from_zero(const uint32_t *cur, int ch, const double *v, int n);
+
 #endif

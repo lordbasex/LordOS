@@ -183,6 +183,15 @@ static void card_list_tests(void) {
     CHECK(snd_cards_adds_inputs(&l, 47, "output:analog-stereo+input:analog-stereo"));    /* off (0) → duplex (1) */
     CHECK(!snd_cards_adds_inputs(&l, 47, "output:analog-stereo"));
     CHECK(!snd_cards_adds_inputs(&l, 49, "off") && !snd_cards_adds_inputs(&l, 46, "nope") && !snd_cards_adds_inputs(&l, 46, NULL));
+    /* raising a microphone's level from silence is turning it on; anything else is not */
+    {
+        const uint32_t zero[2] = { 0, 0 }, half[2] = { PA_VOLUME_NORM / 2, 0 };
+        const double up = 0.5, none = 0, tiny = 1e-9, nan = 0.0 / 0.0, both[2] = { 0, 0.3 };
+        CHECK(snd_vol_from_zero(zero, 2, &up, 1) && snd_vol_from_zero(zero, 2, both, 2));
+        CHECK(!snd_vol_from_zero(zero, 2, &none, 1) && !snd_vol_from_zero(zero, 2, &tiny, 1) && !snd_vol_from_zero(zero, 2, &nan, 1));
+        CHECK(!snd_vol_from_zero(half, 2, &up, 1) && !snd_vol_from_zero(half, 2, &none, 1));   /* not silent before */
+        CHECK(!snd_vol_from_zero(zero, 0, &up, 1) && !snd_vol_from_zero(NULL, 2, &up, 1));      /* unknown: snd says no */
+    }
     /* the same index again replaces the card (its profile changed) */
     ts_free(&o);
     ts_init(&o);
