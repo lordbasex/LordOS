@@ -553,6 +553,11 @@ def px(rows, x, y):
 def capture_paths():
     print('5. handsDeny is black in every capture path')
     a = Agent('monitor')
+    # a socket of our own, so the tab has an app row with a switch on every computer: on one whose only sockets are
+    # essential system services' (a runner with systemd-networkd and no NetworkManager) the tab had none
+    own = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    own.bind(('127.0.0.1', 0))
+    own.listen(1)
     try:
         t = a.text('find', window_id='monitor', query='Network')
         a.text('computer', action='left_click', ref=ref(t, r'tab "Network"'))
@@ -569,13 +574,21 @@ def capture_paths():
             except (OSError, KeyError, ValueError):
                 pass
         m = None
-        for mm in re.finditer(r'clickable "([^"]*)" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t):
-            if int(mm.group(4)) >= 250 and 30 <= int(mm.group(5)) <= 60 and int(mm.group(3)) > 150 \
-                    and not any(re.search(rf'(^|\s){re.escape(p)}(\s|$)', mm.group(1)) for p in pills):
-                m = mm
+        for _ in range(20):                                  # the tab samples the sockets every second or two
+            for mm in re.finditer(r'clickable "([^"]*)" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t):
+                if int(mm.group(4)) >= 250 and 30 <= int(mm.group(5)) <= 60 and int(mm.group(3)) > 150 \
+                        and not any(re.search(rf'(^|\s){re.escape(p)}(\s|$)', mm.group(1)) for p in pills):
+                    m = mm
+                    break
+            if m:
                 break
+            time.sleep(0.5)
+            t = a.text('read_window', window_id='monitor')
+        if m is None:
+            print('  skipped: needs an app row with a Rule switch in Monitor → Network (none here, not even this test\'s own socket)')
+            return
         check(m is not None, 'the Network tab\'s first row with a switch')
-        rx, ry, rw, rh = (int(v) for v in m.groups()[1:]) if m else (32, 230, 314, 40)
+        rx, ry, rw, rh = (int(v) for v in m.groups()[1:])
         sx, sy = rx + rw - 21, ry + 20                       # its Rule switch (handsDeny)
         r = a.call('computer', action='screenshot', target='window:monitor')
         check(not r.get('isError'), 'a window holding handsDeny nodes is captured (no "The action failed.")')
@@ -617,6 +630,7 @@ def capture_paths():
         else:
             check(False, 'a zoom saved')
     finally:
+        own.close()
         a.close()
 
 

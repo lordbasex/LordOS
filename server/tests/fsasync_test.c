@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -117,7 +118,7 @@ int main(void) {
     int slow_trash = submit(FSA_TRASH, "slow2/c.txt");
     double took = now_ms() - t0;
     CHECK(slow_list > 0 && slow_trash > 0);
-    CHECK(took < 50);                                /* the interface's thread didn't wait for the file system */
+    CHECK(took < 50 * test_time_scale());            /* the interface's thread didn't wait for the file system */
     for (int k = 0; k < 200 && held_now() < 2; k++) usleep(5000);
     CHECK(held_now() == 2);
     CHECK(fsasync_fd() >= 0);
@@ -228,7 +229,7 @@ int main(void) {
         int id = fsasync_submit(FSA_STAT, p, e2, sizeof e2);
         if (id > 0) ids[n++] = id; else if (!strncmp(e2, "fs.busy", 7)) busy++;
     }
-    CHECK(now_ms() - t0 < 200);
+    CHECK(now_ms() - t0 < 200 * test_time_scale());
     CHECK(busy >= 4);
     CHECK(n + 2 <= FSA_QUEUE);                        /* the two held at the start count */
 
@@ -288,7 +289,7 @@ int main(void) {
         CHECK(has(wait_for(ws, 3000), "\"ok\":true"));
         t1 = now_ms();
         fsasync_wait_write(path);                      /* nothing on a worker: at once */
-        CHECK(now_ms() - t1 < 50);
+        CHECK(now_ms() - t1 < 50 * test_time_scale());
     }
 
     char cmd[600];

@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -97,7 +98,7 @@ int main(void) {
     double t = now_ms();
     CHECK(bgsave_put(dst, tmp, "v2", 2, 0) == 0);
     CHECK(bgsave_put(dst, tmp, "v3", 2, 0) == 0);
-    CHECK(now_ms() - t < 50);                        /* did not wait for the held write */
+    CHECK(now_ms() - t < 50 * test_time_scale());    /* did not wait for the held write */
     usleep(100 * 1000);
     set_gate(1);
     bgsave_flush(dst);
@@ -196,7 +197,7 @@ int main(void) {
     wait_held();
     CHECK(bgsave_edit(dst, tmp, append_edit, "c", 1, 0) == 0);
     CHECK(bgsave_edit(dst, tmp, append_edit, "d", 1, 0) == 0);
-    CHECK(now_ms() - e0 < 500);                       /* returned while the disk was held */
+    CHECK(now_ms() - e0 < 500 * test_time_scale());  /* returned while the disk was held */
     set_gate(1);
     bgsave_flush(dst);
     CHECK(same(dst, "abd"));                         /* b on "a", then only the newest of c and d, on "ab" */

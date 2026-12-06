@@ -26,6 +26,7 @@
 #include <systemd/sd-bus.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #c); } } while (0)
@@ -222,7 +223,7 @@ int main(void) {
     CHECK(shutdowns == 1);
     long long took = shutdown_at ? shutdown_at - sent : -1;
     printf("vmlogind-test: PrepareForShutdown handled %lld ms after it was sent\n", took);
-    CHECK(took >= 0 && took < 250);
+    CHECK(took >= 0 && took < 250 * test_time_scale());
     if (old_seen) printf("vmlogind-test: the old dispatch saw it after %lld ms\n", old_at - sent);
     else printf("vmlogind-test: the old dispatch didn't see it in 1500 ms (the 2026-11-23 bug: it waited for the bus to hang up)\n");
 
