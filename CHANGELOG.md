@@ -2270,6 +2270,17 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
+  [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
+  display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI
+  or DPI panel never has one: the kernel takes its single mode from the firmware (Intel's VBT, a device tree). So every
+  Cherry Trail or Bay Trail tablet with a DSI panel, and a Raspberry Pi's DSI or DPI display, was reported with a display
+  problem it doesn't have; #351's reporter confirmed the Hampoo D2D3_Vi8A1's 800×1280 DSI panel works. Outputs named
+  `DSI-n` or `DPI-n` no longer count as missing an EDID (new `panelWithoutEdid`); an eDP, HDMI, DisplayPort or VGA
+  output without one still does. The report's file keeps what 0.8.9 computed, so the catalogue marks #351's display row
+  fixed in 0.8.10 (`web/content/hardware/reports/index.json` `fixedIn`). `tests/sysinfo_model_test.mjs`: 4 checks more
+  (85).
+
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
   displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality
@@ -3489,6 +3500,22 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Documentation
+
+- **Hardware report #351: a Hampoo D2D3_Vi8A1 (Cherry Trail tablet) joins the catalogue** (`docs/HARDWARE-REPORT.md`,
+  updated 2026-12-06). On 0.8.9-beta, installed on its eMMC: Intel Atom x5-Z8300, Cherry Trail graphics (`8086:22b0`,
+  `i915`), 2 GB, an 800×1280 MIPI DSI touch panel, battery (AXP288) and accelerometer; the firmware says "desktop".
+  GPU composition (`Mesa Intel(R) HD Graphics (CHV)`), storage, Wi-Fi (`brcmfmac`), Bluetooth (`hci_uart_bcm`), sound
+  (`bytcr-rt5651`), the battery and isolation work; suspend unchecked. The display's *limits* ("no EDID") was System
+  Information's mistake for a DSI panel, fixed above; the reporter says the display has no problems. The reporter
+  needed workarounds for sound and the touchscreen, their steps asked in the thread: sound most likely lacked the
+  Cherry Trail SST firmware, on the images since 0.8.10 (#345); the Chipone ICN8505 touchscreen (`CHPN0001:00`) has no
+  driver in Debian 13's kernel (`CONFIG_TOUCHSCREEN_CHIPONE_ICN8505` is not set), so the reporter built
+  `chipone_icn8505` outside the kernel, and its firmware (`chipone/icn8505-HAMP0002.fw`) is in no Debian package; open,
+  in "Known problems". The report's file is in `web/content/hardware/reports/` (byte for byte) and the snapshot is
+  rebuilt (19 reports, 120 device entries; not signed here). Counts now 36 physical machines (16 with a hardware report's
+  data), 36 people, 23 Intel GPUs and CPUs, 3 Cherry Trail machines, 4 installed on eMMC, 5 tablets or 2-in-1s in the
+  paper; the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ, `docs/GPU.md`,
+  `docs/BENCHMARK.md` and `docs/PAPER-VALIDATION.md` follow.
 
 - **The paper and its validation catch up with the last merges** (2026-12-06, en, es and pt). The desktop cube is
   described now that it is merged, off and inert: a bullet in §8 and a sentence in §10.1 replace the TODO comments, as
