@@ -141,8 +141,10 @@ export function confirmHands(want) {
   return r;
 }
 // the answer to the password the person typed in the prompt: null (none yet, or a new change), 'checking', or what the
-// root helper said: { result: 'wrong' | 'locked' | 'nopassword' | 'busy' | 'failed', seconds } ('ok' closes the prompt)
+// root helper said: { result: 'wrong' | 'locked' | 'nopassword' | 'busy' | 'failed', seconds } ('ok' closes the prompt),
+// or { result: 'closed' }: the prompt closed by itself (five minutes, the lock), said on the Settings page
 export const handsConfirmResult = createStore(null);
+let confirmedAt = 0;                        // when the last password was taken (the prompt then closes for that reason)
 // the person typed their password into a secret field (sdk/secretfield.jsx: its text never was in JavaScript); its
 // handle goes to lord.hands.confirmPassword, which hands the text to the root helper in C and wipes it. → true when sent
 export function sendHandsPassword(handle) {
@@ -260,6 +262,7 @@ globalThis.__lordHandsEvent = (json) => {
   else if (e.t === 'grant') { if (e.on === true) handsStopped.set(null); refreshHands(); }    // a confirmed change
   else if (e.t === 'confirm') {             // the root helper's word on the password typed (closed words and a number)
     const result = ['ok', 'wrong', 'locked', 'nopassword', 'busy', 'failed'].includes(e.result) ? e.result : 'failed';
+    if (result === 'ok') confirmedAt = Date.now();
     handsConfirmResult.set(result === 'ok' ? null : { result, seconds: Number.isFinite(e.seconds) && e.seconds > 0 ? Math.floor(e.seconds) : 0 });
     refreshHands();
   }
@@ -844,7 +847,17 @@ export function HandsConfirm() {
   useEffect(() => { if (!q) return undefined; const i = setInterval(refreshHands, 5000); return () => clearInterval(i); }, [!q]);
   const busy = res === 'checking';
   // an answer that wasn't a yes: a fresh, empty field for the next try
-  useEffect(() => { if (res && typeof res === 'object' && res.result !== 'refused') setAgain((n) => n + 1); }, [res]);
+  useEffect(() => { if (res && typeof res === 'object' && res.result !== 'refused' && res.result !== 'closed') setAgain((n) => n + 1); }, [res]);
+  // the prompt closing by itself is said where the person asked for the change (Settings → AI → Hands, HandsPage.jsx):
+  // the change waited five minutes and was forgotten, or the field was closed under it (its own five minutes, the lock,
+  // a stop). Nothing changed, and what is typed afterwards goes to the window behind (VM test of the secret fields, D1)
+  const seen = useRef({ shown: false, left: 0, person: false });
+  useEffect(() => {
+    if (q) { seen.current = { shown: true, left: q.left, person: false }; return; }
+    const s = seen.current;
+    if (s.shown && !s.person && s.left > 0 && s.left <= 10 && Date.now() - confirmedAt > 15000 && handsConfirmResult.get() !== 'checking') handsConfirmResult.set({ result: 'closed', seconds: 0 });
+    seen.current = { shown: false, left: 0, person: false };
+  }, [q ? q.left : -1, !q]);
   if (!q || st.qa) return null;
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
@@ -855,9 +868,11 @@ export function HandsConfirm() {
     : res.result === 'locked' ? t('errors.users.verifyLocked', { seconds: res.seconds })
       : res.result === 'nopassword' ? t('errors.users.noPassword')
         : res.result === 'busy' ? t('errors.users.rescueBusy')
-          : res.result === 'refused' ? t('hands.settings.confirmRefused') : t('errors.admin.invalidArgument')) : '';
+          : res.result === 'refused' ? t('hands.settings.confirmRefused')
+            : res.result === 'closed' ? t('hands.settings.confirmClosed') : t('errors.admin.invalidArgument')) : '';
   const submit = (handle = field.current) => { if (busy || !(handle > 0)) return; field.current = 0; sendHandsPassword(handle); };
-  const cancel = () => { const handle = field.current; field.current = 0; if (handle) closeSecret(handle); cancelHandsConfirm(); };
+  const cancel = () => { seen.current.person = true; const handle = field.current; field.current = 0; if (handle) closeSecret(handle); cancelHandsConfirm(); };
+  const closed = () => { seen.current.person = true; field.current = 0; cancelHandsConfirm(); handsConfirmResult.set({ result: 'closed', seconds: 0 }); };
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { protected: true, style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
@@ -867,7 +882,7 @@ export function HandsConfirm() {
       // the password: typed into lord-server's own buffer, never into JavaScript (sdk/secretfield.jsx). Not while an
       // answer is awaited: the keyboard is everyone's again until the next try
       busy ? null : h(SecretField, { again, placeholder: t('greeter.password'), onHandle: (handle) => { field.current = handle; }, onSubmit: submit,
-        onCancel: cancelHandsConfirm, onRefused: () => handsConfirmResult.set({ result: 'refused', seconds: 0 }) }),
+        onCancel: () => { seen.current.person = true; cancelHandsConfirm(); }, onClosed: closed, onRefused: () => handsConfirmResult.set({ result: 'refused', seconds: 0 }) }),
       err ? h(Text, { style: { fontSize: 12, color: '#ff6961', textAlign: 'start', lineHeight: 1.4 } }, err) : null,
       h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
         h(PromptBtn, { label: t('shell.dialog.cancel'), onClick: cancel }),

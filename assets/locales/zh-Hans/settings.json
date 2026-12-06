@@ -295,6 +295,7 @@
   "sharing.root.confirm.key": "允许 root 使用公钥通过 SSH 登录？持有匹配私钥的人将完全控制这台电脑。请输入你的密码以确认。",
   "sharing.root.confirm.off": "关闭通过 SSH 登录 root？请输入你的密码以确认。",
   "sharing.root.confirm.password": "也允许 root 使用密码通过 SSH 登录？网络中任何得知或猜中密码的人都将完全控制这台电脑。请输入你的密码以确认。",
+  "sharing.root.confirm.setPassword": "要为 root 设置此密码吗？只要 root 可以用密码通过 SSH 登录，网络上任何知道或猜出它的人都能完全控制这台电脑。请输入你的密码以确认。",
   "sharing.root.confirm.removeKey": "从 root 允许的密钥中移除此密钥？请输入你的密码以确认。",
   "sharing.root.createHint": "要创建密钥对，请在你将用来连接的电脑上运行 ssh-keygen -t ed25519，然后在此粘贴或导入其 .pub 文件。私钥永远不会离开那台电脑。",
   "sharing.root.footer": "默认关闭。通过 SSH 登录 root 会让持有密钥或密码的人完全控制这台电脑：仅在你信任的网络中用于测试和管理，之后请将其关闭。每次更改都会再次要求输入你的密码。",

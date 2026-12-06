@@ -182,6 +182,7 @@
   "settings.persist": "Manos queda encendido hasta que lo apagues acá, incluso después de cerrar sesión, reiniciar o apagar la computadora.",
   "settings.confirmTitle": "Confirmá este cambio con tu contraseña",
   "settings.confirmRefused": "Primero hacé clic acá con tu propio mouse: un agente no puede pedir este cambio.",
+  "settings.confirmClosed": "El aviso de contraseña se cerró solo antes de que se enviara una contraseña: espera cinco minutos, y bloquear la pantalla lo cierra. No cambió nada: pulsá Aceptar para confirmar de nuevo.",
   "settings.levelsSession": "Manos queda encendido solo en esta sesión, los niveles no se pueden cambiar y cada programa te pregunta antes de conectarse.",
   "settings.tokenHint": "Mientras Manos está encendido, lordos-mcp se conecta con una clave guardada en tu cuenta y no se te vuelve a preguntar. Cualquier otro programa te pregunta cada vez y recibe el nivel de «Otros programas», se llame como se llame. Apagar Manos borra la clave.",
   "settings.viaToken": "Conectado con la clave de Manos",

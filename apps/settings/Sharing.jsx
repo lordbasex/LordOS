@@ -307,7 +307,7 @@ function RootSshSection({ ips, hostname }) {
   const setRootPassword = () => {
     if (!rootPw.filled || !samePasswords(rootPw, rootPw2)) { setMsg({ ok: false, text: tr('settings.sharing.root.mismatch') }); return; }
     const done = (r) => { rootPw.clear(); rootPw2.clear(); return r; };
-    confirm(tr('settings.sharing.root.confirm.password'), (p) => admin.run('ssh-root-password', `${p}\n${rootPw.text}`, null, { quiet: true }).then(done),
+    confirm(tr('settings.sharing.root.confirm.setPassword'), (p) => admin.run('ssh-root-password', `${p}\n${rootPw.text}`, null, { quiet: true }).then(done),
       // the new password and its repeat go with the administrator's: compared again by lord-server, where the text is
       (h) => admin.sent(lord.sshroot.password(h, rootPw.take(), rootPw2.take()), 'ssh-root-password').then(done));
   };

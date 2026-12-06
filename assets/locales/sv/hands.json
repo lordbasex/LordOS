@@ -182,6 +182,7 @@
   "settings.persist": "Det här reglaget förblir på tills du stänger av det här, även efter utloggning, omstart eller avstängning.",
   "settings.confirmTitle": "Bekräfta ändringen med ditt lösenord",
   "settings.confirmRefused": "Klicka först här med din egen mus: en agent kan inte begära den här ändringen.",
+  "settings.confirmClosed": "Lösenordsfrågan stängdes av sig själv innan något lösenord skickades: den väntar i fem minuter, och att låsa skärmen stänger den. Inget ändrades: tryck på OK för att bekräfta igen.",
   "settings.levelsSession": "Reglaget gäller bara den här sessionen, nivåerna kan inte ändras och varje program frågar dig innan det ansluter.",
   "settings.tokenHint": "Medan reglaget är på ansluter lordos-mcp med en nyckel som sparas i ditt konto och du tillfrågas inte igen. Alla andra program frågar varje gång och får nivån för ”Andra program”, oavsett vilket namn de uppger. När det stängs av raderas nyckeln.",
   "settings.viaToken": "Ansluten med nyckeln",

@@ -11,7 +11,8 @@
 //   <SecretField onHandle onSubmit onCancel onRefused placeholder again />
 //                    the field as drawn: dots for the characters. onHandle(handle) each time one is open (0 when none);
 //                    onSubmit(handle) on Enter; onCancel() on Escape, or when lord-server closed it (the time limit, the
-//                    lock, a stop); onRefused() when none could be opened; `again` changing opens a fresh one.
+//                    lock, a stop) unless onClosed() is given for that; onRefused() when none could be opened; `again`
+//                    changing opens a fresh one.
 //
 //
 // A form's fields (a current password, a new one and its repeat; sdk/passwordfield.jsx draws them):
@@ -135,11 +136,11 @@ export function secretUsable() {
 // the dots a count draws (at most what fits a field; the count itself is all this side knows)
 export const secretDots = (chars) => '•'.repeat(Math.max(0, Math.min(Number.isFinite(chars) ? Math.floor(chars) : 0, 64)));
 
-export function SecretField({ onHandle, onSubmit, onCancel, onRefused, placeholder, again = 0, style }) {
+export function SecretField({ onHandle, onSubmit, onCancel, onClosed, onRefused, placeholder, again = 0, style }) {
   const [chars, setChars] = useState(0);
   const [open, setOpen] = useState(false);
   const cb = useRef({});
-  cb.current = { onHandle, onSubmit, onCancel, onRefused };
+  cb.current = { onHandle, onSubmit, onCancel, onClosed, onRefused };
   const cur = useRef(0);
   const start = () => {
     if (cur.current) return;
@@ -150,7 +151,8 @@ export function SecretField({ onHandle, onSubmit, onCancel, onRefused, placehold
       // 'cancel' (Escape) and 'closed' (the time limit, the lock, a stop): lord-server wiped and closed it already
       listeners.delete(handle);
       if (cur.current === handle) { cur.current = 0; setOpen(false); setChars(0); if (cb.current.onHandle) cb.current.onHandle(0); }
-      if (cb.current.onCancel) cb.current.onCancel();
+      if (what === 'closed' && cb.current.onClosed) cb.current.onClosed();
+      else if (cb.current.onCancel) cb.current.onCancel();
     });
     cur.current = handle;
     setOpen(handle > 0);

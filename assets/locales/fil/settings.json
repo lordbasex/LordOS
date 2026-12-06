@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Payagan ang root na mag-log in sa SSH gamit ang public key? Ang sinumang may katugmang private key ay magkakaroon ng buong kontrol sa computer na ito. I-type ang password mo para kumpirmahin.",
   "sharing.root.confirm.off": "I-off ang root sa SSH? I-type ang password mo para kumpirmahin.",
   "sharing.root.confirm.password": "Payagan din ang root na mag-log in sa SSH gamit ang password? Ang sinuman sa network na makaalam o makahula nito ay magkakaroon ng buong kontrol sa computer na ito. I-type ang password mo para kumpirmahin.",
+  "sharing.root.confirm.setPassword": "Ibigay ang password na ito sa root? Habang puwedeng mag-log in ang root sa SSH gamit ang password, sinumang nasa network na makaalam o makahula nito ay magkakaroon ng buong kontrol sa computer na ito. I-type ang iyong password para kumpirmahin.",
   "sharing.root.confirm.removeKey": "Alisin ang key na ito sa mga pinapayagang key ng root? I-type ang password mo para kumpirmahin.",
   "sharing.root.createHint": "Para gumawa ng key pair, patakbuhin ang ssh-keygen -t ed25519 sa computer na pagkokonektahan mo, at i-paste o i-import dito ang .pub file nito. Hindi kailanman umaalis sa computer na iyon ang private key.",
   "sharing.root.footer": "Naka-off bilang default. Binibigyan ng root sa SSH ang sinumang may key o password ng buong kontrol sa computer na ito: gamitin ito para sa mga test at administrasyon sa network na pinagkakatiwalaan mo, at i-off pagkatapos. Hihingin muli ng bawat pagbabago ang password mo.",

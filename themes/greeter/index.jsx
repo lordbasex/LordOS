@@ -257,6 +257,11 @@ const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 // the component: changing the language mounts it again
 let systemLang = null;
 
+// each showing (and each start) begins with the computer's first keyboard layout: one picked in the menu is for that
+// login only. Kept, it carried over to the lock screen of a session that types with another (VM test of the secret
+// fields, D6: chosen US at the login screen, the lock screen showed US over a Spanish session)
+function firstLayout() { if ((settings.get().keyboardIndex || 0) !== 0) settings.set({ keyboardIndex: 0 }); }
+
 function Greeter() {
   const { lang } = useStore(locale);
   const s = useStore(settings);
@@ -328,6 +333,7 @@ function Greeter() {
       } else if (m.t === 'mode') {
         pw.clear(); setMsg(''); setBusy(false); setMenu(null); setConfirm(null); setFocusRev((v) => v + 1);
         setInfo((old) => ({ ...old, mode: m.mode, user: m.user }));
+        firstLayout();
         reselect.current = true;
         if (Date.now() - chosen.current > 10000) chosen.current = 0;   // a click from an earlier showing
         send({ t: 'hello' });                       // who has an open session, again
@@ -340,6 +346,7 @@ function Greeter() {
       else if (m.t === 'busy') { setBusy(false); setMsg(t('greeter.busy')); }
     };
     const unlisten = inbox.listen(on);
+    firstLayout();
     send({ t: 'hello' });
     // every 10 s: the network address and the user list (users can be created or deleted meanwhile)
     const id = setInterval(() => { setIp(lanAddress()); send({ t: 'hello' }); }, 10000);

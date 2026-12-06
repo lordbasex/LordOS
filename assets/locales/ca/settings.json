@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Vols permetre que root iniciï la sessió per SSH amb una clau pública? Qui tingui una clau privada corresponent obté el control total d’aquest ordinador. Escriu la teva contrasenya per confirmar-ho.",
   "sharing.root.confirm.off": "Vols desactivar root per SSH? Escriu la teva contrasenya per confirmar-ho.",
   "sharing.root.confirm.password": "Vols permetre que root iniciï la sessió per SSH també amb contrasenya? Qualsevol persona de la xarxa que la descobreixi o l’endevini obté el control total d’aquest ordinador. Escriu la teva contrasenya per confirmar-ho.",
+  "sharing.root.confirm.setPassword": "Vols donar aquesta contrasenya a root? Mentre root pugui entrar per SSH amb contrasenya, qualsevol de la xarxa que la conegui o l'endevini tindrà el control total d'aquest ordinador. Escriu la teva contrasenya per confirmar-ho.",
   "sharing.root.confirm.removeKey": "Vols treure aquesta clau de les claus permeses de root? Escriu la teva contrasenya per confirmar-ho.",
   "sharing.root.createHint": "Per crear un parell de claus, executa ssh-keygen -t ed25519 a l’ordinador des del qual et connectaràs i enganxa o importa aquí el seu fitxer .pub. La clau privada mai no surt d’aquell ordinador.",
   "sharing.root.footer": "Desactivat per defecte. Root per SSH dona el control total d’aquest ordinador a qui tingui la clau o la contrasenya: fes-lo servir per a proves i administració en una xarxa de confiança, i desactiva’l després. Cada canvi torna a demanar la teva contrasenya.",

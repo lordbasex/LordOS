@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Engedélyezed, hogy a root nyilvános kulccsal jelentkezzen be SSH-n? Akinél a megfelelő titkos kulcs van, teljes irányítást kap a számítógép felett. A megerősítéshez írd be a jelszavad.",
   "sharing.root.confirm.off": "Kikapcsolod a root SSH-hozzáférését? A megerősítéshez írd be a jelszavad.",
   "sharing.root.confirm.password": "Engedélyezed, hogy a root jelszóval is bejelentkezzen SSH-n? Aki a hálózaton megtudja vagy kitalálja, teljes irányítást kap a számítógép felett. A megerősítéshez írd be a jelszavad.",
+  "sharing.root.confirm.setPassword": "Megkapja a root ezt a jelszót? Amíg a root jelszóval is beléphet SSH-n, a hálózaton bárki, aki megtudja vagy kitalálja, teljes irányítást kap a számítógép felett. A megerősítéshez írd be a jelszavadat.",
   "sharing.root.confirm.removeKey": "Eltávolítod ezt a kulcsot a root engedélyezett kulcsai közül? A megerősítéshez írd be a jelszavad.",
   "sharing.root.createHint": "Kulcspár létrehozásához futtasd az ssh-keygen -t ed25519 parancsot azon a számítógépen, amelyről csatlakozni fogsz, és illeszd be vagy importáld ide a .pub fájlját. A titkos kulcs sosem hagyja el azt a gépet.",
   "sharing.root.footer": "Alapértelmezetten ki van kapcsolva. A root SSH-hozzáférés teljes irányítást ad a számítógép felett annak, akinél a kulcs vagy a jelszó van: tesztekhez és felügyelethez használd megbízható hálózaton, utána kapcsold ki. Minden módosítás újra kéri a jelszavad.",

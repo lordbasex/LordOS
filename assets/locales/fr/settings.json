@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Laisser root se connecter en SSH avec une clé publique ? Quiconque possède une clé privée correspondante obtient le contrôle total de cet ordinateur. Saisissez votre mot de passe pour confirmer.",
   "sharing.root.confirm.off": "Désactiver root en SSH ? Saisissez votre mot de passe pour confirmer.",
   "sharing.root.confirm.password": "Laisser aussi root se connecter en SSH avec un mot de passe ? Toute personne du réseau qui le découvre ou le devine obtient le contrôle total de cet ordinateur. Saisissez votre mot de passe pour confirmer.",
+  "sharing.root.confirm.setPassword": "Donner ce mot de passe à root ? Tant que root peut se connecter en SSH avec un mot de passe, toute personne du réseau qui le découvre ou le devine obtient le contrôle total de cet ordinateur. Saisissez votre mot de passe pour confirmer.",
   "sharing.root.confirm.removeKey": "Retirer cette clé des clés autorisées de root ? Saisissez votre mot de passe pour confirmer.",
   "sharing.root.createHint": "Pour créer une paire de clés, exécutez ssh-keygen -t ed25519 sur l’ordinateur depuis lequel vous vous connecterez, puis collez ou importez ici son fichier .pub. La clé privée ne quitte jamais cet ordinateur.",
   "sharing.root.footer": "Désactivé par défaut. Root en SSH donne à quiconque détient la clé ou le mot de passe le contrôle total de cet ordinateur : utilisez-le pour des tests et l’administration sur un réseau de confiance, puis désactivez-le. Chaque modification redemande votre mot de passe.",

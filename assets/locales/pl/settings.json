@@ -307,6 +307,7 @@
   "sharing.root.confirm.key": "Pozwolić rootowi logować się przez SSH kluczem publicznym? Kto ma pasujący klucz prywatny, przejmuje pełną kontrolę nad tym komputerem. Wpisz hasło, aby potwierdzić.",
   "sharing.root.confirm.off": "Wyłączyć logowanie roota przez SSH? Wpisz hasło, aby potwierdzić.",
   "sharing.root.confirm.password": "Pozwolić rootowi logować się przez SSH także hasłem? Każdy w sieci, kto je pozna lub odgadnie, przejmie pełną kontrolę nad tym komputerem. Wpisz hasło, aby potwierdzić.",
+  "sharing.root.confirm.setPassword": "Nadać rootowi to hasło? Dopóki root może logować się przez SSH hasłem, każdy w sieci, kto je pozna lub zgadnie, przejmie pełną kontrolę nad tym komputerem. Wpisz swoje hasło, aby potwierdzić.",
   "sharing.root.confirm.removeKey": "Usunąć ten klucz z kluczy dozwolonych dla roota? Wpisz hasło, aby potwierdzić.",
   "sharing.root.createHint": "Aby utworzyć parę kluczy, uruchom ssh-keygen -t ed25519 na komputerze, z którego będziesz się łączyć, i wklej lub zaimportuj tutaj jego plik .pub. Klucz prywatny nigdy nie opuszcza tamtego komputera.",
   "sharing.root.footer": "Domyślnie wyłączone. Root przez SSH daje temu, kto ma klucz lub hasło, pełną kontrolę nad tym komputerem: używaj go do testów i administracji w zaufanej sieci, a potem wyłącz. Każda zmiana ponownie prosi o hasło.",

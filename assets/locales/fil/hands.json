@@ -182,6 +182,7 @@
   "settings.persist": "Nananatiling naka-on ang Mga Kamay hanggang i-off mo ito rito, kahit pagkatapos mag-log out, mag-restart o i-shut down ang computer.",
   "settings.confirmTitle": "Kumpirmahin ang pagbabagong ito gamit ang iyong password",
   "settings.confirmRefused": "Mag-click muna rito gamit ang sarili mong mouse: hindi maaaring hilingin ng agent ang pagbabagong ito.",
+  "settings.confirmClosed": "Kusang nagsara ang hiling ng password bago naipadala ang password: naghihintay ito nang limang minuto, at isinasara ito ng pag-lock ng screen. Walang nagbago: pindutin ang OK para kumpirmahin ulit.",
   "settings.levelsSession": "Naka-on ang Mga Kamay para sa session na ito lamang, hindi mapapalitan ang mga antas, at nagtatanong sa iyo ang bawat program bago kumonekta.",
   "settings.tokenHint": "Habang naka-on ang Mga Kamay, kumokonekta ang lordos-mcp gamit ang susi na nakatago sa iyong account at hindi ka na tinatanong muli. Ang anumang ibang program ay nagtatanong sa bawat pagkakataon at nakakakuha ng antas na “Iba pang program”, anuman ang pangalang ibigay nito. Binubura ng pag-off ng Mga Kamay ang susi.",
   "settings.viaToken": "Nakakonekta gamit ang susi ng Mga Kamay",

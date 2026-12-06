@@ -90,9 +90,10 @@ export function SettingsSheet({ onClose }) {
             <View style={{ gap: 10, padding: 14, borderRadius: 10, border: `1px solid ${th.separator}` }}>
               <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{t(`passwords.set.adding.${add}`)}</Text>
               <Hint>{t(`passwords.create.about.${add === 'change' ? 'password' : add}`)}</Hint>
-              {add === 'change' && <PasswordField field={old} placeholder={t('passwords.set.oldPassword')} />}
+              {/* the form's first field takes the keys when it opens (VM test of the secret fields, D2) */}
+              {add === 'change' && <PasswordField field={old} autoFocus placeholder={t('passwords.set.oldPassword')} />}
               {(add === 'password' || add === 'passkey' || add === 'change') && <>
-                <PasswordField field={pw} placeholder={t('passwords.create.password')} />
+                <PasswordField field={pw} autoFocus={add !== 'change'} placeholder={t('passwords.create.password')} />
                 <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={submitAdd} />
               </>}
               {(add === 'keyfile' || add === 'passkey') && (
@@ -104,7 +105,7 @@ export function SettingsSheet({ onClose }) {
               )}
               {add === 'passkey' && <Warning>{t('passwords.set.passkeyWarn')}</Warning>}
               {add === 'fido' && <><Hint>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insertCreate')}</Hint>
-                <PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} /></>}
+                <PasswordField field={pin} autoFocus placeholder={t('passwords.fido.pinOptional')} /></>}
               {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
                 <Button label={t('passwords.cancel')} onClick={reset} />

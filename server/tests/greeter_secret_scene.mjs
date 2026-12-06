@@ -9,6 +9,7 @@
 // whose request is what it always was. Synthetic passwords only. Prints "ok <name>" or "FAIL <name> <detail>".
 import './battery_settings_scene_stubs.js';
 import greeterEn from '../../assets/locales/en/greeter.json';
+import { settings } from '../../sdk/settings.js';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res) => setImmediate(res)); };
@@ -99,7 +100,12 @@ check('closed by lord-server: a fresh field has the keys', sec.keys > 0 && sec.k
 // every field closed at once (the screen left the monitor), then shown again for a lock
 for (const k of [...sec.fields.keys()]) { sec.fields.delete(k); sec.keys = 0; tell(k, 'closed'); }
 await wait(30);
+// a layout picked in the menu at an earlier showing (the second of the computer's): not carried to this one (VM test D6)
+await notice({ ...hello, layouts: 'us,es', variants: ',' });
+settings.set({ keyboardIndex: 1 });
+await flush();
 await notice({ t: 'mode', mode: 'lock', user: 'beto', dark: 0, off: 0, sleep: 0, sleepLeft: 0 });
+check('shown again: the computer\'s first keyboard layout, not one picked at an earlier showing', (settings.get().keyboardIndex || 0) === 0, `index ${settings.get().keyboardIndex}`);
 await notice({ ...hello, mode: 'lock', user: 'beto' });
 await wait(60);
 await flush();

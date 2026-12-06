@@ -127,6 +127,7 @@ sec.fields.set(hRep, 'raiz nueva'); tell(hRep, 'change'); await flush();
 await clickText(S('root.setPassword'), () => shown(S('root.adminPassword')), -1);
 check('the same: the administrator\'s password is asked, and its field has the keys', shown(S('root.adminPassword')) && sec.keys > 0 && sec.keys !== hNew && sec.keys !== hRep, `keys ${sec.keys}`);
 check('the new password and its repeat wait in their fields', sec.fields.get(hNew) === 'raiz nueva' && sec.fields.get(hRep) === 'raiz nueva');
+check('the question is about giving root this password, not the mode\'s (VM test D3)', shown(S('root.confirm.setPassword')) && !shown(S('root.confirm.password')));
 await type('clave admin');
 await word('submit');
 await settle();

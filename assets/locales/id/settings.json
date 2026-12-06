@@ -295,6 +295,7 @@
   "sharing.root.confirm.key": "Izinkan root masuk melalui SSH dengan kunci publik? Siapa pun yang memegang kunci privat yang cocok mendapat kendali penuh atas komputer ini. Ketik kata sandi Anda untuk mengonfirmasi.",
   "sharing.root.confirm.off": "Matikan root melalui SSH? Ketik kata sandi Anda untuk mengonfirmasi.",
   "sharing.root.confirm.password": "Izinkan root masuk melalui SSH dengan kata sandi juga? Siapa pun di jaringan yang mengetahui atau menebaknya mendapat kendali penuh atas komputer ini. Ketik kata sandi Anda untuk mengonfirmasi.",
+  "sharing.root.confirm.setPassword": "Berikan kata sandi ini ke root? Selama root dapat masuk lewat SSH dengan kata sandi, siapa pun di jaringan yang mengetahui atau menebaknya mendapat kendali penuh atas komputer ini. Ketik kata sandi Anda untuk mengonfirmasi.",
   "sharing.root.confirm.removeKey": "Hapus kunci ini dari kunci yang diizinkan untuk root? Ketik kata sandi Anda untuk mengonfirmasi.",
   "sharing.root.createHint": "Untuk membuat pasangan kunci, jalankan ssh-keygen -t ed25519 di komputer yang akan Anda pakai untuk terhubung, lalu tempel atau impor berkas .pub-nya di sini. Kunci privat tidak pernah meninggalkan komputer itu.",
   "sharing.root.footer": "Nonaktif secara bawaan. Root melalui SSH memberi siapa pun yang memiliki kunci atau kata sandi kendali penuh atas komputer ini: gunakan untuk pengujian dan administrasi di jaringan yang Anda percayai, lalu matikan setelahnya. Setiap perubahan meminta kata sandi Anda lagi.",

@@ -182,6 +182,7 @@
   "settings.persist": "Deze schakelaar blijft aan totdat je hem hier uitzet, ook na afmelden, opnieuw opstarten of uitschakelen.",
   "settings.confirmTitle": "Bevestig deze wijziging met je wachtwoord",
   "settings.confirmRefused": "Klik hier eerst zelf met je muis: een agent kan deze wijziging niet aanvragen.",
+  "settings.confirmClosed": "De wachtwoordvraag sloot vanzelf voordat er een wachtwoord was verstuurd: ze wacht vijf minuten, en het scherm vergrendelen sluit haar. Er is niets veranderd: druk op OK om opnieuw te bevestigen.",
   "settings.levelsSession": "De schakelaar geldt alleen voor deze sessie, de niveaus kunnen niet worden gewijzigd en elk programma vraagt het je voordat het verbinding maakt.",
   "settings.tokenHint": "Zolang de schakelaar aan staat, maakt lordos-mcp verbinding met een sleutel die in je account wordt bewaard en word je niet opnieuw gevraagd. Elk ander programma vraagt het elke keer en krijgt het niveau van “Andere programma's”, welke naam het ook opgeeft. Uitzetten verwijdert de sleutel.",
   "settings.viaToken": "Verbonden met de sleutel",

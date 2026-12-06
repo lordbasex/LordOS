@@ -22,7 +22,7 @@ import {
   View, Text, Button, Toggle, Segmented, Checkbox, CommandBlock, ConfirmDialog, ScrollView, SidebarItem, SectionTitle, Hairline, useTheme, useLocale, useStore, useNarrow,
   direction, settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
-  handsPersist, confirmHands, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
+  handsPersist, confirmHands, handsConfirmResult, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
   LLM_MODELS, llmHandsModel,
 } from '@lordos/sdk';
 import { appNever } from '../../sdk/handsdeny.js';
@@ -147,21 +147,25 @@ function useHandsGrant() {
     setLevel: (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } }),
     setAlmaUse: (v) => setDraft({ ...shown, almaUse: !!v }),
     ask: () => setRefusal(confirmHands(shown)),
-    cancel: () => { setDraft(null); setRefusal(0); },
+    cancel: () => { setDraft(null); setRefusal(0); if (closedByItself(handsConfirmResult.get())) handsConfirmResult.set(null); },
     // paused: the person's Stop or the panic key holds Hands (or it was paused for this session)
     paused: handsGrantPaused(st, stopped) || handsPausedNotice(st),
   };
 }
 
 // "Confirm this change with your password": on whichever page the person is while the draft differs from the grant
+// the password prompt closed by itself (five minutes, the lock) before a password was sent: sdk/hands.jsx HandsConfirm
+const closedByItself = (r) => !!(r && typeof r === 'object' && r.result === 'closed');
 function HandsConfirmBox({ g }) {
   const t = useTheme();
   const { t: tr } = useLocale();
+  const res = useStore(handsConfirmResult);
   if (!g.change || g.persist.pending) return null;
   return (
     <View style={{ gap: 8, padding: 12, borderRadius: t.groupRadius, border: `1px solid ${t.accent}`, backgroundColor: t.control }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.confirmTitle')}</Text>
       {g.refusal === -4 ? <Text style={{ fontSize: typeScale.caption, color: tint.error, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmRefused')}</Text> : null}
+      {g.refusal !== -4 && closedByItself(res) ? <Text style={{ fontSize: typeScale.caption, color: tint.error, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmClosed')}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button small primary label={tr('contacts.ok')} onClick={g.ask} />
         <Button small label={tr('shell.dialog.cancel')} onClick={g.cancel} />

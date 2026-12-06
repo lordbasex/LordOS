@@ -184,6 +184,7 @@
   "settings.persist": "Ten przełącznik pozostaje włączony, dopóki nie wyłączysz go tutaj, także po wylogowaniu, ponownym uruchomieniu lub wyłączeniu komputera.",
   "settings.confirmTitle": "Potwierdź tę zmianę swoim hasłem",
   "settings.confirmRefused": "Najpierw kliknij tutaj własną myszą: agent nie może poprosić o tę zmianę.",
+  "settings.confirmClosed": "Okno hasła zamknęło się samo, zanim wysłano hasło: czeka pięć minut, a zablokowanie ekranu je zamyka. Nic się nie zmieniło: naciśnij OK, aby potwierdzić ponownie.",
   "settings.levelsSession": "Przełącznik działa tylko w tej sesji, poziomów nie można zmienić, a każdy program pyta przed połączeniem.",
   "settings.tokenHint": "Gdy przełącznik jest włączony, lordos-mcp łączy się za pomocą klucza przechowywanego na twoim koncie i nie pyta ponownie. Każdy inny program pyta za każdym razem i otrzymuje poziom „Inne programy”, niezależnie od podanej nazwy. Wyłączenie usuwa klucz.",
   "settings.viaToken": "Połączono kluczem",

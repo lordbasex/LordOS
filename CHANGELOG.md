@@ -718,6 +718,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one
   QuickJS runtime per extension, data only, LordOS draws), its security analysis and the effort. Nothing is built and
   it is not scheduled: it is decided after a small prototype and the community's proposals.
+- **Secret fields: what their test on a virtual machine found** (in development for 0.8.10-beta; stages 1 to 4 below
+  were installed on a LordOS VM and tried by hand, 49 rows passed).
+  - **The login screen took no key after the on-screen keyboard closed** (blocking, fixed): when every password field
+    changed kind (the on-screen keyboard closed, a keyboard came, the remote viewer left), `usePassword` closed the
+    field's secret field with `closeSecret`, which drops the listener first, so the `SecretInput` that had just taken
+    the keys never heard `closed` and the keys stayed with a closed field: no letter, Enter or click worked. The field
+    that has the keys now gets a fresh one (`rekey`, `sdk/passwordfield.jsx`); `greeter-secret-scene` covers the way
+    back to a secret field and fails without the fix.
+  - **Hands' password prompt says why it closed by itself**: the change waits five minutes and the field closes with
+    the screen lock or after its own five minutes; the prompt then went away without a word and what was typed next
+    went to the window behind. Settings → AI → Hands now says "The password prompt closed by itself before a password
+    was sent … Nothing changed: press OK to confirm again" (`sdk/hands.jsx` `HandsConfirm`, `SecretField`'s new
+    `onClosed`; new scene `hands-confirm-scene`).
+  - **Passwords → Settings: the first field of a form takes the keys** when it opens (change the master password, add
+    a password or a passkey, a security key's PIN), with no click.
+  - **Settings → Sharing: setting root's password asks about that**, "Give root this password? …", instead of the
+    question for turning on password login.
+  - **The login screen starts each showing with the computer's first keyboard layout**: a layout picked in its menu
+    was kept, so the lock screen of a Spanish session showed US after US had been picked at the login screen.
+  - `build/brokermail-test` links `src/secret/secuse_app.c` again (it failed to link since stage 2).
 - **Secret fields, stage 4: Cloud, Machines' guest passwords, a PDF's password and the Imager** (approved by the
   maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4"). In development.
   - **Cloud** (Settings → Cloud): the person's own client secret, every field a provider marks secret, the password

@@ -182,6 +182,7 @@
   "settings.persist": "Mikono hubaki imewashwa hadi uizime hapa, hata baada ya kutoka, kuwasha upya au kuzima kompyuta.",
   "settings.confirmTitle": "Thibitisha badiliko hili kwa nenosiri lako",
   "settings.confirmRefused": "Kwanza bofya hapa kwa kipanya chako mwenyewe: wakala hawezi kuomba badiliko hili.",
+  "settings.confirmClosed": "Ombi la nenosiri lilijifunga lenyewe kabla nenosiri halijatumwa: husubiri dakika tano, na kufunga skrini hulifunga. Hakuna kilichobadilika: bonyeza Sawa ili kuthibitisha tena.",
   "settings.levelsSession": "Mikono imewashwa kwa kipindi hiki tu, viwango haviwezi kubadilishwa na kila programu inakuuliza kabla ya kuunganisha.",
   "settings.tokenHint": "Mikono ikiwa imewashwa, lordos-mcp huunganisha kwa ufunguo unaohifadhiwa kwenye akaunti yako na hutaulizwa tena. Programu nyingine yoyote huuliza kila mara na hupata kiwango cha “Programu nyingine”, bila kujali jina inalotoa. Kuzima Mikono hufuta ufunguo.",
   "settings.viaToken": "Imeunganishwa kwa ufunguo wa Mikono",

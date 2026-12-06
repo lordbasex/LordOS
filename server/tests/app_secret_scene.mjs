@@ -182,7 +182,9 @@ pwApp.set((s) => ({ ...s, status, phase: 'unlocked' }));
 await show('settings');
 await clickText(P('set.change'), () => shown(P('set.oldPassword')), -1);
 check('Change password: three fields', shown(P('set.oldPassword')) && shown(P('create.password')) && shown(P('create.repeat')));
-await press(P('set.oldPassword')); await type('vieja 123');
+// the form's first field takes the keys when it opens: no click needed (VM test of the secret fields, D2)
+check('Change password: the current password takes the keys at once', sec.keys > 0 && sec.fields.get(sec.keys) === '');
+await type('vieja 123');
 await press(P('create.password')); await type('nueva 456');
 await press(P('create.repeat')); await type('nueva 456');
 await clickText(P('save'), () => calls.requestSecret.some((c) => c.verb === 'vault.password-change'), -1);

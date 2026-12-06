@@ -739,6 +739,7 @@ EOF
         run "imager-secret-scene (apps/imager: the card's password and the Wi-Fi password, derived at Next)" node tests/textfield_menu_test.mjs imager_secret_scene.mjs
         run "login-secret-scene (sdk/loginsecret.js, apps/databases: a kept password is one target's; the sheet's is wiped)" node tests/textfield_menu_test.mjs login_secret_scene.mjs
         run "vpn-secret-lines-test (apps/settings/vpnform.js: a secret's place in the lines; the fixture build/secuse-test reads)" node tests/vpn_secret_lines_test.mjs
+        run "hands-confirm-scene (sdk/hands.jsx HandsConfirm: the password prompt closing by itself is said)" node tests/textfield_menu_test.mjs hands_confirm_scene.mjs
     else skip "greeter-secret-scene, secret-fields-s1-scene, installer-secret-scene, stream-address-scene" "node and npm install"; fi
     if have node; then run "textarea-model-test (sdk/textareamodel.js)" node tests/textarea_model_test.mjs; fi
     if have node; then run "filekinds-test (sdk/filekinds.js)" node tests/filekinds_test.mjs; fi

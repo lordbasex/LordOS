@@ -182,6 +182,7 @@
   "settings.persist": "Mains reste activé jusqu’à ce que vous le désactiviez ici, même après une déconnexion, un redémarrage ou un arrêt.",
   "settings.confirmTitle": "Confirmez ce changement avec votre mot de passe",
   "settings.confirmRefused": "Cliquez d’abord ici avec votre propre souris : un agent ne peut pas demander ce changement.",
+  "settings.confirmClosed": "La demande de mot de passe s’est fermée d’elle-même avant l’envoi d’un mot de passe : elle attend cinq minutes, et le verrouillage de l’écran la ferme. Rien n’a changé : appuyez sur OK pour confirmer à nouveau.",
   "settings.levelsSession": "Mains n’est activé que pour cette session, les niveaux ne peuvent pas être modifiés et chaque programme vous demande avant de se connecter.",
   "settings.tokenHint": "Tant que Mains est activé, lordos-mcp se connecte avec une clé conservée dans votre compte et on ne vous redemande rien. Tout autre programme vous demande à chaque fois et reçoit le niveau de « Autres programmes », quel que soit le nom qu’il donne. Désactiver Mains supprime la clé.",
   "settings.viaToken": "Connecté avec la clé de Mains",
