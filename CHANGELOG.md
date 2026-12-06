@@ -74,6 +74,63 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pop-up, moved down, made primary and removed, the whole list, the address asked for, the bar at window widths
     from 1000 to 540 px; run in es, en, ar, fr and de).
   - Docs: docs/LANGUAGES.md "Preferred languages".
+- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.9.6.4; Settings → Appearance → Style
+  settings → Window options; `sdk/windowbuttons.js`, `sdk/windowshell.jsx`, `apps/settings/WindowPrefs.jsx`, every official
+  theme's `Window.jsx`; docs/WINDOWS.md "Small, and Title bar height").
+  - **Button size is now Small, Normal, Large, Extra large.** Small draws the buttons at 0.85 and makes the bar slim
+    instead of scaling it: 24 px in Flow (from 40), Classic (34), Workspaces (36) and Luna (30), the buttons almost
+    touching its edges, the title one font size smaller (Flow and Luna 12, Classic 11, Workspaces 11.5). What takes
+    the click stays comfortable: Flow's 11 px lights sit in boxes of 18 × 24 px (at Normal the target is the 13 px
+    circle itself), Classic's buttons are 37 × 24 px, Workspaces' 22 × 22 px, Luna's 18 px squares 20 × 24 px.
+    Normal stays the default and Normal, Large and Extra large draw what they drew. It applies to LordOS apps, isolated
+    apps and Linux windows with LordOS's title bar; a browser with its tabs in the title bar, like any app that draws
+    its own bar, keeps its own height.
+  - **`settings.windowButtonSize` gains `"small"`**; no migration: an older LordOS reads a value it doesn't know as
+    Normal (`windowButtonSizePref`).
+  - **The preview shows the four sizes side by side**, each with its height in pixels, the chosen one outlined.
+  - **Hands.** Close, Minimize and Maximize / Restore keep their accessible names at every size (at Small the name is
+    on the box that takes the click).
+  - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
+    Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
+- **Title bar height** (in development, for 0.8.9.6.4; the same page; `sdk/windowbuttons.js` `titleBarRange`,
+  `titleBarHeight`, `titleBarHeightPref`, `titleBarHeightPatch`).
+  - **A − / + row in pixels with Default**, for the style in use, to fit a laptop's screen exactly. The button size
+    picks the buttons and the bar's default height; this row sets the height alone, and reads "Default (40 px)" until
+    it is changed. Remembered per style (`settings.titleBarHeightByTheme`, a new key, no migration). The − / + is the
+    SDK's Stepper, a spinbutton named "Title bar height" that also takes a value.
+  - **The range follows the button size**: from 20 px at Small and Normal (25 at Large, 30 at Extra large) up to twice
+    the style's own bar (Flow 80, Classic 68, Workspaces 72, Luna 60 px). What is saved is held to the range each time
+    it is read, so a bigger button size raises a bar that would be too low for it, and going back gives the saved
+    height again. The themes keep their buttons' boxes inside the bar.
+  - **One number for everyone**: the theme's chrome (`titleBarPx(TITLE_H)`) and its frame (`useWindowButtons().px`)
+    read the same height, so work areas, snapping, maximized frames, a Linux window's content size and the on-screen
+    keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
+    that follows Button size follows this too, with no change.
+- **The tiling menu on the maximize button** (in development, for 0.8.9.6.4; `sdk/maximizemenu.jsx`,
+  `sdk/maximizemenumodel.js`, the official themes' `Window.jsx`; docs/WINDOWS.md).
+  - **Resting the pointer on the maximize button for about half a second, a long press or a right click** opens a
+    small panel under the button, in Flow, Classic, Workspaces and Luna alike: **Move & Resize** (the halves, the four
+    corners, the thirds) and **Fill & Arrange** (Fill, and the arrangements of two or four windows) as small pictures
+    of the screen, then **Full Screen** and, for a maximized or snapped window, **Return to Previous Size**. They are
+    the Window menu's own actions (`wm.snap`, `wm.arrange`); no new tiling.
+  - **A plain click does exactly what it did** in each theme, also with the panel open. The panel follows the
+    buttons' side and right-to-left languages, never opens while a window is dragged or a mouse button is held, and
+    closes when the pointer leaves, on Escape or on a press elsewhere. A right click or a long press gives it the
+    keyboard (arrows, Enter, Escape); from the keyboard alone the same choices are in the window menu (Alt+Space →
+    Tiling). It appears with no animation.
+  - **Full Screen** is for LordOS apps' windows: the top edge of the display then shows **Exit Full Screen** (Esc
+    works too). A Linux app goes full screen by itself, so its menu has no such row, and Alt + click on the button
+    was left out for that reason: full screen from the shell doesn't exist for every kind of window.
+  - **Classic and Workspaces**: their own layout flyouts no longer open by resting on the button (two panels would
+    open at once). Classic's snap layouts stay in the window menu of an app with its own bar; Workspaces' layouts are
+    the panel's last row and in its window menu.
+  - **Settings → Appearance → Style settings → Window options → "Tiling menu on the maximize button"**, on by default
+    (`settings.windowMaximizeMenu`, a new key, no migration), next to the tiling switch.
+  - **Hands.** The button keeps its name; the panel is a menu whose entries have the Window menu's names; an agent's
+    plain click on Maximize does what it always did.
+  - Community themes draw their own buttons and don't get the panel (the theme API is unchanged).
+  - Tests: `server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` (four themes).
+  - New texts in all 35 languages.
 
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
