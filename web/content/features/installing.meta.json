@@ -1,0 +1,66 @@
+{
+  "slug": "installing",
+  "order": 12,
+  "title": {
+    "en": "Install it your way",
+    "es": "Instalalo a tu manera",
+    "pt": "Instale do seu jeito"
+  },
+  "tagline": {
+    "en": "Erase a disk, install beside Windows or another Linux, or choose every partition yourself, on UEFI or Legacy BIOS, and see every write before anything is written.",
+    "es": "Borrá un disco, instalá junto a Windows u otro Linux, o elegí cada partición vos, con UEFI o BIOS heredado, y mirá cada escritura antes de que se escriba nada.",
+    "pt": "Apague um disco, instale ao lado do Windows ou de outro Linux, ou escolha cada partição você mesmo, com UEFI ou BIOS legada, e veja cada escrita antes que qualquer coisa seja escrita."
+  },
+  "alma": {
+    "pose": "front",
+    "intro": {
+      "en": "Moving in shouldn't mean knocking down walls you wanted to keep. You say what stays, I show you exactly what changes, and nothing moves until you say yes.",
+      "es": "Mudarse no debería significar tirar paredes que querías conservar. Vos decís qué queda, yo te muestro exactamente qué cambia, y nada se mueve hasta que digas que sí.",
+      "pt": "Mudar não deveria significar derrubar paredes que você queria manter. Você diz o que fica, eu mostro exatamente o que muda, e nada se mexe até você dizer sim."
+    }
+  },
+  "screenshots": [],
+  "diagrams": [],
+  "sources": [
+    {
+      "path": "docs/ISO.md",
+      "what": {
+        "en": "The live ISO and its disk installer",
+        "es": "La ISO live y su instalador de disco",
+        "pt": "A ISO live e o seu instalador de disco"
+      }
+    },
+    {
+      "path": "docs/UNATTENDED.md",
+      "what": {
+        "en": "Unattended installs, manual plans and Windows warnings",
+        "es": "Instalaciones desatendidas, planes manuales y advertencias de Windows",
+        "pt": "Instalações desassistidas, planos manuais e avisos do Windows"
+      }
+    },
+    {
+      "path": "docs/SYSTEM.md",
+      "what": {
+        "en": "Disks' root actions, resizing included",
+        "es": "Las acciones root de Discos, incluido el cambio de tamaño",
+        "pt": "As ações root do Discos, incluindo o redimensionamento"
+      }
+    },
+    {
+      "path": "apps/installer",
+      "what": {
+        "en": "The installer",
+        "es": "El instalador",
+        "pt": "O instalador"
+      }
+    },
+    {
+      "path": "server/src/install",
+      "what": {
+        "en": "The installer's root side",
+        "es": "El lado root del instalador",
+        "pt": "O lado root do instalador"
+      }
+    }
+  ]
+}

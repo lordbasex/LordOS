@@ -1,0 +1,58 @@
+**Desde la 0.8.0; el modo Avanzado y el cambio de tamaño en Discos están en desarrollo para la 0.8.10** (la última versión publicada es la 0.8.9.6.3).
+
+## En pocas palabras
+
+La ISO live arranca LordOS desde un pendrive sin tocar tus discos, y su instalador lo pone en un disco cuando estés listo. Vos elegís cómo: borrar un disco entero, sumar LordOS al lado de lo que ya hay o, en desarrollo para la 0.8.10, abrir **Avanzado** y decidir cada partición. Elijas lo que elijas, el instalador primero muestra la lista exacta de lo que va a escribir, en orden, y no escribe nada hasta que tocás Instalar y confirmás.
+
+Pensalo como una empresa de mudanzas que primero recorre la casa con vos: anota qué habitaciones quedan como están, cuáles se vacían y qué va adónde, y vos firmás esa lista antes de que se mueva una sola caja.
+
+## Tres formas de instalar
+
+- **Borrar el disco.** LordOS ocupa el disco entero. Lo confirmás, con el disco nombrado, antes de que se escriba nada.
+- **Junto a lo que hay.** LordOS va al espacio libre más grande del disco como una partición nueva, y cada partición existente queda exactamente como estaba. Desde la 0.8.8 en una computadora iniciada por UEFI; en desarrollo para la 0.8.10, también en una iniciada en modo **BIOS heredado**, en un disco GPT: GRUB va entonces al primer sector del disco y a una partición de arranque BIOS de 1 MB, y los dos se guardan antes y se reponen si algo falla.
+- **Avanzado** (en desarrollo para la 0.8.10). Elegís qué particiones usa, borra, formatea o crea LordOS.
+
+## Avanzado: empezá de una plantilla y cambiá lo que quieras
+
+Avanzado puede empezar de una plantilla que llena la lista para el espacio que elegiste (una zona libre, una partición o el disco entero):
+
+- **Simple**: `/` usa todo el espacio, con un archivo de intercambio.
+- **/home separado**: `/` para el sistema, `/home` para tus archivos, y swap.
+- **Servidor**: `/`, swap, `/var/log`, `/home` y `/var/lib` en sus propias particiones.
+
+O empezá con la lista vacía. En los dos casos, después se puede cambiar cada fila: su tamaño, su punto de montaje (de una lista fija: `/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`, `/opt`, swap y arranque BIOS), su sistema de archivos (**ext4**, **XFS** o **Btrfs**, cada uno con una nota de una línea), si una `/home` existente conserva sus archivos. Una plantilla es solo una forma de llenar la lista: lo que se envía es un plan común, y la parte del instalador que corre como root lo revisa como a cualquier otro.
+
+## Windows en el mismo disco
+
+Antes de que elijas, el instalador lee el disco, sin escribir en él, y te avisa de lo que podría costarte datos o impedir que Windows arranque:
+
+- una partición cifrada con **BitLocker** (tené a mano tu clave de recuperación);
+- Windows que puede **activar el cifrado solo**;
+- Windows **hibernado o cerrado con Inicio rápido** (inicialo y apagalo del todo antes);
+- un volumen NTFS que **necesita una revisión de disco** (corré `chkdsk` en Windows antes).
+
+Cada advertencia nombra sus particiones y tiene su propio interruptor, e Instalar queda apagado hasta que las leas todas. Un estado que el instalador no puede revisar cuenta como la advertencia, nunca como «está bien».
+
+## Nada se escribe antes de que lo veas
+
+- **Una prueba en seco.** El lado root revisa tu plan con cada comprobación de una instalación real y lista cada escritura: la tabla de particiones, cada formateo, la copia, los puntos de montaje, el código de arranque, GRUB y la entrada de arranque. En ese momento no se escribió nada.
+- **Nombres escritos.** Cada partición existente que el plan borra, eliminada o formateada, hay que escribirla por su nombre, como `sda3`, antes de que se encienda Instalar.
+- **El mismo disco.** El plan queda atado a la tabla de particiones que viste: si algo cambió la tabla desde entonces, la instalación se detiene antes de escribir.
+- **Se repone si falla.** La tabla de particiones, el primer sector del disco y la partición de arranque BIOS se guardan antes y se reponen si un paso falla.
+
+Un USB live hecho con **Ventoy** funciona: el disco que está debajo del sistema live queda fuera de los destinos, y cuando un disco está ocupado el instalador dice qué partición y qué la tiene (GitHub #333). El sistema instalado recibe además el paquete propio de GRUB de Debian para su firmware, así las actualizaciones de seguridad de GRUB llegan al cargador de arranque del disco.
+
+## Hacé lugar con Discos
+
+En desarrollo para la 0.8.10, **Discos** puede cambiar el tamaño de particiones en discos GPT: ext4 y NTFS se achican y se agrandan, Btrfs de un solo dispositivo se achica y se agranda, y XFS se agranda. **Cambiar tamaño…** muestra el tamaño mínimo y máximo y lo que va a pasar; los cambios esperan en una lista de cambios pendientes, y **Aplicar…** primero hace una prueba en seco que muestra cada comando y cada escritura. Las particiones con BitLocker siempre se rechazan, y una partición de Windows hibernada o no cerrada limpiamente se rechaza diciendo qué hacer en Windows. La tabla de particiones se guarda antes, y los programas que leen la partición nunca corren con los poderes de root. Después de achicar una partición de Windows, corré `chkdsk C: /f` una vez en Windows antes de volver a cambiarle el tamaño.
+
+## Instalaciones desatendidas
+
+Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-auto.conf`: un plan `manual`, `boot`, `dry_run = yes` para detenerse después de la prueba en seco, y `accept_warnings`, que tiene que listar exactamente las advertencias de Windows que tiene el disco (mirá `docs/UNATTENDED.md`).
+
+## Lo que todavía falta
+
+- El modo Avanzado se comprobó con sus pruebas y con un banco de pruebas del instalador en máquinas virtuales (una BIOS, una UEFI con Windows, BitLocker y un NTFS hibernado armados para la prueba); todavía no se reportó una instalación junto a un Windows real en una computadora real. Hacé una copia de seguridad antes.
+- Btrfs se instala sin subvolúmenes, y todavía no hay cifrado del sistema instalado.
+- El cambio de tamaño de Discos es una primera fase: solo discos GPT (MBR está planeado), solo se mueve el final de una partición, XFS no se puede achicar y FAT no se cambia de tamaño.
+- Por ahora hay que desactivar Secure Boot.
