@@ -293,6 +293,15 @@ export function setPreferredLanguages(list) {
   if (clean.length) settings.set({ languages: clean, language: clean[0] });
 }
 
+// After Settings moves the person's LANG (~/.config/locale.conf): read it again, so a region the person never chose
+// shows the one LANG now says (the session's LANG is otherwise read once).
+export function refreshRegion() {
+  envLocale = null;
+  const s = settings.get();
+  const region = s.region || envRegion(locale.get().lang);
+  if (region !== locale.get().region) locale.set((l) => ({ ...l, region }));
+}
+
 // After installing or editing a language pack.
 export function reloadCatalogs() {
   cache.clear();

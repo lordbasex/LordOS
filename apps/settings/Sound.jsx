@@ -56,7 +56,7 @@ function deviceRows(kind, list, t) {
 function headsetMicRows(list, tr) {
   return list.map((m) => (
     <SettingRow key={`card-${m.card}`} label={tr('settings.sound.headsetMic', { name: m.label })} onClick={() => sound.useHeadsetMic(m.card)}
-      labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden' }} />
+      labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} />
   ));
 }
 
@@ -75,7 +75,7 @@ function cardRows(cards, tr) {
   return cards.map((c) => {
     const stuck = stuckProfile(c);
     return (
-      <SettingRow key={c.index} label={c.description || c.name} labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden' }}
+      <SettingRow key={c.index} label={c.description || c.name} labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
         hint={stuck === 'pro-audio' ? tr('settings.sound.mode.proHint') : stuck === 'off' ? tr('settings.sound.mode.offHint') : undefined}>
         <Dropdown small width={250} value={c.activeProfile} options={modeChoices(c, tr)} onChange={(p) => p !== c.activeProfile && setCardMode(c.index, p)} />
       </SettingRow>
