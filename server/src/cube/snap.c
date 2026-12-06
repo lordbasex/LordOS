@@ -215,10 +215,11 @@ void cube_snap_poll(void) {
 }
 
 int cube_snap_take(const char *id) {
-    if (!host_set || !H.root || !H.display || !H.compose || !H.free_tex || !H.generation || !cube_snap_id_ok(id)) return 0;
+    if (!host_set || !H.root || !H.display || !H.compose || !H.free_tex || !H.generation || !H.now || !cube_snap_id_ok(id)) return 0;
     cube_snap_poll();
-    if (!cube_guard_snap_ok()) return 0;
+    if (!H.now || !cube_guard_snap_ok()) return 0;
     if (!gen_now()) return 0;
+    if (!cube_guard_take_allowed(H.now())) return 0;      /* the person's press, a few takes per press */
     /* a Linux menu, popup, drag icon or fullscreen surface: pixels outside any node's box (fail closed) */
     if (!H.layer1_busy || H.layer1_busy()) return 0;
     const Node *root = H.root();

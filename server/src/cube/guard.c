@@ -96,6 +96,22 @@ void cube_guard_session(const char *json) {
 void cube_guard_session_back(void) { away = 0; }
 int cube_guard_away(void) { return away; }
 
+static double press_at = -1e18, last_take = -1e18;
+static int takes_left;
+
+void cube_guard_person_press(double now) {
+    press_at = now;
+    takes_left = CUBE_TAKES_PER_PRESS;
+}
+
+int cube_guard_take_allowed(double now) {
+    if (!(now - press_at >= 0) || now - press_at > CUBE_PRESS_MS) return 0;    /* no press of the person's, or too old */
+    if (takes_left <= 0 || now - last_take < CUBE_TAKE_GAP_MS) return 0;
+    takes_left--;
+    last_take = now;
+    return 1;
+}
+
 int cube_guard_tick(void) {
     if (!is_open()) return 0;
     CubeEnv e;

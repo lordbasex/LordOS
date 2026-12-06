@@ -228,6 +228,10 @@ static int f_compose(int out, void **dst, int w, int h, const Rect *fill, int nf
 }
 static void f_free(void *t) { if (t) { free(t); texes_alive--; } }
 static unsigned f_gen(void) { return (unsigned)F.gen; }
+static double clk = 1e6;
+static double f_now(void) { return clk += 60; }
+/* the person pressed a key just before: what a desktop switch looks like */
+static int take(const char *id) { cube_guard_person_press(clk); return cube_snap_take(id); }
 static void f_close(int why) { F.closed_why = why; F.open = 0; }
 static int f_open(void) { return F.open; }
 
@@ -242,7 +246,7 @@ static void test_take(void) {
     cube_guard_reset_kill();
     /* inert: no host, nothing kept, nothing allocated */
     cube_snap_host(NULL);
-    CHECK(cube_snap_take("d1") == 0 && cube_snap_count() == 0 && texes_alive == 0);
+    CHECK(take("d1") == 0 && cube_snap_count() == 0 && texes_alive == 0);
     CubeGuardHost gh = { f_gpu, f_soft, f_cap, f_prompt, f_agent, f_dok, f_greeter };
     cube_guard_host(&gh);
     cube_guard_closer(f_close, f_open);
@@ -251,10 +255,10 @@ static void test_take(void) {
     pw->protect = 1;
     Node *other = node(froot, 2000, 500, 2100, 600);        /* on the second display */
     other->hands_deny = 2;
-    CubeSnapHost sh = { f_root, media_prot, f_busy, f_display, f_compose, f_free, f_gen, 0 };
+    CubeSnapHost sh = { f_root, media_prot, f_busy, f_display, f_compose, f_free, f_gen, f_now, 0 };
     cube_snap_host(&sh);
     good_env();
-    CHECK(cube_snap_take("d1") == 1);
+    CHECK(take("d1") == 1);
     CHECK(cube_snap_count() == 2 && texes_alive == 2 && F.composed == 2);
     CHECK(cube_snap_tex(0, "d1") != NULL && cube_snap_tex(1, "d1") != NULL && cube_snap_tex(0, "d2") == NULL);
     /* the second display's fill: its own box, mapped into it, one pixel wider */
@@ -269,60 +273,60 @@ static void test_take(void) {
     for (size_t i = 0; i < sizeof flags / sizeof *flags; i++) {
         good_env();
         *flags[i] = 1;
-        CHECK(cube_snap_take("d2") == 0);
+        CHECK(take("d2") == 0);
     }
     good_env();
     F.gpu = 0;
-    CHECK(cube_snap_take("d2") == 0);
+    CHECK(take("d2") == 0);
     CHECK(F.composed == before && cube_snap_tex(0, "d2") == NULL);
     /* a frame not settled: nothing kept for it */
     good_env();
     F.settled = 0;
-    CHECK(cube_snap_take("d3") == 0 && cube_snap_tex(0, "d3") == NULL);
+    CHECK(take("d3") == 0 && cube_snap_tex(0, "d3") == NULL);
     /* a failed draw: nothing kept, its texture freed */
     good_env();
     F.compose_fail = 1;
     int alive = texes_alive;
-    CHECK(cube_snap_take("d4") == 0 && cube_snap_tex(0, "d4") == NULL && texes_alive == alive);
+    CHECK(take("d4") == 0 && cube_snap_tex(0, "d4") == NULL && texes_alive == alive);
     /* a failed redraw of a kept one drops it (a half drawn texture may be unfilled) */
     CHECK(cube_snap_tex(0, "d1") != NULL);
-    CHECK(cube_snap_take("d1") == 0 && cube_snap_tex(0, "d1") == NULL);
+    CHECK(take("d1") == 0 && cube_snap_tex(0, "d1") == NULL);
     /* more protected boxes than the limit: nothing kept */
     good_env();
     for (int i = 0; i < CUBE_PROTECT_MAX + 1; i++) { Node *p = node(froot, (float)i, 900, (float)i + 1, 901); p->protect = 1; }
     before = F.composed;
-    CHECK(cube_snap_take("d5") == 0 && F.composed == before);
+    CHECK(take("d5") == 0 && F.composed == before);
     free_tree(froot);
     froot = node(NULL, 0, 0, 3840, 1080);
     /* bad ids */
-    CHECK(cube_snap_take("") == 0 && cube_snap_take("a/b") == 0 && cube_snap_take(NULL) == 0);
+    CHECK(take("") == 0 && take("a/b") == 0 && take(NULL) == 0);
     /* the kill switch */
     good_env();
     setenv("LORD_CUBE", "0", 1);
     cube_guard_reset_kill();
-    CHECK(cube_snap_take("d6") == 0);
+    CHECK(take("d6") == 0);
     unsetenv("LORD_CUBE");
     cube_guard_reset_kill();
-    CHECK(cube_snap_take("d6") == 1);
+    CHECK(take("d6") == 1);
     /* a new GPU context: every snapshot freed */
     CHECK(cube_snap_count() > 0);
     F.gen = 2;
     cube_snap_poll();
     CHECK(cube_snap_count() == 0 && texes_alive == 0);
     /* the lock frees every snapshot and closes the cube; the login scale message does not */
-    CHECK(cube_snap_take("d7") == 1 && cube_snap_count() == 2);
+    CHECK(take("d7") == 1 && cube_snap_count() == 2);
     cube_guard_session("{\"a\":\"display\",\"main\":\"DP-1\"}");
     CHECK(cube_snap_count() == 2 && !cube_guard_away());
     F.open = 1;
     cube_guard_session("{\"a\":\"lock\",\"dark\":false}");
     CHECK(cube_snap_count() == 0 && texes_alive == 0 && cube_guard_away() && !F.open && F.closed_why == CUBE_GUARD_LOCK);
-    CHECK(cube_snap_take("d8") == 0);                       /* away: nothing kept */
+    CHECK(take("d8") == 0);                       /* away: nothing kept */
     cube_guard_session_back();
-    CHECK(cube_snap_take("d8") == 1);
+    CHECK(take("d8") == 1);
     const char *aways[] = { "{\"a\":\"vt\",\"n\":3}", "{\"a\":\"switch\"}", "{\"a\":\"logout\"}", NULL };
     for (int i = 0; i < 4; i++) {
         cube_guard_session_back();
-        CHECK(cube_snap_take("d9") == 1);
+        CHECK(take("d9") == 1);
         cube_guard_session(aways[i]);
         CHECK(cube_snap_count() == 0 && cube_guard_away());
     }
@@ -390,12 +394,63 @@ static void test_guard(void) {
     CHECK(cube_guard_tick() == 0);
 }
 
+/* Theme code is untrusted: it can't make lord-server keep pictures on its own schedule (community themes, 2026-12-06) */
+static void test_theme_cant_drive(void) {
+    cube_snap_forget("*", NULL);
+    CubeGuardHost gh = { f_gpu, f_soft, f_cap, f_prompt, f_agent, f_dok, f_greeter };
+    cube_guard_host(&gh);
+    froot = node(NULL, 0, 0, 3840, 1080);
+    CubeSnapHost sh = { f_root, media_prot, f_busy, f_display, f_compose, f_free, f_gen, f_now, 0 };
+    cube_snap_host(&sh);
+    good_env();
+    cube_guard_session_back();
+    clk += 10000;
+    /* no press of the person's: a theme calling snapshot on its own gets nothing, however often */
+    int before = F.composed;
+    for (int i = 0; i < 200; i++) CHECK(cube_snap_take("d1") == 0);
+    CHECK(F.composed == before && cube_snap_count() == 0);
+    /* one press: at most CUBE_TAKES_PER_PRESS takes, whatever the ids (no flood, no eviction storm) */
+    cube_guard_person_press(clk);
+    int kept = 0;
+    for (int i = 0; i < 100; i++) {
+        char id[16];
+        snprintf(id, sizeof id, "x%d", i);
+        kept += cube_snap_take(id);
+    }
+    CHECK(kept == CUBE_TAKES_PER_PRESS);
+    CHECK(F.composed - before == CUBE_TAKES_PER_PRESS * 2);     /* two displays each */
+    /* a press too long ago */
+    cube_guard_person_press(clk);
+    clk += CUBE_PRESS_MS + 1;
+    CHECK(cube_snap_take("late") == 0);
+    /* takes closer together than the gap: the second refused */
+    cube_guard_person_press(clk);
+    CHECK(cube_guard_take_allowed(clk + 1) == 1 && cube_guard_take_allowed(clk + 2) == 0);
+    /* a clock that runs backwards or a press "in the future": refused */
+    cube_guard_person_press(clk + 5000);
+    CHECK(cube_guard_take_allowed(clk) == 0);
+    /* the kill switch can't be turned back on from inside: once read off, it stays off until the process reads again */
+    setenv("LORD_CUBE", "0", 1);
+    cube_guard_reset_kill();
+    CHECK(cube_guard_killed());
+    unsetenv("LORD_CUBE");
+    CHECK(cube_guard_killed());                 /* cached: changing the environment later changes nothing */
+    cube_guard_person_press(clk);
+    CHECK(cube_snap_take("k") == 0);
+    cube_guard_reset_kill();
+    cube_snap_free_all();
+    free_tree(froot);
+    froot = NULL;
+    CHECK(texes_alive == 0);
+}
+
 int main(void) {
     test_budget();
     test_boxes();
     test_map();
     test_guard();
     test_take();
+    test_theme_cant_drive();
     printf("cube-snap-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

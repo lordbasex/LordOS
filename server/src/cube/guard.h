@@ -65,6 +65,18 @@ void cube_guard_session(const char *json);
 void cube_guard_session_back(void);
 int  cube_guard_away(void);
 
+/* Theme code is untrusted (community themes may use the cube, maintainer 2026-12-06): a snapshot is taken only right
+ * after the person's own key or button press on this computer's devices (main.c on_input; never an agent's, the remote
+ * desktop's, the test hooks' or the sharing API's), at most CUBE_TAKES_PER_PRESS of them per press within
+ * CUBE_PRESS_MS, and at least CUBE_TAKE_GAP_MS apart. Whatever JavaScript calls, it can't make lord-server draw and keep
+ * pictures on its own schedule. now: ms, monotonic. */
+#define CUBE_PRESS_MS 1500.0
+#define CUBE_TAKES_PER_PRESS 4
+#define CUBE_TAKE_GAP_MS 50.0
+void cube_guard_person_press(double now);
+/* 1 and one take used when a snapshot may be taken now; 0 refused */
+int  cube_guard_take_allowed(double now);
+
 /* Called each main-loop pass while the cube is open: closes it at once when a guard holds (before the next frame is
  * composed, so a capture starting never sees it). Returns 1 when it closed it. */
 int  cube_guard_tick(void);

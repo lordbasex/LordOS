@@ -102,11 +102,14 @@ typedef struct {
     int (*compose)(int gpu_out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned fill_argb);
     void (*free_tex)(void *tex);                /* gpu_tex_free */
     unsigned (*generation)(void);               /* gpu_generation: a new GPU context frees every snapshot */
+    double (*now)(void);                        /* ms, monotonic (the person's-press rule, guard.h) */
     int pi;                                     /* a Raspberry Pi: the smaller budget */
 } CubeSnapHost;
 
 void cube_snap_host(const CubeSnapHost *h);
-/* lord.cube.snapshot(id): 1 when at least one display's picture was kept, 0 none (see the rules above). */
+/* lord.cube.snapshot(id): 1 when at least one display's picture was kept, 0 none (see the rules above). Only right
+ * after the person's own press, a few per press (guard.h cube_guard_take_allowed): theme code, official or community,
+ * can't make it draw and keep pictures on its own schedule. */
 int  cube_snap_take(const char *id);
 /* The texture of (out, id) for the prism pass alone (gpu/cube.c), or NULL. Never handed to anything else. */
 void *cube_snap_tex(int out, const char *id);

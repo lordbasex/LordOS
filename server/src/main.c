@@ -1790,6 +1790,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         display_input(now_ms());
         hands_person_input();               /* the person's own input wins: an agent waits (hands.h) */
         if (ev->type == EV_KEY && ev->value == 1) hands_person_press();   /* a real click or key: theirs again (not motion) */
+        if (ev->type == EV_KEY && ev->value == 1) cube_guard_person_press(now_ms());   /* a snapshot may follow (cube/guard.h) */
         /* their pointer, back where they left it (after hands_person_input: an agent's drag let go where it was) */
         if (ev->type != EV_KEY || ev->code >= BTN_MISC) hands_reclaim(s);
     }
@@ -2566,7 +2567,7 @@ static void cube_init(Server *s) {
     cube_guard_host(&cube_guard_host_impl);
     cube_guard_closer(cube_guard_close, cube_core_is_open);
     CubeSnapHost h = { cube_root, media_id_protected, cube_layer1_busy, cube_display, cube_compose, cube_free_tex,
-                       gpu_generation, cube_is_pi() };
+                       gpu_generation, now_ms, cube_is_pi() };
     cube_snap_host(&h);
 }
 
