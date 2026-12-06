@@ -975,6 +975,7 @@
   "theme.noHost": "Bahagian LordOS gaya desktop tiada",
   "hands.refused": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI",
   "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang",
+  "install.warningNotAcknowledged": "Amaran cakera telah berubah atau tidak semuanya dibaca: cari cakera semula dan baca setiap satu",
   "cloud.parentDown": "Menunggu akaun tempat folder tersulit ini berada.",
   "cloud.cryptNotEmpty": "Folder ini mengandungi fail biasa. Pilih folder kosong atau folder baharu.",
   "cloud.cryptExisting": "Folder ini sudah pun folder tersulit: ia memerlukan frasa laluannya sendiri.",

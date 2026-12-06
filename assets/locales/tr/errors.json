@@ -976,6 +976,7 @@
   "theme.noHost": "Masaüstü stilinin LordOS bölümü eksik",
   "hands.refused": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla",
   "install.diskTooManyParts": "Bu diskte, yükleyicinin listeleyemeyeceği kadar çok bölüm var",
+  "install.warningNotAcknowledged": "Diskin uyarıları değişti veya hepsi okunmadı: diskleri yeniden arayın ve her birini okuyun",
   "cloud.parentDown": "Bu şifreli klasörün bulunduğu hesap bekleniyor.",
   "cloud.cryptNotEmpty": "Bu klasörde sıradan dosyalar var. Boş veya yeni bir klasör seçin.",
   "cloud.cryptExisting": "Bu klasör zaten şifreli bir klasör: kendi parola ifadesi gerekir.",

@@ -361,6 +361,17 @@ build/freespace-test: tests/freespace_test.c src/install/freespace.c src/install
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/freespace_test.c src/install/freespace.c
 INSTALL_DISK_SRC := src/hw/tabletpower.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c
 INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freepart.h src/install/freespace.h src/install/manual.h src/install/manualpart.h
+# Windows, BitLocker, hibernation and dirty NTFS before touching a disk (src/install/winprobe.c, warnings W1-W4):
+# fixed-offset signatures and blkid as root, the rest only through the kernel's read-only probe mount (#122)
+WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
+INSTALL_DISK_SRC += $(WINPROBE_SRC)
+INSTALL_DISK_HDR += src/install/winprobe.h src/disk/disk.h
+SRC += src/install/winprobe.c
+test: build/winprobe-test
+build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.h src/disk/disk.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/winprobe_test.c $(WINPROBE_SRC)
+	./$@ || { rm -f $@; exit 1; }
 build/install-plan-test: tests/install_plan_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt

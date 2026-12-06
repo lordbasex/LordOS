@@ -977,6 +977,7 @@
   "theme.noHost": "Lipsește partea LordOS a stilului de desktop",
   "hands.refused": "Doar dumneavoastră puteți face asta: niciodată intrarea unui agent IA",
   "install.diskTooManyParts": "Acest disc are prea multe partiții pentru ca programul de instalare să le poată lista",
+  "install.warningNotAcknowledged": "Avertismentele discului s-au schimbat sau nu au fost citite toate: caută din nou discurile și citește-le pe fiecare",
   "cloud.parentDown": "Se așteaptă contul în care se află acest dosar criptat.",
   "cloud.cryptNotEmpty": "Acest dosar are fișiere obișnuite. Alegeți un dosar gol sau unul nou.",
   "cloud.cryptExisting": "Acest dosar este deja un dosar criptat: are nevoie de propria frază de acces.",
