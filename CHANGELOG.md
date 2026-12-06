@@ -236,6 +236,12 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   transient faces (`sdk/windows.js` `transientDesktops`). Tests: the cube's C suites (input, physics, gate, guard,
   snapshots, render on llvmpipe, glTF and model-blob fuzzers, `lordmodel-test`), `cube-model-test`,
   `cube-flat-model-test`, `cube-community-scene`.
+  - **The desktop left with ❖⌃← / → keeps its face** (`sdk/cube.js` `cubeSwitch`; cube QA on the live ISO,
+    2026-12-06). The snapshot of the desktop being left was asked only after the turn, when the person's press could
+    be older than lord-server's window for it (`CUBE_PRESS_MS`, 1.5 s: the first open of a session loads the fish and
+    compiles the shaders) and the display had just drawn the cube: every desktop left with the switch shortcut kept a
+    miniature. It is now kept right before the cube opens, while the press is fresh and the screen still shows it;
+    the guards are unchanged. Test: `cube-community-scene` (the snapshot comes before the open).
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
