@@ -60,6 +60,20 @@ shape() {
 
 quick() {
     echo "== suites (tests/run_suites.sh)"
+    # the cube's snapshots (docs/CUBE.md "Snapshots"): nothing reaches their pixels (static checks), and on Mesa's
+    # software renderer through a render node: protected boxes filled before the texture is kept, every read back refused
+    run "cube-snap-sec (no capture, Hands, broker or remote path reaches a cube snapshot)" sh tests/cube_snap_sec.sh
+    if [ -x build/cube-snap-gpu-test ]; then
+        rn=$(ls /dev/dri/renderD* 2>/dev/null | head -n 1)
+        if [ -n "$rn" ]; then
+            GBM_ALWAYS_SOFTWARE=1 build/cube-snap-gpu-test "$rn" >"$T/out" 2>&1
+            case $? in
+                0) ok "cube-snap-gpu-test (snapshot fill and no-readback, llvmpipe)" ;;
+                77) skip "cube-snap-gpu-test" "a render node with Mesa's software renderer" ;;
+                *) bad "cube-snap-gpu-test (snapshot fill and no-readback, llvmpipe)" ;;
+            esac
+        else skip "cube-snap-gpu-test" "a render node (/dev/dri/renderD*)"; fi
+    else skip "cube-snap-gpu-test" "build/cube-snap-gpu-test (make, Mesa's -dev packages)"; fi
     # terminal emulator (examples of docs/TERMINAL.md and docs/VM-SETUP.md)
     vt "vt-dump: colors, resize and search" 'hello\033[31m red\r\n' 20 5 12 6 red <<'EOF'
 --- 20x5 cursor 0,1 history 0 alt 0

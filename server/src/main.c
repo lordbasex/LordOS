@@ -1660,6 +1660,7 @@ static void display_attach(const int *fds, int n, int flags) {
     if (fstat(o0->kms.fd, &st) == 0) wl_set_drm_device(st.st_rdev);
     display_attached();                 /* Night Light, idle timers, the list in Settings; queues a resync */
     logindlock_shown();                 /* unlocked: logind's LockedHint goes back to false (hw/logindlock.c) */
+    cube_guard_session_back();          /* the cube may be offered again */
     remote_typed = 0;
     keyboards_check(s);
     display_take_resync();
@@ -2493,6 +2494,74 @@ static int gpu_start(Server *s) {
     else fprintf(stderr, "gpu: cursor drawn in the composition\n");
     full_damage(s);
     return 0;
+}
+
+/* ---- the cube's snapshots and guards (cube/snap.h, cube/guard.h; docs/CUBE.md; AGENTS.md "The cube") ----
+ * What lord-server knows, told to the cube's guards, and each display's newest frame for its snapshots. */
+static Server *cube_server;
+static int cube_gpu(void) { return gpu_active(); }
+static int cube_software(void) {
+    if (!gpu_active()) return 0;
+    const char *r = gpu_renderer();
+    return !r || strstr(r, "llvmpipe") || strstr(r, "softpipe") || strstr(r, "swrast") || strstr(r, "Software");
+}
+/* any picture of the screen leaving the compositor: recording, a remote desktop viewer, the screen-sharing API, a
+ * cast (ScreenCast portal, a window shared) */
+static int cube_capture(void) { return media_needs_cpu() || mirror_watchers() > 0 || share_watching() || cast_running(); }
+static int cube_prompt(void) { return paint_safety_prompt() || pkagent_blocks_injected(1) || secfield_blocks_injected(1); }
+static int cube_agent(void) { return hands_injecting(); }
+static int cube_greeter(void) { return cube_server ? cube_server->greeter || cube_server->headless : 1; }
+static int cube_display_ok(void) {
+    const Server *s = cube_server;
+    if (!s || !gpu_active() || display_current()->mirror || !out_count(s)) return 0;
+    for (int i = 0; i < OUT_MAX; i++)
+        if (s->out[i].on && (s->out[i].gpu < 0 || (s->out[i].d.rot & 3))) return 0;
+    return 1;
+}
+static const CubeGuardHost cube_guard_host_impl = { cube_gpu, cube_software, cube_capture, cube_prompt, cube_agent,
+                                                    cube_display_ok, cube_greeter };
+
+static const Node *cube_root(void) { return ui.root; }
+static int cube_layer1_busy(void) { return wl_gpu_layer1_busy(); }
+static int cube_display(int i, CubeSnapDisplay *d) {
+    const Server *s = cube_server;
+    if (!s || i < 0 || i >= OUT_MAX || !s->out[i].on) return 0;
+    const Out *o = &s->out[i];
+    d->gpu_out = gpu_active() ? o->gpu : -1;
+    d->v = (CubeSnapView){ (float)o->v.x, (float)o->v.y, (float)o->v.k, (float)o->v.dx, (float)o->v.dy, o->v.pw, o->v.ph };
+    /* the newest frame on it is the one the last damage walk describes: nothing left to paint on it, no frame prepared
+     * against newer boxes, no GPU drag rectangle stale in it */
+    d->settled = box_empty(o->pend) && !o->full && !o->prep && !o->gdragtaken && !o->gdrag_on && !o->wl_new;
+    d->upright = !(o->d.rot & 3) && !display_current()->mirror;
+    return 1;
+}
+static int cube_compose(int out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned argb) {
+    GpuTex *t = *dst;
+    int r = gpu_snap_compose(out, &t, w, h, fill, nfill, argb);
+    *dst = t;
+    return r;
+}
+static void cube_free_tex(void *t) { gpu_tex_free(t); }
+static int cube_is_pi(void) {
+    char m[128] = "";
+    FILE *f = fopen("/proc/device-tree/model", "re");
+    if (f) { if (!fgets(m, sizeof m, f)) m[0] = 0; fclose(f); }
+    return strstr(m, "Raspberry Pi") != NULL;
+}
+/* a guard closes the cube now (cube/guard.h CUBE_GUARD_* → the state machine's words) */
+static void cube_guard_close(int why) {
+    static const int map[] = { [CUBE_GUARD_LOCK] = CUBE_C_LOCK, [CUBE_GUARD_CAPTURE] = CUBE_C_CAPTURE,
+                               [CUBE_GUARD_AGENT] = CUBE_C_AGENT, [CUBE_GUARD_PROMPT] = CUBE_C_PROMPT,
+                               [CUBE_GUARD_GPU] = CUBE_C_GPU };
+    cube_core_close(why >= 0 && why < (int)(sizeof map / sizeof *map) ? map[why] : CUBE_C_API);
+}
+static void cube_init(Server *s) {
+    cube_server = s;
+    cube_guard_host(&cube_guard_host_impl);
+    cube_guard_closer(cube_guard_close, cube_core_is_open);
+    CubeSnapHost h = { cube_root, media_id_protected, cube_layer1_busy, cube_display, cube_compose, cube_free_tex,
+                       gpu_generation, cube_is_pi() };
+    cube_snap_host(&h);
 }
 
 static Server *gpu_server;
@@ -3369,6 +3438,7 @@ static void chosen_theme(const char *asked, char *out, size_t n) {
  * to the recovery screen. `used` gets the bundle that is running. 0 if something is on screen. */
 static int start_theme(const char *theme, int greeter, char *used, size_t n) {
     snprintf(used, n, "%s", theme);
+    cube_snap_free_all();               /* a theme change: no snapshot of the old shell is kept */
     int r = js_init(theme);
     if (r == 0) return 0;
     char cid[32];
@@ -4031,6 +4101,7 @@ int main(int argc, char **argv) {
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
     cube_start();                           /* the cube (cube/, docs/CUBE.md): closed, inert without a theme that opens it */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
+    cube_init(&s);                          /* the cube's guards and snapshots: inert until an official theme asks */
     hands_qa_flag_on = hands_qa_flag;
     handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */
     if (hands_qa_flag) {
@@ -4278,6 +4349,8 @@ int main(int argc, char **argv) {
         double shd = share_timeout();
         if (shd >= 0 && (delay < 0 || shd < delay)) delay = shd;
         mirror_tick();                      /* remote desktop video: lossless tiles once still, the encoder */
+        cube_guard_tick();                  /* the cube closes before a capture, a prompt, the lock or an agent sees a frame */
+        cube_snap_poll();                   /* a new GPU context: the old snapshots' memory freed */
         double mrd = mirror_timeout();
         if (mrd >= 0 && (delay < 0 || mrd < delay)) delay = mrd;
         media_reap();                       /* a stopped lord-media: not left a zombie */
