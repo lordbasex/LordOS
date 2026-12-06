@@ -102,6 +102,14 @@ int  gpu_frost_image(GpuTex *t, float dx, float dy, float dw, float dh, float sx
 }
 void gpu_read_next(uint32_t *px, int w, int h) { (void)px; (void)w; (void)h; }
 int  gpu_read_done(void) { return 0; }
+int  gpu_tex_noread(const GpuTex *t) { (void)t; return 0; }
+int  gpu_tex_bind(const GpuTex *t, int unit) { (void)t; (void)unit; return -1; }
+int  gpu_snap_compose(int out, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb) {
+    (void)out; (void)dst; (void)w; (void)h; (void)fill; (void)nfill; (void)argb; return -1;
+}
+int  gpu_snap_compose_tex(const GpuTex *src, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb) {
+    (void)src; (void)dst; (void)w; (void)h; (void)fill; (void)nfill; (void)argb; return -1;
+}
 
 #else
 
@@ -150,6 +158,7 @@ struct GpuTex {
     int w, h, opaque, external, swap;
     EGLImageKHR image;
     unsigned gen;                       /* the context it was made in (gpu_generation) */
+    int noread;                         /* a cube snapshot (cube/snap.h): never read back, by anything */
 };
 
 /* What is on screen (or on its way): a BO of the gbm_surface or an app's dmabuf. */
@@ -202,6 +211,7 @@ static struct {
     int scissor;                        /* the buffer-age scissor: LORD_GPU_SCISSOR=1 and EGL_EXT_buffer_age */
     /* GPU drag, the dragged window composited here (gpu_gdrag_ready): 0 off, 1 on (gdrag_setup, at gpu_init) */
     int gdrag;
+    int frame_noread;                   /* this frame drew a no-readback texture: it is never read back (remote desktop) */
     int gdragtout[2];                      /* the output whose pixels each texture holds (-1: none); what it
                                          * still lacks is paint.c's dirty rectangles */
     GLuint gdragprog, gdragtex[2];            /* 0: the copy of what is below, 1: the layer */
@@ -887,7 +897,7 @@ void gpu_tex_free(GpuTex *t) {
 }
 
 int gpu_tex_read(const GpuTex *t, uint32_t *px, int w, int h) {
-    if (!gpu_tex_current(t) || !px || w != t->w || h != t->h || w <= 0 || h <= 0 || w > 8192 || h > 8192) return -1;
+    if (!gpu_tex_current(t) || t->noread || !px || w != t->w || h != t->h || w <= 0 || h <= 0 || w > 8192 || h > 8192) return -1;
     while (glGetError() != GL_NO_ERROR) {}
     GLuint tex = 0, fbo = 0;
     glGenTextures(1, &tex);
@@ -936,7 +946,7 @@ int gpu_tex_read(const GpuTex *t, uint32_t *px, int w, int h) {
 static struct { GLuint tex, fbo; int w, h; unsigned gen; } vrb;
 
 int gpu_tex_read_rows(const GpuTex *t, uint8_t *px, int y, int h, int flip) {
-    if (!gpu_tex_current(t) || !px || t->w <= 0 || t->h <= 0 || t->w > 8192 || t->h > 8192 || y < 0 || h <= 0 || y + h > t->h) return -1;
+    if (!gpu_tex_current(t) || t->noread || !px || t->w <= 0 || t->h <= 0 || t->w > 8192 || t->h > 8192 || y < 0 || h <= 0 || y + h > t->h) return -1;
     if (eglGetCurrentContext() != G.ctx) {
         int ok = 0;
         for (int i = 0; i < OUT_MAX && !ok; i++) if (G.out[i].used && eglMakeCurrent(G.dpy, G.out[i].surf, G.out[i].surf, G.ctx)) ok = 1;
@@ -1358,6 +1368,7 @@ void gpu_draw(GpuTex *t, float dx, float dy, float dw, float dh, float sx, float
 
 void gpu_draw_uv(GpuTex *t, float dx, float dy, float dw, float dh, const float uv[8], Rect clip, float op) {
     if (!G.on || !G.cur || !t || t->gen != G.gen || dw <= 0 || dh <= 0 || op <= 0.004f || t->w <= 0 || t->h <= 0) return;
+    if (t->noread) G.frame_noread = 1;
     const int W = G.cur->W, H = G.cur->H;           /* the display being drawn */
     if (clip.x0 < 0) clip.x0 = 0;
     if (clip.y0 < 0) clip.y0 = 0;
@@ -1503,7 +1514,7 @@ static void frost_quad(float u0, float v0, float u1, float v1) {
 /* Into the framebuffer target (W × H, its y = 0 at NDC +1, as an output is drawn); clip in its pixels. */
 static int frost_core(GpuTex *t, float dx, float dy, float dw, float dh, float sx, float sy, float sw, float sh,
                       float bx, float by, float bw, float bh, float rad, int blur, Rect clip, GLuint target, int W, int H) {
-    if (!G.on || !t || t->gen != G.gen || t->w <= 0 || t->h <= 0 || dw <= 0 || dh <= 0 || bw <= 0 || bh <= 0 || blur < 1) return -1;
+    if (!G.on || !t || t->noread || t->gen != G.gen || t->w <= 0 || t->h <= 0 || dw <= 0 || dh <= 0 || bw <= 0 || bh <= 0 || blur < 1) return -1;
     if (!frost_ready()) return -1;
     if (clip.x0 < 0) clip.x0 = 0;
     if (clip.y0 < 0) clip.y0 = 0;
@@ -1596,7 +1607,7 @@ int gpu_draw_frosted(GpuTex *t, float dx, float dy, float dw, float dh, float sx
 
 int gpu_frost_image(GpuTex *t, float dx, float dy, float dw, float dh, float sx, float sy, float sw, float sh,
                     float bx, float by, float bw, float bh, float rad, int blur, uint32_t *px, int W, int H) {
-    if (!G.on || W <= 0 || H <= 0 || W > 8192 || H > 8192) return -1;
+    if (!G.on || !t || t->noread || W <= 0 || H <= 0 || W > 8192 || H > 8192) return -1;
     if (!px) {          /* timing only: into a W × H image kept between calls, never read back */
         static GLuint ktex, kfbo;
         static int kw, kh;
@@ -1656,6 +1667,7 @@ int gpu_read_done(void) { return rb.done; }
 
 /* RGBA bytes, bottom row first (GL) → 0xAARRGGBB words, top row first; opaque. */
 static void read_back(int W, int H) {
+    if (G.frame_noread) return;             /* a cube snapshot is in this frame: the remote desktop gets nothing */
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, rb.px);
     if (glGetError() != GL_NO_ERROR) return;
@@ -2018,6 +2030,7 @@ void gpu_gdrag_stats(long *below_px, long *layer_px, long *quads) {
 /* LORD_GPU_VERIFY: what the quad wrote in w, read back, against the CPU's pixels (RGB: the
  * framebuffer has no alpha; a frame painted by the CPU shows "premultiplied over black", its RGB). */
 static void gdrag_verify(GOut *o, const GpuDrag *g) {
+    if (G.frame_noread) return;
     int ww = g->w.x1 - g->w.x0, wh = g->w.y1 - g->w.y0;
     uint8_t *rd = malloc((size_t)ww * wh * 4);
     if (!rd) return;
@@ -2090,6 +2103,7 @@ int gpu_frame_ex(int out, const Canvas *scene, const Rect *dmg, int n, const Gpu
     o->times = (GpuFrameTimes){ 0 };
     if (!eglMakeCurrent(G.dpy, o->surf, o->surf, G.ctx)) { fprintf(stderr, "gpu: eglMakeCurrent failed\n"); return -1; }
     G.cur = o;
+    G.frame_noread = 0;
     glViewport(0, 0, o->W, o->H);
     /* what changed in the UI */
     double t0 = mono_ms();
@@ -2288,5 +2302,129 @@ int gpu_scanout(const GpuDmabuf *d, void (*done)(void *), void *data) { return g
 
 /* The last flip of that display was asynchronous (its presentation feedback is not vsync'd). */
 int gpu_flip_torn(void) { return G.on && G.out[0].used && G.out[0].k && G.out[0].k->flip_async; }
+
+/* ---- the cube's snapshots (cube/snap.h; docs/CUBE.md "Snapshots") ----
+ * A display's newest composed frame (its GBM buffer, imported back as a texture) is drawn smaller into a texture of its
+ * own, then every protected box is cleared to the protected fill, before the caller keeps it. The texture is tagged
+ * no-readback first, before any pixel enters it: every read back here refuses it, and a frame that draws it is never
+ * read back for the remote desktop. Rows: like any uploaded texture (its first row is the picture's top), so gpu_draw
+ * draws it upright. */
+static struct { GLuint fbo; unsigned gen; } snapf;
+
+int gpu_tex_noread(const GpuTex *t) { return t && t->noread; }
+
+int gpu_tex_bind(const GpuTex *t, int unit) {
+    if (!gpu_tex_current(t) || unit < 0 || unit > 7) return -1;
+    if (t->noread) G.frame_noread = 1;
+    glActiveTexture(GL_TEXTURE0 + (GLenum)unit);
+    glBindTexture(t->external ? GL_TEXTURE_EXTERNAL_OES : GL_TEXTURE_2D, t->id);
+    return t->external;
+}
+
+int gpu_snap_compose_tex(const GpuTex *src, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb) {
+    if (!G.on || !gpu_tex_current(src) || !dst || w <= 0 || h <= 0 || w > 8192 || h > 8192 || nfill < 0 || (nfill && !fill))
+        return -1;
+    if (*dst && !(*dst)->noread) return -1;             /* only a snapshot's own texture is drawn over */
+    while (glGetError() != GL_NO_ERROR) {}
+    GpuTex *t = rgba_target(dst, w, h);
+    if (!t) return -1;
+    t->noread = 1;
+    if (snapf.gen != G.gen || !snapf.fbo) { glGenFramebuffers(1, &snapf.fbo); snapf.gen = G.gen; }
+    glBindFramebuffer(GL_FRAMEBUFFER, snapf.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->id, 0);
+    int ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (ok) {
+        glViewport(0, 0, w, h);
+        glDisable(GL_BLEND);
+        glDisable(GL_SCISSOR_TEST);
+        int p = src->external ? 1 : 0;
+        glUseProgram(G.prog[p]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(src->external ? GL_TEXTURE_EXTERNAL_OES : GL_TEXTURE_2D, src->id);
+        glUniform1i(G.u_tex[p], 0);
+        glUniform1f(G.u_op[p], 1.0f);
+        glUniform1f(G.u_opaque[p], 1.0f);               /* a screen: what is under it is black, never see-through */
+        glUniform1f(G.u_swap[p], src->swap ? 1.0f : 0.0f);
+        /* the picture's first row at y = -1: the texture's first row */
+        static const GLfloat v[] = { -1, -1, 0, 0,  1, -1, 1, 0,  -1, 1, 0, 1,  1, 1, 1, 1 };
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, v);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, v + 2);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        /* the protected boxes: cleared to the fill, in the snapshot's rows (top first, as the texture's) */
+        glClearColor((float)((argb >> 16) & 255) / 255.0f, (float)((argb >> 8) & 255) / 255.0f, (float)(argb & 255) / 255.0f,
+                     (float)(argb >> 24) / 255.0f);
+        glEnable(GL_SCISSOR_TEST);
+        for (int i = 0; i < nfill; i++) {
+            Rect r = fill[i];
+            if (r.x0 < 0) r.x0 = 0;
+            if (r.y0 < 0) r.y0 = 0;
+            if (r.x1 > w) r.x1 = w;
+            if (r.y1 > h) r.y1 = h;
+            if (r.x1 <= r.x0 || r.y1 <= r.y0) continue;
+            glScissor(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glEnable(GL_BLEND);
+        ok = glGetError() == GL_NO_ERROR;
+    }
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (!ok) { gpu_tex_free(t); *dst = NULL; return -1; }   /* half drawn may mean unfilled: never kept */
+    return 0;
+}
+
+int gpu_snap_compose(int out, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb) {
+    if (!G.on || out < 0 || out >= OUT_MAX || !G.out[out].used) return -1;
+    GOut *o = &G.out[out];
+    const Shown *s = o->pending.kind ? &o->pending : &o->front;  /* the newest frame composed */
+    if (s->kind != 1 || !s->bo) return -1;                       /* a direct scanout: an app's buffer, not kept */
+    if (!eglMakeCurrent(G.dpy, o->surf, o->surf, G.ctx)) return -1;
+    struct gbm_bo *bo = s->bo;
+    GpuDmabuf d = { .width = (int)gbm_bo_get_width(bo), .height = (int)gbm_bo_get_height(bo),
+                    .nplanes = gbm_bo_get_plane_count(bo), .fourcc = gbm_bo_get_format(bo), .modifier = gbm_bo_get_modifier(bo) };
+    for (int i = 0; i < 4; i++) d.fd[i] = -1;
+    int bad = d.nplanes < 1 || d.nplanes > 4;
+    for (int i = 0; !bad && i < d.nplanes; i++) {
+        d.fd[i] = gbm_bo_get_fd_for_plane(bo, i);
+        d.offset[i] = gbm_bo_get_offset(bo, i);
+        d.stride[i] = gbm_bo_get_stride_for_plane(bo, i);
+        bad = d.fd[i] < 0;
+    }
+    GpuTex *src = bad ? NULL : gpu_tex_dmabuf(&d);
+    for (int i = 0; i < 4; i++) if (d.fd[i] >= 0) close(d.fd[i]);
+    if (!src) return -1;
+    src->noread = 1;                                    /* the screen itself, never read through here */
+    int r = gpu_snap_compose_tex(src, dst, w, h, fill, nfill, argb);
+    gpu_tex_free(src);
+    return r;
+}
+
+#ifdef LORD_GPU_SNAP_TEST
+/* tests/cube_snap_gpu_test.c only (never built into lord-server: tests/cube_snap_sec.sh checks): a snapshot's pixels,
+ * premultiplied ARGB, its first row first */
+int gpu_snap_test_read(const GpuTex *t, uint32_t *px) {
+    if (!gpu_tex_current(t) || t->external || !px) return -1;
+    GLuint fbo = 0;
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->id, 0);
+    int ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (ok) {
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        glReadPixels(0, 0, t->w, t->h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        ok = glGetError() == GL_NO_ERROR;
+        for (size_t i = 0, n = (size_t)t->w * (size_t)t->h; ok && i < n; i++) {
+            const uint8_t *b = (const uint8_t *)&px[i];
+            px[i] = (uint32_t)b[3] << 24 | (uint32_t)b[0] << 16 | (uint32_t)b[1] << 8 | b[2];
+        }
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &fbo);
+    return ok ? 0 : -1;
+}
+#endif
 
 #endif

@@ -1,0 +1,112 @@
+/* guard.c — when the cube may show and keep pictures of desktops (guard.h). */
+#include "guard.h"
+#include "snap.h"
+
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static CubeGuardHost H;
+static int host_set;
+static void (*closer)(int why);
+static int (*opened)(void);
+static int away;                        /* the session left the monitor (lock, vt, switch, logout) */
+static int killed = -1;                 /* -1: not read yet */
+
+void cube_guard_host(const CubeGuardHost *h) {
+    if (h) { H = *h; host_set = 1; }
+    else { memset(&H, 0, sizeof H); host_set = 0; }
+}
+
+void cube_guard_closer(void (*close)(int why), int (*is_open)(void)) {
+    closer = close;
+    opened = is_open;
+}
+
+int cube_guard_kill_parse(const char *env, const char *cmdline) {
+    if (env && !strcmp(env, "0")) return 1;
+    for (const char *p = cmdline; p && (p = strstr(p, "lordos.cube=0")); p++) {
+        char after = p[13];
+        if ((p == cmdline || p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\n') &&
+            (after == 0 || after == ' ' || after == '\n' || after == '\t'))
+            return 1;
+    }
+    return 0;
+}
+
+int cube_guard_killed(void) {
+    if (killed < 0) {
+        char cmd[4096] = "";
+        int fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            ssize_t n = read(fd, cmd, sizeof cmd - 1);
+            cmd[n > 0 ? n : 0] = 0;
+            close(fd);
+        }
+        killed = cube_guard_kill_parse(getenv("LORD_CUBE"), cmd);
+    }
+    return killed;
+}
+
+void cube_guard_reset_kill(void) { killed = -1; }
+
+/* a host answer; a missing one is the unsafe answer */
+static int ask(int (*f)(void), int unsafe) { return host_set && f ? f() != 0 : unsafe; }
+
+void cube_guard_env(CubeEnv *e) {
+    e->gpu = ask(H.gpu, 0);
+    e->software = ask(H.software, 1);
+    e->capture = ask(H.capture, 1);
+    e->prompt = ask(H.prompt, 1);
+    e->locked = away || ask(H.greeter, 1);
+    e->agent = ask(H.agent, 1);
+    e->display_ok = ask(H.display_ok, 0);
+}
+
+int cube_guard_snap_ok(void) {
+    if (cube_guard_killed()) return 0;
+    CubeEnv e;
+    cube_guard_env(&e);
+    return e.gpu && !e.software && !e.capture && !e.prompt && !e.locked && !e.agent;
+}
+
+static int is_open(void) { return opened && opened(); }
+static void close_cube(int why) { if (closer && is_open()) closer(why); }
+
+int cube_guard_input(int origin) {
+    if (origin == CUBE_IN_PERSON) return 0;
+    if (!is_open()) return 0;               /* closed: the event goes its usual way (and its usual checks) */
+    close_cube(CUBE_GUARD_AGENT);
+    return 1;
+}
+
+void cube_guard_session(const char *json) {
+    /* leaving the monitor: lock, a text console, a user switch, logout, or the seat lost (NULL). Other messages (the
+     * login screen's main display or scale, power) keep the session where it is. */
+    static const char *const words[] = { "\"a\":\"lock\"", "\"a\":\"vt\"", "\"a\":\"switch\"", "\"a\":\"logout\"" };
+    int leaves = !json;
+    for (size_t i = 0; json && i < sizeof words / sizeof *words; i++) leaves |= strstr(json, words[i]) != NULL;
+    if (!leaves) return;
+    away = 1;
+    close_cube(CUBE_GUARD_LOCK);
+    cube_snap_free_all();
+}
+
+void cube_guard_session_back(void) { away = 0; }
+int cube_guard_away(void) { return away; }
+
+int cube_guard_tick(void) {
+    if (!is_open()) return 0;
+    CubeEnv e;
+    cube_guard_env(&e);
+    int why = -1;
+    if (cube_guard_killed() || !e.gpu || e.software || !e.display_ok) why = CUBE_GUARD_GPU;
+    else if (e.locked) why = CUBE_GUARD_LOCK;
+    else if (e.capture) why = CUBE_GUARD_CAPTURE;
+    else if (e.prompt) why = CUBE_GUARD_PROMPT;
+    else if (e.agent) why = CUBE_GUARD_AGENT;
+    if (why < 0) return 0;
+    close_cube(why);
+    return 1;
+}
