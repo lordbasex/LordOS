@@ -31,7 +31,13 @@ ok('UEFI: a data partition takes any mount point but /boot/efi', mountsFor(uefi,
 ok('UEFI: a new partition can be /boot/efi, never bios_grub', mountsForNew(uefi).includes('/boot/efi') && !mountsForNew(uefi).includes('bios_grub'));
 eq('ext4 only on this ISO', fsChoices(uefi, '/'), ['ext4']);
 eq('xfs/btrfs offered only when the image has them', fsChoices({ fsAvail: ['ext4', 'xfs', 'btrfs'] }, '/var'), ['ext4', 'xfs', 'btrfs']);
-eq('/boot is ext4 only', fsChoices({ fsAvail: ['ext4', 'xfs'] }, '/boot'), ['ext4']);
+eq('/boot may be xfs too (approved 2026-12-05)', fsChoices({ fsAvail: ['ext4', 'xfs'] }, '/boot'), ['ext4', 'xfs']);
+eq('/boot/efi and swap have no choice', [fsChoices({ fsAvail: ['ext4', 'xfs', 'btrfs'] }, '/boot/efi'), fsChoices({ fsAvail: ['ext4', 'xfs', 'btrfs'] }, 'swap')], [[], []]);
+const xd = { ...uefi, fsAvail: ['ext4', 'xfs', 'btrfs'] };
+const gx = freeGaps(xd, emptyManual())[0];
+const mx = addPartition(xd, setPart(xd, setPart(xd, emptyManual(), 1, { act: 'use', mount: '/boot/efi', format: false }), 4, { act: 'use', mount: '/', format: true, fs: 'btrfs' }), '/home', gx.start, gx.end, 'xfs');
+eq('btrfs / and xfs /home in the plan', [planFields(xd, mx, { sda4: 'sda4' }).fs, codes(review(xd, mx, 0))], ['root:btrfs,home:xfs', []]);
+eq('xfs asked on an image without it falls back to ext4', addPartition(uefi, emptyManual(), '/home', gx.start, gx.end, 'xfs').adds[0].fs, 'ext4');
 
 // ---- nothing chosen ----
 let m = emptyManual();

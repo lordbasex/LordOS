@@ -165,5 +165,9 @@
   "gpu.memlockSet": "머신들이 잠글 수 있는 메모리를 저장했습니다",
   "vm.memlockSet": "머신의 메모리를 잠갔습니다",
   "dkms.mokState": "Secure Boot 키: {state}",
-  "dkms.mokPassword": "키는 다음 재시동 때 등록됩니다."
+  "dkms.mokPassword": "키는 다음 재시동 때 등록됩니다.",
+  "install.bios.restoring": "디스크의 시작 부분과 BIOS boot 파티션을 되돌리는 중",
+  "install.bios.restored": "디스크의 시작 부분과 BIOS boot 파티션이 원래대로입니다",
+  "install.bios.restoreFailed": "디스크의 시작 부분을 되돌릴 수 없습니다. 사본은 {sector0}와 {biosgrub}에 있습니다",
+  "install.bios.notRestored": "디스크의 시작 부분을 되돌릴 수 없습니다"
 }

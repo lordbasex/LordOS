@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Kumbukumbu ambayo mashine zinaweza kufunga imehifadhiwa",
   "vm.memlockSet": "Kumbukumbu ya mashine imefungwa",
   "dkms.mokState": "Ufunguo wa Secure Boot: {state}",
-  "dkms.mokPassword": "Ufunguo utasajiliwa wakati wa kuwasha upya ujao."
+  "dkms.mokPassword": "Ufunguo utasajiliwa wakati wa kuwasha upya ujao.",
+  "install.bios.restoring": "Inarudisha mwanzo wa diski na kigawanyo cha BIOS boot",
+  "install.bios.restored": "Mwanzo wa diski na kigawanyo cha BIOS boot viko kama vilivyokuwa",
+  "install.bios.restoreFailed": "Haikuweza kurudisha mwanzo wa diski. Nakala ziko katika {sector0} na {biosgrub}",
+  "install.bios.notRestored": "Mwanzo wa diski haukuweza kurudishwa"
 }

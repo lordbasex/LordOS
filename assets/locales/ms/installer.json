@@ -217,5 +217,10 @@
   "dry.efi": "Letakkan GRUB dalam {folder} pada {dev}",
   "dry.nvram": "Tambah entri but “{entry}”",
   "confirm.title": "Pasang LordOS sekarang?",
-  "confirm.detail": "Penulisan yang disenaraikan dilakukan pada {disk}. Partition yang dipadam tidak boleh dipulihkan."
+  "confirm.detail": "Penulisan yang disenaraikan dilakukan pada {disk}. Partition yang dipadam tidak boleh dipulihkan.",
+  "dry.swapfile": "Cipta fail swap sebesar {size}",
+  "fs.ext4": "lalai: teguh, disemak setiap kali dimulakan",
+  "fs.xfs": "pantas dengan fail besar; boleh membesar tetapi tidak boleh mengecil",
+  "fs.btrfs": "petikan dan hasil tambah semak; tiada subvolum dalam versi ini",
+  "adv.fsLabel": "Sistem fail"
 }

@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Memory machines may lock saved",
   "vm.memlockSet": "Machine's memory locked",
   "dkms.mokState": "Secure Boot key: {state}",
-  "dkms.mokPassword": "The key will be enrolled at the next restart."
+  "dkms.mokPassword": "The key will be enrolled at the next restart.",
+  "install.bios.restoring": "Putting back the start of the disk and the BIOS boot partition",
+  "install.bios.restored": "The start of the disk and the BIOS boot partition are as they were",
+  "install.bios.restoreFailed": "Could not put back the start of the disk. Copies are in {sector0} and {biosgrub}",
+  "install.bios.notRestored": "The start of the disk could not be put back"
 }

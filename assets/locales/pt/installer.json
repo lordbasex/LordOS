@@ -217,5 +217,10 @@
   "dry.efi": "Colocar o GRUB em {folder} em {dev}",
   "dry.nvram": "Adicionar a entrada de inicialização “{entry}”",
   "confirm.title": "Instalar o LordOS agora?",
-  "confirm.detail": "As gravações listadas são feitas em {disk}. As partições apagadas não podem ser recuperadas."
+  "confirm.detail": "As gravações listadas são feitas em {disk}. As partições apagadas não podem ser recuperadas.",
+  "dry.swapfile": "Criar um arquivo de swap de {size}",
+  "fs.ext4": "o padrão: robusto, verificado a cada inicialização",
+  "fs.xfs": "rápido com arquivos grandes; pode crescer, mas nunca diminuir",
+  "fs.btrfs": "snapshots e somas de verificação; sem subvolumes nesta versão",
+  "adv.fsLabel": "Sistema de arquivos"
 }

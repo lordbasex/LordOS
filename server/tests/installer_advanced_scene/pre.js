@@ -2,8 +2,8 @@
 // a made-up administration helper in place of lord.admin, so the installer's Disk step, its Advanced editor and the
 // summary's dry run can be looked at with nothing real read or written. install-disks answers two disks shaped like
 // GitHub #333 (Legacy BIOS, GPT: bios_grub, an unused EFI partition, Zorin OS, two data partitions, free space at the
-// end) and, once the driver flips `firmware` to "uefi", a laptop disk with Windows; install-run answers only dry runs
-// (contract §5 of the 0.8.9.6.4 plan), with the writes it reads from the plan, and keeps every plan it got. A real
+// end) and, once the driver flips `firmware` to "uefi", a laptop disk with Windows encrypted by BitLocker (W1, W2); install-run answers only dry runs
+// (contract §5 of the 0.8.9.6.4 plan; the laptop's image has xfs and btrfs, #333's has ext4 only), with the writes it reads from the plan, and keeps every plan it got. A real
 // install is never answered. It also keeps which text each node shows and where it hangs, so driver.js can click them.
 (function () {
   const texts = new Map(), parent = new Map();
@@ -43,11 +43,11 @@
       name: 'nvme0n1', path: '/dev/nvme0n1', size: total * 512, model: 'PC SN740 NVMe', vendor: '', transport: 'nvme', removable: false, usable: true,
       ptable: 'gpt', esp: true, espPart: '/dev/nvme0n1p1', freeStart: end4, freeEnd: total - 34 - 1, freeBytes: (total - 34 - end4) * 512, freeOk: true, freeWhy: '',
       lsec: 512, first: 34, last: total - 34, tableTag: 'scene-win', manualOk: true, manualWhy: '',
-      firmware: 'uefi', biosPart: 0, biosNeeded: false, fsAvail: ['ext4'], warnings: [],
+      firmware: 'uefi', biosPart: 0, biosNeeded: false, fsAvail: ['ext4', 'xfs', 'btrfs'], warnings: ['W1', 'W2'], windows: true,
       parts: [
         part('nvme0n1p1', 1, MIB, 300 * MIB, { esp: true, fstype: 'vfat', fs: 'vfat', label: 'SYSTEM', loaders: ['Microsoft', 'Boot'] }),
         part('nvme0n1p2', 2, 301 * MIB, 16 * MIB, {}),
-        part('nvme0n1p3', 3, p3, 200 * GIB, { fstype: 'ntfs', fs: 'ntfs', label: 'OS', win: 'windows' }),
+        part('nvme0n1p3', 3, p3, 200 * GIB, { fstype: 'BitLocker', fs: 'BitLocker', label: '', win: 'encrypted', enc: 'bitlocker', hib: null, dirty: null }),
         part('nvme0n1p4', 4, p4, 700 * MIB, { fstype: 'ntfs', fs: 'ntfs', label: 'WINRE', win: 'recovery' }),
       ],
     };

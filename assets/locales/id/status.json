@@ -165,5 +165,9 @@
   "gpu.memlockSet": "Memori yang boleh dikunci mesin disimpan",
   "vm.memlockSet": "Memori mesin dikunci",
   "dkms.mokState": "Kunci Secure Boot: {state}",
-  "dkms.mokPassword": "Kunci akan didaftarkan pada mulai ulang berikutnya."
+  "dkms.mokPassword": "Kunci akan didaftarkan pada mulai ulang berikutnya.",
+  "install.bios.restoring": "Mengembalikan bagian awal disk dan partisi BIOS boot",
+  "install.bios.restored": "Bagian awal disk dan partisi BIOS boot sudah seperti semula",
+  "install.bios.restoreFailed": "Tidak dapat mengembalikan bagian awal disk. Salinannya ada di {sector0} dan {biosgrub}",
+  "install.bios.notRestored": "Bagian awal disk tidak dapat dikembalikan"
 }

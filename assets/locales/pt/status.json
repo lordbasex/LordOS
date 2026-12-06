@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Memória que as máquinas podem bloquear salva",
   "vm.memlockSet": "Memória da máquina bloqueada",
   "dkms.mokState": "Chave do Secure Boot: {state}",
-  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização."
+  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização.",
+  "install.bios.restoring": "A restaurar o início do disco e a partição de arranque BIOS",
+  "install.bios.restored": "O início do disco e a partição de arranque BIOS estão como estavam",
+  "install.bios.restoreFailed": "Não foi possível restaurar o início do disco. Há cópias em {sector0} e {biosgrub}",
+  "install.bios.notRestored": "Não foi possível restaurar o início do disco"
 }

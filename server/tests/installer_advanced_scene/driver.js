@@ -14,7 +14,7 @@
   const box = (id) => { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; };
   const ev = (type, id, x, y, b = 0) => globalThis.__lordEvent(type, id, x, y, b);
   const shown = () => { const out = []; for (const [raw, s] of P.texts) { const id = P.parent.get(raw); if (id && box(id)) out.push([id, s]); } return out; };
-  const find = (pred) => { const hit = shown().reverse().find(([, s]) => (typeof pred === 'string' ? s === pred : pred(s))); return hit ? hit[0] : null; };
+  const find = (pred) => { const hit = shown().find(([, s]) => (typeof pred === 'string' ? s === pred : pred(s))); return hit ? hit[0] : null; };
   const has = (pred) => !!find(pred);
   const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
   const clickAt = (id, x, y) => { ev('move', id, x, y); ev('down', id, x, y); ev('up', id, x, y); };
@@ -60,8 +60,8 @@
     await reveal(label);
     const id = find(label);
     const row = id && P.parent.get(id);
-    const first = row && children(row).sort((a, b) => box(a)[0] - box(b)[0])[0];
-    return first && first !== id ? click(first) : false;
+    const sw = row && children(row).find((c) => c !== id);   // the other child, wherever it sits (RTL too)
+    return sw ? click(sw) : false;
   };
   let n = 0;
   const shot = async (name) => {
@@ -72,6 +72,11 @@
     log(`shot ${n} ${name} ${r && r.ok !== false ? 'saved' : 'failed'}`);
   };
   const t = sdk.t;
+  // click each node showing a text until `done()` holds (an old copy of a text may still be laid out)
+  const clickUntil = async (label, done) => {
+    for (const [id] of shown().filter(([, x]) => x === label).reverse()) { click(id); await sleep(900); if (done()) return true; }
+    return false;
+  };
   const next = async () => { click(find(t('installer.next'))); await sleep(900); };
   (async () => {
     await sleep(2500);
@@ -94,6 +99,7 @@
     await sleep(1200);
     step('the templates and "Start from scratch"', has(t('installer.adv.tpl.simple')) && has(t('installer.adv.tpl.home')) && has(t('installer.adv.tpl.server')) && has(t('installer.adv.tpl.scratch')));
     step('a template too big for the free space says why', has((s) => s.startsWith(t('installer.adv.tpl.tooSmall', { min: 'X', size: 'Y' }).split('X')[0])));
+    step('an image with ext4 only says so', has(t('installer.adv.ext4Only')));
     step('the EFI partition on BIOS stays as it is', has((s) => s.startsWith(t('installer.adv.status.espBios'))));
     await shot('bios-advanced');
     // the space: Zorin's partition
@@ -144,20 +150,43 @@
     await sleep(1200);
     click(find('PC SN740 NVMe'));
     await sleep(900);
-    step('UEFI: Windows is named on its partition', has((s) => s.includes('nvme0n1p3') && s.includes(t('installer.os.windows', { win: 'Windows' }))));
-    click(find(t('installer.disk.modeAdvanced')));
-    await sleep(1200);
-    click(find(t('installer.adv.tpl.server')));
-    await sleep(1200);
+    const NAMES = { win: 'Windows', ms: 'Microsoft' };
+    step('UEFI: the encrypted partition is named', has((s) => s.includes('nvme0n1p3') && s.includes(t('installer.os.bitlocker'))));
+    step('the warnings sheet: BitLocker and self-encryption', has(t('installer.warn.bitlocker.title', NAMES)) && has(t('installer.warn.autoEncrypt.title', NAMES)));
+    await shot('uefi-warnings');
+    await clickUntil(t('installer.disk.modeAdvanced'), () => has(t('installer.adv.startFrom')));
+    await sleep(500);
+    await clickUntil(t('installer.adv.tpl.server'), () => has(t('installer.adv.tpl.applied')));
+    await reveal(t('installer.manual.understand'));
+    await sleep(800);
     step('UEFI: Server in the free space keeps the EFI partition', has((s) => s.includes(t('installer.ch.reuse', { part: '#', mount: '/boot/efi' }).split('#')[1].trim())));
     await shot('uefi-server');
-    click(find(t('installer.adv.tpl.scratch')));
-    await sleep(1000);
+    await toggleBefore(t('installer.manual.understand'));
+    await sleep(500);
+    await next();
+    step('Next stays off until every warning is ticked', has(t('installer.manual.understand')) && !has(t('installer.user.fullname')));
+    await toggleBefore(t('installer.warn.bitlocker.toggle', NAMES));
+    await toggleBefore(t('installer.warn.autoEncrypt.toggle', NAMES));
+    await sleep(500);
+    await shot('uefi-warnings-read');
+    await next();
+    step('then it goes on', has(t('installer.user.fullname')));
+    await next();
+    await sleep(1500);
+    const pu = P.inst.plans.filter((x) => x && x.dryRun && x.boot === 'uefi').pop() || {};
+    step('the UEFI plan: Server, EFI partition kept, acks W1 W2', pu.espPart === 1 && pu.espFormat === false && JSON.stringify(pu.acks) === '["W1","W2"]'
+      && String(pu.create).split(',').map((c) => c.split(':')[0]).join() === 'root,swap,varlog,home,varlib', JSON.stringify({ ...pu, password: undefined }));
+    step('the summary repeats the warnings', has(t('installer.warn.summary', { disk: '/dev/nvme0n1', ...NAMES })));
+    await shot('uefi-summary');
+    click(find(t('installer.back'))); await sleep(700);
+    click(find(t('installer.back'))); await sleep(900);
+    await clickUntil(t('installer.adv.tpl.scratch'), () => has(sdk.errorText('install.manual.noRoot')) || has((x) => x.endsWith(sdk.errorText('install.manual.noRoot'))));
+    await sleep(500);
     step('from scratch: the editor\'s own sentences', has((s) => s === sdk.errorText('install.manual.noRoot') || s.endsWith(sdk.errorText('install.manual.noRoot'))));
-    click(find(t('installer.manual.add')));
-    await sleep(900);
+    await clickUntil(t('installer.manual.add'), () => has(t('installer.adv.mountLabel')));
+    await reveal(t('installer.adv.mountHint'));
     step('a new partition: mount point, size, and the note about other folders', has(t('installer.adv.mountLabel')) && has(t('installer.manual.size')) && has(t('installer.adv.mountHint')));
-    step('ext4 only, said honestly', has(t('installer.adv.ext4Only')));
+    step('an image with xfs and btrfs: the file system with its note, no "ext4 only" line', has(t('installer.adv.fsLabel')) && has(t('installer.fs.ext4')) && !has(t('installer.adv.ext4Only')));
     await shot('uefi-scratch-add');
     log('done');
   })();

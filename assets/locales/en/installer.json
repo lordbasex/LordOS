@@ -217,5 +217,10 @@
   "dry.efi": "Put GRUB in {folder} on {dev}",
   "dry.nvram": "Add the boot entry “{entry}”",
   "confirm.title": "Install LordOS now?",
-  "confirm.detail": "The writes listed are made on {disk}. Partitions that are erased can’t be recovered."
+  "confirm.detail": "The writes listed are made on {disk}. Partitions that are erased can’t be recovered.",
+  "dry.swapfile": "Make a swap file of {size}",
+  "fs.ext4": "the default: sturdy, checked at every start",
+  "fs.xfs": "fast with large files; it can grow but never shrink",
+  "fs.btrfs": "snapshots and checksums; no subvolumes in this version",
+  "adv.fsLabel": "File system"
 }

@@ -183,5 +183,9 @@
   "gpu.memlockSet": "Zapisano pamięć, którą maszyny mogą zablokować",
   "vm.memlockSet": "Pamięć maszyny zablokowana",
   "dkms.mokState": "Klucz Secure Boot: {state}",
-  "dkms.mokPassword": "Klucz zostanie zarejestrowany przy następnym ponownym uruchomieniu."
+  "dkms.mokPassword": "Klucz zostanie zarejestrowany przy następnym ponownym uruchomieniu.",
+  "install.bios.restoring": "Przywracanie początku dysku i partycji rozruchowej BIOS",
+  "install.bios.restored": "Początek dysku i partycja rozruchowa BIOS są takie, jak były",
+  "install.bios.restoreFailed": "Nie udało się przywrócić początku dysku. Kopie znajdują się w {sector0} i {biosgrub}",
+  "install.bios.notRestored": "Nie udało się przywrócić początku dysku"
 }

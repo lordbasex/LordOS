@@ -217,5 +217,10 @@
   "dry.efi": "將 GRUB 放入 {dev} 上的 {folder}",
   "dry.nvram": "加入開機項目「{entry}」",
   "confirm.title": "現在安裝 LordOS 嗎？",
-  "confirm.detail": "列出的寫入操作將在 {disk} 上執行。被清除的分割區無法復原。"
+  "confirm.detail": "列出的寫入操作將在 {disk} 上執行。被清除的分割區無法復原。",
+  "dry.swapfile": "建立 {size} 的交換檔",
+  "fs.ext4": "預設:穩健,每次啟動都會檢查",
+  "fs.xfs": "大型檔案讀寫快;可以擴大,但無法縮小",
+  "fs.btrfs": "快照與校驗和;此版本不使用子卷",
+  "adv.fsLabel": "檔案系統"
 }

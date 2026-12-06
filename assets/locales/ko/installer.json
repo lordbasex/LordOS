@@ -217,5 +217,10 @@
   "dry.efi": "{dev}의 {folder}에 GRUB 배치",
   "dry.nvram": "부팅 항목 “{entry}” 추가",
   "confirm.title": "지금 LordOS를 설치할까요?",
-  "confirm.detail": "나열된 작업이 {disk}에서 실행됩니다. 지워진 파티션은 복구할 수 없습니다."
+  "confirm.detail": "나열된 작업이 {disk}에서 실행됩니다. 지워진 파티션은 복구할 수 없습니다.",
+  "dry.swapfile": "{size} 스왑 파일 만들기",
+  "fs.ext4": "기본값: 견고하며 시작할 때마다 검사합니다",
+  "fs.xfs": "큰 파일에 빠름. 늘릴 수는 있지만 줄일 수는 없음",
+  "fs.btrfs": "스냅샷과 체크섬. 이 버전에서는 하위 볼륨 없음",
+  "adv.fsLabel": "파일 시스템"
 }

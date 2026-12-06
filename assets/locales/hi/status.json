@@ -174,5 +174,9 @@
   "gpu.memlockSet": "मशीनों द्वारा लॉक की जा सकने वाली मेमोरी सहेजी गई",
   "vm.memlockSet": "मशीन की मेमोरी लॉक की गई",
   "dkms.mokState": "Secure Boot कुंजी: {state}",
-  "dkms.mokPassword": "अगले रीस्टार्ट पर कुंजी नामांकित हो जाएगी।"
+  "dkms.mokPassword": "अगले रीस्टार्ट पर कुंजी नामांकित हो जाएगी।",
+  "install.bios.restoring": "डिस्क की शुरुआत और BIOS बूट पार्टीशन वापस रखे जा रहे हैं",
+  "install.bios.restored": "डिस्क की शुरुआत और BIOS बूट पार्टीशन पहले जैसे हैं",
+  "install.bios.restoreFailed": "डिस्क की शुरुआत वापस नहीं रखी जा सकी। प्रतियाँ {sector0} और {biosgrub} में हैं",
+  "install.bios.notRestored": "डिस्क की शुरुआत वापस नहीं रखी जा सकी"
 }

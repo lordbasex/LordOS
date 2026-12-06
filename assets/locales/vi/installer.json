@@ -217,5 +217,10 @@
   "dry.efi": "Đặt GRUB vào {folder} trên {dev}",
   "dry.nvram": "Thêm mục khởi động “{entry}”",
   "confirm.title": "Cài đặt LordOS ngay bây giờ?",
-  "confirm.detail": "Các thao tác ghi đã liệt kê sẽ được thực hiện trên {disk}. Phân vùng bị xóa không thể khôi phục."
+  "confirm.detail": "Các thao tác ghi đã liệt kê sẽ được thực hiện trên {disk}. Phân vùng bị xóa không thể khôi phục.",
+  "dry.swapfile": "Tạo tệp swap {size}",
+  "fs.ext4": "mặc định: bền vững, được kiểm tra mỗi lần khởi động",
+  "fs.xfs": "nhanh với tệp lớn; có thể mở rộng nhưng không thể thu nhỏ",
+  "fs.btrfs": "ảnh chụp nhanh và tổng kiểm; không có subvolume trong phiên bản này",
+  "adv.fsLabel": "Hệ thống tệp"
 }

@@ -217,5 +217,10 @@
   "dry.efi": "Pune GRUB în {folder} pe {dev}",
   "dry.nvram": "Adaugă intrarea de pornire „{entry}”",
   "confirm.title": "Instalați LordOS acum?",
-  "confirm.detail": "Scrierile listate se fac pe {disk}. Partițiile șterse nu pot fi recuperate."
+  "confirm.detail": "Scrierile listate se fac pe {disk}. Partițiile șterse nu pot fi recuperate.",
+  "dry.swapfile": "Creează un fișier swap de {size}",
+  "fs.ext4": "implicit: robust, verificat la fiecare pornire",
+  "fs.xfs": "rapid cu fișiere mari; poate crește, dar nu se poate micșora",
+  "fs.btrfs": "instantanee și sume de control; fără subvolume în această versiune",
+  "adv.fsLabel": "Sistem de fișiere"
 }

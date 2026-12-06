@@ -217,5 +217,10 @@
   "dry.efi": "Įdėti GRUB į {folder} diske {dev}",
   "dry.nvram": "Pridėti paleidimo įrašą „{entry}“",
   "confirm.title": "Įdiegti LordOS dabar?",
-  "confirm.detail": "Išvardyti įrašai atliekami diske {disk}. Ištrintų skaidinių atkurti neįmanoma."
+  "confirm.detail": "Išvardyti įrašai atliekami diske {disk}. Ištrintų skaidinių atkurti neįmanoma.",
+  "dry.swapfile": "Sukurti {size} dydžio sukeitimų failą",
+  "fs.ext4": "numatytoji: patikima, tikrinama kiekvieno paleidimo metu",
+  "fs.xfs": "greita su dideliais failais; gali didėti, bet niekada nesumažėti",
+  "fs.btrfs": "momentinės kopijos ir kontrolinės sumos; šioje versijoje be potomių",
+  "adv.fsLabel": "Failų sistema"
 }

@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Koneiden lukittavissa oleva muisti tallennettu",
   "vm.memlockSet": "Koneen muisti lukittu",
   "dkms.mokState": "Secure Boot -avain: {state}",
-  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä."
+  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä.",
+  "install.bios.restoring": "Palautetaan levyn alkua ja BIOS-käynnistysosiota",
+  "install.bios.restored": "Levyn alku ja BIOS-käynnistysosio ovat ennallaan",
+  "install.bios.restoreFailed": "Levyn alkua ei voitu palauttaa. Kopiot ovat tiedostoissa {sector0} ja {biosgrub}",
+  "install.bios.notRestored": "Levyn alkua ei voitu palauttaa"
 }

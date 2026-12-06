@@ -183,5 +183,9 @@
   "gpu.memlockSet": "Atmintis, kurią mašinos gali užrakinti, išsaugota",
   "vm.memlockSet": "Mašinos atmintis užrakinta",
   "dkms.mokState": "Secure Boot raktas: {state}",
-  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu."
+  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu.",
+  "install.bios.restoring": "Atkuriama disko pradžia ir BIOS įkrovos skaidinys",
+  "install.bios.restored": "Disko pradžia ir BIOS įkrovos skaidinys tokie, kokie buvo",
+  "install.bios.restoreFailed": "Nepavyko atkurti disko pradžios. Kopijos yra {sector0} ir {biosgrub}",
+  "install.bios.notRestored": "Nepavyko atkurti disko pradžios"
 }

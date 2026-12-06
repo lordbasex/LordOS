@@ -217,5 +217,10 @@
   "dry.efi": "Ilagay ang GRUB sa {folder} sa {dev}",
   "dry.nvram": "Idagdag ang boot entry na “{entry}”",
   "confirm.title": "I-install na ang LordOS?",
-  "confirm.detail": "Gagawin ang mga nakalistang pagsusulat sa {disk}. Hindi na mababawi ang mga partition na buburahin."
+  "confirm.detail": "Gagawin ang mga nakalistang pagsusulat sa {disk}. Hindi na mababawi ang mga partition na buburahin.",
+  "dry.swapfile": "Gumawa ng swap file na {size}",
+  "fs.ext4": "default: matibay, sinusuri sa bawat pagsisimula",
+  "fs.xfs": "mabilis sa malalaking file; puwedeng lumaki pero hindi kailanman lumiit",
+  "fs.btrfs": "mga snapshot at checksum; walang subvolume sa bersyong ito",
+  "adv.fsLabel": "File system"
 }

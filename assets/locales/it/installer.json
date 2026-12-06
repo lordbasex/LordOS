@@ -217,5 +217,10 @@
   "dry.efi": "Metti GRUB in {folder} su {dev}",
   "dry.nvram": "Aggiungi la voce di avvio “{entry}”",
   "confirm.title": "Installare LordOS adesso?",
-  "confirm.detail": "Le scritture elencate vengono eseguite su {disk}. Le partizioni cancellate non si possono recuperare."
+  "confirm.detail": "Le scritture elencate vengono eseguite su {disk}. Le partizioni cancellate non si possono recuperare.",
+  "dry.swapfile": "Crea un file di swap da {size}",
+  "fs.ext4": "predefinito: robusto, controllato a ogni avvio",
+  "fs.xfs": "veloce con file grandi; può crescere ma mai ridursi",
+  "fs.btrfs": "snapshot e checksum; nessun sottovolume in questa versione",
+  "adv.fsLabel": "File system"
 }

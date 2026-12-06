@@ -217,5 +217,10 @@
   "dry.efi": "Posa GRUB a {folder} de {dev}",
   "dry.nvram": "Afegeix l’entrada d’arrencada «{entry}»",
   "confirm.title": "Vols instal·lar LordOS ara?",
-  "confirm.detail": "Les escriptures de la llista es fan a {disk}. Les particions que s’esborren no es poden recuperar."
+  "confirm.detail": "Les escriptures de la llista es fan a {disk}. Les particions que s’esborren no es poden recuperar.",
+  "dry.swapfile": "Crea un fitxer d’intercanvi de {size}",
+  "fs.ext4": "el predeterminat: robust, es revisa a cada arrencada",
+  "fs.xfs": "ràpid amb fitxers grans; pot créixer però mai encongir-se",
+  "fs.btrfs": "instantànies i sumes de verificació; sense subvolums en aquesta versió",
+  "adv.fsLabel": "Sistema de fitxers"
 }

@@ -217,5 +217,10 @@
   "dry.efi": "A GRUB elhelyezése ebben: {folder}, ezen: {dev}",
   "dry.nvram": "A(z) „{entry}” rendszerindítási bejegyzés hozzáadása",
   "confirm.title": "Telepíti most a LordOS-t?",
-  "confirm.detail": "A felsorolt írások a(z) {disk} lemezen történnek. A törölt partíciók nem állíthatók helyre."
+  "confirm.detail": "A felsorolt írások a(z) {disk} lemezen történnek. A törölt partíciók nem állíthatók helyre.",
+  "dry.swapfile": "{size} méretű cserefájl létrehozása",
+  "fs.ext4": "alapértelmezett: megbízható, minden induláskor ellenőrzött",
+  "fs.xfs": "gyors nagy fájlokkal; nőhet, de sosem zsugorodhat",
+  "fs.btrfs": "pillanatképek és ellenőrzőösszegek; ebben a verzióban kötetrészek nélkül",
+  "adv.fsLabel": "Fájlrendszer"
 }

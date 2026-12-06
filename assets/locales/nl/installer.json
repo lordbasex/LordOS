@@ -217,5 +217,10 @@
   "dry.efi": "Zet GRUB in {folder} op {dev}",
   "dry.nvram": "Voeg het opstartitem “{entry}” toe",
   "confirm.title": "LordOS nu installeren?",
-  "confirm.detail": "De genoemde schrijfacties worden uitgevoerd op {disk}. Gewiste partities kunnen niet worden hersteld."
+  "confirm.detail": "De genoemde schrijfacties worden uitgevoerd op {disk}. Gewiste partities kunnen niet worden hersteld.",
+  "dry.swapfile": "Een wisselbestand van {size} maken",
+  "fs.ext4": "standaard: robuust, bij elke start gecontroleerd",
+  "fs.xfs": "snel met grote bestanden; kan groeien maar nooit krimpen",
+  "fs.btrfs": "snapshots en controlesommen; geen subvolumes in deze versie",
+  "adv.fsLabel": "Bestandssysteem"
 }

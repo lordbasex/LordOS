@@ -174,5 +174,9 @@
   "gpu.memlockSet": "S’ha desat la memòria que poden bloquejar les màquines",
   "vm.memlockSet": "S’ha bloquejat la memòria de la màquina",
   "dkms.mokState": "Clau de Secure Boot: {state}",
-  "dkms.mokPassword": "La clau s’inscriurà al proper reinici."
+  "dkms.mokPassword": "La clau s’inscriurà al proper reinici.",
+  "install.bios.restoring": "Restaurant l’inici del disc i la partició d’arrencada BIOS",
+  "install.bios.restored": "L’inici del disc i la partició d’arrencada BIOS són com eren",
+  "install.bios.restoreFailed": "No s’ha pogut restaurar l’inici del disc. Hi ha còpies a {sector0} i {biosgrub}",
+  "install.bios.notRestored": "No s’ha pogut restaurar l’inici del disc"
 }

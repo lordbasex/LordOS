@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Minne som maskiner får låsa sparat",
   "vm.memlockSet": "Maskinens minne låst",
   "dkms.mokState": "Secure Boot-nyckel: {state}",
-  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart."
+  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart.",
+  "install.bios.restoring": "Återställer början av disken och BIOS-startpartitionen",
+  "install.bios.restored": "Början av disken och BIOS-startpartitionen är som de var",
+  "install.bios.restoreFailed": "Det gick inte att återställa början av disken. Kopior finns i {sector0} och {biosgrub}",
+  "install.bios.notRestored": "Det gick inte att återställa början av disken"
 }

@@ -217,5 +217,10 @@
   "dry.efi": "Letakkan GRUB di {folder} pada {dev}",
   "dry.nvram": "Tambahkan entri boot “{entry}”",
   "confirm.title": "Instal LordOS sekarang?",
-  "confirm.detail": "Penulisan yang tercantum dilakukan pada {disk}. Partisi yang dihapus tidak dapat dipulihkan."
+  "confirm.detail": "Penulisan yang tercantum dilakukan pada {disk}. Partisi yang dihapus tidak dapat dipulihkan.",
+  "dry.swapfile": "Buat berkas swap sebesar {size}",
+  "fs.ext4": "bawaan: tangguh, diperiksa setiap kali mulai",
+  "fs.xfs": "cepat untuk berkas besar; bisa membesar tetapi tidak bisa mengecil",
+  "fs.btrfs": "snapshot dan checksum; tanpa subvolume di versi ini",
+  "adv.fsLabel": "Sistem berkas"
 }

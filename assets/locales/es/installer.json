@@ -217,5 +217,10 @@
   "dry.efi": "Poner GRUB en {folder} de {dev}",
   "dry.nvram": "Agregar la entrada de arranque “{entry}”",
   "confirm.title": "¿Instalar LordOS ahora?",
-  "confirm.detail": "Las escrituras de la lista se hacen en {disk}. Las particiones que se borran no se pueden recuperar."
+  "confirm.detail": "Las escrituras de la lista se hacen en {disk}. Las particiones que se borran no se pueden recuperar.",
+  "dry.swapfile": "Crear un archivo de swap de {size}",
+  "fs.ext4": "el predeterminado: robusto, se revisa en cada arranque",
+  "fs.xfs": "rápido con archivos grandes; puede crecer pero nunca achicarse",
+  "fs.btrfs": "instantáneas y sumas de verificación; sin subvolúmenes en esta versión",
+  "adv.fsLabel": "Sistema de archivos"
 }

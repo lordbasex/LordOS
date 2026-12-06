@@ -217,5 +217,10 @@
   "dry.efi": "将 GRUB 放入 {dev} 上的 {folder}",
   "dry.nvram": "添加启动项“{entry}”",
   "confirm.title": "现在安装 LordOS 吗？",
-  "confirm.detail": "列出的写入操作将在 {disk} 上执行。被擦除的分区无法恢复。"
+  "confirm.detail": "列出的写入操作将在 {disk} 上执行。被擦除的分区无法恢复。",
+  "dry.swapfile": "创建 {size} 的交换文件",
+  "fs.ext4": "默认:稳健,每次启动都会检查",
+  "fs.xfs": "大文件读写快;可以扩大,但不能缩小",
+  "fs.btrfs": "快照和校验和;此版本不使用子卷",
+  "adv.fsLabel": "文件系统"
 }

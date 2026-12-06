@@ -217,5 +217,10 @@
   "dry.efi": "GRUB-u {dev} cihazında {folder} qovluğuna yerləşdir",
   "dry.nvram": "“{entry}” yükləmə qeydini əlavə et",
   "confirm.title": "LordOS indi quraşdırılsın?",
-  "confirm.detail": "Sadalanan yazılar {disk} üzərində aparılır. Silinən bölmələri bərpa etmək olmaz."
+  "confirm.detail": "Sadalanan yazılar {disk} üzərində aparılır. Silinən bölmələri bərpa etmək olmaz.",
+  "dry.swapfile": "{size} həcmində swap faylı yarat",
+  "fs.ext4": "standart: möhkəm, hər açılışda yoxlanılır",
+  "fs.xfs": "böyük fayllarla sürətli; böyüyə bilər, amma heç vaxt kiçilə bilməz",
+  "fs.btrfs": "anlıq görüntülər və yoxlama cəmləri; bu versiyada alt həcmlər yoxdur",
+  "adv.fsLabel": "Fayl sistemi"
 }

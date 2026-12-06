@@ -217,5 +217,10 @@
   "dry.efi": "Lägg GRUB i {folder} på {dev}",
   "dry.nvram": "Lägg till startposten ”{entry}”",
   "confirm.title": "Installera LordOS nu?",
-  "confirm.detail": "De listade skrivningarna görs på {disk}. Partitioner som raderas kan inte återställas."
+  "confirm.detail": "De listade skrivningarna görs på {disk}. Partitioner som raderas kan inte återställas.",
+  "dry.swapfile": "Skapa en växlingsfil på {size}",
+  "fs.ext4": "standard: robust, kontrolleras vid varje start",
+  "fs.xfs": "snabbt med stora filer; kan växa men aldrig krympa",
+  "fs.btrfs": "ögonblicksbilder och kontrollsummor; inga undervolymer i den här versionen",
+  "adv.fsLabel": "Filsystem"
 }

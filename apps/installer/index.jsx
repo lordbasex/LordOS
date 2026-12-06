@@ -16,15 +16,10 @@ import {
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
 import { diskCollector, dryCollector } from './diskmodel.js';
-// AGENT-C SLOT — Windows / BitLocker warnings (apps/installer/warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md).
-// When agent C's files are merged, replace these four stand-ins with:
-//   import { Warnings } from './warnings.jsx';
-//   import { ackState, allAcked, acksForPlan } from './warningsmodel.js';
-// Until then a disk that reports warnings can't go on (never silently past a warning).
-const Warnings = () => null;
-const ackState = (tag) => ({ tag, ids: new Set() });
-const allAcked = (disk) => !(disk && Array.isArray(disk.warnings) && disk.warnings.length);
-const acksForPlan = () => [];
+// Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
+// "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
+import { Warnings } from './warnings.jsx';
+import { ackState, syncAcks, allAcked, acksForPlan } from './warningsmodel.js';
 import { compareNames } from '../../sdk/collate.js';
 
 export function Icon({ size: s }) {
@@ -224,7 +219,7 @@ function DiskStep() {
   const [err, setErr] = useState(null);
   const [unreadable, setUnreadable] = useState(0);
   const fresh = (d) => ({ disk: d, mode: d?.freeOk ? 'free' : 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, manual: emptyManual(), confirmManual: false, swap: 2048,
-    typed: {}, tpl: '', space: '', acks: ackState(d?.tableTag || ''), dry: null });
+    typed: {}, tpl: '', space: '', acks: d ? ackState(d) : null, dry: null });
   const load = () => {
     const list = diskCollector();
     setDisks(null);
@@ -236,8 +231,12 @@ function DiskStep() {
         setDisks(found);
         setUnreadable(bad);
         // a new look at the disk asks for a new confirmation: what was confirmed may have changed
-        const now = wiz.get().disk && found.find((d) => d.name === wiz.get().disk.name);
-        if (wiz.get().disk) set(fresh(now && now.usable ? now : null));
+        // (the same table, as when coming back from a later step: the plan stays, only the confirmations are asked again)
+        const was = wiz.get().disk;
+        const now = was && found.find((d) => d.name === was.name);
+        if (was && now && now.usable && now.tableTag && now.tableTag === was.tableTag && wiz.get().mode !== 'erase') {
+          set({ disk: now, confirmDisk: '', confirmBox: false, confirmFree: false, confirmManual: false, typed: {}, dry: null });
+        } else if (was) set(fresh(now && now.usable ? now : null));
       }, (e) => { setErr(e.message); setDisks([]); });
   };
   useEffect(load, []);
@@ -265,8 +264,8 @@ function DiskStep() {
       ))}
       {bios && <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4 }}>{tr('installer.disk.biosNote')}</Text>}
       {mbr && <Text style={{ fontSize: typeScale.caption, color: '#ff9f0a', lineHeight: 1.4 }}>{tr('installer.disk.mbrHonest', { disk: s.disk.path })}</Text>}
-      {/* AGENT-C SLOT: the warnings sheet, one "I have read this" switch each (person-only) */}
-      {s.disk && <Warnings disk={s.disk} acks={s.acks} onChange={(acks) => set({ acks, dry: null })} />}
+      {/* the warnings sheet, one "I have read this" switch each (person-only), before Next */}
+      {s.disk && <Warnings disk={s.disk} acks={syncAcks(s.acks, s.disk)} onChange={(acks) => set({ acks, dry: null })} />}
       {s.disk && !mbr && !s.disk.freeOk && s.disk.freeWhy && s.disk.ptable !== 'none' && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: errorText(s.disk.freeWhy) })}</Text>
       )}
@@ -374,16 +373,26 @@ const pill = (t, bg, fg, text) => (
   </View>
 );
 
-function FsPick({ d, mount, value, onChange }) {
+// The file system of a formatted partition (ext4, xfs, btrfs: what the image can make); `hint` adds its one-line note.
+function FsPick({ d, mount, value, onChange, hint }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
   const choices = fsChoices(d, mount);
-  if (fixedFs(mount) != null || choices.length < 2) return null;
-  return <Dropdown small width={96} value={value} options={choices.map((f) => [f, f])} onChange={onChange} />;
+  if (choices.length < 2) return null;
+  const pick = <Dropdown small width={96} value={value} options={choices.map((f) => [f, f])} onChange={onChange} />;
+  if (!hint) return pick;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0 }}>
+      <Text style={{ fontSize: 12, color: t.text }}>{tr('installer.adv.fsLabel')}</Text>
+      {pick}
+      <Text style={{ flexShrink: 1, minWidth: 0, fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{tr(`installer.fs.${value}`)}</Text>
+    </View>
+  );
 }
 
 function ManualRow({ d, row, m }) {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const s = useStore(wiz);
   const line = { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12 };
   const bios = firmwareOf(d) === 'bios';
   const change = (next) => set({ manual: next, confirmManual: false, tpl: wiz.get().tpl ? 'edited' : '' });
@@ -391,7 +400,7 @@ function ManualRow({ d, row, m }) {
     const p = row.p, ch = row.ch;
     const erased = ch.act === 'delete' || (ch.act === 'use' && ch.format);
     const status = ch.act === 'delete' ? tr('installer.adv.status.erased')
-      : ch.act === 'use' ? (ch.format ? tr('installer.adv.status.format', { mount: mountName(ch.mount, tr), fs: fsName(ch.fs) }) : tr('installer.adv.status.reuse', { mount: mountName(ch.mount, tr) }))
+      : ch.act === 'use' ? (ch.format ? `${tr('installer.adv.status.format', { mount: mountName(ch.mount, tr), fs: fsName(ch.fs) })}${fsChoices(d, ch.mount).length > 1 ? ` · ${tr(`installer.fs.${ch.fs}`)}` : ''}` : tr('installer.adv.status.reuse', { mount: mountName(ch.mount, tr) }))
         : bios && p.esp ? tr('installer.adv.status.espBios') : bios && p.biosboot ? tr('installer.adv.status.biosGrub') : tr('installer.adv.status.keep');
     const mounts = mountsFor(d, p);
     const items = [
@@ -436,7 +445,7 @@ function ManualRow({ d, row, m }) {
       </View>
     );
   }
-  return <FreeRow d={d} row={row} m={m} change={change} s={s} />;
+  return <FreeRow d={d} row={row} m={m} change={change} />;
 }
 
 // Free space: a new partition in it, with an exact size (typed, or with the slider) and any mount point of the list.
@@ -470,7 +479,7 @@ function FreeRow({ d, row, m, change }) {
             <Text style={{ fontSize: 12, color: t.text }}>{tr('installer.adv.mountLabel')}</Text>
             <Dropdown small width={220} value={mount} onChange={setMount}
               options={mountsForNew(d).map((mt) => [mt, `${mountName(mt, tr)} — ${tr(`installer.mount.desc.${MOUNT_KEY[mt]}`)}`])} />
-            <FsPick d={d} mount={mount} value={fs} onChange={setFs} />
+            <FsPick d={d} mount={mount} value={fs} onChange={setFs} hint />
           </View>
           {mount !== BIOS_GRUB && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -508,7 +517,7 @@ function TemplatePicker({ d }) {
   const choose = (id) => {
     if (id === 'scratch') { set({ manual: emptyManual(), tpl: 'scratch', typed: {}, confirmManual: false }); return; }
     const r = applyTemplate(d, space, id, ram);
-    if (r.ok) set({ manual: r.manual, tpl: id, swap: r.swapFile, typed: {}, confirmManual: false });
+    if (r.ok) set({ manual: r.manual, tpl: id, ...(r.swapFile ? { swap: r.swapFile } : {}), typed: {}, confirmManual: false });   // a swap partition: the file is dropped anyway
   };
   const card = (id, title, text, r) => {
     const on = s.tpl === id, can = !r || r.ok;
@@ -679,7 +688,7 @@ function Summary() {
   ];
   return (
     <View style={{ gap: 12 }}>
-      {/* AGENT-C SLOT: the warnings repeated in a red box above Install (read-only) */}
+      {/* the warnings repeated in a red box above Install (read-only) */}
       {!FIRST_ACCOUNT && s.disk && <Warnings disk={s.disk} acks={s.acks} summary />}
       <GroupBox>
         {rows.map(([k, v]) => (
@@ -706,6 +715,7 @@ function dryText(w, tr) {
     case 'bootcode': return tr('installer.dry.bootcode', { dev: w.dev, length: String(w.length) });
     case 'biosgrub': return tr('installer.dry.biosgrub', { dev: w.dev, size: formatBytes(Number(w.bytes) || 0) });
     case 'efi': return tr('installer.dry.efi', { dev: w.dev, folder: w.folder });
+    case 'swapfile': return tr('installer.dry.swapfile', { size: formatBytes((Number(w.mib) || 0) * MIB_B) });
     default: return tr('installer.dry.nvram', { entry: w.entry });
   }
 }
@@ -787,7 +797,7 @@ function jobOf(s, dryRun) {
     mode: s.mode, ...(s.mode === 'free' ? { freeStart: s.disk.freeStart, freeEnd: s.disk.freeEnd } : {}),
     ...(s.disk.firmware ? { boot: s.disk.firmware } : {}),
     ...(manual ? planFields(s.disk, s.manual, s.typed) : {}),
-    dryRun: !!dryRun, acks: acksForPlan(s.disk, s.acks),
+    dryRun: !!dryRun, acks: acksForPlan(s.disk, s.acks) || [],
     disk: s.disk.name, user: s.user, fullname: s.fullname.trim(), password: s.pass, hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
     swap: manual && manualReview(s.disk, s.manual, 0).at.swap ? 0 : s.swap,

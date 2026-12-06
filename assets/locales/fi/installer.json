@@ -217,5 +217,10 @@
   "dry.efi": "Aseta GRUB kansioon {folder} laitteella {dev}",
   "dry.nvram": "Lisää käynnistyskohta ”{entry}”",
   "confirm.title": "Asennetaanko LordOS nyt?",
-  "confirm.detail": "Luetellut kirjoitukset tehdään levylle {disk}. Tyhjennettyjä osioita ei voi palauttaa."
+  "confirm.detail": "Luetellut kirjoitukset tehdään levylle {disk}. Tyhjennettyjä osioita ei voi palauttaa.",
+  "dry.swapfile": "Luo {size} kokoinen sivutustiedosto",
+  "fs.ext4": "oletus: kestävä, tarkistetaan joka käynnistyksessä",
+  "fs.xfs": "nopea suurilla tiedostoilla; voi kasvaa mutta ei koskaan pienentyä",
+  "fs.btrfs": "tilannevedokset ja tarkistussummat; ei alitaltioita tässä versiossa",
+  "adv.fsLabel": "Tiedostojärjestelmä"
 }

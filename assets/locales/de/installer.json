@@ -217,5 +217,10 @@
   "dry.efi": "GRUB in {folder} auf {dev} ablegen",
   "dry.nvram": "Den Booteintrag „{entry}“ hinzufügen",
   "confirm.title": "LordOS jetzt installieren?",
-  "confirm.detail": "Die aufgeführten Schreibvorgänge erfolgen auf {disk}. Gelöschte Partitionen können nicht wiederhergestellt werden."
+  "confirm.detail": "Die aufgeführten Schreibvorgänge erfolgen auf {disk}. Gelöschte Partitionen können nicht wiederhergestellt werden.",
+  "dry.swapfile": "Eine Auslagerungsdatei von {size} erstellen",
+  "fs.ext4": "Standard: robust, bei jedem Start geprüft",
+  "fs.xfs": "schnell bei großen Dateien; kann wachsen, aber nie schrumpfen",
+  "fs.btrfs": "Schnappschüsse und Prüfsummen; keine Subvolumes in dieser Version",
+  "adv.fsLabel": "Dateisystem"
 }

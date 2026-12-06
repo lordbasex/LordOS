@@ -27,9 +27,10 @@ export const LIMITS = { swapMax: 64 * GIB, espFormat: 64 * MIB, biosGrubMin: 512
 export const KEEP_OK = ['/home'];
 // File systems whose files LordOS can keep (a kept /home).
 export const KEEP_FS = ['ext4', 'ext3', 'ext2', 'xfs', 'btrfs'];
-// File systems the installer can make: ext4 always; xfs and btrfs only when the live image has their tools
-// (install-disks' `fsAvail`; the ISO ships e2fsprogs only today, so it says ["ext4"]). /boot is ext4 only.
-export const fsChoices = (disk, mount) => (mount === '/boot' ? ['ext4'] : ['ext4', ...['xfs', 'btrfs'].filter((f) => Array.isArray(disk?.fsAvail) && disk.fsAvail.includes(f))]);
+// File systems the installer can make (approved 2026-12-05): ext4 (the default) everywhere, plus xfs and btrfs on every
+// mount point but /boot/efi (FAT32) and swap, when the live image has their tools (install-disks' `fsAvail`).
+export const FS_ALL = ['ext4', 'xfs', 'btrfs'];
+export const fsChoices = (disk, mount) => (fixedFs(mount) != null ? [] : FS_ALL.filter((f) => f === 'ext4' || (Array.isArray(disk?.fsAvail) && disk.fsAvail.includes(f))));
 // The file system a mount point always gets.
 export const fixedFs = (mount) => (mount === 'swap' ? 'swap' : mount === '/boot/efi' ? 'vfat' : mount === BIOS_GRUB ? '' : null);
 

@@ -217,5 +217,10 @@
   "dry.efi": "GRUB’u {dev} üzerindeki {folder} içine koy",
   "dry.nvram": "“{entry}” önyükleme girişini ekle",
   "confirm.title": "LordOS şimdi kurulsun mu?",
-  "confirm.detail": "Listelenen yazma işlemleri {disk} üzerinde yapılır. Silinen bölümler geri getirilemez."
+  "confirm.detail": "Listelenen yazma işlemleri {disk} üzerinde yapılır. Silinen bölümler geri getirilemez.",
+  "dry.swapfile": "{size} boyutunda bir takas dosyası oluştur",
+  "fs.ext4": "varsayılan: sağlam, her açılışta denetlenir",
+  "fs.xfs": "büyük dosyalarda hızlı; büyüyebilir ama asla küçülemez",
+  "fs.btrfs": "anlık görüntüler ve sağlama toplamları; bu sürümde alt birim yok",
+  "adv.fsLabel": "Dosya sistemi"
 }

@@ -217,5 +217,10 @@
   "dry.efi": "Placer GRUB dans {folder} sur {dev}",
   "dry.nvram": "Ajouter l’entrée de démarrage « {entry} »",
   "confirm.title": "Installer LordOS maintenant ?",
-  "confirm.detail": "Les écritures listées sont effectuées sur {disk}. Les partitions effacées ne peuvent pas être récupérées."
+  "confirm.detail": "Les écritures listées sont effectuées sur {disk}. Les partitions effacées ne peuvent pas être récupérées.",
+  "dry.swapfile": "Créer un fichier de swap de {size}",
+  "fs.ext4": "par défaut : robuste, vérifié à chaque démarrage",
+  "fs.xfs": "rapide avec les gros fichiers ; peut grandir mais jamais rétrécir",
+  "fs.btrfs": "instantanés et sommes de contrôle ; pas de sous-volumes dans cette version",
+  "adv.fsLabel": "Système de fichiers"
 }

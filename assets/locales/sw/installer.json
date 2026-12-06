@@ -217,5 +217,10 @@
   "dry.efi": "Weka GRUB katika {folder} kwenye {dev}",
   "dry.nvram": "Ongeza ingizo la kuwasha “{entry}”",
   "confirm.title": "Sakinisha LordOS sasa?",
-  "confirm.detail": "Uandishi ulioorodheshwa unafanywa kwenye {disk}. Vigawanyo vinavyofutwa haviwezi kurejeshwa."
+  "confirm.detail": "Uandishi ulioorodheshwa unafanywa kwenye {disk}. Vigawanyo vinavyofutwa haviwezi kurejeshwa.",
+  "dry.swapfile": "Tengeneza faili ya swap ya {size}",
+  "fs.ext4": "chaguo-msingi: imara, hukaguliwa kila inapowashwa",
+  "fs.xfs": "haraka kwa faili kubwa; inaweza kukua lakini haiwezi kupungua",
+  "fs.btrfs": "picha za papo hapo na checksum; hakuna subvolume katika toleo hili",
+  "adv.fsLabel": "Mfumo wa faili"
 }

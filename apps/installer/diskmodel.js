@@ -38,7 +38,7 @@ export function diskCollector() {
 // happen. A collector for admin.run's onLog: add(line), then result() → { writes: [{ op, … }], unreadable }.
 // Only known ops with string/number fields are kept as they are; anything else counts as unreadable, so the
 // preview never hides a write it couldn't read.
-const DRY_OPS = ['table', 'format', 'copy', 'fstab', 'bootcode', 'biosgrub', 'efi', 'nvram'];
+const DRY_OPS = ['table', 'format', 'copy', 'fstab', 'bootcode', 'biosgrub', 'efi', 'nvram', 'swapfile'];
 export function dryCollector() {
   const writes = [];
   let unreadable = 0;
