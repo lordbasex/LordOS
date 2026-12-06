@@ -2150,6 +2150,38 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Fixed
 
+- **Monitor's charts no longer stall the desktop** (in development for 0.8.10-beta). On the maintainer's machine (ws226,
+  a 20-thread i9-10900) the stall detector logged `stall: 50–75 ms js __lordTick [window monitor; react made 0, changed
+  ~245]` 1,500 to 3,000 times an hour for 16 hours (20,578 lines; average 78 ms), and the same lines go on at
+  656bc2ceb. Through the theme's source map (`LORD_SOURCEMAP=1`, `tools/stall-where.mjs`) every one of them is in
+  `apps/monitor/draw.js` `drawArea`, called from `Chart.jsx`: the Monitor draws each chart again in JavaScript on
+  every tick, one per core plus the total on the CPU tab (21 charts there), and QuickJS runs the per-pixel loops
+  (the gradient fill, the curve's interpolation, a blended soft edge per column) at about 100 ns a pixel write.
+  - `drawArea` now draws the same pixels with far fewer operations: between two samples the curve's y changes by a
+    constant per column (no division or Math call per pixel); the fill goes by whole rows with the native
+    `TypedArray.fill` from a cut row down (the median of the samples for the first series, the lowest point for a
+    series drawn over another; each column only writes the few pixels between the curve and the cut); the colours
+    (gradient, line, soft edges) are worked out once per colour and height, and a soft edge is looked up when the
+    pixel under it is empty or the series' own fill; a single-series chart draws its line in the fill's pass. The
+    old version stays as `drawAreaRef`, and the new `tests/monitor_draw_test.mjs` (in `make test`) checks that both
+    give identical pixels for 40 charts (noisy, flat, clipped, few samples, two crossing series, several sizes).
+  - The Monitor stops redrawing while its window is out of sight (minimized, on another desktop or wholly under an
+    opaque window): `useMonitor` takes `paused` (sampling and the history go on; the latest samples show as soon
+    as the window is seen again), and the Monitor's charts, network traffic and footer pass it from the new
+    `apps/monitor/sight.js` (`useWindowsOutOfSight` on its own window).
+  - Measured: the charts alone in QuickJS (the engine's own build, thread CPU time, best of 7) went from 16.7 to
+    8.9 ms a tick on a 20-thread CPU tab (21 charts), 10.0 to 5.1 ms on the Overview and 15.3 to 2.5 ms on the Memory
+    tab. In a headless lord-server on a CI runner (8 threads, 1,500 extra processes), main-thread JavaScript per
+    1.5 s step with the Monitor minimized went from 50.7 to 24.4 ms (CPU tab), 55.5 to 20.4 ms (Overview) and
+    195.4 to 22.9 ms (Memory tab, 17 stall lines to 3); in front, the Memory tab from 220 to 161 ms (average stall
+    110 to 72 ms).
+  - The process list is not asked for while the Monitor is out of sight (`procs` off in `useMonitor`): its grouping
+    for the rolling statistics (`Processes.jsx`, `procgroupmodel.js` `buildGroups`) ran every second with the window
+    minimized on the Memory or Processes tab. `procgroupmodel.js` keeps each path's base name (the split and regex
+    per process were most of those stall lines with a few thousand processes).
+  - `server/tests/perf/driver.js` has a new plan, `monitorCharts` (`tests/perf_headless.sh default monitorCharts`):
+    the CPU, Overview and Memory tabs each in front, behind Settings and minimized.
+
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset

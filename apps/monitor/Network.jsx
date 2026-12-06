@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, fmt, AppGlyph, useCardStyle } from './index.jsx';
 import { Glyph } from './icons.jsx';
 import { MapView } from './MapView.jsx';
+import { useOutOfSight } from './sight.js';
 import { TrafficChart, systemBuckets } from './TrafficChart.jsx';
 import { RuleSheet } from './RuleSheet.jsx';
 import { HistoryControls, HistoryChart, useHistory } from './History.jsx';
@@ -345,7 +346,7 @@ function useRateHistory(apps) {
 function SystemTraffic({ tr, range, setRange, end, setEnd, sysHist }) {
   const t = useTheme();
   const { focused } = useAppWindow() || {};
-  const samples = useMonitor({ everyMs: range !== 'live' ? 0 : focused === false ? 1000 : 250 }) || [];
+  const samples = useMonitor({ everyMs: range !== 'live' ? 0 : focused === false ? 1000 : 250, paused: useOutOfSight() }) || [];
   const last = samples[samples.length - 1];
   const { buckets, shift, totals } = systemBuckets(samples, 60);
   return (

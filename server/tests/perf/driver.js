@@ -228,6 +228,26 @@
       for (let i = 0; i < 4; i++) step('wait', () => {});
       end();
     },
+    // (0.8.10) Monitor's charts: each chart tab in front (4 redraws a second), behind another window (1 a second) and
+    // minimized (none: useMonitor's paused). The CPU tab draws one chart per core plus the total, and on the
+    // maintainer's 20-thread machine it held the main thread 50–75 ms a tick (apps/monitor/draw.js)
+    monitorCharts() {
+      for (const tab of ['cpu', 'overview', 'memory']) {
+        begin(`Monitor ${tab}: in front`);
+        step('close the others', closeAll);
+        step('open', () => sdk.wm.open('monitor', { args: { tab } }));
+        for (let i = 0; i < 8; i++) step('wait', () => {});
+        end();
+        begin(`Monitor ${tab}: behind Settings`);
+        step('open settings in front', () => { sdk.wm.open('settings'); sdk.wm.focus('settings'); });
+        for (let i = 0; i < 8; i++) step('wait', () => {});
+        end();
+        begin(`Monitor ${tab}: minimized`);
+        step('minimize', () => { const w = sdk.windows.get().find((x) => x.id === 'monitor' || x.id.startsWith('monitor#')); if (w) sdk.wm.minimize(w.id); return !!w; });
+        for (let i = 0; i < 8; i++) step('wait', () => {});
+        end();
+      }
+    },
     // Monitor → Processes on screen (the list refreshes once a second): its native call, lord.monitor.processes, was
     // ~20 ms on the main thread and a third of a session's stall lines (docs/MACHINES-GPU.md, Part 1 step 6)
     monitorProcs() {

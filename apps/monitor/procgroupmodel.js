@@ -26,7 +26,19 @@ export const groupRowKey = (key) => `g|${key}`;
 
 const WRAPPERS = new Set(['bwrap']);
 const MANAGERS = new Set(['systemd', '(sd-pam)', 'init']);
-const baseName = (s) => String(s || '').split('/').pop().replace(/ \(deleted\)$/, '');
+// (0.8.10) Kept per path: the list is grouped again every second (the rolling statistics, Processes.jsx), and on a
+// machine with a few thousand processes the split and replace of every path were most of the Monitor's stall lines.
+const baseNames = new Map();
+const baseName = (s) => {
+  const k = String(s || '');
+  let v = baseNames.get(k);
+  if (v === undefined) {
+    if (baseNames.size > 4096) baseNames.clear();
+    v = k.split('/').pop().replace(/ \(deleted\)$/, '');
+    baseNames.set(k, v);
+  }
+  return v;
+};
 export const programOf = (p) => baseName(p.exe) || p.name || String(p.pid);
 const isLordOS = (p) => p.app === 'lordos' || (!p.app && (/^lord-/.test(p.name || '') || /^lord-/.test(baseName(p.exe))));
 
