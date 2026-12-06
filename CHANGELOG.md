@@ -2150,6 +2150,18 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Fixed
 
+- **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
+  session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
+  (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset
+  a bare piece counter, and a worker still looping on the job before could take a piece of the new one before the
+  caller had set its count of pieces left: that piece ran twice, or its count-down was lost, `left` never reached 0
+  and `par_rows` never came back. A piece is now taken from a ticket that holds the job's number next to the piece's,
+  and each thread works only on the job it read under the lock, so a late worker can never touch the next job; the
+  count is set before the pieces can be taken. The new `build/par-test` (`server/tests/par_test.c`, in `make test`)
+  runs 300000 small jobs on 8 threads and checks every row is done once and every call comes back: the old pool
+  failed it within a few hundred jobs (a row done twice) and hung within a few thousand; the new one passes, also
+  under ThreadSanitizer, which reported data races on the old one.
+
 - **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
   for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
   as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",

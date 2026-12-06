@@ -1,7 +1,14 @@
 /* par.c — the pixel loops' thread pool (see par.h). Workers sleep on a condition variable between
  * jobs; a job is cut into a few pieces per thread, taken with an atomic counter (the caller takes
  * pieces too), so a slow piece doesn't hold the others. Only one job at a time, from the main
- * thread; a call made inside a piece, or from another thread while a job runs, runs serially. */
+ * thread; a call made inside a piece, or from another thread while a job runs, runs serially.
+ *
+ * A piece is taken from `ticket`, which holds the job's number next to the next piece's: a thread only
+ * takes a piece of the job it read (under mu, with that job's function and rows), so a worker still
+ * looping on the job before can never take, or count down, a piece of the next one. Before 0.8.10 the
+ * counter was a bare piece number reset for each job: a worker late on the previous job could take a
+ * piece of the new one (it ran twice) or count it down before the caller set `left`, which then never
+ * reached 0, and the main thread waited in par_rows for good (a frozen desktop, 2026-12-06). */
 #include "par.h"
 
 #include <errno.h>
@@ -9,6 +16,7 @@
 #include <sched.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -16,30 +24,43 @@
 #include <unistd.h>
 
 #define PAR_MAX 8
+#define PIECE_BITS 16                /* pieces per job: at most PAR_MAX * 3 */
+#define JOB_MASK ((UINT64_C(1) << (64 - PIECE_BITS)) - 1)
 
 static int nthreads = 1;            /* the caller included */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t go = PTHREAD_COND_INITIALIZER, done = PTHREAD_COND_INITIALIZER;
-static unsigned long gen;           /* a new job (under mu) */
+static uint64_t gen;                /* the current job's number (under mu, like the job_* below) */
 static ParFn job_fn;
 static void *job_ctx;
 static int job_j0, job_n, job_pieces;
-static atomic_int next_piece, left;
+static _Atomic uint64_t ticket;     /* (job number & JOB_MASK) << PIECE_BITS | the next piece */
+static atomic_int left;             /* the current job's pieces not done yet */
 static atomic_flag busy = ATOMIC_FLAG_INIT;
 static _Thread_local int inside;
 
-static void run_pieces(void) {
+typedef struct { uint64_t id; ParFn fn; void *ctx; int j0, n, pieces; } Job;
+
+/* the current job, read under mu */
+static Job job_now(void) {
+    return (Job){ gen & JOB_MASK, job_fn, job_ctx, job_j0, job_n, job_pieces };
+}
+
+static void run_pieces(const Job *j) {
     inside = 1;
+    uint64_t t = atomic_load(&ticket);
     for (;;) {
-        int p = atomic_fetch_add(&next_piece, 1);
-        if (p >= job_pieces) break;
-        int a = job_j0 + (int)((long)job_n * p / job_pieces), b = job_j0 + (int)((long)job_n * (p + 1) / job_pieces);
-        if (b > a) job_fn(job_ctx, a, b);
+        int p = (int)(t & ((1u << PIECE_BITS) - 1));
+        if (t >> PIECE_BITS != j->id || p >= j->pieces) break;     /* another job now, or every piece taken */
+        if (!atomic_compare_exchange_weak(&ticket, &t, t + 1)) continue;
+        int a = j->j0 + (int)((long)j->n * p / j->pieces), b = j->j0 + (int)((long)j->n * (p + 1) / j->pieces);
+        if (b > a) j->fn(j->ctx, a, b);
         if (atomic_fetch_sub(&left, 1) == 1) {
             pthread_mutex_lock(&mu);
             pthread_cond_signal(&done);
             pthread_mutex_unlock(&mu);
         }
+        t = atomic_load(&ticket);
     }
     inside = 0;
 }
@@ -49,13 +70,14 @@ static atomic_int rt_on;
 
 static void *worker(void *arg) {
     if (atomic_load(&rt_on)) atomic_store(&rt_tids[(long)arg], (int)syscall(SYS_gettid));
-    unsigned long seen = 0;
+    uint64_t seen = 0;
     for (;;) {
         pthread_mutex_lock(&mu);
         while (gen == seen) pthread_cond_wait(&go, &mu);
         seen = gen;
+        Job j = job_now();
         pthread_mutex_unlock(&mu);
-        run_pieces();
+        run_pieces(&j);
     }
     return NULL;
 }
@@ -147,12 +169,13 @@ void par_rows(int j0, int j1, ParFn fn, void *ctx) {
     job_j0 = j0;
     job_n = n;
     job_pieces = pieces;
-    atomic_store(&next_piece, 0);
-    atomic_store(&left, pieces);
     gen++;
+    Job j = job_now();
+    atomic_store(&left, pieces);                    /* before the pieces can be taken */
+    atomic_store(&ticket, j.id << PIECE_BITS);
     pthread_cond_broadcast(&go);
     pthread_mutex_unlock(&mu);
-    run_pieces();
+    run_pieces(&j);
     pthread_mutex_lock(&mu);
     while (atomic_load(&left) > 0) pthread_cond_wait(&done, &mu);
     pthread_mutex_unlock(&mu);

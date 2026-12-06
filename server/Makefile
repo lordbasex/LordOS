@@ -750,6 +750,12 @@ build/wdog-test: tests/wdog_test.c src/wdog.c src/wdog.h src/par.c src/par.h $(Q
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wdog_test.c src/wdog.c src/par.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
+# tests/par_test.c: the pixel loops' thread pool (src/par.c): every row of every job once, par_rows always back
+test: build/par-test
+build/par-test: tests/par_test.c src/par.c src/par.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/par_test.c src/par.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # a community theme's text on its way to the session log (src/ui/logclean.c; security scan 0.8.9.6.2, F8)
 test: build/logclean-test
 build/logclean-test: tests/logclean_test.c src/ui/logclean.c src/ui/logclean.h
