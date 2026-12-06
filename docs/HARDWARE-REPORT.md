@@ -308,7 +308,7 @@ on 0.8.9.6.1 or later `report:invalid` (#343 was the first one seen). Now:
   the new snapshot as before. Their Compatibility panel already compared on the first four parts of the running
   version (`apps/sysinfo/community.js`), so an installed 0.8.9.6.3 shows the reports of 0.8.9.6, 0.8.9.6.1, 0.8.9.6.2
   and 0.8.9.6.3 together as its own.
-- **The reader takes five parts since 0.8.9.6.4** (`is_version`: three to five), and the panel adds up the rows of
+- **The reader takes five parts since 0.8.10** (`is_version`: three to five), and the panel adds up the rows of
   one release if a snapshot ever carries several of its patches. The snapshot can write five parts once no supported
   release reads it with the old check: the same rule as the `toolkits` field above.
 

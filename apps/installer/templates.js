@@ -1,4 +1,4 @@
-// The installer's layout templates (0.8.9.6.4, "Advanced"): pure functions that PRE-FILL the manual editor
+// The installer's layout templates (0.8.10, "Advanced"): pure functions that PRE-FILL the manual editor
 // (manualmodel.js). A template is never sent as such: it becomes an ordinary manual plan the person can
 // change in every detail, and the root side checks it like any other (server/src/install/manual.c).
 // No SDK and no text here (server/tests/installer_templates_test.mjs).

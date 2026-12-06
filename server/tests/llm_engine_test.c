@@ -359,7 +359,7 @@ static void writing_pure(void) {
               "the text goes last, once");
     }
     free(b);
-    /* (0.8.9.6.4) Mail's "Create with Alma": a signature from the details only, its examples, never invented contacts */
+    /* (0.8.10) Mail's "Create with Alma": a signature from the details only, its examples, never invented contacts */
     CHECK(wr_action("signature") == WR_SIGNATURE && wr_action("Signature") == 0, "signature is a fixed action");
     b = wr_request(WR_SIGNATURE, NULL, "Ana López, ventas, Mendoza Vinos", nonce);
     CHECK(b && strstr(b, "\"content\":\"Write a short, professional email signature from these details.") &&
@@ -367,7 +367,7 @@ static void writing_pure(void) {
           strstr(b, "<<<TEXT 0123456789abcdef>>>\\u000aAna López, ventas, Mendoza Vinos"),
           "the signature request: its task, its examples and the details fenced last: %s", b ? b : "(none)");
     free(b);
-    /* (0.8.9.6.4) Mail's Alma actions: fixed names, a target only where it belongs, the mail fenced last as data */
+    /* (0.8.10) Mail's Alma actions: fixed names, a target only where it belongs, the mail fenced last as data */
     CHECK(wr_action("summary") == WR_SUMMARY && wr_action("inbox") == WR_INBOX && wr_action("replies") == WR_REPLIES &&
           wr_action("answer") == WR_ANSWER && wr_action("formal") == WR_FORMAL && wr_action("friendly") == WR_FRIENDLY &&
           wr_action("ask") == WR_ASK && wr_action("label") == WR_LABEL && !wr_has_target(WR_LABEL) && wr_target_ok(WR_LABEL, "") && wr_action("move") == 0 && wr_action("delete") == 0 && wr_action("summary ") == 0, "Mail's actions are a closed list");

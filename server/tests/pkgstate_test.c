@@ -5,7 +5,7 @@
  *   build/pkgstate-test <app.lpk> <id>
  *
  * Built with LORD_SIGN_TEST: $PKG_TEST_OFFICIAL (a test key's hex) then counts as an official LordOS key, so the
- * 0.8.9.6.4 install rule (only LordOS's own packages; sig_install_allowed) can be checked with a package signed by it.
+ * 0.8.10 install rule (only LordOS's own packages; sig_install_allowed) can be checked with a package signed by it.
  */
 #include "sec/pkgstate.h"
 #include "sec/sign.h"
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
         OK(pkg_check_update(id, &next, err, sizeof err) == 0, "update with the same key accepted");
     }
 
-    /* (0.8.9.6.4) the kept original must be what was installed, and installable: a file swapped after the check
+    /* (0.8.10) the kept original must be what was installed, and installable: a file swapped after the check
      * (here the user-signed derivative) is not kept, so "Restore original" can't install it */
     LpkSigInfo inst = st.sig;
     char orig[512];

@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh launcher_terminal_scene (0.8.9.6.4): Flow's
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh launcher_terminal_scene (0.8.10): Flow's
 // app launcher leaves out terminal programs (Terminal=true entries such as fish, htop and mc; terminal emulators such as
 // XTerm and Foot; sdk/launchergridmodel.js) unless Settings → Desktop & Dock → App launcher turns them on. It reads the
 // machine's own .desktop files, so what it can check depends on what is installed: each name it looks for and doesn't

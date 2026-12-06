@@ -174,7 +174,7 @@ switched the headset to SCO audio, which that adapter can't carry.
     chosen) is moved to high fidelity, once per appearance.
   Profiles are picked like WirePlumber does: the highest priority among the available ones.
 
-`build/sound-cli profile <card> <profile>` switches one by hand (any card, since 0.8.9.6.4).
+`build/sound-cli profile <card> <profile>` switches one by hand (any card, since 0.8.10).
 
 **Tested with a real headset by the people who reported it:** a Bose QuietComfort 35 plays on three laptops since
 0.8.8.7 (#78, confirmed; [HARDWARE-REPORT.md](HARDWARE-REPORT.md)); not by us (no Bluetooth audio device at hand): the profile rules are covered
@@ -184,7 +184,7 @@ WirePlumber 0.5.8's own scripts (`monitors/bluez.lua`, `device/autoswitch-blueto
 its file parsed with `spa-json-dump` (PipeWire 1.4.2). If a headset never offers `a2dp-sink`
 (BlueZ didn't connect A2DP), LordOS can't switch to it, and the output stays in headset mode.
 
-## Sound cards and their modes (0.8.9.6.4, issue #332)
+## Sound cards and their modes (0.8.10, issue #332)
 
 A built-in or USB card is one PipeWire card with one profile per way of using it: analog stereo with or without
 its microphone, each HDMI output in stereo or surround, `pro-audio` (every channel raw, for music tools: no jack

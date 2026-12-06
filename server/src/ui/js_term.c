@@ -7,7 +7,7 @@
  * only the login shell, the same way; lord-server then types the slot's argv into it once, quoted in C,
  * followed by one of three fixed exit rules (programExit: 'close' | 'closeIfOk' | 'keep'). JS never sees
  * or chooses the command: an unknown, used or expired token throws term.createFailed and nothing starts.
- * (0.8.9.6.4) Duplicate Connection: lord.term.create({ duplicate: sid }) starts the same login shell and types into it
+ * (0.8.10) Duplicate Connection: lord.term.create({ duplicate: sid }) starts the same login shell and types into it
  * an ssh to the server session sid's foreground ssh is connected to, built in C from that ssh's /proc and its own
  * control socket (term/termdup.c). JS passes only the session's id: no host, user, option or path. */
 #include "js_hands.h"

@@ -1,13 +1,13 @@
 // Settings → Appearance → Window options: three personal choices about every window, in every theme (GitHub #151, #219). Each
 // default is how LordOS always was, so nothing changes for anyone who doesn't choose them; saved in settings.json (new
 // keys, no migration) and applied live to the open windows.
-//   Window buttons      Small (0.8.9.6.4: a slim bar, the buttons almost touching its edges) / Normal (the default, each
+//   Window buttons      Small (0.8.10: a slim bar, the buttons almost touching its edges) / Normal (the default, each
 //                       theme's own size) / Large / Extra large: the title bar, its buttons, their glyphs and their hit
 //                       areas (sdk/windowbuttons.js), with a preview of the four sizes side by side and their heights
-//   Title bar height    (0.8.9.6.4) − and + in pixels for the style in use, with Default: the button size picks the
+//   Title bar height    (0.8.10) − and + in pixels for the style in use, with Default: the button size picks the
 //                       buttons and the bar's default height, this row sets the height alone, inside the range of that
 //                       size (sdk/windowbuttons.js titleBarRange), remembered per style (settings.titleBarHeightByTheme)
-//   Tiling menu on the maximize button   (0.8.9.6.4) on by default (sdk/maximizemenu.jsx), next to the tiling switch
+//   Tiling menu on the maximize button   (0.8.10) on by default (sdk/maximizemenu.jsx), next to the tiling switch
 //   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
 //   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
 // (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",

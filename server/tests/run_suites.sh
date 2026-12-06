@@ -409,12 +409,12 @@ EOF
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
-    if have node; then run "maximize-menu-model-test (sdk/maximizemenumodel.js: the tiling menu on the maximize button, 0.8.9.6.4)" node tests/maximize_menu_model_test.mjs; fi
+    if have node; then run "maximize-menu-model-test (sdk/maximizemenumodel.js: the tiling menu on the maximize button, 0.8.10)" node tests/maximize_menu_model_test.mjs; fi
     if have node; then run "themes-moved-test (sdk/themesmovedmodel.js: Celeste left LordOS in 0.8.9.6.3)" node tests/themes_moved_test.mjs; fi
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
-    if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.9.6.4)" node tests/disks_resize_test.mjs; fi
+    if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.10)" node tests/disks_resize_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
     if have node; then run "greeter-inbox-test (themes/greeter/inbox.js, #172)" node tests/greeter_inbox_test.mjs; fi
     if have node; then run "greeter-language-test (themes/greeter/language.js: the login screen follows the computer's language, #341)" node tests/greeter_language_test.mjs; fi
@@ -841,7 +841,7 @@ EOF
     if have node; then run "mail-tools-model-test (apps/mail/toolsmodel.js, Mail stage 7: screener, receipts, snooze, quick steps, palette)" node tests/mail_tools_model_test.mjs; fi
     if have node; then run "mail-merge-model-test (apps/mail/mergemodel.js, the ribbon's mail merge: CSV, placeholders, copies, the run)" node tests/mail_merge_model_test.mjs; fi
     if have node; then run "mail-safety-data-test (server/src/mail/safety_data.h up to date)" node ../tools/gen-mail-safety.mjs --check; fi
-    # (0.8.9.6.4) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
+    # (0.8.10) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
     if have node; then run "mail-html-layout-test (apps/mail/htmllayout.js)" node tests/mail_html_layout_test.mjs; fi
     if have node; then run "balance-model-test (apps/settings/balance.js)" node tests/balance_model_test.mjs; fi
     # the lock around a system sleep (sdk/idlemodel.js, issue #36)
@@ -979,7 +979,7 @@ EOF
     # Desktops: what shows and who has the keyboard (sdk/desktopmodel.js)
     if have node; then run "desktop-model-test (sdk/desktopmodel.js)" node tests/desktop_model_test.mjs
     else skip "desktop-model-test" "node"; fi
-    # (0.8.9.6.4) full screen in its own desktop: transient desktops, never counted, named or saved by position
+    # (0.8.10) full screen in its own desktop: transient desktops, never counted, named or saved by position
     if have node; then run "fullscreen-desktops-test (sdk/desktopmodel.js transient desktops, sdk/menubarmodel.js fullscreenBars)" node tests/fullscreen_desktops_test.mjs
     else skip "fullscreen-desktops-test" "node"; fi
     # the CPU path's 2D desktop cube: both faces, the fit, right to left, frame pacing (sdk/cubeflatmodel.js)
@@ -1139,7 +1139,7 @@ EOF
     # Preferences: profiles as a file (export all, by tag, selected; import with its checks) and the ssh form over a command
     if have node; then run "terminal-profilexport-test (apps/terminal/profilexport.js)" node tests/terminal_profilexport_test.mjs; fi
     if have node; then run "terminal-sshform-test (apps/terminal/sshform.js)" node tests/terminal_sshform_test.mjs; fi
-    # (0.8.9.6.4) Duplicate Connection / Duplicate Tab: the tab menu for ssh, local and dead-master tabs (apps/terminal/dupmodel.js)
+    # (0.8.10) Duplicate Connection / Duplicate Tab: the tab menu for ssh, local and dead-master tabs (apps/terminal/dupmodel.js)
     if have node; then run "terminal-dup-test (apps/terminal/dupmodel.js)" node tests/terminal_dup_test.mjs
     else skip "terminal-dup-test" "node"; fi
     # (0.8.8.6) Monitor → Memory: the processes grouped by app (apps/monitor/memtop.js)
@@ -1233,11 +1233,11 @@ EOF
         run "mail-layout-scene (apps/mail/layoutmodel.js, Splitter.jsx, Grid.jsx: resizable panes, the hidden folder pane, the grid)" node tests/textfield_menu_test.mjs mail_layout_scene.mjs
         run "mail-fluid-scene (apps/mail/Main.jsx, actionmodel.js: delete, archive and the marks shown before the server answers, a refusal put back and said)" node tests/textfield_menu_test.mjs mail_fluid_scene.mjs
         run "mail-list10k-scene (apps/mail/List.jsx)" node tests/textfield_menu_test.mjs mail_list10k_scene.mjs
-        # (0.8.9.6.4) a menu button at the bottom of an isolated app's window (Mail's "…" under the rail) opens upward
+        # (0.8.10) a menu button at the bottom of an isolated app's window (Mail's "…" under the rail) opens upward
         run "menu-flip-scene (sdk/controls.jsx MenuButton)" node tests/textfield_menu_test.mjs menu_flip_scene.mjs
         # (Mail roadmap stage 2) compose: rich text, Undo send, schedule send, the Scheduled folder, signatures, templates, spelling
         run "mail-compose-scene (apps/mail/Compose.jsx, RichEditor.jsx, Scheduled.jsx, SettingsWrite.jsx)" node tests/textfield_menu_test.mjs mail_compose_scene.mjs
-        # (0.8.9.6.4) the compose ribbon: the one-row bar, the classic ribbon with tabs and groups, Markdown mode, the options
+        # (0.8.10) the compose ribbon: the one-row bar, the classic ribbon with tabs and groups, Markdown mode, the options
         run "mail-ribbon-scene (apps/mail/ribbon/Ribbon.jsx, core.jsx, Compose.jsx)" node tests/textfield_menu_test.mjs mail_ribbon_scene.mjs
         # (0.8.9.6.4~ws196) a second press in Mail's body took the keys from it: Backspace, Delete and typing over a selection
         run "mail-editor-keys-scene (sdk/components.jsx keepTextFocus, apps/mail/RichEditor.jsx, BodyEditor.jsx)" node tests/textfield_menu_test.mjs mail_editor_keys_scene.mjs
@@ -1276,7 +1276,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "capture-studio-scene (sdk/capturestatus.jsx, sdk/studio.jsx, apps/studio)" node tests/textfield_menu_test.mjs capture_studio_scene.mjs
     else skip "capture-studio-scene" "node and the repository's node_modules (npm install)"; fi
-    # (0.8.9.6.4) the capture pill over a Linux app's own full screen: 3 s when a capture starts or the full screen begins,
+    # (0.8.10) the capture pill over a Linux app's own full screen: 3 s when a capture starts or the full screen begins,
     # back at the top edge, gone otherwise (direct scanout); a LordOS full screen keeps it (sdk/capturestatus.jsx CaptureCorner)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "capture-fspill-scene (sdk/capturestatus.jsx CaptureCorner over a Linux full screen)" node tests/textfield_menu_test.mjs capture_fspill_scene.mjs
@@ -1368,7 +1368,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "menubar-test (themes/default ControlCenter, NotificationCenter, MenuBars on every display, sdk/soundoutputs.js)" node tests/menubar_test.mjs
     else skip "menubar-test" "node and the repository's node_modules (npm install)"; fi
-    # (0.8.9.6.4) full screen in its own desktop over the real SDK stores: the strip, the count, names, restore positions,
+    # (0.8.10) full screen in its own desktop over the real SDK stores: the strip, the count, names, restore positions,
     # the Overview, the Window menu, ❖⌃F, Esc, every way out, the setting off
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "fullscreen-desktops-scene (sdk/windows.js transientDesktops, sdk/desktops.js, sdk/overview.jsx, sdk/windowmenu.js)" node tests/menubar_test.mjs fullscreen_desktops_scene.mjs
@@ -1623,7 +1623,7 @@ EOF
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
-    # (0.8.9.6.4) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
+    # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do
             run "window-buttons-scene-$th (sdk/windowbuttons.js, sdk/windowshell.jsx, sdk/maximizemenu.jsx over themes/$th)" node tests/workspaces_test.mjs window_buttons_scene.mjs "$th"
@@ -1792,7 +1792,7 @@ EOF
             *) bad "about-labels-scene $lg (tests/about_labels_scene, headless lord-server)" ;;
         esac
     done
-    # (0.8.9.6.4, GitHub #313, #311, #314) Flow's menu bar and Dock follow Settings → Desktop & Dock's options: nothing
+    # (0.8.10, GitHub #313, #311, #314) Flow's menu bar and Dock follow Settings → Desktop & Dock's options: nothing
     # changes by default; Bar opacity (clear, the usual look under a window, solid with Transparency off), the search
     # button hidden, the items in the person's order with the clock last, minimized windows in the Dock's own section
     for c in "en dark" "ar light"; do

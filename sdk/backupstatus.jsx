@@ -1,4 +1,4 @@
-// backupstatus.jsx — Backups' item by the clock (0.8.9.6.4), like Time Machine's: an SDK status item (statusitems.js), so
+// backupstatus.jsx — Backups' item by the clock (0.8.10), like Time Machine's: an SDK status item (statusitems.js), so
 // every theme that draws <StatusItems /> shows it (Flow's menu bar, the Classic and Luna taskbars, Workspaces' top band
 // and any community theme that draws them), in the colour that bar gives its items. It is OFF until the person turns it
 // on (Backups → Settings → Show in the menu bar, or Settings → Desktop & Dock → Menu Bar; both write

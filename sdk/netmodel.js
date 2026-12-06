@@ -352,7 +352,7 @@ export function normView(v) {
 }
 
 // ---- who manages an interface (Settings → Network; issues #325, #350) ----
-// lord-netd's state says `managed: 'system'` and, since 0.8.9.6.4, `manager`: which of the system's network managers
+// lord-netd's state says `managed: 'system'` and, since 0.8.10, `manager`: which of the system's network managers
 // holds it (since 0.8.10 also a wpa_supplicant or DHCP client of root's running for it). Their names are proper nouns,
 // the same in every language. An older lord-netd says nothing: systemd-networkd, the only one it could hand over.
 const IF_MANAGERS = {

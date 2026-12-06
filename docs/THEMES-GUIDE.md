@@ -164,18 +164,18 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   |---|---|---|
   | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
   | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
-  | `windowButtonSize` | Window buttons Small / Normal / Large / Extra large and Title bar height (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)`. Since 0.8.9.6.4 `px(TITLE_H)` (the same number the chrome gives `titleBarPx`) is the bar's height now: 24 px at Small, or what Title bar height says, down to 20 px. Keep each button's box inside the bar (`useWindowButtons().fit(n)`; a button drawn as tall as the bar uses the bar's height) and use `font(n)` for the title, one notch smaller at Small |
+  | `windowButtonSize` | Window buttons Small / Normal / Large / Extra large and Title bar height (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)`. Since 0.8.10 `px(TITLE_H)` (the same number the chrome gives `titleBarPx`) is the bar's height now: 24 px at Small, or what Title bar height says, down to 20 px. Keep each button's box inside the bar (`useWindowButtons().fit(n)`; a button drawn as tall as the bar uses the bar's height) and use `font(n)` for the title, one notch smaller at Small |
   | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
-  | `windowMenuTiling` | Show tiling options in the window menu and (0.8.9.6.4) Tiling menu on the maximize button (Windows) | its window menu is `windowMenuItems(id)`. The official themes also put the SDK's `<MaximizeHover win={w} />` inside their maximize button (`sdk/maximizemenu.jsx`: resting the pointer, a long press or a right click opens the tiling menu, a plain click stays the theme's own). A community theme doesn't have it: `MaximizeHover` is not in the theme API (`sdk/themeapi.js`), and its window menu keeps offering the same choices |
+  | `windowMenuTiling` | Show tiling options in the window menu and (0.8.10) Tiling menu on the maximize button (Windows) | its window menu is `windowMenuItems(id)`. The official themes also put the SDK's `<MaximizeHover win={w} />` inside their maximize button (`sdk/maximizemenu.jsx`: resting the pointer, a long press or a right click opens the tiling menu, a plain click stays the theme's own). A community theme doesn't have it: `MaximizeHover` is not in the theme API (`sdk/themeapi.js`), and its window menu keeps offering the same choices |
   | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
   | `browserTabs` | Browsers: tabs in the title bar (Windows) | a window with `win.args.csd` gets only its `<AppHost>` |
   | `dock` | Dock position, size, magnification, hiding, recent apps, Reset (Desktop & Dock) | Flow's Dock, following `dockPrefs` |
   | `taskbar` | Taskbar position and alignment (Desktop & Dock) | Classic's taskbar, following `taskbarPosition`, `taskbarAlign` |
   | `menuBar` | Menu Bar items (Desktop & Dock) | its bar follows `menuBarPrefs` |
   | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
-  | `barOpacity` | Bar opacity, usual look under a window, bar text (Desktop & Dock → Menu Bar, 0.8.9.6.4) | its bar draws with `barSurface(base, barLookPrefs(settings), { effects, covered })` |
-  | `dockMinimized` | Show minimized windows in their own section (Desktop & Dock, 0.8.9.6.4) | its Dock adds `minimizedSection(entries, dockPrefs(s).dockMinimized)` before the Trash |
-  | `fullscreenDesktops` | Full screen in its own desktop (Desktop & Dock → Desktops, 0.8.9.6.4; official themes only for now) | its bars hide over a full-screen desktop and come back at their edge: `useFullscreenBars()` passed to `useEdgeReveal` (Flow), or the bar wrapped in `<FullscreenEdge display edge size show>` (Classic, Luna) |
+  | `barOpacity` | Bar opacity, usual look under a window, bar text (Desktop & Dock → Menu Bar, 0.8.10) | its bar draws with `barSurface(base, barLookPrefs(settings), { effects, covered })` |
+  | `dockMinimized` | Show minimized windows in their own section (Desktop & Dock, 0.8.10) | its Dock adds `minimizedSection(entries, dockPrefs(s).dockMinimized)` before the Trash |
+  | `fullscreenDesktops` | Full screen in its own desktop (Desktop & Dock → Desktops, 0.8.10; official themes only for now) | its bars hide over a full-screen desktop and come back at their edge: `useFullscreenBars()` passed to `useEdgeReveal` (Flow), or the bar wrapped in `<FullscreenEdge display edge size show>` (Classic, Luna) |
   | `windowMenu` | (no row: a behaviour, 0.8.9.6.3) | it opens the SDK's window menu for every window, so a Linux app gets no LordOS menu row (below) |
 
   Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
@@ -500,7 +500,7 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
-  system-wide search results from `searchEverything` (Classic's start menu). Since 0.8.9.6.4 (in development), the
+  system-wide search results from `searchEverything` (Classic's start menu). Since 0.8.10 (in development), the
   grid of all apps, its categories and its own filter box use `useLauncherApps({ grid: true })`: the same list without
   terminal programs (`Terminal=true` entries such as htop and mc, other terminal emulators such as XTerm and Foot;
   `sdk/launchergridmodel.js`) unless the person turns on Settings → Desktop & Dock → App launcher → "Show terminal

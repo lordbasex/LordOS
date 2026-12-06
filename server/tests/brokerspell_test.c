@@ -51,7 +51,7 @@ char *llm_take(int id) { if (id < 0 || id >= 4096 || !done[id]) return NULL; don
 void llm_cancel(int id) { (void)id; cancelled++; }
 int wr_action(const char *n) { return !strcmp(n, "fix") ? WR_FIX : !strcmp(n, "translate") ? WR_TRANSLATE : !strcmp(n, "signature") ? WR_SIGNATURE : 0; }
 const char *wr_language(const char *c) { return c && !strcmp(c, "es") ? "Spanish" : NULL; }
-/* (0.8.9.6.4) the target rule of writing.c: an interface language for translate (and Mail's summary/inbox), "" else */
+/* (0.8.10) the target rule of writing.c: an interface language for translate (and Mail's summary/inbox), "" else */
 int wr_has_target(int a) { return a == WR_TRANSLATE; }
 int wr_target_ok(int a, const char *t) { return t && (wr_has_target(a) ? wr_language(t) != NULL : t[0] == 0); }
 int alma_text_ok(const char *s, size_t n) { return n == 0 || strlen(s) != n ? -1 : 0; }

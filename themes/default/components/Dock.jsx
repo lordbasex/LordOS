@@ -56,7 +56,7 @@ export function TrashIcon({ size: s, full }) {
 // while `covered` (a window is where the Dock is) and comes back as soon as nothing covers it; the
 // pointer at the edge still brings it over the windows, and it goes again when the pointer leaves.
 // The hook is the SDK's (sdk/barreveal.js useEdgeReveal), shared with the menu bar hidden over a maximized window.
-// full (0.8.9.6.4): a full-screen desktop covers the Dock's display (sdk/windows.js useFullscreenBars): it hides there
+// full (0.8.10): a full-screen desktop covers the Dock's display (sdk/windows.js useFullscreenBars): it hides there
 // whatever the mode, and the pointer at the edge brings it over the window.
 function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered, full) {
   return useEdgeReveal({

@@ -126,7 +126,7 @@ eq('no official theme of 0.8.10 declares cube (inert without the Cube theme)',
 
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
-  // (0.8.9.6.4) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
+  // (0.8.10) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
   default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
   classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
   workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
@@ -188,11 +188,11 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
   eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false });
-  // (0.8.9.6.4) full screen in its own desktop: an official theme that declares it; a community one never (no hooks)
+  // (0.8.10) full screen in its own desktop: an official theme that declares it; a community one never (no hooks)
   globalThis.lord = { themes: { list: () => [{ id: 'default', current: true, meta: JSON.stringify({ supports: ['menuBar', 'fullscreenDesktops'] }) }] } };
-  eq('(0.8.9.6.4) an official theme declaring fullscreenDesktops', (await import(`../../sdk/runningtheme.js?fs`)).runningTheme().fullscreenDesktops, true);
+  eq('(0.8.10) an official theme declaring fullscreenDesktops', (await import(`../../sdk/runningtheme.js?fs`)).runningTheme().fullscreenDesktops, true);
   globalThis.lord = { themes: { list: () => [{ id: 'cc', current: true, meta: JSON.stringify({ community: true, supports: ['fullscreenDesktops'] }) }] } };
-  eq('(0.8.9.6.4) a community theme declaring it stays in place', (await import(`../../sdk/runningtheme.js?fscommunity`)).runningTheme().fullscreenDesktops, false);
+  eq('(0.8.10) a community theme declaring it stays in place', (await import(`../../sdk/runningtheme.js?fscommunity`)).runningTheme().fullscreenDesktops, false);
   globalThis.lord = { themes: { list: () => [{ id: 'menu', current: true, meta: JSON.stringify({ supports: ['windowMenu'], windowMenu: { opener: ['button'] } }) }] } };
   const wm = await import(`../../sdk/runningtheme.js?menu`);
   eq('(0.8.9.6.3) a theme that declares windowMenu', wm.runningTheme().windowMenu, { declared: true, openers: ['altSpace', 'button'], linuxMenuRow: false });

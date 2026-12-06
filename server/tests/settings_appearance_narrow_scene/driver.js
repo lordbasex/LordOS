@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_appearance_narrow_scene (0.8.9.6.4,
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_appearance_narrow_scene (0.8.10,
 // GitHub #328): Settings → Appearance with its page 760, 880 and 1000 px wide, where the panel at the top is a picture
 // with a column beside it. The column's last row (the style's buttons) must end inside the panel and what follows the
 // panel must start under it: the layout engine measured the column at the whole panel's width, so the panel came out

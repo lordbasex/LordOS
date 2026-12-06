@@ -220,7 +220,7 @@ int main(void) {
         check(r < 0 && !vc_private_pending(), "reply for a closed app is drained, not sent");
     }
 
-    /* ---- Mail's password from a secret field (0.8.9.6.4; sec/brokersecret.c "mail.auth", "mail.reauth") ----
+    /* ---- Mail's password from a secret field (0.8.10; sec/brokersecret.c "mail.auth", "mail.reauth") ----
      * lord-server puts the keyring item itself (the same kr-set, owner "mail") and reads it back for lord-maild; the
      * app is told that it was done, never the password. Synthetic passwords. */
     {

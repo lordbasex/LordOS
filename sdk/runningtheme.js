@@ -21,7 +21,7 @@ export function runningTheme() {
     cached = { id: String(t.id), buttonsDefault: m.windowButtonsDefault,
       // a theme that says nothing about its settings (supports null) keeps its own side, as Settings offers no choice
       followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide'), windowMenu: themeWindowMenu(m),
-      // (0.8.9.6.4) it hides its bars over a full-screen desktop (sdk/windows.js useFullscreenBars), so full screen may get
+      // (0.8.10) it hides its bars over a full-screen desktop (sdk/windows.js useFullscreenBars), so full screen may get
       // a desktop of its own (fullscreenDesktopsOn). An official theme only: a community theme's code has no
       // useFullscreenBars or FullscreenEdge (sdk/themeapi.js), so its bars would stay over the window
       fullscreenDesktops: !m.community && Array.isArray(m.supports) && m.supports.includes('fullscreenDesktops'),

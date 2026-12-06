@@ -159,7 +159,7 @@ locale.subscribe(refreshApps);
 
 // Deactivated built-in apps (Store → Installed, sdk/appsoffmodel.js) are left out; { all: true } keeps
 // them, marked off: true (the Store's Installed page, which turns them back on).
-// { grid: true } (0.8.9.6.4): the list an app launcher's grid, its category chips and its own search box show, every
+// { grid: true } (0.8.10): the list an app launcher's grid, its category chips and its own search box show, every
 // theme's: terminal programs (Terminal=true entries, other terminal emulators; sdk/launchergridmodel.js) are left out
 // unless Settings → Desktop & Dock → App launcher turns them on (settings.launcherTerminalApps). They still launch, and
 // the system search still finds them (it is given the whole list).

@@ -17,7 +17,7 @@
 // 'sentinela' }. Vision is Tesseract (the confined lord-ocr helper) with Debian's language data. Image is Real-ESRGAN in
 // the confined lord-upscale helper (sdk/upscale.js), its two models installed and removed as the lordos-ai-esrgan-*
 // packages, tried on the sheet with "Enhance a picture…" (opened with { section: 'ai', page: 'img' }, as Files' "Get AI
-// image tools…" does). The Ear is Whisper in the confined lord-stt helper (0.8.9.6.4; docs/VOICE.md "Dictation"), its
+// image tools…" does). The Ear is Whisper in the confined lord-stt helper (0.8.10; docs/VOICE.md "Dictation"), its
 // three models installed and removed as the lordos-ai-whisper-* packages; Mail's Dictate uses the first installed of
 // small, turbo and base. The pure parts are sdk/aistore.js.
 import {

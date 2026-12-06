@@ -357,7 +357,7 @@ live repository, Settings → AI → Image's Install says the package isn't avai
 
 ## AI dictation models (Whisper)
 
-(Since 0.8.9.6.4, approved 2026-11-30; [VOICE.md](VOICE.md), "Dictation".) `lord-stt` itself ships inside `lordos`; the
+(Since 0.8.10, approved 2026-11-30; [VOICE.md](VOICE.md), "Dictation".) `lord-stt` itself ships inside `lordos`; the
 three Whisper models are their own `Architecture: all` packages, published once and again only when the pinned files
 change:
 

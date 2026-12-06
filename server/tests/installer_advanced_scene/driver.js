@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh installer_advanced_scene (0.8.9.6.4, the
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh installer_advanced_scene (0.8.10, the
 // installer's advanced install on Legacy BIOS and UEFI) over pre.js's made-up administration helper:
 //   1. BIOS, #333's disk: "Beside what is there" says where GRUB goes; Advanced shows the templates, refuses the ones
 //      the free space is too small for with a sentence, replaces Zorin OS with "Separate /home", asks for sda3's name,

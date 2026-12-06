@@ -111,7 +111,7 @@
       step(`Settings → ${sec}`, probe ? !!textId(probe, true) : true);
       await shot(`settings-${sec}`);
     }
-    // (0.8.9.6.4) the spell checker in compose: a misspelled word gets its wavy line and its suggestions on a right click,
+    // (0.8.10) the spell checker in compose: a misspelled word gets its wavy line and its suggestions on a right click,
     // and the status line counts it. (In the isolated Mail the same calls go over the broker, BOP_SPELL.)
     sdk.wm.open('mail', { new: true, args: { compose: { acct: 'h1', to: [{ name: 'Olga Ruiz', email: 'olga@friends.example' }], subject: 'Files' } } });
     await sleep(2500);
@@ -132,7 +132,7 @@
     step('a right click on the word offers its suggestions', has(es ? /^recibo$/ : /^receive$/), line ? 'menu' : 'no line');
     await shot('compose-spelling');
     await key('Escape');
-    // (0.8.9.6.4) ✨ Create with Alma for a signature, through an isolated app's lord.writing (stubbed here with the
+    // (0.8.10) ✨ Create with Alma for a signature, through an isolated app's lord.writing (stubbed here with the
     // broker's shapes: appMode, ready(), start/peek/take/cancel), so the SDK's app-mode path is the one drawn
     const real = lord.writing;
     let reads = 0;

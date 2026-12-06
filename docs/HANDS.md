@@ -356,7 +356,7 @@ apps of LordOS) is read as a native one: see "Isolated apps" below. A third-part
 line. An isolated app's `handsDeny` and
 protected nodes are still out of reach: the app's engine tells lord-server their boxes, window by window, before the frame
 that shows them (`BOP_HANDS_MARKS`, `app/appclient.c`, `sec/brokerhands.c`); they are black in every screenshot the agent
-takes (0.8.9.6.4; "painted solid black" below), and a click, scroll or drag there is refused
+takes (0.8.10; "painted solid black" below), and a click, scroll or drag there is refused
 (`hidden-from-agent`, `protected`), as is every key while a `handsDeny` surface (Mail's account sheets) or a protected
 node is open in the app with the keyboard (`hidden-from-agent`, `password`). lord-server can't tell which of the app's
 windows a box is in: every window's boxes count. After an agent's input, the next action into the app waits (at most
@@ -364,7 +364,7 @@ windows a box is in: every window's boxes count. After an agent's input, the nex
 `busy`), else `Refused (app-settling)`: what the agent's last click opened is never missed. An app that doesn't answer is
 refused at once after that until it acks.
 
-**An app's own editor** (0.8.9.6.4, QA ws226). Notes' editor, the Text Editor's (also the query editor of Databases) and
+**An app's own editor** (0.8.10, QA ws226). Notes' editor, the Text Editor's (also the query editor of Databases) and
 Mail's two message editors draw their rows by hand, so they read as a nameless `clickable` holding their first rows and
 `set_value` answered `not-editable`. Now each is a `textarea` with a name in the person's language ("Note text",
 "Document text", "Message", "Query"), the beginning of its text as its `value` (one line of at most 200 characters, as
@@ -537,7 +537,7 @@ the other:
   already did for Screenshots): `lord.media.camera` (the Camera, and LordOS Studio's camera as a source),
   `lord.media.photo`, `lord.media.audioRecord` and `lord.studio.preview` by name; `lord.media.cameraRecord` when it
   starts a video (refused in the native, since the same call with no file ends one) and `lord.voice.dictateStart`
-  (Dictation, since 0.8.9.6.4). For an isolated app the broker refuses the same (`BOP_CAMERA` `open`, `photo`,
+  (Dictation, since 0.8.10). For an isolated app the broker refuses the same (`BOP_CAMERA` `open`, `photo`,
   `record` and `mic 1`, `BOP_MIC` `1`: "hands.refused"). This closes every other way to the same natives: the Dock
   opens an app's window on a plain click (the Camera's or the Recorder's window then shows, with nothing started and
   nothing readable in it), Settings → AI → Voice's "record your own voice" sheet is an ordinary window, and an app of
@@ -581,7 +581,7 @@ What else starts a capture, and what an agent's input can do with it (the sweep 
 |---|---|
 | Camera, LordOS Studio (window and bar panels), Voice Recorder | refused: `'never'`, and the natives |
 | Settings → AI → Voice, "record your own voice" (`media.audioRecord`) | refused by the native (before: it recorded) |
-| Dictation (`voice.dictateStart`, the broker's `dictate-start`; Mail's Dictate) | refused (since 0.8.9.6.4) |
+| Dictation (`voice.dictateStart`, the broker's `dictate-start`; Mail's Dictate) | refused (since 0.8.10) |
 | Screenshots: a capture, a screen recording with or without the microphone (`media.screenshot`, `media.screenRecord`) | refused (since 0.8.9.6.2) |
 | An isolated app's camera, photo, video, call microphone (`BOP_CAMERA`, `BOP_MIC`) | refused in the broker |
 | Machines: the microphone, a USB camera or sound device, an auto-connect rule | refused when turned on (before: allowed) |
@@ -765,7 +765,7 @@ itself a `trail` record.
 
 **JSON Lines** (`.jsonl`): the first line is the header, then one object per line, all in the order things happened.
 
-    {"type":"header","format":"lordos-hands-audit","schema":1,"file":"jsonl","lordos":"0.8.9.6.4","build":"…",
+    {"type":"header","format":"lordos-hands-audit","schema":1,"file":"jsonl","lordos":"0.8.10","build":"…",
      "exported":"2026-12-03T10:55:01.000Z","from":"2026-12-03T03:00:00.000Z","to":null,"filters":{"agent":"claude"},
      "records":412,"typed_text":"not-recorded","system_log":true,"fields":{"seq":"…","why":"…"}}
     {"type":"action","kind":"call","stream":"actions","seq":5928,"t":1796286124621,"ts":"2026-12-03T08:22:04.621Z",
@@ -1344,7 +1344,7 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 
 ### Isolated apps
 
-An isolated system app is another process: lord-server sees its window as one picture. Since 0.8.9.6.4 (in development)
+An isolated system app is another process: lord-server sees its window as one picture. Since 0.8.10 (in development)
 its own engine answers for it, so `read_window`, `find` and every action by ref work in Mail and the others as they do
 in Notes.
 

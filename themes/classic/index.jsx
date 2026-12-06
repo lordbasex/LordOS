@@ -227,7 +227,7 @@ function App() {
         {!ga && <Layer name="dock">
           {bars.map((d) => (
             <View key={d.id + ':' + d.x} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, pointerEvents: 'box-none' }}>
-              {/* (0.8.9.6.4) over a full-screen desktop on this display the bar slides out and comes back at its edge */}
+              {/* (0.8.10) over a full-screen desktop on this display the bar slides out and comes back at its edge */}
               <FullscreenEdge display={d} edge={pos} size={barSize(pos)} show={!!pd && pd.id === d.id}>
               <Taskbar t={t} pos={pos} align={align} area={d} start={open === 'start' && pd.id === d.id} onStart={() => { closeOverview(); toggle('start', d); }}
                 onSearch={() => { closeOverview(); toggle('start', d); }} taskView={taskView} onTaskView={() => toggleOverview()}

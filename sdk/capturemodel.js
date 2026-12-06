@@ -151,7 +151,7 @@ export function captureGlyph(rows) {
 // at the top edge, so the window goes straight to the card the rest of the time (direct scanout; maintainer's decision,
 // 2026-12-06). A display without a height (the fallback of one display) counts as reaching down without end.
 export const FS_PILL_MS = 3000;
-// barShown (0.8.9.6.4, maintainer's decision 2026-12-06): ids of the displays whose bar is wholly in view and draws its
+// barShown (0.8.10, maintainer's decision 2026-12-06): ids of the displays whose bar is wholly in view and draws its
 // own capture indicator (sdk/capturestatus.jsx setBarInView: Flow's menu bar brought back at the top edge over a Linux
 // full screen). The full-screen pill steps aside there (aside: those of fs; it stays mounted, so the moment the bar says
 // it is going the pill is drawn again in the same pass), so one indicator shows; when the bar goes, the 3 s and top-edge

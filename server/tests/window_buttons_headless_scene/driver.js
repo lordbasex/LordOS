@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh window_buttons_headless_scene (0.8.9.6.4): the
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh window_buttons_headless_scene (0.8.10): the
 // title bar's four button sizes, Title bar height and the tiling menu on the maximize button, drawn by lord-server in
 // any official theme, with a screenshot of each step:
 //   1–4   Small, Normal, Large, Extra large: a focused and an unfocused window (Characters, Calculator)

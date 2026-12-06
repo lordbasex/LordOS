@@ -120,7 +120,7 @@ export const BASE = [
   // (0.8.9.6.3) the window menu of the window in front, in every theme (sdk/windowmenu.js): lord-server keeps Alt+Space
   // from a Linux app (server/src/wl/keygrab.c); the Terminal keeps it for the programs in it, as it keeps Ctrl+Space
   { id: 'windowMenu', keys: ['Alt+Space'], run: openFocusedWindowMenu, when: () => notInTerminal() && canOpenFocusedWindowMenu(), label: 'shell.shortcuts.windowMenu', group: 'apps' },
-  // (0.8.9.6.4) ❖⌃F, macOS's ⌃⌘F: the window in front enters or leaves full screen (wm.toggleFullScreen, the Window menu's
+  // (0.8.10) ❖⌃F, macOS's ⌃⌘F: the window in front enters or leaves full screen (wm.toggleFullScreen, the Window menu's
   // Enter Full Screen); a LordOS app's window only, so with a Linux app in front the key is that app's
   { id: 'fullScreen', keys: ['Meta+Ctrl+F'], run: () => wm.toggleFullScreen(wm.focused()), when: () => canFullScreen(wm.get(wm.focused())), label: 'shell.shortcuts.fullScreen', group: 'apps' },
   // ❖Esc reads the selection aloud, or stops reading (⌥Esc on a Mac); a full-screen app or a locked pointer keeps it (wl.c)

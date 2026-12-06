@@ -338,7 +338,7 @@ static int on_fs(float x, float y) {
 /* The same where the UI's hit test found a node of the safety band (ui.h PAINT_SAFETY_Z: Hands' banner and turn card, a
  * system prompt), which is drawn over the fullscreen window: the pointer is the band's there, not the window's. A node
  * that takes no clicks (the privacy pill) is never hit, so the window keeps those. */
-/* (0.8.9.6.4) While the fullscreen window has a desktop of its own (wl_set_fs_desktop), the band starts at the Dock's
+/* (0.8.10) While the fullscreen window has a desktop of its own (wl_set_fs_desktop), the band starts at the Dock's
  * layer (ui.h PAINT_BAR_Z): the menu bar and Dock brought back at their edge, their menus, search and the launcher are
  * drawn over the window and are the shell's to click. Asked at each use, so it follows fs_surf wherever it changes. */
 static int fs_own(void) { return fs_surf && fs_surf->content && fs_surf->own_desktop; }
@@ -2916,7 +2916,7 @@ static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
     uint32_t d, l, k, g;
     kb_mods(&d, &l, &k, &g);
     wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, k, g);
-    /* (0.8.9.6.4) what the window now believes: a modifier released after it got the keys (❖⌃→ coming back to it, ❖
+    /* (0.8.10) what the window now believes: a modifier released after it got the keys (❖⌃→ coming back to it, ❖
      * and ⌃ still down) is compared with this, so its new state is sent. Before, it was compared with whatever went out
      * last, the release changed nothing there, and Chromium kept ⌃ held (F11 arrived as ⌃F11 and did nothing). */
     mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = k; mods_sent[3] = g;
@@ -3941,7 +3941,7 @@ static void emit_fullscreen(Surf *s) {
 
 static void enter_fullscreen(Surf *s) {
     if (!s || (!s->top && !s->xw) || s == fs_surf) return;
-    /* (0.8.9.6.4) back from a desktop not in view with its full screen kept (wl_set_parked, own_desktop): its own size is
+    /* (0.8.10) back from a desktop not in view with its full screen kept (wl_set_parked, own_desktop): its own size is
      * the one saved when it first went full screen, not the full-screen one it kept meanwhile */
     int kept = s->fullscreen && s->own_desktop;
     if (fs_refused) { send_toplevel_configure(s); return; }
@@ -3976,7 +3976,7 @@ static void enter_fullscreen(Surf *s) {
 
 static void leave_fullscreen(Surf *s) {
     if (s) s->fs_resume = 0;
-    /* (0.8.9.6.4) full screen kept while away (a desktop of its own not in view, wl_set_parked): the app, or the person
+    /* (0.8.10) full screen kept while away (a desktop of its own not in view, wl_set_parked): the app, or the person
      * from LordOS, ends it there; it is not presented, so only the app is told */
     if (s && s != fs_surf && s->fullscreen && s->own_desktop) {
         s->fullscreen = 0;
@@ -7782,7 +7782,7 @@ static void suspended_changed(Surf *s) {
 }
 
 /* The fullscreen window goes out of sight (minimized, or parked on a desktop not in view: the shell marks a parked
- * window iconic too, and that comes first) and its full screen waits for it (fs_resume). (0.8.9.6.4) When its full screen
+ * window iconic too, and that comes first) and its full screen waits for it (fs_resume). (0.8.10) When its full screen
  * has a desktop of its own it stays full screen, only not presented, so the app never hears of a full screen it didn't
  * ask to leave (Chromium's F11 lost count of it); the shell hears "away" and keeps the desktop. Otherwise it leaves full
  * screen and gets it back on return, as before. */
@@ -7833,7 +7833,7 @@ void wl_set_parked(int id, int parked) {
     if (dpy) wl_display_flush_clients(dpy);
 }
 
-/* (0.8.9.6.4, full screen in its own desktop; docs/DESKTOPS.md) The shell gave window id's fullscreen a desktop of its
+/* (0.8.10, full screen in its own desktop; docs/DESKTOPS.md) The shell gave window id's fullscreen a desktop of its
  * own (on) or took it back. Only what LordOS draws over the window changes: its menu bar, Dock, menus, search and
  * launcher are painted over it and take their clicks there (paint_safety_from), and a LordOS surface the shell gives the
  * keys keeps them (fsfocus.h fsf_take_own). The safety band is in it either way. */

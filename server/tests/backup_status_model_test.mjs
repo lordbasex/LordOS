@@ -1,4 +1,4 @@
-// Backups' item in the bar (sdk/backupstatusmodel.js, 0.8.9.6.4): when it shows, what its glyph does (idle, running,
+// Backups' item in the bar (sdk/backupstatusmodel.js, 0.8.10): when it shows, what its glyph does (idle, running,
 // paused, error) and what its menu says. node server/tests/backup_status_model_test.mjs
 import { backupItemState, backupMenu, spinAngle, pulseOpacity, motionOf, FRAME_MS } from '../../sdk/backupstatusmodel.js';
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch } from '../../sdk/menubarmodel.js';

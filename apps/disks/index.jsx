@@ -83,7 +83,7 @@ function UsageBar({ disk, part }) {
       </View>
     );
   }
-  // (0.8.9.6.4) each partition and each free region where it really is on the disk, by start (resizemodel.js layout);
+  // (0.8.10) each partition and each free region where it really is on the disk, by start (resizemodel.js layout);
   // a partition with a pending resize shows its new size, striped
   const total = disk.size || 1;
   const pieces = layout(disk);
@@ -188,7 +188,7 @@ function DiskToolbar({ disk, part, onDialog, run, busy, side }) {
   if (io && !part && disk.removable) actions.push(['eject', tr('disks.eject'), () => run('disk-eject', disk.name, tr('disks.ejected')), true]);
   if (ok) actions.push(['format', tr('disks.format'), () => onDialog({ kind: 'format' })]);
   if (ok && part && ['vfat', 'exfat', 'ext2', 'ext3', 'ext4', 'ntfs'].includes(part.fstype)) actions.push(['label', tr('disks.rename'), () => onDialog({ kind: 'label' })]);
-  // (0.8.9.6.4) Resize: a partition; on the system disk too, where the dialog only says why it can't (the root side
+  // (0.8.10) Resize: a partition; on the system disk too, where the dialog only says why it can't (the root side
   // refuses it anyway). It only adds a pending operation: nothing is written until Apply
   if (part && (ok || (disk.system && isAdmin))) actions.push(['resize', tr('disks.resize.action'), () => onDialog({ kind: 'resize' })]);
   if (ok) actions.push(['erase', tr('disks.erase'), () => onDialog({ kind: 'erase' })]);
@@ -301,7 +301,7 @@ export default function Disks() {
   const { args } = useAppWindow() || {};
   useEffect(() => { if (args?.disk) setSel({ disk: args.disk, part: null }); }, [args?.disk, args?.nonce]);
   const [dialog, setDialog] = useState(null);
-  // (0.8.9.6.4) the pending resizes, of every disk (resizemodel.js); kept while the window is open
+  // (0.8.10) the pending resizes, of every disk (resizemodel.js); kept while the window is open
   const [queue, setQueue] = useState({ ops: [] });
   // a small window: the list of disks hides behind a toolbar button and opens over the details
   const side = useSidebar(640, 'disks');

@@ -81,7 +81,7 @@ eq('version: plain', packageVersion('0.8.9.6.3', '', undefined), '0.8.9.6.3');
 eq('version: serial', packageVersion('0.8.9.6.3', '', '2'), '0.8.9.6.3+t2');
 eq('version: serial 0 is none', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', '0'), '0.8.9.6.3');
 eq('version: kept', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.3+t2');
-eq('version: a new lordos drops the serial', packageVersion('0.8.9.6.4', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.4');
+eq('version: a new lordos drops the serial', packageVersion('0.8.10', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.10');
 eq('version: a foreign suffix is not kept', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+evil","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.3');
 let threw = false;
 try { packageVersion('1', '', 'x'); } catch { threw = true; }

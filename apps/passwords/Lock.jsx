@@ -142,7 +142,7 @@ export function UnlockView() {
         </View>
       )}
       {method === 'recovery' && (
-        // the recovery key opens the vault like its password: hidden as it is typed (it was in sight before 0.8.9.6.4)
+        // the recovery key opens the vault like its password: hidden as it is typed (it was in sight before 0.8.10)
         <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
       )}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}

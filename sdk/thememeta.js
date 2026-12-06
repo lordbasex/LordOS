@@ -70,16 +70,16 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   taskbar           it has Classic's taskbar and follows its position and alignment (taskbarPosition, taskbarAlign)
 //   menuBar           its bar follows Desktop & Dock → Menu Bar's items (menuBarPrefs)
 //   controlCenter     its Control Center follows the items chosen for it (menuBarPrefs cc*)
-//   barOpacity        (0.8.9.6.4, GitHub #313) its bar follows Menu Bar → Bar opacity, the usual look under a window
+//   barOpacity        (0.8.10, GitHub #313) its bar follows Menu Bar → Bar opacity, the usual look under a window
 //                     and the text's tone (barLookPrefs, barSurface); not listed: those rows are hidden for it
-//   dockMinimized     (0.8.9.6.4, GitHub #314) its Dock shows minimized windows in a section of their own when the
+//   dockMinimized     (0.8.10, GitHub #314) its Dock shows minimized windows in a section of their own when the
 //                     person asks for it (dockPrefs().dockMinimized, minimizedSection)
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
 //   desktopIcons      (#307) it draws the Desktop folder's icons (<DesktopIcons />, docs/DESKTOP-ICONS.md) and
 //                     follows Desktop & Dock → Desktop icons; not listed: that section is hidden for it
-//   fullscreenDesktops  (0.8.9.6.4) full screen gets a desktop of its own (Settings → Desktop & Dock → Desktops → "Full
+//   fullscreenDesktops  (0.8.10) full screen gets a desktop of its own (Settings → Desktop & Dock → Desktops → "Full
 //                     screen in its own desktop"): its bars hide over a full-screen desktop and come back at their edge
 //                     (useFullscreenBars with useEdgeReveal); without it full screen stays in place, above its bars. Official
 //                     themes only for now (sdk/runningtheme.js): the community API has neither hook

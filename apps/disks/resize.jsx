@@ -1,4 +1,4 @@
-// resize.jsx — Disks' resize (0.8.9.6.4, docs/SYSTEM.md "Disks"): the Resize dialog, the pending operations and their
+// resize.jsx — Disks' resize (0.8.10, docs/SYSTEM.md "Disks"): the Resize dialog, the pending operations and their
 // review, dry run, confirmation, run with a live command log, and the report saved in the home folder.
 //
 // Nothing is written while the person builds the list: Resize only adds a pending operation (resizemodel.js keeps the

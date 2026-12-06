@@ -254,7 +254,7 @@ typedef struct {
     double radius;
     int valign;                 /* 't','m','b' */
     int hidden;
-    /* 0.8.9.6.4: the table model mail clients use (docs/MAIL.md, "HTML without executing anything") */
+    /* 0.8.10: the table model mail clients use (docs/MAIL.md, "HTML without executing anything") */
     int display;                /* 0 = the tag's own, 'b' block, 'i' inline-block */
     double nw; int has_nw;      /* min-width (px) */
     int mwpct;                  /* max-width is a percentage */
@@ -265,7 +265,7 @@ typedef struct {
     int float_e;                /* <table align="right"> */
     int border_attr;            /* <table border="1">: every cell has a border too (CSS border on a table does not) */
     double sp; int has_sp;      /* cellspacing / border-spacing */
-    /* 0.8.9.6.4, the conformance pass (tests/mail_html/): what the corpus of mail builders needed */
+    /* 0.8.10, the conformance pass (tests/mail_html/): what the corpus of mail builders needed */
     double br; uint32_t brc; int has_br;    /* border-right */
     int s_style[4], s_width[4];             /* border-<side>-style seen (1; -1 none) / -width given: top, right, bottom, left */
     int no_bl;                              /* border / border-left: none given: a blockquote keeps no default bar */

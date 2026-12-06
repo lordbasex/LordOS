@@ -63,8 +63,8 @@
     },
     {
      "path": "components/Dock.jsx",
-     "size": 25500,
-     "sha256": "6e92bfbfc4dea0003321bdde5d3a23b2a309dd82d72d1cc84cdff0efdcec722a"
+     "size": 25497,
+     "sha256": "0749763888b3ab8b3f5601b171e52116c9427e03b6a61b09c3e5617465aa39c3"
     },
     {
      "path": "components/Launchpad.jsx",
@@ -78,8 +78,8 @@
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 22449,
-     "sha256": "c036715110099b3a3c44474ff5290a138b9a84952a301a22d2374bdb6b113b7c"
+     "size": 22446,
+     "sha256": "4b5ccf597cc74d703002132642df418cdd931662861571f9c31ed97e227dcabf"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -88,8 +88,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 10722,
-     "sha256": "ace4b4866d32604c4381557890a1144ae30f1e5c4b4317db9eb0d7481ef5f4e0"
+     "size": 10716,
+     "sha256": "47275637103214decee122d661eb81582ff4cda4dd3fd432e4de1f9c6af1a1c7"
     },
     {
      "path": "index.jsx",
@@ -233,8 +233,8 @@
    "files": [
     {
      "path": "components/Menu.jsx",
-     "size": 11406,
-     "sha256": "8f082140061d3b6ec019d7b9f2b55c827bf7934c1fe050f372489224d6f4406d"
+     "size": 11400,
+     "sha256": "c8272fad01ad13265f85e6dbdf8217323f745a47cf1457368efc19069f64145c"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -258,8 +258,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 18739,
-     "sha256": "63bf7f5da38e481e13194bb95d48e8da373251b2fbd5057976efdf0ae1c1f284"
+     "size": 18736,
+     "sha256": "27d4bc986624db2ec848c9f6fbce97fbe2c2d7336a5e0196b4df89310db12624"
     },
     {
      "path": "deskicons.js",
@@ -273,8 +273,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17435,
-     "sha256": "cca1d74c4d7d9eb04f4264451b0e6799d9cb50530ea708911723d6b159c56e42"
+     "size": 17432,
+     "sha256": "38dfac4e322f6e4aa57c6278b55acdce9f420ef48353b23e0d4fb9a7dd9b056f"
     },
     {
      "path": "placement.js",
@@ -483,8 +483,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 20799,
-     "sha256": "e7f04fa9f9265abf5a4d61c4131788647c46940fa3bdddacd09f824dbfc5f17d"
+     "size": 20793,
+     "sha256": "2526991a41fe9f67e76167d6e57872f6f720c41a7ec423f7604809f5736c5e6a"
     },
     {
      "path": "glyphs.jsx",
@@ -558,8 +558,8 @@
     },
     {
      "path": "tokens.js",
-     "size": 10574,
-     "sha256": "d983d5a4de729f24f7fee89b271f1ea26e492dfb7aa27e3c90d0ff362bca96f1"
+     "size": 10571,
+     "sha256": "d879181c422edf5ce5e9438ffcea50fee1a64c7726787ecf0e2c59a429a91549"
     }
    ],
    "docs": [
@@ -703,8 +703,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 10595,
-     "sha256": "15224e19a5048a960479e3a917837050d7c8e56abe986b44193a06da22b8d092"
+     "size": 10592,
+     "sha256": "b06766bd14c24201ae877b78ae0a93b6afa0a33c9010065a03738dc1b0751a3a"
     },
     {
      "path": "deskicons.js",
@@ -718,8 +718,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 10680,
-     "sha256": "2b4210368e01c0423c6fefff681a6ced945aabbcc55a90b03b935c7aa0349709"
+     "size": 10677,
+     "sha256": "e058f518859ffd7db1661412fbfd026233f3182ffca591666056dbe9e7c2066d"
     },
     {
      "path": "skins/apps.jsx",

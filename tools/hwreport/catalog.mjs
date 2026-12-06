@@ -38,7 +38,7 @@ const base = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+){0,2})/.exec(String(v |
 // lordos-hwdata reaches those systems between releases; their Compatibility panel compares on four parts too
 // (apps/sysinfo/community.js), so a 0.8.9.6.3 report is counted with its release, 0.8.9.6. The site's catalogue
 // shows each report's full version. Five parts can be written once no supported release reads with the old check
-// (the reader takes them since 0.8.9.6.4; docs/HARDWARE-REPORT.md, "Version numbers").
+// (the reader takes them since 0.8.10; docs/HARDWARE-REPORT.md, "Version numbers").
 export const snapVersion = (v) => base(v).split('.').slice(0, 4).join('.');
 const cmpVer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 5; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
 const cpuShort = (s) => String(s || '').replace(/\(R\)|\(TM\)|\bCPU\b|\bProcessor\b/g, '').replace(/\s+/g, ' ').trim();

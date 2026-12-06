@@ -1,6 +1,6 @@
 # Desktop extensions: a feasibility study and a design proposal
 
-Status: **a study, written on 2026-12-03. Nothing here is built.** It is **not planned for 0.8.9.6.4** and has no
+Status: **a study, written on 2026-12-03. Nothing here is built.** It is **not planned for 0.8.10** and has no
 release assigned. Whether and when a first stage is built is decided after a small prototype and the community's
 proposals (see [Recommendation](#recommendation)). Every step that lets third-party code do something new goes through
 the maintainer's review and an AGENTS.md entry before it is built.
@@ -22,7 +22,7 @@ study whether such a capability could be an extension.
   an extension.
 - **Of the five community pull requests looked at, only #320 fits, and only in part.** Its trigger fits; its substance
   is a focus rule of the core.
-- **Recommendation: don't build it for 0.8.9.6.4.** Publish the result, try the core idea in a prototype of 4 to 6
+- **Recommendation: don't build it for 0.8.10.** Publish the result, try the core idea in a prototype of 4 to 6
   hours, and schedule stage 1 for a later release if the community's proposals fit it.
 - **Stage 1 doesn't need to wait for 1.0.** Anything with native code or a process of its own does, like apps from
   other authors ([ROADMAP.md](ROADMAP.md), "Before 1.0").
@@ -322,7 +322,7 @@ comes on top.
 
 ## Recommendation
 
-**Schedule it; don't build it for 0.8.9.6.4.**
+**Schedule it; don't build it for 0.8.10.**
 
 - **It doesn't serve the case that started this.** None of the five pull requests would have become an extension;
   only #320 fits, and only in part.
@@ -335,7 +335,7 @@ The three steps proposed:
 1. Publish the result and ask what people would build with these extension points.
 2. Build a prototype of 4 to 6 hours of the host with a runtime of its own: the memory per runtime, how the deadline
    behaves, and one status item from end to end.
-3. If the prototype holds and the proposals fit, build stage 1 in a release after 0.8.9.6.4.
+3. If the prototype holds and the proposals fit, build stage 1 in a release after 0.8.10.
 
 Stage 1 need not follow the date of apps from other authors. It is source that LordOS builds, with no natives and
 with limits, which is stricter than the community styles that already ship before 1.0. Stage 3 follows the decision

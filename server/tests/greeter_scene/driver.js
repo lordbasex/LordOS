@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh greeter_scene (0.8.9.6.4): the login and lock
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh greeter_scene (0.8.10): the login and lock
 // screen over a made-up lord-sessiond (pre.js), at any size:
 //   SCENE_SIZE=1366x768 tests/app_scene_headless.sh greeter_scene OUT greeter en
 // (the 4th argument is the language the screen has saved from an older version; GREETER_LANG the computer's, default

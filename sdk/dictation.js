@@ -1,4 +1,4 @@
-// dictation.js — speaking instead of typing (docs/VOICE.md "Dictation", 0.8.9.6.4). lord.voice.dictate* opens
+// dictation.js — speaking instead of typing (docs/VOICE.md "Dictation", 0.8.10). lord.voice.dictate* opens
 // lord-server's own microphone stream only between Dictate and Stop, keeps what it hears in lord-server's memory and has
 // the confined lord-stt helper (Whisper) write it down piece by piece, at each pause; the app gets the text, never the audio. In an isolated system
 // app the same names go over the broker (BOP_VOICE). Before the microphone opens, the app's microphone permission is

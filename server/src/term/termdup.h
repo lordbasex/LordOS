@@ -1,4 +1,4 @@
-/* termdup.h — Duplicate Connection in the Terminal (0.8.9.6.4, docs/TERMINAL.md "Duplicate Connection"): a new tab on
+/* termdup.h — Duplicate Connection in the Terminal (0.8.10, docs/TERMINAL.md "Duplicate Connection"): a new tab on
  * the server a tab's ssh is connected to. What it opens comes only from what lord-server knows about that tab:
  *   - the ssh it runs in its foreground (the pane's foreground process group, its /proc exe must be an ssh and its
  *     /proc cmdline gives user, host and port, as Passwords in the Terminal reads them: tcap_target), never from JS

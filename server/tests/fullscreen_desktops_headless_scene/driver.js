@@ -1,5 +1,5 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh fullscreen_desktops_headless_scene (a test tool,
-// never shipped): (0.8.9.6.4) full screen in its own desktop in a real headless session, any official theme (run it
+// never shipped): (0.8.10) full screen in its own desktop in a real headless session, any official theme (run it
 // with default, classic and luna; workspaces keeps full screen in place). The Text Editor and the Calculator open; the
 // Text Editor goes full screen from the Window menu's path (wm.toggleFullScreen): its own desktop, named after it, in
 // view, the bars away; the pointer at the top and the bottom edge brings the menu bar, the Dock or the taskbar back

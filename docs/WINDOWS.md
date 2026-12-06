@@ -593,7 +593,7 @@ resizes it from the corner nearest the pointer, in LordOS's windows and in Linux
 - Alt is offered, not proposed: some drawing and 3D programs and terminals use Alt with a click for their own tools.
   With ❖ chosen, Alt + click stays the app's, and Ctrl + click still opens the Terminal's links.
 
-### Small, and Title bar height (0.8.9.6.4: `windowButtonSize: "small"`, `titleBarHeightByTheme`)
+### Small, and Title bar height (0.8.10: `windowButtonSize: "small"`, `titleBarHeightByTheme`)
 
 **Small** is a fourth, first choice of Window buttons: Small, Normal, Large, Extra large. The buttons, their glyphs and
 gaps scale by 0.85 (`buttonSizeScale`), and the bar gets slim rather than scaled: `titleBarDefault(own, 'small')` is
@@ -621,12 +621,12 @@ Every consumer reads one number: `titleBarPx(TITLE_H)` in each theme's `configur
 work areas, snapping, maximized frames, Linux windows' content size, the on-screen keyboard's lift, ❖ + drag out of a
 maximized window, the window menu's anchor all go through `windowChrome()`), and `useWindowButtons().px(TITLE_H)` /
 `.bar` in its frame: `px(n)` of the theme's own bar height is the bar's height now, so a theme written before
-0.8.9.6.4 follows Small and Title bar height with no change. Browsers with their tabs in the title bar draw their own
+0.8.10 follows Small and Title bar height with no change. Browsers with their tabs in the title bar draw their own
 bar (client-side decorations): its height is the browser's, not ours.
 `server/tests/moddrag_model_test.mjs` (the size table, the ranges), `tests/window_buttons_scene.mjs` (each official
 theme) and `tests/window_buttons_headless_scene` (screenshots).
 
-### The tiling menu on the maximize button (0.8.9.6.4: `windowMaximizeMenu`)
+### The tiling menu on the maximize button (0.8.10: `windowMaximizeMenu`)
 
 Resting the pointer on a title bar's maximize button for about half a second, holding it down as long, or a right
 click on it opens a small panel under the button (`sdk/maximizemenu.jsx`, the same in every official theme; what it

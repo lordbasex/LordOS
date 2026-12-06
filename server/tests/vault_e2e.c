@@ -196,7 +196,7 @@ int main(void) {
                 vw_msg_free(&m, &vw_malloc);
             }
             check(locked_ev, "app channel: lock event");
-            /* app-req (0.8.9.6.4): a request of the app's that lord-server put together from a secret field
+            /* app-req (0.8.10): a request of the app's that lord-server put together from a secret field
              * (secret/secuse_app.c), sent on the control channel and handled as the app's own: the answer comes to the
              * app, on its channel, under the app's id. Synthetic passwords. */
             {

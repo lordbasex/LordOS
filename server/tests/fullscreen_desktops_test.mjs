@@ -1,4 +1,4 @@
-// fullscreen_desktops_test.mjs — (0.8.9.6.4) full screen in its own desktop, the pure rules (sdk/desktopmodel.js
+// fullscreen_desktops_test.mjs — (0.8.10) full screen in its own desktop, the pure rules (sdk/desktopmodel.js
 // "transient desktops", sdk/menubarmodel.js fullscreenBars): the ids, the strip's order, what is counted and saved by
 // position (never a transient desktop), what the other displays show while one is in view, which bars give way and
 // when Esc leaves full screen. The runtime half (sdk/windows.js, sdk/desktops.js, the Overview, Settings' count,

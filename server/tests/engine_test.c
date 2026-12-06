@@ -780,7 +780,7 @@ static void test_fullscreen_safety(void) {
     CHECK(!paint_safety_node(hit_test(root, 80, 50)), "the rest of the screen is not the band's");
     CHECK(!paint_safety_prompt(), "the banner is no prompt: the keys stay the window's");
 
-    /* (0.8.9.6.4, phase C) the window has a desktop of its own: the band starts at the Dock's layer, so the menu bar
+    /* (0.8.10, phase C) the window has a desktop of its own: the band starts at the Dock's layer, so the menu bar
      * (20) brought back at the top edge is drawn over the window and takes its clicks; the base tree and a LordOS
      * full-screen window's own layer (5) stay under it; the safety band is still in it */
     Node *own5 = layer_node(root, 5, 160, 100);

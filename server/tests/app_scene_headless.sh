@@ -28,18 +28,18 @@
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
 # mail_alma_scene (Mail roadmap stage 4: Alma in Mail over a made-up lord-maild and a made-up model: a mail translated, its summary,
 # suggested replies, Ask Alma's confirmation card, Undo, Alma activity, a refused order, a question, Settings → Alma; run it in es).
-# backup_item_scene (0.8.9.6.4: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
+# backup_item_scene (0.8.10: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
 # Hands, the arrow turning while a backup runs and nothing else repainted, the error badge, Reduce motion's pulse; every theme).
 # files_sidebar_headless_scene (#303: Files' sidebar and folder glyphs: the home folder in three views, a Favorite's and the
 # Trash's right-click menus, Settings → Sidebar; run it with every official theme, dark and light, and in ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
-# launcher_terminal_scene (0.8.9.6.4: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
+# launcher_terminal_scene (0.8.10: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
 # App launcher's switch on; the System chip and a search for "term" both ways, and the switch; SCENE_SIZE=1920x1080).
-# menus_scene (0.8.9.6.4: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
+# menus_scene (0.8.10: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
 # window with a very long title: a real width, the SDK's cap, labels and shortcuts inside, the long title cut, Profiles'
 # tag submenu beside it; run it with every official theme, dark and light, ar too; SCENE_SIZE=1920x1080).
-# mail_html_scene (0.8.9.6.4: Mail opens the synthetic newsletters and receipts of tests/mail_html/ on a 900 and a 600 px
+# mail_html_scene (0.8.10: Mail opens the synthetic newsletters and receipts of tests/mail_html/ on a 900 and a 600 px
 # paper, a screenshot each, with how long each took to show and the longest the app stayed busy; SCENE_SIZE=1600x2400).
 # hands_banner_headless_scene (2026-12-04: Hands' banner whole, its idle pill, the "Hands is paused" notice and its small pill,
 # the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
@@ -48,13 +48,13 @@
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).
-# greeter_scene (0.8.9.6.4, #337 and #341: the login and lock screen over a made-up lord-sessiond: the language list fits
+# greeter_scene (0.8.10, #337 and #341: the login and lock screen over a made-up lord-sessiond: the language list fits
 # the display and scrolls, every key, Arabic, the keyboard list; a saved English gives way to the computer's language,
 # a pick stays; run it with the greeter theme at SCENE_SIZE=1024x768, 1366x768 and 1920x1080; GREETER_LANG=pt_BR.UTF-8).
-# settings_appearance_narrow_scene (0.8.9.6.4, #328: Settings → Appearance with its page 760, 880 and 1000 px wide: the
+# settings_appearance_narrow_scene (0.8.10, #328: Settings → Appearance with its page 760, 880 and 1000 px wide: the
 # panel's buttons end inside it and the search row starts under it; then the bar under the page in a narrow window;
 # SCENE_SIZE=1600x1000, run it in fr too).
-# settings_language_scene (0.8.9.6.4: Settings → Language & Region → Preferred languages: the count in the header, the
+# settings_language_scene (0.8.10: Settings → Language & Region → Preferred languages: the count in the header, the
 # rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
 # removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
 # the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
@@ -71,7 +71,7 @@
 # in every official theme, the icons following it; run it in es and ar too).
 # settings_wifi_held_scene (#350: Settings → Network → Wi-Fi while ifupdown holds the card: the kernel's view read-only, no
 # scan, no "not in range", the hand-over button; then net-manage and the scan; over a made-up lord.net; run it in es too).
-# fullscreen_desktops_headless_scene (0.8.9.6.4: full screen in its own desktop: the Text Editor's own desktop, the bars away and
+# fullscreen_desktops_headless_scene (0.8.10: full screen in its own desktop: the Text Editor's own desktop, the bars away and
 # back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
 # default, classic and luna, and with workspaces, which keeps full screen in place).
 # disks_resize_scene (0.8.10: Disks' resize over a made-up helper answering disk-resize-probe and disk-resize: free space

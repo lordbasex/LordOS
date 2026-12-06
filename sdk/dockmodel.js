@@ -201,7 +201,7 @@ export function dockCovered(list, active, rect, { frameOf = (w) => w, displayOf 
   return false;
 }
 
-// ---- minimized windows in their own section (GitHub #314, 0.8.9.6.4) ----
+// ---- minimized windows in their own section (GitHub #314, 0.8.10) ----
 // With Settings → Desktop & Dock → "Show minimized windows in their own section" on, each minimized window has an item
 // of its own between the apps and the Trash: [{ id: 'min:<window id>', win, entry }] in the Dock's order (the apps as
 // the Dock shows them, each app's windows oldest first), so two windows of one app are two items. entries:

@@ -45,7 +45,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   What is selected inside an unfolded folder of the list is part of the selection (Copy, Rename, Move to Trash).
 - **Tabs** inside the window and **new windows** (`wm.open('files', { new: true, args:
   { path } })`). A file can be dropped onto a folder's tab.
-- **Sidebar** (0.8.9.6.4, GitHub #303: the sections go Favorites, Locations, the cloud accounts, Tags; see
+- **Sidebar** (0.8.10, GitHub #303: the sections go Favorites, Locations, the cloud accounts, Tags; see
   "The sidebar's order and the folder glyphs" below):
   - Favorites: Recents, Home, Applications, the user's folders (xdg-user-dirs) and the folders the person dragged there,
     in the person's order;
@@ -267,7 +267,7 @@ The icon and list views have a **zoom** ([#33](https://github.com/lordbasex/Lord
 
 The step is kept **per place and per view** with the place's view and sort (`folderViews[path].zoom`, e.g. `{ "icons": 2, "list": -1 }`), so a picture folder can keep big icons and a small list while every other folder stays at the usual size; a step of 0 isn't stored. It lives in `settings.json`, like the rest of the view settings: nothing is written into the folder itself (no hidden file), so read-only folders, disks of other systems and servers keep it too and their contents don't change. The sizes and the stored value are checked by `server/tests/files_model_test.mjs` (`iconMetrics`, `listMetrics`, `zoomWith`).
 
-## The sidebar's order and the folder glyphs (0.8.9.6.4, GitHub #303)
+## The sidebar's order and the folder glyphs (0.8.10, GitHub #303)
 
 **Favorites are the person's.** Home moved there from Locations, right after Recents (it is a folder, not a disk).
 A right click on a built-in item (Recents, Home, Applications, Desktop, Documents, Downloads, Pictures, Music, Videos)
@@ -466,7 +466,7 @@ isn't built, so treat signing in to a real SMB server as untested.
 Cloud's accounts (docs/CLOUD.md) are a section of the sidebar and their files carry a status. Built from the approved
 mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cloud.jsx`, the rules `sdk/cloudmodel.js`.
 
-- **Sidebar**: a **Cloud** section after Locations (between Favorites and Locations until 0.8.9.6.4, #303), one row per account in the order they were added,
+- **Sidebar**: a **Cloud** section after Locations (between Favorites and Locations until 0.8.10, #303), one row per account in the order they were added,
   with the account's color and a small usage ring (used of the quota; none without a quota). An account that needs a
   new sign-in or has an error shows "!" on orange and is dimmed, as is one that is offline or whose keyring is locked.
   A click opens `~/Cloud/<name>`; a right click offers Open in New Tab and Cloud Settings…. Settings → Cloud's

@@ -7,7 +7,7 @@ the pointer, the touchpad or the keys and close on the desktop you want.
 **Status: in development.** The engine, the SDK pieces and every guard are in the 0.8.10 line **off and inert**: nothing
 is allocated, compiled or drawn until a style that lists `"cube"` in its `supports` asks for it, so Flow,
 Classic, Luna and Workspaces look and behave exactly as before. The **Cube** style itself (LordOS-themes-official) and
-the fish package publish after 0.8.10. The latest release is 0.8.9.6.4-beta.
+the fish package publish after 0.8.10. The latest release is 0.8.9.6.3-beta.
 
 The rules it must keep are in AGENTS.md, "The desktop cube". The design study it comes from is kept with the
 maintainer's notes; this document describes what was built.

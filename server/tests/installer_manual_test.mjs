@@ -1,4 +1,4 @@
-// node tests/installer_manual_test.mjs — the installer's manual editor (apps/installer/manualmodel.js), 0.8.9.6.4:
+// node tests/installer_manual_test.mjs — the installer's manual editor (apps/installer/manualmodel.js), 0.8.10:
 // every partition takes any mount point of the closed list, UEFI and Legacy BIOS (GPT), the checks the person reads
 // while editing, the writes listed in order, the names to type, and the plan fields of install-run
 // (/var/tmp/lordos-install/contract.md: examples B, C and D).

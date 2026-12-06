@@ -34,7 +34,7 @@ export function diskCollector() {
   };
 }
 
-// install-run's dry run (0.8.9.6.4, contract §5): one "write {json}" LOG line per write, in the order it would
+// install-run's dry run (0.8.10, contract §5): one "write {json}" LOG line per write, in the order it would
 // happen. A collector for admin.run's onLog: add(line), then result() → { writes: [{ op, … }], unreadable }.
 // Only known ops with string/number fields are kept as they are; anything else counts as unreadable, so the
 // preview never hides a write it couldn't read.

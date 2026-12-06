@@ -62,7 +62,7 @@ rt.render(h(Shell));
 await flush();
 
 // the bars (a bottom taskbar: 48 px tall, a border on top) and the display each one is on: the place of the box it hangs
-// in, its ancestors' left offsets added up (0.8.9.6.4: a <FullscreenEdge> sits between the bar and its display's box)
+// in, its ancestors' left offsets added up (0.8.10: a <FullscreenEdge> sits between the bar and its display's box)
 const leftOf = (id) => { let x = 0; for (let n = parents.get(id); n; n = parents.get(n)) x += styles.get(n)?.left || 0; return x; };
 const bars = () => [...styles].filter(([id, s]) => s.height === 48 && s.borderTopWidth === 1 && s.position === 'absolute' && attached(id))
   .map(([id]) => ({ id, x: leftOf(id) })).sort((a, b) => a.x - b.x);

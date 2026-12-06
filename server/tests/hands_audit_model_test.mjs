@@ -161,8 +161,8 @@ eq('merge: the cap keeps the newest', M.mergeRows(rows.slice(0, 6), rows.slice(3
   eq('none before it', M.linesAfter(sys, T0 + 500, 5000).map((e) => e.m), []);
 
   // ---- export ----
-  const header = M.exportHeader({ lordos: '0.8.9.6.4', build: 'ws217', exported: T0 + 5000, from: T0, to: 0, filters: { agent: 'claude', q: 'x', bogus: 1 }, records: rows.length, typed: true, system: true });
-  ok(header.type === 'header' && header.format === 'lordos-hands-audit' && header.schema === 1 && header.lordos === '0.8.9.6.4' && header.build === 'ws217' && header.records === 10 &&
+  const header = M.exportHeader({ lordos: '0.8.10', build: 'ws217', exported: T0 + 5000, from: T0, to: 0, filters: { agent: 'claude', q: 'x', bogus: 1 }, records: rows.length, typed: true, system: true });
+  ok(header.type === 'header' && header.format === 'lordos-hands-audit' && header.schema === 1 && header.lordos === '0.8.10' && header.build === 'ws217' && header.records === 10 &&
     header.typed_text === 'recorded' && header.system_log === true && header.filters.agent === 'claude' && !('bogus' in header.filters) && header.fields.why.includes('AGENT'), 'the header: the format, its schema, the versions, what was filtered, what the fields mean');
   const sentence = (x) => (x.refusal === 'policy' ? 'Refused (policy): the level…' : '');
   const jl = M.toJsonl(rows, header, sys.filter((e) => e.t >= T0), sentence).trim().split('\n').map((l) => JSON.parse(l));
@@ -188,7 +188,7 @@ eq('merge: the cap keeps the newest', M.mergeRows(rows.slice(0, 6), rows.slice(3
   const evil = rows.concat([mk(11, 950, { call: 'pointer', action: 'left_click', app: 'notes', name: '=1+1', title: '@title', why: '+why,"x"\nsecond line', input: { kind: 'text', len: 4, text: '-rm\n=x' } })]);
   const csv = M.toCsv(evil, { ...header, file: 'csv' }, sentence);
   const csvLines = csv.split('\n');
-  ok(csvLines[0].startsWith('# lordos-hands-audit schema=1 file=csv lordos=0.8.9.6.4 build=ws217') && !/[",]/.test(csvLines[0]), `CSV: the first line says the schema and the versions, as one cell: ${csvLines[0]}`);
+  ok(csvLines[0].startsWith('# lordos-hands-audit schema=1 file=csv lordos=0.8.10 build=ws217') && !/[",]/.test(csvLines[0]), `CSV: the first line says the schema and the versions, as one cell: ${csvLines[0]}`);
   ok(csvLines[1].startsWith('seq,ts,session,conn,kind,agent,') && csvLines[1].split(',').length === 43, 'then the column names');
   ok(csv.includes(',\'=1+1,') && csv.includes(',\'@title,') && csv.includes('"\'+why,""x"" second line"') && csv.includes('"\'-rm\n=x"'), 'names, titles, reasons and typed text that start like a formula are text');
   // a small CSV reader: every record has as many cells as there are columns

@@ -44,7 +44,7 @@
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
 #      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
 #      too (the app says its boxes again after the agent's input, before the next action).
-#  15. (0.8.9.6.4) an isolated system app's own tree: Mail's window is read as a native one (its search field, its
+#  15. (0.8.10) an isolated system app's own tree: Mail's window is read as a native one (its search field, its
 #      buttons, each with a ref, under the `app` line); set_value sets its search field and a new read shows the value
 #      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
 #      own fields are not in the tree, and a click or a set_value by ref on what it covers is refused, nothing pressed;

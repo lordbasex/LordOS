@@ -33,7 +33,7 @@ import { runningTheme } from './runningtheme.js';
 // order: the buttons in the row's order ('close', 'minimize', 'maximize').
 // size: Settings → Appearance → Window options → Window buttons ('small', 'normal', 'large', 'xlarge'; GitHub #151, #219), and
 // px(n) a length of the theme's bar at that size (a button, a glyph, a gap): the hit areas change with what is drawn.
-// (0.8.9.6.4) The bar's own height is not the scale's: Small makes it slim, and Style settings → Windows → Title bar
+// (0.8.10) The bar's own height is not the scale's: Small makes it slim, and Style settings → Windows → Title bar
 // height sets it in pixels for this style (sdk/windowbuttons.js titleBarHeight). px(n) of the theme's own bar height
 // (the n its chrome gives titleBarPx) is that height, so a theme written before this follows it with no change; `bar`
 // is the same number (undefined in a theme whose chrome never asks titleBarPx), font(n) the title's font size (one

@@ -1,5 +1,5 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh fullscreen_linux_headless_scene (a test tool,
-// never shipped): (0.8.9.6.4, phase C) a Linux app's own full screen in a desktop of its own, in a real headless
+// never shipped): (0.8.10, phase C) a Linux app's own full screen in a desktop of its own, in a real headless
 // session with a real Wayland client (client.sh: build/deco-client fullscreen, a "video" that asks for full screen at
 // 8 s). Run it with default, classic and luna. The window goes full screen by itself; its desktop of its own comes into
 // view and the bars give way; the pointer at the top and the bottom edge brings them back, drawn by lord-server over

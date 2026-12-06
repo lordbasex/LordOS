@@ -144,7 +144,7 @@ alone, `lord-server` used 0 CPU ticks in 10 s with three desktops and windows op
 
 ## Full screen in its own desktop
 
-(0.8.9.6.4) With Settings → Desktop & Dock → Desktops → "Full screen in its own desktop" on (the default) in a theme
+(0.8.10) With Settings → Desktop & Dock → Desktops → "Full screen in its own desktop" on (the default) in a theme
 that declares `fullscreenDesktops` (Flow, Classic, Luna), a LordOS window going full screen (`wm.setFullscreen`, from
 the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's menu) gets a **transient desktop**:
 

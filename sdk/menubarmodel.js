@@ -33,7 +33,7 @@
 //
 // Everything is on unless the user turned it off, so a settings.json without "menuBar" (every version before
 // 0.8.8.6) shows the bar as it was: no migration. The exceptions are the clipboard icon (#288, 0.8.9.6.3) and Backups'
-// item (0.8.9.6.4): off unless turned on, so they too need no migration (hiding the bar over a maximized window is
+// item (0.8.10): off unless turned on, so they too need no migration (hiding the bar over a maximized window is
 // its own key, menuBar.hide, 'never' when absent). The Cleaner item (the crown) keeps its own key,
 // cleaner.menuItem, which Cleaner → Settings already writes; the Settings row writes the same key.
 import { onDesktop } from './desktopmodel.js';
@@ -55,9 +55,9 @@ export const MENUBAR_DEFAULTS = {
                         //   NowPlayingTile (sdk/media.js) reads it, so it holds in every theme's panel
   clipboard: false,     // (GitHub #288) the clipboard history's icon (sdk/clipstatus.jsx): the one item that is OFF until
                         // the person turns it on (Settings → Clipboard or this section), so every bar stays as it was
-  backup: false,        // (0.8.9.6.4) Backups' item (sdk/backupstatus.jsx): off too until turned on (Backups → Settings or
+  backup: false,        // (0.8.10) Backups' item (sdk/backupstatus.jsx): off too until turned on (Backups → Settings or
                         // this section)
-  // (GitHub #311, 0.8.9.6.4) three more items that can go, all shown unless turned off:
+  // (GitHub #311, 0.8.10) three more items that can go, all shown unless turned off:
   search: true,         // the search button (the magnifier): Super+Space and Ctrl+Space still open the search
   battery: true,        // the battery's item (sdk/hardware.jsx), on a computer with one
   network: true,        // the network's item (sdk/netstatus.jsx); the Control Center keeps its tiles
@@ -234,7 +234,7 @@ export function hiddenBars(displays, strips, windows, active, overview = false) 
   return ds.filter((d) => { const k = d && strips(d); return !!k && k.size > 0 && maximizedOn(windows, active, ds, d.id); }).map((d) => d.id);
 }
 
-// (0.8.9.6.4, full screen in its own desktop) The ids of the displays a full-screen desktop covers: `active` is a
+// (0.8.10, full screen in its own desktop) The ids of the displays a full-screen desktop covers: `active` is a
 // transient desktop (records: [{ id, win, home }], sdk/desktopmodel.js) and its window is full screen and not
 // minimized; its display is the one holding most of its own frame (displayIdFor). There its bars hide and come back at
 // their edge. None in the Overview (every bar is shown).
@@ -338,7 +338,7 @@ export function insideDisplay(x, y, w, h, d, m = 4) {
   };
 }
 
-// ---- which items the person may hide or move, and which never (GitHub #311, 0.8.9.6.4) ----
+// ---- which items the person may hide or move, and which never (GitHub #311, 0.8.10) ----
 // Never hidden and never moved, whatever settings.json says: the privacy indicators (camera, microphone, screen,
 // location, a recording and a remote session are drawn by <PrivacyIndicators />), the Control Center and the clock
 // keep their places at the end of the bar; Hands' banner and LordOS's permission prompts are not bar items at all.
@@ -397,7 +397,7 @@ export function barOrderReset(s) {
   return { menuBar: own };
 }
 
-// ---- the bar's opacity (GitHub #313, 0.8.9.6.4) ----
+// ---- the bar's opacity (GitHub #313, 0.8.10) ----
 // settings.menuBar.opacity: 0..100, how much of the style's own fill and blur the bar keeps. 100 (the default, and
 // anything that isn't a number in range) is the style's look untouched; 0 is no fill and no blur at all.
 // settings.menuBar.solidCovered: while a window is maximized or reaches the bar, the bar has its usual look (off by

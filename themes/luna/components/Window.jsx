@@ -62,7 +62,7 @@ function AppMenuStrip(props) {
   return menus.length ? <MenuStrip {...props} menus={menus} /> : null;
 }
 
-// (0.8.9.6.4) max: the most the square may measure (the bar less its margins: Title bar height); hit: at the Small size,
+// (0.8.10) max: the most the square may measure (the bar less its margins: Title bar height); hit: at the Small size,
 // the bar's height: the square sits in a box as tall as the bar and 2 px wider, which is what takes the click; more:
 // over the square (the maximize button's MaximizeHover: the SDK's tiling menu).
 function FrameButton({ t, kind, focused, onClick, size, a11y, max, hit = 0, more }) {

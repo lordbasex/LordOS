@@ -254,7 +254,7 @@ for (const k of FIX) {
   check('row-centered card: the 516 px table is centered by its row\'s align', tbl && tbl.st.alignSelf === 'center', tbl && JSON.stringify(tbl.st));
 }
 
-// ---- the conformance corpus (0.8.9.6.4): the structures of the big senders and mail builders, each a synthetic fixture
+// ---- the conformance corpus (0.8.10): the structures of the big senders and mail builders, each a synthetic fixture
 // with the layout the HTML and CSS rules give it (docs/MAIL.md "What the HTML engine supports") ----
 const top = (root, b) => {            // the x of a box's start edge inside root: the sum of what its ancestors put before it
   const pathTo = (n, acc) => { if (n === b) return acc; if (n.lazy) n = n.lazy(); if (n.k !== 'v') return null; for (const k of n.kids) { const r = pathTo(k, [...acc, n]); if (r) return r; } return null; };

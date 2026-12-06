@@ -1,7 +1,7 @@
 /* xferwrite.h — whether a machine may write into its own transfer folder (docs/VIRTUALIZATION.md 6.7.1, "Writing from
  * the machine"; GitHub #292; approved by the maintainer on 2026-11-29; AGENTS.md "Machines' transfer folder").
  *
- * Why: the transfer folder (<library>/Transfer/<name>) is served to the guest by virtiofsd. Before 0.8.9.6.4 it was always
+ * Why: the transfer folder (<library>/Transfer/<name>) is served to the guest by virtiofsd. Before 0.8.10 it was always
  * writable. Now it is read-only until the person answers, the first time the machine starts from its window, a
  * person-only question naming the machine ("Allow Writing" or "Read Only"). The answer is kept per machine in a list
  * only lord-server writes, from that answer or from Configure → Sharing:

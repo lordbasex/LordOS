@@ -1,6 +1,6 @@
 // writing.jsx — "✨ AI" on selected text (docs/AI.md "Writing"): the shell's panel and its job. A text field hands the
 // selection to openWriting's panel and gets the final text back only through onReplace, after the person's click;
-// a third-party app never reaches the model. (0.8.9.6.4) An isolated system app (Mail) has its own lord.writing, through the
+// a third-party app never reaches the model. (0.8.10) An isolated system app (Mail) has its own lord.writing, through the
 // broker (BOP_WRITING, server/src/sec/brokerspell.c): the same calls, lord-server's model and switch. The prompts are fixed in
 // lord-server (server/src/llm/writing.c); the model's answer is plain text (writingmodel.js cleanOutput), shown as it
 // streams in and inserted only on Replace. On whenever a model is installed, unless the person turned it off in
@@ -92,7 +92,7 @@ export function writingRun({ action, target = null, text }, onState) {
 const tip4b = (job) => /^qwen3-1\.7b/.test(String(job.model || '')) && (job.action === 'improve' || job.action === 'translate');
 
 const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter',
-  // (0.8.9.6.4) Mail's Alma menu (apps/mail/Alma.jsx): the same panel for a tone or for "answer every question"
+  // (0.8.10) Mail's Alma menu (apps/mail/Alma.jsx): the same panel for a tone or for "answer every question"
   formal: 'writing.action.formal', friendly: 'writing.action.friendly', answer: 'writing.action.answer' };
 
 // The panel, at { x, y } of the field's box (anchor), above the windows; bounds as the field's menu has them.

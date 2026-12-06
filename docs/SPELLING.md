@@ -16,7 +16,7 @@ With text selected, the same menu offers **✨ AI ▸** (correct, improve, short
 | The service | `server/src/spell/spellsvc.{c,h}` | Starts lord-spell with the chosen dictionaries, talks to it on its own thread, the person's dictionary |
 | The languages | `server/src/spellang.{c,h}` | The rule shared with lord-web (copied unchanged from `feat/web-context-menu`) |
 | `lord.spell` | `server/src/ui/js_spell.c` | The desktop's JS API (not in third-party isolated apps) |
-| `lord.spell` in system apps | `server/src/sec/brokerspell.c`, `server/src/ui/js_brokerspell.c` | (0.8.9.6.4) The isolated system apps' (Mail's) through the broker, `BOP_SPELL`: the same calls but the languages, each app's own jobs |
+| `lord.spell` in system apps | `server/src/sec/brokerspell.c`, `server/src/ui/js_brokerspell.c` | (0.8.10) The isolated system apps' (Mail's) through the broker, `BOP_SPELL`: the same calls but the languages, each app's own jobs |
 | The model | `sdk/spellmodel.js` | Which words, which ranges, where the lines go, the menu's rows, the packages (pure, tested) |
 | The runtime | `sdk/spell.js` | Settings, the cache, the debounced batches, the suggestions |
 | The fields | `sdk/components.jsx`, `sdk/editorextras.jsx` | `TextInput`, `TextArea`, Notes' and Mail's editors |
@@ -86,7 +86,7 @@ follows the boxes the selection would have (`lord.text.carets`).
 - **Notes and Mail's body** (their own editors): `sdk/editorextras.jsx` (`useEditorSpell`, `EditorSquiggles`,
   `editorMenuRows`).
 - **Not checked:** the Terminal, Text Editor (a code editor; plain text mode is a follow-up), isolated third-party `.lpk`
-  apps (no `lord.spell` in their broker; the isolated system apps have one since 0.8.9.6.4, `BOP_SPELL`), and lord-web's pages (WebKit checks those itself with the same languages and words).
+  apps (no `lord.spell` in their broker; the isolated system apps have one since 0.8.10, `BOP_SPELL`), and lord-web's pages (WebKit checks those itself with the same languages and words).
 
 ## Languages
 

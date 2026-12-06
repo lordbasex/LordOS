@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_item_scene (0.8.9.6.4): Backups' item by
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_item_scene (0.8.10): Backups' item by
 // the clock, like Time Machine's, in any official theme (run it with default, classic, workspaces and luna, dark and
 // light). The backup status is pushed here by hand (__lordBackup, as lord-server pushes it), so nothing is copied.
 // Checks: off by default; on from the setting; idle is still (no timer); its menu (Last backup, Next, Back Up Now, Open

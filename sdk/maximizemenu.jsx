@@ -1,4 +1,4 @@
-// maximizemenu.jsx — (0.8.9.6.4) the tiling menu on a title bar's maximize button, drawn by the SDK so every theme
+// maximizemenu.jsx — (0.8.10) the tiling menu on a title bar's maximize button, drawn by the SDK so every theme
 // that puts <MaximizeHover> in its button shows the same one (sdk/maximizemenumodel.js has what it offers and where
 // it goes; Settings → Appearance → Style settings → Windows → "Tiling menu on the maximize button" turns it off).
 //

@@ -3,7 +3,7 @@
 // summary's dry run can be looked at with nothing real read or written. install-disks answers two disks shaped like
 // GitHub #333 (Legacy BIOS, GPT: bios_grub, an unused EFI partition, Zorin OS, two data partitions, free space at the
 // end) and, once the driver flips `firmware` to "uefi", a laptop disk with Windows encrypted by BitLocker (W1, W2); install-run answers only dry runs
-// (contract §5 of the 0.8.9.6.4 plan; the laptop's image has xfs and btrfs, #333's has ext4 only), with the writes it reads from the plan, and keeps every plan it got. A real
+// (contract §5 of the 0.8.10 plan; the laptop's image has xfs and btrfs, #333's has ext4 only), with the writes it reads from the plan, and keeps every plan it got. A real
 // install is never answered. It also keeps which text each node shows and where it hangs, so driver.js can click them.
 (function () {
   const texts = new Map(), parent = new Map();

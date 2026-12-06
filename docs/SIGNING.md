@@ -50,11 +50,11 @@ install time (`lpk_check` in `js_sys.c`) and at load time (modification detectio
   `a`s), Ed25519 against tests 1–3 of **RFC 8032** (public key, byte-for-byte signature,
   verification, rejection of altered signature/message), the JSON reader (valid and invalid), and
   package verification: valid signature, altered file, extra file, mismatched id/version,
-  signature from another key and broken signature; plus the signed catalog and revocation, and (0.8.9.6.4)
+  signature from another key and broken signature; plus the signed catalog and revocation, and (0.8.10)
   which packages may be installed: only a LordOS-signed, unrevoked one (`sig_install_allowed`), never an unsigned,
   another author's or a Verified author's package.
 - `build/pkgstate-test` (**11/11**, VM): the full flow install → "Modified by you" → restore →
-  share (signed derivative) → update-by-key rule; since 0.8.9.6.4 also that the original kept at install is checked
+  share (signed derivative) → update-by-key rule; since 0.8.10 also that the original kept at install is checked
   again (`pkg_keep_original_verified`: a file swapped after the check, or one that isn't LordOS's own, is not kept, so
   "Restore original" can't install it). Built with `LORD_SIGN_TEST`, `PKG_TEST_OFFICIAL=<key hex>` makes a test
   key official: 15/15 with a package signed by it, 14/14 with another author's, 12/12 unsigned (2026-11-30, in a
@@ -76,7 +76,7 @@ They are shown in the Store and in the install dialog:
 | ![unsigned](signing-unsigned.png) | ![revoked](signing-revoked.png) |
 | An unsigned package warns before installing (until 0.8.9.6.3; see below) | A revoked package is not installed, with a clear message |
 
-**Only the LordOS level installs (0.8.9.6.4, in development).** For now LordOS doesn't install native apps from other
+**Only the LordOS level installs (0.8.10, in development).** For now LordOS doesn't install native apps from other
 authors (maintainer's decision, 2026-11-30): `lpk_check` (`server/src/ui/js_sys.c`) refuses, in C and before anything
 is written, every home `.lpk` whose level isn't **LordOS** or which is revoked (`sig_install_allowed`,
 `server/src/sec/sign.c`), with `lpk.notLordOS` ("Apps from other authors can't be installed yet. This is planned for
@@ -110,7 +110,7 @@ A **packaged app** in `/usr/lib/lordos-apps/<id>/` must be a Verified author's: 
 - "**Restore original**" puts it back exactly as it was (`pkg_restore`).
 - "**Share my version**" builds a new `.lpk` signed with the **user's own key** (generated the
   first time in `~/.local/share/lordos/keys/user.json`, permissions 600), with
-  `basedOn: <id>@<version> by <author>` in the manifest, so credit is preserved (`pkg_share`). Since 0.8.9.6.4 such
+  `basedOn: <id>@<version> by <author>` in the manifest, so credit is preserved (`pkg_share`). Since 0.8.10 such
   a version can't be installed (it isn't signed with the LordOS key) until apps from other authors are, in 1.0.
 
 | | |
@@ -275,7 +275,7 @@ The rules (`server/src/sec/codesig.c`, `pkgs`, `codesig_parse_pkg`, `pkg_login`,
   the system's own (the whole system code is then invalid), and the system's never passes as a package's.
 - **Coupling.** Each theme bundle embeds the SDK, the runtime and the native apps of the tree it was built from. A
   package's files are checked only while its `lordos` equals the `version` of the `code-manifest.json` in use;
-  otherwise they are refused ("lordos-themes 0.8.9.6.3 was built for LordOS 0.8.9.6.3, not 0.8.9.6.4"). The packages
+  otherwise they are refused ("lordos-themes 0.8.9.6.3 was built for LordOS 0.8.9.6.3, not 0.8.10"). The packages
   say the same: `lordos-themes` Depends on `lordos (= <version>)` and Replaces/Breaks `lordos (<< <version>)`;
   `lordos` Recommends `lordos-themes` and Breaks `lordos-themes (<< <version>)`.
 - **Why Flow stays in lordos.** With Flow and the login screen in `lordos` (which is `Protected: yes`), a desktop

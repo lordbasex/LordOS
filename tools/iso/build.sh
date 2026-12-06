@@ -85,9 +85,9 @@ PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-py
  qgnomeplatform-qt5 qgnomeplatform-qt6"
 # the disk installer (server/src/install): partition, format, copy and grub (UEFI and BIOS on amd64, UEFI on
 # arm64). efibootmgr and os-prober are for installing in free space: the boot entry and the other system's menu entry.
-# xfsprogs and btrfs-progs (0.8.9.6.4, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced
+# xfsprogs and btrfs-progs (0.8.10, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced
 # mount points ("Choose partitions"), and fsck.xfs/btrfs in the installed copy (the target is this image's copy)
-# ntfs-3g (0.8.9.6.4, approved by the maintainer 2026-12-06): ntfsresize for Disks' resize ("make room for LordOS"
+# ntfs-3g (0.8.10, approved by the maintainer 2026-12-06): ntfsresize for Disks' resize ("make room for LordOS"
 # next to Windows), run contained (server/src/disk/fstool.c). Making and renaming NTFS stay the Store's Disk Formats
 # item's: disk-format/disk-label and lord.disks.tools() check its marker, not the program. Mounting NTFS stays the
 # kernel's ntfs3 (disk-mount names the type), never ntfs-3g's FUSE helper.

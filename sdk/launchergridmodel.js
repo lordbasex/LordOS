@@ -1,4 +1,4 @@
-// launchergridmodel.js — what the app launcher's grid shows (0.8.9.6.4): terminal programs are left out unless the
+// launchergridmodel.js — what the app launcher's grid shows (0.8.10): terminal programs are left out unless the
 // person turns on Settings → Desktop & Dock → App launcher → Show terminal programs (settings.launcherTerminalApps).
 // LordOS has its own Terminal, so these are noise in a grid of apps:
 //   - Linux .desktop entries with Terminal=true (fish, htop, mc, LordOS's Toolkit Audit…): they open in a Terminal tab,

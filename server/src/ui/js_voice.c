@@ -22,7 +22,7 @@
  *                                         is (the player's wave), or null when nothing is
  *
  *
- * Dictation (docs/VOICE.md "Dictation", 0.8.9.6.4; the microphone for dictation approved by the maintainer on 2026-11-30):
+ * Dictation (docs/VOICE.md "Dictation", 0.8.10; the microphone for dictation approved by the maintainer on 2026-11-30):
  *   lord.voice.dictateAvailable()       → lord-stt and a Whisper model are installed
  *   lord.voice.dictateModels()          → the Whisper models installed (["whisper-small", …])
  *   lord.voice.dictateStart(app, lang)  → true, or throws: app is the built-in app whose microphone permission counts

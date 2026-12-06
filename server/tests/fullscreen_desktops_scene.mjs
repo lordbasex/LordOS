@@ -1,5 +1,5 @@
 // fullscreen_desktops_scene.mjs — a scene of tests/menubar_test.mjs (node tests/menubar_test.mjs fullscreen_desktops_scene.mjs):
-// (0.8.9.6.4) full screen in its own desktop, over the stub `lord` and the real SDK stores (sdk/windows.js,
+// (0.8.10) full screen in its own desktop, over the stub `lord` and the real SDK stores (sdk/windows.js,
 // sdk/desktops.js, sdk/overview.jsx, sdk/windowmenu.js, sdk/shortcuts.js, FloatingWindows). Two monitors side by side.
 // It checks that going full screen makes a transient desktop right after the window's own and shows it; that the
 // count, the names, the positions session restore and a theme switch save, Settings' count and the Window menu's Move

@@ -122,7 +122,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.local/share/lordos/themes-catalog", /* (0.8.9.6.3) the verified styles catalog, its rollback state and screenshots: only lord-server (fetch/tcsvc.c) */
                                            "/.config/lordos/flatpak-folders.json",     /* (0.8.9.6.3) the folders each Flatpak app may change: only the person, through lord.flatpak.allowFolder (src/fpfolders.c) */
                                            "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
-                                           "/.config/lordos/machines-transfer.json",     /* (0.8.9.6.4, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
+                                           "/.config/lordos/machines-transfer.json",     /* (0.8.10, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
                                            "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
                                            "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
                                            NULL };

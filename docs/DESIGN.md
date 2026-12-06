@@ -398,7 +398,7 @@ Check every pass on the VM with:
   box still mean "grow from 0" (the `width` is ignored): pass one or the other.
 - **A wrapping row with a growing child** (`flexDirection: 'row', flexWrap: 'wrap'` and a child of
   `flex: 1, minWidth: N`: a picture with a column of text beside it, a name between a picture and
-  buttons). Since 0.8.9.6.4 (GitHub #328) the row is as tall as the child's text at the width the child
+  buttons). Since 0.8.10 (GitHub #328) the row is as tall as the child's text at the width the child
   really gets, and lines are broken on `max(flexBasis, minWidth)` (within `maxWidth`), as CSS does: when
   the `minWidth` doesn't fit beside what comes before, the child goes to the next line and takes it whole.
   Before, the child counted as 0 px wide, never left its line, and its height was measured at the whole

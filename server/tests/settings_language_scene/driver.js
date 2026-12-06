@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_language_scene (0.8.9.6.4): Settings →
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_language_scene (0.8.10): Settings →
 // Language & Region → Preferred languages, after five requests in three days for languages LordOS already ships. The
 // header says how many languages LordOS is in (counted from the list), the rows say Primary, Second, Third, and the bar
 // under them has buttons with names: Add language…, Remove, Use as primary, Move up, Move down; the card under it has

@@ -30,7 +30,7 @@ static int is_count(const JVal *v) {
     return v && v->type == J_NUM && v->num >= 0 && v->num <= 1e9 && v->num == (double)(long long)v->num;
 }
 
-/* x.y.z, x.y.z.w or x.y.z.w.v, each part 1–4 digits. Five parts since 0.8.9.6.4 (LordOS's own version has five
+/* x.y.z, x.y.z.w or x.y.z.w.v, each part 1–4 digits. Five parts since 0.8.10 (LordOS's own version has five
  * since 0.8.9.6.1); the snapshot still writes four at most while 0.8.9.6.3 and older, which take three or four, are
  * supported (tools/hwreport/catalog.mjs snapVersion) */
 static int is_version(const char *s) {

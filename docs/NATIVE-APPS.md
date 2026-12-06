@@ -8,7 +8,7 @@ Besides the apps bundled with the theme (`apps/`), LordOS has a package format f
 - they can ship **WebAssembly** modules for code that has to be fast (see `WASM.md`).
 
 **For now only LordOS's own `.lpk` packages can be installed** (maintainer's decision, 2026-11-30; in development
-for 0.8.9.6.4): a package must be signed with the LordOS key (the "LordOS" trust level in [SIGNING.md](SIGNING.md)).
+for 0.8.10): a package must be signed with the LordOS key (the "LordOS" trust level in [SIGNING.md](SIGNING.md)).
 `lord-server` refuses any other in C, in `lpk_check` (`server/src/ui/js_sys.c`, `sig_install_allowed` in
 `server/src/sec/sign.c`), whoever calls `lord.apps.installPackage`, with `lpk.notLordOS`: "Apps from other authors
 can't be installed yet. This is planned for LordOS 1.0." Unsigned packages, packages signed by an unknown key and
@@ -139,7 +139,7 @@ Since M8 there is **package signing** and a **permissions and isolation** model 
   signature in C at install time and detects modifications. The Store and the install dialog show
   the trust level (LordOS / Verified author / Signed by <name> / Unsigned), a revoked package
   doesn't install, and there are «Modified by you», «Restore original» and «Share my version».
-  Since 0.8.9.6.4 (in development) only the LordOS level installs; the others are shown with the reason.
+  Since 0.8.10 (in development) only the LordOS level installs; the others are shown with the reason.
 - **An item by the clock**: `statusItem.set({ icon, title, alert, menu })` with the `status-item` permission; see [PACKAGED-APPS.md](PACKAGED-APPS.md), which also covers what only a packaged app has.
 - **Permissions**: the manifest's `permissions` are declared and shown; the system asks the
   first time (a system-drawn prompt) and stores the decision where the app can't write it; they are

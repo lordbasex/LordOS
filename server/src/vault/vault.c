@@ -1663,7 +1663,7 @@ static void handle_ctl(Chan *c, VMsg *m) {
         n->tag = tag >= 1 && tag <= 0x7fffffff ? (unsigned)tag : 0;
         reply_ok(c, m->id);
     } else if (!strcmp(op, "app-req")) {
-        /* (0.8.9.6.4, docs/TEXT-INPUT-SECRET.md "Isolated apps") A request of the Passwords app's that lord-server put
+        /* (0.8.10, docs/TEXT-INPUT-SECRET.md "Isolated apps") A request of the Passwords app's that lord-server put
          * together: the app typed a password into a secret field, whose text is lord-server's alone, and named the
          * request it is for. {"op":"app-req","tag":<the app channel's>,"rid":<the app's request id>,"req":"<the request's
          * JSON, as a string>"}, with the request's files. It is handled exactly as if it had come on that app's own

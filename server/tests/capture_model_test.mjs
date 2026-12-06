@@ -171,7 +171,7 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   eq('corner: Chromium F11 on the first display: flash/reveal there, not a steady pill', plan({ fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [], fs: [1] });
   eq('corner: a video full screen on the second display', plan({ fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] }), { pill: [], fs: [2] });
   eq('corner: a Linux full screen wins over a hidden bar and a community theme on its display', plan({ always: true, under: ['1'], fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [2], fs: [1] });
-  // (0.8.9.6.4, maintainer's decision) the bar brought back over a Linux full screen shows its own indicator: one only
+  // (0.8.10, maintainer's decision) the bar brought back over a Linux full screen shows its own indicator: one only
   const F1 = [{ x: 0, y: 0, w: 1280, h: 800 }];
   eq('corner: the bar wholly in view over the full screen: the pill steps aside there (kept mounted)', [plan({ fsRects: F1, barShown: ['1'] }), aside({ fsRects: F1, barShown: ['1'] })], [{ pill: [], fs: [1] }, [1]]);
   eq('corner: another display\'s bar in view changes nothing here', aside({ fsRects: F1, barShown: ['2'] }), []);

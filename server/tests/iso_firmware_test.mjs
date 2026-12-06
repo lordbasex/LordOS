@@ -58,7 +58,7 @@ for (const p of ['pipewire-pulse', 'pipewire-alsa', 'wireplumber', 'alsa-ucm-con
 const lordosPkgs = (build.match(/^PKGS_LORDOS="([^"]*)"/m) || [, ''])[1].split(/\s+/);
 for (const p of ['pipewire-alsa', 'alsa-ucm-conf']) check(`${p} in the ISO's PKGS_LORDOS`, lordosPkgs.includes(p));
 // the disk installer's tools (PKGS_INSTALLER): the target is a copy of this image, so these are the installed system's too;
-// xfsprogs and btrfs-progs for the advanced mount points' XFS and Btrfs (0.8.9.6.4)
+// xfsprogs and btrfs-progs for the advanced mount points' XFS and Btrfs (0.8.10)
 const inst = new Set((build.match(/^PKGS_INSTALLER="([^"]*)"/m) || [, ''])[1].split(/\s+/).filter(Boolean));
 for (const p of ['gdisk', 'dosfstools', 'e2fsprogs', 'xfsprogs', 'btrfs-progs', 'ntfs-3g', 'os-prober', 'efibootmgr']) check(`${p} in the ISO's PKGS_INSTALLER`, inst.has(p));
 check('grub-pc-bin for BIOS installs on amd64', /amd64\).*PKGS_GRUB="[^"]*grub-pc-bin/.test(build) && /^PKGS_INSTALLER=".*\$PKGS_GRUB/m.test(build));

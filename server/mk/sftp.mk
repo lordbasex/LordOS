@@ -37,7 +37,7 @@ build/sftpc-test: $(SFTPC_TEST_SRC) $(SFTP_HDR) src/term/sftpc.h build/lord-sftp
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(SFTPC_TEST_SRC) -lpthread
 	sh tests/sftp_e2e.sh build || { rm -f $@; exit 1; }
 
-# Duplicate Connection (0.8.9.6.4, term/termdup.c): the line's words, and end to end with real OpenSSH as the user
+# Duplicate Connection (0.8.10, term/termdup.c): the line's words, and end to end with real OpenSSH as the user
 # (tests/termdup_e2e.sh: a private sshd, a master as the shell integration makes one, the line run through it)
 test: build/termdup-test
 TERMDUP_TEST_SRC := tests/termdup_test.c src/term/termdup.c src/term/sshmux.c src/term/tcapture.c

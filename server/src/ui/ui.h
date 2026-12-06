@@ -488,7 +488,7 @@ int   paint_capture_node(Canvas *c, Node *root, int node, const int *also, int n
 #define PAINT_SAFETY_Z  95
 #define PAINT_PROMPT_Z  100     /* system: permission, password, keyring, polkit prompts (they take the keyboard) */
 #define PAINT_CAPTURE_Z 120     /* capture: Screenshots' selection (it takes the keyboard) */
-/* (0.8.9.6.4, full screen in its own desktop) While the fullscreen Linux window has a desktop of its own (wl.c
+/* (0.8.10, full screen in its own desktop) While the fullscreen Linux window has a desktop of its own (wl.c
  * wl_set_fs_desktop), the band starts at the Dock's layer instead: the menu bar and the Dock brought back at their edge,
  * their menus, search and the launcher are drawn over the window and take their clicks there, as over any desktop. The
  * base tree (wallpaper, windows) and the layer of LordOS's own full-screen windows (5) stay below it. It only ever adds

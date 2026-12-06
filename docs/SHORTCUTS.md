@@ -38,7 +38,7 @@ replaces its keys there; an entry with no `label` is not listed. A held key runs
 
 ❖ pressed and released alone calls the theme's `onSuperTap`: Flow's launcher, Classic's start menu.
 
-❖⌃F (0.8.9.6.4, every theme; macOS's ⌃⌘F) puts the window in front in full screen or takes it out
+❖⌃F (0.8.10, every theme; macOS's ⌃⌘F) puts the window in front in full screen or takes it out
 (`wm.toggleFullScreen`, the Window menu's Enter Full Screen), a LordOS window only: with a Linux app in front the key is
 the app's. With "Full screen in its own desktop" on, the window gets a desktop of its own (docs/DESKTOPS.md).
 
@@ -178,7 +178,7 @@ A call app's push-to-talk or a recorder's hotkeys work while another app is in f
   A key can be changed or cleared there, and Forget removes every decision for the app: its open sessions lose their
   keys at once (`ShortcutsChanged` with none) and its next session asks again.
 
-## App shortcuts (0.8.9.6.4, GitHub #310)
+## App shortcuts (0.8.10, GitHub #310)
 
 **Settings → Keyboard → App shortcuts**: the person's own key combinations, each opening one installed app or bringing
 its window to the front. There are none until the person adds one (`settings.appShortcuts`, `[]` by default), so

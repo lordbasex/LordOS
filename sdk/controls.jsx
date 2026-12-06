@@ -57,7 +57,7 @@ export function opensUp(btn, win, height) {
   const below = win.y + win.h - (btn.y + btn.h + 4), above = btn.y - win.y - 4;
   return below < height && above > below;
 }
-// (0.8.9.6.4) the area comes from areaOf, as for every other popup: an isolated app (Mail) has no shell window to
+// (0.8.10) the area comes from areaOf, as for every other popup: an isolated app (Mail) has no shell window to
 // look up, so the menu of a button at the bottom of its window (Mail's "…" under the rail) opened downward, off the
 // window, and nothing showed (maintainer, ws190)
 function nearBottom(win, node, items) {

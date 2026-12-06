@@ -1546,7 +1546,7 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
   );
 });
 
-// (0.8.9.6.4) A window the person put full screen from the shell (the maximize button's menu, the Window menu, ❖⌃F:
+// (0.8.10) A window the person put full screen from the shell (the maximize button's menu, the Window menu, ❖⌃F:
 // wm.setFullscreen's `shell`): the app may have no way out of its own, and Esc is a text field's while one has the
 // keyboard. Resting the pointer on the top edge of the display shows "Exit Full Screen", centred; it hides when the
 // pointer leaves that band. inset: on a full-screen desktop, the top bar the theme brings back over the window at that

@@ -39,7 +39,7 @@ int main(void) {
     /* one display: as before 0.8.8.10, the fullscreen window always has the keys */
     is(fsf_take(0, 0, fsf_hidden(editor, left, 1), 0), 1, "one display: any other window gives way");
 
-    /* (0.8.9.6.4) full screen in its own desktop: the shell's surfaces (search, the launcher, a menu of the bar brought
+    /* (0.8.10) full screen in its own desktop: the shell's surfaces (search, the launcher, a menu of the bar brought
      * back) are drawn over the video there, so "no window" chosen by the shell keeps the keys wherever the pointer was;
      * the rest is as before */
     is(fsf_take_own(0, 1, 0, 1, 1), 0, "own desktop: search over the video keeps the keys, the pointer on the video");

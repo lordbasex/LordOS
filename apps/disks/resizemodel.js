@@ -1,4 +1,4 @@
-// resizemodel.js — Disks' resize logic with no UI (0.8.9.6.4, docs/SYSTEM.md "Disks"; node tests in
+// resizemodel.js — Disks' resize logic with no UI (0.8.10, docs/SYSTEM.md "Disks"; node tests in
 // server/tests/disks_resize_test.mjs):
 //
 //   layout(disk)                 the disk's partitions and its free regions where they really are, by start

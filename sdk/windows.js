@@ -776,9 +776,9 @@ export const wm = {
   // { capture: true }: Screenshots' area selection, a still of the screen. It goes in the capture layer,
   // above every other one (sheets, menus, prompts, Live Speech), and Esc is the selection's own.
   // Going full screen brings the window to the front: the keyboard is the front window's (wm.hasKeyboard, AppHost).
-  // { shell: true } (0.8.9.6.4): the person asked from the maximize button's menu, for an app that has no way out of
+  // { shell: true } (0.8.10): the person asked from the maximize button's menu, for an app that has no way out of
   // its own: the SDK shows "Exit Full Screen" at the top edge of the display (FloatingWindows), besides Esc.
-  // (0.8.9.6.4, full screen in its own desktop) With fullscreenDesktopsOn(), a LordOS window going full screen (not a
+  // (0.8.10, full screen in its own desktop) With fullscreenDesktopsOn(), a LordOS window going full screen (not a
   // capture, not a Linux window, whose full screen is lord-server's) gets a transient desktop right after its own and
   // that desktop comes into view; leaving full screen (or closing the window) removes it and the window is back on its
   // desktop with its frame. Without it, or for a capture, full screen is in place as before.

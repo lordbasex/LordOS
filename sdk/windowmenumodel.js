@@ -90,7 +90,7 @@ export function linuxRowPatch(settings, key, on) {
 //   speech     reading aloud is on and LordOS's row (which had it) is hidden in this window
 //   rowToggle  the window is a Linux app's in a theme that declares "windowMenu": the per-app checkbox shows
 //   close      a Close row (Flow's menu-bar menu has one too)
-//   canFullscreen  (0.8.9.6.4) the shell can put this window full screen (a LordOS app's): an Enter / Exit Full Screen row
+//   canFullscreen  (0.8.10) the shell can put this window full screen (a LordOS app's): an Enter / Exit Full Screen row
 // Entries: 'restore', 'move', 'size', 'minimize', 'maximize', 'fullscreen', 'tiling', 'display', 'desktop', 'extra', 'above',
 // 'speech', 'row', 'close' and '-'; each but '-' as { key, disabled }.
 export function windowMenuModel(state) {

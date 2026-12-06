@@ -1,5 +1,5 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh menus_scene (a test tool, never shipped).
-// (0.8.9.6.4) An app's menus in the theme given, one at a time: the Terminal's Shell, Edit, View, Profiles (with a
+// (0.8.10) An app's menus in the theme given, one at a time: the Terminal's Shell, Edit, View, Profiles (with a
 // submenu per profile tag, setup.sh), Window and Help, then the Text Editor's. The Window menu lists every open window
 // by its title, and one window has a very long one (a browser tab's). For each menu: it opens, it is as wide as its rows
 // need and never wider than the SDK's cap (MENU_MAX_W), every row's text and shortcut is inside it, and a label longer

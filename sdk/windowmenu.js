@@ -77,7 +77,7 @@ export function alwaysOnTopItem(id) {
     onClick: () => wm.toggleAbove(id) };
 }
 
-// (0.8.9.6.4) Enter Full Screen, or Exit Full Screen while it is: the same path as ❖⌃F and the maximize button's menu
+// (0.8.10) Enter Full Screen, or Exit Full Screen while it is: the same path as ❖⌃F and the maximize button's menu
 // (wm.toggleFullScreen); a full-screen desktop of its own with Settings → Desktop & Dock → "Full screen in its own
 // desktop". Only for a LordOS app's window (canFullScreen): a Linux app's full screen is its own.
 export const FULLSCREEN_HINT = '❖⌃F';

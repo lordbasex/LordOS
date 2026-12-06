@@ -1,4 +1,4 @@
-// driver.js — goes after the theme bundle in tests/app_scene_headless.sh disks_resize_scene (0.8.9.6.4, Disks' resize)
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh disks_resize_scene (0.8.10, Disks' resize)
 // over pre.js's made-up disks and administration helper:
 //   1. the Windows laptop's disk: free space drawn where it is (after C: and at the end), not one gap at the end
 //   2. Resize C:: min/max/used from the probe, a size typed, a refused size, the pending list, a second change and Undo

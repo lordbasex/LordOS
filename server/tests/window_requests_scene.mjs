@@ -57,7 +57,7 @@ function barPrint() {
 }
 // (0.8.9.6.3) Classic and Workspaces: the app's icon is a button that opens the window menu ("Linux apps: one menu bar")
 const BEFORE = { default: '256f8f7c', classic: '8d347b5', workspaces: 'e44494a9' }[theme];
-// (0.8.9.6.4) the maximize button holds what watches the pointer for the SDK's tiling menu (sdk/maximizemenu.jsx
+// (0.8.10) the maximize button holds what watches the pointer for the SDK's tiling menu (sdk/maximizemenu.jsx
 // MaximizeHover: one node inside it, nothing drawn); with that menu switched off the bar is node for node the one above
 const NOW = { default: 'd3cc85c3', classic: 'cb6279d0', workspaces: 'a1f0fbf8' }[theme];
 const print0 = barPrint();

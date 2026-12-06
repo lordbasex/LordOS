@@ -13,7 +13,7 @@
 //   brain  the lordos-llm-* packages and the llama.cpp engine (sdk/llmcatalog.js), installed and chosen
 //   voice  the lordos-voice-* packages (sdk/voicecatalog.js), per language
 //   eye    Tesseract (the confined lord-ocr helper) and Debian's tesseract-ocr-<lang> language data
-//   ear    Whisper (whisper.cpp) in the confined lord-stt helper (0.8.9.6.4; docs/VOICE.md "Dictation"), its three
+//   ear    Whisper (whisper.cpp) in the confined lord-stt helper (0.8.10; docs/VOICE.md "Dictation"), its three
 //          models as the lordos-ai-whisper-base/-small/-turbo packages; Mail's Dictate uses them
 //   img    Real-ESRGAN in the confined lord-upscale helper (sdk/upscale.js; 0.8.9.6.3), its two models as the
 //          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Alma → Enhance image uses them
@@ -27,7 +27,7 @@ export const CAPS = ['brain', 'ear', 'voice', 'eye', 'img'];
 // each capability's colour (the mockup's tokens) and its icon in assets/ai/icons/ (<name>-96.png, white)
 export const CAP_COLOR = { brain: '#e04f86', ear: '#2bb3c0', voice: '#7c5cff', eye: '#f2994a', img: '#3ccf8e' };
 export const CAP_ICON = { brain: 'brain', ear: 'ear', voice: 'voice', eye: 'eye', img: 'image', hands: 'hand' };
-// capabilities with nothing inside LordOS yet (the Ear came with 0.8.9.6.4)
+// capabilities with nothing inside LordOS yet (the Ear came with 0.8.10)
 export const CAP_SOON = new Set([]);
 
 // Alma's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
@@ -184,7 +184,7 @@ export const imageEntries = (installed = []) => {
 // Image (Real-ESRGAN) is a capability but not one of Alma's pieces: it never counts for the pieces or the pose.
 // entries: every entry; a piece is ready when a model of its capability is installed (the brain: a model and the
 // engine); the Hands when they are turned on (Settings → AI → Hands, docs/HANDS.md: opts.handsOn; before 0.8.9.6.2 they
-// were ✓ even when off, BUG-3 of the QA); the Ear when a Whisper model is installed (0.8.9.6.4)
+// were ✓ even when off, BUG-3 of the QA); the Ear when a Whisper model is installed (0.8.10)
 export function pieceReady(id, entries, opts = {}) {
   const of = (cap) => (entries || []).filter((e) => e.cap === cap);
   if (id === 'hands') return !!opts.handsOn;

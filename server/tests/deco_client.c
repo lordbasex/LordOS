@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    /* fullscreen SECS AT: (0.8.9.6.4, tests/fullscreen_desktops_headless_scene) a video player's window, app id
+    /* fullscreen SECS AT: (0.8.10, tests/fullscreen_desktops_headless_scene) a video player's window, app id
      * "mpv", its own frame; at AT seconds it asks for full screen (xdg_toplevel.set_fullscreen, as F11 or a double click
      * on the video does). Drawn again at each new size: a dark picture with a lighter band, so a screenshot shows where
      * the window is and how big. */

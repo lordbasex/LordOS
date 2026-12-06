@@ -101,7 +101,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   const watch = lookPrefs.solidCovered && lookPrefs.opacity < 100 && t0.effects !== false;
   const look = barSurface({ bg: t0.menuBg, blur: t0.blur, text: t0.menuText, textDim: t0.menuTextDim, hover: t0.menuHover }, lookPrefs, { effects: t0.effects !== false, covered: watch && covered });
   // (a bar brought back over a maximized window is always the style's own look: a thinned one can't be read there)
-  // (0.8.9.6.4) a full-screen desktop on this display (sdk/windows.js useFullscreenBars): hidden there in any mode, and
+  // (0.8.10) a full-screen desktop on this display (sdk/windows.js useFullscreenBars): hidden there in any mode, and
   // brought back over the window at the top edge like a bar hidden over a maximized window (its own look, too)
   const full = useFullscreenBars().split(',').includes(String(area.id));
   const t = look.clear && !hidden && !full ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;

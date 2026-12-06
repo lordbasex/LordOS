@@ -89,7 +89,7 @@ eq('a native app\'s window: no row toggle, no speech', keys(M.windowMenuModel({ 
   ['restore', 'move', 'size', 'minimize', 'maximize', '-', 'tiling', 'desktop', 'above', '-', 'close']);
 eq('tiling options off (Settings → Window options) and one display', keys(M.windowMenuModel({ has: true, tiling: false, displays: 0, desktops: false })),
   ['restore', 'move', 'size', 'minimize', 'maximize', '-', 'above', '-', 'close']);
-// (0.8.9.6.4) Enter / Exit Full Screen for a LordOS window (canFullscreen): after Zoom (mac) or Maximize (windows)
+// (0.8.10) Enter / Exit Full Screen for a LordOS window (canFullscreen): after Zoom (mac) or Maximize (windows)
 {
   const dis = (l, k) => l.find((e) => e !== '-' && e.key === k)?.disabled;
   eq('mac: full screen after Zoom', keys(M.windowMenuModel({ has: true, flavor: 'mac', canFullscreen: true, desktops: false, close: false })).slice(0, 4), ['minimize', 'maximize', 'fullscreen', 'move']);

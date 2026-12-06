@@ -972,7 +972,7 @@ QEMU parses guest-controlled data all day, so **assume it can be compromised**. 
 `vm-enable`, asked once, new login needed) or let the seat rule grant it. Our sessions come from `lord-sessiond`, so seat rules must be
 checked. Decision: `vm-enable`, asked the first time, one question with one sentence of explanation.
 
-**Since 0.8.9.6.4** (GitHub #308, the maintainer's decision of 2026-12-02): nothing is asked for inside the app at a first machine.
+**Since 0.8.10** (GitHub #308, the maintainer's decision of 2026-12-02): nothing is asked for inside the app at a first machine.
 The package `lordos-machines` Depends on what a machine of the computer's own architecture runs on (`tools/iso/mkdeb-machines.sh`:
 `qemu-system-x86`, `ovmf`, `qemu-system-modules-opengl`, `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, `virgl-server` on amd64;
 `qemu-system-arm`, `qemu-efi-aarch64` and the same common ones on arm64), so the Store, `apt` and `install.sh` bring them with
@@ -2476,7 +2476,7 @@ the ESP), Ubuntu Server 26.04.1, LordOS 0.8.9 live, virtio-win 0.1.271 (no boot 
 An `.iso` dragged from Files onto the "Use an ISO" tile is picked as if chosen in its file picker (`useFilesDrop`); another
 file says only an .iso goes there. Automatic setup of a Windows guest is **on** by default, and the person may type a
 product key (else the edition's KMS client key, 4.3.1). The requirements check is the app's **What's Missing** page with the admin
-action `vm-enable`, not the Store. (Since 0.8.9.6.4 the native engine comes as dependencies of `lordos-machines`, and that page is
+action `vm-enable`, not the Store. (Since 0.8.10 the native engine comes as dependencies of `lordos-machines`, and that page is
 the repair path and the other architecture's emulator: 3.4.) The design was:
 
 1. **Choose:** cards.
@@ -3350,7 +3350,7 @@ person's own shares are.
     that refuses them fails closed), watches the folder and
     each folder in it with inotify, keeping an `O_PATH` descriptor of each watched folder. The writable `virtiofsd`
     starts only after the child's first walk (a byte on a pipe, up to 15 s; without it the folder is read-only at that
-    start), so there is no moment at boot when the machine can write unwatched (until 0.8.9.6.4's test builds the child
+    start), so there is no moment at boot when the machine can write unwatched (until 0.8.10's test builds the child
     started after QEMU, a short window of a second or two). **Each event is acted on at
     once** (security review of 06c607c48: before, a file could stay executable and unmarked for up to 2 s): a file made,
     written, whose mode changed or that was moved in is put in quarantine through its own folder's descriptor, and a

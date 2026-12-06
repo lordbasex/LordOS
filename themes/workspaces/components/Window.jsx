@@ -86,7 +86,7 @@ function AppMenuStrip({ t, win, focused, transparent }) {
 
 // size: Settings → Appearance → Window options → Window buttons: the button (its hit area) and its glyph grow with the bar
 // max: the most the button may measure (the bar less its margins, Title bar height); more: over the glyph (the maximize
-// button's MaximizeHover: the SDK's tiling menu, 0.8.9.6.4)
+// button's MaximizeHover: the SDK's tiling menu, 0.8.10)
 function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y, max = 1000, more }) {
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
@@ -198,7 +198,7 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
     return () => { offMove(); offUp(); };
   }, [win.id, win.w, geo.y, bar]);
 
-  // resting on the maximize button opens the SDK's tiling menu (0.8.9.6.4, MaximizeHover), with this theme's own layout
+  // resting on the maximize button opens the SDK's tiling menu (0.8.10, MaximizeHover), with this theme's own layout
   // flyout (SnapTargets.jsx) as its last row; before it, resting there opened the flyout itself
   const maxMenuExtra = windowMenuTiling(settings.get())
     ? [{ label: tr('shell.ws.snapfly.open'), onClick: () => flyout.set({ id: win.id, x: atStart ? geo.x + 40 : geo.x + geo.w - 40, y: geo.y + bar + 4, at: 'point' }) }] : [];

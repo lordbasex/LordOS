@@ -3147,6 +3147,9 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Documentation
 
+- **The release is called 0.8.10** (it was first planned as 0.8.9.6.4): `package.json` says `0.8.10`, and the docs, code
+  comments and test names that named this release say 0.8.10 (the theme sources too, LordOS-themes-official@130e11dc);
+  the ids of real test builds (`0.8.9.6.4~ws196`, `~vm228`) are kept where they name what was tested.
 - **The paper, the site and the FAQ for 0.8.10-beta** (paper edition of 2026-12-06, en, es and pt; `docs/PAPER-VALIDATION.md`
   has a section for it, "In development for 0.8.10"). Every "for 0.8.9.6.4" in the paper, the feature pages, the FAQ and
   the code-signing page now reads "for 0.8.10", and this changelog's `[Unreleased]` was sorted into Security, Added,

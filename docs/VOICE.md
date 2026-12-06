@@ -1,4 +1,4 @@
-# Voice: text to speech (since 0.8.8.6) and dictation (0.8.9.6.4)
+# Voice: text to speech (since 0.8.8.6) and dictation (0.8.10)
 
 LordOS reads text aloud on the computer, without the internet. Speech comes from **Pocket TTS** (Kyutai; code MIT,
 model weights **CC-BY-4.0**: use, redistribution and commercial use allowed, crediting Kyutai), run by **audio.cpp**
@@ -355,7 +355,7 @@ is installed).
 
 Not yet tested: the Raspberry Pi (aarch64: ggml's CPU variants and the Pi 5's Vulkan driver).
 
-## Dictation (speech to text, 0.8.9.6.4, in development)
+## Dictation (speech to text, 0.8.10, in development)
 
 Approved by the maintainer on 2026-11-30: the microphone for dictation, **lord-stt** (Whisper through whisper.cpp in a
 sandboxed helper), and reading aloud for the isolated system apps over the broker. Mail's compose window is the first

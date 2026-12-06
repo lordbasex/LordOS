@@ -27,12 +27,12 @@ lordos-issue
 ```
 
 It only reads and sends nothing. It saves `~/lordos-issue-<date>.txt` with the LordOS version, the hardware (PCI and
-USB devices, CPU, memory, disks, displays, input devices, network, sound (since 0.8.9.6.4 also the sound packages and
+USB devices, CPU, memory, disks, displays, input devices, network, sound (since 0.8.10 also the sound packages and
 the card profile and default devices WirePlumber saved, without Bluetooth entries) and drivers), an integrity check (LordOS's
 signed code, each app's signature, changed files, kernel taint and software sources), failed services, firmware
 messages, the session's and the shell's logs and the previous session's, the last lines the five most recent apps
 printed (`apps/<app>.log`) and Xwayland's log (`xwayland.log`, without its keymap warnings), all from
-`/var/log/lordos/users/<you>`, this boot's errors and (since 0.8.9.6.4) how the computer sleeps and the previous boot's
+`/var/log/lordos/users/<you>`, this boot's errors and (since 0.8.10) how the computer sleeps and the previous boot's
 last 40 kernel lines. Addresses, your user and computer names and home paths are
 replaced; serial numbers, Wi-Fi names and paired devices are left out. It asks for your password to read the kernel
 log and every package file; without it (or with `--no-root`) the report is shorter. `--print` also shows it.
@@ -267,12 +267,12 @@ on Proxmox, where `open-vm-tools` is inactive.
 What has been run and what was found, machine by machine, is in [HARDWARE-REPORT.md](HARDWARE-REPORT.md) (22
 machines). Known workarounds from it: Intel HD 620 hard lockups soon after login with `firmware-intel-graphics` →
 boot with `i915.enable_dc=0` (#42); Cherry Trail tablets' sound needs the audio driver installed by hand (#137, #60;
-`firmware-intel-sound`, on the images from 0.8.9.6.4);
+`firmware-intel-sound`, on the images from 0.8.10);
 a Wi-Fi card blocked by the laptop's wireless key is turned on with that key, not Settings (#106).
 
 ## No sound
 
-Since 0.8.9.6.4 (in development), **Settings → Sound → Sound cards** shows each built-in or USB card's mode and
+Since 0.8.10 (in development), **Settings → Sound → Sound cards** shows each built-in or USB card's mode and
 lets you change it (docs/SOUND.md, "Sound cards and their modes").
 
 - **The card reads "Pro Audio" or "Off".** Choose "Analog stereo + microphone" (speakers and headphone jack) or the
@@ -287,7 +287,7 @@ lets you change it (docs/SOUND.md, "Sound cards and their modes").
 - **No card at all** (`cat /proc/asound/cards` is empty or lists only HDMI): Intel laptops need DSP firmware.
   `sudo apt install firmware-sof-signed firmware-intel-sound alsa-ucm-conf`, then restart. The images carry
   `firmware-sof-signed`; `firmware-intel-sound` (Bay Trail and Cherry Trail, such as the tablets of #137 and the
-  Chromebooks of #345) is on the images from 0.8.9.6.4 and recommended by the `lordos` package.
+  Chromebooks of #345) is on the images from 0.8.10 and recommended by the `lordos` package.
 
 For a report, `lordos-issue` lists the cards, those packages and the profile and default output WirePlumber saved.
 These help too (the first needs `sudo apt install pulseaudio-utils`):
@@ -306,7 +306,7 @@ movement turns them on again. If nothing does:
 
 - **Is the computer alive?** Press Caps Lock: if its light still toggles, or the computer answers `ping`/`ssh`,
   the system runs and only the picture is missing. Until 0.8.9.6.3 a page flip the graphics driver never completed
-  while the displays were off was never recovered after the wake, which left exactly that (#329); since 0.8.9.6.4
+  while the displays were off was never recovered after the wake, which left exactly that (#329); since 0.8.10
   (in development) lord-server drops that flip 0.3 s after the displays are back and draws again with a full
   modeset, and `/var/log/lordos/users/<you>/compositor.log` says `watchdog: … the flip is dropped`.
 - **Nothing answers** (no Caps Lock light, no network): the kernel hung, outside LordOS. Known on Intel HD/UHD 620

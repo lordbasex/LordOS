@@ -1,10 +1,10 @@
 // A small menu at a point of the screen, in the popover layer (docs/LAYERS.md): the taskbar's jump
 // lists, the Trash, the desktop, a window's title bar and the start menu's right click.
 // items: [{ label, onClick, disabled, checked, destructive | danger, hint, submenu, header } | '-']; submenus are
-// flattened, unless `nested` (the window menu, 0.8.9.6.3; an app's menus in a window's menu strip, 0.8.9.6.4): a row
+// flattened, unless `nested` (the window menu, 0.8.9.6.3; an app's menus in a window's menu strip, 0.8.10): a row
 // with a submenu then shows › and opens it beside itself, on hover after a short pause, on a click, or with → (← and
 // Escape close it again; mirrored in Arabic/Hebrew).
-// (0.8.9.6.4) The menu is as wide as its widest row, from `width` up to the SDK's cap (sdk/menunav.js menuWidth,
+// (0.8.10) The menu is as wide as its widest row, from `width` up to the SDK's cap (sdk/menunav.js menuWidth,
 // MENU_MAX_W): a longer label (a window's title in the Window menu) is cut with an ellipsis at its end and its
 // shortcut stays. The theme's tokens shape it: menuRadius and menuItemRadius, menuHighlight ('accent': the row under
 // the pointer is filled with the accent and its text is onAccent, as in Flow; 'subtle': a light fill) and

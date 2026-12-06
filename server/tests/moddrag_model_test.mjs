@@ -54,7 +54,7 @@ eq('no width: from the middle', dragOutAt({ x: 0, y: 0, w: 0, h: 0 }, 0, 0, 500,
 eq('a jitter is no drag', DRAG_OUT >= 4, true);
 
 // the title bar's size
-eq('sizes, smallest first (0.8.9.6.4: Small)', WINDOW_BUTTON_SIZES, ['small', 'normal', 'large', 'xlarge']);
+eq('sizes, smallest first (0.8.10: Small)', WINDOW_BUTTON_SIZES, ['small', 'normal', 'large', 'xlarge']);
 eq('small', windowButtonSizePref({ windowButtonSize: 'small' }), 'small');
 eq('nothing saved: normal', windowButtonSizePref({}), 'normal');
 eq('large', windowButtonSizePref({ windowButtonSize: 'large' }), 'large');
@@ -69,7 +69,7 @@ eq('Classic\'s bar and buttons, extra large', [scaledBar(34, 'xlarge'), scaledBa
 eq('larger lengths are whole pixels', [1.5, 13, 34, 36, 38, 44, 28].every((n) => Number.isInteger(scaledBar(n, 'large')) && Number.isInteger(scaledBar(n, 'xlarge'))), true);
 eq('larger is never smaller', [13, 28, 34, 36, 38, 40, 44].every((n) => scaledBar(n, 'normal') < scaledBar(n, 'large') && scaledBar(n, 'large') < scaledBar(n, 'xlarge')), true);
 
-// ---- (0.8.9.6.4) Small, and the title bar's height ----
+// ---- (0.8.10) Small, and the title bar's height ----
 // each official theme's bar at the normal size: Flow, Classic, Workspaces, Luna
 const BARS = { default: 40, classic: 34, workspaces: 36, luna: 30 };
 eq('Small: Flow\'s lights, their gap and glyph stroke; Classic\'s, Workspaces\' and Luna\'s buttons', [13, 8, 1.5, 44, 28, 21].map((n) => scaledBar(n, 'small')), [11, 7, 1, 37, 24, 18]);

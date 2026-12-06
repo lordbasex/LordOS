@@ -5,7 +5,7 @@
 // The lights go at the start of the bar (close, minimize, maximize), or at the end (minimize, maximize, close) when
 // Settings → Desktop & Dock → Title bars puts the buttons on that side (useWindowButtons, issue #58). Its Size makes the
 // bar, the lights, their glyphs and their hit areas larger (px, GitHub #151 and #219); index.jsx's chrome follows it.
-// (0.8.9.6.4) Small: a 24 px bar with 11 px lights and a 12 px title; Title bar height sets the bar alone (px(TITLE_H)).
+// (0.8.10) Small: a 24 px bar with 11 px lights and a 12 px title; Title bar height sets the bar alone (px(TITLE_H)).
 // (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
 // window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
 // systemMenuItems, flavor 'mac').
@@ -37,7 +37,7 @@ function LightGlyph({ l, px }) {
 }
 
 // The three lights in `order` (useWindowButtons); hovering the group shows every glyph. px: the title bar's size.
-// (0.8.9.6.4) Resting on the green one opens the SDK's tiling menu (MaximizeHover); a plain click is unchanged. At the
+// (0.8.10) Resting on the green one opens the SDK's tiling menu (MaximizeHover); a plain click is unchanged. At the
 // Small size (`hit`: the bar's height) each light sits in a box as tall as the bar and half the gap wider on each side,
 // which is what takes the click: the circle is 11 px, its target 18 px by the bar.
 function Lights({ win, t, focused, order, style, px, hit = 0 }) {

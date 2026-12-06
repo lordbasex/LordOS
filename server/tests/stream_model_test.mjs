@@ -14,7 +14,7 @@ eq('encoded user and password', withCredentials('rtsp://h/x', 'a@b', 'p:w/d'), '
 eq('a password with a colon survives', splitCredentials(withCredentials('rtsp://h/x', 'u', 'a:b')).pass, 'a:b');
 eq('no credentials', splitCredentials('https://e.org/live.m3u8'), { url: 'https://e.org/live.m3u8', user: '', pass: '', key: 'stream:https://e.org' });
 eq('the key ignores the credentials and the case', hostKey('RTSP://x'), '');
-// ---- the form's three fields (0.8.9.6.4): the address is split by itself, and joined again only to play ----
+// ---- the form's three fields (0.8.10): the address is split by itself, and joined again only to play ----
 const round = (url, user, pass) => { const sp = splitCredentials(withCredentials(url, user, pass)); return [sp.url, sp.user, sp.pass]; };
 eq('a password with an @, a :, a /, a ?, a #, a % and a space goes out encoded and comes back', round('rtsp://h:554/x?a=1', 'ana', 'p@s:s/w?o#r%d 1'), ['rtsp://h:554/x?a=1', 'ana', 'p@s:s/w?o#r%d 1']);
 eq('…and the address that plays holds none of them raw', withCredentials('rtsp://h:554/x?a=1', 'ana', 'p@s:s/w?o#r%d 1'), 'rtsp://ana:p%40s%3As%2Fw%3Fo%23r%25d%201@h:554/x?a=1');

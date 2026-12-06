@@ -1,4 +1,4 @@
-/* js_brokervoice.c — lord.voice inside an isolated system app (`lord-server --app <id>`, 0.8.9.6.4): reading aloud with
+/* js_brokervoice.c — lord.voice inside an isolated system app (`lord-server --app <id>`, 0.8.10): reading aloud with
  * the same shapes as the desktop's own (js_voice.c), so sdk/voice.js works unchanged, plus dictation. Every call goes
  * over the broker (BOP_VOICE; sec/brokervoice.c) and lord-server checks it: only a system app is served, it controls
  * only the reading and the dictation it started, and it never gets audio, only text.

@@ -279,7 +279,7 @@ own page: Disk Formats, licenses first) and `settings` (installed from Settings:
 hardware suggestion in For this computer, and Disk Formats stays in Commercial; hardware drivers (NVIDIA and the rest)
 stay in For this computer only, and `lordos-rclone` and `lordos-hwdata` aren't offered (every install has them), nor `lordos-themes` (it comes with `lordos` as a recommendation). Since 0.8.9.6.3 the first two cards are Machines (`lordos-machines`) and Databases (`lordos-databases`), the optional apps (below). Its
 Installed lists the installed items (View, Open) and the installed `.lpk` apps (trust, Restore, Share, Remove, Open),
-a list hidden while there are none. Since 0.8.9.6.4 (in development) `.lpk` files in the home folder are no longer
+a list hidden while there are none. Since 0.8.10 (in development) `.lpk` files in the home folder are no longer
 listed, and only LordOS-signed `.lpk` packages install (from Files; [NATIVE-APPS.md](NATIVE-APPS.md)): apps from other
 authors are planned for 1.0. Store → Installed lists the items too, under
 the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native: '<id>' }`.
@@ -301,7 +301,7 @@ apps offers each as a card (its own icon, Install, Open, Remove) at the top of t
   needs it. They carry no JavaScript, so neither has a code manifest; the root parts of Machines (lord-sessiond's
   scopes, the admin helper's closed `vm-*` and `gpu-*` actions, the firewall's `lordos:machines`) stay in `lordos`, and
   an action that needs one of the package's files (the download catalog) refuses without it.
-- **Machines comes whole** (since 0.8.9.6.4, GitHub #308): `lordos-machines` Depends on the Debian packages a machine
+- **Machines comes whole** (since 0.8.10, GitHub #308): `lordos-machines` Depends on the Debian packages a machine
   of the computer's architecture runs on (QEMU for that architecture, its UEFI firmware, the display module,
   `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, and `virgl-server` on amd64), the same names as the admin helper's
   `vm-enable` list. Installing it from the Store (the package engine resolves them like any Depends), with `apt` or

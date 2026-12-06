@@ -1991,7 +1991,7 @@ static JSValue f_wl_state(JSContext *c, JSValueConst this_val, int argc, JSValue
     return JS_UNDEFINED;
 }
 
-/* (0.8.9.6.4, full screen in its own desktop) lord.wayland.fullscreenDesktop(id, on): window id's fullscreen has a
+/* (0.8.10, full screen in its own desktop) lord.wayland.fullscreenDesktop(id, on): window id's fullscreen has a
  * desktop of its own (sdk/windows.js transientDesktops), so the shell's bars and menus are drawn over it and take its
  * clicks there (wl_set_fs_desktop). lord.wayland.exitFullscreen(id): the person took it out of full screen from LordOS
  * (the Overview). Neither gives the shell anything of the app's: they change what LordOS draws over it, or end its full
@@ -2516,7 +2516,7 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     LpkSigInfo si;
     if (sig_verify_package(&pk, id, ver, &si, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.badSignature", "reason", err, NULL); }
     if (si.revoked) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, si.revoked_why); }
-    /* (0.8.9.6.4) Only LordOS's own packages are installed for now: apps from other authors are planned for 1.0
+    /* (0.8.10) Only LordOS's own packages are installed for now: apps from other authors are planned for 1.0
      * (sig_install_allowed). Checked here, in C, so no caller in JS can skip it; inspecting still works, to say why. */
     int installable = sig_install_allowed(&si);
     if (install && !installable) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.notLordOS", NULL); }

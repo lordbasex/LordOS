@@ -1,5 +1,5 @@
 // fullscreen_linux_scene.mjs — a scene of tests/menubar_test.mjs (node tests/menubar_test.mjs fullscreen_linux_scene.mjs):
-// (0.8.9.6.4, phase C) a Linux window's own full screen in a desktop of its own, over the stub `lord` and the real SDK
+// (0.8.10, phase C) a Linux window's own full screen in a desktop of its own, over the stub `lord` and the real SDK
 // (sdk/wayland.js's events, sdk/windows.js). A recording lord.wayland stands for lord-server. It checks that lord-server's
 // "fullscreen" gives the window a transient desktop after its own, in view, and that lord-server is told
 // (fullscreenDesktop) without ever parking the window on the way; that "unfullscreen" with away (parked on a desktop not in

@@ -1,4 +1,4 @@
-// window_buttons_scene.mjs — (0.8.9.6.4) the Small button size, Title bar height and the tiling menu on the maximize
+// window_buttons_scene.mjs — (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize
 // button, in each official theme's real tree, run by tests/workspaces_test.mjs:
 // node tests/workspaces_test.mjs window_buttons_scene.mjs <default|classic|workspaces|luna>.
 // The four sizes draw a bar of the size's height with three named buttons whose boxes fit in it, and the theme's chrome

@@ -1,4 +1,4 @@
-// fullscreenedge.jsx — (0.8.9.6.4, full screen in its own desktop) a bar that gives way to a full-screen desktop: over a
+// fullscreenedge.jsx — (0.8.10, full screen in its own desktop) a bar that gives way to a full-screen desktop: over a
 // window full screen in its own desktop (sdk/windows.js useFullscreenBars) the bar slides out at its edge and the
 // pointer resting on that edge brings it back over the window (sdk/barreveal.js useEdgeReveal), as a hidden Dock does.
 // For a theme whose bar never hides otherwise (Classic's and Luna's taskbars); Flow's menu bar and Dock pass the same

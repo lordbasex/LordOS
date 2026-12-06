@@ -450,7 +450,7 @@ static int json_ok(const char *s, size_t n) {
     return 1;
 }
 
-/* 0.8.9.6.4: the attributes and properties the table model reads (cellspacing, border-spacing, height, min-width,
+/* 0.8.10: the attributes and properties the table model reads (cellspacing, border-spacing, height, min-width,
  * max-width in %, line-height, white-space, display:inline-block/block, border-top/bottom, align on tables and
  * cells, <center>, a background shorthand with url(), text-decoration:none on links), the synthetic newsletters of
  * tests/mail_html/ and a fuzz over all of them. */
@@ -553,7 +553,7 @@ static void tput(TBuf *b, const char *d, size_t n) {
 }
 static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9; }
 
-/* 0.8.9.6.4, the conformance pass: the message's own <style> sheets (a closed subset, bounded), floats, rowspan, the
+/* 0.8.10, the conformance pass: the message's own <style> sheets (a closed subset, bounded), floats, rowspan, the
  * border sides, margins with auto, text-transform, list markers, <hr>'s attributes, height:auto on pictures, Outlook's
  * conditional comments; then hostile sheets and a fuzz. */
 static void test_html_conformance(void) {

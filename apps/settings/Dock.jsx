@@ -7,7 +7,7 @@
 // bar over a maximized window (menuBar.hide, a mode: 'never' or 'maximized'). Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
 // Appearance → Window options (WindowPrefs.jsx, #151, #219).
-// App launcher (0.8.9.6.4, every style): terminal programs in the launcher's grid (settings.launcherTerminalApps,
+// App launcher (0.8.10, every style): terminal programs in the launcher's grid (settings.launcherTerminalApps,
 // sdk/launchergridmodel.js), off by default.
 // (0.8.9.6.3) A style other than Flow and Classic gets only the sections it follows (theme.json "supports",
 // sdk/thememeta.js themeSupports): its own options, the desktops (every style), and the Dock, Menu Bar, Control Center,

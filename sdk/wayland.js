@@ -262,7 +262,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     case 'resize': if (acceptsAppRequest(win, activeDesktop.get())) { wm.focus(id); if (!wm.beginResize(id, d.edges || 10)) drag = { id, edges: d.edges || 10, start: { x: d.x, y: d.y, f: wm.frame(wm.get(id)) } }; } break;
     // lord-server shows it over a whole display (its own frame stays the size it comes back to): the display's box, for
     // whoever needs where it really is (Hands' windows_context, BUG-30b of the ws170 QA)
-    // (0.8.9.6.4, phase C) with Settings' "Full screen in its own desktop" on, it gets a desktop of its own
+    // (0.8.10, phase C) with Settings' "Full screen in its own desktop" on, it gets a desktop of its own
     // (sdk/windows.js linuxFullscreenDesktop); back from a desktop it was parked on, it is on that one already
     case 'fullscreen': if (win) { wm.setArgs(id, { fullscreenRect: fullscreenRectOf(d), fsAway: false }); linuxFullscreenDesktop(id); } break;
     // away (lord-server): it only waits, parked on a desktop not in view, under the Overview or minimized, and comes back
@@ -445,7 +445,7 @@ windows.subscribe(sync);
 windowLocks.subscribe(sync);
 desktopFocus.subscribe(sync);
 
-// (0.8.9.6.4, phase C) The Linux windows whose full screen has a desktop of its own: lord-server draws the shell's
+// (0.8.10, phase C) The Linux windows whose full screen has a desktop of its own: lord-server draws the shell's
 // bars, menus, search and launcher over them there and lets the shell keep the keys it takes (lord.wayland
 // .fullscreenDesktop, wl.c wl_set_fs_desktop). Told when a record comes and goes.
 const ownDesktop = new Set();

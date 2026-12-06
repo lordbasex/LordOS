@@ -134,7 +134,7 @@ Cameras, streams and TV channels for the desktop's **Video** widget and the Play
   options at all, so its certificate can't be checked; an rtsps camera is encrypted against someone listening but not
   protected from someone in the middle, the same as plain rtsp. Checked with `build/lordstream-e2e`: a self-signed
   https list is refused ("Peer certificate failed verification"), a public https list and a public HLS stream work.
-- **The form (0.8.9.6.4):** the address is asked for in three fields, Address, User and Password (hidden), in the
+- **The form (0.8.10):** the address is asked for in three fields, Address, User and Password (hidden), in the
   Player and in the widget (`sdk/streamfields.jsx`). An address pasted or typed with `user:password@` is split into
   them by itself (`sdk/streammodel.js` `typedAddress`: the credentials end at the last `@` of the host part, are
   percent-decoded, and are percent-encoded again when the address is put together to play). An address is never shown

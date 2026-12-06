@@ -1,5 +1,5 @@
 // launcher_grid_model_test.mjs — the launcher's grid leaves out terminal programs unless the person turns them on
-// (sdk/launchergridmodel.js, 0.8.9.6.4).
+// (sdk/launchergridmodel.js, 0.8.10).
 import assert from 'node:assert';
 import { isTerminalProgram, launcherGrid, TERMINAL_EMULATOR_IDS } from '../../sdk/launchergridmodel.js';
 

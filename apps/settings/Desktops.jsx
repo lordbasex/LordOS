@@ -28,7 +28,7 @@ export function DesktopsSection({ tr }) {
             <Toggle small on={s.desktopArrows === true} onChange={(v) => set({ desktopArrows: v })} />
           </SettingRow>
         )}
-        {/* (0.8.9.6.4) on by default; a style that hides its bars over it says so (theme.json "supports": "fullscreenDesktops") */}
+        {/* (0.8.10) on by default; a style that hides its bars over it says so (theme.json "supports": "fullscreenDesktops") */}
         {themeSupports(themes.info(), 'fullscreenDesktops') && !themes.info()?.community && (
           <SettingRow label={tr('settings.dock.desktops.fullscreen')} hint={tr('settings.dock.desktops.fullscreenHint')}>
             <Toggle small on={s.fullscreenDesktops !== false} onChange={(v) => set({ fullscreenDesktops: v })} />

@@ -1,4 +1,4 @@
-// node tests/installer_templates_test.mjs — apps/installer/templates.js (0.8.9.6.4, the installer's "Advanced"):
+// node tests/installer_templates_test.mjs — apps/installer/templates.js (0.8.10, the installer's "Advanced"):
 // the templates' sizes for disks of 20 GB … 4 TB and 2 … 64 GB of RAM, the minimums refused with a reason,
 // existing partitions (an EFI partition kept, a BIOS boot partition kept, a partition replaced, the whole disk),
 // and that every plan a template makes passes the manual editor's own checks and stays editable.

@@ -54,7 +54,7 @@
 #define CONF_MAX    16384
 #define PLAN_MAX    8192
 
-/* install.h defines INSTALL_PLAN_CONTRACT once install-run takes boot, dryRun, acks and typed (the 0.8.9.6.4
+/* install.h defines INSTALL_PLAN_CONTRACT once install-run takes boot, dryRun, acks and typed (the 0.8.10
  * plan contract). Without it, mode manual, plan and dry_run stop the install: an older install-run would
  * ignore dryRun and install for real. */
 #ifdef INSTALL_PLAN_CONTRACT

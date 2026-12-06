@@ -113,7 +113,7 @@ eq('hover: nothing open', barHover(null, 'window'), null);
 eq('hover: no title', barHover('logo', null), null);
 
 
-// (0.8.9.6.4) a menu's width: its widest row, at least min, never wider than the cap or the display (a window's long
+// (0.8.10) a menu's width: its widest row, at least min, never wider than the cap or the display (a window's long
 // title in the Window menu is cut, not stretching the menu across the screen)
 {
   const row = (it) => 40 + it.label.length * 7 + (it.hint ? 10 + it.hint.length * 6 : 0);

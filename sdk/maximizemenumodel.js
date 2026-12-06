@@ -1,4 +1,4 @@
-// maximizemenumodel.js — (0.8.9.6.4) the tiling menu on a title bar's maximize button, as plain data (tested by
+// maximizemenumodel.js — (0.8.10) the tiling menu on a title bar's maximize button, as plain data (tested by
 // server/tests/maximize_menu_model_test.mjs; sdk/maximizemenu.jsx draws it, the same in every theme).
 //
 // Resting the pointer on the maximize button for HOVER_MS, holding it down for PRESS_MS or a right click opens a small

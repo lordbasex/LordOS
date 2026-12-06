@@ -41,7 +41,7 @@ const DEFAULTS = {
   theme: null,           // id of the chosen theme (folder in themes/)
   desktopCount: 1,            // 0.8.7, how many desktops (sdk/desktops.js)
   desktopNames: null,         // 0.8.8.3, their names by position, '' for the default (sdk/desktops.js)
-  fullscreenDesktops: true,   // 0.8.9.6.4, full screen gets a desktop of its own where the style supports it (sdk/windows.js)
+  fullscreenDesktops: true,   // 0.8.10, full screen gets a desktop of its own where the style supports it (sdk/windows.js)
   desktopArrows: false,       // 0.8.7, Settings → Desktop & Dock: Flow's ⌃ arrows are the Desktops keys; off by default
   desktopEffect: 'slide',     // the desktop cube: Settings → Desktop & Dock → Switch effect, 'slide' | 'cube' (sdk/cubemodel.js;
                               // only a theme that lists "cube" offers it; with any other theme it is never read)
@@ -65,13 +65,13 @@ const DEFAULTS = {
   bluetoothOff: false,        // 0.8.8.6 (#75), the user's last Bluetooth switch: applied again at login (btpowermodel.js)
   windowButtons: 'auto',      // 0.8.8.7 (#58), Settings → Desktop & Dock → Title bars: 'auto' | 'left' | 'right' (windowbuttons.js); since 0.8.9.6.3 the side of a style with no choice of its own
   windowButtonsByTheme: {},   // 0.8.9.6.3, Style settings → Windows → Window buttons: 'left' | 'right' by theme id (windowbuttons.js windowButtonsFor); new key, no migration
-  launcherTerminalApps: false, // 0.8.9.6.4, Settings → Desktop & Dock → App launcher: terminal programs (Terminal=true entries, other
+  launcherTerminalApps: false, // 0.8.10, Settings → Desktop & Dock → App launcher: terminal programs (Terminal=true entries, other
                               // terminal emulators) in the launcher's grid (sdk/launchergridmodel.js); off by default; new key, no migration
-  appShortcuts: [],           // 0.8.9.6.4 (#310), Settings → Keyboard → App shortcuts: [{ id, kind, name, keys, focus }] (sdk/appshortcutsmodel.js);
+  appShortcuts: [],           // 0.8.10 (#310), Settings → Keyboard → App shortcuts: [{ id, kind, name, keys, focus }] (sdk/appshortcutsmodel.js);
                               // none until the person adds one; new key, no migration
-  windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'small' (0.8.9.6.4) | 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration (an older LordOS reads 'small' as 'normal')
-  titleBarHeightByTheme: {},  // 0.8.9.6.4, Style settings → Windows → Title bar height: px by theme id, none = the size's default (windowbuttons.js titleBarHeight); new key, no migration
-  windowMaximizeMenu: true,   // 0.8.9.6.4, Style settings → Windows: the tiling menu on the maximize button (sdk/maximizemenu.jsx); new key, no migration
+  windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'small' (0.8.10) | 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration (an older LordOS reads 'small' as 'normal')
+  titleBarHeightByTheme: {},  // 0.8.10, Style settings → Windows → Title bar height: px by theme id, none = the size's default (windowbuttons.js titleBarHeight); new key, no migration
+  windowMaximizeMenu: true,   // 0.8.10, Style settings → Windows: the tiling menu on the maximize button (sdk/maximizemenu.jsx); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration
   linuxMenuRow: {},           // 0.8.9.6.3, the window menu's "Show LordOS's menu row in this app": { <app key>: true } for the Linux apps

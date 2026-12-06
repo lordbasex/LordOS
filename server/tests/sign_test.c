@@ -159,7 +159,7 @@ static void test_packages(void) {
     int r = sig_verify_package(&pk, "hola", "1.0.0", &si, err, sizeof err);
     CHECK(!r && si.trust == LPK_SIGNED && !strcmp(si.key, key) && !strcmp(si.signer, "Ana"), "signed: %s", err);
 
-    /* (0.8.9.6.4) installing: only LordOS's own package; unsigned, another author's or a Verified author's are refused */
+    /* (0.8.10) installing: only LordOS's own package; unsigned, another author's or a Verified author's are refused */
     CHECK(!sig_install_allowed(&si), "a package signed by another author is not installable");
     {
         LpkSigInfo u = si;

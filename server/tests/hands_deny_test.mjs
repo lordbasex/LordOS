@@ -295,7 +295,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
 }
 
 {
-  // (0.8.9.6.4) Disks' resize: Disks is lendable, so an agent may look at a lent window, but nothing that writes a
+  // (0.8.10) Disks' resize: Disks is lendable, so an agent may look at a lent window, but nothing that writes a
   // partition table or a file system is an agent's: Apply (the pending list's and the one after the dry run) is a final
   // button, the confirmation is destructive and person-only, and lord-server refuses disk-resize / disk-resize-probe
   // (every disk-* action) from an agent's input: hands.c's closed admin list has none of them

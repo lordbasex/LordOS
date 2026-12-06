@@ -58,7 +58,7 @@ await wait(1100);
 await flush();
 check('and it goes when the pointer leaves the top', !pill());
 
-// (0.8.9.6.4, maintainer's decision) the bar brought back over the full screen shows its own indicator (it says so:
+// (0.8.10, maintainer's decision) the bar brought back over the full screen shows its own indicator (it says so:
 // setBarInView): the corner pill steps aside while it is wholly in view, and the rule applies again once it goes
 const D0 = String(rt.screen.displays?.[0]?.id ?? 0);
 __lordEvent('move', 0, W / 2, 0, 0);

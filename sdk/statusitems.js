@@ -44,7 +44,7 @@ export function lightColor(color) {
 // vertical (0.8.9.6.3): one item under the other, each `height` tall, for a bar on the side of the display (Celeste's
 // rail); a row of them there was wider than the bar and cut (a cloud's "!" badge left alone). The column is only as
 // tall as the items that draw something, so a theme's group around it with no padding of its own vanishes when none do.
-// (GitHub #311, 0.8.9.6.4) In every theme the items follow Settings → Desktop & Dock → Menu Bar: one turned off there
+// (GitHub #311, 0.8.10) In every theme the items follow Settings → Desktop & Dock → Menu Bar: one turned off there
 // (the battery, the network) isn't drawn, and they come in the person's order (settings.menuBar.order; without one, the
 // registered order, as always). only: draw just that item (a theme that places its own buttons between the items, as
 // Flow's bar does with the keyboard layout, the search and the bell, asks for them one by one in barOrder's order).

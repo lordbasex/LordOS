@@ -15,7 +15,7 @@ default. The section's header says how many languages LordOS is in ("LordOS is i
 languages the session really has (the bundled ones translated in full, the number lordos.org/language gives; never a
 number written in the page). Each row names the language in itself and in English, and says its place: **Primary**,
 **Second**, **Third**, and nothing from the fourth on (the SDK has no ordinal numbers). Under the rows, buttons with
-their names (since 0.8.9.6.4; until then two unlabeled **+** and **−** icons and two arrows, and five requests in three
+their names (since 0.8.10; until then two unlabeled **+** and **−** icons and two arrows, and five requests in three
 days for languages LordOS already had): **Add language…** opens the list of the other bundled languages (such as
 Français, Deutsch or 日本語) and the installed packs, with a search field that has the keys; the one picked goes first
 and becomes LordOS's language. **Remove** takes the selected one out (off when it is the only one), **Use as primary**
@@ -28,7 +28,7 @@ Until the person picks a region with **Region → Change…**, the region follow
 language changes, a `LANG` of the person's own in `~/.config/locale.conf` moves to a region of the new language (one
 already in that language stays, es_MX for Spanish; else the computer's `LANG` when it is in that language; else the
 language's own region, it_IT for Italian), and that is never saved as a choice, so making Spanish first again brings
-es_AR back (`apps/settings/langmodel.js` `followRegion`; until build 228 of 0.8.9.6.4 the first move was saved and the
+es_AR back (`apps/settings/langmodel.js` `followRegion`; until build 228 of 0.8.10 the first move was saved and the
 region stayed on the added language's). A region picked with Change… is saved (`settings.region`) and no language
 change moves it.
 The card under the list, **Isn't your language here?**, has two links: **See all 35 languages** opens the same list
@@ -42,9 +42,9 @@ The login screen's language button (a globe and the language's name) shows Engli
 Português first and then the other languages LordOS ships. The list is never taller than the main display
 allows and scrolls (the wheel, its bar, ↑ ↓, Home, End, Page Up and Page Down, a name's first letters; Enter
 chooses, Esc closes), and it opens with the language in use in sight (`themes/greeter/popup.js`; since
-0.8.9.6.4, GitHub #337: with 35 languages the first rows were above the top of a 768 or 1080 px display).
+0.8.10, GitHub #337: with 35 languages the first rows were above the top of a 768 or 1080 px display).
 
-**The login and lock screen's language** (`themes/greeter/language.js`, since 0.8.9.6.4, GitHub #341) is the
+**The login and lock screen's language** (`themes/greeter/language.js`, since 0.8.10, GitHub #341) is the
 computer's: `LANG` of `/etc/default/locale`, which the installer, the Raspberry Pi's first start and Settings →
 Language & Region → System write and lord-sessiond sends in every hello, so a change there shows on the login
 screen within 10 seconds, without a restart. A language picked from the screen's own button wins over it and is

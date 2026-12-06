@@ -1,8 +1,8 @@
 /* writing.h — "✨ AI" on selected text (docs/AI.md "Writing", docs/SPELLING.md): the fixed request for each action and
  * the engine's streamed answer, read strictly. Pure (tests/llm_engine_test.c); engine.c sends and reads.
  *
- * Only these actions exist (twelve since 0.8.9.6.4, the seven below for Mail), each with its texts fixed here: correct spelling and grammar, improve the writing, make
- * it shorter, translate into one language of a closed list, and (0.8.9.6.4) write an email signature from details. A short system text says the text is data; each user
+ * Only these actions exist (twelve since 0.8.10, the seven below for Mail), each with its texts fixed here: correct spelling and grammar, improve the writing, make
+ * it shorter, translate into one language of a closed list, and (0.8.10) write an email signature from details. A short system text says the text is data; each user
  * message holds the task, then the text between two markers with a random nonce; one or two fixed worked examples go
  * first as earlier turns (a small model copied the text back without them, ws164). The answer is streamed (OpenAI's
  * server-sent events, as llama-server sends them); what comes back is only the model's text, at most LLM_WRITE_OUT_MAX
@@ -17,13 +17,13 @@
 #define LLM_WRITE_TOKENS    1536
 
 enum { WR_FIX = 1, WR_IMPROVE, WR_SHORTER, WR_TRANSLATE, WR_SIGNATURE,
-       /* Mail's Alma (roadmap stage 4, 0.8.9.6.4): the text is a message, a thread or a list of messages, always data */
+       /* Mail's Alma (roadmap stage 4, 0.8.10): the text is a message, a thread or a list of messages, always data */
        WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY, WR_ASK, WR_LABEL };
 
-/* "fix", "improve", "shorter", "translate", "signature" → WR_*, else 0. "signature" (0.8.9.6.4, Mail's "Create with
+/* "fix", "improve", "shorter", "translate", "signature" → WR_*, else 0. "signature" (0.8.10, Mail's "Create with
  * Alma"): a short email signature written from the details the person typed (name, role, company…), never a reply */
 int wr_action(const char *name);
-/* Mail's actions (0.8.9.6.4): "summary" (a message or thread, a few points in the target language), "inbox" (a list of
+/* Mail's actions (0.8.10): "summary" (a message or thread, a few points in the target language), "inbox" (a list of
  * messages, what matters today, in the target language), "replies" (three short replies, one per line, in the
  * message's language), "answer" (a reply that answers every question in the message), "formal" and "friendly" (the
  * text in another tone). The answer is only text: the app never turns it into a command. */

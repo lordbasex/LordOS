@@ -66,7 +66,7 @@ export const GTK_BUTTON_STYLES = ['round', 'flat'];
 export const gtkButtonStyle = (themeStyle) => (GTK_BUTTON_STYLES.includes(themeStyle) ? themeStyle : 'round');
 
 // ---- The size of the title bar and its buttons (Settings → Appearance → Window options, GitHub #151 and #219) ----
-// 'small' (0.8.9.6.4), 'normal', 'large' or 'extra large', apart from the display's scale: every theme draws its bar, its
+// 'small' (0.8.10), 'normal', 'large' or 'extra large', apart from the display's scale: every theme draws its bar, its
 // buttons, their glyphs and their hit areas this much smaller or bigger, and tells the window manager its new frame
 // (configureWindows' chrome). An older LordOS that reads 'small' from settings.json takes it for 'normal'
 // (windowButtonSizePref), so the new member needs no migration.
@@ -81,7 +81,7 @@ export const buttonSizeScale = (pref) => SIZE_SCALE[pref] || 1;
 // titleBarHeight below: Small makes the bar slimmer than its buttons shrink.
 export const scaledBar = (px, pref) => { const k = buttonSizeScale(pref); return k === 1 ? px : Math.round(px * k); };
 
-// ---- The title bar's height (0.8.9.6.4: Small, and Settings → Appearance → Style settings → Windows → Title bar
+// ---- The title bar's height (0.8.10: Small, and Settings → Appearance → Style settings → Windows → Title bar
 // height) ----
 // The button size picks the buttons and the bar's default height: the theme's own height scaled, and at Small a slim
 // bar of SMALL_BAR px (never taller than the theme's own), the buttons almost touching its edges. "Title bar height"
@@ -130,6 +130,6 @@ export const fitInBar = (px, bar, inset = 2) => Math.max(1, Math.min(px, bar - i
 // On unless the person turned them off: Move & Resize (halves, quarters, thirds, arrangements, previous size) in the
 // Window menu, and each theme's own snap items in its title bar's menu. Dragging to the edges is a separate switch.
 export const windowMenuTiling = (s) => !(s && s.windowMenuTiling === false);
-// (0.8.9.6.4) The tiling menu on the maximize button (resting the pointer on it, a long press, a right click:
+// (0.8.10) The tiling menu on the maximize button (resting the pointer on it, a long press, a right click:
 // sdk/maximizemenu.jsx), on unless the person turned it off (settings.windowMaximizeMenu; new key, no migration).
 export const maximizeMenuOn = (s) => !(s && s.windowMaximizeMenu === false);

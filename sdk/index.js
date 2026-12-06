@@ -108,7 +108,7 @@ export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, Permi
 // the capture indicator by the clock (screen, camera, microphone): themes draw it as <PrivacyIndicators />
 export { PrivacyIndicators, CaptureGlyph, useCaptureRows, setBarInView, useBarInView, useCapturePanelOpen } from './capturestatus.jsx';
 export { useEdgeReveal, holdBars, useBarHold, useBarsHeld } from './barreveal.js';   // a bar or Dock that hides and comes back at its edge
-export { FullscreenEdge } from './fullscreenedge.jsx';   // (0.8.9.6.4) a bar that gives way to a full-screen desktop
+export { FullscreenEdge } from './fullscreenedge.jsx';   // (0.8.10) a bar that gives way to a full-screen desktop
 export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp } from './studio.jsx';
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
@@ -539,7 +539,7 @@ export function startShell(element) {
   setTimeout(sweepUninstalledGrants, 5000); // a screen-share grant doesn't outlive its app (share.js)
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
-  startBackupStatus();                  // (0.8.9.6.4) Backups' item, off until turned on (backupstatus.jsx)
+  startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)

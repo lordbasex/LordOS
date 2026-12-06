@@ -16,7 +16,7 @@
 //                                          the bar
 //   barHover(open, name)                   the pointer came onto a bar's menu title: the menu to open now (that
 //                                          one, when another of the bar's menus is open; #190), or null
-//   MENU_MAX_W                             (0.8.9.6.4) no menu is wider than this: a longer label (a window's title in
+//   MENU_MAX_W                             (0.8.10) no menu is wider than this: a longer label (a window's title in
 //                                          the Window menu) is cut with an ellipsis at its end, its shortcut stays
 //   menuWidth(items, { min, max, area, row })  a menu's width: its widest row (row(item) → px, a theme's own
 //                                          paddings), at least min, at most max and the display's width less a margin
@@ -124,7 +124,7 @@ export const barIndex = (count, at, dir) => (count > 0 ? (((at + dir) % count) +
 // open: the open menu's name or null; name: the title under the pointer.
 export const barHover = (open, name) => (open && name && open !== name ? name : null);
 
-// (0.8.9.6.4) How wide a menu is. A menu as wide as its longest row stretched across the whole screen for a window
+// (0.8.10) How wide a menu is. A menu as wide as its longest row stretched across the whole screen for a window
 // with a long title (a browser tab's) in the Window menu; and a fixed width cut labels a translation makes longer.
 // The menu is as wide as its widest row, between min and MENU_MAX_W (and inside the display, less 8 px on each
 // side); a row wider than that cuts its label with an ellipsis at its end and keeps its shortcut (each theme's row

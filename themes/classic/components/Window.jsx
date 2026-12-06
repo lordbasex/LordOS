@@ -1,7 +1,7 @@
 // Window frame of the Classic theme: the app's icon and title at the start of a 34 px title bar and
 // the minimize / maximize / close buttons at the end (on the left in right-to-left languages, the
 // engine mirrors the row). Rounded corners in every state but fullscreen. Resting the pointer on maximize
-// opens the SDK's tiling menu (0.8.9.6.4, MaximizeHover: halves, corners, thirds, arrangements; before it, this theme's
+// opens the SDK's tiling menu (0.8.10, MaximizeHover: halves, corners, thirds, arrangements; before it, this theme's
 // own snap layouts, which the window menu of an app with its own bar still offers). Moving and
 // resizing are done in C (<WindowShell>, wm.beginMove; docs/WINDOWS.md); a maximized window is
 // dragged out of its place by JS, and snaps where it is dropped.

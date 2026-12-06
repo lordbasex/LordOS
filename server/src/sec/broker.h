@@ -62,32 +62,32 @@ enum BrokerOp {
     BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1) or
                          * protected (k 2), sent before the frame that shows them (app/appclient.c). It only takes an
                          * AI agent's input away from the app's own window (Hands, brokerhands.c): never a power */
-    BOP_SPELL,          /* (system apps only, 0.8.9.6.4) the spell checker the desktop's fields use (spell/spellsvc.h):
+    BOP_SPELL,          /* (system apps only, 0.8.10) the spell checker the desktop's fields use (spell/spellsvc.h):
                          * payload "state" | "installed" | "defaults\0locale" | "words" | "check\0[words JSON]" → job id |
                          * "suggest\0word" → job id | "take\0id" (the connection's own jobs only) | "add\0word" |
                          * "remove\0word" (refused on an AI agent's input). Never the languages: the shell sets them.
                          * See sec/brokerspell.c, docs/SPELLING.md */
-    BOP_WRITING,        /* (system apps only, 0.8.9.6.4) ✨ AI Writing (llm/writing.c's fixed actions, the shell's switch and
+    BOP_WRITING,        /* (system apps only, 0.8.10) ✨ AI Writing (llm/writing.c's fixed actions, the shell's switch and
                          * model, ui/writebus.h writebus_model_now): payload "status" | "start\0action\0target\0text" →
                          * job id | "peek\0id" | "take\0id" | "cancel\0id" (the connection's own jobs only). Never a model
                          * or a prompt of the app's. See sec/brokerspell.c, docs/AI.md */
-    BOP_VOICE,          /* (system apps only, 0.8.9.6.4) reading aloud and dictation (sec/brokervoice.c): payload "available" |
+    BOP_VOICE,          /* (system apps only, 0.8.10) reading aloud and dictation (sec/brokervoice.c): payload "available" |
                          * "speak\0lang\0text" | "stop" | "pause\0[01]" | "replay" | "state" | "levels" (the connection's own
                          * reading only) | "dictate-start\0lang" (the microphone permission, no AI agent on the input) |
                          * "dictate-stop" | "dictate-cancel" | "dictate-state" | "dictate-take" (its own dictation only). The app
                          * gets text, never audio. See docs/VOICE.md */
-    BOP_HANDS_TREE,     /* (system apps only, 0.8.9.6.4) payload "<seq> <json>": the app's answer to the session's "hands-ask" event
+    BOP_HANDS_TREE,     /* (system apps only, 0.8.10) payload "<seq> <json>": the app's answer to the session's "hands-ask" event
                          * of that seq (sec/brokerhands.c brokerhands_reply, at most BH_REPLY_MAX bytes): its own windows' UI
                          * tree as lines an AI agent may read (never a handsDeny subtree, a protected node's content or a
                          * password's value: sdk/handsappmodel.js), where one of its refs is now, or the result of setting a
                          * field's value. It only describes the app's own window: never a power. See docs/HANDS.md */
-    BOP_HANDS_EVENT,    /* (system apps only, 0.8.9.6.4) payload "kind" or "kind key=value,key=value": something that happened in
+    BOP_HANDS_EVENT,    /* (system apps only, 0.8.10) payload "kind" or "kind key=value,key=value": something that happened in
                          * the app, for Hands' events bus (hands/handsapp.h). The source is the connection's verified id, never
                          * the app's to say; the kind and each key and value must be in that app's closed table in lord-server
                          * (numbers and closed words only: no text, name or address fits); rate-limited per app; dropped
                          * before it is looked at while Hands isn't recording. → "on" recorded, "off" not recording. It only
                          * adds a line an AI agent may read: never a power. See docs/HANDS.md "App events" */
-    BOP_SECRET,         /* (system apps only, 0.8.9.6.4) secret fields: password fields whose text never is in the app (secret/
+    BOP_SECRET,         /* (system apps only, 0.8.10) secret fields: password fields whose text never is in the app (secret/
                          * secfield.h; approved by the maintainer on 2026-12-03). The field lives in the session's lord-server;
                          * the app owns a handle. payload "add" | "focus\0h" | "close\0h" | "chars\0h" | "same\0a\0b" |
                          * "paste\0h" | "check\0h\0rule" | "caps" | "usable" | "use\0verb\0fields\0rid\0json" (+ files): the one

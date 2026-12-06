@@ -1,4 +1,4 @@
-/* js_brokerspell.c — lord.spell and lord.writing inside an isolated system app (`lord-server --app <id>`, 0.8.9.6.4).
+/* js_brokerspell.c — lord.spell and lord.writing inside an isolated system app (`lord-server --app <id>`, 0.8.10).
  * The same shapes as the desktop's own (js_spell.c, js_sentinela.c's lord.writing), so sdk/spell.js and sdk/writing.jsx
  * work unchanged, but every call goes over the broker (BOP_SPELL, BOP_WRITING; sec/brokerspell.c) and lord-server
  * checks it: only a system app's connection is served, each one takes only its own jobs, the languages and the model

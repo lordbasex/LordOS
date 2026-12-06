@@ -62,7 +62,7 @@ static void test_check(void) {
     char err[160], sig[100];
     CHECK(check_signed(GOOD, err, sizeof err) == HWSNAP_OK, "a good snapshot");
     CHECK(check_signed(SNAP(""), err, sizeof err) == HWSNAP_OK, "an empty device list");
-    /* versions of three, four and five parts (LordOS's has five since 0.8.9.6.1; this reader takes them since 0.8.9.6.4) */
+    /* versions of three, four and five parts (LordOS's has five since 0.8.9.6.1; this reader takes them since 0.8.10) */
     CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "0.8.9.6", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "a four-part version");
     CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "0.8.9.6.3", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "a five-part version");
     CHECK(check_signed(SNAP(DEV("pci:1:2", "gpu", "10.20.30.40.9999", 1, 0, 0, 1, 0)), err, sizeof err) == HWSNAP_OK, "five parts at their limits");

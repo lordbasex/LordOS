@@ -37,7 +37,7 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 | Layer | zIndex | What goes there |
 |---|---|---|
 | base | 0 | the theme's own tree: wallpaper, desktop widgets, windows (in tree order: kept below, normal, always on top; `WINDOWS.md`, "Always on top") |
-| `fullscreen` | 5 | (0.8.9.6.4) a window full screen in its own desktop (docs/DESKTOPS.md): over the windows, under the Dock and the bars, which come back over it at their edge |
+| `fullscreen` | 5 | (0.8.10) a window full screen in its own desktop (docs/DESKTOPS.md): over the windows, under the Dock and the bars, which come back over it at their edge |
 | `dock` | 10 | the Dock; the Classic taskbar |
 | `menubar` | 20 | the top menu bar |
 | `floating` | 30 | fullscreen and picture-in-picture windows |
@@ -58,7 +58,7 @@ session (`lord-sessiond`, see `SESSIONS.md`), above all of this. Menus of Waylan
 ### The safety band over a Linux app's own full screen
 
 A Linux window in its own full screen (Chromium's F11, a video player) is presented by the compositor over the whole
-scene (`wl.c` `wl_paint_fullscreen`, the GPU's layer 1, or straight to the card). Until 0.8.9.6.4 that copy was the last
+scene (`wl.c` `wl_paint_fullscreen`, the GPU's layer 1, or straight to the card). Until 0.8.10 that copy was the last
 thing drawn, so the privacy pill, Hands' banner and a system prompt were under it. Now every layer at `notification`
 (95) and above, the **safety band** (`server/src/ui/ui.h` `PAINT_SAFETY_Z`: notification, Hands' agent cursor at 99.5,
 `system`, `agent`, `input`, `capture`), is painted again over the full-screen window and its menus, on the display it
@@ -72,7 +72,7 @@ is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill)
 a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
 band, as before.
 
-**Full screen in its own desktop** (0.8.9.6.4, phase C; docs/DESKTOPS.md): while a Linux window's full screen has a desktop
+**Full screen in its own desktop** (0.8.10, phase C; docs/DESKTOPS.md): while a Linux window's full screen has a desktop
 of its own (`lord.wayland.fullscreenDesktop`, wl.c `wl_set_fs_desktop`), the band starts at the Dock's layer instead
 (`ui.h` `PAINT_BAR_Z`, 10; `paint_safety_from`): the menu bar, Dock and taskbars the theme brings back at their edge,
 their menus, search and the launcher are painted over the window and are the shell's to click. The base tree and layer 5

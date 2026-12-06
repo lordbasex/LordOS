@@ -1,4 +1,4 @@
-// The tiling menu on the maximize button, as data (sdk/maximizemenumodel.js, 0.8.9.6.4).
+// The tiling menu on the maximize button, as data (sdk/maximizemenumodel.js, 0.8.10).
 // node server/tests/maximize_menu_model_test.mjs
 import { maximizeMenuModel, maximizeMenuEntries, maximizeMenuStep, maximizeMenuPlace, canOpenByHover, MOVE_ZONES, ARRANGE_LAYOUTS, HOVER_MS, PRESS_MS, LEAVE_MS, MENU_GAP, MENU_EDGE } from '../../sdk/maximizemenumodel.js';
 import { SNAP_ZONES, ARRANGE_ZONES, snapRect } from '../../sdk/snap.js';

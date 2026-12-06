@@ -296,7 +296,7 @@ end closes the connection. A folder the server refuses is marked `failed` and th
 With `LORD_MAIL_DEBUG=1` lord-maild logs each command it sends (a login's arguments left out) and why a folder was
 not synced ("… not synced").
 
-#### Changes shown at once (0.8.9.6.4, in development)
+#### Changes shown at once (0.8.10, in development)
 
 Reported by the maintainer on 0.8.9.6.4~ws203: deleting a message took seconds, and nothing moved
 until the server had answered. Three things made it so, and each is gone.
@@ -430,7 +430,7 @@ with any spacing or entities included), relative/`file:` images, and everything 
 `display:none`, `visibility:hidden`, `font-size:0` or the "hidden preheader" tricks. Messages with
 their own colors are shown on their own light "paper" (also in dark mode), others follow the theme.
 
-**Layout (0.8.9.6.4).** `apps/mail/htmllayout.js` (pure, tested by `server/tests/mail_html_layout_test.mjs` over the
+**Layout (0.8.10).** `apps/mail/htmllayout.js` (pure, tested by `server/tests/mail_html_layout_test.mjs` over the
 synthetic newsletters of `server/tests/mail_html/`) lays the tree out for the pane's width the way mail clients do, and
 `HtmlView.jsx` only draws the boxes it returns:
 
@@ -458,7 +458,7 @@ synthetic newsletters of `server/tests/mail_html/`) lays the tree out for the pa
 - Nothing the layout produces can leave the message: no position or negative margin comes from the message, every width clamped to
   the pane, heights ≤ 2,000 px, margins ≤ 60 px, spacing ≤ 30 px, and the paper clips its content.
 
-**The message's own style sheets (0.8.9.6.4).** A `<style>` element is never shown and never run; its text is read
+**The message's own style sheets (0.8.10).** A `<style>` element is never shown and never run; its text is read
 as a sheet by the sanitizer, in a closed subset, and its declarations go through the same code as a `style=""`
 attribute (the same closed list of properties; `url()` never fetched, `expression()` and `javascript` dropped):
 
@@ -476,7 +476,7 @@ attribute (the same closed list of properties; `url()` never fetched, `expressio
   them the sheets stop applying; the text is still all there). A sheet applies to the elements after it; one inside
   a hidden element is not read.
 
-**What the HTML engine supports (0.8.9.6.4).** Checked by the conformance corpus of `server/tests/mail_html/`
+**What the HTML engine supports (0.8.10).** Checked by the conformance corpus of `server/tests/mail_html/`
 (synthetic messages built like the big senders' and the mail builders': Google's account mail, Word/Outlook, MJML,
 Foundation, Mailchimp's "ghost table" columns, the fluid-hybrid templates, receipts, a social network's digest,
 Gmail's quotes). The expected layout of each comes from the HTML and CSS rules (CSS 2.1 tables, HTML's
@@ -713,7 +713,7 @@ Notes' use it. `mail_editor_keys_scene` presses, drags and double-clicks in the 
 and then checks Backspace, Delete and a space over the selection (24 checks; 9 fail without the fix).
 
 The mode switch names the first one **HTML** in every language (it is the normal view of a mail; "Rich Text" before
-0.8.9.6.4), then Markdown and Plain Text.
+0.8.10), then Markdown and Plain Text.
 
 **The original, as it looked** (maintainer's request, 2026-12-01; `apps/mail/quotemodel.js`,
 `mail_quote_model_test.mjs`). A reply, a reply to all or a forward written in HTML mode keeps the original message's
@@ -757,12 +757,12 @@ caret; Save as Template keeps the message without its signature.
 start, and the spell checker's one close suggestion for a misspelled word (one edit away, two for long words, or only
 accents; never the first letter); Backspace right after puts the word back (`autocorrect.js`). Each paragraph's language
 is guessed among the dictionaries in use (its script, or its most common words) and shown in the status line; Mail asks
-before sending when misspelled words remain (on by default). Since 0.8.9.6.4 (in development) the isolated Mail has
+before sending when misspelled words remain (on by default). Since 0.8.10 (in development) the isolated Mail has
 `lord.spell` and `lord.writing` through the broker (`BOP_SPELL`, `BOP_WRITING`; `server/src/sec/brokerspell.c`,
 `server/src/ui/js_brokerspell.c`): the same spell checker and model as the desktop's fields, the languages and the model
 staying the shell's, each app taking only its own jobs, the person's dictionary never changed on an AI agent's input.
 
-**✨ Create with Alma** (Settings → Signatures, the ✨ button of a signature's format bar, 0.8.9.6.4): the person types a
+**✨ Create with Alma** (Settings → Signatures, the ✨ button of a signature's format bar, 0.8.10): the person types a
 name (the account's, to begin with), a role, a company and other details; Alma writes a short signature from them on
 this computer (`llm/writing.c`'s fixed "signature" action, which says to use only the details given), shown as it
 streams; Use puts it into the signature being edited, and nothing is added before that.
@@ -794,7 +794,7 @@ In-Reply-To set to the original (`followup-resent`). They work with Mail closed.
   rules as `lord.fs`) and passes the fds; `lord-maild` reads them (25 MB each, 35 MB per message, inline pictures
   included).
 - **Drafts** are saved to the server's Drafts folder (the previous version is replaced), and the draft is removed
-  when the message is sent. ❖S saves now and ❖⏎ sends, also while the body has the keys (before 0.8.9.6.4 they only
+  when the message is sent. ❖S saves now and ❖⏎ sends, also while the body has the keys (before 0.8.10 they only
   worked with no text field focused: a field keeps the keys from the window's own listener, so the editors now pass
   them on).
 - **Drafts never lose text** (maintainer's request, 2026-12-01; `apps/mail/draftmodel.js`, `draftstore.js`,
@@ -1598,7 +1598,7 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
 
 ## Testing on this computer, without a mail server
 
-Since 0.8.9.6.4 (QA of ws226) the real `lord-maild` can be tried against two made-up servers that listen on 127.0.0.1
+Since 0.8.10 (QA of ws226) the real `lord-maild` can be tried against two made-up servers that listen on 127.0.0.1
 only, with synthetic mail under `.example` and nothing relayed anywhere:
 
 - `server/tests/mail_fixture/make_fixture.py STATE` writes the mailbox (14 messages: read mail from a known sender, a

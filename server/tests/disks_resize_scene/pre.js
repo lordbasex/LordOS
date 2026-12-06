@@ -1,6 +1,6 @@
 // pre.js — goes before the theme bundle in tests/app_scene_headless.sh disks_resize_scene (a test tool, never shipped):
 // a made-up list of disks in place of lord.disks and a made-up administration helper in place of lord.admin, answering
-// disk-resize-probe and disk-resize as agent R's api.md v1 says (/var/tmp/lordos-disks-gparted/api.md, 0.8.9.6.4).
+// disk-resize-probe and disk-resize as agent R's api.md v1 says (/var/tmp/lordos-disks-gparted/api.md, 0.8.10).
 // Nothing real is read or written: no disk is listed from this computer and no action reaches the real helper.
 //   nvme0n1  a Windows laptop (GPT): ESP, MSR, C: (NTFS, 200 GiB) with 30 GiB free right after it, recovery, free at the end
 //   sda      a data disk (GPT): ext4 with room after it, BitLocker, a hibernated NTFS, a dirty NTFS

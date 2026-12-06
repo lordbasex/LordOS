@@ -3,7 +3,7 @@
 // (tests/installer_manual_test.mjs). The root side checks everything again, from the disk itself
 // (server/src/install/manual.c): this only keeps the wizard from offering what it would refuse.
 //
-// 0.8.9.6.4 (advanced install): every partition takes any mount point of a CLOSED list and a file system,
+// 0.8.10 (advanced install): every partition takes any mount point of a CLOSED list and a file system,
 // on UEFI and on Legacy BIOS (GPT). The list is the safety boundary the root side enforces; a folder that
 // is not in it is added after installing (Disks, fstab), never typed here.
 //
@@ -96,7 +96,7 @@ export function editAdded(disk, m, i, mount, fs) {
   return { parts: m.parts, adds: m.adds.map((x, k) => (k === i ? next.adds[0] : x)) };
 }
 
-// Change a new partition's size in place (0.8.9.6.4): it keeps its start and grows into the free space right after
+// Change a new partition's size in place (0.8.10): it keeps its start and grows into the free space right after
 // it, or shrinks and leaves free space there; never past its next neighbour. `mib` whole MiB; anything else, or a
 // size it can't take, leaves the plan as it was.
 export function maxMibOf(disk, m, i) {
