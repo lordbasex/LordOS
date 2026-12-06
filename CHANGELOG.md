@@ -2313,6 +2313,50 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   draw through a memo (still plain functions for the community-theme facade), and Classic's search, Task View, bell
   and Trash glyphs and tray clock are memoized. Nodes drawn again per title change: Flow 60 → 51, Classic 115 → 58,
   Luna 116 → 82, Workspaces 38 → 36.
+- **GNOME Web no longer crashes from Flow's View → Downloads** (in development for 0.8.10-beta; QA of ws231 on test
+  VM 146, blocker B2, 2 of 2 times). The row activated GNOME Web's `app.show-downloads`, an action only its "download
+  finished" notification's button is meant to run: it withdraws that notification's id without checking it, with no
+  notification the id is NULL, GLib's `g_application_withdraw_notification: assertion 'id != NULL'` fires, and GNOME Web
+  makes criticals fatal (`ephy_debug_set_fatal_criticals`), so it trapped. Ctrl+Shift+Y inside the app was fine.
+  - The row is now GNOME Web's own Ctrl+Shift+Y (a new named shortcut, `showDownloads`, in `server/src/hw/gtkmenu.h`
+    and `sdk/gtkmenusmodel.js`); `show-downloads` left `GTKMENU_ACTIONS`.
+  - Every other row was checked against GNOME Web 48.5's own description of its actions (`org.gtk.Actions.DescribeAll`
+    on the VM) and its source: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `preferences`,
+    `clear-data-view`, `import-bookmarks` and `export-bookmarks` take no parameter and run with no notification.
+  - lord-server now asks the app `org.gtk.Actions.Describe(<action>)` before every `Activate` (`server/src/hw/gtkact.c`)
+    and activates only an enabled action whose parameter type is empty, so a later version that adds a parameter
+    can't be crashed either; only the answer of the app's own unique name counts, and the window is checked again
+    after it.
+  - Tests: `build/gtkact-test` (Describe asked of the unique name, a forged answer from the bus or another client
+    ignored, a parameter, a disabled action or an error: nothing activated; 77 checks), `build/gtkmenu-test`, and
+    `gtk_menus_model_test.mjs` now checks every action row against GNOME Web's recorded DescribeAll
+    (`server/tests/data/gtkmenu/org.gnome.Epiphany.json`) and refuses one that takes a parameter or belongs to a
+    notification.
+
+- **A link or an image dragged from a browser drops into Terminal and Files** (in development for 0.8.10-beta; QA of
+  ws231, row 18). Dragging from Chromium into Files or Terminal dropped nothing (Files → Chromium worked): a drop on
+  LordOS took only a `text/uri-list` of this machine's files, and Chromium offers a link as `text/x-moz-url` and text,
+  and a page's image as `application/octet-stream;name="<file>"` with its bytes.
+  - lord-server now tells the source it takes a drag that carries files, text or one file's bytes, and the taker says
+    what it takes when it claims the drop (`lord.wayland.takeDrop(takes)`, `wl_drop_claim(want)`); lord-server picks
+    the type to read (`server/src/wl/dndgate.c` `dndg_pick`: files, then data, then text). Text is UTF-8 with every
+    control character but tab and newline left out (`dndg_text`: no escape sequence reaches a terminal; the URL of a
+    `text/x-moz-url`, the URIs of a `text/uri-list` that names no local file); a file's name is checked
+    (`dndg_data_name`: no `/`, no leading dot, no control character, valid UTF-8, at most 255 bytes) and its bytes are
+    at most 32 MB (lord.fs.write's limit). Drags of isolated LordOS apps and sandboxed apps still give LordOS nothing.
+  - **Terminal** pastes a dropped link or text (new `onTextDrop` prop, taken by `sdk/wayland.js` for any LordOS view
+    that has it; a view with `onFilesDrop` now takes a Linux app's files too). **Files** saves a dropped image into the
+    folder under the pointer with a free name. X apps' drags take the same path through xwm.
+  - Tests: `build/dndgate-test` (Chromium's link and image types, picking per taker, file names with quotes, `..`,
+    `/`, a leading dot, escapes, invalid UTF-8 and 256 bytes; text with escape sequences, C1 controls, UTF-16
+    `text/x-moz-url` and commented URI lists).
+
+- **The default browser is in a new Dock** (QA of ws231, row 3). No Linux app was ever among the Dock's defaults, so
+  Chromium, the default browser, was in no one's Dock on a fresh install or an upgrade. The browser that opens links
+  (`defaultOpenerId('x-scheme-handler/https')`, as `sdk/sysopen.js`) now joins the theme's defaults right after the app
+  launcher (`sdk/dockmodel.js` `withDefaultBrowser`). Only the defaults: a Dock the person arranged
+  (`settings.dockPinned`) is never rewritten, and Reset puts it back. Tests: `dock_model_test.mjs`.
+
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
   displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality

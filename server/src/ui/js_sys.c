@@ -48,6 +48,7 @@
 #include "../ime.h"
 #include "../meminfo.h"
 #include "../wl/wl.h"
+#include "../wl/dndgate.h"
 #include "../wl/keygrab.h"
 #include "../wl/xwayland.h"
 #include "../wl/xwm.h"
@@ -2232,12 +2233,17 @@ static JSValue f_wl_drag_taken(JSContext *c, JSValueConst this_val, int argc, JS
     return JS_NewString(c, a == 1 ? "copy" : a == 2 ? "move" : "");
 }
 
-/* lord.wayland.takeDrop() → bool: Files claims a Linux app's drag of files just released over it (wl_drop_claim):
- * only from its "pointerup" for that release; later, or for a drop of an isolated or sandboxed app, it is false;
- * lord.wayland.droppedFiles() → [path]: its local paths once read (after the "filesdrop" event), given once. */
+/* lord.wayland.takeDrop(takes?) → '' | 'files' | 'text' | 'data': claims a Linux app's drag just released over LordOS
+ * (wl_drop_claim), only from a "pointerup" for that release; later, for a drop of an isolated or sandboxed app, or one
+ * that carries nothing the caller takes, it is ''. takes: 'files' (the default), 'text', 'data' bits as a number (1, 2,
+ * 4: dndgate.h DNDG_*). What it gave, once read (the "filesdrop" event, { kind }), each given once:
+ * lord.wayland.droppedFiles() → [path], droppedText() → string, droppedData() → { name, data: ArrayBuffer } | null. */
 static JSValue f_wl_take_drop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)this_val; (void)argc; (void)argv;
-    return JS_NewBool(c, wl_drop_claim());
+    (void)this_val;
+    int32_t want = DNDG_FILES;
+    if (argc > 0 && !JS_IsUndefined(argv[0]) && JS_ToInt32(c, &want, argv[0])) want = DNDG_FILES;
+    int k = wl_drop_claim(want & (DNDG_FILES | DNDG_TEXT | DNDG_DATA));
+    return JS_NewString(c, k == DNDG_FILES ? "files" : k == DNDG_TEXT ? "text" : k == DNDG_DATA ? "data" : "");
 }
 static JSValue f_wl_dropped_files(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
@@ -2247,6 +2253,27 @@ static JSValue f_wl_dropped_files(JSContext *c, JSValueConst this_val, int argc,
     for (int i = 0; p && i < n; i++, p += strlen(p) + 1) JS_SetPropertyUint32(c, arr, (uint32_t)i, JS_NewString(c, p));
     wl_drop_clear();
     return arr;
+}
+static JSValue f_wl_dropped_text(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    size_t n = 0;
+    const char *t = wl_drop_text(&n);
+    JSValue v = JS_NewStringLen(c, t ? t : "", t ? n : 0);
+    wl_drop_clear();
+    return v;
+}
+static void dropped_free(JSRuntime *rt, void *opaque, void *ptr) { (void)rt; (void)opaque; free(ptr); }
+static JSValue f_wl_dropped_data(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    size_t n = 0;
+    char name[DNDG_NAME_MAX + 1];
+    char *d = wl_drop_take_data(&n, name, sizeof name);
+    wl_drop_clear();
+    if (!d) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "name", JS_NewString(c, name));
+    JS_SetPropertyStr(c, o, "data", JS_NewArrayBuffer(c, (uint8_t *)d, n, dropped_free, NULL, 0));
+    return o;
 }
 
 /* ---- shell extras (wl/wlshell.h, docs/WAYLAND.md "Shell extras") ---- */
@@ -2306,8 +2333,10 @@ static JSValue f_wl_effects(JSContext *c, JSValueConst this_val, int argc, JSVal
 static const JSCFunctionListEntry wayland_funcs[] = {
     JS_CFUNC_DEF("dragFiles", 1, f_wl_drag_files),
     JS_CFUNC_DEF("dragTaken", 0, f_wl_drag_taken),
-    JS_CFUNC_DEF("takeDrop", 0, f_wl_take_drop),
+    JS_CFUNC_DEF("takeDrop", 1, f_wl_take_drop),
     JS_CFUNC_DEF("droppedFiles", 0, f_wl_dropped_files),
+    JS_CFUNC_DEF("droppedText", 0, f_wl_dropped_text),
+    JS_CFUNC_DEF("droppedData", 0, f_wl_dropped_data),
     JS_CFUNC_DEF("grabKeys", 1, f_wl_grab_keys),
     JS_CFUNC_DEF("shortcutsAnswer", 2, f_wl_shortcuts_answer),
     JS_CFUNC_DEF("shortcutsName", 1, f_wl_shortcuts_name),

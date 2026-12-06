@@ -89,6 +89,19 @@ addListener('pointermove', (e) => {
   wm.setFrame(drag.id, { x, y, w: ww, h: hh });
 });
 addListener('pointerup', () => { drag = null; });
+// A Linux app's drag released over a LordOS app's view that takes files or text (its onFilesDrop(paths, how) and
+// onTextDrop(text, how), as for a drag from Files: Terminal pastes a browser's link). Files and the desktop claim
+// their own (folders); the first to claim takes it, and a drop nobody takes is cancelled (wayland.takeDrop).
+addListener('pointerup', (e) => {
+  let files = null, text = null;
+  for (let n = e.target; n && !files && !text; n = n.parent) {
+    if (typeof n.props?.onFilesDrop === 'function') files = n.props.onFilesDrop;
+    if (typeof n.props?.onTextDrop === 'function') text = n.props.onTextDrop;
+  }
+  if (!files && !text) return;
+  const how = { x: e.x, y: e.y, linux: true };
+  wayland.takeDrop(files ? (paths) => files(paths, how) : null, { text: text ? (s) => text(s, how) : null });
+});
 
 // xdg-toplevel-drag (server/src/wl/tldrag.c): a window that follows a drag, a browser tab torn off. Its geometry's
 // (ox, oy) point stays under the pointer; lord-server skips its frame when choosing where the drag goes.
@@ -106,8 +119,8 @@ function followDrag(px, py) {
 }
 addListener('pointermove', (e) => { if (tdrag) followDrag(e.x, e.y); });
 
-// a Linux app's drag of files released over LordOS: who claimed it at the release (wayland.takeDrop) gets the
-// paths once lord-server has read them ('filesdrop' on window 0)
+// a Linux app's drag released over LordOS: who claimed it at the release (wayland.takeDrop) gets what it gave once
+// lord-server has read it ('filesdrop' on window 0, { kind }): files' paths, a link or text, or one file's bytes
 let dropTaker = null;
 // when each Linux window showed and where: a dialog told its parent late goes over it (case 'parent')
 const mappedAt = new Map();
@@ -137,10 +150,20 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'bell') { ringBell(null); return; }   // xdg-system-bell with no window
   if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
   if (sid === 0 && type === 'filesdrop') {
-    const fn = dropTaker;
+    const tk = dropTaker;
     dropTaker = null;
-    const paths = typeof lord.wayland.droppedFiles === 'function' ? lord.wayland.droppedFiles() : [];
-    if (fn && paths.length) { try { fn(paths); } catch (e) { console.warn('files drop:', e); } }
+    try {
+      if (d.kind === 'text') {
+        const text = typeof lord.wayland.droppedText === 'function' ? lord.wayland.droppedText() : '';
+        if (tk && tk.text && text) tk.text(text);
+      } else if (d.kind === 'data') {
+        const got = typeof lord.wayland.droppedData === 'function' ? lord.wayland.droppedData() : null;
+        if (tk && tk.data && got && got.name && got.data) tk.data(got);
+      } else {
+        const paths = typeof lord.wayland.droppedFiles === 'function' ? lord.wayland.droppedFiles() : [];
+        if (tk && tk.files && paths.length) tk.files(paths);
+      }
+    } catch (e) { console.warn('drop:', e); }
     return;
   }
   const id = idOf(sid);
@@ -508,11 +531,17 @@ export const wayland = {
   dragFiles: (paths) => typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragFiles === 'function' && lord.wayland.dragFiles(paths),
   dragTaken: () => (typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragTaken === 'function' ? lord.wayland.dragTaken() : ''),
   endDrag: () => { if (typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragFiles === 'function') lord.wayland.dragFiles(null); },
-  // the other way: called on the release, true if a Linux app's drag of files was just dropped here and this
-  // caller is the first to take it; fn(paths) runs once they are read (a drop nobody takes is cancelled)
-  takeDrop: (fn) => {
-    if (typeof lord.wayland === 'undefined' || typeof lord.wayland.takeDrop !== 'function' || !lord.wayland.takeDrop()) return false;
-    dropTaker = fn;
+  // the other way: called on the release, true if a Linux app's drag was just dropped here and this caller is the
+  // first to take it; fn(paths) runs once its files are read (a drop nobody takes is cancelled). more.text(text): a
+  // link or text it carries instead (a browser's link: Terminal); more.data({ name, data }): one file's bytes (a
+  // browser's image: Files saves it). lord-server picks what to read from what the caller takes (dndgate.c dndg_pick).
+  takeDrop: (fn, more = {}) => {
+    if (typeof lord.wayland === 'undefined' || typeof lord.wayland.takeDrop !== 'function') return false;
+    const tk = { files: typeof fn === 'function' ? fn : null, text: typeof more.text === 'function' ? more.text : null,
+      data: typeof more.data === 'function' ? more.data : null };
+    const want = (tk.files ? 1 : 0) | (tk.text ? 2 : 0) | (tk.data ? 4 : 0);
+    if (!want || !lord.wayland.takeDrop(want)) return false;
+    dropTaker = tk;
     return true;
   },
 };

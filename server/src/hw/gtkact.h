@@ -3,15 +3,18 @@
  * Its own connection to the session bus, our own client (vault/dbus.c), opened on first use, every call asynchronous:
  *
  *   GetNameOwner(<app id>) → the unique name; GetConnectionUnixProcessID(<unique name>) → must be the pid of the
- *   window's Wayland client; then org.gtk.Actions.Activate(<action>, [], {}) to that unique name (never to the
+ *   window's Wayland client; org.gtk.Actions.Describe(<action>) to that unique name → (bgav), which must say enabled
+ *   and an empty parameter type (an action that wants a parameter would get none: GLib's assertion, and GNOME Web
+ *   makes criticals fatal); then org.gtk.Actions.Activate(<action>, [], {}) to that unique name (never to the
  *   well-known name, which could change hands in between; a unique name is never given to another connection), at the
  *   app's GApplication path, with no reply asked.
  *
- * Only the bus's own replies count for the two questions (sender org.freedesktop.DBus, a method return with the
- * expected signature); a call unanswered within GTKACT_CALL_MS is forgotten. Just before Activate the window is looked
- * at again (wl_gtkmenu_window): still there, same pid, same app id, its connecting process still alive (a pid reused
- * in between is not it). At most GTKACT_MAX_PENDING asked at once and GTKACT_PER_SEC started a second; a session bus
- * that can't be reached is not tried again for GTKACT_RETRY_MS (the connection's handshake blocks). */
+ * Only the bus's own replies count for its two questions (sender org.freedesktop.DBus) and only the app's unique
+ * name's for Describe, each a method return with the expected signature; a call unanswered within GTKACT_CALL_MS is
+ * forgotten. Before Describe and again before Activate the window is looked at (wl_gtkmenu_window): still there, same
+ * pid, same app id, its connecting process still alive (a pid reused in between is not it). At most GTKACT_MAX_PENDING
+ * asked at once and GTKACT_PER_SEC started a second; a session bus that can't be reached is not tried again for
+ * GTKACT_RETRY_MS (the connection's handshake blocks). */
 #ifndef LORD_HW_GTKACT_H
 #define LORD_HW_GTKACT_H
 
@@ -33,7 +36,8 @@ void gtkact_tick(void);
 int  gtkact_activate(int id, const char *action);
 
 /* what was done with the last calls, for build/gtkact-test and the log: GTKACT_R_* */
-enum { GTKACT_R_NONE = 0, GTKACT_R_SENT, GTKACT_R_NO_OWNER, GTKACT_R_OTHER_PID, GTKACT_R_WINDOW_GONE, GTKACT_R_BAD_REPLY };
+enum { GTKACT_R_NONE = 0, GTKACT_R_SENT, GTKACT_R_NO_OWNER, GTKACT_R_OTHER_PID, GTKACT_R_WINDOW_GONE, GTKACT_R_BAD_REPLY,
+       GTKACT_R_NEEDS_PARAM, GTKACT_R_DISABLED };
 int  gtkact_last_result(void);
 
 /* lord-server's wl.c (build/gtkact-test has its own): the window's client pid and app id, 0 if it may not have one */

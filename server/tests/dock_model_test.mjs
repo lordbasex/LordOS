@@ -220,5 +220,17 @@ eq('badge: never more than 60 % of the icon at the minimum', dockBadgeMetrics(20
   eq('minimized section: nothing minimized, junk entries', [minimizedSection([{ id: 'a', windows: [w('x', false)] }], true), minimizedSection(null, true), minimizedSection([null, {}, { id: 'a', windows: [null, { minimized: true }] }], true)], [[], [], []]);
 }
 
+// ---- the default browser in the defaults (QA ws231) ----
+{
+  const { withDefaultBrowser, LAUNCHER } = M;
+  const d = ['app:files', LAUNCHER, 'app:terminal'];
+  eq('browser after the launcher', withDefaultBrowser(d, 'chromium.desktop'), ['app:files', LAUNCHER, 'desktop:chromium', 'app:terminal']);
+  eq('defaults untouched', d, ['app:files', LAUNCHER, 'app:terminal']);
+  eq('no launcher: at the end', withDefaultBrowser(['app:files'], 'firefox-esr.desktop'), ['app:files', 'desktop:firefox-esr']);
+  eq('already there', withDefaultBrowser(['app:files', 'desktop:chromium'], 'chromium.desktop'), ['app:files', 'desktop:chromium']);
+  for (const bad of [null, '', 'chromium', 'lordos-web.desktop', '../x.desktop', 'a b.desktop', 'lpk-notes.desktop', 42])
+    eq(`no browser for ${JSON.stringify(bad)}`, withDefaultBrowser(d, bad), d);
+}
+
 console.log(bad ? `dock-model: ${bad} of ${n} failed` : `dock-model: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

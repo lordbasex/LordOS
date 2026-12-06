@@ -10,6 +10,8 @@
 #include "dndgate.h"
 
 #include <fcntl.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -80,4 +82,135 @@ int dndg_file_mime(const char *mime) {
                                          "application/vnd.portal.filetransfer", "application/vnd.portal.files", NULL };
     for (int i = 0; mime && lists[i]; i++) if (!strcmp(mime, lists[i])) return 1;
     return 0;
+}
+
+/* ---- what a drag gives LordOS (QA ws231) ---- */
+
+static const char *const text_mimes[] = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "text/x-moz-url",
+                                          "text/uri-list", NULL };
+#define DATA_PREFIX "application/octet-stream;name=\""
+
+/* the length of the valid UTF-8 sequence at p (at most n bytes), 0 if invalid; its code point in *cp */
+static size_t utf8_seq(const unsigned char *p, size_t n, uint32_t *cp) {
+    if (!n) return 0;
+    if (p[0] < 0x80) { *cp = p[0]; return 1; }
+    size_t k = p[0] >= 0xF0 && p[0] <= 0xF4 ? 4 : p[0] >= 0xE0 ? 3 : p[0] >= 0xC2 && p[0] < 0xE0 ? 2 : 0;
+    if (!k || k > n) return 0;
+    uint32_t c = p[0] & (k == 2 ? 0x1F : k == 3 ? 0x0F : 0x07);
+    for (size_t i = 1; i < k; i++) {
+        if ((p[i] & 0xC0) != 0x80) return 0;
+        c = c << 6 | (p[i] & 0x3F);
+    }
+    if ((k == 3 && c < 0x800) || (k == 4 && (c < 0x10000 || c > 0x10FFFF)) || (c >= 0xD800 && c <= 0xDFFF)) return 0;
+    *cp = c;
+    return k;
+}
+
+int dndg_data_name(const char *mime, char *out, size_t n) {
+    size_t pl = strlen(DATA_PREFIX), o = 0;
+    if (!mime || !out || n < 2 || strncmp(mime, DATA_PREFIX, pl)) return -1;
+    const char *p = mime + pl;
+    for (;; p++) {
+        if (!*p) return -1;                 /* never closed */
+        if (*p == '"') break;
+        if (*p == '\\' && (p[1] == '\\' || p[1] == '"')) p++;
+        if (o + 1 >= n || o >= DNDG_NAME_MAX) return -1;
+        out[o++] = *p;
+    }
+    if (p[1]) return -1;                    /* nothing after the closing quote */
+    out[o] = 0;
+    if (!o || out[0] == '.' || strchr(out, '/')) return -1;
+    for (size_t i = 0; i < o;) {
+        uint32_t c;
+        size_t k = utf8_seq((const unsigned char *)out + i, o - i, &c);
+        if (!k || c < 0x20 || c == 0x7F || (c >= 0x80 && c < 0xA0)) return -1;
+        i += k;
+    }
+    return 0;
+}
+
+int dndg_kinds(const char *const *mimes, int n) {
+    int k = 0;
+    char name[DNDG_NAME_MAX + 1];
+    for (int i = 0; i < n; i++) {
+        if (!mimes[i]) continue;
+        if (!strcmp(mimes[i], "text/uri-list")) k |= DNDG_FILES;
+        if (!dndg_data_name(mimes[i], name, sizeof name)) k |= DNDG_DATA;
+        for (int j = 0; text_mimes[j]; j++) if (!strcmp(mimes[i], text_mimes[j])) k |= DNDG_TEXT;
+    }
+    return k;
+}
+
+static const char *find_mime(const char *const *mimes, int n, const char *m) {
+    for (int i = 0; i < n; i++) if (mimes[i] && !strcmp(mimes[i], m)) return mimes[i];
+    return NULL;
+}
+
+int dndg_pick(const char *const *mimes, int n, int want, const char **mime) {
+    const char *m;
+    char name[DNDG_NAME_MAX + 1];
+    *mime = NULL;
+    if ((want & DNDG_FILES) && (m = find_mime(mimes, n, "text/uri-list"))) { *mime = m; return DNDG_FILES; }
+    if (want & DNDG_DATA)
+        for (int i = 0; i < n; i++) if (mimes[i] && !dndg_data_name(mimes[i], name, sizeof name)) { *mime = mimes[i]; return DNDG_DATA; }
+    if (want & DNDG_TEXT)
+        for (int j = 0; text_mimes[j]; j++) if ((m = find_mime(mimes, n, text_mimes[j]))) { *mime = m; return DNDG_TEXT; }
+    return 0;
+}
+
+/* appends code point c as UTF-8 if LordOS keeps it (tab, newline, no other control character) */
+static void put_cp(char *out, size_t *o, uint32_t c) {
+    if ((c < 0x20 && c != '\t' && c != '\n') || c == 0x7F || (c >= 0x80 && c < 0xA0)) return;
+    if (c < 0x80) out[(*o)++] = (char)c;
+    else if (c < 0x800) { out[(*o)++] = (char)(0xC0 | c >> 6); out[(*o)++] = (char)(0x80 | (c & 0x3F)); }
+    else if (c < 0x10000) { out[(*o)++] = (char)(0xE0 | c >> 12); out[(*o)++] = (char)(0x80 | (c >> 6 & 0x3F)); out[(*o)++] = (char)(0x80 | (c & 0x3F)); }
+    else { out[(*o)++] = (char)(0xF0 | c >> 18); out[(*o)++] = (char)(0x80 | (c >> 12 & 0x3F)); out[(*o)++] = (char)(0x80 | (c >> 6 & 0x3F)); out[(*o)++] = (char)(0x80 | (c & 0x3F)); }
+}
+
+char *dndg_text(const char *mime, const char *buf, size_t len, size_t *outlen) {
+    if (outlen) *outlen = 0;
+    if (!mime || !buf || len > DNDG_TEXT_MAX) return NULL;
+    int moz = !strcmp(mime, "text/x-moz-url"), uris = !strcmp(mime, "text/uri-list");
+    int known = moz || uris;
+    for (int j = 0; !known && text_mimes[j]; j++) known = !strcmp(mime, text_mimes[j]);
+    if (!known) return NULL;
+    char *out = malloc(len * 3 / 2 + 8);    /* UTF-16 → UTF-8 is at most 3 bytes for 2 */
+    if (!out) return NULL;
+    size_t o = 0;
+    const unsigned char *p = (const unsigned char *)buf;
+    if (moz) {                              /* UTF-16 (little endian, as Chromium and Firefox write it): the first line */
+        size_t i = 0;
+        if (len >= 2 && p[0] == 0xFF && p[1] == 0xFE) i = 2;
+        for (; i + 1 < len; i += 2) {
+            uint32_t c = p[i] | (uint32_t)p[i + 1] << 8;
+            if (c >= 0xD800 && c < 0xDC00 && i + 3 < len) {
+                uint32_t d = p[i + 2] | (uint32_t)p[i + 3] << 8;
+                if (d >= 0xDC00 && d < 0xE000) { c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00); i += 2; }
+                else continue;
+            } else if (c >= 0xD800 && c < 0xE000) continue;
+            if (c == '\n' || c == '\r' || !c) break;
+            put_cp(out, &o, c);
+        }
+    } else {
+        int line_start = 1, skip = 0;
+        for (size_t i = 0; i < len;) {
+            uint32_t c;
+            size_t k = utf8_seq(p + i, len - i, &c);
+            if (!k) { i++; continue; }      /* not UTF-8: left out */
+            i += k;
+            if (c == '\r' && i < len && p[i] == '\n') continue;     /* CR LF → LF */
+            if (c == '\r') c = '\n';
+            if (uris) {                     /* text/uri-list: its URIs, one a line; '#' lines are comments */
+                if (line_start) { skip = c == '#'; if (c == '\n') continue; }
+                line_start = c == '\n';
+                if (skip) continue;
+            }
+            put_cp(out, &o, c);
+        }
+        if (uris) while (o && out[o - 1] == '\n') o--;
+    }
+    if (!o) { free(out); return NULL; }
+    out[o] = 0;
+    if (outlen) *outlen = o;
+    return out;
 }

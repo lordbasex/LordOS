@@ -38,7 +38,8 @@ int main(void) {
 
     /* actions: only the table's, only for their app, never prefixed or with a parameter */
     CHECK(gtkmenu_action_ok("org.gnome.Epiphany", "new-window"));
-    CHECK(gtkmenu_action_ok("org.gnome.Epiphany", "show-downloads"));
+    CHECK(gtkmenu_action_ok("org.gnome.Epiphany", "history"));
+    CHECK(!gtkmenu_action_ok("org.gnome.Epiphany", "show-downloads"));   /* a notification's: crashed GNOME Web (QA ws231) */
     CHECK(!gtkmenu_action_ok("org.gnome.Epiphany", "quit"));
     CHECK(!gtkmenu_action_ok("org.gnome.Epiphany", "launch-app"));
     CHECK(!gtkmenu_action_ok("org.gnome.Epiphany", "app.new-window"));
@@ -70,6 +71,7 @@ int main(void) {
     CHECK(gtkmenu_key("back")->mods == GTKMENU_ALT && gtkmenu_key("back")->letter == 0);
     CHECK(gtkmenu_key("zoomIn")->code == KEY_KPPLUS && gtkmenu_key("zoomOut")->code == KEY_KPMINUS);   /* every layout */
     CHECK(gtkmenu_key("zoomIn")->letter == 0 && gtkmenu_key("zoomOut")->letter == 0);
+    CHECK(gtkmenu_key("showDownloads")->code == KEY_Y && gtkmenu_key("showDownloads")->mods == (GTKMENU_CTRL | GTKMENU_SHIFT));
     CHECK(gtkmenu_key("quit") == NULL);                   /* not in the table: Ctrl+Q is the app menu's Quit */
     CHECK(gtkmenu_key("") == NULL && gtkmenu_key(NULL) == NULL);
 
