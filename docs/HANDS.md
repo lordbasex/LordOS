@@ -563,7 +563,11 @@ the other:
   (`lord.studio.set`: refused only when `on` goes on or the camera changes, so the shell re-sending the same settings
   is never refused), and in sound: un-muting a microphone or an app's recording (`setMute`), another default
   microphone (`setDefault` of a source), another port of an input (`setPort`), an app's recording moved to another
-  microphone (`move`). Muting, and everything of an output, is never refused. Choosing another camera in the Camera
+  microphone (`move`), and a card's **profile with more inputs than its active one** (`setProfile`: a headset's
+  headset mode, a card's "with microphone" mode; decided by the card's own profile data, `sndcard.c`
+  `snd_cards_adds_inputs`; review 2026-12-05). Settings → Sound's "use the headset's microphone" then leaves nothing
+  waiting, so no later state makes that microphone the default (`sdk/sound.js` `apply`). Muting, a profile that only
+  changes outputs or has fewer inputs, and everything of an output, is never refused. Choosing another camera in the Camera
   is `media.camera` again, refused by name.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
   system band, and the native under it (`lord.webapps.answer`) is on the closed list too.

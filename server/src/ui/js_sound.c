@@ -134,6 +134,10 @@ static JSValue f_set_profile(JSContext *c, JSValueConst this_val, int argc, JSVa
     if (argc < 2 || arg_index(c, argv[0], &idx)) return JS_FALSE;
     const char *profile = arg_name(c, argv[1]);
     if (!profile) return JS_FALSE;
+    /* (Hands, review 2026-12-05) a profile with more inputs than the card's active one (a headset's headset mode, a
+     * card's "with microphone") brings up a microphone: refused under an agent's input, by the card's own profile data
+     * (sndcard.h snd_cards_adds_inputs); one that only changes outputs, or has fewer inputs, is never refused */
+    if (hands_capture_on_refused(0, snd_profile_adds_inputs(idx, profile), js_run_origin())) { JS_FreeCString(c, profile); return JS_FALSE; }
     int ok = snd_set_profile(idx, profile) == 0;
     JS_FreeCString(c, profile);
     return JS_NewBool(c, ok);

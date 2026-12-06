@@ -91,3 +91,11 @@ int snd_cards_can_set(const SndCardList *l, uint32_t card, const char *profile) 
     const SndCard *c = snd_cards_find(l, card);
     return c && profile && *profile && snd_card_profile(c, profile) != NULL;
 }
+
+int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profile) {
+    const SndCard *c = snd_cards_find(l, card);
+    const SndProfile *to = c && profile && *profile ? snd_card_profile(c, profile) : NULL;
+    if (!to) return 0;
+    const SndProfile *now = snd_card_profile(c, c->active);     /* none known ("off" not listed): no inputs now */
+    return to->sources > (now ? now->sources : 0);
+}

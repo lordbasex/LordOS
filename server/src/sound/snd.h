@@ -31,7 +31,10 @@ int snd_device_present(int kind, const char *name);
 int snd_source_is_input(const char *name);
 int snd_set_port(int kind, uint32_t index, const char *port);           /* SND_SINK or SND_SOURCE */
 int snd_move(int kind, uint32_t index, uint32_t device);                /* SND_INPUT → output, SND_OUTPUT → input */
-int snd_set_profile(uint32_t card, const char *profile);                /* a card's profile, one of its own (state "cards") */
+int snd_set_profile(uint32_t card, const char *profile);
+/* (Hands) what js_sound.c asks before a change an agent's input must not make: the profile brings up inputs the card's
+ * active one has not (sndcard.h snd_cards_adds_inputs) */
+int snd_profile_adds_inputs(uint32_t card, const char *profile);                /* a card's profile, one of its own (state "cards") */
 int snd_meter(uint32_t source);         /* peak meter of an input; 0xffffffff turns it off */
 int snd_play(const char *name);
 /* A theme's sound scheme (0.8.9.6.2, docs/THEMES-GUIDE.md "Style packs"): "startup", "notify", "error" or "emptyTrash"

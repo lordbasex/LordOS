@@ -31,7 +31,13 @@ let seenCards = null;
 function apply(plan) {
   pending = plan.pending ? { ...plan.pending, until: Date.now() + PENDING_MS } : null;
   let ok = true;
-  for (const [card, profile] of plan.profiles) ok = call('setProfile', card, profile) && ok;
+  for (const [card, profile] of plan.profiles) {
+    const done = call('setProfile', card, profile);
+    ok = done && ok;
+    // (review 2026-12-05) refused (lord-server never lets an AI agent's input bring up a microphone) or not sent: nothing
+    // to wait for, so no later state sets that device as the default by itself
+    if (!done && pending && pending.card === card) pending = null;
+  }
   return plan.setDefault ? call('setDefault', plan.setDefault.kind, plan.setDefault.name) : ok;
 }
 

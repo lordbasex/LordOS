@@ -37,6 +37,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     person's key, off or already on never refused, the shell's run under sticky input still refused),
     `build/timer-order-test` (an async chain the agent started keeps its origin across awaits),
     `tests/hands_deny_test.mjs` (every capture check passes the run's origin).
+  - **Hands: a sound card's profile that brings up a microphone is not an agent's input** (`js_sound.c`
+    `setProfile`, `sndcard.c` `snd_cards_adds_inputs`, `sdk/sound.js` `apply`). `lord.sound.setProfile` was outside the
+    camera and microphone rule: an agent choosing a headset's headset mode, or a card's "with microphone" mode, brought
+    up a microphone. It is now refused under an agent's input (and an agent-origin run) when the profile has more
+    inputs than the card's active one, by the card's own profile data; a profile that only changes outputs, or has
+    fewer inputs, stays allowed. "Use the headset's microphone" drops its pending choice when the switch is refused, so
+    no later sound state makes that microphone the default by itself. Tests: `build/sound-test` (7 checks),
+    `tests/sound_pending_test.mjs` (new, in `run_suites.sh`), `tests/hands_deny_test.mjs`.
   - **Mail: S/MIME certificates count against the 200 imported keys** (`server/src/mail/keydir.c`, used by
     `mailsigd.c` `key_import` and `key_list`). The limit counted only `keys/*.asc`; certificates kept as `.pem` were
     unlimited. Both kinds now count together, through one helper that also says which files are keys. Test:

@@ -173,6 +173,16 @@ static void card_list_tests(void) {
     CHECK(!snd_cards_can_set(&l, 46, "") && !snd_cards_can_set(&l, 46, NULL));
     CHECK(!snd_cards_can_set(&l, 49, "off") && !snd_cards_can_set(&l, PA_INVALID_INDEX, "off"));
     CHECK(!snd_cards_can_set(&l, 47, "output:hdmi-stereo-extra67"));   /* past SND_MAX_PROFILES: read and dropped */
+    /* (review 2026-12-05, Hands) a profile that brings up inputs the active one has not (a headset's "with microphone",
+     * a card turned on with its microphone): js_sound.c refuses it under an agent's input; outputs only, or fewer
+     * inputs, never */
+    CHECK(snd_cards_adds_inputs(&l, 57, "headset-head-unit-cvsd"));               /* a2dp-sink (0) → headset (1) */
+    CHECK(!snd_cards_adds_inputs(&l, 57, "a2dp-sink-sbc") && !snd_cards_adds_inputs(&l, 57, "off"));
+    CHECK(!snd_cards_adds_inputs(&l, 46, "output:analog-stereo+input:analog-stereo"));   /* pro-audio had 1 input */
+    CHECK(!snd_cards_adds_inputs(&l, 46, "output:analog-stereo") && !snd_cards_adds_inputs(&l, 46, "off"));
+    CHECK(snd_cards_adds_inputs(&l, 47, "output:analog-stereo+input:analog-stereo"));    /* off (0) → duplex (1) */
+    CHECK(!snd_cards_adds_inputs(&l, 47, "output:analog-stereo"));
+    CHECK(!snd_cards_adds_inputs(&l, 49, "off") && !snd_cards_adds_inputs(&l, 46, "nope") && !snd_cards_adds_inputs(&l, 46, NULL));
     /* the same index again replaces the card (its profile changed) */
     ts_free(&o);
     ts_init(&o);

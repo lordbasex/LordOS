@@ -69,6 +69,9 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   yes('a microphone un-muted, another default microphone or port, a recording moved to another microphone: not an agent\'s input',
     /hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && !JS_ToBool\(c, argv\[2\]\), js_run_origin\(\)\)/.test(sndc) && (sndc.match(/if \(hands_capture_on_refused\(0, kind == SND_SOURCE, js_run_origin\(\)\)\) return JS_FALSE;/g) || []).length === 3 &&
     /if \(hands_capture_on_refused\(0, kind == SND_OUTPUT, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc));
+  // (review 2026-12-05) a card's profile with more inputs than its active one (a headset's microphone mode) is a
+  // microphone brought up: refused by the card's own profile data, before it is sent
+  yes('a profile that adds inputs is not an agent\'s input', /if \(hands_capture_on_refused\(0, snd_profile_adds_inputs\(idx, profile\), js_run_origin\(\)\)\) \{ JS_FreeCString\(c, profile\); return JS_FALSE; \}\s*int ok = snd_set_profile\(idx, profile\) == 0;/.test(sndc));
   yes('a web app\'s permission question is answered by the person only', /"webapps\.answer",/.test(hc));
   yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on, int origin\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
   // (review 2026-12-05) by the run's origin too: a timer or a promise the agent's click started stays refused after the
