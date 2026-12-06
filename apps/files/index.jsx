@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
 import { filesViewModel, addressPath, SKIN_PLACES } from './skinmodel.js';
 import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
+import { shownFileName } from './names.js';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs, LIST_CAP } from './locations.js';
 import {
@@ -1147,7 +1148,7 @@ export default function Files() {
     cloud: { on: !!curAcc && loc.type === 'dir', status: cf.status }, cloudOnly: cf.cloudOnly,
     kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: content,
     onColumns: (c) => setPrefs({ columns: c }), onHeaderMenu,
-    shownName: prefs.showExtensions ? null : (e) => { if (e.dir || e.app) return e.name; const i = e.name.lastIndexOf('.'); return i > 0 ? e.name.slice(0, i) : e.name; },
+    shownName: (e) => shownFileName(e, prefs.showExtensions),     // never the raw name: bidi controls reorder it (names.js)
     onRenameChange: (v) => setRenaming((r) => (r ? { ...r, value: v } : r)), onRenameCommit: commitRename, onRenameCancel: () => setRenaming(null),
     onToggleExpand: (p) => {
       // a computer that shows its folders only after signing in: the chevron asks first

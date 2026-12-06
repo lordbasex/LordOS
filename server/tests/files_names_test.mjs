@@ -1,6 +1,6 @@
 // files_names_test.mjs — the free names Files gives copies, duplicates and new folders stay within 255 bytes
 // (apps/files/names.js, GitHub #102).
-import { freeNameOf, nameBytes, NAME_MAX, renameSelection } from '../../apps/files/names.js';
+import { freeNameOf, nameBytes, NAME_MAX, renameSelection, shownFileName } from '../../apps/files/names.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -58,6 +58,21 @@ eq('…keeping .zip', zip.endsWith('.zip'), true);
 eq('no trailing spaces at the cut', /[ .] 2\.txt$/.test(freeNameOf(S(`${'x'.repeat(240)}${' '.repeat(11)}.txt`), `${'x'.repeat(240)}${' '.repeat(11)}.txt`)), false);
 // an "extension" that is most of the name is part of the stem
 eq('a huge extension', nameBytes(freeNameOf(S(`a.${'e'.repeat(250)}`), `a.${'e'.repeat(250)}`)) <= NAME_MAX, true);
+
+// the name Files shows (QA ws229 on VM 128: Files showed "invoice\u202efdp.exe" as "invoiceexe.pdf" while the
+// desktop showed it as it is): bidi controls and zero-width marks dropped, control characters as U+FFFD, the
+// extension hidden only when asked and never for folders or apps
+eq('shown: RLO dropped', shownFileName({ name: 'invoice\u202efdp.exe' }), 'invoicefdp.exe');
+eq('shown: RLO dropped, extension hidden', shownFileName({ name: 'invoice\u202efdp.exe' }, false), 'invoicefdp');
+eq('shown: isolates and LRE/PDF dropped', shownFileName({ name: 'a\u2066b\u2069c\u202ad\u202c.txt' }), 'abcd.txt');
+eq('shown: zero-width dropped', shownFileName({ name: 'pay\u200bpal.pdf' }), 'paypal.pdf');
+eq('shown: a line break as U+FFFD', shownFileName({ name: 'a\nb.txt' }), 'a\ufffdb.txt');
+eq('shown: a plain name unchanged', shownFileName({ name: 'Informe final.pdf' }), 'Informe final.pdf');
+eq('shown: Arabic unchanged', shownFileName({ name: 'تقرير.pdf' }), 'تقرير.pdf');
+eq('shown: folder keeps its dot', shownFileName({ name: 'fotos.2024', dir: true }, false), 'fotos.2024');
+eq('shown: app keeps its name', shownFileName({ name: 'Notas.app', app: true }, false), 'Notas.app');
+eq('shown: hidden file whole', shownFileName({ name: '.bashrc' }, false), '.bashrc');
+eq('shown: nothing for no name', shownFileName({}), '');
 
 console.log(`files-names-test: ${ok} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);
