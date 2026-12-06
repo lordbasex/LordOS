@@ -26,4 +26,16 @@ check(`${theme}: no row shows a bare modifier`, rows.filter((r) => r.combos.some
 const alone = sdk.t('shell.shortcuts.alone', { key: '❖' });
 if (theme === 'default') check('default: Apps is "❖ alone" and F4', rows.find((r) => r.id === 'launcher')?.combos, [alone, 'F4']);
 if (theme === 'classic') check('classic: the Start menu is "❖ alone"', rows.find((r) => r.id === 'start')?.combos, [alone]);
+// the Keyboard page's hints name the layout switch in words from BASE, never "❖⌥Space", read as Alt+Space (#348)
+const space = sdk.t('shell.shortcuts.space');
+check(`${theme}: the layout switch in words`, sdk.shortcutWords('nextKeyboard'), [`Super+Alt+${space}`, `Ctrl+Alt+${space}`]);
+check(`${theme}: every key in words`, sdk.comboWords('Meta+Shift+Escape'), 'Super+Shift+Esc');
+// and every language's hints take both from there ({a} and {b}), with no ⌥ or ❖ left in them
+const fs = await import('node:fs');
+const dir = `${process.cwd()}/../assets/locales/`;   // run from server/ (the scene is bundled into /tmp)
+const bad = fs.readdirSync(dir).filter((l) => {
+  const s = JSON.parse(fs.readFileSync(`${dir}${l}/settings.json`, 'utf8'));
+  return ['ime.hint', 'kb.hintSeveral'].some((k) => !s[k]?.includes('{a}') || !s[k].includes('{b}') || /[⌥❖]/.test(s[k]));
+});
+check(`${theme}: the hints name both keys in every language`, bad, []);
 process.exit(0);

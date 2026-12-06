@@ -10,7 +10,8 @@ keywords: teclado, layout, idioma, japonês, chinês, coreano, ime
 
 Em [Ajustes → Teclado](settings:keyboard) você adiciona os layouts que usa (todos os do XKB:
 ABNT2, latino-americano, espanhol, inglês, árabe, hebraico…). O ativo aparece na barra de menus;
-um clique ali ou **❖⌥Espaço** passa para o próximo.
+um clique ali, **Ctrl+Alt+Espaço** ou **Super+Alt+Espaço** (a tecla Windows) passa para o próximo.
+Alt+Espaço sozinho abre o menu da janela.
 
 ## Métodos de entrada
 

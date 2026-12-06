@@ -5,7 +5,7 @@
 import { settingsPageDeny } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
-  View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
+  View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, regionOf, localeOf, regionLabel, compareNames,
@@ -423,9 +423,13 @@ function Keyboard() {
   // Input method: it goes on top of the Latin keyboard (us) and is chosen like any layout.
   const addIme = (id) => { if (!mine.some((x) => x.ime === id)) keyboard.set([...mine, { layout: 'us', variant: '', ime: id }].slice(0, 6)); };
   const active = s.keyboardIndex || 0;
+  // the keys that switch layouts and methods, named in words from sdk/shortcuts.js (#348); with two or more the
+  // layouts' footer says them too, not only the input methods'
+  const [keyA, keyB] = shortcutWords('nextKeyboard');
+  const switchKeys = { a: keyA, b: keyB };
   return (
     <Stack>
-      <Section title={tr('settings.kb.layouts')} footer={tr('settings.kb.hint')}>
+      <Section title={tr('settings.kb.layouts')} footer={mine.length > 1 ? tr('settings.kb.hintSeveral', switchKeys) : tr('settings.kb.hint')}>
         {mine.map((k, i) => (
           <SettingRow key={`${k.layout}${k.variant}${k.ime || ''}`} icon={<KeyCap label={keyboard.label(k)} active={i === active} />} label={nameOf(k)}>
             {i !== active && <Button small label={tr('settings.kb.use')} onClick={() => set({ keyboardIndex: i })} />}
@@ -438,7 +442,7 @@ function Keyboard() {
         </Actions>
       </Section>
       {!all.length && <Note tone="warn">{tr('settings.kb.noxkb')}</Note>}
-      <Section title={tr('settings.ime.title')} footer={tr('settings.ime.hint')}>
+      <Section title={tr('settings.ime.title')} footer={tr('settings.ime.hint', switchKeys)}>
         {keyboard.engines.map((e) => (
           <SettingRow key={e.id} icon={<KeyCap label={e.label} />} label={tr(`settings.ime.${e.id}`)}>
             {!mine.some((x) => x.ime === e.id) && <Button small label={tr('settings.ime.add')} onClick={() => addIme(e.id)} />}
