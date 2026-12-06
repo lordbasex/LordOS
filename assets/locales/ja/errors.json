@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "{fs} のパーティションはサイズを変更できません",
   "disk.resize.bitlocker": "このパーティションは BitLocker で暗号化されています：サイズは決して変更しません。まず {win} で BitLocker（またはデバイスの暗号化）を一時停止するかオフにしてから、もう一度お試しください",
   "disk.resize.hibernated": "このパーティションの {win} は休止状態か、高速スタートアップで終了しています。{win} を起動して完全にシャットダウンし（shutdown /s /t 0）、もう一度お試しください",
-  "disk.resize.ntfsDirty": "まず {win} がこのパーティションをチェックする必要があります（chkdsk が必要とマークされています）。{win} を一度起動して完了させてから、もう一度お試しください",
+  "disk.resize.ntfsDirty": "まず {win} がこのパーティションをチェックする必要があります（chkdsk が必要とマークされています）。{win} で管理者のターミナルを開いて \"chkdsk C: /f\" を実行し、Y と答えて再起動し、チェックが終わるまで待ってから、もう一度お試しください",
   "disk.resize.ntfsUnchecked": "{win} がこのパーティションを休止状態またはチェック待ちのままにしたかどうかを確認できませんでした：サイズは変更しません",
   "disk.resize.extNeedsFsck": "ファイルシステムに手動でのチェックが必要なエラーがあります（e2fsck コード {code}）：サイズは変更しません",
   "disk.resize.multiDevice": "この btrfs ファイルシステムは複数のデバイスにまたがっています：ここではサイズを変更しません",

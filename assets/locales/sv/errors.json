@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Partitioner med {fs} kan inte storleksändras",
   "disk.resize.bitlocker": "Den här partitionen är krypterad med BitLocker: dess storlek ändras aldrig. Pausa eller stäng av BitLocker (eller enhetskryptering) i {win} först och försök sedan igen",
   "disk.resize.hibernated": "{win} är i viloläge eller stängdes med snabbstart på den här partitionen. Starta {win} och stäng av det helt (shutdown /s /t 0), och försök sedan igen",
-  "disk.resize.ntfsDirty": "{win} måste kontrollera den här partitionen först (den är markerad för chkdsk). Starta {win} en gång och låt det bli klart, och försök sedan igen",
+  "disk.resize.ntfsDirty": "{win} måste kontrollera den här partitionen först (den är markerad för chkdsk). Kör \"chkdsk C: /f\" i en administratörsterminal i {win}, svara J, starta om och låt kontrollen bli klar, och försök sedan igen",
   "disk.resize.ntfsUnchecked": "Det gick inte att kontrollera om {win} lämnade den här partitionen i viloläge eller i behov av en kontroll: dess storlek ändras inte",
   "disk.resize.extNeedsFsck": "Filsystemet har fel som behöver en manuell kontroll (e2fsck-kod {code}): dess storlek ändras inte",
   "disk.resize.multiDevice": "Det här btrfs-filsystemet sträcker sig över mer än en enhet: dess storlek ändras inte här",

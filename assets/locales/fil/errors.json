@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Hindi mababago ang laki ng mga partition na may {fs}",
   "disk.resize.bitlocker": "Naka-encrypt ang partition na ito gamit ang BitLocker: hindi kailanman binabago ang laki nito. Sa {win}, i-suspend o i-off muna ang BitLocker (o ang device encryption), pagkatapos ay subukang muli",
   "disk.resize.hibernated": "Naka-hibernate ang {win} o isinara ito nang naka-fast startup sa partition na ito. Simulan ang {win} at i-shut down ito nang buo (shutdown /s /t 0), pagkatapos ay subukang muli",
-  "disk.resize.ntfsDirty": "Kailangan munang suriin ng {win} ang partition na ito (naka-mark ito na kailangan ng chkdsk). Simulan ang {win} nang isang beses at hayaan itong matapos, pagkatapos ay subukang muli",
+  "disk.resize.ntfsDirty": "Kailangan munang suriin ng {win} ang partition na ito (naka-mark ito na kailangan ng chkdsk). Sa {win}, patakbuhin ang \"chkdsk C: /f\" sa isang administrator terminal, sumagot ng Y, mag-restart at hayaang matapos ang pagsusuri, pagkatapos ay subukang muli",
   "disk.resize.ntfsUnchecked": "Hindi masuri kung iniwan ng {win} ang partition na ito na naka-hibernate o naghihintay ng pagsusuri: hindi binabago ang laki nito",
   "disk.resize.extNeedsFsck": "May mga error ang file system na kailangang suriin nang mano-mano (e2fsck code {code}): hindi binabago ang laki nito",
   "disk.resize.multiDevice": "Sumasaklaw sa higit sa isang device ang btrfs file system na ito: hindi binabago rito ang laki nito",

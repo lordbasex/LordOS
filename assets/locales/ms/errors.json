@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Saiz partisi dengan {fs} tidak boleh diubah",
   "disk.resize.bitlocker": "Partisi ini disulitkan dengan BitLocker: saiznya tidak pernah diubah. Dalam {win}, gantung atau matikan BitLocker (atau penyulitan peranti) dahulu, kemudian cuba lagi",
   "disk.resize.hibernated": "{win} sedang berhibernasi atau ditutup dengan permulaan pantas pada partisi ini. Mulakan {win} dan matikannya sepenuhnya (shutdown /s /t 0), kemudian cuba lagi",
-  "disk.resize.ntfsDirty": "{win} perlu menyemak partisi ini dahulu (ia ditanda memerlukan chkdsk). Mulakan {win} sekali dan biarkan ia selesai, kemudian cuba lagi",
+  "disk.resize.ntfsDirty": "{win} perlu menyemak partisi ini dahulu (ia ditanda memerlukan chkdsk). Dalam {win}, jalankan \"chkdsk C: /f\" dalam terminal pentadbir, jawab Y, mulakan semula dan biarkan semakan selesai, kemudian cuba lagi",
   "disk.resize.ntfsUnchecked": "Tidak dapat disemak sama ada {win} meninggalkan partisi ini dalam hibernasi atau memerlukan semakan: saiznya tidak diubah",
   "disk.resize.extNeedsFsck": "Sistem fail mempunyai ralat yang memerlukan semakan manual (kod e2fsck {code}): saiznya tidak diubah",
   "disk.resize.multiDevice": "Sistem fail btrfs ini merangkumi lebih daripada satu peranti: saiznya tidak diubah di sini",

@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Les particions amb {fs} no es poden redimensionar",
   "disk.resize.bitlocker": "Aquesta partició està xifrada amb BitLocker: no es redimensiona mai. A {win}, primer suspèn o desactiva BitLocker (o el xifratge del dispositiu) i torna-ho a provar",
   "disk.resize.hibernated": "{win} està en hibernació o es va tancar amb l’inici ràpid en aquesta partició. Inicia {win} i apaga’l del tot (shutdown /s /t 0), i torna-ho a provar",
-  "disk.resize.ntfsDirty": "{win} ha de revisar primer aquesta partició (està marcada per a chkdsk). Inicia {win} una vegada, deixa que acabi i torna-ho a provar",
+  "disk.resize.ntfsDirty": "{win} ha de revisar primer aquesta partició (està marcada per a chkdsk). A {win}, executa \"chkdsk C: /f\" en un terminal d’administrador, respon S, reinicia i deixa que la revisió acabi, i torna-ho a provar",
   "disk.resize.ntfsUnchecked": "No s’ha pogut comprovar si {win} va deixar aquesta partició en hibernació o pendent de revisió: no es redimensiona",
   "disk.resize.extNeedsFsck": "El sistema de fitxers té errors que necessiten una revisió manual (codi d’e2fsck {code}): no es redimensiona",
   "disk.resize.multiDevice": "Aquest sistema de fitxers btrfs ocupa més d’un dispositiu: aquí no es redimensiona",

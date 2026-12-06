@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Ukubwa wa vigawanyo vyenye {fs} hauwezi kubadilishwa",
   "disk.resize.bitlocker": "Kizigeu hiki kimesimbwa kwa BitLocker: ukubwa wake haubadilishwi kamwe. Katika {win}, sitisha au zima BitLocker (au usimbaji wa kifaa) kwanza, kisha ujaribu tena",
   "disk.resize.hibernated": "{win} iko katika hali ya kulala au ilifungwa kwa uwashaji wa haraka kwenye kizigeu hiki. Washa {win} na uizime kabisa (shutdown /s /t 0), kisha ujaribu tena",
-  "disk.resize.ntfsDirty": "{win} inapaswa kukagua kizigeu hiki kwanza (kimewekwa alama kuhitaji chkdsk). Washa {win} mara moja na uiache imalize, kisha ujaribu tena",
+  "disk.resize.ntfsDirty": "{win} inapaswa kukagua kizigeu hiki kwanza (kimewekwa alama kuhitaji chkdsk). Katika {win}, endesha \"chkdsk C: /f\" kwenye terminali ya msimamizi, jibu Y, washa upya na uache ukaguzi ukamilike, kisha ujaribu tena",
   "disk.resize.ntfsUnchecked": "Haikuwezekana kuangalia kama {win} iliacha kizigeu hiki katika hali ya kulala au kikihitaji ukaguzi: ukubwa wake haubadilishwi",
   "disk.resize.extNeedsFsck": "Mfumo wa faili una hitilafu zinazohitaji ukaguzi wa mkono (msimbo wa e2fsck {code}): ukubwa wake haubadilishwi",
   "disk.resize.multiDevice": "Mfumo huu wa faili wa btrfs unaenea kwenye zaidi ya kifaa kimoja: ukubwa wake haubadilishwi hapa",

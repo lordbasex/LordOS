@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "{fs} olan bölmələrin ölçüsünü dəyişmək olmur",
   "disk.resize.bitlocker": "Bu bölmə BitLocker ilə şifrələnib: ölçüsü heç vaxt dəyişdirilmir. Əvvəlcə {win} daxilində BitLocker-i (və ya cihaz şifrələməsini) dayandırın və ya söndürün, sonra yenidən cəhd edin",
   "disk.resize.hibernated": "{win} bu bölmədə qış yuxusundadır və ya sürətli başlatma ilə bağlanıb. {win} sistemini başladın və tam söndürün (shutdown /s /t 0), sonra yenidən cəhd edin",
-  "disk.resize.ntfsDirty": "{win} əvvəlcə bu bölməni yoxlamalıdır (chkdsk üçün işarələnib). {win} sistemini bir dəfə başladın və işini bitirməsinə imkan verin, sonra yenidən cəhd edin",
+  "disk.resize.ntfsDirty": "{win} əvvəlcə bu bölməni yoxlamalıdır (chkdsk üçün işarələnib). {win} daxilində administrator terminalında \"chkdsk C: /f\" əmrini işə salın, H (Y) cavabını verin, yenidən başladın və yoxlamanın bitməsini gözləyin, sonra yenidən cəhd edin",
   "disk.resize.ntfsUnchecked": "{win} sisteminin bu bölməni qış yuxusunda və ya yoxlama gözləyən vəziyyətdə qoyub-qoymadığını yoxlamaq mümkün olmadı: ölçüsü dəyişdirilmir",
   "disk.resize.extNeedsFsck": "Fayl sistemində əl ilə yoxlama tələb edən xətalar var (e2fsck kodu {code}): ölçüsü dəyişdirilmir",
   "disk.resize.multiDevice": "Bu btrfs fayl sistemi birdən çox cihazı əhatə edir: burada ölçüsü dəyişdirilmir",

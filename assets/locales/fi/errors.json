@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Osioiden, joissa on {fs}, kokoa ei voi muuttaa",
   "disk.resize.bitlocker": "Tämä osio on salattu BitLockerilla: sen kokoa ei koskaan muuteta. Keskeytä tai poista BitLocker (tai laitteen salaus) ensin käytöstä järjestelmässä {win} ja yritä sitten uudelleen",
   "disk.resize.hibernated": "{win} on horrostilassa tai suljettiin nopealla käynnistyksellä tällä osiolla. Käynnistä {win} ja sammuta se kokonaan (shutdown /s /t 0), ja yritä sitten uudelleen",
-  "disk.resize.ntfsDirty": "Järjestelmän {win} täytyy ensin tarkistaa tämä osio (se on merkitty chkdsk-tarkistettavaksi). Käynnistä {win} kerran ja anna sen valmistua, ja yritä sitten uudelleen",
+  "disk.resize.ntfsDirty": "Järjestelmän {win} täytyy ensin tarkistaa tämä osio (se on merkitty chkdsk-tarkistettavaksi). Suorita järjestelmässä {win} järjestelmänvalvojan päätteessä \"chkdsk C: /f\", vastaa K, käynnistä uudelleen ja anna tarkistuksen valmistua, ja yritä sitten uudelleen",
   "disk.resize.ntfsUnchecked": "Ei voitu tarkistaa, jättikö {win} tämän osion horrostilaan tai tarkistusta odottamaan: sen kokoa ei muuteta",
   "disk.resize.extNeedsFsck": "Tiedostojärjestelmässä on virheitä, jotka vaativat käsin tehtävän tarkistuksen (e2fsck-koodi {code}): sen kokoa ei muuteta",
   "disk.resize.multiDevice": "Tämä btrfs-tiedostojärjestelmä ulottuu useammalle kuin yhdelle laitteelle: sen kokoa ei muuteta täällä",

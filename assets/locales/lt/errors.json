@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Skaidinių su {fs} dydžio pakeisti negalima",
   "disk.resize.bitlocker": "Šis skaidinys šifruotas BitLocker: jo dydis niekada nekeičiamas. Sistemoje {win} pirmiausia sustabdykite arba išjunkite BitLocker (ar įrenginio šifravimą), tada bandykite dar kartą",
   "disk.resize.hibernated": "Sistema {win} šiame skaidinyje užmigdyta arba uždaryta naudojant greitąjį paleidimą. Paleiskite {win} ir visiškai išjunkite (shutdown /s /t 0), tada bandykite dar kartą",
-  "disk.resize.ntfsDirty": "Sistema {win} pirmiausia turi patikrinti šį skaidinį (jis pažymėtas chkdsk patikrai). Vieną kartą paleiskite {win} ir leiskite jai baigti, tada bandykite dar kartą",
+  "disk.resize.ntfsDirty": "Sistema {win} pirmiausia turi patikrinti šį skaidinį (jis pažymėtas chkdsk patikrai). Sistemoje {win} administratoriaus terminale paleiskite \"chkdsk C: /f\", atsakykite T (Y), paleiskite iš naujo ir leiskite patikrai baigtis, tada bandykite dar kartą",
   "disk.resize.ntfsUnchecked": "Nepavyko patikrinti, ar sistema {win} nepaliko šio skaidinio užmigdyto arba laukiančio patikros: jo dydis nekeičiamas",
   "disk.resize.extNeedsFsck": "Failų sistemoje yra klaidų, kurioms reikia rankinės patikros (e2fsck kodas {code}): jos dydis nekeičiamas",
   "disk.resize.multiDevice": "Ši btrfs failų sistema apima daugiau nei vieną įrenginį: čia jos dydis nekeičiamas",

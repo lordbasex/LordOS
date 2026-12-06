@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "De grootte van partities met {fs} kan niet worden aangepast",
   "disk.resize.bitlocker": "Deze partitie is versleuteld met BitLocker: de grootte wordt nooit aangepast. Onderbreek of schakel in {win} eerst BitLocker (of apparaatversleuteling) uit en probeer het dan opnieuw",
   "disk.resize.hibernated": "{win} staat in sluimerstand of is afgesloten met snel opstarten op deze partitie. Start {win} en sluit het volledig af (shutdown /s /t 0), en probeer het dan opnieuw",
-  "disk.resize.ntfsDirty": "{win} moet deze partitie eerst controleren (ze is gemarkeerd voor chkdsk). Start {win} één keer en laat het klaar worden, en probeer het dan opnieuw",
+  "disk.resize.ntfsDirty": "{win} moet deze partitie eerst controleren (ze is gemarkeerd voor chkdsk). Voer in {win} \"chkdsk C: /f\" uit in een terminal als administrator, antwoord J, start opnieuw op en laat de controle afronden, en probeer het dan opnieuw",
   "disk.resize.ntfsUnchecked": "Er kon niet worden gecontroleerd of {win} deze partitie in sluimerstand of met een openstaande controle heeft achtergelaten: de grootte wordt niet aangepast",
   "disk.resize.extNeedsFsck": "Het bestandssysteem heeft fouten die een handmatige controle nodig hebben (e2fsck-code {code}): de grootte wordt niet aangepast",
   "disk.resize.multiDevice": "Dit btrfs-bestandssysteem beslaat meer dan één apparaat: de grootte wordt hier niet aangepast",

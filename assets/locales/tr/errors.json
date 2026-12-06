@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "{fs} içeren bölümler yeniden boyutlandırılamaz",
   "disk.resize.bitlocker": "Bu bölüm BitLocker ile şifrelenmiş: asla yeniden boyutlandırılmaz. Önce {win} içinde BitLocker'ı (veya cihaz şifrelemesini) askıya alın ya da kapatın, sonra yeniden deneyin",
   "disk.resize.hibernated": "{win} bu bölümde hazırda bekletmede ya da hızlı başlangıç açıkken kapatılmış. {win} sistemini başlatıp tamamen kapatın (shutdown /s /t 0), sonra yeniden deneyin",
-  "disk.resize.ntfsDirty": "{win} önce bu bölümü denetlemeli (chkdsk gerektiği işaretlenmiş). {win} sistemini bir kez başlatıp bitirmesini bekleyin, sonra yeniden deneyin",
+  "disk.resize.ntfsDirty": "{win} önce bu bölümü denetlemeli (chkdsk gerektiği işaretlenmiş). {win} içinde yönetici olarak açılmış bir terminalde \"chkdsk C: /f\" çalıştırın, E yanıtını verin, yeniden başlatın ve denetimin bitmesini bekleyin, sonra yeniden deneyin",
   "disk.resize.ntfsUnchecked": "{win} bu bölümü hazırda bekletmede ya da denetim bekler durumda bırakıp bırakmadığı denetlenemedi: yeniden boyutlandırılmaz",
   "disk.resize.extNeedsFsck": "Dosya sisteminde elle denetim gerektiren hatalar var (e2fsck kodu {code}): yeniden boyutlandırılmaz",
   "disk.resize.multiDevice": "Bu btrfs dosya sistemi birden fazla aygıta yayılıyor: burada yeniden boyutlandırılmaz",

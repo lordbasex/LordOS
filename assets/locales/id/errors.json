@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Ukuran partisi dengan {fs} tidak dapat diubah",
   "disk.resize.bitlocker": "Partisi ini dienkripsi dengan BitLocker: ukurannya tidak pernah diubah. Di {win}, tangguhkan atau matikan BitLocker (atau enkripsi perangkat) terlebih dahulu, lalu coba lagi",
   "disk.resize.hibernated": "{win} sedang hibernasi atau ditutup dengan startup cepat di partisi ini. Mulai {win} lalu matikan sepenuhnya (shutdown /s /t 0), kemudian coba lagi",
-  "disk.resize.ntfsDirty": "{win} harus memeriksa partisi ini terlebih dahulu (partisi ini ditandai perlu chkdsk). Mulai {win} sekali dan biarkan selesai, lalu coba lagi",
+  "disk.resize.ntfsDirty": "{win} harus memeriksa partisi ini terlebih dahulu (partisi ini ditandai perlu chkdsk). Di {win}, jalankan \"chkdsk C: /f\" di terminal administrator, jawab Y, mulai ulang, dan biarkan pemeriksaan selesai, lalu coba lagi",
   "disk.resize.ntfsUnchecked": "Tidak dapat diperiksa apakah {win} meninggalkan partisi ini dalam keadaan hibernasi atau perlu diperiksa: ukurannya tidak diubah",
   "disk.resize.extNeedsFsck": "Sistem berkas memiliki galat yang memerlukan pemeriksaan manual (kode e2fsck {code}): ukurannya tidak diubah",
   "disk.resize.multiDevice": "Sistem berkas btrfs ini mencakup lebih dari satu perangkat: ukurannya tidak diubah di sini",

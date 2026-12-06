@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Nie można zmienić rozmiaru partycji z {fs}",
   "disk.resize.bitlocker": "Ta partycja jest zaszyfrowana funkcją BitLocker: jej rozmiar nigdy nie jest zmieniany. W {win} najpierw wstrzymaj lub wyłącz BitLocker (albo szyfrowanie urządzenia), a potem spróbuj ponownie",
   "disk.resize.hibernated": "{win} jest w stanie hibernacji lub został zamknięty z szybkim uruchamianiem na tej partycji. Uruchom {win} i zamknij go całkowicie (shutdown /s /t 0), a potem spróbuj ponownie",
-  "disk.resize.ntfsDirty": "{win} musi najpierw sprawdzić tę partycję (jest oznaczona do sprawdzenia przez chkdsk). Uruchom {win} raz i pozwól mu skończyć, a potem spróbuj ponownie",
+  "disk.resize.ntfsDirty": "{win} musi najpierw sprawdzić tę partycję (jest oznaczona do sprawdzenia przez chkdsk). W {win} uruchom \"chkdsk C: /f\" w terminalu administratora, odpowiedz T, uruchom ponownie komputer i poczekaj, aż sprawdzanie się zakończy, a potem spróbuj ponownie",
   "disk.resize.ntfsUnchecked": "Nie udało się sprawdzić, czy {win} nie pozostawił tej partycji w hibernacji lub do sprawdzenia: jej rozmiar nie jest zmieniany",
   "disk.resize.extNeedsFsck": "System plików ma błędy wymagające ręcznego sprawdzenia (kod e2fsck {code}): jego rozmiar nie jest zmieniany",
   "disk.resize.multiDevice": "Ten system plików btrfs obejmuje więcej niż jedno urządzenie: jego rozmiar nie jest tu zmieniany",

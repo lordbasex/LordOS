@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "无法调整 {fs} 分区的大小",
   "disk.resize.bitlocker": "此分区已用 BitLocker 加密：永远不会调整其大小。请先在 {win} 中暂停或关闭 BitLocker（或设备加密），然后重试",
   "disk.resize.hibernated": "此分区上的 {win} 处于休眠状态，或在开启快速启动时关闭。请启动 {win} 并将其完全关机（shutdown /s /t 0），然后重试",
-  "disk.resize.ntfsDirty": "{win} 需要先检查此分区（它被标记为需要 chkdsk）。请启动一次 {win} 并让它完成，然后重试",
+  "disk.resize.ntfsDirty": "{win} 需要先检查此分区（它被标记为需要 chkdsk）。请在 {win} 的管理员终端中运行 \"chkdsk C: /f\"，回答 Y，重启并让检查完成，然后重试",
   "disk.resize.ntfsUnchecked": "无法检查 {win} 是否让此分区处于休眠或待检查状态：不调整其大小",
   "disk.resize.extNeedsFsck": "文件系统有需要手动检查的错误（e2fsck 代码 {code}）：不调整其大小",
   "disk.resize.multiDevice": "此 btrfs 文件系统跨越多个设备：不在这里调整其大小",

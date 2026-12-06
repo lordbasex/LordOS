@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Partițiile cu {fs} nu pot fi redimensionate",
   "disk.resize.bitlocker": "Această partiție este criptată cu BitLocker: nu este redimensionată niciodată. În {win}, suspendați sau dezactivați mai întâi BitLocker (sau criptarea dispozitivului), apoi încercați din nou",
   "disk.resize.hibernated": "{win} este în hibernare sau a fost închis cu pornirea rapidă pe această partiție. Porniți {win} și opriți-l complet (shutdown /s /t 0), apoi încercați din nou",
-  "disk.resize.ntfsDirty": "{win} trebuie mai întâi să verifice această partiție (este marcată pentru chkdsk). Porniți {win} o dată și lăsați-l să termine, apoi încercați din nou",
+  "disk.resize.ntfsDirty": "{win} trebuie mai întâi să verifice această partiție (este marcată pentru chkdsk). În {win}, rulați \"chkdsk C: /f\" într-un terminal de administrator, răspundeți D, reporniți și lăsați verificarea să se termine, apoi încercați din nou",
   "disk.resize.ntfsUnchecked": "Nu s-a putut verifica dacă {win} a lăsat această partiție în hibernare sau în așteptarea unei verificări: nu este redimensionată",
   "disk.resize.extNeedsFsck": "Sistemul de fișiere are erori care necesită o verificare manuală (cod e2fsck {code}): nu este redimensionat",
   "disk.resize.multiDevice": "Acest sistem de fișiere btrfs se întinde pe mai multe dispozitive: nu este redimensionat aici",

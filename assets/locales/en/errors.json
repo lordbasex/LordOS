@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Partitions with {fs} can't be resized",
   "disk.resize.bitlocker": "This partition is encrypted with BitLocker: it is never resized. In {win}, suspend or turn off BitLocker (or Device Encryption) first, then try again",
   "disk.resize.hibernated": "{win} is hibernated or closed with Fast Startup on this partition. Start {win} and shut it down fully (shutdown /s /t 0), then try again",
-  "disk.resize.ntfsDirty": "{win} has to check this partition first (it is marked as needing chkdsk). Start {win} once and let it finish, then try again",
+  "disk.resize.ntfsDirty": "{win} has to check this partition first (it is marked as needing chkdsk). In {win}, run \"chkdsk C: /f\" in an administrator terminal, answer Y, restart and let the check finish, then try again",
   "disk.resize.ntfsUnchecked": "It could not be checked whether {win} left this partition hibernated or needing a check: it is not resized",
   "disk.resize.extNeedsFsck": "The file system has errors that need a manual check (e2fsck code {code}): it is not resized",
   "disk.resize.multiDevice": "This btrfs file system spans more than one device: it is not resized here",

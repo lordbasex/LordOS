@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "A(z) {fs} fájlrendszerű partíciók nem méretezhetők át",
   "disk.resize.bitlocker": "Ez a partíció BitLockerrel titkosított: soha nem méretezzük át. A(z) {win} rendszerben először függessze fel vagy kapcsolja ki a BitLockert (vagy az eszköztitkosítást), majd próbálja újra",
   "disk.resize.hibernated": "A(z) {win} hibernált állapotban van, vagy gyors rendszerindítással zárták be ezen a partíción. Indítsa el a(z) {win} rendszert, és állítsa le teljesen (shutdown /s /t 0), majd próbálja újra",
-  "disk.resize.ntfsDirty": "A(z) {win} rendszernek előbb ellenőriznie kell ezt a partíciót (chkdsk-ellenőrzésre van megjelölve). Indítsa el egyszer a(z) {win} rendszert, és hagyja befejezni, majd próbálja újra",
+  "disk.resize.ntfsDirty": "A(z) {win} rendszernek előbb ellenőriznie kell ezt a partíciót (chkdsk-ellenőrzésre van megjelölve). A(z) {win} rendszerben futtassa a \"chkdsk C: /f\" parancsot egy rendszergazdai terminálban, válaszoljon I-vel, indítsa újra a gépet, és hagyja befejeződni az ellenőrzést, majd próbálja újra",
   "disk.resize.ntfsUnchecked": "Nem sikerült ellenőrizni, hogy a(z) {win} hibernálva vagy ellenőrzésre várva hagyta-e ezt a partíciót: nem méretezzük át",
   "disk.resize.extNeedsFsck": "A fájlrendszerben olyan hibák vannak, amelyek kézi ellenőrzést igényelnek (e2fsck-kód: {code}): nem méretezzük át",
   "disk.resize.multiDevice": "Ez a btrfs fájlrendszer több eszközre is kiterjed: itt nem méretezzük át",

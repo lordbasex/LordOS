@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Le partizioni con {fs} non si possono ridimensionare",
   "disk.resize.bitlocker": "Questa partizione è cifrata con BitLocker: non viene mai ridimensionata. In {win}, sospendi o disattiva prima BitLocker (o la crittografia del dispositivo), poi riprova",
   "disk.resize.hibernated": "{win} è in ibernazione o è stato chiuso con l’avvio rapido su questa partizione. Avvia {win} e spegnilo completamente (shutdown /s /t 0), poi riprova",
-  "disk.resize.ntfsDirty": "{win} deve prima controllare questa partizione (è contrassegnata per chkdsk). Avvia {win} una volta e lascialo finire, poi riprova",
+  "disk.resize.ntfsDirty": "{win} deve prima controllare questa partizione (è contrassegnata per chkdsk). In {win}, esegui \"chkdsk C: /f\" in un terminale da amministratore, rispondi S, riavvia e lascia terminare il controllo, poi riprova",
   "disk.resize.ntfsUnchecked": "Non è stato possibile verificare se {win} ha lasciato questa partizione in ibernazione o in attesa di un controllo: non viene ridimensionata",
   "disk.resize.extNeedsFsck": "Il file system ha errori che richiedono un controllo manuale (codice e2fsck {code}): non viene ridimensionato",
   "disk.resize.multiDevice": "Questo file system btrfs occupa più di un dispositivo: qui non viene ridimensionato",

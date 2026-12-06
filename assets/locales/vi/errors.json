@@ -192,7 +192,7 @@
   "disk.resize.fsUnsupported": "Không thể thay đổi kích thước phân vùng dùng {fs}",
   "disk.resize.bitlocker": "Phân vùng này được mã hóa bằng BitLocker: không bao giờ thay đổi kích thước. Trong {win}, hãy tạm dừng hoặc tắt BitLocker (hoặc Mã hóa thiết bị) trước, rồi thử lại",
   "disk.resize.hibernated": "{win} đang ngủ đông hoặc được đóng bằng khởi động nhanh trên phân vùng này. Hãy khởi động {win} và tắt hẳn (shutdown /s /t 0), rồi thử lại",
-  "disk.resize.ntfsDirty": "{win} cần kiểm tra phân vùng này trước (nó được đánh dấu cần chkdsk). Hãy khởi động {win} một lần và để nó hoàn tất, rồi thử lại",
+  "disk.resize.ntfsDirty": "{win} cần kiểm tra phân vùng này trước (nó được đánh dấu cần chkdsk). Trong {win}, hãy chạy \"chkdsk C: /f\" trong terminal quản trị viên, trả lời Y, khởi động lại và để quá trình kiểm tra hoàn tất, rồi thử lại",
   "disk.resize.ntfsUnchecked": "Không thể kiểm tra {win} có để phân vùng này ở trạng thái ngủ đông hoặc cần kiểm tra hay không: không thay đổi kích thước",
   "disk.resize.extNeedsFsck": "Hệ tệp có lỗi cần kiểm tra thủ công (mã e2fsck {code}): không thay đổi kích thước",
   "disk.resize.multiDevice": "Hệ tệp btrfs này trải trên nhiều thiết bị: không thay đổi kích thước ở đây",
