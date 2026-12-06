@@ -8,6 +8,9 @@
 typedef struct {
     float (*aspect)(void);      /* the main GPU display's width / height (the prism's shape); 0 when none */
     void (*opened)(void);       /* after a successful open: main.c takes the input grab and schedules frames */
+    int (*out_of)(const char *connector);   /* the display driven now with that connector: its index, or -1 */
+    void (*warm)(void);         /* the cube may open soon (a style that supports it asked): main.c prepares its programs
+                                 * and models between frames (cube/view.h cube_view_prepare) */
 } JsCubeHost;
 void js_cube_host(const JsCubeHost *h);
 void js_cube_register(JSContext *c, JSValue lord);

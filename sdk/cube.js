@@ -24,7 +24,7 @@ import { direction } from './i18n.js';
 import { windows, activeDesktop, desktopList, setActiveDesktop, overviewShowing, transientDesktops } from './windows.js';
 import { runningTheme } from './runningtheme.js';
 import { displays as screenDisplays } from '@lordos/runtime';
-import { cubeFaces, openFaces, miniFrame, cubeDir, cubeEffect, cleanAvailable, cubeConfig, desktopEffect, cubeEventAction, faceId, CUBE_MIN_FACES } from './cubemodel.js';
+import { cubeFaces, openFaces, miniPerDisplay, cubeDir, cubeEffect, cleanAvailable, cubeConfig, desktopEffect, cubeEventAction, faceId, CUBE_MIN_FACES } from './cubemodel.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.cube && typeof lord.cube.available === 'function' ? lord.cube : null);
 const call = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
@@ -41,14 +41,14 @@ export const cubeState = createStore({ open: false, mode: '', face: -1 });
 // The transient full-screen desktops (sdk/windows.js, "full screen in its own desktop"): records [{ id, win, home }]
 const transientRecords = () => transientDesktops.get();
 
-// The desktops a snapshot was kept for this session (lord.cube.snapshot said true): the others get a miniature.
+// The desktops a snapshot was kept for this session (lord.cube.snapshot said true): the others get a miniature, each
+// display its own (the windows it shows, keyed by connector: cubemodel.js miniPerDisplay).
 const seen = new Set();
 function minisFor(faces) {
-  const d = screenDisplays().find((x) => x.main) || screenDisplays()[0];
   const out = {};
   for (const id of faces) {
     if (seen.has(id) || id === activeDesktop.get()) continue;
-    out[id] = windows.get().filter((w) => w.desktop === id && !w.minimized && !w.pip).map((w) => miniFrame(w, d)).filter(Boolean);
+    out[id] = miniPerDisplay(windows.get().filter((w) => w.desktop === id && !w.minimized && !w.pip), screenDisplays());
   }
   return out;
 }
@@ -112,6 +112,10 @@ export function cubeLeaving(id) {
   if (!cubeOn() || id == null || !faceId(id)) return;
   if (call(() => api().snapshot(faceId(id)), false) === true) seen.add(id);
 }
+
+// lord-server prepares the cube's programs and models between frames once a style that supports it asks
+// (lord.cube.available, js_cube.c): a while after the shell starts, so the first open draws at once.
+setTimeout(() => { if (cubeOn()) cubeAvailable(); }, 3000);
 
 // A removed desktop's snapshot goes with it.
 let known = desktopList.get();

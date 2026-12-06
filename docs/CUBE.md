@@ -29,7 +29,7 @@ lord.cube.open (the SDK; any style that supports the cube; only right after the 
 |---|---|
 | The desktop shown now | live: this display's composition (app windows and video live, no cursor) drawn into a texture every frame; its UI part (shell, native apps) as it was when the cube opened (below) |
 | A desktop seen this session | its **snapshot**: the last frame before you left it, kept on the GPU (`lord.cube.snapshot`, below) |
-| A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient |
+| A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient, each display its own (the windows that display shows, keyed by connector) |
 
 A snapshot shows the desktop **as you left it**. Video and terminals on other desktops do not move on their faces.
 
@@ -110,8 +110,10 @@ after 60 s without input.
 
 Main realm only (isolated apps have no `lord.cube`); official and community styles alike; `open` refused to anything
 an AI agent's input started. **The cube opens only right after the person's own press, checked in C:** its shortcuts
-(❖⇧↑ free rotation, ❖⌃←/→ a switch, matched before any JavaScript) or a primary press on a node the style marked
-`cubeTrigger` (never inside an app, a terminal or a video); one open per press within 1 s, a switch shortcut opens only
+(❖⇧↑ free rotation, ❖⌃←/→ a switch, matched before any JavaScript), a primary press on a node the style marked
+`cubeTrigger` (never inside an app, a terminal or a video), or Enter, keypad Enter or Space with no modifier while
+exactly one shown node is marked `cubeTrigger: 'key'` and no Linux app has the keyboard (a menu's highlighted "Turn
+the cube" row); one open per press within 1 s, a switch shortcut opens only
 a switch, at most 12 opens a minute, 400 ms apart (`open` then returns `no-activation` or `rate`). Snapshots are kept
 only right after such a press too. No call sets a guard, the kill switch or the budget. Nothing takes pixels, shaders, meshes, paths
 or URLs.
@@ -119,7 +121,7 @@ or URLs.
 | Call | Returns |
 |---|---|
 | `lord.cube.available()` | `{ ok, why }`; `why` ∈ `off`, `cpu`, `software`, `capture`, `slow`, `cooldown`, `display`, `prompt`, `locked`, `agent` |
-| `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini? }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
+| `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini?: { frames, displays?: [{ connector, frames }] } }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
 | `lord.cube.close()` | `true` if it was open |
 | `lord.cube.state()` | `{ open, mode, face, faces, quality, why }` |
 | `lord.cube.snapshot(id)` | `true` when kept on at least one display |
@@ -135,12 +137,24 @@ Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why:
   (Reduce motion).
 - `sdk/cube.js`: the bridge to `lord.cube`, the snapshot before each switch, the Settings rows.
 - Settings → Desktop & Dock → Desktops: **Switch effect** (Slide / Cube), the cube's glass, fish and quality. The rows
-  show only for a style whose `supports` lists `cube`; otherwise they explain why (`available().why`), in every
-  language.
+  show only for a style whose `supports` lists `cube`; the glass, fish, quality and "Open the cube" rows hide while the
+  cube can't open this session (`off`, `cpu`, `software`, `slow`), and the footer explains why (`available().why`),
+  in every language.
 - `"cube"` is a `supports` name any style may list, community styles included (the maintainer's decision of
   2026-12-06): the engine's guards, not the style's origin, are the protection. A community style may ship its own
   models; they are parsed only by the sandboxed helper `lord-model` (an fd in, a validated compact blob out), never
   inside lord-server.
+
+### Ready before it opens
+
+The cube's programs, the aquarium's programs for every quality and the models are prepared between frames from the
+moment a style that supports the cube asks for it (`lord.cube.available`, `config` or `open`; the SDK asks a few
+seconds after the shell starts while Cube is the switch effect): at most 4 ms of work every 16 ms, one shader compile
+or link a step. The models come through `codesig_load` and are parsed by the sandboxed `lord-model`, two at a time,
+read without blocking (without the helper, the signed bytes are parsed in lord-server, one a step). From then on a
+frame never reads a model or compiles: what is not ready yet is left out and comes in a later frame. Before this the
+first open did all of it inside one frame (3.4 s on a VM). Nothing is prepared with the kill switch, on the CPU path,
+with a software renderer (any case: a VM's `virgl (LLVMPIPE …)` is one) or after the cube was turned off as too slow.
 
 ### Without a GPU
 

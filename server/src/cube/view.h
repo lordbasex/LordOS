@@ -18,6 +18,10 @@ typedef struct {
 void cube_view_draw(void *ctx, int out, int W, int H);
 void cube_view_closed(void);    /* the cube closed: its big textures freed (context current or not) */
 void cube_view_lost(void);      /* the context died: everything forgotten (GL names already gone) */
+/* Between frames: the cube's programs, then the interior's (scene.h prepare: its programs and models), a little at a
+ * time until deadline_ms (monotonic). main.c calls it from the time a style that supports the cube asks for it
+ * (lord.cube.available / config / open) until it returns 0, so the first open draws at once. 1 more to do. */
+int cube_view_prepare(double deadline_ms);
 /* the last frame's GL time in ms as measured on the CPU side around the draw (for the logs) */
 double cube_view_last_ms(void);
 

@@ -2,7 +2,7 @@
 # snapshots and guards (S: snap.c, guard.c), the glTF reader (G) and the aquarium (A). Off by default: lord.cube opens
 # only for an official theme that supports "cube", never while a capture, a prompt, the lock or an agent's input holds.
 # sstub.c holds weak, fail-closed stand-ins for S's functions until snap.c and guard.c are linked.
-CUBE_HDR := $(wildcard src/cube/*.h) src/gpu/gpuext.h src/ui/js_cube.h
+CUBE_HDR := $(wildcard src/cube/*.h) src/gpu/gpuext.h src/gpu/swrender.h src/ui/js_cube.h
 # (lordmodel.c is the sandboxed helper lord-model's main, mk/lordmodel.mk: never linked into lord-server)
 CUBE_SRC := src/cube/prism.c src/cube/physics.c src/cube/input.c src/cube/view.c src/cube/sstub.c src/cube/gate.c src/ui/js_cube.c \
             $(filter-out src/cube/prism.c src/cube/physics.c src/cube/input.c src/cube/view.c src/cube/sstub.c src/cube/gate.c \

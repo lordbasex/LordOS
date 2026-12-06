@@ -111,6 +111,7 @@ unsigned gpu_tex_gl(const GpuTex *t, int *e, int *s, int *o) { (void)t; (void)e;
 int  gpu_tex_height(const GpuTex *t) { (void)t; return 0; }
 int  gpu_out_size(int out, int *W, int *H) { (void)out; *W = *H = 0; return -1; }
 int  gpu_lowend(void) { return 0; }
+int  gpu_make_current(void) { return 0; }
 int  gpu_compose_to(GpuTex *dst, int out, void (*dl)(int), const Rect *f, int n, uint32_t c) { (void)dst; (void)out; (void)dl; (void)f; (void)n; (void)c; return -1; }
 int  gpu_frame_custom(int out, const Canvas *sc, const Rect *d, int n, void (*dr)(void *, int, int, int), void *ctx) {
     (void)out; (void)sc; (void)d; (void)n; (void)dr; (void)ctx; return -1;
@@ -1119,6 +1120,11 @@ static int ctx_current(void) {
     if (eglGetCurrentContext() == G.ctx) return 1;
     for (int i = 0; i < OUT_MAX; i++) if (G.out[i].used && eglMakeCurrent(G.dpy, G.out[i].surf, G.out[i].surf, G.ctx)) return 1;
     return 0;
+}
+
+int gpu_make_current(void) {
+    if (G.on && G.offscreen) return eglGetCurrentContext() == G.ctx || eglMakeCurrent(G.dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, G.ctx);
+    return ctx_current();
 }
 
 int gpu_yuv_current(const GpuYuv *t) { return t && G.on && t->gen == G.gen; }

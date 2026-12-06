@@ -29,6 +29,9 @@ int      gpu_compose_to(GpuTex *dst, int out, void (*draw_layer)(int layer), con
  * (the caller goes on by CPU as after gpu_frame_ex). */
 int      gpu_frame_custom(int out, const Canvas *scene, const Rect *dmg, int n, void (*draw)(void *ctx, int out, int W, int H),
                           void *ctx);
+/* the GL context made current (on some display's surface) for work between frames: compiling the cube's programs and
+ * uploading its models before it opens (cube/view.c cube_view_prepare). 1 current, 0 no GPU. */
+int      gpu_make_current(void);
 /* tests only (build/cube-render-test): draw() into a W × H target of gpu_init_offscreen's context and read back
  * (refused in any context that has a display, so never in lord-server). */
 int      gpu_offscreen_draw(int W, int H, void (*draw)(void *ctx, int out, int W, int H), void *ctx, uint32_t *px);

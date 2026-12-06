@@ -136,6 +136,7 @@
 #include "cube/view.h"
 #include "cube/aquarium.h"
 #include "gpu/gpuext.h"
+#include "gpu/swrender.h"
 #include "ui/js_cube.h"
 
 #include <ctype.h>
@@ -1919,6 +1920,11 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             int kind = cube_shortcut_kind(ev->code, s->meta, s->ctrl, s->alt, s->shift);
             unsigned mods = (s->meta ? KG_META : 0) | (s->ctrl ? KG_CTRL : 0) | (s->shift ? KG_SHIFT : 0);
             if (kind && !wl_key_to_inhibitor(ev->code, 0, mods)) cube_gate_activation(kind, now_ms());
+            /* the person choosing a shell menu's highlighted "Turn the cube" with Enter or Space (cube/trigger.h): only
+             * when no Linux app has the keyboard (a shell menu that is open takes it from them) */
+            else if (!kind && ui.root && !cube_core_is_open() && cube_choice_key(ev->code, s->meta, s->ctrl, s->alt) &&
+                     !wl_has_key_focus() && cube_key_trigger(ui.root, 200000))
+                cube_gate_activation(CUBE_ACT_ROTATE, now_ms());
         }
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
@@ -2533,8 +2539,8 @@ static unsigned char cube_newest[OUT_MAX];
 static int cube_gpu(void) { return gpu_active(); }
 static int cube_software(void) {
     if (!gpu_active()) return 0;
-    const char *r = gpu_renderer();
-    return !r || strstr(r, "llvmpipe") || strstr(r, "softpipe") || strstr(r, "swrast") || strstr(r, "Software");
+    /* any case, anywhere: a VM's "virgl (LLVMPIPE (LLVM …))" is the host's software renderer (cube VM QA, 2026-12-06) */
+    return gpu_renderer_software(gpu_renderer());
 }
 /* any picture of the screen leaving the compositor: recording, a remote desktop viewer, the screen-sharing API, a
  * cast (ScreenCast portal, a window shared) */
@@ -2744,7 +2750,22 @@ static void cube_opened(void) {
     memset(cube_fresh, 1, sizeof cube_fresh);   /* (no repaint: cube_holds_paint) */
 }
 static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
-static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
+/* a display's connector (lord.screen.displays[].connector) → its GPU output, for its own miniatures (sdk/cube.js) */
+static int cube_out_of(const char *conn) {
+    Server *s = remote_server;
+    if (!s || !conn) return -1;
+    for (int i = 0; i < OUT_MAX; i++) {
+        const Out *o = &s->out[i];
+        if (!o->on || o->gpu < 0) continue;
+        if (!strcmp(s->headless ? "LORD-1" : o->d.connector, conn)) return o->gpu;
+    }
+    return -1;
+}
+/* a style that supports the cube asked for it: its programs and models are prepared between frames from now on
+ * (cube_view_prepare in the main loop), so the first open doesn't stop the screen */
+static int cube_warm_wanted;
+static void cube_warm(void) { cube_warm_wanted = 1; }
+static const JsCubeHost cube_js_host = { cube_aspect, cube_opened, cube_out_of, cube_warm };
 /* the person's click in the tank that is not on the front face (cube/input.c: only this computer's own pointer gets
  * there; an agent's, the remote desktop's or a test hook's input closed the cube first): food on the water, a tap on
  * the glass */
@@ -4484,6 +4505,27 @@ int main(int argc, char **argv) {
             CubeEnv ce;
             cube_guard_env(&ce);
             cube_core_tick(&ce, now_ms());
+        }
+        /* the cube's programs and models prepared a little at a time between frames (cube/view.h): at most CUBE_PREP_MS
+         * of work every CUBE_PREP_EVERY_MS, only while it may open (a GPU, not turned off, not too slow) */
+        if (cube_warm_wanted && !unseen) {
+            enum { CUBE_PREP_MS = 4, CUBE_PREP_EVERY_MS = 16 };
+            static double prep_last;
+            double tp = now_ms();
+            CubeEnv ce;
+            cube_guard_env(&ce);
+            int why = cube_core_available(&ce);
+            if (why == CUBE_WHY_OFF || why == CUBE_WHY_CPU || why == CUBE_WHY_SOFTWARE || why == CUBE_WHY_SLOW) cube_warm_wanted = 0;
+            else if (tp - prep_last >= CUBE_PREP_EVERY_MS) {
+                prep_last = tp;
+                if (!cube_view_prepare(tp + CUBE_PREP_MS)) cube_warm_wanted = 0;
+                else if (delay < 0 || delay > CUBE_PREP_EVERY_MS) delay = CUBE_PREP_EVERY_MS;
+                double took = now_ms() - tp;
+                if (took > 20) fprintf(stderr, "cube: a preparing step took %.1f ms\n", took);
+            } else {
+                double left = CUBE_PREP_EVERY_MS - (tp - prep_last);
+                if (delay < 0 || left < delay) delay = left;
+            }
         }
         int ahead = !unseen && can_prepare(&s);
         int wants = !unseen && (ui.dirty || s.cursor_dirty || js_wants_frame() || wl_wants_frame() || media_wants_frame() || media_present_pending() ||

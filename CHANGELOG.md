@@ -318,6 +318,42 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
     (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
     marks its pager squares. Test: `cube-trigger-scene`.
+  - **The first open no longer stops the screen** (`src/cube/view.c` `cube_view_prepare`, `src/cube/aquarium.c`
+    `aq_prepare`, `src/cube/scene.h` `prepare`, `src/main.c`; cube VM QA, 2026-12-06: the first open held lord-server's
+    main loop 3.4 s on a VM — the programs about 0.8 s, the 52 models about 1.4 s — and the watchdog fired). Once a style
+    that supports the cube asks for it (`lord.cube.available`, `config` or `open`; the SDK asks 3 s after the shell
+    starts while Cube is the switch effect), lord-server prepares it between frames: at most 4 ms of work every 16 ms,
+    one shader compile or one program link a step, the start quality's programs first, then the others. The models
+    still come only through the signature check (`codesig_load`), and are now parsed by the sandboxed `lord-model`
+    (two at a time, read without blocking and re-validated by `modelblob_decode`); without the helper the signed bytes
+    are parsed in lord-server as before, one a step. Once preparing has started a frame never reads a model or compiles:
+    what is not ready yet (a species, a prop, the worm, a quality's programs) is left out and comes in a later frame.
+    Nothing is prepared with the kill switch, on the CPU path, with a software renderer or after the cube was turned
+    off as too slow. Test: `aquarium-render` (from a fresh context: small steps, the longest under one compile, then a
+    frame that reads and compiles nothing).
+  - **Each display's miniature shows its own windows** (`sdk/cubemodel.js` `miniFrameOn`, `miniPerDisplay`,
+    `openFaces`; `src/ui/js_cube.c`; `src/cube/input.c` `cube_face_frames`; cube VM QA, 2026-12-06). A desktop never
+    seen this session was drawn from the main display's windows on every display, so a display showed windows that are
+    on another one. `lord.cube.open` now also takes, per face, `mini.displays: [{ connector, frames }]` (at most 4,
+    each connector once, keyed by connector as every per-display option in the SDK); lord-server maps the connector to
+    the display it drives, clamps every number and draws each display's own (the shared frames for a display not
+    listed). Tests: `cube-test` (bounds, duplicates, clamping, the frames each display draws), `cube-model-test`.
+  - **"Turn the cube" in a menu opens the cube** (`src/cube/trigger.h` `cube_key_trigger`, `src/main.c`, `src/ui/js.c`,
+    `runtime/index.js`; cube VM QA, 2026-12-06: the menu row had no node marked as the cube's trigger). A menu row may be
+    marked `cubeTrigger` (a press on it counts) and, while the keyboard's highlight is on it, `cubeTrigger: 'key'`:
+    then the person's Enter, keypad Enter or Space with no modifier counts too, checked in C before any JavaScript, only
+    when no Linux app has the keyboard and exactly one shown, control-sized node outside any app, terminal or video is
+    so marked. Agents, the remote desktop and the test hooks still never open it; the gate's rate limit is unchanged.
+    Test: `cube-test`.
+  - **Settings hides the cube's 3D rows when it can't open this session** (`sdk/cubemodel.js` `cubeRowsShown`,
+    `apps/settings/Desktops.jsx`; cube VM QA, 2026-12-06). On the CPU path, with a software renderer, with the kill
+    switch or after it was turned off as too slow, Glass, Fish, Quality and "Open the cube" are hidden and the footer
+    says why; a passing reason (a capture, a prompt, the lock, an agent at work, the cooldown) keeps them. Test:
+    `cube-model-test`.
+  - **A VM's software renderer is recognized whatever its case** (`src/gpu/swrender.h`; cube VM QA, 2026-12-06).
+    "virgl (LLVMPIPE (…))" was taken for a GPU, so the cube was offered on a VM whose host draws in software. The check
+    is now case-insensitive and finds llvmpipe, softpipe, swrast, SwiftShader or "software" anywhere in the renderer's
+    name (the GPU composition's own choice is unchanged). Test: `cube-test`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the

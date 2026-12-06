@@ -56,12 +56,24 @@ export function desktopOfFace(id) {
   return m[1] === 'd' ? n : -n;
 }
 // The faces as lord.cube.open takes them ({ id }; mini: the Overview-style miniature of a face never seen this session:
-// its windows' frames as fractions of the screen, at most 32).
+// its windows' frames as fractions of the screen, at most 32). minis[d] is either the frames (every display draws them)
+// or { frames, displays: { <connector>: frames } }: each display its own windows (miniFramesOn), the frames for any
+// display not listed. At most CUBE_MINI_DISPLAYS displays.
+export const CUBE_MINI_DISPLAYS = 4;
+const CONNECTOR = /^[A-Za-z0-9._-]{1,31}$/;
+const cleanFrames = (m) => m.slice(0, 32).map((r) => r.map((v) => Math.min(1, Math.max(0, +v || 0))));
 export function openFaces(faces, minis = {}) {
   return faces.map((d) => {
     const f = { id: faceId(d) };
     const m = minis && minis[d];
-    if (Array.isArray(m) && m.length) f.mini = { frames: m.slice(0, 32).map((r) => r.map((v) => Math.min(1, Math.max(0, +v || 0)))) };
+    if (Array.isArray(m) && m.length) f.mini = { frames: cleanFrames(m) };
+    else if (m && typeof m === 'object' && !Array.isArray(m)) {
+      const frames = Array.isArray(m.frames) ? cleanFrames(m.frames) : [];
+      const displays = Object.entries(m.displays && typeof m.displays === 'object' ? m.displays : {})
+        .filter(([c, fr]) => CONNECTOR.test(c) && Array.isArray(fr)).slice(0, CUBE_MINI_DISPLAYS)
+        .map(([connector, fr]) => ({ connector, frames: cleanFrames(fr) }));
+      if (frames.length || displays.some((x) => x.frames.length)) f.mini = displays.length ? { frames, displays } : { frames };
+    }
     return f;
   });
 }
@@ -70,6 +82,25 @@ export function miniFrame(w, d) {
   if (!w || !d || !(d.w > 0) || !(d.h > 0)) return null;
   const c = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
   return [c((w.x - d.x) / d.w), c((w.y - d.y) / d.h), c(w.w / d.w), c(w.h / d.h)];
+}
+// The part of a window that display d shows, as a fraction of d; null when the window is on another display (cube VM
+// QA, 2026-12-06: every display drew the main display's windows, also those it doesn't show).
+export function miniFrameOn(w, d) {
+  if (!w || !d || !(d.w > 0) || !(d.h > 0) || ![w.x, w.y, w.w, w.h].every(Number.isFinite)) return null;
+  const x0 = Math.max(w.x, d.x), y0 = Math.max(w.y, d.y);
+  const x1 = Math.min(w.x + w.w, d.x + d.w), y1 = Math.min(w.y + w.h, d.y + d.h);
+  if (!(x1 - x0 >= 1 && y1 - y0 >= 1)) return null;
+  return miniFrame({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, d);
+}
+// A desktop's miniature for every display, keyed by connector (the SDK's per-display rule): { frames, displays }.
+// frames: the main display's (what a display without its own entry draws). wins: that desktop's windows, shown ones.
+export function miniPerDisplay(wins, displays) {
+  const list = (Array.isArray(displays) ? displays : []).filter((d) => d && d.w > 0 && d.h > 0);
+  const main = list.find((d) => d.main) || list[0];
+  const on = (d) => (Array.isArray(wins) ? wins : []).map((w) => miniFrameOn(w, d)).filter(Boolean);
+  const out = { frames: main ? on(main) : [], displays: {} };
+  for (const d of list.slice(0, CUBE_MINI_DISPLAYS)) if (typeof d.connector === 'string' && CONNECTOR.test(d.connector)) out.displays[d.connector] = on(d);
+  return out;
 }
 
 // ← and → as a step along the faces: → is the next desktop, ← the one before; right to left the strip is mirrored, so
@@ -138,6 +169,13 @@ export function cleanAvailable(v) {
 }
 // The text Settings shows under the cube's rows when it can't open now: a key of the settings catalog.
 export const cubeWhyKey = (why) => `settings.dock.cube.why.${CUBE_WHY.includes(why) ? why : 'off'}`;
+
+// The 3D cube can't open for the rest of this session (no graphics acceleration, a software renderer, the kill switch,
+// or turned off as too slow): Settings hides its glass, fish, quality and "Open the cube" rows, which would change
+// nothing, and the footer says why (cubeWhyKey). A passing reason (a capture, a prompt, the lock, an agent at work, the
+// cooldown) keeps them.
+export const CUBE_SESSION_OFF = Object.freeze(['off', 'cpu', 'software', 'slow']);
+export const cubeRowsShown = (available) => !(available && available.ok !== true && CUBE_SESSION_OFF.includes(available.why));
 
 // The CPU path's 2D squeeze itself (both faces turning, the timing probe) is sdk/cubeflatmodel.js and sdk/cubeflat.js.
 
