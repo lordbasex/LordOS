@@ -142,7 +142,7 @@ done
 # development tools, lord-web in its own package): 0.8.9.6.2's ws171 left lord-themec out, and Settings → Appearance →
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" alma-agent-body writing-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
- lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
+ lord-media-hwfall aquarium-render lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
  vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |

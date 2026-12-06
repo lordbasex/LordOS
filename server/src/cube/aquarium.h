@@ -6,7 +6,7 @@
  * lures and fishing rod resting on the sand, its toy boat floating on the surface, a small sunken pier at high
  * quality, its worm as the food. Three quality levels. Every shader is our own static GLSL.
  *
- * Models are read only through codesig_load (the signed code manifest lists every assets/aquarium/<name>.glb), parsed by
+ * Models are read only through codesig_load (lordos-themes' signed manifest lists every themes/cube/assets/aquarium/<name>.glb), parsed by
  * our glTF reader (gltf.c). A missing or refused model is drawn as a procedural stand-in fish (aquagen.c), so the
  * scene never depends on the assets package being installed. */
 #ifndef LORD_CUBE_AQUARIUM_H
@@ -17,16 +17,20 @@
 #include "cube/scene.h"
 
 #define AQUA_JOINTS_MAX 32      /* 3 vec4 each: 96 of GLES2's guaranteed 128 vertex uniform vectors */
-#define AQUA_DIR "assets/aquarium"
+/* the Cube theme's own models, in the lordos-themes package (approved by the maintainer on 2026-12-06): listed with
+ * their size and SHA-256 in code-manifest.d/lordos-themes.json (tools/code-manifest.mjs) */
+#define AQUA_DIR "themes/cube/assets/aquarium"
 
 /* Registers the scene with the engine (cube_scene_set). Nothing runs until the cube first opens. */
 void aquarium_register(void);
 const CubeScene *aquarium_scene(void);
 
-/* Reads one model file; rel is "assets/aquarium/<name>.glb". Returns a malloc'd buffer or NULL with why filled.
- * The default reads through codesig_load under codesig_root(); tests set their own. */
+/* Reads one model file; rel is AQUA_DIR "/<name>.glb". Returns a malloc'd buffer or NULL with why filled.
+ * lord-server reads through codesig_load under codesig_root(); test builds (AQUA_NO_CODESIG) set their own. */
 typedef char *(*AquaLoadFn)(const char *rel, size_t max, size_t *len, char *why, size_t whylen);
-void aquarium_set_loader(AquaLoadFn fn);
+#ifdef AQUA_NO_CODESIG
+void aquarium_set_loader(AquaLoadFn fn);        /* tests only: lord-server reads models through codesig_load alone */
+#endif
 
 /* Food: a pinch dropped where a ray (prism-local coordinates) meets the water surface, or at (x, z). For the engine:
  * a click on the top cap, or a key. Returns the pieces dropped. */

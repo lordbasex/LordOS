@@ -16,6 +16,8 @@ const char *cube_why_word(int w) { return w >= 0 && w < CUBE_WHY_N ? why_words[w
 const char *cube_close_word(int c) { return c >= 0 && c < CUBE_C_N ? close_words[c] : "api"; }
 
 static CubeState S;
+static CubeClick on_click;
+void cube_core_on_click(CubeClick fn) { on_click = fn; }
 static struct {
     int off, slow, lowend;
     CubeEmit emit;
@@ -265,6 +267,7 @@ int cube_core_key(int code, int value, double now) {
 }
 
 int cube_core_button(int button, int down, float x, float y, int w, int h, double now) {
+    if (S.open && (!isfinite(x) || !isfinite(y) || !isfinite(now))) return 1;   /* taken, but a non-finite number never moves the cube */
     if (!S.open) return 0;
     C.last_input = now;
     if (button != 0 || S.mode == CUBE_M_SWITCH) return 1;
@@ -294,7 +297,13 @@ int cube_core_button(int button, int down, float x, float y, int w, int h, doubl
             c[i][0] = o[0]; c[i][1] = o[1]; c[i][2] = o[2];
         }
         if (cube_hit_quad(vp, (const float(*)[3])c, x, y, w, h)) select_face(S.front);
-        else cube_phys_release(&S.ph, &S.pr, s);
+        else {
+            /* elsewhere in the tank: food on the water, a tap on the glass (the person's own click only) */
+            float o[3], d[3], p[3];
+            int k = cube_core_click_kind(x, y, w, h, o, d, p);
+            if (k && on_click) on_click(k, o, d, p);
+            cube_phys_release(&S.ph, &S.pr, s);
+        }
         return 1;
     }
     cube_phys_release(&S.ph, &S.pr, s);
@@ -302,6 +311,7 @@ int cube_core_button(int button, int down, float x, float y, int w, int h, doubl
 }
 
 int cube_core_motion(float dx, float dy, int w, int h, double now) {
+    if (S.open && (!isfinite(dx) || !isfinite(dy) || !isfinite(now))) return 1;   /* taken, but a non-finite number never moves the cube */
     if (!S.open) return 0;
     C.last_input = now;
     if (!C.press || w <= 0 || h <= 0 || S.mode == CUBE_M_SWITCH) return 1;
@@ -318,6 +328,7 @@ int cube_core_motion(float dx, float dy, int w, int h, double now) {
 }
 
 int cube_core_wheel(float steps, double now) {
+    if (S.open && (!isfinite(steps) || !isfinite(now))) return 1;   /* taken, but a non-finite number never moves the cube */
     if (!S.open) return 0;
     C.last_input = now;
     S.ph.fill_to -= steps * 0.04f;
@@ -327,6 +338,7 @@ int cube_core_wheel(float steps, double now) {
 }
 
 int cube_core_swipe(int phase, float dx, float dy, int w, int h, double now) {
+    if (S.open && (!isfinite(dx) || !isfinite(dy) || !isfinite(now))) return 1;   /* taken, but a non-finite number never moves the cube */
     if (!S.open) return 0;
     C.last_input = now;
     if (S.mode == CUBE_M_SWITCH || w <= 0 || h <= 0) return 1;
@@ -358,4 +370,67 @@ void cube_core_camera(float aspect, float view[16], float proj[16], float vp[16]
     m4_lookat(view, eye, c, up);
     m4_perspective(proj, fovy, aspect, 0.05f, d + pr.circ * 4 + 4);
     m4_mul(vp, proj, view);
+}
+
+/* The display point (x, y) as a ray in the prism's own coordinates, then what it meets first inside the prism: the
+ * water surface (the top cap, y = half_h, inside the n-gon) or a face's glass. The front face is the caller's (a click
+ * there chooses the desktop). */
+int cube_core_click_kind(float x, float y, int w, int h, float o[3], float d[3], float p[3]) {
+    if (!S.open || w <= 0 || h <= 0 || !isfinite(x) || !isfinite(y)) return 0;
+    float view[16], proj[16], vp[16], eye[3], rot[16], pit[16], m[16], mvp[16], inv[16];
+    cube_core_camera((float)w / (float)h, view, proj, vp, eye);
+    m4_rot_y(rot, S.ph.yaw);
+    m4_rot_x(pit, S.ph.pitch);
+    m4_mul(m, pit, rot);
+    m4_mul(mvp, vp, m);
+    if (m4_invert(inv, mvp)) return 0;
+    float nx = 2.0f * x / (float)w - 1.0f, ny = 1.0f - 2.0f * y / (float)h;
+    float a[4], b[4];
+    const float pn[3] = { nx, ny, -1 }, pf[3] = { nx, ny, 1 };
+    m4_point(inv, pn, a);
+    m4_point(inv, pf, b);
+    if (fabsf(a[3]) < 1e-9f || fabsf(b[3]) < 1e-9f) return 0;
+    float len = 0;
+    for (int i = 0; i < 3; i++) { o[i] = a[i] / a[3]; d[i] = b[i] / b[3] - o[i]; len += d[i] * d[i]; }
+    len = sqrtf(len);
+    if (!(len > 1e-9f)) return 0;
+    for (int i = 0; i < 3; i++) d[i] /= len;
+    int s = S.rtl ? -1 : 1, best = 0;
+    float bt = 1e30f;
+    /* the water surface */
+    if (fabsf(d[1]) > 1e-6f) {
+        float t = (S.pr.half_h - o[1]) / d[1];
+        float q[3] = { o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t };
+        int in = t > 0;
+        for (int i = 0; in && i < S.pr.n; i++) {
+            float nrm[3];
+            cube_face_normal(&S.pr, i, s, nrm);
+            if (q[0] * nrm[0] + q[2] * nrm[2] > S.pr.apothem + 1e-4f) in = 0;
+            /* a card (2 faces) is bounded by its faces' width too */
+            if (S.pr.n == 2 && fabsf(-q[0] * nrm[2] + q[2] * nrm[0]) > S.pr.half_w + 1e-4f) in = 0;
+        }
+        if (in && t < bt) { bt = t; best = CUBE_CLICK_WATER; }
+    }
+    /* each face but the front one */
+    for (int i = 0; i < S.pr.n; i++) {
+        if (i == S.front) continue;
+        float nrm[3];
+        cube_face_normal(&S.pr, i, s, nrm);
+        float dn = d[0] * nrm[0] + d[1] * nrm[1] + d[2] * nrm[2];
+        if (fabsf(dn) < 1e-6f) continue;
+        float t = (S.pr.apothem - (o[0] * nrm[0] + o[1] * nrm[1] + o[2] * nrm[2])) / dn;
+        if (!(t > 0) || t >= bt) continue;
+        float q[3] = { o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t };
+        if (fabsf(q[1]) > S.pr.half_h) continue;
+        if (fabsf(-q[0] * nrm[2] + q[2] * nrm[0]) > S.pr.half_w + 1e-4f) continue;   /* beyond the face's own width */
+        int in = 1;
+        for (int k = 0; in && k < S.pr.n; k++) {
+            if (k == i) continue;
+            float nk[3];
+            cube_face_normal(&S.pr, k, s, nk);
+            if (q[0] * nk[0] + q[2] * nk[2] > S.pr.apothem + 1e-4f) in = 0;
+        }
+        if (in) { bt = t; best = CUBE_CLICK_GLASS; p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; }
+    }
+    return best;
 }

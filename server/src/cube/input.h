@@ -89,6 +89,16 @@ typedef void (*CubeClosed)(int why);
 
 /* emit: the __lordCube events (js_cube.c); closed: after every close (main.c: full repaint, input back) */
 void cube_core_init(CubeEmit emit, CubeClosed closed);
+/* The person's click inside the cube that is not on the front face (cube_core_button: only this computer's own
+ * pointer reaches it; an agent's, the remote desktop's or a test hook's input closes the cube first). The ray is in
+ * the prism's own coordinates (the interior scene's: scene.h). CUBE_CLICK_WATER: it meets the water surface (the top
+ * cap) before any glass, o/d the ray; CUBE_CLICK_GLASS: it meets a face that is not the front one, p the point.
+ * main.c hands them to the aquarium (aquarium_feed_ray, aquarium_tap). NULL: nothing. */
+enum { CUBE_CLICK_WATER = 1, CUBE_CLICK_GLASS = 2 };
+typedef void (*CubeClick)(int kind, const float o[3], const float d[3], const float p[3]);
+void cube_core_on_click(CubeClick fn);
+/* (tests) the click a display point (x, y) of a w x h display would be: CUBE_CLICK_*, 0 for nothing or the front face */
+int  cube_core_click_kind(float x, float y, int w, int h, float o[3], float d[3], float p[3]);
 void cube_core_lowend(int lowend);         /* start AUTO at medium (an iGPU, a Pi) */
 int  cube_id_ok(const char *id);           /* a desktop id: 1..64 of [A-Za-z0-9._:-] */
 const CubeState *cube_core(void);

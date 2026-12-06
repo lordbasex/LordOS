@@ -1,6 +1,6 @@
 # The Cube aquarium (src/cube/aquarium*.c, aquasim.c, aquagen.c, aquaspecies.c; docs/CUBE.md "Aquarium"): the reef
 # tank drawn inside the prism. Its .c files are linked into lord-server by mk/cube.mk (every src/cube/*.c); the GL
-# code compiles only with GPU=1. The fish models are read through codesig_load from assets/aquarium/*.glb, which
+# code compiles only with GPU=1. The fish models are read through codesig_load from themes/cube/assets/aquarium/*.glb, which
 # ship with the theme's asset package (not this repository); without them the scene draws procedural stand-ins.
 AQUA_PURE := src/cube/aquasim.c src/cube/aquagen.c src/cube/aquaspecies.c
 AQUA_HDR  := src/cube/aquasim.h src/cube/aquagen.h src/cube/aquaspecies.h src/cube/aquarium.h

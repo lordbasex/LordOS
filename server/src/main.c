@@ -134,6 +134,7 @@
 #include "cube/trigger.h"
 #include "wl/keygrab.h"
 #include "cube/view.h"
+#include "cube/aquarium.h"
 #include "gpu/gpuext.h"
 #include "ui/js_cube.h"
 
@@ -991,6 +992,7 @@ static int share_key_of(const char *label, int *code, int *level) {
 }
 static void share_text_pump(void) {
     if (!share_text_len) return;
+    if (cube_guard_input(CUBE_IN_SHARE)) { share_no_taps(); return; }   /* the cube closes, the text is dropped */
     if (share_surface_up() || share_key_protected()) { share_no_taps(); return; }
     if (js_text_input_app()) {
         /* a Linux app's field with text input: all of it as one input method's commit, after what is still queued */
@@ -1218,6 +1220,7 @@ static int hands_key(const HandsChord *c) {
  * as share_text_pump does, all at once; a Linux app's field with text input gets it as one input method's commit */
 static int hands_type(const char *t, size_t n) {
     if (!n) return 0;
+    if (cube_guard_input(CUBE_IN_AGENT)) return 0;  /* an agent's text never reaches what is under the cube: it closes */
     brokersrv_hands_touch();                /* an input method's commit too: isolated apps say their boxes again */
     if (js_text_input_app()) {
         char *z = strndup(t, n);
@@ -1910,7 +1913,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (ev->code < BTN_MISC && ptrlock_key(ev->code, ev->value, s->meta, s->ctrl, s->alt)) break;
         /* the cube holds the keyboard while it shows: Esc always closes it (cube/input.c); no app or JS gets a key */
         /* (releases still pass: a modifier held when it opened must not stay down in the app that had it) */
-        if (ev->code < BTN_MISC && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
+        if ((ev->code < BTN_MISC || ev->code >= KEY_OK) && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
         /* the cube's shortcuts, matched here before any JavaScript (cube/trigger.h): lord.cube.open may follow */
         if (ev->value == 1 && ev->code < BTN_MISC) {
             int kind = cube_shortcut_kind(ev->code, s->meta, s->ctrl, s->alt, s->shift);
@@ -2227,7 +2230,10 @@ static void remote_scroll(int phase, double dx, double dy) {
     if (cube_guard_input(CUBE_IN_REMOTE)) return;
     tp_route_scroll(phase, dx, dy, TPR_FINGER);
 }
-static void remote_pinch(int phase, double scale, double rotation) { tp_route_pinch(phase, 2, 0, 0, scale, rotation); }
+static void remote_pinch(int phase, double scale, double rotation) {
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the pinch is dropped */
+    tp_route_pinch(phase, 2, 0, 0, scale, rotation);
+}
 
 /* Layout and damage of the UI (once per frame, logical px). The damage goes to every display; each
  * one paints it when its flip is not pending (paint_out), at its own scale. */
@@ -2530,7 +2536,7 @@ static int cube_software(void) {
 /* any picture of the screen leaving the compositor: recording, a remote desktop viewer, the screen-sharing API, a
  * cast (ScreenCast portal, a window shared) */
 static int cube_capture(void) { return media_needs_cpu() || mirror_watchers() > 0 || share_watching() || cast_running(); }
-static int cube_prompt(void) { return paint_safety_prompt() || pkagent_blocks_injected(1) || secfield_blocks_injected(1); }
+static int cube_prompt(void) { return paint_safety_prompt() || prompt_blocks_injected(1); }
 static int cube_agent(void) { return hands_injecting(); }
 static int cube_greeter(void) { return cube_server ? cube_server->greeter || cube_server->headless : 1; }
 static int cube_display_ok(void) {
@@ -2712,8 +2718,17 @@ static void cube_opened(void) {
 }
 static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
 static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
+/* the person's click in the tank that is not on the front face (cube/input.c: only this computer's own pointer gets
+ * there; an agent's, the remote desktop's or a test hook's input closed the cube first): food on the water, a tap on
+ * the glass */
+static void cube_click(int kind, const float o[3], const float d[3], const float p[3]) {
+    if (kind == CUBE_CLICK_WATER) aquarium_feed_ray(o, d);
+    else if (kind == CUBE_CLICK_GLASS) aquarium_tap(p);
+}
 static void cube_start(void) {
     cube_core_init(js_cube_event, cube_on_closed);
+    cube_core_on_click(cube_click);
+    aquarium_register();                        /* the interior (cube/aquarium.c; nothing runs until the cube opens) */
     js_cube_host(&cube_js_host);
     gpu_set_cube_lost(cube_gpu_lost);
 }

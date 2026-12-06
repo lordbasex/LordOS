@@ -35,13 +35,11 @@ static AquaLoadFn loader = load_signed;
 static AquaLoadFn loader = NULL;
 #endif
 
-void aquarium_set_loader(AquaLoadFn fn) {
-#ifndef AQUA_NO_CODESIG
-    loader = fn ? fn : load_signed;
-#else
-    loader = fn;
+#ifdef AQUA_NO_CODESIG
+/* tests only (aquarium-render, cube-bench: built with AQUA_NO_CODESIG): lord-server has no way to read a model other
+ * than through codesig_load */
+void aquarium_set_loader(AquaLoadFn fn) { loader = fn; }
 #endif
-}
 
 static int load_model(const char *name, GltfModel *m) {
     char rel[128], why[160];
