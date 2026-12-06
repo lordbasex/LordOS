@@ -42,8 +42,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     taskbars, their menus, search and the launcher are drawn by lord-server over the app when they come back at their
     edge, and take their clicks there (the safety band of the fix below starts at the Dock's layer while the full screen
     has a desktop of its own; two shell natives, `lord.wayland.fullscreenDesktop` and `exitFullscreen`). Switching away
-    keeps the app full screen, waiting, and its desktop with it (lord-server's "unfullscreen" says `away`); the Overview
-    opens over it; the card's × ends its full screen. The capture pill keeps the rule below.
+    keeps the app full screen, only not shown, and its desktop with it (lord-server's "unfullscreen" says `away`); the
+    Overview opens over it; the card's × ends its full screen. The capture pill keeps the rule below. Checked on a test
+    VM with Chromium's F11 and `pw-record`.
+  - **Fixed on the way: a Linux window given the keys while modifiers were held** (❖⌃→ coming back to it) kept them as
+    held: lord-server told the window the modifiers on its keyboard's enter but compared later changes with older ones, so
+    releasing them changed nothing for it (Chromium took the next F11 as ⌃F11). Any Linux window reached by a desktop
+    shortcut had it.
   - Tests: `server/tests/fullscreen_desktops_test.mjs` (56 checks, the pure rules),
     `fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores), new rows in `window_menu_model_test.mjs`
     and `theme_supports_test.mjs`, and the headless scene `fullscreen_desktops_headless_scene` (screenshots per theme);

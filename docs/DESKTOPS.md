@@ -177,8 +177,9 @@ the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's m
   the window and tells lord-server (`lord.wayland.fullscreenDesktop(id, true)`) to draw the shell's bars, Dock, menus,
   search and launcher over it from the Dock's layer up and to leave the keys a LordOS surface takes there (docs/LAYERS.md
   "The safety band over a Linux app's own full screen"). Switching away parks the window as any window on a hidden
-  desktop: lord-server keeps its full screen waiting and says "unfullscreen" with `away`, so the desktop stays
-  (`args.fsAway`); back on it, the window is full screen again. The Overview parks it too while it shows. A plain
+  desktop, but its full screen is kept: lord-server only stops presenting it (wl.c `fs_put_away`), the app never hears
+  of a full screen it didn't ask to leave (Chromium's F11 lost count when it did), and the shell hears "unfullscreen"
+  with `away`, so the desktop stays (`args.fsAway`); back on it, it is presented again. The Overview parks it too while it shows. A plain
   "unfullscreen" (the app left full screen) removes the desktop; the Overview card's × asks lord-server to end its full
   screen (`lord.wayland.exitFullscreen`). The window and the record enter and leave in an order that never parks the
   window on the way, which would take its full screen away and give it back. The capture pill keeps fs-pill's rule (3 s

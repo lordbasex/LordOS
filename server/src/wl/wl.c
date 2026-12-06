@@ -2916,6 +2916,10 @@ static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
     uint32_t d, l, k, g;
     kb_mods(&d, &l, &k, &g);
     wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, k, g);
+    /* (0.8.9.6.4) what the window now believes: a modifier released after it got the keys (❖⌃→ coming back to it, ❖
+     * and ⌃ still down) is compared with this, so its new state is sent. Before, it was compared with whatever went out
+     * last, the release changed nothing there, and Chromium kept ⌃ held (F11 arrived as ⌃F11 and did nothing). */
+    mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = k; mods_sent[3] = g;
 }
 
 static uint32_t enter_serial;           /* (defined with pointer_enter) */
@@ -3937,6 +3941,9 @@ static void emit_fullscreen(Surf *s) {
 
 static void enter_fullscreen(Surf *s) {
     if (!s || (!s->top && !s->xw) || s == fs_surf) return;
+    /* (0.8.9.6.4) back from a desktop not in view with its full screen kept (wl_set_parked, own_desktop): its own size is
+     * the one saved when it first went full screen, not the full-screen one it kept meanwhile */
+    int kept = s->fullscreen && s->own_desktop;
     if (fs_refused) { send_toplevel_configure(s); return; }
     if (s->parked || s->xmin) {      /* a hidden or minimized window is presented on nothing: it waits to come back */
         s->fs_resume = 1;
@@ -3948,8 +3955,10 @@ static void enter_fullscreen(Surf *s) {
     none_on_fs = -1;
     s->fullscreen = 1;
     /* not configured yet (fullscreen asked for before its first frame): an X window's own size, so it comes back to it */
-    s->fs_saved_w = s->conf_w > 0 ? s->conf_w : s->own_w;
-    s->fs_saved_h = s->conf_h > 0 ? s->conf_h : s->own_h;
+    if (!kept) {
+        s->fs_saved_w = s->conf_w > 0 ? s->conf_w : s->own_w;
+        s->fs_saved_h = s->conf_h > 0 ? s->conf_h : s->own_h;
+    }
     Node *fn = s->node ? node_get(s->node) : NULL;
     fs_slot = fn ? slot_for_box(fn->ax, fn->ay, fn->ax + fn->w, fn->ay + fn->h) : out_main;
     if (fs_slot < 0) fs_slot = out_main;
@@ -3967,6 +3976,15 @@ static void enter_fullscreen(Surf *s) {
 
 static void leave_fullscreen(Surf *s) {
     if (s) s->fs_resume = 0;
+    /* (0.8.9.6.4) full screen kept while away (a desktop of its own not in view, wl_set_parked): the app, or the person
+     * from LordOS, ends it there; it is not presented, so only the app is told */
+    if (s && s != fs_surf && s->fullscreen && s->own_desktop) {
+        s->fullscreen = 0;
+        if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
+        send_toplevel_configure(s);
+        if (s->mapped) emit(s, "unfullscreen", "{}");
+        return;
+    }
     if (!s || s != fs_surf) return;
     fs_surf = NULL;
     s->fullscreen = 0;
@@ -7759,14 +7777,28 @@ static void suspended_changed(Surf *s) {
     if (s->top && s->xdg && s->sent_configure && want != s->sent_suspended) send_toplevel_configure(s);
 }
 
+/* The fullscreen window goes out of sight (minimized, or parked on a desktop not in view: the shell marks a parked
+ * window iconic too, and that comes first) and its full screen waits for it (fs_resume). (0.8.9.6.4) When its full screen
+ * has a desktop of its own it stays full screen, only not presented, so the app never hears of a full screen it didn't
+ * ask to leave (Chromium's F11 lost count of it); the shell hears "away" and keeps the desktop. Otherwise it leaves full
+ * screen and gets it back on return, as before. */
+static void fs_put_away(Surf *s) {
+    if (s != fs_surf) return;
+    if (s->own_desktop) {
+        fs_surf = NULL;
+        damage_add((Box){ 0, 0, ui.width, ui.height });
+        ui.dirty = 1;
+        if (s->mapped) emit(s, "unfullscreen", "{\"away\":true}");
+    } else leave_fullscreen(s);
+    s->fs_resume = 1;
+}
+
 void wl_set_minimized(int id, int minimized) {
     Surf *s = find(id);
     if (!s) return;
     s->xmin = minimized;
-    if (minimized && s == fs_surf) {
-        leave_fullscreen(s);
-        s->fs_resume = 1;
-    } else if (!minimized && s->fs_resume && !s->parked) {
+    if (minimized && s == fs_surf) fs_put_away(s);
+    else if (!minimized && s->fs_resume && !s->parked) {
         s->fs_resume = 0;
         enter_fullscreen(s);
     }
@@ -7784,7 +7816,7 @@ void wl_set_parked(int id, int parked) {
     s->parked = !!parked;
     if (parked) {
         int resume = s == fs_surf || s->fs_resume;      /* wl_set_minimized runs first and may have kept it */
-        if (s == fs_surf) leave_fullscreen(s);
+        fs_put_away(s);                                  /* kept full screen with a desktop of its own, else left */
         s->fs_resume = resume;
         if (s == key_focus) wl_set_focus(0);
         for (int i = npopups - 1; i >= 0; i--)
@@ -7804,6 +7836,14 @@ void wl_set_parked(int id, int parked) {
 void wl_set_fs_desktop(int id, int on) {
     Surf *s = find(id);
     if (!s || (!s->top && !s->xw) || s->own_desktop == !!on) return;
+    /* its desktop went while it waited away with its full screen kept: as any window parked out of full screen, it
+     * leaves full screen now and gets it back when it is shown again (wl_set_parked's way) */
+    if (!on && s != fs_surf && s->fullscreen) {
+        s->fullscreen = 0;
+        if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
+        s->fs_resume = 1;
+        send_toplevel_configure(s);
+    }
     s->own_desktop = !!on;
     if (s == fs_surf) { damage_add((Box){ 0, 0, ui.width, ui.height }); ui.dirty = 1; }
 }
@@ -7814,8 +7854,7 @@ void wl_exit_fullscreen(int id) {
     Surf *s = find(id);
     if (!s || (!s->top && !s->xw)) return;
     s->fs_resume = 0;
-    if (s == fs_surf) leave_fullscreen(s);
-    else if (s->fullscreen) { s->fullscreen = 0; send_toplevel_configure(s); }
+    if (s == fs_surf || s->fullscreen) leave_fullscreen(s);
     if (dpy) wl_display_flush_clients(dpy);
 }
 
