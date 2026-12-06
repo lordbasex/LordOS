@@ -40,7 +40,9 @@ const APPS = [
     'video/x-msvideo', 'video/mpeg', 'video/ogg'] },
   { id: 'editor', icon: 'accessories-text-editor', mimes: ['text/plain', 'text/markdown', 'text/x-log', 'text/csv', 'application/json',
     'application/xml', 'text/xml', 'application/x-yaml', 'text/x-csrc', 'text/x-chdr', 'text/javascript', 'application/javascript',
-    'text/x-python', 'text/x-python3'] },
+    'text/x-python', 'text/x-python3',
+    // the names file(1) gives the same files (xdg-open finds a type with it when XDG_CURRENT_DESKTOP=LordOS)
+    'text/x-c', 'text/x-script.python'] },
   { id: 'calendar', icon: 'x-office-calendar', mimes: ['text/calendar'] },
   { id: 'contacts', icon: 'x-office-address-book', mimes: ['text/vcard', 'text/x-vcard'] },
 ];

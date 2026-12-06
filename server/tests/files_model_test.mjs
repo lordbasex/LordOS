@@ -3,6 +3,7 @@ import { clampSide, SIDE_MIN, SIDE_MAX, viewFor, viewKey, folderViewsWith, clamp
 import { parseAddress, sshLine, remoteUri, hostAddress, looksDav, davOf } from '../../apps/files/connect.js';
 import { offersWay, foundHosts, connectedEntries, shareKind, netGroups, withHostName, shareParts } from '../../apps/files/netplaces.js';
 import { compareNames } from '../../sdk/collate.js';
+import { revealedPath, revealOffset } from '../../apps/files/reveal.js';
 import { normalColumns, visible, toggleColumn, moveColumn, resize, dropBefore, totalWidth, MIN_W, MAX_W } from '../../apps/files/columns.js';
 
 let ok = 0;
@@ -134,4 +135,16 @@ eq('share: a new name for an address replaces the old one', [names['10.0.1.10'],
     ['abc', 'Drive 2', 'Drive 10', 'écran', 'Ecrire']);
   String.prototype.localeCompare = own;
 }
+// "Show in folder" (apps/files/reveal.js): the item's path, and the scroll that brings it into sight
+eq('reveal path', revealedPath('/home/a/Descargas', 'photo.png'), '/home/a/Descargas/photo.png');
+eq('reveal path at /', revealedPath('/', 'etc'), '/etc');
+eq('reveal path trailing slash', revealedPath('/home/a/', 'x y.txt'), '/home/a/x y.txt');
+for (const bad of ['', '.', '..', 'a/b', '../x', 'a\0b', null, 3]) eq(`reveal refused ${JSON.stringify(bad)}`, revealedPath('/home/a', bad), null);
+eq('reveal relative dir', revealedPath('home', 'x'), null);
+eq('in sight', revealOffset({ y: 100, h: 30 }, 400, 0), null);
+eq('in sight scrolled', revealOffset({ y: 900, h: 30 }, 400, 700), null);
+eq('below: centred', revealOffset({ y: 1000, h: 30 }, 400, 0), 815);
+eq('above: centred, not below 0', revealOffset({ y: 50, h: 30 }, 400, 600), 0);
+eq('cut at the bottom', revealOffset({ y: 390, h: 30 }, 400, 0), 205);
+eq('no view yet', revealOffset({ y: 10, h: 30 }, 0, 0), null);
 console.log(`files-model-test: ${ok} ok`);

@@ -58,6 +58,8 @@ PKGS_BASE="$PKG_KERNEL initramfs-tools live-boot live-boot-initramfs-tools syste
 . "$ROOT/tools/iso/packages-tools.sh"
 # gsettings-desktop-schemas: without it GTK 3 apps can't read gtk-theme from the keyfile backend
 # lord-server writes, and they draw light Adwaita instead of LordOS / LordOS-dark (docs/WAYLAND.md)
+# file: xdg-open (Chromium's "open the download") finds a file's type with it, else a browser opens every file; also a
+# Depends of the lordos package (tools/iso/mkdeb.sh OPENDEPS)
 PKGS_LORDOS="libwayland-server0 libwayland-client0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec
  alsa-ucm-conf wpasupplicant openvpn fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libthai-data
  skkdic rime-data-pinyin-simp fonts-dejavu-core
@@ -65,7 +67,7 @@ PKGS_LORDOS="libwayland-server0 libwayland-client0 libxkbcommon0 xkb-data pipewi
  libtesseract5 tesseract-ocr-eng tesseract-ocr-spa tesseract-ocr-por tesseract-ocr-fra tesseract-ocr-ita libpipewire-0.3-0t64
  libhunspell-1.7-0 hunspell-en-us hunspell-es hunspell-pt-br
  libavcodec61 libavformat61 libavutil59 libswscale8 libswresample5 libva2 libva-drm2 mesa-va-drivers
- bluez libspa-0.2-bluetooth power-profiles-daemon systemd-timesyncd shared-mime-info
+ bluez libspa-0.2-bluetooth power-profiles-daemon systemd-timesyncd shared-mime-info file
  gsettings-desktop-schemas xwayland pciutils usbutils"
 # firmware-mediatek and firmware-intel-graphics were split out of firmware-misc-nonfree, which only Recommends
 # them, and this list installs without Recommends: without them a MediaTek MT7921/MT7922 card binds mt7921e but

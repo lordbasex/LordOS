@@ -559,12 +559,58 @@ static void comm_of(unsigned pid, char *comm, size_t n) {
 
 static int fm_sandboxed(unsigned pid, const char *who);
 
+/* A process's parent and owner from /proc/<pid>/status: 0 ok */
+static int proc_parent(unsigned pid, unsigned *ppid, unsigned *uid) {
+    char path[48], line[256];
+    snprintf(path, sizeof path, "/proc/%u/status", pid);
+    FILE *f = fopen(path, "re");
+    if (!f) return -1;
+    int got = 0;
+    while (got != 3 && fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "PPid:", 5)) { *ppid = (unsigned)strtoul(line + 5, NULL, 10); got |= 1; }
+        else if (!strncmp(line, "Uid:", 4)) { *uid = (unsigned)strtoul(line + 4, NULL, 10); got |= 2; }
+    }
+    fclose(f);
+    return got == 3 ? 0 : -1;
+}
+
+/* Whether anc is pid's parent, grandparent… (at most 16 steps), every step a process of this user. */
+static int proc_descends(unsigned pid, unsigned anc) {
+    for (int depth = 0; depth < 16 && pid > 1; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(pid, &pp, &uid) || uid != (unsigned)getuid()) return 0;
+        if (pp == anc) return 1;
+        if (pp <= 1 || pp == pid || pp == (unsigned)getpid()) return 0;
+        pid = pp;
+    }
+    return 0;
+}
+
+/* The program that asked was started by the app with the keyboard (ws231 QA): Chromium opens a download with xdg-open,
+ * which runs lord-open, and Chromium's browser process has moved out of its launcher scope into the user's own service
+ * manager (sec/appid.h), so neither the pid nor the scope matches. A process is created as its parent's child and no
+ * other app can put one under the app in front, so a descendant of the focused process is that app. Never when the
+ * focused pid is lord-server or one of its ancestors: every app is lord-server's child. */
+int portal_started_by_front(unsigned pid, int fp) {
+    if (!pid || fp <= 1 || (unsigned)fp == pid || fp == (int)getpid()) return 0;
+    for (unsigned me = (unsigned)getpid(), depth = 0; me > 1 && depth < 64; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(me, &pp, &uid)) break;
+        if (pp == (unsigned)fp) return 0;
+        if (pp == me) break;
+        me = pp;
+    }
+    return proc_descends(pid, (unsigned)fp);
+}
+
 static void open_show(Open *o, unsigned pid) {
     int fp = wl_focus_pid();
     char who[128] = "", front_app[128] = "", comm[32] = "";
     int front = pid && fp > 0 && (int)pid == fp;
     if (pid && appid_of_pid(pid, who, sizeof who) != 0) who[0] = 0;
     if (!front && who[0] && fp > 0 && appid_of_pid((unsigned)fp, front_app, sizeof front_app) == 0) front = !strcmp(who, front_app);
+    /* a Flatpak app's scope is its own: a program it started is in it already, never judged by its parent */
+    if (!front && strncmp(who, "flatpak:", 8)) front = portal_started_by_front(pid, fp);
     if (o->fm && fm_sandboxed(pid, who)) {        /* nothing reaches the shell; the call was answered already */
         fprintf(stderr, "portal: FileManager1 from a sandboxed or unknown caller (%s): not shown\n", who[0] ? who : "?");
         open_drop((int)(o - opens), 0);

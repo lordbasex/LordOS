@@ -1338,16 +1338,31 @@ is registered as handling this file" because LordOS's apps had no such entry. Tw
   (`lordos-photos.desktop`). `lord-open` sends each local file to `org.freedesktop.portal.OpenURI.OpenFile` as an `O_PATH`
   fd and waits for the `Response`: the same request a Flatpak app makes, with the same checks, and it runs in the
   calling app's scope, so the app in front opens the file at once and one in the background makes the person confirm.
+  An app that left its launcher's scope (Chromium's browser process moves into the user's service manager) is matched
+  by descent instead: a caller whose parent, grandparent… (this user's processes, at most 16 steps) is the process with
+  the keyboard is that app (`portal_started_by_front`); never when the one in front is lord-server or an ancestor of it,
+  since every app is lord-server's child. A Flatpak caller is judged by its own scope only.
   lord-server never reads `lordos-mimeapps.list` and skips NoDisplay entries, so its own default-app lookup can't loop.
+  `xdg-open` treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds a file's type with `file` or
+  `mimetype`; without either it handed every file to a web browser (ws231 QA), so the `lordos` package Depends on
+  `file` (with libmagic, about 10.5 MB installed) and `lordos-mimeapps.list` also names the types `file` reports
+  (`application/gzip`, `text/x-c`, `text/x-script.python`).
 - **`org.freedesktop.FileManager1`** (`ShowItems`, `ShowFolders`, `ShowItemProperties`; `fm_call` in
   `server/src/ui/portal.c`): "Show in folder" from Chromium, Firefox, Electron apps and GTK 4. The first `file://` URI
-  goes to the shell as an OpenURI `reveal` (Files on its folder, the item selected) or, for `ShowFolders` on a folder,
+  goes to the shell as an OpenURI `reveal` (Files on its folder, the item selected and scrolled into sight:
+  `args.select`, `apps/files/reveal.js`) or, for `ShowFolders` on a folder,
   `folder`; the same checks and the same front-or-ask rule; no Response (the interface has none). Only for apps outside a
   sandbox: a Flatpak caller (its fp scope or a `/.flatpak-info` in its root) or an unknown pid is never shown anything
   (it has `OpenURI.OpenDirectory` with an fd). A well-formed request is answered the same whether its path exists, is
   allowed or not (no existence oracle); only a malformed URI is `InvalidArgs`.
 
-Test: `build/portal-open-test` (under `dbus-run-session`, `tests/run_suites.sh`).
+Where the shell sends the file is `openFileWithApps` (`sdk/sysopen.js`) with `defaultOpenerId` (`sdk/defaults.js`): a
+type with no chosen or declared app falls back to its category by family only for `text/`, `image/`, `audio/` and
+`video/`; an `application/` type (an archive, an office document) is never the PDF viewer's, so an archive browses in
+Files and anything else is shown in its folder.
+
+Tests: `build/portal-open-test` (under `dbus-run-session`, `tests/run_suites.sh`), `tests/defaults_opener_test.mjs`,
+`tests/files_model_test.mjs` (`reveal.js`).
 
 ## Notifications of Linux apps (0.8.8.8)
 

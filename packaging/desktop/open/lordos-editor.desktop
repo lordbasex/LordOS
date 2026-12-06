@@ -44,4 +44,4 @@ Exec=/usr/lib/lordos/bin/lord-open %U
 NoDisplay=true
 Terminal=false
 OnlyShowIn=LordOS;
-MimeType=text/plain;text/markdown;text/x-log;text/csv;application/json;application/xml;text/xml;application/x-yaml;text/x-csrc;text/x-chdr;text/javascript;application/javascript;text/x-python;text/x-python3;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;application/json;application/xml;text/xml;application/x-yaml;text/x-csrc;text/x-chdr;text/javascript;application/javascript;text/x-python;text/x-python3;text/x-c;text/x-script.python;
