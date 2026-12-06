@@ -548,6 +548,10 @@ function themeConfigureWindows(raw = {}) {
   SDK.configureWindows(cfg);
 }
 
+// The SDK's names a community theme never gets, whatever the lists below say: the desktop cube (sdk/cube.js,
+// sdk/cubemodel.js), official themes only. server/tests/theme_supports_test.mjs checks no list names one.
+export const OFFICIAL_ONLY_SDK = /^(cube[A-Z]\w*|useCube\w*|openCube|closeCube|CUBE_\w+|DESKTOP_EFFECTS)$/;
+
 // ---- the allowlist ----
 // Components (wrapped), functions (arguments and results sanitized), and values. Anything not here is not a theme's:
 // the file system, the terminal, packages, administrator actions, permissions, the keyring, the clipboard, search
@@ -716,6 +720,9 @@ export function makeThemeSdk({ id, caps }) {
   sdk.useTheme = () => SDK.useTheme();
   sdk.themeId = id;
   for (const k of Object.keys(sdk)) if (sdk[k] === undefined) delete sdk[k];
+  // official only (AGENTS.md "The desktop cube"): nothing of the cube reaches a community theme, even if a list above
+  // named it by mistake; its restricted lord has no lord.cube either (js_theme.c jst_policy: default deny)
+  for (const k of Object.keys(sdk)) if (OFFICIAL_ONLY_SDK.test(k)) delete sdk[k];
   return Object.freeze(sdk);
 }
 function facadeComponent(C, name) { const W = wrapComponent(C, name); facadeTypes.add(W); return W; }

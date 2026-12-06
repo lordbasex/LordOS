@@ -934,6 +934,9 @@ EOF
     # Desktops: what shows and who has the keyboard (sdk/desktopmodel.js)
     if have node; then run "desktop-model-test (sdk/desktopmodel.js)" node tests/desktop_model_test.mjs
     else skip "desktop-model-test" "node"; fi
+    # the desktop cube's rules: faces, right to left, settling, which effect a switch uses (sdk/cubemodel.js)
+    if have node; then run "cube-model-test (sdk/cubemodel.js)" node tests/cube_model_test.mjs
+    else skip "cube-model-test" "node"; fi
     # (0.8.8.8) a Linux app's dialog kept with its window: over it, moved with it, a modal one above it (sdk/dialogmodel.js)
     if have node; then run "dialog-model-test (sdk/dialogmodel.js)" node tests/dialog_model_test.mjs
     else skip "dialog-model-test" "node"; fi

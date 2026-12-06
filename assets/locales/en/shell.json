@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Extra large",
   "deskIcons.trashFailed": "Couldn’t move to the Trash: {error}",
   "deskIcons.trashOriginal": "Move the shortcut file to the Trash?",
-  "deskIcons.trashOriginalDetail": "{name} stays on the desktop as an app. Only the file goes to the Trash."
+  "deskIcons.trashOriginalDetail": "{name} stays on the desktop as an app. Only the file goes to the Trash.",
+  "shortcuts.cube": "Open the desktop cube",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Floating glass pills, a reef of apps and desktops on a 3D glass cube.",
+  "cube.pager": "Desktops",
+  "cube.turn": "Turn the cube",
+  "cube.reef": "Apps and system"
 }

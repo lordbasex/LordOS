@@ -1024,5 +1024,11 @@
   "deskIcons.size.xl": "特大",
   "deskIcons.trashFailed": "无法移到废纸篓：{error}",
   "deskIcons.trashOriginal": "要将快捷方式文件移到废纸篓吗？",
-  "deskIcons.trashOriginalDetail": "{name} 作为应用留在桌面上，只有文件会移到废纸篓。"
+  "deskIcons.trashOriginalDetail": "{name} 作为应用留在桌面上，只有文件会移到废纸篓。",
+  "shortcuts.cube": "打开桌面立方体",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "漂浮的玻璃胶囊、应用珊瑚礁，以及 3D 玻璃立方体上的桌面。",
+  "cube.pager": "桌面",
+  "cube.turn": "旋转立方体",
+  "cube.reef": "应用与系统"
 }

@@ -20,6 +20,7 @@ import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, set
 import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition } from './desktopmodel.js';
 import { cycleWindows } from './trackpad.js';
 import { toggleOverview, toggleAppWindows } from './overview.jsx';
+import { cubeSwitch, cubeLeaving, takeCubeSwitched, cubeOn } from './cube.js';
 
 const FX_MS = 170, FX_SLIDE = 56, HUD_MS = 800;
 
@@ -36,7 +37,9 @@ export function desktopSuffix(w) {
 
 // ---- switching ----
 
-export function switchDesktop(id) { setActiveDesktop(id); }
+// (the desktop cube, sdk/cube.js) with an official theme that has it and Switch effect → Cube, the cube turns to the
+// desktop and switches when it gets there; otherwise, and whenever the cube can't, the switch is immediate as always
+export function switchDesktop(id) { if (!cubeSwitch(activeDesktop.get(), id)) setActiveDesktop(id); }
 export function nextDesktopBy(step) {
   const id = neighbor(desktopList.get(), activeDesktop.get(), step);
   if (id != null) switchDesktop(id);
@@ -202,6 +205,10 @@ activeDesktop.subscribe(() => {
   const to = activeDesktop.get(), from = shown;
   shown = to;
   if (!started || to === from) return;
+  // the screen still shows `from` until the next paint: the cube keeps it as that desktop's face (only with the cube on)
+  if (cubeOn()) cubeLeaving(from);
+  // the cube already showed this switch turning: no slide after it
+  if (takeCubeSwitched()) { showHud(); return; }
   const list = desktopList.get();
   animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1);
   showHud();

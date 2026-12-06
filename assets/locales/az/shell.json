@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Çox böyük",
   "deskIcons.trashFailed": "Zibil qutusuna köçürülə bilmədi: {error}",
   "deskIcons.trashOriginal": "Qısayol faylı Zibil qutusuna köçürülsün?",
-  "deskIcons.trashOriginalDetail": "{name} iş masasında tətbiq kimi qalır. Yalnız fayl Zibil qutusuna gedir."
+  "deskIcons.trashOriginalDetail": "{name} iş masasında tətbiq kimi qalır. Yalnız fayl Zibil qutusuna gedir.",
+  "shortcuts.cube": "İş masası kubunu aç",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Üzən şüşə kapsullar, tətbiqlər rifi və 3D şüşə kub üzərində iş masaları.",
+  "cube.pager": "İş masaları",
+  "cube.turn": "Kubu fırlat",
+  "cube.reef": "Tətbiqlər və sistem"
 }

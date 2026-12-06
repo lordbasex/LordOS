@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Extra nagy",
   "deskIcons.trashFailed": "Nem helyezhető a Kukába: {error}",
   "deskIcons.trashOriginal": "Áthelyezed a parancsikonfájlt a Kukába?",
-  "deskIcons.trashOriginalDetail": "{name} alkalmazásként az asztalon marad. Csak a fájl kerül a Kukába."
+  "deskIcons.trashOriginalDetail": "{name} alkalmazásként az asztalon marad. Csak a fájl kerül a Kukába.",
+  "shortcuts.cube": "Asztalkocka megnyitása",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Lebegő üvegpirulák, alkalmazások zátonya és asztalok egy 3D-s üvegkockán.",
+  "cube.pager": "Asztalok",
+  "cube.turn": "Kocka forgatása",
+  "cube.reef": "Alkalmazások és rendszer"
 }

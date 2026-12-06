@@ -1038,5 +1038,11 @@
   "deskIcons.size.xl": "Labai didelis",
   "deskIcons.trashFailed": "Nepavyko perkelti į šiukšlinę: {error}",
   "deskIcons.trashOriginal": "Perkelti nuorodos failą į šiukšlinę?",
-  "deskIcons.trashOriginalDetail": "{name} lieka darbalaukyje kaip programa. Į šiukšlinę keliauja tik failas."
+  "deskIcons.trashOriginalDetail": "{name} lieka darbalaukyje kaip programa. Į šiukšlinę keliauja tik failas.",
+  "shortcuts.cube": "Atverti darbalaukių kubą",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Plaukiojančios stiklinės piliulės, programų rifas ir darbalaukiai ant 3D stiklinio kubo.",
+  "cube.pager": "Darbalaukiai",
+  "cube.turn": "Sukti kubą",
+  "cube.reef": "Programos ir sistema"
 }

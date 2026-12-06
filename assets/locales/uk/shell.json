@@ -1038,5 +1038,11 @@
   "deskIcons.size.xl": "Дуже великий",
   "deskIcons.trashFailed": "Не вдалося перемістити до Смітника: {error}",
   "deskIcons.trashOriginal": "Перемістити файл ярлика до Смітника?",
-  "deskIcons.trashOriginalDetail": "{name} залишається на робочому столі як програма. До Смітника піде лише файл."
+  "deskIcons.trashOriginalDetail": "{name} залишається на робочому столі як програма. До Смітника піде лише файл.",
+  "shortcuts.cube": "Відкрити куб робочих столів",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Ширяючі скляні капсули, риф програм і робочі столи на скляному 3D-кубі.",
+  "cube.pager": "Робочі столи",
+  "cube.turn": "Повернути куб",
+  "cube.reef": "Програми й система"
 }

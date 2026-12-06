@@ -31,7 +31,13 @@
   // server/tests/theme_supports_test.mjs compares them). A name this LordOS doesn't know is only a warning: a theme made
   // for a newer one still installs, and Settings drops the name.
   const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons'];
+    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons', 'cube'];
+  // Names only LordOS's own themes may declare (sdk/thememeta.js OFFICIAL_ONLY; AGENTS.md "The desktop cube"): an error
+  // in a community theme, which never gets lord.cube either.
+  const OFFICIAL_ONLY = ['cube'];
+  // Ids LordOS's own themes have or will have (an installed theme never shadows one: js_theme.c system_theme refuses it
+  // at install time; this refuses it before, including Cube's id before that theme ships).
+  const RESERVED_IDS = ['default', 'classic', 'workspaces', 'luna', 'greeter', 'cube', 'zperf', 'zscene'];
   // (0.8.9.6.3) theme.json "windowMenu": { "opener": [...], "linuxMenuRow": false } (sdk/windowmenumodel.js OPENERS): where
   // the theme opens the window menu. An opener this LordOS doesn't know is only a warning, as for "supports".
   const OPENERS = ['icon', 'titlebarRightClick', 'altSpace', 'button', 'menuBar'];
@@ -54,6 +60,7 @@
     clipboard: 'the clipboard', keyboard: 'keyboard layouts', net: 'the network (use the SDK models)', portal: 'the desktop portal',
     remote: 'remote access', rdesk: 'remote desktop', cloud: 'cloud accounts', mail: 'mail', settings: 'the settings file',
     wayland: "Linux apps' windows", sec: 'security', ssh: 'SSH', users: 'accounts', share: 'screen sharing', media: 'cameras and recordings',
+    cube: 'the desktop cube (LordOS\'s official themes only)',
   };
   const VISIBLE_PROPS = /^(label|accessibilityLabel|title|placeholder|hint|alt|tooltip|text|message|caption|description|subtitle|aria-label|confirmLabel|cancelLabel|okLabel|emptyText|header)$/;
   const WORDS = /\p{L}{2,}/u;
@@ -695,6 +702,7 @@
       if (!Array.isArray(m.supports) || m.supports.length > 32 || m.supports.some((x) => typeof x !== 'string' || !/^[A-Za-z]{1,32}$/.test(x))) {
         err('supports', `"supports": a list of names such as ${SUPPORTS.slice(0, 3).join(', ')}`);
       } else {
+        for (const x of m.supports) if (OFFICIAL_ONLY.includes(x)) err('supports', `"supports": "${x}" is for LordOS's official themes only`);
         for (const x of m.supports) if (!SUPPORTS.includes(x)) add('warning', 'manifest.supports', 'theme.json', null, `"supports": "${x}" is not one of ${SUPPORTS.join(', ')}; Settings ignores it`);
       }
     }
@@ -849,6 +857,7 @@
     const id = String(input && input.id || '');
     const files = Array.isArray(input && input.files) ? input.files.filter((f) => f && typeof f.name === 'string') : [];
     if (!THEME_ID.test(id)) add('error', 'id', null, null, 'the archive\'s folder is the theme\'s id: letters, digits, - and _, at most 26 characters');
+    else if (RESERVED_IDS.includes(id)) add('error', 'id', null, null, `"${id}" is one of LordOS's own themes' ids`);
     if (checks) checkFiles(files, add);
     const byName = new Map(files.map((f) => [f.name, f]));
     const ownNs = `theme-${id}`;
@@ -914,5 +923,5 @@
     };
   }
 
-  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, SUPPORTS, OPENERS, LIMITS });
+  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, SUPPORTS, OFFICIAL_ONLY, RESERVED_IDS, OPENERS, LIMITS });
 })(globalThis);

@@ -42,6 +42,9 @@ const DEFAULTS = {
   desktopCount: 1,            // 0.8.7, how many desktops (sdk/desktops.js)
   desktopNames: null,         // 0.8.8.3, their names by position, '' for the default (sdk/desktops.js)
   desktopArrows: false,       // 0.8.7, Settings → Desktop & Dock: Flow's ⌃ arrows are the Desktops keys; off by default
+  desktopEffect: 'slide',     // the desktop cube: Settings → Desktop & Dock → Switch effect, 'slide' | 'cube' (sdk/cubemodel.js;
+                              // only a theme that lists "cube" offers it; with any other theme it is never read)
+  cube: null,                 // the cube's own values { quality, glass, fish } (sdk/cubemodel.js cubePrefs; null: the defaults)
                               // since 0.8.9.1 (#201: apps keep them for moving by word), migration 8
   switcher: null,             // 0.8.7.1, Settings → Keyboard: the app switcher (switchermodel.js)
   sessionRestore: 'always',   // 0.8.7, Settings → Session: 'off' | 'ask' | 'always' (sessionrestore.jsx)

@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Extra grande",
   "deskIcons.trashFailed": "Impossibile spostare nel Cestino: {error}",
   "deskIcons.trashOriginal": "Spostare il file della scorciatoia nel Cestino?",
-  "deskIcons.trashOriginalDetail": "{name} resta sulla scrivania come app. Solo il file va nel Cestino."
+  "deskIcons.trashOriginalDetail": "{name} resta sulla scrivania come app. Solo il file va nel Cestino.",
+  "shortcuts.cube": "Apri il cubo delle scrivanie",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Pillole di vetro fluttuanti, una barriera di app e scrivanie su un cubo di vetro in 3D.",
+  "cube.pager": "Scrivanie",
+  "cube.turn": "Ruota il cubo",
+  "cube.reef": "App e sistema"
 }

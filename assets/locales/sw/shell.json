@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Kubwa sana",
   "deskIcons.trashFailed": "Imeshindwa kuhamishia Tupio: {error}",
   "deskIcons.trashOriginal": "Hamishia faili ya njia ya mkato kwenye Tupio?",
-  "deskIcons.trashOriginalDetail": "{name} inabaki kwenye eneo-kazi kama programu. Faili pekee ndiyo inaenda Tupio."
+  "deskIcons.trashOriginalDetail": "{name} inabaki kwenye eneo-kazi kama programu. Faili pekee ndiyo inaenda Tupio.",
+  "shortcuts.cube": "Fungua mchemraba wa eneo-kazi",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Vidonge vya kioo vinavyoelea, mwamba wa programu na maeneo-kazi juu ya mchemraba wa kioo wa 3D.",
+  "cube.pager": "Maeneo-kazi",
+  "cube.turn": "Zungusha mchemraba",
+  "cube.reef": "Programu na mfumo"
 }
