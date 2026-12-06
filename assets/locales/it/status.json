@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} non riuscito (codice {code})",
   "install.timezoneWarning": "Attenzione: impossibile impostare il fuso orario",
   "install.tabletPowerWarning": "Attenzione: impossibile impostare il pulsante di accensione per un tablet",
+  "install.grubMetaWarning": "Attenzione: non è stato possibile configurare il pacchetto {package} di GRUB. Il sistema si avvia, ma gli aggiornamenti di GRUB non rinnoveranno il boot loader",
   "lang.installed": {
     "one": "{count} pacchetto installato per «{lang}»",
     "other": "{count} pacchetti installati per «{lang}»"

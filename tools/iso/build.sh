@@ -36,9 +36,10 @@ case "$ARCH" in
            # GSP firmware to drive an RTX 40 (Ada) at all, and an RTX 30 (Ampere) gets no acceleration without its GR
            # firmware; the live session and the installer run before the Store could offer it. 65 MB installed, amd64
            # only: the arm64 ISO's machines rarely carry an NVIDIA card (the Store offers it there when the kernel asks)
-           PKGS_FIRMWARE_ARCH="firmware-nvidia-graphics" ;;
+           PKGS_FIRMWARE_ARCH="firmware-nvidia-graphics"
+           GRUB_META="grub-pc grub-efi-amd64" ;;
     # UEFI only. mksquashfs has no BCJ filter for 64-bit ARM ("arm" is the 32-bit instruction set)
-    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH="" ;;
+    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH=""; GRUB_META="grub-efi-arm64" ;;
     *) echo "build.sh: LordOS builds a live ISO for amd64 and arm64, not $ARCH" >&2; exit 1 ;;
 esac
 ISO="$OUT/lordos-live-$VERSION-$ARCH.iso"
@@ -87,6 +88,12 @@ PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-py
 # xfsprogs and btrfs-progs (0.8.9.6.4, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced
 # mount points ("Choose partitions"), and fsck.xfs/btrfs in the installed copy (the target is this image's copy)
 PKGS_INSTALLER="gdisk dosfstools e2fsprogs xfsprogs btrfs-progs squashfs-tools util-linux grub-common grub2-common efibootmgr os-prober $PKGS_GRUB"
+# GRUB's firmware package for the installed system (0.8.10, approved by the maintainer 2026-12-06; src/pkg/grubmeta.h):
+# the installer installs grub-pc after a Legacy BIOS install or grub-efi-amd64 (grub-efi-arm64) after a UEFI one, so
+# Debian's GRUB updates rewrite the boot loader. Not installed here (they conflict, and the live system is both): their
+# .deb files, of the same version as the -bin packages above, wait in /usr/lib/lordos/installer/grub (GRUB_META); ucf
+# is what they need besides those
+PKGS_INSTALLER_GRUB="ucf"
 # the boot splash (the LordOS Plymouth theme comes in the lordos package; plymouth-label draws the
 # password prompt's text for encrypted disks)
 PKGS_SPLASH="plymouth plymouth-label"
@@ -158,8 +165,16 @@ in_ch() { chroot "$CH" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/usr
 echo "== paquetes"
 in_ch apt-get update -q > "$WORK/apt.log" 2>&1
 # shellcheck disable=SC2086
-in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_FIRMWARE_ARCH $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
+in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_FIRMWARE_ARCH $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_INSTALLER_GRUB $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
     >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+# the firmware packages' .deb files, the exact version of the installed -bin ones (grub-pc Depends grub-pc-bin (= v))
+GV=$(chroot "$CH" dpkg-query -W -f '${Version}' grub-common)
+mkdir -p "$CH/usr/lib/lordos/installer/grub"
+for p in $GRUB_META; do
+    in_ch sh -c "cd /usr/lib/lordos/installer/grub && apt-get download -q '$p=$GV'" >> "$WORK/apt.log" 2>&1 ||
+        { echo "build.sh: could not download $p $GV (see $WORK/apt.log)" >&2; exit 1; }
+done
+chmod 644 "$CH"/usr/lib/lordos/installer/grub/*.deb
 cp "$DEB" "$CH/tmp/lordos.deb"
 cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"

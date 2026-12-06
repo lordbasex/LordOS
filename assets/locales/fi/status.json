@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} epäonnistui (koodi {code})",
   "install.timezoneWarning": "Varoitus: aikavyöhykettä ei voitu asettaa",
   "install.tabletPowerWarning": "Varoitus: virtapainiketta ei voitu asettaa tabletille",
+  "install.grubMetaWarning": "Varoitus: GRUBin pakettia {package} ei voitu ottaa käyttöön. Järjestelmä käynnistyy, mutta GRUBin päivitykset eivät uusi käynnistyslatainta",
   "lang.installed": {
     "one": "{count} paketti asennettu kielelle ”{lang}”",
     "other": "{count} pakettia asennettu kielelle ”{lang}”"

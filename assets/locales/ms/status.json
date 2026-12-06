@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} gagal (kod {code})",
   "install.timezoneWarning": "Amaran: tidak dapat menetapkan zon waktu",
   "install.tabletPowerWarning": "Amaran: tidak dapat menetapkan butang kuasa untuk tablet",
+  "install.grubMetaWarning": "Amaran: pakej {package} GRUB tidak dapat disediakan. Sistem dapat dimulakan, tetapi kemas kini GRUB tidak akan memperbaharui pemuat butnya",
   "lang.installed": {
     "other": "{count} pakej dipasang untuk “{lang}”"
   },

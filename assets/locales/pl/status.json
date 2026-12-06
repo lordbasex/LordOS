@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} zakończył się błędem (kod {code})",
   "install.timezoneWarning": "Ostrzeżenie: nie udało się ustawić strefy czasowej",
   "install.tabletPowerWarning": "Ostrzeżenie: nie udało się ustawić przycisku zasilania dla tabletu",
+  "install.grubMetaWarning": "Ostrzeżenie: nie udało się skonfigurować pakietu {package} GRUB-a. System się uruchamia, ale aktualizacje GRUB-a nie odnowią programu rozruchowego",
   "lang.installed": {
     "one": "Zainstalowano {count} pakiet dla „{lang}”",
     "few": "Zainstalowano {count} pakiety dla „{lang}”",

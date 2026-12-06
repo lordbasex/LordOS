@@ -107,6 +107,8 @@ SRC += src/remote/greeterscale.c
 SRC += src/wl/wlcolor.c src/wl/colorconv.c
 # the installer's Windows warnings (src/install/winprobe.c): before OBJ is computed, or lord-server misses it
 SRC += src/install/winprobe.c
+# GRUB's firmware package on installed systems (0.8.10: src/pkg/grubmeta.c; the installer and the engine's upgrade)
+SRC += src/pkg/grubmeta.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
 # ext-background-effect, one file each
 SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
@@ -367,6 +369,13 @@ INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freep
 # fixed-offset signatures and blkid as root, the rest only through the kernel's read-only probe mount (#122)
 WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
 INSTALL_DISK_SRC += $(WINPROBE_SRC)
+INSTALL_DISK_SRC += src/pkg/grubmeta.c
+INSTALL_DISK_HDR += src/pkg/grubmeta.h
+test: build/grubmeta-test
+build/grubmeta-test: tests/grubmeta_test.c src/pkg/grubmeta.c src/pkg/grubmeta.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/grubmeta_test.c src/pkg/grubmeta.c
+	./$@
 INSTALL_DISK_HDR += src/install/winprobe.h src/disk/disk.h
 test: build/winprobe-test
 build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.h src/disk/disk.h
@@ -446,6 +455,7 @@ build/wasm-test: tests/wasm_test.c $(WASM_SRC) src/wasm/wasm.h src/wasm/wasm_int
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wasm_test.c $(WASM_SRC) -lm
 PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/sec/json.c
+PKG_SRC += src/pkg/grubmeta.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm

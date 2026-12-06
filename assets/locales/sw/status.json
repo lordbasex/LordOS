@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} imeshindwa (msimbo {code})",
   "install.timezoneWarning": "Onyo: haikuweza kuweka saa za eneo",
   "install.tabletPowerWarning": "Onyo: haikuweza kuweka kitufe cha kuwasha kwa kompyuta kibao",
+  "install.grubMetaWarning": "Onyo: kifurushi {package} cha GRUB hakikuweza kusanidiwa. Mfumo unawaka, lakini masasisho ya GRUB hayatafanya upya kipakiaji chake cha kuwasha",
   "lang.installed": {
     "one": "Kifurushi {count} kimesakinishwa kwa “{lang}”",
     "other": "Vifurushi {count} vimesakinishwa kwa “{lang}”"

@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} is mislukt (code {code})",
   "install.timezoneWarning": "Waarschuwing: de tijdzone kon niet worden ingesteld",
   "install.tabletPowerWarning": "Waarschuwing: de aan/uit-knop kon niet voor een tablet worden ingesteld",
+  "install.grubMetaWarning": "Waarschuwing: het GRUB-pakket {package} kon niet worden ingesteld. Het systeem start, maar GRUB-updates vernieuwen de bootloader niet",
   "lang.installed": {
     "one": "{count} pakket geïnstalleerd voor ‘{lang}’",
     "other": "{count} pakketten geïnstalleerd voor ‘{lang}’"

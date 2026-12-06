@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} falló (código {code})",
   "install.timezoneWarning": "Aviso: no se pudo poner la zona horaria",
   "install.tabletPowerWarning": "Aviso: no se pudo configurar el botón de encendido para una tableta",
+  "install.grubMetaWarning": "Aviso: no se pudo configurar el paquete {package} de GRUB. El sistema arranca, pero las actualizaciones de GRUB no renovarán su cargador de arranque",
   "lang.installed": {
     "one": "{count} paquete instalado para «{lang}»",
     "other": "{count} paquetes instalados para «{lang}»"

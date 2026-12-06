@@ -33,6 +33,7 @@
   "install.stepFailed": "Помилка {program} (код {code})",
   "install.timezoneWarning": "Попередження: не вдалося встановити часовий пояс",
   "install.tabletPowerWarning": "Попередження: не вдалося налаштувати кнопку живлення для планшета",
+  "install.grubMetaWarning": "Попередження: не вдалося налаштувати пакет GRUB {package}. Система запускається, але оновлення GRUB не оновлюватимуть завантажувач",
   "lang.installed": {
     "one": "Для «{lang}» встановлено {count} пакет",
     "few": "Для «{lang}» встановлено {count} пакети",

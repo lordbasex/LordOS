@@ -787,8 +787,40 @@ repository with the release. NTFS format and label stay behind the Disk Formats 
 the images and the Recommends needs the marker checks of `disk-format`/`disk-label` (`server/src/disk/disk_admin.c`).
 `gdb` is used only by tests and is never on an image or in a package's relations.
 
+Also approved by the maintainer on 2026-12-06: `firmware-nvidia-graphics` on the amd64 ISO (`PKGS_FIRMWARE_ARCH`:
+Debian 13's nouveau needs its GSP firmware to drive an RTX 40 at all, and an RTX 30 gets no acceleration without its GR
+firmware; the arm64 ISO and the Raspberry Pi image leave it to the Store's firmware card), and `fonts-noto-cjk` in the
+`lordos` Recommends (the language lists' 日本語, 中文 and 한국어 on an install over Debian).
+
 None of these needs a migration: a system on 0.8.9.6.3 gets the new Recommends through the Store's update (and
 `apt upgrade`), and the new Depends with the package.
+
+### GRUB's firmware package (0.8.10)
+
+The live ISO has GRUB's binaries for both firmwares (`grub-pc-bin`, `grub-efi-amd64-bin`) and the installer writes the
+boot loader itself, so a system installed before 0.8.10 had neither `grub-pc` nor `grub-efi-amd64`: a Debian security
+update of GRUB replaced `/usr/lib/grub` and never the boot loader on the disk. Since 0.8.10 (approved by the maintainer
+on 2026-12-06; `server/src/pkg/grubmeta.h`) an installed system has exactly one of them, for the firmware it boots
+with, never both (they conflict):
+
+- **New installs.** The ISO keeps the two packages' `.deb` files (the same version as the `-bin` ones) in
+  `/usr/lib/lordos/installer/grub`, with `ucf`, which they need (`tools/iso/build.sh` `GRUB_META`). After the boot
+  loader is written, the installer (`install.c` `install_grub_meta`) writes the debconf answers and installs
+  `grub-pc` (Legacy BIOS: `grub-pc/install_devices` = the disk by its `/dev/disk/by-id` name) or `grub-efi-amd64`
+  (UEFI: `grub2/update_nvram` false, so the firmware entries stay as the installer left them;
+  `grub2/force_efi_extra_removable` true only where the installer wrote the removable path: a disk LordOS had alone or
+  an EFI partition it formatted). The package's postinst runs `grub-install` and `update-grub` once more, to the same
+  place. A failure is logged (`install.grubMetaWarning`), the package is removed again (never purged: its purge deletes
+  `/etc/default/grub`), and the system boots as before. The copies are then removed from the installed system.
+- **Systems installed before.** Migration `014-0.8.10-grub-meta.sh` finds the firmware and the boot loader without
+  guessing (UEFI: LordOS's GRUB on the EFI partition at `/boot/efi`, the removable path only when nothing else has a
+  folder there; BIOS: `/boot/grub/i386-pc/core.img`, `/boot` on a plain partition of one disk whose first sector is
+  GRUB's, with a by-id name), writes the same answers and names the package in `/var/lib/lordos/grub-meta.want`
+  (read only when root-owned and one of the three allowed names). It never fails the update and prints why when it
+  does nothing (LVM, RAID, encryption, another boot manager, a disk without a stable name). A package can't be
+  installed from a postinst, so the engine's next upgrade adds it (`pkg.c` `pkg_act_upgrade`): if it can't be planned
+  the upgrade goes on without it; once either package is installed the request file is removed.
+- Secure Boot is unchanged (no shim or signed GRUB).
 
 ## Multiarch (0.8.8.9)
 

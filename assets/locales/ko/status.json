@@ -33,6 +33,7 @@
   "install.stepFailed": "{program} 실패(코드 {code})",
   "install.timezoneWarning": "경고: 시간대를 설정하지 못했습니다",
   "install.tabletPowerWarning": "경고: 태블릿용 전원 버튼을 설정하지 못했습니다",
+  "install.grubMetaWarning": "경고: GRUB의 {package} 패키지를 설정할 수 없습니다. 시스템은 시작되지만 GRUB 업데이트가 부트 로더를 갱신하지 않습니다",
   "lang.installed": {
     "other": "“{lang}”용 패키지 {count}개 설치됨"
   },
