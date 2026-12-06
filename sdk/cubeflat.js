@@ -14,31 +14,13 @@ import { displays } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { windows, wm, fxNodes, leavingDesktop } from './windows.js';
 import { visibleOn } from './desktopmodel.js';
-import { runningTheme } from './runningtheme.js';
 import { SQUEEZE_MS, flatFrame, placeWindow, restStyle, displayOf, frameVerdict } from './cubeflatmodel.js';
-
-// lord.cube.available().why that leave the cube to the CPU path (the same list as cubemodel.js SQUEEZE_WHY)
-const FLAT_WHY = ['cpu', 'software', 'display', 'slow', 'off'];
 
 let slow = false;
 // The squeeze turned out too slow on this device this session (Settings can say so).
 export const squeezeSlow = () => slow;
 // A display change (another resolution, a display plugged in) may make it fast enough again.
 export function resetSqueezeSlow() { slow = false; }
-
-// Does this switch want the 2D cube? The person chose the cube, the running theme does it ("supports": ["cube"],
-// official themes only), and the 3D one can't open for a reason that is the CPU's. Reduce motion never animates.
-// (sdk/cubemodel.js cubeEffect is the full rule; this is its 'squeeze' answer.)
-export function squeezeWanted() {
-  const s = settings.get();
-  if (s.reduceMotion || s.desktopEffect !== 'cube' || slow) return false;
-  const sup = runningTheme().supports;
-  if (!Array.isArray(sup) || !sup.includes('cube')) return false;
-  let a = null;
-  try { a = typeof lord !== 'undefined' && lord.cube && typeof lord.cube.available === 'function' ? lord.cube.available() : null; } catch (e) { a = null; }
-  if (a && a.ok === true) return false;            // the 3D cube does it
-  return !a || FLAT_WHY.includes(a.why);
-}
 
 const set = (node, k, v) => { try { lord.setStyle(node, k, v); } catch (e) { /* closed meanwhile */ } };
 const apply = (node, st) => { for (const k in st) set(node, k, st[k]); };

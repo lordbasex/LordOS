@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const M = await import(path.join(here, '../../sdk/cubemodel.js'));
 const { cubeFaces, faceId, desktopOfFace, openFaces, miniFrame, faceStep, cubeDir, faceAngle, nearestFace, settleFace, rotateStep,
-  cubeEffect, cleanAvailable, cubeWhyKey, squeezeAt, windowSqueeze, desktopEffect, cubePrefs, cubeConfig, cubePatch, cubeEventAction,
-  CUBE_MAX_FACES, CUBE_WHY, SQUEEZE_MIN } = M;
+  cubeEffect, cleanAvailable, cubeWhyKey, desktopEffect, cubePrefs, cubeConfig, cubePatch, cubeEventAction,
+  CUBE_MAX_FACES, CUBE_WHY } = M;
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -91,22 +91,10 @@ eq('cleanAvailable', [cleanAvailable({ ok: true, why: 'x' }), cleanAvailable({ o
 eq('why keys', [cubeWhyKey('cpu'), cubeWhyKey('../x')], ['settings.dock.cube.why.cpu', 'settings.dock.cube.why.off']);
 eq('every why has a key', CUBE_WHY.map(cubeWhyKey).every((k) => /^settings\.dock\.cube\.why\.[a-z]+$/.test(k)), true);
 
-// ---- the CPU squeeze ----
-eq('starts thin, ends whole', [squeezeAt(0, 1).scale, squeezeAt(1, 1).scale], [SQUEEZE_MIN, 1]);
-eq('shade lifts', [squeezeAt(0, 1).shade, squeezeAt(1, 1).shade], [0.45, 0]);
-eq('grows monotonically', [0, 0.2, 0.4, 0.6, 0.8, 1].map((p) => squeezeAt(p, 1).scale).every((v, i, a) => !i || v >= a[i - 1]), true);
-eq('hinges: next from the right, previous from the left, mirrored rtl',
-  [squeezeAt(0.5, 1).hinge, squeezeAt(0.5, -1).hinge, squeezeAt(0.5, 1, true).hinge, squeezeAt(0.5, -1, true).hinge], ['right', 'left', 'left', 'right']);
-eq('bad progress is the end', squeezeAt(NaN, 1).scale, 1);
-const d = { x: 0, y: 0, w: 1000, h: 800 };
-const w = { x: 100, y: 50, w: 200, h: 100 };
-const half = { scale: 0.5, hinge: 'right' };
-const ws = windowSqueeze(w, d, half);
-eq('a window scaled about the right edge', ws, { translateX: 400, scaleX: 0.5 });
-eq('its new centre is halfway to the hinge', w.x + w.w / 2 + ws.translateX, 1000 - (1000 - 200) * 0.5);
-eq('about the left edge', windowSqueeze(w, d, { scale: 0.5, hinge: 'left' }), { translateX: -100, scaleX: 0.5 });
-eq('whole: nothing moves', windowSqueeze(w, d, { scale: 1, hinge: 'left' }), { translateX: 0, scaleX: 1 });
-eq('nothing to place', windowSqueeze(null, d, half), { translateX: 0, scaleX: 1 });
+// ---- the CPU squeeze: too slow on this device, the slide (the squeeze's geometry: cube_flat_model_test.mjs) ----
+eq('squeeze too slow here: the slide', cubeEffect({ ...base, available: { ok: false, why: 'cpu' }, flatSlow: true }), 'slide');
+eq('...the 3D cube is not affected', cubeEffect({ ...base, flatSlow: true }), 'cube');
+eq('no squeeze geometry left in cubemodel.js', ['squeezeAt', 'windowSqueeze', 'SQUEEZE_MS', 'SQUEEZE_MIN'].filter((k) => k in M), []);
 
 // ---- settings ----
 eq('effect: slide unless cube', [desktopEffect({}), desktopEffect({ desktopEffect: 'cube' }), desktopEffect({ desktopEffect: 'wobbly' }), desktopEffect(null)], ['slide', 'cube', 'slide', 'slide']);

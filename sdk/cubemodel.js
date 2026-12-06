@@ -11,7 +11,6 @@
 //   faceAngle(i, n, rtl) / nearestFace(yaw, n, rtl)   face ↔ the prism's rotation
 //   settleFace(yaw, velocity, n, rtl) where a released drag or swipe comes to rest (one face at most past the nearest)
 //   cubeEffect(state)                 'cube' | 'squeeze' | 'slide' | 'none' for one desktop switch
-//   squeezeAt(p, step, rtl)           the CPU fallback's "orthographic cube" at progress p; windowSqueeze places a window
 //   cubeConfig(settings)              the lord.cube.config values from the settings, clamped
 //
 // The cube is for any theme that lists it (theme.json "supports": ["cube"], AGENTS.md "The desktop cube"), community
@@ -120,13 +119,14 @@ export const rotateStep = (from, to) => (to > from ? 1 : to < from ? -1 : 0);
 // kill switch). 'slide': the usual slide (the cube not chosen, a theme without it, one face, a capture, a prompt, the
 // lock screen, an agent at work, battery saver).
 export const SQUEEZE_WHY = Object.freeze(['cpu', 'software', 'display', 'slow', 'off']);
-export function cubeEffect({ effect, supports, available, faces, reduceMotion, batterySaver, overview } = {}) {
+// flatSlow: the 2D squeeze turned out too slow on this device this session (sdk/cubeflat.js squeezeSlow): the slide instead
+export function cubeEffect({ effect, supports, available, faces, reduceMotion, batterySaver, overview, flatSlow } = {}) {
   if (reduceMotion) return 'none';
   if (effect !== 'cube' || !supports || overview || !(faces >= CUBE_MIN_FACES)) return 'slide';
   const a = available && typeof available === 'object' ? available : { ok: false, why: 'off' };
   if (a.ok === true && !batterySaver) return 'cube';
   if (batterySaver) return 'slide';
-  return SQUEEZE_WHY.includes(a.why) ? 'squeeze' : 'slide';
+  return SQUEEZE_WHY.includes(a.why) && !flatSlow ? 'squeeze' : 'slide';
 }
 // lord.cube.available() as the SDK reads it: a known why, else 'off' (an older lord-server without the cube says
 // nothing: the cube is simply not there).
@@ -138,28 +138,7 @@ export function cleanAvailable(v) {
 // The text Settings shows under the cube's rows when it can't open now: a key of the settings catalog.
 export const cubeWhyKey = (why) => `settings.dock.cube.why.${CUBE_WHY.includes(why) ? why : 'off'}`;
 
-// ---- the CPU path's "orthographic cube" (2D squeeze) ----
-// A face turning about a vertical edge, seen straight on, is a horizontal scale about that edge: the arriving desktop's
-// windows grow from the display's edge it comes from (the right one for the next desktop, the left one right to left),
-// with a shade that lifts as the face turns to the front. The leaving desktop is gone already (its windows are hidden as
-// soon as it is left), so only the arriving face turns; the slide's timer drives it (sdk/desktops.js), on each window's
-// cached raster, with no layout.
-export const SQUEEZE_MS = 240;
-export const SQUEEZE_MIN = 0.04;
-const easeOut = (p) => 1 - (1 - p) ** 3;
-export function squeezeAt(p, step, rtl = false) {
-  const q = easeOut(Math.min(1, Math.max(0, Number.isFinite(p) ? p : 1)));
-  const fromRight = (step >= 0) !== !!rtl;
-  return { scale: SQUEEZE_MIN + (1 - SQUEEZE_MIN) * Math.sin((q * Math.PI) / 2), hinge: fromRight ? 'right' : 'left', shade: +(0.45 * (1 - q)).toFixed(3) };
-}
-// A window's translateX and scaleX for squeezeAt's frame (w: its frame, d: its display; scaled about the window's own
-// centre, as lord-server does, and moved so the whole face scales about the hinge).
-export function windowSqueeze(w, d, frame) {
-  if (!w || !d || !frame) return { translateX: 0, scaleX: 1 };
-  const hingeX = frame.hinge === 'right' ? d.x + d.w : d.x;
-  const c = w.x + w.w / 2;
-  return { translateX: +((hingeX - c) * (1 - frame.scale)).toFixed(1), scaleX: +frame.scale.toFixed(4) };
-}
+// The CPU path's 2D squeeze itself (both faces turning, the timing probe) is sdk/cubeflatmodel.js and sdk/cubeflat.js.
 
 // ---- settings ----
 // settings.desktopEffect and settings.cube ({ quality, glass, fish }) as lord.cube.config takes them, clamped (the

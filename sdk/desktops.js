@@ -21,8 +21,8 @@ import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, set
 import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition } from './desktopmodel.js';
 import { cycleWindows } from './trackpad.js';
 import { toggleOverview, toggleAppWindows } from './overview.jsx';
-import { squeezeWanted, runSqueeze, stopSqueeze } from './cubeflat.js';
-import { cubeSwitch, cubeLeaving, takeCubeSwitched, cubeOn } from './cube.js';
+import { runSqueeze, stopSqueeze } from './cubeflat.js';
+import { cubeSwitch, cubeLeaving, takeCubeSwitched, cubeOn, cubeSwitchEffect } from './cube.js';
 
 const FX_MS = 170, FX_SLIDE = 56, HUD_MS = 800;
 
@@ -186,9 +186,10 @@ function animate(step, from, to) {
   endFx([]);
   stopSqueeze();
   if (settings.get().reduceMotion || overviewShowing.get() || typeof lord === 'undefined') return;
-  // the cube on the CPU path (T's cubemodel.js cubeEffect() === 'squeeze' once it lands): the arriving windows start
+  // the cube on the CPU path (cubemodel.js cubeEffect, through cube.js: the person chose the cube, the theme supports
+  // it, the 3D one can't open for a reason that is the CPU's, the squeeze not too slow here): the arriving windows start
   // hidden until its first frame places them, and it tells when it is over
-  if (squeezeWanted()) {
+  if (cubeSwitchEffect(desktopList.get().length) === 'squeeze') {
     desktopFx.set({ opacity: 0 });
     if (runSqueeze({ from, to, step, rtl: direction() === 'rtl', done: () => desktopFx.set(null) })) return;
     desktopFx.set(null);

@@ -18,6 +18,7 @@
 // No call here takes pixels, shaders, meshes or paths: the faces are desktop ids, and a face never seen this session
 // gets the Overview-style miniature (its windows' frames only, never their content).
 import { createStore } from './store.js';
+import { squeezeSlow } from './cubeflat.js';
 import { settings } from './settings.js';
 import { direction } from './i18n.js';
 import { windows, activeDesktop, desktopList, setActiveDesktop, overviewShowing } from './windows.js';
@@ -59,7 +60,7 @@ function minisFor(faces) {
 export function cubeSwitchEffect(faceCount) {
   const s = settings.get();
   return cubeEffect({ effect: desktopEffect(s), supports: cubeSupported(), available: cubeOn() ? cubeAvailable() : null, faces: faceCount,
-    reduceMotion: !!s.reduceMotion, batterySaver: false, overview: overviewShowing.get() });
+    reduceMotion: !!s.reduceMotion, batterySaver: false, overview: overviewShowing.get(), flatSlow: squeezeSlow() });
 }
 
 let pending = null;           // switch mode: { to } until the cube closes
