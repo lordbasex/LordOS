@@ -46,7 +46,8 @@ if (api) {
   const names = lists.flatMap((l) => [...l[2].matchAll(/'([^']+)'/g)].map((x) => x[1]));
   const cubeish = names.filter((n) => /cube/i.test(n));
   check('the facade lists no cube name', cubeish.length === 0, JSON.stringify(cubeish));
-  check('the facade never calls lord.cube itself', !/lord\.cube\b/.test(api));
+  const code = api.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  check('the facade never calls lord.cube itself', !/lord\.cube\b/.test(code));
 }
 
 // ---- 3. supports ----
