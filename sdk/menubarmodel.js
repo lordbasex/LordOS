@@ -234,6 +234,21 @@ export function hiddenBars(displays, strips, windows, active, overview = false) 
   return ds.filter((d) => { const k = d && strips(d); return !!k && k.size > 0 && maximizedOn(windows, active, ds, d.id); }).map((d) => d.id);
 }
 
+// (0.8.9.6.4, full screen in its own desktop) The ids of the displays a full-screen desktop covers: `active` is a
+// transient desktop (records: [{ id, win, home }], sdk/desktopmodel.js) and its window is full screen and not
+// minimized; its display is the one holding most of its own frame (displayIdFor). There its bars hide and come back at
+// their edge. None in the Overview (every bar is shown).
+export function fullscreenBars(displays, windows, active, records, overview = false) {
+  if (overview || !Array.isArray(records)) return [];
+  const r = records.find((x) => x && x.id === active);
+  const w = r && Array.isArray(windows) ? windows.find((x) => x && x.id === r.win) : null;
+  // a LordOS window full screen, or a Linux one lord-server shows full screen (args.fullscreenRect: that display's box)
+  const fr = r && r.linux ? w?.args?.fullscreenRect : null;
+  if (!w || !(r.linux ? fr : w.fullscreen) || w.minimized || w.desktop !== active) return [];
+  const id = displayIdFor(displays, fr || w);
+  return id == null ? [] : [id];
+}
+
 // A work area grown by the strip its hidden bar gives up: what a maximized window fills.
 export function withBarStrip(a, strip) {
   if (!a || !strip || !(strip.size > 0)) return a;

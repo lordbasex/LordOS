@@ -580,6 +580,8 @@
   "dock.desktops.arrows": "Gamitin ang Ctrl + arrow key para sa Mga Desktop",
   "dock.desktops.arrowsHint": "Binubuksan ng Ctrl+Up ang Pangkalahatang-tanaw, nagpapalit ng desktop ang Ctrl+Left at Right, ipinapakita ng Ctrl+Down ang mga window ng app na nasa harap. Naka-off bilang default, para magamit ng mga app ang mga key na ito sa paglipat bawat salita; laging nagpapalit ng desktop ang Super+Ctrl+Left at Right.",
   "dock.desktops.swipe": "Nagpapalit ng desktop ang pag-swipe ng apat na daliri",
+  "dock.desktops.fullscreen": "Full screen sa sarili nitong desktop",
+  "dock.desktops.fullscreenHint": "Ang window na ginawang full screen ay may sariling desktop, kasunod mismo ng desktop na pinanggalingan nito. Nagtatago ang mga bar at bumabalik sa gilid ng screen; paglabas sa full screen, aalisin ang desktop na iyon at babalik ang window sa dati nitong puwesto.",
   "dock.desktops.names": "Mga pangalan",
   "dock.desktops.namesHint": "Iwanang walang laman ang pangalan para gamitin ang default. Sa Pangkalahatang-tanaw, i-double click ang pangalan ng desktop para palitan ito, o i-drag ito sa strip para baguhin ang pagkakasunod.",
   "dock.menubar.title": "Menu Bar",

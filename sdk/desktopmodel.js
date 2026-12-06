@@ -11,7 +11,73 @@
 export const MAX_DESKTOPS = 9;
 export const FIRST_DESKTOP = 1;
 
-export const onDesktop = (w, active) => !!w.pip || (w.desktop ?? FIRST_DESKTOP) === active;
+// ---- full screen in its own desktop (transient desktops, docs/DESKTOPS.md "Full screen") ----
+//
+// A LordOS window put full screen with Settings → Desktop & Dock → "Full screen in its own desktop" on gets a desktop of
+// its own, right after the one it came from (its home): a transient desktop. Its id is negative, so it never meets a
+// kept desktop's id (those are 1, 2, …) and anything that names desktops by position (the count, the names, session
+// restore, a theme switch, Settings) never sees it: `list` (sdk/windows.js desktopList) holds only kept desktops, and
+// the strip (stripOrder) is that list with each transient desktop placed after its home. It is never saved, and it goes
+// when its window leaves full screen, closes or moves to another desktop; the window goes back to its home and frame
+// (it never lost its frame: a full-screen window keeps x, y, w and h).
+//
+// Desktops switch on every display together, so a transient desktop shows its window on that window's display only;
+// every other display keeps showing its home desktop's windows (views below), as if the person were still there.
+export const MAX_TRANSIENT = 9;
+export const isTransient = (id) => Number.isInteger(id) && id < 0;
+// A new transient desktop's id: below every one in use (records: [{ id, win, home }]).
+export const nextTransientId = (records) => Math.min(0, ...(records || []).map((r) => r.id)) - 1;
+// The desktop a transient desktop belongs to (its home), else the id itself.
+export function homeOf(records, id) {
+  if (!isTransient(id)) return id;
+  const r = (records || []).find((x) => x.id === id);
+  return r ? r.home : id;
+}
+// The order on screen: the kept desktops, each followed by its transient desktops in the order they were made. A
+// transient desktop whose home is gone (it can't be: closing a desktop moves its transients along) goes at the end.
+export function stripOrder(list, records) {
+  const rs = (records || []).filter((r) => isTransient(r.id));
+  if (!rs.length) return list;
+  const out = [];
+  for (const id of list) { out.push(id); for (const r of rs) if (r.home === id) out.push(r.id); }
+  for (const r of rs) if (!out.includes(r.id)) out.push(r.id);
+  return out;
+}
+// The kept desktops of a strip (what is counted, named and saved).
+export const keptOf = (strip) => (strip || []).filter((id) => !isTransient(id));
+// A kept desktop's position among the kept ones, for a transient desktop its home's (session restore and a theme switch
+// save positions: a window full screen comes back on the desktop it came from). -1 when not there.
+export const keptIndex = (list, records, id) => list.indexOf(homeOf(records, id));
+// Closing kept desktop `id` sends its windows to `target`: its transient desktops follow them there.
+export const rehome = (records, id, target) => (records || []).map((r) => (r.home === id ? { ...r, home: target } : r));
+// Reordering in the Overview's strip (a kept desktop dragged to `slot` of the strip): its new position in the kept list.
+export function keptSlot(strip, id, slot) {
+  const moved = moveDesktopTo(strip, id, slot);
+  return keptOf(moved).indexOf(id);
+}
+
+// What each transient desktop shows besides its own window: transient id → { home, rect, win } (rect: the display its
+// window covers; win: that window, which is on it from the moment the desktop exists, before its w.desktop says so). sdk/windows.js keeps it in step with its records and the displays; a plain module value so that every rule
+// below (onDesktop and all that uses it) reads it with no new argument.
+let views = new Map();
+export function setTransientViews(m) { views = m instanceof Map ? m : new Map(); }
+export const transientViews = () => views;
+// Most of the window's own frame on rect (the rule of the runtime's displayFor, for one display).
+const mostlyOn = (w, r) => {
+  const ix = Math.max(0, Math.min(w.x + w.w, r.x + r.w) - Math.max(w.x, r.x));
+  const iy = Math.max(0, Math.min(w.y + w.h, r.y + r.h) - Math.max(w.y, r.y));
+  return w.w > 0 && w.h > 0 && ix * iy * 2 > w.w * w.h;
+};
+
+export const onDesktop = (w, active) => {
+  if (w.pip) return true;
+  const d = w.desktop ?? FIRST_DESKTOP;
+  if (d === active) return true;
+  // a transient desktop in view: the other displays keep their home desktop's windows (never a full-screen one)
+  const v = views.size && isTransient(active) ? views.get(active) : null;
+  if (v && v.win != null && w.id === v.win) return true;
+  return !!v && d === v.home && !w.fullscreen && !w.args?.fullscreenRect && !!v.rect && !mostlyOn(w, v.rect);
+};
 // the window is out of sight: minimized, or on a desktop that isn't showing
 export const windowHidden = (w, active) => !w || !!w.minimized || !onDesktop(w, active);
 
@@ -359,3 +425,9 @@ export function gridNeighbor(places, ids, id, dir) {
   }
   return best;
 }
+
+// ---- leaving full screen with Esc ----
+// Esc takes the front full-screen window out of full screen, except: a capture (Screenshots' selection: its own Esc), a
+// text field with the keys (Esc is the field's: the top edge's "Exit Full Screen" is the way out then) and an app that
+// keeps Esc for what runs in it (its manifest's "ownsEscape": the Terminal, where Esc is vi's and every TUI's).
+export const escapeLeavesFullScreen = (w, app, textFocus) => !!w && !!w.fullscreen && !w.capture && !textFocus && !(app && app.ownsEscape === true);

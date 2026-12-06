@@ -780,6 +780,29 @@ static void test_fullscreen_safety(void) {
     CHECK(!paint_safety_node(hit_test(root, 80, 50)), "the rest of the screen is not the band's");
     CHECK(!paint_safety_prompt(), "the banner is no prompt: the keys stay the window's");
 
+    /* (0.8.9.6.4, phase C) the window has a desktop of its own: the band starts at the Dock's layer, so the menu bar
+     * (20) brought back at the top edge is drawn over the window and takes its clicks; the base tree and a LordOS
+     * full-screen window's own layer (5) stay under it; the safety band is still in it */
+    Node *own5 = layer_node(root, 5, 160, 100);
+    box_in(own5, 0, 40, 20, 20, 0xff00ffff);                        /* a LordOS window full screen in its own desktop: cyan */
+    ss(floating, "display", "none");                                /* no LordOS window full screen in place here */
+    render(root, 160, 100);
+    paint_safety_from = PAINT_BAR_Z;
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(145, 2) == 0x00ff00, "own desktop: the bar's pill over the window: %06x", pix(145, 2));
+    CHECK(pix(130, 8) == 0xff0000 && pix(50, 88) == 0x8000ff, "own desktop: the safety band still over it: %06x %06x", pix(130, 8), pix(50, 88));
+    CHECK(pix(5, 45) == 0x0000ff, "own desktop: the base tree and layer 5 stay under it: %06x", pix(5, 45));
+    CHECK(paint_safety_node(hit_test(root, 145, 2)), "own desktop: a click on the bar is the shell's");
+    CHECK(!paint_safety_node(hit_test(root, 5, 45)), "own desktop: below the Dock's layer is not the band's");
+    paint_safety_from = 3;                                          /* out of range: the safety band alone */
+    CHECK(!paint_safety_node(hit_test(root, 145, 2)), "a band start out of range is the safety band's");
+    paint_safety_from = PAINT_SAFETY_Z;
+    CHECK(!paint_safety_node(hit_test(root, 145, 2)), "back in place: the bar is under the window again");
+    ss(own5, "display", "none");
+    ss(floating, "display", "flex");
+    render(root, 160, 100);
+
     /* a password prompt in the system layer: drawn over the window and it holds the keys */
     Node *prompt = box_in(sys, 30, 30, 100, 40, 0xffffff00);
     /* the shell hands the keys over in the commit that mounts it, before any layout gave it a box (seen on VM 128: the

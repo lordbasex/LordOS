@@ -14,7 +14,7 @@
 // (sdk/windows.js useHiddenBars) and gives the maximized window the bar's strip; the bar stays mounted, out of view,
 // and comes back over the window at the top edge (sdk/barreveal.js useEdgeReveal).
 import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
-  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel } from '@lordos/sdk';
+  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel, useFullscreenBars } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -101,7 +101,10 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   const watch = lookPrefs.solidCovered && lookPrefs.opacity < 100 && t0.effects !== false;
   const look = barSurface({ bg: t0.menuBg, blur: t0.blur, text: t0.menuText, textDim: t0.menuTextDim, hover: t0.menuHover }, lookPrefs, { effects: t0.effects !== false, covered: watch && covered });
   // (a bar brought back over a maximized window is always the style's own look: a thinned one can't be read there)
-  const t = look.clear && !hidden ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
+  // (0.8.9.6.4) a full-screen desktop on this display (sdk/windows.js useFullscreenBars): hidden there in any mode, and
+  // brought back over the window at the top edge like a bar hidden over a maximized window (its own look, too)
+  const full = useFullscreenBars().split(',').includes(String(area.id));
+  const t = look.clear && !hidden && !full ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
   // (GitHub #311) the movable items in the person's order (settings.menuBar.order); without one the bar is as always
   const statusList = useStore(statusItems);
   const savedOrder = savedBarOrder(s);
@@ -154,7 +157,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   const popups = useBarsHeld();
   const clipPanel = !!useStore(clipboardPanel);
   const reveal = useEdgeReveal({
-    enabled: hides, may: hidden, dwell: BAR_DWELL_MS, press: true, reduce: !!s.reduceMotion,
+    enabled: hides || full, may: hidden || full, dwell: BAR_DWELL_MS, press: true, reduce: !!s.reduceMotion,
     atEdge: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y <= A.y + 1; },
     isOver: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y < A.y + height + OVER; },
     blocked: () => !!moveGrab.get(),
@@ -211,7 +214,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
   const anchor = open && refOf(open.name);
   // while it may hide, the bar slides inside a box of its own size, so it never shows on a display above this one. Out
   // of view it stays mounted (its items keep their state and places) but is not laid out or hit (display: none)
-  const clip = hides;
+  const clip = hides || full;
   const away = clip && shown <= 0 && !cur;
   const strip = (
     <View style={{

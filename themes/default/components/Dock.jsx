@@ -9,7 +9,7 @@
 // this file only draws it and says where things are. The Trash is always the last item.
 import {
   View, Text, Image, screen, appName, useLocale, addListener, t as tr, useStore, settings, dockDrag, dockPoof, beginDockDrag,
-  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics, useEdgeReveal,
+  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics, useEdgeReveal, useFullscreenBars,
 } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 
@@ -56,9 +56,11 @@ export function TrashIcon({ size: s, full }) {
 // while `covered` (a window is where the Dock is) and comes back as soon as nothing covers it; the
 // pointer at the edge still brings it over the windows, and it goes again when the pointer leaves.
 // The hook is the SDK's (sdk/barreveal.js useEdgeReveal), shared with the menu bar hidden over a maximized window.
-function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered) {
+// full (0.8.9.6.4): a full-screen desktop covers the Dock's display (sdk/windows.js useFullscreenBars): it hides there
+// whatever the mode, and the pointer at the edge brings it over the window.
+function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered, full) {
   return useEdgeReveal({
-    enabled: mode !== 'never', may: mode === 'always' || !!covered, key: position, dwell: 120, hold: keepOpen, force,
+    enabled: mode !== 'never' || !!full, may: mode === 'always' || !!covered || !!full, key: position, dwell: 120, hold: keepOpen, force,
     // the edge of the display the Dock is on (the main one: docs/DISPLAYS.md)
     atEdge: (x, y) => {
       const A = areaRef.current, inX = x >= A.x && x < A.x + A.w, inY = y >= A.y && y < A.y + A.h;
@@ -240,7 +242,8 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
     : position === 'left' ? { x0: AX, x1: AX + MARGIN + bar, y0: restStart, y1: restStart + base.len }
       : { x0: AR - MARGIN - bar, x1: AR, y0: restStart, y1: restStart + base.len };
   const covered = useDockCovered(restRect, hideMode === 'overlap');
-  const shown = useAutohide(hideMode, position, rect, keepOpen || hovered >= 0 || dragging, areaRef, external, covered);
+  const full = useFullscreenBars().split(',').includes(String(area.id));
+  const shown = useAutohide(hideMode, position, rect, keepOpen || hovered >= 0 || dragging, areaRef, external, covered, full);
   const hide = Math.round((1 - shown) * (bar + MARGIN + 2));
 
   // Drop target (sdk/dock.js): the index among the shown pinned items, or the Trash. Computed from

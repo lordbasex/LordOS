@@ -580,6 +580,8 @@
   "dock.desktops.arrows": "Masaüstleri için Ctrl + ok tuşlarını kullan",
   "dock.desktops.arrowsHint": "Ctrl+Yukarı Genel Bakış’ı açar, Ctrl+Sol ve Sağ masaüstleri arasında geçer, Ctrl+Aşağı öndeki uygulamanın pencerelerini gösterir. Varsayılan olarak kapalıdır; böylece uygulamalar bu tuşları sözcük sözcük ilerlemek için kullanır. Super+Ctrl+Sol ve Sağ her zaman masaüstü değiştirir.",
   "dock.desktops.swipe": "Dört parmakla kaydırma masaüstünü değiştirir",
+  "dock.desktops.fullscreen": "Kendi masaüstünde tam ekran",
+  "dock.desktops.fullscreenHint": "Tam ekrana alınan bir pencere, geldiği masaüstünün hemen ardından kendine ait bir masaüstü alır. Çubuklar gizlenir ve ekranın kenarında geri gelir; tam ekrandan çıkınca o masaüstü kaldırılır ve pencere eski yerine döner.",
   "dock.desktops.names": "Adlar",
   "dock.desktops.namesHint": "Varsayılanı kullanmak için adı boş bırakın. Genel Bakış’ta yeniden adlandırmak için bir masaüstünün adına çift tıklayın veya sırayı değiştirmek için şerit boyunca sürükleyin.",
   "dock.menubar.title": "Menü Çubuğu",

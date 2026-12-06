@@ -82,11 +82,12 @@ const rules = (r, level) => r.findings.filter((f) => f.level === level && f.rule
 
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
-  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons'],
-  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons'],
+  // (0.8.9.6.4) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
+  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
+  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
   workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
-  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
+  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
 };
 const SIDE = { default: 'left', classic: 'right', workspaces: 'right', luna: 'right' };
 for (const [id, side] of Object.entries(SIDE)) {
@@ -138,17 +139,22 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
   const { runningTheme } = await import('../../sdk/runningtheme.js');
   const said = { declared: false, openers: ['altSpace'], linuxMenuRow: true };
-  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said });
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, fullscreenDesktops: false });
   globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
-  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said });
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false });
+  // (0.8.9.6.4) full screen in its own desktop: an official theme that declares it; a community one never (no hooks)
+  globalThis.lord = { themes: { list: () => [{ id: 'default', current: true, meta: JSON.stringify({ supports: ['menuBar', 'fullscreenDesktops'] }) }] } };
+  eq('(0.8.9.6.4) an official theme declaring fullscreenDesktops', (await import(`../../sdk/runningtheme.js?fs`)).runningTheme().fullscreenDesktops, true);
+  globalThis.lord = { themes: { list: () => [{ id: 'cc', current: true, meta: JSON.stringify({ community: true, supports: ['fullscreenDesktops'] }) }] } };
+  eq('(0.8.9.6.4) a community theme declaring it stays in place', (await import(`../../sdk/runningtheme.js?fscommunity`)).runningTheme().fullscreenDesktops, false);
   globalThis.lord = { themes: { list: () => [{ id: 'menu', current: true, meta: JSON.stringify({ supports: ['windowMenu'], windowMenu: { opener: ['button'] } }) }] } };
   const wm = await import(`../../sdk/runningtheme.js?menu`);
   eq('(0.8.9.6.3) a theme that declares windowMenu', wm.runningTheme().windowMenu, { declared: true, openers: ['altSpace', 'button'], linuxMenuRow: false });
   globalThis.lord = undefined;
   const none = await import(`../../sdk/runningtheme.js?none`);
-  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said });
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, fullscreenDesktops: false });
   delete globalThis.lord;
 }
 

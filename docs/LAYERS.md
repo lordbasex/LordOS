@@ -37,6 +37,7 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 | Layer | zIndex | What goes there |
 |---|---|---|
 | base | 0 | the theme's own tree: wallpaper, desktop widgets, windows (in tree order: kept below, normal, always on top; `WINDOWS.md`, "Always on top") |
+| `fullscreen` | 5 | (0.8.9.6.4) a window full screen in its own desktop (docs/DESKTOPS.md): over the windows, under the Dock and the bars, which come back over it at their edge |
 | `dock` | 10 | the Dock; the Classic taskbar |
 | `menubar` | 20 | the top menu bar |
 | `floating` | 30 | fullscreen and picture-in-picture windows |
@@ -70,6 +71,15 @@ is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill)
 `system` prompt or the `capture` selection shows, the full-screen window never takes the keys back (`fs_takes_keys`):
 a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
 band, as before.
+
+**Full screen in its own desktop** (0.8.9.6.4, phase C; docs/DESKTOPS.md): while a Linux window's full screen has a desktop
+of its own (`lord.wayland.fullscreenDesktop`, wl.c `wl_set_fs_desktop`), the band starts at the Dock's layer instead
+(`ui.h` `PAINT_BAR_Z`, 10; `paint_safety_from`): the menu bar, Dock and taskbars the theme brings back at their edge,
+their menus, search and the launcher are painted over the window and are the shell's to click. The base tree and layer 5
+stay under it, everything from 95 up is in it either way, and a hidden bar draws nothing there, so scanout is as above.
+The keys a LordOS surface takes there stay with it (`fsfocus.h` `fsf_take_own`). Parked (its desktop not in view, the
+Overview) or minimized, such a window keeps its full screen and is only not presented (`fs_put_away`). Tests: `engine-test`
+`test_fullscreen_safety`, `fsfocus-test`, `fullscreen_linux_scene.mjs`, `fullscreen_linux_headless_scene`.
 
 **The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
 keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a

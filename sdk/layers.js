@@ -8,6 +8,8 @@
 // itself), so a click on a menu over the Dock goes to the menu.
 //
 //   base (0)      the theme's own tree: wallpaper, desktop widgets, windows (tree order)
+//   fullscreen    a window full screen in its own desktop (0.8.9.6.4, docs/DESKTOPS.md "Full screen"): over the windows,
+//                 under the Dock and the bars, which hide there and come back over it at their edge
 //   dock          the Dock / the Classic taskbar
 //   menubar       the top menu bar
 //   floating      fullscreen and picture-in-picture windows (above the Dock and the bar)
@@ -51,7 +53,7 @@ import { useStore } from './store.js';
 import { useBarHold } from './barreveal.js';
 
 export const LAYERS = Object.freeze({
-  dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
+  fullscreen: 5, dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
   tooltip: 80, drag: 90, notification: 95, system: 100, agent: 105, input: 110, capture: 120,
 });
 

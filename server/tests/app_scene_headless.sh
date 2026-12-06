@@ -71,6 +71,9 @@
 # in every official theme, the icons following it; run it in es and ar too).
 # settings_wifi_held_scene (#350: Settings → Network → Wi-Fi while ifupdown holds the card: the kernel's view read-only, no
 # scan, no "not in range", the hand-over button; then net-manage and the scan; over a made-up lord.net; run it in es too).
+# fullscreen_desktops_headless_scene (0.8.9.6.4: full screen in its own desktop: the Text Editor's own desktop, the bars away and
+# back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
+# default, classic and luna, and with workspaces, which keeps full screen in place).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

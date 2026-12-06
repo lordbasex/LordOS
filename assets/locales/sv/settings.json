@@ -580,6 +580,8 @@
   "dock.desktops.arrows": "Använd Ctrl + piltangenter för skrivbord",
   "dock.desktops.arrowsHint": "Ctrl+Upp öppnar Översikt, Ctrl+Vänster och Höger byter skrivbord, Ctrl+Ned visar fönstren för appen längst fram. Av som standard, så att appar behåller tangenterna för att flytta ord för ord; Super+Ctrl+Vänster och Höger byter alltid skrivbord.",
   "dock.desktops.swipe": "Svep med fyra fingrar byter skrivbord",
+  "dock.desktops.fullscreen": "Helskärm på ett eget skrivbord",
+  "dock.desktops.fullscreenHint": "Ett fönster i helskärm får ett eget skrivbord, direkt efter det det kom från. Fälten döljs och kommer tillbaka vid skärmens kant; när du lämnar helskärm försvinner det skrivbordet och fönstret återvänder dit det var.",
   "dock.desktops.names": "Namn",
   "dock.desktops.namesHint": "Lämna ett namn tomt för att använda standardnamnet. I Översikt, dubbelklicka på ett skrivbords namn för att byta namn, eller dra det längs remsan för att ändra ordningen.",
   "dock.menubar.title": "Menyrad",

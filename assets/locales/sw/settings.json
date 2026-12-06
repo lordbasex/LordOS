@@ -580,6 +580,8 @@
   "dock.desktops.arrows": "Tumia Ctrl + vitufe vya mishale kwa Maeneo-kazi",
   "dock.desktops.arrowsHint": "Ctrl+Juu hufungua Muhtasari, Ctrl+Kushoto na Kulia hubadilisha maeneo-kazi, Ctrl+Chini huonyesha madirisha ya programu iliyo mbele. Imezimwa kwa chaguomsingi, ili programu zibaki na vitufe hivi kwa kusogea neno kwa neno; Super+Ctrl+Kushoto na Kulia daima hubadilisha maeneo-kazi.",
   "dock.desktops.swipe": "Kutelezesha vidole vinne hubadilisha maeneo-kazi",
+  "dock.desktops.fullscreen": "Skrini nzima kwenye eneo-kazi lake",
+  "dock.desktops.fullscreenHint": "Dirisha lililowekwa skrini nzima hupata eneo-kazi lake, mara baada ya lile lilikotoka. Mipau hujificha na kurudi kwenye ukingo wa skrini; ukitoka kwenye skrini nzima, eneo-kazi hilo huondolewa na dirisha hurudi lilipokuwa.",
   "dock.desktops.names": "Majina",
   "dock.desktops.namesHint": "Acha jina tupu ili kutumia chaguo-msingi. Katika Muhtasari, bofya mara mbili jina la eneo-kazi ili kulibadilisha jina, au liburute kando ya ukanda ili kubadilisha mpangilio.",
   "dock.menubar.title": "Upau wa Menyu",

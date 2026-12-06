@@ -580,6 +580,8 @@
   "dock.desktops.arrows": "Usar Ctrl + setas para as áreas de trabalho",
   "dock.desktops.arrowsHint": "Ctrl+cima abre a Visão geral, Ctrl+esquerda e direita alternam as áreas, Ctrl+baixo mostra as janelas do app em primeiro plano. Vem desligado, assim os apps mantêm estas teclas para mover por palavra; Super+Ctrl+esquerda e direita sempre alternam as áreas.",
   "dock.desktops.swipe": "Deslizar com quatro dedos alterna as áreas de trabalho",
+  "dock.desktops.fullscreen": "Tela cheia em sua própria área de trabalho",
+  "dock.desktops.fullscreenHint": "Uma janela em tela cheia ganha uma área de trabalho própria, logo depois daquela de onde veio. As barras se escondem e voltam na borda da tela; ao sair da tela cheia essa área de trabalho some e a janela volta para onde estava.",
   "dock.desktops.names": "Nomes",
   "dock.desktops.namesHint": "Deixe um nome vazio para usar o padrão. Na Visão geral, clique duas vezes no nome de uma área de trabalho para renomeá-la, ou arraste-a pela faixa para mudar a ordem.",
   "dock.menubar.title": "Barra de menus",

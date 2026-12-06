@@ -24,7 +24,7 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
-import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed } from './windows.js';
+import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
 import { launcherGrid } from './launchergridmodel.js';
@@ -366,6 +366,8 @@ function linuxOwnIcon(w, name) {
   return C;
 }
 
+// a Linux window full screen in its own desktop: that desktop is named after its app (sdk/windows.js desktopName)
+setTransientNamer(windowAppName);
 export function windowAppName(w) {
   if (!w) return '';
   // a guest's window (Machines' apps mode): its app's name as the guest said it, and the machine's

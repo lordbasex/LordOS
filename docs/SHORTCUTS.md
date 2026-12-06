@@ -38,6 +38,10 @@ replaces its keys there; an entry with no `label` is not listed. A held key runs
 
 ❖ pressed and released alone calls the theme's `onSuperTap`: Flow's launcher, Classic's start menu.
 
+❖⌃F (0.8.9.6.4, every theme; macOS's ⌃⌘F) puts the window in front in full screen or takes it out
+(`wm.toggleFullScreen`, the Window menu's Enter Full Screen), a LordOS window only: with a Linux app in front the key is
+the app's. With "Full screen in its own desktop" on, the window gets a desktop of its own (docs/DESKTOPS.md).
+
 Alt+Space (0.8.9.6.3, every theme) opens the window menu of the window in front under the start of its title bar,
 its first row lit (`openFocusedWindowMenu`, docs/WINDOWS.md "The window menu"). lord-server keeps it from a Linux app
 in every key table and with none (`keygrab_match`), as other desktops do; the Terminal keeps it for its programs.

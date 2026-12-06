@@ -41,6 +41,7 @@ const DEFAULTS = {
   theme: null,           // id of the chosen theme (folder in themes/)
   desktopCount: 1,            // 0.8.7, how many desktops (sdk/desktops.js)
   desktopNames: null,         // 0.8.8.3, their names by position, '' for the default (sdk/desktops.js)
+  fullscreenDesktops: true,   // 0.8.9.6.4, full screen gets a desktop of its own where the style supports it (sdk/windows.js)
   desktopArrows: false,       // 0.8.7, Settings → Desktop & Dock: Flow's ⌃ arrows are the Desktops keys; off by default
                               // since 0.8.9.1 (#201: apps keep them for moving by word), migration 8
   switcher: null,             // 0.8.7.1, Settings → Keyboard: the app switcher (switchermodel.js)
