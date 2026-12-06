@@ -63,8 +63,8 @@
     },
     {
      "path": "components/Dock.jsx",
-     "size": 27423,
-     "sha256": "f34f6f1ce819352183a50e03888379b198e73b1dbe83549d472e6c868c87a9bc"
+     "size": 25179,
+     "sha256": "164cd06ffd5da6c4a6863a6d0f127f040c0a0f390b69ac8c2facab4bf68cc484"
     },
     {
      "path": "components/Launchpad.jsx",
@@ -73,13 +73,13 @@
     },
     {
      "path": "components/Menu.jsx",
-     "size": 12985,
-     "sha256": "f0472d172ca7be7bdf44769935b961c9caa6a161689cab95b466dc743e41cbad"
+     "size": 13115,
+     "sha256": "de858b220ae65b2f4b85a9219a4e91d9b4647cddab56d753cb0f2a5278a648bf"
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 18049,
-     "sha256": "ce318a42dbff6ec4d9def0149648bcfb5ae02a1f09fb342bd5074593e741078c"
+     "size": 22091,
+     "sha256": "bf08cba8a863804acb17e386decb5742194dc0e23d9b690fc43a19503a3f8272"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -93,8 +93,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 18302,
-     "sha256": "879116bec1e0744cce9272f48f13dce8c63f7c98d423c8ce4cab04a0b503910f"
+     "size": 19031,
+     "sha256": "049a259f05880ba32be30d063d3bdb2dfa55aa7438149bae2281e4618ced04c0"
     },
     {
      "path": "minimize.js",

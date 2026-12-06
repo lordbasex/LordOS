@@ -605,6 +605,8 @@
   "dock.menubar.orderHint": "隱私指示器、快速設定和時鐘一律保持原位。",
   "dock.menubar.orderReset": "重設順序",
   "dock.menubar.trayItem": "應用程式圖示",
+  "dock.menubar.autohide": "視窗最大化時隱藏選單列",
+  "dock.menubar.autohideHint": "視窗也會使用選單列的空間。將指標移到顯示器頂端邊緣即可顯示選單列。",
   "dock.cc.title": "控制中心",
   "dock.cc.footer": "深色模式、透明效果、聲音、強調色和背景圖片會一直保留。",
   "dock.windows.title": "標題列",

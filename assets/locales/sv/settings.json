@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Integritetsindikatorerna, snabbinställningarna och klockan behåller alltid sin plats.",
   "dock.menubar.orderReset": "Återställ ordning",
   "dock.menubar.trayItem": "Appikon",
+  "dock.menubar.autohide": "Dölj menyraden när ett fönster är maximerat",
+  "dock.menubar.autohideHint": "Fönstret får även menyradens plats. Flytta pekaren till skärmens överkant för att visa menyraden.",
   "dock.cc.title": "Kontrollcenter",
   "dock.cc.footer": "Mörkt läge, transparens, ljud, accentfärgen och bakgrundsbilden finns alltid kvar.",
   "dock.windows.title": "Namnlister",

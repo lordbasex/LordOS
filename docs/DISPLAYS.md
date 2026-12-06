@@ -47,7 +47,9 @@ shows in the captures.
   One timer serves every clock (`sdk/ticker.js`); which bar is lit, the panels' placement and the
   bars per display are `sdk/menubarmodel.js` (`server/tests/menubar_model_test.mjs`,
   `menubar_test.mjs`). Mirrored displays get the main display's bar only. The work area is per
-  display and reserves the bar's height on each display that has one.
+  display and reserves the bar's height on each display that has one. With Menu Bar → "Hide the menu bar when a
+  window is maximized" on, the work area stays the same; a maximized window alone takes its display's bar strip, and
+  that display's bar comes back at its own top edge ([DOCK.md](DOCK.md#the-menu-bar-over-a-maximized-window)).
 - Classic does the same with its **taskbar** (0.8.8.6, the same setting; Settings → Desktop & Dock →
   Taskbar → "Show the taskbar on every display"): every display gets a whole taskbar (start button,
   pinned and running apps, Trash, tray and clock). Every bar shows every app (the window list is

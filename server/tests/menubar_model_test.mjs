@@ -1,7 +1,7 @@
 // What the bar shows (sdk/menubarmodel.js, issue #58): the choices' defaults, the settings patch, the outputs a sound
 // panel offers and the month calendar's cells. node server/tests/menubar_model_test.mjs
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
-  menuBarEveryDisplay, barDisplays, hasBar, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
+  menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
   wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue,
   BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds } from '../../sdk/menubarmodel.js';
 import { sharedTicker } from '../../sdk/ticker.js';
@@ -142,6 +142,52 @@ eq('hasBar: secondary, on', hasBar(L, true, false), true);
 eq('hasBar: secondary, off', hasBar(L, false, false), false);
 eq('hasBar: main, off', hasBar(M, false, false), true);
 eq('hasBar: secondary, mirrored', hasBar(R, true, true), false);
+
+// ---- the bar hidden over a maximized window (settings.menuBar.hide) ----
+eq('hide mode: never by default', [barHideMode({}), barHideMode(null), barHideMode({ menuBar: {} })], ['never', 'never', 'never']);
+eq('hide mode: maximized', barHideMode({ menuBar: { hide: 'maximized' } }), 'maximized');
+eq('hide mode: an unknown word, a boolean, the old switch: never', [barHideMode({ menuBar: { hide: 'always' } }), barHideMode({ menuBar: { hide: true } }), barHideMode({ menuBar: { autohide: true } })], ['never', 'never', 'never']);
+eq('hide mode: the modes', BAR_HIDE_MODES, ['never', 'maximized']);
+eq('hide patch: keeps the rest', barHidePatch({ menuBar: { osk: false } }, 'maximized'), { menuBar: { osk: false, hide: 'maximized' } });
+eq('hide patch: an unknown mode is never', barHidePatch({}, 'sometimes'), { menuBar: { hide: 'never' } });
+eq('the mode is not one of the bar\'s switches', ['hide' in menuBarPrefs({ menuBar: { hide: 'maximized' } }), 'autohide' in MENUBAR_DEFAULTS, menuBarPatch({}, 'hide', true)], [false, false, {}]);
+// a maximized window on the right display (its own frame there), a floating one on the main display
+const maxR = { id: 'chrome', x: 4600, y: 100, w: 1200, h: 800, maximized: true, desktop: 1 };
+const floatM = { id: 'files', x: 2000, y: 0, w: 800, h: 600, desktop: 1 };
+eq('maximizedOn: on its display', maximizedOn([maxR, floatM], 1, three, 43), true);
+eq('maximizedOn: not on the others', [maximizedOn([maxR, floatM], 1, three, 41), maximizedOn([maxR, floatM], 1, three, 42)], [false, false]);
+eq('maximizedOn: minimized', maximizedOn([{ ...maxR, minimized: true }], 1, three, 43), false);
+eq('maximizedOn: on a desktop not in view', maximizedOn([{ ...maxR, desktop: 2 }], 1, three, 43), false);
+eq('maximizedOn: no desktop is the first', maximizedOn([{ ...maxR, desktop: undefined }], 1, three, 43), true);
+eq('maximizedOn: full screen (the SDK draws it above everything)', maximizedOn([{ ...maxR, fullscreen: true }], 1, three, 43), false);
+eq('maximizedOn: picture-in-picture', maximizedOn([{ ...maxR, pip: { x: 0, y: 0, w: 10, h: 10 } }], 1, three, 43), false);
+eq('maximizedOn: its display is the one holding most of its own frame', maximizedOn([{ ...maxR, x: 4300, w: 1000 }], 1, three, 43), true);
+eq('maximizedOn: a broken list', [maximizedOn(null, 1, three, 43), maximizedOn([null, {}], 1, three, 43)], [false, false]);
+// strips: every display has a top bar of 28 px that hides; or only the main one (bars on every display off)
+const top28 = () => ({ edge: 'top', size: 28 });
+const mainOnly = (d) => (d.main ? top28() : null);
+const maxM = { ...maxR, id: 'term', x: 2100 };
+eq('hidden bars: the maximized window\'s display alone', hiddenBars(three, top28, [maxR, floatM], 1), [43]);
+eq('hidden bars: no maximized window, none', hiddenBars(three, top28, [floatM], 1), []);
+eq('hidden bars: no windows at all', hiddenBars(three, top28, [], 1), []);
+eq('hidden bars: two displays', hiddenBars(three, top28, [maxR, maxM], 1), [42, 43]);
+eq('hidden bars: a display without a bar hides none', hiddenBars(three, mainOnly, [maxR, maxM], 1), [42]);
+eq('hidden bars: the theme hides nothing (mode never: no strip)', hiddenBars(three, () => null, [maxR, maxM], 1), []);
+eq('hidden bars: no strips function', hiddenBars(three, null, [maxR], 1), []);
+eq('hidden bars: minimized, restored, another desktop give the bar back', [hiddenBars(three, top28, [{ ...maxR, minimized: true }], 1), hiddenBars(three, top28, [{ ...maxR, maximized: false }], 1), hiddenBars(three, top28, [maxR], 2)], [[], [], []]);
+eq('hidden bars: the Overview shows every bar', hiddenBars(three, top28, [maxR, maxM], 1, true), []);
+eq('hidden bars: no displays', hiddenBars(null, top28, [maxR], 1), []);
+eq('hidden bars: a strip of no size', hiddenBars(three, () => ({ edge: 'top', size: 0 }), [maxR], 1), []);
+const wa = { x: 1920, y: 28, w: 2560, h: 1332 };
+eq('max area: the top strip is added above', withBarStrip(wa, top28()), { x: 1920, y: 0, w: 2560, h: 1360 });
+eq('max area: a bottom, left and right strip', [withBarStrip(wa, { edge: 'bottom', size: 40 }), withBarStrip(wa, { edge: 'left', size: 40 }), withBarStrip(wa, { edge: 'right', size: 40 })],
+  [{ x: 1920, y: 28, w: 2560, h: 1372 }, { x: 1880, y: 28, w: 2600, h: 1332 }, { x: 1920, y: 28, w: 2600, h: 1332 }]);
+eq('max area: no strip, the work area itself', [withBarStrip(wa, null) === wa, withBarStrip(wa, { edge: 'top', size: 0 }) === wa, withBarStrip(wa, { edge: 'up', size: 9 }) === wa], [true, true, true]);
+// bringing it back: the dwell is longer than the Dock's 120 ms; a press never dwells; a press begun on the edge and pulled does
+eq('reveal: the dwell and the pull', [BAR_DWELL_MS >= 350, BAR_PULL_PX], [true, 16]);
+eq('reveal: resting on the edge dwells', edgeDwells(true, false, false), true);
+eq('reveal: not off the edge, with a button down, or while a window is dragged there', [edgeDwells(false, false, false), edgeDwells(true, true, false), edgeDwells(true, false, true)], [false, false, false]);
+eq('reveal: a press begun on the edge and pulled 16 px', [edgePulled(true, 16), edgePulled(true, 15), edgePulled(false, 200)], [true, false, false]);
 
 eq('displayIdFor: inside the right one', displayIdFor(three, { x: 4600, y: 100, w: 800, h: 600 }), 43);
 eq('displayIdFor: spanning, the bigger part', displayIdFor(three, { x: 1500, y: 100, w: 1000, h: 600 }), 42);

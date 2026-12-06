@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Die Datenschutzanzeigen, die Schnelleinstellungen und die Uhr behalten immer ihren Platz.",
   "dock.menubar.orderReset": "Reihenfolge zurücksetzen",
   "dock.menubar.trayItem": "App-Symbol",
+  "dock.menubar.autohide": "Menüleiste ausblenden, wenn ein Fenster maximiert ist",
+  "dock.menubar.autohideHint": "Das Fenster bekommt auch den Platz der Leiste. Bewege den Zeiger an den oberen Rand des Bildschirms, um die Leiste zu zeigen.",
   "dock.cc.title": "Kontrollzentrum",
   "dock.cc.footer": "Dunkelmodus, Transparenz, Ton, Akzentfarbe und Hintergrundbild bleiben immer.",
   "dock.windows.title": "Titelleisten",

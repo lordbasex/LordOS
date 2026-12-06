@@ -619,6 +619,8 @@
   "dock.menubar.orderHint": "Indicatorii de confidențialitate, setările rapide și ceasul își păstrează mereu locul.",
   "dock.menubar.orderReset": "Resetează ordinea",
   "dock.menubar.trayItem": "Pictogramă de aplicație",
+  "dock.menubar.autohide": "Ascunde bara de meniu când o fereastră este maximizată",
+  "dock.menubar.autohideHint": "Fereastra primește și spațiul barei. Du indicatorul la marginea de sus a afișajului ca să apară bara.",
   "dock.cc.title": "Centru de control",
   "dock.cc.footer": "Modul întunecat, transparența, sunetul, culoarea de accent și imaginea de fundal rămân mereu.",
   "dock.windows.title": "Bare de titlu",

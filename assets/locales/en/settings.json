@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "The privacy indicators, the quick settings and the clock always keep their place.",
   "dock.menubar.orderReset": "Reset Order",
   "dock.menubar.trayItem": "App icon",
+  "dock.menubar.autohide": "Hide the menu bar when a window is maximized",
+  "dock.menubar.autohideHint": "The window gets the bar's space too. Move the pointer to the top edge of the display to show the bar.",
   "dock.cc.title": "Control Center",
   "dock.cc.footer": "Dark mode, transparency, sound, the accent color and the wallpaper always stay.",
   "dock.windows.title": "Title bars",

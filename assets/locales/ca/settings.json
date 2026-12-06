@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Els indicadors de privadesa, la configuració ràpida i el rellotge sempre conserven el seu lloc.",
   "dock.menubar.orderReset": "Restableix l’ordre",
   "dock.menubar.trayItem": "Icona d’aplicació",
+  "dock.menubar.autohide": "Amaga la barra de menús quan una finestra està maximitzada",
+  "dock.menubar.autohideHint": "La finestra també ocupa l’espai de la barra. Porta el punter a la vora superior de la pantalla per mostrar la barra.",
   "dock.cc.title": "Centre de control",
   "dock.cc.footer": "El mode fosc, la transparència, el so, el color d’èmfasi i el fons de pantalla sempre hi són.",
   "dock.windows.title": "Barres de títol",

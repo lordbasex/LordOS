@@ -605,6 +605,8 @@
   "dock.menubar.orderHint": "Các chỉ báo quyền riêng tư, cài đặt nhanh và đồng hồ luôn giữ nguyên vị trí.",
   "dock.menubar.orderReset": "Đặt lại thứ tự",
   "dock.menubar.trayItem": "Biểu tượng ứng dụng",
+  "dock.menubar.autohide": "Ẩn thanh menu khi cửa sổ được phóng to",
+  "dock.menubar.autohideHint": "Cửa sổ dùng luôn chỗ của thanh menu. Đưa con trỏ lên cạnh trên của màn hình để hiện thanh menu.",
   "dock.cc.title": "Trung tâm điều khiển",
   "dock.cc.footer": "Chế độ tối, trong suốt, âm thanh, màu nhấn và hình nền luôn được giữ.",
   "dock.windows.title": "Thanh tiêu đề",

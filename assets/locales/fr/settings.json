@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Les indicateurs de confidentialité, les réglages rapides et l’horloge gardent toujours leur place.",
   "dock.menubar.orderReset": "Rétablir l’ordre",
   "dock.menubar.trayItem": "Icône d’application",
+  "dock.menubar.autohide": "Masquer la barre des menus quand une fenêtre est agrandie",
+  "dock.menubar.autohideHint": "La fenêtre prend aussi la place de la barre. Amenez le pointeur sur le bord supérieur de l’écran pour afficher la barre.",
   "dock.cc.title": "Centre de contrôle",
   "dock.cc.footer": "Le mode sombre, la transparence, le son, la couleur d’accentuation et le fond d’écran restent toujours.",
   "dock.windows.title": "Barres de titre",

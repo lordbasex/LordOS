@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Az adatvédelmi jelzők, a gyorsbeállítások és az óra mindig a helyükön maradnak.",
   "dock.menubar.orderReset": "Sorrend visszaállítása",
   "dock.menubar.trayItem": "Alkalmazásikon",
+  "dock.menubar.autohide": "Menüsor elrejtése, ha egy ablak teljes méretű",
+  "dock.menubar.autohideHint": "Az ablak a menüsor helyét is megkapja. A menüsor megjelenítéséhez vidd a mutatót a kijelző felső szélére.",
   "dock.cc.title": "Vezérlőközpont",
   "dock.cc.footer": "A sötét mód, az átlátszóság, a hang, a kiemelőszín és a háttérkép mindig megmarad.",
   "dock.windows.title": "Címsorok",

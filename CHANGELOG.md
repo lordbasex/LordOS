@@ -10,6 +10,42 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
+  unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
+  switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
+  28 px, a LordOS app and a Linux app (Wayland or X11) alike; the bar comes back over the window when the pointer rests
+  at the top edge, and goes 500 ms after the pointer leaves. With no maximized window, or with it restored, minimized,
+  closed or on another desktop or display, the bar is there as always. [docs/DOCK.md](docs/DOCK.md) "The menu bar over
+  a maximized window".
+  - **Stored as a mode**, `settings.menuBar.hide`: `never` (the default; no migration) or `maximized`, with room for
+    an `always` (`sdk/menubarmodel.js` `barHideMode`, `barHidePatch`). The row is a switch between the two.
+  - **Nothing else moves.** The work area is the same with the bar hidden or shown; the theme declares the strip its
+    bar gives up (`configureWindows({ barStrip })`) and the SDK adds it to a maximized window's frame alone
+    (`sdk/windows.js` `maxAreaOf`, `wm.frame`). Floating and snapped windows, the widgets, the banners, the Overview and
+    the work areas sent to Linux apps don't change, a floating window can't be moved above the bar's place, and no
+    window is pushed back when the bar returns. The SDK, not the theme, says which bars are hidden (`hiddenBarIds`,
+    `useHiddenBars`); every bar shows in the Overview.
+  - **Bringing it back** is one SDK hook, shared with the Dock's auto-hide (`sdk/barreveal.js` `useEdgeReveal`; the
+    Dock behaves as before). The bar waits 400 ms at the edge, not the Dock's 120, because the top edge is where a
+    maximized window has its buttons and a browser its tabs; it never comes with a button down (a click on a tab, a
+    tab being dragged) nor while a window is dragged to the top; a press begun on the edge and pulled down brings it
+    (a finger on a touchscreen). No slide with Reduce motion. F10 or ⌥ brings it with its first menu.
+  - **What keeps it:** its menus, its Control Center, its clock panel, the privacy panel, and, once in view, any
+    pop-up of the shell (a status item's panel, a menu, the clipboard's panel; `holdBars`, `useBarHold`). Before, a
+    status item's panel closed under the pointer when the bar went.
+  - **Its look over a window** is always the style's own, never the thinned fill of "Bar opacity" (#313). Hidden, the
+    bar stays mounted and is not laid out or hit.
+  - **The capture indicator never leaves with the bar** (a security indicator). While a display's bar is hidden and
+    not wholly in view, the green pill is drawn in that display's top corner, as on full screen
+    (`sdk/capturestatus.jsx` `CaptureCorner`, from the SDK's own `useHiddenBars`); the bar's pill is drawn only while
+    the bar is in view and the two change places in one pass, with or without Reduce motion, so a screen share always
+    has an indicator on screen and is not ended by the bar hiding. Hands' banner, pill, "Hands is paused" notice and
+    "Your turn" card never depended on the bar. The switch stays an ordinary appearance switch.
+  - Tests: `server/tests/menubar_model_test.mjs` (the mode, hidden bars, the maximized area, the dwell and the pull),
+    `server/tests/menubar_autohide_scene.mjs` (in `menubar_test.mjs`: 38 checks over two displays) and the headless
+    session `tests/app_scene_headless.sh menubar_autohide_headless_scene` (every line a check: the capture indicator at
+    every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
+    Dock on a side, a Linux window).
 - **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
   maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
   French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and

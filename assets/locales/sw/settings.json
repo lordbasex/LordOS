@@ -612,6 +612,8 @@
   "dock.menubar.orderHint": "Viashiria vya faragha, mipangilio ya haraka na saa hubaki mahali pake kila wakati.",
   "dock.menubar.orderReset": "Rejesha mpangilio",
   "dock.menubar.trayItem": "Aikoni ya programu",
+  "dock.menubar.autohide": "Ficha upau wa menyu dirisha linapopanuliwa",
+  "dock.menubar.autohideHint": "Dirisha huchukua pia nafasi ya upau. Peleka kielekezi kwenye ukingo wa juu wa skrini ili kuonyesha upau.",
   "dock.cc.title": "Kituo cha Udhibiti",
   "dock.cc.footer": "Hali ya giza, uwazi, sauti, rangi kuu na mandharinyuma hubaki kila wakati.",
   "dock.windows.title": "Pau za kichwa",

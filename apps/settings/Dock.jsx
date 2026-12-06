@@ -3,7 +3,8 @@
 // position. Saved in settings.json (sdk/dock.js: DOCK_DEFAULTS) and the theme applies it live, including
 // the work area. «Reset Dock to defaults» puts the theme's apps back (dock.reset), after a confirmation in the page.
 // Menu Bar (Taskbar in Classic) and Control Center: what the bar and the panel show (issue #58,
-// sdk/menubarmodel.js); everything is on until the user turns it off. Title bars: the side of the window buttons in
+// sdk/menubarmodel.js); everything is on until the user turns it off, but the clipboard icon and, in Flow, hiding the
+// bar over a maximized window (menuBar.hide, a mode: 'never' or 'maximized'). Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
 // Appearance → Window options (WindowPrefs.jsx, #151, #219).
 // App launcher (0.8.9.6.4, every style): terminal programs in the launcher's grid (settings.launcherTerminalApps,
@@ -13,7 +14,7 @@
 // snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
-  spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay,
+  spacing, typeScale, menuBarPrefs, menuBarPatch, barHideMode, barHidePatch, cleanerItemShown, getApp, menuBarEveryDisplay,
   themeSupports, themeHides, useStore, statusItems, shownStatusIds, savedBarOrder, barOrder, barOrderMove, barOrderReset,
   barLookPrefs, barLookPatch, BAR_TEXT_TONES, appName, ToolbarButton, useTrayItems, trayNames,
 } from '@lordos/sdk';
@@ -96,8 +97,10 @@ function ResetDock({ classic }) {
 }
 
 // What the bar shows next to the clock, in both themes. The Cleaner item (the crown) shares its key with
-// Cleaner → Settings.
-function MenuBarSection({ classic, flow, look }) {
+// Cleaner → Settings. autohide: the row that hides Flow's bar over a maximized window (settings.menuBar.hide,
+// sdk/menubarmodel.js barHideMode), only on Flow's page: no other style hides its bar yet. An ordinary appearance
+// switch, like "Hide the Dock": the capture indicator doesn't depend on the bar (sdk/capturestatus.jsx CaptureCorner).
+function MenuBarSection({ classic, flow, look, autohide = false }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = menuBarPrefs(s);
@@ -115,6 +118,11 @@ function MenuBarSection({ classic, flow, look }) {
       <Section title={tr(classic ? 'settings.dock.menubar.titleTaskbar' : 'settings.dock.menubar.title')} footer={tr('settings.dock.menubar.footer')}>
         {/* a full bar on each display: Flow's menu bar, Classic's taskbar (the same setting) */}
         {row('everyDisplay', menuBarEveryDisplay(s), true, classic ? 'everyDisplayTaskbar' : 'everyDisplay')}
+        {autohide ? (
+          <SettingRow label={tr('settings.dock.menubar.autohide')} hint={tr('settings.dock.menubar.autohideHint')}>
+            <Toggle small on={barHideMode(s) === 'maximized'} onChange={(v) => set(barHidePatch(s, v ? 'maximized' : 'never'))} />
+          </SettingRow>
+        ) : null}
         {getApp('cleaner') ? row('cleaner', cleanerItemShown(s), true) : null}
         {row('keyboard', p.keyboard, true)}
         {row('osk', p.osk, true)}
@@ -370,7 +378,7 @@ export function DockSettings() {
       <DesktopsSection tr={tr} />
       <DockSections minimized />
       <LauncherSection />
-      <MenuBarSection flow look />
+      <MenuBarSection flow look autohide />
       <ControlCenterSection />
       <SnapSection />
       <WindowsSection />
