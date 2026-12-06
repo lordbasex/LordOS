@@ -39,3 +39,10 @@ cube-bench-check: build/cube-bench
 .PHONY: cube-bench-check
 endif
 endif
+# S's open question (api.md §7): snapshots of scanout buffers with vendor modifiers, offscreen (tests/cube_modifier_probe.c)
+ifeq ($(GPU),1)
+build/cube-modifier-probe: tests/cube_modifier_probe.c src/gpu/gpu.c src/gpu/gscissor.c src/kms.c src/canvas.c src/par.c src/media/nv12.c src/gpu/gpu.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DLORD_GPU_SNAP_TEST $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/cube_modifier_probe.c src/gpu/gpu.c src/gpu/gscissor.c \
+	    src/kms.c src/canvas.c src/par.c src/media/nv12.c $(LDLIBS)
+endif
