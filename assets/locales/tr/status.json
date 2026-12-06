@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Makinelerin kilitleyebileceği bellek kaydedildi",
   "vm.memlockSet": "Makinenin belleği kilitlendi",
   "dkms.mokState": "Secure Boot anahtarı: {state}",
-  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek."
+  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek.",
+  "install.bios.restoring": "Diskin başı ve BIOS önyükleme bölümü geri konuluyor",
+  "install.bios.restored": "Diskin başı ve BIOS önyükleme bölümü eski haline döndü",
+  "install.bios.restoreFailed": "Diskin başı geri konulamadı. Kopyalar {sector0} ve {biosgrub} içinde",
+  "install.bios.notRestored": "Diskin başı geri konulamadı"
 }

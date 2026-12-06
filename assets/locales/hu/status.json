@@ -174,5 +174,9 @@
   "gpu.memlockSet": "A gépek által zárolható memória mentve",
   "vm.memlockSet": "A gép memóriája zárolva",
   "dkms.mokState": "Secure Boot-kulcs: {state}",
-  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva."
+  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva.",
+  "install.bios.restoring": "A lemez elejének és a BIOS-rendszerindító partíciónak a visszaállítása",
+  "install.bios.restored": "A lemez eleje és a BIOS-rendszerindító partíció olyan, mint korábban",
+  "install.bios.restoreFailed": "Nem sikerült visszaállítani a lemez elejét. A másolatok itt vannak: {sector0} és {biosgrub}",
+  "install.bios.notRestored": "A lemez elejét nem sikerült visszaállítani"
 }

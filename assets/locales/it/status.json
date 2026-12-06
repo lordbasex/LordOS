@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Memoria bloccabile dalle macchine salvata",
   "vm.memlockSet": "Memoria della macchina bloccata",
   "dkms.mokState": "Chiave Secure Boot: {state}",
-  "dkms.mokPassword": "La chiave sarà registrata al prossimo riavvio."
+  "dkms.mokPassword": "La chiave sarà registrata al prossimo riavvio.",
+  "install.bios.restoring": "Ripristino dell’inizio del disco e della partizione di avvio BIOS",
+  "install.bios.restored": "L’inizio del disco e la partizione di avvio BIOS sono come prima",
+  "install.bios.restoreFailed": "Impossibile ripristinare l’inizio del disco. Le copie si trovano in {sector0} e {biosgrub}",
+  "install.bios.notRestored": "Impossibile ripristinare l’inizio del disco"
 }

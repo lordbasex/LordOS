@@ -165,5 +165,9 @@
   "gpu.memlockSet": "บันทึกหน่วยความจำที่เครื่องเสมือนล็อกได้แล้ว",
   "vm.memlockSet": "ล็อกหน่วยความจำของเครื่องแล้ว",
   "dkms.mokState": "คีย์ Secure Boot: {state}",
-  "dkms.mokPassword": "คีย์จะได้รับการลงทะเบียนในการรีสตาร์ทครั้งถัดไป"
+  "dkms.mokPassword": "คีย์จะได้รับการลงทะเบียนในการรีสตาร์ทครั้งถัดไป",
+  "install.bios.restoring": "กำลังคืนส่วนต้นของดิสก์และพาร์ติชัน BIOS boot",
+  "install.bios.restored": "ส่วนต้นของดิสก์และพาร์ติชัน BIOS boot กลับเป็นเหมือนเดิมแล้ว",
+  "install.bios.restoreFailed": "ไม่สามารถคืนส่วนต้นของดิสก์ได้ สำเนาอยู่ใน {sector0} และ {biosgrub}",
+  "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้"
 }

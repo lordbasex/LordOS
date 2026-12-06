@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Na-save ang memory na puwedeng i-lock ng mga makina",
   "vm.memlockSet": "Na-lock ang memory ng makina",
   "dkms.mokState": "Susi ng Secure Boot: {state}",
-  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart."
+  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart.",
+  "install.bios.restoring": "Ibinabalik ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restored": "Nasa dati na ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restoreFailed": "Hindi maibalik ang simula ng disk. Nasa {sector0} at {biosgrub} ang mga kopya",
+  "install.bios.notRestored": "Hindi naibalik ang simula ng disk"
 }

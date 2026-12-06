@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Mémoire verrouillable par les machines enregistrée",
   "vm.memlockSet": "Mémoire de la machine verrouillée",
   "dkms.mokState": "Clé Secure Boot : {state}",
-  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage."
+  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage.",
+  "install.bios.restoring": "Rétablissement du début du disque et de la partition de démarrage BIOS",
+  "install.bios.restored": "Le début du disque et la partition de démarrage BIOS sont tels qu’ils étaient",
+  "install.bios.restoreFailed": "Impossible de rétablir le début du disque. Des copies se trouvent dans {sector0} et {biosgrub}",
+  "install.bios.notRestored": "Impossible de rétablir le début du disque"
 }

@@ -174,5 +174,9 @@
   "gpu.memlockSet": "Geheugen dat machines mogen vastzetten opgeslagen",
   "vm.memlockSet": "Geheugen van de machine vastgezet",
   "dkms.mokState": "Secure Boot-sleutel: {state}",
-  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd."
+  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd.",
+  "install.bios.restoring": "Het begin van de schijf en de BIOS-bootpartitie worden teruggezet",
+  "install.bios.restored": "Het begin van de schijf en de BIOS-bootpartitie zijn zoals ze waren",
+  "install.bios.restoreFailed": "Het begin van de schijf kon niet worden teruggezet. Kopieën staan in {sector0} en {biosgrub}",
+  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet"
 }
