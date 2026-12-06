@@ -8,7 +8,8 @@
 //
 // The animation: the windows arriving slide a little and fade in, on their cached raster, by setting
 // the transform of each one's node (lord.setStyle: no React render per frame). A short timer loop runs
-// only during a switch, and none at all with Reduce motion.
+// only during a switch, and none at all with Reduce motion. With the cube chosen and no GPU cube, the
+// switch is the 2D cube instead (sdk/cubeflat.js), which falls back to this slide when it is too slow.
 import { createElement as h } from 'react';
 import { View, Text, mainDisplay } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -20,6 +21,7 @@ import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, set
 import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition } from './desktopmodel.js';
 import { cycleWindows } from './trackpad.js';
 import { toggleOverview, toggleAppWindows } from './overview.jsx';
+import { squeezeWanted, runSqueeze, stopSqueeze } from './cubeflat.js';
 
 const FX_MS = 170, FX_SLIDE = 56, HUD_MS = 800;
 
@@ -177,9 +179,17 @@ function endFx(nodes) {
   for (const n of nodes) { style(n, 'translateX', undefined); style(n, 'opacity', undefined); }
   desktopFx.set(null);
 }
-function animate(step) {
+function animate(step, from, to) {
   endFx([]);
+  stopSqueeze();
   if (settings.get().reduceMotion || overviewShowing.get() || typeof lord === 'undefined') return;
+  // the cube on the CPU path (T's cubemodel.js cubeEffect() === 'squeeze' once it lands): the arriving windows start
+  // hidden until its first frame places them, and it tells when it is over
+  if (squeezeWanted()) {
+    desktopFx.set({ opacity: 0 });
+    if (runSqueeze({ from, to, step, rtl: direction() === 'rtl', done: () => desktopFx.set(null) })) return;
+    desktopFx.set(null);
+  }
   const dx = step * FX_SLIDE * (direction() === 'rtl' ? -1 : 1);
   const t0 = Date.now();
   desktopFx.set({ transform: `translate(${dx}px, 0px)`, opacity: 0 });
@@ -203,7 +213,7 @@ activeDesktop.subscribe(() => {
   shown = to;
   if (!started || to === from) return;
   const list = desktopList.get();
-  animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1);
+  animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1, from, to);
   showHud();
 });
 
