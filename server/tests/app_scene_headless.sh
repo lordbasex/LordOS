@@ -69,6 +69,9 @@
 # apps, a Linux app's .eml), desk_icons_all_scene (the same icon checks in every official theme: drawn, clear of a widget,
 # F2 rename, opening) and desk_icons_switch_scene (Settings → Desktop & Dock → Desktop icons' switch: on, off and on again
 # in every official theme, the icons following it; run it in es and ar too).
+# cube_shell_scene (the desktop cube: the Cube theme's own shell, its pills with four desktops in the pager, the reef, glass
+# windows, a switch with Cube chosen but no lord.cube, and Settings → Desktop & Dock's Desktop cube rows; needs
+# LordOS-themes-official's cube/ in themes/cube; run it in en dark and light, es and ar).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
