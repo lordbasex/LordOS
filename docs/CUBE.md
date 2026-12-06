@@ -156,9 +156,10 @@ On real hardware, `tools/cube/bench-real-gpu.sh [OUTDIR]` runs `perf` at 1080p, 
 
 | Machine | Renderer | Size | Quality | p50 | p95 | Notes |
 |---|---|---|---|---|---|---|
-| Development PC (i9-10900), 2 llvmpipe threads | llvmpipe (LLVM 19) | 1280×720, 4 faces | low | 5.6 ms | 6.4 ms | correctness only; prism and faces, no aquarium yet |
-| same | same | same | medium | 8.5 ms | 9.3 ms | same |
-| same | same | same | high | 12.2 ms | 13.4 ms | same |
+| Development PC (i9-10900), 2 llvmpipe threads | llvmpipe (LLVM 19) | 1280×720, 4 faces, 34 stand-in fish | low | 7.7 ms | 10.1 ms | correctness only |
+| same | same | same | medium | 12.3 ms | 13.5 ms | same |
+| same | same | same | high | 18.9 ms | 21.0 ms | same |
+| same, prism and faces only (no interior) | same | 1280×720, 4 faces | low / medium / high | 5.6 / 8.5 / 12.2 ms | 6.4 / 9.3 / 13.4 ms | the interior's share |
 
 `cube-bench secure` on the same context: 0 protected pixels on the drawn face (66 712 in the control with nothing
 guarded), the snapshot refused by every read-back function.

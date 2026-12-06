@@ -60,7 +60,7 @@ static int open_context(void) {
         setenv("GBM_ALWAYS_SOFTWARE", "1", 1);
         setenv("LP_NUM_THREADS", "2", 0);      /* llvmpipe on a shared machine: two threads unless told otherwise */
     }
-    char path[64] = "";
+    char path[300] = "";
     if (render_node) snprintf(path, sizeof path, "%s", render_node);
     else {
         DIR *d = opendir("/dev/dri");
