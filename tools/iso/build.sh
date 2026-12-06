@@ -88,15 +88,15 @@ PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-py
 # xfsprogs and btrfs-progs (0.8.9.6.4, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced
 # mount points ("Choose partitions"), and fsck.xfs/btrfs in the installed copy (the target is this image's copy)
 PKGS_INSTALLER="gdisk dosfstools e2fsprogs xfsprogs btrfs-progs squashfs-tools util-linux grub-common grub2-common efibootmgr os-prober $PKGS_GRUB"
-# GRUB's firmware package for the installed system (0.8.10, approved by the maintainer 2026-12-06; src/pkg/grubmeta.h):
-# the installer installs grub-pc after a Legacy BIOS install or grub-efi-amd64 (grub-efi-arm64) after a UEFI one, so
-# Debian's GRUB updates rewrite the boot loader. Not installed here (they conflict, and the live system is both): their
-# .deb files, of the same version as the -bin packages above, wait in /usr/lib/lordos/installer/grub (GRUB_META); ucf
-# is what they need besides those
-PKGS_INSTALLER_GRUB="ucf"
 # the boot splash (the LordOS Plymouth theme comes in the lordos package; plymouth-label draws the
 # password prompt's text for encrypted disks)
 PKGS_SPLASH="plymouth plymouth-label"
+# GRUB's firmware package for the installed system (0.8.10, approved by the maintainer 2026-12-06; src/pkg/grubmeta.h):
+# the installer installs grub-pc after a Legacy BIOS install or grub-efi-amd64 (grub-efi-arm64) after a UEFI one, so
+# Debian's GRUB updates rewrite the boot loader. Not installed here (they conflict, and the live system is both): their
+# .deb files, of the same version as the -bin packages in PKGS_INSTALLER, wait in /usr/lib/lordos/installer/grub (GRUB_META); ucf
+# is what they need besides those
+PKGS_INSTALLER_GRUB="ucf"
 # guest tools for VMware virtual machines (power operations from the hypervisor, time sync, guest IP
 # report). The base package only: open-vm-tools-desktop targets X11 (no clipboard sharing or automatic
 # resize yet). Its units carry ConditionVirtualization=vmware, so they don't run anywhere else.
