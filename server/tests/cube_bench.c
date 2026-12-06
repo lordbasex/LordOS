@@ -7,7 +7,7 @@
  * uses the render node's own driver (tools/cube/bench-real-gpu.sh; on the maintainer's machine only with his OK).
  *
  *   build/cube-bench perf  [--hw] [--render NODE] [--size WxH] [--faces N] [--quality low,medium,high] [--frames N]
- *                          [--fish N] [--csv FILE]
+ *                          [--fish N] [--csv FILE] [--models DIR]   (DIR: the converted pack's .glb; else stand-in fish)
  *        per quality level: the cube open with N faces (snapshots of synthetic desktops), rotating continuously (a
  *        drag, then the spring), F frames; prints and writes the time per frame (p50, p95, p99, max) of the cube's
  *        draw with the GPU finished, the read-back's own cost measured apart and taken out
@@ -44,6 +44,23 @@
 
 /* the aquarium registers its scene when it is linked in (mk/cubeqa.mk links it when its files are there) */
 void aquarium_register(void) __attribute__((weak));
+/* --models DIR: the converted pack's .glb read from a folder (the test build has no codesig: AQUA_NO_CODESIG) */
+typedef char *(*AquaLoadFn)(const char *rel, size_t max, size_t *len, char *why, size_t whylen);
+void aquarium_set_loader(AquaLoadFn fn) __attribute__((weak));
+static const char *models_dir;
+static char *load_models(const char *rel, size_t max, size_t *len, char *why, size_t whylen) {
+    const char *base = strrchr(rel, '/');
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", models_dir, base ? base + 1 : rel);
+    FILE *f = fopen(path, "rb");
+    if (!f) { snprintf(why, whylen, "missing"); return NULL; }
+    char *b = malloc(max + 1);
+    size_t n = b ? fread(b, 1, max + 1, f) : 0;
+    fclose(f);
+    if (!b || n > max) { free(b); snprintf(why, whylen, "too big"); return NULL; }
+    *len = n;
+    return b;
+}
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -449,6 +466,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[ai], "--frames") && ai + 1 < argc) nframes = atoi(argv[++ai]);
         else if (!strcmp(argv[ai], "--fish") && ai + 1 < argc) fish = atoi(argv[++ai]);
         else if (!strcmp(argv[ai], "--csv") && ai + 1 < argc) csv = argv[++ai];
+        else if (!strcmp(argv[ai], "--models") && ai + 1 < argc) models_dir = argv[++ai];
         else { fprintf(stderr, "cube-bench: %s?\n", argv[ai]); return 2; }
     }
     if (W < 64 || H < 64 || W > 7680 || H > 4320 || faces < 2 || faces > 9 || nframes < 10) { fprintf(stderr, "cube-bench: bad size, faces or frames\n"); return 2; }
@@ -459,6 +477,7 @@ int main(int argc, char **argv) {
     tree_root = node(NULL, 0, 0, (float)W, (float)H);     /* a desktop with nothing guarded (secure builds its own) */
     cube_guard_host(&GUARDS);
     cube_snap_host(&HOST);
+    if (models_dir && aquarium_set_loader) aquarium_set_loader(load_models);
     if (aquarium_register) aquarium_register();
     frame = (CubeFrame){ layer_none, NULL, 0, 0, 0, 0 };
     if (!strcmp(mode, "perf")) rc = perf(faces, qual, nframes, fish, csv);
