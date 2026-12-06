@@ -975,6 +975,7 @@
   "theme.noHost": "Bagian LordOS dari gaya desktop tidak ada",
   "hands.refused": "Hanya Anda yang dapat melakukan ini: tidak pernah masukan agen AI",
   "install.diskTooManyParts": "Disk ini memiliki terlalu banyak partisi untuk dicantumkan oleh penginstal",
+  "install.warningNotAcknowledged": "Peringatan disk telah berubah atau belum semuanya dibaca: cari disk lagi dan baca masing-masing",
   "cloud.parentDown": "Menunggu akun tempat folder terenkripsi ini berada.",
   "cloud.cryptNotEmpty": "Folder ini berisi file biasa. Pilih folder kosong atau folder baru.",
   "cloud.cryptExisting": "Folder ini sudah merupakan folder terenkripsi: memerlukan frasa sandinya sendiri.",

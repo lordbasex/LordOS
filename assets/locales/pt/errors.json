@@ -976,6 +976,7 @@
   "theme.noHost": "Falta a parte do LordOS do estilo de área de trabalho",
   "hands.refused": "Só você pode fazer isto: nunca a entrada de um agente de IA",
   "install.diskTooManyParts": "Este disco tem partições demais para o instalador listá-las",
+  "install.warningNotAcknowledged": "Os avisos do disco mudaram ou não foram todos lidos: procure os discos de novo e leia cada um",
   "cloud.parentDown": "Esperando a conta em que esta pasta criptografada está.",
   "cloud.cryptNotEmpty": "Esta pasta tem arquivos comuns. Escolha uma pasta vazia ou uma nova.",
   "cloud.cryptExisting": "Esta pasta já é uma pasta criptografada: ela precisa da sua própria frase secreta.",

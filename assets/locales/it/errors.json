@@ -976,6 +976,7 @@
   "theme.noHost": "Manca la parte di LordOS dello stile della scrivania",
   "hands.refused": "Solo tu puoi farlo: mai l'input di un agente IA",
   "install.diskTooManyParts": "Questo disco ha troppe partizioni perché il programma di installazione possa elencarle",
+  "install.warningNotAcknowledged": "Gli avvisi del disco sono cambiati o non sono stati letti tutti: cerca di nuovo i dischi e leggili uno per uno",
   "cloud.parentDown": "In attesa dell’account in cui si trova questa cartella cifrata.",
   "cloud.cryptNotEmpty": "Questa cartella contiene file normali. Scegli una cartella vuota o una nuova.",
   "cloud.cryptExisting": "Questa cartella è già una cartella cifrata: serve la sua passphrase.",

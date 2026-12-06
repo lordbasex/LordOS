@@ -976,6 +976,7 @@
   "theme.noHost": "La partie LordOS du style de bureau est manquante",
   "hands.refused": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA",
   "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister",
+  "install.warningNotAcknowledged": "Les avertissements du disque ont changé ou n'ont pas tous été lus : recherchez à nouveau les disques et lisez chacun d'eux",
   "cloud.parentDown": "En attente du compte qui contient ce dossier chiffré.",
   "cloud.cryptNotEmpty": "Ce dossier contient des fichiers ordinaires. Choisissez un dossier vide ou un nouveau dossier.",
   "cloud.cryptExisting": "Ce dossier est déjà un dossier chiffré : il faut sa propre phrase secrète.",

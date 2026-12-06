@@ -977,6 +977,7 @@
   "theme.noHost": "Brakuje części LordOS stylu pulpitu",
   "hands.refused": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI",
   "install.diskTooManyParts": "Ten dysk ma zbyt wiele partycji, by instalator mógł je wyświetlić",
+  "install.warningNotAcknowledged": "Ostrzeżenia dysku zmieniły się lub nie wszystkie zostały przeczytane: wyszukaj dyski ponownie i przeczytaj każde z nich",
   "cloud.parentDown": "Oczekiwanie na konto, w którym jest ten zaszyfrowany folder.",
   "cloud.cryptNotEmpty": "Ten folder zawiera zwykłe pliki. Wybierz pusty lub nowy folder.",
   "cloud.cryptExisting": "Ten folder jest już zaszyfrowanym folderem: wymaga własnego hasła.",
