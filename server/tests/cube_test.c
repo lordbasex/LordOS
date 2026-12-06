@@ -3,6 +3,7 @@
 #include "../src/cube/input.h"
 #include "../src/cube/physics.h"
 #include "../src/cube/prism.h"
+#include "../src/cube/gate.h"
 #include "../src/cube/trigger.h"
 
 #include <linux/input-event-codes.h>
@@ -183,11 +184,18 @@ static CubeOpenReq req(int n, int mode, int cur, int to) {
     for (int i = 0; i < n; i++) snprintf(r.faces[i].id, sizeof r.faces[i].id, "desk%d", i);
     return r;
 }
-/* the person's press, then open (opens 6 s apart: the rate limit is checked on its own below) */
+/* open (the gate, gate.c, is checked on its own below) */
 static int open_at(const CubeOpenReq *r, const CubeEnv *e, double *t) {
     *t += 6000;
-    cube_core_activation(*t - 100, CUBE_ACT_ROTATE);
     return cube_core_open(r, e, 1.78f, *t);
+}
+/* lord.cube.open as js_cube.c does it: the gate, then the state machine */
+enum { T_NOACT = -10, T_RATE = -11 };
+static int js_open(const CubeOpenReq *r, double t) {
+    int g = cube_gate_open(t, r->mode == CUBE_M_SWITCH);
+    if (g == CUBE_GATE_NO_ACTIVATION) return T_NOACT;
+    if (g == CUBE_GATE_RATE) return T_RATE;
+    return cube_core_open(r, &OK_ENV, 1.78f, t);
 }
 static void run(double *t, double ms, const CubeEnv *e) {
     for (double end = *t + ms; *t < end; *t += 16.6) cube_core_tick(e, *t);
@@ -363,30 +371,31 @@ static void test_core(void) {
     cube_core_close(CUBE_C_API);
     /* the person's own fresh press, once; the rate limit */
     cube_core_init(on_emit, on_closed);
+    cube_gate_reset();
     t += 100000;
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION && !cube_core_is_open(), "no press: refused");
-    cube_core_activation(t - CUBE_ACTIVATION_MS - 1, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "a stale press: refused");
-    cube_core_activation(t + 500, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "a press from the future: refused");
-    cube_core_activation(t - 10, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK, "a fresh press opens");
+    CHECK(js_open(&r, t) == T_NOACT && !cube_core_is_open(), "no press: refused");
+    cube_gate_activation(CUBE_ACT_ROTATE, t - CUBE_ACTIVATION_MS - 1);
+    CHECK(js_open(&r, t) == T_NOACT, "a stale press: refused");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 500);
+    CHECK(js_open(&r, t) == T_NOACT, "a press from the future: refused");
+    cube_gate_activation(CUBE_ACT_ROTATE, t - 10);
+    CHECK(js_open(&r, t) == CUBE_E_OK, "a fresh press opens");
     cube_core_close(CUBE_C_API);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 500) == CUBE_E_ACTIVATION, "the press is used once");
-    cube_core_activation(t + 100, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 200) == CUBE_E_RATE, "too soon after the last open");
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 600) == CUBE_E_ACTIVATION, "the refused attempt used its press too");
+    CHECK(js_open(&r, t + 500) == T_NOACT, "the press is used once");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 100);
+    CHECK(js_open(&r, t + 200) == T_RATE, "too soon after the last open");
+    CHECK(js_open(&r, t + 600) == T_NOACT, "the refused attempt used its press too");
     int opened = 1, rated = 0;
     for (int i = 0; i < 40; i++) {
         double when = t + 1000 + i * 500.0;
-        cube_core_activation(when - 5, CUBE_ACT_ROTATE);
-        int rc = cube_core_open(&r, &OK_ENV, 1.78f, when);
+        cube_gate_activation(CUBE_ACT_ROTATE, when - 5);
+        int rc = js_open(&r, when);
         if (rc == CUBE_E_OK) { opened++; cube_core_close(CUBE_C_API); }
-        else if (rc == CUBE_E_RATE) rated++;
+        else if (rc == T_RATE) rated++;
     }
-    CHECK(opened == CUBE_RATE_N && rated == 40 - (CUBE_RATE_N - 1), "at most %d opens a minute (%d, %d refused)", CUBE_RATE_N, opened, rated);
-    cube_core_activation(t + CUBE_RATE_MS + 30000, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + CUBE_RATE_MS + 30000) == CUBE_E_OK, "a minute later it opens again");
+    CHECK(opened == CUBE_OPEN_BURST && rated == 40 - (CUBE_OPEN_BURST - 1), "at most %d opens a minute (%d, %d refused)", CUBE_OPEN_BURST, opened, rated);
+    cube_gate_activation(CUBE_ACT_ROTATE, t + CUBE_OPEN_WINDOW_MS + 30000);
+    CHECK(js_open(&r, t + CUBE_OPEN_WINDOW_MS + 30000) == CUBE_E_OK, "a minute later it opens again");
     cube_core_close(CUBE_C_API);
     /* what counts as the person asking (trigger.h): typing anywhere never does; the C shortcuts and trigger nodes do */
     static const int typed[] = { KEY_A, KEY_Z, KEY_ENTER, KEY_SPACE, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_ESC, KEY_1, KEY_TAB };
@@ -402,22 +411,22 @@ static void test_core(void) {
     CHECK(none, "only ❖⇧↑ and ❖⌃←/→ are shortcuts; typing, Enter, plain or Ctrl arrows are not");
     t += 120000;
     /* typing in an app (no activation noted) then open: refused */
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "typing then open: refused");
+    CHECK(js_open(&r, t) == T_NOACT, "typing then open: refused");
     /* the switch shortcut opens a switch, never free rotation */
     CubeOpenReq sw2 = req(4, CUBE_M_SWITCH, 1, 2);
-    cube_core_activation(t - 5, CUBE_ACT_SWITCH);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "❖⌃→ can't open free rotation");
+    cube_gate_activation(CUBE_ACT_SWITCH, t - 5);
+    CHECK(js_open(&r, t) == T_NOACT, "❖⌃→ can't open free rotation");
     t += 1000;
-    cube_core_activation(t - 5, CUBE_ACT_SWITCH);
-    CHECK(cube_core_open(&sw2, &OK_ENV, 1.78f, t) == CUBE_E_OK, "❖⌃→ opens the switch");
+    cube_gate_activation(CUBE_ACT_SWITCH, t - 5);
+    CHECK(js_open(&sw2, t) == CUBE_E_OK, "❖⌃→ opens the switch");
     cube_core_close(CUBE_C_API);
     t += 1000;
-    cube_core_activation(t - 5, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK, "❖⇧↑ opens once");
+    cube_gate_activation(CUBE_ACT_ROTATE, t - 5);
+    CHECK(js_open(&r, t) == CUBE_E_OK, "❖⇧↑ opens once");
     cube_core_close(CUBE_C_API);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 500) == CUBE_E_ACTIVATION, "a second open with the same press: refused");
-    cube_core_activation(t, 99);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 900) == CUBE_E_ACTIVATION, "an unknown kind is no activation");
+    CHECK(js_open(&r, t + 500) == T_NOACT, "a second open with the same press: refused");
+    cube_gate_activation(99, t);
+    CHECK(js_open(&r, t + 900) == T_NOACT, "an unknown kind is no activation");
     /* trigger nodes: marked shell nodes only, never inside a surface, terminal or video */
     Node root, pager, square, win, surf;
     memset(&root, 0, sizeof root); memset(&pager, 0, sizeof pager); memset(&square, 0, sizeof square);
@@ -434,8 +443,8 @@ static void test_core(void) {
     CHECK(!cube_node_trigger(&surf), "a terminal: no");
     surf.type = NODE_MEDIA;
     CHECK(!cube_node_trigger(&surf), "a video: no");
-    cube_core_activation(t + 1000, CUBE_ACT_ROTATE);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 1100) == CUBE_E_OK, "reopen for the quality check");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 1000);
+    CHECK(js_open(&r, t + 1100) == CUBE_E_OK, "reopen for the quality check");
     /* a theme can only lower the quality drawn, never raise it past the steps down */
     int q1 = cube_core()->quality;
     for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(i % 10 == 0 ? 40 : 16.6, 16.6);
@@ -447,6 +456,24 @@ static void test_core(void) {
     cube_core_config(&low);
     CHECK(cube_core()->quality == CUBE_Q_LOW, "config may lower it");
     cube_core_close(CUBE_C_API);
+    /* foreign input throws a pending press away; lock and theme change reset; snapshots are rate-limited */
+    t += 120000;
+    cube_gate_activation(CUBE_ACT_ROTATE, t);
+    cube_gate_foreign();
+    CHECK(js_open(&r, t + 10) == T_NOACT, "an agent's or the remote desktop's input cancels the press");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 20);
+    cube_gate_reset();
+    CHECK(!cube_gate_pending(t + 30) && js_open(&r, t + 30) == T_NOACT, "reset (lock, theme change) forgets the press");
+    cube_gate_activation(CUBE_ACT_ROTATE, NAN);
+    CHECK(!cube_gate_pending(t + 40), "a NaN time is no press");
+    int snaps = 0;
+    for (int i = 0; i < 20; i++) snaps += cube_gate_snapshot(t + 1000 + i * 50.0) == CUBE_GATE_OK;
+    CHECK(snaps == 10, "snapshots at most every 100 ms (%d of 20 at 50 ms)", snaps);
+    snaps = 0;
+    for (int i = 0; i < 100; i++) snaps += cube_gate_snapshot(t + 20000 + i * 101.0) == CUBE_GATE_OK;
+    CHECK(snaps <= CUBE_SNAP_BURST && snaps >= CUBE_SNAP_BURST - 1, "at most %d snapshots in 10 s (%d)", CUBE_SNAP_BURST, snaps);
+    CHECK(cube_gate_snapshot(NAN) == CUBE_GATE_RATE, "NaN snapshot time refused");
+    CHECK(!strcmp(cube_gate_word(CUBE_GATE_NO_ACTIVATION), "no-activation") && !strcmp(cube_gate_word(CUBE_GATE_RATE), "rate"), "gate words");
     CHECK(nclosed > 10, "closed callbacks ran");
 }
 
