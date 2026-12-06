@@ -127,6 +127,12 @@
 #include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
+#include "cube/guard.h"
+#include "cube/input.h"
+#include "cube/snap.h"
+#include "cube/view.h"
+#include "gpu/gpuext.h"
+#include "ui/js_cube.h"
 
 #include <ctype.h>
 #include <libgen.h>
@@ -593,8 +599,10 @@ static int drag_mod_really_held(Server *s) {
 }
 /* shake the pointer to find it (shake.h): every motion, from any device, feeds it */
 static Shake pointer_shake;
+static int cube_pointer(Server *s);
 static void dispatch_pointer(Server *s) {
     s->motion_pending = 0;
+    if (cube_pointer(s)) return;            /* the cube holds the pointer: nothing reaches JS or an app */
     {
         static int px, py, seen;
         if (s->moved && cursor_shake() && seen) shake_motion(&pointer_shake, now_ms(), s->cx - px, s->cy - py);
@@ -747,6 +755,7 @@ static void remote_settle(Server *s) {
 
 static void remote_pointer(int fx, int fy) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;  /* the cube closes, the event is dropped (docs/CUBE.md) */
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     double lx, ly;                          /* frame pixels of the feed → logical */
@@ -771,6 +780,7 @@ static void remote_pointer(int fx, int fy) {
 
 static void remote_button(int button, int down) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     if (down) hands_person_press();
@@ -826,6 +836,7 @@ static int secfield_usable(void) { return secfield_local_keyboard && !mirror_vie
 
 static void remote_key(int code, int value) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     if (value == 1) hands_person_press();
     if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
@@ -1123,6 +1134,7 @@ static void hands_size(int *w, int *h) { *w = remote_server->W; *h = remote_serv
 static int hands_pointer_locked(void) { return ptrlock_active() || wl_pointer_locked(); }
 static void hands_move(double x, double y) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;  /* an agent never acts on the cube: it closes, the event is dropped */
     if (!hands_borrowed) { hands_borrowed = 1; hands_px = s->cx; hands_py = s->cy; }    /* the person's, kept */
     int ix = (int)lround(x), iy = (int)lround(y);
     if (ix != s->cx || iy != s->cy) {
@@ -1139,12 +1151,14 @@ static void hands_move(double x, double y) {
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;
     brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;
     brokersrv_hands_touch();
     if (dy) { s->wheel += dy; remote_settle(s); }
     if (dx) { tp_route_wheel120(0, dx * 120); tp_route_wheel_flush(); }
@@ -1152,6 +1166,7 @@ static void hands_wheel(int dx, int dy) {
 /* one key, as the remote desktop types it: the modifiers' state follows (remote_key) */
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
+    if (cube_core_foreign_input()) return;
     if (prompt_blocks_injected(value)) return;
     brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
@@ -1645,6 +1660,7 @@ static void display_attach(const int *fds, int n, int flags) {
     if (fstat(o0->kms.fd, &st) == 0) wl_set_drm_device(st.st_rdev);
     display_attached();                 /* Night Light, idle timers, the list in Settings; queues a resync */
     logindlock_shown();                 /* unlocked: logind's LockedHint goes back to false (hw/logindlock.c) */
+    cube_guard_locked(0);               /* the cube may open again (guard.h) */
     remote_typed = 0;
     keyboards_check(s);
     display_take_resync();
@@ -1778,7 +1794,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
     }
     if (s->debug && ev->type != EV_SYN)
         fprintf(stderr, "ev %s type=%u code=%u value=%d\n", d->name, ev->type, ev->code, ev->value);
-    if (d->tab) { tablet_input(s, d, ev); return; }     /* a graphics tablet's pen or pad (tablet.c) */
+    if (d->tab) { if (!cube_core_is_open()) tablet_input(s, d, ev); return; }   /* (the cube ignores pens) */     /* a graphics tablet's pen or pad (tablet.c) */
     if (d->tp) {                        /* touchpad o pantalla táctil: driver propio (tp/tp.c) */
         tp_event(d->tp, ev);
         if (ev->type != EV_SYN || ev->code != SYN_REPORT) return;
@@ -1799,6 +1815,10 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* ruedas: la de alta resolución y la horizontal van como scroll fino (tp/tp_route.c, value120);
          * los pasos enteros de siempre, solo si el mouse no tiene la de alta resolución */
         /* a pointer lock with a wheel sink: whole steps straight to it (pointerlock.h) */
+        if (cube_core_is_open()) {          /* the cube's zoom; nothing else gets the wheel */
+            if (ev->code == REL_WHEEL) s->wheel += ev->value;
+            break;
+        }
         if (ptrlock_wants_wheel()) {
             if (ev->code == REL_WHEEL) ptrlock_wheel(tp_config()->mouse_natural ? -ev->value : ev->value, 0);
             if (ev->code == REL_HWHEEL) ptrlock_wheel(0, ev->value);
@@ -1877,6 +1897,9 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (ev->value == 1 && s->ctrl && s->alt && !s->shift && input_vt_key(ev->code)) { vt_request(input_vt_key(ev->code)); break; }
         /* a pointer lock (Machines' "Capture mouse") ends with ❖Esc or Ctrl+Alt, before any app sees the key (pointerlock.h) */
         if (ev->code < BTN_MISC && ptrlock_key(ev->code, ev->value, s->meta, s->ctrl, s->alt)) break;
+        /* the cube holds the keyboard while it shows: Esc always closes it (cube/input.c); no app or JS gets a key */
+        /* (releases still pass: a modifier held when it opened must not stay down in the app that had it) */
+        if (ev->code < BTN_MISC && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
         /* Settings → Mouse & Trackpad, primary button on the right: a mouse's (not a touchpad's) */
@@ -1901,6 +1924,8 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             s->rdx = s->rdy = 0;
             s->cx = s->lx; s->cy = s->ly;
             s->moved = 0;
+        } else if (s->moved && cube_core_is_open()) {
+            s->rdx = s->rdy = 0;            /* the cube: no app gets relative motion */
         } else if (s->moved) {
             /* juegos: movimiento relativo crudo; con el puntero bloqueado el cursor no se mueve */
             wl_pointer_relative(s->rdx, s->rdy);
@@ -2485,6 +2510,151 @@ static void gpu_layer(int layer) {
     }
 }
 
+/* ---- the cube (src/cube, docs/CUBE.md) ----
+ * While it is open every GPU display's frame is drawn by cube/view.c through gpu_frame_custom, the pointer and the keys
+ * go to cube/input.c only, and an agent's or the remote desktop's input closes it (hands_*, remote_*). */
+static void cube_layer(int layer) { wl_gpu_draw_layer(layer); }     /* the windows, never the cursor */
+static void cube_cursor(void) {
+    Server *s = gpu_server;
+    Out *o = gpu_out;
+    if (!s || !o || s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex) return;
+    int x, y;
+    pointer_phys(s, o, &x, &y);
+    gpu_draw(s->cursor_tex, (float)(x - s->cursor_hx), (float)(y - s->cursor_hy), (float)s->cursor_tex_w,
+             (float)s->cursor_tex_h, 0, 0, (float)s->cursor_tex_w, (float)s->cursor_tex_h, (Rect){ 0, 0, o->v.pw, o->v.ph }, 1);
+}
+static void cube_draw(void *ctx, int out, int W, int H) {
+    cube_view_draw(ctx, out, W, H);
+    cube_cursor();                          /* over the cube, so a click can choose the front face */
+}
+/* the safety band painted alone, per display, while the cube shows (freed when it closes) */
+static uint32_t *cube_band_px[OUT_MAX];
+static GpuTex *cube_band_tex[OUT_MAX];
+static double cube_last_frame;
+static int cube_px, cube_py, cube_pout = -1;   /* the pointer where the cube last saw it (that display's physical px) */
+static double out_period_ms(const Out *o);
+
+static int cube_frame(Server *s, Out *o, int i, const Rect *up, int nup) {
+    CubeFrame f = { cube_layer, NULL, 0, 0, 0, 0 };
+    Box b;
+    int W = o->v.pw, H = o->v.ph;
+    if (paint_safety_box(&b) && W > 0 && H > 0) {
+        Rect r = { (int)floor((b.x0 - o->v.x) * o->v.k + o->v.dx), (int)floor((b.y0 - o->v.y) * o->v.k + o->v.dy),
+                   (int)ceil((b.x1 - o->v.x) * o->v.k + o->v.dx), (int)ceil((b.y1 - o->v.y) * o->v.k + o->v.dy) };
+        if (r.x0 < 0) r.x0 = 0;
+        if (r.y0 < 0) r.y0 = 0;
+        if (r.x1 > W) r.x1 = W;
+        if (r.y1 > H) r.y1 = H;
+        if (r.x1 > r.x0 && r.y1 > r.y0) {
+            if (!cube_band_px[i]) cube_band_px[i] = calloc((size_t)W * H, 4);
+            if (cube_band_px[i]) {
+                for (int y = r.y0; y < r.y1; y++) memset(cube_band_px[i] + (size_t)y * W + r.x0, 0, (size_t)(r.x1 - r.x0) * 4);
+                Canvas c;
+                canvas_init(&c, cube_band_px[i], W, H, W);
+                canvas_set_clip(&c, r);
+                paint_safety(&c, b);
+                cube_band_tex[i] = gpu_tex_pixels_rect(cube_band_tex[i], cube_band_px[i], W, H, 0, r);
+                if (cube_band_tex[i]) {
+                    f.band = cube_band_tex[i];
+                    f.band_x = (float)r.x0;
+                    f.band_y = (float)r.y0;
+                    f.band_w = (float)(r.x1 - r.x0);
+                    f.band_h = (float)(r.y1 - r.y0);
+                }
+            }
+        }
+    }
+    if (o == main_out(s)) {                 /* the quality steps follow the main display's frame times */
+        double t = now_ms();
+        if (cube_last_frame > 0) cube_core_frame_time(t - cube_last_frame, out_period_ms(o));
+        cube_last_frame = t;
+    }
+    return gpu_frame_custom(o->gpu, &o->scene, up, nup, cube_draw, &f);
+}
+
+static int cube_pointer(Server *s) {
+    if (!cube_core_is_open()) return 0;
+    for (int k = 0; k < s->nbuttons; k++)
+        if (s->buttons[k].agent) { s->nbuttons = 0; s->wheel = 0; s->moved = 0; cube_core_foreign_input(); return 1; }
+    int oi = out_at_pointer(s);
+    Out *o = oi >= 0 ? &s->out[oi] : main_out(s);
+    if (oi < 0) oi = (int)(o - s->out);
+    int x, y;
+    pointer_phys(s, o, &x, &y);
+    double t = now_ms();
+    if (cube_pout == oi && (x != cube_px || y != cube_py)) cube_core_motion((float)(x - cube_px), (float)(y - cube_py), o->v.pw, o->v.ph, t);
+    cube_px = x;
+    cube_py = y;
+    cube_pout = oi;
+    for (int k = 0; k < s->nbuttons && cube_core_is_open(); k++)
+        cube_core_button(s->buttons[k].button, s->buttons[k].down, (float)x, (float)y, o->v.pw, o->v.ph, t);
+    if (s->wheel) cube_core_wheel((float)s->wheel, t);
+    s->nbuttons = 0;
+    s->wheel = 0;
+    s->moved = 0;
+    return 1;
+}
+
+static void cube_on_closed(int why) {
+    (void)why;
+    for (int i = 0; i < OUT_MAX; i++) {
+        free(cube_band_px[i]);
+        cube_band_px[i] = NULL;
+        gpu_tex_free(cube_band_tex[i]);
+        cube_band_tex[i] = NULL;
+    }
+    cube_view_closed();
+    cube_last_frame = 0;
+    cube_pout = -1;
+    if (remote_server) full_damage(remote_server);      /* back to the normal path with one whole frame */
+}
+static float cube_aspect(void) {
+    Server *s = remote_server;
+    Out *o = s ? main_out(s) : NULL;
+    if (!s || !gpu_active() || !o || o->gpu < 0 || o->v.ph <= 0) return 0;
+    cube_core_lowend(gpu_lowend());
+    return (float)o->v.pw / (float)o->v.ph;
+}
+static void cube_opened(void) {
+    cube_pout = -1;
+    cube_last_frame = 0;
+    if (remote_server) full_damage(remote_server);
+}
+static int cube_outputs(CubeOutView *v, int max) {
+    Server *s = remote_server;
+    int n = 0;
+    for (int i = 0; s && i < OUT_MAX && n < max; i++) {
+        const Out *o = &s->out[i];
+        if (!o->on || o->gpu < 0) continue;
+        v[n++] = (CubeOutView){ o->gpu, o->v.pw, o->v.ph, (float)o->v.x, (float)o->v.y, (float)o->v.k, (float)o->v.dx, (float)o->v.dy };
+    }
+    return gpu_active() ? n : 0;
+}
+static int cube_compose(int gpu, GpuTex *dst, const Rect *fill, int nfill) {
+    Server *s = remote_server;
+    for (int i = 0; s && i < OUT_MAX; i++) {
+        Out *o = &s->out[i];
+        if (!o->on || o->gpu != gpu) continue;
+        gpu_server = s;
+        gpu_out = o;
+        view_of(o, i);
+        int r = gpu_compose_to(dst, gpu, cube_layer, fill, nfill, PAINT_PROTECT_FILL);
+        view_reset();
+        gpu_out = NULL;
+        return r;
+    }
+    return -1;
+}
+static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_lost(); }
+static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
+static const CubeSnapHost cube_snap_host_impl = { cube_outputs, cube_compose };
+static void cube_start(void) {
+    cube_core_init(js_cube_event, cube_on_closed);
+    js_cube_host(&cube_js_host);
+    cube_snap_host(&cube_snap_host_impl);
+    gpu_set_cube_lost(cube_gpu_lost);
+}
+
 static uint64_t mono_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -2712,6 +2882,7 @@ static void present_memory(Server *s, Out *o, int index, int feed, Rect drawn) {
 /* Does this display have something to show? (damage, a moved cursor on it, a fullscreen app) */
 static int out_needs(const Server *s, const Out *o) {
     if (!o->on) return 0;
+    if (o->gpu >= 0 && gpu_active() && cube_core_is_open()) return 1;     /* the cube animates every refresh */
     if (o->full || !box_empty(o->pend) || o->wl_new) return 1;
     if (!o->cdirty) return 0;
     if (o->cur_on) return 1;
@@ -2858,9 +3029,12 @@ static void out_present(Server *s, Out *o, int i, Rect r, const Out *feed, LbPha
             again.ref = NULL;
             gdrag = &again;
         }
-        int scanned = !readback && out_count(s) == 1 && wl_try_scanout(s->hw_cursor || s->cursor_mode == 2);
-        if (!scanned) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
-        int res = scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
+        /* the cube open: this display's frame is the cube's (never while the frame is read back for a viewer: a
+         * capture closes the cube first, cube/guard.h) */
+        int cubed = cube_core_is_open() && !readback && !o->gdragtaken;
+        int scanned = !cubed && !readback && out_count(s) == 1 && wl_try_scanout(s->hw_cursor || s->cursor_mode == 2);
+        if (!scanned && !cubed) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
+        int res = cubed ? cube_frame(s, o, i, up, nup) : scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
         int failed = res == -1, unshown = res == -2;
         if (o->gdragtaken && gdragdrawn) paint_gdrag_done();    /* the textures have what paint.c had */
         if (ph) {
@@ -3451,6 +3625,8 @@ static int switch_theme(const char *current) {
     ui.theme_request[0] = 0;
     fprintf(stderr, "lord-server: cambiando a tema %s\n", path);
     share_shell_gone();                 /* the indicator goes with the old shell */
+    cube_core_close(CUBE_C_API);        /* the cube and every snapshot go with it (docs/CUBE.md) */
+    cube_snap_forget("*");
     cast_end_all();                     /* and with it what Linux apps were shown (the ScreenCast portal) */
     js_shutdown();
     bgsave_flush(NULL);                 /* the new theme reads settings.json and the clipboard's stores (bgsave.c) */
@@ -3881,6 +4057,7 @@ int main(int argc, char **argv) {
     seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
     js_secfield_set_usable(secfield_usable);
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
+    cube_start();                           /* the cube (cube/, docs/CUBE.md): closed, inert without a theme that opens it */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
     hands_qa_flag_on = hands_qa_flag;
     handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */
@@ -4185,6 +4362,11 @@ int main(int argc, char **argv) {
         {   /* a machine's guest changed its pointer (or the scale it's drawn at) while the host's is over it */
             static unsigned mcur;
             if (media_cursor_serial() != mcur) { mcur = media_cursor_serial(); if (s.over_media) s.cursor_dirty = 1; }
+        }
+        if (cube_core_is_open()) {          /* the cube's guards, watchdog and physics (cube/input.c) */
+            CubeEnv ce;
+            cube_guard_env(&ce);
+            cube_core_tick(&ce, now_ms());
         }
         int ahead = !unseen && can_prepare(&s);
         int wants = !unseen && (ui.dirty || s.cursor_dirty || js_wants_frame() || wl_wants_frame() || media_wants_frame() || media_present_pending() ||
