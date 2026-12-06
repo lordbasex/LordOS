@@ -877,10 +877,13 @@ int disk_admin_whole(const AdminReq *r, const char *name, DiskTarget *o) {
     return 0;
 }
 
-/* A partition that is not on the system disk (disk-resize-probe, disk-resize): the same target() check. */
+/* A partition that is not on the system disk (disk-resize-probe, disk-resize): the same target() check, and an
+ * administrator whatever the disk. */
 int disk_admin_partition(const AdminReq *r, const char *name, DiskTarget *o) {
     Target t;
     if (target(r, name, 2, 0, &t)) return -1;
+    /* resizing changes a table and a file system on any disk, removable ones too: an administrator only */
+    if (!r->admin) { admin_err("admin.notAdmin", "user", r->user, NULL); return -1; }
     memset(o, 0, sizeof *o);
     snprintf(o->name, sizeof o->name, "%s", t.name);
     snprintf(o->disk, sizeof o->disk, "%s", t.disk);

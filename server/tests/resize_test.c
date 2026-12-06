@@ -146,6 +146,19 @@ static void test_gpt(unsigned lsec) {
     wr32(B.hdr1 + 12, lsec + 1);
     CHECK(rz_gpt_set_end(&B, 1, end) != 0, "header size past the sector refused");
 
+    /* sgdisk's backup format from the snapshot's bytes */
+    {
+        static uint8_t f[RZ_BACKUP_MAX];
+        size_t n = rz_backup_file(&A, f, sizeof f);
+        CHECK(n == 3 * 512 + 128 * 128, "backup file length %zu", n);
+        CHECK(!memcmp(f, A.mbr, 512) && !memcmp(f + 512, A.hdr1, 512) && !memcmp(f + 1024, A.hdr2, 512) && !memcmp(f + 1536, A.ent1, 128 * 128),
+              "backup file: MBR, both headers, the entries");
+        CHECK(rz_backup_file(&A, f, 100) == 0, "backup file: too small a buffer");
+        B = A;
+        B.ok = 0;
+        CHECK(rz_backup_file(&B, f, sizeof f) == 0, "backup file: an unsound snapshot is never saved");
+    }
+
     /* the proof catches every single byte changed anywhere else */
     B = A;
     rz_gpt_set_end(&B, 1, end);

@@ -84,6 +84,12 @@ int rz_gpt_set_end(FpSnap *s, unsigned idx, uint64_t end);
  * header CRCs, which are right. 0 when proven. */
 int rz_gpt_proven(const FpSnap *a, const FpSnap *b, unsigned idx, uint64_t end);
 
+/* sgdisk's backup file, built from the bytes fp_snapshot read and validated: the first sector (512), the primary and the
+ * backup header (512 bytes each, the head of their sector), then the entries (count × 128). Returns its length, 0 when
+ * s isn't sound or cap is too small. */
+#define RZ_BACKUP_MAX (3 * 512 + FSP_MAX_PARTS * FSP_ENTRY_SIZE)
+size_t rz_backup_file(const FpSnap *s, uint8_t *out, size_t cap);
+
 /* ---- power ---- */
 /* root: "" for the real /sys, a fake tree in tests. battery: running on battery now; pct: its charge,
  * -1 unknown. A wireless mouse's battery (scope Device) doesn't count. */

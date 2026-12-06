@@ -134,7 +134,8 @@ typedef struct {
 } DiskTarget;
 /* A whole disk that is not the system disk (after admin_err on failure: -1). */
 int  disk_admin_whole(const AdminReq *r, const char *name, DiskTarget *t);
-/* A partition of a disk that is not the system disk (disk-resize-*): same rules, after admin_err on failure: -1. */
+/* A partition of a disk that is not the system disk (disk-resize-*): same rules plus an administrator on every disk,
+ * after admin_err on failure: -1. */
 int  disk_admin_partition(const AdminReq *r, const char *name, DiskTarget *t);
 /* Unmounts its partitions under /media or /run/media; refuses anything mounted elsewhere. */
 int  disk_admin_unmount(const DiskTarget *t);

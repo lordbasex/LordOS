@@ -5,7 +5,7 @@
 #   make -C server build/disk-cli build/fstool-probe
 #   cd server && sudo sh tests/resize_loop.sh [workdir]        (default /var/tmp/rz-loop)
 #
-# Needs: gdisk, e2fsprogs, ntfs-3g, btrfs-progs, xfsprogs, util-linux, python3, the ntfs3, btrfs and xfs modules.
+# Needs: gdisk, e2fsprogs, ntfs-3g, btrfs-progs, xfsprogs (only to make and check the volumes; disk-resize runs none of them as root), util-linux, python3, the ntfs3, btrfs and xfs modules.
 # What it proves (one PASS/FAIL line each, a summary at the end):
 #   - the contained run (disk-cli fstool-probe): the three open points of the plan (reopen of /proc/self/fd/3 after
 #     setuid, Landlock on that reopen, O_EXCL EBUSY while root holds the partition) and what the tool may never do;
@@ -107,8 +107,12 @@ check "ext4 probe: resizable both ways" "[ \"$(jget "$J" canShrink)\" = true ] &
 SIZE=$(jget "$J" size); MIN=$(jget "$J" min); MAX=$(jget "$J" max); TAG=$(jget "$J" tag)
 WANT=$(( (MIN / MIB + 64) * MIB ))
 R=$(resize "$P" "$WANT" "$TAG" dry); check "ext4 dry run: OK, nothing written" "echo '$R' | grep -q '^OK' && [ \$(kernel_bytes ${L}p2) = $SIZE ]"
+sgdisk --backup="$W/sgdisk.bak" "$L" >/dev/null 2>&1
 R=$(resize "$P" "$WANT" "$TAG"); echo "   $R"
 check "ext4 shrink: OK" "echo '$R' | grep -q '^OK'"
+sed -n 's/^LOG backup [^ ]* //p' "$W/last.log" | base64 -d > "$W/ours.bak" 2>/dev/null
+check "the table backup LordOS writes itself is byte for byte sgdisk --backup's" "[ -s $W/ours.bak ] && cmp -s $W/ours.bak $W/sgdisk.bak"
+check "no program ran as root for the backup (no sgdisk in the log)" "! grep -q sgdisk $W/last.log"
 check "ext4 shrink: the kernel sees $WANT bytes" "[ \$(kernel_bytes ${L}p2) = $WANT ]"
 check "ext4 shrink: sgdisk -v clean" "sgdisk -v $L | grep -q 'No problems found'"
 check "ext4 shrink: e2fsck -fn clean" "e2fsck -fn ${L}p2 >/dev/null 2>&1"
@@ -126,6 +130,7 @@ R=$(resize "$P" "$(( (MIN / MIB + 64) * MIB ))" "$TAG"); echo "   $R"
 check "stale tag: disk.resize.diskChanged, nothing written" "echo '$R' | grep -q 'ERR disk.resize.diskChanged'"
 
 echo "== refusals"
+check "not an administrator: refused (a loop device counts as internal: disk.internalNeedsAdmin; a removable one: admin.notAdmin)" "$CLI -n disk-resize-probe $P 2>&1 | grep -qE '^ERR (admin.notAdmin|disk.internalNeedsAdmin)'"
 check "the ESP: reservedEntry" "[ \"$(jget "$(probe "$(basename "$L")p1")" refuse)\" = disk.resize.reservedEntry ]"
 mount "${L}p2" "$W/mnt"
 check "mounted: disk.alreadyMounted" "[ \"$(jget "$(probe "$P")" refuse)\" = disk.alreadyMounted ]"
@@ -208,6 +213,7 @@ J=$(probe "$P"); echo "   probe: $J"; TAG=$(jget "$J" tag); MAX=$(jget "$J" max)
 check "xfs probe: can't shrink, can grow, xfsGrowOnly" "[ \"$(jget "$J" canShrink)\" = false ] && [ \"$(jget "$J" canGrow)\" = true ] && echo '$J' | grep -q xfsGrowOnly"
 R=$(resize "$P" "$((SIZE - 100 * MIB))" "$TAG"); check "xfs shrink: disk.resize.xfsNoShrink" "echo '$R' | grep -q 'ERR disk.resize.xfsNoShrink'"
 R=$(resize "$P" "$MAX" "$TAG"); echo "   $R"
+check "xfs grow: by the kernel (XFS_IOC_FSGROWFSDATA), no xfs_growfs" "grep -q 'cmd ioctl XFS_IOC_FSGROWFSDATA' $W/last.log && ! grep -q xfs_growfs $W/last.log"
 check "xfs grow: OK, kernel $MAX, files intact, xfs_repair -n clean" "echo '$R' | grep -q '^OK' && [ \$(kernel_bytes ${L}p2) = $MAX ] && verify ${L}p2 xfs && xfs_repair -n ${L}p2 >/dev/null 2>&1"
 
 echo "== power cut 1: killed right after the table's backup copy was written (ext4 shrink)"
@@ -222,7 +228,7 @@ check "cut 1: the disk still has a sound copy (the files read through the old en
 B=$(ls /run/lordos/disk-resize/gpt-"$(basename "$L")"-*.backup 2>/dev/null | tail -1)
 check "cut 1: the saved table is there" "[ -n '$B' ]"
 sgdisk --load-backup="$B" "$L" >/dev/null 2>&1; settle
-check "cut 1: sgdisk --load-backup puts back the table byte for byte" "[ \"\$(tabledump $L)\" = $BEFORE ]"
+check "cut 1: sgdisk --load-backup of LordOS's saved table puts it back byte for byte" "[ \"\$(tabledump $L)\" = $BEFORE ]"
 
 echo "== power cut 2: killed in the middle of ntfsresize (lots to relocate)"
 L=$(newdisk cut2 3072 2400 0700); P=$(basename "$L")p2

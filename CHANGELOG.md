@@ -13,10 +13,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Disks: resize partitions, the root side** (in development, phase 1; the app's queue and dialog come with it).
   Two new closed actions, `disk-resize-probe` (read-only: minimum, maximum, the reason it can't, a table tag) and
   `disk-resize` (apply or dry run), for GPT disks: ext2/3/4 and NTFS shrink and grow, single-device btrfs shrinks and
-  grows (the kernel does it), xfs grows. Never the system disk, a reserved entry or anything mounted; BitLocker is
+  grows and xfs grows (the kernel does both). An administrator only, on every disk. Never the system disk, a reserved entry or anything mounted; BitLocker is
   always refused, a hibernated, Fast Startup or dirty NTFS too, with what to do; on battery below 50 % nothing is
-  written. Shrink does the file system first, grow the table first. The table is saved before every write (the app gets
-  the `sgdisk --backup` file to keep) and changed by LordOS's own GPT editor, one entry's end in both copies, proven
+  written. Shrink does the file system first, grow the table first. The table is saved before every write, from the bytes just read, in
+  sgdisk's backup format (the app gets the file to keep; no program runs as root) and changed by LordOS's own GPT editor, one entry's end in both copies, proven
   byte for byte or put back; the kernel learns the size with `BLKPG_RESIZE_PARTITION`. Every command, its output and
   exit code go to the app's log. [docs/SYSTEM.md](docs/SYSTEM.md) "Resize".
   - **The file-system tools run contained**: `ntfsresize`, `resize2fs` and `e2fsck`, and now also `disk-label`'s

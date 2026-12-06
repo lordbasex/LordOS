@@ -220,6 +220,17 @@ int rz_gpt_proven(const FpSnap *a, const FpSnap *b, unsigned idx, uint64_t end) 
     return 0;
 }
 
+size_t rz_backup_file(const FpSnap *s, uint8_t *out, size_t cap) {
+    if (!s->ok || s->lsec < 512 || !s->g1.count || s->g1.count > FSP_MAX_PARTS) return 0;
+    size_t n = 3 * 512 + (size_t)s->g1.count * FSP_ENTRY_SIZE;
+    if (n > cap) return 0;
+    memcpy(out, s->mbr, 512);
+    memcpy(out + 512, s->hdr1, 512);
+    memcpy(out + 1024, s->hdr2, 512);
+    memcpy(out + 1536, s->ent1, (size_t)s->g1.count * FSP_ENTRY_SIZE);
+    return n;
+}
+
 /* ---- power ---- */
 
 static int read_small(const char *path, char *out, size_t n) {

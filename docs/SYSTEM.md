@@ -189,6 +189,7 @@ Root side: `server/src/disk/resize_admin.c` (the actions), `resize.c` (pure deci
 `build/resize-test`), `fstool.c` + `sec/sandbox.c` `sandbox_exec_fs_tool()` (the contained tools). The app keeps a
 queue (agent U's `apps/disks/resizemodel.js`) and sends one `disk-resize` per queued step, probing again before each.
 
+- **Who:** an administrator, on every disk (removable ones too): `admin.notAdmin`.
 - **What:** GPT disks only (an MBR or hybrid table: `disk.resize.notGpt`, `disk.resize.hybridMbr`; MBR comes in
   phase 2). ext2/3/4 and NTFS shrink and grow; btrfs on one device shrinks and grows; xfs only grows. Never the system
   disk or the live medium, never a reserved entry (ESP, MSR, recovery…), never a mounted, held or swapped partition.
@@ -204,18 +205,19 @@ queue (agent U's `apps/disks/resizemodel.js`) and sends one `disk-resize` per qu
   chkdsk at its next start, and the volume stays refused (`disk.resize.ntfsDirty`) until it has.
 - **Order:** shrink = the file system first (checked afterwards against the fixed fields of its superblock or boot
   sector, or the kernel's btrfs device size), then the table; grow = the table first, then the file system.
-- **The table:** saved first with `sgdisk --backup` (sent to the app as `LOG backup <name> <base64>` so the person can
-  keep it) and held in memory. One entry's end LBA is changed by our own editor in both copies (backup copy written
-  first), with both CRCs; the result is read back and proven byte for byte, else written back and proven, with
-  `sgdisk --load-backup` as the last resort. The kernel learns the size through `BLKPG_RESIZE_PARTITION` (works while
+- **The table:** saved first from the bytes just read and checked, in sgdisk's backup format (`rz_backup_file`; it loads
+  with `sgdisk --load-backup`), to `/run/lordos/disk-resize/` and to the app as `LOG backup <name> <base64>` so the
+  person can keep it. One entry's end LBA is changed by our own editor in both copies (backup copy written
+  first), with both CRCs; the result is read back and proven byte for byte, else written back by the same writer and proven. The kernel learns the size through `BLKPG_RESIZE_PARTITION` (works while
   other partitions of the disk are mounted).
 - **The tools that parse a volume run contained** (`ntfsresize`, `resize2fs`, `e2fsck`, and since this version
   `disk-label`'s `e2label`, `ntfslabel`, `fatlabel`, `exfatlabel`): uid 65534 with group `disk`, no capabilities,
   `no_new_privs`; Landlock lets them write only the one partition and read the system folders; seccomp allows only the
   block-size `ioctl`s and no socket, exec, fork, mount or ptrace. The partition is fd 3 and the tool is given
   `/proc/self/fd/3`; root does its own `O_EXCL` check, closes it and passes a plain `O_RDWR` descriptor, so the tool's
-  `O_EXCL` reopen is the lock for the whole run. btrfs is resized by the kernel (`BTRFS_IOC_RESIZE`) and xfs grown by
-  `xfs_growfs -d`, on a root-only probe mount (`nosuid,nodev,noexec`).
+  `O_EXCL` reopen is the lock for the whole run. btrfs is resized by the kernel (`BTRFS_IOC_RESIZE`, its minimum from
+  `BTRFS_IOC_DEV_INFO`) and xfs grown by the kernel (`XFS_IOC_FSGROWFSDATA`), on a root-only probe mount
+  (`nosuid,nodev,noexec`). No program runs as root on the volume or the table: root only makes system calls.
 - **Power:** on battery below 50 % `disk-resize` refuses (`disk.resize.battery`); a dry run is still allowed.
   `disk-cancel` stops only between phases, never in the middle of a tool or of the table write.
 - **The log:** `LOG progress phase=check|backup|fs|table|kernel|grow|verify|done`, `LOG cmd <argv>`, `LOG out <line>`,

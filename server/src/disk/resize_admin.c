@@ -14,9 +14,11 @@
  *     couldn't be checked is refused. Those facts come from fixed-offset signatures (winprobe) and from the kernel's
  *     ntfs3 through the #122 read-only probe mount; root never parses NTFS;
  *   - the file-system tools that parse a volume (ntfsresize, resize2fs, e2fsck) run contained (fstool.c); btrfs is
- *     resized by the kernel (BTRFS_IOC_RESIZE) and xfs grown by xfs_growfs, both on a root-only probe mount;
+ *     resized by the kernel (BTRFS_IOC_RESIZE) and xfs grown by the kernel (XFS_IOC_FSGROWFSDATA), both on a root-only
+ *     probe mount; no program runs as root on the volume or the table, root only makes system calls;
+ *   - an administrator on every disk, removable ones too;
  *   - shrink: the file system first, then the table; grow: the table first, then the file system;
- *   - before any write the table is saved (sgdisk --backup, sent to the app to keep) and held in memory; the entry is
+ *   - before any write the table is saved from the bytes just read (sgdisk's backup format, sent to the app); the entry is
  *     changed by our own editor (resize.c: one entry's end LBA, both copies, both CRCs), proven byte for byte or
  *     written back; the kernel learns the new size through BLKPG_RESIZE_PARTITION;
  *   - on battery below 50 % nothing is written. */
@@ -46,9 +48,21 @@
 #include <time.h>
 #include <unistd.h>
 
-#define SGDISK     "/usr/sbin/sgdisk"
-#define BTRFS      "/usr/bin/btrfs"
-#define XFS_GROWFS "/usr/sbin/xfs_growfs"
+/* xfs: the kernel's own grow (XFS_IOC_FSGROWFSDATA), as declared in xfsprogs' xfs_fs.h (not a build dependency) */
+struct rz_xfs_geom_v1 {
+    uint32_t blocksize, rtextsize, agblocks, agcount, logblocks, sectsize, inodesize, imaxpct;
+    uint64_t datablocks, rtblocks, rtextents, logstart;
+    unsigned char uuid[16];
+    uint32_t sunit, swidth;
+    int32_t version;
+    uint32_t flags, logsectsize, rtsectsize, dirblocksize;
+};
+struct rz_xfs_growfs_data { uint64_t newblocks; uint32_t imaxpct; };
+#define RZ_XFS_IOC_FSGEOMETRY_V1 _IOR('X', 100, struct rz_xfs_geom_v1)
+#define RZ_XFS_IOC_FSGROWFSDATA  _IOW('X', 110, struct rz_xfs_growfs_data)
+/* btrfs: what the kernel needs besides the data already allocated on the device (a chunk of each kind and slack);
+ * BTRFS_IOC_RESIZE itself refuses (ENOSPC) a shrink it can't do */
+#define RZ_BTRFS_SLACK (256ull << 20)
 #define NTFSRESIZE "/usr/sbin/ntfsresize"
 #define RESIZE2FS  "/usr/sbin/resize2fs"
 #define E2FSCK     "/usr/sbin/e2fsck"
@@ -148,7 +162,7 @@ static void ntfs_facts(const Probe *p, int *hib, int *dirty) {
 }
 
 /* btrfs: the kernel's own answers on a mounted file system: how many devices, and this one's id and size. */
-static int btrfs_dev(int dfd, int *devices, int *devid, uint64_t *bytes) {
+static int btrfs_dev(int dfd, int *devices, int *devid, uint64_t *bytes, uint64_t *used) {
     struct btrfs_ioctl_fs_info_args fi;
     memset(&fi, 0, sizeof fi);
     if (ioctl(dfd, BTRFS_IOC_FS_INFO, &fi)) return -1;
@@ -157,7 +171,7 @@ static int btrfs_dev(int dfd, int *devices, int *devid, uint64_t *bytes) {
         struct btrfs_ioctl_dev_info_args di;
         memset(&di, 0, sizeof di);
         di.devid = id;
-        if (!ioctl(dfd, BTRFS_IOC_DEV_INFO, &di)) { *devid = (int)id; *bytes = di.total_bytes; return 0; }
+        if (!ioctl(dfd, BTRFS_IOC_DEV_INFO, &di)) { *devid = (int)id; *bytes = di.total_bytes; if (used) *used = di.bytes_used; return 0; }
     }
     return -1;
 }
@@ -166,18 +180,14 @@ static void btrfs_facts(Probe *p) {
     char dir[64];
     if (probe_mount(p->t.dev, "btrfs", 0, dir, sizeof dir)) { p->f.btrfs_devices = 0; return; }
     int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-    uint64_t bytes = 0;
+    uint64_t bytes = 0, used = 0;
     int devices = 0, devid = 0;
-    if (dfd >= 0 && !btrfs_dev(dfd, &devices, &devid, &bytes)) {
+    /* the kernel's numbers only: the chunks allocated on this device, plus slack; no program parses the volume */
+    if (dfd >= 0 && !btrfs_dev(dfd, &devices, &devid, &bytes, &used)) {
         p->f.btrfs_devices = devices;
         p->btrfs_devid = devid;
-        if (devices == 1 && !access(BTRFS, X_OK)) {
-            char id[24];
-            snprintf(id, sizeof id, "%d", devid);
-            const char *const a[] = { BTRFS, "inspect-internal", "min-dev-size", "--id", id, dir, NULL };
-            static char out[1024];
-            if (!admin_run_capture(a, out, sizeof out) && isdigit((unsigned char)out[0])) p->f.tool_min = strtoull(out, NULL, 10);
-        }
+        if (devices == 1 && used) p->f.tool_min = used + RZ_BTRFS_SLACK;
+        p->used = used;
     }
     if (dfd >= 0) close(dfd);
     probe_umount(dir);
@@ -274,12 +284,10 @@ static int probe(const AdminReq *r, const char *name, Probe *p) {
         break;
     case RZ_FS_BTRFS:
         p->prog = "";
-        if (access(BTRFS, X_OK)) { p->f.tool_missing = 1; p->prog = BTRFS; break; }
         if (free_now) btrfs_facts(p);
         break;
     case RZ_FS_XFS:
-        p->prog = XFS_GROWFS;
-        if (access(XFS_GROWFS, X_OK)) p->f.tool_missing = 1;
+        p->prog = "";
         break;
     default:
         p->prog = "";
@@ -289,7 +297,7 @@ static int probe(const AdminReq *r, const char *name, Probe *p) {
     else { RzFacts none = p->f; none.bitlocker = 1; rz_decide(&none, &p->l); }
     if (p->why && !strcmp(p->why, "disk.resize.fsUnsupported")) { snprintf(p->why_param[0], 96, "fs"); snprintf(p->why_param[1], 96, "%s", p->fs); }
     if (p->why && !strcmp(p->why, "disk.missingTool")) { snprintf(p->why_param[0], 96, "program"); snprintf(p->why_param[1], 96, "%s", p->prog); }
-    if (p->why && !strcmp(p->why, "disk.resize.minUnknown")) { snprintf(p->why_param[0], 96, "program"); snprintf(p->why_param[1], 96, "%s", p->prog[0] ? p->prog : BTRFS); }
+    if (p->why && !strcmp(p->why, "disk.resize.minUnknown")) { snprintf(p->why_param[0], 96, "program"); snprintf(p->why_param[1], 96, "%s", p->prog[0] ? p->prog : "BTRFS_IOC_DEV_INFO"); }   /* i18n-ok */
     /* the catalogs name the other system through {win}, like the installer's warnings */
     if (p->why && (!strcmp(p->why, "disk.resize.bitlocker") || !strcmp(p->why, "disk.resize.hibernated") || !strcmp(p->why, "disk.resize.ntfsDirty") ||
                    !strcmp(p->why, "disk.resize.ntfsUnchecked"))) { snprintf(p->why_param[0], 96, "win"); snprintf(p->why_param[1], 96, "Windows"); }   /* i18n-ok */
@@ -391,35 +399,30 @@ static void b64(const uint8_t *in, size_t n, char *out) {
     out[o] = 0;
 }
 
-/* sgdisk --backup, then the file to the app (LOG "backup <name> <base64>"). The path is left in place. */
+/* The table as fp_snapshot read and validated it, saved in sgdisk's backup format (rz_backup_file: so a person can
+ * load it with sgdisk --load-backup) in a root-only folder, and sent to the app (LOG "backup <name> <base64>"). No
+ * program runs. The path is left in place until the action ends well. */
 static int save_backup(const Probe *p, char *path, size_t pn) {
     mkdir("/run/lordos", 0755);
     mkdir(RUNDIR, 0700);
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
-    char name[96], arg[160];
+    char name[96];
     snprintf(name, sizeof name, "gpt-%s-%04d%02d%02d-%02d%02d%02d.backup", p->t.disk, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
              tm.tm_hour, tm.tm_min, tm.tm_sec);
     snprintf(path, pn, RUNDIR "/%s", name);
+    static uint8_t raw[RZ_BACKUP_MAX];
+    static char enc[RZ_BACKUP_MAX * 4 / 3 + 8];
+    size_t k = rz_backup_file(&p->snap, raw, sizeof raw);
+    if (!k) return -1;
     unlink(path);
-    snprintf(arg, sizeof arg, "--backup=%s", path);
-    char disk[48];
-    snprintf(disk, sizeof disk, "/dev/%s", p->t.disk);
-    const char *const a[] = { SGDISK, arg, disk, NULL };
-    static char out[4096];
-    fstool_log_cmd(a);
-    int rc = admin_run_capture(a, out, sizeof out);
-    fstool_log_out(out);
-    admin_say("LOG", "exit %d", rc);   /* i18n-ok */
-    struct stat st;
-    if (rc || stat(path, &st) || st.st_size <= 0 || st.st_size > 256 * 1024) return -1;
-    static uint8_t raw[256 * 1024];
-    static char enc[256 * 1024 * 4 / 3 + 8];
-    FILE *f = fopen(path, "re");
-    size_t k = f ? fread(raw, 1, sizeof raw, f) : 0;
-    if (f) fclose(f);
-    if (k != (size_t)st.st_size) return -1;
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int bad = write_all(fd, raw, k, 0) || fsync(fd);
+    close(fd);
+    if (bad) { unlink(path); return -1; }
+    admin_log("disk.resize.tableSaved", "path", path, NULL);
     if (k * 4 / 3 + 4 < ADMIN_LINE_MAX - 256) {
         b64(raw, k, enc);
         admin_say("LOG", "backup %s %s", name, enc);   /* i18n-ok: the saved table, for the app to keep */
@@ -427,24 +430,13 @@ static int save_backup(const Probe *p, char *path, size_t pn) {
     return 0;
 }
 
-/* Puts the table back as it was in `before`, and the kernel's size; proven byte for byte. sgdisk --load-backup when
- * our own write-back doesn't prove. 0 restored. */
-static int restore_table(int fd, const Probe *p, const FpSnap *before, const char *backup) {
+/* Puts the table back as it was in `before` with our own writer, and the kernel's size; proven byte for byte (two
+ * tries). 0 restored. */
+static int restore_table(int fd, const Probe *p, const FpSnap *before) {
     admin_log("disk.resize.restoringTable", NULL);
     static FpSnap now;
-    int ok = !write_table(fd, before) && !fp_snapshot(p->t.disk, &now) && fp_same_snapshot(before, &now);
-    if (!ok && backup && backup[0]) {
-        char arg[160], disk[48];
-        snprintf(arg, sizeof arg, "--load-backup=%s", backup);
-        snprintf(disk, sizeof disk, "/dev/%s", p->t.disk);
-        const char *const a[] = { SGDISK, arg, disk, NULL };
-        static char out[4096];
-        fstool_log_cmd(a);
-        int rc = admin_run_capture(a, out, sizeof out);
-        fstool_log_out(out);
-        admin_say("LOG", "exit %d", rc);   /* i18n-ok */
-        ok = !rc && !fp_snapshot(p->t.disk, &now) && fp_same_snapshot(before, &now);
-    }
+    int ok = 0;
+    for (int i = 0; i < 2 && !ok; i++) ok = !write_table(fd, before) && !fp_snapshot(p->t.disk, &now) && fp_same_snapshot(before, &now);
     kernel_resize(fd, p->num, p->f.start, p->f.size);
     if (ok) admin_log("disk.resize.tableRestored", NULL);
     return ok ? 0 : -1;
@@ -452,7 +444,7 @@ static int restore_table(int fd, const Probe *p, const FpSnap *before, const cha
 
 /* The new end into the table, proven; then the kernel. NULL or the error code (the table is then back as it was,
  * unless the code is disk.resize.restoreFailed). */
-static const char *set_table(const Probe *p, uint64_t want, const char *backup) {
+static const char *set_table(const Probe *p, uint64_t want) {
     admin_say("LOG", "progress phase=table");   /* i18n-ok */
     static FpSnap again, edited, now;
     /* the bytes once more, against the ones the decision was made on */
@@ -467,7 +459,7 @@ static const char *set_table(const Probe *p, uint64_t want, const char *backup) 
     if (fd < 0) return "disk.resize.tableWriteFailed";
     admin_log("disk.resize.writingTable", NULL);
     if (write_table(fd, &edited) || fp_snapshot(p->t.disk, &now) || rz_gpt_proven(&again, &now, idx, end)) {
-        const char *code = restore_table(fd, p, &again, backup) ? "disk.resize.restoreFailed" : "disk.resize.tableWriteFailed";
+        const char *code = restore_table(fd, p, &again) ? "disk.resize.restoreFailed" : "disk.resize.tableWriteFailed";
         close(fd);
         return code;
     }
@@ -476,7 +468,7 @@ static const char *set_table(const Probe *p, uint64_t want, const char *backup) 
     int ke = errno;
     if (kr || !kernel_sees(p->t.name, p->f.start, want)) {
         admin_log("disk.resize.kernelRefused", "errno", lerr_errno(kr ? ke : EIO), NULL);
-        const char *code = restore_table(fd, p, &again, backup) ? "disk.resize.restoreFailed" : "disk.resize.kernelFailed";
+        const char *code = restore_table(fd, p, &again) ? "disk.resize.restoreFailed" : "disk.resize.kernelFailed";
         close(fd);
         return code;
     }
@@ -570,7 +562,7 @@ static int fs_resize(const Probe *p, uint64_t want, int dry) {
         int e = errno;
         int devices = 0, devid = 0;
         uint64_t bytes = 0;
-        int got = dfd >= 0 && !btrfs_dev(dfd, &devices, &devid, &bytes);
+        int got = dfd >= 0 && !btrfs_dev(dfd, &devices, &devid, &bytes, NULL);
         if (dfd >= 0) { syncfs(dfd); close(dfd); }
         probe_umount(dir);
         admin_say("LOG", "exit %d", rc ? e : 0);   /* i18n-ok */
@@ -583,13 +575,25 @@ static int fs_resize(const Probe *p, uint64_t want, int dry) {
         if (dry) return 0;
         char dir[64];
         if (probe_mount(p->t.dev, "xfs", 1, dir, sizeof dir)) { admin_err("disk.mountFailed", "name", p->t.name, "errno", lerr_errno(errno), NULL); return -1; }
-        const char *const a[] = { XFS_GROWFS, "-d", dir, NULL };
-        fstool_log_cmd(a);
-        rc = admin_run_capture(a, out, sizeof out);
-        fstool_log_out(out);
-        admin_say("LOG", "exit %d", rc);   /* i18n-ok */
+        /* the kernel grows it: the geometry, then the new block count = the partition's size in its blocks */
+        int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        struct rz_xfs_geom_v1 g;
+        memset(&g, 0, sizeof g);
+        rc = dfd >= 0 ? ioctl(dfd, RZ_XFS_IOC_FSGEOMETRY_V1, &g) : -1;
+        int e = errno;
+        if (!rc && (g.blocksize < 512 || g.blocksize > 65536)) { rc = -1; e = EINVAL; }
+        uint64_t part = 0;
+        { unsigned long long n = 0; if (!sys_ull(p->t.name, "size", &n)) part = (uint64_t)n * 512; }
+        struct rz_xfs_growfs_data gd = { .newblocks = rc ? 0 : part / g.blocksize, .imaxpct = g.imaxpct };
+        if (!rc) {
+            admin_say("LOG", "cmd ioctl XFS_IOC_FSGROWFSDATA newblocks=%" PRIu64 " (was %" PRIu64 ")", gd.newblocks, g.datablocks);   /* i18n-ok */
+            if (gd.newblocks > g.datablocks) { rc = ioctl(dfd, RZ_XFS_IOC_FSGROWFSDATA, &gd); e = errno; }
+        }
+        if (dfd >= 0) { syncfs(dfd); close(dfd); }
         probe_umount(dir);
-        return rc ? tool_failed(rc, XFS_GROWFS) : 0;
+        admin_say("LOG", "exit %d", rc ? e : 0);   /* i18n-ok */
+        if (rc) { admin_err("disk.resize.fsFailed", "program", "XFS_IOC_FSGROWFSDATA", "code", lerr_int(e), NULL); return -1; }   /* i18n-ok */
+        return 0;
     }
     default:
         admin_err("disk.resize.fsUnsupported", "fs", p->fs, NULL);
@@ -664,7 +668,7 @@ void disk_act_resize(const AdminReq *r, const char *arg, size_t len) {
             int fd = open(p->t.dev, O_RDONLY | O_EXCL | O_NONBLOCK | O_CLOEXEC);
             if (fd < 0 && errno == EBUSY) { disk_admin_job_end(p->t.disk); admin_err("disk.busy", "name", p->t.name, NULL); return; }
             if (fd >= 0) close(fd);
-            const char *e = set_table(p, want, backup);
+            const char *e = set_table(p, want);
             if (e) {
                 disk_admin_job_end(p->t.disk);
                 if (!strcmp(e, "disk.resize.restoreFailed")) admin_err(e, "path", backup, NULL);
@@ -675,7 +679,7 @@ void disk_act_resize(const AdminReq *r, const char *arg, size_t len) {
         }
     } else {
         if (!dry) {
-            const char *e = set_table(p, want, backup);
+            const char *e = set_table(p, want);
             if (e) {
                 disk_admin_job_end(p->t.disk);
                 if (!strcmp(e, "disk.resize.restoreFailed")) admin_err(e, "path", backup, NULL);

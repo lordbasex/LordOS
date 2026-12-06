@@ -22,6 +22,7 @@
   "disk.resize.growingFs": "Aumentando o sistema de arquivos",
   "disk.resize.kernelRefused": "O sistema não aceitou o novo tamanho ({errno})",
   "disk.resize.sandboxFailed": "A ferramenta do sistema de arquivos não pôde ser executada no modo protegido",
+  "disk.resize.tableSaved": "A tabela de partições foi salva em {path}",
   "hw.caseSet": "Gabinete: {case}",
   "hw.firmwareChecked": "Firmware verificado",
   "hw.memoryNoTables": "O firmware não informa módulos de memória",

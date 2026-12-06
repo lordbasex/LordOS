@@ -22,6 +22,7 @@
   "disk.resize.growingFs": "Growing the file system",
   "disk.resize.kernelRefused": "The system did not accept the new size ({errno})",
   "disk.resize.sandboxFailed": "The file system tool could not be run in its protected mode",
+  "disk.resize.tableSaved": "The partition table was saved in {path}",
   "hw.caseSet": "Case: {case}",
   "hw.firmwareChecked": "Firmware checked",
   "hw.memoryNoTables": "The firmware lists no memory modules",
