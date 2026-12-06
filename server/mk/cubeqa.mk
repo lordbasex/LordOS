@@ -8,7 +8,7 @@ test: build/cube-qa-test
 build/cube-qa-test: tests/cube_qa_test.c $(CUBE_CORE_SRC) $(wildcard src/cube/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
-	    -o $@ tests/cube_qa_test.c $(CUBE_CORE_SRC) -lm
+	    -o $@ tests/cube_qa_test.c $(CUBE_CORE_SRC) src/sec/json.c -lm
 	CUBE_QA_FINITE=1 ./$@ || { rm -f $@; exit 1; }
 	CUBE_QA_SEED=7 ./$@ || { rm -f $@; exit 1; }
 endif
