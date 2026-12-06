@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Permitir que o root entre por SSH com uma chave pública? Quem tiver a chave privada correspondente tem o controle total deste computador. Digite sua senha para confirmar.",
   "sharing.root.confirm.off": "Desligar o acesso de root por SSH? Digite sua senha para confirmar.",
   "sharing.root.confirm.password": "Permitir que o root entre por SSH também com senha? Qualquer pessoa na rede que saiba ou adivinhe a senha tem o controle total deste computador. Digite sua senha para confirmar.",
+  "sharing.root.confirm.setPassword": "Dar esta senha ao root? Enquanto o root puder entrar por SSH com senha, qualquer pessoa na rede que a saiba ou adivinhe tem o controle total deste computador. Digite sua senha para confirmar.",
   "sharing.root.confirm.removeKey": "Remover esta chave das permitidas para o root? Digite sua senha para confirmar.",
   "sharing.root.createHint": "Para criar um par de chaves, execute ssh-keygen -t ed25519 no computador de onde vai se conectar e cole ou importe aqui o arquivo .pub. A chave privada nunca sai desse computador.",
   "sharing.root.footer": "Desligado por padrão. O acesso de root por SSH dá a quem tiver a chave ou a senha o controle total deste computador: use para testes e administração numa rede confiável e desligue depois. Cada mudança pede sua senha de novo.",

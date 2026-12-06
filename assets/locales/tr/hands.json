@@ -182,6 +182,7 @@
   "settings.persist": "Eller, burada kapatana kadar açık kalır; oturumu kapatsan, yeniden başlatsan veya bilgisayarı kapatsan bile.",
   "settings.confirmTitle": "Bu değişikliği parolanla onayla",
   "settings.confirmRefused": "Önce kendi farenle buraya tıkla: bir ajan bu değişikliği isteyemez.",
+  "settings.confirmClosed": "Parola istemi, parola gönderilmeden kendiliğinden kapandı: beş dakika bekler ve ekranı kilitlemek onu kapatır. Hiçbir şey değişmedi: yeniden onaylamak için Tamam'a bas.",
   "settings.levelsSession": "Eller yalnızca bu oturum için açık, düzeyler değiştirilemez ve her program bağlanmadan önce sana sorar.",
   "settings.tokenHint": "Eller açıkken lordos-mcp, hesabında saklanan bir anahtarla bağlanır ve sana yeniden sorulmaz. Diğer her program her seferinde sorar ve hangi adı verirse versin “Diğer programlar” düzeyini alır. Eller’i kapatmak anahtarı siler.",
   "settings.viaToken": "Eller anahtarıyla bağlandı",

@@ -295,6 +295,7 @@
   "sharing.root.confirm.key": "要讓 root 以公開金鑰透過 SSH 登入嗎？任何持有相符私密金鑰的人都能完全控制這部電腦。請輸入你的密碼以確認。",
   "sharing.root.confirm.off": "要關閉透過 SSH 的 root 登入嗎？請輸入你的密碼以確認。",
   "sharing.root.confirm.password": "也要讓 root 以密碼透過 SSH 登入嗎？網路上任何得知或猜中密碼的人都能完全控制這部電腦。請輸入你的密碼以確認。",
+  "sharing.root.confirm.setPassword": "要為 root 設定此密碼嗎？只要 root 可以用密碼透過 SSH 登入，網路上任何知道或猜出它的人都能完全控制這台電腦。請輸入你的密碼以確認。",
   "sharing.root.confirm.removeKey": "要從 root 允許的金鑰中移除此金鑰嗎？請輸入你的密碼以確認。",
   "sharing.root.createHint": "要建立金鑰對，請在你將用來連線的電腦上執行 ssh-keygen -t ed25519，然後將它的 .pub 檔案貼上或匯入到這裡。私密金鑰絕不會離開那部電腦。",
   "sharing.root.footer": "預設為關閉。透過 SSH 的 root 登入會讓持有金鑰或密碼的人完全控制這部電腦：只在你信任的網路上用於測試和管理，事後請將它關閉。每次變更都會再次要求你的密碼。",

@@ -75,6 +75,15 @@ void brokerspell_conn_closed(int conn) { (void)conn; }
 void brokervoice_handle(int conn, int fd, uint32_t reqid, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)payload; (void)len; }
 void brokervoice_conn_closed(int conn) { (void)conn; }
 void brokermail_tick(void) {}
+/* secret fields (sec/brokersecret.c, tested by build/brokersecret-test) */
+static int secret_calls, secret_closed;
+void brokersecret_handle(int conn, int fd, uint32_t reqid, const char *app, int pid, unsigned vault_tag, char *payload, uint32_t len, int *fds, int nfds) {
+    (void)conn; (void)app; (void)pid; (void)vault_tag; (void)payload; (void)len;
+    secret_calls++;
+    for (int i = 0; i < nfds; i++) if (fds[i] >= 0) { close(fds[i]); fds[i] = -1; }
+    brokersrv_reply(fd, reqid, BST_OK, "1", 1, -1);
+}
+void brokersecret_conn_closed(int conn, int pid) { (void)conn; (void)pid; secret_closed++; }
 int brokermail_pollfd(void) { return -1; }
 int brokermail_wants_write(int conn) { (void)conn; return 0; }
 int lpk_valid_id(const char *id) { return id && id[0] && strlen(id) < 48; }
@@ -345,7 +354,7 @@ int main(void) {
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { perror("socketpair"); return 1; }
     app_end = sv[0]; srv_end = sv[1];
     brokersrv_add(srv_end, "game", 4242);
-    brokersrv_set_vault(srv_end);                    /* lets the test reach the FIDO op too */
+    brokersrv_set_vault(srv_end, 0);                    /* lets the test reach the FIDO op too */
     const char *perms_on[] = { "camera", "microphone", "clipboard", "usb", "files", "screen", "bluetooth", "notifications" };
     for (size_t i = 0; i < sizeof perms_on / sizeof *perms_on; i++) perm_set("game", (Perm)perm_from_name(perms_on[i]), PERM_ALLOW);
 

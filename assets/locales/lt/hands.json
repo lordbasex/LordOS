@@ -184,6 +184,7 @@
   "settings.persist": "Šis jungiklis lieka įjungtas, kol jį čia išjungsite, net atsijungus, paleidus iš naujo ar išjungus kompiuterį.",
   "settings.confirmTitle": "Patvirtinkite šį pakeitimą savo slaptažodžiu",
   "settings.confirmRefused": "Pirmiausia spustelėkite čia savo pele: agentas negali prašyti šio pakeitimo.",
+  "settings.confirmClosed": "Slaptažodžio užklausa užsidarė pati, kol slaptažodis dar nebuvo išsiųstas: ji laukia penkias minutes, o užrakinus ekraną užsidaro. Niekas nepasikeitė: spustelėkite „Gerai“, kad patvirtintumėte iš naujo.",
   "settings.levelsSession": "Jungiklis galioja tik šiam seansui, lygių keisti negalima, o kiekviena programa klausia jūsų prieš prisijungdama.",
   "settings.tokenHint": "Kol jungiklis įjungtas, lordos-mcp jungiasi naudodama jūsų paskyroje laikomą raktą ir jūsų daugiau neklausiama. Bet kuri kita programa klausia kiekvieną kartą ir gauna „Kitos programos“ lygį, kad ir kokį pavadinimą nurodytų. Išjungus raktas ištrinamas.",
   "settings.viaToken": "Prisijungta su raktu",

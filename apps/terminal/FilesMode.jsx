@@ -3,13 +3,13 @@
 // shell stays alive behind it. A toolbar (up, new folder, refresh, hidden, filter, as root), right-click menus, the
 // transfers queue with its speed graph (uploads orange, downloads blue) and the sheets: new folder, rename,
 // permissions and owner, information, delete, the sudo password.
-import { View, Text, TextInput, Button, ScrollView, ContextMenu, Hairline, fs, clipboard, term, useStore, useLauncherApps, wm, getApp, revealPath, t as tr } from '@lordos/sdk';
+import { View, Text, TextInput, PasswordField, usePassword, Button, ScrollView, ContextMenu, Hairline, fs, clipboard, term, useStore, useLauncherApps, wm, getApp, revealPath, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { meta } from './state.js';
 import { titleHost, titleDir, expandHome } from './lsnames.js';
 import { fetchRemote, openersFor, watchEdit } from './remoteopen.js';
 import {
-  request, transfer, cancel, clearFinished, transfers, closedConns, samplesOf, speedSeries, transferRoute,
+  request, requestRoot, transfer, cancel, clearFinished, transfers, closedConns, samplesOf, speedSeries, transferRoute,
   permString, permBoxes, boxesPerm, octal, parseOctal, parentOf, joinPath, baseName, goodName, sortEntries, visible, size, rate, freeName, fromLocal, errCode,
 } from './sftp.js';
 
@@ -52,17 +52,22 @@ export function FilesMode({ t, wid, sid, startLocal }) {
   const jobs = useStore(transfers);
   const host = titleHost(useStore(meta, (x) => x[sid]?.title));
 
-  const open = async (asRoot = false, password) => {
+  // sudo's password: typed into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md); then
+  // lord-server sends the open request from it (handle) and it never is in JavaScript
+  const sudo = usePassword();
+  // typed and not sent (Cancel): nothing of it waits for the sheet's next time
+  useEffect(() => { if (!sheet || sheet.kind !== 'password') sudo.clear(); }, [sheet && sheet.kind]);
+  const open = async (asRoot = false, password, handle = 0) => {
     setState('opening');
     try {
-      const r = await request('open', { sid, ...(asRoot ? { root: true } : {}), ...(password ? { password } : {}) });
+      const r = await (handle ? requestRoot(sid, handle) : request('open', { sid, ...(asRoot ? { root: true } : {}), ...(password ? { password } : {}) }));
       if (conn) request('close', { conn }).catch(() => {});
       setConn(r.conn);
       setRoot(!!r.root);
       setState('ready');
       return r.conn;
     } catch (e) {
-      if (asRoot && e.code === 'root' && !password) { setSheet({ kind: 'password' }); setState(conn ? 'ready' : 'error'); return null; }
+      if (asRoot && e.code === 'root' && !password && !handle) { setSheet({ kind: 'password' }); setState(conn ? 'ready' : 'error'); return null; }
       setErr(e);
       setState(conn && asRoot ? 'ready' : 'error');
       if (asRoot) setMsg(errText(e));
@@ -282,8 +287,9 @@ export function FilesMode({ t, wid, sid, startLocal }) {
       run(async () => { for (const n of s.names) { const e = rlist.find((x) => x.name === n); await request('remove', { conn, path: joinPath(rpath, n), dir: e && e.kind === 'd' }); } });
     } else if (s.kind === 'conflict') {
       upload(s.names, s.choice || 'keep');
-    } else if (s.kind === 'password' && s.value) {
-      open(true, s.value);
+    } else if (s.kind === 'password' && sudo.filled) {
+      if (sudo.native) open(true, undefined, sudo.take());
+      else { const text = sudo.text; sudo.clear(); open(true, text); }
     }
   };
   const toggleRoot = () => { if (root) open(false); else open(true); };
@@ -443,12 +449,12 @@ export function FilesMode({ t, wid, sid, startLocal }) {
       </View>
       {menu && <ContextMenu x={menu.x - (box.current ? lord.getLayout(box.current.id)[0] : 0)} y={menu.y - (box.current ? lord.getLayout(box.current.id)[1] : 0)} items={menu.items} onClose={() => setMenu(null)}
         bounds={box.current ? { w: lord.getLayout(box.current.id)[2], h: lord.getLayout(box.current.id)[3] } : undefined} />}
-      {sheet && <Sheet t={t} sheet={sheet} setSheet={setSheet} onApply={applySheet} onSha={sha} />}
+      {sheet && <Sheet t={t} sheet={sheet} setSheet={setSheet} onApply={applySheet} onSha={sha} sudo={sudo} />}
     </View>
   );
 }
 
-function Sheet({ t, sheet, setSheet, onApply, onSha }) {
+function Sheet({ t, sheet, setSheet, onApply, onSha, sudo }) {
   const s = sheet;
   const set = (patch) => setSheet({ ...s, ...patch });
   const title = tr(`terminal.files.sheet.${s.kind}`, { count: s.names ? s.names.length : 1, name: s.names ? s.names[0] : s.name || '' });
@@ -464,7 +470,7 @@ function Sheet({ t, sheet, setSheet, onApply, onSha }) {
   else if (s.kind === 'password') body = (
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 12, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('terminal.files.passwordHint')}</Text>
-      <TextInput autoFocus secure value={s.value || ''} onChange={(v) => set({ value: v })} onSubmit={onApply} />
+      <PasswordField autoFocus field={sudo} onSubmit={onApply} />
     </View>
   );
   else if (s.kind === 'conflict') body = (

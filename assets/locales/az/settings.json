@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Root SSH ilə açıq açar vasitəsilə daxil olsun? Uyğun gizli açara sahib olan hər kəs bu kompüter üzərində tam nəzarət əldə edir. Təsdiq üçün parolunuzu yazın.",
   "sharing.root.confirm.off": "SSH ilə root söndürülsün? Təsdiq üçün parolunuzu yazın.",
   "sharing.root.confirm.password": "Root SSH ilə parolla da daxil olsun? Şəbəkədə onu öyrənən və ya tapan hər kəs bu kompüter üzərində tam nəzarət əldə edir. Təsdiq üçün parolunuzu yazın.",
+  "sharing.root.confirm.setPassword": "root-a bu parol verilsin? root SSH ilə parolla daxil ola bildiyi müddətcə, şəbəkədə onu öyrənən və ya təxmin edən hər kəs bu kompüterə tam nəzarət əldə edir. Təsdiqləmək üçün parolunuzu yazın.",
   "sharing.root.confirm.removeKey": "Bu açar root-un icazəli açarlarından silinsin? Təsdiq üçün parolunuzu yazın.",
   "sharing.root.createHint": "Açar cütü yaratmaq üçün qoşulacağınız kompüterdə ssh-keygen -t ed25519 işə salın və onun .pub faylını buraya yapışdırın və ya idxal edin. Gizli açar heç vaxt o kompüteri tərk etmir.",
   "sharing.root.footer": "Standart olaraq bağlıdır. SSH ilə root açarı və ya parolu olan hər kəsə bu kompüter üzərində tam nəzarət verir: etibar etdiyiniz şəbəkədə test və idarəetmə üçün istifadə edin, sonra söndürün. Hər dəyişiklik parolunuzu yenidən soruşur.",

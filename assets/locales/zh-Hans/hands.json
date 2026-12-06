@@ -180,6 +180,7 @@
   "settings.persist": "“双手”会一直开启，直到你在这里将其关闭，即使注销、重新启动或关机后也是如此。",
   "settings.confirmTitle": "用你的密码确认此更改",
   "settings.confirmRefused": "请先用你自己的鼠标点按此处：代理无法请求此更改。",
+  "settings.confirmClosed": "在发送密码之前，密码提示已自行关闭：它会等待五分钟，锁定屏幕也会关闭它。没有任何更改：请按“好”再次确认。",
   "settings.levelsSession": "“双手”仅在本次会话中开启，级别无法更改，每个程序在连接前都会询问你。",
   "settings.tokenHint": "“双手”开启期间，lordos-mcp 使用保存在你账户中的密钥连接，不会再次询问你。其他任何程序每次都会询问，并且无论自称什么名称，都只获得“其他程序”的级别。关闭“双手”会删除该密钥。",
   "settings.viaToken": "已用“双手”密钥连接",

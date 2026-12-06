@@ -307,6 +307,7 @@
   "sharing.root.confirm.key": "Leisti root prisijungti per SSH viešuoju raktu? Kas turi atitinkamą privatųjį raktą, visiškai valdys šį kompiuterį. Patvirtinkite įvesdami savo slaptažodį.",
   "sharing.root.confirm.off": "Išjungti root per SSH? Patvirtinkite įvesdami savo slaptažodį.",
   "sharing.root.confirm.password": "Leisti root prisijungti per SSH ir slaptažodžiu? Bet kas tinkle, sužinojęs ar atspėjęs jį, visiškai valdys šį kompiuterį. Patvirtinkite įvesdami savo slaptažodį.",
+  "sharing.root.confirm.setPassword": "Suteikti root šį slaptažodį? Kol root gali prisijungti per SSH su slaptažodžiu, bet kas tinkle, sužinojęs ar atspėjęs jį, gauna visišką šio kompiuterio valdymą. Patvirtinkite įvesdami savo slaptažodį.",
   "sharing.root.confirm.removeKey": "Pašalinti šį raktą iš root leidžiamų raktų? Patvirtinkite įvesdami savo slaptažodį.",
   "sharing.root.createHint": "Norėdami sukurti raktų porą, kompiuteryje, iš kurio jungsitės, paleiskite ssh-keygen -t ed25519, tada įklijuokite arba importuokite čia jo .pub failą. Privatusis raktas niekada nepalieka to kompiuterio.",
   "sharing.root.footer": "Numatytai išjungta. Root per SSH suteikia visišką šio kompiuterio valdymą tam, kas turi raktą ar slaptažodį: naudokite tai bandymams ir administravimui patikimame tinkle, o paskui išjunkite. Kiekvienas pakeitimas vėl prašo jūsų slaptažodžio.",

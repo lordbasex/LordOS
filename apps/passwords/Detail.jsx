@@ -385,7 +385,8 @@ export function tagColor(name) {
 function FieldEditor({ f, onChange, onRemove, onGenerate, onQr }) {
   const th = useTheme();
   const [show, setShow] = useState(false);
-  const hidden = HIDDEN.has(f.t) && f.t !== 'totp';
+  // a code's seed is a secret like any other hidden field: typed hidden, with the eye to look at it
+  const hidden = HIDDEN.has(f.t);
   const set = (val) => onChange({ ...f, v: val, keep: false });
   let input;
   if (f.t === 'bool') input = <Toggle on={f.v === 'true'} onChange={(on) => set(on ? 'true' : 'false')} />;
@@ -393,7 +394,7 @@ function FieldEditor({ f, onChange, onRemove, onGenerate, onQr }) {
     const opts = f.choices.map((c) => [c, f.k === 'doc_type' ? t(`passwords.doc.${c}`) : f.k === 'security' && c === 'none' ? t('passwords.wifi.open') : c]);
     input = <Choice value={f.v} options={opts} onChange={set} width={240} />;
   } else if (f.multiline || f.t === 'multiline') {
-    input = <View style={{ flex: 1, minWidth: 0, alignItems: f.keep ? 'flex-start' : 'stretch' }}>{f.keep ? <Button small label={t('passwords.edit.replaceSecret')} onClick={() => set('')} /> : <TextArea value={f.v || ''} onChange={set} mono={hidden} secure={hidden && !show} minHeight={70} />}</View>;
+    input = <View style={{ flex: 1, minWidth: 0, alignItems: f.keep ? 'flex-start' : 'stretch' }}>{f.keep ? <Button small label={t('passwords.edit.replaceSecret')} onClick={() => set('')} /> : <TextArea value={f.v || ''} onChange={set} mono={hidden} secure={hidden && !show} secret={hidden} minHeight={70} />}</View>;
   } else if (f.keep) {
     input = <View style={{ flex: 1, minWidth: 0, height: 28, flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 10, borderRadius: 7,
       border: `1px dashed ${th.separator}` }}>
@@ -413,7 +414,7 @@ function FieldEditor({ f, onChange, onRemove, onGenerate, onQr }) {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         {input}
-        {hidden && !f.keep && !f.multiline && <IconButton glyph={{ kind: show ? 'eyeOff' : 'eye' }} tip={show ? t('passwords.hide') : t('passwords.show')} onClick={() => setShow(!show)} />}
+        {hidden && !f.keep && <IconButton glyph={{ kind: show ? 'eyeOff' : 'eye' }} tip={show ? t('passwords.hide') : t('passwords.show')} onClick={() => setShow(!show)} />}
         {f.k === 'password' && !f.keep && <IconButton glyph="⚄" label={t('passwords.edit.generate')} tip={t('passwords.menu.generator')} onClick={onGenerate} />}
         {f.t === 'totp' && <IconButton glyph="▦" label={t('passwords.totp.fromQr')} onClick={onQr} />}
       </View>

@@ -182,6 +182,7 @@
   "settings.persist": "Ez a kapcsoló bekapcsolva marad, amíg itt ki nem kapcsolod, kijelentkezés, újraindítás vagy leállítás után is.",
   "settings.confirmTitle": "Erősítsd meg ezt a módosítást a jelszavaddal",
   "settings.confirmRefused": "Előbb kattints ide a saját egereddel: egy ügynök nem kérheti ezt a módosítást.",
+  "settings.confirmClosed": "A jelszókérés magától bezárult, mielőtt jelszót küldtél volna: öt percig vár, és a képernyő zárolása bezárja. Semmi sem változott: nyomd meg az OK gombot az újbóli megerősítéshez.",
   "settings.levelsSession": "A kapcsoló csak erre a munkamenetre érvényes, a szintek nem módosíthatók, és minden program megkérdez, mielőtt csatlakozik.",
   "settings.tokenHint": "Amíg a kapcsoló be van kapcsolva, a lordos-mcp a fiókodban tárolt kulccsal csatlakozik, és nem kérdez újra. Minden más program minden alkalommal megkérdez, és a(z) „Más programok” szintjét kapja, bármilyen nevet ad meg. A kikapcsolás törli a kulcsot.",
   "settings.viaToken": "A kulccsal csatlakozott",

@@ -28,7 +28,11 @@ export function formFromConfig(edit, defaults = {}) {
 
 // One "key=value" line per field (a PEM value continues on the next lines). fields: the form's
 // rows that are shown, [key, label, options, show, secret, optional, kind].
-export function configLines(fields, form, edit) {
+// secretKeys: the secrets typed into secret fields (docs/TEXT-INPUT-SECRET.md): their text is lord-server's alone, so
+// each one's line is "<key>=" with nothing after it, and lord-server puts the field's text there, trimmed as a value is
+// here (lord.net.vpnSave, server/src/secret/secuse.c secuse_vpn_config). The lines come out the same, byte for byte,
+// as with the text in the form (server/tests/vpn_secret_lines_test.mjs and build/secuse-test share one fixture).
+export function configLines(fields, form, edit, secretKeys = []) {
   const out = [];
   for (const [k, , , , , , kind] of fields) {
     if (kind === 'info') continue;
@@ -38,7 +42,8 @@ export function configLines(fields, form, edit) {
     } else if (kind === 'certfiles') {
       if (form.cert && form.key) out.push(`cert=${form.cert}`, `key=${form.key}`);
       else if (edit && form.removeClientCert) out.push('remove-client-cert=1');
-    } else if (String(form[k] || '').trim()) out.push(`${k}=${String(form[k]).trim()}`);
+    } else if (secretKeys.includes(k)) out.push(`${k}=`);
+    else if (String(form[k] || '').trim()) out.push(`${k}=${String(form[k]).trim()}`);
   }
   if (edit && form.forgetCerts) out.push('forget-certs=1');
   return out.join('\n');

@@ -45,6 +45,10 @@ export const guideFor = (id) => (own(GUIDES, id) ? GUIDES[id] : null);
 export const guidePageUrl = (key) => (own(PAGES, key) ? PAGES[key] : null);
 export const guideIds = () => Object.keys(GUIDES);
 
+// does that provider show its app password in groups (so its spaces are not part of it)? The rule cleanAppPassword
+// applies to a password's text, for a password typed into a secret field, whose text only the session has
+export const stripsSpaces = (id) => !!guideFor(id)?.stripSpaces;
+
 export function cleanAppPassword(id, pw) {
   const s = typeof pw === 'string' ? pw : '';
   return guideFor(id)?.stripSpaces ? s.replace(/\s+/g, '') : s;

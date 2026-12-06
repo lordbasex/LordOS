@@ -182,6 +182,7 @@
   "settings.persist": "Əllər burada söndürənədək açıq qalır; sessiyadan çıxsanız, yenidən başlatsanız və ya kompüteri söndürsəniz belə.",
   "settings.confirmTitle": "Bu dəyişikliyi parolunuzla təsdiqləyin",
   "settings.confirmRefused": "Əvvəlcə öz siçanınızla bura klikləyin: agent bu dəyişikliyi istəyə bilməz.",
+  "settings.confirmClosed": "Parol pəncərəsi parol göndərilməzdən əvvəl özü bağlandı: beş dəqiqə gözləyir və ekranı kilidləmək onu bağlayır. Heç nə dəyişmədi: yenidən təsdiqləmək üçün OK düyməsini basın.",
   "settings.levelsSession": "Əllər yalnız bu sessiya üçün açıqdır, səviyyələr dəyişdirilə bilməz və hər proqram qoşulmazdan əvvəl sizdən soruşur.",
   "settings.tokenHint": "Əllər açıq olduqda lordos-mcp hesabınızda saxlanan açarla qoşulur və sizdən yenidən soruşulmur. İstənilən başqa proqram hər dəfə soruşur və hansı adı verməsindən asılı olmayaraq “Digər proqramlar” səviyyəsini alır. Əllər söndürüləndə açar silinir.",
   "settings.viaToken": "Əllər açarı ilə qoşulub",

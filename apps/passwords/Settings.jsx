@@ -1,9 +1,9 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, requestPermission, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, requestPermission, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, refreshStatus, reload, errorText, toast, setMeta, setCats, setTags, APP_ID } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, setMeta, setCats, setTags, APP_ID } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
@@ -19,10 +19,8 @@ export function SettingsSheet({ onClose }) {
   const st = useStore(app);
   const [tab, setTab] = useState('unlock');
   const [add, setAdd] = useState(null);         // password | keyfile | passkey | fido | change
-  const [pw, setPw] = useState('');
-  const [pw2, setPw2] = useState('');
-  const [old, setOld] = useState('');
-  const [pin, setPin] = useState('');
+  // typed into secret fields in the app's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps")
+  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), old = usePassword(PLAIN), pin = usePassword(PLAIN);
   const [path, setPath] = useState('');
   const [picking, setPicking] = useState(false);
   const [rec, setRec] = useState(null);
@@ -30,23 +28,32 @@ export function SettingsSheet({ onClose }) {
   const [err, setErr] = useState('');
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
-  const reset = () => { setAdd(null); setPw(''); setPw2(''); setOld(''); setPin(''); setPath(''); setErr(''); };
+  const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
+  const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
-  const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(errorText(e.code)); } setBusy(false); };
+  // a request that used the fields has spent them: what was typed is typed again after a failure
+  const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); wipe(); } setBusy(false); };
   const submitAdd = () => run(async () => {
-    if ((add === 'password' || add === 'passkey' || add === 'change') && (pw.length < 8 || pw !== pw2)) { setErr(pw.length < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
-    if (add === 'change') { await req('password-change', { old, password: pw }); await done(t('passwords.set.changed')); return; }
+    if ((add === 'password' || add === 'passkey' || add === 'change') && (pw.chars < 8 || !samePasswords(pw, pw2))) { setErr(pw.chars < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
+    const native = pw.native;       // the fields' handles for the session to read (docs/TEXT-INPUT-SECRET.md), else their text
+    if (add === 'change') {
+      if (native) await reqSecret('vault.password-change', { old: old.take(), password: pw.take(), repeat: pw2.take() }, {});
+      else await req('password-change', { old: old.text, password: pw.text });
+      await done(t('passwords.set.changed'));
+      return;
+    }
     const args = { method: add, label: '' };
+    const fields = {};
     let files;
-    if (add === 'password' || add === 'passkey') args.password = pw;
     if (add === 'keyfile' || add === 'passkey') { if (!path) { setErr(t('passwords.create.needKeyPath')); return; } args.newkey = true; files = fileReq([path, 'w']); }
+    if (add === 'password' || add === 'passkey') { if (native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
     if (add === 'fido') {
       if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });
       const a = lord.vault.fidoAttach(APP_ID);
       if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
-      if (pin) args.pin = pin;
+      if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
     }
-    await req('slot-add', args, files);
+    if (Object.values(fields).some((h) => h > 0)) await reqSecret('vault.slot-add', fields, args, files); else await req('slot-add', args, files);
     await done(t('passwords.set.added'));
   });
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
@@ -83,10 +90,11 @@ export function SettingsSheet({ onClose }) {
             <View style={{ gap: 10, padding: 14, borderRadius: 10, border: `1px solid ${th.separator}` }}>
               <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{t(`passwords.set.adding.${add}`)}</Text>
               <Hint>{t(`passwords.create.about.${add === 'change' ? 'password' : add}`)}</Hint>
-              {add === 'change' && <TextInput value={old} onChange={setOld} secure placeholder={t('passwords.set.oldPassword')} />}
+              {/* the form's first field takes the keys when it opens (VM test of the secret fields, D2) */}
+              {add === 'change' && <PasswordField field={old} autoFocus placeholder={t('passwords.set.oldPassword')} />}
               {(add === 'password' || add === 'passkey' || add === 'change') && <>
-                <TextInput value={pw} onChange={setPw} secure placeholder={t('passwords.create.password')} />
-                <TextInput value={pw2} onChange={setPw2} secure placeholder={t('passwords.create.repeat')} />
+                <PasswordField field={pw} autoFocus={add !== 'change'} placeholder={t('passwords.create.password')} />
+                <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={submitAdd} />
               </>}
               {(add === 'keyfile' || add === 'passkey') && (
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -97,7 +105,7 @@ export function SettingsSheet({ onClose }) {
               )}
               {add === 'passkey' && <Warning>{t('passwords.set.passkeyWarn')}</Warning>}
               {add === 'fido' && <><Hint>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insertCreate')}</Hint>
-                <TextInput value={pin} onChange={setPin} secure placeholder={t('passwords.fido.pinOptional')} /></>}
+                <PasswordField field={pin} autoFocus placeholder={t('passwords.fido.pinOptional')} /></>}
               {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
                 <Button label={t('passwords.cancel')} onClick={reset} />
@@ -154,7 +162,7 @@ export function ImportSheet({ onClose }) {
   const th = useTheme();
   const [file, setFile] = useState('');
   const [picking, setPicking] = useState(null);       // 'file' | 'key'
-  const [pw, setPw] = useState('');
+  const pw = usePassword(PLAIN);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -167,11 +175,13 @@ export function ImportSheet({ onClose }) {
     try {
       const files = fileReq([file, 'r'], [key, 'r']);
       const name = fileName(file).split('/').pop();
-      const r = isVault ? await req('import-vault', { password: pw, recovery: '' }, files)
-        : await req('import', { name, password: pw || undefined }, files);
+      let r;
+      if (pw.native && pw.filled) r = await reqSecret(isVault ? 'vault.import-vault' : 'vault.import', { password: pw.take() }, isVault ? {} : { name }, files);
+      else r = isVault ? await req('import-vault', { password: pw.text, recovery: '' }, files) : await req('import', { name, password: pw.text || undefined }, files);
+      pw.clear();
       setRes(r);
       await reload();
-    } catch (e) { setErr(errorText(e.code)); }
+    } catch (e) { setErr(errorText(e.code)); pw.clear(); }
     // app process: a picked file is an fd that the request already used up; pick again to retry
     if (typeof file !== 'string') { setFile(''); setKey(''); }
     setBusy(false);
@@ -188,7 +198,7 @@ export function ImportSheet({ onClose }) {
       </View>
       {(isKdbx || isVault) && (
         <View style={{ gap: 8 }}>
-          <TextInput value={pw} onChange={setPw} secure placeholder={isVault ? t('passwords.imp.vaultPassword') : t('passwords.imp.kdbxPassword')} onSubmit={go} />
+          <PasswordField field={pw} placeholder={isVault ? t('passwords.imp.vaultPassword') : t('passwords.imp.kdbxPassword')} onSubmit={go} />
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: key ? th.text : th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{fileName(key) || t('passwords.imp.noKey')}</Text>
             <Button small label={t('passwords.imp.chooseKey')} onClick={() => setPicking('key')} />

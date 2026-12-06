@@ -1,8 +1,8 @@
 // network.jsx — Files → Network: what is on the local network, found by itself. lord.lan (sdk/lan.js)
 // does one bounded pass while this page is open; a share is mounted by the closed share-mount
 // action and then browsed like any disk. See docs/FILES.md, "Network".
-import { View, FormFields, Text, Button, ScrollView, TextInput, Toggle, useTheme, lan, settings, spacing, typeScale, t as tr, CloudGlyph,
-  AutofillButton, SaveLoginOffer, loginHosts, shareHosts, typedSecret } from '@lordos/sdk';
+import { View, FormFields, Text, Button, ScrollView, TextInput, PasswordField, useLoginSecret, Toggle, useTheme, lan, settings, spacing, typeScale, t as tr, CloudGlyph,
+  AutofillButton, SaveLoginOffer, loginHosts, shareHosts } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { FolderGlyph, DriveGlyph } from './glyphs.jsx';
 import { WAY_ORDER as ORDER, isShareFs, foundHosts, shareKind, withHostName, shareParts } from './netplaces.js';
@@ -60,9 +60,10 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
   const t = useTheme();
   const [share, setShare] = useState(ask.share || '');
   const [user, setUser] = useState(ask.user || '');
-  const [password, setPassword] = useState('');
+  // the password: typed into a secret field when it can be, and kept in lord-server for the list, the mount, the
+  // keyring and Passwords' offer (useLoginSecret, docs/TEXT-INPUT-SECRET.md); the saved one is read by lord-server
+  const sec = useLoginSecret('lan');
   const [remember, setRemember] = useState(false);
-  const filled = useRef('');                              // the password as the keyring or Passwords filled it
   const [offer, setOffer] = useState(null);               // { at, note, name, login }: mounted, asking whether to save
   const hosts = shareHosts(ask);                          // the address the password goes to, never an announced name
   const [busy, setBusy] = useState(false);
@@ -74,13 +75,14 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
   const needName = nfs ? !ask.share : !ask.share && typed;
   useEffect(() => {
     if (nfs) return;
-    lan.saved(ask.kind, ask.addr, ask.share || '').then((s) => s || (ask.share ? lan.saved(ask.kind, ask.addr, '') : null)).then((s) => { if (s) { setUser(s.user); setPassword(s.password); filled.current = s.password; setRemember(true); } });
+    lan.savedInfo(ask.kind, ask.addr, ask.share || '').then((s) => s || (ask.share ? lan.savedInfo(ask.kind, ask.addr, '') : null)).then((s) => { if (s) { setUser(s.user); sec.setSaved(s); setRemember(true); setSavedRev((n) => n + 1); } });
   }, []);
+  const [, setSavedRev] = useState(0);
   // DOMAIN\user, as people write it
   const who = (g) => {
     if (g || nfs) return { user: '', domain: '', password: '' };
     const m = /^([^\\]+)\\(.+)$/.exec(user.trim());
-    return { user: m ? m[2] : user.trim(), domain: m ? m[1] : '', password };
+    return { user: m ? m[2] : user.trim(), domain: m ? m[1] : '', password: sec.source(ask.addr) };
   };
   const mount = async (name, g) => {
     if (!name || busy) return;
@@ -91,14 +93,13 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
       let note = null;
       if (!g && !nfs && w.user) {
         const key = ask.share || '';
-        if (remember) { try { await lan.remember(ask.kind, ask.addr, key, user.trim(), password, tr('files.net.keyringLabel', { name: name, addr: ask.addr })); } catch (e) { note = tr('files.net.notRemembered'); } }
+        if (remember) { try { await sec.remember('files', { service: lan.service(ask.kind, ask.addr, key), account: user.trim(), label: tr('files.net.keyringLabel', { name: name, addr: ask.addr }) }); } catch (e) { note = tr('files.net.notRemembered'); } }
         else lan.forget(ask.kind, ask.addr, key, user.trim());
       }
       rememberHostName(ask.addr, ask.host);
-      if (!g && !nfs && typedSecret(password, filled.current)) {
-        setOffer({ at, note, name, login: { kind: ask.kind, host: ask.addr, user: user.trim(), password } });
-        return;
-      }
+      const login = !g && !nfs ? sec.offer({ kind: ask.kind, host: ask.addr, user: user.trim() }) : null;
+      if (login) { setOffer({ at, note, name, login }); return; }
+      sec.done();
       onMounted(at, note, name);
     } catch (e) { setError(e.message); setBusy(false); }
   };
@@ -130,7 +131,7 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{`${tr(`files.net.kind.${ask.kind}`)} · ${ask.addr}`}</Text>
         {offer ? (
           <SaveLoginOffer login={offer.login} hosts={hosts} style={{ marginTop: spacing.s }}
-            onDone={() => { const o = offer; setOffer(null); setPassword(''); onMounted(o.at, o.note, o.name); }} />
+            onDone={() => { const o = offer; setOffer(null); sec.done(); onMounted(o.at, o.note, o.name); }} />
         ) : list ? (
           <>
             <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('files.net.pickShare')}</Text>
@@ -157,8 +158,8 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
             {!nfs && field(tr('files.net.user'), <TextInput spellCheck={false} value={user} onChange={setUser} autoFocus={!needName} onSubmit={() => signIn(false)} onCancel={onClose} />)}
             {!nfs && field(tr('files.net.password'), (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-                <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={password} onChange={setPassword} onSubmit={() => signIn(false)} onCancel={onClose} /></View>
-                <AutofillButton app="files" hosts={hosts} onFill={({ username, password: pw }) => { if (username) setUser(username); setPassword(pw || ''); filled.current = pw || ''; }} />
+                <View style={{ flex: 1, minWidth: 0 }}><PasswordField field={sec.field} placeholder={sec.hasSaved ? tr('remotedesk.passwordKeep') : ''} onSubmit={() => signIn(false)} onCancel={onClose} /></View>
+                <AutofillButton app="files" hosts={hosts} field={sec.field} onFill={sec.onFill(setUser)} />
               </View>
             ))}
             {!nfs && (
@@ -184,7 +185,8 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
 export function RemoteSheet({ ask, onClose, onMounted, onStore, onTerminal }) {
   const t = useTheme();
   const [user, setUser] = useState(ask.user || '');
-  const [password, setPassword] = useState('');
+  const sec = useLoginSecret('lan');                      // the password (see ConnectSheet)
+  const [, setSavedRev] = useState(0);
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -192,22 +194,23 @@ export function RemoteSheet({ ask, onClose, onMounted, onStore, onTerminal }) {
   const [confirm, setConfirm] = useState(null);           // { print, res }: a key or certificate seen for the first time
   const answer = (yes) => { confirm.res(yes); setConfirm(null); };
   const key = `${ask.host}:${ask.port || 0}${ask.path || ''}`;
-  const filled = useRef('');                              // the password as the keyring or Passwords filled it
   const [offer, setOffer] = useState(null);               // { path, login }: connected, asking whether to save
   const hosts = loginHosts(ask.host);                     // what the person typed (resolved by the connector), or a found address
-  useEffect(() => { lan.saved(ask.kind, key, '').then((s) => { if (s) { setUser(s.user); setPassword(s.password); filled.current = s.password; setRemember(true); } }); }, []);
+  useEffect(() => { lan.savedInfo(ask.kind, key, '').then((s) => { if (s) { setUser(s.user); sec.setSaved(s); setRemember(true); setSavedRev((n) => n + 1); } }); }, []);
   const go = async () => {
     if (busy) return;
     setBusy(true); setError(''); setPkg('');
-    const r = await lan.connect({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim(), password, path: ask.path }, (print) => new Promise((res) => setConfirm({ print, res })));
+    const r = await lan.connect({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim(), password: sec.source(ask.host), path: ask.path }, (print) => new Promise((res) => setConfirm({ print, res })));
     setBusy(false);
     if (r.state === 'changed') { setError(tr('files.connect.err.changed')); return; }
     if (r.state === 'refused') return;
     if (r.state === 'tlsname') { setError(tr('files.connect.err.tlsName', { name: ask.host })); return; }
     if (r.state === 'missing') { setPkg(r.package); setError(tr('files.connect.err.package', { name: r.package })); return; }
     if (r.state !== 'done') { setError(tr('files.connect.err.failed')); return; }
-    if (user.trim()) { if (remember) lan.remember(ask.kind, key, '', user.trim(), password, tr('files.net.keyringLabel', { name: ask.kind, addr: ask.host })).catch(() => {}); else lan.forget(ask.kind, key, '', user.trim()); }
-    if (typedSecret(password, filled.current)) { setOffer({ path: r.path, login: { kind: ask.kind, host: ask.host, port: ask.port, user: user.trim(), password } }); return; }
+    if (user.trim()) { if (remember) sec.remember('files', { service: lan.service(ask.kind, key, ''), account: user.trim(), label: tr('files.net.keyringLabel', { name: ask.kind, addr: ask.host }) }).catch(() => {}); else lan.forget(ask.kind, key, '', user.trim()); }
+    const login = sec.offer({ kind: ask.kind, host: ask.host, port: ask.port, user: user.trim() });
+    if (login) { setOffer({ path: r.path, login }); return; }
+    sec.done();
     onMounted(r.path);
   };
   const field = (label, input) => <View style={{ gap: 3 }}><Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{label}</Text>{input}</View>;
@@ -218,14 +221,14 @@ export function RemoteSheet({ ask, onClose, onMounted, onStore, onTerminal }) {
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{ask.kind}</Text>
         {offer ? (
           <SaveLoginOffer login={offer.login} hosts={hosts} style={{ marginTop: spacing.s }}
-            onDone={() => { const p = offer.path; setOffer(null); setPassword(''); onMounted(p); }} />
+            onDone={() => { const p = offer.path; setOffer(null); sec.done(); onMounted(p); }} />
         ) : <>
         <FormFields>
         {field(tr('files.net.user'), <TextInput spellCheck={false} value={user} onChange={setUser} autoFocus onSubmit={go} onCancel={onClose} />)}
         {field(tr('files.net.password'), (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
-            <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={password} onChange={setPassword} onSubmit={go} onCancel={onClose} /></View>
-            <AutofillButton app="files" hosts={hosts} onFill={({ username, password: pw }) => { if (username) setUser(username); setPassword(pw || ''); filled.current = pw || ''; }} />
+            <View style={{ flex: 1, minWidth: 0 }}><PasswordField field={sec.field} placeholder={sec.hasSaved ? tr('remotedesk.passwordKeep') : ''} onSubmit={go} onCancel={onClose} /></View>
+            <AutofillButton app="files" hosts={hosts} field={sec.field} onFill={sec.onFill(setUser)} />
           </View>
         ))}
         </FormFields>

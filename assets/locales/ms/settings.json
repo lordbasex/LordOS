@@ -295,6 +295,7 @@
   "sharing.root.confirm.key": "Benarkan root log masuk melalui SSH dengan kunci awam? Sesiapa yang memegang kunci peribadi yang sepadan mendapat kawalan penuh ke atas komputer ini. Taip kata laluan anda untuk mengesahkan.",
   "sharing.root.confirm.off": "Matikan root melalui SSH? Taip kata laluan anda untuk mengesahkan.",
   "sharing.root.confirm.password": "Benarkan root log masuk melalui SSH dengan kata laluan juga? Sesiapa dalam rangkaian yang mengetahui atau meneka kata laluan itu mendapat kawalan penuh ke atas komputer ini. Taip kata laluan anda untuk mengesahkan.",
+  "sharing.root.confirm.setPassword": "Beri root kata laluan ini? Selagi root boleh log masuk melalui SSH dengan kata laluan, sesiapa di rangkaian yang mengetahui atau meneka kata laluan itu mendapat kawalan penuh ke atas komputer ini. Taip kata laluan anda untuk mengesahkan.",
   "sharing.root.confirm.removeKey": "Alih keluar kunci ini daripada kunci yang dibenarkan untuk root? Taip kata laluan anda untuk mengesahkan.",
   "sharing.root.createHint": "Untuk mencipta pasangan kunci, jalankan ssh-keygen -t ed25519 pada komputer yang akan anda gunakan untuk menyambung, dan tampal atau import fail .pub di sini. Kunci peribadi tidak pernah meninggalkan komputer itu.",
   "sharing.root.footer": "Mati secara lalai. Root melalui SSH memberi sesiapa yang memiliki kunci atau kata laluan kawalan penuh ke atas komputer ini: gunakannya untuk ujian dan pentadbiran dalam rangkaian yang anda percayai, dan matikannya selepas itu. Setiap perubahan meminta kata laluan anda sekali lagi.",

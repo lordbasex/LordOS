@@ -1659,7 +1659,28 @@ static void handle_ctl(Chan *c, VMsg *m) {
         m->fds[0] = -1;
         fcntl(n->fd, F_SETFL, O_NONBLOCK);
         n->role = ROLE_APP;
+        double tag = vj_getn(&j, 0, "tag", 0);
+        n->tag = tag >= 1 && tag <= 0x7fffffff ? (unsigned)tag : 0;
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "app-req")) {
+        /* (0.8.9.6.4, docs/TEXT-INPUT-SECRET.md "Isolated apps") A request of the Passwords app's that lord-server put
+         * together: the app typed a password into a secret field, whose text is lord-server's alone, and named the
+         * request it is for. {"op":"app-req","tag":<the app channel's>,"rid":<the app's request id>,"req":"<the request's
+         * JSON, as a string>"}, with the request's files. It is handled exactly as if it had come on that app's own
+         * channel (handle_request, VW_REQ: the app's role, the same checks, nothing of the system channel's), and the
+         * answer goes to the app there under rid. Nothing is answered for a channel that is gone. */
+        double tag = vj_getn(&j, 0, "tag", 0), rid = vj_getn(&j, 0, "rid", 0);
+        char *req = vj_gets(&j, 0, "req");
+        Chan *to = NULL;
+        for (int i = 0; i < nchans && tag >= 1; i++) if (chans[i].role == ROLE_APP && chans[i].tag && chans[i].tag == (unsigned)tag) to = &chans[i];
+        reply_ok(c, m->id);                         /* before the work: the request may take a key derivation's time */
+        if (to && req && rid >= 1 && rid <= 0x7fffffff) {
+            VMsg am = { .kind = VW_REQ, .id = (uint32_t)rid, .json = req, .len = strlen(req), .nfds = m->nfds };
+            for (int i = 0; i < m->nfds; i++) { am.fds[i] = m->fds[i]; m->fds[i] = -1; }
+            handle_request(to, &am, 0);
+            for (int i = 0; i < am.nfds; i++) if (am.fds[i] >= 0) close(am.fds[i]);
+        }
+        sm_free(req);
     } else if (!strcmp(op, "lock-all")) {
         char why[16] = "";
         vj_getsbuf(&j, 0, "why", why, sizeof why);

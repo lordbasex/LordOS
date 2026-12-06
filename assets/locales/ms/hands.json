@@ -180,6 +180,7 @@
   "settings.persist": "Tangan kekal hidup sehingga anda mematikannya di sini, walaupun selepas log keluar, mula semula atau mematikan komputer.",
   "settings.confirmTitle": "Sahkan perubahan ini dengan kata laluan anda",
   "settings.confirmRefused": "Klik di sini dahulu dengan tetikus anda sendiri: ejen tidak boleh meminta perubahan ini.",
+  "settings.confirmClosed": "Gesaan kata laluan tertutup sendiri sebelum kata laluan dihantar: ia menunggu lima minit, dan mengunci skrin menutupnya. Tiada apa-apa berubah: tekan OK untuk mengesahkan sekali lagi.",
   "settings.levelsSession": "Tangan hidup untuk sesi ini sahaja, tahap tidak boleh ditukar dan setiap program bertanya kepada anda sebelum bersambung.",
   "settings.tokenHint": "Semasa Tangan hidup, lordos-mcp bersambung dengan kunci yang disimpan dalam akaun anda dan anda tidak ditanya lagi. Program lain bertanya setiap kali dan mendapat tahap “Program lain”, apa jua nama yang diberikannya. Mematikan Tangan memadamkan kunci itu.",
   "settings.viaToken": "Bersambung dengan kunci Tangan",

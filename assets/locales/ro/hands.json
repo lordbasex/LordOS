@@ -184,6 +184,7 @@
   "settings.persist": "Acest comutator rămâne pornit până îl oprești aici, chiar și după deconectare, repornire sau oprirea calculatorului.",
   "settings.confirmTitle": "Confirmă această modificare cu parola ta",
   "settings.confirmRefused": "Mai întâi fă clic aici cu propriul mouse: un agent nu poate cere această modificare.",
+  "settings.confirmClosed": "Solicitarea parolei s-a închis singură înainte de trimiterea unei parole: așteaptă cinci minute, iar blocarea ecranului o închide. Nu s-a schimbat nimic: apasă OK pentru a confirma din nou.",
   "settings.levelsSession": "Comutatorul este valabil doar pentru această sesiune, nivelurile nu pot fi schimbate și fiecare program te întreabă înainte de a se conecta.",
   "settings.tokenHint": "Cât timp comutatorul este pornit, lordos-mcp se conectează cu o cheie păstrată în contul tău și nu mai ești întrebat. Orice alt program te întreabă de fiecare dată și primește nivelul „Alte programe”, indiferent ce nume își dă. Oprirea șterge cheia.",
   "settings.viaToken": "Conectat cu cheia",

@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Root die Anmeldung über SSH mit einem öffentlichen Schlüssel erlauben? Wer einen passenden privaten Schlüssel besitzt, erhält die volle Kontrolle über diesen Computer. Gib zur Bestätigung dein Passwort ein.",
   "sharing.root.confirm.off": "Root über SSH ausschalten? Gib zur Bestätigung dein Passwort ein.",
   "sharing.root.confirm.password": "Root die Anmeldung über SSH auch mit einem Passwort erlauben? Wer im Netzwerk es erfährt oder errät, erhält die volle Kontrolle über diesen Computer. Gib zur Bestätigung dein Passwort ein.",
+  "sharing.root.confirm.setPassword": "Root dieses Passwort geben? Solange sich root über SSH mit einem Passwort anmelden darf, erhält jeder im Netzwerk, der es erfährt oder errät, die volle Kontrolle über diesen Computer. Gib zur Bestätigung dein Passwort ein.",
   "sharing.root.confirm.removeKey": "Diesen Schlüssel aus den erlaubten Schlüsseln von root entfernen? Gib zur Bestätigung dein Passwort ein.",
   "sharing.root.createHint": "Um ein Schlüsselpaar zu erstellen, führe ssh-keygen -t ed25519 auf dem Computer aus, von dem du dich verbindest, und füge seine .pub-Datei hier ein oder importiere sie. Der private Schlüssel verlässt diesen Computer nie.",
   "sharing.root.footer": "Standardmäßig aus. Root über SSH gibt jedem mit dem Schlüssel oder dem Passwort die volle Kontrolle über diesen Computer: Verwende es für Tests und Administration in einem vertrauenswürdigen Netzwerk und schalte es danach aus. Jede Änderung fragt erneut nach deinem Passwort.",

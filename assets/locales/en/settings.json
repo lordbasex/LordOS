@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Let root log in over SSH with a public key? Whoever holds a matching private key gets full control of this computer. Type your password to confirm.",
   "sharing.root.confirm.off": "Turn root over SSH off? Type your password to confirm.",
   "sharing.root.confirm.password": "Let root log in over SSH with a password too? Anyone on the network who learns or guesses it gets full control of this computer. Type your password to confirm.",
+  "sharing.root.confirm.setPassword": "Give root this password? While root may log in over SSH with a password, anyone on the network who learns or guesses it gets full control of this computer. Type your password to confirm.",
   "sharing.root.confirm.removeKey": "Remove this key from root's allowed keys? Type your password to confirm.",
   "sharing.root.createHint": "To create a key pair, run ssh-keygen -t ed25519 on the computer you'll connect from, and paste or import its .pub file here. The private key never leaves that computer.",
   "sharing.root.footer": "Off by default. Root over SSH gives whoever has the key or the password full control of this computer: use it for tests and administration on a network you trust, and turn it off afterwards. Every change asks for your password again.",

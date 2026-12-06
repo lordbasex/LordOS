@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Ungependa kuruhusu root kuingia kupitia SSH kwa ufunguo wa umma? Yeyote aliye na ufunguo wa faragha unaolingana atapata udhibiti kamili wa kompyuta hii. Andika nenosiri lako ili kuthibitisha.",
   "sharing.root.confirm.off": "Ungependa kuzima root kupitia SSH? Andika nenosiri lako ili kuthibitisha.",
   "sharing.root.confirm.password": "Ungependa kuruhusu root kuingia kupitia SSH kwa nenosiri pia? Yeyote kwenye mtandao atakayelijua au kulikisia atapata udhibiti kamili wa kompyuta hii. Andika nenosiri lako ili kuthibitisha.",
+  "sharing.root.confirm.setPassword": "Kumpa root nenosiri hili? Ilimradi root anaweza kuingia kwa SSH kwa nenosiri, yeyote kwenye mtandao atakayelijua au kulikisia anapata udhibiti kamili wa kompyuta hii. Andika nenosiri lako ili kuthibitisha.",
   "sharing.root.confirm.removeKey": "Ungependa kuondoa ufunguo huu kwenye funguo zinazoruhusiwa za root? Andika nenosiri lako ili kuthibitisha.",
   "sharing.root.createHint": "Ili kuunda jozi ya funguo, endesha ssh-keygen -t ed25519 kwenye kompyuta utakayounganisha kutoka kwayo, kisha ubandike au uingize faili yake ya .pub hapa. Ufunguo wa faragha hauondoki kamwe kwenye kompyuta hiyo.",
   "sharing.root.footer": "Imezimwa kwa chaguo-msingi. Root kupitia SSH humpa yeyote aliye na ufunguo au nenosiri udhibiti kamili wa kompyuta hii: itumie kwa majaribio na usimamizi kwenye mtandao unaouamini, kisha uizime. Kila badiliko huuliza nenosiri lako tena.",

@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Root via SSH laten inloggen met een publieke sleutel? Wie een bijpassende privésleutel heeft, krijgt volledige controle over deze computer. Typ je wachtwoord om te bevestigen.",
   "sharing.root.confirm.off": "Root via SSH uitzetten? Typ je wachtwoord om te bevestigen.",
   "sharing.root.confirm.password": "Root via SSH ook met een wachtwoord laten inloggen? Iedereen in het netwerk die het te weten komt of raadt, krijgt volledige controle over deze computer. Typ je wachtwoord om te bevestigen.",
+  "sharing.root.confirm.setPassword": "Root dit wachtwoord geven? Zolang root via SSH met een wachtwoord mag inloggen, krijgt iedereen op het netwerk die het te weten komt of raadt volledige controle over deze computer. Typ je wachtwoord om te bevestigen.",
   "sharing.root.confirm.removeKey": "Deze sleutel verwijderen uit de toegestane sleutels van root? Typ je wachtwoord om te bevestigen.",
   "sharing.root.createHint": "Om een sleutelpaar te maken, voer je ssh-keygen -t ed25519 uit op de computer waarvandaan je verbindt, en plak of importeer je het .pub-bestand hier. De privésleutel verlaat die computer nooit.",
   "sharing.root.footer": "Standaard uit. Root via SSH geeft wie de sleutel of het wachtwoord heeft volledige controle over deze computer: gebruik het voor tests en beheer in een netwerk dat je vertrouwt, en zet het daarna uit. Elke wijziging vraagt opnieuw om je wachtwoord.",

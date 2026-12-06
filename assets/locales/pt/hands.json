@@ -182,6 +182,7 @@
   "settings.persist": "O Mãos fica ligado até você desligá-lo aqui, mesmo depois de encerrar a sessão, reiniciar ou desligar o computador.",
   "settings.confirmTitle": "Confirme esta alteração com a sua senha",
   "settings.confirmRefused": "Primeiro clique aqui com o seu próprio mouse: um agente não pode pedir esta alteração.",
+  "settings.confirmClosed": "O pedido de senha fechou sozinho antes de uma senha ser enviada: ele espera cinco minutos, e bloquear a tela o fecha. Nada mudou: pressione OK para confirmar de novo.",
   "settings.levelsSession": "O Mãos fica ligado só nesta sessão, os níveis não podem ser alterados e cada programa pergunta a você antes de se conectar.",
   "settings.tokenHint": "Enquanto o Mãos está ligado, o lordos-mcp se conecta com uma chave guardada na sua conta e você não é perguntado de novo. Qualquer outro programa pergunta a cada vez e recebe o nível de “Outros programas”, seja qual for o nome que der. Desligar o Mãos apaga a chave.",
   "settings.viaToken": "Conectado com a chave do Mãos",

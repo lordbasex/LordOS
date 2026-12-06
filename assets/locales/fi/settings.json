@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Sallitaanko rootin kirjautua SSH:n kautta julkisella avaimella? Vastaavan yksityisen avaimen haltija saa tämän tietokoneen täyteen hallintaansa. Vahvista kirjoittamalla salasanasi.",
   "sharing.root.confirm.off": "Poistetaanko root SSH:n kautta käytöstä? Vahvista kirjoittamalla salasanasi.",
   "sharing.root.confirm.password": "Sallitaanko rootin kirjautua SSH:n kautta myös salasanalla? Kuka tahansa verkossa, joka saa sen selville tai arvaa sen, saa tämän tietokoneen täyteen hallintaansa. Vahvista kirjoittamalla salasanasi.",
+  "sharing.root.confirm.setPassword": "Annetaanko root-käyttäjälle tämä salasana? Niin kauan kuin root voi kirjautua SSH:lla salasanalla, kuka tahansa verkossa, joka saa sen selville tai arvaa sen, saa tämän tietokoneen täyteen hallintaansa. Vahvista kirjoittamalla salasanasi.",
   "sharing.root.confirm.removeKey": "Poistetaanko tämä avain rootin sallituista avaimista? Vahvista kirjoittamalla salasanasi.",
   "sharing.root.createHint": "Luo avainpari suorittamalla ssh-keygen -t ed25519 tietokoneella, josta muodostat yhteyden, ja liitä tai tuo sen .pub-tiedosto tähän. Yksityinen avain ei koskaan poistu siltä tietokoneelta.",
   "sharing.root.footer": "Oletuksena pois. Root SSH:n kautta antaa avaimen tai salasanan haltijalle tämän tietokoneen täyden hallinnan: käytä sitä testeihin ja ylläpitoon luotetussa verkossa ja poista se sen jälkeen käytöstä. Jokainen muutos kysyy salasanaasi uudelleen.",

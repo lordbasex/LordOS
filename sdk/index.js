@@ -27,7 +27,7 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsLog, HandsPausedBox,
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
   handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
 // Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
@@ -230,7 +230,9 @@ export {
   AppHost, useAppWindow, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
-export { PasswordField, usePassword, samePasswords } from './passwordfield.jsx';
+export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
+export { dropKept } from './secretfield.jsx';      // a kept password released (lord.secret.keepDrop)
+export { useLoginSecret } from './loginsecret.js';   // a sign-in form's password, needed more than once (kept in lord-server)
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';
@@ -271,15 +273,15 @@ export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
-export { vaultAvailable, vaultRequest, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
+export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
 export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js';   // sign-in forms and Passwords: exact hosts, typed or filled
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
 // Databases: MySQL and MariaDB through the sandboxed helper lord-sql (docs/DATABASES.md)
-export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
-export { guideFor, cleanAppPassword } from './mailguidemodel.js';   // Mail's app-password steps per provider
+export { sqlAvailable, sqlRequest, sqlOpen, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
+export { guideFor, cleanAppPassword, stripsSpaces } from './mailguidemodel.js';   // Mail's app-password steps per provider
 export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
-export { mailAvailable, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
+export { mailAvailable, mailSecretOk, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
 export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAccounts as mailScopeAccounts, addProfile as addMailProfile,
   updateProfile as updateMailProfile, removeProfile as removeMailProfile, switchProfile as switchMailProfile, notifyAllowed as mailNotifyAllowed, MAX_PROFILES as MAX_MAIL_PROFILES } from './mailprofilesmodel.js';
 export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';
@@ -604,7 +606,8 @@ export { setDesktopCount } from './desktops.js';
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';
 // Network streams: cameras, IPTV and the Player's addresses through lord-stream (sdk/streams.jsx, sdk/streammodel.js)
 export { useStream, saveStreamPassword, STREAM_KEYRING_APP } from './streams.jsx';
-export { streamUrlOk, splitCredentials, withCredentials, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { streamUrlOk, splitCredentials, withCredentials, shownAddress, typedAddress, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { StreamAddressFields, streamFormValue } from './streamfields.jsx';
 export { VideoSetup, videoSetup } from './videowidget.jsx';
 
 export { WidgetPicker, widgetPicker } from './widgetpicker.jsx';

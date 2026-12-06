@@ -1,10 +1,10 @@
 // Step 4 — customise the first boot (Raspberry Pi only): what goes into lordos-firstrun.txt. Every
 // field is checked with the board's own rules (core/validate.js = server/src/firstrun/firstrun.c).
 // Secrets stay in memory until the write starts; then only a hash and a derived key are kept.
-import { View, Text, Button, ScrollView, useTheme, useLocale, typeScale, spacing, tOptional } from '@lordos/sdk';
-import { useState } from 'react';
+import { View, Text, Button, ScrollView, useTheme, useLocale, typeScale, spacing, tOptional, usePassword, samePasswords } from '@lordos/sdk';
+import { useEffect, useState } from 'react';
 import { platform } from '../platform.js';
-import { app, set, setCfg, setSecrets } from '../state.js';
+import { app, set, setCfg, setSecrets, secretFields } from '../state.js';
 import * as v from '../core/validate.js';
 import * as firstrun from '../core/firstrun.js';
 import { COOLERS, LANGUAGES, ACCENTS, THEMES, WALLPAPERS, profilesFor, defaultProfile, overclockAllowed, coolerHasFan, defaultConfig, langOnImage, deviceById } from '../core/catalog.js';
@@ -13,10 +13,34 @@ import { CoolerArt, ThemeArt } from './art.jsx';
 import countries from '../data/countries.js';
 import { compareNames } from '../../../sdk/collate.js';
 
+// What Next does with the secret fields: each typed password is checked by lord-server (the repeat: same or not; the
+// Wi-Fi one: lord.secret.check's 'wifi' word; the length in bytes), then spent into its hash or key. A field left
+// empty keeps what was derived before. Ordinary fields (no secret field here) are left to the pipeline, as before.
+export function deriveTyped(f) {
+  if (!f) return;
+  const s = app.get(), problems = {};
+  let { passwordHash = null, psk = null } = s.secrets;
+  if (f.password.native && s.cfg.user?.name && (f.password.filled || f.confirm.filled)) {
+    if (!samePasswords(f.password, f.confirm)) problems.password = 'imager.err.passMismatch';
+    else if (f.password.bytes() > 1024) problems.password = 'imager.err.passLong';
+    else { passwordHash = platform.deriveNow.hash(f.password.take()) || null; f.confirm.clear(); if (!passwordHash) problems.password = 'imager.err.hashFailed'; }
+  }
+  if (f.wifi.native && s.cfg.wifi?.enabled && !s.cfg.wifi.open && f.wifi.filled) {
+    const w = f.wifi.wifi('wpa2');
+    if (w === 'chars') problems.wifiPassword = 'imager.err.wifiPassChars';
+    else if (w !== 'ok') problems.wifiPassword = 'imager.err.wifiPassLength';
+    else { psk = platform.deriveNow.psk(s.cfg.wifi.ssid, f.wifi.take()) || null; if (!psk) problems.wifiPassword = 'imager.err.wifiPassLength'; }
+  }
+  setSecrets({ passwordHash, psk, problems });
+}
+
 export const TABS = ['general', 'user', 'wifi', 'remote', 'look', 'cooling', 'more'];
 
 export function customiseProblems(s) {
-  const out = firstrun.check(s.cfg, s.secrets);
+  let out = firstrun.check(s.cfg, s.secrets);
+  // what Next found in a secret field replaces the field's own problem (its text is not here to check)
+  const found = s.secrets.problems || {};
+  for (const field of Object.keys(found)) out = [...out.filter((x) => x.field !== field), ...(found[field] ? [{ field, key: found[field] }] : [])];
   if (!langOnImage(LANGUAGES.find((l) => l.id === s.cfg.lang), s.image)) out.push({ field: 'lang', key: 'imager.err.langImage' });
   return out;
 }
@@ -109,11 +133,12 @@ function General({ s }) {
   );
 }
 
-function Strength({ p }) {
+// est: lord-vault's numbers for a secret field ({ score, common }), in place of the text
+function Strength({ p, est }) {
   const t = useTheme();
   const { t: tr } = useLocale();
-  if (!p) return null;
-  const st = v.strength(p);
+  if (!p && !est) return null;
+  const st = est ? { score: Math.max(0, Math.min(4, est.common ? 0 : est.score)), hints: est.common ? ['imager.hint.common'] : [] } : v.strength(p);
   const colors = ['#ff453a', '#ff6b3d', '#ff9f0a', '#a8d84b', '#30d158'];
   return (
     <View style={{ gap: 4 }}>
@@ -127,10 +152,14 @@ function Strength({ p }) {
   );
 }
 
-function User({ s }) {
+function User({ s, fields }) {
   const { t: tr } = useLocale();
   const err = useErr(s);
   const c = s.cfg, sec = s.secrets;
+  // secret fields (LordOS): no text here, and no Show: there is nothing here to show
+  const native = fields.password.native;
+  const accent = useTheme().accent;
+  const kept = sec.passwordHash && !fields.password.filled ? tr('remotedesk.passwordKeep') : '';
   const [show, setShow] = useState(false);
   const setUser = (p) => setCfg({ user: { ...c.user, ...p } });
   return (
@@ -143,18 +172,23 @@ function User({ s }) {
         error={err('user', c.user.name)} hint={tr('imager.user.nameHint')} />
       <View style={{ flexDirection: 'row', gap: spacing.l }}>
         <View style={{ flex: 1 }}>
-          <Field id="pass" label={tr('imager.user.password')} value={sec.password} secure={!show} secret onChange={(password) => setSecrets({ password })}
-            error={c.user.name ? err('password', sec.password || (s.showErrors ? '' : undefined)) : null} />
+          {native ? <Field id="pass" label={tr('imager.user.password')} field={fields.password} placeholder={kept}
+            error={c.user.name ? err('password', undefined) : null} />
+            : <Field id="pass" label={tr('imager.user.password')} value={sec.password} secure={!show} secret onChange={(password) => setSecrets({ password })}
+              error={c.user.name ? err('password', sec.password || (s.showErrors ? '' : undefined)) : null} />}
         </View>
         <View style={{ flex: 1 }}>
-          <Field id="pass2" label={tr('imager.user.confirm')} value={sec.confirm} secure={!show} secret onChange={(confirm) => setSecrets({ confirm })}
-            error={sec.confirm && sec.confirm !== sec.password ? tr('imager.err.passMismatch') : null} />
+          {native ? <Field id="pass2" label={tr('imager.user.confirm')} field={fields.confirm} />
+            : <Field id="pass2" label={tr('imager.user.confirm')} value={sec.confirm} secure={!show} secret onChange={(confirm) => setSecrets({ confirm })}
+              error={sec.confirm && sec.confirm !== sec.password ? tr('imager.err.passMismatch') : null} />}
         </View>
       </View>
-      <Strength p={sec.password} />
-      <Press id="showpass" label={tr(show ? 'imager.user.hide' : 'imager.user.show')} onClick={() => setShow(!show)} style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 4, borderRadius: 5 }}>
-        <Text style={{ fontSize: typeScale.callout, color: useTheme().accent }}>{tr(show ? 'imager.user.hide' : 'imager.user.show')}</Text>
-      </Press>
+      {native ? <Strength est={fields.password.filled ? fields.password.strength() : null} /> : <Strength p={sec.password} />}
+      {native ? null : (
+        <Press id="showpass" label={tr(show ? 'imager.user.hide' : 'imager.user.show')} onClick={() => setShow(!show)} style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 4, borderRadius: 5 }}>
+          <Text style={{ fontSize: typeScale.callout, color: accent }}>{tr(show ? 'imager.user.hide' : 'imager.user.show')}</Text>
+        </Press>
+      )}
       <Group footer={tr('imager.user.hashNote')}>
         <SwitchRow id="autologin" label={tr('imager.user.autologin')} detail={tr('imager.user.autologinHint')} on={c.user.autologin} onChange={(autologin) => setUser({ autologin })} />
       </Group>
@@ -162,14 +196,15 @@ function User({ s }) {
   );
 }
 
-function Wifi({ s }) {
+function Wifi({ s, fields }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const err = useErr(s);
   const w = s.cfg.wifi, sec = s.secrets;
   const [scan, setScan] = useState(null);
   const [show, setShow] = useState(false);
-  const setW = (p) => setCfg({ wifi: { ...w, ...p } });
+  // (a key derived from the password and the network's name: another name, or no password, and it is no longer this network's)
+  const setW = (p) => { if (('ssid' in p && p.ssid !== w.ssid) || 'open' in p) setSecrets({ psk: null }); setCfg({ wifi: { ...w, ...p } }); };
   const doScan = async () => {
     setScan('busy');
     try { const r = await platform.scanWifi(); setScan(r === null ? 'noRadio' : r.length ? r : 'none'); } catch { setScan('none'); }
@@ -201,11 +236,15 @@ function Wifi({ s }) {
             options={[['wpa', tr('imager.wifi.wpa')], ['open', tr('imager.wifi.open')]]} />
           {!w.open ? (
             <View style={{ gap: 6 }}>
-              <Field id="wpass" label={tr('imager.wifi.password')} value={sec.wifiPassword} secure={!show} secret onChange={(wifiPassword) => setSecrets({ wifiPassword })}
-                error={err('wifiPassword', sec.wifiPassword || (s.showErrors ? '' : undefined))} hint={tr('imager.wifi.passwordHint')} />
-              <Press id="wshow" label={tr(show ? 'imager.user.hide' : 'imager.user.show')} onClick={() => setShow(!show)} style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 4, borderRadius: 5 }}>
-                <Text style={{ fontSize: typeScale.callout, color: t.accent }}>{tr(show ? 'imager.user.hide' : 'imager.user.show')}</Text>
-              </Press>
+              {fields.wifi.native ? <Field id="wpass" label={tr('imager.wifi.password')} field={fields.wifi} placeholder={sec.psk && !fields.wifi.filled ? tr('remotedesk.passwordKeep') : ''}
+                error={err('wifiPassword', undefined)} hint={tr('imager.wifi.passwordHint')} />
+                : <Field id="wpass" label={tr('imager.wifi.password')} value={sec.wifiPassword} secure={!show} secret onChange={(wifiPassword) => setSecrets({ wifiPassword })}
+                  error={err('wifiPassword', sec.wifiPassword || (s.showErrors ? '' : undefined))} hint={tr('imager.wifi.passwordHint')} />}
+              {fields.wifi.native ? null : (
+                <Press id="wshow" label={tr(show ? 'imager.user.hide' : 'imager.user.show')} onClick={() => setShow(!show)} style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 4, borderRadius: 5 }}>
+                  <Text style={{ fontSize: typeScale.callout, color: t.accent }}>{tr(show ? 'imager.user.hide' : 'imager.user.show')}</Text>
+                </Press>
+              )}
             </View>
           ) : <Notice tone="warn" title={tr('imager.wifi.openWarnTitle')}>{tr('imager.wifi.openWarn')}</Notice>}
           <Group>
@@ -425,6 +464,12 @@ export function CustomiseStep({ s }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const [profiles, setProfiles] = useState(false);
+  // The card's password, its repeat and the Wi-Fi password: secret fields where LordOS has them (stage 4 of docs/
+  // TEXT-INPUT-SECRET.md). They live with this step, whatever tab shows. Next (index.jsx) calls deriveTyped: lord-server
+  // makes the hash and the Wi-Fi key from the fields' handles, and only those two are kept until the write.
+  const fields = { password: usePassword(), confirm: usePassword(), wifi: usePassword() };
+  secretFields.current = fields;
+  useEffect(() => { secretFields.derive = () => deriveTyped(secretFields.current); return () => { secretFields.derive = null; secretFields.current = null; }; }, []);
   const Body = { general: General, user: User, wifi: Wifi, remote: Remote, look: Look, cooling: Cooling, more: More }[s.tab];
   const problems = s.customise ? customiseProblems(s) : [];
   const tabOf = { hostname: 'general', timezone: 'general', user: 'user', fullname: 'user', password: 'user', ssid: 'wifi', wifiPassword: 'wifi',
@@ -460,7 +505,7 @@ export function CustomiseStep({ s }) {
       {s.customise ? (
         <ScrollView key={s.tab} style={{ flex: 1 }} contentStyle={{ paddingHorizontal: 28, paddingTop: 18, paddingBottom: 24 }}>
           {s.showErrors && problems.length ? <Notice tone="bad" title={tr('imager.custom.fix', { n: problems.length })} style={{ marginBottom: spacing.l }} /> : null}
-          <Body s={s} />
+          <Body s={s} fields={fields} />
         </ScrollView>
       ) : (
         <View style={{ flex: 1, paddingHorizontal: 28, paddingTop: 18 }}>

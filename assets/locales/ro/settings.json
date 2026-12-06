@@ -307,6 +307,7 @@
   "sharing.root.confirm.key": "Permiteți ca root să se autentifice prin SSH cu o cheie publică? Oricine deține o cheie privată corespunzătoare obține control total asupra acestui calculator. Introduceți parola pentru a confirma.",
   "sharing.root.confirm.off": "Dezactivați root prin SSH? Introduceți parola pentru a confirma.",
   "sharing.root.confirm.password": "Permiteți ca root să se autentifice prin SSH și cu parolă? Oricine din rețea o află sau o ghicește obține control total asupra acestui calculator. Introduceți parola pentru a confirma.",
+  "sharing.root.confirm.setPassword": "Dai această parolă lui root? Cât timp root se poate conecta prin SSH cu parolă, oricine din rețea care o află sau o ghicește primește controlul total al acestui computer. Scrie parola ta pentru a confirma.",
   "sharing.root.confirm.removeKey": "Eliminați această cheie din cheile permise pentru root? Introduceți parola pentru a confirma.",
   "sharing.root.createHint": "Pentru a crea o pereche de chei, rulați ssh-keygen -t ed25519 pe calculatorul de pe care vă veți conecta și lipiți sau importați aici fișierul său .pub. Cheia privată nu părăsește niciodată acel calculator.",
   "sharing.root.footer": "Dezactivat implicit. Root prin SSH oferă oricui are cheia sau parola control total asupra acestui calculator: folosiți-l pentru teste și administrare într-o rețea de încredere și dezactivați-l apoi. Fiecare modificare cere din nou parola.",

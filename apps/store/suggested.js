@@ -120,7 +120,8 @@ function MokStep({ th }) {
     shown ? null : text(state === 'pending' ? 'store.suggest.mok.pending' : 'store.suggest.mok.body'),
     shown ? h(View, { style: { gap: spacing.xs } },
       text('store.suggest.mok.passwordTitle', { color: th.text, fontWeight: 500 }),
-      h(Text, { style: { fontSize: 34, fontWeight: 300, color: th.text, fontFamily: 'monospace', direction: 'ltr', textAlign: 'start', letterSpacing: 4 } }, password),
+      // the one-time password: the protected fill in every capture, nothing in an AI agent's tree (docs/HANDS.md)
+      h(Text, { protected: true, style: { fontSize: 34, fontWeight: 300, color: th.text, fontFamily: 'monospace', direction: 'ltr', textAlign: 'start', letterSpacing: 4 } }, password),
       text('store.suggest.mok.passwordHint'),
       text('store.suggest.mok.steps', { color: th.text })) : null,
     error ? h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, error) : null,

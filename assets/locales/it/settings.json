@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Consentire a root di accedere tramite SSH con una chiave pubblica? Chi possiede una chiave privata corrispondente ottiene il controllo completo di questo computer. Scrivi la tua password per confermare.",
   "sharing.root.confirm.off": "Disattivare root tramite SSH? Scrivi la tua password per confermare.",
   "sharing.root.confirm.password": "Consentire a root di accedere tramite SSH anche con una password? Chiunque sulla rete la scopra o la indovini ottiene il controllo completo di questo computer. Scrivi la tua password per confermare.",
+  "sharing.root.confirm.setPassword": "Dare questa password a root? Finché root può accedere via SSH con una password, chiunque nella rete la scopra o la indovini ottiene il controllo totale di questo computer. Digita la tua password per confermare.",
   "sharing.root.confirm.removeKey": "Rimuovere questa chiave dalle chiavi consentite per root? Scrivi la tua password per confermare.",
   "sharing.root.createHint": "Per creare una coppia di chiavi, esegui ssh-keygen -t ed25519 sul computer da cui ti connetterai, e incolla o importa qui il suo file .pub. La chiave privata non lascia mai quel computer.",
   "sharing.root.footer": "Disattivato per impostazione predefinita. Root tramite SSH dà a chi possiede la chiave o la password il controllo completo di questo computer: usalo per test e amministrazione su una rete di cui ti fidi, e poi disattivalo. Ogni modifica chiede di nuovo la tua password.",

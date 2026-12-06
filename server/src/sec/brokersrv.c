@@ -45,6 +45,7 @@
 
 typedef struct {
     int fd, pid, used, resync; char id[48]; MAudio *mic; int mic_ringfd; int vault, sys;
+    unsigned vault_tag;             /* its lord-vault channel's name (vc_attach_app), for a request built from a secret field */
     int packaged, comp_pid, comp_starts, status_on, comp_link;
     double status_at;
     uint32_t hs_sent, hs_acked, hs_busy; /* Hands: the last sync sent, the last the app acked (BOP_HANDS_MARKS "ack N"), the last it said busy */
@@ -308,6 +309,8 @@ int brokersrv_quit(const char *id) {
 
 /* an AI agent's key or click is never a paste gesture of the person's (Hands, hands.h) */
 void brokersrv_paste_gesture(const char *app) { if (hands_agent_owns_input()) return; bclip_paste_gesture(app, mono_s()); }
+/* that one paste, used (brokerclip.h bclip_paste_take): 1 when `app` was just given a paste by the person, and it is spent */
+int brokersrv_paste_take(const char *app) { return app && bclip_paste_take(app, mono_s()); }
 
 /* Hands: an agent's point or key into the window of the isolated app whose process is `pid` (brokerhands.c) */
 static int slot_of_pid(int pid) {
@@ -336,7 +339,7 @@ const char *brokersrv_app_of_pid(int pid) {
     return NULL;
 }
 
-void brokersrv_set_vault(int fd) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].fd == fd) apps[i].vault = 1; }
+void brokersrv_set_vault(int fd, unsigned tag) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].fd == fd) { apps[i].vault = 1; apps[i].vault_tag = tag; } }
 
 static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 
@@ -375,6 +378,7 @@ int brokersrv_count(void) { int n = 0; for (int i = 0; i < MAX_APPS; i++) n += a
 
 static void drop(AppConn *a) {
     brokercam_conn_closed((int)(a - apps));
+    brokersecret_conn_closed((int)(a - apps), a->pid);     /* its secret fields are wiped */
     brokerkr_conn_closed((int)(a - apps));
     brokermail_conn_closed((int)(a - apps));
     brokerspell_conn_closed((int)(a - apps));
@@ -554,6 +558,8 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         return;
     }
     if (h->op == BOP_MAIL) { brokermail_handle((int)(a - apps), fd, h->reqid, a->id, payload, h->len, fds, nfds); return; }
+    /* secret fields (system apps only; brokersecret.c refuses the rest and what an AI agent's input may not do) */
+    if (h->op == BOP_SECRET) { brokersecret_handle((int)(a - apps), fd, h->reqid, a->id, a->pid, a->vault ? a->vault_tag : 0, payload, h->len, fds, nfds); return; }
     for (int i = 0; i < nfds; i++) if (fds[i] >= 0) { close(fds[i]); fds[i] = -1; }   /* no other request carries fds */
     switch (h->op) {
     case BOP_SYS_OPEN:

@@ -182,6 +182,7 @@
   "settings.persist": "Dieser Schalter bleibt an, bis du ihn hier ausschaltest, auch nach dem Abmelden, einem Neustart oder dem Ausschalten.",
   "settings.confirmTitle": "Diese Änderung mit deinem Passwort bestätigen",
   "settings.confirmRefused": "Klicke zuerst selbst mit deiner Maus hierher: Ein Agent kann diese Änderung nicht anfordern.",
+  "settings.confirmClosed": "Die Passwortabfrage hat sich von selbst geschlossen, bevor ein Passwort gesendet wurde: Sie wartet fünf Minuten, und das Sperren des Bildschirms schließt sie. Nichts wurde geändert: Drücke OK, um erneut zu bestätigen.",
   "settings.levelsSession": "Der Schalter gilt nur für diese Sitzung, die Stufen lassen sich nicht ändern, und jedes Programm fragt dich, bevor es sich verbindet.",
   "settings.tokenHint": "Solange der Schalter an ist, verbindet sich lordos-mcp mit einem Schlüssel, der in deinem Konto liegt, und du wirst nicht erneut gefragt. Jedes andere Programm fragt jedes Mal und erhält die Stufe von „Andere Programme“, egal welchen Namen es angibt. Beim Ausschalten wird der Schlüssel gelöscht.",
   "settings.viaToken": "Mit dem Schlüssel verbunden",

@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Root’un SSH üzerinden genel anahtarla giriş yapmasına izin verilsin mi? Eşleşen özel anahtara sahip olan, bu bilgisayarın tam denetimini alır. Onaylamak için parolanızı yazın.",
   "sharing.root.confirm.off": "SSH üzerinden root kapatılsın mı? Onaylamak için parolanızı yazın.",
   "sharing.root.confirm.password": "Root’un SSH üzerinden parolayla da giriş yapmasına izin verilsin mi? Ağda onu öğrenen veya tahmin eden herkes bu bilgisayarın tam denetimini alır. Onaylamak için parolanızı yazın.",
+  "sharing.root.confirm.setPassword": "root'a bu parola verilsin mi? root SSH ile parolayla girebildiği sürece, ağda onu öğrenen ya da tahmin eden herkes bu bilgisayarın tam denetimini ele geçirir. Onaylamak için parolanı yaz.",
   "sharing.root.confirm.removeKey": "Bu anahtar root’un izinli anahtarlarından kaldırılsın mı? Onaylamak için parolanızı yazın.",
   "sharing.root.createHint": "Anahtar çifti oluşturmak için bağlanacağınız bilgisayarda ssh-keygen -t ed25519 çalıştırın ve .pub dosyasını buraya yapıştırın veya içe aktarın. Özel anahtar o bilgisayardan asla çıkmaz.",
   "sharing.root.footer": "Varsayılan olarak kapalı. SSH üzerinden root, anahtara veya parolaya sahip olana bu bilgisayarın tam denetimini verir: güvendiğiniz bir ağda test ve yönetim için kullanın ve sonra kapatın. Her değişiklik parolanızı yeniden ister.",

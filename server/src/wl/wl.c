@@ -7543,6 +7543,7 @@ static void key_focus_gone(Surf *s) {
     if (s->id == prev_focus_id) prev_focus_id = 0;
     if (key_focus != s) return;
     key_focus = NULL;
+    brokersecret_wl_focus(0);           /* an isolated app's secret field has the keys only while its window has the keyboard */
     wl_textinput_gone();
     if (prev_focus_id && loop) wl_event_loop_add_idle(loop, focus_back, NULL);   /* after this surface is gone */
 }
@@ -7566,6 +7567,7 @@ void wl_set_focus(int id) {
     }
     wl_textinput_focus(NULL, NULL);                    /* the field's "off" goes to the window that had it */
     key_focus = s;
+    brokersecret_wl_focus(s ? (int)client_pid(s->client) : 0);   /* a secret field of the app left behind gives the keys back */
     xact_focus_moved(s ? s->client : NULL);           /* tokens other apps asked for stop granting */
     if (s) wl_textinput_focus(s->client, s->res);
     if (s) {

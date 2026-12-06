@@ -199,7 +199,20 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
     yes('the SDK\'s secret field holds a count and a handle, never text', /const \[chars, setChars\] = useState\(0\);/.test(sf) && !/\bvalue\b|onChange|clipboard|selection/i.test(sf.replace(/\/\/.*$/gm, '')));
     // a closed list: handles, counts and yes or no. No native returns what was typed (no string is ever made here)
     yes('lord.secret is a closed list of natives and nothing returns what was typed',
-      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,paste,caps,usable' && !/JS_NewString|JS_NewAtom|JS_NewArrayBuffer/.test(js));
+      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,check,fill,keep,keepDrop,store,keepSave,keepSaved,paste,caps,usable' && !/JS_NewStringLen|JS_NewAtom|JS_NewArrayBuffer/.test(js)
+      // (stage 3) the only texts made here are closed words: a literal, a choice of literals, or the wifi rule's word
+      && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
+    yes('(stage 3) reading lord-vault into a field, keeping, storing and saving are the person\'s only', /"secret\.open", "secret\.paste", "secret\.fill", "secret\.keep", "secret\.store", "secret\.keepSave",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
+      && ['f_fill', 'f_store', 'f_keep_save'].every((f) => /if \(refused\(\)\)/.test(js.split(`static JSValue ${f}(`)[1].split('\n}')[0])) && /if \(refused\(\)\) \{ if \(h > 0\) secfield_close\(h\);/.test(js.split('static JSValue f_keep(')[1])
+      && /"net\.wifiConnect", "net\.vpnSave", "net\.vpnCredentials", "lan\.mount",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+    // (stage 1) a check answers yes or no from a closed table of rules, and the handle natives are the person's only
+    yes('lord.secret.check answers a yes or no of a closed rule, never text', /return JS_NewBool\(c, rule && secfield_check\(h, rule\) == 1\);/.test(js.split('static JSValue f_check(')[1].split('\n}')[0])
+      && /static const struct \{ const char \*name; SecCheck fn; \} rules\[\] = \{\n        \{ "hex64", seccheck_hex64 \},\n    \};/.test(readFileSync(`${root}server/src/secret/seccheck.c`, 'utf8')));
+    yes('the stage 1 handle natives are refused on an agent\'s input', /"greeter\.login", "users\.rescue", "sshroot\.", "remote\.setIce", "install\.start", "vm\.keyEnterSecret", "sftp\.openRoot",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
+      && ['f_users_rescue', 'f_sshroot_set', 'f_sshroot_key', 'f_sshroot_password', 'f_remote_set_ice', 'f_install_start'].every((f) => /if \(secret_refused\(\)\) \{ users_secret_close\([^)]*\); return js_throw_code\(c, "hands\.refused", NULL\); \}/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8').split(`static JSValue ${f}(`).pop()))
+      && /if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8').split('static JSValue f_greeter_login(')[1])
+      && /hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8').split('static JSValue f_key_enter_secret(')[1])
+      && /hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_sftp.c`, 'utf8').split('static JSValue f_open_root(')[1]));
     {
       const fn = (name) => js.split(`static JSValue ${name}(`)[1].split('\n}')[0];
       yes('a secret field takes the keyboard, or the clipboard, only on the person\'s own input',

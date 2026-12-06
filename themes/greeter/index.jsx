@@ -6,6 +6,11 @@
 // password, opening the session, rebooting, powering off) is requested with lord.greeter.send() and the answer
 // arrives through __lordGreeter: this JS never sees /etc/shadow.
 //
+// The password is typed into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): lord-server takes
+// the keys itself and sends the login request from its own buffer (lord.greeter.login(user, handle)), so the password
+// never is in this JavaScript. Without a keyboard of this computer, with the on-screen keyboard or with nobody at it,
+// the field is an ordinary password field and the request goes as before ({t:'login', user, pass}).
+//
 // Requests: {t:'hello'} · {t:'login', user, pass} · {t:'power', a:'reboot'|'poweroff'|'suspend'} · {t:'bootTestCancel'}
 // Notices:  {t:'hello', mode, user, last, host, layouts, variants, lang, users:[{name, full, color, image, admin, open}],
 //            bootTest?:{k, n, in}} (a boot time test restarts in `in` seconds; a login cancels it)
@@ -14,7 +19,7 @@
 //           · {t:'busy'} (dark, off, sleep, sleepLeft: a locked session's idle state, see idleOnLock)
 import { render, screen, mainBox, onScreenChange, addListener } from '@lordos/runtime';
 import {
-  View, Text, Image, TextInput, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
+  View, Text, Image, PasswordField, usePassword, refreshPasswordKind, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
   regionOf, regionCountry, ScrollView, direction, takeTextFocus, keepTextFocus, releaseTextFocus, menuAction, stepIndex, edgeIndex, typeAhead, matchIndex,
 } from '@lordos/sdk';
@@ -252,6 +257,11 @@ const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 // the component: changing the language mounts it again
 let systemLang = null;
 
+// each showing (and each start) begins with the computer's first keyboard layout: one picked in the menu is for that
+// login only. Kept, it carried over to the lock screen of a session that types with another (VM test of the secret
+// fields, D6: chosen US at the login screen, the lock screen showed US over a Spanish session)
+function firstLayout() { if ((settings.get().keyboardIndex || 0) !== 0) settings.set({ keyboardIndex: 0 }); }
+
 function Greeter() {
   const { lang } = useStore(locale);
   const s = useStore(settings);
@@ -263,7 +273,7 @@ function Greeter() {
   // screen for a moment) while a locked session's screen comes back from a text console (QA of 0.8.9.6.2)
   const [info, setInfo] = useState({ users: [], host: '', mode: 'login', user: '', heard: false });
   const [sel, setSel] = useState('');
-  const [pass, setPass] = useState('');
+  const pw = usePassword();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(0);
@@ -321,24 +331,28 @@ function Greeter() {
           return (m.users.find((u) => u.open) || m.users[0] || {}).name || '';
         });
       } else if (m.t === 'mode') {
-        setPass(''); setMsg(''); setBusy(false); setMenu(null); setConfirm(null); setFocusRev((v) => v + 1);
+        pw.clear(); setMsg(''); setBusy(false); setMenu(null); setConfirm(null); setFocusRev((v) => v + 1);
         setInfo((old) => ({ ...old, mode: m.mode, user: m.user }));
+        firstLayout();
         reselect.current = true;
         if (Date.now() - chosen.current > 10000) chosen.current = 0;   // a click from an earlier showing
         send({ t: 'hello' });                       // who has an open session, again
         setIp(lanAddress());
-      } else if (m.t === 'ok') { setEntered(true); setPass(''); setMsg(''); setBusy(false); chosen.current = 0; osk.hide(); }
+      } else if (m.t === 'ok') { setEntered(true); pw.clear(); setMsg(''); setBusy(false); chosen.current = 0; osk.hide(); }
       else if (m.t === 'fail') {
-        setPass(''); setBusy(false); doShake();
+        pw.clear(); setBusy(false); doShake();
         setMsg(m.wait > 0 ? t('greeter.wait', { count: m.wait }) : t('greeter.wrong'));
       } else if (m.t === 'error') { setBusy(false); setMsg(t('greeter.error')); }
       else if (m.t === 'busy') { setBusy(false); setMsg(t('greeter.busy')); }
     };
     const unlisten = inbox.listen(on);
+    firstLayout();
     send({ t: 'hello' });
     // every 10 s: the network address and the user list (users can be created or deleted meanwhile)
     const id = setInterval(() => { setIp(lanAddress()); send({ t: 'hello' }); }, 10000);
-    const tick = setInterval(() => setNow(new Date()), 1000);
+    // every second: the clock, and which kind the password field is (a keyboard plugged in after this screen started,
+    // someone at the remote desktop: their keys never reach a secret field, so it must become an ordinary one)
+    const tick = setInterval(() => { setNow(new Date()); refreshPasswordKind(); }, 1000);
     return () => { unlisten(); clearInterval(id); clearInterval(tick); };
   }, []);
 
@@ -348,9 +362,14 @@ function Greeter() {
     if (!user || busy) return;     // empty: only valid for the live ISO user (lord-sessiond decides)
     setBusy(true);
     setMsg('');
-    if (!send({ t: 'login', user: user.name, pass })) { setBusy(false); setMsg(t('greeter.error')); }
+    // a secret field: lord-server sends the request from the field (handle 0: nothing typed, an empty password)
+    let sent = false;
+    if (pw.native) { try { sent = lord.greeter.login(user.name, pw.take()) === true; } catch (e) { sent = false; } }
+    else sent = send({ t: 'login', user: user.name, pass: pw.text });
+    if (!sent) { setBusy(false); setMsg(t('greeter.error')); }
   };
-  const pick = (name) => { chosen.current = Date.now(); reselect.current = false; setSel(name); setPass(''); setMsg(''); };
+  useEffect(() => { if (pw.chars) setMsg(''); }, [pw.chars]);
+  const pick = (name) => { chosen.current = Date.now(); reselect.current = false; setSel(name); pw.clear(); setMsg(''); };
   const anyOpen = info.users.some((u) => u.open);
   // a list closed: the keys go back to the password field (the press that opened the list took them from it)
   const closeMenu = () => { setMenu(null); setFocusRev((v) => v + 1); };
@@ -418,12 +437,12 @@ function Greeter() {
           {locked ? <Text style={{ marginTop: 2, fontSize: 11, color: 'rgba(255,255,255,0.65)' }}>{t('greeter.locked')}</Text> : null}
           {user ? (
             <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', transform: [{ translateX: shake }] }}>
-              <TextInput key={`${user.name}#${focusRev}`} secure autoFocus value={pass} onChange={(v) => { setPass(v); if (msg) setMsg(''); }} onSubmit={submit}
-                onCancel={() => setPass('')} placeholder={t('greeter.password')} size={14}
+              <PasswordField key={`${user.name}#${focusRev}`} field={pw} autoFocus hold onSubmit={submit}
+                onCancel={() => pw.clear()} placeholder={t('greeter.password')} size={14}
                 style={{ width: 210, height: 32, borderRadius: 16, paddingLeft: 14, paddingRight: 34, backgroundColor: 'rgba(255,255,255,0.16)',
                   border: '1px solid rgba(255,255,255,0.28)' }} />
               <View onClick={submit} style={{ position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: 11, alignItems: 'center',
-                justifyContent: 'center', backgroundColor: pass && !busy ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)' }}>
+                justifyContent: 'center', backgroundColor: pw.filled && !busy ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)' }}>
                 <Text style={{ fontSize: 13, fontWeight: 700, color: '#3a2a4a', marginTop: -1 }}>{busy ? '…' : '→'}</Text>
               </View>
             </View>

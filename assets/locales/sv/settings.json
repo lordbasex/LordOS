@@ -301,6 +301,7 @@
   "sharing.root.confirm.key": "Låta root logga in via SSH med en publik nyckel? Den som har en matchande privat nyckel får full kontroll över den här datorn. Skriv ditt lösenord för att bekräfta.",
   "sharing.root.confirm.off": "Stänga av root via SSH? Skriv ditt lösenord för att bekräfta.",
   "sharing.root.confirm.password": "Låta root logga in via SSH även med lösenord? Den i nätverket som får reda på eller gissar det får full kontroll över den här datorn. Skriv ditt lösenord för att bekräfta.",
+  "sharing.root.confirm.setPassword": "Ge root det här lösenordet? Så länge root får logga in över SSH med lösenord får alla i nätverket som får reda på eller gissar det full kontroll över den här datorn. Skriv ditt lösenord för att bekräfta.",
   "sharing.root.confirm.removeKey": "Ta bort den här nyckeln från roots tillåtna nycklar? Skriv ditt lösenord för att bekräfta.",
   "sharing.root.createHint": "Skapa ett nyckelpar genom att köra ssh-keygen -t ed25519 på datorn du ska ansluta från, och klistra in eller importera dess .pub-fil här. Den privata nyckeln lämnar aldrig den datorn.",
   "sharing.root.footer": "Av som standard. Root via SSH ger den som har nyckeln eller lösenordet full kontroll över den här datorn: använd det för tester och administration i ett nätverk du litar på, och stäng av det efteråt. Varje ändring frågar efter ditt lösenord igen.",

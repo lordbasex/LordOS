@@ -295,6 +295,7 @@
   "sharing.root.confirm.key": "Cho phép root đăng nhập qua SSH bằng khóa công khai? Ai giữ khóa riêng tương ứng sẽ có toàn quyền kiểm soát máy tính này. Nhập mật khẩu của bạn để xác nhận.",
   "sharing.root.confirm.off": "Tắt root qua SSH? Nhập mật khẩu của bạn để xác nhận.",
   "sharing.root.confirm.password": "Cho phép root đăng nhập qua SSH bằng cả mật khẩu? Bất kỳ ai trong mạng biết hoặc đoán được mật khẩu sẽ có toàn quyền kiểm soát máy tính này. Nhập mật khẩu của bạn để xác nhận.",
+  "sharing.root.confirm.setPassword": "Đặt mật khẩu này cho root? Chừng nào root còn được đăng nhập qua SSH bằng mật khẩu, bất kỳ ai trong mạng biết hoặc đoán được nó sẽ có toàn quyền điều khiển máy tính này. Nhập mật khẩu của bạn để xác nhận.",
   "sharing.root.confirm.removeKey": "Xóa khóa này khỏi danh sách khóa được phép của root? Nhập mật khẩu của bạn để xác nhận.",
   "sharing.root.createHint": "Để tạo cặp khóa, chạy ssh-keygen -t ed25519 trên máy tính bạn sẽ kết nối từ đó, rồi dán hoặc nhập tệp .pub của nó vào đây. Khóa riêng không bao giờ rời khỏi máy đó.",
   "sharing.root.footer": "Tắt theo mặc định. Root qua SSH trao toàn quyền kiểm soát máy tính này cho người có khóa hoặc mật khẩu: chỉ dùng để thử nghiệm và quản trị trên mạng bạn tin cậy, rồi tắt đi. Mỗi thay đổi đều hỏi lại mật khẩu của bạn.",

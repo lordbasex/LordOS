@@ -5,7 +5,7 @@
 // On the OVA image's first boot the same wizard, without the disk, makes the person's account on the
 // running system (install-account): lord.system.info().firstAccount.
 import {
-  View, Text, Button, TextInput, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, useTheme, useLocale, useStore, createStore,
+  View, Text, Button, TextInput, PasswordField, usePassword, samePasswords, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, useTheme, useLocale, useStore, createStore,
   admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, tOptional, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
   useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp,
 } from '@lordos/sdk';
@@ -35,7 +35,7 @@ export function Icon({ size: s }) {
 const wiz = createStore({
   step: 0, lang: '', region: '', zone: '', kb: null, disk: null, mode: 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, swap: 2048,
   manual: emptyManual(), confirmManual: false,
-  fullname: '', user: '', userEdited: false, host: '', hostEdited: false, pass: '', pass2: '',
+  fullname: '', user: '', userEdited: false, host: '', hostEdited: false,
   progress: null, log: [], error: null, done: false,
 });
 const set = (p) => wiz.set((s) => ({ ...s, ...p }));
@@ -399,11 +399,18 @@ function ManualPanel() {
   );
 }
 
+// The account's password and its repeat: typed into secret fields when they can be (PasswordField,
+// docs/TEXT-INPUT-SECRET.md), so they are never in JavaScript: lord-server adds the password to the job. The fields are
+// the wizard's (InstallerMain), not the step's: they keep what was typed from the account's step to Install. lord-server
+// wipes a secret field five minutes after it was opened; Install then goes back to the account's step to type it again.
+const pw = { pass: null, pass2: null };
+const passFilled = () => !!(pw.pass && pw.pass.filled);
+const passSame = () => !!(pw.pass && pw.pass2 && samePasswords(pw.pass, pw.pass2));
 const userErrors = (s, tr) => ({
   fullname: !s.fullname.trim() ? tr('installer.user.errFull') : /[:,\n]/.test(s.fullname) ? tr('installer.user.errFullChars') : null,
   user: !RE_USER.test(s.user) ? tr('installer.user.errUser') : RESERVED.includes(s.user) || (FIRST_ACCOUNT && s.user === 'lordos') ? tr('installer.user.errReserved') : null,
-  pass: !s.pass ? tr('installer.user.errPass') : null,
-  pass2: s.pass !== s.pass2 ? tr('installer.user.errPass2') : null,
+  pass: !passFilled() ? tr('installer.user.errPass') : null,
+  pass2: !passSame() ? tr('installer.user.errPass2') : null,
   host: !RE_HOST.test(s.host) ? tr('installer.user.errHost') : null,
 });
 
@@ -411,7 +418,8 @@ function UserStep() {
   const { t: tr } = useLocale();
   const s = useStore(wiz);
   const e = userErrors(s, tr);
-  const show = (k) => (s[k] || (k === 'pass2' && s.pass) ? e[k] : null);
+  const typed = { pass: passFilled(), pass2: passFilled() || !!(pw.pass2 && pw.pass2.filled) };
+  const show = (k) => ((k in typed ? typed[k] : s[k]) ? e[k] : null);
   return (
     <View>
       <Field label={tr('installer.user.fullname')} error={show('fullname')}>
@@ -426,12 +434,12 @@ function UserStep() {
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Field label={tr('installer.user.pass')} error={show('pass')}>
-            <TextInput secure value={s.pass} onChange={(pass) => set({ pass })} />
+            <PasswordField field={pw.pass} />
           </Field>
         </View>
         <View style={{ flex: 1 }}>
           <Field label={tr('installer.user.pass2')} error={show('pass2')}>
-            <TextInput secure value={s.pass2} onChange={(pass2) => set({ pass2 })} />
+            <PasswordField field={pw.pass2} />
           </Field>
         </View>
       </View>
@@ -537,23 +545,37 @@ function Install() {
 function startInstall() {
   const s = wiz.get();
   const p = plan(s);
+  // nothing to send without the password (lord-server's time limit wiped it, or an attempt already used it): typed again
+  if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null }); return; }
   set({ step: STEPS.indexOf('install'), progress: null, log: [], error: null, done: false });
   const job = FIRST_ACCOUNT ? {
-    user: s.user, fullname: s.fullname.trim(), password: s.pass, hostname: s.host,
+    user: s.user, fullname: s.fullname.trim(), hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
   } : {
     mode: s.mode, ...(s.mode === 'free' ? { freeStart: s.disk.freeStart, freeEnd: s.disk.freeEnd } : {}),
     ...(s.mode === 'manual' ? manualReview(s.disk, s.manual, 0).fields : {}),
-    disk: s.disk.name, user: s.user, fullname: s.fullname.trim(), password: s.pass, hostname: s.host,
+    disk: s.disk.name, user: s.user, fullname: s.fullname.trim(), hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
     swap: s.mode === 'manual' && manualReview(s.disk, s.manual, 0).where.swap ? 0 : s.swap,
   };
-  set({ pass: '', pass2: '' });            // the password doesn't stay in the UI
-  admin.run(FIRST_ACCOUNT ? 'install-account' : 'install-run', JSON.stringify(job), (line) => {
+  const action = FIRST_ACCOUNT ? 'install-account' : 'install-run';
+  const onLog = (line) => {
     const m = /^progress (\w+) (\d+) (\d+)$/.exec(line);
     if (m) set({ progress: { phase: m[1], done: Number(m[2]), total: Number(m[3]) } });
     else wiz.set((st) => ({ ...st, log: [...st.log, line].slice(-30) }));
-  }).then(() => set({ done: true }), (e) => set({ error: e.message }));
+  };
+  let req;
+  if (pw.pass.native) {
+    // the job without the password: lord-server adds it from the field's buffer and compares the repeat again
+    req = admin.sent(lord.install.start(action, JSON.stringify(job), pw.pass.take(), pw.pass2.take()), action, onLog);
+  } else {
+    // an ordinary field (nobody at this computer's keyboard, the on-screen keyboard): the text, as before. Quiet: the
+    // request carries the password, so it is not kept as "in progress" for Settings to show
+    const text = JSON.stringify({ ...job, password: pw.pass.text });
+    pw.pass.clear(); pw.pass2.clear();       // the password doesn't stay in the UI
+    req = admin.run(action, text, onLog, { quiet: true });
+  }
+  req.then(() => set({ done: true }), (e) => set({ error: e.message }));
 }
 
 // The manual plan has no problems left, was confirmed, and a plan that loses data also has the disk's name typed.
@@ -570,6 +592,8 @@ function InstallerMain() {
   const { t: tr } = useLocale();
   const { id } = useAppWindow();
   const s = useStore(wiz);
+  pw.pass = usePassword();
+  pw.pass2 = usePassword();
   const name = STEPS[s.step];
   // the first boot isn't over until the account exists: without it there is nothing to log in with
   useEffect(() => wm.setCloseGuard(id, () => (FIRST_ACCOUNT ? s.done : !(name === 'install' && !s.done && !s.error))), [id, name, s.done, s.error]);

@@ -906,7 +906,9 @@ in place** (the maintainer's decision of 2026-12-02):
    lord-server only remembers what was asked for, for five minutes.
 2. LordOS's own prompt opens in the system band (`sdk/hands.jsx` `HandsConfirm`): `handsDeny: 'never'` and protected,
    so no level opens it and every capture shows it black. It says exactly what is being confirmed: Hands on or off, and
-   each level that changes, by kind of agent. Cancel applies nothing.
+   each level that changes, by kind of agent. Cancel applies nothing. When it closes by itself (the change waited five
+   minutes, or its field was closed by its own five minutes or the lock), the page that asked says so: nothing changed,
+   and OK asks again.
 3. **The password never exists in JavaScript.** The prompt's field is a secret field (docs/TEXT-INPUT-SECRET.md,
    `server/src/secret/secfield.c`): while it is open lord-server takes this computer's keys itself, before the shell
    sees them, into a locked page of its own; the shell learns only how many characters there are (for the dots) and

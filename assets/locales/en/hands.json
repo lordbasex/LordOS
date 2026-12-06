@@ -182,6 +182,7 @@
   "settings.persist": "Hands stays on until you turn it off here, even after you log out, restart or shut down.",
   "settings.confirmTitle": "Confirm this change with your password",
   "settings.confirmRefused": "Click here with your own mouse first: an agent cannot ask for this change.",
+  "settings.confirmClosed": "The password prompt closed by itself before a password was sent: it waits five minutes, and locking the screen closes it. Nothing changed: press OK to confirm again.",
   "settings.levelsSession": "Hands is on for this session only, the levels cannot be changed, and every program asks you before it connects.",
   "settings.tokenHint": "While Hands is on, lordos-mcp connects with a key kept in your account and you are not asked again. Any other program asks you every time and gets the “Other programs” level, whatever name it gives. Turning Hands off deletes the key.",
   "settings.viaToken": "Connected with the Hands key",

@@ -182,6 +182,7 @@
   "settings.persist": "Mans queda activat fins que el desactivis aquí, fins i tot després de tancar la sessió, reiniciar o apagar l’ordinador.",
   "settings.confirmTitle": "Confirma aquest canvi amb la teva contrasenya",
   "settings.confirmRefused": "Primer fes clic aquí amb el teu ratolí: un agent no pot demanar aquest canvi.",
+  "settings.confirmClosed": "La sol·licitud de contrasenya s'ha tancat sola abans d'enviar cap contrasenya: espera cinc minuts, i bloquejar la pantalla la tanca. No ha canviat res: prem D’acord per confirmar-ho de nou.",
   "settings.levelsSession": "Mans queda activat només en aquesta sessió, els nivells no es poden canviar i cada programa et pregunta abans de connectar-se.",
   "settings.tokenHint": "Mentre Mans està activat, lordos-mcp es connecta amb una clau desada al teu compte i no se’t torna a preguntar. Qualsevol altre programa et pregunta cada vegada i rep el nivell de «Altres programes», es digui com es digui. Desactivar Mans esborra la clau.",
   "settings.viaToken": "Connectat amb la clau de Mans",

@@ -13,7 +13,9 @@ import { TextInput, Button } from './components.jsx';
 import { media } from './media.js';
 import { askKeyringUnlock } from './vault.js';
 import { useStream, saveStreamPassword } from './streams.jsx';
-import { splitCredentials, streamUrlOk, protocolOf, lowQuality, parseM3U } from './streammodel.js';
+import { splitCredentials, shownAddress, streamUrlOk, protocolOf, lowQuality, parseM3U } from './streammodel.js';
+import { StreamAddressFields, streamFormValue } from './streamfields.jsx';
+import { usePassword } from './passwordfield.jsx';
 import { read as readText } from './fs.js';
 import { ScrollView } from './components.jsx';
 
@@ -91,20 +93,24 @@ export function VideoBody({ w, setOpts }) {
   );
 }
 
-// The source of one widget: a name and an address (credentials allowed: they go to the keyring), or a channel of an
+// The source of one widget: a name and an address in three fields (Address, User, Password: streamfields.jsx; an
+// address pasted with credentials is split into them, and the password goes to the keyring), or a channel of an
 // M3U list (an http(s) list read by lord-stream, or a file in the home folder read here).
 export function VideoSetup() {
   const v = useStore(videoSetup);
   const th = useTheme() || {};
   const o = v?.widget?.opts || {};
-  const [name, setName] = useState(''), [addr, setAddr] = useState(''), [list, setList] = useState(''), [chans, setChans] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  useEffect(() => { if (v) { setName(o.name || ''); setAddr(o.url ? (o.user ? o.url.replace(/^([a-z]+:\/\/)/, `$1${o.user}@`) : o.url) : ''); setList(''); setChans(null); setErr(''); } }, [v]);
+  const pass = usePassword();           // the stream's password: a secret field when it can be (streamfields.jsx)
+  const [name, setName] = useState(''), [addr, setAddr] = useState({ addr: '', user: '' }), [list, setList] = useState(''), [chans, setChans] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { if (v) { setName(o.name || ''); { const sp = splitCredentials(o.url || ''); setAddr({ addr: sp.url, user: o.user || sp.user }); pass.clear(); if (sp.pass) { pass.plain = true; pass.setText(sp.pass); } } setList(''); setChans(null); setErr(''); } }, [v]);
   useEffect(() => (v ? addListener('keydown', (e) => { if (e.key === 'Escape') videoSetup.set(null); }) : undefined), [v]);
   if (!v) return null;
-  const save = async (url0, name0) => {
-    const sp = splitCredentials(url0.trim());
+  // from: the form's three fields, or a list's channel (its address may carry its credentials)
+  const save = async (from, name0) => {
+    const sp = typeof from === 'string' ? splitCredentials(from.trim()) : streamFormValue(from);
     if (!streamUrlOk(sp.url)) { setErr(t('shell.widgets.video.failedAddress')); return; }
-    if (sp.pass) await saveStreamPassword(sp.url, sp.user, sp.pass);
+    // a channel's own password (in its address) or the form's field (a secret field's is written by lord-server)
+    await saveStreamPassword(sp.url, sp.user, typeof from === 'string' ? sp.pass : pass);
     v.set({ url: sp.url, user: sp.user, name: (name0 || '').trim().slice(0, 60), paused: false });
     videoSetup.set(null);
   };
@@ -129,7 +135,7 @@ export function VideoSetup() {
           {label('shell.widgets.video.nameLabel')}
           <TextInput value={name} onChange={setName} placeholder={t('shell.widgets.video.namePlaceholder')} style={field} />
           {label('shell.widgets.video.urlLabel')}
-          <TextInput spellCheck={false} value={addr} onChange={setAddr} placeholder="rtsp://user:password@192.168.1.10:554/stream" style={field} onSubmit={() => save(addr, name)} />
+          <StreamAddressFields value={addr} field={pass} onChange={setAddr} onSubmit={() => save(addr, name)} kept={!!(o.url && o.user)} style={field} />
           <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('shell.widgets.video.urlHint')}</Text>
           {label('shell.widgets.video.listLabel')}
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -139,8 +145,8 @@ export function VideoSetup() {
           {chans ? (
             <ScrollView style={{ height: Math.min(200, chans.length * 28 + 8) }}>
               {chans.map((c) => (
-                <View key={c.url} onClick={() => save(c.url, c.name)} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: th.hover }}>
-                  <Text style={{ flex: 1, fontSize: 12.5, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{c.name}</Text>
+                <View key={c.url} onClick={() => save(c.url, c.name && c.name !== c.url ? c.name : shownAddress(c.url))} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: th.hover }}>
+                  <Text style={{ flex: 1, fontSize: 12.5, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{c.name && c.name !== c.url ? c.name : shownAddress(c.url)}</Text>
                   <Text style={{ fontSize: 11, color: th.textDim }}>{c.group || protocolOf(c.url)}</Text>
                 </View>
               ))}
@@ -149,7 +155,7 @@ export function VideoSetup() {
           {err ? <Text style={{ fontSize: 12, color: '#E5484D', textAlign: 'start' }}>{err}</Text> : null}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
             <Button label={t('clock.cancel')} onClick={() => videoSetup.set(null)} />
-            <Button primary label={t('shell.widgets.video.save')} disabled={!addr.trim()} onClick={() => save(addr, name)} />
+            <Button primary label={t('shell.widgets.video.save')} disabled={!addr.addr.trim()} onClick={() => save(addr, name)} />
           </View>
         </View>
       </View>

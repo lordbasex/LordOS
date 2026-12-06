@@ -58,7 +58,9 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 // The password lengths wifi.c's wifi_key_mgmt allows for each security, in bytes.
 const PASS_MAX = { wpa2: 63, 'wpa2-wpa3': 63, wpa3: 128 };
 
-export function hiddenError(form) {
+// passWord: for a password typed into a secret field, lord-server's own answer about it ('ok' | 'short' | 'long' |
+// 'chars': lord.secret.check 'wifi', the same rule) in place of the text, which is not here
+export function hiddenError(form, passWord) {
   const f = form || {};
   const ssid = typeof f.ssid === 'string' ? f.ssid : '';
   const pass = typeof f.password === 'string' ? f.password : '';
@@ -67,6 +69,10 @@ export function hiddenError(form) {
   if (utf8Length(ssid) > 32) return 'network.wifi.errSsidLong';
   if (!HIDDEN_SECURITY.includes(f.security)) return 'network.wifi.errSecurity';
   if (f.security === 'open') return null;                     // the password field isn't shown; nothing is sent
+  if (passWord !== undefined) {
+    if (passWord === 'ok') return null;
+    return { chars: 'network.wifi.errPassChars', short: 'network.wifi.errPassShort', long: 'network.wifi.errPassLong' }[passWord] || 'network.wifi.errSecurity';
+  }
   if (CONTROL.test(pass)) return 'network.wifi.errPassChars';
   const n = utf8Length(pass);
   if (n < 8) return 'network.wifi.errPassShort';
@@ -74,11 +80,15 @@ export function hiddenError(form) {
   return null;
 }
 
+// the request's fourth line ("hidden security=wpa2"), or '' when there is none
+export function connectWords(opts) {
+  const words = [];
+  if (opts && opts.hidden) words.push('hidden');
+  if (opts && HIDDEN_SECURITY.includes(opts.security)) words.push(`security=${opts.security}`);
+  return words.join(' ');
+}
 export function connectArg(dev, ssid, password, opts) {
   const base = `${dev}\n${ssid}\n${password || ''}`;
-  if (!opts) return base;
-  const words = [];
-  if (opts.hidden) words.push('hidden');
-  if (HIDDEN_SECURITY.includes(opts.security)) words.push(`security=${opts.security}`);
-  return words.length ? `${base}\n${words.join(' ')}` : base;
+  const words = connectWords(opts);
+  return words ? `${base}\n${words}` : base;
 }

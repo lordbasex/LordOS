@@ -7,7 +7,7 @@
 import { View, Text, ScrollView, Button, Alma, useTheme, useLocale, useStore, typeScale, spacing, SkinHeader, appName, getApp } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { platform } from './platform.js';
-import { app, set, setOptions, STEPS, loadReleases, isBusy } from './state.js';
+import { app, set, setOptions, STEPS, loadReleases, isBusy, secretFields } from './state.js';
 import { deviceById, deviceLabel, LANGUAGES } from './core/catalog.js';
 import { Press, Helper, useFocusKeys } from './ui/kit.jsx';
 import { ImagerIcon } from './ui/art.jsx';
@@ -38,7 +38,9 @@ function canNext(s) {
 }
 
 function next() {
-  const s = app.get();
+  let s = app.get();
+  // the secret fields' passwords become a hash and a key now, in lord-server (ui/StepCustomise.jsx)
+  if (s.step === 'customise' && s.customise && secretFields.derive) { secretFields.derive(); s = app.get(); }
   if (s.step === 'customise' && s.customise && customiseProblems(s).length) { set({ showErrors: true }); return; }
   if (!canNext(s)) return;
   const dev = deviceById(s.device);

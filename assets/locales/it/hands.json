@@ -182,6 +182,7 @@
   "settings.persist": "Mani resta attivo finché non lo disattivi qui, anche dopo la disconnessione, un riavvio o lo spegnimento.",
   "settings.confirmTitle": "Conferma questa modifica con la tua password",
   "settings.confirmRefused": "Fai prima clic qui con il tuo mouse: un agente non può chiedere questa modifica.",
+  "settings.confirmClosed": "La richiesta della password si è chiusa da sola prima che una password fosse inviata: attende cinque minuti, e il blocco dello schermo la chiude. Non è cambiato nulla: premi OK per confermare di nuovo.",
   "settings.levelsSession": "Mani è attivo solo per questa sessione, i livelli non si possono cambiare e ogni programma ti chiede prima di connettersi.",
   "settings.tokenHint": "Finché Mani è attivo, lordos-mcp si connette con una chiave conservata nel tuo account e non ti viene chiesto di nuovo. Ogni altro programma chiede ogni volta e riceve il livello di «Altri programmi», qualunque nome dichiari. Disattivare Mani elimina la chiave.",
   "settings.viaToken": "Connesso con la chiave di Mani",

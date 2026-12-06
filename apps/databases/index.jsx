@@ -82,7 +82,7 @@ function Main() {
   const close = (key) => { closeSession(key); dropView(key); };
   const reconnect = async (s) => {
     try {
-      const fresh = await openSession(s.fav, await sqlPasswords.get(s.fav));
+      const fresh = await openSession(s.fav, await sqlPasswords.source(s.fav));      // the kept password: read by lord-server
       close(s.key);
       setActive(fresh.key);
       setNote('');

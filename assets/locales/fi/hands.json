@@ -182,6 +182,7 @@
   "settings.persist": "Tämä kytkin pysyy päällä, kunnes kytket sen pois täältä, myös uloskirjautumisen, uudelleenkäynnistyksen tai sammutuksen jälkeen.",
   "settings.confirmTitle": "Vahvista tämä muutos salasanallasi",
   "settings.confirmRefused": "Napsauta ensin tästä omalla hiirelläsi: agentti ei voi pyytää tätä muutosta.",
+  "settings.confirmClosed": "Salasanakysely sulkeutui itsestään ennen kuin salasanaa lähetettiin: se odottaa viisi minuuttia, ja näytön lukitseminen sulkee sen. Mikään ei muuttunut: vahvista uudelleen painamalla OK.",
   "settings.levelsSession": "Kytkin on voimassa vain tämän istunnon ajan, tasoja ei voi muuttaa ja jokainen ohjelma kysyy sinulta ennen yhdistämistä.",
   "settings.tokenHint": "Kun kytkin on päällä, lordos-mcp yhdistää tililläsi säilytettävällä avaimella eikä sinulta kysytä uudelleen. Mikä tahansa muu ohjelma kysyy joka kerta ja saa tason ”Muut ohjelmat” riippumatta nimestä, jonka se ilmoittaa. Kytkimen kytkeminen pois poistaa avaimen.",
   "settings.viaToken": "Yhdistetty avaimella",
