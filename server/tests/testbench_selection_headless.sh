@@ -29,9 +29,15 @@ done
 [ -n "$sock" ] || { echo "FAIL: lord-server made no Wayland socket"; tail -n 30 "$D/server.log"; exit 1; }
 sleep 2
 tb() { env -u DISPLAY -u WAYLAND_SOCKET XDG_RUNTIME_DIR="$D" HOME="$D/home" WAYLAND_DISPLAY="$sock" timeout 40 ./build/lordos-testbench --auto "$1"; }
-tb 10 >"$D/first.json" 2>/dev/null &
+# the first test bench runs 30 s, long enough for a loaded runner; the second starts once the first has run its checks
+# (its report is saved then, ~/.local/state/lordos/testbench.json, with both of its selections set), polled with a
+# deadline instead of a fixed wait that a slow start overran
+tb 30 >"$D/first.json" 2>/dev/null &
 F=$!
-sleep 3
+i=0
+while [ $i -lt 100 ] && [ ! -s "$D/home/.local/state/lordos/testbench.json" ]; do sleep 0.2; i=$((i + 1)); done
+[ -s "$D/home/.local/state/lordos/testbench.json" ] || { echo "FAIL: the first test bench never ran its checks"; tail -n 30 "$D/server.log"; exit 1; }
+rm -f "$D/home/.local/state/lordos/testbench.json"
 tb 3 >"$D/second.json" 2>"$D/second.err"
 python3 - "$D/second.json" <<'PY'
 import json, sys

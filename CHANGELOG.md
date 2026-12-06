@@ -34,6 +34,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `machines_cfg_toggles_headless.sh` (#267) clicked the Row's first other child, which could be its note: it now
   picks the switch-sized child, and passes again. `src/web/webselect.c` includes `<stdio.h>` for its `snprintf`
   (it compiled only because WPE's headers pulled it in).
+  Two more found by the 0.8.10 integration runs: `monitor_freeze_scene.mjs`'s two frame bounds (50 and 60 ms in node)
+  scale with the new `server/tests/timescale.mjs`, the same factor for node tests (`LORD_TEST_TIME_SCALE`, else a
+  calibration against the development machine); and the test bench's clipboard and primary-selection checks
+  (`src/testbench/checks.c`) wait, polling with a 5 s deadline, for the window to have the keyboard before setting a
+  selection and for the offer to come back (1.5 s before), and say "THE WINDOW NEVER GOT THE KEYBOARD" when that is
+  why; `testbench_selection_headless.sh` starts the second test bench once the first has run its checks (its report
+  file, polled) instead of after a fixed 3 s. `vm_storage_test.sh`'s new wait read its optional third argument under
+  `set -u` and stopped the test ("$3: unbound variable"); fixed.
 
 - **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
   for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read

@@ -25,6 +25,7 @@ extern struct xdg_surface *xsurf;
 extern struct xdg_toplevel *top;
 extern int win_w, win_h;
 extern uint32_t kb_serial, ptr_serial;     /* the last enter or input serials (0: none yet) */
+extern int kb_focus;                       /* the keyboard is in this window now (wl_keyboard enter, no leave since) */
 extern uint32_t toplevel_states;           /* bit per xdg_toplevel state of the last configure */
 
 extern Global globals[96];
