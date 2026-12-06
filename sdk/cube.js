@@ -70,10 +70,10 @@ export function cubeSwitch(from, to) {
   if (faces.length < CUBE_MIN_FACES || !faces.includes(to) || !faces.includes(from)) return false;
   if (cubeSwitchEffect(faces.length) !== 'cube') return false;
   // The desktop being left is kept as its face NOW, before the cube opens: the person's press is fresh and the screen
-  // still shows it. After the turn (sdk/desktops.js cubeLeaving on the switch) it is too late whenever the turn and the
-  // first open's loading take longer than lord-server's window for a press (guard.h CUBE_PRESS_MS, 1.5 s), and the
-  // display has just drawn the cube, not the desktop: the face of every desktop left with ❖⌃←/→ stayed a miniature
-  // (cube VM QA, live ISO, 2026-12-06). Once the cube is open its frames are not "settled", so it can't come after open.
+  // still shows it. After the turn (sdk/desktops.js cubeLeaving on the switch) it is too late: the press can be older
+  // than lord-server's window for it (guard.h CUBE_PRESS_MS, 1.5 s; the session's first open also loads the fish and
+  // compiles the shaders), and the screen shows the cube, of which lord-server keeps no picture (cube/snap.h
+  // cube_frame). Seen on the live ISO (cube VM QA, 2026-12-06): faces stayed miniatures, or showed the cube itself.
   cubeLeaving(from);
   pushConfig();
   const r = call(() => api().open({ mode: 'switch', faces: openFaces(faces, minisFor(faces)), current: faces.indexOf(from), to: faces.indexOf(to),
@@ -91,6 +91,9 @@ export function openCube() {
   const from = activeDesktop.get();
   const faces = cubeFaces(desktopList.get(), transientRecords(), from);
   if (faces.length < CUBE_MIN_FACES || cubeSwitchEffect(faces.length) !== 'cube') return false;
+  // as in cubeSwitch: the desktop it opens from is kept now (after the cube closes the screen still shows the cube
+  // until the next desktop frame, and lord-server keeps no picture of the cube: cube/snap.h cube_frame)
+  cubeLeaving(from);
   pushConfig();
   return call(() => api().open({ mode: 'rotate', faces: openFaces(faces, minisFor(faces)), current: faces.indexOf(from),
     dir: cubeDir(direction() === 'rtl') }), 'bad-args') === '';

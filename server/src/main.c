@@ -2527,6 +2527,9 @@ static int gpu_start(Server *s) {
 /* ---- the cube's snapshots and guards (cube/snap.h, cube/guard.h; docs/CUBE.md; AGENTS.md "The cube") ----
  * What lord-server knows, told to the cube's guards, and each display's newest frame for its snapshots. */
 static Server *cube_server;
+/* each display's newest frame was drawn by the cube (cube_frame): set when the cube draws it, cleared when a desktop
+ * frame is shown there again. A snapshot is never taken of such a frame (cube/snap.h cube_frame). */
+static unsigned char cube_newest[OUT_MAX];
 static int cube_gpu(void) { return gpu_active(); }
 static int cube_software(void) {
     if (!gpu_active()) return 0;
@@ -2561,6 +2564,7 @@ static int cube_display(int i, CubeSnapDisplay *d) {
      * against newer boxes, no GPU drag rectangle stale in it */
     d->settled = box_empty(o->pend) && !o->full && !o->prep && !o->gdragtaken && !o->gdrag_on && !o->wl_new;
     d->upright = !(o->d.rot & 3) && !display_current()->mirror;
+    d->cube_frame = cube_core_is_open() || cube_newest[i];
     return 1;
 }
 static int cube_compose(int out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned argb) {
@@ -3114,6 +3118,8 @@ static void out_present(Server *s, Out *o, int i, Rect r, const Out *feed, LbPha
         if (!scanned && !cubed) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
         int res = cubed ? cube_frame(s, o, i, up, nup) : scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
         int failed = res == -1, unshown = res == -2;
+        if (cubed && res == 0) cube_newest[i] = 1;          /* the screen shows the cube: no snapshot of it */
+        else if (!cubed && !failed && !unshown) cube_newest[i] = 0;   /* a desktop frame again (composed or scanned out) */
         if (o->gdragtaken && gdragdrawn) paint_gdrag_done();    /* the textures have what paint.c had */
         if (ph) {
             /* a frame scanned out straight has no times of its own (gpu_frame_times keeps the last

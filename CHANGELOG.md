@@ -242,6 +242,13 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     compiles the shaders) and the display had just drawn the cube: every desktop left with the switch shortcut kept a
     miniature. It is now kept right before the cube opens, while the press is fresh and the screen still shows it;
     the guards are unchanged. Test: `cube-community-scene` (the snapshot comes before the open).
+  - **A face is never a picture of the cube itself** (`src/cube/snap.h` `cube_frame`, `src/main.c`; cube QA on the
+    live ISO, 2026-12-06). A snapshot draws the display's newest frame, and right after the cube closed that frame was
+    still the cube's: faces showed the cube inside the cube, and the protected boxes, placed where the tree has them,
+    did not cover the smaller, turned live face, so a protected window's pixels could be kept unfilled (only ever shown
+    on the person's own cube; still against the rule). lord-server now keeps nothing of a display whose newest frame
+    the cube drew, until a desktop frame is shown there again, and free rotation keeps the desktop it opens from right
+    before it opens. Tests: `cube-snap-test` (a cube frame keeps nothing, on that display only), `cube-community-scene`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the

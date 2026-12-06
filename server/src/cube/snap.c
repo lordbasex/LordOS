@@ -233,7 +233,7 @@ int cube_snap_take(const char *id) {
         memset(&d, 0, sizeof d);
         if (!H.display(i, &d) || d.gpu_out < 0) continue;
         /* the boxes would not be this frame's, or the frame is not a plain picture: nothing new kept for it */
-        if (!d.settled || !d.upright) continue;
+        if (!d.settled || !d.upright || d.cube_frame) continue;
         int w, h;
         cube_snap_size(d.v.W, d.v.H, &w, &h);
         CubeSnap *s = cube_snap_reserve(d.gpu_out, id, &w, &h, free_tex);

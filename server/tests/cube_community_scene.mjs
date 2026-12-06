@@ -104,7 +104,9 @@ now += 5000;
 check('openCube with no press: refused', facade.openCube(), false);
 press();
 now += 50;
+calls.length = 0;
 check('openCube right after a press: opens', facade.openCube(), true);
+check('openCube keeps the desktop it opens from before it opens', calls.map((c) => c[0]).filter((c) => c === 'snapshot' || c === 'open'), ['snapshot', 'open']);
 check('cubeState says open', facade.cubeState.get().open, true);
 engineCloses('esc', String(list[2]), 2);
 await flush();
@@ -114,7 +116,7 @@ check('the same press never opens twice', facade.openCube(), false);
 press();
 now += ACTIVATION_MS + 1;
 check('a press older than a second does not open', facade.openCube(), false);
-check('the engine saw exactly these opens', calls.filter((c) => c[0] === 'open').map((c) => c[2]), ['refused', '', 'refused', 'refused']);
+check('the engine saw exactly these opens', calls.filter((c) => c[0] === 'open').map((c) => c[2]), ['', 'refused', 'refused']);
 
 // 4. an agent's input closes it (engine's 'agent'): the desktop stays
 press();
