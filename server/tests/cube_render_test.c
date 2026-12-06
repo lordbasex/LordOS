@@ -62,7 +62,10 @@ static void ppm(const char *path) {
 
 int main(int argc, char **argv) {
     int fd = -1;
-    DIR *d = opendir("/dev/dri");
+    /* CUBE_RENDER_NODE=/dev/dri/renderDN picks one GPU of several (with CUBE_RENDER_HW=1 for a hardware one) */
+    const char *node = getenv("CUBE_RENDER_NODE");
+    if (node && !strncmp(node, "/dev/dri/renderD", 16)) fd = open(node, O_RDWR | O_CLOEXEC);
+    DIR *d = fd < 0 ? opendir("/dev/dri") : NULL;
     struct dirent *e;
     while (d && fd < 0 && (e = readdir(d))) {
         if (strncmp(e->d_name, "renderD", 7)) continue;
