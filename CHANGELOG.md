@@ -2350,6 +2350,15 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Tests: `build/dndgate-test` (Chromium's link and image types, picking per taker, file names with quotes, `..`,
     `/`, a leading dot, escapes, invalid UTF-8 and 256 bytes; text with escape sequences, C1 controls, UTF-16
     `text/x-moz-url` and commented URI lists).
+  - Security review of the drop (fix/qa-final): a file name that hides what it is is refused too (`dndg_data_name`:
+    bidi controls such as U+202E, which turn "gpj.exe" into what looks like "exe.jpg", zero-width and other
+    invisible format characters, the soft hyphen, line and paragraph separators, noncharacters, a space or dot at
+    either end, and the device names Windows reserves: CON, PRN, AUX, NUL, COM1–9, LPT1–9), and such a drag gives
+    Files no data. Terminal never pastes a drop (a Linux app's text, or files' paths) into a program asking for a
+    password (`lord.term.asking`, now also `term.asking` in the SDK): what an app dragged is not a password the
+    person gave, Terminal's password capture would take it for one, and an AI agent's drop lands after its input
+    ended, where the "no agent keys at a password prompt" check no longer sees it. `dndgate-test` adds those names,
+    OSC 52 and bracketed-paste markers as ESC and C1 sequences, a NUL inside the text and UTF-16 ESC/CSI.
 
 - **The default browser is in a new Dock** (QA of ws231, row 3). No Linux app was ever among the Dock's defaults, so
   Chromium, the default browser, was in no one's Dock on a fresh install or an upgrade. The browser that opens links
