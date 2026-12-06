@@ -19,6 +19,7 @@
 // "package", its own "version" (lordos's, or <lordos>+t<N> for a rebuild between releases: THEMES_SERIAL=N, kept
 // from the existing manifest while lordos's version doesn't change) and "lordos" (the version it was built with:
 // each bundle embeds that release's SDK and apps, so lord-server uses it only next to that code-manifest.json).
+// Also listed (read only through codesig_load): themes/<id>/assets/aquarium/*.glb, the Cube theme's fish models.
 // Not listed (data, not code): fonts, locales, icons, images, help articles, theme.json and the sysapps'
 // manifest.json (window size only).
 import { createHash } from 'node:crypto';
@@ -35,7 +36,7 @@ const check = args.includes('--check');
 // The packages and the theme ids each one owns: the same table as `pkgs` in server/src/sec/codesig.c, which is the
 // one that decides (server/tests/codesig_pkgs_test.mjs checks they agree). Flow (default) and the login screen
 // (greeter) stay in lordos, so a desktop always starts with lordos alone.
-export const PACKAGES = { 'lordos-themes': ['classic', 'luna', 'workspaces'] };
+export const PACKAGES = { 'lordos-themes': ['classic', 'cube', 'luna', 'workspaces'] };
 export const PKG_DIR = 'code-manifest.d';
 
 // the package whose territory holds rel, or null (LordOS's core code)
@@ -55,7 +56,13 @@ function allCodeFiles(dir) {
   const list = (rel) => { try { return fs.readdirSync(path.join(dir, rel)).sort(); } catch { return []; } };
   // a theme is a folder with its theme.json: a bundle left behind by a theme that left the tree (0.8.9.6.3: themes/celeste
   // in a checkout, git-ignored) is never listed, so it is never signed or shipped
-  for (const t of list('themes')) if (fs.existsSync(path.join(dir, 'themes', t, 'theme.json'))) add(`themes/${t}/theme.bundle.js`);
+  for (const t of list('themes')) {
+    if (!fs.existsSync(path.join(dir, 'themes', t, 'theme.json'))) continue;
+    add(`themes/${t}/theme.bundle.js`);
+    // (the desktop cube, approved by the maintainer on 2026-12-06) a theme's aquarium models: lord-server reads them only
+    // through codesig_load (server/src/cube/aquarium.c, gltf.c), so they are listed like code. Only that folder, only .glb
+    for (const m of list(`themes/${t}/assets/aquarium`)) if (/^[A-Za-z0-9_-]{1,64}\.glb$/.test(m)) add(`themes/${t}/assets/aquarium/${m}`);
+  }
   add('assets/app-host.bundle.js');
   add('assets/theme-host.bundle.js');   // (0.8.9.6.2) the host of a community theme (runtime/theme-host.js)
   for (const a of list('assets/sysapps')) add(`assets/sysapps/${a}/app.js`);

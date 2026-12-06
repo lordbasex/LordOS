@@ -102,7 +102,7 @@ void codesig_free(CodeManifest *m) {
  * Each one may list only paths under themes/<id>/ for the ids given here; nothing in this table comes from a file.
  * Flow (default) and the login screen (greeter) stay in lordos, so a desktop always starts without any package.
  * tools/code-manifest.mjs has the same table (PACKAGES); server/tests/codesig_pkgs_test.mjs checks they agree. */
-static const char *const pkg_themes_ids[] = { "classic", "luna", "workspaces" };
+static const char *const pkg_themes_ids[] = { "classic", "cube", "luna", "workspaces" };
 static const struct { const char *name; const char *const *ids; int nids; } pkgs[] = {
     { "lordos-themes", pkg_themes_ids, (int)(sizeof pkg_themes_ids / sizeof pkg_themes_ids[0]) },
 };
