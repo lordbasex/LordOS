@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROW_H, SEP_H, PAD, ANCHOR_BOTTOM, TOP_MARGIN, BORDER, listHeight, maxListHeight, viewHeight, rowSpan, offsetToShow, openOffset, navItems, pageIndex } from '../../themes/greeter/popup.js';
+import { ROW_H, SEP_H, PAD, ANCHOR_BOTTOM, TOP_MARGIN, BORDER, listHeight, maxListHeight, viewHeight, rowSpan, offsetToShow, openOffset, navItems, pageIndex,
+  SEARCH_H, LIST_PAD, SEARCH_W, searchListHeight, searchPanelHeight, searchPanelWidth } from '../../themes/greeter/popup.js';
 import { stepIndex, edgeIndex, matchIndex, typeAhead } from '../../sdk/menunav.js';
 
 let n = 0, fails = 0;
@@ -96,6 +97,21 @@ eq([rowSpan(list, -1), rowSpan(list, list.length), rowSpan(null, 0)], [null, nul
   eq([pageIndex(list, 0, -1, view), pageIndex(list, list.length - 1, 1, view)], [0, list.length - 1], 'pages stop at the ends');
   ok(list[pageIndex(list, 2, 1, view)][0] !== '-' && list[pageIndex(list, 20, -1, view)][0] !== '-', 'a page never lands on the separator');
   eq([pageIndex(list, -1, 1, view), pageIndex(list, -1, -1, view), pageIndex([], 0, 1, view)], [0, list.length - 1, -1], 'nothing highlighted, an empty list');
+}
+
+// ---- 0.8.10: the language list with its search field on top (sdk/langpicker.jsx) ----
+{
+  for (const [w, h] of [[1024, 768], [1366, 768], [1280, 800], [1920, 1080], [800, 600], [640, 360], [3840, 2160]]) {
+    const panel = searchPanelHeight(list, h);
+    ok(panel <= h - ANCHOR_BOTTOM - TOP_MARGIN || h < 400, `${w}×${h}: the panel with its field fits above the buttons (${panel} px)`);
+    ok(searchListHeight(list, h) >= 3 * ROW_H + 2 * LIST_PAD, `${w}×${h}: at least three rows under the field`);
+    const width = searchPanelWidth(w, 180);
+    ok(width <= SEARCH_W && width >= 200 && (width + 180 + 12 <= w || w < 400), `${w}×${h}: the panel is ${width} px wide, inside the display`);
+  }
+  eq(searchListHeight(list, 4000), listHeight(list) - 2 * PAD + 2 * LIST_PAD, 'a tall display: every row, no scrolling');
+  eq(searchPanelHeight(list, 4000), 2 * BORDER + 2 * PAD + SEARCH_H + searchListHeight(list, 4000), 'the panel: the field, the list, the padding and the border');
+  ok(searchListHeight(list, 768) < listHeight(list), '768 px: the list scrolls under the field');
+  eq(searchListHeight(list, 768), maxListHeight(768) - 2 * PAD - SEARCH_H, '768 px: the list takes what the field leaves');
 }
 
 if (fails) { console.error(`greeter-popup: ${n} checks, ${fails} failed`); process.exit(1); }

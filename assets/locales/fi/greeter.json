@@ -6,6 +6,8 @@
   "confirmRestart": "Istuntoja on auki: tallentamaton työ menetetään. Käynnistetäänkö silti uudelleen?",
   "confirmShutdown": "Istuntoja on auki: tallentamaton työ menetetään. Sammutetaanko silti?",
   "error": "Istuntoa ei voitu avata.",
+  "langNone": "Kieltä ei löytynyt",
+  "langSearch": "Etsi kieliä",
   "locked": "Näyttö lukittu",
   "noUsers": "Ei käyttäjiä",
   "password": "Salasana",

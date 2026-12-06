@@ -6,6 +6,8 @@
   "confirmRestart": "Er zijn sessies open: niet-bewaard werk gaat verloren. Toch herstarten?",
   "confirmShutdown": "Er zijn sessies open: niet-bewaard werk gaat verloren. Toch uitschakelen?",
   "error": "De sessie kon niet worden geopend.",
+  "langNone": "Geen taal gevonden",
+  "langSearch": "Zoek talen",
   "locked": "Scherm vergrendeld",
   "noUsers": "Geen gebruikers",
   "password": "Wachtwoord",

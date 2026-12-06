@@ -7,7 +7,7 @@
 import {
   View, Text, Button, TextInput, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, useTheme, useLocale, useStore, createStore,
   admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, tOptional, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp,
+  useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp, LanguagePicker,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { emptyManual, actionsFor, setAction, addPartition, removeAdded, placeIn, rows as manualRows, review as manualReview } from './manualmodel.js';
@@ -106,6 +106,7 @@ function Welcome() {
 }
 
 function Language() {
+  const t = useTheme();
   const { t: tr } = useLocale();
   const s = useStore(wiz);
   const langs = languages();
@@ -119,8 +120,12 @@ function Language() {
   return (
     <View>
       <Field label={tr('installer.language.language')}>
-        <Pick items={langs.map((l) => [l.id, l.english ? `${l.name} · ${l.english}` : l.name])} value={lang} height={100}
-          placeholder={tr('installer.search')} onPick={(id) => { set({ lang: id, region: '' }); setLanguage(id); }} />
+        {/* the SDK's language list (sdk/langpicker.jsx, as on the login screen and in Settings): found by its own name, its
+            English one, its name in the language shown and its code; ↑ ↓ and Enter; the chosen one is highlighted */}
+        <LanguagePicker groups={[{ key: 'all', items: langs.map((l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id.split('-')[0]}`) })) }]}
+          value={lang} uiLang={lang} height={112} rowHeight={26} checkMarks={false} placeholder={tr('installer.language.search')} emptyText={tr('installer.language.none')}
+          listStyle={{ borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
+          onPick={(id) => { set({ lang: id, region: '' }); setLanguage(id); }} />
       </Field>
       <View style={{ flexDirection: 'row', gap: 16 }}>
         <View style={{ flex: 1, minWidth: 0 }}>

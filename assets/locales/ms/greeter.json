@@ -6,6 +6,8 @@
   "confirmRestart": "Ada sesi yang terbuka: kerja yang belum disimpan akan hilang. Mulakan semula juga?",
   "confirmShutdown": "Ada sesi yang terbuka: kerja yang belum disimpan akan hilang. Matikan juga?",
   "error": "Sesi tidak dapat dibuka.",
+  "langNone": "Tiada bahasa ditemui",
+  "langSearch": "Cari bahasa",
   "locked": "Skrin dikunci",
   "noUsers": "Tiada pengguna",
   "password": "Kata laluan",

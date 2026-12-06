@@ -39,7 +39,8 @@
       for (const [raw, s] of P.texts) {
         if (s !== r.name) continue;
         const t = P.parent.get(raw), row = t && P.parent.get(t), content = row && P.parent.get(row), view = content && P.parent.get(content);
-        if (t && row && view && box(row) && box(row)[3] === 30 && box(view)) best = { ...r, text: t, row, content, view, panel: P.parent.get(view) };
+        // (0.8.10) the view hangs from the language list (sdk/langpicker.jsx: the search field, then the view), the list from the panel
+        if (t && row && view && box(row) && box(row)[3] === 30 && box(view)) best = { ...r, text: t, row, content, view, panel: P.parent.get(P.parent.get(view)) };
       }
       return best;
     }).filter(Boolean);
@@ -59,6 +60,65 @@
     step('#341: nothing counts as picked', (sdk.settings.get().loginLanguage || null) === null);
     step('the user and the password field', !!textId('Ana Scene'));
     await shot('login');
+
+    {
+    // ---- 0.8.10: the search field on top of the language list ----
+    const ui = sdk.locale.get().lang;
+    const total = langs().length;
+    const typeText = async (s) => { for (const ch of [...s]) await key(ch, ch); };
+    const clearField = async () => { for (let i = 0; i < 12; i++) await key('Backspace'); };
+    const hl = (row) => String(P.bg.get(row) || '');
+    let l = await openLang();
+    step('search: the field has the keys as the list opens', !!l && sdk.hasTextFocus());
+    step('search: its hint is shown', !!textId(sdk.t('greeter.langSearch')), sdk.t('greeter.langSearch'));
+    if (l) {
+      const ruRow = l.rows.find((r) => r.id === 'ru');
+      const en = ruRow && [...P.texts].some(([raw, s]) => s === 'Russian' && P.parent.get(raw) && P.parent.get(P.parent.get(P.parent.get(raw))) === ruRow.row);
+      step(`search: Русский has its English name beside it in ${ui} (Русский · Russian)`, ui === 'ru' ? !en : !!en);
+      await shot(`search-open-${ui}`);
+      for (const q of ['rus', 'Russian', 'Русский', 'ru']) {
+        await typeText(q);
+        const got = list();
+        const ids = got ? got.rows.map((r) => r.id) : [];
+        const firstRow = got && got.rows.slice().sort((a, b) => box(a.row)[1] - box(b.row)[1])[0];
+        step(`search: "${q}" finds Русский first`, !!firstRow && firstRow.id === 'ru', ids.join(','));
+        if (q === 'rus') await shot(`search-rus-${ui}`);
+        await clearField();
+      }
+      await typeText('zzqx');
+      step('search: nothing found says "No language found"', !list() && !!textId(sdk.t('greeter.langNone')), sdk.t('greeter.langNone'));
+      await shot(`search-none-${ui}`);
+      await key('Escape');
+      const back = list();
+      step('search: Escape with text clears it, the list stays open with every language', !!back && back.rows.length === total && sdk.hasTextFocus(), `${back ? back.rows.length : 'closed'} rows`);
+      await typeText('espa');
+      await key('ArrowUp'); await key('ArrowDown');
+      const before2 = sdk.locale.get().lang;
+      await key('Escape'); await key('Escape');
+      step('search: Escape twice closes, nothing picked', !list() && sdk.locale.get().lang === before2);
+    }
+    // QA 228: the highlight follows the pointer after the wheel moved the rows under it
+    l = await openLang();
+    const fits = !!l && l.rows.every((r) => inView(l, r.id));
+    if (l && !fits) {
+      const v2 = box(l.view);
+      const x = v2[0] + v2[2] / 2, y = v2[1] + Math.round(v2[3] / 2);
+      const under = () => list().rows.find((r) => { const b = box(r.row); return b && y >= b[1] && y < b[1] + b[3]; });
+      const r0 = under();
+      ev('move', r0.row, x, y); await sleep(300);
+      const was = hl(r0.row);
+      step('hover: the row under the pointer is highlighted', !!was && was !== 'transparent', was);
+      // down the list, or up when it opened at its end (Arabic is near the end)
+      const lastIn = inView(list(), list().rows.slice().sort((a, b) => box(b.row)[1] - box(a.row)[1])[0].id);
+      for (let i = 0; i < 3; i++) { ev('wheel', r0.row, x, y, lastIn ? 1 : -1); await sleep(60); }
+      await sleep(500);
+      const r1 = under();
+      step('hover: after the wheel the highlight is on the row now under the still pointer, not the old one',
+        !!r1 && r1.id !== r0.id && hl(r1.row) === was && hl(r0.row) !== was, `${r0.id} → ${r1 && r1.id}: ${hl(r0.row)} / ${r1 && hl(r1.row)}`);
+      await shot(`hover-after-wheel-${ui}`);
+    } else step('hover: the list scrolls at this size', fits, 'it fits whole: nothing to scroll');
+    if (list()) await key('Escape');
+    }
 
     // ---- #337: the language list ----
     let l = await openLang();
@@ -130,12 +190,16 @@
     l = await openLang();
     if (l) { ev('move', 0, 30, 30); const any = textId('Ana Scene'); const b = box(any); ev('down', any, b[0], b[1]); ev('up', any, b[0], b[1]); await sleep(300); }
     // (a click on the backdrop: the node under the pointer is the backdrop itself; the list's own handler is checked by a row click below)
+    // (0.8.10) the press on the name took the keys from the list's search field, as a press outside it does: the list's
+    // button closes it (a real click there lands on the backdrop, which closes it too)
     if (list()) { await key('Escape'); }
+    if (list()) { const pill = textId(nameOf(sdk.locale.get().lang)); if (pill) await click(pill); }
     // a row click picks it: Arabic, right to left
     l = await openLang();
+    let dbgAr = l ? '' : 'not open';
     if (l) { await key('End'); await key('Home'); l = list(); const ar = l.rows.find((r) => r.id === 'ar'); if (ar) { while (!inView(list(), 'ar')) { await key('PageDown'); if (inView(list(), lastId)) break; } await click(list().rows.find((r) => r.id === 'ar').row); await sleep(1500); } }
     if (langs().some((x) => x.id === 'ar')) {
-      step('a click on a row picks it (Arabic)', sdk.locale.get().lang === 'ar' && sdk.settings.get().loginLanguage === 'ar', sdk.locale.get().lang);
+      step('a click on a row picks it (Arabic)', sdk.locale.get().lang === 'ar' && sdk.settings.get().loginLanguage === 'ar', `${sdk.locale.get().lang} ${dbgAr}`);
       l = await openLang();
       step('Arabic: the list opens with it in sight', !!l && inView(l, 'ar'));
       if (l) {

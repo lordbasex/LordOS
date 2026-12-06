@@ -6,6 +6,8 @@
   "confirmRestart": "There are open sessions: unsaved work will be lost. Restart anyway?",
   "confirmShutdown": "There are open sessions: unsaved work will be lost. Shut down anyway?",
   "error": "The session could not be opened.",
+  "langNone": "No language found",
+  "langSearch": "Search languages",
   "locked": "Screen locked",
   "noUsers": "No users",
   "password": "Password",

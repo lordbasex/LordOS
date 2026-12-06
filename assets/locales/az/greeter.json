@@ -6,6 +6,8 @@
   "confirmRestart": "Açıq seanslar var: yadda saxlanmamış iş itəcək. Yenə də yenidən başladılsın?",
   "confirmShutdown": "Açıq seanslar var: yadda saxlanmamış iş itəcək. Yenə də söndürülsün?",
   "error": "Seansı açmaq mümkün olmadı.",
+  "langNone": "Dil tapılmadı",
+  "langSearch": "Dilləri axtarın",
   "locked": "Ekran kilidlənib",
   "noUsers": "İstifadəçi yoxdur",
   "password": "Parol",

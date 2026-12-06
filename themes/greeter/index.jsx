@@ -17,12 +17,13 @@ import {
   View, Text, Image, TextInput, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
   regionOf, regionCountry, ScrollView, direction, takeTextFocus, keepTextFocus, releaseTextFocus, menuAction, stepIndex, edgeIndex, typeAhead, matchIndex,
+  LanguagePicker, tOptional,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
 import { makeInbox } from './inbox.js';
 import { loginLanguage, menuPick } from './language.js';
-import { ROW_H, PAD, BORDER, ANCHOR_BOTTOM, listHeight, viewHeight, offsetToShow, openOffset, navItems, pageIndex } from './popup.js';
+import { ROW_H, PAD, BORDER, ANCHOR_BOTTOM, listHeight, viewHeight, offsetToShow, openOffset, navItems, pageIndex, searchListHeight, searchPanelWidth } from './popup.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
 
@@ -179,7 +180,7 @@ function GlobeLabel({ text }) {
   );
 }
 
-// A list that opens above the bottom buttons (the languages, the keyboard layouts). box: the main display inside the
+// A list that opens above the bottom buttons (the keyboard layouts; the languages have LanguagePopup, with a search). box: the main display inside the
 // desktop ({ left, top, width, height }): the list is never taller than it allows and scrolls inside (popup.js, #337),
 // opening with the checked row in sight. While it is open it has the keyboard, as the SDK's menus do: ↑ ↓ (round the
 // list), Home, End, Page Up and Page Down, a name's first letters, Enter or Space to choose, Esc to close. The rows
@@ -231,6 +232,26 @@ function PopupList({ items, onPick, onClose, right, box }) {
             </View>
           ))}
         </ScrollView>
+      </View>
+    </>
+  );
+}
+
+// The language list (0.8.10): a search field on top that has the keys as it opens, and the languages under it with
+// their English names (sdk/langpicker.jsx: the name in any script, the English one, the code; ↑ ↓, Enter, Escape
+// clears and then closes; "No language found"). What is typed stays in the list's state: nothing is read, saved or
+// sent for it, before anyone has signed in. The rows follow the language's direction, as PopupList's do.
+function LanguagePopup({ groups, flat, value, onPick, onClose, right, box }) {
+  const list = searchListHeight(flat, box.height);
+  return (
+    <>
+      <View onClick={onClose} style={{ position: 'absolute', left: -box.left, top: -box.top, width: screen.width, height: screen.height }} />
+      <View keepTextFocus style={{ position: 'absolute', right, bottom: ANCHOR_BOTTOM, width: searchPanelWidth(box.width, right), padding: PAD,
+        borderRadius: 12, overflow: 'hidden', direction: direction(),
+        backgroundColor: 'rgba(30,22,40,0.92)', border: `${BORDER}px solid rgba(255,255,255,0.14)`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
+        <LanguagePicker groups={groups} value={value} uiLang={value} height={list} rowHeight={ROW_H}
+          onPick={(id) => { onPick(id); onClose(); }} onClose={onClose} placeholder={t('greeter.langSearch')} emptyText={t('greeter.langNone')}
+          colors={{ text: 'rgba(255,255,255,0.92)', dim: 'rgba(255,255,255,0.55)', hover: 'rgba(255,255,255,0.2)', head: 'rgba(255,255,255,0.55)' }} />
       </View>
     </>
   );
@@ -369,6 +390,8 @@ function Greeter() {
   const core = CORE_LANGUAGES.map((id) => shipped.find((l) => l.id === id)).filter(Boolean);
   const langs = [...core, ...shipped.filter((l) => !CORE_LANGUAGES.includes(l.id))];
   const langName = shipped.find((l) => l.id === lang)?.name || lang.toUpperCase();
+  // a row of the language list: its own name, the English one and (to be found by it) the name in the screen's language
+  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id.split('-')[0]}`) });
   const locked = info.mode === 'lock' && user && user.name === info.user;
   // the column rises so the password stays above the on-screen keyboard
   const lift = oskLift(Math.round(H * 0.6) + 104 + (locked ? 16 : 0), H);
@@ -471,8 +494,9 @@ function Greeter() {
             </View>
           </View>
         ) : null}
-        {menu === 'lang' ? <PopupList box={M} right={20 + (kbs.length > 1 ? 160 : 100)} onClose={closeMenu} onPick={(id) => { settings.set({ loginLanguage: menuPick(id, systemLang) }); setLanguage(id); }}
-          items={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])} /> : null}
+        {menu === 'lang' ? <LanguagePopup box={M} right={20 + (kbs.length > 1 ? 160 : 100)} onClose={closeMenu} onPick={(id) => { settings.set({ loginLanguage: menuPick(id, systemLang) }); setLanguage(id); }}
+          value={lang} flat={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])}
+          groups={[core, langs.slice(core.length)].map((g, k) => ({ key: k ? 'others' : 'core', items: g.map(langItem) }))} /> : null}
         {menu === 'kb' ? <PopupList box={M} right={20 + 100} onClose={closeMenu} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
           items={kbs.map((k, i) => [String(i), keyboard.list().find((x) => x.id === k.layout)?.name || k.layout, i === kbIdx])} /> : null}
         </View>

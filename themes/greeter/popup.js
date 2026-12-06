@@ -82,3 +82,23 @@ export function pageIndex(items, i, dir, view) {
   const step = Math.max(1, Math.floor((view - 2 * PAD) / ROW_H) - 1);
   return rows[Math.max(0, Math.min(rows.length - 1, at + dir * step))];
 }
+
+// ---- the language list with its search field (0.8.10, sdk/langpicker.jsx) ----
+// The panel holds the field (SEARCH_H with the space under it) above the list, inside PAD; the list's own padding is
+// LIST_PAD. The list keeps the height it opens with while results come and go, so the field never moves.
+export const SEARCH_H = 36;         // sdk/langpicker.jsx LANG_SEARCH_H
+export const LIST_PAD = 4;          // sdk/langpicker.jsx LANG_PAD
+export const SEARCH_W = 300;        // the panel's width (the rows have the English name too)
+
+// The list's height under the field: every row when they fit, else what the display leaves (never below MIN_ROWS).
+export function searchListHeight(items, displayHeight) {
+  const rows = listHeight(items) - 2 * PAD + 2 * LIST_PAD;
+  const room = maxListHeight(displayHeight) - 2 * PAD - SEARCH_H;
+  return Math.min(rows, Math.max(MIN_ROWS * ROW_H + 2 * LIST_PAD, room));
+}
+
+// The whole panel's height, its border included.
+export const searchPanelHeight = (items, displayHeight) => 2 * BORDER + 2 * PAD + SEARCH_H + searchListHeight(items, displayHeight);
+
+// The panel's width on a display that wide, with the list `right` px from its right edge.
+export const searchPanelWidth = (displayWidth, right) => Math.max(200, Math.min(SEARCH_W, Math.floor(Number(displayWidth) || 0) - right - 12));

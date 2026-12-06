@@ -10,6 +10,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Language lists: a search field everywhere, with the English name beside each language** (in development for
+  0.8.10-beta). The login screen's language list (35 languages) had no search. It now opens with a search field on top
+  that has the keys: typing filters as you type, and a language is found by its own name, its English name, its name
+  in the language shown and its code, without regard to case or accents and in any script ("rus", "Russian", "Русский"
+  and "ru" all find Русский; "espanol", "عرب", "日本", "한국" work too). ↑ ↓ move through the results (round the list),
+  Page Up/Down by a page, Home/End to the ends while nothing is typed, Enter picks, Escape clears the text and then
+  closes, and an empty result says "No language found". Each row shows the native name with the English one smaller
+  beside it ("Русский · Russian"), except for the language the screen is already in. The rows and the field follow
+  right to left (`textAlign` start/end; the field is the SDK's `TextInput`, which attaches the input method). The
+  search stays in the list's memory: no file, no network, nothing saved, no spelling or ✨ writing menu on the field
+  (`SearchField` takes `writing={false}` now), which matters before anyone has signed in.
+  - **One component for every language list:** `sdk/langpicker.jsx` (`LanguagePicker`) with its rules in
+    `sdk/langpickermodel.js` (folding, ranking, rows, keys, the row under the pointer). The installer's Language and
+    region step (also the first account's start) and Settings → Language & Region → Add language… use it too: the
+    installer's list now finds a language by its English name, its name in the language shown and its code, and gets
+    the keys; Settings' list gets the keys and the same ranking, and its first Escape clears the search (the second
+    closes, as on the login screen).
+  - **Fixed (QA 228): after scrolling the login screen's language list with the wheel, the highlight stayed on a row
+    no longer under the pointer.** The highlight now goes to the row under a still pointer when the wheel moves the
+    rows, and a scroll made by the keys leaves it on the keys' row.
+  - New strings in all 35 languages: `greeter.langSearch`, `greeter.langNone`, `installer.language.search`,
+    `installer.language.none`.
+  - Tests: `server/tests/lang_picker_test.mjs` (new, 151 checks: the maintainer's examples, accents, Cyrillic, Greek,
+    Arabic, Persian, Urdu, Hindi, Bengali, Thai, Japanese, Korean, Chinese, the ranking, the keys, the rows under a
+    still pointer, and that the model and the component reach no file, network or settings), 25 more checks in
+    `server/tests/greeter_popup_test.mjs` (the panel with its field fits from 640×360 to 3840×2160), and the headless
+    `greeter_scene` and `settings_language_scene` drivers check the search, the labels, Escape and the highlight
+    after the wheel.
+
 - **Settings: three fixes from the QA run on build 0.8.9.6.4~vm228** (in development).
   - **The region follows the first language until the person picks one.** With no region chosen, adding a language
     (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it

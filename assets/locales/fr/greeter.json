@@ -6,6 +6,8 @@
   "confirmRestart": "Des sessions sont ouvertes : le travail non enregistré sera perdu. Redémarrer quand même ?",
   "confirmShutdown": "Des sessions sont ouvertes : le travail non enregistré sera perdu. Éteindre quand même ?",
   "error": "La session n’a pas pu être ouverte.",
+  "langNone": "Aucune langue trouvée",
+  "langSearch": "Rechercher une langue",
   "locked": "Écran verrouillé",
   "noUsers": "Aucun utilisateur",
   "password": "Mot de passe",
