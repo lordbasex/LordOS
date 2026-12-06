@@ -976,6 +976,7 @@
   "theme.noHost": "Falta la part de LordOS de l'estil d'escriptori",
   "hands.refused": "Només tu pots fer això: mai l'entrada d'un agent d'IA",
   "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar",
+  "install.warningNotAcknowledged": "Els avisos del disc han canviat o no s'han llegit tots: torna a cercar discos i llegeix-los un per un",
   "cloud.parentDown": "S’està esperant el compte on és aquesta carpeta xifrada.",
   "cloud.cryptNotEmpty": "Aquesta carpeta té fitxers normals. Tria una carpeta buida o una de nova.",
   "cloud.cryptExisting": "Aquesta carpeta ja és una carpeta xifrada: necessita la seva pròpia frase de pas.",

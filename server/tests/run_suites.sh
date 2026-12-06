@@ -285,6 +285,7 @@ EOF
     if have node; then run "crashreport-test (sdk/crashreport.js, an app crash's Copy details)" node tests/crashreport_test.mjs; fi
     if have node; then run "admin-js-test (sdk/admin.js: PROGRESS is progress, not the answer)" node tests/admin_js_test.mjs; fi
     if have node; then run "installer-disk-model-test (apps/installer/diskmodel.js, #280)" node tests/installer_disk_model_test.mjs; fi
+    if have node; then run "installer-warnings-test (apps/installer/warningsmodel.js, Windows warnings W1-W4)" node tests/installer_warnings_test.mjs; fi
     if have node; then run "filepicker-model-test (sdk/filepickermodel.js, the system file dialog)" node tests/filepicker_model_test.mjs; fi
     if have node; then run "folder-kinds-test (sdk/folderkinds.js + folderglyphs.js, the special folders' glyphs, #303)" node tests/folder_kinds_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi

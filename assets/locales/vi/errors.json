@@ -975,6 +975,7 @@
   "theme.noHost": "Thiếu phần LordOS của kiểu màn hình nền",
   "hands.refused": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI",
   "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê",
+  "install.warningNotAcknowledged": "Cảnh báo của ổ đĩa đã thay đổi hoặc chưa được đọc hết: hãy tìm ổ đĩa lại và đọc từng cảnh báo",
   "cloud.parentDown": "Đang chờ tài khoản chứa thư mục mã hóa này.",
   "cloud.cryptNotEmpty": "Thư mục này có tệp thông thường. Hãy chọn một thư mục trống hoặc thư mục mới.",
   "cloud.cryptExisting": "Thư mục này đã là thư mục mã hóa: nó cần cụm mật khẩu riêng.",

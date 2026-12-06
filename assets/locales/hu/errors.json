@@ -976,6 +976,7 @@
   "theme.noHost": "Hiányzik az asztali stílus LordOS-része",
   "hands.refused": "Ezt csak te teheted meg: egy MI-ügynök bevitele soha",
   "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket",
+  "install.warningNotAcknowledged": "A lemez figyelmeztetései megváltoztak, vagy nem mindet olvastad el: keresd meg újra a lemezeket, és olvasd el mindegyiket",
   "cloud.parentDown": "Várakozás arra a fiókra, amelyben ez a titkosított mappa van.",
   "cloud.cryptNotEmpty": "Ebben a mappában hagyományos fájlok vannak. Válasszon üres vagy új mappát.",
   "cloud.cryptExisting": "Ez a mappa már titkosított mappa: a saját jelmondata kell hozzá.",

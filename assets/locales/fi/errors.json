@@ -976,6 +976,7 @@
   "theme.noHost": "Työpöytätyylin LordOS-osa puuttuu",
   "hands.refused": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan",
   "install.diskTooManyParts": "Levyllä on liian monta osiota, jotta asennusohjelma voisi luetella ne",
+  "install.warningNotAcknowledged": "Levyn varoitukset ovat muuttuneet tai kaikkia ei ole luettu: etsi levyt uudelleen ja lue jokainen",
   "cloud.parentDown": "Odotetaan tiliä, jossa tämä salattu kansio on.",
   "cloud.cryptNotEmpty": "Tässä kansiossa on tavallisia tiedostoja. Valitse tyhjä tai uusi kansio.",
   "cloud.cryptExisting": "Tämä kansio on jo salattu kansio: se tarvitsee oman salalauseensa.",

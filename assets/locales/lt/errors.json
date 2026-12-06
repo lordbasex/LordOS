@@ -977,6 +977,7 @@
   "theme.noHost": "Trūksta darbalaukio stiliaus LordOS dalies",
   "hands.refused": "Tai galite padaryti tik jūs: niekada DI agento įvestis",
   "install.diskTooManyParts": "Šiame diske per daug skaidinių, kad diegimo programa galėtų juos išvardyti",
+  "install.warningNotAcknowledged": "Disko įspėjimai pasikeitė arba ne visi perskaityti: vėl ieškokite diskų ir perskaitykite kiekvieną",
   "cloud.parentDown": "Laukiama paskyros, kurioje yra šis šifruotas aplankas.",
   "cloud.cryptNotEmpty": "Šiame aplanke yra įprastų failų. Pasirinkite tuščią arba naują aplanką.",
   "cloud.cryptExisting": "Šis aplankas jau yra šifruotas aplankas: jam reikia savo slaptafrazės.",
