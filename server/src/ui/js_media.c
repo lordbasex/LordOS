@@ -15,6 +15,7 @@
 #include "../media/streamurl.h"
 #include "../sec/capgate.h"
 #include "js_media.h"
+#include "js.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
 #include "ui.h"
@@ -1102,7 +1103,7 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     if (tmp[0]) return JS_FALSE;
     /* starting a video is the person's own at every Hands level (hands.c hands_native_guard has the other capture
      * natives by name; this one also ends a recording, above, which is never refused) */
-    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (hands_capture_on_refused(0, 1, js_run_origin())) return js_throw_code(c, "hands.refused", NULL);
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     int mic = opt_int(c, o, "mic", 1, 0, 1);
     if (mic && (perm_get(s->app, PERM_MICROPHONE) != PERM_ALLOW || restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC))) mic = 0;    /* no permission: video without sound */

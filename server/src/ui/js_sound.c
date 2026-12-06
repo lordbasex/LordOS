@@ -3,6 +3,7 @@
  * Each command validates its type and index; changes arrive later as a "state" event to
  * __lordSound (see docs/SOUND.md). */
 #include "js_sound.h"
+#include "js.h"
 #include "../hands/hands.h"
 #include "../sound/snd.h"
 
@@ -85,7 +86,7 @@ static JSValue f_set_mute(JSContext *c, JSValueConst this_val, int argc, JSValue
     if (kind < 0 || arg_index(c, argv[1], &idx)) return JS_FALSE;
     /* (Hands, hands.h hands_capture_on_refused) a muted microphone, or an app's muted recording, is not un-muted by an
      * AI agent's input; muting is never refused, nor anything of an output */
-    if (hands_capture_on_refused(0, (kind == SND_SOURCE || kind == SND_OUTPUT) && !JS_ToBool(c, argv[2]))) return JS_FALSE;
+    if (hands_capture_on_refused(0, (kind == SND_SOURCE || kind == SND_OUTPUT) && !JS_ToBool(c, argv[2]), js_run_origin())) return JS_FALSE;
     return JS_NewBool(c, snd_set_mute(kind, idx, JS_ToBool(c, argv[2])) == 0);
 }
 
@@ -94,7 +95,7 @@ static JSValue f_set_default(JSContext *c, JSValueConst this_val, int argc, JSVa
     int kind = argc >= 2 ? arg_kind(c, argv[0]) : -1;
     if (kind != SND_SINK && kind != SND_SOURCE) return JS_FALSE;
     /* another default microphone is another capture source for everything that records from the default one */
-    if (hands_capture_on_refused(0, kind == SND_SOURCE)) return JS_FALSE;
+    if (hands_capture_on_refused(0, kind == SND_SOURCE, js_run_origin())) return JS_FALSE;
     const char *name = arg_name(c, argv[1]);
     if (!name) return JS_FALSE;
     int ok = snd_set_default(kind, name) == 0;
@@ -107,7 +108,7 @@ static JSValue f_set_port(JSContext *c, JSValueConst this_val, int argc, JSValue
     uint32_t idx;
     int kind = argc >= 3 ? arg_kind(c, argv[0]) : -1;
     if ((kind != SND_SINK && kind != SND_SOURCE) || arg_index(c, argv[1], &idx)) return JS_FALSE;
-    if (hands_capture_on_refused(0, kind == SND_SOURCE)) return JS_FALSE;       /* another input of that device (its line in) */
+    if (hands_capture_on_refused(0, kind == SND_SOURCE, js_run_origin())) return JS_FALSE;       /* another input of that device (its line in) */
     const char *port = arg_name(c, argv[2]);
     if (!port) return JS_FALSE;
     int ok = snd_set_port(kind, idx, port) == 0;
@@ -121,7 +122,7 @@ static JSValue f_move(JSContext *c, JSValueConst this_val, int argc, JSValueCons
     uint32_t idx, dev;
     int kind = argc >= 3 ? arg_kind(c, argv[0]) : -1;
     if ((kind != SND_INPUT && kind != SND_OUTPUT) || arg_index(c, argv[1], &idx) || arg_index(c, argv[2], &dev)) return JS_FALSE;
-    if (hands_capture_on_refused(0, kind == SND_OUTPUT)) return JS_FALSE;       /* an app's recording moved to another microphone */
+    if (hands_capture_on_refused(0, kind == SND_OUTPUT, js_run_origin())) return JS_FALSE;       /* an app's recording moved to another microphone */
     return JS_NewBool(c, snd_move(kind, idx, dev) == 0);
 }
 
@@ -149,7 +150,7 @@ static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     }
     /* the meter is a capture stream on that microphone (only its peak comes out): turning it on is never an AI agent's
      * input (hands.h hands_capture_on_refused); turning it off is never refused */
-    if (hands_capture_on_refused(0, idx != 0xffffffffu)) return JS_FALSE;
+    if (hands_capture_on_refused(0, idx != 0xffffffffu, js_run_origin())) return JS_FALSE;
     return JS_NewBool(c, snd_meter(idx) == 0);
 }
 
@@ -170,7 +171,7 @@ static JSValue f_spectrum(JSContext *c, JSValueConst this_val, int argc, JSValue
     }
     /* a microphone's wave is a capture stream on it (only band levels come out): never turned on by an AI agent's
      * input; what an output or an app plays is not a microphone */
-    if (hands_capture_on_refused(0, kind == SND_SOURCE)) return JS_FALSE;
+    if (hands_capture_on_refused(0, kind == SND_SOURCE, js_run_origin())) return JS_FALSE;
     return JS_NewBool(c, snd_spectrum(kind, idx) == 0);
 }
 

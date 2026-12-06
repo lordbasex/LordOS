@@ -27,6 +27,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     "Add at least one recipient." shown. Send now checks and sends the draft committed in that same call, the
     encryption keys' check included. Tests: `tests/mail_recipient_model_test.mjs` (6 cases), the
     `mail_compose_scene` check "Send with a typed address only in Cc".
+  - **Hands: the camera and microphone check also decides by the run's origin** (`hands.c`
+    `hands_capture_on_refused(was_on, now_on, origin)`, `js.c` `js_run_origin`; callers in `js_sound.c`, `js_vm.c`,
+    `js_studio.c`, `js_media.c` `cameraRecord`, `js_voice.c` `dictateStart`). The check looked only at the agent's
+    input being delivered and its sticky input, which the person's next press clears, while the named list refuses
+    any JavaScript run whose origin is the agent's. A timer or a promise an agent's click started could turn a
+    microphone on after the person pressed a key meanwhile. Now an agent-origin run is refused too; the sticky check
+    stays for every origin (fail closed). Tests: `build/hands-test` (4 new checks: an agent-origin async chain after the
+    person's key, off or already on never refused, the shell's run under sticky input still refused),
+    `build/timer-order-test` (an async chain the agent started keeps its origin across awaits),
+    `tests/hands_deny_test.mjs` (every capture check passes the run's origin).
 
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the

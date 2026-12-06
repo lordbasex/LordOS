@@ -25,6 +25,7 @@
  *   endPreview()                   the popover closed: the loopback writer's preview frames end (the camera closes when
  *                                  no app reads either) */
 #include "js_studio.h"
+#include "js.h"
 #include "js_err.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
@@ -100,8 +101,8 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     {
         const char *cam_now = "";
         int on_now = mstudio_on(&cam_now);
-        if (hands_capture_on_refused(hands_capture_same(on_now, cam_now, have_cam ? camera : cam_now), s.on != 0) ||
-            (have_cam && strcmp(cam_now, camera) && hands_capture_on_refused(0, 1)))
+        if (hands_capture_on_refused(hands_capture_same(on_now, cam_now, have_cam ? camera : cam_now), s.on != 0, js_run_origin()) ||
+            (have_cam && strcmp(cam_now, camera) && hands_capture_on_refused(0, 1, js_run_origin())))
             return js_throw_code(c, "hands.refused", NULL);
     }
     if (mstudio_set(&s)) return js_throw_code(c, "studio.invalid", NULL);

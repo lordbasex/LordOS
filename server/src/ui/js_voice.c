@@ -37,6 +37,7 @@
  *
  * In the session's context; an isolated system app gets the same names over the broker (js_brokervoice.c). */
 #include "js_voice.h"
+#include "js.h"
 #include "js_sys.h"
 #include "../tts/speak.h"
 #include "../wl/wl.h"
@@ -207,7 +208,7 @@ static JSValue f_dictate_models(JSContext *c, JSValueConst this_val, int argc, J
 
 static JSValue f_dictate_start(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
-    if (hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);   /* an agent never turns on a microphone */
+    if (hands_capture_on_refused(0, 1, js_run_origin())) return js_throw_code(c, "hands.refused", NULL);   /* an agent never turns on a microphone */
     const char *app = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
     const char *lang = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
     JSValue ret = JS_TRUE;
