@@ -15,11 +15,12 @@
 #pragma GCC diagnostic ignored "-Wimplicit-fallthrough"
 #include "stb_image.h"
 #pragma GCC diagnostic pop
+#include "../ui/pngcheck.h"
 #pragma GCC diagnostic ignored "-Wunused-function"      /* stb_image's other loaders, reported at the end of the file */
 
 uint8_t *mcp_png_rgb(const uint8_t *png, size_t n, int *w, int *h) {
     int c = 0;
-    if (!png || n < 8 || n > (64u << 20)) return NULL;
+    if (!png || n < 8 || n > (64u << 20) || !png_ok_for_stb(png, n)) return NULL;
     uint8_t *p = stbi_load_from_memory(png, (int)n, w, h, &c, 3);
     if (p && (*w < 1 || *h < 1 || *w > 8192 || *h > 8192)) { stbi_image_free(p); return NULL; }
     return p;

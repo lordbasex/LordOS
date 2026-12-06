@@ -36,6 +36,21 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Security
 
+- **Security: every PNG is checked chunk by chunk before stb_image decodes it** (in development for 0.8.10-beta). The
+  Cube's glTF fuzzer found that a PNG whose first IDAT chunk is empty makes the vendored stb_image call
+  `memcpy(NULL, src, 0)` in `stbi__getn`: undefined behaviour (no byte is read or written, but the compiler may
+  assume the pointer is valid). The same bytes reached stb through the terminal's inline images (OSC 1337), theme and
+  UI images (`ui/image.c`, by path), color emoji glyphs (CBDT), web app icons, the wallpaper import, and the sandboxed
+  helpers that decode pictures (lord-doc, lord-maild, lord-vault, lord-clean, lordos-mcp, lord-web's tray icon). The
+  new header-only `server/src/ui/pngcheck.h` walks the chunks first and refuses a length past 2^31-1 or past the end
+  of the bytes, a first chunk that isn't a 13-byte IHDR, an empty first IDAT, IEND before any IDAT, and a missing
+  IEND; bytes that aren't a PNG go to stb as before. `png_ok_for_stb` guards every `stbi_load_from_memory` /
+  `stbi_info_from_memory`, and `png_file_ok_for_stb` walks a file's chunk headers with `fseek` before `stbi_load`.
+  As defense in depth, `stbi__getn` in `third_party/stb/stb_image.h` returns at once when there is nothing to copy
+  (two commented lines), so a file that changes between the check and the decode still can't reach that `memcpy`.
+  Tests: the new `build/pngcheck-test` (under ASan + UBSan; it stops at the `memcpy` without the stb change), a case
+  in `wallpaper-image-test`, and two `vt-dump` cases (an inline PNG is placed, the same PNG with an empty first IDAT
+  is not; `vt-dump` now prints how many images the screen holds). The Cube's glTF loader will use the same header.
 - **Pre-release review fixes (2026-12-05)** (in development for 0.8.10-beta).
   - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
     repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's

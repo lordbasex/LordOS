@@ -30,6 +30,7 @@
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
+#include "../ui/pngcheck.h"
 
 uint8_t *vstb_inflate_raw(const uint8_t *in, size_t len, size_t max, size_t *outlen) {
     if (len > 0x7fffffff) return NULL;
@@ -57,6 +58,7 @@ uint8_t *vstb_gunzip(const uint8_t *in, size_t len, size_t max, size_t *outlen) 
 uint32_t *vstb_decode_argb(const uint8_t *in, size_t len, int *w, int *h) {
     if (len > 0x7fffffff) return NULL;
     int comp = 0;
+    if (!png_ok_for_stb(in, len)) return NULL;
     unsigned char *px = stbi_load_from_memory(in, (int)len, w, h, &comp, 4);
     if (!px) return NULL;
     size_t n = (size_t)*w * (size_t)*h;

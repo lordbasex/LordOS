@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "stb_image.h"
+#include "pngcheck.h"
 
 enum { IMG_READY, IMG_PENDING, IMG_FAILED };
 
@@ -76,6 +77,7 @@ static void trim(void) {
  * claim a huge picture, and stb would allocate all of it) */
 static uint32_t *load_file(const char *path, int *w, int *h, int *opaque) {
     int ch;
+    if (!png_file_ok_for_stb(path)) { fprintf(stderr, "image: %s is not a well-formed PNG; not loaded\n", path); return NULL; }
     if (stbi_info(path, w, h, &ch) && (long long)*w * *h > IMG_MAX_PIXELS) {
         fprintf(stderr, "image: %s is %dx%d, more than %d pixels; not loaded\n", path, *w, *h, IMG_MAX_PIXELS);
         return NULL;
@@ -192,7 +194,7 @@ void image_thumb_size(int w, int h, int max, int *tw, int *th) {
 
 static void decode(Job *j) {
     int w, h, ch;
-    if (!stbi_info(j->path, &w, &h, &ch) || w <= 0 || h <= 0 || (long long)w * h > IMG_MAX_PIXELS) return;
+    if (!png_file_ok_for_stb(j->path) || !stbi_info(j->path, &w, &h, &ch) || w <= 0 || h <= 0 || (long long)w * h > IMG_MAX_PIXELS) return;
     unsigned char *rgba = stbi_load(j->path, &w, &h, &ch, 4);
     if (!rgba) return;
     int tw, th;

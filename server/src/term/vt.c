@@ -17,6 +17,7 @@
 #include <wctype.h>
 
 #include "stb_image.h"
+#include "../ui/pngcheck.h"
 
 enum { S_GROUND, S_ESC, S_ESC_INT, S_CSI, S_OSC, S_OSC_ESC, S_DCS, S_DCS_ESC, S_IGNORE, S_IGNORE_ESC, S_TMUX, S_TMUX_ESC };
 
@@ -988,7 +989,7 @@ static void place_image(Term *t, const char *args, const char *data) {
     if (!raw) return;
     size_t len = base64_decode(data, n, raw);
     int w, h, comp;
-    unsigned char *rgba = stbi_load_from_memory(raw, (int)len, &w, &h, &comp, 4);
+    unsigned char *rgba = len <= 0x7fffffff && png_ok_for_stb(raw, len) ? stbi_load_from_memory(raw, (int)len, &w, &h, &comp, 4) : NULL;
     free(raw);
     if (!rgba) return;
     if (w <= 0 || h <= 0 || w > 8192 || h > 8192) { stbi_image_free(rgba); return; }

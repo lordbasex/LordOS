@@ -49,6 +49,7 @@ static void dump(Term *t) {
     if (t->title[0]) printf("title: %s\n", t->title);
     if (t->cwd[0]) printf("cwd: %s\n", t->cwd);
     if (clip[0]) printf("clipboard: %s\n", clip);
+    if (t->nimages) printf("images: %d\n", t->nimages);
 }
 
 int main(int argc, char **argv) {

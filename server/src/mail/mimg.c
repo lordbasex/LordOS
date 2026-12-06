@@ -14,6 +14,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include "../ui/pngcheck.h"
 
 uint32_t *img_decode(const unsigned char *data, size_t len, int maxw, int maxh, int *ow, int *oh);
 unsigned char *img_thumb_jpeg(const unsigned char *data, size_t len, int max, size_t *olen);
@@ -21,7 +22,7 @@ unsigned char *img_thumb_jpeg(const unsigned char *data, size_t len, int max, si
 uint32_t *img_decode(const unsigned char *data, size_t len, int maxw, int maxh, int *ow, int *oh) {
     if (!data || !len || len > (64u << 20)) return NULL;
     int w, h, comp;
-    if (!stbi_info_from_memory(data, (int)len, &w, &h, &comp) || w <= 0 || h <= 0 || (long long)w * h > 40000000LL) return NULL;
+    if (!png_ok_for_stb(data, len) || !stbi_info_from_memory(data, (int)len, &w, &h, &comp) || w <= 0 || h <= 0 || (long long)w * h > 40000000LL) return NULL;
     unsigned char *px = stbi_load_from_memory(data, (int)len, &w, &h, &comp, 4);
     if (!px) return NULL;
     /* scale (box filter) so it fits maxw x maxh */

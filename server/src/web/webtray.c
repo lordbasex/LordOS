@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include "../ui/pngcheck.h"
 
 #define ITEM_PATH "/StatusNotifierItem"
 #define MENU_PATH "/MenuBar"
@@ -88,7 +89,7 @@ static GVariant *load_pixmaps(Web *w) {
     size_t n = strlen(w->icon_path);
     if (n > 4 && !strcmp(w->icon_path + n - 4, ".png") && g_file_get_contents(w->icon_path, &data, &len, NULL) && len <= 1024 * 1024) {
         int iw, ih, ch;
-        unsigned char *px = stbi_load_from_memory((const unsigned char *)data, (int)len, &iw, &ih, &ch, 4);
+        unsigned char *px = png_ok_for_stb(data, len) ? stbi_load_from_memory((const unsigned char *)data, (int)len, &iw, &ih, &ch, 4) : NULL;
         if (px) {
             g_variant_builder_add_value(&b, pixmap(px, iw, ih, 32));
             g_variant_builder_add_value(&b, pixmap(px, iw, ih, 64));

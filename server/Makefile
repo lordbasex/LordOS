@@ -1799,6 +1799,14 @@ build/wallpaper-image-test: tests/wallpaper_image_test.c src/hw/wallpaper_image.
 	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
 test: build/wallpaper-image-test
 
+# the PNG chunk check before every stb_image decode (src/ui/pngcheck.h) and the patched stbi__getn (no memcpy(NULL, src, 0)
+# for an empty first IDAT), under UBSan
+build/pngcheck-test: tests/pngcheck_test.c src/ui/pngcheck.h src/ui/stb.c ../third_party/stb/stb_image.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -o $@ tests/pngcheck_test.c src/ui/stb.c -lm
+	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
+test: build/pngcheck-test
+
 # a Wayland app that behaves like Google Chrome with profiles (a picker, then the browser window, a dialog told its parent
 # late), for Workspaces' launch placement: tests/launchplace_headless.sh (tests/launchplace_client.c)
 test: build/launchplace-client build/lord-server-test
