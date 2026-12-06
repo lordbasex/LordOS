@@ -174,5 +174,6 @@
   "gpu.memlockSet": "A gépek által zárolható memória mentve",
   "vm.memlockSet": "A gép memóriája zárolva",
   "dkms.mokState": "Secure Boot-kulcs: {state}",
-  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva."
+  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva.",
+  "net.managedWifi": "A(z) {name} csatolót most a LordOS kezeli. Válaszd ki a Wi-Fi-hálózatodat, és írd be a jelszavát."
 }

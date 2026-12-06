@@ -165,5 +165,6 @@
   "gpu.memlockSet": "Memori yang boleh dikunci oleh mesin disimpan",
   "vm.memlockSet": "Memori mesin dikunci",
   "dkms.mokState": "Kunci Secure Boot: {state}",
-  "dkms.mokPassword": "Kunci akan didaftarkan pada mula semula seterusnya."
+  "dkms.mokPassword": "Kunci akan didaftarkan pada mula semula seterusnya.",
+  "net.managedWifi": "{name} kini diurus oleh LordOS. Pilih rangkaian Wi-Fi anda dan taip kata laluannya."
 }

@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Escolha a segurança da rede.",
   "wifi.errPassChars": "A senha tem caracteres que não podem ser usados.",
   "wifi.errPassShort": "A senha precisa de pelo menos 8 caracteres.",
-  "wifi.errPassLong": "A senha é longa demais para esta segurança."
+  "wifi.errPassLong": "A senha é longa demais para esta segurança.",
+  "ifupdownHolds": "O ifupdown gerencia {name} (/etc/network/interfaces). Passá-la ao LordOS para-a ali e comenta as suas linhas, guardando uma cópia em /etc/lordos/net/ifupdown-backup; devolvê-la ao sistema restaura-as. Faça isso só se não for a conexão que você usa para administrar este computador remotamente.",
+  "procHolds": "Um {manager} do sistema roda para {name}. Passá-la ao LordOS para esse programa. Faça isso só se não for a conexão que você usa para administrar este computador remotamente.",
+  "wifi.heldTitle": "{name} · gerenciada por {manager}",
+  "wifi.network": "Rede",
+  "wifi.notJoined": "Não conectada",
+  "wifi.signal": "Sinal",
+  "wifi.heldNote": "Enquanto {manager} gerencia {name}, o LordOS não procura redes nem conecta com ela: isto é o que a placa está fazendo agora. Depois da passagem, escolha sua rede e digite a senha uma vez; o LordOS não a copia da configuração do sistema."
 }

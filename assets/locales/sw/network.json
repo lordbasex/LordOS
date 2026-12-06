@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Chagua usalama wa mtandao.",
   "wifi.errPassChars": "Nenosiri lina herufi zisizoweza kutumika.",
   "wifi.errPassShort": "Nenosiri linahitaji angalau herufi 8.",
-  "wifi.errPassLong": "Nenosiri ni refu mno kwa usalama huu."
+  "wifi.errPassLong": "Nenosiri ni refu mno kwa usalama huu.",
+  "ifupdownHolds": "{name} inasimamiwa na ifupdown (/etc/network/interfaces). Kuikabidhi kwa LordOS huisimamisha huko na kugeuza mistari yake kuwa maoni, ukihifadhi nakala katika /etc/lordos/net/ifupdown-backup; kuirudisha kwa mfumo huirejesha. Fanya hivi tu ikiwa si muunganisho unaotumia kusimamia kompyuta hii ukiwa mbali.",
+  "procHolds": "{manager} ya mfumo inaendeshwa kwa ajili ya {name}. Kuikabidhi kwa LordOS husimamisha programu hiyo. Fanya hivi tu ikiwa si muunganisho unaotumia kusimamia kompyuta hii ukiwa mbali.",
+  "wifi.heldTitle": "{name} · inasimamiwa na {manager}",
+  "wifi.network": "Mtandao",
+  "wifi.notJoined": "Haijaunganishwa",
+  "wifi.signal": "Mawimbi",
+  "wifi.heldNote": "Wakati {manager} inasimamia {name}, LordOS haitafuti mitandao wala kuunganisha kwayo: hiki ndicho kadi inafanya sasa. Baada ya kukabidhi, chagua mtandao wako na uandike nenosiri lake mara moja; LordOS hainakili kutoka kwa usanidi wa mfumo."
 }

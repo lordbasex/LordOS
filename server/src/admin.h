@@ -84,6 +84,9 @@ int  admin_run(const char *const argv[]);
 int  admin_run_input(const char *const argv[], const char *input);
 /* Same, but stores the output (stdout) in out (0-terminated). */
 int  admin_run_capture(const char *const argv[], char *out, size_t cap);
+/* Same, with its output thrown away: for a program that leaves daemons behind (ifup's wpa_supplicant and DHCP client),
+ * which would keep a pipe open and the caller waiting for its end. */
+int  admin_run_quiet(const char *const argv[]);
 
 /* Resident processes (wpa_supplicant, openvpn, the DHCP client...), with a unique name. They live
  * until stopped or until the session ends. A program's output arrives as EVENT

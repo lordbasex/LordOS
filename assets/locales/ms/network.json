@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Pilih keselamatan rangkaian.",
   "wifi.errPassChars": "Kata laluan mengandungi aksara yang tidak boleh digunakan.",
   "wifi.errPassShort": "Kata laluan memerlukan sekurang-kurangnya 8 aksara.",
-  "wifi.errPassLong": "Kata laluan terlalu panjang untuk keselamatan ini."
+  "wifi.errPassLong": "Kata laluan terlalu panjang untuk keselamatan ini.",
+  "ifupdownHolds": "{name} diurus oleh ifupdown (/etc/network/interfaces). Menyerahkannya kepada LordOS menghentikannya di sana dan menjadikan barisnya ulasan, dengan salinan dalam /etc/lordos/net/ifupdown-backup; memulangkannya kepada sistem memulihkannya. Lakukan ini hanya jika ini bukan sambungan yang anda gunakan untuk mengurus komputer ini dari jauh.",
+  "procHolds": "{manager} sistem sedang berjalan untuk {name}. Menyerahkannya kepada LordOS menghentikan program itu. Lakukan ini hanya jika ini bukan sambungan yang anda gunakan untuk mengurus komputer ini dari jauh.",
+  "wifi.heldTitle": "{name} · diurus oleh {manager}",
+  "wifi.network": "Rangkaian",
+  "wifi.notJoined": "Tidak bersambung",
+  "wifi.signal": "Isyarat",
+  "wifi.heldNote": "Selagi {manager} mengurus {name}, LordOS tidak mengimbas rangkaian atau bersambung dengannya: inilah yang sedang dilakukan kad sekarang. Selepas penyerahan, pilih rangkaian anda dan taip kata laluannya sekali; LordOS tidak menyalinnya daripada konfigurasi sistem."
 }

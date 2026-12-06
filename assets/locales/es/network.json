@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Elegí la seguridad de la red.",
   "wifi.errPassChars": "La contraseña tiene caracteres que no se pueden usar.",
   "wifi.errPassShort": "La contraseña necesita al menos 8 caracteres.",
-  "wifi.errPassLong": "La contraseña es demasiado larga para esta seguridad."
+  "wifi.errPassLong": "La contraseña es demasiado larga para esta seguridad.",
+  "ifupdownHolds": "ifupdown administra {name} (/etc/network/interfaces). Pasarla a LordOS la detiene ahí y comenta sus líneas, guardando una copia en /etc/lordos/net/ifupdown-backup; devolverla al sistema las restaura. Hacelo solo si no es la conexión que usás para administrar esta computadora a distancia.",
+  "procHolds": "Un {manager} del sistema corre para {name}. Pasarla a LordOS detiene ese programa. Hacelo solo si no es la conexión que usás para administrar esta computadora a distancia.",
+  "wifi.heldTitle": "{name} · administrada por {manager}",
+  "wifi.network": "Red",
+  "wifi.notJoined": "Sin conectar",
+  "wifi.signal": "Señal",
+  "wifi.heldNote": "Mientras {manager} administra {name}, LordOS no busca redes ni se conecta con ella: esto es lo que la placa está haciendo ahora. Después del traspaso, elegí tu red y escribí su contraseña una vez; LordOS no la copia de la configuración del sistema."
 }

@@ -259,6 +259,11 @@ int admin_run_capture(const char *const argv[], char *out, size_t cap) {
     return wait_code(pid);
 }
 
+int admin_run_quiet(const char *const argv[]) {
+    pid_t pid = spawn(argv, NULL, -1, 0);
+    return pid < 0 ? -1 : wait_code(pid);
+}
+
 /* ---- child processes: long and resident actions ---- */
 
 #define MAX_KIDS 32

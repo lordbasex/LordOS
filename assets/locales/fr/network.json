@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Choisissez la sécurité du réseau.",
   "wifi.errPassChars": "Le mot de passe contient des caractères qui ne peuvent pas être utilisés.",
   "wifi.errPassShort": "Le mot de passe doit faire au moins 8 caractères.",
-  "wifi.errPassLong": "Le mot de passe est trop long pour cette sécurité."
+  "wifi.errPassLong": "Le mot de passe est trop long pour cette sécurité.",
+  "ifupdownHolds": "ifupdown gère {name} (/etc/network/interfaces). La confier à LordOS l'arrête là et met ses lignes en commentaire, avec une copie dans /etc/lordos/net/ifupdown-backup ; la rendre au système les rétablit. Ne le faites que si ce n'est pas la connexion qui vous sert à administrer cet ordinateur à distance.",
+  "procHolds": "Un {manager} du système tourne pour {name}. La confier à LordOS arrête ce programme. Ne le faites que si ce n'est pas la connexion qui vous sert à administrer cet ordinateur à distance.",
+  "wifi.heldTitle": "{name} · gérée par {manager}",
+  "wifi.network": "Réseau",
+  "wifi.notJoined": "Non connectée",
+  "wifi.signal": "Signal",
+  "wifi.heldNote": "Tant que {manager} gère {name}, LordOS ne cherche pas de réseaux et ne s'y connecte pas : voici ce que fait la carte en ce moment. Après la passation, choisissez votre réseau et saisissez son mot de passe une fois ; LordOS ne le copie pas depuis la configuration du système."
 }

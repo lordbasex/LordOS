@@ -476,7 +476,7 @@
   "net.missingMethod": "Pasirinkite būdą: DHCP, statinis arba išjungta",
   "net.netlinkFailed": "Nepavyko susisiekti su branduoliu (netlink)",
   "net.saveFailed": "Nepavyko įrašyti konfigūracijos",
-  "net.heldIfupdown": "{name} valdo ifupdown, ir LordOS negali jos iš ten perimti. Ištrinkite jos eilutes iš /etc/network/interfaces (arba pašalinkite paketą ifupdown) ir paleiskite iš naujo.",
+  "net.heldIfupdown": "LordOS nepavyko perimti {name} iš ifupdown: jos eilutės faile /etc/network/interfaces naudoja tai, ko LordOS neredaguoja (mapping, rename arba tęsiamą eilutę), arba failo negalima saugiai pakeisti. Paverskite jas komentarais patys ir paleiskite iš naujo.",
   "net.heldNetworkManager": "{name} valdo NetworkManager, ir LordOS negali jos iš ten perimti. Pašalinkite paketą network-manager ir paleiskite iš naujo arba toliau konfigūruokite šį ryšį su NetworkManager.",
   "net.stillSystem": "{name} vis dar valdo sistema ({manager})",
   "net.systemManaged": "{name} valdo sistema ({manager}): pirmiausia perduokite ją LordOS",

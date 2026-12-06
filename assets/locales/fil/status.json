@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Na-save ang memory na puwedeng i-lock ng mga makina",
   "vm.memlockSet": "Na-lock ang memory ng makina",
   "dkms.mokState": "Susi ng Secure Boot: {state}",
-  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart."
+  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart.",
+  "net.managedWifi": "Pinamamahalaan na ng LordOS ang {name}. Piliin ang Wi-Fi network mo at i-type ang password nito."
 }

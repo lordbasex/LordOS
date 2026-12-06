@@ -476,7 +476,7 @@
   "net.missingMethod": "Choose a method: DHCP, static or off",
   "net.netlinkFailed": "Could not talk to the kernel (netlink)",
   "net.saveFailed": "Could not save the configuration",
-  "net.heldIfupdown": "{name} is managed by ifupdown, and LordOS can't take it from there. Delete its lines from /etc/network/interfaces (or remove the ifupdown package) and restart.",
+  "net.heldIfupdown": "LordOS couldn't hand {name} over from ifupdown: its lines in /etc/network/interfaces use something LordOS doesn't edit (a mapping, a rename or a line continuation), or the file can't be changed safely. Comment them out yourself and restart.",
   "net.heldNetworkManager": "{name} is managed by NetworkManager, and LordOS can't take it from there. Remove the network-manager package and restart, or keep configuring this connection with NetworkManager.",
   "net.stillSystem": "{name} is still managed by the system ({manager})",
   "net.systemManaged": "{name} is managed by the system ({manager}): hand it over to LordOS first",

@@ -476,7 +476,7 @@
   "net.missingMethod": "Choisissez une méthode : DHCP, statique ou désactivée",
   "net.netlinkFailed": "Impossible de communiquer avec le noyau (netlink)",
   "net.saveFailed": "Impossible d’enregistrer la configuration",
-  "net.heldIfupdown": "{name} est géré par ifupdown, et LordOS ne peut pas le lui reprendre. Supprimez ses lignes dans /etc/network/interfaces (ou supprimez le paquet ifupdown) et redémarrez.",
+  "net.heldIfupdown": "LordOS n'a pas pu reprendre {name} à ifupdown : ses lignes dans /etc/network/interfaces utilisent quelque chose que LordOS ne modifie pas (un mapping, un rename ou une ligne continuée), ou le fichier ne peut pas être modifié sans risque. Mettez-les en commentaire vous-même et redémarrez.",
   "net.heldNetworkManager": "{name} est géré par NetworkManager, et LordOS ne peut pas le lui reprendre. Supprimez le paquet network-manager et redémarrez, ou continuez à configurer cette connexion avec NetworkManager.",
   "net.stillSystem": "{name} est toujours géré par le système ({manager})",
   "net.systemManaged": "{name} est géré par le système ({manager}) : confiez-le d’abord à LordOS",

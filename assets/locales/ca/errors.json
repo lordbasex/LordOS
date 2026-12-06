@@ -476,7 +476,7 @@
   "net.missingMethod": "Tria un mètode: DHCP, estàtic o desactivat",
   "net.netlinkFailed": "No s’ha pogut comunicar amb el nucli (netlink)",
   "net.saveFailed": "No s’ha pogut desar la configuració",
-  "net.heldIfupdown": "{name} el gestiona ifupdown, i LordOS no l’hi pot prendre. Esborra’n les línies de /etc/network/interfaces (o suprimeix el paquet ifupdown) i reinicia.",
+  "net.heldIfupdown": "LordOS no ha pogut prendre {name} a ifupdown: les seves línies a /etc/network/interfaces fan servir alguna cosa que LordOS no edita (un mapping, un rename o una línia continuada), o el fitxer no es pot canviar amb seguretat. Comenta-les tu i reinicia.",
   "net.heldNetworkManager": "{name} el gestiona NetworkManager, i LordOS no l’hi pot prendre. Suprimeix el paquet network-manager i reinicia, o continua configurant aquesta connexió amb NetworkManager.",
   "net.stillSystem": "{name} encara el gestiona el sistema ({manager})",
   "net.systemManaged": "{name} el gestiona el sistema ({manager}): primer passa’l a LordOS",

@@ -174,5 +174,12 @@
   "wifi.errSecurity": "請選擇網路的安全性。",
   "wifi.errPassChars": "密碼包含無法使用的字元。",
   "wifi.errPassShort": "密碼至少需要 8 個字元。",
-  "wifi.errPassLong": "對於此安全性，密碼太長。"
+  "wifi.errPassLong": "對於此安全性，密碼太長。",
+  "ifupdownHolds": "{name} 由 ifupdown 管理（/etc/network/interfaces）。交給 LordOS 會在那邊停止它，並把它的行註解掉，副本保存在 /etc/lordos/net/ifupdown-backup；還給系統會恢復這些行。僅當這不是你用來遠端管理這台電腦的連線時才這樣做。",
+  "procHolds": "系統的 {manager} 正在為 {name} 執行。交給 LordOS 會停止該程式。僅當這不是你用來遠端管理這台電腦的連線時才這樣做。",
+  "wifi.heldTitle": "{name} · 由 {manager} 管理",
+  "wifi.network": "網路",
+  "wifi.notJoined": "未連線",
+  "wifi.signal": "訊號",
+  "wifi.heldNote": "在 {manager} 管理 {name} 期間，LordOS 不會用它掃描或連線：這裡顯示的是網卡目前的狀態。交接後，請選擇你的網路並輸入一次密碼；LordOS 不會從系統設定中複製它。"
 }

@@ -174,5 +174,12 @@
   "wifi.errSecurity": "ネットワークのセキュリティを選んでください。",
   "wifi.errPassChars": "パスワードに使用できない文字が含まれています。",
   "wifi.errPassShort": "パスワードは 8 文字以上必要です。",
-  "wifi.errPassLong": "このセキュリティにはパスワードが長すぎます。"
+  "wifi.errPassLong": "このセキュリティにはパスワードが長すぎます。",
+  "ifupdownHolds": "{name} は ifupdown が管理しています（/etc/network/interfaces）。LordOS に引き渡すと ifupdown 側で停止し、その行をコメントにします。コピーは /etc/lordos/net/ifupdown-backup に残ります。システムに戻すと元に戻ります。このコンピューターをリモートで管理する接続でない場合にのみ行ってください。",
+  "procHolds": "{name} のためにシステムの {manager} が動いています。LordOS に引き渡すとそのプログラムを停止します。このコンピューターをリモートで管理する接続でない場合にのみ行ってください。",
+  "wifi.heldTitle": "{name} · {manager} が管理",
+  "wifi.network": "ネットワーク",
+  "wifi.notJoined": "未接続",
+  "wifi.signal": "信号",
+  "wifi.heldNote": "{manager} が {name} を管理している間、LordOS はこのカードでスキャンも接続もしません。ここに表示されているのはカードの現在の状態です。引き渡し後にネットワークを選び、パスワードを一度入力してください。LordOS はシステムの設定からパスワードをコピーしません。"
 }

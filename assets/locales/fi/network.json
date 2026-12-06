@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Valitse verkon suojaus.",
   "wifi.errPassChars": "Salasanassa on merkkejä, joita ei voi käyttää.",
   "wifi.errPassShort": "Salasanassa on oltava vähintään 8 merkkiä.",
-  "wifi.errPassLong": "Salasana on liian pitkä tälle suojaukselle."
+  "wifi.errPassLong": "Salasana on liian pitkä tälle suojaukselle.",
+  "ifupdownHolds": "ifupdown hallitsee liitäntää {name} (/etc/network/interfaces). Luovutus LordOS:lle pysäyttää sen siellä ja muuttaa sen rivit kommenteiksi, ja kopio jää kansioon /etc/lordos/net/ifupdown-backup; palautus järjestelmälle palauttaa ne. Tee tämä vain, jos se ei ole yhteys, jolla hallitset tätä tietokonetta etänä.",
+  "procHolds": "Järjestelmän {manager} on käynnissä liitännälle {name}. Luovutus LordOS:lle pysäyttää sen ohjelman. Tee tämä vain, jos se ei ole yhteys, jolla hallitset tätä tietokonetta etänä.",
+  "wifi.heldTitle": "{name} · hallitsija: {manager}",
+  "wifi.network": "Verkko",
+  "wifi.notJoined": "Ei yhdistetty",
+  "wifi.signal": "Signaali",
+  "wifi.heldNote": "Kun {manager} hallitsee liitäntää {name}, LordOS ei etsi sillä verkkoja eikä yhdistä: tämä on se, mitä kortti tekee nyt. Valitse luovutuksen jälkeen verkkosi ja kirjoita sen salasana kerran; LordOS ei kopioi sitä järjestelmän asetuksista."
 }

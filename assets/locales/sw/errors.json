@@ -476,7 +476,7 @@
   "net.missingMethod": "Chagua njia: DHCP, tuli au zima",
   "net.netlinkFailed": "Haikuweza kuwasiliana na kerneli (netlink)",
   "net.saveFailed": "Haikuweza kuhifadhi usanidi",
-  "net.heldIfupdown": "{name} inasimamiwa na ifupdown, na LordOS haiwezi kuichukua kutoka hapo. Futa mistari yake katika /etc/network/interfaces (au ondoa kifurushi cha ifupdown) kisha uwashe upya.",
+  "net.heldIfupdown": "LordOS haikuweza kuchukua {name} kutoka kwa ifupdown: mistari yake katika /etc/network/interfaces inatumia kitu ambacho LordOS haihariri (mapping, rename au mstari unaoendelea), au faili haiwezi kubadilishwa kwa usalama. Igeuze kuwa maoni wewe mwenyewe kisha uanzishe upya.",
   "net.heldNetworkManager": "{name} inasimamiwa na NetworkManager, na LordOS haiwezi kuichukua kutoka hapo. Ondoa kifurushi cha network-manager kisha uwashe upya, au endelea kusanidi muunganisho huu kwa NetworkManager.",
   "net.stillSystem": "{name} bado inasimamiwa na mfumo ({manager})",
   "net.systemManaged": "{name} inasimamiwa na mfumo ({manager}): ikabidhi kwa LordOS kwanza",

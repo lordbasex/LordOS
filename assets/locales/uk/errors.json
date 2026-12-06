@@ -476,7 +476,7 @@
   "net.missingMethod": "Виберіть метод: DHCP, статичний або вимкнено",
   "net.netlinkFailed": "Не вдалося зв’язатися з ядром (netlink)",
   "net.saveFailed": "Не вдалося зберегти конфігурацію",
-  "net.heldIfupdown": "{name} керується ifupdown, і LordOS не може забрати його звідти. Видаліть його рядки з /etc/network/interfaces (або видаліть пакунок ifupdown) і перезавантажтеся.",
+  "net.heldIfupdown": "LordOS не зміг забрати {name} в ifupdown: її рядки в /etc/network/interfaces використовують те, чого LordOS не редагує (mapping, rename або перенесення рядка), або файл не можна безпечно змінити. Закоментуйте їх самі й перезавантажте комп'ютер.",
   "net.heldNetworkManager": "{name} керується NetworkManager, і LordOS не може забрати його звідти. Видаліть пакунок network-manager і перезавантажтеся або й далі налаштовуйте це з’єднання через NetworkManager.",
   "net.stillSystem": "{name} досі керується системою ({manager})",
   "net.systemManaged": "{name} керується системою ({manager}): спершу передайте керування LordOS",

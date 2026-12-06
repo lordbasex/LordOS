@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Minne som maskiner får låsa sparat",
   "vm.memlockSet": "Maskinens minne låst",
   "dkms.mokState": "Secure Boot-nyckel: {state}",
-  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart."
+  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart.",
+  "net.managedWifi": "LordOS hanterar nu {name}. Välj ditt Wi-Fi-nätverk och skriv dess lösenord."
 }

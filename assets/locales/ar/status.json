@@ -210,5 +210,6 @@
   "gpu.memlockSet": "تم حفظ الذاكرة التي يمكن للأجهزة قفلها",
   "vm.memlockSet": "تم قفل ذاكرة الجهاز",
   "dkms.mokState": "مفتاح Secure Boot: {state}",
-  "dkms.mokPassword": "سيُسجَّل المفتاح عند إعادة التشغيل القادمة."
+  "dkms.mokPassword": "سيُسجَّل المفتاح عند إعادة التشغيل القادمة.",
+  "net.managedWifi": "أصبح LordOS يدير {name}. اختر شبكة Wi-Fi الخاصة بك واكتب كلمة مرورها."
 }

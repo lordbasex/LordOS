@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Ağın güvenliğini seçin.",
   "wifi.errPassChars": "Parolada kullanılamayan karakterler var.",
   "wifi.errPassShort": "Parola en az 8 karakter olmalıdır.",
-  "wifi.errPassLong": "Parola bu güvenlik için çok uzun."
+  "wifi.errPassLong": "Parola bu güvenlik için çok uzun.",
+  "ifupdownHolds": "{name} arayüzünü ifupdown yönetiyor (/etc/network/interfaces). LordOS'a devretmek onu orada durdurur ve satırlarını yorum satırına çevirir; bir kopyası /etc/lordos/net/ifupdown-backup içinde kalır. Sisteme geri vermek onları geri yükler. Bunu yalnızca bu bilgisayarı uzaktan yönetmek için kullandığınız bağlantı değilse yapın.",
+  "procHolds": "{name} için sistemin bir {manager} programı çalışıyor. LordOS'a devretmek o programı durdurur. Bunu yalnızca bu bilgisayarı uzaktan yönetmek için kullandığınız bağlantı değilse yapın.",
+  "wifi.heldTitle": "{name} · yöneten: {manager}",
+  "wifi.network": "Ağ",
+  "wifi.notJoined": "Bağlı değil",
+  "wifi.signal": "Sinyal",
+  "wifi.heldNote": "{manager}, {name} arayüzünü yönettiği sürece LordOS onunla ağ taramaz ve bağlanmaz: kartın şu anda yaptığı budur. Devirden sonra ağınızı seçin ve parolasını bir kez yazın; LordOS onu sistemin yapılandırmasından kopyalamaz."
 }

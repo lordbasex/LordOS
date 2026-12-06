@@ -8,7 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, FieldRow, Badge, Note, Message, Actions, StatusDot, tint } from './ui.jsx';
 import { pemBlock, PEM_CERT, PEM_KEY, formFromConfig, configLines, fingerprint } from './vpnform.js';
-import { wifiRows, markCurrent, savedRows, hiddenError, connectArg, connectWords, HIDDEN_SECURITY } from './wifimodel.js';
+import { wifiRows, markCurrent, savedRows, hiddenError, connectArg, connectWords, HIDDEN_SECURITY, heldRadio, heldSavedRows } from './wifimodel.js';
 
 // VPN interfaces (WireGuard, OpenVPN, IPsec, PPTP, OpenConnect, Fortinet): shown under VPN.
 const isVpnIf = (i) => ['wireguard', 'tun', 'xfrm', 'ppp'].includes(i.type) || /^(wg|ovpn|ips|ppp|oc|fvpn)-/.test(i.name);
@@ -92,8 +92,8 @@ const sent = (setMsg, id, action, okText) => admin.sent(id, action).then(
 const TYPES = ['ethernet', 'wifi', 'wireguard', 'tun', 'bridge', 'veth', 'vlan', 'bond', 'dummy'];
 const typeLabel = (type, tr) => (TYPES.includes(type) ? tr(`network.type.${type}`) : type);
 
-// who holds an interface the system manages, and whether LordOS can take it (sdk/netmodel.js; issue #325)
-const { ifManagerName: managerName, ifHeldBy: heldBy, ifManagedHint: managedHint } = netModel;
+// who holds an interface the system manages, and what handing it over does (sdk/netmodel.js; issues #325, #350)
+const { ifManagerName: managerName, ifManagedHint: managedHint } = netModel;
 
 const statusOf = (i, tr) => (!i.up ? tr('network.status.off') : !i.carrier && i.type !== 'wireguard' && i.type !== 'tun' ? tr('network.status.noCable')
   : i.addresses.some((a) => a.scope === 'global') ? tr('network.status.connected') : tr('network.status.noAddress'));
@@ -143,12 +143,8 @@ function InterfacePage({ name, net }) {
         {i.mac && i.type !== 'wireguard' && <ValueRow label="MAC" value={i.mac} />}
         <ValueRow label={tr('network.traffic')} value={tr('network.trafficValue', { rx: formatBytes(i.rxBytes), tx: formatBytes(i.txBytes) })} />
       </Section>
-      {sys && heldBy(i) ? (
-        // ifupdown holds it: LordOS can't take it from there, so no button that could only fail; the text says what to
-        // do (issue #325)
-        <Section title={tr('network.config')} footer={tr(`errors.net.${heldBy(i)}`, { name })} />
-      ) : sys ? (
-        <Section title={tr('network.config')} footer={tr(`network.${managedHint(i)}`, { manager: managerName(i) })}>
+      {sys ? (
+        <Section title={tr('network.config')} footer={tr(`network.${managedHint(i)}`, { manager: managerName(i), name })}>
           {isAdmin && <SettingRow label={tr('network.manage')}><Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
         </Section>
       ) : i.type === 'wireguard' || i.type === 'tun' ? (
@@ -183,6 +179,10 @@ function InterfacePage({ name, net }) {
 // the security and types the password; net-wifi-connect gets a fourth line ("hidden security=…", wifimodel.js
 // connectArg) that lord-netd validates again (wifi_parse_opts). A saved hidden network is marked as such and always
 // offers Connect, since a scan never shows its name.
+// A radio another manager holds (issue #350: ifupdown's, from the Debian installer) is never scanned or joined from
+// here: LordOS's wpa_supplicant would fight the system's for the card, and DHCP on it is the system's. The page shows
+// what the kernel says the card is doing (wifimodel.js heldRadio: nl80211's SSID, the addresses) and offers the same
+// hand-over as the interface's own page.
 const SEC_LABEL = { open: 'network.wifi.secNone', wpa2: 'network.wifi.secWpa2', wpa3: 'network.wifi.secWpa3', 'wpa2-wpa3': 'network.wifi.secMixed' };
 
 function WifiPage({ net }) {
@@ -201,16 +201,24 @@ function WifiPage({ net }) {
   const hpass = usePassword();
   const [msg, setMsg] = useState(null);
   const [hidden, setHidden] = useState(null);         // "Join hidden network…": { ssid, security } while open (its password: hpass)
+  // a scan refused because the system holds the card (an older state that didn't say so): the manager it named
+  const [scanHeld, setScanHeld] = useState(null);
   const known = has() ? lord.net.wifiKnown() : [];
+  const radio = radios.find((r) => r.name === dev) || null;
+  const held = heldRadio(radio, scanHeld);
+  const sysHeld = radio?.managed === 'system';
   const scan = () => {
-    if (!dev) return;
+    if (!dev || sysHeld) return;
     setScanning(true);
     const found = [];
     admin.run('net-wifi-scan', dev, (line) => { try { found.push(JSON.parse(line)); } catch (e) { /* text */ } }, { quiet: true })
-      .then(() => setList(wifiRows(found)), (e) => setMsg({ ok: false, text: e.message }))
+      .then(() => { setScanHeld(null); setList(wifiRows(found)); }, (e) => {
+        if (e.code === 'net.systemManaged') { setScanHeld(String(e.params?.manager || '')); setList([]); } else setMsg({ ok: false, text: e.message });
+      })
       .finally(() => setScanning(false));
   };
-  useEffect(() => { scan(); }, [dev]);
+  // again when the radio changes hands (after "Hand over to LordOS" it is LordOS's: scan at once)
+  useEffect(() => { setScanHeld(null); setList([]); scan(); }, [dev, sysHeld]);
   useNetEvent((text) => {
     const m = /^net wifi (\S+) (connected|disconnected|wrong-key|no-sae)\s?(.*)$/.exec(text);
     if (!m || m[1] !== devRef.current) return;
@@ -256,6 +264,42 @@ function WifiPage({ net }) {
     else { pass.clear(); setPick(n); }
   };
   const dim = { fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' };
+  if (held) {
+    const mgr = { manager: held.manager || 'networkd' };
+    const mname = managerName(mgr);
+    const heldSaved = heldSavedRows(known, held.ssid);
+    return (
+      <Stack>
+        {radios.length > 1 && (
+          <Section accessory={<Segmented small value={dev} onChange={setDev} options={radios.map((r) => [r.name, r.name])} />} />
+        )}
+        <Section title={tr('network.wifi.heldTitle', { name: held.name, manager: mname })}
+          footer={tr(`network.${managedHint(mgr)}`, { manager: mname, name: held.name })}>
+          <ValueRow label={tr('network.wifi.network')} value={held.ssid || tr('network.wifi.notJoined')} />
+          {held.ipv4.map((a) => <ValueRow key={a} label="IPv4" value={a} />)}
+          {held.signal != null && <ValueRow label={tr('network.wifi.signal')} value={`${held.signal} dBm`} />}
+          {admin.available() && (
+            <SettingRow label={tr('network.manage')}>
+              <Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', held.name).then((r) => { if (r) setScanHeld(null); })} />
+            </SettingRow>
+          )}
+        </Section>
+        <Note>{tr('network.wifi.heldNote', { name: held.name, manager: mname })}</Note>
+        <Message msg={msg} />
+        {heldSaved.length > 0 && (
+          <Section title={tr('network.wifi.known')}>
+            {heldSaved.map((k) => (
+              <SettingRow key={k.ssid} label={k.current ? tr('network.wifi.currentLabel', { ssid: k.ssid }) : k.ssid}
+                labelStyle={k.current ? { fontWeight: 600 } : undefined}>
+                {k.hidden ? <Text style={dim}>{tr('network.wifi.hiddenTag')}</Text> : null}
+                {admin.available() ? <Button small final label={tr('network.wifi.forget')} onClick={() => forget(k.ssid)} /> : null}
+              </SettingRow>
+            ))}
+          </Section>
+        )}
+      </Stack>
+    );
+  }
   const saved = savedRows(known, list);
   return (
     <Stack>

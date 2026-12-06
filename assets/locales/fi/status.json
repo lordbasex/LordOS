@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Koneiden lukittavissa oleva muisti tallennettu",
   "vm.memlockSet": "Koneen muisti lukittu",
   "dkms.mokState": "Secure Boot -avain: {state}",
-  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä."
+  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä.",
+  "net.managedWifi": "LordOS hallitsee nyt liitäntää {name}. Valitse Wi-Fi-verkkosi ja kirjoita sen salasana."
 }

@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Mémoire verrouillable par les machines enregistrée",
   "vm.memlockSet": "Mémoire de la machine verrouillée",
   "dkms.mokState": "Clé Secure Boot : {state}",
-  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage."
+  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage.",
+  "net.managedWifi": "{name} est maintenant gérée par LordOS. Choisissez votre réseau Wi-Fi et saisissez son mot de passe."
 }

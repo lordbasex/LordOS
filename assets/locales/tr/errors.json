@@ -476,7 +476,7 @@
   "net.missingMethod": "Bir yöntem seçin: DHCP, statik ya da kapalı",
   "net.netlinkFailed": "Çekirdekle iletişim kurulamadı (netlink)",
   "net.saveFailed": "Yapılandırma kaydedilemedi",
-  "net.heldIfupdown": "{name} ifupdown tarafından yönetiliyor ve LordOS onu oradan alamıyor. /etc/network/interfaces dosyasından satırlarını silin (ya da ifupdown paketini kaldırın) ve yeniden başlatın.",
+  "net.heldIfupdown": "LordOS, {name} arayüzünü ifupdown'dan alamadı: /etc/network/interfaces içindeki satırları LordOS'un düzenlemediği bir şey kullanıyor (mapping, rename veya devam eden satır) ya da dosya güvenle değiştirilemiyor. Onları kendiniz yorum satırına çevirin ve yeniden başlatın.",
   "net.heldNetworkManager": "{name} NetworkManager tarafından yönetiliyor ve LordOS onu oradan alamıyor. network-manager paketini kaldırıp yeniden başlatın ya da bu bağlantıyı NetworkManager ile yapılandırmayı sürdürün.",
   "net.stillSystem": "{name} hâlâ sistem tarafından yönetiliyor ({manager})",
   "net.systemManaged": "{name} sistem tarafından yönetiliyor ({manager}): önce LordOS’a devredin",

@@ -476,7 +476,7 @@
   "net.missingMethod": "اختر طريقة: DHCP أو ثابت أو متوقف",
   "net.netlinkFailed": "تعذّر التواصل مع النواة (netlink)",
   "net.saveFailed": "تعذّر حفظ الإعدادات",
-  "net.heldIfupdown": "يدير ifupdown الواجهة {name}، ولا يستطيع LordOS أخذها منه. احذف أسطرها من /etc/network/interfaces (أو أزِل الحزمة ifupdown) ثم أعد التشغيل.",
+  "net.heldIfupdown": "تعذّر على LordOS أخذ {name} من ifupdown: أسطرها في /etc/network/interfaces تستخدم شيئًا لا يحرّره LordOS (mapping أو rename أو سطرًا متصلًا)، أو لا يمكن تغيير الملف بأمان. حوّلها إلى تعليقات بنفسك وأعد التشغيل.",
   "net.heldNetworkManager": "يدير NetworkManager الواجهة {name}، ولا يستطيع LordOS أخذها منه. أزِل الحزمة network-manager ثم أعد التشغيل، أو واصل ضبط هذا الاتصال عبر NetworkManager.",
   "net.stillSystem": "لا يزال النظام يدير {name} ‏({manager})",
   "net.systemManaged": "يدير النظام {name} ‏({manager}): سلّمه إلى LordOS أولًا",

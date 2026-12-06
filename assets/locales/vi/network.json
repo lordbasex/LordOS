@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Hãy chọn kiểu bảo mật của mạng.",
   "wifi.errPassChars": "Mật khẩu có ký tự không thể dùng.",
   "wifi.errPassShort": "Mật khẩu cần ít nhất 8 ký tự.",
-  "wifi.errPassLong": "Mật khẩu quá dài cho kiểu bảo mật này."
+  "wifi.errPassLong": "Mật khẩu quá dài cho kiểu bảo mật này.",
+  "ifupdownHolds": "{name} do ifupdown quản lý (/etc/network/interfaces). Giao nó cho LordOS sẽ dừng nó ở đó và biến các dòng của nó thành chú thích, giữ một bản sao trong /etc/lordos/net/ifupdown-backup; trả lại cho hệ thống sẽ khôi phục chúng. Chỉ làm vậy nếu đây không phải kết nối bạn dùng để quản lý máy tính này từ xa.",
+  "procHolds": "Một {manager} của hệ thống đang chạy cho {name}. Giao nó cho LordOS sẽ dừng chương trình đó. Chỉ làm vậy nếu đây không phải kết nối bạn dùng để quản lý máy tính này từ xa.",
+  "wifi.heldTitle": "{name} · do {manager} quản lý",
+  "wifi.network": "Mạng",
+  "wifi.notJoined": "Chưa kết nối",
+  "wifi.signal": "Tín hiệu",
+  "wifi.heldNote": "Khi {manager} còn quản lý {name}, LordOS không quét mạng hay kết nối bằng nó: đây là những gì card đang làm. Sau khi giao, hãy chọn mạng của bạn và nhập mật khẩu một lần; LordOS không sao chép nó từ cấu hình của hệ thống."
 }

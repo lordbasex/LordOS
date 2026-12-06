@@ -476,7 +476,7 @@
   "net.missingMethod": "Επιλέξτε μέθοδο: DHCP, στατική ή απενεργοποίηση",
   "net.netlinkFailed": "Δεν ήταν δυνατή η επικοινωνία με τον πυρήνα (netlink)",
   "net.saveFailed": "Δεν ήταν δυνατή η αποθήκευση της διαμόρφωσης",
-  "net.heldIfupdown": "Το {name} το διαχειρίζεται το ifupdown και το LordOS δεν μπορεί να το πάρει από εκεί. Διαγράψτε τις γραμμές του από το /etc/network/interfaces (ή αφαιρέστε το πακέτο ifupdown) και κάντε επανεκκίνηση.",
+  "net.heldIfupdown": "Το LordOS δεν μπόρεσε να πάρει το {name} από το ifupdown: οι γραμμές του στο /etc/network/interfaces χρησιμοποιούν κάτι που το LordOS δεν επεξεργάζεται (mapping, rename ή συνέχεια γραμμής) ή το αρχείο δεν αλλάζει με ασφάλεια. Μετατρέψτε τες σε σχόλια μόνοι σας και επανεκκινήστε.",
   "net.heldNetworkManager": "Το {name} το διαχειρίζεται το NetworkManager και το LordOS δεν μπορεί να το πάρει από εκεί. Αφαιρέστε το πακέτο network-manager και κάντε επανεκκίνηση, ή συνεχίστε να ρυθμίζετε αυτή τη σύνδεση με το NetworkManager.",
   "net.stillSystem": "Το {name} εξακολουθεί να το διαχειρίζεται το σύστημα ({manager})",
   "net.systemManaged": "Το {name} το διαχειρίζεται το σύστημα ({manager}): παραδώστε το πρώτα στο LordOS",

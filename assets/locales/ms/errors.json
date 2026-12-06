@@ -476,7 +476,7 @@
   "net.missingMethod": "Pilih kaedah: DHCP, statik atau mati",
   "net.netlinkFailed": "Tidak dapat berhubung dengan kernel (netlink)",
   "net.saveFailed": "Tidak dapat menyimpan konfigurasi",
-  "net.heldIfupdown": "{name} diuruskan oleh ifupdown, dan LordOS tidak dapat mengambilnya dari situ. Padam barisnya daripada /etc/network/interfaces (atau buang pakej ifupdown) dan mulakan semula.",
+  "net.heldIfupdown": "LordOS tidak dapat mengambil {name} daripada ifupdown: barisnya dalam /etc/network/interfaces menggunakan sesuatu yang tidak disunting LordOS (mapping, rename atau baris sambungan), atau fail itu tidak dapat diubah dengan selamat. Jadikan barisnya ulasan sendiri dan mulakan semula.",
   "net.heldNetworkManager": "{name} diuruskan oleh NetworkManager, dan LordOS tidak dapat mengambilnya dari situ. Buang pakej network-manager dan mulakan semula, atau terus konfigurasikan sambungan ini dengan NetworkManager.",
   "net.stillSystem": "{name} masih diuruskan oleh sistem ({manager})",
   "net.systemManaged": "{name} diuruskan oleh sistem ({manager}): serahkannya kepada LordOS dahulu",

@@ -117,20 +117,26 @@ eq('no ports', forwardedRules(undefined), []);
 
 // ---- who manages an interface (#325) ----
 {
-  const { ifManagerName, ifHeldBy, ifManagedHint } = await import('../../sdk/netmodel.js');
-  eq('networkd: its name, and the hand-over can work', [ifManagerName({ manager: 'networkd' }), ifHeldBy({ manager: 'networkd' })], ['systemd-networkd', '']);
-  eq('NetworkManager: named, the hand-over can work, and the pane says how it got there', [ifManagerName({ manager: 'networkmanager' }), ifHeldBy({ manager: 'networkmanager' }), ifManagedHint({ manager: 'networkmanager' })], ['NetworkManager', '', 'nmHolds']);
-  eq('the others keep the general text', [ifManagedHint({ manager: 'networkd' }), ifManagedHint({}), ifManagedHint(undefined), ifManagedHint({ manager: 'toString' })], ['systemManaged', 'systemManaged', 'systemManaged', 'systemManaged']);
-  eq('ifupdown: named, and LordOS cannot take it', [ifManagerName({ manager: 'ifupdown' }), ifHeldBy({ manager: 'ifupdown' })], ['ifupdown', 'heldIfupdown']);
-  eq('an older lord-netd says nothing: systemd-networkd, the button stays', [ifManagerName({}), ifHeldBy({}), ifHeldBy(undefined)], ['systemd-networkd', '', '']);
-  eq('an unknown word is not a name', [ifManagerName({ manager: '<b>x' }), ifManagerName({ manager: 'toString' }), ifHeldBy({ manager: 'toString' })], ['systemd-networkd', 'systemd-networkd', '']);
+  const { ifManagerName, ifManagedHint } = await import('../../sdk/netmodel.js');
+  eq('networkd: its name and the general text', [ifManagerName({ manager: 'networkd' }), ifManagedHint({ manager: 'networkd' })], ['systemd-networkd', 'systemManaged']);
+  eq('NetworkManager: named, and the pane says how it got there', [ifManagerName({ manager: 'networkmanager' }), ifManagedHint({ manager: 'networkmanager' })], ['NetworkManager', 'nmHolds']);
+  eq('the others keep the general text', [ifManagedHint({}), ifManagedHint(undefined), ifManagedHint({ manager: 'toString' })], ['systemManaged', 'systemManaged', 'systemManaged']);
+  eq('ifupdown (#350): named, and the hand-over says its lines are commented out', [ifManagerName({ manager: 'ifupdown' }), ifManagedHint({ manager: 'ifupdown' })], ['ifupdown', 'ifupdownHolds']);
+  eq('a wpa_supplicant or DHCP client of the system\'s (#350): named, and the hand-over stops it',
+    ['wpa_supplicant', 'dhclient', 'dhcpcd'].map((m) => [ifManagerName({ manager: m }), ifManagedHint({ manager: m })]),
+    [['wpa_supplicant', 'procHolds'], ['dhclient', 'procHolds'], ['dhcpcd', 'procHolds']]);
+  eq('an older lord-netd says nothing: systemd-networkd', [ifManagerName({}), ifManagerName(undefined)], ['systemd-networkd', 'systemd-networkd']);
+  eq('an unknown word is not a name', [ifManagerName({ manager: '<b>x' }), ifManagerName({ manager: 'toString' }), ifManagedHint({ manager: '__proto__' })], ['systemd-networkd', 'systemd-networkd', 'systemManaged']);
   const { readFileSync } = await import('node:fs');
   const pane = readFileSync(new URL('../../apps/settings/Network.jsx', import.meta.url), 'utf8');
-  eq('Settings shows the held text instead of a button that can only fail', /\{sys && heldBy\(i\) \? \(\s*(\/\/[^\n]*\n\s*)*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`errors\.net\.\$\{heldBy\(i\)\}`, \{ name \}\)\} \/>/.test(pane), true);
+  // #350: every manager now has the hand-over button, on the interface's tab and on the Wi-Fi tab for a held radio
+  eq('Settings offers the hand-over for every system interface', /\{sys \? \(\s*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`network\.\$\{managedHint\(i\)\}`/.test(pane) && !/heldBy/.test(pane), true);
+  eq('the Wi-Fi tab has the hand-over for a held radio', /if \(held\) \{[\s\S]*?run\(setMsg, 'net-manage', held\.name\)/.test(pane), true);
   for (const l of ['en', 'es', 'pt']) {
     const e = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/errors.json`, import.meta.url), 'utf8'));
     const nw = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/network.json`, import.meta.url), 'utf8'));
     eq(`${l}: the pane's text for NetworkManager`, [nw.nmHolds.includes('NetworkManager'), nw.systemManaged.includes('{manager}')], [true, true]);
+    eq(`${l}: the pane's texts for ifupdown and a process (#350)`, [nw.ifupdownHolds.includes('/etc/lordos/net/ifupdown-backup'), nw.procHolds.includes('{manager}'), nw['wifi.heldNote'].includes('{manager}')], [true, true, true]);
     eq(`${l}: the refusals name the manager`, [e['net.systemManaged'].includes('{manager}'), e['net.stillSystem'].includes('{manager}'), e['net.heldNetworkManager'].includes('NetworkManager'), e['net.heldIfupdown'].includes('/etc/network/interfaces')], [true, true, true, true]);
   }
 }
