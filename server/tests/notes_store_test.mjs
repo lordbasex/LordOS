@@ -61,6 +61,9 @@ export const fs = {
     rec(b);
     const st = nfs.lstatSync(abs(a));
     if (st.isSymbolicLink()) nfs.symlinkSync(nfs.readlinkSync(abs(a)), abs(b));
+    // lord.fs.copy copies in lord-server's background; a file past 64 MB is made here as a sparse file of the same
+    // size, so the 3 GB case doesn't fill a small /tmp (tmpfs on a runner) nor take the time of a real copy
+    else if (st.size > 64 * 1024 * 1024) { const fd = nfs.openSync(abs(b), 'wx'); nfs.ftruncateSync(fd, st.size); nfs.closeSync(fd); }
     else nfs.copyFileSync(abs(a), abs(b));
     return 1;
   },
