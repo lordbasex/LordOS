@@ -17,7 +17,7 @@
 #include "stb_image_write.h"
 
 #define SEED_JSON_CAP 32768
-#define SEED_BIN_CAP  (64 << 10)
+#define SEED_BIN_CAP  (384 << 10)   /* the converted fish are 70–200 KB */
 
 typedef struct {
     char json[SEED_JSON_CAP];
@@ -176,19 +176,29 @@ static void seed_skinned(Seed *s) {
     seed_finish(s, head);
 }
 
-/* 4. a textured triangle: a 2×2 PNG (red, green / blue, white) inside the BIN chunk */
-static void seed_textured(Seed *s) {
+/* the 2×2 test PNG (red, green / blue, white); free with STBIW_FREE */
+static unsigned char *test_png(int *plen) {
+    uint8_t px[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255 };
+    unsigned char *png = stbi_write_png_to_mem(px, 8, 2, 2, 4, plen);
+    if (!png) { fprintf(stderr, "gltf_build: PNG\n"); exit(2); }
+    return png;
+}
+
+/* 4. a textured triangle: an image (the test PNG when png is NULL) inside the BIN chunk */
+static void seed_textured_png(Seed *s, const uint8_t *img, size_t ilen) {
     memset(s, 0, sizeof *s);
     float pos[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
     float uv[] = { 0, 1, 1, 1, 0, 0 };
     int ap = seed_acc(s, pos, sizeof pos, F32, 3, "VEC3", 0);
     int au = seed_acc(s, uv, sizeof uv, F32, 3, "VEC2", 0);
-    uint8_t px[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255 };
-    int plen = 0;
-    unsigned char *png = stbi_write_png_to_mem(px, 8, 2, 2, 4, &plen);
-    if (!png) { fprintf(stderr, "gltf_build: PNG\n"); exit(2); }
-    int iv = seed_view(s, png, (size_t)plen);
-    STBIW_FREE(png);
+    int iv;
+    if (img) iv = seed_view(s, img, ilen);
+    else {
+        int plen = 0;
+        unsigned char *png = test_png(&plen);
+        iv = seed_view(s, png, (size_t)plen);
+        STBIW_FREE(png);
+    }
     char head[2048];
     snprintf(head, sizeof head,
              "\"nodes\":[{\"mesh\":0}],"
@@ -200,6 +210,7 @@ static void seed_textured(Seed *s) {
              iv, ap, au);
     seed_finish(s, head);
 }
+static void seed_textured(Seed *s) { seed_textured_png(s, NULL, 0); }
 
 #define NSEEDS 4
 static void seed_make(Seed *s, int which) {

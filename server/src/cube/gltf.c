@@ -303,6 +303,23 @@ static int read_nodes(Ctx *c, GltfModel *m) {
 
 /* ---- materials, textures, images ---- */
 
+/* The PNG's chunk structure, walked before stb_image sees it: IHDR first (13 bytes), every chunk inside the view,
+ * at least one IDAT and none empty (stb would memcpy into a NULL buffer for an empty first IDAT), IEND last. */
+static int png_chunks_ok(const uint8_t *p, size_t len) {
+    size_t pos = 8;
+    int n = 0, idat = 0;
+    while (pos + 12 <= len) {
+        uint32_t cl = (uint32_t)p[pos] << 24 | (uint32_t)p[pos + 1] << 16 | (uint32_t)p[pos + 2] << 8 | p[pos + 3];
+        const uint8_t *t = p + pos + 4;
+        if (cl > len - pos - 12) return 0;
+        if (n++ == 0 && (memcmp(t, "IHDR", 4) || cl != 13)) return 0;
+        if (!memcmp(t, "IDAT", 4)) { if (!cl) return 0; idat = 1; }
+        pos += 12 + (size_t)cl;
+        if (!memcmp(t, "IEND", 4)) return idat && pos == len;
+    }
+    return 0;
+}
+
 static int read_images(Ctx *c, GltfModel *m) {
     const JVal *is = arr(c->root, "images");
     if (is) {
@@ -322,7 +339,8 @@ static int read_images(Ctx *c, GltfModel *m) {
             const View *vw = &c->views[bv];
             const uint8_t *p = c->bin + vw->off;
             static const uint8_t sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
-            if (vw->len < 33 || memcmp(p, sig, 8) || vw->len > (size_t)INT32_MAX) return fail(c, "images[%d]: not a PNG", i);
+            if (vw->len < 33 || memcmp(p, sig, 8) || vw->len > (size_t)INT32_MAX || !png_chunks_ok(p, vw->len))
+                return fail(c, "images[%d]: not a PNG", i);
             int w = 0, h = 0, comp = 0;
             if (!stbi_info_from_memory(p, (int)vw->len, &w, &h, &comp) || w < 1 || h < 1 || w > GLTF_IMAGE_MAX || h > GLTF_IMAGE_MAX)
                 return fail(c, "images[%d]: size not accepted", i);

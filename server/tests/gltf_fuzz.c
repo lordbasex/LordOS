@@ -9,10 +9,12 @@
  * model must keep every promise of gltf.h (indices in range, finite values, a forest with parents first, unit
  * quaternions, normalised weights, ...), and posing it at random times must not touch memory out of bounds.
  *
- *   build/gltf-fuzz [iterations [rng-seed]]      (make test runs 20000; the long local run uses millions) */
+ *   build/gltf-fuzz [iterations [rng-seed [dir]]]   (make test runs 20000; the long local run uses millions; dir:
+ *                                                   real .glb files split into JSON + BIN and added as seeds) */
 #include "cube/gltf.h"
 #include "gltf_build.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -298,6 +300,45 @@ static void check_model(const GltfModel *m) {
     free(trs); free(world); free(pal);
 }
 
+/* a real GLB split back into a seed (JSON text + BIN); 0 if it does not fit a seed */
+static int seed_from_glb(Seed *s, const uint8_t *g, size_t n) {
+    memset(s, 0, sizeof *s);
+    if (n < 28) return 0;
+    size_t jl = (size_t)g[12] | (size_t)g[13] << 8 | (size_t)g[14] << 16 | (size_t)g[15] << 24;
+    if (jl >= SEED_JSON_CAP || 20 + jl + 8 > n) return 0;
+    memcpy(s->json, g + 20, jl);
+    while (jl && s->json[jl - 1] == ' ') jl--;
+    s->json[jl] = 0;
+    const uint8_t *b = g + 20 + ((jl + 3) & ~(size_t)3);
+    size_t bl = (size_t)b[0] | (size_t)b[1] << 8 | (size_t)b[2] << 16 | (size_t)b[3] << 24;
+    if (bl > SEED_BIN_CAP || (size_t)(b + 8 - g) + bl > n) return 0;
+    memcpy(s->bin, b + 8, bl);
+    s->binlen = bl;
+    return 1;
+}
+
+static void add_dir(const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) { printf("gltf-fuzz: no %s, hand-made seeds only\n", dir); return; }
+    struct dirent *e;
+    static uint8_t buf[GLTF_FILE_MAX];
+    int added = 0;
+    while ((e = readdir(d)) && ncorpus < CORPUS_MAX - 8) {
+        size_t l = strlen(e->d_name);
+        if (l < 5 || strcmp(e->d_name + l - 4, ".glb")) continue;
+        char path[4096];
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        size_t n = fread(buf, 1, sizeof buf, f);
+        fclose(f);
+        Seed *s = malloc(sizeof *s);
+        if (s && seed_from_glb(s, buf, n)) { corpus[ncorpus++] = s; added++; } else free(s);
+    }
+    closedir(d);
+    printf("gltf-fuzz: %d real seeds from %s\n", added, dir);
+}
+
 int main(int argc, char **argv) {
     long iters = argc > 1 ? atol(argv[1]) : 20000;
     if (argc > 2) rs = strtoull(argv[2], NULL, 0) | 1;
@@ -305,11 +346,15 @@ int main(int argc, char **argv) {
         corpus[ncorpus] = malloc(sizeof(Seed));
         seed_make(corpus[ncorpus++], i);
     }
+    if (argc > 3) add_dir(argv[3]);
+    int nbase = ncorpus;
     long accepted = 0, refused = 0;
     char err[160];
     for (long it = 0; it < iters; it++) {
-        const Seed *base = corpus[below(4) ? below((uint32_t)ncorpus) : below(NSEEDS)];
-        memcpy(&work, base, sizeof work);
+        const Seed *base = corpus[below(4) ? below((uint32_t)ncorpus) : below((uint32_t)nbase)];
+        strcpy(work.json, base->json);                       /* only what is used: a seed is ~420 KB */
+        memcpy(work.bin, base->bin, base->binlen);
+        work.binlen = base->binlen;
         int what = (int)below(10);
         int rounds = 1 + (int)below(3);
         if (what < 5) while (rounds--) mutate_json(work.json);
@@ -330,9 +375,13 @@ int main(int argc, char **argv) {
             check_model(&m);
             /* grow the corpus with accepted mutants that came from JSON or BIN edits */
             if (what < 9 && n == seed_glb(&work, glb, sizeof glb)) {
-                int slot = ncorpus < CORPUS_MAX ? ncorpus++ : NSEEDS + (int)below(CORPUS_MAX - NSEEDS);
+                int slot = ncorpus < CORPUS_MAX ? ncorpus++ : nbase + (int)below((uint32_t)(CORPUS_MAX - nbase));
                 if (!corpus[slot]) corpus[slot] = malloc(sizeof(Seed));
-                if (corpus[slot]) memcpy(corpus[slot], &work, sizeof work);
+                if (corpus[slot]) {
+                    strcpy(corpus[slot]->json, work.json);
+                    memcpy(corpus[slot]->bin, work.bin, work.binlen);
+                    corpus[slot]->binlen = work.binlen;
+                }
             }
         } else {
             refused++;

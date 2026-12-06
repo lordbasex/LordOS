@@ -359,6 +359,30 @@ static void test_refusals(void) {
             rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == -1 || rc == 0, "corrupt PNG: refused or decoded, never a crash"); gltf_free(&m);
         }
     }
+    /* PNG chunk structure, checked before stb_image: an empty IDAT, a chunk past the view, no IEND, bytes after IEND */
+    {
+        int plen = 0;
+        unsigned char *png = test_png(&plen);
+        static uint8_t buf[4096];
+        static Seed s;
+        GltfModel m; char err[160]; int rc;
+        size_t ih = 8 + 12 + 13;                                     /* signature + IHDR */
+        static const uint8_t empty_idat[12] = { 0, 0, 0, 0, 'I', 'D', 'A', 'T', 0x35, 0xaf, 0x06, 0x1e };
+        memcpy(buf, png, ih); memcpy(buf + ih, empty_idat, 12); memcpy(buf + ih + 12, png + ih, (size_t)plen - ih);
+        seed_textured_png(&s, buf, (size_t)plen + 12);
+        rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == -1 && strstr(err, "not a PNG"), "empty IDAT refused before stb"); gltf_free(&m);
+        seed_textured_png(&s, png, (size_t)plen - 12);
+        rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == -1 && strstr(err, "not a PNG"), "PNG without IEND"); gltf_free(&m);
+        memcpy(buf, png, (size_t)plen); memset(buf + plen, 0, 4);
+        seed_textured_png(&s, buf, (size_t)plen + 4);
+        rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == -1 && strstr(err, "not a PNG"), "bytes after IEND"); gltf_free(&m);
+        memcpy(buf, png, (size_t)plen); buf[ih + 3] = 0xff;           /* the IDAT claims 255+ bytes more */
+        seed_textured_png(&s, buf, (size_t)plen);
+        rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == -1 && strstr(err, "not a PNG"), "chunk past the view"); gltf_free(&m);
+        seed_textured_png(&s, png, (size_t)plen);
+        rc = parse_seed(&s, &m, err, sizeof err); CHECK(rc == 0 && m.nimages == 1, "the same PNG untouched is accepted"); gltf_free(&m);
+        STBIW_FREE(png);
+    }
     /* amplification: one big accessor drawn by many nodes hits the totals, not the memory */
     {
         static Seed s;
