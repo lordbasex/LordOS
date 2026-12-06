@@ -85,7 +85,7 @@ static const CubeEnv OK_ENV = { .gpu = 1, .display_ok = 1 };
 static double qclock = 100000;
 static double qnow(void) { return qclock += 6000; }
 static int qa_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double t) {
-    cube_core_activation(t);
+    cube_core_activation(t, r->mode == CUBE_M_SWITCH ? CUBE_ACT_SWITCH : CUBE_ACT_ROTATE);
     return cube_core_open(r, e, aspect, t);
 }
 
@@ -405,18 +405,25 @@ static void activation(void) {
     remember(&r);
     double t = 1000000;
     CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION && !cube_core_is_open(), "I13 no press: refused");
-    cube_core_activation(t);
+    cube_core_activation(t, CUBE_ACT_ROTATE);
     CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + CUBE_ACTIVATION_MS + 1) == CUBE_E_ACTIVATION, "I13 a stale press: refused");
-    cube_core_activation(t += 10000);
+    cube_core_activation(t += 10000, CUBE_ACT_ROTATE);
     CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 10) == CUBE_E_OK, "I13 a fresh press opens");
     cube_core_close(CUBE_C_API);
     CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 900) != CUBE_E_OK, "I13 one press, one open");
-    cube_core_activation(t + 5000);
+    cube_core_activation(t + 5000, CUBE_ACT_ROTATE);
     CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 4000) != CUBE_E_OK, "I13 a press in the future does not count");
+    /* a switch shortcut (❖⌃←/→) opens only a switch, never the free rotation; a kind that isn't one opens nothing */
+    cube_core_activation(t += 10000, CUBE_ACT_SWITCH);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "I13 a switch shortcut never opens the free rotation");
+    cube_core_activation(t += 10000, 0);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "I13 kind 0 opens nothing");
+    cube_core_activation(t += 10000, 99);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "I13 an unknown kind opens nothing");
     /* a refused attempt under a guard uses the press too (no retry loop on one press) */
     CubeEnv cap = OK_ENV;
     cap.capture = 1;
-    cube_core_activation(t += 10000);
+    cube_core_activation(t += 10000, CUBE_ACT_ROTATE);
     CHECK(cube_core_open(&r, &cap, 1.78f, t) == CUBE_E_UNAVAILABLE, "I13 under a guard: unavailable");
     /* the rate limit: a theme presses nothing itself; with a press every 100 ms (the person typing) and open on each */
     cube_core_init(on_emit, on_closed);
@@ -424,7 +431,7 @@ static void activation(void) {
     double last = -1e9, t0 = t += 100000;
     for (int i = 0; i < 1200; i++) {                /* two minutes */
         t += 100;
-        cube_core_activation(t);
+        cube_core_activation(t, CUBE_ACT_ROTATE);
         int rc = cube_core_open(&r, &OK_ENV, 1.78f, t);
         if (rc == CUBE_E_OK) {
             CHECK(t - last >= CUBE_RATE_GAP_MS, "I13 opens %.0f ms apart", t - last);
