@@ -1161,7 +1161,8 @@ static void test_host(void) {
     VmMachine m;
     char err[256], warn[256];
     vm_machine_parse(GOOD, strlen(GOOD), &m, err, sizeof err);
-    VmHost pi = { VM_ARCH_ARM64, 4, 16208, 1, 0 }, small = { VM_ARCH_ARM64, 4, 3884, 1, 0 }, pc = { VM_ARCH_AMD64, 8, 16000, 1, 0 };
+    VmHost pi = { .arch = VM_ARCH_ARM64, .cpus = 4, .ram_mb = 16208, .kvm = 1 }, small = { .arch = VM_ARCH_ARM64, .cpus = 4, .ram_mb = 3884, .kvm = 1 },
+           pc = { .arch = VM_ARCH_AMD64, .cpus = 8, .ram_mb = 16000, .kvm = 1 };
     CHECK(vm_vcpus_recommended(&pi) == 3 && vm_mem_max_mb(&pi) == 16208 - 2048 && vm_mem_max_mb(&small) == 3884 - 1024);
     CHECK(vm_machine_check_host(&m, &pi, err, sizeof err, warn, sizeof warn) == VM_OK && !warn[0]);
     m.vcpus = 4;
