@@ -149,6 +149,9 @@ export const onActiveDesktop = (w) => onDesktop(w, activeDesktop.get());
 const desktopState = () => ({ list: desktopList.get(), active: activeDesktop.get() });
 // The overview shows this desktop's minimized windows too (sdk/overview.jsx sets it).
 export const overviewShowing = createStore(false);
+// The desktop the CPU path's cube is turning away, for the quarter of a second it shows (sdk/cubeflat.js sets it): its
+// windows stay drawn, folding away, and take no input. Null otherwise.
+export const leavingDesktop = createStore(null);
 export function setActiveDesktop(id) {
   if (desktopList.get().includes(id)) activeDesktop.set(id);
 }
@@ -717,7 +720,8 @@ export function useWindows() {
   const visible = visibleOn(list, desktop);
   const onDesk = useStore(desktopFocus);
   const top = visible.length && !onDesk ? visible[visible.length - 1].id : null;
-  return { windows: list, visible, mounted: mountedOn(list, desktop, overview), focused: top, desktop };
+  const leaving = useStore(leavingDesktop);
+  return { windows: list, visible, mounted: mountedOn(list, desktop, overview, leaving), focused: top, desktop };
 }
 // The window is out of sight (minimized or on a hidden desktop): what animates in it should stop.
 export function useWindowHidden(id) {

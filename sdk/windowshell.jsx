@@ -15,8 +15,8 @@ import { createElement as h, useEffect, useRef } from 'react';
 import { View } from '@lordos/runtime';
 import { frameRadius } from './cornermodel.js';
 import { useStore } from './store.js';
-import { wm, fxNodes, frameRadii, activeDesktop, windowChrome } from './windows.js';
-import { onDesktop } from './desktopmodel.js';
+import { wm, fxNodes, frameRadii, activeDesktop, windowChrome, leavingDesktop } from './windows.js';
+import { onDesktop, FIRST_DESKTOP } from './desktopmodel.js';
 import { desktopFx } from './desktops.js';
 import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview.jsx';
 import { settings } from './settings.js';
@@ -105,7 +105,11 @@ const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLef
 export function WindowShell({ win, style, children, onMouseDown, resizable = true, leaving = false }) {
   const geo = wm.frame(win);
   const tv = useOverviewPlace(win.id);
-  const here = onDesktop(win, useStore(activeDesktop));
+  const active = useStore(activeDesktop);
+  const here = onDesktop(win, active);
+  // the CPU path's cube is turning this window's desktop away (sdk/cubeflat.js): drawn, folding, but takes no input
+  const gone = useStore(leavingDesktop);
+  const folding = !here && gone != null && gone !== active && !win.pip && (win.desktop ?? FIRST_DESKTOP) === gone;
   const fx = useStore(desktopFx);
   const m = resizable && !win.maximized && !tv ? WINDOW_EDGE : 0;
   const inner = useRef(null);
@@ -133,7 +137,7 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
     // brings its window forward, so the keyboard follows (a Linux window in front kept it while a Settings sheet was typed into)
     // handsDeny: a person-only app's window (sdk/handsdeny.js), its title bar and an isolated or Linux app's surface too
     <View ref={wm.frameRef(win.id, m)} lordWin={win.id} handsDeny={appDeny(win.app || win.id)} handsSurface={appDeny(win.app || win.id) ? `app:${String(win.app || win.id).split('#')[0]}` : undefined} onMouseDownCapture={tv ? undefined : onMouseDown}
-      style={{ position: 'absolute', left: geo.x - m, top: geo.y - m, width: geo.w + 2 * m, height: geo.h + 2 * m, display: here && (!win.minimized || tv || leaving) ? 'flex' : 'none', ...(tv ? { pointerEvents: 'box-none' } : null) }}>
+      style={{ position: 'absolute', left: geo.x - m, top: geo.y - m, width: geo.w + 2 * m, height: geo.h + 2 * m, display: (here || folding) && (!win.minimized || tv || leaving) ? 'flex' : 'none', ...(tv ? { pointerEvents: 'box-none' } : folding ? { pointerEvents: 'none' } : null) }}>
       {/* protected (wm.setProtected, wm.open's `protected`): the whole window, its title bar included, is the protected fill
           in every capture, in its exact box and corners, through the overview's scale and the theme's effects */}
       <View ref={inner.current} protected={!!win.protected} style={{ position: 'absolute', left: m, top: m, right: m, bottom: m, ...style, ...shape, ...place }}>
