@@ -2018,7 +2018,7 @@ uuid-dev, python3, curl and git were already there; the tests used the same sbsi
 
 ## Step — packages for 0.8.10's disk tests and images (package audit, 2026-12-06)
 
-Nothing was installed on a VM for this step; it records what the work after 0.8.9.6.3-beta needs (the whole map is in
+This step records what the work after 0.8.9.6.3-beta needs (the whole map is in
 [PACKAGES.md](PACKAGES.md), "What 0.8.10 needs from Debian").
 
 - **Images:** `xfsprogs` and `btrfs-progs` (the disk installer's XFS and Btrfs) and `ntfs-3g` (Disks' NTFS resize) in
@@ -2030,5 +2030,7 @@ Nothing was installed on a VM for this step; it records what the work after 0.8.
   mkfs.vfat, mkfs.xfs, mkfs.btrfs) print "skipped: needs X" without
   `sudo apt-get install -y --no-install-recommends gdisk dosfstools e2fsprogs xfsprogs btrfs-progs ntfs-3g`
   (Debian 13: gdisk 1.0.10-2, xfsprogs 6.13.0-2+deb13u1, btrfs-progs 6.14-1, ntfs-3g 1:2022.10.3-5+deb13u3).
+  Done on 2026-12-06 on both CI runners (VM 131 `lordos-ci`, VM 136 `lordos-ci2`): the line is in
+  `/var/tmp/lordos-ci/provision.sh`, which was run again on each (same versions as above).
 - **Build:** nothing new. `lord-stt` needs `tools/stt/fetch-whispercpp.sh` and `cmake` (already in the build list);
   `lord-mailsig` and `lord-mailpriv` need `libssl-dev` (already).
