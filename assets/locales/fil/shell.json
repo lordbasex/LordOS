@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Napakalaki",
   "deskIcons.trashFailed": "Hindi mailipat sa Basurahan: {error}",
   "deskIcons.trashOriginal": "Ilipat sa Basurahan ang shortcut file?",
-  "deskIcons.trashOriginalDetail": "Mananatili ang {name} sa desktop bilang app. Ang file lang ang mapupunta sa Basurahan."
+  "deskIcons.trashOriginalDetail": "Mananatili ang {name} sa desktop bilang app. Ang file lang ang mapupunta sa Basurahan.",
+  "shortcuts.cube": "Buksan ang cube ng mga desktop",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Mga lumulutang na salaming pill, isang bahura ng apps at mga desktop sa isang 3D na salaming cube.",
+  "cube.pager": "Mga desktop",
+  "cube.turn": "Iikot ang cube",
+  "cube.reef": "Apps at system"
 }

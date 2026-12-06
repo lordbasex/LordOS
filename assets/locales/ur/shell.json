@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "بہت بڑا",
   "deskIcons.trashFailed": "ردی کی ٹوکری میں منتقل نہیں ہو سکا: {error}",
   "deskIcons.trashOriginal": "شارٹ کٹ فائل کو ردی کی ٹوکری میں منتقل کریں؟",
-  "deskIcons.trashOriginalDetail": "{name} ڈیسک ٹاپ پر بطور ایپ رہتی ہے۔ صرف فائل ردی کی ٹوکری میں جاتی ہے۔"
+  "deskIcons.trashOriginalDetail": "{name} ڈیسک ٹاپ پر بطور ایپ رہتی ہے۔ صرف فائل ردی کی ٹوکری میں جاتی ہے۔",
+  "shortcuts.cube": "ڈیسک ٹاپ مکعب کھولیں",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "تیرتی شیشے کی گولیاں، ایپس کی چٹان اور تھری ڈی شیشے کے مکعب پر ڈیسک ٹاپ۔",
+  "cube.pager": "ڈیسک ٹاپ",
+  "cube.turn": "مکعب گھمائیں",
+  "cube.reef": "ایپس اور سسٹم"
 }

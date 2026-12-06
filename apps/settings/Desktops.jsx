@@ -1,5 +1,6 @@
 // Settings → Desktop & Dock: the desktops (sdk/desktops.js, docs/DESKTOPS.md), the same in every theme.
-import { View, Text, Button, useSettings, Toggle, useStore, desktopList, desktopNames, renameDesktop, setDesktopCount, themes, typeScale, useTheme, trackpad, TRACKPAD_DEFAULTS, TextInput } from '@lordos/sdk';
+import { View, Text, Button, useSettings, Toggle, useStore, desktopList, desktopNames, renameDesktop, setDesktopCount, themes, typeScale, useTheme, trackpad, TRACKPAD_DEFAULTS, TextInput,
+  Segmented, Slider, themeSupports, cubeAvailable, cubeWhyKey, cubePrefs, cubePatch, CUBE_QUALITY } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Section, SettingRow } from './ui.jsx';
 
@@ -30,10 +31,49 @@ export function DesktopsSection({ tr }) {
           <Toggle small on={!!pad.swipe4} onChange={(v) => trackpad.set({ swipe4: v })} />
         </SettingRow>
       </Section>
+      <CubeSection tr={tr} />
       <Section title={tr('settings.dock.desktops.names')} footer={tr('settings.dock.desktops.namesHint')}>
         {list.map((id, i) => <NameRow key={id} id={id} label={tr('shell.desktops.name', { n: i + 1 })} />)}
       </Section>
     </>
+  );
+}
+
+// The desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): only for a style that lists "cube" in its theme.json
+// "supports" (official themes only: a community theme never keeps the name); every other style shows nothing here. The
+// 3D cube needs graphics acceleration: when it can't open now, the reason is under the rows (lord.cube.available().why)
+// and switching uses the 2D effect or the slide instead.
+function CubeSection({ tr }) {
+  const [s, set] = useSettings();
+  const info = themes.info();
+  if (!info || !themeSupports(info, 'cube')) return null;
+  const on = s.desktopEffect === 'cube';
+  const p = cubePrefs(s);
+  const av = on ? cubeAvailable() : { ok: true, why: '' };
+  return (
+    <Section title={tr('settings.dock.cube.title')} footer={on ? (av.ok ? tr('settings.dock.cube.hint') : tr(cubeWhyKey(av.why))) : tr('settings.dock.cube.offHint')}>
+      <SettingRow label={tr('settings.dock.cube.effect')}>
+        <Segmented small appearance="neutral" value={on ? 'cube' : 'slide'} onChange={(v) => set({ desktopEffect: v === 'cube' ? 'cube' : 'slide' })}
+          options={[['slide', tr('settings.dock.cube.slide')], ['cube', tr('settings.dock.cube.cube')]]} />
+      </SettingRow>
+      {on ? (
+        <>
+          <SettingRow label={tr('settings.dock.cube.glass')}>
+            <Slider value={Math.round(p.glass * 100)} min={50} max={100} width={150} onChange={(v) => set(cubePatch(s, 'glass', Math.round(v) / 100))} />
+          </SettingRow>
+          <SettingRow label={tr('settings.dock.cube.fish')}>
+            <Slider value={p.fish} min={0} max={60} width={150} onChange={(v) => set(cubePatch(s, 'fish', Math.round(v)))} />
+          </SettingRow>
+          <SettingRow label={tr('settings.dock.cube.quality')}>
+            <Segmented small appearance="neutral" value={p.quality} onChange={(v) => set(cubePatch(s, 'quality', v))}
+              options={CUBE_QUALITY.map((q) => [q, tr(`settings.dock.cube.q.${q}`)])} />
+          </SettingRow>
+          <SettingRow label={tr('settings.dock.cube.open')} hint={tr('settings.dock.cube.openHint')}>
+            <Text style={{ fontSize: typeScale.body }}>❖⇧↑</Text>
+          </SettingRow>
+        </>
+      ) : null}
+    </Section>
   );
 }
 

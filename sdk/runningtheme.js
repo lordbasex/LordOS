@@ -11,7 +11,7 @@ export function runningTheme() {
   if (cached) return cached;
   // windowMenu (sdk/windowmenumodel.js themeWindowMenu): whether the theme opens the SDK's window menu, from where, and
   // whether a Linux app keeps LordOS's menu row; unknown: LordOS's row stays, as before 0.8.9.6.3
-  const none = { id: '', buttonsDefault: '', followsSide: true, windowMenu: themeWindowMenu(null), supports: null };
+  const none = { id: '', buttonsDefault: '', followsSide: true, windowMenu: themeWindowMenu(null), supports: null, cube: false };
   try {
     const t = typeof lord !== 'undefined' && lord.themes && typeof lord.themes.list === 'function' ? lord.themes.list().find((x) => x.current) : null;
     if (!t) return none;                  // not known yet: asked again next time
@@ -23,7 +23,10 @@ export function runningTheme() {
       followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide'), windowMenu: themeWindowMenu(m),
       // the cleaned "supports" list (sdk/thememeta.js), null when the theme says nothing: what the SDK's own effects ask
       // (the desktop cube: "cube", official themes only)
-      supports: Array.isArray(m.supports) ? m.supports : null };
+      supports: Array.isArray(m.supports) ? m.supports : null,
+      // the desktop cube (sdk/cube.js): official themes only, so never one installed from a file (t.user) whatever its
+      // theme.json says (cleanThemeMeta drops "cube" from one that says "community": true)
+      cube: t.user !== true && Array.isArray(m.supports) && m.supports.includes('cube') };
     return cached;
   } catch (e) {
     return none;

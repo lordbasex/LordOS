@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "Extra groot",
   "deskIcons.trashFailed": "Kan niet naar de prullenbak verplaatsen: {error}",
   "deskIcons.trashOriginal": "Het snelkoppelingsbestand naar de prullenbak verplaatsen?",
-  "deskIcons.trashOriginalDetail": "{name} blijft als app op het bureaublad. Alleen het bestand gaat naar de prullenbak."
+  "deskIcons.trashOriginalDetail": "{name} blijft als app op het bureaublad. Alleen het bestand gaat naar de prullenbak.",
+  "shortcuts.cube": "Bureaubladkubus openen",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Zwevende glazen pillen, een rif van apps en bureaubladen op een 3D-glazen kubus.",
+  "cube.pager": "Bureaubladen",
+  "cube.turn": "Kubus draaien",
+  "cube.reef": "Apps en systeem"
 }

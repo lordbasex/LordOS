@@ -1031,5 +1031,11 @@
   "deskIcons.size.xl": "बहुत बड़ा",
   "deskIcons.trashFailed": "ट्रैश में नहीं ले जाया जा सका: {error}",
   "deskIcons.trashOriginal": "शॉर्टकट फ़ाइल को ट्रैश में ले जाएँ?",
-  "deskIcons.trashOriginalDetail": "{name} डेस्कटॉप पर ऐप के रूप में रहता है। केवल फ़ाइल ट्रैश में जाती है।"
+  "deskIcons.trashOriginalDetail": "{name} डेस्कटॉप पर ऐप के रूप में रहता है। केवल फ़ाइल ट्रैश में जाती है।",
+  "shortcuts.cube": "डेस्कटॉप क्यूब खोलें",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "तैरती काँच की गोलियाँ, ऐप्स की चट्टान और 3D काँच के क्यूब पर डेस्कटॉप।",
+  "cube.pager": "डेस्कटॉप",
+  "cube.turn": "क्यूब घुमाएँ",
+  "cube.reef": "ऐप्स और सिस्टम"
 }

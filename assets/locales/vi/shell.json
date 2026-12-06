@@ -1024,5 +1024,11 @@
   "deskIcons.size.xl": "Rất lớn",
   "deskIcons.trashFailed": "Không thể chuyển vào Thùng rác: {error}",
   "deskIcons.trashOriginal": "Chuyển tệp lối tắt vào Thùng rác?",
-  "deskIcons.trashOriginalDetail": "{name} vẫn ở trên màn hình nền dưới dạng ứng dụng. Chỉ tệp được chuyển vào Thùng rác."
+  "deskIcons.trashOriginalDetail": "{name} vẫn ở trên màn hình nền dưới dạng ứng dụng. Chỉ tệp được chuyển vào Thùng rác.",
+  "shortcuts.cube": "Mở khối màn hình nền",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Những viên kính nổi, rạn ứng dụng và màn hình nền trên khối kính 3D.",
+  "cube.pager": "Màn hình nền",
+  "cube.turn": "Xoay khối",
+  "cube.reef": "Ứng dụng và hệ thống"
 }
