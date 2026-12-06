@@ -90,6 +90,23 @@ int main(void) {
     CHECK(!gtk4_css_should_write("/* LordOS", 9, round));                /* shorter than the mark: not ours */
     CHECK(!gtk4_css_should_write(" " GTK4_CSS_MARK, strlen(GTK4_CSS_MARK) + 1, round));   /* not first */
     CHECK(!gtk4_css_should_write("\n", 1, round));                       /* a blank line keeps LordOS out */
+    /* what is there just before the rename: nothing, or the regular file of the size read; never a link (bgsave reads
+     * "" through it), a FIFO, a file too big or not readable ("" read, bytes there), or one changed since the read */
+    CHECK(gtk4_css_may_replace(0, 0, 0, 0));                             /* none */
+    CHECK(gtk4_css_may_replace(1, 1, 0, 0));                             /* empty */
+    CHECK(gtk4_css_may_replace(1, 1, (long long)strlen(flat), strlen(flat)));
+    CHECK(!gtk4_css_may_replace(1, 0, 40, 0));                           /* a link to the person's dotfiles */
+    CHECK(!gtk4_css_may_replace(1, 0, 0, 0));                            /* a FIFO, a folder */
+    CHECK(!gtk4_css_may_replace(1, 1, 2 << 20, 0));                      /* too big to read: read as "" */
+    CHECK(!gtk4_css_may_replace(1, 1, 33, 0));                           /* not readable: read as "" */
+    CHECK(!gtk4_css_may_replace(1, 1, (long long)strlen(flat) + 5, strlen(flat)));   /* edited since the read */
+    CHECK(!gtk4_css_may_replace(1, 1, -1, 0));
+    /* which sheet a file's text makes GTK 4 load: LordOS's file exactly */
+    CHECK(gtk4_css_style_of(round, strlen(round)) == GTK_BTN_ROUND);
+    CHECK(gtk4_css_style_of(flat, strlen(flat)) == GTK_BTN_FLAT);
+    CHECK(gtk4_css_style_of(bare, strlen(bare)) == -1);                  /* the header alone: Adwaita's buttons */
+    CHECK(gtk4_css_style_of(mine, strlen(mine)) == -1);
+    CHECK(gtk4_css_style_of(round, strlen(round) - 1) == -1 && gtk4_css_style_of(NULL, 0) == -1 && gtk4_css_style_of("", 0) == -1);
     if (fails) { printf("gtktheme-test: %d failures\n", fails); return 1; }
     printf("gtktheme-test: ok\n");
     return 0;

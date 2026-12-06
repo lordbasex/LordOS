@@ -194,6 +194,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // which GTK draws it (lord-server reads its process's libraries, src/wl/tkdetect.h): a drawing hint only, for a style's
       // lights over a libadwaita window's (sdk/csdlights.js); never read for anything that matters to security
       if (d.toolkit === 'adw' || d.toolkit === 'gtk4' || d.toolkit === 'gtk3') args.toolkit = d.toolkit;
+      // the window-controls sheet its GTK 4 loads from LordOS's user style sheet: '' when that file is the person's own
+      // or the app can't read it (a Flatpak app): its own buttons are then Adwaita's, and no style draws over them
+      if (d.gtkSheet === 'round' || d.gtkSheet === 'flat') args.gtkSheet = d.gtkSheet;
       if (d.fixed) args.fixedLinux = true;
       if (d.skipTaskbar) args.skipTaskbar = true;      // X11 _NET_WM_STATE_SKIP_TASKBAR: no Dock entry of its own
       if (d.skipPager) args.skipPager = true;          // X11 _NET_WM_STATE_SKIP_PAGER: not in the Overview
@@ -232,7 +235,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     // the window it belongs to changed, or it became modal or not (xdg-foreign, xdg-dialog-v1)
     case 'parent': {
       if (!win) break;
-      wm.setArgs(id, { parent: d.parent ? idOf(d.parent) : null, modal: !!d.parent && !!d.modal, dialog: win.args?.dialog || !!d.parent });
+      wm.setArgs(id, { parent: d.parent ? idOf(d.parent) : null, modal: !!d.parent && !!d.modal, dialog: win.args?.dialog || !!d.parent || !!d.modal });
       // told only after it showed (X11's WM_TRANSIENT_FOR read late, a GTK dialog's xdg-foreign parent): over its parent
       // now, on the parent's display and desktop, unless the person already moved it (dialogmodel.js lateParentFrame)
       const owner = d.parent ? wm.get(idOf(d.parent)) : null;

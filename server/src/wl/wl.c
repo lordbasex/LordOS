@@ -75,6 +75,7 @@
 #include "fsfocus.h"
 #include "toolkitenv.h"
 #include "tkdetect.h"
+#include "../ui/gtktheme.h"
 #include "urilist.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
@@ -2848,7 +2849,8 @@ static uint32_t input_serial(struct wl_client *c) {
 /* A client that left: its serials stop counting (another one may get the same address). What is known of a
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
-typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; } ClientInfo;
+/* tk: which GTK it draws with (client_toolkit), read once at its first toplevel's map (tk_read) */
+typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; int tk_read; char tk[8]; } ClientInfo;
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
@@ -3577,26 +3579,60 @@ static pid_t client_pid(struct wl_client *c) {
 }
 
 /* which GTK the client draws with (tkdetect.h), from the libraries its process maps: a drawing hint for the style,
- * read when a toplevel is mapped; "" for lord-server itself, a client it can't read or one with no GTK */
-static const char *client_toolkit(struct wl_client *c) {
+ * never used for a decision about rights. Read once per client, at its first toplevel's map (a client mapping and
+ * unmapping windows, or a theme switch announcing every window again, costs nothing more), from the /proc folder of the
+ * process that connected (kbi_peer_proc: its pidfd, so not a later process that got its pid), and bounded in lines
+ * and bytes (a process can make its maps long). "" for lord-server itself, a client it can't read or one with no GTK. */
+static void client_tk_scan(struct wl_client *c, char *out, size_t n) {
+    out[0] = 0;
     pid_t pid = client_pid(c);
-    if (pid <= 0 || pid == getpid()) return "";
-    char path[40];
-    snprintf(path, sizeof path, "/proc/%d/maps", (int)pid);
-    FILE *f = fopen(path, "re");
-    if (!f) return "";
+    if (pid <= 0 || pid == getpid()) return;
+    int proc = kbi_peer_proc(wl_client_get_fd(c), (int)pid);
+    if (proc < 0) return;
+    int fd = openat(proc, "maps", O_RDONLY | O_CLOEXEC);
+    close(proc);
+    FILE *f = fd >= 0 ? fdopen(fd, "re") : NULL;
+    if (!f) { if (fd >= 0) close(fd); return; }
     char *line = NULL;
-    size_t cap = 0;
-    int bits = 0, n = 0;
-    /* a browser maps a few thousand lines; GTK and libadwaita come early (the program's own libraries) */
-    while (n++ < 20000 && getline(&line, &cap, f) > 0) {
+    size_t cap = 0, bytes = 0;
+    int bits = 0, lines = 0;
+    ssize_t got;
+    while (lines++ < 20000 && bytes < (4u << 20) && (got = getline(&line, &cap, f)) > 0) {
+        bytes += (size_t)got;
         line[strcspn(line, "\n")] = 0;
         bits |= tk_line(line);
         if ((bits & TK_ADW) && (bits & TK_GTK4)) break;
     }
     free(line);
     fclose(f);
-    return tk_name(bits);
+    snprintf(out, n, "%s", tk_name(bits));
+}
+static const char *client_toolkit(struct wl_client *c) {
+    struct wl_listener *l = c ? wl_client_get_destroy_listener(c, client_destroyed) : NULL;
+    if (!l) return "";
+    ClientInfo *ci = wl_container_of(l, (ClientInfo *)NULL, gone);
+    if (!ci->tk_read) { ci->tk_read = 1; client_tk_scan(c, ci->tk, sizeof ci->tk); }
+    return ci->tk;
+}
+
+/* the GTK 4 window-controls sheet the client's GTK 4 loads from LordOS's user style sheet (~/.config/gtk-4.0/gtk.css,
+ * ui/gtktheme.h): "round", "flat" or "" (the file is the person's own or missing, or the client is a Flatpak app or
+ * any other one in a security context: it reads its own config folder and its runtime's /usr, not the person's). A
+ * style draws its own lights over a libadwaita window's only on "round" (sdk/csdlights.js). Read at each map: a small
+ * file, no link followed. */
+static const char *client_gtk_sheet(struct wl_client *c, int flatpak) {
+    if (flatpak || secctx_of(c)) return "";
+    const char *home = getenv("HOME");
+    if (!home || !*home) return "";
+    char path[600], text[512];
+    snprintf(path, sizeof path, "%s/.config/gtk-4.0/gtk.css", home);
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return "";
+    struct stat st;
+    ssize_t n = !fstat(fd, &st) && S_ISREG(st.st_mode) ? read(fd, text, sizeof text) : -1;
+    close(fd);
+    int style = n > 0 ? gtk4_css_style_of(text, (size_t)n) : -1;
+    return style == GTK_BTN_ROUND ? "round" : style == GTK_BTN_FLAT ? "flat" : "";
 }
 
 static int prim_rank(const char *m) {
@@ -4485,8 +4521,8 @@ static void emit_map(Surf *s, int w, int h) {
         const char *mine = brokersrv_app_of_pid((int)client_pid(s->client));
         char own[80] = "";
         if (mine && *mine) json_str(own, sizeof own, mine);
-        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
-             t, a, fp, own, client_toolkit(s->client), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
+        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"gtkSheet\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
+             t, a, fp, own, client_toolkit(s->client), client_gtk_sheet(s->client, !!fp[0]), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */

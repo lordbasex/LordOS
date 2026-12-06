@@ -9,7 +9,7 @@ import { csdLightsPlace, CSD_LIGHT, CSD_GAP, CSD_INSET, CSD_BAR } from '../../sd
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let ok = 0, bad = 0;
 const check = (name, c) => { if (c) ok++; else { bad++; console.log(`FAIL ${name}`); } };
-const win = (args, more = {}) => ({ id: 'linux#1', args: { surface: 1, csd: true, toolkit: 'adw', ...args }, ...more });
+const win = (args, more = {}) => ({ id: 'linux#1', args: { surface: 1, csd: true, toolkit: 'adw', gtkSheet: 'round', ...args }, ...more });
 
 const p = csdLightsPlace(win({}));
 check('a libadwaita main window gets the lights', p && p.left === 14 && p.top === 17);
@@ -19,10 +19,16 @@ check('plain GTK 4: none', csdLightsPlace(win({ toolkit: 'gtk4' })) === null);
 check('GTK 3: none', csdLightsPlace(win({ toolkit: 'gtk3' })) === null);
 check('no toolkit: none', csdLightsPlace(win({ toolkit: undefined })) === null);
 check('the theme\'s frame: none', csdLightsPlace(win({ csd: false })) === null);
-// GTK 4 makes an xdg-dialog object for every toplevel: its main window arrives with dialog set and no parent
-check('GTK 4\'s main window (dialog object, no parent): covered', csdLightsPlace(win({ dialog: true })) !== null);
+// GTK 4 makes an xdg-dialog object for every toplevel: lord-server calls only a window with a parent or a modal one a
+// dialog (wl.c emit_map), so its main window arrives with dialog false
+check('GTK 4\'s main window (dialog object, not modal): covered', csdLightsPlace(win({ dialog: false })) !== null);
+check('a modal dialog with no parent: none', csdLightsPlace(win({ dialog: true })) === null);
 check('a dialog with its parent: none', csdLightsPlace(win({ dialog: true, parent: 'linux#0' })) === null);
 check('a window with a parent: none', csdLightsPlace(win({ parent: 'linux#0' })) === null);
+check('a modal window: none', csdLightsPlace(win({ dialog: true, modal: true })) === null);
+// the app's buttons are LordOS's lights only while its GTK 4 loads LordOS's round sheet
+check('the person\'s own gtk.css (no sheet): none', csdLightsPlace(win({ gtkSheet: undefined })) === null);
+check('the flat sheet: none', csdLightsPlace(win({ gtkSheet: 'flat' })) === null);
 check('fixed size: none', csdLightsPlace(win({ fixedLinux: true })) === null);
 check('full screen: none', csdLightsPlace(win({}, { fullscreen: true })) === null);
 check('picture in picture: none', csdLightsPlace(win({}, { pip: { x: 0 } })) === null);

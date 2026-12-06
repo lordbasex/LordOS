@@ -2742,9 +2742,15 @@ static void keyfile_write(void) {
 }
 
 /* GTK 4's user style sheet with LordOS's window buttons (gtktheme.h, GTK4_CSS_MARK): on bgsave's worker, the file's
- * current text decides (no link followed); NULL leaves it as it is */
+ * current text decides (no link followed); NULL leaves it as it is. bgsave hands over "" both for no file and for one
+ * it didn't read (a link, a FIFO, one too big or not readable): what is there now must be nothing, or the regular file
+ * of the size read (gtk4_css_may_replace), or a person's file would be replaced by the rename. */
 static char *gtk4css_edit(const char *dst, const char *old, size_t oldlen, const char *data, size_t len, size_t *outlen) {
     if (!gtk4_css_should_write(old, oldlen, data)) return NULL;
+    struct stat st;
+    int exists = !lstat(dst, &st);
+    if (!exists && errno != ENOENT) return NULL;        /* can't tell (the folder is a file, no access): left alone */
+    if (!gtk4_css_may_replace(exists, exists && S_ISREG(st.st_mode), exists ? (long long)st.st_size : 0, oldlen)) return NULL;
     keyfile_dirs(dst);
     char *buf = malloc(len + 1);
     if (!buf) return NULL;
@@ -2759,11 +2765,12 @@ static void gtk4css_write(int style) {
     if (!home) return;
     char path[600], tmp[620], text[512];
     snprintf(path, sizeof path, "%s/.config/gtk-4.0/gtk.css", home);
-    snprintf(tmp, sizeof tmp, "%s/.config/gtk-4.0/.gtk.css-lordos", home);
+    /* a new name each time (mkstemp, 0600) next to it: nothing of someone else's is opened if the folder is a link */
+    snprintf(tmp, sizeof tmp, "%s/.config/gtk-4.0/.gtk.css-lordos.XXXXXX", home);
     const char *sheet = gtk4_css_sheet(style);
     struct stat st;
     gtk4_css_text(text, sizeof text, sheet, !stat(sheet, &st) && S_ISREG(st.st_mode));
-    if (bgsave_edit(path, tmp, gtk4css_edit, text, strlen(text), 0))
+    if (bgsave_edit(path, tmp, gtk4css_edit, text, strlen(text), BGS_UNIQUE))
         fprintf(stderr, "lord-server: %s not saved: %s\n", path, strerror(errno));
 }
 
