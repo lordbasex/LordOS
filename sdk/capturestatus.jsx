@@ -37,7 +37,9 @@ import { perms, brokerDevices, linuxCapture, studioUse, cameraUse } from './priv
 import { closeDevicesOf } from './media.js';
 import { firewall } from './monitor.js';
 import { componentOf } from './netmodel.js';
-import { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects, captureKinds, fsPillFlashes, FS_PILL_MS } from './capturemodel.js';
+import { useEdgeReveal } from './barreveal.js';
+import { BAR_DWELL_MS } from './menubarmodel.js';
 import { StudioPanel, MicModePanel, studioAvailable, useMicModeName, openStudioApp } from './studio.jsx';
 import { studioWhat } from './studiomodel.js';
 
@@ -328,7 +330,12 @@ export function PrivacyIndicators({ height = 22 }) {
 function Handshake() { useShownHandshake(); return null; }
 
 // Full screen: the bars may be under the window, so the pill stays in the top right corner of each display (no clicks:
-// the window's own). Mounted in the notification layer, above full-screen windows. (0.8.9.6.2) With a community theme
+// the window's own). Mounted in the notification layer, above full-screen windows. A Linux window in its own full screen
+// (Chromium's F11, a video, a game) gets it on the display it covers only for FS_PILL_MS when a capture starts or the full
+// screen begins, and while the person rests the pointer at that display's top edge (as a hidden bar comes back), so the
+// window is shown straight from its buffer the rest of the time (maintainer's decision, 2026-12-06; lord-server draws the
+// notification layer and the system band over that window, server/src/ui/paint.c paint_safety). Leaving the full screen
+// brings the bar and its pill back. (0.8.9.6.2) With a community theme
 // it is always there while something captures: LordOS draws it above every layer the theme draws in, whatever the
 // theme shows or hides (sdk/themeapi.js, docs/THEMES-GUIDE.md "Community themes").
 let cornerAlways = false;
@@ -346,25 +353,61 @@ export function setBarInView(id, on) {
 export const useBarInView = (id) => useStore(barsInView, (v) => (v ? v.split(',') : []).includes(String(id)));
 // The privacy panel is open (from any bar): a bar that hides must stay while the person reads it or presses a Stop.
 export const useCapturePanelOpen = () => useStore(openAt, (v) => !!v);
+// The pill over a Linux full screen on one display: in view while it flashes (a capture began, the full screen began),
+// and brought back like a hidden bar by the pointer resting at the display's top edge; gone (nothing drawn) otherwise.
+function FsPill({ d, glyph, flash }) {
+  const x0 = d.x || 0, y0 = d.y || 0, x1 = x0 + (d.w || screen.width);
+  const inX = (x) => x >= x0 && x < x1;
+  const p = useEdgeReveal({
+    enabled: true, may: !flash, dwell: BAR_DWELL_MS, press: true,
+    atEdge: (x, y) => inX(x) && y <= y0 + 1, isOver: (x, y) => inX(x) && y < y0 + 40,
+  });
+  const k = flash ? 1 : p;                      // a capture that begins shows at once, not sliding in
+  if (k <= 0) return null;
+  return (
+    <View style={{ position: 'absolute', left: x1 - 34, top: y0 + 4, opacity: 0.92 * k }}>
+      <Pill glyph={glyph} scale={0.85} />
+    </View>
+  );
+}
 export function CaptureCorner() {
   const rows = useCaptureRows();
   const glyph = captureGlyph(rows);
   const full = useStore(windows, (l) => l.some((w) => w.fullscreen && !w.minimized));
+  const fsKey = useStore(windows, linuxFullscreenKey);
+  const fsRects = linuxFullscreenRects(fsKey);
+  // FS_PILL_MS of pill over a Linux full screen when a capture starts or a full screen begins with one running
+  const kinds = captureKinds(rows);
+  const seen = useRef({ kinds: '', fsKey: '' });
+  const flashTimer = useRef(0);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    const next = { kinds, fsKey };
+    if (fsPillFlashes(seen.current, next)) {
+      setFlash(true);
+      clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setFlash(false), FS_PILL_MS);
+    }
+    seen.current = next;
+  }, [kinds, fsKey]);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
   const hidden = useHiddenBars();
   const inView = useStore(barsInView);
   const shown = inView ? inView.split(',') : [];
   const under = (hidden ? hidden.split(',') : []).filter((id) => !shown.includes(id));
-  if (!glyph || !(full || cornerAlways || under.length)) return null;
+  if (!glyph || !(full || cornerAlways || under.length || fsRects.length)) return null;
   const all = screen.displays?.length ? screen.displays : [{ x: 0, y: 0, w: screen.width }];
-  const list = full || cornerAlways ? all : all.filter((d) => under.includes(String(d.id)));
+  const list = cornerDisplays(all, { full, always: cornerAlways, under, fsRects });
+  if (!list.pill.length && !list.fs.length) return null;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none' }} accessibilityLabel={summaryLabel(rows)}>
       <Handshake />
-      {list.map((d, i) => (
+      {list.pill.map((d, i) => (
         <View key={i} style={{ position: 'absolute', left: (d.x || 0) + (d.w || screen.width) - 34, top: (d.y || 0) + 4, opacity: 0.92 }}>
           <Pill glyph={glyph} scale={0.85} />
         </View>
       ))}
+      {list.fs.map((d) => <FsPill key={`fs${d.id ?? 0}`} d={d} glyph={glyph} flash={flash} />)}
     </View>
   );
 }

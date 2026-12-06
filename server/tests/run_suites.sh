@@ -1203,6 +1203,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "capture-studio-scene (sdk/capturestatus.jsx, sdk/studio.jsx, apps/studio)" node tests/textfield_menu_test.mjs capture_studio_scene.mjs
     else skip "capture-studio-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.4) the capture pill over a Linux app's own full screen: 3 s when a capture starts or the full screen begins,
+    # back at the top edge, gone otherwise (direct scanout); a LordOS full screen keeps it (sdk/capturestatus.jsx CaptureCorner)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "capture-fspill-scene (sdk/capturestatus.jsx CaptureCorner over a Linux full screen)" node tests/textfield_menu_test.mjs capture_fspill_scene.mjs
+    else skip "capture-fspill-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8) the Store's "Add from an address" sheet: https only, the origin lord-web read, Install sends no URL
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "webapps-sheet-scene (apps/store/addweb.js)" node tests/textfield_menu_test.mjs webapps_sheet_scene.mjs

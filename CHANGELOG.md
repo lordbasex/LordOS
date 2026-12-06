@@ -40,6 +40,30 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `server/tests/fullscreen_desktops_test.mjs` (56 checks, the pure rules),
     `fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores), new rows in `window_menu_model_test.mjs`
     and `theme_supports_test.mjs`, and the headless scene `fullscreen_desktops_headless_scene` (screenshots per theme).
+- **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (in
+  development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
+  presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were
+  Hands' banner, its "Your turn" card and "Hands is paused" notice, and the permission and password prompts.
+  [docs/LAYERS.md](docs/LAYERS.md) "The safety band over a Linux app's own full screen".
+  - **The safety band** (every layer at `notification`, 95, and above: notification banners and the pill, Hands' agent
+    cursor, `system`, `agent`, `input`, `capture`) is painted again over the full-screen window and its menus on the
+    display it covers (`server/src/ui/paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's
+    box alone, drawn last). LordOS windows in full screen were already below it (`floating`, 30).
+  - **Direct scanout** of the full-screen window waits only while the band draws something there (`wl_try_scanout`):
+    when the pill, a banner or a prompt go, the window goes straight to the card again. Empty layers and bare
+    wrappers don't count.
+  - **Input over it:** a click on a node of the band (Stop, a prompt's buttons) is LordOS's, not the app's; the pill takes
+    no clicks, so the app keeps them; and while a `system` prompt or Screenshots' selection shows, the full-screen window
+    never takes the keys back, so a password typed into the prompt never reaches the app.
+  - **The capture pill over a Linux full screen** (the maintainer's decision): not kept over the window, so a game or a
+    video keeps direct scanout. It shows for 3 s when a capture starts during the full screen (any new app and kind: a
+    second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with one running, comes back while the pointer rests at the display's
+    top edge, and the bar shows it again when the full screen ends (`sdk/capturestatus.jsx` `FsPill`,
+    `sdk/capturemodel.js` `cornerDisplays`, `fsPillFlashes`). A LordOS window in full screen keeps the steady pill.
+  - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
+    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+28),
+    `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
+    entering again, a LordOS full screen).
 
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the

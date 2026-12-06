@@ -2798,6 +2798,87 @@ int paint_capture_node(Canvas *c, Node *root, int node, const int *also, int n) 
     return 1;
 }
 
+/* ---- the safety band over a full-screen Linux window (wl.c wl_paint_fullscreen, wl_gpu_draw_layer, wl_try_scanout) ----
+ * A Linux window in its own full screen is presented over the whole scene. The layers at PAINT_SAFETY_Z and above are
+ * painted again over it: notification (95: the privacy pill, the remote badge, banners), the agent's cursor (99.5) and
+ * the system band (100 prompts, 105 Hands' banner, its turn card and the paused notice, 110 the input method, 120
+ * Screenshots' selection). Only what draws something counts, so an empty band leaves direct scanout on. */
+
+/* n draws pixels of its own (not a bare container): a box with a fill, a border, a shadow or a blur, text, an image… */
+static int safety_draws(const Node *n) {
+    if (n->type != NODE_VIEW) return 1;
+    const Style *s = &n->s;
+    return (s->bg >> 24) || s->has_gradient || s->ext || (s->border_width > 0 && (s->border_color >> 24)) ||
+           ((s->shadow_color >> 24) && (s->shadow_blur > 0 || s->shadow_x || s->shadow_y)) || s->backdrop_blur >= 1;
+}
+
+static void safety_walk(const Node *n, float op, Box *acc, int depth) {
+    if (n->type == NODE_RAW || n->s.display_none || depth > 256) return;
+    op *= n->s.opacity;
+    if (op < 0.004f) return;
+    if (n->w > 0 && n->h > 0 && safety_draws(n)) *acc = box_or(*acc, screen_box(n));
+    for (const Node *k = n->first; k; k = k->next) safety_walk(k, op, acc, depth + 1);
+}
+
+int paint_safety_layer(const Node *n) {
+    return n && ui.root && n->parent == ui.root && n->s.z_index >= PAINT_SAFETY_Z;
+}
+
+int paint_safety_box(Box *out) {
+    Box acc = { 0, 0, 0, 0 };
+    for (const Node *l = ui.root ? ui.root->first : NULL; l; l = l->next)
+        if (paint_safety_layer(l)) safety_walk(l, 1, &acc, 0);
+    if (out) *out = acc;
+    return acc.x1 > acc.x0 && acc.y1 > acc.y0;
+}
+
+int paint_safety_node(const Node *n) {
+    for (int depth = 0; n && depth < 4096; n = n->parent, depth++) if (paint_safety_layer(n)) return 1;
+    return 0;
+}
+
+/* something in n's subtree draws, its layout not asked: a prompt just mounted has no size until the next layout, and
+ * the shell hands the keys over (lord.wayland.focus) in the same commit */
+static int safety_any(const Node *n, float op, int depth) {
+    if (n->type == NODE_RAW || n->s.display_none || depth > 256) return 0;
+    op *= n->s.opacity;
+    if (op < 0.004f) return 0;
+    if (depth && safety_draws(n)) return 1;
+    for (const Node *k = n->first; k; k = k->next) if (safety_any(k, op, depth + 1)) return 1;
+    return 0;
+}
+
+int paint_safety_prompt(void) {
+    for (const Node *l = ui.root ? ui.root->first : NULL; l; l = l->next) {
+        int z = (int)l->s.z_index;
+        if (l->parent == ui.root && (z == PAINT_PROMPT_Z || z == PAINT_CAPTURE_Z) && safety_any(l, 1, 0)) return 1;
+    }
+    return 0;
+}
+
+void paint_safety(Canvas *c, Box clip) {
+    Node *root = ui.root;
+    if (!root || clip.x1 <= clip.x0 || clip.y1 <= clip.y0) return;
+    const float k = paint_view.k;
+    Rect pc = { (int)floorf((clip.x0 - paint_view.x) * k + paint_view.dx), (int)floorf((clip.y0 - paint_view.y) * k + paint_view.dy),
+                (int)ceilf((clip.x1 - paint_view.x) * k + paint_view.dx), (int)ceilf((clip.y1 - paint_view.y) * k + paint_view.dy) };
+    Rect old = c->clip;
+    Rect nc = { pc.x0 > old.x0 ? pc.x0 : old.x0, pc.y0 > old.y0 ? pc.y0 : old.y0, pc.x1 < old.x1 ? pc.x1 : old.x1, pc.y1 < old.y1 ? pc.y1 : old.y1 };
+    if (nc.x1 <= nc.x0 || nc.y1 <= nc.y0) return;
+    /* what the scene's paint kept is not this picture's: a blurred backdrop is blurred again over the window, and a
+     * frosted node is not handed to the GPU's moving wallpaper */
+    int cache = paint_blur_cache_on, frost = paint_gpu_frost;
+    paint_blur_cache_on = 0;
+    paint_gpu_frost = 0;
+    canvas_set_clip(c, nc);
+    Node *kids[MAX_KIDS];
+    int nk = node_children_ordered(root, kids, MAX_KIDS);
+    for (int i = 0; i < nk; i++) if (paint_safety_layer(kids[i])) paint_node(c, kids[i], 1);
+    canvas_set_clip(c, old);
+    paint_blur_cache_on = cache;
+    paint_gpu_frost = frost;
+}
+
 static Node *hit(Node *n, float x, float y) {
     if (n->type == NODE_RAW || n->s.display_none || n->s.pointer_none == POINTER_NONE) return NULL;
     float lx = x, ly = y;              /* through the transforms: the box as it is painted */

@@ -55,6 +55,34 @@ Inside one layer, what opened last is on top. The lock screen and the login scre
 session (`lord-sessiond`, see `SESSIONS.md`), above all of this. Menus of Wayland apps
 (`xdg_popup`) are painted by the compositor above everything (`wl_paint_popups`).
 
+### The safety band over a Linux app's own full screen
+
+A Linux window in its own full screen (Chromium's F11, a video player) is presented by the compositor over the whole
+scene (`wl.c` `wl_paint_fullscreen`, the GPU's layer 1, or straight to the card). Until 0.8.9.6.4 that copy was the last
+thing drawn, so the privacy pill, Hands' banner and a system prompt were under it. Now every layer at `notification`
+(95) and above, the **safety band** (`server/src/ui/ui.h` `PAINT_SAFETY_Z`: notification, Hands' agent cursor at 99.5,
+`system`, `agent`, `input`, `capture`), is painted again over the full-screen window and its menus, on the display it
+covers (`paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's box alone, uploaded and drawn
+last). Direct scanout of the full-screen window is used only while the band draws nothing there (`wl_try_scanout`):
+the pill, a banner or a prompt compose the frame, and when they go the window is scanned out again. Only what draws
+counts (a fill, a border, a shadow, a blur, text, an image), so the band's empty layers and full-screen wrappers never
+stop scanout. Over that window the band also keeps its input: a click on a node of the band (Stop, a prompt's buttons)
+is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill) leaves them to the app, and while a
+`system` prompt or the `capture` selection shows, the full-screen window never takes the keys back (`fs_takes_keys`):
+a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
+band, as before.
+
+**The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
+keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a
+capture starts during the full screen (any new app-and-kind pair: a second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with
+a capture running, and while the person rests the pointer at that display's top edge (`useEdgeReveal`, as a hidden bar
+comes back: 400 ms on the edge, gone 500 ms after leaving the top 40 px); leaving the full screen brings the bar and its
+pill back. In between nothing of it is in the tree, the band draws nothing and scanout resumes (`sdk/capturemodel.js`
+`cornerDisplays`, `fsPillFlashes`; `sdk/capturestatus.jsx` `FsPill`). A LordOS window in full screen, a hidden bar and a
+community theme keep the steady corner pill elsewhere. Hands' banner and turn card, notification banners and the system
+prompts are unchanged: always drawn over the window. Tests: `engine-test` `test_fullscreen_safety`,
+`capture_model_test.mjs`, `capture_fspill_scene.mjs`.
+
 ## Using it
 
 ```js
