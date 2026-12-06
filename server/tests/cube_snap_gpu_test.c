@@ -9,6 +9,7 @@
  * gpu_tex_read, gpu_tex_read_rows and gpu_frost_image refuse the snapshot; it can't be drawn over from a texture that
  * is not a snapshot; a texture reused for a new snapshot holds nothing of the old one. Exit 77: no usable render node. */
 #include "gpu/gpu.h"
+#include "gpu/gpuext.h"
 #include "ui/ui.h"
 
 #include <fcntl.h>
@@ -63,12 +64,12 @@ int main(int argc, char **argv) {
         }
         CHECK(gpu_snap_compose_tex(src, &snap, w, h, fill, np, PAINT_PROTECT_FILL) == 0);
         if (!snap) continue;
-        CHECK(gpu_tex_noread(snap));
+        CHECK(gpu_tex_noread_is(snap));
         CHECK(gpu_snap_test_read(snap, out) == 0);
         long secret = 0, unfilled = 0, wrong = 0;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
-                uint32_t p = out[(size_t)y * w + x];
+                uint32_t p = out[(size_t)(h - 1 - y) * w + x];   /* texels bottom-up */
                 int in = 0;
                 for (int i = 0; i < np; i++) in |= x >= fill[i].x0 && x < fill[i].x1 && y >= fill[i].y0 && y < fill[i].y1;
                 if (secretish(p)) secret++;

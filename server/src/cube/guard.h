@@ -17,19 +17,9 @@
 #ifndef LORD_CUBE_GUARD_H
 #define LORD_CUBE_GUARD_H
 
-/* What lord-server says of itself (lord.cube.available, the cube's tick). Agent E's cubecore takes it as is. */
-#ifndef LORD_CUBE_ENV_DEFINED
-#define LORD_CUBE_ENV_DEFINED
-typedef struct {
-    int gpu;            /* a display composes on the GPU */
-    int software;       /* that GPU is a software renderer (LORD_GPU=1 with llvmpipe) */
-    int capture;        /* a capture runs: recording, remote desktop viewer, screen share, cast, ScreenCast */
-    int prompt;         /* a system prompt or Screenshots' selection shows (paint_safety_prompt) */
-    int locked;         /* the lock screen, the greeter, or the session away from the monitor */
-    int agent;          /* an AI agent's input is being delivered now (hands_injecting) */
-    int display_ok;     /* the display layout is one the cube draws (no rotated or mirrored display) */
-} CubeEnv;
-#endif
+/* What lord-server says of itself (lord.cube.available, the cube's tick): CubeEnv, defined once in input.h (agent E)
+ * with the kill switch as its first field. */
+#include "input.h"
 
 /* main.c's answers; any NULL member counts as the unsafe answer (no GPU, a capture runs, a prompt shows, locked,
  * an agent, a display the cube can't draw). */

@@ -55,6 +55,7 @@ void cube_guard_reset_kill(void) { killed = -1; }
 static int ask(int (*f)(void), int unsafe) { return host_set && f ? f() != 0 : unsafe; }
 
 void cube_guard_env(CubeEnv *e) {
+    e->killed = cube_guard_killed();
     e->gpu = ask(H.gpu, 0);
     e->software = ask(H.software, 1);
     e->capture = ask(H.capture, 1);
@@ -65,10 +66,9 @@ void cube_guard_env(CubeEnv *e) {
 }
 
 int cube_guard_snap_ok(void) {
-    if (cube_guard_killed()) return 0;
     CubeEnv e;
     cube_guard_env(&e);
-    return e.gpu && !e.software && !e.capture && !e.prompt && !e.locked && !e.agent;
+    return !e.killed && e.gpu && !e.software && !e.capture && !e.prompt && !e.locked && !e.agent;
 }
 
 static int is_open(void) { return opened && opened(); }
@@ -101,7 +101,7 @@ int cube_guard_tick(void) {
     CubeEnv e;
     cube_guard_env(&e);
     int why = -1;
-    if (cube_guard_killed() || !e.gpu || e.software || !e.display_ok) why = CUBE_GUARD_GPU;
+    if (e.killed || !e.gpu || e.software || !e.display_ok) why = CUBE_GUARD_GPU;
     else if (e.locked) why = CUBE_GUARD_LOCK;
     else if (e.capture) why = CUBE_GUARD_CAPTURE;
     else if (e.prompt) why = CUBE_GUARD_PROMPT;

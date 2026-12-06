@@ -221,14 +221,13 @@ int  gpu_can_scanout(const GpuDmabuf *d, int w, int h);
 
 /* The cube's snapshots (cube/snap.h, docs/CUBE.md "Snapshots"; AGENTS.md "The cube"). gpu_snap_compose draws GPU output
  * out's newest composed frame (its own GBM buffer, never a direct scanout) into *dst (w x h, made or reused; only a
- * snapshot's own texture), then clears each rect of fill (the snapshot's pixels, top row first) to argb, and tags it
- * no-readback before any pixel enters it. 0 ok; -1 nothing kept (*dst freed and NULL if it was drawn half way).
+ * snapshot's own texture; rows bottom-up as gpu_compose_to's), then clears each rect of fill (the snapshot's pixels,
+ * top row first) to argb, and tags it no-readback before any pixel enters it. 0 ok; -1 nothing kept (*dst freed and NULL if it was drawn half way).
  * gpu_snap_compose_tex: the same from any texture (tests). A no-readback texture is refused by gpu_tex_read,
  * gpu_tex_read_rows, gpu_frost_image and gpu_draw_frosted, and a frame that drew it (gpu_draw, gpu_tex_bind) is never
  * read back for the remote desktop (gpu_read_next) nor by LORD_GPU_VERIFY. */
 int  gpu_snap_compose(int out, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb);
 int  gpu_snap_compose_tex(const GpuTex *src, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb);
-int  gpu_tex_noread(const GpuTex *t);
 /* For a pass with its own program (the cube's prism): binds t on texture unit `unit` (0..7), marking the frame when t is
  * no-readback. 1 an external (samplerExternalOES) texture, 0 a sampler2D one, -1 not drawable (stale, NULL). */
 int  gpu_tex_bind(const GpuTex *t, int unit);

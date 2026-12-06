@@ -3,11 +3,11 @@
 # over the source, run from server/ by tests/run_suites.sh:
 #
 #   1. cube_snap_tex (the only way to a snapshot's texture) is named only by src/cube/snap.{c,h} and the prism pass
-#      (src/gpu/cube*.c, src/cube/{prism,view}.c): never by a capture, Hands, the broker, the remote desktop, a cast,
+#      (src/gpu/cube*.c, src/cube/{prism,view}.c; src/cube/sstub.c's weak stand-in returns NULL): never by a capture, Hands, the broker, the remote desktop, a cast,
 #      Wayland, or any lord.* native (src/ui/js_*.c).
 #   2. Every function of gpu.c that calls glReadPixels refuses a no-readback texture or a frame that drew one, except
-#      the GPU drag self-test (its own framebuffer of generated pixels) and the test-only reader, which is compiled only
-#      under LORD_GPU_SNAP_TEST.
+#      the GPU drag self-test (its own framebuffer of generated pixels), the test-only reader, which is compiled only
+#      under LORD_GPU_SNAP_TEST, and gpu_offscreen_draw, which refuses any context with a display (G.offscreen).
 #   3. LORD_GPU_SNAP_TEST is never defined for lord-server: only build/cube-snap-gpu-test's rule names it.
 #   4. gpu_snap_compose tags the texture no-readback before it draws into it, and fills before it returns success.
 #   5. lord.cube's snapshot call returns no pixels: js_cube.c (when present) names neither cube_snap_tex nor any
@@ -22,8 +22,12 @@ bad=0
 fail() { echo "FAILED: $*"; bad=1; }
 
 # 1
-users=$(grep -rln 'cube_snap_tex' src | grep -v -e '^src/cube/snap\.[ch]$' -e '^src/gpu/cube[a-z]*\.c$' -e '^src/cube/prism\.c$' -e '^src/cube/view\.c$' || true)
+users=$(grep -rln 'cube_snap_tex' src | grep -v -e '^src/cube/snap\.[ch]$' -e '^src/gpu/cube[a-z]*\.c$' -e '^src/cube/prism\.c$' -e '^src/cube/view\.c$' -e '^src/cube/sstub\.c$' || true)
 [ -z "$users" ] || fail "cube_snap_tex named outside the snapshot store and the prism pass: $users"
+if [ -f src/cube/sstub.c ] && grep -q 'cube_snap_tex' src/cube/sstub.c &&
+   ! grep -q 'cube_snap_tex(int out, const char \*id) { (void)out; (void)id; return NULL; }' src/cube/sstub.c; then
+    fail "sstub.c's stand-in for cube_snap_tex returns something"
+fi
 for d in src/hands src/media src/remote src/rdesk src/cast src/sec src/wl src/app; do
     if grep -rqE 'cube_snap_(tex|take)|CubeSnap\b' "$d" 2>/dev/null; then fail "$d names the cube's snapshots"; fi
 done
@@ -35,7 +39,7 @@ awk '
     fn != "" { body = body "\n" $0; o = gsub(/\{/, "{"); c = gsub(/\}/, "}"); depth += o - c; if (o > 0) opened = 1
         if (opened && depth == 0) {
             k = gsub(/glReadPixels\(/, "glReadPixels(", body); seen += k
-            if (k && body !~ /noread/ && fn !~ /gdrag_pass|gpu_snap_test_read/) print "unguarded: " fn
+            if (k && body !~ /noread/ && fn !~ /gdrag_pass|gpu_snap_test_read/ && !(fn ~ /gpu_offscreen_draw/ && body ~ /!G\.offscreen/)) print "unguarded: " fn
             fn = ""; body = ""
         } }
     END { print "seen " seen }

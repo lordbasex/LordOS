@@ -4,14 +4,14 @@
 CUBE_SNAP_SRC := src/cube/snap.c src/cube/guard.c
 CUBE_SNAP_OBJ := $(CUBE_SNAP_SRC:src/%.c=build/obj/%.o)
 CUBE_SNAP_HDR := src/cube/snap.h src/cube/guard.h
+# linked into lord-server by mk/cube.mk (every src/cube/*.c)
 $(CUBE_SNAP_OBJ): $(CUBE_SNAP_HDR) src/ui/ui.h src/canvas.h
-build/lord-server: $(CUBE_SNAP_OBJ)
 build/obj/main.o build/obj-testhooks/main.o build/obj/remote/mirror.o build/obj/gpu/gpu.o: $(CUBE_SNAP_HDR)
 
 # the budget, what is filled and its mapping (a property test), the rules for taking one, the guards and the kill
 # switch, against a fake lord-server, under ASan and UBSan
 test: build/cube-snap-test
-build/cube-snap-test: tests/cube_snap_test.c $(CUBE_SNAP_SRC) $(CUBE_SNAP_HDR) src/ui/ui.h
+build/cube-snap-test: tests/cube_snap_test.c $(CUBE_SNAP_SRC) $(CUBE_SNAP_HDR) src/ui/ui.h src/cube/input.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/cube_snap_test.c $(CUBE_SNAP_SRC) -lm
 	./$@ || { rm -f $@; exit 1; }

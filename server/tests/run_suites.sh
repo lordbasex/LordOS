@@ -318,6 +318,15 @@ EOF
         77) skip "sign-code-test" "openssl with Ed25519 and node" ;;
         *) bad "sign-code-test (tools/release/sign-code.sh, sign-themes.sh)"; cat "$T/out" ;;
     esac
+    # the cube's GL pass on a surfaceless context (mk/cube.mk); a software renderer only unless CUBE_RENDER_HW=1
+    if [ -x build/cube-render-test ]; then
+        build/cube-render-test >"$T/out" 2>&1
+        case $? in
+            0) ok "cube-render-test (src/cube/view.c: prism, glass, interior order, no read back of cube textures)" ;;
+            77) skip "cube-render-test" "$(sed -n 's/^cube-render-test: skipped: needs //p' "$T/out" | head -n 1)" ;;
+            *) bad "cube-render-test (src/cube/view.c)" ;;
+        esac
+    else skip "cube-render-test" "a build with Mesa (GPU=1)"; fi
     if have node; then run "editor-scrollbar-test (apps/editor/scrollbar.js)" node tests/editor_scrollbar_test.mjs; fi
     if have node; then run "editor-recent-test (apps/editor/recent.js, File → Open Recent, #113)" node tests/editor_recent_test.mjs; fi
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
