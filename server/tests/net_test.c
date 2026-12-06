@@ -88,6 +88,7 @@ static int run_child(const char *const argv[], int out) {
 }
 
 int admin_run(const char *const argv[]) { return run_child(argv, 1); }
+int admin_run_quiet(const char *const argv[]) { return run_child(argv, -1); }
 
 int admin_run_capture(const char *const argv[], char *out, size_t cap) {
     int p[2];
@@ -282,6 +283,11 @@ static int mg_write(const char *root, const char *rel, const char *text, int mod
     fclose(f);
     return chmod(p, (mode_t)mode);
 }
+static const char *pp_state(const char *root) {
+    static char p[256];
+    snprintf(p, sizeof p, "%s/run/network/ifstate.wlp0s20f3", root);
+    return p;
+}
 static int test_managers(void) {
     int bad = 0;
     char root[] = "/tmp/lordos-net-managers-XXXXXX", cmd[128];
@@ -344,14 +350,15 @@ static int test_managers(void) {
     snprintf(cmd, sizeof cmd, "%s/etc/network/interfaces", root);
     if (geteuid() != 0) {
         MG(!chmod(cmd, 0000) && net_system_manager_at(root, 3, w) == NET_MGR_NONE);
-        MG(!mg_write(root, "/run/network/ifstate.wlp0s20f3", "wlp0s20f3=wlp0s20f3\n", 0644));
+        MG(!mg_write(root, "/run/network/ifstate.wlp0s20f3", "wlp0s20f3\n", 0644));      /* as ifupdown 0.8.44 writes it */
         MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
         MG(!mg_write(root, "/run/network/ifstate.wlp0s20f3", "", 0644));                   /* ifdown empties it */
         MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+        MG(!unlink(pp_state(root)));
         MG(!chmod(cmd, 0600));
     }
     MG(!mg_write(root, "/etc/network/interfaces", "auto lo\niface lo inet loopback\n", 0644));
-    MG(!mg_write(root, "/run/network/ifstate", "lo=lo\nwlp0s20f3=wlp0s20f3\n", 0644));        /* the older single file */
+    MG(!mg_write(root, "/run/network/ifstate", "lo=lo\nwlp0s20f3=wlp0s20f3\n", 0644));        /* the summary alone (older ifupdown) */
     MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
     MG(!mg_write(root, "/run/network/ifstate", "lo=lo\n", 0644));
     MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
@@ -1002,7 +1009,7 @@ static int test_ifdtake(void) {
     IT(ifd_disable(root, w, 1) == IFD_E_COMPLEX && it_same(p, main_txt));
     IT(!mg_write(root, "/etc/network/interfaces.d/wifi", wifi_d, 0600));
     /* ifupdown's record of having brought it up, emptied as ifdown leaves it */
-    IT(!mg_write(root, "/run/network/ifstate.wlp13s0", "wlp13s0=wlp13s0\n", 0644));
+    IT(!mg_write(root, "/run/network/ifstate.wlp13s0", "wlp13s0\n", 0644));
     IT(ifd_state_up(root, w) && !ifd_state_up(root, "enp7s0"));
     IT(ifd_state_clear(root, w) == IFD_OK && !ifd_state_up(root, w));
     snprintf(cmd, sizeof cmd, "%s/run/network/ifstate.wlp13s0", root);

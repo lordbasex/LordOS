@@ -360,19 +360,23 @@ int ifd_state_up(const char *root, const char *ifname) {
     if (!root || !ifname || !valid_ifname(ifname) || strlen(root) > PATH_MAX - 64) return 0;
     char p[PATH_MAX], want[24];
     snprintf(want, sizeof want, "%s=", ifname);
-    for (int i = 0; i < 2; i++) {
-        /* ifupdown 0.8 keeps one file per interface; older ones a single file */
-        if (i == 0) snprintf(p, sizeof p, "%s/run/network/ifstate.%s", root, ifname);
-        else snprintf(p, sizeof p, "%s/run/network/ifstate", root);
-        FILE *f = fopen(p, "r");
-        if (!f) continue;
+    /* ifupdown 0.8 keeps one file per interface, holding the logical interface it brought up ("wlan1\n"; empty once
+     * down), and a summary of all of them ("wlan1=wlan1" lines); older ones only the summary */
+    snprintf(p, sizeof p, "%s/run/network/ifstate.%s", root, ifname);
+    FILE *f = fopen(p, "r");
+    if (f) {
         char line[128];
-        int up = 0;
-        while (!up && fgets(line, sizeof line, f)) up = !strncmp(line, want, strlen(want));
+        int up = fgets(line, sizeof line, f) && line[0] != '\n' && line[0] != 0;
         fclose(f);
-        if (up) return 1;
+        return up;
     }
-    return 0;
+    snprintf(p, sizeof p, "%s/run/network/ifstate", root);
+    if (!(f = fopen(p, "r"))) return 0;
+    char line[128];
+    int up = 0;
+    while (!up && fgets(line, sizeof line, f)) up = !strncmp(line, want, strlen(want));
+    fclose(f);
+    return up;
 }
 
 int ifd_state_clear(const char *root, const char *ifname) {

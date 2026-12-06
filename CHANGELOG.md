@@ -2958,6 +2958,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   user-owned fakes that change nothing, an effective uid that isn't root's, and a full table that fails closed.
   `netmodel_test.mjs` and `wifi_model_test.mjs`: the new managers' names and texts, the held radio's view. New scene
   `settings_wifi_held_scene` (the Wi-Fi tab held by ifupdown, then handed over; en and es shots).
+  On a throwaway Debian 13 VM with two `mac80211_hwsim` radios (a hostapd WPA2 network in its own namespace, the
+  client in the installer's 0600 ifupdown stanza), through `net-test act`: the interface reads as ifupdown's to root and
+  to an ordinary account, `net-wifi-connect` is refused while held, `net-manage` leaves only LordOS's wpa_supplicant,
+  which joins and gets its address, `net-unmanage` restores the file word for word and ifup joins again; lines edited
+  away by hand with ifup's processes still running, and a standalone wpa_supplicant, are taken over too. That run found
+  two bugs, fixed: ifupdown 0.8.44 writes `ifstate.<if>` as the bare logical name, and `net-unmanage` waited for ever
+  on ifup's output pipe, which the DHCP client it leaves running keeps open (new `admin_run_quiet`, output to
+  /dev/null).
 
 - `build/uevent-test`: 28 new checks on uevents as a laptop with an HDMI monitor sends them (backlight changes from
   sysfs and from a key, drm hot-plugs with and without a connector, a connector added, drm changes without

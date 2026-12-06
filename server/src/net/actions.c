@@ -608,16 +608,18 @@ static const char *ifupdown_bin(const char *name) {
     return access(p, X_OK) == 0 ? p : NULL;
 }
 
-/* "ifdown --force <if>" or "ifup <if>", bounded to 30 s by coreutils' timeout when it is there; clean environment */
+/* "ifdown --force <if>" or "ifup <if>", bounded to 30 s by coreutils' timeout when it is there; clean environment. Its
+ * output is thrown away, never read from a pipe: ifup leaves a wpa_supplicant and a DHCP client running, which keep
+ * the pipe open (found on the test machine: net-unmanage waited for ever). */
 static void ifupdown_run(const char *verb, const char *arg) {
     const char *bin = ifupdown_bin(verb);
     if (!bin) return;
-    char out[512], b[32];
+    char b[32];
     snprintf(b, sizeof b, "%s", bin);
     int down = !strcmp(verb, "ifdown");
     const char *with[] = { TIMEOUT, "30", b, down ? "--force" : arg, down ? arg : NULL, NULL };
     const char *bare[] = { b, down ? "--force" : arg, down ? arg : NULL, NULL };
-    admin_run_capture(access(TIMEOUT, X_OK) == 0 ? with : bare, out, sizeof out);
+    admin_run_quiet(access(TIMEOUT, X_OK) == 0 ? with : bare);
 }
 
 /* ifupdown lets go (issue #350; ifdtake.h): checked first (nothing is touched when its lines can't be edited), then
