@@ -58,6 +58,9 @@
 # rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
 # removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
 # the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
+# disks_resize_scene (0.8.9.6.4: Disks' resize over a made-up helper answering disk-resize-probe and disk-resize: free space
+# where it is, the Resize dialog, the pending list with Undo, the dry run, the confirmation, the run's log, the report and
+# the table backup in the home folder, the refusals with what to do; SCENE_SIZE=1440x1000, run it in es and ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
