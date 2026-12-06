@@ -44,7 +44,7 @@ static void sc_draw(const CubeSceneCtx *c) {
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
 }
-static const CubeScene red = { "test-red", sc_init, sc_draw, NULL, NULL };
+static const CubeScene red = { "test-red", sc_init, sc_draw, NULL, NULL, NULL };
 
 static int render(void) {
     CubeFrame f = { NULL, NULL, 0, 0, 0, 0 };

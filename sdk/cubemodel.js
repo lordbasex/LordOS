@@ -19,7 +19,7 @@
 export const CUBE_MIN_FACES = 2;
 export const CUBE_MAX_FACES = 9;
 // lord.cube.available().why: why the 3D cube can't open now (the engine's closed list)
-export const CUBE_WHY = Object.freeze(['off', 'cpu', 'software', 'capture', 'slow', 'display', 'prompt', 'locked', 'agent']);
+export const CUBE_WHY = Object.freeze(['off', 'cpu', 'software', 'capture', 'slow', 'display', 'prompt', 'locked', 'agent', 'cooldown']);
 // the switch effects Settings → Desktop & Dock offers (settings.desktopEffect)
 export const DESKTOP_EFFECTS = Object.freeze(['slide', 'cube']);
 export const CUBE_QUALITY = Object.freeze(['auto', 'low', 'medium', 'high']);
@@ -118,7 +118,8 @@ export const rotateStep = (from, to) => (to > from ? 1 : to < from ? -1 : 0);
 // "orthographic cube" (no GPU, a software renderer, a display the cube doesn't do, or turned off as too slow or by the
 // kill switch). 'slide': the usual slide (the cube not chosen, a theme without it, one face, a capture, a prompt, the
 // lock screen, an agent at work, battery saver).
-export const SQUEEZE_WHY = Object.freeze(['cpu', 'software', 'display', 'slow', 'off']);
+// 'cooldown': closed a moment ago because its frames were slow even at the lowest quality; offered again after a while.
+export const SQUEEZE_WHY = Object.freeze(['cpu', 'software', 'display', 'slow', 'cooldown', 'off']);
 // flatSlow: the 2D squeeze turned out too slow on this device this session (sdk/cubeflat.js squeezeSlow): the slide instead
 export function cubeEffect({ effect, supports, available, faces, reduceMotion, batterySaver, overview, flatSlow } = {}) {
   if (reduceMotion) return 'none';

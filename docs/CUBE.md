@@ -27,7 +27,7 @@ lord.cube.open (the SDK; any style that supports the cube; only right after the 
 
 | Face | Source |
 |---|---|
-| The desktop shown now | live: this display's composition (UI texture + app windows, no cursor) drawn into a texture every frame |
+| The desktop shown now | live: this display's composition (app windows and video live, no cursor) drawn into a texture every frame; its UI part (shell, native apps) as it was when the cube opened (below) |
 | A desktop seen this session | its **snapshot**: the last frame before you left it, kept on the GPU (`lord.cube.snapshot`, below) |
 | A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient |
 
@@ -71,8 +71,20 @@ rays, fog) is procedural.
 | Low | up to 20 | 0.5 |
 
 `auto` starts at medium on an integrated GPU or a Pi, high otherwise. If the p95 of 30 frame times is above 1.2 × the
-refresh period the quality steps down one level; still slow at low, the cube closes and stays off for the session
-(Settings explains why).
+refresh period the quality steps down one level; still slow at low, the cube closes and is not offered for 30 s
+(`available().why` is `cooldown`), then 2 min after a second time; the third time in a session it stays off until the
+session ends (`slow`; Settings explains either). The first 10 frames after it opens or steps down, and any frame that
+compiled programs, built the tank, loaded or uploaded models or made a render target, are warm-up and never counted.
+When it steps down or closes, compositor.log says where the frames' time went (UI paint, layout and JavaScript, the
+cube's own GL pass, UI upload, swap and flip, the rest), mean and slowest frame of the window.
+
+**While the cube shows, the UI is not painted on the CPU.** The person sees the prism; the live face takes the UI
+texture as it was when the cube opened (each display sends its whole UI texture once, in its first cube frame), and the
+UI's damage waits until the cube closes, when everything is painted again. Linux windows, video and machines are GPU
+layers and stay live on the face. Before this (0.8.10~ws229) every frame also painted the UI's damage: on the
+maintainer's three 1080p displays with the Cube style's blurred glass that was 50–85 ms per display painted, and the
+guard turned the cube off for the session in four seconds (p95 151, then 104 and 115 ms) although the cube's own work
+was about 1.3 ms a frame for the three displays.
 
 ### Input while it shows
 
@@ -106,7 +118,7 @@ or URLs.
 
 | Call | Returns |
 |---|---|
-| `lord.cube.available()` | `{ ok, why }`; `why` ∈ `off`, `cpu`, `software`, `capture`, `slow`, `display`, `prompt`, `locked`, `agent` |
+| `lord.cube.available()` | `{ ok, why }`; `why` ∈ `off`, `cpu`, `software`, `capture`, `slow`, `cooldown`, `display`, `prompt`, `locked`, `agent` |
 | `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini? }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
 | `lord.cube.close()` | `true` if it was open |
 | `lord.cube.state()` | `{ open, mode, face, faces, quality, why }` |
@@ -155,6 +167,7 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |
 | `build/cube-bench scene` | a scripted scene (`tests/cube_scenes/*.txt`) with expectations and PPM stills | `make test-full` (llvmpipe) |
 | `build/cube-bench perf` | frame times per quality level while rotating | by hand |
+| `build/cube-bench live` | the frame every display draws while the cube shows (N displays, 3 by default): UI upload, live face, prism and aquarium, each finished and timed apart, warm-up apart, the intervals fed to the quality guard; `--ui-damage` and `--paint-ms` stand for the UI painted every frame (before 0.8.10~ws230) | by hand |
 
 `cube-bench` runs on a surfaceless context of a render node and never touches a display. By default it forces Mesa's
 **llvmpipe** (`LIBGL_ALWAYS_SOFTWARE=1`, `GBM_ALWAYS_SOFTWARE=1`) and refuses a hardware renderer without `--hw`:
@@ -195,8 +208,16 @@ capped at 1920 px wide, so 4K costs the iGPU mostly the final scale and the face
 protected box filled — UHD 630: linear, X-tiled, Y-tiled and Y-tiled with CCS (two planes), ARGB and XRGB; RX 580
 (Polaris, no modifiers): the implicit layout.
 
-**Not yet proven on real hardware:** a Raspberry Pi 5 (1080p and 4K), three displays at once, the cube on a live
-session (these numbers are offscreen: no page flip, no compositor load around them).
+`build/cube-bench live --hw` on the RX 580 (offscreen, 3 displays of 1920×1080, 4 faces, 34 fish asked, high, the
+pack's models; 400 frames; the maintainer's PC under a build load, so CPU times are high): the first frame after the
+open 14.6 ms (programs, the tank, the models: warm-up, not counted); then p50 1.31 ms, p95 1.74 ms for the three
+displays together (live face 0.31, prism and aquarium 1.09 ms a frame on average). With the whole UI uploaded every
+frame: p50 7.8, p95 11.9 ms (the upload 5.6 ms). With that and a 25 ms CPU paint per display standing for the paint the
+live log showed: p50 93, p95 105 ms, and the guard steps 2 → 1 → 0 and closes, as it did live.
+
+**Not yet proven on real hardware:** a Raspberry Pi 5 (1080p and 4K), the cube on a live session with three displays
+after the UI paint was taken out of its frames (the numbers above are offscreen: no page flip, no compositor load
+around them).
 
 ## Files
 

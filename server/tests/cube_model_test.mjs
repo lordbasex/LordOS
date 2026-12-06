@@ -82,7 +82,7 @@ eq('a theme without "cube" (every community theme)', cubeEffect({ ...base, suppo
 eq('one face', cubeEffect({ ...base, faces: 1 }), 'slide');
 eq('the Overview', cubeEffect({ ...base, overview: true }), 'slide');
 eq('battery saver', cubeEffect({ ...base, batterySaver: true }), 'slide');
-for (const why of ['cpu', 'software', 'display', 'slow', 'off']) eq(`why ${why}: the 2D squeeze`, cubeEffect({ ...base, available: { ok: false, why } }), 'squeeze');
+for (const why of ['cpu', 'software', 'display', 'slow', 'cooldown', 'off']) eq(`why ${why}: the 2D squeeze`, cubeEffect({ ...base, available: { ok: false, why } }), 'squeeze');
 for (const why of ['capture', 'prompt', 'locked', 'agent']) eq(`why ${why}: the slide`, cubeEffect({ ...base, available: { ok: false, why } }), 'slide');
 eq('no answer: squeeze (as off)', cubeEffect({ ...base, available: null }), 'squeeze');
 eq('no state at all', cubeEffect(), 'slide');

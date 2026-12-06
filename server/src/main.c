@@ -2629,6 +2629,18 @@ static GpuTex *cube_band_tex[OUT_MAX];
 static double cube_last_frame;
 static int cube_px, cube_py, cube_pout = -1;   /* the pointer where the cube last saw it (that display's physical px) */
 static double out_period_ms(const Out *o);
+/* where the time between two of the main display's cube frames went (cube/input.h CubeFramePhases): summed here,
+ * handed to the quality guard with each interval and logged when it steps down */
+static CubeFramePhases cube_ph;
+/* a display's first cube frame sends the whole UI texture once (what was painted before the cube opened is in the
+ * scene; nothing is painted again for it) */
+static unsigned char cube_fresh[OUT_MAX];
+/* While the cube shows on a GPU display, the UI's damage is not painted there: the person sees the prism, the live face
+ * is drawn from the UI texture as it was when the cube opened (Linux windows and video in it stay live, they are GPU
+ * layers) and the damage waits in o->pend. Painting it every frame cost the cube 50 to 150 ms a frame on a three-display
+ * desktop with blurred glass (it was the whole difference between 0.4 ms offscreen and 150 ms live). When the cube
+ * closes everything is painted again (cube_on_closed). */
+static int cube_holds_paint(const Out *o) { return cube_core_is_open() && o->gpu >= 0 && gpu_active() && !mirror_watchers(); }
 
 static int cube_frame(Server *s, Out *o, int i, const Rect *up, int nup) {
     CubeFrame f = { cube_layer, NULL, 0, 0, 0, 0 };
@@ -2662,10 +2674,20 @@ static int cube_frame(Server *s, Out *o, int i, const Rect *up, int nup) {
     }
     if (o == main_out(s)) {                 /* the quality steps follow the main display's frame times */
         double t = now_ms();
-        if (cube_last_frame > 0) cube_core_frame_time(t - cube_last_frame, out_period_ms(o));
+        if (cube_last_frame > 0) cube_core_frame_phases(t - cube_last_frame, out_period_ms(o), &cube_ph);
         cube_last_frame = t;
+        cube_ph = (CubeFramePhases){ 0 };
     }
-    return gpu_frame_custom(o->gpu, &o->scene, up, nup, cube_draw, &f);
+    Rect all = { 0, 0, o->scene.w, o->scene.h };
+    if (i >= 0 && i < OUT_MAX && cube_fresh[i]) { up = &all; nup = 1; cube_fresh[i] = 0; }
+    int r = gpu_frame_custom(o->gpu, &o->scene, up, nup, cube_draw, &f);
+    GpuFrameTimes ft = { 0 };
+    gpu_frame_times(o->gpu, &ft);
+    cube_ph.cube += (float)cube_view_last_ms();
+    cube_ph.upload += (float)ft.up_ms;
+    cube_ph.swap += (float)(ft.swap_ms + ft.submit_ms);
+    cube_ph.outs++;
+    return r;
 }
 
 static int cube_pointer(Server *s) {
@@ -2714,7 +2736,8 @@ static float cube_aspect(void) {
 static void cube_opened(void) {
     cube_pout = -1;
     cube_last_frame = 0;
-    if (remote_server) full_damage(remote_server);
+    cube_ph = (CubeFramePhases){ 0 };
+    memset(cube_fresh, 1, sizeof cube_fresh);   /* (no repaint: cube_holds_paint) */
 }
 static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
 static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
@@ -2762,6 +2785,7 @@ static void render(Server *s) {
     call_piped = 0;
     int shown = render_frame(s);                /* 0: it only prepared the next frame (the frame pipeline) */
     double t1 = now_ms();
+    if (cube_core_is_open()) cube_ph.paint += (float)ui.paint_ms;
     uint64_t r1 = phases ? mono_ns() : 0;
     /* LordBench's compositor measurement (bench/lbframes.c); a prepared frame's goes at its submission */
     if (shown && !call_piped) lbf_frame(t1 - t0);
@@ -3304,7 +3328,9 @@ static int render_frame(Server *s) {
             o->prep_js = 0;
         }
     paint_views_set(s);
+    double pu0 = now_ms();
     paint_ui(s);
+    if (cube_core_is_open()) cube_ph.layout += (float)(now_ms() - pu0);
     s->last_render = now_ms();
     cursor_mark(s);
     /* (not while every display waits for its flip: stopping the GPU sets the dumb buffer with a modeset, and a
@@ -3323,7 +3349,9 @@ static int render_frame(Server *s) {
             /* a fullscreen app's new frame (render runs when something wants a frame) goes to every display */
             if (!o->on || o->kms.flip_pending || done[i] || !(out_needs(s, o) || wl_fullscreen_active())) continue;
             prep_undo(o);                       /* (an attempt that painted nothing during the flip) */
-            Rect r = out_paint(s, o, i, feed);
+            Rect r = { 0, 0, 0, 0 };
+            if (cube_holds_paint(o)) { o->npainted = 0; o->pgdrag = o->pgdragwhy = o->pgdragsub = -1; }
+            else r = out_paint(s, o, i, feed);
             out_present(s, o, i, r, feed, o == mo ? &fph : NULL);
             done[i] = 1;
             if (o == mo) {
@@ -3337,7 +3365,7 @@ static int render_frame(Server *s) {
          * tried once per flip even without (a JS frame callback may bring it) */
         for (int i = 0; i < OUT_MAX; i++) {
             Out *o = &s->out[i];
-            if (!o->on) continue;
+            if (!o->on || cube_holds_paint(o)) continue;
             int work = prep_only || o->full || !box_empty(o->pend);
             /* (not with GPU drag's catch-up still queued by a frame built here: it runs after render_frame, and must
              * never run between a frame's paint and its upload) */

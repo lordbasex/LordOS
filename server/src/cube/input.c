@@ -7,9 +7,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static const char *const why_words[CUBE_WHY_N] = { "", "off", "cpu", "software", "capture", "slow", "display", "prompt",
-                                                   "locked", "agent" };
+                                                   "locked", "agent", "cooldown" };
 static const char *const close_words[CUBE_C_N] = { "select", "esc", "api", "agent", "prompt", "lock", "capture", "slow",
                                                    "gpu", "display", "watchdog", "off" };
 const char *cube_why_word(int w) { return w >= 0 && w < CUBE_WHY_N ? why_words[w] : "off"; }
@@ -27,9 +28,20 @@ static struct {
     float press_x, press_y, slop;
     double last_input;
     float slow_ms[CUBE_SLOW_WINDOW];
+    CubeFramePhases slow_ph[CUBE_SLOW_WINDOW];
     int nslow, warm;
+    int strikes;                /* closes for slow frames this session */
+    double cool_until;          /* closed for slow frames: not offered before this (cube_core_clock's ms) */
     int closing;
 } C;
+
+static double mono_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
+static double (*clock_now)(void) = mono_ms;
+void cube_core_clock(double (*now_ms)(void)) { clock_now = now_ms ? now_ms : mono_ms; }
 
 
 void cube_core_init(CubeEmit emit, CubeClosed closed) {
@@ -59,6 +71,7 @@ int cube_core_is_open(void) { return S.open; }
 int cube_core_available(const CubeEnv *e) {
     if (e->killed || C.off) return CUBE_WHY_OFF;
     if (C.slow) return CUBE_WHY_SLOW;
+    if (C.cool_until > 0 && clock_now() < C.cool_until) return CUBE_WHY_COOLDOWN;
     if (!e->gpu) return CUBE_WHY_CPU;
     if (e->software) return CUBE_WHY_SOFTWARE;
     if (!e->display_ok) return CUBE_WHY_DISPLAY;
@@ -132,7 +145,7 @@ int cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double 
     C.press = C.moved = 0;
     C.last_input = now;
     C.nslow = 0;
-    C.warm = 10;
+    C.warm = CUBE_WARM_FRAMES;
     emit("open", "{\"mode\":\"%s\",\"face\":%d,\"faces\":%d}", S.mode == CUBE_M_SWITCH ? "switch" : "rotate", S.current, S.n);
     return CUBE_E_OK;
 }
@@ -169,9 +182,37 @@ void cube_core_turn_off(void) {
     close_now(CUBE_C_OFF, -1);
 }
 
-void cube_core_frame_time(double interval, double period) {
-    if (!S.open || !(period > 0) || !(interval >= 0)) return;
+void cube_core_warming(void) {
+    if (S.open && C.warm < 2) C.warm = 2;   /* this frame's interval and the next (the other displays' part of it) */
+}
+
+/* the window's frames, the mean of each phase and the slowest frame's, for the log line */
+static void phases_line(char *b, size_t n) {
+    CubeFramePhases sum = { 0 };
+    int slow = 0, outs = 0;
+    for (int i = 0; i < CUBE_SLOW_WINDOW; i++) {
+        const CubeFramePhases *p = &C.slow_ph[i];
+        sum.paint += p->paint; sum.layout += p->layout; sum.cube += p->cube; sum.upload += p->upload; sum.swap += p->swap;
+        if (p->outs > outs) outs = p->outs;
+        if (C.slow_ms[i] > C.slow_ms[slow]) slow = i;
+    }
+    if (!outs) { snprintf(b, n, "no breakdown"); return; }
+    const CubeFramePhases *w = &C.slow_ph[slow];
+    float k = 1.0f / CUBE_SLOW_WINDOW;
+    float mean = 0;
+    for (int i = 0; i < CUBE_SLOW_WINDOW; i++) mean += C.slow_ms[i] * k;
+    float wo = C.slow_ms[slow] - (w->paint + w->layout + w->cube + w->upload + w->swap);
+    float mo = mean - (sum.paint + sum.layout + sum.cube + sum.upload + sum.swap) * k;
+    snprintf(b, n, "per frame, mean / slowest (%.1f ms): UI paint %.1f / %.1f, layout and JS %.1f / %.1f, cube draw %.1f / %.1f, "
+             "UI upload %.1f / %.1f, swap and flip %.1f / %.1f, the rest (waits, other work) %.1f / %.1f ms; %d display%s",
+             C.slow_ms[slow], sum.paint * k, w->paint, sum.layout * k, w->layout, sum.cube * k, w->cube, sum.upload * k, w->upload,
+             sum.swap * k, w->swap, mo > 0 ? mo : 0, wo > 0 ? wo : 0, outs, outs == 1 ? "" : "s");
+}
+
+void cube_core_frame_phases(double interval, double period, const CubeFramePhases *ph) {
+    if (!S.open || !(period > 0) || !(interval >= 0) || !isfinite(interval)) return;
     if (C.warm > 0) { C.warm--; return; }
+    C.slow_ph[C.nslow] = ph ? *ph : (CubeFramePhases){ 0 };
     C.slow_ms[C.nslow++] = (float)interval;
     if (C.nslow < CUBE_SLOW_WINDOW) return;
     C.nslow = 0;
@@ -182,16 +223,33 @@ void cube_core_frame_time(double interval, double period) {
         if (v > a) { b = a; a = v; } else if (v > b) b = v;
     }
     if (b <= 1.2 * period) return;
+    char line[400];
+    phases_line(line, sizeof line);
     if (S.quality > CUBE_Q_LOW) {
         S.quality--;
-        C.warm = 10;
-        fprintf(stderr, "cube: frames slow (p95 %.1f ms of %.1f): quality %d\n", b, period, S.quality);
+        C.warm = CUBE_WARM_FRAMES;
+        fprintf(stderr, "cube: frames slow (p95 %.1f ms of %.1f): quality %d; %s\n", b, period, S.quality, line);
         return;
     }
-    fprintf(stderr, "cube: still slow at the lowest quality (p95 %.1f ms of %.1f): off for this session\n", b, period);
-    C.slow = 1;
+    /* still slow at the lowest: closed, and not offered again for a while (longer each time); the last strike is the
+     * session's. A burst of slow frames (a heavy app starting, the first frames of a new context) no longer costs the
+     * cube for the rest of the session. */
+    C.strikes++;
+    if (C.strikes >= CUBE_SLOW_STRIKES) {
+        fprintf(stderr, "cube: still slow at the lowest quality (p95 %.1f ms of %.1f), %d times: off for this session; %s\n",
+                b, period, C.strikes, line);
+        C.slow = 1;
+    } else {
+        double cool = CUBE_SLOW_COOL_MS;
+        for (int i = 1; i < C.strikes; i++) cool *= 4;
+        C.cool_until = clock_now() + cool;
+        fprintf(stderr, "cube: still slow at the lowest quality (p95 %.1f ms of %.1f): closed, offered again in %.0f s; %s\n",
+                b, period, cool / 1000, line);
+    }
     close_now(CUBE_C_SLOW, -1);
 }
+
+void cube_core_frame_time(double interval, double period) { cube_core_frame_phases(interval, period, NULL); }
 
 static int guard_reason(const CubeEnv *e) {
     if (e->killed || C.off) return CUBE_C_OFF;
