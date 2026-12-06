@@ -53,6 +53,11 @@ void wl_pointer_grab(int nbuttons, const int *down, const int *button);
 int  wl_key(int code, int value, const KeyInfo *k);
 void wl_keymap_changed(void);
 int  wl_send_paste(void);               /* synthetic Ctrl+V to the Linux app with the keyboard */
+/* (prototype, gtkmenu.h) one shortcut of a menu row, sent only to window id when it has the keyboard: mods are core
+ * modifiers (bit 0 Shift, 2 Ctrl, 3 Alt), code an evdev key. 1 sent. */
+int  wl_send_shortcut(int id, unsigned mods, int code);
+/* the app id window id declared (xdg_toplevel.set_app_id), "" if none or no such window */
+const char *wl_surface_app_id(int id);
 int  wl_has_key_focus(void);            /* does a Linux app have the keyboard? */
 #ifdef LORD_TEST_HOOKS
 int  wl_test_xwl(void);                /* build/lord-server-test only: a connection taken as Xwayland's (testhooks.h) */

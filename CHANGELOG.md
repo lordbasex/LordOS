@@ -222,6 +222,28 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `build/portal-gs-test` (the file written, switched with the look, a person's own kept) and
     `tests/csd_lights_test.mjs` (the place agrees with the sheet and Flow's lights).
 
+- **Menus for GNOME apps in Flow's menu bar: a prototype, off and waiting for approval** (in development; branch
+  `feat/gtk-app-menus`, not for 0.8.10 until the maintainer approves the new AGENTS.md entry). With GNOME Web focused,
+  Flow's bar showed only "Web" and "Window": GTK 4 header-bar apps export no menu bar (no `org.gtk.Menus` menubar), and
+  GNOME Web's window actions (reload, find, bookmark) are never on its bus; only its application actions are
+  (`/org/gnome/Epiphany`, `org.gtk.Actions`). With `settings.gtkAppMenus` (false, nothing turns it on yet) and a theme
+  whose window menu opens from a menu bar (Flow), a curated map per app id (`sdk/gtkmenusmodel.js`) adds File, Edit,
+  View, History and Bookmarks for GNOME Web (`sdk/gtkmenus.js`, through `wm.setMenus`). A row either activates one of
+  the app's own application actions (New Window, New Private Window, Reopen Closed Tab, Show All History, Downloads,
+  Preferences, Clear Browsing Data, Import and Export Bookmarks) or sends one named shortcut (Ctrl+T, Ctrl+R, Ctrl+F,
+  Alt+Left, F11 and the rest) to that window while it has the keyboard. Both lists are closed in C
+  (`server/src/hw/gtkmenu.h`); JS passes a window id and a name. lord-server's new session-bus client
+  (`server/src/hw/gtkact.c`, our own D-Bus code, connected on first use) asks the bus for the app id's owner and that
+  owner's pid, and sends `org.gtk.Actions.Activate` to the unique name only when the pid is the window's own Wayland
+  client: a window that claims GNOME Web's app id gets nothing done (checked: an impostor GTK 4 window with
+  `org.gnome.Epiphany` as its id; its New Window row is refused and logged). The shortcut is sent like the emoji
+  panel's Ctrl+V (`wl_send_shortcut` next to `wl_send_paste`), never to an isolated LordOS app or a protected window,
+  with its letter found in the active layout (`kb_code_for`). 30 new labels in all 35 languages (`shell.gtkMenu.*`;
+  Edit's rows reuse `shell.edit.*`). Checked in an isolated headless session with Debian's GNOME Web 48.5: the bar
+  reads Web File Edit View History Bookmarks Window; File → New Tab opened a tab, History → Show All History opened
+  GNOME Web's history dialog over D-Bus. Tests: `build/gtkmenu-test` (object paths, the tables) and
+  `tests/gtk_menus_model_test.mjs` (the JS map is inside the C tables, every label in every language, the checker).
+  The proposed AGENTS.md wording is in the release notes folder (`agents_wording-gtk-menus.md`).
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
   aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the

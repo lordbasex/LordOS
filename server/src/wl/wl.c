@@ -6455,6 +6455,32 @@ static int focus_is_lord_app(void);
 static int node_protected(int node);
 static Surf *toplevel_of(Surf *s);
 
+/* A menu row's shortcut (hw/gtkmenu.h): like wl_send_paste, only to window id and only while it has the keyboard,
+ * never to an isolated LordOS app or a protected window. The person's own modifiers are taken out for the key and given
+ * back after it, so a held Shift doesn't turn Ctrl+W into Ctrl+Shift+W. */
+int wl_send_shortcut(int id, unsigned mods, int code) {
+    if (!dpy || !key_focus || code <= 0 || code >= 256) return 0;
+    Surf *top = toplevel_of(key_focus);
+    if (!top || top->id != id || focus_is_lord_app() || node_protected(top->node)) return 0;
+    unsigned t = now_ms();
+    uint32_t d, l, lk, g;
+    kb_mods(&d, &l, &lk, &g);
+    uint32_t held = mods & ((1u << 0) | (1u << 2) | (1u << 3));
+    struct wl_resource *kb;
+    FOR_CLIENT(&keyboards, key_focus->client, kb) {
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), held, l, lk, g);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, (uint32_t)code, WL_KEYBOARD_KEY_STATE_PRESSED);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t + 1, (uint32_t)code, WL_KEYBOARD_KEY_STATE_RELEASED);
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
+    }
+    mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
+    return 1;
+}
+const char *wl_surface_app_id(int id) {
+    Surf *s = dpy ? find(id) : NULL;
+    return s ? s->app_id : "";
+}
+
 /* Key latency trace (keylag.h): only keys for a Linux app, never an isolated LordOS app or a
  * protected window. */
 static int keylag_traceable(void) {

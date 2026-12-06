@@ -91,6 +91,7 @@ export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
 import { startOsk } from './osk.js';
+import { startGtkMenus } from './gtkmenus.js';
 import { startWindowMemory } from './windowmemory.js';
 import { OskPanel, OskStatus } from './osk.jsx';
 import { registerStatusItem } from './statusitems.js';
@@ -544,6 +545,7 @@ export function startShell(element) {
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)
+  startGtkMenus();                      // (prototype, off until settings.gtkAppMenus) GTK apps' menus in Flow's bar (gtkmenus.js)
   registerStatusItem('osk', OskStatus, 6);
   watchPackaged();                      // an app dpkg installed or removed shows without a new session
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)

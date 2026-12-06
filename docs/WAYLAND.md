@@ -970,6 +970,44 @@ Tested in VM 118 with Chromium 155, Firefox ESR 153, Mousepad (GTK 3) and GNOME 
 (GTK 4, libadwaita); the 0.8.4 frame changes on VM 119 (`VM-SETUP.md`, step 38) with Chromium 155,
 Firefox ESR 153, GTK Demo (GTK 4) and foot, both themes, light and dark.
 
+## Menus of GTK apps in the menu bar (prototype, off; 0.8.10 in development, waiting for approval)
+
+![GNOME Web's menus in Flow's bar](gtk-app-menus.png)
+
+A GNOME app keeps its commands in its header bar and a ☰ popover. What it exports on the session bus, checked with
+GNOME Web 48.5 (Debian's `epiphany-browser`) in an isolated session:
+
+| Object | Interface | What is there |
+|---|---|---|
+| `/org/gnome/Epiphany` | `org.gtk.Actions` | the application's actions: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `show-downloads`, `preferences`, `clear-data-view`, `import-bookmarks`, `export-bookmarks`, `import-passwords`, `export-passwords`, `firefox-sync-dialog`, `shortcuts`, `help`, `about`, `quit`, `launch-app` (s), `webextension-*` |
+| `/org/gnome/Epiphany/window/1` | `org.gtk.Actions` | nothing (`List` is empty): the window's actions (`win.reload`, `win.find`, `win.bookmark-page`, `toolbar.navigation-back`, …) are in widget action groups, which GApplication never exports |
+| — | `org.gtk.Menus` | not exported (no menubar or app menu) |
+
+So no menu can be read from the app. With `settings.gtkAppMenus` on (off by default; nothing in the UI turns it on
+until the maintainer approves it), a theme whose window menu opens from a menu bar (Flow) shows a curated map
+(`sdk/gtkmenusmodel.js`, only `org.gnome.Epiphany` so far): File, Edit, View, History and Bookmarks between the app's
+name and Window. A row is either one of the app's application actions or one named shortcut; both lists are closed in
+`server/src/hw/gtkmenu.h`:
+
+- **Action rows** (`lord.wayland.appAction(surface, name)`): lord-server's `hw/gtkact.c` asks the bus
+  `GetNameOwner(<window's app id>)` and `GetConnectionUnixProcessID(<owner>)`, and sends
+  `org.gtk.Actions.Activate(<name>, [], {})` to that unique name only if the pid is the window's Wayland client. A window
+  that sets another app's id gets nothing (tested with an impostor GTK 4 window: "gtkact: org.gnome.Epiphany is owned
+  by another process than the window's; not activated"). A Flatpak app talks through xdg-dbus-proxy, so the pids never
+  match and its action rows do nothing.
+- **Shortcut rows** (`lord.wayland.shortcut(surface, name)`): the shell gives the window the keyboard back, then
+  lord-server sends that one key with only Shift, Control or Alt (`wl_send_shortcut`, the same kind of event as
+  `wl_send_paste`), only while that window has the keyboard, never to an isolated LordOS app or a protected window.
+  The letter is the key that types it in the active layout (`keyboard.c` `kb_code_for`), so Ctrl+R is "R" on AZERTY.
+- **What it doesn't do**: no `gtk_shell1` (GTK 4 would then tell the compositor its bus name and window path through
+  `set_dbus_properties`; useful for apps whose bus name isn't their app id or for `--private-instance`, about 3–4 hours,
+  and the pid check would still be needed since the client says it), no `org.gtk.Menus` or `com.canonical.dbusmenu`
+  reading, no parameters, no activation token (a new window gets the focus the usual way).
+
+Tested: `build/gtkmenu-test`, `tests/gtk_menus_model_test.mjs`, and in an isolated headless session (this tree's
+lord-server, its own bus, GNOME Web 48.5): File → New Tab opened a tab (shortcut row), History → Show All History opened
+GNOME Web's history dialog (action row), the impostor's New Window did nothing.
+
 ## X11 apps (Xwayland)
 
 Apps that only speak X11 (xterm, Java/Swing, many games and older tools) open through **Xwayland**
