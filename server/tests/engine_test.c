@@ -711,6 +711,122 @@ static void test_capture_until(void) {
     free(px);
 }
 
+/* The safety band over a Linux window in its own full screen (ui.h PAINT_SAFETY_Z, wl.c wl_paint_fullscreen and
+ * wl_gpu_draw_layer): the window is copied over the whole frame, and before this fix that copy was the last thing painted,
+ * so the privacy pill, Hands' banner and a system prompt were under it (seen with Chromium's F11 and pw-record). Now the
+ * layers at 95 and above are painted again over it, on the CPU straight into the frame and on the GPU into a transparent
+ * picture of their box (the same pixels); the band's box says when direct scanout must wait. */
+static void fs_copy(uint32_t rgb) {                     /* the full-screen window's copy over the frame */
+    for (int i = 0; i < FW * FH; i++) fb[i] = 0xff000000u | rgb;
+}
+static void test_fullscreen_safety(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "backgroundColor", 0xffffffff);
+    Node *bar = layer_node(root, 20, 160, 100);
+    box_in(bar, 140, 0, 16, 8, 0xff00ff00);                         /* the bar's own pill: green, under the window */
+    Node *floating = layer_node(root, 30, 160, 100);
+    box_in(floating, 0, 0, 160, 100, 0xff808080);                   /* a LordOS window in full screen: grey */
+    Node *notif = layer_node(root, 95, 160, 100);
+    Node *corner = view(notif);                                     /* CaptureCorner's wrapper: a bare box, no clicks */
+    ss(corner, "position", "absolute");
+    sn(corner, "left", 0); sn(corner, "top", 0); sn(corner, "width", 160); sn(corner, "height", 100);
+    ss(corner, "pointerEvents", "none");
+    Node *pill = box_in(corner, 126, 4, 30, 12, 0xffff0000);       /* the privacy pill: red */
+    Node *agent = layer_node(root, 105, 160, 100);
+    Node *banner = box_in(agent, 40, 80, 80, 16, 0xff8000ff);      /* Hands' banner with its Stop: violet */
+    Node *stop = box_in(banner, 60, 2, 16, 12, 0xffffffff);
+    Node *sys = layer_node(root, 100, 160, 100);
+    sn(pill, "opacity", 0);                                         /* nothing captures yet */
+    ss(banner, "display", "none");                                  /* no agent */
+    render(root, 160, 100);
+
+    Box b;
+    CHECK(!paint_safety_box(&b), "an empty band (bare boxes, a hidden banner, a pill at opacity 0) draws nothing: scanout stays");
+    CHECK(!paint_safety_prompt(), "no prompt shows");
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    int untouched = 1;
+    for (int i = 0; i < FW * FH; i++) if ((fb[i] & 0xffffff) != 0x0000ff) untouched = 0;
+    CHECK(untouched, "with nothing in the band the full-screen window is the whole frame");
+
+    /* the microphone in use: the pill shows */
+    sn(pill, "opacity", 1);
+    render(root, 160, 100);
+    CHECK(pix(130, 8) == 0xff0000, "the pill is in the scene: %06x", pix(130, 8));
+    fs_copy(0x0000ff);
+    CHECK(pix(130, 8) == 0x0000ff, "the full-screen copy alone hides it (the bug): %06x", pix(130, 8));
+    CHECK(paint_safety_box(&b) && b.x0 <= 126 && b.y0 <= 4 && b.x1 >= 156 && b.y1 >= 16 && b.x1 - b.x0 < 40 && b.y1 - b.y0 < 20,
+          "the band's box is the pill's, not its full-screen wrapper's: %.0f,%.0f %.0f,%.0f", b.x0, b.y0, b.x1, b.y1);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(130, 8) == 0xff0000, "the pill over the full-screen window: %06x", pix(130, 8));
+    CHECK(pix(80, 50) == 0x0000ff, "the window elsewhere: %06x", pix(80, 50));
+    CHECK(pix(145, 2) == 0x0000ff, "layers below the band stay under the window (the bar's pill): %06x", pix(145, 2));
+    CHECK(pix(10, 10) == 0x0000ff, "and a LordOS full-screen window too (floating, 30): %06x", pix(10, 10));
+    /* only on the display the window covers: the clip holds */
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 100, 100 });
+    CHECK(pix(130, 8) == 0x0000ff, "outside the window's display nothing is painted again: %06x", pix(130, 8));
+
+    /* Hands' banner and its Stop: painted, and the pointer is the band's there */
+    ss(banner, "display", "flex");
+    render(root, 160, 100);
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(50, 88) == 0x8000ff && pix(105, 88) == 0xffffff, "the banner and its Stop over the window: %06x %06x", pix(50, 88), pix(105, 88));
+    CHECK(paint_safety_node(hit_test(root, 105, 88)) && hit_test(root, 105, 88) == stop, "a click on Stop is the band's");
+    CHECK(!paint_safety_node(hit_test(root, 130, 8)), "the pill takes no clicks: the window keeps them");
+    CHECK(!paint_safety_node(hit_test(root, 80, 50)), "the rest of the screen is not the band's");
+    CHECK(!paint_safety_prompt(), "the banner is no prompt: the keys stay the window's");
+
+    /* a password prompt in the system layer: drawn over the window and it holds the keys */
+    Node *prompt = box_in(sys, 30, 30, 100, 40, 0xffffff00);
+    /* the shell hands the keys over in the commit that mounts it, before any layout gave it a box (seen on VM 128: the
+     * file chooser over Chromium's F11 got no key) */
+    CHECK(paint_safety_prompt(), "a prompt just mounted, not laid out yet, already holds the keys");
+    render(root, 160, 100);
+    CHECK(paint_safety_prompt(), "a system prompt shows");
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(80, 50) == 0xffff00, "the prompt over the full-screen window: %06x", pix(80, 50));
+    CHECK(paint_safety_node(hit_test(root, 80, 50)), "a click on the prompt is the band's");
+    ss(prompt, "display", "none");
+    render(root, 160, 100);
+    CHECK(!paint_safety_prompt(), "the prompt gone: the keys go back to the window");
+
+    /* the GPU path: the band painted alone into a transparent picture of its box and drawn over the window gives the
+     * CPU's pixels */
+    Box sb;
+    CHECK(paint_safety_box(&sb), "pill and banner: the band draws");
+    int x0 = (int)floorf(sb.x0), y0 = (int)floorf(sb.y0), w = (int)ceilf(sb.x1) - x0, h = (int)ceilf(sb.y1) - y0;
+    if (x0 < 0) { w += x0; x0 = 0; }
+    if (y0 < 0) { h += y0; y0 = 0; }
+    uint32_t *pic = calloc((size_t)w * h, 4);
+    Canvas pc;
+    canvas_init(&pc, pic, w, h, w);
+    PaintView keep = paint_view;
+    paint_view.dx -= (float)x0;
+    paint_view.dy -= (float)y0;
+    paint_safety(&pc, sb);
+    paint_view = keep;
+    fs_copy(0x0000ff);
+    uint32_t *cpu = malloc((size_t)FW * FH * 4);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    memcpy(cpu, fb, (size_t)FW * FH * 4);
+    fs_copy(0x0000ff);
+    canvas_blit(&frame, pic, w, h, x0, y0, 0, 1, 0);
+    int differ = 0;
+    for (int i = 0; i < FW * FH; i++) if ((fb[i] & 0xffffff) != (cpu[i] & 0xffffff)) differ++;
+    CHECK(!differ, "GPU picture over the window = the CPU's frame: %d pixels differ", differ);
+    CHECK((pic[0] >> 24) == 0, "the picture is transparent where the band draws nothing: %08x", pic[0]);
+    free(pic);
+    free(cpu);
+    /* nothing of the band's paint is kept: the next frame paints the scene as before */
+    render(root, 160, 100);
+    CHECK(pix(10, 10) == 0x808080 && pix(130, 8) == 0xff0000, "the next frame is the scene again: %06x %06x", pix(10, 10), pix(130, 8));
+}
+
 /* Protected windows (wm.setProtected: the vault, a password prompt, the lock screen's fields, "Protect front window") with
  * Screenshots' screen permission allowed by default (GitHub #219, approved 2026-11-22): nothing about the capture changed
  * for them. In a capture of the whole screen (and so of an area, a crop of it) the protected window is the protected
@@ -5138,6 +5254,7 @@ int main(int argc, char **argv) {
     test_layers();
     test_capture_until();
     test_capture_protected();
+    test_fullscreen_safety();
     test_protected_transform_cache();
     test_protected_label();
     test_protected_media();

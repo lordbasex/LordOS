@@ -1,6 +1,6 @@
 // capture_model_test.mjs — the capture indicator by the clock (sdk/capturemodel.js): which glyph the pill shows for what
 // is captured, the rows of its panel (one per app, whatever source said so) and what each row's buttons do.
-import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf } from '../../sdk/capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects, captureKinds, fsPillFlashes, FS_PILL_MS } from '../../sdk/capturemodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -156,6 +156,56 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   const u = rows({ cameras: [''] });
   eq('an unknown program\'s camera: one unnamed row', u.map((x) => [x.key, x.name, x.camera]), [['unknown', '', true]]);
   eq('an unknown program\'s camera: no stops', rowStops(u[0]).off, null);
+}
+
+// ---- the corner pill's displays (CaptureCorner): a Linux window in its own full screen covers its display's bar ----
+{
+  const ds = [{ id: 1, x: 0, y: 0, w: 1280, h: 800 }, { id: 2, x: 1280, y: 0, w: 1920, h: 1080 }];
+  const ids = (l) => l.map((d) => d.id);
+  const plan = (o) => { const r = cornerDisplays(ds, o); return { pill: ids(r.pill), fs: ids(r.fs) }; };
+  eq('corner: nothing full screen, no bar hidden: none', plan({}), { pill: [], fs: [] });
+  eq('corner: a LordOS window full screen: the pill on every display, as before', plan({ full: true, fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [1, 2], fs: [] });
+  eq('corner: a community theme: every display', plan({ always: true }), { pill: [1, 2], fs: [] });
+  eq('corner: a hidden bar not in view: its display', plan({ under: ['2'] }), { pill: [2], fs: [] });
+  eq('corner: Chromium F11 on the first display: flash/reveal there, not a steady pill', plan({ fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [], fs: [1] });
+  eq('corner: a video full screen on the second display', plan({ fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] }), { pill: [], fs: [2] });
+  eq('corner: a Linux full screen wins over a hidden bar and a community theme on its display', plan({ always: true, under: ['1'], fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [2], fs: [1] });
+  eq('corner: one display without a height (the fallback) meets a full-screen rect', cornerDisplays([{ x: 0, y: 0, w: 1280 }], { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }).fs.length, 1);
+  // the flash: FS_PILL_MS, when a capture starts during the full screen or the full screen begins with one running
+  const F = '0,0,1280,800';
+  eq('flash: 3 s', FS_PILL_MS, 3000);
+  const A = 'desktop:chromium', B = 'flatpak:us.zoom.Zoom';
+  const lin = (app, o) => ({ app, name: '', mic: false, camera: false, screen: false, ...o });
+  const K = (src) => captureKinds(rows(src));
+  const fl = (a, b, pf = F) => fsPillFlashes({ kinds: K(a), fsKey: pf }, { kinds: K(b), fsKey: F });
+  eq('flash: the microphone starts during F11', fl({}, { linux: [lin(A, { mic: true })] }), true);
+  eq('flash: F11 begins with the microphone already on', fl({ linux: [lin(A, { mic: true })] }, { linux: [lin(A, { mic: true })] }, ''), true);
+  eq('flash: the camera joins the microphone', fl({ linux: [lin(A, { mic: true })] }, { linux: [lin(A, { mic: true, camera: true })] }), true);
+  eq('flash: a second app starts the microphone while the first has it', fl({ linux: [lin(A, { mic: true })] }, { linux: [lin(A, { mic: true }), lin(B, { mic: true })] }), true);
+  eq('flash: a cast starts while a screenshot is listed', fl({ shots: [{ key: 's1', name: 'Screenshots' }] },
+    { shots: [{ key: 's1', name: 'Screenshots' }], casts: [{ id: 4, who: B, screens: 1, windows: 0 }] }), true);
+  eq('flash: a window share widened to the whole screen', fl({ casts: [{ id: 4, who: B, screens: 0, windows: 1 }] }, { casts: [{ id: 4, who: B, screens: 1, windows: 0 }] }), true);
+  eq('flash: a second unknown program on the microphone', fl({ linux: [lin('', { mic: true })] }, { linux: [lin('', { mic: true }), lin('', { mic: true })] }), true);
+  // a name with the old delimiters can't forge or merge an entry
+  const odd = 'desktop:x|desktop:chromium:mic';
+  eq('flash: a name with | and : forges nothing (the real app starting still flashes)', fl({ linux: [lin(odd, { camera: true })] }, { linux: [lin(odd, { camera: true }), lin(A, { mic: true })] }), true);
+  eq('flash: a name with | and : is one entry', JSON.parse(K({ linux: [lin(odd, { mic: true })] })).length, 1);
+  eq('flash: the same apps reporting again (a re-render): none, so scanout comes back', fl({ linux: [lin(A, { mic: true }), lin(B, { mic: true })] }, { linux: [lin(A, { mic: true }), lin(B, { mic: true })] }), false);
+  eq('flash: a capture stops: none', fl({ linux: [lin(A, { mic: true, camera: true })] }, { linux: [lin(A, { mic: true })] }), false);
+  eq('flash: a screen share narrowed to a window: none', fl({ casts: [{ id: 4, who: B, screens: 1, windows: 0 }] }, { casts: [{ id: 4, who: B, screens: 0, windows: 1 }] }), false);
+  eq('flash: nothing captured: none', fsPillFlashes({ kinds: K({ linux: [lin(A, { mic: true })] }), fsKey: F }, { kinds: '', fsKey: F }), false);
+  eq('flash: no full screen: none (the bar shows it)', fsPillFlashes({ kinds: '', fsKey: '' }, { kinds: K({ linux: [lin(A, { mic: true })] }), fsKey: '' }), false);
+  eq('flash: kinds of nothing: empty', K({}), '');
+  eq('flash: a broken previous value counts as nothing', fsPillFlashes({ kinds: '[[', fsKey: F }, { kinds: K({ linux: [lin(A, { mic: true })] }), fsKey: F }), true);
+  const list = [
+    { id: 'linux#3', args: { fullscreenRect: { x: 0, y: 0, w: 1280, h: 800 } } },
+    { id: 'linux#4', minimized: true, args: { fullscreenRect: { x: 1280, y: 0, w: 1920, h: 1080 } } },
+    { id: 'files', args: {} },
+  ];
+  const key = linuxFullscreenKey(list);
+  eq('corner: the Linux full-screen key leaves out a minimized window and windows without a rect', key, '0,0,1280,800');
+  eq('corner: and back to rects', linuxFullscreenRects(key), [{ x: 0, y: 0, w: 1280, h: 800 }]);
+  eq('corner: no Linux full screen: an empty key, no rects', [linuxFullscreenKey([]), linuxFullscreenRects('')], ['', []]);
 }
 
 console.log(`capture-model-test: ${ok}/${ok + bad}`);

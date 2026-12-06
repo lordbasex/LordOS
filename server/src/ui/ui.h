@@ -479,4 +479,18 @@ int   paint_node_protected(const Node *n);
  * below it and above it is left out (sharing a window, cast/cast.c). 1 if it was painted. */
 int   paint_capture_node(Canvas *c, Node *root, int node, const int *also, int n);
 
+/* The safety band (sdk/layers.js: notification 95 and everything above it, the system band included): the privacy
+ * pill, Hands' banner, turn card and paused notice, the system prompts. A Linux window in its own full screen is drawn
+ * over the whole scene (wl.c), so these are painted again over it and never hidden; direct scanout waits while one
+ * shows there. */
+#define PAINT_SAFETY_Z  95
+#define PAINT_PROMPT_Z  100     /* system: permission, password, keyring, polkit prompts (they take the keyboard) */
+#define PAINT_CAPTURE_Z 120     /* capture: Screenshots' selection (it takes the keyboard) */
+int   paint_safety_layer(const Node *n);   /* n is one of the band's layers (a child of the root at 95 or above) */
+int   paint_safety_node(const Node *n);    /* n is inside the band */
+int   paint_safety_box(Box *out);          /* the logical box of everything the band draws now; 0 when it draws nothing */
+int   paint_safety_prompt(void);           /* a system prompt or Screenshots' selection shows (it holds the keys) */
+/* The band's layers painted over c in their order, only inside clip (logical px; the current paint_view maps it) */
+void  paint_safety(Canvas *c, Box clip);
+
 #endif
