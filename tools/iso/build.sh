@@ -31,9 +31,14 @@ case "$ARCH" in
     # the CPU's microcode updates (Intel and AMD, non-free-firmware): without them the kernel keeps the BIOS's,
     # often years old, and reports CPU flaws it can't mitigate (MMIO Stale Data, SRBDS, GDS on an i9-10900)
     amd64) PKG_KERNEL=linux-image-amd64; PKGS_GRUB="grub-efi-amd64-bin grub-pc-bin"; GRUB_DIR=x86_64-efi; SQUASHFS_BCJ="-Xbcj x86"
-           PKGS_MICROCODE="intel-microcode amd64-microcode" ;;
+           PKGS_MICROCODE="intel-microcode amd64-microcode"
+           # NVIDIA's firmware for nouveau (0.8.10, approved by the maintainer 2026-12-06): Debian 13's kernel needs the
+           # GSP firmware to drive an RTX 40 (Ada) at all, and an RTX 30 (Ampere) gets no acceleration without its GR
+           # firmware; the live session and the installer run before the Store could offer it. 65 MB installed, amd64
+           # only: the arm64 ISO's machines rarely carry an NVIDIA card (the Store offers it there when the kernel asks)
+           PKGS_FIRMWARE_ARCH="firmware-nvidia-graphics" ;;
     # UEFI only. mksquashfs has no BCJ filter for 64-bit ARM ("arm" is the 32-bit instruction set)
-    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE="" ;;
+    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH="" ;;
     *) echo "build.sh: LordOS builds a live ISO for amd64 and arm64, not $ARCH" >&2; exit 1 ;;
 esac
 ISO="$OUT/lordos-live-$VERSION-$ARCH.iso"
@@ -151,7 +156,7 @@ in_ch() { chroot "$CH" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/usr
 echo "== paquetes"
 in_ch apt-get update -q > "$WORK/apt.log" 2>&1
 # shellcheck disable=SC2086
-in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
+in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_FIRMWARE_ARCH $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
     >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
 cp "$DEB" "$CH/tmp/lordos.deb"
 cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"

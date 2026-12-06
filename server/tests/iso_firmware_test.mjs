@@ -15,10 +15,15 @@ let ok = 0, bad = 0;
 const check = (name, c) => { if (c) ok++; else { bad++; console.log(`FAIL ${name}`); } };
 check('PKGS_FIRMWARE found in tools/iso/build.sh', !!m);
 const iso = new Set((m ? m[1] : '').split(/\s+/).filter(Boolean));
+// per-architecture firmware (0.8.10): NVIDIA's on the amd64 ISO only, installed with PKGS_FIRMWARE
+const archFw = (build.match(/amd64\)[\s\S]*?PKGS_FIRMWARE_ARCH="([^"]*)"/) || [, ''])[1].split(/\s+/).filter(Boolean);
+check('PKGS_FIRMWARE_ARCH is installed with the rest', /apt-get install .*\$PKGS_FIRMWARE \$PKGS_FIRMWARE_ARCH/.test(build));
+for (const p of archFw) iso.add(p);
 
 // left out on purpose: old Marvell SDIO/USB Wi-Fi (rare on the PCs the ISO targets; the Store offers it when the
-// kernel asks), and NVIDIA's GSP firmware (65 MB; nouveau runs without it and the Store offers it)
-const NOT_IN_ISO = new Set(['firmware-libertas', 'firmware-nvidia-graphics']);
+// kernel asks). NVIDIA's firmware is on the amd64 ISO since 0.8.10 (PKGS_FIRMWARE_ARCH): RTX 40 needs its GSP firmware
+const NOT_IN_ISO = new Set(['firmware-libertas']);
+check('firmware-nvidia-graphics on the amd64 ISO (nouveau GSP for RTX 40, GR for RTX 30)', archFw.includes('firmware-nvidia-graphics'));
 const map = JSON.parse(readFileSync(path.join(repo, 'assets/store/suggestions.json'), 'utf8')).firmware.map;
 const wanted = new Set(map.filter(e => ['wifi', 'network', 'graphics'].includes(e.kind)).map(e => e.package));
 for (const p of wanted) {
@@ -40,6 +45,8 @@ for (const p of ['ntfs-3g', 'e2fsprogs']) check(`${p} in the lordos package's Re
 const rpi = readFileSync(path.join(repo, 'tools/rpi/build-img.sh'), 'utf8');
 const rpiBase = new Set((rpi.match(/^PKGS_BASE="([^"]*)"/m) || [, ''])[1].split(/\s+/).filter(Boolean));
 for (const p of ['ntfs-3g', 'e2fsprogs']) check(`${p} in the Raspberry Pi image's PKGS_BASE`, rpiBase.has(p));
+// the language lists' native names (日本語, 中文, 한국어) on an install over Debian too (0.8.10)
+check('fonts-noto-cjk in the lordos package\'s Recommends', /^Recommends: .*[ ,]fonts-noto-cjk,/m.test(mkdeb));
 // lord-stt's bundled whisper.cpp/ggml link libstdc++ and libgcc_s: named for it, not only through lord-tts
 check('lord-stt brings libstdc++6 and libgcc-s1', /lord-stt[\s\S]{0,400}libgcc-s1/.test(mkdeb));
 // sound (#332, #345): the ISO carries both Intel DSP firmware packages and the package recommends them on amd64, with
