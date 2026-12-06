@@ -364,6 +364,12 @@ INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freep
 build/install-plan-test: tests/install_plan_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+# Legacy BIOS on a shared disk (AGENTS.md, exception E1): sector 0 and bios_grub saved, checked, restored and proven, on an image file
+test: build/biosboot-test
+build/biosboot-test: tests/biosboot_test.c src/install/freepart.c src/install/freespace.c src/install/freepart.h src/install/freespace.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/biosboot_test.c src/install/freepart.c src/install/freespace.c
+	./$@ || { rm -f $@; exit 1; }
 # manual partitioning (src/install/manual.c): the plan's fields, its rules and the proof of the table
 test: build/manual-test
 build/manual-test: tests/manual_test.c src/install/manual.c src/install/freespace.c src/install/manual.h src/install/freespace.h

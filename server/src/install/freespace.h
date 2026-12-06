@@ -14,10 +14,19 @@
 #define FSP_MAX_PARTS    128             /* table entries accepted; more is refused */
 #define FSP_ENTRY_SIZE   128
 #define FSP_MAX_TOTAL    (1ull << 48)    /* sectors; more is nonsense and could overflow a size */
+#define FSP_BIOS_MIN     (512ull << 10)  /* a bios_grub partition GRUB i386-pc can use (core.img is ~30-60 KiB) */
+#define FSP_BIOS_MAX     (8ull << 20)    /* the most of one that is saved before GRUB writes it, and restored */
+#define FSP_BIOS_NEW     (1ull << 20)    /* the size of one the installer makes */
+/* Legacy BIOS installs to a shared GPT disk: x86-64 only (GRUB i386-pc) */
+#if defined(__x86_64__)
+#define FSP_CAN_BIOS 1
+#else
+#define FSP_CAN_BIOS 0
+#endif
 
 typedef enum { FSP_MBR_NONE, FSP_MBR_PROTECTIVE, FSP_MBR_HYBRID, FSP_MBR_DOS } FspMbr;
 
-typedef struct { unsigned num; uint64_t start, end; int esp; } FspPart;
+typedef struct { unsigned num; uint64_t start, end; int esp, bios; } FspPart;   /* bios: a bios_grub (EF02) partition */
 
 /* A partition table, from sgdisk's text or from the raw entries. */
 typedef struct {
@@ -51,7 +60,20 @@ typedef struct {
     uint64_t esp_free;
 } FspFacts;
 
-typedef struct { unsigned num, esp_num; FspRegion region; } FspChoice;
+/* region: the free region as install-disks reports it (and install-run must get back); root: where the
+ * new partition goes inside it. On BIOS without a bios_grub partition, bios_new is set and a 1 MiB one
+ * (number bios_num) takes the first MiB of the region; with one, bios_num is that one's number. */
+typedef struct {
+    unsigned num, esp_num, bios_num;
+    int bios, bios_new;
+    FspRegion region;
+    uint64_t root_start, root_end, bios_start, bios_end;
+} FspChoice;
+
+/* One entry a table write creates, for the proof afterwards. */
+typedef struct { uint32_t idx; uint64_t start, end; const uint8_t *type; } FspNewEntry;
+
+extern const uint8_t fsp_bios_guid[16];         /* 21686148-6449-6E6F-744E-656564454649 on disk */
 
 uint32_t fsp_crc32(const uint8_t *p, size_t n);
 
@@ -86,6 +108,8 @@ int fsp_largest_free(const FspTable *t, FspRegion *r);
 unsigned fsp_free_number(const FspTable *t);
 /* Number of ESPs, and the first one's number. */
 int fsp_esp_count(const FspTable *t, unsigned *num);
+/* Number of bios_grub partitions, and the first one's number. */
+int fsp_bios_count(const FspTable *t, unsigned *num);
 
 /* NULL when the disk qualifies, otherwise the error code to show. */
 const char *fsp_decide(const FspFacts *f, FspChoice *c);
@@ -93,6 +117,8 @@ const char *fsp_decide(const FspFacts *f, FspChoice *c);
 /* After the write: only entry idx changed, from empty to start..end of `type`; 0 when so. */
 int fsp_entries_changed_only(const uint8_t *before, const uint8_t *after, uint32_t count, uint32_t idx,
                              uint64_t start, uint64_t end, const uint8_t *type);
+/* The same for several new entries (each from empty to its start..end and type, with a GUID of its own). */
+int fsp_entries_new_only(const uint8_t *before, const uint8_t *after, uint32_t count, const FspNewEntry *n, int nn);
 /* The header kept the disk's identity and layout. */
 int fsp_header_kept(const FspGpt *a, const FspGpt *b);
 

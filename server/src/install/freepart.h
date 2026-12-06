@@ -31,16 +31,57 @@ typedef struct {
     int active;
     char dev[48], backup[96], esp[48], root[48];
     unsigned num, esp_num;
+    unsigned bios_num;                          /* the bios_grub partition GRUB i386-pc goes into (BIOS), 0 on UEFI */
+    int bios, bios_new;                         /* booted through BIOS; the bios_grub partition is one this made */
+    uint64_t bios_off, bios_len;                /* that partition, in bytes */
     FpSnap before;
 } FpUndo;
+
+/* Legacy BIOS on a shared disk (AGENTS.md, exception E1): what GRUB i386-pc is about to write, saved
+ * just before it runs: the whole first sector and the whole bios_grub partition. Kept in memory and in
+ * files under `dir` (for the person or support when even the restore fails). */
+typedef struct {
+    int active;
+    char dev[64];                               /* the disk (or an image file, in tests) */
+    char mbr_file[128], bios_file[128];
+    uint8_t mbr[512];
+    uint64_t bios_off, bios_len;                /* bytes */
+    uint8_t *bios;                              /* bios_len bytes, at most FSP_BIOS_MAX */
+} FpBoot;
+
+/* Saves sector 0 and bios_len bytes at bios_off of `dev`. 0, or -1 (nothing is then active). */
+int  fp_boot_save(const char *dev, uint64_t bios_off, uint64_t bios_len, const char *dir, FpBoot *b);
+/* After GRUB wrote: the partition table bytes of the first sector (440..511) are what they were. 0 when so. */
+int  fp_boot_table_kept(const FpBoot *b);
+/* Writes both back and proves them byte for byte, read again past the page cache. 0 when proven; the
+ * saved files are then removed, otherwise kept and their paths logged. No-op when not active. */
+int  fp_boot_restore(FpBoot *b);
+/* GRUB's write stays: forget the copies. */
+void fp_boot_commit(FpBoot *b);
+
+/* GRUB i386-pc on a shared disk, as install-run's very last step: saves sector 0 and the bios_grub
+ * partition (off, len bytes) into memory and `dir`, runs `grub` (0 = it worked), then proves that the
+ * partition table bytes of sector 0 and both GPT copies are exactly as before. On any failure both saved
+ * areas are written back and proven, and the code to show is returned. NULL on success: the caller then
+ * calls fp_boot_commit(b), or fp_boot_restore(b) if something later fails. */
+const char *fp_bios_grub(const char *disk, uint64_t off, uint64_t len, const char *dir,
+                         int (*grub)(const char *dev, void *ctx), void *ctx, FpBoot *b);
+/* The partition table (headers and entries of both copies) is the same in two snapshots, whatever sector 0 holds. */
+int  fp_same_table(const FpSnap *a, const FpSnap *b);
+
+/* The firmware the live system booted with: 1 UEFI, 0 Legacy BIOS (tests may force either). */
+int  fp_booted_uefi(void);
 
 /* Reads the disk and decides. Only reads: sgdisk -v and -p, and the ESP mounted read-only. */
 void fp_probe(const char *disk, FpProbe *p);
 
 /* Checks everything again (the region has to be the one the person saw), creates exactly one ext4
- * partition there and proves nothing else in the table moved. On failure the table is back as it
+ * partition there (and, on BIOS without one, a 1 MiB bios_grub partition at the region's start) and proves nothing else in the table moved. On failure the table is back as it
  * was and the code to show is returned; NULL on success, with `u` ready for fp_undo. */
 const char *fp_create(const char *disk, uint64_t start, uint64_t end, FpUndo *u);
+
+/* sgdisk's arguments for the choice: the root entry (and a new bios_grub one). -1 if they do not fit. */
+int fp_create_argv(const FspChoice *c, const char *dev, char *buf, size_t n, const char *argv[24]);
 
 /* Puts the table back and proves it, byte for byte. No-op when nothing is pending. -1 if it could
  * not be proven: the sgdisk backup is then left in place and its path was logged. */
@@ -66,8 +107,9 @@ int  fp_kernel_sees(const char *disk, const char *part, unsigned lsec, uint64_t 
 
 #ifdef FP_TEST
 /* tests/freepart_cli.c only, never in lord-server. */
-extern int fp_test_uefi;        /* act as if booted through UEFI, with efibootmgr present */
-extern int fp_test_fail;        /* 1: after sgdisk wrote; 2: instead of mkfs; 3: sgdisk -n itself gets a bad type */
+extern int fp_test_uefi;        /* 1: act as if booted through UEFI, with efibootmgr present; -1: through Legacy BIOS */
+extern int fp_test_fail;        /* 1: after sgdisk wrote; 2: instead of mkfs; 3: sgdisk -n itself gets a bad type;
+                                   4: after grub-install i386-pc worked (fp_bios_grub restores) */
 #endif
 
 #endif

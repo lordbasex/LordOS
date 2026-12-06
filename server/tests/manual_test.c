@@ -25,9 +25,9 @@ static void setup(void) {
     table.total = 64 * GIB;
     table.first = 34;
     table.last = 64 * GIB - 34;
-    table.p[0] = (FspPart){ 1, MIB, MIB + 100 * MIB - 1, 1 };
-    table.p[1] = (FspPart){ 3, 101 * MIB, 101 * MIB + 20 * GIB - 1, 0 };
-    table.p[2] = (FspPart){ 4, 101 * MIB + 20 * GIB, 101 * MIB + 30 * GIB - 1, 0 };
+    table.p[0] = (FspPart){ 1, MIB, MIB + 100 * MIB - 1, 1, 0 };
+    table.p[1] = (FspPart){ 3, 101 * MIB, 101 * MIB + 20 * GIB - 1, 0, 0 };
+    table.p[2] = (FspPart){ 4, 101 * MIB + 20 * GIB, 101 * MIB + 30 * GIB - 1, 0, 0 };
     table.n = 3;
     memset(&facts, 0, sizeof facts);
     facts.uefi = facts.boot_tool = 1;
@@ -62,7 +62,7 @@ static void parse(void) {
     T(mp_parse_create("", &p) == 0 && p.nadd == 0);
     T(mp_parse_create("root:2048:16779263", &p) == 0 && p.nadd == 1 && p.add[0].role == MP_ROOT && p.add[0].start == 2048 && p.add[0].end == 16779263);
     T(mp_parse_create("root:2048:4095,home:4096:8191,swap:8192:9215,esp:9216:10239", &p) == 0 && p.nadd == 4 && p.add[3].role == MP_ESP);
-    const char *bad_add[] = { "root", "root:", "root:1", "root:1:", "root:2:1", "root:1:2,root:3:4", "boot:1:2", "ROOT:1:2", "root:01:2",
+    const char *bad_add[] = { "root", "root:", "root:1", "root:1:", "root:2:1", "root:1:2,root:3:4", "bogus:1:2", "ROOT:1:2", "root:01:2",
         "root:1:2:3", "root:1:2,", ",root:1:2", "root:-1:2", "root: 1:2", "root:1:2;home:3:4", "root:1:2,home:3:4,swap:5:6,esp:7:8,root:9:10",
         "root:1:99999999999999999999", "root:1:281474976710657", "verylongrole:1:2", NULL };
     for (int i = 0; bad_add[i]; i++) { T(mp_parse_create(bad_add[i], &p) != 0); }
@@ -75,7 +75,12 @@ static void disk(void) {
     plan(&p);
     p.part[MP_ROOT] = 4; p.part[MP_ESP] = 1;
     setup(); WHY(&facts, &p, NULL);
+#if FSP_CAN_BIOS
+    setup(); facts.uefi = 0; WHY(&facts, &p, "install.manual.espOnBios");        /* BIOS is offered; its rules in bios() */
+    setup(); facts.uefi = 0; facts.boot_tool = 0; T(mp_disk_why(&facts) == NULL);  /* efibootmgr isn't needed on BIOS */
+#else
     setup(); facts.uefi = 0; WHY(&facts, &p, "install.manual.needUefi");
+#endif
     setup(); facts.boot_tool = 0; WHY(&facts, &p, "install.manual.noBootTool");
     setup(); facts.busy = 1; WHY(&facts, &p, "install.manual.busy");
     setup(); facts.mbr = FSP_MBR_DOS; WHY(&facts, &p, "install.manual.mbr");
@@ -190,13 +195,13 @@ static void geometry(void) {
     snprintf(s, sizeof s, "swap:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 65 * GIB - 1)); mp_parse_create(s, &p);
     WHY(&facts, &p, "install.manual.outside");
     /* a full table */
-    setup(); table.max_entries = 4; table.p[3] = (FspPart){ 2, 34, 2047, 0 }; table.n = 4;
+    setup(); table.max_entries = 4; table.p[3] = (FspPart){ 2, 34, 2047, 0, 0 }; table.n = 4;
     plan(&p); p.part[MP_ESP] = 1;
     snprintf(s, sizeof s, "root:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 20 * GIB - 1)); mp_parse_create(s, &p);
     WHY(&facts, &p, "install.manual.tableFull");
     /* a 4 KiB sector disk aligns on 256 sectors */
     setup(); table.lsec = 4096; table.last = 8 * GIB - 6; table.first = 6;
-    table.p[0] = (FspPart){ 1, 256, 256 + 25600 - 1, 1 }; table.n = 1;
+    table.p[0] = (FspPart){ 1, 256, 256 + 25600 - 1, 1, 0 }; table.n = 1;
     plan(&p); p.part[MP_ESP] = 1;
     snprintf(s, sizeof s, "root:%llu:%llu", 256ull * 101, 256ull * 101 + 2621440 - 1); mp_parse_create(s, &p);
     WHY(&facts, &p, NULL);
@@ -285,7 +290,172 @@ static void small(void) {
     T(fsp_mode("manual") == 2 && fsp_mode("Manual") < 0 && fsp_mode("manual ") < 0);
 }
 
+/* The #333 layout on Legacy BIOS: 1 bios_grub (1 MiB), 2 EFI (513 MiB, another system's, unused on BIOS),
+ * 3 Zorin (40 GiB ext4), 4 and 5 data (8 GiB each), then free space to 128 GiB. */
+static void setup_bios(void) {
+    memset(&table, 0, sizeof table);
+    table.lsec = 512;
+    table.max_entries = 128;
+    table.total = 128 * GIB;
+    table.first = 34;
+    table.last = 128 * GIB - 34;
+    table.p[0] = (FspPart){ 1, MIB, 2 * MIB - 1, 0, 1 };
+    table.p[1] = (FspPart){ 2, 2 * MIB, 515 * MIB - 1, 1, 0 };
+    table.p[2] = (FspPart){ 3, 515 * MIB, 515 * MIB + 40 * GIB - 1, 0, 0 };
+    table.p[3] = (FspPart){ 4, 515 * MIB + 40 * GIB, 515 * MIB + 48 * GIB - 1, 0, 0 };
+    table.p[4] = (FspPart){ 5, 515 * MIB + 48 * GIB, 515 * MIB + 56 * GIB - 1, 0, 0 };
+    table.n = 5;
+    memset(&facts, 0, sizeof facts);
+    facts.uefi = 0;
+    facts.fs_avail = 1u << MP_FS_EXT4;
+    facts.mbr = FSP_MBR_PROTECTIVE;
+    facts.table_ok = 1;
+    facts.table = &table;
+    strcpy(facts.fstype[2], "vfat");
+    strcpy(facts.fstype[3], "ext4");
+    strcpy(facts.fstype[4], "ext4");
+    strcpy(facts.fstype[5], "ext4");
+}
+static const uint64_t BFREE = 515 * MIB + 56 * GIB;
+
+static void bios(void) {
+#if FSP_CAN_BIOS
+    static MpPlan p;
+    char s[400];
+    unsigned er[16];
+    /* replace Zorin in place: sda3 becomes /, everything else (EF02, ESP, data) untouched */
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; p.swap_file = 4096;
+    WHY(&facts, &p, NULL);
+    T(p.slot[MP_BIOS].num == 1 && !p.slot[MP_BIOS].is_new && !p.slot[MP_BIOS].format && !p.slot[MP_ESP].num && !mp_changes_table(&p));
+    T(mp_erased(&p, er, 16) == 1 && er[0] == 3);
+    /* the ESP is left alone on BIOS: keeping, formatting or making one is refused */
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; p.part[MP_ESP] = 2; WHY(&facts, &p, "install.manual.espOnBios");
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; p.esp_format = 1; WHY(&facts, &p, "install.manual.espOnBios");
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3;
+    snprintf(s, sizeof s, "esp:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + 200 * MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.espOnBios");
+    /* the bios_grub partition: never a data role, never named, never deleted without a new one */
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; p.part[MP_SWAP] = 1; WHY(&facts, &p, "install.manual.biosForData");
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; p.part[MP_BIOS] = 1; WHY(&facts, &p, "install.badPlan");
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; mp_parse_delete("1", &p); WHY(&facts, &p, "install.manual.noBiosBoot");
+    /* none on the disk: one made in free space, exactly 1 MiB */
+    setup_bios(); table.p[0] = table.p[4]; table.n = 4; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, "install.manual.noBiosBoot");
+    setup_bios(); table.p[0] = table.p[4]; table.n = 4; plan(&p); p.part[MP_ROOT] = 3;
+    snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, NULL);
+    T(p.slot[MP_BIOS].is_new && p.slot[MP_BIOS].num == 1 && !p.slot[MP_BIOS].format && mp_changes_table(&p));
+    { char buf[2048]; const char *argv[MP_ARGV_MAX];
+      int n = mp_sgdisk_argv(&p, "/usr/sbin/sgdisk", "/dev/sda", "8304", buf, sizeof buf, argv);
+      char want[64]; snprintf(want, sizeof want, "1:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + MIB - 1));
+      T(n == 8 && !strcmp(argv[1], "-n") && !strcmp(argv[2], want) && !strcmp(argv[4], "1:ef02") && !strcmp(argv[6], "1:biosboot")); }
+    setup_bios(); table.p[0] = table.p[4]; table.n = 4; plan(&p); p.part[MP_ROOT] = 3;
+    snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + 2 * MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.biosBootSize");
+    /* one on the disk and one more: two */
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3;
+    snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.manyBiosBoot");
+    /* the old one deleted and a new one made: one */
+    setup_bios(); plan(&p); p.part[MP_ROOT] = 3; mp_parse_delete("1", &p);
+    snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, NULL);
+    T(p.slot[MP_BIOS].is_new && p.slot[MP_BIOS].num == 6);
+    /* two on the disk already */
+    setup_bios(); table.p[3].bios = 1; table.p[3].end = table.p[3].start + MIB - 1; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, "install.manual.manyBiosBoot");
+    /* sizes of an existing one */
+    setup_bios(); table.p[0].end = table.p[0].start + 1023 - 1; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, "install.manual.biosBootSmall");
+    setup_bios(); table.p[0].end = table.p[0].start + 1024 - 1; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, NULL);
+    setup_bios(); table.p[0].end = table.p[0].start + 8 * MIB; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, "install.manual.biosBootBig");
+    /* a bios role on UEFI is refused */
+    setup(); plan(&p); p.part[MP_ROOT] = 4; p.part[MP_ESP] = 1;
+    snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.biosOnUefi");
+    /* on UEFI an EF02 partition stays usable as before (nothing changes there) */
+    setup(); table.p[2].bios = 1; plan(&p); p.part[MP_ROOT] = 4; p.part[MP_ESP] = 1; WHY(&facts, &p, NULL);
+    /* the hand-made plan of contract.md example D: delete 3, new / + /boot + /var, reuse 4 as swap, keep 5 as /home */
+    setup_bios(); plan(&p); mp_parse_delete("3", &p);
+    snprintf(s, sizeof s, "root:%llu:%llu,boot:%llu:%llu,var:%llu:%llu",
+             (unsigned long long)(515 * MIB), (unsigned long long)(515 * MIB + 20 * GIB - 1),
+             (unsigned long long)(515 * MIB + 20 * GIB), (unsigned long long)(515 * MIB + 20 * GIB + 512 * MIB - 1),
+             (unsigned long long)(515 * MIB + 21 * GIB), (unsigned long long)(515 * MIB + 25 * GIB - 1));
+    T(mp_parse_create(s, &p) == 0 && mp_parse_fs("root:ext4,boot:ext4,var:ext4", &p) == 0);
+    p.part[MP_SWAP] = 4; p.part[MP_HOME] = 5;
+    WHY(&facts, &p, NULL);
+    /* numbers: the lowest unused, never a deleted one (3 stays empty) */
+    T(p.slot[MP_ROOT].num == 6 && p.slot[MP_BOOT].num == 7 && p.slot[MP_VAR].num == 8 && p.slot[MP_SWAP].format && !p.slot[MP_HOME].format);
+    T(p.slot[MP_BIOS].num == 1 && !p.slot[MP_ESP].num);
+    { int n = mp_erased(&p, er, 16); T(n == 2 && er[0] == 3 && er[1] == 4); }
+#endif
+}
+
+/* The closed mount-point list and the file systems. */
+static void mounts(void) {
+    static MpPlan p;
+    char s[600];
+    T(mp_role("boot") == MP_BOOT && mp_role("var") == MP_VAR && mp_role("varlib") == MP_VARLIB && mp_role("varlog") == MP_VARLOG
+      && mp_role("srv") == MP_SRV && mp_role("opt") == MP_OPT && mp_role("bios") == MP_BIOS);
+    T(mp_role("/var") < 0 && mp_role("tmp") < 0 && mp_role("usr") < 0 && mp_role("etc") < 0 && mp_role("var/lib") < 0);
+    T(!strcmp(mp_role_mount(MP_ROOT), "/") && !strcmp(mp_role_mount(MP_VARLIB), "/var/lib") && !strcmp(mp_role_mount(MP_ESP), "/boot/efi")
+      && !strcmp(mp_role_mount(MP_SWAP), "swap") && !strcmp(mp_role_mount(MP_BIOS), ""));
+    T(mp_role_mounted(MP_VARLOG) && !mp_role_mounted(MP_SWAP) && !mp_role_mounted(MP_BIOS));
+    /* fs: a closed list per role; swap, esp and bios never take one */
+    plan(&p);
+    T(mp_parse_fs("", &p) == 0 && p.fs_named == 0 && p.fs[MP_ROOT] == MP_FS_EXT4);
+    T(mp_parse_fs("root:xfs,home:btrfs,varlib:ext4", &p) == 0 && p.fs[MP_ROOT] == MP_FS_XFS && p.fs[MP_HOME] == MP_FS_BTRFS && (p.fs_named & 1u << MP_VARLIB));
+    const char *bad[] = { "root", "root:", "root:ntfs", "root:EXT4", "swap:ext4", "esp:ext4", "bios:ext4", "root:ext4,root:xfs", "root:ext4,",
+                          ",root:ext4", "root:ext4;home:xfs", "tmp:ext4", "root:ext4 ", "verylongname:ext4", "root:verylongfs", NULL };
+    for (int i = 0; bad[i]; i++) { T(mp_parse_fs(bad[i], &p) != 0); }
+    /* template "Server" on UEFI: /, /var/log, /home, swap, rest /var/lib, all new in the free space */
+    setup(); facts.fs_avail = 1u << MP_FS_EXT4; table.total = 400 * GIB; table.last = 400 * GIB - 34;
+    plan(&p); p.part[MP_ESP] = 1;
+    uint64_t a = FREE0;
+    snprintf(s, sizeof s, "root:%llu:%llu,varlog:%llu:%llu,home:%llu:%llu,swap:%llu:%llu,varlib:%llu:%llu",
+             (unsigned long long)a, (unsigned long long)(a + 30 * GIB - 1), (unsigned long long)(a + 30 * GIB), (unsigned long long)(a + 34 * GIB - 1),
+             (unsigned long long)(a + 34 * GIB), (unsigned long long)(a + 100 * GIB - 1), (unsigned long long)(a + 100 * GIB), (unsigned long long)(a + 108 * GIB - 1),
+             (unsigned long long)(a + 108 * GIB), (unsigned long long)(a + 300 * GIB - 1));
+    T(mp_parse_create(s, &p) == 0 && p.nadd == 5);
+    WHY(&facts, &p, NULL);
+    T(p.slot[MP_VARLOG].format && p.slot[MP_VARLIB].format && p.slot[MP_ROOT].num == 2 && p.slot[MP_VARLOG].num == 5 && p.slot[MP_HOME].num == 6 && p.slot[MP_VARLIB].num == 8);
+    /* xfs only when its mkfs is on the live system (this ISO: ext4 only) */
+    T(mp_parse_fs("varlib:xfs", &p) == 0); WHY(&facts, &p, "install.manual.fsUnavailable");
+    facts.fs_avail |= 1u << MP_FS_XFS; WHY(&facts, &p, NULL);
+    /* /boot stays ext4; a kept /home or a role not used takes no file system */
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_BOOT] = 3; T(mp_parse_fs("boot:xfs", &p) == 0); WHY(&facts, &p, "install.manual.bootFs");
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; T(mp_parse_fs("home:ext4", &p) == 0); WHY(&facts, &p, "install.badPlan");
+    /* every mount point once: a role in create and as an existing partition is twice */
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_VAR] = 3;
+    snprintf(s, sizeof s, "var:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 4 * GIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.usedTwice");
+    T(mp_parse_create("var:2048:4095,var:4096:8191", &p) != 0);
+    /* minimum sizes */
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4;
+    snprintf(s, sizeof s, "boot:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 256 * MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.partTooSmall");
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4;
+    snprintf(s, sizeof s, "varlib:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + GIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, "install.manual.partTooSmall");
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4;
+    snprintf(s, sizeof s, "srv:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 512 * MIB - 1)); mp_parse_create(s, &p);
+    WHY(&facts, &p, NULL);
+    /* an existing data partition used as /var gets a new file system: it is erased */
+    { unsigned er[8];
+      plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_VAR] = 3; WHY(&facts, &p, NULL);
+      int n = mp_erased(&p, er, 8); T(n == 2 && er[0] == 4 && er[1] == 3);
+      /* a kept /home and a kept ESP are not */
+      plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; strcpy(facts.fstype[3], "ext4"); p.part[MP_HOME] = 3; WHY(&facts, &p, NULL);
+      n = mp_erased(&p, er, 8); T(n == 1 && er[0] == 4); }
+    /* new-partition argv: /var gets 8300 and its label */
+    { char buf[2048]; const char *argv[MP_ARGV_MAX];
+      plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4;
+      snprintf(s, sizeof s, "varlog:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + GIB - 1)); mp_parse_create(s, &p);
+      WHY(&facts, &p, NULL);
+      int n = mp_sgdisk_argv(&p, "/usr/sbin/sgdisk", "/dev/sda", "8304", buf, sizeof buf, argv);
+      T(n == 8 && !strcmp(argv[4], "2:8300") && !strcmp(argv[6], "2:varlog")); }
+}
+
 int main(void) {
+    bios();
+    mounts();
     parse();
     disk();
     roles();

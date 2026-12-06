@@ -53,18 +53,16 @@ fullgpt >"$W/gpt-before"
 attach
 
 echo "== refusals, none of which may write"
-out=$("$CLI" probe "$L")
-case "$out" in *why=install.free.needUefi*) ok "BIOS boot refused" ;;
-  *why=-*) echo "  (this machine booted through UEFI: BIOS refusal not exercised)" ;; *) bad "BIOS boot: $out" ;; esac
+out=$("$CLI" probe "$L" --bios)
+case "$out" in *"why=- bios=1 biosnum=4 biosnew=1"*) ok "BIOS boot offered on GPT, with a new bios_grub (tests/bios_loop.sh)" ;; *) bad "BIOS boot: $out" ;; esac
 out=$("$CLI" probe "$L" --uefi); echo "  $out"
 case "$out" in *ptable=gpt*esps=1*why=-*) ok "qualifies with --uefi" ;; *) bad "probe: $out" ;; esac
-S=$(echo "$out" | sed 's/.*free=\([0-9]*\)\.\.\([0-9]*\) .*/\1/'); E=$(echo "$out" | sed 's/.*free=\([0-9]*\)\.\.\([0-9]*\) .*/\2/')
+S=$(echo "$out" | sed 's/.* free=\([0-9]*\)\.\.\([0-9]*\) .*/\1/'); E=$(echo "$out" | sed 's/.* free=\([0-9]*\)\.\.\([0-9]*\) .*/\2/')
 want "region starts after the data partition on 1 MiB" 0 $((S % 2048))
 want "region ends on 1 MiB" 2047 $((E % 2048))
 [ "$S" -gt "$DATA_E" ] && ok "region is after every partition" || bad "region overlaps"
 "$CLI" create "$L" --uefi --start $((S + 2048)) --end "$E" | tail -1 | grep -q install.free.diskChanged && ok "a stale region is refused" || bad "stale region"
 "$CLI" create "$L" --uefi --start "$S" --end $((E - 2048)) | tail -1 | grep -q install.free.diskChanged && ok "a stale end is refused" || bad "stale end"
-"$CLI" create "$L" | tail -1 | grep -q 'create install.free.needUefi' && ok "create refuses BIOS boot" || { [ -d /sys/firmware/efi ] || bad "create on BIOS"; }
 mount -o ro "${LOOP}p3" "$MNT"; "$CLI" create "$L" --uefi | tail -1 | grep -q install.free.busy && ok "a mounted partition is refused" || bad "busy"; umount "$MNT"
 sync; detach; fullgpt >"$W/gpt-now"
 cmp -s "$W/gpt-before" "$W/gpt-now" && ok "the table is byte-identical after the refusals" || bad "a refusal wrote"
@@ -128,7 +126,7 @@ refuse() {
     attach
     out=$("$CLI" probe "$L" --uefi 2>/dev/null | tail -1)
     "$CLI" create "$L" --uefi --start 1026048 --end 25163775 >/dev/null 2>&1
-    case "$out" in *"why=$2") ok "$1: $2" ;; *) bad "$1: $out" ;; esac
+    case "$out" in *"why=$2 "*) ok "$1: $2" ;; *) bad "$1: $out" ;; esac
     detach
     [ "$before" = "$(sha256sum <"$IMG")" ] && ok "$1: image unchanged" || bad "$1: the image changed"
 }

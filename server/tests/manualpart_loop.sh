@@ -73,8 +73,8 @@ ROOTE=$(( (LAST + 1) / MIB * MIB - 1 ))
 echo "== refusals, none of which may write"
 r() { local name=$1 code=$2; shift 2; out=$("$CLI" apply "$L" "$@" | tail -1)
       case "$out" in "apply $code "*) ok "$name: $code" ;; *) bad "$name: $out" ;; esac; }
-out=$("$CLI" probe "$L" | head -1)
-case "$out" in *why=install.manual.needUefi*) ok "BIOS boot refused" ;; *why=-*) echo "  (booted through UEFI: BIOS refusal not exercised)" ;; *) bad "BIOS: $out" ;; esac
+out=$("$CLI" probe "$L" --bios | head -1)
+case "$out" in *why=-*) ok "BIOS boot offered on GPT (its rules: tests/bios_loop.sh)" ;; *) bad "BIOS: $out" ;; esac
 r "a stale tag" install.manual.diskChanged --uefi --tag 00-00 --root 4 --esp 1
 r "no tag" install.manual.diskChanged --uefi --root 4 --esp 1
 r "no /" install.manual.noRoot --uefi --tag "$T" --esp 1

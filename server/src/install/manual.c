@@ -7,14 +7,32 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *const role_names[MP_ROLES] = { "root", "home", "swap", "esp" };
+static const char *const role_names[MP_ROLES] = { "root", "home", "swap", "esp", "boot", "var", "varlib", "varlog", "srv", "opt", "bios" };
+static const char *const role_mounts[MP_ROLES] = { "/", "/home", "swap", "/boot/efi", "/boot", "/var", "/var/lib", "/var/log", "/srv", "/opt", "" };
 /* sgdisk's codes and names of the new partitions; root's code is the architecture's (install.c) */
-static const char *const role_codes[MP_ROLES] = { NULL, "8302", "8200", "ef00" };
-static const char *const role_labels[MP_ROLES] = { "LordOS", "home", "swap", "EFI" };
-/* the same types as they lie on disk: Linux /home, Linux swap, EFI system */
+static const char *const role_codes[MP_ROLES] = { NULL, "8302", "8200", "ef00", "8300", "8300", "8300", "8300", "8300", "8300", "ef02" };
+static const char *const role_labels[MP_ROLES] = { "LordOS", "home", "swap", "EFI", "boot", "var", "varlib", "varlog", "srv", "opt", "biosboot" };
+static const char *const fs_names[MP_FS_COUNT] = { "ext4", "xfs", "btrfs" };
+/* the same types as they lie on disk: Linux /home, Linux swap, EFI system, Linux file system */
 static const uint8_t home_guid[16] = { 0xe1, 0xc7, 0x3a, 0x93, 0xb4, 0x2e, 0x13, 0x4f, 0xb8, 0x44, 0x0e, 0x14, 0xe2, 0xae, 0xf9, 0x15 };
 static const uint8_t swap_guid[16] = { 0x6d, 0xfd, 0x57, 0x06, 0xab, 0xa4, 0xc4, 0x43, 0x84, 0xe5, 0x09, 0x33, 0xc8, 0x4b, 0x4f, 0x4f };
 static const uint8_t esp_guid[16]  = { 0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b };
+static const uint8_t data_guid[16] = { 0xaf, 0x3d, 0xc6, 0x0f, 0x83, 0x84, 0x72, 0x47, 0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4 };
+
+static const uint8_t *role_guid(MpRole r, const uint8_t *root_type) {
+    switch (r) {
+    case MP_ROOT: return root_type;
+    case MP_HOME: return home_guid;
+    case MP_SWAP: return swap_guid;
+    case MP_ESP:  return esp_guid;
+    case MP_BIOS: return fsp_bios_guid;
+    default:      return data_guid;
+    }
+}
+
+const char *mp_role_mount(MpRole r) { return r < MP_ROLES ? role_mounts[r] : ""; }
+int mp_role_mounted(MpRole r) { return r < MP_ROLES && r != MP_SWAP && r != MP_BIOS; }
+const char *mp_fs_name(MpFs f) { return f < MP_FS_COUNT ? fs_names[f] : "?"; }
 
 static uint64_t rd64(const uint8_t *p) {
     uint64_t v = 0;
@@ -81,9 +99,38 @@ int mp_parse_create(const char *s, MpPlan *pl) {
     }
 }
 
+int mp_parse_fs(const char *s, MpPlan *pl) {
+    pl->fs_named = 0;
+    for (int r = 0; r < MP_ROLES; r++) pl->fs[r] = MP_FS_EXT4;
+    if (strlen(s) > MP_LIST_MAX) return -1;
+    if (!*s) return 0;
+    for (;;) {
+        char name[8], fs[8];
+        size_t l = strcspn(s, ":");
+        if (!s[l] || l >= sizeof name) return -1;
+        memcpy(name, s, l);
+        name[l] = 0;
+        int r = mp_role(name);
+        if (r < 0 || !mp_role_mounted((MpRole)r) || r == MP_ESP || (pl->fs_named & 1u << r)) return -1;
+        s += l + 1;
+        l = strcspn(s, ",");
+        if (l >= sizeof fs) return -1;
+        memcpy(fs, s, l);
+        fs[l] = 0;
+        int f = -1;
+        for (int k = 0; k < MP_FS_COUNT; k++) if (!strcmp(fs, fs_names[k])) f = k;
+        if (f < 0) return -1;
+        pl->fs[r] = (MpFs)f;
+        pl->fs_named |= 1u << r;
+        s += l;
+        if (!*s) return 0;
+        if (*s++ != ',' || !*s) return -1;
+    }
+}
+
 const char *mp_disk_why(const MpFacts *f) {
-    if (!f->uefi) return "install.manual.needUefi";
-    if (!f->boot_tool) return "install.manual.noBootTool";
+    if (!f->uefi && !FSP_CAN_BIOS) return "install.manual.needUefi";
+    if (f->uefi && !f->boot_tool) return "install.manual.noBootTool";
     if (f->busy) return "install.manual.busy";
     if (f->mbr == FSP_MBR_DOS) return "install.manual.mbr";
     if (f->mbr == FSP_MBR_HYBRID) return "install.manual.hybridMbr";
@@ -104,13 +151,28 @@ static int deleted(const MpPlan *pl, unsigned num) {
 
 static int overlaps(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { return a <= d && c <= b; }
 
+static uint64_t role_min(MpRole r) {
+    switch (r) {
+    case MP_ROOT:   return MP_ROOT_MIN;
+    case MP_HOME:   return MP_HOME_MIN;
+    case MP_SWAP:   return MP_SWAP_MIN;
+    case MP_ESP:    return MP_ESP_NEW_MIN;
+    case MP_BOOT:   return MP_BOOT_MIN;
+    case MP_VAR: case MP_VARLIB: return MP_VAR_MIN;
+    case MP_BIOS:   return FSP_BIOS_NEW;
+    default:        return MP_SMALL_MIN;
+    }
+}
+
 const char *mp_decide(const MpFacts *f, MpPlan *pl) {
     memset(pl->slot, 0, sizeof pl->slot);
     const char *why = mp_disk_why(f);
     if (why) return why;
     const FspTable *t = f->table;
+    const int bios = !f->uefi;
     if (t->n < 0 || t->n > FSP_MAX_PARTS || (t->lsec != 512 && t->lsec != 4096) || t->first > t->last) return "install.manual.tableDamaged";
     if (pl->ndel < 0 || pl->ndel > FSP_MAX_PARTS || pl->nadd < 0 || pl->nadd > MP_ROLES) return "install.badPlan";
+    if (pl->part[MP_BIOS]) return "install.badPlan";            /* the bios_grub partition is found here, never named */
 
     for (int i = 0; i < pl->ndel; i++) if (!by_num(t, pl->del[i])) return "install.manual.noSuchPartition";
 
@@ -124,6 +186,7 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
         for (int q = 0; q < r; q++) if (pl->part[q] == n) return "install.manual.usedTwice";
         if (r == MP_ESP && !p->esp) return "install.manual.notEsp";
         if (r != MP_ESP && p->esp) return "install.manual.espForData";
+        if (bios && p->bios) return "install.manual.biosForData";
         pl->slot[r].num = n;
         pl->slot[r].start = p->start;
         pl->slot[r].end = p->end;
@@ -137,7 +200,28 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
         pl->slot[r].end = pl->add[i].end;
     }
     if (!pl->slot[MP_ROOT].num && !pl->slot[MP_ROOT].is_new) return "install.manual.noRoot";
-    if (!pl->slot[MP_ESP].num && !pl->slot[MP_ESP].is_new) return "install.manual.noEsp";
+    if (bios) {
+        /* Legacy BIOS: the EFI partition is left alone (not mounted, not formatted, not made) */
+        if (pl->part[MP_ESP] || pl->slot[MP_ESP].is_new || pl->esp_format) return "install.manual.espOnBios";
+        /* exactly one bios_grub partition once the plan is carried out */
+        int kept = 0;
+        const FspPart *kb = NULL;
+        for (int k = 0; k < t->n; k++) if (t->p[k].bios && !deleted(pl, t->p[k].num)) { kept++; kb = &t->p[k]; }
+        int total = kept + (pl->slot[MP_BIOS].is_new ? 1 : 0);
+        if (!total) return "install.manual.noBiosBoot";
+        if (total > 1) return "install.manual.manyBiosBoot";
+        if (kb) {
+            uint64_t b = (kb->end - kb->start + 1) * t->lsec;
+            if (b < FSP_BIOS_MIN) return "install.manual.biosBootSmall";
+            if (b > FSP_BIOS_MAX) return "install.manual.biosBootBig";
+            pl->slot[MP_BIOS].num = kb->num;
+            pl->slot[MP_BIOS].start = kb->start;
+            pl->slot[MP_BIOS].end = kb->end;
+        }
+    } else {
+        if (pl->slot[MP_BIOS].is_new) return "install.manual.biosOnUefi";
+        if (!pl->slot[MP_ESP].num && !pl->slot[MP_ESP].is_new) return "install.manual.noEsp";
+    }
     if ((pl->slot[MP_SWAP].num || pl->slot[MP_SWAP].is_new) && pl->swap_file > 0) return "install.manual.twoSwaps";
 
     /* the new partitions: aligned, inside the usable area, over nothing that stays or is also new */
@@ -168,21 +252,40 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
     if (pl->slot[MP_HOME].is_new && sz[MP_HOME] < MP_HOME_MIN) return "install.manual.homeTooSmall";
     if (pl->slot[MP_SWAP].num && (sz[MP_SWAP] < MP_SWAP_MIN || sz[MP_SWAP] > MP_SWAP_MAX)) return "install.manual.swapSize";
     if (pl->slot[MP_ESP].is_new && sz[MP_ESP] < MP_ESP_NEW_MIN) return "install.manual.espTooSmall";
+    if (pl->slot[MP_BIOS].is_new && sz[MP_BIOS] != FSP_BIOS_NEW) return "install.manual.biosBootSize";
+    for (int r = MP_BOOT; r <= MP_OPT; r++) if (pl->slot[r].num && sz[r] < role_min((MpRole)r)) return "install.manual.partTooSmall";
 
-    /* what gets a new file system */
-    pl->slot[MP_ROOT].format = 1;
-    pl->slot[MP_SWAP].format = pl->slot[MP_SWAP].num != 0;
+    /* what gets a new file system: everything but a kept /home or EFI partition, and never bios_grub */
+    for (int r = 0; r < MP_ROLES; r++) pl->slot[r].format = pl->slot[r].num != 0;
     pl->slot[MP_HOME].format = pl->slot[MP_HOME].num && (pl->slot[MP_HOME].is_new || pl->home_format);
     pl->slot[MP_ESP].format = pl->slot[MP_ESP].is_new || pl->esp_format;
+    pl->slot[MP_BIOS].format = 0;
     if (!pl->slot[MP_ESP].is_new && pl->esp_format && sz[MP_ESP] < MP_ESP_FMT_MIN) return "install.manual.espTooSmall";
 
+    /* file systems: only for a role that gets one, only those whose tools are here; /boot is ext4 */
+    for (int r = 0; r < MP_ROLES; r++) {
+        if (!(pl->fs_named & 1u << r)) { if (pl->fs[r] != MP_FS_EXT4) return "install.badPlan"; continue; }
+        if (!mp_role_mounted((MpRole)r) || r == MP_ESP || !pl->slot[r].format) return "install.badPlan";
+        if (pl->fs[r] >= MP_FS_COUNT) return "install.badPlan";
+        if (r == MP_BOOT && pl->fs[r] != MP_FS_EXT4) return "install.manual.bootFs";
+        if (pl->fs[r] != MP_FS_EXT4 && !(f->fs_avail & 1u << pl->fs[r])) return "install.manual.fsUnavailable";
+    }
+
     if (pl->slot[MP_HOME].num && !pl->slot[MP_HOME].format && !mp_home_fs_ok(f->fstype[pl->slot[MP_HOME].num])) return "install.manual.homeUnknownFs";
-    if (!pl->slot[MP_ESP].format) {
+    if (!bios && !pl->slot[MP_ESP].format) {
         if (!f->esp_fat) return "install.manual.espNotFat";
         if (!f->esp_read) return "install.manual.espUnreadable";
         if (f->esp_free < FSP_ESP_MIN_FREE) return "install.manual.espFull";
     }
     return NULL;
+}
+
+int mp_erased(const MpPlan *pl, unsigned *out, int max) {
+    int n = 0;
+    for (int i = 0; i < pl->ndel && n < max; i++) out[n++] = pl->del[i];
+    for (int r = 0; r < MP_ROLES && n < max; r++)
+        if (pl->slot[r].num && !pl->slot[r].is_new && pl->slot[r].format) out[n++] = pl->slot[r].num;
+    return n;
 }
 
 int mp_changes_table(const MpPlan *pl) { return pl->ndel > 0 || pl->nadd > 0; }
@@ -226,7 +329,7 @@ int mp_entries_proven(const uint8_t *before, const uint8_t *after, uint32_t coun
         for (int j = 0; j < pl->nadd; j++) if (pl->add[j].num == num) k = j;
         if (k >= 0) {
             MpRole r = pl->add[k].role;
-            const uint8_t *type = r == MP_ROOT ? root_type : r == MP_HOME ? home_guid : r == MP_SWAP ? swap_guid : esp_guid;
+            const uint8_t *type = role_guid(r, root_type);
             if (memcmp(a, empty, FSP_ENTRY_SIZE) || deleted(pl, num)) return -1;
             if (memcmp(b, type, 16) || rd64(b + 32) != pl->add[k].start || rd64(b + 40) != pl->add[k].end) return -1;
             if (!memcmp(b + 16, empty, 16)) return -1;          /* a partition without its own GUID */
