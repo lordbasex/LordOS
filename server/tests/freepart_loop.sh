@@ -153,7 +153,7 @@ gptbase; fat; sgdisk -d 3 -n 3:$DATA_S:$((DATA_E - 5)) -t 3:8300 -c 3:data "$IMG
 sgdisk -v "$IMG" | grep -q 'Caution: Partition 3' && ok "sgdisk does note it" || bad "the image has no note"
 attach
 out=$("$CLI" probe "$L" --uefi | tail -1); echo "  $out"
-case "$out" in *ptable=gpt*esps=1*why=-) ok "qualifies with a partition off its alignment" ;; *) bad "unaligned: $out" ;; esac
+case "$out" in *ptable=gpt*esps=1*"why=- "*) ok "qualifies with a partition off its alignment" ;; *) bad "unaligned: $out" ;; esac
 "$CLI" create "$L" --uefi | sed 's/^/  /'
 sgdisk -p "$LOOP" | tail -3 | sed 's/^/  /'
 want "unaligned: the new partition" 8304 "$(sgdisk -p "$LOOP" | awk '$1 == 2 { print $6 }')"
