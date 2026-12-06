@@ -443,7 +443,6 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     out_px = malloc((size_t)W * H * 4);
     cube_core_init(on_emit, on_closed);
-    cube_guard_host(&GUARDS);
     tree_root = node(NULL, 0, 0, (float)W, (float)H);     /* a desktop with nothing guarded (secure builds its own) */
     cube_guard_host(&GUARDS);
     cube_snap_host(&HOST);
