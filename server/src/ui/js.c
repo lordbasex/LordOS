@@ -50,6 +50,7 @@
 #include "logclean.h"
 #include "js_err.h"
 #include "themestore.h"
+#include "../cube/aquacomm.h"
 #include "../media/svgicon.h"
 #include "js_net.h"
 #include "js_media.h"
@@ -1154,6 +1155,9 @@ static int run_theme(const char *bundle_path, const char *src, size_t len, const
     last_error[0] = 0;
     int community = cm && cm->code;
     if (community) jst_begin(cm->caps);
+    /* the aquarium's models: a community theme that supports the cube may ship its own, read only through lord-model
+     * (cube/aquacomm.h); LordOS's own themes use the signed ones */
+    aquacomm_set_theme(community ? jst_root() : NULL, community ? cm->id : NULL);
     session_context();
     double t0 = now_ms();
     char hp[1024];

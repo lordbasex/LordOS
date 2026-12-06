@@ -14,6 +14,7 @@
 
 #ifndef AQUA_NO_CODESIG
 #include "sec/codesig.h"
+#include "cube/aquacomm.h"
 #endif
 
 #define PI_F 3.14159265f
@@ -41,9 +42,27 @@ static AquaLoadFn loader = NULL;
 void aquarium_set_loader(AquaLoadFn fn) { loader = fn; }
 #endif
 
+#ifndef AQUA_NO_CODESIG
+/* A community theme that supports the cube may ship its own models (aquacomm.h): each goes through the sandboxed
+ * lord-model only, all of them once, when the first one is asked for. One it doesn't ship, or that lord-model refused,
+ * is LordOS's own signed model below. */
+static int community_model(const char *name, GltfModel *m) {
+    if (!aquacomm_active()) return -1;
+    const char *names[AQUACOMM_NAMES_MAX];
+    int n = 0;
+    for (int k = 0; k < aq_fish_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_fish_kinds[k].file;
+    for (int k = 0; k < aq_prop_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_prop_kinds[k].file;
+    aquacomm_prefetch(names, n, AQUACOMM_BUDGET_MS);
+    return aquacomm_take(name, m);
+}
+#endif
+
 static int load_model(const char *name, GltfModel *m) {
     char rel[128], why[160];
     size_t len = 0;
+#ifndef AQUA_NO_CODESIG
+    if (!community_model(name, m)) return 0;
+#endif
     snprintf(rel, sizeof rel, AQUA_DIR "/%s.glb", name);
     if (!loader) return -1;
     char *buf = loader(rel, GLTF_FILE_MAX, &len, why, sizeof why);
@@ -353,6 +372,7 @@ static struct {
     double last_time;
     int has_time;
     AquaStats st;
+    unsigned comm_gen;              /* aquacomm_generation() the models were loaded for */
 } A;
 
 enum { P_SAND, P_STATIC, P_FISH, P_RAYS, P_POINTS, P_SURF, P_N };
@@ -851,10 +871,37 @@ static void draw_static(GLuint p, unsigned vbo, unsigned ibo, int ni, const floa
 
 static double now_ms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
 
+#ifndef AQUA_NO_CODESIG
+/* the theme changed (a community theme's models in or out, aquacomm.h): every model is loaded again for the new one */
+static void drop_models(void) {
+    for (int i = 0; i < 64; i++) {
+        FishModel *fm = &A.fish[i];
+        if (fm->vbo) glDeleteBuffers(1, &fm->vbo);
+        if (fm->ibo) glDeleteBuffers(1, &fm->ibo);
+        if (fm->ok) aq_fishmesh_free(&fm->mesh);
+        if (fm->ok == 1) gltf_free(&fm->g);
+        memset(fm, 0, sizeof *fm);
+    }
+    for (int i = 0; i < 32; i++) {
+        PropModel *pm = &A.props[i];
+        if (pm->vbo) glDeleteBuffers(1, &pm->vbo);
+        if (pm->ibo) glDeleteBuffers(1, &pm->ibo);
+        if (pm->ok) aq_mesh_free(&pm->mesh);
+        memset(pm, 0, sizeof *pm);
+    }
+    A.nplaced = 0;
+    A.st.models_loaded = A.st.models_refused = A.st.standins = A.st.props = 0;
+    A.built = 0;
+}
+#endif
+
 static void aq_draw(const CubeSceneCtx *c) {
     double t0 = now_ms();
     int q = c->quality < 0 ? 0 : c->quality > 2 ? 2 : c->quality;
     if (!A.gl || programs(q)) return;
+#ifndef AQUA_NO_CODESIG
+    if (A.comm_gen != aquacomm_generation()) { drop_models(); A.comm_gen = aquacomm_generation(); }
+#endif
     if (!A.built || q != A.quality || c->nfaces != A.nfaces || fabsf(c->apothem - A.apothem) > 1e-4f ||
         fabsf(c->half_h - A.half_h) > 1e-4f || c->fish != A.fish_req)
         build_env(c);

@@ -195,6 +195,25 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Added
 
+- **Community styles' own aquarium models, read only by the sandboxed lord-model** (branch `feat/community-models`,
+  not merged: after 0.8.10-beta, when the maintainer decides; [docs/CUBE.md](docs/CUBE.md#community-models), approved
+  on 2026-12-06). A community style whose `theme.json` `"supports"` lists `"cube"` may ship
+  `assets/aquarium/<name>.glb` (`<name>`: 1 to 64 of `[A-Za-z0-9_-]`). **Installing stores bytes only**: lord-themec
+  keeps only that folder and name, checks the 12-byte glTF 2.0 header (magic, version, the file's length), each file at
+  most 5 MB, at most 52 models, 16 MB together, and `"cube"` in `"supports"` (`files.model`); lord-server checks all of
+  it again on the helper's answer (`themestore.c` `ts_model_name`, `ts_glb_header_ok`, `ts_stream_parse`) and parses
+  nothing. **Reading goes through lord-model only** (new `src/cube/aquacomm.c`): when such a style runs, the first
+  time the cube needs a model, each model it ships is opened under its folder with no link followed at any level (a
+  regular file of at most 5 MB in a folder only the person can write) and handed read-only to `lord-model`, four at a
+  time, all within 3 s; the blob that comes back is re-validated as for any community model. A model that is refused,
+  too slow or past the budget is skipped and logged, and the aquarium draws LordOS's own signed model of that kind (or
+  its stand-in); changing style drops the models read for the old one. Tests: `build/aquacomm-test` (41 checks: good
+  models equal to the in-process parse; garbage behind a valid header, a lying JSON, a truncated file, a link, a FIFO,
+  a folder, an oversize sparse file, linked `assets/` and `aquarium/` folders, a style without `"cube"`, a bad id, a
+  themes folder others can write, a hung helper bounded by the budget for all models, generations), new model cases in
+  `build/themestore-test` (names, header, count, size and total caps, links and `..` in the `.zip`, the same refusals on
+  forged helper answers, a good model installed byte for byte, nothing left behind) and in `tests/themec_test.mjs`.
+  lordos-theme-kit's `COMMUNITY_MODELS` turns on with it (kit branch `feat/community-models-on`).
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
   aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the

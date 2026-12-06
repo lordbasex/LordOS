@@ -6,7 +6,11 @@
  *     with the rule that says why; a .zip with ".." or a link is refused before the compiler;
  *   - themestore.c: its answer installed into a fresh folder (theme.js's SHA-256 in install.json, no link followed);
  *     a changed theme.js is not read; malformed answers (a bad name, "..", trailing bytes, theme.js missing, a size
- *     over the limit) are refused; names outside the allowed set are refused.
+ *     over the limit) are refused; names outside the allowed set are refused;
+ *   - (2026-12-06) the desktop cube's models, assets/aquarium/<name>.glb: installed as bytes for a theme whose "supports"
+ *     lists "cube"; refused for a bad name or folder, "..", a link, an upper-case or other extension, a wrong magic,
+ *     version or header length, a file over 5 MB, more than 52, a total over 16 MB, or a theme without "cube" — by
+ *     lord-themec and again by themestore.c on a forged answer.
  * Run from server/: ./build/themestore-test build/lord-themec */
 #include "../src/ui/themestore.h"
 #include "../src/themec/zipread.h"
@@ -70,6 +74,11 @@ static char *slurp(const char *path, size_t *n) {
     return b;
 }
 
+/* theme.json instead of the fixture's (NULL: the fixture's) */
+static const char *meta_text;
+static const char CUBE_META[] = "{ \"name\": \"Test Cube\", \"description\": \"A community theme with models (a test fixture).\", "
+    "\"community\": true, \"author\": \"LordOS tests\", \"license\": \"MIT\", \"version\": \"1.0.0\", \"supports\": [\"cube\"] }";
+
 /* the okminimal fixture as a .zip under the folder <id>/, index.jsx with `extra` appended */
 static void fixture_zip(Zip *z, const char *id, const char *extra) {
     static const char *const names[] = { "theme.json", "index.jsx", "tokens.js", "LICENSE", NULL };
@@ -79,6 +88,12 @@ static void fixture_zip(Zip *z, const char *id, const char *extra) {
         size_t len;
         char *b = slurp(p, &len);
         if (!b) { printf("FAIL no fixture %s\n", p); fails++; continue; }
+        if (meta_text && !strcmp(names[i], "theme.json")) {
+            free(b);
+            len = strlen(meta_text);
+            b = malloc(len + 1);
+            memcpy(b, meta_text, len + 1);
+        }
         if (extra && !strcmp(names[i], "index.jsx")) {
             b = realloc(b, len + strlen(extra) + 1);
             memcpy(b + len, extra, strlen(extra) + 1);
@@ -295,6 +310,174 @@ int main(int argc, char **argv) {
     };
     for (size_t i = 0; i < sizeof streams / sizeof streams[0]; i++)
         CHECK(ts_stream_parse((const uint8_t *)streams[i], strlen(streams[i]), NULL, 0, NULL, NULL, NULL, 0), "store: malformed answer %zu refused", i + 1);
+
+    /* ---- (2026-12-06) the desktop cube's models ---- */
+    CHECK(ts_valid_name("assets/aquarium/Clownfish.glb") && ts_valid_name("assets/aquarium/Dock_Long_NoRope.glb") &&
+          ts_model_name("assets/aquarium/a-b_9.glb"), "models: assets/aquarium/<name>.glb accepted");
+    {
+        char long64[128], long65[128];
+        snprintf(long64, sizeof long64, "assets/aquarium/%.64s.glb", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        snprintf(long65, sizeof long65, "assets/aquarium/%.65s.glb", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        static const char *const badm[] = { "assets/fish.glb", "assets/aquarium/sub/x.glb", "assets/aquarium/a.b.glb", "assets/aquarium/.glb",
+            "assets/aquarium/../theme.glb", "assets/aquarium/x@2.glb", "assets/aquarium/x.GLB", "assets/aquarium/x.gltf", "aquarium/x.glb",
+            "x.glb", "assets/aquarium/x.glb/", "assets/aquarium//x.glb", "assets/aquarium/x y.glb", "assets/Aquarium/x.glb",
+            "locales/x.glb", "assets/aquarium/x.glb.png.glb", NULL };
+        int all = !ts_valid_name(long65) && ts_valid_name(long64);
+        for (int i = 0; badm[i]; i++) if (ts_valid_name(badm[i])) { all = 0; printf("     accepted: %s\n", badm[i]); }
+        CHECK(all, "models: any other folder, name, length or extension refused");
+    }
+    /* a binary glTF 2.0 that is only a header with an empty JSON chunk: enough for the installer, which reads 12 bytes */
+    uint8_t g[64] = "glTF";
+    g[4] = 2; g[8] = sizeof g;
+    CHECK(ts_glb_header_ok(g, sizeof g), "models: the header check accepts a glTF 2.0 header with the file's length");
+    {
+        uint8_t b[64];
+        memcpy(b, g, 64); b[0] = 'x';
+        int no = !ts_glb_header_ok(b, 64);
+        memcpy(b, g, 64); b[4] = 1;
+        no &= !ts_glb_header_ok(b, 64);
+        memcpy(b, g, 64); b[8] = 63;
+        no &= !ts_glb_header_ok(b, 64) && !ts_glb_header_ok(g, 63) && !ts_glb_header_ok(g, 12) && !ts_glb_header_ok(NULL, 64);
+        CHECK(no, "models: a wrong magic, version or length refused");
+    }
+    /* lord-themec: a theme with models, then the refusals */
+    {
+        meta_text = CUBE_META;
+        Zip b = { 0 };
+        fixture_zip(&b, "cubem", NULL);
+        zadd(&b, "cubem/assets/aquarium/Clownfish.glb", g, sizeof g, 0100644, 0, 0, 0);
+        zend(&b);
+        size_t n = 0;
+        uint8_t *a = themec(bin, &b, &n);
+        char rp[70000] = "";
+        int okp = a && !ts_stream_parse(a, n, rp, sizeof rp, NULL, NULL, why, sizeof why);
+        CHECK(okp && strstr(rp, "\"ok\":true") && memmem(a, n, "F assets/aquarium/Clownfish.glb 64\n", 35),
+              "themec: a theme that supports the cube keeps its model (%.200s)", okp ? rp : why);
+        TsRecord rc = { 0 };
+        snprintf(rc.id, sizeof rc.id, "cubem");
+        r = okp ? ts_install(rfd, a, n, &rc, why, sizeof why) : -1;
+        char mp[600];
+        snprintf(mp, sizeof mp, "%s/cubem/assets/aquarium/Clownfish.glb", root);
+        size_t ml = 0;
+        char *mb = slurp(mp, &ml);
+        CHECK(!r && mb && ml == sizeof g && !memcmp(mb, g, sizeof g), "store: the model is installed byte for byte (%s)", r ? why : "ok");
+        free(mb);
+        ts_remove(rfd, "cubem");
+        free(a);
+        zfree(&b);
+        meta_text = NULL;
+    }
+    uint8_t badmagic[64];
+    memcpy(badmagic, g, 64); badmagic[1] = 'X';
+    uint8_t badlen[64];
+    memcpy(badlen, g, 64); badlen[8] = 60;
+    static const struct { const char *what, *name; int bytes, cube, count; const char *rule; } mcases[] = {
+        { "no \"cube\" in \"supports\"", "assets/aquarium/Clownfish.glb", 0, 0, 1, "files.model" },
+        { "a model outside assets/aquarium/", "assets/Clownfish.glb", 0, 1, 1, "files.model" },
+        { "a model in a subfolder", "assets/aquarium/fish/Clownfish.glb", 0, 1, 1, "files.model" },
+        { "a model at the top", "Clownfish.glb", 0, 1, 1, "files.model" },
+        { "a dotted name", "assets/aquarium/Clown.fish.glb", 0, 1, 1, "files.model" },
+        { "an upper-case extension", "assets/aquarium/Clownfish.GLB", 0, 1, 1, "files.model" },
+        { "a wrong magic", "assets/aquarium/Clownfish.glb", 1, 1, 1, "files.model" },
+        { "a header length that isn't the file's", "assets/aquarium/Clownfish.glb", 2, 1, 1, "files.model" },
+        { "53 models", "assets/aquarium/M%d.glb", 0, 1, 53, "files.model" },
+    };
+    for (size_t i = 0; i < sizeof mcases / sizeof mcases[0]; i++) {
+        meta_text = mcases[i].cube ? CUBE_META : NULL;
+        Zip b = { 0 };
+        fixture_zip(&b, "cubem", NULL);
+        const uint8_t *data = mcases[i].bytes == 1 ? badmagic : mcases[i].bytes == 2 ? badlen : g;
+        for (int k = 0; k < mcases[i].count; k++) {
+            char nm[200], rel[160];
+            snprintf(rel, sizeof rel, mcases[i].name, k);
+            snprintf(nm, sizeof nm, "cubem/%s", rel);
+            zadd(&b, nm, data, 64, 0100644, 0, 0, 0);
+        }
+        zend(&b);
+        size_t n = 0;
+        uint8_t *a = themec(bin, &b, &n);
+        CHECK(a && report_has(a, n, "\"ok\":false") && report_has(a, n, mcases[i].rule) && !memmem(a, n, "F assets/aquarium/", 18),
+              "themec: %s refused (%s), no model in the answer", mcases[i].what, mcases[i].rule);
+        free(a);
+        zfree(&b);
+    }
+    meta_text = NULL;
+    {
+        /* the archive's own limits: a link, "..", a model over 5 MB */
+        static const struct { const char *what, *name, *needle; unsigned mode; uint32_t claim; } zc[] = {
+            { "a model as a link", "cubem/assets/aquarium/Clownfish.glb", "links", 0120777, 0 },
+            { "a model through \"..\"", "cubem/assets/aquarium/../../../x.glb", "\"..\"", 0100644, 0 },
+            { "a model over 5 MB", "cubem/assets/aquarium/Shark.glb", "larger", 0100644, ZIP_FILE_MAX + 1 },
+        };
+        for (size_t i = 0; i < sizeof zc / sizeof zc[0]; i++) {
+            meta_text = CUBE_META;
+            Zip b = { 0 };
+            fixture_zip(&b, "cubem", NULL);
+            zadd(&b, zc[i].name, g, sizeof g, zc[i].mode, 0, 0, zc[i].claim);
+            zend(&b);
+            CHECK(zip_refused(&b, zc[i].needle), "zip: %s refused", zc[i].what);
+            size_t n = 0;
+            uint8_t *a = themec(bin, &b, &n);
+            CHECK(a && report_has(a, n, "\"rule\":\"zip\"") && !memmem(a, n, "F theme.js", 10), "themec: %s refused before the compiler", zc[i].what);
+            free(a);
+            zfree(&b);
+        }
+        meta_text = NULL;
+    }
+    /* themestore.c on forged answers (a helper taken over): every rule again, in C */
+    {
+        static const char code[] = "x";
+        size_t cap = (size_t)TS_TOTAL_MAX + (1u << 20);
+        uint8_t *fs = malloc(cap);
+        static const struct { const char *what; int cube, count, kind; size_t size; int ok; } fc[] = {
+            { "a good model", 1, 1, 0, 64, 1 },
+            { "52 models", 1, 52, 0, 64, 1 },
+            { "no \"cube\"", 0, 1, 0, 64, 0 },
+            { "a wrong magic", 1, 1, 1, 64, 0 },
+            { "a header length that isn't the file's", 1, 1, 2, 64, 0 },
+            { "53 models", 1, 53, 0, 64, 0 },
+            { "a model over 5 MB", 1, 1, 0, TS_FILE_MAX + 1, 0 },
+            { "models over 16 MB together", 1, 4, 0, TS_FILE_MAX, 0 },
+            { "a bad model name", 1, 1, 3, 64, 0 },
+            { "a model under 20 bytes", 1, 1, 0, 16, 0 },
+        };
+        for (size_t i = 0; i < sizeof fc / sizeof fc[0]; i++) {
+            const char *meta = fc[i].cube ? "{\"supports\":[\"accent\",\"cube\"]}" : "{\"supports\":[\"accent\"],\"x\":\"cube\"}";
+            size_t n = (size_t)snprintf((char *)fs, cap, "LORDTHEME 1\nR 2\n{}\nF theme.js %zu\n%sF theme.json %zu\n%s", strlen(code), code, strlen(meta), meta);
+            for (int k = 0; k < fc[i].count; k++) {
+                n += (size_t)snprintf((char *)fs + n, cap - n, fc[i].kind == 3 ? "F assets/aquarium/a.b%d.glb %zu\n" : "F assets/aquarium/M%d.glb %zu\n", k, fc[i].size);
+                uint8_t *m = fs + n;
+                memset(m, 0, fc[i].size);
+                memcpy(m, "glTF", 4 < fc[i].size ? 4 : fc[i].size);
+                if (fc[i].size >= 12) {
+                    m[4] = fc[i].kind == 1 ? 3 : 2;
+                    if (fc[i].kind == 1) m[0] = 'x';
+                    uint32_t L = (uint32_t)fc[i].size - (fc[i].kind == 2 ? 4 : 0);
+                    m[8] = L & 255; m[9] = (L >> 8) & 255; m[10] = (L >> 16) & 255; m[11] = (L >> 24) & 255;
+                }
+                n += fc[i].size;
+            }
+            n += (size_t)snprintf((char *)fs + n, cap - n, "END\n");
+            char w[200] = "";
+            int pr = ts_stream_parse(fs, n, NULL, 0, NULL, NULL, w, sizeof w);
+            CHECK(fc[i].ok ? !pr : pr != 0, "store: a forged answer with %s %s (%s)", fc[i].what, fc[i].ok ? "accepted" : "refused", pr ? w : "ok");
+            if (!fc[i].ok) {
+                TsRecord rc = { 0 };
+                snprintf(rc.id, sizeof rc.id, "forged");
+                char ip[600];
+                snprintf(ip, sizeof ip, "%s/forged", root);
+                CHECK(ts_install(rfd, fs, n, &rc, w, sizeof w) && access(ip, F_OK), "store: nothing installed from it");
+            }
+        }
+        free(fs);
+        /* nothing left behind: no staging folder */
+        DIR *d = opendir(root);
+        int left = 0;
+        struct dirent *e;
+        while (d && (e = readdir(d))) if (e->d_name[0] != '.' || (strcmp(e->d_name, ".") && strcmp(e->d_name, ".."))) left++;
+        if (d) closedir(d);
+        CHECK(!left, "store: refused installs leave nothing behind (%d left)", left);
+    }
 
     close(rfd);
     rmdir(root);

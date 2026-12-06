@@ -14,7 +14,7 @@ build/lord-model: $(LORD_MODEL_SRC) $(LORD_MODEL_HDR) build/obj/ui/stb.o
 	chmod g-w $@
 all: build/lord-model
 
-test: build/modelblob-test build/modelblob-fuzz build/lordmodel-test
+test: build/modelblob-test build/modelblob-fuzz build/lordmodel-test build/aquacomm-test
 # the blob: gltf → blob → GltfModel round trips of the hand-made models, images scaled to 512, every refusal
 build/modelblob-test: tests/modelblob_test.c src/cube/modelblob.c src/cube/gltf.c src/sec/json.c $(LORD_MODEL_HDR) tests/gltf_build.h build/obj/ui/stb.o
 	@mkdir -p build
@@ -32,4 +32,13 @@ build/lordmodel-test: tests/lordmodel_test.c src/cube/lordmodel.c src/cube/model
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -DLORD_MODEL_HELPER -DLORD_MODEL_NO_MAIN -o $@ tests/lordmodel_test.c src/cube/modelhost.c \
 	    $(LORD_MODEL_SRC) build/obj/ui/stb.o -lm -lpthread
+	./$@ build/lord-model || { rm -f $@; exit 1; }
+
+# (community models) a community theme's own models through lord-model (src/cube/aquacomm.c): good ones equal to the
+# in-process parse, hostile files (garbage, lies, truncated, links, a FIFO, a folder, oversize) skipped, no "cube" in
+# "supports" or a folder that isn't the person's: nothing read, a hung helper bounded by the budget for all of them
+AQUACOMM_SRC := src/cube/aquacomm.c src/cube/modelhost.c src/cube/modelblob.c src/cube/gltf.c src/ui/themestore.c src/sec/json.c src/pkg/crypto.c
+build/aquacomm-test: tests/aquacomm_test.c $(AQUACOMM_SRC) src/cube/aquacomm.h src/cube/modelhost.h src/ui/themestore.h $(LORD_MODEL_HDR) tests/gltf_build.h build/obj/ui/stb.o build/lord-model
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Isrc -o $@ tests/aquacomm_test.c $(AQUACOMM_SRC) build/obj/ui/stb.o -lm
 	./$@ build/lord-model || { rm -f $@; exit 1; }

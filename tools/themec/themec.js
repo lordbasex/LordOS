@@ -23,6 +23,8 @@
   const LIMITS = {
     files: 400, total: 20 * 1024 * 1024, code: 256 * 1024, json: 256 * 1024, themeJson: 4096, image: 5 * 1024 * 1024,
     text: 256 * 1024, line: 2000, stringLiteral: 4000, depth: 6, pathLength: 160, screenshots: 12, out: 4 * 1024 * 1024,
+    // (2026-12-06) the desktop cube's models (server/src/ui/themestore.h TS_MODELS_MAX, TS_MODELS_TOTAL_MAX, TS_FILE_MAX)
+    model: 5 * 1024 * 1024, models: 52, modelsTotal: 16 * 1024 * 1024,
   };
   const LANGUAGES = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
     'lt', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
@@ -46,6 +48,10 @@
   const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
   const CODE_EXT = ['.js', '.jsx'];
   const IMAGE_EXT = ['.png', '.jpg', '.jpeg'];
+  // (2026-12-06, the maintainer's decision) a theme that supports the desktop cube may ship the aquarium's models: only
+  // assets/aquarium/<name>.glb (lordos-theme-kit scripts/lib/model.mjs MODEL_PATH; themestore.c ts_model_name). LordOS
+  // installs their bytes; only the sandboxed lord-model ever parses them (server/src/cube/lordmodel.c)
+  const MODEL_PATH = /^assets\/aquarium\/[A-Za-z0-9_-]{1,64}\.glb$/;
   const TEXT_NAMES = ['LICENSE', 'NOTICE', 'COPYING', 'AUTHORS'];
   const HOST_MODULES = ['react', '@lordos/sdk', '@lordos/apps'];
   // eslint-disable-next-line no-control-regex
@@ -650,6 +656,7 @@
 
   function checkFiles(files, add) {
     let total = 0, count = 0;
+    const models = [];
     const names = new Set();
     for (const f of files) {
       const segs = f.name.split('/');
@@ -666,7 +673,11 @@
       else if (ext === '.json') max = f.name === 'theme.json' ? LIMITS.themeJson : LIMITS.json;
       else if (IMAGE_EXT.includes(ext)) max = LIMITS.image;
       else if (ext === '.md' || ext === '.txt' || TEXT_NAMES.includes(base)) max = LIMITS.text;
-      else { add('error', 'files.type', f.name, null, 'file type not allowed: code .js/.jsx, data .json, images .png/.jpg, text .md/.txt/LICENSE/NOTICE'); continue; }
+      else if (ext === '.glb') {
+        if (!MODEL_PATH.test(f.name)) { add('error', 'files.model', f.name, null, 'a model goes in assets/aquarium/, named <letters, digits, "_" or "-", at most 64>.glb'); continue; }
+        max = LIMITS.model;
+        models.push(f);
+      } else { add('error', 'files.type', f.name, null, 'file type not allowed: code .js/.jsx, data .json, images .png/.jpg, text .md/.txt/LICENSE/NOTICE, the cube\'s models assets/aquarium/<name>.glb'); continue; }
       if (f.size > max) add('error', 'files.size', f.name, null, `${f.size} bytes; the limit for this kind of file is ${max}`);
       if (IMAGE_EXT.includes(ext) && !f.name.startsWith('assets/') && !f.name.startsWith('screenshots/')) add('warning', 'files.image', f.name, null, 'only images in assets/ are installed');
     }
@@ -675,6 +686,17 @@
     for (const need of ['theme.json', 'index.jsx']) if (!names.has(need)) add('error', 'files.required', need, null, `${need} is required`);
     const shots = files.filter((f) => f.name.startsWith('screenshots/'));
     if (shots.length > LIMITS.screenshots) add('error', 'files.screenshots', 'screenshots/', null, `at most ${LIMITS.screenshots} screenshots`);
+    return models;
+  }
+
+  // the models together: only for the desktop cube, at most one per kind the aquarium reads, a total cap
+  function checkModels(models, meta, add) {
+    if (!models.length) return;
+    const supports = meta && Array.isArray(meta.supports) ? meta.supports : [];
+    if (!supports.includes('cube')) add('error', 'files.model', 'assets/aquarium/', null, `${models.length} model(s), but theme.json "supports" doesn't list "cube": LordOS reads models only for the desktop cube`);
+    if (models.length > LIMITS.models) add('error', 'files.model', 'assets/aquarium/', null, `${models.length} models; the aquarium reads at most ${LIMITS.models} (one per kind it knows)`);
+    const total = models.reduce((a, f) => a + (Number(f.size) || 0), 0);
+    if (total > LIMITS.modelsTotal) add('error', 'files.model', 'assets/aquarium/', null, `${total} bytes of models; at most ${LIMITS.modelsTotal}`);
   }
 
   function checkManifest(text, id, add) {
@@ -859,11 +881,12 @@
     const files = Array.isArray(input && input.files) ? input.files.filter((f) => f && typeof f.name === 'string') : [];
     if (!THEME_ID.test(id)) add('error', 'id', null, null, 'the archive\'s folder is the theme\'s id: letters, digits, - and _, at most 26 characters');
     else if (RESERVED_IDS.includes(id)) add('error', 'id', null, null, `"${id}" is one of LordOS's own themes' ids`);
-    if (checks) checkFiles(files, add);
+    const models = checks ? checkFiles(files, add) : [];
     const byName = new Map(files.map((f) => [f.name, f]));
     const ownNs = `theme-${id}`;
     const metaFile = byName.get('theme.json');
     const meta = metaFile && typeof metaFile.text === 'string' ? checkManifest(metaFile.text, id, checks ? add : () => {}) : null;
+    if (checks) checkModels(models, meta, add);
     const catalogs = checkLocales(files, checks ? add : () => {});
     if (files.some((f) => f.name.startsWith('locales/')) && !catalogs.en) add('error', 'i18n.en', 'locales/en.json', null, 'English (locales/en.json) is required');
     const codeFiles = files.filter((f) => CODE_EXT.includes(extOf(f.name)) && typeof f.text === 'string');
@@ -910,7 +933,7 @@
     }
     const errors = findings.filter((x) => x.level === 'error').length;
     const warnings = findings.filter((x) => x.level === 'warning').length;
-    const keep = errors ? [] : files.map((f) => f.name).filter((nm) => nm === 'theme.json' || (nm.startsWith('assets/') && IMAGE_EXT.includes(extOf(nm))) ||
+    const keep = errors ? [] : files.map((f) => f.name).filter((nm) => nm === 'theme.json' || (nm.startsWith('assets/') && IMAGE_EXT.includes(extOf(nm))) || MODEL_PATH.test(nm) ||
       /^locales\/[A-Za-z-]+\.json$/.test(nm) || ['LICENSE', 'NOTICE', 'THIRD_PARTY.md', 'PROVENANCE.md', 'README.md'].includes(nm));
     const caps = meta && Array.isArray(meta.capabilities) ? meta.capabilities.filter((c) => CAPABILITIES.includes(c)) : [];
     return {
