@@ -177,8 +177,26 @@ On real hardware, `tools/cube/bench-real-gpu.sh [OUTDIR]` runs `perf` at 1080p, 
 `cube-bench secure` on the same context: 0 protected pixels on the drawn face (66 712 in the control with nothing
 guarded), the snapshot refused by every read-back function.
 
-**Not yet proven on real hardware:** frame times on an Intel iGPU, the RX 580 with three displays, a Raspberry Pi 5 at
-1080p and 4K; driver behaviour of the first compile; GPU memory use of the snapshots on a 4 GB Pi.
+Measured on the maintainer's PC with his OK (offscreen on each render node, never his display; `build/cube-bench perf
+--hw`: each frame drawn into a kept render target and finished with `glFinish`, the CPU's work and the GPU's together;
+4 faces, 60 fish asked — 20/35/60 drawn by quality —, the pack's real models; 300 frames each):
+
+| GPU | Size | Low p50 / p95 | Medium p50 / p95 | High p50 / p95 |
+|---|---|---|---|---|
+| Intel UHD 630 (Mesa iris) | 1920×1080 | 2.97 / 3.38 ms | 4.47 / 4.94 ms | 6.74 / 7.92 ms |
+| Intel UHD 630 (Mesa iris) | 3840×2160 | 5.40 / 6.26 ms | 6.25 / 8.39 ms | 4.62 / 10.50 ms |
+| Radeon RX 580 (radeonsi) | 1920×1080 | 0.26 / 0.60 ms | 0.31 / 0.39 ms | 0.42 / 0.53 ms |
+| Radeon RX 580 (radeonsi) | 3840×2160 | 0.57 / 1.22 ms | 0.58 / 0.68 ms | 0.60 / 1.09 ms |
+
+At 60 Hz (16.7 ms) every level fits on both, the iGPU at 4K high included (p95 10.5 ms; the scene's framebuffer is
+capped at 1920 px wide, so 4K costs the iGPU mostly the final scale and the faces). The aquarium alone on the RX 580
+(`aquarium-render --hw`): 0.1 / 0.2 / 0.3 ms average at 1080p, 0.1 / 0.3 / 0.5 ms at 4K. Snapshots of scanout buffers
+(`build/cube-modifier-probe`): every layout the drivers offer imports, is drawn into the snapshot and gets its
+protected box filled — UHD 630: linear, X-tiled, Y-tiled and Y-tiled with CCS (two planes), ARGB and XRGB; RX 580
+(Polaris, no modifiers): the implicit layout.
+
+**Not yet proven on real hardware:** a Raspberry Pi 5 (1080p and 4K), three displays at once, the cube on a live
+session (these numbers are offscreen: no page flip, no compositor load around them).
 
 ## Files
 
