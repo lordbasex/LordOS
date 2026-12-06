@@ -137,6 +137,7 @@
 #include "cube/aquarium.h"
 #include "gpu/gpuext.h"
 #include "gpu/swrender.h"
+#include "media/cubebg.h"
 #include "ui/js_cube.h"
 
 #include <ctype.h>
@@ -2749,7 +2750,7 @@ static void cube_opened(void) {
     cube_ph = (CubeFramePhases){ 0 };
     memset(cube_fresh, 1, sizeof cube_fresh);   /* (no repaint: cube_holds_paint) */
 }
-static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
+static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); cubebg_lost(); }   /* inside gpu_shutdown, context current */
 /* a display's connector (lord.screen.displays[].connector) → its GPU output, for its own miniatures (sdk/cube.js) */
 static int cube_out_of(const char *conn) {
     Server *s = remote_server;
@@ -2765,7 +2766,13 @@ static int cube_out_of(const char *conn) {
  * (cube_view_prepare in the main loop), so the first open doesn't stop the screen */
 static int cube_warm_wanted;
 static void cube_warm(void) { cube_warm_wanted = 1; }
-static const JsCubeHost cube_js_host = { cube_aspect, cube_opened, cube_out_of, cube_warm };
+/* the live background of a display (media/cubebg.h): its media id */
+static int cube_background(int on, const char *conn, int nfaces) {
+    if (!on) { cubebg_release_all(); return 0; }
+    int out = cube_out_of(conn);
+    return out >= 0 ? cubebg_open(conn, out, nfaces) : 0;
+}
+static const JsCubeHost cube_js_host = { cube_aspect, cube_opened, cube_out_of, cube_background, cube_warm };
 /* the person's click in the tank that is not on the front face (cube/input.c: only this computer's own pointer gets
  * there; an agent's, the remote desktop's or a test hook's input closed the cube first): food on the water, a tap on
  * the glass */
@@ -3762,6 +3769,7 @@ static int switch_theme(const char *current) {
     cube_core_close(CUBE_C_API);        /* the cube and every snapshot go with it (docs/CUBE.md) */
     cube_snap_free_all();
     cube_gate_reset();
+    cubebg_release_all();               /* the live background is the old style's (media/cubebg.h) */
     cast_end_all();                     /* and with it what Linux apps were shown (the ScreenCast portal) */
     js_shutdown();
     bgsave_flush(NULL);                 /* the new theme reads settings.json and the clipboard's stores (bgsave.c) */
@@ -4505,6 +4513,12 @@ int main(int argc, char **argv) {
             CubeEnv ce;
             cube_guard_env(&ce);
             cube_core_tick(&ce, now_ms());
+        }
+        {   /* the cube's live background (media/cubebg.h): its pictures, at its pace, where it shows */
+            double hz = 0;
+            for (int i = 0; i < OUT_MAX; i++) if (s.out[i].on && s.out[i].gpu >= 0) { double p = 1000.0 / out_period_ms(&s.out[i]); if (p > hz) hz = p; }
+            double bgd = cubebg_tick(unseen, now_ms() - display_last_activity(), hz, cube_aspect());
+            if (bgd >= 0 && (delay < 0 || bgd < delay)) delay = bgd;
         }
         /* the cube's programs and models prepared a little at a time between frames (cube/view.h): at most CUBE_PREP_MS
          * of work every CUBE_PREP_EVERY_MS, only while it may open (a GPU, not turned off, not too slow) */

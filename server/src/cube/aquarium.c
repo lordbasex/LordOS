@@ -1057,7 +1057,10 @@ static void aq_draw(const CubeSceneCtx *c) {
     /* physics once per frame time, whatever the number of displays */
     double ts = now_ms();
     if (!c->reduce_motion) {
-        if (A.has_time && c->time > A.last_time) aq_sim_step(&A.sim, (float)(c->time - A.last_time));
+        /* up to a quarter of a second at a time, in the physics' own steps: the live background draws as few as 5
+         * pictures a second when idle (cube/bgpace.h) and its fish must not swim in slow motion */
+        if (A.has_time && c->time > A.last_time)
+            for (double d = fmin(0.25, c->time - A.last_time); d > 1e-6; d -= 0.05) aq_sim_step(&A.sim, (float)fmin(0.05, d));
         A.last_time = c->time; A.has_time = 1;
     }
     A.st.sim_ms = (float)(now_ms() - ts);

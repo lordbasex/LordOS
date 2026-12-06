@@ -6,6 +6,7 @@
 #include "../src/cube/gate.h"
 #include "../src/cube/trigger.h"
 #include "../src/gpu/swrender.h"
+#include "../src/cube/bgpace.h"
 
 #include <linux/input-event-codes.h>
 #include <math.h>
@@ -629,11 +630,48 @@ static void test_core(void) {
     CHECK(nclosed > 10, "closed callbacks ran");
 }
 
+/* the live background's pace (bgpace.h) */
+static void test_bgpace(void) {
+    BgPaceEnv e = { .wanted = 1, .visible = 1, .refresh_hz = 60 };
+    CHECK(bgpace_rate(&e) == BGPACE_FPS, "seen, in use: %d a second", BGPACE_FPS);
+    BgPaceEnv x = e; x.wanted = 0;
+    CHECK(bgpace_rate(&x) == 0, "a style without it: nothing");
+    x = e; x.off = 1;
+    CHECK(bgpace_rate(&x) == 0, "the cube off for the session: nothing");
+    x = e; x.cube_open = 1;
+    CHECK(bgpace_rate(&x) == 0, "while the cube shows: nothing");
+    x = e; x.locked = 1;
+    CHECK(bgpace_rate(&x) == 0, "locked: nothing");
+    x = e; x.visible = 0;
+    CHECK(bgpace_rate(&x) == 0, "covered: nothing");
+    x = e; x.battery = 1;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_SLOW, "on battery: slower");
+    x = e; x.idle_ms = BGPACE_IDLE_MS;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_SLOW, "idle: slower");
+    x.idle_ms = BGPACE_DEEP_IDLE_MS + 1;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_IDLE, "long idle: slowest");
+    x = e; x.refresh_hz = 24;
+    CHECK(bgpace_rate(&x) == 24, "never faster than the display");
+    x.refresh_hz = NAN; x.idle_ms = NAN;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS, "NaN refresh and idle: the defaults");
+    double next = 0;
+    CHECK(bgpace_due(&e, 1000, -1, 0, &next), "the first picture at once");
+    CHECK(!bgpace_due(&e, 1010, 1000, 0, &next) && fabs(next - (1000 + 1000.0 / BGPACE_FPS)) < 1e-6, "then one a period (%.1f)", next);
+    CHECK(bgpace_due(&e, 1000 + 1000.0 / BGPACE_FPS, 1000, 0, &next), "due after the period");
+    CHECK(bgpace_due(&e, 500, 1000, 0, &next), "a clock that went back: due");
+    x = e; x.reduce_motion = 1;
+    CHECK(bgpace_due(&x, 2000, -1, 0, &next) && !bgpace_due(&x, 9000, 2000, 1, &next) && next < 0, "Reduce motion: one picture, then still");
+    x = e; x.visible = 0;
+    CHECK(!bgpace_due(&x, 5000, 1000, 0, &next) && next < 0, "covered: never due, nothing to wait for");
+    CHECK(!bgpace_due(&e, NAN, 1000, 0, &next) && !bgpace_rate(NULL), "NaN time, no environment: nothing");
+}
+
 int main(void) {
     test_matrices();
     test_prism();
     test_physics();
     test_core();
+    test_bgpace();
     printf("cube-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

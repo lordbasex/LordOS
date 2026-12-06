@@ -29,6 +29,8 @@ void cube_view_closed(void) {}
 void cube_view_lost(void) {}
 double cube_view_last_ms(void) { return 0; }
 int cube_view_prepare(double deadline_ms) { (void)deadline_ms; return 0; }
+int cube_view_background(int out, GpuTex **dst, int W, int H, const CubeBgParams *p) { (void)out; (void)dst; (void)W; (void)H; (void)p; return -1; }
+void cube_view_background_free(void) {}
 
 #else
 
@@ -444,6 +446,113 @@ void cube_view_draw(void *ctx, int out, int W, int H) {
         fprintf(stderr, "cube: GL error 0x%x: the cube is off for this session\n", (unsigned)err);
         cube_core_turn_off();
     }
+}
+
+
+/* ---- the live background (view.h cube_view_background; docs/CUBE.md "The live background") ----
+ * The same tank the cube holds, seen from just in front of its front glass: the scene alone, no faces, filling the
+ * display. Its own colour target and depth per display, at the caller's resolution. */
+static struct { GLuint fbo, depth; int w, h; unsigned gen; } BG[OUT_MAX + 1];
+
+void cube_view_background_free(void) {
+    for (int i = 0; i <= OUT_MAX; i++) {
+        if (BG[i].gen && BG[i].gen == gpu_generation() && gpu_make_current()) {
+            if (BG[i].fbo) glDeleteFramebuffers(1, &BG[i].fbo);
+            if (BG[i].depth) glDeleteRenderbuffers(1, &BG[i].depth);
+        }
+        memset(&BG[i], 0, sizeof BG[i]);
+    }
+}
+
+int cube_view_background(int out, GpuTex **dst, int W, int H, const CubeBgParams *bp) {
+    if (!dst || !bp || W <= 0 || H <= 0 || !(bp->scale > 0) || !(bp->main_aspect > 0) || cube_core_is_open()) return -1;
+    if (!programs()) return -1;
+    if (vgen != gpu_generation()) { forget_all(0); vgen = gpu_generation(); }
+    int bi = out >= 0 && out < OUT_MAX ? out : OUT_MAX;
+    if (BG[bi].gen != gpu_generation()) memset(&BG[bi], 0, sizeof BG[bi]);
+    int cap = gpu_lowend() ? 1280 : 1920;
+    GLint maxtex = 2048;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxtex);
+    if (cap > maxtex) cap = maxtex;
+    float sc = bp->scale > 1 ? 1 : bp->scale;
+    int w = (int)((float)W * sc), h = (int)((float)H * sc);
+    if (w > cap) { h = (int)((long)h * cap / w); w = cap; }
+    if (h > maxtex) { w = (int)((long)w * maxtex / h); h = maxtex; }
+    if (w < 16 || h < 16 || !gpu_target(dst, w, h)) return -1;
+    GLint prev_fb = 0, prev_vp[4];
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fb);
+    glGetIntegerv(GL_VIEWPORT, prev_vp);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!BG[bi].fbo || BG[bi].w != w || BG[bi].h != h) {
+        if (!BG[bi].fbo) glGenFramebuffers(1, &BG[bi].fbo);
+        if (!BG[bi].depth) glGenRenderbuffers(1, &BG[bi].depth);
+        glBindRenderbuffer(GL_RENDERBUFFER, BG[bi].depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
+        BG[bi].w = w; BG[bi].h = h; BG[bi].gen = gpu_generation();
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, BG[bi].fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gpu_tex_gl(*dst, NULL, NULL, NULL), 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, BG[bi].depth);
+    int rc = -1;
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+        glViewport(0, 0, w, h);
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_DEPTH_TEST);
+        background(0.05f, 0.22f, 0.36f, 0.01f, 0.05f, 0.11f);
+        /* the tank of the cube (the main display's prism, so opening the cube finds the same fish), and a camera just in
+         * front of face 0 that fills this display with it (cropping the side that doesn't fit) */
+        CubePrism pr;
+        int n = bp->nfaces >= 3 && bp->nfaces <= CUBE_FACES_MAX ? bp->nfaces : 4;
+        if (!cube_prism(&pr, n, bp->main_aspect)) {
+            const float fovy = 0.70f;
+            float aspect = (float)W / (float)H, t = tanf(fovy / 2);
+            float dh = pr.half_h / t, dw = pr.half_w / (t * aspect);
+            float d = pr.apothem + 0.96f * (dh < dw ? dh : dw);
+            float eye[3] = { 0, 0, d }, ctr[3] = { 0, 0, 0 }, up[3] = { 0, 1, 0 };
+            CubeSceneCtx c;
+            memset(&c, 0, sizeof c);
+            m4_lookat(c.view, eye, ctr, up);
+            m4_perspective(c.proj, fovy, aspect, 0.05f, d + pr.circ * 4 + 4);
+            m4_mul(c.viewproj, c.proj, c.view);
+            memcpy(c.eye, eye, sizeof eye);
+            c.nfaces = n;
+            c.apothem = pr.apothem;
+            c.circumradius = pr.circ;
+            c.half_h = pr.half_h;
+            c.time = bp->time_s;
+            c.dt = bp->dt;
+            c.quality = bp->quality < 0 ? 0 : bp->quality > 2 ? 2 : bp->quality;
+            c.vw = w;
+            c.vh = h;
+            c.reduce_motion = bp->reduce_motion;
+            c.fish = bp->fish;
+            c.out = out;
+            if (scene && scene_ok == -2) scene_ok = scene->init ? scene->init() : 0;
+            if (scene && scene_ok == 0) {
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LESS);
+                glDepthMask(GL_TRUE);
+                glClear(GL_DEPTH_BUFFER_BIT);
+                scene->draw(&c);
+                if (scene->warming) scene->warming();
+                glDisable(GL_DEPTH_TEST);
+            }
+            rc = 0;
+        }
+    }
+    for (int k = 0; k < 8; k++) glDisableVertexAttribArray((GLuint)k);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glUseProgram(0);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fb);
+    glViewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    if (glGetError() != GL_NO_ERROR) rc = -1;
+    return rc;
 }
 
 #endif

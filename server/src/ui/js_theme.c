@@ -162,9 +162,10 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
      * through openCube, closeCube, cubeState and switchDesktop. lord-server is the protection, not this list: lord.cube.open
      * opens only right after the person's own key, click or gesture, checked in C (cube/gate.c), and at a limited rate;
      * snapshot is rate-limited and never readable; Esc, an agent's input, a prompt, the lock and a capture close it.
-     * Never lord.cube.config (the person's settings: quality, glass, fish) */
+     * Never lord.cube.config (the person's settings: quality, glass, fish). lord.cube.background: the live aquarium
+     * behind the desktop (media/cubebg.h), a media id per display; the picture is the tank only, never a desktop */
     { "cube.available", 0, JST_ALLOW }, { "cube.state", 0, JST_ALLOW }, { "cube.open", 0, JST_ALLOW }, { "cube.close", 0, JST_ALLOW },
-    { "cube.snapshot", 0, JST_ALLOW }, { "cube.forget", 0, JST_ALLOW },
+    { "cube.snapshot", 0, JST_ALLOW }, { "cube.forget", 0, JST_ALLOW }, { "cube.background", 0, JST_ALLOW },
     { "keyboard.current", 0, JST_ALLOW }, { "keyboard.list", 0, JST_ALLOW },
     { "input.pointerAccent", 0, JST_ALLOW },
     /* a style pack (sdk/appskins.jsx, docs/THEMES-GUIDE.md "Style packs"): data only, checked by lord-server: two pointer

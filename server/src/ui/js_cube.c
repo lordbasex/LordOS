@@ -6,6 +6,7 @@
  *   lord.cube.state()              { open, mode, face, faces, quality, why }
  *   lord.cube.snapshot(id)         true when a snapshot of what each GPU display shows now was kept for desktop id
  *   lord.cube.forget(id)           its snapshots freed ('*': all)
+ *   lord.cube.background(o)        media id of a display's live background (the aquarium; media/cubebg.h), 0 none
  *   lord.cube.config(o)            '' | 'bad-args' | 'refused' (a community theme's code on the stack)   { quality: auto|low|medium|high, glass: 0.5..1, fish: 0..60, reduceMotion }
  *   events: __lordCube(type, data) 'open' | 'face' | 'closed' (js.c js_cube_event)
  *
@@ -250,6 +251,23 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_NewString(c, "");
 }
 
+/* lord.cube.background({ connector, faces? }) → the media id of that display's live background (draw it with
+ * a <MediaView media={id}>), 0 when there is none (no GPU composition: the style shows its still picture);
+ * lord.cube.background(null) closes them all. The aquarium only: nothing here takes pixels, shaders or paths, and the
+ * picture holds no desktop. */
+static JSValue f_background(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (!host.background) return JS_NewInt32(c, 0);
+    if (argc < 1 || JS_IsNull(argv[0]) || JS_IsUndefined(argv[0])) { host.background(0, NULL, 0); return JS_NewInt32(c, 0); }
+    if (!JS_IsObject(argv[0])) return JS_NewInt32(c, 0);
+    char conn[32];
+    int faces = 4;
+    if (get_str(c, argv[0], "connector", conn, sizeof conn) != 0 || !connector_ok(conn)) return JS_NewInt32(c, 0);
+    if (get_int(c, argv[0], "faces", 1, CUBE_FACES_MAX, &faces) < 0) return JS_NewInt32(c, 0);
+    warm();                                 /* its programs and models: prepared between frames */
+    return JS_NewInt32(c, host.background(1, conn, faces));
+}
+
 static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     int was = cube_core_is_open();
@@ -332,6 +350,7 @@ static const JSCFunctionListEntry cube_funcs[] = {
     JS_CFUNC_DEF("snapshot", 1, f_snapshot),
     JS_CFUNC_DEF("forget", 1, f_forget),
     JS_CFUNC_DEF("config", 1, f_config),
+    JS_CFUNC_DEF("background", 1, f_background),
 };
 
 void js_cube_register(JSContext *c, JSValue lord) {

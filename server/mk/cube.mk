@@ -14,7 +14,7 @@ build/lord-server: $(CUBE_OBJ)
 
 # the math, prism, physics, state machine, guards' effect and input (no GL)
 test: build/cube-test
-CUBE_PURE := src/cube/prism.c src/cube/physics.c src/cube/input.c src/cube/gate.c
+CUBE_PURE := src/cube/prism.c src/cube/physics.c src/cube/input.c src/cube/gate.c src/cube/bgpace.c
 build/cube-test: tests/cube_test.c $(CUBE_PURE) $(CUBE_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cube_test.c $(CUBE_PURE) -lm

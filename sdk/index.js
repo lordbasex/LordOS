@@ -625,7 +625,7 @@ export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, wind
 export { setDesktopCount } from './desktops.js';
 // the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): every theme that lists "cube", community ones too (their
 // facade, sdk/themeapi.js, has all of these but cubePatch, the person's own Settings rows: PERSON_ONLY_SDK)
-export { cubeOn, cubeSupported, cubeAvailable, cubeSwitchEffect, openCube, closeCube, cubeState, cubeKeys } from './cube.js';
+export { cubeOn, cubeSupported, CubeBackground, liveBackgroundOn, cubeAvailable, cubeSwitchEffect, openCube, closeCube, cubeState, cubeKeys } from './cube.js';
 export { cubeFaces, cubeWhyKey, cubeRowsShown, cubePrefs, cubePatch, CUBE_WHY, CUBE_QUALITY, DESKTOP_EFFECTS } from './cubemodel.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';

@@ -17,14 +17,16 @@
 //
 // No call here takes pixels, shaders, meshes or paths: the faces are desktop ids, and a face never seen this session
 // gets the Overview-style miniature (its windows' frames only, never their content).
-import { createStore } from './store.js';
+import { createElement as h, useEffect, useState } from 'react';
+import { MediaView } from '@lordos/runtime';
+import { createStore, useStore } from './store.js';
 import { squeezeSlow } from './cubeflat.js';
 import { settings } from './settings.js';
 import { direction } from './i18n.js';
 import { windows, activeDesktop, desktopList, setActiveDesktop, overviewShowing, transientDesktops } from './windows.js';
 import { runningTheme } from './runningtheme.js';
 import { displays as screenDisplays } from '@lordos/runtime';
-import { cubeFaces, openFaces, miniPerDisplay, cubeDir, cubeEffect, cleanAvailable, cubeConfig, desktopEffect, cubeEventAction, faceId, CUBE_MIN_FACES } from './cubemodel.js';
+import { cubeFaces, openFaces, miniPerDisplay, cubeDir, cubeEffect, cleanAvailable, cubeConfig, desktopEffect, cubeEventAction, faceId, CUBE_MIN_FACES, CUBE_MAX_FACES } from './cubemodel.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.cube && typeof lord.cube.available === 'function' ? lord.cube : null);
 const call = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
@@ -116,6 +118,27 @@ export function cubeLeaving(id) {
 // lord-server prepares the cube's programs and models between frames once a style that supports it asks
 // (lord.cube.available, js_cube.c): a while after the shell starts, so the first open draws at once.
 setTimeout(() => { if (cubeOn()) cubeAvailable(); }, 3000);
+
+// ---- the live background (docs/CUBE.md "The live background"; maintainer 2026-12-06: Cube has no wallpaper) ----
+// A style whose theme.json says "background": "aquarium" (with "cube" in supports, official or community) draws
+// <CubeBackground display={d} /> over its still picture of the tank, on each display: lord-server draws the cube's
+// own tank there, live, behind the windows (media/cubebg.c), at its own pace (paused when covered, on the lock
+// screen, while the cube shows; slower on battery and when idle; still with Reduce motion). Without a GPU composition
+// (or the kill switch) lord.cube.background gives nothing and the still picture stays.
+export const liveBackgroundOn = () => runningTheme().background === 'aquarium' && !!api() && typeof api().background === 'function';
+export function CubeBackground({ display }) {
+  const d = display || {};
+  const faces = useStore(desktopList).length;
+  const [id, setId] = useState(0);
+  useEffect(() => {
+    if (!liveBackgroundOn() || typeof d.connector !== 'string' || !d.connector) { setId(0); return undefined; }
+    const n = call(() => api().background({ connector: d.connector, faces: Math.min(CUBE_MAX_FACES, Math.max(1, faces)) }), 0);
+    setId(Number.isInteger(n) && n > 0 ? n : 0);
+    return undefined;
+  }, [d.connector, d.w, d.h, faces]);
+  // pointerEvents none: the still picture under it takes the desktop's clicks (its menu, a drop), as a moving wallpaper's
+  return id ? h(MediaView, { media: id, style: { position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, pointerEvents: 'none' } }) : null;
+}
 
 // A removed desktop's snapshot goes with it.
 let known = desktopList.get();

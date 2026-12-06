@@ -127,6 +127,7 @@ or URLs.
 | `lord.cube.snapshot(id)` | `true` when kept on at least one display |
 | `lord.cube.forget(id \| '*')` | — |
 | `lord.cube.config({ quality, glass, fish, reduceMotion })` | `''` or `bad-args` (numbers are clamped) |
+| `lord.cube.background({ connector, faces? })` / `(null)` | the media id of that display's live background, `0` none (above) |
 
 Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why: 'select'` means "switch to `id`".
 
@@ -144,6 +145,45 @@ Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why:
   2026-12-06): the engine's guards, not the style's origin, are the protection. A community style may ship its own
   models; they are parsed only by the sandboxed helper `lord-model` (an fd in, a validated compact blob out), never
   inside lord-server.
+
+### The live background
+
+A style may have no wallpaper: with `"background": "aquarium"` in its theme.json (and `"cube"` in `supports`; official
+and community styles alike) the desktop's background **is** the cube's tank, live, behind the windows — you are in
+front of its glass watching the fish, and ❖⇧↑ or ❖⌃← / → turns the cube to see its other faces. The Cube style is
+made this way (the maintainer's decision of 2026-12-06).
+
+- The style draws `<CubeBackground display={d} />` (the SDK) over its still picture of the tank on each display. It asks
+  `lord.cube.background({ connector, faces })` for that display and gets a media id, which it shows as a
+  `<MediaView>`; 0 (no GPU composition, the kill switch) leaves the still picture. `lord.cube.background(null)` closes
+  them; a style change closes them too.
+- lord-server owns the picture (`src/media/cubebg.c`): a GPU render target per display that `src/cube/view.c`
+  `cube_view_background` draws the tank into — the same tank the cube holds (the main display's prism, the cube's face
+  count and start quality), seen from just in front of face 0 — and that the compositor shows below the UI like a
+  moving wallpaper: a new picture is a present of the displays that show it, never a UI repaint. It holds no desktop,
+  so it is an ordinary picture: screenshots and frosted glass read it; no snapshot rule is involved.
+- Its pace (`src/cube/bgpace.c`, tested by `cube-test`): nothing while no view of it shows (opaque windows over it, a
+  full-screen app, the screen off), on the lock screen or the greeter, or while the cube itself shows; nothing for the
+  session with the kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow;
+  at most 24 pictures a second and never faster than the display; 12 on battery (a system battery, no charger:
+  `hw/power.c`) or after a minute without input; 5 after five minutes; Reduce motion: one picture, then still.
+- The picture is half the display's size on a GPU without memory of its own (an iGPU, an APU, a Pi), three quarters
+  otherwise; the compositor scales it up.
+- Settings → Wallpaper says the style has no wallpaper and chooses only the login screen's; Settings → Appearance shows
+  "a live aquarium" for it, with a still of the same tank (`assets/cube/aquarium-thumb.jpg`, rendered by
+  `tools/cube-wallpaper.mjs`). Without a GPU the style's own still picture of the tank is the background.
+
+Measured with `build/cube-bench background --hw` (offscreen on each render node of the maintainer's PC, with his OK;
+1920×1080 display, 34 fish asked, the pack's models, each picture drawn and finished, 300 pictures; p50 / p95):
+
+| GPU | Quality | Picture ½ (960×540) | ¾ (1440×810) | whole (1920×1080) |
+|---|---|---|---|---|
+| Radeon RX 580 | low / medium / high | 0.16 / 0.19 / 0.20 ms (p95 ≤ 0.25) | 0.18 / 0.23 / 0.25 ms | 0.24 / 0.29 / 0.31 ms |
+| Intel UHD 630 | low / medium / high | 1.37 / 1.15 / 2.17 ms (p95 1.5 / 2.8 / 3.0) | 2.43 / 4.10 / 3.00 ms | 1.95 / 4.88 / 3.11 ms |
+
+At 24 pictures a second on a 60 Hz display that is, on average per display frame, about 0.1 ms on the RX 580 (¾) and
+0.9 ms on the UHD 630 (½, high): under the 1 ms budget. On llvmpipe (correctness only) a picture takes 7–30 ms.
+**Not yet proven:** a live session (page flips, the compositor's own load around it), a Raspberry Pi.
 
 ### Ready before it opens
 
@@ -181,6 +221,7 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |
 | `build/cube-bench scene` | a scripted scene (`tests/cube_scenes/*.txt`) with expectations and PPM stills | `make test-full` (llvmpipe) |
 | `build/cube-bench perf` | frame times per quality level while rotating | by hand |
+| `build/cube-bench background` | the live background: prepared in small steps, a picture with content at every quality and scale, readable (never no-readback), none while the cube shows; times per picture | by hand (`--hw` with the maintainer's OK) |
 | `build/cube-bench live` | the frame every display draws while the cube shows (N displays, 3 by default): UI upload, live face, prism and aquarium, each finished and timed apart, warm-up apart, the intervals fed to the quality guard; `--ui-damage` and `--paint-ms` stand for the UI painted every frame (before 0.8.10~ws230) | by hand |
 
 `cube-bench` runs on a surfaceless context of a render node and never touches a display. By default it forces Mesa's
@@ -238,7 +279,8 @@ around them).
 | Path | What |
 |---|---|
 | `server/src/cube/input.c`, `physics.c`, `prism.c` | state machine, input, rotation physics, math (no GL) |
-| `server/src/cube/view.c` | the GL pass |
+| `server/src/cube/view.c` | the GL pass (and the live background's picture) |
+| `server/src/media/cubebg.c`, `server/src/cube/bgpace.c` | the live background: its media sources, visibility and pace |
 | `server/src/cube/snap.c`, `guard.c` | snapshots with the protected fill and their budget; the guards and the kill switch |
 | `server/src/cube/aquarium*.c`, `gltf.c` | the interior and the fish reader |
 | `server/src/gpu/gpuext.h` | render targets, no-readback, compose-to-texture, custom frames |

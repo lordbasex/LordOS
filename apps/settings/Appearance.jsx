@@ -91,6 +91,7 @@ function installedEntries() {
   try { list = themes.list(); } catch (e) { list = []; }
   return list.map((t) => ({
     ...galleryEntry(t, { lordosVersion: version }), wallpaperId: t.wallpaperId || '', displayApps: !!t.displayApps,
+    background: t.background === 'aquarium' ? 'aquarium' : '',     // theme.json "background" (sdk/thememeta.js): no wallpaper
     source: t.source || '', zipSha256: t.zipSha256 || '', installedVersion: t.installedVersion || '', revoked: t.revoked === true,
   }));
 }
@@ -118,7 +119,11 @@ function useStyles(catalog, lang) {
 }
 
 // A style's own wallpaper (theme.json "wallpaper": { "id" }, or the catalog's): { thumb, name } or null.
+// A style whose background is the cube's live aquarium (theme.json "background": "aquarium") has none: the picture is a
+// still of the same tank, rendered from LordOS's own scene.
+const AQUARIUM_THUMB = 'asset:cube/aquarium-thumb.jpg';
 function styleWallpaper(e) {
+  if (e && e.background === 'aquarium') return { thumb: AQUARIUM_THUMB, name: tOptional('settings.appearance.aquariumName'), aquarium: true };
   const ref = themeWallpaperRef((e && (e.wallpaperId || e.catalogWallpaper)) || '');
   if (!ref) return null;
   if (ref.startsWith('cat:')) {
@@ -427,9 +432,9 @@ function Hero({ e, current, catName, view, onView, onSettings, onAsk }) {
           {wall && wall.thumb ? <Image src={wall.thumb} style={{ width: 72, height: 40, borderRadius: 6, objectFit: 'cover' }} /> : null}
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>
-              {wall ? tr('settings.appearance.themeWallpaper', { name: wall.name }) : tr('settings.appearance.themeWallpaperNone')}
+              {wall && wall.aquarium ? tr('settings.appearance.themeAquarium') : wall ? tr('settings.appearance.themeWallpaper', { name: wall.name }) : tr('settings.appearance.themeWallpaperNone')}
             </Text>
-            {wall ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.appearance.themeWallpaperHint')}</Text> : null}
+            {wall && !wall.aquarium ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.appearance.themeWallpaperHint')}</Text> : null}
           </View>
         </View>
         {e.failed ? <Failed e={e} current={current} /> : null}
@@ -567,7 +572,8 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
           {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
-          {wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
+          {wall && wall.aquarium ? tr('settings.appearance.cardLineAquarium', { author: e.author || tr('settings.style.unknownAuthor') })
+            : wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
         </Text>
         {selected || (e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)) ? <StyleActions e={e} small onAsk={(a) => onAsk(e, a)} /> : null}
       </View>
@@ -648,8 +654,8 @@ function GeneralTab({ e }) {
         <SettingRow label={tr('settings.reduceMotion')} hint={tr('settings.reduceMotionHint')}>
           <Toggle small on={!!s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </SettingRow>
-        <SettingRow label={wall ? tr('settings.appearance.themeWallpaper', { name: wall.name }) : tr('settings.appearance.themeWallpaperNone')}
-          hint={wall ? tr('settings.appearance.themeWallpaperHint') : undefined}>
+        <SettingRow label={wall && wall.aquarium ? tr('settings.appearance.themeAquarium') : wall ? tr('settings.appearance.themeWallpaper', { name: wall.name }) : tr('settings.appearance.themeWallpaperNone')}
+          hint={wall && !wall.aquarium ? tr('settings.appearance.themeWallpaperHint') : undefined}>
           {wall && wall.thumb ? <Image src={wall.thumb} style={{ width: 64, height: 36, borderRadius: 6, objectFit: 'cover' }} /> : null}
           <Button small final={false} label={tr('settings.section.wallpaper')} onClick={() => wm.open('settings', { args: { section: 'wallpaper' } })} />
         </SettingRow>
