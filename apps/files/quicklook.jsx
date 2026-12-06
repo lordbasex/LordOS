@@ -6,6 +6,7 @@ import * as sdk from '@lordos/sdk';
 import { View, Text, Image, useTheme, formatBytes, DocImage, releaseImage, pdfThumb, fontSample, archive, warmDocs, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Preview, kindLabel } from './views.jsx';
+import { shownFileName } from './names.js';
 import { EntryIcon } from './glyphs.jsx';
 import { kindOf, extOf } from './kinds.js';
 import { extractEntry } from './archive.js';
@@ -44,7 +45,7 @@ function useDocImage(key, make) {
 function Footer({ e, th, extra }) {
   return (
     <View style={{ alignItems: 'center', gap: 2, paddingTop: 12 }}>
-      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'center' }}>{e.name}</Text>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'center' }}>{shownFileName(e)}</Text>
       <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center' }}>{[kindLabel(e), e.dir ? '' : formatBytes(e.size), extra].filter(Boolean).join(' · ')}</Text>
     </View>
   );

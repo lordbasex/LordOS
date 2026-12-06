@@ -35,6 +35,14 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Security
 
+- **Security: Files shows a file's name the way the desktop does, without the characters that reorder it** (QA of
+  ws229 on test VM 128). A file named `invoice` + U+202E (RIGHT-TO-LEFT OVERRIDE) + `fdp.exe` showed in Files as
+  "invoiceexe.pdf" (with the EXE badge), while the desktop's icons (#307) already showed it as it is. Files' views
+  (icons, list, columns, gallery), Get Info and Quick Look now take the name through the desktop's rule
+  (`sdk/deskiconsmodel.js` `displayName`, via the new `shownFileName` in `apps/files/names.js`): bidi controls
+  (U+202A–U+202E, U+2066–U+2069) and zero-width marks are dropped, control characters show as U+FFFD, and "show
+  extensions" off still hides the extension (never a folder's or an app's). Renaming, copying, opening and drag and
+  drop keep using the real name. Tests: 11 cases in `files-names-test`.
 - **Security: every PNG is checked chunk by chunk before stb_image decodes it** (in development for 0.8.10-beta). The
   Cube's glTF fuzzer found that a PNG whose first IDAT chunk is empty makes the vendored stb_image call
   `memcpy(NULL, src, 0)` in `stbi__getn`: undefined behaviour (no byte is read or written, but the compiler may
