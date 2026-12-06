@@ -1037,5 +1037,7 @@
   "theme.cube.description": "Svävande glaspiller, ett rev av appar och skrivbord på en 3D-glaskub.",
   "cube.pager": "Skrivbord",
   "cube.turn": "Vrid kuben",
-  "cube.reef": "Appar och system"
+  "cube.reef": "Appar och system",
+  "wallpaper.reef-dusk": "Rev i skymningen",
+  "wallpaper.reef-lagoon": "Lagun"
 }
