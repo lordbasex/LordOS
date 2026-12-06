@@ -94,7 +94,7 @@ root-side checks: `plan` carries the partition fields of install-run's plan (the
 | `delete`, `create` | partitions to delete (`"3"`) and to create (`"root:S:E,home:S:E,swap:S:E"`, in sectors, 1 MiB aligned), as the wizard sends them; roles `root`, `boot`, `esp`, `home`, `var`, `varlib`, `varlog`, `srv`, `opt`, `swap`, `bios` |
 | `rootPart`, `homePart`, `swapPart`, `espPart`, `bootPart`, `varPart`, `varlibPart`, `varlogPart`, `srvPart`, `optPart` | existing partitions used for a mount point (numbers) |
 | `homeFormat`, `espFormat` | `true` to format an existing /home or EFI partition; `false` keeps it as it is |
-| `fs` | the file system of each new one, `"root:ext4,home:ext4"` (this ISO: ext4) |
+| `fs` | the file system of each new one, `"root:ext4,home:xfs,var:btrfs"`: ext4, and xfs or btrfs when the live system has their tools (install-disks reports `fsAvail`); `/boot` is ext4 only |
 | `typed` | **for every existing partition the plan erases** (deleted, or formatted: rootPart, swapPart, …): `{"sda3": "sda3"}`, as a person would type its name in the installer. A missing or extra name stops the install |
 | `boot` | `uefi` or `bios`, like the file's `boot` key (the two must agree) |
 
@@ -221,16 +221,16 @@ Not tested yet: mode `free`, a USB stick with a FAT
 ## The installer harness (0.8.9.6.4)
 
 Two Proxmox machines exist only for the installer: VM 129 `lordos-inst-bios` (SeaBIOS, i440fx, virtio-scsi `sda`,
-40 GB) and VM 130 `lordos-inst-uefi` (OVMF without Secure Boot, q35, same disk). Each has a snapshot
+160 GB) and VM 130 `lordos-inst-uefi` (OVMF without Secure Boot, q35, same disk). Each has a snapshot
 `layout-base` with a disk built from files on the host (never by hand):
 
 - 129, the #333 layout: GPT, a 1 MiB bios_grub holding a known pattern (another system's GRUB), a 513 MiB FAT32
   ESP, "Zorin OS 17" on ext4 (`/etc/os-release`), two ext4 data partitions with marker files of known sha256, a
-  known boot-code marker in sector 0, about 27 GiB free.
+  known boot-code marker in sector 0, about 147 GiB free (room for the "Separate /home" and "Server" templates).
 - 130: an ESP with Windows' and Zorin's loaders, the Microsoft reserved partition, an NTFS "Windows" (with
   `Windows/System32`, a `hiberfil.sys` starting with `HIBR`, and the volume's dirty flag set), an NTFS recovery
   partition, a BitLocker volume and a BitLocker To Go volume (their `-FVE-FS-` headers; blkid says
-  `TYPE=BitLocker`), Zorin, two data partitions; about 19 GiB free.
+  `TYPE=BitLocker`), Zorin, two data partitions; about 139 GiB free.
 
 Each run rolls the machine back, hashes every partition and records every raw GPT entry and sector 0 before the
 install, boots the live ISO with the scenario's `lordos-auto.conf`, hashes again, and checks: the partitions the
