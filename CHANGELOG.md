@@ -2074,6 +2074,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Advanced install (in development for 0.8.9.6.4), found by the installer harness on the integrated test images:**
+  - Legacy BIOS beside other systems: `grub-mkconfig` ran before anything had made `/boot/grub` (GRUB i386-pc is
+    the very last step there), so every free-space and manual install on BIOS failed with
+    `install.grubConfigFailed`. It rolled back cleanly; now `/boot/grub` is made first.
+  - Manual mode: `/var/log` and `/var/lib` were mounted on the new root before the copy, where `/var` doesn't exist
+    yet, so the Server template (and any plan with them and no `/var` partition) failed with
+    `install.mountFailed … ENOENT` after the table write. Every level of a mount point is made now.
+  - "Something on the disk is in use" (GitHub #333) now names the partition and what holds it: mounted at a folder,
+    used as swap, or held by a device-mapper layer such as Ventoy's (install-disks' new `busy` field, 35 languages).
+  - A live system started through a device-mapper layer (Ventoy maps its USB as `/dev/mapper/ventoy`) leaves the disk
+    under it out of the install targets, like any live medium.
+  - Open Disks, in the Disk step, opens Disks on the disk being installed to instead of the first removable one (the
+    live USB).
+  - The install-run dry run's answer (`install.dryRun`) has its text in all 35 languages.
+
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
   The panel at the top is a wrapping row: a picture and a column of `flex: 1, minWidth: 280`. `measure()` measured
