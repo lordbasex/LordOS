@@ -351,7 +351,7 @@ static const struct { const char *got, *say; } DROPPED[] = {
     { "invalid: unknown-app", "\nNo app of this computer has that id." },
     { "invalid: unknown-ref", "\nNo control you were given has that ref." },
     /* (2026-12-04) a text the order does not hold: the model made it up */
-    { "invalid: not-said", "\nThe order does not give that text, so it was not written. Never make a text up: ask the person for it with done and \"ask\"." },
+    { "invalid: not-said", "\nThe order does not give that text, so it was not written. If only the person knows what to write, ask for it with done and \"ask\". If the order asks you to make the text up yourself, answer with that step once more." },
 };
 static int act_said(const char *said) {
     static const char *const acts[] = { "{\"tool\":\"click\"", "{\"tool\":\"type\"", "{\"tool\":\"set_value\"", "{\"tool\":\"open_app\"" };
@@ -377,6 +377,8 @@ static char *tail_of(const char *order, const LlmAgentCtx *ctx, const LlmTurn *l
     put(&b, ran ? "\nIf what was done so far is all the order asks for, answer with done. Only if the order asks for something more, answer with that step."
                 : ask ? TAIL_FIRST : "\nAnswer with the next step, or with done when the order is fulfilled or cannot be.");
     if (ask && ran) put(&b, TAIL_ASK);
+    /* (ask: only for an order LordOS has a note for. Said for every order, a small model asked back about orders that
+     * cannot be done at all: "order a pizza" → "What pizza would you like?", measured) */
     put(&b, " Write \"why\" and \"answer\" in ");
     put(&b, lang ? lang : LANG_ANY);
     put(&b, ".");
@@ -405,7 +407,7 @@ char *llm_agent_body(const char *order, const LlmTurn *turns, int nturns, int ac
     free(sys);
     /* the newest message of a job with a context ends with the tail: after the order when nothing was done yet, after
      * the newest result otherwise */
-    char *tail = ctx ? tail_of(order, ctx, nturns > 0 ? &turns[nturns - 1] : NULL, acts && !committed(turns, nturns)) : NULL;
+    char *tail = ctx ? tail_of(order, ctx, nturns > 0 ? &turns[nturns - 1] : NULL, acts && ctx->nguide > 0 && !committed(turns, nturns)) : NULL;
     if (ctx && !tail) { free(b.p); return NULL; }
     size_t tl = tail ? strlen(tail) : 0;
     if (tail && !nturns) {

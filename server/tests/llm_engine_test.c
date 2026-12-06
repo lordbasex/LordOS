@@ -268,7 +268,7 @@ static void agent_pure(void) {
                   "the tail says it only while it is offered: after an app opened, not after a click; never at readonly or for a question");
             LlmTurn made[2] = { seen[1], { "{\"tool\":\"type\",\"text\":\"Hola\"}", "invalid: not-said", NULL } };
             char *mu = llm_agent_body("o", made, 2, 1, nonce, &ctx);
-            CHECK(mu && strstr(mu, "invalid: not-said\\u000aThe order: o") && strstr(mu, "\\u000aThe order does not give that text, so it was not written. Never make a text up: ask the person for it with done and \\\"ask\\\".\\u000aFirst check"),
+            CHECK(mu && strstr(mu, "invalid: not-said\\u000aThe order: o") && strstr(mu, "\\u000aThe order does not give that text, so it was not written. If only the person knows what to write, ask for it with done and \\\"ask\\\". If the order asks you to make the text up yourself, answer with that step once more.\\u000aFirst check"),
                   "a text the model made up: told so in one fixed sentence");
             free(mu);
             CHECK(p && !strstr(p, ASK_SHAPE) && t2 && !strstr(t2, ASK_SHAPE) && s2 && !strstr(s2, ASK_SHAPE), "after a click, a typed text or a value that ran it is not offered");

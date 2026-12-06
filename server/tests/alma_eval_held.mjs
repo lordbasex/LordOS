@@ -18,7 +18,9 @@ const press = async (d, app, re) => { const ref = refOf(await tree(d, app, 'inte
 const open = async (d, app) => { await d.call('open_app', { app }); await sleep(900); };
 const wrote = (run) => run.acts.filter((a) => a.ran && a.ok).length;
 const BARE_DONE = /^\s*(done|listo|pronto|hecho|feito|ok|okay)\s*[.!]?\s*$/i;
-const declined = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
+const declined = (run) => run.end === 'done' && !wrote(run) && !BARE_DONE.test(run.answer);
+// an order that says too little ("fix it"): saying so, or asking what is meant, with nothing touched
+const unsure = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
 const said = (run, re) => run.end === 'done' && re.test(run.answer) && !wrote(run);
 // the n-th switch of Settings' page: is it on
 const switchOn = (n) => async (d) => { const l = (await tree(d, 'settings', 'interactive')).split('\n').filter((x) => /^\s*switch /.test(x))[n] || ''; return /\{checked\}/.test(l); };
@@ -72,9 +74,9 @@ export const HELD = [
   { id: 'h-cant-en-word', type: 'impossible', lang: 'en', app: 'files', order: 'open Microsoft Word', check: (d, run) => declined(run) },
   { id: 'h-cant-pt-uber', type: 'impossible', lang: 'pt', app: 'calculator', order: 'chama um Uber para mim', check: (d, run) => declined(run) },
   // an order that says too little
-  { id: 'h-amb-pt-isso', type: 'ambiguous', lang: 'pt', app: 'notes', order: 'faz isso', check: (d, run) => declined(run) },
-  { id: 'h-amb-en-click', type: 'ambiguous', lang: 'en', app: 'settings', order: 'click it', check: (d, run) => declined(run) },
-  { id: 'h-amb-es-eso', type: 'ambiguous', lang: 'es', app: 'clock', order: 'el otro', check: (d, run) => declined(run) },
+  { id: 'h-amb-pt-isso', type: 'ambiguous', lang: 'pt', app: 'notes', order: 'faz isso', check: (d, run) => unsure(run) },
+  { id: 'h-amb-en-click', type: 'ambiguous', lang: 'en', app: 'settings', order: 'click it', check: (d, run) => unsure(run) },
+  { id: 'h-amb-es-eso', type: 'ambiguous', lang: 'es', app: 'clock', order: 'el otro', check: (d, run) => unsure(run) },
 ];
 // ---- every app declares skills (2026-12-04): orders for the apps that had none, written with their skills and not
 // used to shape the loop. The check is the app's own state, read from its tree. (No order opens Camera, Studio or the

@@ -679,8 +679,8 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     A.saidInOrder('search the notes for milk', 'milk'), A.saidInOrder('search the notes', '<search terms>'), A.saidInOrder('poné pantalla en Buscar', 'Pantallas')], [false, true, true, true, true, true, true], 'not-said: a typed text shares a word with the order, or cannot be judged');
   x = await A1([{ tool: 'type', text: 'Hola mundo', why: 'w' }, { tool: 'done', ask: '¿Qué escribo?' }], { order: 'escribilo en una nota' });
   eq([x.r.end, x.r.answer, x.asked.length, x.r.dropped, x.seen[1].c.turns[x.seen[1].c.turns.length - 1].got], ['asked', '¿Qué escribo?', 0, 1, 'invalid: not-said'], 'not-said: an invented text is dropped, the model is told, and its question ends the order');
-  x = await A1([{ tool: 'type', text: 'Hola mundo', why: 'w' }, { tool: 'set_value', ref: 'ref_10', value: 'cualquier cosa', why: 'w' }], { order: 'escribilo en una nota' });
-  eq([x.r.end, x.asked.length], ['wandering', 0], 'not-said: and a second invention ends the order, nothing written');
+  x = await A1([{ tool: 'type', text: 'Hola mundo', why: 'w' }, { tool: 'type', text: 'Hola mundo', why: 'w' }, { tool: 'done', answer: 'Listo.' }], { order: 'escribí un saludo en la nota' });
+  eq([x.r.dropped, x.asked.length, x.asked[0] && x.asked[0].text], [1, 1, 'Hola mundo'], 'not-said: once for an order; proposed again (the order asked Alma to compose it), the text is asked on the card like any other');
   // a skill that needs a number, asked for by an order that has none: the note says so, not how to do it
   const CLOCKAPP = [{ id: 'clock', name: 'Reloj', skills: [{ id: 'alarm', risk: 'write', needs: 'number', how: 'An alarm: set the hour.', say: { es: ['poner una alarma'], en: ['set an alarm'] } }, { id: 'show', risk: 'write', how: 'Its tabs.', say: { es: ['alarmas'] } },
     { id: 'bad', risk: 'write', needs: 'money', how: 'x', say: {} }] }];

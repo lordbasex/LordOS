@@ -29,19 +29,23 @@
           "documents folder",
           "downloads folder",
           "trash",
-          "home folder"
+          "home folder",
+          "open folder"
         ],
         "es": [
           "carpeta documentos",
           "carpeta descargas",
           "papelera",
-          "carpeta de inicio"
+          "carpeta de inicio",
+          "abrir carpeta"
         ],
         "pt": [
           "pasta documentos",
           "pasta downloads",
           "lixeira",
-          "pasta inicial"
+          "pasta inicial",
+          "abrir pasta",
+          "abre pasta"
         ]
       }
     },

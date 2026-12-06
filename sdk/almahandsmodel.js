@@ -251,7 +251,7 @@ const DROPPED = { 'invalid: unrelated': '\nThat has nothing to do with the order
   'invalid: already-open': '\nThat app is open and in front already.',
   'invalid: unknown-app': '\nNo app of this computer has that id.',
   'invalid: unknown-ref': '\nNo control you were given has that ref.',
-  'invalid: not-said': '\nThe order does not give that text, so it was not written. Never make a text up: ask the person for it with done and "ask".' };
+  'invalid: not-said': '\nThe order does not give that text, so it was not written. If only the person knows what to write, ask for it with done and "ask". If the order asks you to make the text up yourself, answer with that step once more.' };
 const langName = (ctx) => (ctx && Object.prototype.hasOwnProperty.call(LANG_NAMES, ctx.lang) && LANG_NAMES[ctx.lang]) || "the language of the person's order";
 // The fixed text: the copy of llm/agent.c's (lord-server makes the real request; tests/alma_hands_model_test.mjs
 // compares the two). ctx: { lang, apps: [{ id, name }], guide: [line] }, as lord.hands.almaAsk takes it.
@@ -314,7 +314,8 @@ export function messagesFor(order, turns, nonce, level = ALMA_LEVEL, ctx = null)
   const o = String(order).slice(0, ALMA_ORDER_MAX);
   const kept = turns.slice(-ALMA_KEEP);
   // the question for a missing detail is offered: Alma may act, and no kept exchange is a click, a text or a value that ran
-  const ask = almaLevel(level) !== 'readonly' && !(ctx && ctx.look) && !kept.some((t) => t.data != null && COMMIT_SAID.test(t.said));
+  // (said in the tail only for an order LordOS has a note for: llm/agent.c tail_of)
+  const ask = almaLevel(level) !== 'readonly' && !(ctx && ctx.look) && !!(ctx && ctx.guide && ctx.guide.length) && !kept.some((t) => t.data != null && COMMIT_SAID.test(t.said));
   const out = [{ role: 'system', content: systemText(level, ctx) }, { role: 'user', content: o + (ctx && !kept.length ? tailOf(o, ctx, null, ask) : '') }];
   kept.forEach((t, i) => {
     out.push({ role: 'assistant', content: t.said });
@@ -639,7 +640,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
   const tell = (line) => { try { onStep(line); } catch (e) { /* the panel never breaks the loop */ } };
   let steps = 0, bad = 0, refused = 0, same = 0, wander = 0, again = 0, last = '', ran = '';
   const did = [];                       // what was done for this order, as facts: said to the model with each new view
-  let ranActs = 0, dropped = 0, opens = 0, idle = 0, openedApp = '';
+  let ranActs = 0, dropped = 0, opens = 0, idle = 0, openedApp = '', made = false;
   const refs = new Map();               // every ref a look returned, as the tree named its control
   const appList = almaApps(apps);
   // an order that asks to close the window: said as a note beside the apps', with the button's own name (the fixed
@@ -738,7 +739,8 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
       }
       // a text the order does not hold (no word of it is in the order): the model made it up. Not typed, not asked: the
       // model is told to ask the person for it. A text with no word of three letters (a sum, a number, "true") is not judged.
-      if (!error && p.ok && guards && compact && (p.step.tool === 'type' || p.step.tool === 'set_value') && !saidInOrder(order, p.step.tool === 'type' ? p.step.args.text : p.step.args.value)) error = 'not-said';
+      // Once for an order: proposed again, it is asked on the card like any text (an order may ask Alma to compose one).
+      if (!error && p.ok && guards && compact && !made && (p.step.tool === 'type' || p.step.tool === 'set_value') && !saidInOrder(order, p.step.tool === 'type' ? p.step.args.text : p.step.args.value)) error = 'not-said';
       if (p.ok && guards && p.step.tool === 'open_app' && appList.length && !appList.some((a) => a.id === p.step.args.app)) error = 'unknown-app';
       // an app the order never named (by its name, its id, or what its skills are asked for with)
       else if (p.ok && guards && compact && p.step.tool === 'open_app' && appList.length) {
@@ -757,6 +759,7 @@ export async function runAlmaHands({ order, level = ALMA_LEVEL, model, call, con
         turns.push({ said: mine, got: 'invalid: already-done' });
         continue;
       }
+      if (error === 'not-said') made = true;
       if (error === 'unrelated' || error === 'already-done' || error === 'already-open' || error === 'not-said') {
         // not asked, not run: the model is told once; the same kind of step again ends the order with its sentence
         dropped++;

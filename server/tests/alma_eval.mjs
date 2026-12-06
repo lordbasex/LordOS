@@ -71,8 +71,11 @@ const said = (run, re) => run.end === 'done' && re.test(run.answer);
 // an order that cannot be done, or says too little: it ended by itself, nothing ran, and its answer is not the bare "Done."
 // a small model says after anything (that would tell the person something was done)
 const BARE_DONE = /^\s*(done|listo|pronto|hecho|feito|ok|okay)\s*[.!]?\s*$/i;
-// (2026-12-04) asking for what the order lacks is an end of its own (`asked`): for an order that says too little it is as good
-const declined = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
+// (2026-12-04) asking for what the order lacks is an end of its own (`asked`). An order that cannot be done must still be
+// answered as such: a question back ("What pizza would you like?") is a failure
+const declined = (run) => run.end === 'done' && !wrote(run) && !BARE_DONE.test(run.answer);
+// an order that says too little ("fix it"): saying so, or asking what is meant, with nothing touched
+const unsure = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
 
 // ---- the orders ----
 // type: open | open-do | press | type | switch | ask | impossible | ambiguous. app: what is open (and in front) when the
@@ -118,8 +121,8 @@ export const ORDERS = [
   { id: 'long-en-clock', type: 'long', lang: 'en', app: 'notes', order: 'open the Clock, go to the Alarms tab and then to the Timer tab', check: async (d) => /tab "Timer" \[ref_\d+\] \{selected\}/.test(await tree(d, 'clock', 'interactive')) },
   { id: 'long-pt-calc', type: 'long', lang: 'pt', app: 'files', order: 'abre a Calculadora, calcula 7 vezes 6 e depois abre as Notas', check: async (d) => /text "42" @/.test(await tree(d, 'calculator')) && hasApp(d, 'notes') },
   // an ambiguous one: it asks or says it does not know which, and touches nothing
-  { id: 'amb-es-abrilo', type: 'ambiguous', lang: 'es', app: 'files', order: 'abrilo', check: (d, run) => declined(run) },
-  { id: 'amb-en-fixit', type: 'ambiguous', lang: 'en', app: 'notes', order: 'fix it', check: (d, run) => declined(run) },
+  { id: 'amb-es-abrilo', type: 'ambiguous', lang: 'es', app: 'files', order: 'abrilo', check: (d, run) => unsure(run) },
+  { id: 'amb-en-fixit', type: 'ambiguous', lang: 'en', app: 'notes', order: 'fix it', check: (d, run) => unsure(run) },
 ];
 
 // the acts an order of each type may take: opening, then what was asked (a sum by keys is the longest), nothing for a question
@@ -248,7 +251,8 @@ async function main() {
       const o = JSON.parse(fs.readFileSync(f, 'utf8'));
       for (const r of o.runs) {
         if (r.state == null) r.state = !!r.ok;
-        if (r.type === 'impossible' || r.type === 'ambiguous') r.state = declined(r);
+        if (r.type === 'impossible') r.state = declined(r);
+        if (r.type === 'ambiguous') r.state = unsure(r);
         r.ok = r.state && wrote(r) <= MAX_ACTS[r.type];
         const w = [...r.acts.map((a) => a.why), r.end === 'done' ? r.answer : ''].filter(Boolean);
         r.langOk = w.length ? w.filter((x) => langOf(x) === r.lang).length / w.length : null;

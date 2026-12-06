@@ -2646,7 +2646,7 @@ def alma_client():
         # the answer, typed with no click on the field: the panel gave it the keys when the order ended with a question
         reqs, cards = alma_order(a, 'at seven', lambda m, n: J({'tool': 'done', 'answer': 'Done.'}), card=lambda n: 'approve', field=False)
         m2 = reqs[0]['messages'] if reqs else []
-        check(len(reqs) == 1 and len(m2) > 3 and m2[1]['content'].startswith('set an alarm at seven\n') and 'At what time' not in m2[1]['content'],
+        check(len(reqs) == 1 and len(m2) > 3 and m2[1]['content'] == 'set an alarm at seven',
               f"the person's answer is served as the order that lacked the detail with the answer after it; the field had the keys ({m2[1]['content'][:40] if len(m2) > 1 else m2!r})")
         check(len(m2) > 3 and re.search(r'\nA moment ago the person ordered "set an alarm" and you asked: "At what time\?"\. The order now holds the answer: carry it out, and do not ask again\.\n>>> [0-9a-f]{16}$', m2[3]['content']),
               f"and Alma's own question goes beside the list of windows, fenced as data ({m2[3]['content'][-120:] if len(m2) > 3 else ''!r})")
@@ -2729,7 +2729,7 @@ def alma_client():
             seen['prompt'] = at
             if at:
                 click(a, at[0], at[1])
-        reqs, cards = alma_order(a, 'type my line', model_type, card=lambda n: 'approve', prompt=allow_once, quiet=4.0)
+        reqs, cards = alma_order(a, 'type my echo line', model_type, card=lambda n: 'approve', prompt=allow_once, quiet=4.0)
         check(cards == 1, f'text for a terminal: the card first ({cards})')
         check(seen.get('prompt') is not None, "then LordOS's own prompt asks too (level approve, a terminal)")
         recs = a.records(agent='alma', level='approve', call='type', risk='danger', result='ok', approval='yes')
@@ -2743,12 +2743,12 @@ def alma_client():
                 return J({'tool': 'type', 'text': 'echo nobody-answered', 'why': 'try without an answer'})
             return J({'tool': 'done', 'answer': 'It was refused.'})
         t0 = time.time()
-        reqs, cards = alma_order(a, 'run it again', model_type2, card=lambda n: 'approve', quiet=9.0)
-        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']).startswith('refused: approval\nThe order: run it again\n') and time.time() - t0 >= 5,
+        reqs, cards = alma_order(a, 'echo it again', model_type2, card=lambda n: 'approve', quiet=9.0)
+        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']).startswith('refused: approval\nThe order: echo it again\n') and time.time() - t0 >= 5,
               f"LordOS's prompt unanswered: refused after its wait, and the model is told the closed word, never a sentence ({cards}, {len(reqs)}, {said(reqs[-1]['messages']) if reqs else ''!r})")
         check(len(a.records(agent='alma', call='type', result='refused', refusal_kind='approval', why='try without an answer', approval='timeout')) == 1, 'the trail has that refusal with its why')
         log = a.action_log()
-        check('alma-approved' not in log and 'nobody-answered' not in log and 'type my line' not in log and 'run it again' not in log, 'and never what was typed nor the order (Record what agents type is off)')
+        check('alma-approved' not in log and 'nobody-answered' not in log and 'type my echo line' not in log and 'echo it again' not in log, 'and never what was typed nor the order (Record what agents type is off)')
     finally:
         a.close()
 
