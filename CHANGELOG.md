@@ -46,6 +46,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     session `tests/app_scene_headless.sh menubar_autohide_headless_scene` (every line a check: the capture indicator at
     every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
     Dock on a side, a Linux window).
+- **The paper, the site and the FAQ catch up with the work after 0.8.9.6.3** (paper edition of 2026-12-05, en, es and
+  pt; `docs/PAPER-VALIDATION.md` has a section for it). Much of this cycle had landed with its changelog entry only.
+  - **Paper.** §6.7 gains a paragraph on Hands in development: LordOS's isolated apps read as a tree, risk and levels,
+    the switch that stays on with the login password and the token, Stop and Resume, events and app events, the audit
+    trail in Logs → "Alma - Hands", and the settings column with Skills as Markdown. It also says which three claims
+    made for the released Hands change in the code in development (the switch for the session only, the line in
+    `shell.log`, Settings → Privacy among the windows that can be lent). Alma's paragraph says how it is turned on,
+    its level and the 57 skills of 23 apps. §6.3 records `user-verify` and `net-manage`'s hand-over from
+    NetworkManager (#325); §3.6 the login screen's language list and language (#337, #341); §4.2 the wrapping-row fix
+    (#328); §4.4 Settings → Language & Region; §5.1 Mail's ribbon, labels, panes and drafts, the Terminal's export and
+    SSH form, and Machines (#267, #305, #308); §8 the menu bar, Dock and app shortcuts (#310, #311, #313, #314); §9,
+    §10.1 and §10.2 follow, and the abstract names the work in development.
+  - **Site.** Private by design (Hands in development), Machines (#267, #305, #308), Desktops (menu bar and Dock
+    options), Mail and Calendar (the compose ribbon, labels, panes and drafts).
+  - **FAQ.** "Can an AI agent use my desktop?", "Which languages does LordOS speak?" and "Can I run other systems in
+    virtual machines?" say what is in development for 0.8.9.6.4.
+
 - **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
   maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
   French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
