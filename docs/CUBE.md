@@ -1,0 +1,175 @@
+# The desktop cube
+
+The cube is a way to see and switch desktops: each desktop is a face of a glass prism, drawn by lord-server on the GPU,
+with an aquarium inside. It can be the switch effect (❖⌃← / → turns the prism one face) or a free view you rotate with
+the pointer, the touchpad or the keys and close on the desktop you want.
+
+**Status: in development.** The engine, the SDK pieces and every guard are in the 0.8.10 line **off and inert**: nothing
+is allocated, compiled or drawn until an official style that lists `"cube"` in its `supports` asks for it, so Flow,
+Classic, Luna and Workspaces look and behave exactly as before. The **Cube** style itself (LordOS-themes-official) and
+the fish package publish after 0.8.10. The latest release is 0.8.9.6.4-beta.
+
+The rules it must keep are in AGENTS.md, "The desktop cube". The design study it comes from is kept with the
+maintainer's notes; this document describes what was built.
+
+## How it is made
+
+```
+lord.cube.open (the SDK, an official style only)
+  → src/cube/input.c   the state machine: guards, input grab, physics, quality, events (no GL)
+  → src/cube/view.c    one display's frame: gpu_frame_custom draws it instead of the normal composition
+       background → back faces (glass) → the interior scene (aquarium*.c, depth on) → front faces → edges and rim
+       → the scene framebuffer scaled to the display → the system band (privacy pill, Hands banner) on top
+  → __lordCube('closed', { id, why }) → the SDK switches desktops only when why is 'select'
+```
+
+### Faces
+
+| Face | Source |
+|---|---|
+| The desktop shown now | live: this display's composition (UI texture + app windows, no cursor) drawn into a texture every frame |
+| A desktop seen this session | its **snapshot**: the last frame before you left it, kept on the GPU (`lord.cube.snapshot`, below) |
+| A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient |
+
+A snapshot shows the desktop **as you left it**. Video and terminals on other desktops do not move on their faces.
+
+### Snapshots and what they never contain
+
+Right before every switch the SDK calls `lord.cube.snapshot(id)` for the desktop you are leaving (also when the cube is
+closed, so the faces are ready). lord-server draws each GPU display's newest frame once, smaller (at most 1920 px wide,
+1280 on a Raspberry Pi), into a texture of its own. Before it is kept, these boxes are **filled** on the GPU:
+
+- protected windows (`wm.setProtected`), secret fields and password surfaces;
+- every `handsDeny` node, never-for-agents and person-only alike;
+- protected machine pictures;
+- the system band (privacy pill, Hands banner, prompts, notifications).
+
+So the faces never show a password or a protected window, even on your own screen. When lord-server cannot be sure
+(more than 256 such boxes, a frame not yet shown, a Linux menu or popup over the desktop, a direct-scanout frame, any
+guard holding) it keeps nothing and that face gets the miniature.
+
+Snapshot textures are **no-readback**: no read-back function, no capture, no Hands path, no broker verb and no
+`lord.*` call can get their pixels. They use at most 128 MB together (64 MB on a Pi; least recently used go first, then
+smaller ones) and are freed on lock, logout, user switch, style change, GPU loss and when a desktop is removed.
+
+### The aquarium
+
+The interior is one scene registered with the engine (`cube_scene_set`). Fish are Quaternius' "Animated Cute Fish
+Pack" (CC0), converted offline to GLB and read by LordOS's own minimal glTF reader (`src/cube/gltf.c`) **only from
+signed official assets** (`codesig_load`). Their motion is ours: schooling per species, avoiding the glass, the floor
+and the surface, banking, a tail beat from speed, feeding. The rest (sand, rocks, plants, bubbles, caustics, light
+rays, fog) is procedural.
+
+| Quality | Fish | Interior resolution |
+|---|---|---|
+| High | up to 60 | the display's |
+| Medium | up to 35 | 0.75 |
+| Low | up to 20 | 0.5 |
+
+`auto` starts at medium on an integrated GPU or a Pi, high otherwise. If the p95 of 30 frame times is above 1.2 × the
+refresh period the quality steps down one level; still slow at low, the cube closes and stays off for the session
+(Settings explains why).
+
+### Input while it shows
+
+lord-server takes every key and pointer event while the cube is open; apps get none, and none has the keyboard.
+
+| Input | Does |
+|---|---|
+| Esc | closes, back to the desktop you opened it from — always, first |
+| ← / → | one face (mirrored right to left) |
+| ↑ / ↓ | tilt (±35°) |
+| Enter, Space, a click on the front face | choose that desktop |
+| 1 – 9 | go to that face and choose it |
+| drag, touchpad swipe | rotate; on release it coasts and settles on a face |
+| wheel, pinch | zoom |
+
+It also closes by itself (back to where it was opened) when an AI agent's or the remote desktop's input arrives (that
+input is dropped), a capture starts, a system prompt shows, the screen locks, the GPU is lost, the displays change, or
+after 60 s without input.
+
+## The JavaScript API (`server/src/ui/js_cube.c`)
+
+Main realm only; refused to community styles, isolated apps and AI agents. Nothing takes pixels, shaders, meshes, paths
+or URLs.
+
+| Call | Returns |
+|---|---|
+| `lord.cube.available()` | `{ ok, why }`; `why` ∈ `off`, `cpu`, `software`, `capture`, `slow`, `display`, `prompt`, `locked`, `agent` |
+| `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini? }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
+| `lord.cube.close()` | `true` if it was open |
+| `lord.cube.state()` | `{ open, mode, face, faces, quality, why }` |
+| `lord.cube.snapshot(id)` | `true` when kept on at least one display |
+| `lord.cube.forget(id \| '*')` | — |
+| `lord.cube.config({ quality, glass, fish, reduceMotion })` | `''` or `bad-args` (numbers are clamped) |
+
+Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why: 'select'` means "switch to `id`".
+
+## The SDK and the styles
+
+- `sdk/cubemodel.js`: the faces from the desktop list (with transient full-screen desktops), angle ↔ face, right to
+  left, where a drag settles, and which effect a switch uses: `cube`, `squeeze` (the CPU path), `slide` or `none`
+  (Reduce motion).
+- `sdk/cube.js`: the bridge to `lord.cube`, the snapshot before each switch, the Settings rows.
+- Settings → Desktop & Dock → Desktops: **Switch effect** (Slide / Cube), the cube's glass, fish and quality. The rows
+  show only for a style whose `supports` lists `cube`; otherwise they explain why (`available().why`), in every
+  language.
+- `"cube"` is an **official-only** `supports` name: a community style never gets it, never sees `lord.cube`, and the
+  SDK's switch falls back to the slide under it. lordos-theme-kit's community `check` refuses it.
+
+### Without a GPU
+
+On the CPU path (`LORD_GPU=0`, no 3D driver, a software renderer, the GPU lost) the 3D cube is not offered. The switch
+uses a 2D "squeeze": the leaving desktop's windows narrow while the arriving desktop's widen, with shading — the 2D
+transforms the window rasters already use, in the same time as the slide. The Cube style's wallpaper is a still,
+rendered from the same scene.
+
+## Turning it off
+
+`LORD_CUBE=0` in lord-server's environment, or `lordos.cube=0` on the kernel command line: the cube is off for the
+session (`available()` says `off`) and every switch uses the slide or the squeeze.
+
+## Tests and measurements
+
+| Test | What it proves | Where it runs |
+|---|---|---|
+| `build/cube-test` | matrices, the prism, physics, the state machine, the snapshot budget | `make test` |
+| `build/cube-qa-test` | 200 000 random steps (keys, buttons, motion, wheel, swipes, foreign input, guards, frame times, hostile numbers) with the invariants: input grabbed only while open, Esc closes, foreign input closes and is dropped, any guard closes at the tick, only `select` names another desktop, events name real faces, the state stays finite, quality only steps down, then `slow`; the watchdog; the kill switch's parser | `make test` |
+| `build/cube-snap-test` | which nodes are filled, the mapping to snapshot pixels, fail closed | `make test` |
+| `build/gltf-test`, `build/gltf-fuzz` | the fish reader's refusals and promises under ASan/UBSan | `make test` |
+| `tests/cube_gating_test.mjs` | the community policy, the facade, `supports`, `js_cube.c`'s refusals, nothing in the broker, app mode or Hands naming the cube, texture readers refusing no-readback | `make test` |
+| `tests/cube_community_headless.sh` | a community style (fixture `cubeprobe`) against the real policy in a headless session; the switch still works with the cube effect chosen | `make test-full` |
+| `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |
+| `build/cube-bench scene` | a scripted scene (`tests/cube_scenes/*.txt`) with expectations and PPM stills | `make test-full` (llvmpipe) |
+| `build/cube-bench perf` | frame times per quality level while rotating | by hand |
+
+`cube-bench` runs on a surfaceless context of a render node and never touches a display. By default it forces Mesa's
+**llvmpipe** (`LIBGL_ALWAYS_SOFTWARE=1`, `GBM_ALWAYS_SOFTWARE=1`) and refuses a hardware renderer without `--hw`:
+llvmpipe proves the code draws correctly, **its times say nothing about a real GPU**.
+
+On real hardware, `tools/cube/bench-real-gpu.sh [OUTDIR]` runs `perf` at 1080p, 1440p and 4K and a scene, and writes
+`frames.csv`, `perf.txt` and stills. It is for the maintainer to run on his own machines (it never runs in CI).
+
+### Measured
+
+<!-- QA fills this table from the integration runs; real-GPU rows only from tools/cube/bench-real-gpu.sh -->
+
+| Machine | Renderer | Size | Quality | p50 | p95 | Notes |
+|---|---|---|---|---|---|---|
+| CI runner (VM, 12 vCPU) | llvmpipe | 1280×720 | low / medium / high | — | — | correctness only |
+
+**Not yet proven on real hardware:** frame times on an Intel iGPU, the RX 580 with three displays, a Raspberry Pi 5 at
+1080p and 4K; driver behaviour of the first compile; GPU memory use of the snapshots on a 4 GB Pi.
+
+## Files
+
+| Path | What |
+|---|---|
+| `server/src/cube/input.c`, `physics.c`, `prism.c` | state machine, input, rotation physics, math (no GL) |
+| `server/src/cube/view.c` | the GL pass |
+| `server/src/cube/snap.c`, `guard.c` | snapshots with the protected fill and their budget; the guards and the kill switch |
+| `server/src/cube/aquarium*.c`, `gltf.c` | the interior and the fish reader |
+| `server/src/gpu/gpuext.h` | render targets, no-readback, compose-to-texture, custom frames |
+| `server/src/ui/js_cube.c` | `lord.cube.*` |
+| `sdk/cubemodel.js`, `sdk/cube.js`, `sdk/cubeflat*.js` | the SDK and the CPU squeeze |
+| `server/tests/cube_*`, `server/mk/cube*.mk`, `tools/cube/` | tests, harness, the real-GPU script |
