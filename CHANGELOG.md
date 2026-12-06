@@ -2161,6 +2161,31 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **An error in the shell no longer leaves every display black until a reset** (in development for 0.8.10-beta).
+  On 2026-12-06 at 16:23, while an agent tested GNOME Web with Hands (a right-click on a page's picture), all three
+  displays went black and the maintainer had to reset the computer. The logs show what happened: shell.log has
+  `react (error): ` with nothing after it at 16:23:33.158, the next frame's stall line is React unmounting the whole
+  tree (`commitPassiveUnmountEffectsInsideOfDeletedTree`, mapped with the theme's source map), the Editor said its
+  tabs closed (its unmount effect), Hands kept answering (screenshots "ok" until 16:24:12, all black) and the
+  compositor's loop ran on, so its watchdog, which watches the loop and the page flips, rightly said nothing. It was
+  not the CPU paint pool's hang of 14:27 (the next entry), not the GPU (no amdgpu or i915 error in the kernel log) and
+  not the picture. React 19 unmounts the root on an error no boundary catches; apps have their own boundary
+  (`AppBoundary`), the shell had none. `render` (`runtime/index.js`) now puts the theme under `ShellGuard`
+  (`runtime/rootguard.js`): a LordOS theme is mounted again after 50 ms, then 1 s, 5 s and every 30 s while it keeps
+  failing (a minute without failing counts again from the first), and the windows, settings and the rest come back
+  from their stores; a community theme still goes to `lord.themes.fail`. Each failure is logged with what was
+  thrown, in words, and React's component stack, whose `theme.bundle.js:L:C` positions the source map turns into
+  components. The log could not say what was thrown: the value printed as an empty string, which the console of
+  `src/ui/js_prelude.h` does for `undefined`, a function and QuickJS's "no value" (what a native `lord.*` function
+  that returns an exception without throwing one hands to `catch`, typeof `unknown`); it now prints `undefined`,
+  `<function name>` and `<unknown>`. Which component threw is still not known (it was not reproduced in an isolated
+  headless session with GNOME Web 48.5, the same clipboard steps and Hands' right-click); the next time, the log
+  names it. Tested: `tests/root_guard_test.mjs` (the runtime bundled as the theme is: the tree comes back, the wait
+  grows, a community theme is handed to its handler; the runtime before the change leaves 0 nodes and the empty
+  line), the new `build/console-fmt-test` (the prelude's console and `describeThrown` in QuickJS, with a native that
+  returns an exception without throwing), and in a headless session of this tree with a component that throws
+  `undefined` 15 s after login: before, black screen with the loop running; now the desktop is back 50 ms later.
+
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset
