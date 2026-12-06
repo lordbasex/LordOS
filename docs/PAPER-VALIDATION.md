@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30, the latest release; the paper's current edition is of 2026-12-05), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30, the latest release; the paper's current edition is of 2026-12-06), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -384,7 +384,7 @@ taken up again for 1.0. The paper marks it "in development" (§5.2, §5.3, §6.8
 
 ## In development after 0.8.9.6.3: the Terminal's Duplicate Connection; the paper's edition of 2026-11-30
 
-The paper labels it "in development after 0.8.9.6.3, for 0.8.9.6.4" (§1.2, §5.1, §10) and keeps 0.8.9.6.3 Beta as the
+The paper labels it "in development after 0.8.9.6.3, for 0.8.10" (§1.2, §5.1, §10) and keeps 0.8.9.6.3 Beta as the
 latest release.
 
 | § | Claim | How | State |
@@ -404,7 +404,7 @@ window buttons' Small size, title bar height and tiling menu were added to this 
 
 | § | Claim | How | State |
 |---|---|---|---|
-| 3.3 | (branch feat/fullscreen-desktops, not merged) A LordOS window put in full screen gets a transient desktop right after its own, named after the app, in the strip, the keys and the swipe; removed on leaving, closing, minimizing or moving the window, which comes back with its frame | `server/tests/fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores) | checked by test |
+| 3.3 | (merged on 2026-12-06) A LordOS window put in full screen gets a transient desktop right after its own, named after the app, in the strip, the keys and the swipe; removed on leaving, closing, minimizing or moving the window, which comes back with its frame | `server/tests/fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores) | checked by test |
 | 3.3 | Transient desktops are never counted, named or saved by position: Settings' count, the names, session restore and a theme switch see only kept desktops | `fullscreen_desktops_test.mjs` (56 checks), `fullscreen_desktops_scene.mjs` | checked by test |
 | 3.3 | The other displays keep the desktop the person came from; only the full-screen display gives its bars away; the bars come back at the edge; the capture pill and Hands' banner stay above | `fullscreen_desktops_test.mjs`, headless scene `fullscreen_desktops_headless_scene` with screenshots in Flow, Classic and Luna | checked by test and headless screenshots; not yet on the dev VM |
 | 3.3 | ❖⌃F, the Window menu's Enter Full Screen and the maximize menu's Full Screen take the same path; Esc leaves except in a text field or the Terminal | `fullscreen_desktops_scene.mjs`, `window_menu_model_test.mjs` | checked by test |
@@ -436,7 +436,35 @@ window buttons' Small size, title bar height and tiling menu were added to this 
 | 3.3 | Title bar height per style, from 20 px (25 at Large, 30 at Extra large) to twice the style's bar, held to the range at each read; the chrome and the frame read the same height | Test (`tests/window_buttons_scene.mjs`; `sdk/windowbuttons.js` `titleBarRange`) | Holds in the tests |
 | 3.3 | The tiling menu on the maximize button (rest, long press or right click) offers the Window menu's own actions; a plain click does what it did; on by default, switchable; not in community themes | Test (`server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` four themes) | Holds in the tests |
 
-## In development for the next release: icons and files on the desktop (#307); the paper's edition of 2026-12-06
+## In development for 0.8.10 (first planned as 0.8.9.6.4): the installer's Advanced mode, Disks' resizing, ifupdown's hand-over, language search, the capture pill over a Linux full screen; the paper's edition of 2026-12-06
+
+The paper labels these "in development for 0.8.10" (§0, §3.3, §3.6, §5.1, §5.6, §6.3, §10.1, §10.2, §12) and keeps 0.8.9.6.3 Beta as the latest
+release; every "for 0.8.9.6.4" in the paper now reads "for 0.8.10". When this edition was written, the installer's Advanced mode
+(`feat/install-integ`), Disks' resizing (`feat/disks-r`) and GRUB's package with the NVIDIA firmware and CJK fonts (`fix/packages-0810`) were on
+branches not yet merged; their rows say so and must be checked again after the merge. The desktop cube (`feat/cube-*`) is **not** described: the
+paper holds a TODO comment (dropped from the page by `web/lib/md.mjs`) until it is merged and checked.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.6 | (not merged) The Disk step offers Erase, Beside what is there and Advanced; Legacy BIOS installs beside other systems on GPT with GRUB in the first sector and a 1 MB BIOS boot partition, both saved first and put back on failure | Test (`build/biosboot-test`, `build/install-plan-test`, `tests/bios_loop.sh`, `tests/freepart_loop.sh`); installer harness on Proxmox VM 129 (SeaBIOS, the #333 layout) | Holds in the tests; on VMs only |
+| 5.6 | (not merged) Templates Simple, Separate /home and Server fill a manual plan from the chosen space; a template is never sent, the root side checks the plan like any other; mount points from a closed list | Test (`server/tests/installer_templates_test.mjs`, `installer_manual_test.mjs`, `build/manual-test`, headless `installer_advanced_scene`) | Holds in the tests |
+| 5.6 | (not merged) ext4, XFS and Btrfs for new partitions; both ISOs carry `xfsprogs` and `btrfs-progs`; `/boot` boots on each | Test (`tests/iso_firmware_test.mjs` the package list; `tests/bootfs_qemu.sh` through SeaBIOS and OVMF) | Holds in the tests |
+| 5.6 | (not merged) Windows warnings W1–W4 (BitLocker, encryption Windows may turn on, hibernated or Fast Startup, dirty NTFS), a state that can't be read counted as the warning, each acknowledged; `accept_warnings` must list exactly the disk's | Test (`build/winprobe-test`, `server/tests/installer_warnings_test.mjs`, `build/autoinstall-test`); harness VM 130 (OVMF, Windows, BitLocker and a hibernated NTFS built from files) | Holds in the tests; never against a real Windows |
+| 5.6 | (not merged) A dry run lists every write in order before Install; every erased partition typed by name; the plan bound to the table's tag | Test (`build/install-plan-test` golden dry runs, `build/manual-test`) | Holds in the tests |
+| 5.6 | (not merged) A Ventoy live medium (device-mapper) leaves its disk out of the targets; "in use" names the partition and its holder (#333) | Test (`build/freespace-test`, `install-plan-test`) | Holds in the tests; not tried with a real Ventoy stick here |
+| 5.6 | (not merged, `fix/packages-0810`) The installed system gets `grub-pc` or `grub-efi-amd64` for its firmware with debconf answers that keep the installer's choices; earlier installs through migration 014, which decides only when sure and never fails the update | Test (`build/grubmeta-test` 22, `tests/migration_grub_meta_test.sh` 13) | Holds in the tests |
+| 5.1, 6.3 | (not merged) `disk-resize-probe` and `disk-resize`, administrators only, GPT only; never the system disk, a reserved or mounted partition; BitLocker refused; hibernated, Fast Startup or dirty NTFS refused with what to do; nothing written on battery below 50 % | Test (`build/resize-test`; `tests/resize_loop.sh` as root on a throwaway VM: every file system, every refusal, the battery hook, power cuts) | Holds in the tests; on loop devices, not on a real Windows disk |
+| 6.3 | (not merged) The table is saved first, one entry's end changed in both copies by LordOS's own GPT editor, proven byte for byte or put back | Test (`build/resize-test`: every one-byte change of a hostile table caught) | Holds in the tests |
+| 6.3 | (not merged) `ntfsresize`, `resize2fs`, `e2fsck` and `disk-label`'s label tools run as `nobody`, group `disk`, no capabilities, Landlock writing one partition, a seccomp allowlist; Btrfs and XFS resized by the kernel | Test (`disk-cli fstool-probe` with `tests/fstool_probe.c` in `resize_loop.sh`) | Holds in the tests |
+| 5.1 | (not merged) Disks' dialog, pending list and Apply with a dry run first | Test (`server/tests/disks_resize_test.mjs`) | Holds in the tests |
+| 6.3 | `net-manage` takes an interface from ifupdown (#350): checks every file first, `ifdown --force`, comments out only that interface's lines with a marker after 0600 copies, stops root's wpa_supplicant or DHCP client for it (pidfd); `net-unmanage` restores the lines word for word | Test (`net-test ifdtake`, `prochold`, `managers`; `settings_wifi_held_scene`); a throwaway Debian 13 VM with two `mac80211_hwsim` radios and a hostapd WPA2 network | Holds in the tests and on that VM; not confirmed by the reporter |
+| 3.3 | Over a Linux app's own full screen the capture pill shows for 3 s when a capture starts or the full screen begins with one, at the top edge, and steps aside while a bar with its own indicator is wholly in view; Hands' banner and system prompts are painted over it and a prompt keeps the keys | Test (`engine-test` `test_fullscreen_safety` 25, `capture_model_test.mjs`, `capture_fspill_scene.mjs` 16); a test VM with Chromium's F11 and `pw-record` | Holds in the tests |
+| 3.6 | Every language list (login screen, installer, Settings) has a search by native, English or shown name and code, without case or accents, in any script; nothing saved or sent; no spelling or ✨ menu on the field | Test (`server/tests/lang_picker_test.mjs` 151, `greeter_popup_test.mjs`, headless `greeter_scene`, `settings_language_scene`) | Holds in the tests and headless |
+| 10.1 | (not merged, `fix/packages-0810`) `firmware-nvidia-graphics` on the amd64 ISO, `fonts-noto-cjk` recommended | Test (`tests/iso_firmware_test.mjs`) | Holds in the tests |
+| 10.1 | Whisper's dictation models as `lordos-ai-whisper-*` packages | Review (`tools/stt/build-model-debs.sh`) | Design |
+| 12 | Outside contributions credited: ioticos (menu bar hidden over a maximized window), ffabiomc (#340, #342, LordOS-themes-official pull request #3), zdienos (#321, #323), arthurlozano (#300) | Review (`CHANGELOG.md`, the themes repository's history) | Holds |
+
+## In development for 0.8.10: icons and files on the desktop (#307); the paper's edition of 2026-12-06
 
 The paper (§4.4 "Themes" list, the bullet after Workspaces' bar) labels it "in development for the next release" and keeps 0.8.9.6.3 Beta as the latest
 release. Its old wording (four styles including Celeste, "a new `lord.fs.watch`") was replaced: `lord.fs.watch` shipped in 0.8.9.6.2 and Celeste left.
@@ -455,7 +483,7 @@ development after 0.8.9.6.2" and "in development for 0.8.9.6.3" into "since 0.8.
 §3.4, §5.1, §5.3, §6.6, §6.7, §6.9, §8, §10.1, §10.2, §10.3, §13) for the work in the "Work that became 0.8.9.6.3"
 sections below, which shipped in it. Still in development or awaiting approval, and labelled so: Sentinela's model
 packages, the Brain on the GPU, the `alma` command in a terminal, `lord-nvgpu` on NVIDIA hardware and the web apps'
-recheck on the VM. Mail's redesign is planned for 0.8.9.6.4 (`docs/MAIL-ROADMAP.md`).
+recheck on the VM. Mail's redesign is planned for 0.8.10 (`docs/MAIL-ROADMAP.md`).
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -523,7 +551,7 @@ recheck on the VM. Mail's redesign is planned for 0.8.9.6.4 (`docs/MAIL-ROADMAP.
 | 3 | The portal names the GTK theme by the running style's `gtkButtonStyle` token: `Flat`/`Flat-dark` for Classic and Workspaces, `LordOS`/`LordOS-dark` for Flow, Luna and any unknown or missing value, falling back to `LordOS` and then Adwaita; the value from JS is only compared with a fixed list in C | Test (`build/gtktheme-test`; `build/portal-gs-test`: the name in the portal and the keyfile; `tests/gtk_defaults_test.mjs`: each style's token, every nameable theme in `assets/gtk` and `mkdeb.sh`; `tests/windowbuttons_test.mjs`) | Holds in the tests; the themes rendered headless with GTK 3 on Xvfb (normal, hover, close hover, backdrop, both sides); not yet seen on a session |
 | 3 | "Flat" counts only as the lordos package's copy (`X-LordOS-Theme=<name>` in `/usr/share/themes/<name>/index.theme`); a Flat theme without it, or in a home folder, is not picked | Test (`build/gtktheme-test` `gtk_theme_ours`; `build/portal-gs-test` with a marked Flat theme in the home folder) | Holds in the tests |
 
-## In development (for 0.8.9.6.4): Mail's HTML laid out like a mail client's; the paper's edition of 2026-11-30
+## In development (for 0.8.10): Mail's HTML laid out like a mail client's; the paper's edition of 2026-11-30
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -533,7 +561,7 @@ recheck on the VM. Mail's redesign is planned for 0.8.9.6.4 (`docs/MAIL-ROADMAP.
 | 6 | No new exception: the sanitizer's rules are unchanged and every new value is clamped | Test (`build/mail-test`: every new attribute, hostile values, the fixtures and 5,800 mutated inputs; 111,197 checks in all) | Holds in the tests |
 | 5 | Not yet compared side by side with Gmail or Apple Mail on real mail | — | Untested |
 
-## In development (for 0.8.9.6.4): what a mail-and-calendars account syncs (#241); the paper's edition of 2026-11-30
+## In development (for 0.8.10): what a mail-and-calendars account syncs (#241); the paper's edition of 2026-11-30
 
 | § | Claim | How | State |
 |---|---|---|---|

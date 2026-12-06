@@ -10,105 +10,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-- **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)** (in development for 0.8.10-beta).
-  The local theme commits since 0.8.9.6.3 (desktop icons, full screen in its own desktop, window buttons, menus) are
-  rebased onto the repository's main, which took pull request #3 (Flow's menu bar and Dock solid with Transparency
-  off) and its follow-up (the light Dock's border with Transparency off). Flow's solid bar and Dock now use #3's shades
-  (`themes/default/tokens.js`: menuBg #1c1c21 / #f6f6f8, dockBg #2a2a30 / #f2f2f5 instead of #1c1c22 / #f4f4f7 and
-  #2c2c34 / #eeeef2); `server/tests/flow_tokens_test.mjs` unchanged and passing.
+In development for **0.8.10-beta**, the release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
+images. **Installing**: the disk installer gets an Advanced mode, Legacy BIOS beside other systems on a GPT disk, its
+largest free space or partitions of the person's choosing, templates and a manual editor where every partition can be
+changed, ext4, XFS and Btrfs, warnings about another system's BitLocker, hibernation and a disk needing a check, a dry run that
+lists every write before Install, and the name of every partition it erases typed by the person; a live USB made with
+Ventoy works, and an installed system gets GRUB's own package for its firmware, so GRUB's security updates reach the
+boot loader. **Disks** shrinks and grows ext4, NTFS and Btrfs partitions and grows XFS ones, from a list of pending
+changes with a dry run, and refuses BitLocker. **The desktop**: icons and files on the desktop in every style (#307),
+a full-screen window in a desktop of its own (LordOS apps and Linux apps), the capture pill over a Linux app's full
+screen for 3 seconds and at the top edge, window buttons in four sizes with a slimmer title bar, the title bar's height,
+a tiling menu on the maximize button and Flow's menu bar hidden over a maximized window (the menu-bar work started
+from ioticos' idea and first patches). **Languages**: a search field in every language list (the login screen, the
+installer, Settings), and Settings → Language & Region reworked. **Security**: password fields whose text never exists
+in JavaScript ("secret fields") across LordOS, and the camera and the microphone kept out of an AI agent's reach.
+**Alma and Hands**: Alma uses the computer through Hands with the small local model, asks for a detail an order lacks,
+and Hands gets levels, events and an audit trail in Logs. **Mail**: the new window, compose ribbon, labels, rules,
+signing and encryption, calendars, contacts and tasks of the big providers' accounts, and Alma in Mail. Also: a Wi-Fi card ifupdown configured can be
+handed over to LordOS (#350), sound fixes (#332, Bay Trail and Cherry Trail firmware #345), NVIDIA's firmware on the
+amd64 ISO, CJK fonts recommended, Whisper's dictation models as packages, and fixes proposed by @ffabiomc (#340, #342;
+his pull request #3 to the official themes made Flow's bar and Dock solid with Transparency off).
 
-- **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
-  wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
-  (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new
-  `server/tests/timescale.h` gives one factor, `test_time_scale()`: `LORD_TEST_TIME_SCALE` when set, else a 5-run
-  calibration (1 MB pointer chase plus integer work, never sanitizer-instrumented) against the development machine,
-  never below 1, so the limits stay as strict there. Used by every upper time bound: `mail_test.c` (3),
-  `bgsave_test.c` (2), `fsasync_test.c` (3), `fsops_test.c`, `toolkit_audit_test.c`, `vmlogind_test.c`.
-  `hands_test.c` waited a fixed time for the stand-in's status file and could read it before the caller was recorded
-  (`"clients":[]`, about 1 run in 6 under load); it now polls for the recorded caller with a 10 s deadline, before the
-  connection closes. `vm_storage_test.sh` waits up to 30 s for a machine to run (nested KVM) instead of `sleep 2`.
-  `hands_e2e.py` case 5 opens a socket of its own so Monitor → Network has an app row with a Rule switch on every
-  computer (a runner with systemd-networkd had only system services), and says "skipped" if there is still none.
-  `vm_whonix_xml_test.sh` gives lord-vm a copy of the catalog outside the home folder, which its namespace hides
-  (a tree under `/home` failed with "whonix isn't a machine group of the catalog").
-  `machines_cfg_toggles_headless.sh` (#267) clicked the Row's first other child, which could be its note: it now
-  picks the switch-sized child, and passes again. `src/web/webselect.c` includes `<stdio.h>` for its `snprintf`
-  (it compiled only because WPE's headers pulled it in).
-  Two more found by the 0.8.10 integration runs: `monitor_freeze_scene.mjs`'s two frame bounds (50 and 60 ms in node)
-  scale with the new `server/tests/timescale.mjs`, the same factor for node tests (`LORD_TEST_TIME_SCALE`, else a
-  calibration against the development machine); and the test bench's clipboard and primary-selection checks
-  (`src/testbench/checks.c`) wait, polling with a 5 s deadline, for the window to have the keyboard before setting a
-  selection and for the offer to come back (1.5 s before), and say "THE WINDOW NEVER GOT THE KEYBOARD" when that is
-  why; `testbench_selection_headless.sh` starts the second test bench once the first has run its checks (its report
-  file, polled) instead of after a fixed 3 s. `vm_storage_test.sh`'s new wait read its optional third argument under
-  `set -u` and stopped the test ("$3: unbound variable"); fixed.
+<!-- TODO(0.8.10, Cube): the desktop cube engine and its SDK (feat/cube-*) may still land in this release. Add their
+entries here only once merged and checked; until then nothing in this file, the paper or the site claims them. -->
 
-- **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
-  for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
-  as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",
-  taken from the `nextKeyboard` entry of `BASE` in `sdk/shortcuts.js` through the new `comboWords(combo)` and
-  `shortcutWords(id)` (Meta is written Super, Space in the person's language), so it can't drift from the shortcut.
-  The hint was only under Input methods, so someone with two layouts and no method (US + Russian) never saw it: with
-  two or more layouts or methods configured the Layouts footer says the same keys as well (new
-  `settings.kb.hintSeveral`). `settings.ime.hint` and `settings.kb.hintSeveral` in all 35 languages, and the
-  Keyboard help page (en, es, pt) names both keys and notes that Alt+Space alone is the window menu. 3 new checks in
-  `server/tests/shortcuts_list_scene.mjs` (both themes): the words from `BASE`, a combination with Shift and Esc,
-  and every language's two hints carrying `{a}` and `{b}` with no ⌥ or ❖ left.
-- **Language lists: a search field everywhere, with the English name beside each language** (in development for
-  0.8.10-beta). The login screen's language list (35 languages) had no search. It now opens with a search field on top
-  that has the keys: typing filters as you type, and a language is found by its own name, its English name, its name
-  in the language shown and its code, without regard to case or accents and in any script ("rus", "Russian", "Русский"
-  and "ru" all find Русский; "espanol", "عرب", "日本", "한국" work too). ↑ ↓ move through the results (round the list),
-  Page Up/Down by a page, Home/End to the ends while nothing is typed, Enter picks, Escape clears the text and then
-  closes, and an empty result says "No language found". Each row shows the native name with the English one smaller
-  beside it ("Русский · Russian"), except for the language the screen is already in. The rows and the field follow
-  right to left (`textAlign` start/end; the field is the SDK's `TextInput`, which attaches the input method). The
-  search stays in the list's memory: no file, no network, nothing saved, no spelling or ✨ writing menu on the field
-  (`SearchField` takes `writing={false}` now), which matters before anyone has signed in.
-  - **One component for every language list:** `sdk/langpicker.jsx` (`LanguagePicker`) with its rules in
-    `sdk/langpickermodel.js` (folding, ranking, rows, keys, the row under the pointer). The installer's Language and
-    region step (also the first account's start) and Settings → Language & Region → Add language… use it too: the
-    installer's list now finds a language by its English name, its name in the language shown and its code, and gets
-    the keys; Settings' list gets the keys and the same ranking, and its first Escape clears the search (the second
-    closes, as on the login screen).
-  - **Fixed (QA 228): after scrolling the login screen's language list with the wheel, the highlight stayed on a row
-    no longer under the pointer.** The highlight now goes to the row under a still pointer when the wheel moves the
-    rows, and a scroll made by the keys leaves it on the keys' row.
-  - New strings in all 35 languages: `greeter.langSearch`, `greeter.langNone`, `installer.language.search`,
-    `installer.language.none`.
-  - Tests: `server/tests/lang_picker_test.mjs` (new, 151 checks: the maintainer's examples, accents, Cyrillic, Greek,
-    Arabic, Persian, Urdu, Hindi, Bengali, Thai, Japanese, Korean, Chinese, the ranking, the keys, the rows under a
-    still pointer, and that the model and the component reach no file, network or settings), 25 more checks in
-    `server/tests/greeter_popup_test.mjs` (the panel with its field fits from 640×360 to 3840×2160), and the headless
-    `greeter_scene` and `settings_language_scene` drivers check the search, the labels, Escape and the highlight
-    after the wheel.
+### Security
 
-- **Settings: three fixes from the QA run on build 0.8.9.6.4~vm228** (in development).
-  - **The region follows the first language until the person picks one.** With no region chosen, adding a language
-    (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it
-    as if the person had chosen it, so after Spanish was made primary again and Italian removed the region stayed
-    it_IT. Now following is never saved: when the first language changes, a `LANG` of the person's own moves to a
-    region of the new language (one already in it stays; else the computer's `LANG` when it is in that language; else
-    the language's own region), and moves back when the language does (es_AR → it_IT → es_AR). A region picked with
-    Region → Change… is saved in `settings.region` as before and no language change moves it. The Region row and the
-    desktop's formats read `LANG` again after each move (`sdk/i18n.js` `refreshRegion`), so they always name the
-    region `locale.conf` has. Rules in `apps/settings/langmodel.js` `followRegion`, 18 new checks in
-    `server/tests/lang_model_test.mjs`; [docs/LANGUAGES.md](docs/LANGUAGES.md). No migration: a region the old code
-    saved can't be told from one the person chose (both are `settings.region`), so it stays until changed with
-    Change….
-  - **Settings stays on the page after a language change.** The interface is remounted in the new language and
-    Settings followed the window's opening request again, so a window first opened on Appearance went back to it; a
-    request is now followed once (its `nonce`), and the theme's page of categories, when a style has one, is kept
-    across the remount too.
-  - **Appearance → Categories: two cards per row where two fit.** The cards' width left out the grid's 1 px border,
-    so at an 880 px window (and at 760, 620 and full width) one card took a row each; the border and the 1 px
-    `useWidth` keeps are counted now.
-  - Small ones: a stepper's value stays on one line and widens it when it is longer than the stepper ("Predeterminada
-    (40 px)" in Title bar height took two lines), and a sound card's or a headset's long name ends with "…".
-  - New headless scene `settings_region_follow_scene` checks all three (it fails on the previous code: one card per
-    row at four widths, fr_FR saved, the Appearance page back after the change).
-
-- **Pre-release review fixes (2026-12-05)** (in development for 0.8.9.6.4).
+- **Pre-release review fixes (2026-12-05)** (in development for 0.8.10-beta).
   - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
     repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's
     microphone (a new microphone source) and a graphics card's HDMI audio the person had turned off; and since
@@ -154,6 +82,180 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     unlimited. Both kinds now count together, through one helper that also says which files are keys. Test:
     `build/mail-test` part `keydir` (200 certificates fill it, an OpenPGP key and a certificate together, names and
     other files are no keys, an unreadable folder keeps nothing more).
+
+- **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (in
+  development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
+  presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were
+  Hands' banner, its "Your turn" card and "Hands is paused" notice, and the permission and password prompts.
+  [docs/LAYERS.md](docs/LAYERS.md) "The safety band over a Linux app's own full screen".
+  - **The safety band** (every layer at `notification`, 95, and above: notification banners and the pill, Hands' agent
+    cursor, `system`, `agent`, `input`, `capture`) is painted again over the full-screen window and its menus on the
+    display it covers (`server/src/ui/paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's
+    box alone, drawn last). LordOS windows in full screen were already below it (`floating`, 30).
+  - **Direct scanout** of the full-screen window waits only while the band draws something there (`wl_try_scanout`):
+    when the pill, a banner or a prompt go, the window goes straight to the card again. Empty layers and bare
+    wrappers don't count.
+  - **Input over it:** a click on a node of the band (Stop, a prompt's buttons) is LordOS's, not the app's; the pill takes
+    no clicks, so the app keeps them; and while a `system` prompt or Screenshots' selection shows, the full-screen window
+    never takes the keys back, so a password typed into the prompt never reaches the app.
+  - **The capture pill over a Linux full screen** (the maintainer's decision): not kept over the window, so a game or a
+    video keeps direct scanout. It shows for 3 s when a capture starts during the full screen (any new app and kind: a
+    second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with one running, comes back while the pointer rests at the display's
+    top edge, and the bar shows it again when the full screen ends (`sdk/capturestatus.jsx` `FsPill`,
+    `sdk/capturemodel.js` `cornerDisplays`, `fsPillFlashes`). A LordOS window in full screen keeps the steady pill.
+  - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
+    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+28),
+    `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
+    entering again, a LordOS full screen).
+
+- **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
+  after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
+  `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
+  and the microphone" and "QA mode").
+  - **The Camera, LordOS Studio and the Voice Recorder are yours only, at every Hands level, Full control included.**
+    They joined the Passwords app in the class no level opens: an agent's `open_app` is refused as person-only (for
+    Alma too), their windows are not read, are black in an agent's screenshots, take no click and no key from it, and
+    can't be lent with a handoff. Before, they were ordinary apps: at "safe" and above an agent could open the Camera
+    (which turns the camera on), click the shutter by its position and start a video with sound. LordOS Studio's
+    panels in the bar's capture popover (the live preview, its camera for every app, Mic Mode) are closed the same way.
+  - **No agent input starts a camera or a recording by any other path.** lord-server itself refuses, to what an
+    agent's input set off, the calls that start a camera, take a photo, start a video or a recording of the microphone
+    and open LordOS Studio's preview (`lord.media.camera`, `photo`, `audioRecord`, `cameraRecord` with a file,
+    `lord.studio.preview`; Dictation already was), and the same requests of an isolated app in the broker. So a click
+    on the Dock that opens the Recorder's window starts nothing, and Settings → Artificial intelligence → Voice's
+    "record your own voice" no longer records for an agent (it did, at any level). Stopping and closing are never
+    refused, and your own click or key works as always, with an agent connected or not.
+  - **Machines and Sound too** (found by the security review of this change). An agent's input no longer switches a
+    machine's microphone on, gives a machine a USB camera, webcam or headset, or adds a rule that connects a USB device
+    to a machine by itself (`lord.vm.sound`, `usbAttach`, `usbAuto`, `set`); switching the microphone off, taking a
+    device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
+    for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
+    refused in lord-server as well (`lord.webapps.answer`).
+  - **Another microphone or camera is another capture.** While a machine's microphone is on, an agent's input can't
+    point it at another input device (the output and the volume stay free; what is on is read from the running
+    machine, not only from its file). Nor can it turn on LordOS Studio's camera for every app or choose another camera
+    for it, un-mute a microphone or an app's recording, change the default microphone or an input's port, or move an
+    app's recording to another microphone. Muting and everything about outputs still work.
+  - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
+    level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
+    that no level opens (it listed Passwords). In every language.
+  - **A QA desktop (`lordos-mcp --headless`) has no camera and no microphone.** Before, the Camera opened on that
+    hidden desktop used the computer's real camera. `lord-server --hands-qa` now closes one gate at start
+    (`sec/capgate.h`): it lists no camera, opens no video device (the Camera, LordOS Studio and its loopback, an
+    isolated app's camera, the decoder probe), makes no capture stream (recordings, Dictation, calls, a machine's
+    microphone, the level meter, a monitor of what your own session plays), gives a machine no USB camera or sound
+    device, and takes the sound server's addresses out of what it starts. The apps show what a computer without a
+    camera shows. It is still not a sandbox: a Terminal or a Linux app started there can open the devices itself until
+    the QA desktop gets its own namespaces.
+  - Not covered: a Linux app or a web app that you already allowed to use the camera opens the device by itself, so an
+    agent that may click in it can start its video; the capture indicator shows it.
+  - Tests: `build/capgate-test` (new: the gate, and that nothing else under `src/` opens a video node),
+    `build/hands-test`, `build/broker-restrict-test`, `tests/hands_deny_test.mjs`, `tests/alma_hands_model_test.mjs`
+    and scenario 21 of `tests/hands_e2e.py` (the three apps at safe, approve and full; the person's own use; no capture
+    device on a QA desktop).
+
+- **Mail: the switches saved in the accounts file are refused to an agent by Hands itself, not after the fact** (QA
+  ws219, AUD-2; `apps/mail/Settings.jsx`, `Care.jsx`, `Tools.jsx`). In Settings → Notifications the per-account and
+  per-profile switches and the focus mode were marked person-only, so at level `full` Hands let a click or `set_value
+  true` through; lord-server then refused the app's save (`hands.refused`, shown in the window's red status line), but
+  the agent had already been answered with success ("done") and the audit trail said `ok`. No level changes those
+  fields, so their controls are now `handsDeny="never"`: the per-account and per-profile switches, every control of the
+  focus mode (its switch, Always / On a schedule, the days, the two times), and in Identities the Name and Address
+  fields, Add, Remove and "Use the network". Hands refuses the click and `set_value` up front with the kind
+  `person-only`, and the trail records the refusal. The marks are on the controls, not their rows: the labels stay
+  readable to an agent, and nothing changes for the person (their click saves, a failed save is still said).
+  Tests: `tests/mail_window_scene.mjs` (which switches are `never`, the labels outside the mark, `set_value` and a
+  click by ref refused at `full` with nothing saved, the first switch still an agent's, the person's click saved,
+  Identities' controls), `tests/hands_app_model_test.mjs`.
+
+- **Hands: "this window is LordOS's own app" comes from lord-server, not from the app id a program chose.** The shell marked
+  a Wayland window as an isolated LordOS app when its `app_id` matched one ("mail"), and any program can set that. Hands'
+  rule for typing into a Linux app's window (it may be a terminal: asked at level approve, refused at safe) trusted the
+  mark, and the new naming of isolated apps in `windows_context` and `open_app` would have too. The `map` event now carries
+  `own`: the id of the isolated app lord-server itself started for that client (its broker connection's pid), empty for
+  every other client; `codeWindowKind`, `isolatedAppOf` and so `windows_context`, the desktop events and `open_app` read
+  only that. A program that merely claims the id is a Linux app like any other. (`server/src/wl/wl.c`, `sdk/wayland.js`,
+  `sdk/handsmodel.js`, `tests/hands_model_test.mjs`.)
+
+
+### Added
+
+- **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
+  `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
+  docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
+  disk's largest free space) and **Advanced**, where the person chooses partitions.
+  - **Legacy BIOS on GPT**: a computer started in BIOS mode can now install beside other systems and in Advanced
+    mode too, with GRUB in the disk's first sector and a 1 MB BIOS boot partition (created when the disk has none);
+    the first sector and the BIOS boot partition are saved first and put back if the install fails. Before, both
+    needed UEFI.
+  - **Templates and a manual editor**: Simple (`/` with a swap file), Separate /home (`/`, swap, `/home`) and Server
+    (`/`, swap, `/var/log`, `/home`, `/var/lib`) fill the list from the chosen space (a free region, a partition, or
+    the whole disk); every partition can then be changed, removed or added, or the person starts with an empty list. Mount
+    points come from a closed list (`/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`,
+    `/opt`, swap, BIOS boot); a template is never sent as such, it becomes an ordinary plan the root side checks.
+  - **File systems**: ext4, and XFS or Btrfs for a new partition when the live system has their tools (both ISOs carry
+    `xfsprogs` and `btrfs-progs`); each with a one-line note (XFS can grow but never shrink; Btrfs without subvolumes
+    in this version).
+  - **Another system on the disk**: the installer reads, without mounting anything for writing, whether a partition is
+    BitLocker (W1), whether that system may turn encryption on by itself (W2), whether it was hibernated or closed with
+    Fast Startup (W3) and whether an NTFS volume needs a disk check (W4); a state it can't check counts as the warning.
+    Each warning names its partitions and has its own switch, and Install stays off until every one is read. An
+    unattended install goes on only when `accept_warnings` lists exactly the disk's warnings.
+  - **A dry run before Install**: install-run checks the plan with every root-side check and lists, in order, every
+    write it would make (table, formats, copy, mount points, boot code, GRUB, the boot entry, the swap file), and
+    nothing is written until Install is pressed and confirmed. An unattended `free` or `manual` install starts with the
+    same dry run (`dry_run = yes` stops there).
+  - **Typed names**: every existing partition the plan erases (deleted or formatted) must be typed by its name, and a
+    plan applies only to the exact partition table it was made for (its tag).
+  - **Ventoy and other device-mapper live media**: the disk under the live system is left out of the targets, and
+    "Something on the disk is in use" names the partition and what holds it (GitHub #333).
+  - **GRUB's package for the firmware** on the installed system (`grub-pc` or `grub-efi-amd64`), so Debian's GRUB
+    updates reach the boot loader; earlier installs get it through a migration.
+  - Tests: `build/winprobe-test`, `install-plan-test`, `manual-test`, `freespace-test`, `biosboot-test`,
+    `installer_templates_test.mjs`, `installer_manual_test.mjs`, `installer_warnings_test.mjs`, the headless
+    `installer_advanced_scene`, `tests/bios_loop.sh`, `tests/bootfs_qemu.sh` (`/boot` on ext4, XFS and Btrfs through
+    SeaBIOS and OVMF), and the installer harness on two Proxmox machines (a BIOS one with the #333 layout and a UEFI
+    one with another system's loaders, BitLocker and a hibernated NTFS), which checks byte for byte that the partitions kept are
+    unchanged.
+
+- **Disks: the app's side of resizing** (in development for 0.8.10-beta; `apps/disks/resizemodel.js`; the root side is
+  described in its own entry and in docs/SYSTEM.md "Resize"). **Resize…** on a partition opens a dialog with its
+  size now, its data, the smallest and the largest size, and a field in GB or MB; it says what will happen ("It shrinks
+  from … to …, and … becomes free space right after it") or why it can't (with what to do in the other system for BitLocker,
+  hibernation, Fast Startup and a disk check). Changes go to **Pending changes** (Undo Last, Clear All), and
+  **Apply…** first runs a dry run of every step and shows every command and write; only then, after a confirmation,
+  are the changes written, one by one with their phase, and a report and the partition table's backup can be saved.
+  After an NTFS change the dialog asks to run `chkdsk C: /f` in the system that owns it before resizing it again. Texts in all 35
+  languages.
+
+- **Language lists: a search field everywhere, with the English name beside each language** (in development for
+  0.8.10-beta). The login screen's language list (35 languages) had no search. It now opens with a search field on top
+  that has the keys: typing filters as you type, and a language is found by its own name, its English name, its name
+  in the language shown and its code, without regard to case or accents and in any script ("rus", "Russian", "Русский"
+  and "ru" all find Русский; "espanol", "عرب", "日本", "한국" work too). ↑ ↓ move through the results (round the list),
+  Page Up/Down by a page, Home/End to the ends while nothing is typed, Enter picks, Escape clears the text and then
+  closes, and an empty result says "No language found". Each row shows the native name with the English one smaller
+  beside it ("Русский · Russian"), except for the language the screen is already in. The rows and the field follow
+  right to left (`textAlign` start/end; the field is the SDK's `TextInput`, which attaches the input method). The
+  search stays in the list's memory: no file, no network, nothing saved, no spelling or ✨ writing menu on the field
+  (`SearchField` takes `writing={false}` now), which matters before anyone has signed in.
+  - **One component for every language list:** `sdk/langpicker.jsx` (`LanguagePicker`) with its rules in
+    `sdk/langpickermodel.js` (folding, ranking, rows, keys, the row under the pointer). The installer's Language and
+    region step (also the first account's start) and Settings → Language & Region → Add language… use it too: the
+    installer's list now finds a language by its English name, its name in the language shown and its code, and gets
+    the keys; Settings' list gets the keys and the same ranking, and its first Escape clears the search (the second
+    closes, as on the login screen).
+  - **Fixed (QA 228): after scrolling the login screen's language list with the wheel, the highlight stayed on a row
+    no longer under the pointer.** The highlight now goes to the row under a still pointer when the wheel moves the
+    rows, and a scroll made by the keys leaves it on the keys' row.
+  - New strings in all 35 languages: `greeter.langSearch`, `greeter.langNone`, `installer.language.search`,
+    `installer.language.none`.
+  - Tests: `server/tests/lang_picker_test.mjs` (new, 151 checks: the maintainer's examples, accents, Cyrillic, Greek,
+    Arabic, Persian, Urdu, Hindi, Bengali, Thai, Japanese, Korean, Chinese, the ranking, the keys, the rows under a
+    still pointer, and that the model and the component reach no file, network or settings), 25 more checks in
+    `server/tests/greeter_popup_test.mjs` (the panel with its field fits from 640×360 to 3840×2160), and the headless
+    `greeter_scene` and `settings_language_scene` drivers check the search, the labels, Escape and the highlight
+    after the wheel.
 
 - **Full screen in its own desktop** (in development; Settings → Desktop & Dock → Desktops → "Full screen in
   its own desktop", on by default in Flow, Classic and Luna; Workspaces keeps full screen in place, its activities own
@@ -202,31 +304,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     for phase C `fullscreen_linux_scene.mjs` (34), `engine-test` and `fsfocus-test` cases, and the headless scene
     `fullscreen_linux_headless_scene` with a real Wayland client in Flow, Classic and Luna.
 
-- **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (in
-  development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
-  presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were
-  Hands' banner, its "Your turn" card and "Hands is paused" notice, and the permission and password prompts.
-  [docs/LAYERS.md](docs/LAYERS.md) "The safety band over a Linux app's own full screen".
-  - **The safety band** (every layer at `notification`, 95, and above: notification banners and the pill, Hands' agent
-    cursor, `system`, `agent`, `input`, `capture`) is painted again over the full-screen window and its menus on the
-    display it covers (`server/src/ui/paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's
-    box alone, drawn last). LordOS windows in full screen were already below it (`floating`, 30).
-  - **Direct scanout** of the full-screen window waits only while the band draws something there (`wl_try_scanout`):
-    when the pill, a banner or a prompt go, the window goes straight to the card again. Empty layers and bare
-    wrappers don't count.
-  - **Input over it:** a click on a node of the band (Stop, a prompt's buttons) is LordOS's, not the app's; the pill takes
-    no clicks, so the app keeps them; and while a `system` prompt or Screenshots' selection shows, the full-screen window
-    never takes the keys back, so a password typed into the prompt never reaches the app.
-  - **The capture pill over a Linux full screen** (the maintainer's decision): not kept over the window, so a game or a
-    video keeps direct scanout. It shows for 3 s when a capture starts during the full screen (any new app and kind: a
-    second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with one running, comes back while the pointer rests at the display's
-    top edge, and the bar shows it again when the full screen ends (`sdk/capturestatus.jsx` `FsPill`,
-    `sdk/capturemodel.js` `cornerDisplays`, `fsPillFlashes`). A LordOS window in full screen keeps the steady pill.
-  - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
-    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+28),
-    `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
-    entering again, a LordOS full screen).
-
 - **Alma asks for the detail an order lacks instead of guessing it or saying "Done."** (in development; approved by
   the maintainer on 2026-12-04 after his own test, "poné una alarma" with no time; `server/src/llm/agent.c`,
   `server/src/hands/hands.c` `hands_alma_asked`, `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
@@ -261,7 +338,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `--detail` and `--answers`.
 
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
-  unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
+  unless turned on; the idea and first patches came from ioticos, reworked after review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
   28 px, a LordOS app and a Linux app (Wayland or X11) alike; the bar comes back over the window when the pointer rests
   at the top edge, and goes 500 ms after the pointer leaves. With no maximized window, or with it restored, minimized,
@@ -296,55 +373,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     session `tests/app_scene_headless.sh menubar_autohide_headless_scene` (every line a check: the capture indicator at
     every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
     Dock on a side, a Linux window).
-- **The paper, the site and the FAQ catch up with the work after 0.8.9.6.3** (paper edition of 2026-12-05, en, es and
-  pt; `docs/PAPER-VALIDATION.md` has a section for it). Much of this cycle had landed with its changelog entry only.
-  - **Paper.** §6.7 gains a paragraph on Hands in development: LordOS's isolated apps read as a tree, risk and levels,
-    the switch that stays on with the login password and the token, Stop and Resume, events and app events, the audit
-    trail in Logs → "Alma - Hands", and the settings column with Skills as Markdown. It also says which three claims
-    made for the released Hands change in the code in development (the switch for the session only, the line in
-    `shell.log`, Settings → Privacy among the windows that can be lent). Alma's paragraph says how it is turned on,
-    its level and the 57 skills of 23 apps. §6.3 records `user-verify` and `net-manage`'s hand-over from
-    NetworkManager (#325); §3.6 the login screen's language list and language (#337, #341); §4.2 the wrapping-row fix
-    (#328); §4.4 Settings → Language & Region; §5.1 Mail's ribbon, labels, panes and drafts, the Terminal's export and
-    SSH form, and Machines (#267, #305, #308); §8 the menu bar, Dock and app shortcuts (#310, #311, #313, #314); §9,
-    §10.1 and §10.2 follow, and the abstract names the work in development.
-  - **Site.** Private by design (Hands in development), Machines (#267, #305, #308), Desktops (menu bar and Dock
-    options), Mail and Calendar (the compose ribbon, labels, panes and drafts).
-  - **FAQ.** "Can an AI agent use my desktop?", "Which languages does LordOS speak?" and "Can I run other systems in
-    virtual machines?" say what is in development for 0.8.9.6.4.
-  - **Then, once merged:** Flow's menu bar hidden over a maximized window (§8) and the window buttons' Small size,
-    title bar height and tiling menu (§3.3), in the paper, `docs/PAPER-VALIDATION.md`, the Desktops page and a new FAQ
-    question, "Can windows and the menu bar take less room on a small screen?".
 
-- **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
-  maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
-  French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
-  nothing said how many languages there are; `apps/settings/index.jsx`, `apps/settings/langmodel.js`).
-  - **The header** of Preferred languages says "LordOS is in 35 languages" at its end. The number is counted from the
-    languages the session has (bundled and translated in full, the number of lordos.org/language), never written in
-    the page.
-  - **The rows** say their place: Primary, as before, then Second and Third in a quiet color; nothing from the fourth
-    on (the SDK has no ordinal numbers).
-  - **The bar under the rows** has buttons with names instead of icons: a primary **+ Add language…** (the same pop-up
-    and search as before) and **Remove** (off when the list has one language) at the start; **Use as primary** (new:
-    the selected language goes first; off when it already is) and the two arrows at the end. The arrows are named
-    Move up and Move down for a screen reader and for Hands, which reads every one of them by its name. The buttons
-    are 28 px high (they were 22). In a narrow window the bar wraps onto a second line instead of leaving the box.
-  - **A new card, "Isn't your language here?"**: "Look at the full list first. If it is really missing, you can ask for
-    it.", with two links. **See all 35 languages** opens the pop-up with every language, the ones already in the list
-    too (marked "already in the list"; picking one selects its row). **Ask for a language** opens
-    lordos.org/language in the default browser, at the part with the request form's button; without a browser the
-    card says so and gives the address.
-  - **SDK:** `Button` takes `accessibilityLabel` (the name of a button that only shows a glyph).
-  - **Texts:** twelve new ones in all 35 languages (two with plural forms), and the old icon's tooltip
-    (`settings.lang.remove`) removed. Settings' search finds the page by them ("add language").
-  - **Tests:** `server/tests/lang_model_test.mjs` (415 checks: the count, the places, when each button is on and what
-    it does, the address, the texts and the search in every language; in `make test`), and the headless scene
-    `server/tests/settings_language_scene` (the buttons by name as an agent reads them, a language added through the
-    pop-up, moved down, made primary and removed, the whole list, the address asked for, the bar at window widths
-    from 1000 to 540 px; run in es, en, ar, fr and de).
-  - Docs: docs/LANGUAGES.md "Preferred languages".
-- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.9.6.4; Settings → Appearance → Style
+- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.10-beta; Settings → Appearance → Style
   settings → Window options; `sdk/windowbuttons.js`, `sdk/windowshell.jsx`, `apps/settings/WindowPrefs.jsx`, every official
   theme's `Window.jsx`; docs/WINDOWS.md "Small, and Title bar height").
   - **Button size is now Small, Normal, Large, Extra large.** Small draws the buttons at 0.85 and makes the bar slim
@@ -362,7 +392,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     on the box that takes the click).
   - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
     Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
-- **Title bar height** (in development, for 0.8.9.6.4; the same page; `sdk/windowbuttons.js` `titleBarRange`,
+
+- **Title bar height** (in development, for 0.8.10-beta; the same page; `sdk/windowbuttons.js` `titleBarRange`,
   `titleBarHeight`, `titleBarHeightPref`, `titleBarHeightPatch`).
   - **A − / + row in pixels with Default**, for the style in use, to fit a laptop's screen exactly. The button size
     picks the buttons and the bar's default height; this row sets the height alone, and reads "Default (40 px)" until
@@ -376,7 +407,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     read the same height, so work areas, snapping, maximized frames, a Linux window's content size and the on-screen
     keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
     that follows Button size follows this too, with no change.
-- **The tiling menu on the maximize button** (in development, for 0.8.9.6.4; `sdk/maximizemenu.jsx`,
+
+- **The tiling menu on the maximize button** (in development, for 0.8.10-beta; `sdk/maximizemenu.jsx`,
   `sdk/maximizemenumodel.js`, the official themes' `Window.jsx`; docs/WINDOWS.md).
   - **Resting the pointer on the maximize button for about half a second, a long press or a right click** opens a
     small panel under the button, in Flow, Classic, Workspaces and Luna alike: **Move & Resize** (the halves, the four
@@ -401,252 +433,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Community themes draw their own buttons and don't get the panel (the theme API is unchanged).
   - Tests: `server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` (four themes).
   - New texts in all 35 languages.
-
-- **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
-  2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
-  `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
-  - **The catalog.** `qwen3-4b` carries `hands: 'recommended'`; `qwen3-1.7b` stays `hands: 'limited'`, the light
-    option for a computer with little memory, and keeps the Brain's general "recommended". New pure helpers
-    `llmHandsModel()` and `llmHandsSmall(id, installed)`.
-  - **Alma's panel.** The notice that the installed model is small gains "For longer orders, install Qwen3 4B." (the
-    name comes from the catalog), or "For longer orders, use Qwen3 4B: it is already installed." when it is there and
-    only not the one in use. With the 4B in use the panel shows no notice.
-  - **Settings → AI → Hands → Alma → Local model.** Under the model in use: "Recommended for acting: Qwen3 4B", the
-    memory it needs (about 4.2 GB) and "Open Brain", or "In use" when it is the one in use.
-  - **Settings → AI → Brain.** The model's card carries the mark "ALMA'S ACTIONS", its page says "Recommended for
-    Alma's actions", and so does its row in Sentinela's model list.
-  - **Measured** with `server/tests/alma_eval.mjs` (one run of each set, the machine under load, 10 threads, no
-    graphics card): 26 of 28 on the first set, 23 of 24 held out, 30 of 39 on the apps' set, three things in a row
-    3 of 3 (1 of 6 with the 1.7B); a median of about 44 s per order against 12 to 14 s, and about 4.2 GB of memory
-    against 2.3 GB. Still open: an alarm with no time is not asked about (0 of 3), and "take a photo" ended without
-    acting in 1 of 3 (the Camera is never opened).
-  - `ALMA_EVAL_MODEL_DIR` gives `alma_eval.mjs` another folder of models, to measure one that is not installed.
-  - All 35 languages. Tests: `tests/alma_hands_model_test.mjs` (the helpers: no notice with the 4B, the model to
-    install or to use).
-- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
-  #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
-  `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
-  - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
-    dropped every other one), so when a built-in card sat on `pro-audio` or `off`, Settings → Sound could neither
-    show it nor change it. How the reporter's card got there is not known.
-  - **Settings → Sound → Sound cards.** A row per built-in or USB card with a pop-up of its modes under plain names
-    ("Analog stereo + microphone", "HDMI stereo (2)", "HDMI surround 7.1", "Pro Audio", "Off"); outputs with nothing
-    connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
-    card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
-    state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
-  - **A card found on Pro Audio gets its best profile once**, 3 s after it is seen that way, with a notice and
-    **Undo**; a card that is off stays off (review fixes above). Never a Bluetooth card, never one with nothing usable
-    (a graphics card's HDMI audio with no display),
-    never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
-    in the session on the monitor.
-  - **A default output with nothing connected gives way to one that has**, when its port says so and another card's
-    output can play; never away from the output you chose last, once per output and session, with a notice and Undo.
-  - **A Bluetooth headset that connects "off"** gets its high fidelity mode (or headset mode when that is all it
-    has), like one that connects in headset mode (#78).
-  - **Packages.** `lordos` now recommends `pipewire-alsa` and `alsa-ucm-conf` (an install over Debian without
-    Recommends could lack them; the images had them).
-  - **Tests.** `build/sound-test` (card replies as pipewire-pulse sends them: every card kept, the bounds, which
-    profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
-    `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
-    state, with a real headset or on the reporter's computer.
-- **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
-  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
-  watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
-  where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
-  dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
-  dropped 0.3 s after the displays are on again (time for the kernel to send an event it held), the next frame is a
-  full modeset, and the loop wakes for it by itself. The hand-off between sessions (the black frame of 0.8.8.7) is
-  untouched. `build/kms-recover-test` drives it without a card (62 checks). Whether this is what the reporter's
-  Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
-  not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
-  boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
-- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
-  #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
-  firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
-  `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
-  `lordos` package recommends it and `firmware-sof-signed` on amd64. For #345 (a MAX98090 Chromebook whose
-  headphones play and speakers don't) the kernel driver and the ALSA use case profile are Debian's and present; the
-  speakers are a port of the same output, chosen in Settings → Sound → Port, and the card's mode shows in the new
-  Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
-  `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
-  sound" section. `tests/iso_firmware_test.mjs` checks the lists.
-- **Mail: what the QA of ws226 found** (in development; checklist 0.8.9.6.4, items 12.6, 9.5, 5.4 and seven findings
-  beside them; a made-up IMAP and SMTP server for the real `lord-maild`, `server/tests/mail_fixture/`, docs/MAIL.md
-  "Testing on this computer, without a mail server").
-  - **The first mail after "Screen new senders" or a blocked sender is turned on is sorted with Mail closed.** lord-maild
-    set its arrival mark at the first Inbox sync after the rules existed, which was the sync that brought that mail: it
-    stayed in the Inbox (and could get an automatic reply). The mark is now set when the rules turn on, to the Inbox's
-    top at that moment; it survives a restart, old mail is never sorted, an account added later starts at its first sync
-    (`server/src/mail/toolsd.c`, `toolsp.c` `tools_mark_start` / `tools_mark_sync`; `build/toolsp-test` 39 checks,
-    `tests/mail_fixture/screener_scenario.py` 12 checks with the real lord-maild).
-  - **Settings → Security → Import Public Key… works.** The broker let no file go with `key-import` and answered "That
-    location is outside your home folder" for every file (`server/src/sec/brokermail.c`; `build/brokermail-test` 131).
-    **Paste Key from Clipboard** asks for Mail's clipboard permission, as the editors' Paste does, instead of always
-    saying "The clipboard has no public key". With a contact's key imported a signed message shows "✓ Signed by …",
-    and a changed one "⚠ The signature doesn't match".
-  - **An address typed in To, Cc or Bcc and left there is no longer lost.** When the keys leave the field (a click on
-    Subject or the text), and when the draft is saved, sent or closed, a complete address becomes a recipient; a text
-    that is no address stays and is said in red; the list of suggestions closes instead of staying over Subject
-    (`apps/mail/recipientmodel.js` `commitTyped` / `mergeTyped`, `Compose.jsx`; the SDK's `TextInput` has `onBlur`;
-    `tests/mail_recipient_model_test.mjs` 28).
-  - **A save that fails says why in a sentence**: "The server could not be reached." instead of "(connect)"; the
-    password, the certificate and an agent's input have theirs, and what the server itself answered is shown as it
-    said it (`apps/mail/draftmodel.js` `saveReason`; no new text: the sentences of Add Account).
-  - **Label with Alma: Mail decides what its own facts decide.** Scam only when lord-maild's own checks call the
-    message dangerous, never from the model; Spam is not proposed; Newsletters for list mail, Notifications for a
-    no-reply sender, Invoices & payments for an invoice or a receipt. Alma is asked only about the other labels, each
-    with its meaning, "None of these" first, twice with the list the other way round, and only what it names both
-    times counts; at most two of its own; a label it gives to nearly every message is left out. Measured with the 1.7B
-    model on 28 synthetic messages in English, Spanish and Portuguese (`tests/mail_label_eval.mjs`): labels given 52 →
-    15, right 10 → 13 (precision 19 % → 87 %), Scam or Spam on legitimate mail 14 → 0, messages with no wrong label 10
-    → 26. The model still adds almost nothing of its own (recall 29 % → 38 %, all of it Mail's own rules), so the sheet
-    says the model is small and to check before applying (`apps/mail/labelsmodel.js` `almaPlan`, `writing.c`).
-  - **Hands in Mail.** `scroll` over an isolated app's list moves it the steps asked (the app counted every wheel event
-    as one step, `server/src/app/appclient.c`); a press an agent may not make on the scam warning (Show Anyway, Block,
-    Report) is said in Mail's notice instead of doing nothing; the message's text is a text area an agent writes with
-    `set_value` (typing with keys in that window stays refused while Dictate, a person-only control, is in it).
-  - **No "Lumo" on screen.** Settings → Appearance said "Theme wallpaper: Lumo Celestial": the English fallback of a
-    wallpaper's name kept the collection's old prefix. It says "Celestial", and the translated name is used
-    (`sdk/wallpapermodel.js` `wallpaperEnglishName`); `tools/brand-check.mjs` now refuses the word in the locale files,
-    Help, manifests and theme files.
-  - **Smaller things.** Automatic Replies says "✓ Saved." after Save; the strip of drafts that were not saved on the
-    server also appears while Mail is open (read again every few seconds), not only at its next start; the identity
-    box next to From is as wide as its longest name (up to 420 px); `build/maild-cli` reaches servers again.
-
-- **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
-  after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
-  `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
-  and the microphone" and "QA mode").
-  - **The Camera, LordOS Studio and the Voice Recorder are yours only, at every Hands level, Full control included.**
-    They joined the Passwords app in the class no level opens: an agent's `open_app` is refused as person-only (for
-    Alma too), their windows are not read, are black in an agent's screenshots, take no click and no key from it, and
-    can't be lent with a handoff. Before, they were ordinary apps: at "safe" and above an agent could open the Camera
-    (which turns the camera on), click the shutter by its position and start a video with sound. LordOS Studio's
-    panels in the bar's capture popover (the live preview, its camera for every app, Mic Mode) are closed the same way.
-  - **No agent input starts a camera or a recording by any other path.** lord-server itself refuses, to what an
-    agent's input set off, the calls that start a camera, take a photo, start a video or a recording of the microphone
-    and open LordOS Studio's preview (`lord.media.camera`, `photo`, `audioRecord`, `cameraRecord` with a file,
-    `lord.studio.preview`; Dictation already was), and the same requests of an isolated app in the broker. So a click
-    on the Dock that opens the Recorder's window starts nothing, and Settings → Artificial intelligence → Voice's
-    "record your own voice" no longer records for an agent (it did, at any level). Stopping and closing are never
-    refused, and your own click or key works as always, with an agent connected or not.
-  - **Machines and Sound too** (found by the security review of this change). An agent's input no longer switches a
-    machine's microphone on, gives a machine a USB camera, webcam or headset, or adds a rule that connects a USB device
-    to a machine by itself (`lord.vm.sound`, `usbAttach`, `usbAuto`, `set`); switching the microphone off, taking a
-    device out and removing a rule still work. Settings → Sound's input meter and a microphone's wave no longer start
-    for an agent that opens the page. A web app's permission question, already out of an agent's reach on screen, is
-    refused in lord-server as well (`lord.webapps.answer`).
-  - **Another microphone or camera is another capture.** While a machine's microphone is on, an agent's input can't
-    point it at another input device (the output and the volume stay free; what is on is read from the running
-    machine, not only from its file). Nor can it turn on LordOS Studio's camera for every app or choose another camera
-    for it, un-mute a microphone or an app's recording, change the default microphone or an input's port, or move an
-    app's recording to another microphone. Muting and everything about outputs still work.
-  - **Settings → Artificial intelligence → Hands says so**: "What it can never do" has the camera and the microphone, each agent's
-    level page notes that Full control doesn't include them, and "Only these apps" no longer offers the four apps
-    that no level opens (it listed Passwords). In every language.
-  - **A QA desktop (`lordos-mcp --headless`) has no camera and no microphone.** Before, the Camera opened on that
-    hidden desktop used the computer's real camera. `lord-server --hands-qa` now closes one gate at start
-    (`sec/capgate.h`): it lists no camera, opens no video device (the Camera, LordOS Studio and its loopback, an
-    isolated app's camera, the decoder probe), makes no capture stream (recordings, Dictation, calls, a machine's
-    microphone, the level meter, a monitor of what your own session plays), gives a machine no USB camera or sound
-    device, and takes the sound server's addresses out of what it starts. The apps show what a computer without a
-    camera shows. It is still not a sandbox: a Terminal or a Linux app started there can open the devices itself until
-    the QA desktop gets its own namespaces.
-  - Not covered: a Linux app or a web app that you already allowed to use the camera opens the device by itself, so an
-    agent that may click in it can start its video; the capture indicator shows it.
-  - Tests: `build/capgate-test` (new: the gate, and that nothing else under `src/` opens a video node),
-    `build/hands-test`, `build/broker-restrict-test`, `tests/hands_deny_test.mjs`, `tests/alma_hands_model_test.mjs`
-    and scenario 21 of `tests/hands_e2e.py` (the three apps at safe, approve and full; the person's own use; no capture
-    device on a QA desktop).
-- **Hardware reports: #343 and the graphics card reports #331 and #346 (`docs/HARDWARE-REPORT.md`, updated
-  2026-12-04).** All three on 0.8.9.6.3-beta.
-  - **#343**, a desktop on a ZEBRONICS G41 board (no system vendor in the firmware): Intel Core 2 Quad Q9550, the
-    board's Intel 4 Series G41 graphics (`8086:2e32`, `i915`), 8 GB, started through legacy BIOS from a USB storage
-    device, a Dell P2419H on VGA at 1920×1080. GPU composition (`Mesa Intel(R) G41 (ELK)`), display, storage, Ethernet,
-    audio and isolation work; no Wi-Fi, Bluetooth or battery; suspend unchecked. The reporter says the interface lags
-    when switching while one window is busy (nothing measured). The first Core 2 machine and the oldest graphics
-    reported (2008).
-  - **#331**, an Intel UHD Graphics 600 (Gemini Lake, `8086:3185`): the desktop composed on the GPU, smooth, with no
-    glitches; games were tried. The reporter adds that the computer crashed several times while it was updated to that
-    version and that the update was in place at the next start (no log).
-  - **#346**, an Intel Iris Xe (Raptor Lake-P, `8086:a7a1`) with Secure Boot on: the desktop composed on the GPU,
-    "quite a bit of lag", with no details.
-  - **Not added:** #317, a Monitor → GPU report of a GeForce RTX 3060 Mobile (`10de:2520`) with no kernel driver bound
-    and nothing about the GPU that draws the desktop, the machine or what was tried.
-  - **Found while adding #343: reports made on 0.8.9.6.1 or later can't join the catalogue.** Their version number has
-    five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
-    (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
-    or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
-    same file with a four-part version is `report:valid`). Fixed the same day, see "Hardware reports made on
-    0.8.9.6.1 or later are accepted" under Fixed: #343's file is in `web/content/hardware/reports/` and the snapshot.
-  - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
-    5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
-    the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
-    `GPU.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
-    (`web/content/hardware/gpus.*.md`).
-- **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (in
-  development; a QA pass with `lordos-mcp` at level `full` on 0.8.9.6.4~ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
-  `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/fileparts.jsx`, `apps/notes`, `apps/editor`, `apps/mail`,
-  `apps/files`, `apps/clock`, docs/HANDS.md "read_window", "Events" and "App events").
-  - **Notes' editor, the Text Editor, Mail's message and the query editor of Databases read as a `textarea`** (F3,
-    open since ws224). They draw their rows by hand, so Hands (and a screen reader) saw a `clickable` whose name was
-    the text itself, with no role and no label, and `set_value` answered `not-editable`: an agent could write only by
-    clicking and typing. Each now has a name in the person's language ("Note text", "Document text", "Message"), the
-    beginning of its text as its value (one line of at most 200 characters, as any field's; the rows in sight stay
-    readable as texts under it, so nothing more and nothing less of the text is read than before) and a setter.
-    `set_value` **replaces the whole text** through the editor's own edit path: one step of its Undo, the note saved
-    as after any edit, the document marked changed (the Text Editor still asks before closing), Mail's draft changed.
-    Refused, and said so: Notes in Read mode (there is no text area then), the Text Editor while its own sheet covers
-    the text, Mail's rich editor when the message holds a picture or a table. No password field, `'never'` surface or
-    final control gained a setter. The `write` skills of Notes and the Text Editor still say "ONE type step": typing
-    adds to what is there, `set_value` would replace it, and the real-model evaluation was no better with it
-    (qwen3-1.7b: the four follow-up orders 2/4 with either wording, the 28 dev orders 27/28 with either).
-  - **Notes: the six colours of a note's toolbar have names** (F8): six 14 px controls with nothing to read, right
-    after Read / Edit. They are radios named Yellow, Pink, Green, Blue, Purple and Gray, on a desktop note too. A note
-    in the list is a `row`, selected or not.
-  - **The Text Editor's and the Terminal's own sheets tell events** (F9). A sheet an app draws by hand in its window
-    ("Save changes?", "Close this window?") is marked `dialog`; `close_window` already answered `dialog:true`, but the
-    events ring said nothing, while the shell's own dialogs and sheets do. They now tell the same two closed words,
-    `dialog-opened` and `dialog-closed`, with the window's id and app and nothing of what the sheet asks. Never from a
-    person-only or protected window, nor from inside a person-only place of a window.
-  - **Clock → World Clock: a city's ✕ is "Remove <city>"** (F10); every row's read `clickable "✕"`.
-  - **Files** (F11): a file, a folder and a sidebar place are `row`s (selected or not) where they read `clickable`; a
-    folder's arrow in the list is a button named Expand or Collapse; the size slider is "Icon and text size"; a
-    column's resizer is "Resize the column <name>" and the sidebar's edge "Resize the sidebar". Nothing changes for the
-    mouse: the same nodes take the same presses.
-  - **Mail: one last `list-loaded` when the list settles** (F12). After `sync-finished` the list went on growing
-    (2244, 2375, 2505 …) and said so three times a minute. The list was honest: lord-maild says `sync` for the whole
-    mailbox's read and goes on reading one big folder batch by batch after `idle` (and an account read over the Graph API never
-    says `sync`), so there was no word for "still filling". A list that changes more than three times in a row, each within
-    12 s of the last, now counts as filling: it is told once a minute at most, and the count it ends with once, 12 s
-    after it stopped. A single message arriving later is told at once, as before.
-  - **The same class, swept.** A new test mounts each native app an agent may open and fails on any control without a
-    name, and a scenario of the end-to-end suite does it on a private desktop with the real apps (never Camera,
-    LordOS Studio, the Voice Recorder or a person-only app). What it found and fixed: every `Tooltip` wrapped its
-    control in a second, nameless `clickable` (Screenshots' bar, Cleaner's sections: now `accessibilityRole="none"`,
-    no line of its own); a `Disclosure` arrow had no name anywhere (Logs, Monitor, Files); a `TextInput`, `TextArea`
-    or `Slider` with no placeholder had none (now the label of the row it is in; Databases' User and Port, Photos'
-    size, brightness and contrast); Cleaner's own close, minimize and zoom dots and its drag strips; the PDF viewer's
-    page label with no document open (no longer a control); scroll bars (every `ScrollView`'s own, the Text Editor's, Logs' and
-    Files' column view: not controls, an agent scrolls the view); Fonts' sample size slider; Calendar's empty day
-    columns and all-day cells ("New event: <date>").
-  - **An approval card nobody answers is a "no", not a Stop** (F13). At level `approve` the card waits 60 s, but
-    `lordos-mcp` waited only 30 s for a call: it gave up first, closed its connection (so the trail said the approval
-    was "stopped") and told the agent "No LordOS session answers on this bus". `lordos-mcp` now waits longer than the
-    card (75 s, built from the card's own time so the two can't drift apart), so the agent is told the truth: refused,
-    kind `approval`, the person did not answer; the trail says `timeout`. The card is taken down at its time and a
-    late press on it runs nothing; the agent stays let in and its next call works. A call that truly gets no answer
-    while LordOS is there now says that, and no longer claims there is no session.
-  - **Refusals reach the agent whole** (F14). `lordos-mcp` kept a refusal's sentence in 256 bytes, so the two longest
-    (`policy` and `hidden-from-agent`) arrived cut mid-sentence. The buffer is 1,024 bytes and a test checks that
-    every sentence a refusal can say fits and ends in a full stop.
-  - New texts in every language: `notes.textArea`, `editor.textArea`, `clock.world.remove`,
-    `shell.disclosure.expand`, `shell.disclosure.collapse`, `files.col.resize`, `files.sidebar.resize`.
-  - Tests: `tests/hands_editors_scene.mjs`, `tests/hands_app_names_scene.mjs`, `tests/hands_model_test.mjs`
-    (`handsLines`, role `none`, `handDialogs`), `tests/mail_hands_events_test.mjs` (a fill with no account syncing:
-    31 events in ten minutes before, the burst and one a minute now, then the last count once), `build/hands-test`
-    (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 22, 23 and 24 of
-    `tests/hands_e2e.py`.
 
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
@@ -717,40 +503,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     every language; no phrase is shared; naming an app asks for no skill; the endings, the title bar's buttons, the
     order before), `tests/hands_skills_model_test.mjs` (the Markdown, the export names).
 
-- **Hands: seven findings of the QA pass on the real desktop** (in development; 0.8.9.6.4~ws224, an agent at level
-  `full` through `lordos-mcp`; docs/HANDS.md).
-  - **A window read by its id is that window only.** `read_window` and `find` with a `window_id` came with the menu
-    bar's titles and the status items of every display when the window was the one in front (about 40 of 60 lines on
-    three displays). Now a named window is its frame and the sheets, pop-ups and menus that are its own; `""` (the
-    window in front) still comes with the menu bar, but only the bar of the display that window is on; `"desktop"` is
-    unchanged (`sdk/handsmodel.js` `readParts`, `displayBoxOf`, `layerParts`; `sdk/hands.jsx` `rootsFor`). An agent
-    that needs a menu bar title reads `""`.
-  - **Mail no longer fills the events ring while a big mailbox syncs.** `list-loaded` was told with a growing count at
-    every batch, every 5 to 8 s for many minutes (three quarters of the ring). A new view is told at once; the same
-    view's new count once a minute while an account syncs and three a minute otherwise; past that the newest count is
-    held and told once, when the sync ends or when there is room again (`apps/mail/handseventsmodel.js` `listGate`,
-    `handsevents.js` `sayListNews`). The ring's own rules are unchanged.
-  - **`close_window` says `dialog:true` over an app's own "Save changes?" sheet.** The Text Editor and the Terminal
-    draw that sheet by hand inside the window, so the shell did not know one was open and the answer was
-    `closing:true` after 8 s. A hand-drawn sheet now says what it is with `accessibilityRole="dialog"` (both apps do),
-    the shell looks for it, and the answer comes as soon as the sheet shows; the tree has a `dialog "…"` line for it.
-  - **No more "The person denied access to this computer" when nobody denied anything.** After the person's Resume
-    following a Stop, an unlock, or a restart of lord-server, lord-server no longer knows the connection and answered
-    the agent's next call `denied`. `lordos-mcp` now says Hello again and makes that call once more (`mcp_forgotten`);
-    the call had not run, so nothing happens twice. `open_app passwords` itself is refused as `person-only`, in words
-    that never offer to lend it (checked end to end).
-  - **Names for controls that had none**: Clock's timer and alarm steppers read "hours 05", "hours −", "hours +"
-    (`Stepper` takes a `label`); Cleaner's item by the clock, an app's own status item and a Linux app's tray icon
-    are buttons with a name (existing texts, every language).
-  - **`lordos-mcp --headless` ends its terminals.** A private QA desktop left a shell and a terminal holder running
-    for every terminal opened on it (the holder outlives lord-server by design); after `make test` in a systemd unit
-    the unit waited 90 s to be killed. `lordos-mcp` now asks each holder of its own private desktop to close, over
-    its socket (`qa_end_terms`): no signal, no search by name.
-  - Tests: `tests/hands_model_test.mjs` (a window by its id, the bar of one display, another window's pop-up),
-    `tests/mail_hands_events_test.mjs` and `mail_window_scene.mjs` (ten minutes of batches, the sync's end),
-    `build/hands-test` (`mcp_forgotten`, the person-only words), `tests/hands_e2e.py` (scenario 20: the Editor's
-    Save sheet; scenario 1: the menu bar only with `""`; the suite fails when a terminal's holder is left behind).
-
 - **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
   mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
   `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
@@ -784,39 +536,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     every real manifest in every language, the export name), `tests/hands_page_model_test.mjs` (1327),
     `tests/hands_deny_test.mjs` (119), `tests/alma_hands_model_test.mjs` (709), `tests/settings_hands_scene` (the
     Skills pages on a private headless desktop, with a real export into its own home).
-- **Settings → Artificial intelligence → Hands: a column of its own and one short page per entry** (approved by the
-  maintainer on 2026-12-04 from a mockup; `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js`,
-  docs/HANDS.md "Its settings"). Hands' settings were one long page: the switch, the allowed apps, the three agents'
-  levels, agent motion, the connections, the audit trail, the commands for Claude Code and Alma's switch, one under
-  another. The Artificial intelligence page itself is unchanged; the Hands card's "Settings →" now opens a second
-  column beside Settings' sidebar, built like the Store's (the SDK's own source-list rows), with "‹ Artificial
-  intelligence", "Hands: control of the desktop, mouse and keyboard" and three groups:
-  - **Agents.** *Claude Code* (the column says connected or not connected): its level, its connection (the program,
-    how it was let in, what started it, its actions) with Stop, and "Add it to Claude Code" with Copy. *Alma* (local):
-    "Let Alma use this computer", its level with Full control shown and not choosable (Alma never goes above Ask me:
-    a card before every action, 12 steps at most), the installed model with a link to the Brain's page, and "Ask Alma
-    to act…". *Other programs* (how many are connected): their level, that any other program asks every time, and
-    their connections.
-  - **Skills.** *Installed* lists what the apps declare and *Available* says what is to come (the entry below).
-  - **General.** *Settings*: "Hands is paused" with Resume first while it is paused, the switch, agent motion, "Record
-    what agents type", the apps an agent may use, what an agent can and can never do. *Audit trail*: how long and how
-    much is kept, "Clear the trail…" and "Open in Logs".
-  - **Nothing behaves differently.** Every control calls what it called: the switch, the levels and Alma's switch are
-    still one change confirmed once with the password (the "Confirm this change" box now shows on whichever page the
-    person is), Stop stops every agent, Resume asks for no password. One thing is new on purpose: Alma's level no
-    longer offers Full control, which never counted for more than Ask me.
-  - **Still never an agent's.** The column and every page are `handsDeny: 'never'`: an agent reads none of it, at Full
-    control either (`tests/hands_deny_test.mjs`; `tests/settings_hands_scene` reads the window the way an agent does).
-  - **Links land on the right page.** A link to Hands opens General → Settings while Hands is paused; else the page
-    chosen last while the Settings window is open; else the agent connected; else General → Settings.
-    `{ section: 'ai', page: 'hands/alma' }` opens one page. Alma's panel now says "… › Hands › Settings" for a Hands
-    that is off and "… › Hands › Alma" for its own switch. Settings' search finds the moved rows and opens the page
-    that has them ("audit", "agent motion"; `searchmodel.js` `handsSearchFor`, keys generated by
-    `tools/gen-settings-search.mjs`). A window under 860 px shows the entries as chips over the page. Closing Settings
-    on a Hands page no longer reopens it there.
-  - New texts in every language (12 keys). Tests: `tests/hands_page_model_test.mjs` (1257 checks, every language),
-    `tests/settings_hands_scene` (67 checks a run; Flow dark and light, Classic, Arabic), `tests/hands_deny_test.mjs`,
-    `tests/settings_search_test.mjs`, `tests/settings_ai_scene`, `tests/hands_banner_headless_scene`.
+
 - **Alma can now carry out simple orders with the small local model, and it is measured** (in development; found with
   the maintainer on his desktop on 2026-12-04, build ws221; docs/HANDS.md "What the loop does for a small model", "App
   skills", "The evaluation"; `sdk/almahandsmodel.js`, `sdk/almaskills.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
@@ -884,75 +604,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     real model on a private desktop (the panel, the natives, lord-server's own sandboxed engine, the person played by
     the test hooks): "open notes" was proposed, approved on its card and done; "what is open" was answered.
 
-- **Hands: the banner folds while the agent is silent, and "paused" is said with the way back** (found with the
-  maintainer on his desktop, 2026-12-04, build ws221; `sdk/hands.jsx` `HandsBanner`, `HandsPausedBox`,
-  `sdk/handsmodel.js` `bannerSize`, `pausedNotice`, `server/src/hands/hands.c`, docs/HANDS.md "The banner"). The violet
-  bar stayed at the top of the screen for as long as an agent was connected, also when it had done nothing for
-  minutes, and its only button was Stop: he pressed it three times in two days to make the bar go away, each time
-  pausing Hands without a word on the screen, and found no way to resume but turning Hands off and on with his
-  password.
-  - **Two sizes.** While the agent calls: the whole bar, as before. After 20 seconds without a call from any agent
-    (`HANDS_IDLE_MS`; reads and screenshots count, `lordos-mcp`'s own `Status` poll doesn't): a small pill at the top
-    middle, "Claude Code · connected", with its own Stop. lord-server keeps the time and tells the shell
-    (`status().idle`); the first call after a silence tells it before anything of that call is looked at or
-    delivered, so the bar is whole in the frame that shows what the call did, at the latest (in human mode well
-    before the click). A pointer on the pill shows the whole bar while it stays, a click keeps it, and the bar has a
-    "Make this bar smaller" button. The person's turn, a lent window and an approval always show the whole bar. An
-    agent is never connected with nothing on the screen.
-  - **Stop says what it does**: "Stops the agent and pauses Hands until you resume" (its hint and accessible name).
-  - **After a Stop or the panic key**, where the bar was: "Hands is paused. The agent can't see or do anything until
-    you resume." with **Resume** and ×; hidden, it stays as a small amber "Hands is paused" pill. The same notice is
-    now the first thing on Settings → AI → Hands (it was a grey row between other notes) and in Alma's panel. Resume
-    is `lord.hands.unhold`, the person's only, with no password, as "Turn back on" was.
-  - **Resume brings the stopped agent back.** A connection that Stop ended stayed stopped for as long as its process
-    lived, so the running `lordos-mcp` kept answering `[stopped]` after "Turn back on" until the agent's program was
-    started again. The person's Resume (and their password after a lock) now forgets the stopped connections: the
-    same `lordos-mcp`'s next call is a new connection, its token and program checked again; one without the token
-    asks the person again. Until then a stopped connection stays stopped.
-  - **The agent is told how the person resumes**: the `[stopped]` sentence, `handoff`'s `stopped` result and the
-    tools' descriptions say Hands is paused and that only the person resumes it, from the notice at the top of their
-    screen or Settings > AI > Hands.
-  - **On record**: the person's Resume is a `person` record of the audit trail (`resumed`), as Stop is.
-  - Strings in the 35 languages; right to left checked in Arabic.
-- **Alma's panel: no order while Hands is paused, and each failure says what happened** (`sdk/almapanel.jsx`,
-  `sdk/almahands.js`, `sdk/almahandsmodel.js` `askEnd`, docs/HANDS.md "Alma as a client"). With Hands paused, an
-  order typed in "Ask Alma to act…" ended as "The model could not answer": the model was never asked, lord-server had
-  refused the order, and the panel called every failure of the ask the model's. While Hands is paused the panel now
-  shows the paused notice with the same Resume, takes no order (nothing is asked of lord-server or the model) and
-  keeps what was typed. Each way an order can fail has its own closed word and sentence: Hands paused, Hands off,
-  "Let Alma use this computer" off, no model installed, the AI engine not starting, the engine busy, an order that is
-  not the person's own, a model job that failed or timed out, answers that are no step, the step bound, the person's
-  Stop. No native changed: `lord.hands.almaAsk` already returned the closed word.
-- **Hands' app events: the Text Editor says its tabs closed with the window** (`apps/editor/index.jsx`): closing the
-  window sent no `tab-closed`, only the desktop's `window-closed`. It now sends `tab-closed tabs=0`, as the Terminal
-  does. Calendar's `events-loaded` and Contacts' `list-loaded` were checked for a zero told before the data arrived:
-  both are told only after lord-maild's answer, and a later sync that changes the count is told again (docs/HANDS.md
-  says so now).
-- **Docs: a study of desktop extensions** (`docs/EXTENSIONS.md`, linked from `docs/README.md` and from
-  `docs/ROADMAP.md` "Before 1.0"). A feasibility study and a design proposal for JS-only extensions of the desktop:
-  which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one
-  QuickJS runtime per extension, data only, LordOS draws), its security analysis and the effort. Nothing is built and
-  it is not scheduled: it is decided after a small prototype and the community's proposals.
-- **Secret fields: what their test on a virtual machine found** (in development for 0.8.10-beta; stages 1 to 4 below
-  were installed on a LordOS VM and tried by hand, 49 rows passed).
-  - **The login screen took no key after the on-screen keyboard closed** (blocking, fixed): when every password field
-    changed kind (the on-screen keyboard closed, a keyboard came, the remote viewer left), `usePassword` closed the
-    field's secret field with `closeSecret`, which drops the listener first, so the `SecretInput` that had just taken
-    the keys never heard `closed` and the keys stayed with a closed field: no letter, Enter or click worked. The field
-    that has the keys now gets a fresh one (`rekey`, `sdk/passwordfield.jsx`); `greeter-secret-scene` covers the way
-    back to a secret field and fails without the fix.
-  - **Hands' password prompt says why it closed by itself**: the change waits five minutes and the field closes with
-    the screen lock or after its own five minutes; the prompt then went away without a word and what was typed next
-    went to the window behind. Settings → AI → Hands now says "The password prompt closed by itself before a password
-    was sent … Nothing changed: press OK to confirm again" (`sdk/hands.jsx` `HandsConfirm`, `SecretField`'s new
-    `onClosed`; new scene `hands-confirm-scene`).
-  - **Passwords → Settings: the first field of a form takes the keys** when it opens (change the master password, add
-    a password or a passkey, a security key's PIN), with no click.
-  - **Settings → Sharing: setting root's password asks about that**, "Give root this password? …", instead of the
-    question for turning on password login.
-  - **The login screen starts each showing with the computer's first keyboard layout**: a layout picked in its menu
-    was kept, so the lock screen of a Spanish session showed US after US had been picked at the login screen.
-  - `build/brokermail-test` links `src/secret/secuse_app.c` again (it failed to link since stage 2).
 - **Secret fields, stage 4: Cloud, Machines' guest passwords, a PDF's password and the Imager** (approved by the
   maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4"). In development.
   - **Cloud** (Settings → Cloud): the person's own client secret, every field a provider marks secret, the password
@@ -970,16 +621,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `lord.imager.hashPassword` and `lord.imager.wifiPsk` their handles and only the hash and the key are kept until the
     write (before, the three texts stayed in memory until then). Its Show button is gone there.
   - `lord.secret.check(handle, 'bytes')`: how many bytes a field's text is (a number).
-- **A kept password is one target's** (found by the security review of stage 3). A password kept in lord-server for
-  more than one use (Files' shares, Remote Desk, Databases, a stream) is bound to the server, the computer, the
-  favourite or the camera it was typed for, and the native that sends it names that target itself: Databases'
-  password sheet could leave one favourite's password kept and offer it to another. Both of Databases' fields are now
-  wiped when the favourite is done with or another is selected.
-- **Saved passwords read without stalling the desktop.** Mail's kept passwords at login and a camera widget's password
-  are read from lord-vault without lord-server waiting for it (before, each could hold every frame for up to 1.5 s
-  while the keyring's key was being derived).
-- **Fixed**: the VPN sign-in's Cancel left what was typed in its field; Remote Desk never signed in again after a
-  dropped connection (its retry was cancelled by its own cleanup).
+
 - **Secret fields, stage 3: Wi-Fi, VPN, Files' network, Remote Desk, Databases and streams; saved passwords stay in
   lord-server** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 3").
   - **A native's password is a source** (`server/src/ui/js_secsrc.c`): its text as before, a secret field's handle, a
@@ -1005,6 +647,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `build/seckeep-test` (37 checks), `build/secuse-test` (219: Wi-Fi 3 and 4 lines, share-mount's six, the
     VPN fixture shared with `tests/vpn_secret_lines_test.mjs`, the `wifi` rule with wifimodel's lengths, the vault's
     requests, the stream address), `wifi_model_test`, and the scene `secret_fields_s3_scene` (25 checks).
+  - **A kept password is one target's** (found by the security review of stage 3). A password kept in lord-server for
+    more than one use (Files' shares, Remote Desk, Databases, a stream) is bound to the server, the computer, the
+    favourite or the camera it was typed for, and the native that sends it names that target itself: Databases'
+    password sheet could leave one favourite's password kept and offer it to another. Both of Databases' fields are now
+    wiped when the favourite is done with or another is selected.
+  - **Saved passwords read without stalling the desktop.** Mail's kept passwords at login and a camera widget's password
+    are read from lord-vault without lord-server waiting for it (before, each could hold every frame for up to 1.5 s
+    while the keyring's key was being derived).
+  - **Fixed**: the VPN sign-in's Cancel left what was typed in its field; Remote Desk never signed in again after a
+    dropped connection (its retry was cancelled by its own cleanup).
+
 - **Secret fields, stage 2: Passwords and Mail** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md
   "Isolated apps"). The password fields of the two isolated system apps are typed outside JavaScript too. The field
   is the session's lord-server's (the keys reach it before any app), the app owns a handle, and the one use of a field
@@ -1035,6 +688,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     and its builders), `build/secfield-test` (owners), `build/vault-e2e` (app-req against a real lord-vault in a
     temporary home), `build/brokerkr-e2e` (the keyring item and the kept password), and the scene
     `app_secret_scene` (Passwords and Mail).
+
 - **Secret fields, stage 1: the login screen, root's passwords, the installer, a machine's recovery key and sudo in
   Terminal** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md). More password fields are typed
   outside JavaScript: lord-server takes this computer's keys into a locked page and the native that needs the password
@@ -1069,6 +723,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `build/secuse-test` (the new builders and the rule), `build/secfield-test` (a check consumes nothing),
     `build/hands-test` and `tests/hands_deny_test.mjs` (the guard), and four scenes: `greeter_secret_scene`,
     `secret_fields_s1_scene`, `installer_secret_scene`, `stream_address_scene`.
+
 - **A network stream's address is asked for in three fields: Address, User, Password** (the Player's "Open address…"
   and the desktop's video widget; `sdk/streamfields.jsx`, `sdk/streammodel.js`). The password was typed in sight inside
   `rtsp://user:password@host/…`. An address pasted or typed with credentials is split by itself and the Address field
@@ -1078,121 +733,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   when the stream is opened, so playback is unchanged. The address shown while it plays, in the saved list, in a
   list's channels and as the stream's title never carries credentials (`shownAddress`); a channel of an M3U list that
   carries them plays as it is and is saved split. Nothing changes in how streams are stored: no migration.
-- **Hidden where they were in sight**: a PDF form's field marked as a password is typed hidden (`apps/pdf`); the
-  Secure Boot one-time password in the Store is `protected` (out of captures and an AI agent's tree); in Passwords, a
-  code's seed is typed hidden with the eye to look at it, and a hidden multi-line field (a private key, a seed phrase)
-  is dots while it is typed too, has the eye, and is `protected`.
-- **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
-  `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
-  tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
-  line now says `[app mail; …]`.
-- **Hands: `close_window` says what happened to the window** (QA ws219, H-1; `server/src/hands/hands.c` `wait_start`,
-  `wait_answer`, `sdk/hands.jsx` `gone`). On a Mail compose window with unsaved text it answered `{"closed":false}`
-  although the window closed: Mail saves the draft before it lets the window go (up to 6 s), and the answer was given
-  at 2.5 s, or at once when the person touched the mouse. Now the wait is as long as an app's own close flow (8 s) and
-  a window that is still there is never a bare `false`: `{"closed":false,"dialog":true}` when it shows a dialog or a
-  sheet of its own, or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said
-  as soon as it is seen), and `{"closed":false,"closing":true}` when it was asked and had not gone yet (the limit, or
-  the person's input ended the wait): it may still close, and `windows_context` or `events` say. The tool's
-  description and docs/HANDS.md say so. Not seen by the session: a sheet an isolated app draws inside its own surface
-  (that case answers `closing`). Test: `build/hands-test` (gone after 5 s is `closed:true`; the limit; the app asking
-  answered at the third look; the person's input).
-- **Mail Settings → Import and export: the account pop-up shows a whole address** (QA ws219, UI-2;
-  `apps/mail/Tools.jsx`, `layoutmodel.js` `dropdownWidth`). It was 180 px wide whatever it held
-  ("iperfexteam@hotmail..."). The account and the format pop-ups are now as wide as their longest option needs,
-  measured with the real font, between the usual 180 px and 420 px (what fits beside the row's label; longer is cut
-  with an ellipsis as before). Test: `tests/mail_layout_model_test.mjs`.
-- **Mail compose: Copy formatting says its state at every change of it** (QA ws219, UI-1; `apps/mail/RichEditor.jsx`).
-  The QA saw the toolbar's Copy formatting button stay pressed after the format had been applied to the next mouse
-  selection, until something else drew the ribbon again. That was not reproduced on a private desktop with the isolated
-  Mail (a drag in both directions, a double and a triple click, from a selection and from a caret, a drag ending
-  outside the editor, the one-row bar, agent input in human and in machine mode: the button followed every time), so
-  the cause seen on the maintainer's desktop is not known. What changed: the editor no longer relies on the selection
-  or the document also changing for the toolbar to hear of it. Every change of the painter (armed, applied, given up
-  by a second press or Escape) goes through one place (`setPainter`) that counts it, draws the editor again and
-  reports its state (`onSel`). Test: `tests/mail_ribbon_scene.mjs` (pressed while it waits; not pressed after a double
-  click's selection got the format, after a second press, after Escape), which also passes on the code before.
-- **Mail: the switches saved in the accounts file are refused to an agent by Hands itself, not after the fact** (QA
-  ws219, AUD-2; `apps/mail/Settings.jsx`, `Care.jsx`, `Tools.jsx`). In Settings → Notifications the per-account and
-  per-profile switches and the focus mode were marked person-only, so at level `full` Hands let a click or `set_value
-  true` through; lord-server then refused the app's save (`hands.refused`, shown in the window's red status line), but
-  the agent had already been answered with success ("done") and the audit trail said `ok`. No level changes those
-  fields, so their controls are now `handsDeny="never"`: the per-account and per-profile switches, every control of the
-  focus mode (its switch, Always / On a schedule, the days, the two times), and in Identities the Name and Address
-  fields, Add, Remove and "Use the network". Hands refuses the click and `set_value` up front with the kind
-  `person-only`, and the trail records the refusal. The marks are on the controls, not their rows: the labels stay
-  readable to an agent, and nothing changes for the person (their click saves, a failed save is still said).
-  Tests: `tests/mail_window_scene.mjs` (which switches are `never`, the labels outside the mark, `set_value` and a
-  click by ref refused at `full` with nothing saved, the first switch still an agent's, the person's click saved,
-  Identities' controls), `tests/hands_app_model_test.mjs`.
-- **Hands' audit trail names the control inside an isolated app, and the app by its real id** (QA ws219, AUD-1;
-  `server/src/hands/hands.c` `app_resolve` / `ref_app_target`, `sdk/handsappmodel.js`, `sdk/hands.jsx` `recApp`).
-  A click by ref on Mail's "≡ All" was on record as `"role":"app"` with the whole surface's box and no name, and
-  `"app":"linux"` next to `"win_kind":"package"`. Now an action by ref in an isolated app (a click, a scroll,
-  `set_value`) is recorded like one in a native window: the app's own engine says the control's role, accessible name
-  and box when it resolves the ref (the answer of the existing `resolve` question gains `role`, `name` and `person`;
-  no new question, verb or native), and lord-server checks them again: a role is a lowercase word and never `window`
-  or `app`, a name is cleaned to one line and cut to 80 bytes, a secret field has no name, and a control in a
-  person-only surface (reached at `full`) is flagged `person-only`, counted as `danger` as in a native window, and
-  has neither its name nor the window's title on record. A refusal at a place no level opens records nothing of the
-  place, as before. `app` is the isolated app's own id (`mail`), the one lord-server verified (`own`), as
-  `windows_context` says it; under an allowlist it stays `linux`. Hands' approval prompt names that app too.
-  Not done: an action at a bare point inside an isolated app still says role `app` and the surface's box (naming the
-  control there needs a fourth question to the app, which is the maintainer's to approve).
-  Tests: `build/hands-test` (the record of a click and of `set_value` by ref in an app; a junk role or name; a
-  person-only control; a secret field; a refusal; the next bare point not named by the last ref),
-  `tests/hands_app_model_test.mjs` (`resolve`'s role and name, a person-only surface at `full`, `never` at every level).
-- **Hands' events: one app can no longer fill the ring, and a reader that is behind is given the present** (QA ws219,
-  EV-1; `server/src/hands/handsev.c`, docs/HANDS.md "Events"). With Mail repeating one event, the ring of 256 held
-  nothing else; an agent calling `events` got "missed 154" and then the oldest events that survived, call after call,
-  minutes behind and never reaching what had just happened. Three changes in lord-server:
-  - **The same event again is that event once more.** An event with the same source, kind, detail and ids as the last
-    one of that source and kind, within 10 s of it (`HANDSEV_SAME_MS`), takes no new place: it moves to the front
-    under a new number with a count (`"n":100`; `seq` and `t` are of the last time). A reader that had read it is told
-    again, so `wait` still returns when it happens.
-  - **No source owns the ring.** A source holds at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
-    oldest event goes, never another source's.
-  - **A reader behind gets the newest.** When events after the reader's number already left the ring, or it never read
-    (`after` 0), `Events` answers the newest `max` events, `missed` counts every event it was not given, `more` is
-    false and `last` is the present. A reader that is up to date still reads on in order with `more`. `missed` is
-    exact: lord-server keeps the numbers that left the ring as runs (an event said again leaves its old number, which
-    is not a loss).
-  The `events` tool's description and docs/HANDS.md say so. Tests: `build/hands-test` (`events()`: a reader behind,
-  a hundred identical events as one place, there-and-back as three, the window, 2,000 events of one app with another
-  source's 40 all kept and `missed` exact), `build/handsapp-test` (600 `list-loaded` at four a second: one event with
-  `n` 600, the note saved and the sync still in the ring).
-- **Mail no longer reads and draws its whole window again every time lord-maild speaks** (QA ws219 on the maintainer's
-  desktop, bugs L and EV-1; three accounts, a unified inbox of about 14,800 messages). Mail's own log showed, for as
-  long as it was open, `stall: 54.1 ms js __lordTick [shell; react made 0, changed 625]` alternating with `changed 0`,
-  and Hands' events bus got `mail list-loaded count=14864,view=unified` every few seconds, sometimes several a second.
-  Those stall lines were Mail's own process, not the desktop's: an isolated app has no window frame of its own in its
-  tree, so the stall detector calls its tree "shell". The cause was a chain, fixed at each link:
-  - **lord-maild** said `status` "idle" each time an account's worker went back to rest, that is after every job (each
-    body fetched ahead is one), and `changed` after reading every folder of every account at each full sync, whether
-    or not anything in it had changed (a server without CONDSTORE has every folder read in full each time). Now a
-    status is an event only when the status or its error differs from the last one said (`acct_status`,
-    `acct_status_same`), and a folder read again is `changed` only when its messages, its unread count or its "read at
-    least once" state changed (`sync_folder_run`, `folder_view_changed`).
-  - **Mail's window** (`apps/mail/Main.jsx`) answered every `changed`, `folders`, `status` and `ready` by reading the
-    folders and the list again and by changing its own state, which draws the whole window: every row, the folder
-    pane, the toolbar. Now `eventReload` (`listmodel.js`) says what an event needs (the same status again: nothing; a
-    new status: the folder pane; a folder changed: the list too); the folder list and the accounts file keep the same
-    state when the answer is the same; and the list reads itself again without the window knowing
-    (`List.jsx`/`Grid.jsx` `api.reload`) and keeps its state when the answer holds the rows it already shows
-    (`sameList`: the same version, total, sections and items). The account store (`sdk/mail.js`) is no longer told a
-    status or an unread count it already had.
-  - **`list-loaded`** is told when the view or its count changed, not at every reload; the same for Calendar's
-    `events-loaded` (the same days read again with as many events) and Files' `folder-loaded` (the same folder listed
-    again with as many entries), which had the same mistake. The other apps' emitters were checked and tell changes
-    only (`sdk/handseventmodel.js` `isNews`).
-  - lord-maild's list `version` is sent as a number JavaScript holds exactly (53 bits): past that, two versions one
-    change apart read as the same number, and the list could keep rows of the version before.
-  Measured on a private headless desktop with the isolated Mail over a made-up mailbox of 14,864 messages saying
-  `changed` twice a second and `idle` every two seconds: before, 15 whole-window redraws and 4,920 nodes restyled every
-  5 s, 31 `list-loaded` in 26 s; after, 0 redraws, 0 nodes, 1 `list-loaded`. Not measured: the maintainer's own desktop.
-  Tests: `tests/mail_list_model_test.mjs`, `tests/hands_event_model_test.mjs`, `tests/mail_window_scene.mjs` (twenty
-  `changed` and `idle` in a row: the list is read again, not one node is drawn, Hands is told nothing; a message marked
-  elsewhere redraws its row; a new message is `list-loaded` once), `build/mail-test` (`jobq`).
+
 - **Alma uses the computer through Hands, asking before every act** (in development; approved by the maintainer on
   2026-12-03, point by point; docs/HANDS.md "Alma as a client"). Tested with a made-up model only: no real model has
   driven it yet.
@@ -1230,6 +771,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `tests/alma_hands_model_test.mjs` 122, `tests/hands_model_test.mjs` 162, and `tests/hands_e2e.py` 19 through the
     real native path on the private desktop (38 checks; the person is the test hooks, the model a made-up one that
     exists only in `build/lord-server-test`).
+
 - **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
   docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
   took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table
@@ -1261,14 +803,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   word for a person-only page or app), `tests/app_hands_events_test.mjs` (131: nothing of the fixtures' content in any
   event, and lord-server's table takes every one), `tests/hands_e2e.py` 18 (17: Notes, Settings, the Terminal,
   Calendar and Contacts on the private desktop).
-- **Hands: "this window is LordOS's own app" comes from lord-server, not from the app id a program chose.** The shell marked
-  a Wayland window as an isolated LordOS app when its `app_id` matched one ("mail"), and any program can set that. Hands'
-  rule for typing into a Linux app's window (it may be a terminal: asked at level approve, refused at safe) trusted the
-  mark, and the new naming of isolated apps in `windows_context` and `open_app` would have too. The `map` event now carries
-  `own`: the id of the isolated app lord-server itself started for that client (its broker connection's pid), empty for
-  every other client; `codeWindowKind`, `isolatedAppOf` and so `windows_context`, the desktop events and `open_app` read
-  only that. A program that merely claims the id is a Linux app like any other. (`server/src/wl/wl.c`, `sdk/wayland.js`,
-  `sdk/handsmodel.js`, `tests/hands_model_test.mjs`.)
+
 - **Hands' action log becomes an audit trail, read in Logs as "Alma - Hands"** (asked for by the maintainer on
   2026-12-03; docs/HANDS.md "The audit trail"). The short lines of `actions.log` gave way to one structured record
   per agent call, so the person, or an AI agent handed the exported file, can see what was done, on what, how it
@@ -1313,6 +848,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     entries". Settings → AI → Hands shows the trail's settings and an "Open in Logs" button in place of the list.
   - Tests: `build/handsaudit-test` (50 checks), `hands-test` `audit_trail()`, `tests/hands_audit_model_test.mjs`
     (99 checks), `tests/app_scene_headless.sh logs_hands_scene`, and the trail's records in `tests/hands_e2e.py`.
+
 - **More password fields whose text never exists in JavaScript** (docs/TEXT-INPUT-SECRET.md). The *secret field*
   made for Hands' password prompt (a field typed into a locked page of lord-server's own; the shell learns a handle
   and a number of characters) now also takes: **Settings → Users** (change password: current, new and repeat; a new
@@ -1357,158 +893,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     reach the natives, never a string; the ordinary-field path sends what it sent before), `hands_deny_test.mjs` 100
     (the closed list of `lord.secret`, the person-only natives), `password_field_test.mjs` 46.
 
-- **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
-  and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
-  kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user
-  folder "[Gmail]Papelera") and a 300,000-message `UID SEARCH`; no mailbox was read.
-  - *"All" was never read.* The background sync leaves the `\All` archive out on purpose (it is the whole mailbox a
-    second time) "until it is opened", and lord-maild has had the request for that since the first version (`sync` with
-    a folder), but Mail never sent it. Now opening a folder asks for it (`apps/mail/listmodel.js` `openSync`; not the
-    Inbox, which IDLE keeps current): it is read at once, between two batches of whatever is syncing, and from then on
-    with the other folders every 15 minutes (`jobq.c` `sync_all_takes`). The same request brings a folder the first
-    sync has not reached yet.
-  - *An empty list says why.* The folder list now tells whether each folder was read (`"sync"`: `none`, `run`, `done`,
-    `failed`; `jobq.c` `folder_sync_state`), and an empty list says "Waiting for the first sync…" or "Can't reach the
-    server right now. Mail tries again in a few minutes." instead of "No messages" (`listmodel.js` `emptyKey`; the
-    existing texts, in every language).
-  - *A very large folder.* `UID SEARCH ALL` of a folder of more than 200,000 messages is one line with more numbers
-    than a parsed response holds: it was dropped as unparsable and the folder taken for empty, which also dropped its
-    cache. The numbers are now read as numbers (`imapp.c` `imap_search_uids`, up to 4 million), and a search that
-    names nothing in a folder that has messages never empties it. A folder opened while the mailbox downloads brings
-    its newest 1,000 first and the rest as its own job, so it never keeps the next click waiting (`sync_part`). The
-    folder's index, written whole after every batch of 250, is written less often as the folder grows
-    (`sync_save_every`): 300,000 messages used to cost about 180 million lines written, now about 3 million.
-    And while such a download runs (a first sync of a large mailbox included), the Inbox is read once a minute between
-    two batches, so new mail no longer waits for the end of it (`imap.c` `inbox_between`).
-  - *What ends "syncing".* (1) A full sync cut by the connection was not started again: the folders it had not
-    reached waited for the next 15-minute round, which every new connection pushed 15 minutes further, so on a line
-    that drops often they could wait for hours. It now starts again with the next connection. (2) A connection that
-    ends before the account came to rest is tried again after 5, 10, 20 … 300 seconds, shown as offline meanwhile,
-    instead of at once and for ever (`reconnect_wait`). (3) A server without IDLE never left "syncing" (the mark was
-    only cleared on entering IDLE); a server that says what changed before IDLE's "+" was taken for a refusal, which
-    hung for the 60-second timeout and dropped the connection; a refused IDLE was asked again at once, for ever. (4) A
-    response that could not be read to its end (too big, a read error) left the connection in use with the rest of
-    that response still to come; it is closed now. (5) One folder the server refuses (`SELECT` or `UID SEARCH`
-    answered NO) no longer ends the whole sync: it is marked as failed and the next folder is read.
-  - *Not bugs:* "[Gmail]Papelera" has no "/" and is a folder of the person whose name starts like Gmail's (as are the
-    top-level "Borradores", "Elementos enviados" and "Correo electrónico no deseado", left by another mail program); the number beside a closed
-    "[Gmail]" is the unread mail of the folders it hides; the unified Drafts count grows when another account's Drafts
-    is read. Each now has a test.
-  - Tests: `build/mail-test` (the Gmail `LIST`, `imap_list_item` / `imap_list_display` now shared with lord-maild, the
-    large `SEARCH` with a fuzzer, the sync rules), `tests/mail_list_model_test.mjs`, `tests/mail_foldertree_test.mjs`.
-    No new exception, helper, native or broker verb; no new text.
-- **QA of the ws216 build on the real desktop: seven fixes** (Hands, the menu bar's cost, Settings, the Store, Flow's
-  launcher).
-  - **The menu bars no longer draw themselves again for every render of an app (bug L).** The session log showed, for
-    minutes while an agent worked, `stall: 57.9 ms js __lordTick [shell; react made 0, changed 664]` (also 759 and 824).
-    Cause: an app gives its menus again whenever it draws (Mail's `wm.setMenus` effect has no dependency list, Files'
-    depends on lists it builds on every render and Files looked at the disks every 4 s with a new array each time), always
-    with new arrays and new handlers, and the menu bar took each as a change and drew itself whole, on every display.
-    Now the bar is told only when what it draws changed (labels, hints, marks, separators, submenus): it keeps the same
-    object, whose handlers call whatever the app gave last, so a click still runs the newest closure
-    (`sdk/appmenusmodel.js` `stableMenus`, `sdk/windows.js` `wm.setMenus`). An isolated app keeps the ids of its last
-    send while its menus look the same and sends nothing to the broker (`appMenuPlan`, `sendAppMenus`), and Files draws
-    again for its disks only when they changed (`apps/files/index.jsx`). Measured on the private headless desktop
-    (`lordos-mcp --headless mail`, one 1280×800 display, `LORD_STALL_MS=1.5`, 24 s): an agent setting Mail's search
-    field 18 times made the shell draw its menu bar again at least 13 times before (60 nodes and 2.9 ms each; 19 more
-    lines were cut by the log's cap) and 0 times after; with Files open and nobody touching it, the Files window (231
-    nodes, 18 to 33 ms) and the bar (63 nodes, 7 ms) drew again every 4 s before and never after. The three-display
-    numbers of the report (664 nodes, 58 ms) were not measured: the headless desktop has one display.
-    `tests/app_menus_model_test.mjs` (27 checks: 199 renders with the same menus tell the bar nothing, a click after
-    them runs the newest handler, a real change is told once, an isolated app's ids and slots).
-  - **Hands: `set_value` on a switch, and an honest "not-editable" (bug B).** The refusal read "LordOS never lets an agent
-    reach that place or field", the policy sentence, for a control that simply could not be set that way. `not-editable`
-    now has its own text ("this control has no value an agent can set this way … Click it instead"). The SDK's `Toggle`
-    already had a setter, and on the private headless desktop the eleven switches the demo Mail's Settings show (General,
-    Reading, Composing, Spelling, Alma, Sorting) all take `set_value`. The one way a switch's setter answered
-    `not-editable` is a handler that throws, and the handler that throws for an agent is a save its input may not make
-    (Mail's accounts file beyond the display fields, such as Privacy's domain-age switch: the broker answers
-    `hands.refused`). Found by reading the code: that section needs an account, which the demo desktop has not, so this
-    last step was not reproduced end to end. Such a setter now answers `person-only`, the refusal the same click gets, so
-    the agent hands the step over (`sdk/handsmodel.js` `setterError`, `sdk/handsappmodel.js`, `sdk/hands.jsx`, `hands.c`
-    `app_error`). `Toggle`'s setter also says `true` when the switch
-    already has the value, refuses a busy switch instead of answering ok, and accepts `checked`; Mail's Signed / Encrypted
-    pills (a switch with no setter) take `set_value` through their own click. No refusal changed: a secure, final,
-    person-only or `never` control is refused before any setter runs.
-  - **Hands: a window that is listed but not drawn yet is "settling", and `open_app` answers the window an isolated app
-    already has (bug M).** `open_app mail` with Mail open answered `{"window":null,"ready":false}` after ten seconds: the
-    launcher only brings a running isolated app forward, so no new window ever came. It now answers that window
-    (`runningIsolated`). `read_window`, `find` and a window's screenshot answered `[not-found]` for a window
-    `windows_context` listed when the shell had no frame for it in its tree; they now answer `[app-settling]` (wait and
-    retry) when the window should be showing, and `not-found` only when it is minimized, on a hidden desktop or gone
-    (`unframedWindow`). The moment itself was not reproduced on the headless desktop (closing two windows and minimizing a
-    third never lost a frame there); the busy shell of bug L is the likely reason the real one was behind.
-  - **Hands: an isolated LordOS app is named by its own id (bug O).** Mail was `{"id":"linux#6","app":"linux","kind":"linux"}`
-    in `windows_context` and in the events. It is now `"app":"mail"`, `"kind":"package"`; the window id stays `linux#6`
-    (refs, `close_window`, screenshots and the surface's records are keyed by it). Only the name changed: the allowlist,
-    the person-only apps and the terminal and typed-text rules still read the window manager's word and the window's
-    args, and under an allowlist the window is matched and named `linux` as before (`shownApp`, `windowKind`).
-  - **Settings → Desktop & Dock → Order of the items no longer lists an item called "1" (bug I).** An app's tray icon was
-    shown by the number lord-server gave it. It is shown by its title (or its tooltip's first line), and "App icon" when
-    the app gave neither (`sdk/traymodel.js` `trayNames`; one new text, `settings.dock.menubar.trayItem`, in all 35
-    languages).
-  - **Store → LordOS apps: "Installed 8" over "All 7" (bug J).** An optional LordOS app (Machines, Databases) is an entry
-    of the shop whose package brings a packaged app with the same id: it was listed twice on Installed and counted
-    twice. One row now, with the packaged app's trust line under it, and the count is the rows listed
-    (`apps/store/lordosmodel.js` `installedSplit`).
-  - **Flow's launcher ends a long name with "…" (bug K)** instead of cutting it mid-letter ("Información del sist"):
-    the launcher's grid in `themes/default/components/`, themes pinned to LordOS-themes-official@ce1b782 (a local
-    commit, not pushed). Seen on the private headless desktop in Spanish ("Copias de seguri…", "Información del s…").
-  - Tests: `build/hands-test` (1000), `hands_model_test.mjs` (154), `hands_app_model_test.mjs` (74),
-    `tray_model_test.mjs` (49), `store_lordos_test.mjs` (41), `app_menus_model_test.mjs` (27); `tests/hands_e2e.py`
-    (236 checks on the private headless desktop) expects Mail's window as app `mail`.
-
-- **Appearance: Apply is always in view** (the maintainer's request of 2026-12-03). Apply was only in the large panel at
-  the top of Settings → Appearance: someone who picked a style at the bottom of the gallery on a small screen saw nothing
-  change and had to scroll up to find the button, and some took the pick for the change. Now a picked style gets a bar
-  under the page that does not scroll, with its picture, its name, the same buttons as the panel (Apply, In use,
-  Install, Update, Remove) and Style Settings; the picked card shows those buttons too; and a double click on a card
-  applies it. A click still only picks, so the preview can be looked at first, and a community style still asks for
-  trust. The new buttons are final for Hands like the old one, and an agent's double click only picks
-  (`apps/settings/Appearance.jsx` `AppearanceBar`, `apps/settings/index.jsx`; `tests/appearance_bar_scene.mjs`, 12
-  checks). No new texts.
-
-- **Mail: QA of build ws216 on the real desktop, seven fixes in Settings and the editor.**
-  - **A refused or failed save is said, never silent.** lord-server refuses an AI agent's input that changes most of
-    Mail's accounts file (`hands.refused`, by design and unchanged). The Settings window used to hide it: a switch in
-    Notifications or the focus mode did not move, Identities' Add even cleared its fields, and the error only reached
-    the app's log. Every page now saves through one helper (`apps/mail/saving.js`, `savemodel.js`): a refusal or a
-    failure shows its reason in a status line at the bottom of the window (over the page and over its sheet) until the
-    next save that goes well or another page; a form keeps what was typed (Identities, a profile's name), New Rule's
-    sheet stays open, and the cloud mailbox services switch starts no sign-in for a change that was not saved. The switches
-    an agent can never flip (which account and which profile notifies, the whole focus mode group) are marked
-    `handsDeny`, so Hands' UI tree says they are the person's own. No new native call or broker verb; the refusal
-    itself is untouched.
-  - **Switches have names for Hands and screen readers.** A `Toggle` inside a `FormRow` now carries the row's label as
-    its accessible name (SDK: `Toggle` takes `accessibilityLabel` and `handsDeny`, `FormRow` gives its label through
-    `RowLabelContext`), in every app that uses the SDK's form rows; Mail's rules list names each rule's switch. The UI
-    tree used to say `switch {checked}` and nothing else.
-  - **A page's sheet covers the whole pane.** New Rule and "Create a signature with Alma" dimmed only the column of the
-    page they were opened from, and the page's text showed around the sheet. Mail's Settings window now has a host of
-    the pane's size and its sheets are drawn there (SDK: `<Portal host>` in `sdk/layers.js`; `apps/mail/Setup.jsx`
-    `Sheet`, `SheetHostContext`). Sheets of Mail's main window are as before.
-  - **Accounts are named by their own name or address.** Identities, Import and export and the command palette's "go
-    to folder" named two accounts of one provider by the provider's name both; they now use the same names as Notifications (the
-    person's label, else the address). In Identities the hint "Off: this account doesn't connect to its servers" is
-    shown only while the switch is off.
-  - **Import and export: "Mail on this computer" no longer cuts its line of text** (the box had no vertical padding).
-  - **Copy formatting works in one press, as in a word processor.** Press it once: it takes the format at the caret
-    (or the selection's) and waits; the next selection made with the mouse gets the format and the button turns off.
-    A press while it waits, or Escape, gives up. It used to need a second press after selecting. The button's pressed
-    state is the editor's own (`state().painter`), no longer a module variable (`apps/mail/ribbon/core.jsx`,
-    `RichEditor.jsx` `armFormat`). The hint now says "Select the text to format." in all 35 languages.
-  - **Read / Unread: a regression test.** The selection's part of the fix of af781ea4f moved to
-    `apps/mail/actionmodel.js` (`isUnread`, `withRead`, `openedRead`) with its checks.
-  - Tests: `mail_save_model_test.mjs` (new, 11 checks), `mail_action_model_test.mjs` (+11), `mail_window_scene.mjs`
-    (+7: the refusal said and cleared, New Rule's sheet, the switches' names and marks), `mail_editor_table_scene.mjs`
-    (+10: the painter through the ribbon's command, the mouse and Escape).
-
-- **Mail: Save while a draft saves by itself is no longer lost.** Ctrl+S (or File → Save) pressed while Mail was saving
-  the draft on its own returned that save: if it failed, or missed the last words, nothing saved them until the next
-  pause. The person's save now follows it (`apps/mail/Compose.jsx` `saveDraft`). Found by `mail-draft-scene`, which
-  failed about one run in two.
-
-### Added
 - **Icons and files on the desktop, in every desktop style, with a switch to turn them off** (#307; in development;
   `docs/DESKTOP-ICONS.md`, decisions D1–D13). The files and folders of the XDG Desktop folder (`~/Desktop`, `~/Escritorio` in Spanish), and, each behind
   its own switch, Home, the Trash, the mounted disks and the connected network places, are icons on the desktop of
@@ -1827,13 +1211,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `mail-html-layout-test` (146 in all) and `test_html_conformance` in `mail-test`: the cascade, the limits (20,000
     rules, a 2 MB sheet, 300,000 elements against 600 four-compound rules, each in bounded time), twelve hostile sheets
     and a 6,000-round fuzz; every fixture is fuzzed too.
-- **Mail's Settings window looks like LordOS's Settings** (maintainer's request on 2026-12-01 on 0.8.9.6.4~ws199): the
+- **Mail's Settings window looks like LordOS's Settings** (maintainer's request on 2026-12-01 on build ws199): the
   sidebar has a search field, its sections in five groups and a colored icon tile per section; the page has a title
   bar with the section's icon and a centered column (720 px at most). The search reads each section's name and the
   names of some of its settings. **Appearance is its own section** (light, dark or system, and the layout), no longer
   inside General, where it was hard to find.
 - **Mail: the compose ribbon, with everything a mail editor is expected to have** (maintainer's request on 2026-12-01
-  after trying 0.8.9.6.4~ws196: "the bar has the basics; it lacks tables and a lot of things people use"; docs/MAIL.md
+  after trying build ws196: "the bar has the basics; it lacks tables and a lot of things people use"; docs/MAIL.md
   "The compose ribbon"). In development.
   - **Two layouts, chosen with "Change layout":** the Single-line bar (one row, the most used commands, the rest
     behind "More commands") and the Classic ribbon (tabs: Message, Insert, Format text, Draw, Options). The choice is
@@ -1907,7 +1291,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     typed, and a command the form has no field for (a pipe, a remote command, more than one line) stays as text. The form keeps no password: the Passwords bar offers it as before.
   - Tests: `terminal-sshform-test`, `terminal-profilexport-test`, `terminal-prefs-scene`.
 - **Mail: a reply keeps the original's look, the mode is called HTML, and Mail has its own Appearance** (maintainer's
-  requests on 2026-12-01 after trying 0.8.9.6.4~ws196; docs/MAIL.md "The original, as it looked" and "Appearance").
+  requests on 2026-12-01 after trying build ws196; docs/MAIL.md "The original, as it looked" and "Appearance").
   - **Reply, Reply All and Forward in HTML mode keep the original as it looked.** Before, the original was flattened to
     text inside the editor: a table became one cell per line, a list a bullet and its text on separate lines, a link
     "[ address ]". Now the editor holds only your own words and the signature, and **Original message** under it shows
@@ -2108,7 +1492,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     S2K with AES-256, as GnuPG imports it; S/MIME: PKCS #12 with AES-256 and PBKDF2), Revoke, Import Mail Key, an expiry
     warning 30 days ahead.
 
-- **Alma in Mail** (Mail roadmap stage 4, in development, for 0.8.9.6.4-beta; docs/MAIL.md "Alma in Mail"). Everything
+- **Alma in Mail** (Mail roadmap stage 4, in development, for 0.8.10-beta; docs/MAIL.md "Alma in Mail"). Everything
   runs on the local model through writing.c's fixed actions (the broker in the isolated Mail); with the model or Writing
   off none of it shows, and the fixed rules (Focused / Other, scam warnings, commands) keep working.
   - **Seven new closed writing actions** (`server/src/llm/writing.c`): `summary`, `inbox` and `ask` (answered in the
@@ -2139,7 +1523,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Strings in all 35 languages; `tests/mail_alma_model_test.mjs`, `tests/mail_alma_command_test.mjs`,
     `mail-test` (`focus_decide`), `mail_list_model_test.mjs` and the `mail_alma_scene` screenshots.
 - **Mail: scam warnings, a verified badge and trackers removed from links** (Mail roadmap stage 3, in development, for
-  0.8.9.6.4-beta; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
+  0.8.10-beta; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
   helper, admin action, syscall, library or network destination.
   - **Fixed rules in `lord-maild`** (`server/src/mail/scam.c`, pure C, run on every message opened): a display name that
     names a brand while the address isn't on its domains (the brand list is data, `server/src/mail/safety/brands.txt`;
@@ -2190,7 +1574,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     bootstrap, dates and answers, and fuzz passes, also under ASan/UBSan), `mailc-test` (RDAP hosts),
     `mailsig-test`, `mail-safety-model-test`, `mail-safety-data-test`. Strings in all 35 languages.
 - **Mail, Calendar and Contacts: choose what an account syncs, and which calendars**
-  ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.9.6.4-beta). No new security exception:
+  ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.10-beta). No new security exception:
   no new broker verb, helper, admin action or network destination.
   - **Mail, Calendars and Contacts apart.** Adding an account at a provider that keeps mail, calendars and contacts behind
     one app-specific password shows three switches instead of "also add its calendars and contacts": turn off Mail and
@@ -2225,7 +1609,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     display fields, so lord-server's broker refuses an agent's change to them (`sec/brokermail.c`, unchanged), and the
     sheets stay `handsDeny`.
 - **Mail: writing and sending, stage 2 of the Mail roadmap, in development** (`docs/MAIL-ROADMAP.md`; `docs/MAIL.md`
-  "Compose"). For 0.8.9.6.4-beta. No new security exception: no new broker verb, helper, admin action or network
+  "Compose"). For 0.8.10-beta. No new security exception: no new broker verb, helper, admin action or network
   destination; lord-maild stays in its sandbox.
   - **Rich text with no marks** (`apps/mail/richdoc.js`, `RichEditor.jsx`, `FormatBar.jsx`): bold, italic, underline,
     strike, text color and highlight, Sans / Display / Monospace, four sizes, bulleted and numbered lists with levels,
@@ -2362,11 +1746,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `docs/THEMES-GUIDE.md`). Hidden entries still launch from the Dock, Open with and pins, and the system search
   (the search panel, Classic's start menu search, Workspaces' search) still finds them by name, since it is given the whole
   list.
-- **Settings → Desktop & Dock → App launcher → "Show terminal programs in the launcher"**, off by default, per user
-  (`launcherTerminalApps` in `settings.json`; a new key, no migration). It shows in every style's Desktop & Dock page
-  and Settings' search finds it. Its three strings are in all 35 languages.
-- The official styles' part of this change is synced from LordOS-themes-official@c88a95c (`themes/upstream.json`,
-  `themes/catalog.json`; `tools/themes-sync.mjs`).
+  - **Settings → Desktop & Dock → App launcher → "Show terminal programs in the launcher"**, off by default, per
+    user (`launcherTerminalApps` in `settings.json`; a new key, no migration). It shows in every style's Desktop &
+    Dock page and Settings' search finds it. Its three strings are in all 35 languages.
+  - The official styles' part of this change is synced from LordOS-themes-official@c88a95c (`themes/upstream.json`,
+    `themes/catalog.json`; `tools/themes-sync.mjs`).
 - **Terminal: Duplicate Connection** (requested by the maintainer; [docs/TERMINAL.md](docs/TERMINAL.md) "Duplicate
   Connection"). A tab's right click now has **Duplicate Connection** on a tab that runs `ssh` and **Duplicate Tab** on
   a local one, also in Shell (❖⇧T, a new shortcut in Preferences → Keys), plus **Duplicate in Split Pane › Right /
@@ -2397,6 +1781,144 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Strings in all 35 languages (`terminal.action.duplicate`, `terminal.dup.*`, `term.dupFailed`).
 
 ### Changed
+
+- **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)** (in development for 0.8.10-beta).
+  The local theme commits since 0.8.9.6.3 (desktop icons, full screen in its own desktop, window buttons, menus) are
+  rebased onto the repository's main, which took pull request #3 by @ffabiomc (Flow's menu bar and Dock solid with
+  Transparency off) and its follow-up (the light Dock's border with Transparency off). Flow's solid bar and Dock now use #3's shades
+  (`themes/default/tokens.js`: menuBg #1c1c21 / #f6f6f8, dockBg #2a2a30 / #f2f2f5 instead of #1c1c22 / #f4f4f7 and
+  #2c2c34 / #eeeef2); `server/tests/flow_tokens_test.mjs` unchanged and passing.
+
+- **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
+  maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
+  French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
+  nothing said how many languages there are; `apps/settings/index.jsx`, `apps/settings/langmodel.js`).
+  - **The header** of Preferred languages says "LordOS is in 35 languages" at its end. The number is counted from the
+    languages the session has (bundled and translated in full, the number of lordos.org/language), never written in
+    the page.
+  - **The rows** say their place: Primary, as before, then Second and Third in a quiet color; nothing from the fourth
+    on (the SDK has no ordinal numbers).
+  - **The bar under the rows** has buttons with names instead of icons: a primary **+ Add language…** (the same pop-up
+    and search as before) and **Remove** (off when the list has one language) at the start; **Use as primary** (new:
+    the selected language goes first; off when it already is) and the two arrows at the end. The arrows are named
+    Move up and Move down for a screen reader and for Hands, which reads every one of them by its name. The buttons
+    are 28 px high (they were 22). In a narrow window the bar wraps onto a second line instead of leaving the box.
+  - **A new card, "Isn't your language here?"**: "Look at the full list first. If it is really missing, you can ask for
+    it.", with two links. **See all 35 languages** opens the pop-up with every language, the ones already in the list
+    too (marked "already in the list"; picking one selects its row). **Ask for a language** opens
+    lordos.org/language in the default browser, at the part with the request form's button; without a browser the
+    card says so and gives the address.
+  - **SDK:** `Button` takes `accessibilityLabel` (the name of a button that only shows a glyph).
+  - **Texts:** twelve new ones in all 35 languages (two with plural forms), and the old icon's tooltip
+    (`settings.lang.remove`) removed. Settings' search finds the page by them ("add language").
+  - **Tests:** `server/tests/lang_model_test.mjs` (415 checks: the count, the places, when each button is on and what
+    it does, the address, the texts and the search in every language; in `make test`), and the headless scene
+    `server/tests/settings_language_scene` (the buttons by name as an agent reads them, a language added through the
+    pop-up, moved down, made primary and removed, the whole list, the address asked for, the bar at window widths
+    from 1000 to 540 px; run in es, en, ar, fr and de).
+  - Docs: docs/LANGUAGES.md "Preferred languages".
+
+- **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
+  2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
+  `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
+  - **The catalog.** `qwen3-4b` carries `hands: 'recommended'`; `qwen3-1.7b` stays `hands: 'limited'`, the light
+    option for a computer with little memory, and keeps the Brain's general "recommended". New pure helpers
+    `llmHandsModel()` and `llmHandsSmall(id, installed)`.
+  - **Alma's panel.** The notice that the installed model is small gains "For longer orders, install Qwen3 4B." (the
+    name comes from the catalog), or "For longer orders, use Qwen3 4B: it is already installed." when it is there and
+    only not the one in use. With the 4B in use the panel shows no notice.
+  - **Settings → AI → Hands → Alma → Local model.** Under the model in use: "Recommended for acting: Qwen3 4B", the
+    memory it needs (about 4.2 GB) and "Open Brain", or "In use" when it is the one in use.
+  - **Settings → AI → Brain.** The model's card carries the mark "ALMA'S ACTIONS", its page says "Recommended for
+    Alma's actions", and so does its row in Sentinela's model list.
+  - **Measured** with `server/tests/alma_eval.mjs` (one run of each set, the machine under load, 10 threads, no
+    graphics card): 26 of 28 on the first set, 23 of 24 held out, 30 of 39 on the apps' set, three things in a row
+    3 of 3 (1 of 6 with the 1.7B); a median of about 44 s per order against 12 to 14 s, and about 4.2 GB of memory
+    against 2.3 GB. Still open: an alarm with no time is not asked about (0 of 3), and "take a photo" ended without
+    acting in 1 of 3 (the Camera is never opened).
+  - `ALMA_EVAL_MODEL_DIR` gives `alma_eval.mjs` another folder of models, to measure one that is not installed.
+  - All 35 languages. Tests: `tests/alma_hands_model_test.mjs` (the helpers: no notice with the 4B, the model to
+    install or to use).
+
+- **Settings → Artificial intelligence → Hands: a column of its own and one short page per entry** (approved by the
+  maintainer on 2026-12-04 from a mockup; `apps/settings/HandsPage.jsx`, `handspagemodel.js`, `handsnav.js`,
+  docs/HANDS.md "Its settings"). Hands' settings were one long page: the switch, the allowed apps, the three agents'
+  levels, agent motion, the connections, the audit trail, the commands for Claude Code and Alma's switch, one under
+  another. The Artificial intelligence page itself is unchanged; the Hands card's "Settings →" now opens a second
+  column beside Settings' sidebar, built like the Store's (the SDK's own source-list rows), with "‹ Artificial
+  intelligence", "Hands: control of the desktop, mouse and keyboard" and three groups:
+  - **Agents.** *Claude Code* (the column says connected or not connected): its level, its connection (the program,
+    how it was let in, what started it, its actions) with Stop, and "Add it to Claude Code" with Copy. *Alma* (local):
+    "Let Alma use this computer", its level with Full control shown and not choosable (Alma never goes above Ask me:
+    a card before every action, 12 steps at most), the installed model with a link to the Brain's page, and "Ask Alma
+    to act…". *Other programs* (how many are connected): their level, that any other program asks every time, and
+    their connections.
+  - **Skills.** *Installed* lists what the apps declare and *Available* says what is to come (the entry below).
+  - **General.** *Settings*: "Hands is paused" with Resume first while it is paused, the switch, agent motion, "Record
+    what agents type", the apps an agent may use, what an agent can and can never do. *Audit trail*: how long and how
+    much is kept, "Clear the trail…" and "Open in Logs".
+  - **Nothing behaves differently.** Every control calls what it called: the switch, the levels and Alma's switch are
+    still one change confirmed once with the password (the "Confirm this change" box now shows on whichever page the
+    person is), Stop stops every agent, Resume asks for no password. One thing is new on purpose: Alma's level no
+    longer offers Full control, which never counted for more than Ask me.
+  - **Still never an agent's.** The column and every page are `handsDeny: 'never'`: an agent reads none of it, at Full
+    control either (`tests/hands_deny_test.mjs`; `tests/settings_hands_scene` reads the window the way an agent does).
+  - **Links land on the right page.** A link to Hands opens General → Settings while Hands is paused; else the page
+    chosen last while the Settings window is open; else the agent connected; else General → Settings.
+    `{ section: 'ai', page: 'hands/alma' }` opens one page. Alma's panel now says "… › Hands › Settings" for a Hands
+    that is off and "… › Hands › Alma" for its own switch. Settings' search finds the moved rows and opens the page
+    that has them ("audit", "agent motion"; `searchmodel.js` `handsSearchFor`, keys generated by
+    `tools/gen-settings-search.mjs`). A window under 860 px shows the entries as chips over the page. Closing Settings
+    on a Hands page no longer reopens it there.
+  - New texts in every language (12 keys). Tests: `tests/hands_page_model_test.mjs` (1257 checks, every language),
+    `tests/settings_hands_scene` (67 checks a run; Flow dark and light, Classic, Arabic), `tests/hands_deny_test.mjs`,
+    `tests/settings_search_test.mjs`, `tests/settings_ai_scene`, `tests/hands_banner_headless_scene`.
+
+- **Hands: the banner folds while the agent is silent, and "paused" is said with the way back** (found with the
+  maintainer on his desktop, 2026-12-04, build ws221; `sdk/hands.jsx` `HandsBanner`, `HandsPausedBox`,
+  `sdk/handsmodel.js` `bannerSize`, `pausedNotice`, `server/src/hands/hands.c`, docs/HANDS.md "The banner"). The violet
+  bar stayed at the top of the screen for as long as an agent was connected, also when it had done nothing for
+  minutes, and its only button was Stop: he pressed it three times in two days to make the bar go away, each time
+  pausing Hands without a word on the screen, and found no way to resume but turning Hands off and on with his
+  password.
+  - **Two sizes.** While the agent calls: the whole bar, as before. After 20 seconds without a call from any agent
+    (`HANDS_IDLE_MS`; reads and screenshots count, `lordos-mcp`'s own `Status` poll doesn't): a small pill at the top
+    middle, "Claude Code · connected", with its own Stop. lord-server keeps the time and tells the shell
+    (`status().idle`); the first call after a silence tells it before anything of that call is looked at or
+    delivered, so the bar is whole in the frame that shows what the call did, at the latest (in human mode well
+    before the click). A pointer on the pill shows the whole bar while it stays, a click keeps it, and the bar has a
+    "Make this bar smaller" button. The person's turn, a lent window and an approval always show the whole bar. An
+    agent is never connected with nothing on the screen.
+  - **Stop says what it does**: "Stops the agent and pauses Hands until you resume" (its hint and accessible name).
+  - **After a Stop or the panic key**, where the bar was: "Hands is paused. The agent can't see or do anything until
+    you resume." with **Resume** and ×; hidden, it stays as a small amber "Hands is paused" pill. The same notice is
+    now the first thing on Settings → AI → Hands (it was a grey row between other notes) and in Alma's panel. Resume
+    is `lord.hands.unhold`, the person's only, with no password, as "Turn back on" was.
+  - **Resume brings the stopped agent back.** A connection that Stop ended stayed stopped for as long as its process
+    lived, so the running `lordos-mcp` kept answering `[stopped]` after "Turn back on" until the agent's program was
+    started again. The person's Resume (and their password after a lock) now forgets the stopped connections: the
+    same `lordos-mcp`'s next call is a new connection, its token and program checked again; one without the token
+    asks the person again. Until then a stopped connection stays stopped.
+  - **The agent is told how the person resumes**: the `[stopped]` sentence, `handoff`'s `stopped` result and the
+    tools' descriptions say Hands is paused and that only the person resumes it, from the notice at the top of their
+    screen or Settings > AI > Hands.
+  - **On record**: the person's Resume is a `person` record of the audit trail (`resumed`), as Stop is.
+  - Strings in the 35 languages; right to left checked in Arabic.
+
+- **Hidden where they were in sight**: a PDF form's field marked as a password is typed hidden (`apps/pdf`); the
+  Secure Boot one-time password in the Store is `protected` (out of captures and an AI agent's tree); in Passwords, a
+  code's seed is typed hidden with the eye to look at it, and a hidden multi-line field (a private key, a seed phrase)
+  is dots while it is typed too, has the eye, and is `protected`.
+
+- **Appearance: Apply is always in view** (the maintainer's request of 2026-12-03). Apply was only in the large panel at
+  the top of Settings → Appearance: someone who picked a style at the bottom of the gallery on a small screen saw nothing
+  change and had to scroll up to find the button, and some took the pick for the change. Now a picked style gets a bar
+  under the page that does not scroll, with its picture, its name, the same buttons as the panel (Apply, In use,
+  Install, Update, Remove) and Style Settings; the picked card shows those buttons too; and a double click on a card
+  applies it. A click still only picks, so the preview can be looked at first, and a community style still asks for
+  trust. The new buttons are final for Hands like the old one, and an agent's double click only picks
+  (`apps/settings/Appearance.jsx` `AppearanceBar`, `apps/settings/index.jsx`; `tests/appearance_bar_scene.mjs`, 12
+  checks). No new texts.
 
 - **Contributing: a checklist for pull requests** (`CONTRIBUTING.md`, "Pull requests", and
   `.github/pull_request_template.md`). What to do before opening one so it can be merged as it comes: an issue first
@@ -2547,8 +2069,519 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   [docs/PRIVACY.md](docs/PRIVACY.md), [docs/IMMUTABLE.md](docs/IMMUTABLE.md), [docs/README.md](docs/README.md), and
   [docs/ROADMAP.md](docs/ROADMAP.md), which gets the item under "Before 1.0".
 
-
 ### Fixed
+
+- **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
+  for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
+  as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",
+  taken from the `nextKeyboard` entry of `BASE` in `sdk/shortcuts.js` through the new `comboWords(combo)` and
+  `shortcutWords(id)` (Meta is written Super, Space in the person's language), so it can't drift from the shortcut.
+  The hint was only under Input methods, so someone with two layouts and no method (US + Russian) never saw it: with
+  two or more layouts or methods configured the Layouts footer says the same keys as well (new
+  `settings.kb.hintSeveral`). `settings.ime.hint` and `settings.kb.hintSeveral` in all 35 languages, and the
+  Keyboard help page (en, es, pt) names both keys and notes that Alt+Space alone is the window menu. 3 new checks in
+  `server/tests/shortcuts_list_scene.mjs` (both themes): the words from `BASE`, a combination with Shift and Esc,
+  and every language's two hints carrying `{a}` and `{b}` with no ⌥ or ❖ left.
+
+- **Settings: three fixes from the QA run on build vm228** (in development).
+  - **The region follows the first language until the person picks one.** With no region chosen, adding a language
+    (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it
+    as if the person had chosen it, so after Spanish was made primary again and Italian removed the region stayed
+    it_IT. Now following is never saved: when the first language changes, a `LANG` of the person's own moves to a
+    region of the new language (one already in it stays; else the computer's `LANG` when it is in that language; else
+    the language's own region), and moves back when the language does (es_AR → it_IT → es_AR). A region picked with
+    Region → Change… is saved in `settings.region` as before and no language change moves it. The Region row and the
+    desktop's formats read `LANG` again after each move (`sdk/i18n.js` `refreshRegion`), so they always name the
+    region `locale.conf` has. Rules in `apps/settings/langmodel.js` `followRegion`, 18 new checks in
+    `server/tests/lang_model_test.mjs`; [docs/LANGUAGES.md](docs/LANGUAGES.md). No migration: a region the old code
+    saved can't be told from one the person chose (both are `settings.region`), so it stays until changed with
+    Change….
+  - **Settings stays on the page after a language change.** The interface is remounted in the new language and
+    Settings followed the window's opening request again, so a window first opened on Appearance went back to it; a
+    request is now followed once (its `nonce`), and the theme's page of categories, when a style has one, is kept
+    across the remount too.
+  - **Appearance → Categories: two cards per row where two fit.** The cards' width left out the grid's 1 px border,
+    so at an 880 px window (and at 760, 620 and full width) one card took a row each; the border and the 1 px
+    `useWidth` keeps are counted now.
+  - Small ones: a stepper's value stays on one line and widens it when it is longer than the stepper ("Predeterminada
+    (40 px)" in Title bar height took two lines), and a sound card's or a headset's long name ends with "…".
+  - New headless scene `settings_region_follow_scene` checks all three (it fails on the previous code: one card per
+    row at four widths, fr_FR saved, the Appearance page back after the change).
+
+- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
+  #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
+  `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
+  - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
+    dropped every other one), so when a built-in card sat on `pro-audio` or `off`, Settings → Sound could neither
+    show it nor change it. How the reporter's card got there is not known.
+  - **Settings → Sound → Sound cards.** A row per built-in or USB card with a pop-up of its modes under plain names
+    ("Analog stereo + microphone", "HDMI stereo (2)", "HDMI surround 7.1", "Pro Audio", "Off"); outputs with nothing
+    connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
+    card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
+    state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
+  - **A card found on Pro Audio gets its best profile once**, 3 s after it is seen that way, with a notice and
+    **Undo**; a card that is off stays off (review fixes above). Never a Bluetooth card, never one with nothing usable
+    (a graphics card's HDMI audio with no display),
+    never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
+    in the session on the monitor.
+  - **A default output with nothing connected gives way to one that has**, when its port says so and another card's
+    output can play; never away from the output you chose last, once per output and session, with a notice and Undo.
+  - **A Bluetooth headset that connects "off"** gets its high fidelity mode (or headset mode when that is all it
+    has), like one that connects in headset mode (#78).
+  - **Packages.** `lordos` now recommends `pipewire-alsa` and `alsa-ucm-conf` (an install over Debian without
+    Recommends could lack them; the images had them).
+  - **Tests.** `build/sound-test` (card replies as pipewire-pulse sends them: every card kept, the bounds, which
+    profile names are accepted), `tests/sound_card_model_test.mjs`, `tests/sound_repair_test.mjs`,
+    `tests/bt_audio_model_test.mjs`, the scene `tests/settings_sound_scene`. Not tested on a real card in that
+    state, with a real headset or on the reporter's computer.
+
+- **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
+  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
+  watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
+  where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
+  dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
+  dropped 0.3 s after the displays are on again (time for the kernel to send an event it held), the next frame is a
+  full modeset, and the loop wakes for it by itself. The hand-off between sessions (the black frame of 0.8.8.7) is
+  untouched. `build/kms-recover-test` drives it without a card (62 checks). Whether this is what the reporter's
+  Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
+  not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
+  boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
+
+- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
+  #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
+  firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
+  `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
+  `lordos` package recommends it and `firmware-sof-signed` on amd64. For #345 (a MAX98090 Chromebook whose
+  headphones play and speakers don't) the kernel driver and the ALSA use case profile are Debian's and present; the
+  speakers are a port of the same output, chosen in Settings → Sound → Port, and the card's mode shows in the new
+  Sound cards rows. Why the speakers stay silent there is **not known** without the reporter's mixer state;
+  `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
+  sound" section. `tests/iso_firmware_test.mjs` checks the lists.
+
+- **Mail: what the QA of ws226 found** (in development; the release checklist, items 12.6, 9.5, 5.4 and seven findings
+  beside them; a made-up IMAP and SMTP server for the real `lord-maild`, `server/tests/mail_fixture/`, docs/MAIL.md
+  "Testing on this computer, without a mail server").
+  - **The first mail after "Screen new senders" or a blocked sender is turned on is sorted with Mail closed.** lord-maild
+    set its arrival mark at the first Inbox sync after the rules existed, which was the sync that brought that mail: it
+    stayed in the Inbox (and could get an automatic reply). The mark is now set when the rules turn on, to the Inbox's
+    top at that moment; it survives a restart, old mail is never sorted, an account added later starts at its first sync
+    (`server/src/mail/toolsd.c`, `toolsp.c` `tools_mark_start` / `tools_mark_sync`; `build/toolsp-test` 39 checks,
+    `tests/mail_fixture/screener_scenario.py` 12 checks with the real lord-maild).
+  - **Settings → Security → Import Public Key… works.** The broker let no file go with `key-import` and answered "That
+    location is outside your home folder" for every file (`server/src/sec/brokermail.c`; `build/brokermail-test` 131).
+    **Paste Key from Clipboard** asks for Mail's clipboard permission, as the editors' Paste does, instead of always
+    saying "The clipboard has no public key". With a contact's key imported a signed message shows "✓ Signed by …",
+    and a changed one "⚠ The signature doesn't match".
+  - **An address typed in To, Cc or Bcc and left there is no longer lost.** When the keys leave the field (a click on
+    Subject or the text), and when the draft is saved, sent or closed, a complete address becomes a recipient; a text
+    that is no address stays and is said in red; the list of suggestions closes instead of staying over Subject
+    (`apps/mail/recipientmodel.js` `commitTyped` / `mergeTyped`, `Compose.jsx`; the SDK's `TextInput` has `onBlur`;
+    `tests/mail_recipient_model_test.mjs` 28).
+  - **A save that fails says why in a sentence**: "The server could not be reached." instead of "(connect)"; the
+    password, the certificate and an agent's input have theirs, and what the server itself answered is shown as it
+    said it (`apps/mail/draftmodel.js` `saveReason`; no new text: the sentences of Add Account).
+  - **Label with Alma: Mail decides what its own facts decide.** Scam only when lord-maild's own checks call the
+    message dangerous, never from the model; Spam is not proposed; Newsletters for list mail, Notifications for a
+    no-reply sender, Invoices & payments for an invoice or a receipt. Alma is asked only about the other labels, each
+    with its meaning, "None of these" first, twice with the list the other way round, and only what it names both
+    times counts; at most two of its own; a label it gives to nearly every message is left out. Measured with the 1.7B
+    model on 28 synthetic messages in English, Spanish and Portuguese (`tests/mail_label_eval.mjs`): labels given 52 →
+    15, right 10 → 13 (precision 19 % → 87 %), Scam or Spam on legitimate mail 14 → 0, messages with no wrong label 10
+    → 26. The model still adds almost nothing of its own (recall 29 % → 38 %, all of it Mail's own rules), so the sheet
+    says the model is small and to check before applying (`apps/mail/labelsmodel.js` `almaPlan`, `writing.c`).
+  - **Hands in Mail.** `scroll` over an isolated app's list moves it the steps asked (the app counted every wheel event
+    as one step, `server/src/app/appclient.c`); a press an agent may not make on the scam warning (Show Anyway, Block,
+    Report) is said in Mail's notice instead of doing nothing; the message's text is a text area an agent writes with
+    `set_value` (typing with keys in that window stays refused while Dictate, a person-only control, is in it).
+  - **No "Lumo" on screen.** Settings → Appearance said "Theme wallpaper: Lumo Celestial": the English fallback of a
+    wallpaper's name kept the collection's old prefix. It says "Celestial", and the translated name is used
+    (`sdk/wallpapermodel.js` `wallpaperEnglishName`); `tools/brand-check.mjs` now refuses the word in the locale files,
+    Help, manifests and theme files.
+  - **Smaller things.** Automatic Replies says "✓ Saved." after Save; the strip of drafts that were not saved on the
+    server also appears while Mail is open (read again every few seconds), not only at its next start; the identity
+    box next to From is as wide as its longest name (up to 420 px); `build/maild-cli` reaches servers again.
+
+- **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (in
+  development; a QA pass with `lordos-mcp` at level `full` on build ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
+  `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/fileparts.jsx`, `apps/notes`, `apps/editor`, `apps/mail`,
+  `apps/files`, `apps/clock`, docs/HANDS.md "read_window", "Events" and "App events").
+  - **Notes' editor, the Text Editor, Mail's message and the query editor of Databases read as a `textarea`** (F3,
+    open since ws224). They draw their rows by hand, so Hands (and a screen reader) saw a `clickable` whose name was
+    the text itself, with no role and no label, and `set_value` answered `not-editable`: an agent could write only by
+    clicking and typing. Each now has a name in the person's language ("Note text", "Document text", "Message"), the
+    beginning of its text as its value (one line of at most 200 characters, as any field's; the rows in sight stay
+    readable as texts under it, so nothing more and nothing less of the text is read than before) and a setter.
+    `set_value` **replaces the whole text** through the editor's own edit path: one step of its Undo, the note saved
+    as after any edit, the document marked changed (the Text Editor still asks before closing), Mail's draft changed.
+    Refused, and said so: Notes in Read mode (there is no text area then), the Text Editor while its own sheet covers
+    the text, Mail's rich editor when the message holds a picture or a table. No password field, `'never'` surface or
+    final control gained a setter. The `write` skills of Notes and the Text Editor still say "ONE type step": typing
+    adds to what is there, `set_value` would replace it, and the real-model evaluation was no better with it
+    (qwen3-1.7b: the four follow-up orders 2/4 with either wording, the 28 dev orders 27/28 with either).
+  - **Notes: the six colours of a note's toolbar have names** (F8): six 14 px controls with nothing to read, right
+    after Read / Edit. They are radios named Yellow, Pink, Green, Blue, Purple and Gray, on a desktop note too. A note
+    in the list is a `row`, selected or not.
+  - **The Text Editor's and the Terminal's own sheets tell events** (F9). A sheet an app draws by hand in its window
+    ("Save changes?", "Close this window?") is marked `dialog`; `close_window` already answered `dialog:true`, but the
+    events ring said nothing, while the shell's own dialogs and sheets do. They now tell the same two closed words,
+    `dialog-opened` and `dialog-closed`, with the window's id and app and nothing of what the sheet asks. Never from a
+    person-only or protected window, nor from inside a person-only place of a window.
+  - **Clock → World Clock: a city's ✕ is "Remove <city>"** (F10); every row's read `clickable "✕"`.
+  - **Files** (F11): a file, a folder and a sidebar place are `row`s (selected or not) where they read `clickable`; a
+    folder's arrow in the list is a button named Expand or Collapse; the size slider is "Icon and text size"; a
+    column's resizer is "Resize the column <name>" and the sidebar's edge "Resize the sidebar". Nothing changes for the
+    mouse: the same nodes take the same presses.
+  - **Mail: one last `list-loaded` when the list settles** (F12). After `sync-finished` the list went on growing
+    (2244, 2375, 2505 …) and said so three times a minute. The list was honest: lord-maild says `sync` for the whole
+    mailbox's read and goes on reading one big folder batch by batch after `idle` (and an account read over the Graph API never
+    says `sync`), so there was no word for "still filling". A list that changes more than three times in a row, each within
+    12 s of the last, now counts as filling: it is told once a minute at most, and the count it ends with once, 12 s
+    after it stopped. A single message arriving later is told at once, as before.
+  - **The same class, swept.** A new test mounts each native app an agent may open and fails on any control without a
+    name, and a scenario of the end-to-end suite does it on a private desktop with the real apps (never Camera,
+    LordOS Studio, the Voice Recorder or a person-only app). What it found and fixed: every `Tooltip` wrapped its
+    control in a second, nameless `clickable` (Screenshots' bar, Cleaner's sections: now `accessibilityRole="none"`,
+    no line of its own); a `Disclosure` arrow had no name anywhere (Logs, Monitor, Files); a `TextInput`, `TextArea`
+    or `Slider` with no placeholder had none (now the label of the row it is in; Databases' User and Port, Photos'
+    size, brightness and contrast); Cleaner's own close, minimize and zoom dots and its drag strips; the PDF viewer's
+    page label with no document open (no longer a control); scroll bars (every `ScrollView`'s own, the Text Editor's, Logs' and
+    Files' column view: not controls, an agent scrolls the view); Fonts' sample size slider; Calendar's empty day
+    columns and all-day cells ("New event: <date>").
+  - **An approval card nobody answers is a "no", not a Stop** (F13). At level `approve` the card waits 60 s, but
+    `lordos-mcp` waited only 30 s for a call: it gave up first, closed its connection (so the trail said the approval
+    was "stopped") and told the agent "No LordOS session answers on this bus". `lordos-mcp` now waits longer than the
+    card (75 s, built from the card's own time so the two can't drift apart), so the agent is told the truth: refused,
+    kind `approval`, the person did not answer; the trail says `timeout`. The card is taken down at its time and a
+    late press on it runs nothing; the agent stays let in and its next call works. A call that truly gets no answer
+    while LordOS is there now says that, and no longer claims there is no session.
+  - **Refusals reach the agent whole** (F14). `lordos-mcp` kept a refusal's sentence in 256 bytes, so the two longest
+    (`policy` and `hidden-from-agent`) arrived cut mid-sentence. The buffer is 1,024 bytes and a test checks that
+    every sentence a refusal can say fits and ends in a full stop.
+  - New texts in every language: `notes.textArea`, `editor.textArea`, `clock.world.remove`,
+    `shell.disclosure.expand`, `shell.disclosure.collapse`, `files.col.resize`, `files.sidebar.resize`.
+  - Tests: `tests/hands_editors_scene.mjs`, `tests/hands_app_names_scene.mjs`, `tests/hands_model_test.mjs`
+    (`handsLines`, role `none`, `handDialogs`), `tests/mail_hands_events_test.mjs` (a fill with no account syncing:
+    31 events in ten minutes before, the burst and one a minute now, then the last count once), `build/hands-test`
+    (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 22, 23 and 24 of
+    `tests/hands_e2e.py`.
+
+- **Hands: seven findings of the QA pass on the real desktop** (in development; build ws224, an agent at level
+  `full` through `lordos-mcp`; docs/HANDS.md).
+  - **A window read by its id is that window only.** `read_window` and `find` with a `window_id` came with the menu
+    bar's titles and the status items of every display when the window was the one in front (about 40 of 60 lines on
+    three displays). Now a named window is its frame and the sheets, pop-ups and menus that are its own; `""` (the
+    window in front) still comes with the menu bar, but only the bar of the display that window is on; `"desktop"` is
+    unchanged (`sdk/handsmodel.js` `readParts`, `displayBoxOf`, `layerParts`; `sdk/hands.jsx` `rootsFor`). An agent
+    that needs a menu bar title reads `""`.
+  - **Mail no longer fills the events ring while a big mailbox syncs.** `list-loaded` was told with a growing count at
+    every batch, every 5 to 8 s for many minutes (three quarters of the ring). A new view is told at once; the same
+    view's new count once a minute while an account syncs and three a minute otherwise; past that the newest count is
+    held and told once, when the sync ends or when there is room again (`apps/mail/handseventsmodel.js` `listGate`,
+    `handsevents.js` `sayListNews`). The ring's own rules are unchanged.
+  - **`close_window` says `dialog:true` over an app's own "Save changes?" sheet.** The Text Editor and the Terminal
+    draw that sheet by hand inside the window, so the shell did not know one was open and the answer was
+    `closing:true` after 8 s. A hand-drawn sheet now says what it is with `accessibilityRole="dialog"` (both apps do),
+    the shell looks for it, and the answer comes as soon as the sheet shows; the tree has a `dialog "…"` line for it.
+  - **No more "The person denied access to this computer" when nobody denied anything.** After the person's Resume
+    following a Stop, an unlock, or a restart of lord-server, lord-server no longer knows the connection and answered
+    the agent's next call `denied`. `lordos-mcp` now says Hello again and makes that call once more (`mcp_forgotten`);
+    the call had not run, so nothing happens twice. `open_app passwords` itself is refused as `person-only`, in words
+    that never offer to lend it (checked end to end).
+  - **Names for controls that had none**: Clock's timer and alarm steppers read "hours 05", "hours −", "hours +"
+    (`Stepper` takes a `label`); Cleaner's item by the clock, an app's own status item and a Linux app's tray icon
+    are buttons with a name (existing texts, every language).
+  - **`lordos-mcp --headless` ends its terminals.** A private QA desktop left a shell and a terminal holder running
+    for every terminal opened on it (the holder outlives lord-server by design); after `make test` in a systemd unit
+    the unit waited 90 s to be killed. `lordos-mcp` now asks each holder of its own private desktop to close, over
+    its socket (`qa_end_terms`): no signal, no search by name.
+  - Tests: `tests/hands_model_test.mjs` (a window by its id, the bar of one display, another window's pop-up),
+    `tests/mail_hands_events_test.mjs` and `mail_window_scene.mjs` (ten minutes of batches, the sync's end),
+    `build/hands-test` (`mcp_forgotten`, the person-only words), `tests/hands_e2e.py` (scenario 20: the Editor's
+    Save sheet; scenario 1: the menu bar only with `""`; the suite fails when a terminal's holder is left behind).
+
+- **Alma's panel: no order while Hands is paused, and each failure says what happened** (`sdk/almapanel.jsx`,
+  `sdk/almahands.js`, `sdk/almahandsmodel.js` `askEnd`, docs/HANDS.md "Alma as a client"). With Hands paused, an
+  order typed in "Ask Alma to act…" ended as "The model could not answer": the model was never asked, lord-server had
+  refused the order, and the panel called every failure of the ask the model's. While Hands is paused the panel now
+  shows the paused notice with the same Resume, takes no order (nothing is asked of lord-server or the model) and
+  keeps what was typed. Each way an order can fail has its own closed word and sentence: Hands paused, Hands off,
+  "Let Alma use this computer" off, no model installed, the AI engine not starting, the engine busy, an order that is
+  not the person's own, a model job that failed or timed out, answers that are no step, the step bound, the person's
+  Stop. No native changed: `lord.hands.almaAsk` already returned the closed word.
+
+- **Hands' app events: the Text Editor says its tabs closed with the window** (`apps/editor/index.jsx`): closing the
+  window sent no `tab-closed`, only the desktop's `window-closed`. It now sends `tab-closed tabs=0`, as the Terminal
+  does. Calendar's `events-loaded` and Contacts' `list-loaded` were checked for a zero told before the data arrived:
+  both are told only after lord-maild's answer, and a later sync that changes the count is told again (docs/HANDS.md
+  says so now).
+
+- **Secret fields: what their test on a virtual machine found** (in development for 0.8.10-beta; stages 1 to 4 below
+  were installed on a LordOS VM and tried by hand, 49 rows passed).
+  - **The login screen took no key after the on-screen keyboard closed** (blocking, fixed): when every password field
+    changed kind (the on-screen keyboard closed, a keyboard came, the remote viewer left), `usePassword` closed the
+    field's secret field with `closeSecret`, which drops the listener first, so the `SecretInput` that had just taken
+    the keys never heard `closed` and the keys stayed with a closed field: no letter, Enter or click worked. The field
+    that has the keys now gets a fresh one (`rekey`, `sdk/passwordfield.jsx`); `greeter-secret-scene` covers the way
+    back to a secret field and fails without the fix.
+  - **Hands' password prompt says why it closed by itself**: the change waits five minutes and the field closes with
+    the screen lock or after its own five minutes; the prompt then went away without a word and what was typed next
+    went to the window behind. Settings → AI → Hands now says "The password prompt closed by itself before a password
+    was sent … Nothing changed: press OK to confirm again" (`sdk/hands.jsx` `HandsConfirm`, `SecretField`'s new
+    `onClosed`; new scene `hands-confirm-scene`).
+  - **Passwords → Settings: the first field of a form takes the keys** when it opens (change the master password, add
+    a password or a passkey, a security key's PIN), with no click.
+  - **Settings → Sharing: setting root's password asks about that**, "Give root this password? …", instead of the
+    question for turning on password login.
+  - **The login screen starts each showing with the computer's first keyboard layout**: a layout picked in its menu
+    was kept, so the lock screen of a Spanish session showed US after US had been picked at the login screen.
+  - `build/brokermail-test` links `src/secret/secuse_app.c` again (it failed to link since stage 2).
+
+- **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
+  `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
+  tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
+  line now says `[app mail; …]`.
+
+- **Hands: `close_window` says what happened to the window** (QA ws219, H-1; `server/src/hands/hands.c` `wait_start`,
+  `wait_answer`, `sdk/hands.jsx` `gone`). On a Mail compose window with unsaved text it answered `{"closed":false}`
+  although the window closed: Mail saves the draft before it lets the window go (up to 6 s), and the answer was given
+  at 2.5 s, or at once when the person touched the mouse. Now the wait is as long as an app's own close flow (8 s) and
+  a window that is still there is never a bare `false`: `{"closed":false,"dialog":true}` when it shows a dialog or a
+  sheet of its own, or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said
+  as soon as it is seen), and `{"closed":false,"closing":true}` when it was asked and had not gone yet (the limit, or
+  the person's input ended the wait): it may still close, and `windows_context` or `events` say. The tool's
+  description and docs/HANDS.md say so. Not seen by the session: a sheet an isolated app draws inside its own surface
+  (that case answers `closing`). Test: `build/hands-test` (gone after 5 s is `closed:true`; the limit; the app asking
+  answered at the third look; the person's input).
+
+- **Mail Settings → Import and export: the account pop-up shows a whole address** (QA ws219, UI-2;
+  `apps/mail/Tools.jsx`, `layoutmodel.js` `dropdownWidth`). It was 180 px wide whatever it held
+  ("iperfexteam@hotmail..."). The account and the format pop-ups are now as wide as their longest option needs,
+  measured with the real font, between the usual 180 px and 420 px (what fits beside the row's label; longer is cut
+  with an ellipsis as before). Test: `tests/mail_layout_model_test.mjs`.
+
+- **Mail compose: Copy formatting says its state at every change of it** (QA ws219, UI-1; `apps/mail/RichEditor.jsx`).
+  The QA saw the toolbar's Copy formatting button stay pressed after the format had been applied to the next mouse
+  selection, until something else drew the ribbon again. That was not reproduced on a private desktop with the isolated
+  Mail (a drag in both directions, a double and a triple click, from a selection and from a caret, a drag ending
+  outside the editor, the one-row bar, agent input in human and in machine mode: the button followed every time), so
+  the cause seen on the maintainer's desktop is not known. What changed: the editor no longer relies on the selection
+  or the document also changing for the toolbar to hear of it. Every change of the painter (armed, applied, given up
+  by a second press or Escape) goes through one place (`setPainter`) that counts it, draws the editor again and
+  reports its state (`onSel`). Test: `tests/mail_ribbon_scene.mjs` (pressed while it waits; not pressed after a double
+  click's selection got the format, after a second press, after Escape), which also passes on the code before.
+
+- **Hands' audit trail names the control inside an isolated app, and the app by its real id** (QA ws219, AUD-1;
+  `server/src/hands/hands.c` `app_resolve` / `ref_app_target`, `sdk/handsappmodel.js`, `sdk/hands.jsx` `recApp`).
+  A click by ref on Mail's "≡ All" was on record as `"role":"app"` with the whole surface's box and no name, and
+  `"app":"linux"` next to `"win_kind":"package"`. Now an action by ref in an isolated app (a click, a scroll,
+  `set_value`) is recorded like one in a native window: the app's own engine says the control's role, accessible name
+  and box when it resolves the ref (the answer of the existing `resolve` question gains `role`, `name` and `person`;
+  no new question, verb or native), and lord-server checks them again: a role is a lowercase word and never `window`
+  or `app`, a name is cleaned to one line and cut to 80 bytes, a secret field has no name, and a control in a
+  person-only surface (reached at `full`) is flagged `person-only`, counted as `danger` as in a native window, and
+  has neither its name nor the window's title on record. A refusal at a place no level opens records nothing of the
+  place, as before. `app` is the isolated app's own id (`mail`), the one lord-server verified (`own`), as
+  `windows_context` says it; under an allowlist it stays `linux`. Hands' approval prompt names that app too.
+  Not done: an action at a bare point inside an isolated app still says role `app` and the surface's box (naming the
+  control there needs a fourth question to the app, which is the maintainer's to approve).
+  Tests: `build/hands-test` (the record of a click and of `set_value` by ref in an app; a junk role or name; a
+  person-only control; a secret field; a refusal; the next bare point not named by the last ref),
+  `tests/hands_app_model_test.mjs` (`resolve`'s role and name, a person-only surface at `full`, `never` at every level).
+
+- **Hands' events: one app can no longer fill the ring, and a reader that is behind is given the present** (QA ws219,
+  EV-1; `server/src/hands/handsev.c`, docs/HANDS.md "Events"). With Mail repeating one event, the ring of 256 held
+  nothing else; an agent calling `events` got "missed 154" and then the oldest events that survived, call after call,
+  minutes behind and never reaching what had just happened. Three changes in lord-server:
+  - **The same event again is that event once more.** An event with the same source, kind, detail and ids as the last
+    one of that source and kind, within 10 s of it (`HANDSEV_SAME_MS`), takes no new place: it moves to the front
+    under a new number with a count (`"n":100`; `seq` and `t` are of the last time). A reader that had read it is told
+    again, so `wait` still returns when it happens.
+  - **No source owns the ring.** A source holds at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
+    oldest event goes, never another source's.
+  - **A reader behind gets the newest.** When events after the reader's number already left the ring, or it never read
+    (`after` 0), `Events` answers the newest `max` events, `missed` counts every event it was not given, `more` is
+    false and `last` is the present. A reader that is up to date still reads on in order with `more`. `missed` is
+    exact: lord-server keeps the numbers that left the ring as runs (an event said again leaves its old number, which
+    is not a loss).
+  The `events` tool's description and docs/HANDS.md say so. Tests: `build/hands-test` (`events()`: a reader behind,
+  a hundred identical events as one place, there-and-back as three, the window, 2,000 events of one app with another
+  source's 40 all kept and `missed` exact), `build/handsapp-test` (600 `list-loaded` at four a second: one event with
+  `n` 600, the note saved and the sync still in the ring).
+
+- **Mail no longer reads and draws its whole window again every time lord-maild speaks** (QA ws219 on the maintainer's
+  desktop, bugs L and EV-1; three accounts, a unified inbox of about 14,800 messages). Mail's own log showed, for as
+  long as it was open, `stall: 54.1 ms js __lordTick [shell; react made 0, changed 625]` alternating with `changed 0`,
+  and Hands' events bus got `mail list-loaded count=14864,view=unified` every few seconds, sometimes several a second.
+  Those stall lines were Mail's own process, not the desktop's: an isolated app has no window frame of its own in its
+  tree, so the stall detector calls its tree "shell". The cause was a chain, fixed at each link:
+  - **lord-maild** said `status` "idle" each time an account's worker went back to rest, that is after every job (each
+    body fetched ahead is one), and `changed` after reading every folder of every account at each full sync, whether
+    or not anything in it had changed (a server without CONDSTORE has every folder read in full each time). Now a
+    status is an event only when the status or its error differs from the last one said (`acct_status`,
+    `acct_status_same`), and a folder read again is `changed` only when its messages, its unread count or its "read at
+    least once" state changed (`sync_folder_run`, `folder_view_changed`).
+  - **Mail's window** (`apps/mail/Main.jsx`) answered every `changed`, `folders`, `status` and `ready` by reading the
+    folders and the list again and by changing its own state, which draws the whole window: every row, the folder
+    pane, the toolbar. Now `eventReload` (`listmodel.js`) says what an event needs (the same status again: nothing; a
+    new status: the folder pane; a folder changed: the list too); the folder list and the accounts file keep the same
+    state when the answer is the same; and the list reads itself again without the window knowing
+    (`List.jsx`/`Grid.jsx` `api.reload`) and keeps its state when the answer holds the rows it already shows
+    (`sameList`: the same version, total, sections and items). The account store (`sdk/mail.js`) is no longer told a
+    status or an unread count it already had.
+  - **`list-loaded`** is told when the view or its count changed, not at every reload; the same for Calendar's
+    `events-loaded` (the same days read again with as many events) and Files' `folder-loaded` (the same folder listed
+    again with as many entries), which had the same mistake. The other apps' emitters were checked and tell changes
+    only (`sdk/handseventmodel.js` `isNews`).
+  - lord-maild's list `version` is sent as a number JavaScript holds exactly (53 bits): past that, two versions one
+    change apart read as the same number, and the list could keep rows of the version before.
+  Measured on a private headless desktop with the isolated Mail over a made-up mailbox of 14,864 messages saying
+  `changed` twice a second and `idle` every two seconds: before, 15 whole-window redraws and 4,920 nodes restyled every
+  5 s, 31 `list-loaded` in 26 s; after, 0 redraws, 0 nodes, 1 `list-loaded`. Not measured: the maintainer's own desktop.
+  Tests: `tests/mail_list_model_test.mjs`, `tests/hands_event_model_test.mjs`, `tests/mail_window_scene.mjs` (twenty
+  `changed` and `idle` in a row: the list is read again, not one node is drawn, Hands is told nothing; a message marked
+  elsewhere redraws its row; a new message is `list-loaded` once), `build/mail-test` (`jobq`).
+
+- **Mail: Gmail's "All" is no longer empty, and an account stops "syncing" when its work is done or failed** (QA ws206
+  and ws216: a Gmail account's "All" / "Todos" said "No messages" hours after the account was added, and the account
+  kept its sync mark). Found in the code, with a synthetic Gmail `LIST` (Spanish names, a `\Noselect` "[Gmail]", a user
+  folder "[Gmail]Papelera") and a 300,000-message `UID SEARCH`; no mailbox was read.
+  - *"All" was never read.* The background sync leaves the `\All` archive out on purpose (it is the whole mailbox a
+    second time) "until it is opened", and lord-maild has had the request for that since the first version (`sync` with
+    a folder), but Mail never sent it. Now opening a folder asks for it (`apps/mail/listmodel.js` `openSync`; not the
+    Inbox, which IDLE keeps current): it is read at once, between two batches of whatever is syncing, and from then on
+    with the other folders every 15 minutes (`jobq.c` `sync_all_takes`). The same request brings a folder the first
+    sync has not reached yet.
+  - *An empty list says why.* The folder list now tells whether each folder was read (`"sync"`: `none`, `run`, `done`,
+    `failed`; `jobq.c` `folder_sync_state`), and an empty list says "Waiting for the first sync…" or "Can't reach the
+    server right now. Mail tries again in a few minutes." instead of "No messages" (`listmodel.js` `emptyKey`; the
+    existing texts, in every language).
+  - *A very large folder.* `UID SEARCH ALL` of a folder of more than 200,000 messages is one line with more numbers
+    than a parsed response holds: it was dropped as unparsable and the folder taken for empty, which also dropped its
+    cache. The numbers are now read as numbers (`imapp.c` `imap_search_uids`, up to 4 million), and a search that
+    names nothing in a folder that has messages never empties it. A folder opened while the mailbox downloads brings
+    its newest 1,000 first and the rest as its own job, so it never keeps the next click waiting (`sync_part`). The
+    folder's index, written whole after every batch of 250, is written less often as the folder grows
+    (`sync_save_every`): 300,000 messages used to cost about 180 million lines written, now about 3 million.
+    And while such a download runs (a first sync of a large mailbox included), the Inbox is read once a minute between
+    two batches, so new mail no longer waits for the end of it (`imap.c` `inbox_between`).
+  - *What ends "syncing".* (1) A full sync cut by the connection was not started again: the folders it had not
+    reached waited for the next 15-minute round, which every new connection pushed 15 minutes further, so on a line
+    that drops often they could wait for hours. It now starts again with the next connection. (2) A connection that
+    ends before the account came to rest is tried again after 5, 10, 20 … 300 seconds, shown as offline meanwhile,
+    instead of at once and for ever (`reconnect_wait`). (3) A server without IDLE never left "syncing" (the mark was
+    only cleared on entering IDLE); a server that says what changed before IDLE's "+" was taken for a refusal, which
+    hung for the 60-second timeout and dropped the connection; a refused IDLE was asked again at once, for ever. (4) A
+    response that could not be read to its end (too big, a read error) left the connection in use with the rest of
+    that response still to come; it is closed now. (5) One folder the server refuses (`SELECT` or `UID SEARCH`
+    answered NO) no longer ends the whole sync: it is marked as failed and the next folder is read.
+  - *Not bugs:* "[Gmail]Papelera" has no "/" and is a folder of the person whose name starts like Gmail's (as are the
+    top-level "Borradores", "Elementos enviados" and "Correo electrónico no deseado", left by another mail program); the number beside a closed
+    "[Gmail]" is the unread mail of the folders it hides; the unified Drafts count grows when another account's Drafts
+    is read. Each now has a test.
+  - Tests: `build/mail-test` (the Gmail `LIST`, `imap_list_item` / `imap_list_display` now shared with lord-maild, the
+    large `SEARCH` with a fuzzer, the sync rules), `tests/mail_list_model_test.mjs`, `tests/mail_foldertree_test.mjs`.
+    No new exception, helper, native or broker verb; no new text.
+
+- **QA of the ws216 build on the real desktop: seven fixes** (Hands, the menu bar's cost, Settings, the Store, Flow's
+  launcher).
+  - **The menu bars no longer draw themselves again for every render of an app (bug L).** The session log showed, for
+    minutes while an agent worked, `stall: 57.9 ms js __lordTick [shell; react made 0, changed 664]` (also 759 and 824).
+    Cause: an app gives its menus again whenever it draws (Mail's `wm.setMenus` effect has no dependency list, Files'
+    depends on lists it builds on every render and Files looked at the disks every 4 s with a new array each time), always
+    with new arrays and new handlers, and the menu bar took each as a change and drew itself whole, on every display.
+    Now the bar is told only when what it draws changed (labels, hints, marks, separators, submenus): it keeps the same
+    object, whose handlers call whatever the app gave last, so a click still runs the newest closure
+    (`sdk/appmenusmodel.js` `stableMenus`, `sdk/windows.js` `wm.setMenus`). An isolated app keeps the ids of its last
+    send while its menus look the same and sends nothing to the broker (`appMenuPlan`, `sendAppMenus`), and Files draws
+    again for its disks only when they changed (`apps/files/index.jsx`). Measured on the private headless desktop
+    (`lordos-mcp --headless mail`, one 1280×800 display, `LORD_STALL_MS=1.5`, 24 s): an agent setting Mail's search
+    field 18 times made the shell draw its menu bar again at least 13 times before (60 nodes and 2.9 ms each; 19 more
+    lines were cut by the log's cap) and 0 times after; with Files open and nobody touching it, the Files window (231
+    nodes, 18 to 33 ms) and the bar (63 nodes, 7 ms) drew again every 4 s before and never after. The three-display
+    numbers of the report (664 nodes, 58 ms) were not measured: the headless desktop has one display.
+    `tests/app_menus_model_test.mjs` (27 checks: 199 renders with the same menus tell the bar nothing, a click after
+    them runs the newest handler, a real change is told once, an isolated app's ids and slots).
+  - **Hands: `set_value` on a switch, and an honest "not-editable" (bug B).** The refusal read "LordOS never lets an agent
+    reach that place or field", the policy sentence, for a control that simply could not be set that way. `not-editable`
+    now has its own text ("this control has no value an agent can set this way … Click it instead"). The SDK's `Toggle`
+    already had a setter, and on the private headless desktop the eleven switches the demo Mail's Settings show (General,
+    Reading, Composing, Spelling, Alma, Sorting) all take `set_value`. The one way a switch's setter answered
+    `not-editable` is a handler that throws, and the handler that throws for an agent is a save its input may not make
+    (Mail's accounts file beyond the display fields, such as Privacy's domain-age switch: the broker answers
+    `hands.refused`). Found by reading the code: that section needs an account, which the demo desktop has not, so this
+    last step was not reproduced end to end. Such a setter now answers `person-only`, the refusal the same click gets, so
+    the agent hands the step over (`sdk/handsmodel.js` `setterError`, `sdk/handsappmodel.js`, `sdk/hands.jsx`, `hands.c`
+    `app_error`). `Toggle`'s setter also says `true` when the switch
+    already has the value, refuses a busy switch instead of answering ok, and accepts `checked`; Mail's Signed / Encrypted
+    pills (a switch with no setter) take `set_value` through their own click. No refusal changed: a secure, final,
+    person-only or `never` control is refused before any setter runs.
+  - **Hands: a window that is listed but not drawn yet is "settling", and `open_app` answers the window an isolated app
+    already has (bug M).** `open_app mail` with Mail open answered `{"window":null,"ready":false}` after ten seconds: the
+    launcher only brings a running isolated app forward, so no new window ever came. It now answers that window
+    (`runningIsolated`). `read_window`, `find` and a window's screenshot answered `[not-found]` for a window
+    `windows_context` listed when the shell had no frame for it in its tree; they now answer `[app-settling]` (wait and
+    retry) when the window should be showing, and `not-found` only when it is minimized, on a hidden desktop or gone
+    (`unframedWindow`). The moment itself was not reproduced on the headless desktop (closing two windows and minimizing a
+    third never lost a frame there); the busy shell of bug L is the likely reason the real one was behind.
+  - **Hands: an isolated LordOS app is named by its own id (bug O).** Mail was `{"id":"linux#6","app":"linux","kind":"linux"}`
+    in `windows_context` and in the events. It is now `"app":"mail"`, `"kind":"package"`; the window id stays `linux#6`
+    (refs, `close_window`, screenshots and the surface's records are keyed by it). Only the name changed: the allowlist,
+    the person-only apps and the terminal and typed-text rules still read the window manager's word and the window's
+    args, and under an allowlist the window is matched and named `linux` as before (`shownApp`, `windowKind`).
+  - **Settings → Desktop & Dock → Order of the items no longer lists an item called "1" (bug I).** An app's tray icon was
+    shown by the number lord-server gave it. It is shown by its title (or its tooltip's first line), and "App icon" when
+    the app gave neither (`sdk/traymodel.js` `trayNames`; one new text, `settings.dock.menubar.trayItem`, in all 35
+    languages).
+  - **Store → LordOS apps: "Installed 8" over "All 7" (bug J).** An optional LordOS app (Machines, Databases) is an entry
+    of the shop whose package brings a packaged app with the same id: it was listed twice on Installed and counted
+    twice. One row now, with the packaged app's trust line under it, and the count is the rows listed
+    (`apps/store/lordosmodel.js` `installedSplit`).
+  - **Flow's launcher ends a long name with "…" (bug K)** instead of cutting it mid-letter ("Información del sist"):
+    the launcher's grid in `themes/default/components/`, themes pinned to LordOS-themes-official@ce1b782 (a local
+    commit, not pushed). Seen on the private headless desktop in Spanish ("Copias de seguri…", "Información del s…").
+  - Tests: `build/hands-test` (1000), `hands_model_test.mjs` (154), `hands_app_model_test.mjs` (74),
+    `tray_model_test.mjs` (49), `store_lordos_test.mjs` (41), `app_menus_model_test.mjs` (27); `tests/hands_e2e.py`
+    (236 checks on the private headless desktop) expects Mail's window as app `mail`.
+
+- **Mail: QA of build ws216 on the real desktop, seven fixes in Settings and the editor.**
+  - **A refused or failed save is said, never silent.** lord-server refuses an AI agent's input that changes most of
+    Mail's accounts file (`hands.refused`, by design and unchanged). The Settings window used to hide it: a switch in
+    Notifications or the focus mode did not move, Identities' Add even cleared its fields, and the error only reached
+    the app's log. Every page now saves through one helper (`apps/mail/saving.js`, `savemodel.js`): a refusal or a
+    failure shows its reason in a status line at the bottom of the window (over the page and over its sheet) until the
+    next save that goes well or another page; a form keeps what was typed (Identities, a profile's name), New Rule's
+    sheet stays open, and the cloud mailbox services switch starts no sign-in for a change that was not saved. The switches
+    an agent can never flip (which account and which profile notifies, the whole focus mode group) are marked
+    `handsDeny`, so Hands' UI tree says they are the person's own. No new native call or broker verb; the refusal
+    itself is untouched.
+  - **Switches have names for Hands and screen readers.** A `Toggle` inside a `FormRow` now carries the row's label as
+    its accessible name (SDK: `Toggle` takes `accessibilityLabel` and `handsDeny`, `FormRow` gives its label through
+    `RowLabelContext`), in every app that uses the SDK's form rows; Mail's rules list names each rule's switch. The UI
+    tree used to say `switch {checked}` and nothing else.
+  - **A page's sheet covers the whole pane.** New Rule and "Create a signature with Alma" dimmed only the column of the
+    page they were opened from, and the page's text showed around the sheet. Mail's Settings window now has a host of
+    the pane's size and its sheets are drawn there (SDK: `<Portal host>` in `sdk/layers.js`; `apps/mail/Setup.jsx`
+    `Sheet`, `SheetHostContext`). Sheets of Mail's main window are as before.
+  - **Accounts are named by their own name or address.** Identities, Import and export and the command palette's "go
+    to folder" named two accounts of one provider by the provider's name both; they now use the same names as Notifications (the
+    person's label, else the address). In Identities the hint "Off: this account doesn't connect to its servers" is
+    shown only while the switch is off.
+  - **Import and export: "Mail on this computer" no longer cuts its line of text** (the box had no vertical padding).
+  - **Copy formatting works in one press, as in a word processor.** Press it once: it takes the format at the caret
+    (or the selection's) and waits; the next selection made with the mouse gets the format and the button turns off.
+    A press while it waits, or Escape, gives up. It used to need a second press after selecting. The button's pressed
+    state is the editor's own (`state().painter`), no longer a module variable (`apps/mail/ribbon/core.jsx`,
+    `RichEditor.jsx` `armFormat`). The hint now says "Select the text to format." in all 35 languages.
+  - **Read / Unread: a regression test.** The selection's part of the fix of af781ea4f moved to
+    `apps/mail/actionmodel.js` (`isUnread`, `withRead`, `openedRead`) with its checks.
+  - Tests: `mail_save_model_test.mjs` (new, 11 checks), `mail_action_model_test.mjs` (+11), `mail_window_scene.mjs`
+    (+7: the refusal said and cleared, New Rule's sheet, the switches' names and marks), `mail_editor_table_scene.mjs`
+    (+10: the painter through the ribbon's command, the mouse and Escape).
+
+- **Mail: Save while a draft saves by itself is no longer lost.** Ctrl+S (or File → Save) pressed while Mail was saving
+  the draft on its own returned that save: if it failed, or missed the last words, nothing saved them until the next
+  pause. The person's save now follows it (`apps/mail/Compose.jsx` `saveDraft`). Found by `mail-draft-scene`, which
+  failed about one run in two.
 
 - **Settings → Network → Wi-Fi: a Wi-Fi card ifupdown configures can be handed over to LordOS from the Wi-Fi tab, and
   until then LordOS shows what it is really doing and never fights it** (GitHub #350; in development for 0.8.10-beta).
@@ -2599,7 +2632,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     engine test shows 120 px with wider buttons). Lines are now broken on the basis within the child's `minWidth`
     and `maxWidth`, as CSS does: what doesn't fit goes to a second line (the bar is 96 px high there).
   - Tests: `test_wrap_min_width_search` in `build/engine-test` (Settings → Appearance's search field, filters and
-    "Install from a File…" in a 600 px wrapping row). Test from ffabiomc's #340.
+    "Install from a File…" in a 600 px wrapping row). Test from @ffabiomc's #340, thanks to him.
   - **What else moves**: a growing child whose `minWidth` doesn't fit beside what precedes it now goes to the next
     line and takes it whole, instead of overflowing. Compared before and after on 143 screenshots of 16 existing
     scenes (Settings' Appearance, Region, Wallpaper, AI, Hands and Flatpak pages, About, Notes, Mail, Menus, Files,
@@ -2660,7 +2693,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     a right-to-left language, no locale file, a partial language, a pick LordOS no longer ships, the reported
     sequence), and the headless login screen with a made-up lord-sessiond (`tests/greeter_scene`, with the next
     entry's fix): English saved, the computer in Portuguese.
-  - The same fix was proposed by ffabiomc in #342.
+  - The same fix was proposed by @ffabiomc in #342, thanks to him.
 
 - **Hardware reports made on 0.8.9.6.1 or later are accepted** (found on 2026-12-04 while recording #343; no issue of
   its own). LordOS's version has five parts since 0.8.9.6.1, and three places took three or four: the report's schema
@@ -2787,7 +2820,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `menuBg`, `dockBg`, `dockBorder`). The stored setting keeps its meaning (`effects: true` is glass), so nothing is
   migrated and nobody's choice changes. Test: `flow-tokens-test` (26 checks, both modes, both themes).
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
-  (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
+  (found by the Hands QA of build ws206: a test message addressed to the maintainer's own mailbox went to another
   person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a
   click meant for Subject chose its first row; that row was somebody else's address remembered with the name
   "name <the address typed>"; and a chip showed only the name. Now a complete address typed by the person is always
@@ -2795,7 +2828,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   when it writes the To, Cc and Bcc headers; and a chip always shows the address, alone or after the name
   (`apps/mail/recipientmodel.js`, `compose.c`). New `mail-recipient-model-test` (13 checks).
 - **Mail: deleting, archiving and marking a message happen at once, and a long sync no longer makes a click wait**
-  (maintainer's report on 0.8.9.6.4~ws203: "deleting a mail takes a few seconds, it isn't immediate as in other
+  (maintainer's report on build ws203: "deleting a mail takes a few seconds, it isn't immediate as in other
   clients"; docs/MAIL.md "Changes shown at once"). Three causes, three changes:
   - **The window no longer waits for the server.** Delete, Archive, Move, Junk, Flag, Pin, Read / Unread and the labels
     are asked for and shown: the row leaves the list (three panes and the grid) and the next message opens, with the
@@ -2814,7 +2847,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the one being opened (up to 4, 512 KB each; only the last neighbourhood stays queued).
   - Tests: `jobq` in `mail-test`, `mail-action-model-test` (17 checks), `mail-fluid-scene` (25 checks). Not measured
     against a real server.
-- **Mail: taking Scam or Spam off a message clears its sender for Alma** (maintainer's report on 0.8.9.6.4~ws203: a
+- **Mail: taking Scam or Spam off a message clears its sender for Alma** (maintainer's report on build ws203: a
   supplier's real invoice came labelled Scam and Spam by "Alma analyses new mail"). Removing either label from a message
   (the Labels submenu) remembers the sender's address, on this computer, with the labels (`labels.json`, at most 500
   addresses); Alma's automatic labels never put Scam or Spam on that sender's mail again, and still apply the others
@@ -2824,16 +2857,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Mail: the attachments list, Reply Later and the quick steps show their titles** (Hands QA of ws203): they had no
   text color and were black on a dark window.
 - **Mail: mail laid out around a centered row is centered, and cards drawn with the border longhands have their
-  border** (maintainer's report on 0.8.9.6.4~ws200, Google's "Security alert" beside Gmail's own view). Two gaps of the
+  border** (maintainer's report on build ws200, Google's "Security alert" beside Gmail's own view). Two gaps of the
   HTML layout: `<tr align="center">` gave its alignment to nothing (only a cell's own `align` counted), so the table
   inside sat at the start edge; and a border written as `border-style` + `border-width` + `border-color`, or with the
   widths `thin`, `medium`, `thick`, was dropped (only the `border: 1px solid #ccc` form was read). Fixture
   `tests/mail_html/row-centered-card.html`, two checks in `mail-html-layout-test`.
 - **Mail: the add-account sheet says "Connected" as soon as the account is in and downloading** (same report): it kept
   saying "Connecting to the server…" and offering Remove Account for the minutes a large mailbox takes to download.
-- **Hands: an isolated app's person-only areas are black in an agent's screenshot** (found by the Hands QA of
-  0.8.9.6.4~ws200; see docs/HANDS.md): input there was already refused, but the capture showed them.
-- **Mail: Mercado Libre's own mail is no longer called a scam** (Hands QA of 0.8.9.6.4~ws200). A brand's country domain
+- **Mail: Mercado Libre's own mail is no longer called a scam** (Hands QA of build ws200). A brand's country domain
   that starts with another of its domains (`mercadolibre.com.ar` and `mercadolibre.com`) was taken for "the brand's
   domain at the start of a longer host", because the list was read in order and the search answered before reaching the
   brand's own entry. `brand_in_host` (`server/src/mail/scam.c`) now checks every own domain first. New case in
@@ -2842,7 +2873,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Showing Reply-To from the ribbon's Options hid the From row (a row never asked for counted as hidden) and its label
   wrapped in the 54 px column.
 - **Hands: an isolated app's person-only pages are black in an agent's screenshot** (found in the Hands QA of
-  0.8.9.6.4~ws200; docs/HANDS.md "Screenshots of the system band…"). Mail, Calendar, Contacts and the other isolated
+  build ws200; docs/HANDS.md "Screenshots of the system band…"). Mail, Calendar, Contacts and the other isolated
   apps run in their own process, so lord-server has no nodes of theirs to mark: an agent's click, scroll and keys into
   their `handsDeny` and protected boxes were refused (`BOP_HANDS_MARKS`), but a screenshot showed them. Mail → Settings
   → Security, Accounts, Privacy & Security and the account sheets could be read in a window, display or region
@@ -2854,7 +2885,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   unchanged. `server/src/wl/wl.c` (`wl_hands_capture_prepare`, `hands_app_black`), `sec/brokerhands.c`
   (`brokerhands_rects`), `main.c` (`hands_capture`); 13 new checks in `hands-test`.
 - **Mail and Notes: Backspace, Delete and typing over a selection work after the mouse was used in the text**
-  (maintainer's report on 0.8.9.6.4~ws196, in a reply: "with text selected, Backspace doesn't delete the selection,
+  (maintainer's report on build ws196, in a reply: "with text selected, Backspace doesn't delete the selection,
   Delete and a space do nothing"). The editing was right; the editor no longer had the keys. An app's own text field
   takes the keys on a press, and the SDK takes them from it on a press anywhere else; a press on the field that
   already had them counted as "anywhere else", so every second press in the body (placing the caret, then dragging a
@@ -2912,7 +2943,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   every other popup (`areaOf`: the window's own surface in an isolated app, the screen when there is none), so every
   bottom-anchored `MenuButton` flips, in the shell and in isolated apps alike.
 - **Machines: no moment at boot when a machine may write its transfer folder unwatched** (#292, found integrating
-  0.8.9.6.4). The quarantine child was forked after lord-vm's own Landlock, which comes after QEMU starts, while the
+  0.8.10-beta). The quarantine child was forked after lord-vm's own Landlock, which comes after QEMU starts, while the
   folder's writable `virtiofsd` had started before QEMU: for a second or two at boot a guest could write there with no
   watcher (the child's first walk then put those files in quarantine, but they sat executable and unmarked until it
   ran). Now lord-vm forks the child in `start_shares`, before the writable `virtiofsd` and QEMU, and starts that
@@ -3010,7 +3041,108 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   the pure `server/src/vm/vmpixel.h`; `vmpixel-test` (new) checks every format, the backing and a mode change frame by
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
+### Documentation
+
+- **The paper, the site and the FAQ for 0.8.10-beta** (paper edition of 2026-12-06, en, es and pt; `docs/PAPER-VALIDATION.md`
+  has a section for it, "In development for 0.8.10"). Every "for 0.8.9.6.4" in the paper, the feature pages, the FAQ and
+  the code-signing page now reads "for 0.8.10", and this changelog's `[Unreleased]` was sorted into Security, Added,
+  Changed, Fixed, Documentation and Tests (about 60 entries had been merged above the sections), with one duplicate
+  removed (an isolated app's person-only pages black in an agent's screenshot) and the launcher's terminal-programs
+  switch folded into its entry.
+  - **Paper.** The installer's Advanced mode and Legacy BIOS beside other systems (§5.6); Disks' resizing (§5.1) and its
+    two closed root actions with the contained file-system tools (§6.3); `net-manage` taking a card from ifupdown (#350,
+    §6.3, which said this was not possible); the capture pill's 3-second rule and the safety band over a Linux app's own
+    full screen (§3.3); the search in every language list (§3.6); the packages (NVIDIA's firmware, CJK fonts, Whisper's
+    models) in §10.1; two new limitations (§10.2); the outside contributors (§12). `meta.json`: "0.8.9.6.3 Beta + 0.8.10
+    in development", 2026-12-06. A comment marks where the desktop cube goes if it lands; nothing claims it.
+  - **Site.** A new feature page, **Install it your way** (`web/content/features/installing.*`: the three ways to
+    install, templates and the manual editor, the other system's warnings, the dry run and typed names, Ventoy, Disks' resizing,
+    unattended installs, what isn't done yet); the Desktops page says the capture pill's rule over a Linux full screen.
+  - **FAQ.** New: "Can I shrink a partition to make room for LordOS?" and "Can a full-screen app get a desktop of its
+    own?"; "Can I install it next to another system?", "Can I choose the partitions myself when installing?" and "Which
+    languages does LordOS speak?" say what 0.8.10 brings.
+
+- **The paper, the site and the FAQ catch up with the work after 0.8.9.6.3** (paper edition of 2026-12-05, en, es and
+  pt; `docs/PAPER-VALIDATION.md` has a section for it). Much of this cycle had landed with its changelog entry only.
+  - **Paper.** §6.7 gains a paragraph on Hands in development: LordOS's isolated apps read as a tree, risk and levels,
+    the switch that stays on with the login password and the token, Stop and Resume, events and app events, the audit
+    trail in Logs → "Alma - Hands", and the settings column with Skills as Markdown. It also says which three claims
+    made for the released Hands change in the code in development (the switch for the session only, the line in
+    `shell.log`, Settings → Privacy among the windows that can be lent). Alma's paragraph says how it is turned on,
+    its level and the 57 skills of 23 apps. §6.3 records `user-verify` and `net-manage`'s hand-over from
+    NetworkManager (#325); §3.6 the login screen's language list and language (#337, #341); §4.2 the wrapping-row fix
+    (#328); §4.4 Settings → Language & Region; §5.1 Mail's ribbon, labels, panes and drafts, the Terminal's export and
+    SSH form, and Machines (#267, #305, #308); §8 the menu bar, Dock and app shortcuts (#310, #311, #313, #314); §9,
+    §10.1 and §10.2 follow, and the abstract names the work in development.
+  - **Site.** Private by design (Hands in development), Machines (#267, #305, #308), Desktops (menu bar and Dock
+    options), Mail and Calendar (the compose ribbon, labels, panes and drafts).
+  - **FAQ.** "Can an AI agent use my desktop?", "Which languages does LordOS speak?" and "Can I run other systems in
+    virtual machines?" say what is in development for 0.8.10-beta.
+  - **Then, once merged:** Flow's menu bar hidden over a maximized window (§8) and the window buttons' Small size,
+    title bar height and tiling menu (§3.3), in the paper, `docs/PAPER-VALIDATION.md`, the Desktops page and a new FAQ
+    question, "Can windows and the menu bar take less room on a small screen?".
+
+- **Hardware reports: #343 and the graphics card reports #331 and #346 (`docs/HARDWARE-REPORT.md`, updated
+  2026-12-04).** All three on 0.8.9.6.3-beta.
+  - **#343**, a desktop on a ZEBRONICS G41 board (no system vendor in the firmware): Intel Core 2 Quad Q9550, the
+    board's Intel 4 Series G41 graphics (`8086:2e32`, `i915`), 8 GB, started through legacy BIOS from a USB storage
+    device, a Dell P2419H on VGA at 1920×1080. GPU composition (`Mesa Intel(R) G41 (ELK)`), display, storage, Ethernet,
+    audio and isolation work; no Wi-Fi, Bluetooth or battery; suspend unchecked. The reporter says the interface lags
+    when switching while one window is busy (nothing measured). The first Core 2 machine and the oldest graphics
+    reported (2008).
+  - **#331**, an Intel UHD Graphics 600 (Gemini Lake, `8086:3185`): the desktop composed on the GPU, smooth, with no
+    glitches; games were tried. The reporter adds that the computer crashed several times while it was updated to that
+    version and that the update was in place at the next start (no log).
+  - **#346**, an Intel Iris Xe (Raptor Lake-P, `8086:a7a1`) with Secure Boot on: the desktop composed on the GPU,
+    "quite a bit of lag", with no details.
+  - **Not added:** #317, a Monitor → GPU report of a GeForce RTX 3060 Mobile (`10de:2520`) with no kernel driver bound
+    and nothing about the GPU that draws the desktop, the machine or what was tried.
+  - **Found while adding #343: reports made on 0.8.9.6.1 or later can't join the catalogue.** Their version number has
+    five parts, and the report's schema (`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue
+    (`tools/hwreport/catalog.mjs`) and the snapshot's reader (`server/src/sysreport/hwsnap.c` `is_version`) take three
+    or four, so `tools/hwreport/validate.mjs` answers "invalid" for a file that is otherwise complete (checked: the
+    same file with a four-part version is `report:valid`). Fixed the same day, see "Hardware reports made on
+    0.8.9.6.1 or later are accepted" under Fixed: #343's file is in `web/content/hardware/reports/` and the snapshot.
+  - Counts now 35 physical machines (15 with a hardware report's data, 7 graphics card reports), 36 people, 22 Intel,
+    5 AMD and 4 NVIDIA GPUs, 22 Intel and 3 AMD CPUs, 6 desktops; the comparison, what works, the open problems and
+    the thanks follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ,
+    `GPU.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
+    (`web/content/hardware/gpus.*.md`).
+
+- **Docs: a study of desktop extensions** (`docs/EXTENSIONS.md`, linked from `docs/README.md` and from
+  `docs/ROADMAP.md` "Before 1.0"). A feasibility study and a design proposal for JS-only extensions of the desktop:
+  which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one
+  QuickJS runtime per extension, data only, LordOS draws), its security analysis and the effort. Nothing is built and
+  it is not scheduled: it is decided after a small prototype and the community's proposals.
+
+
 ### Tests
+
+- **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
+  wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
+  (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new
+  `server/tests/timescale.h` gives one factor, `test_time_scale()`: `LORD_TEST_TIME_SCALE` when set, else a 5-run
+  calibration (1 MB pointer chase plus integer work, never sanitizer-instrumented) against the development machine,
+  never below 1, so the limits stay as strict there. Used by every upper time bound: `mail_test.c` (3),
+  `bgsave_test.c` (2), `fsasync_test.c` (3), `fsops_test.c`, `toolkit_audit_test.c`, `vmlogind_test.c`.
+  `hands_test.c` waited a fixed time for the stand-in's status file and could read it before the caller was recorded
+  (`"clients":[]`, about 1 run in 6 under load); it now polls for the recorded caller with a 10 s deadline, before the
+  connection closes. `vm_storage_test.sh` waits up to 30 s for a machine to run (nested KVM) instead of `sleep 2`.
+  `hands_e2e.py` case 5 opens a socket of its own so Monitor → Network has an app row with a Rule switch on every
+  computer (a runner with systemd-networkd had only system services), and says "skipped" if there is still none.
+  `vm_whonix_xml_test.sh` gives lord-vm a copy of the catalog outside the home folder, which its namespace hides
+  (a tree under `/home` failed with "whonix isn't a machine group of the catalog").
+  `machines_cfg_toggles_headless.sh` (#267) clicked the Row's first other child, which could be its note: it now
+  picks the switch-sized child, and passes again. `src/web/webselect.c` includes `<stdio.h>` for its `snprintf`
+  (it compiled only because WPE's headers pulled it in).
+  Two more found by the 0.8.10 integration runs: `monitor_freeze_scene.mjs`'s two frame bounds (50 and 60 ms in node)
+  scale with the new `server/tests/timescale.mjs`, the same factor for node tests (`LORD_TEST_TIME_SCALE`, else a
+  calibration against the development machine); and the test bench's clipboard and primary-selection checks
+  (`src/testbench/checks.c`) wait, polling with a 5 s deadline, for the window to have the keyboard before setting a
+  selection and for the offer to come back (1.5 s before), and say "THE WINDOW NEVER GOT THE KEYBOARD" when that is
+  why; `testbench_selection_headless.sh` starts the second test bench once the first has run its checks (its report
+  file, polled) instead of after a fixed 3 s. `vm_storage_test.sh`'s new wait read its optional third argument under
+  `set -u` and stopped the test ("$3: unbound variable"); fixed.
 
 - `net-test ifdtake` (issue #350): the Debian installer's `/etc/network/interfaces` with a Wi-Fi card commented out and
   back word for word; lists with other interfaces, aliases, inet6, a last line without its newline; continuation,
@@ -3048,7 +3180,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   refused). `brokermail-test`: Send / Decrypt / Create Key give one-job grants, an agent's input none.
   `mail_crypto_model_test.mjs` (Compose's choices, the LordOS line and the legend); `vault-e2e`: the mailkey verbs'
   refusals (89/89).
-- Mail's HTML (0.8.9.6.4): `server/tests/mail_html/` (new): synthetic newsletters and receipts written for the tests
+- Mail's HTML (0.8.10-beta): `server/tests/mail_html/` (new): synthetic newsletters and receipts written for the tests
   (never real mail): a marketplace notification as a 600 px table (`meli.html`) and built the fluid-hybrid way
   (`hybrid.html`), a store receipt (`receipt.html`), MJML output (`mjml.html`), Foundation for Emails (`foundation.html`),
   an account notice nested five deep (`deep.html`) and a generator for a 200-product newsletter (`big.mjs`).

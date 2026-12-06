@@ -1,0 +1,58 @@
+**Since 0.8.0; the Advanced mode and Disks' resizing are in development for 0.8.10** (the latest release is 0.8.9.6.3).
+
+## The short version
+
+The live ISO starts LordOS from a USB stick without touching your disks, and its installer puts it on a disk when you are ready. You choose how: erase a whole disk, add LordOS beside what is already there, or, in development for 0.8.10, open **Advanced** and decide every partition yourself. Whatever you choose, the installer first shows the exact list of what it will write, in order, and writes nothing until you press Install and confirm.
+
+Think of a removal company that walks through the house with you first: it writes down which rooms stay as they are, which get emptied, and what goes where, and you sign that list before a single box moves.
+
+## Three ways to install
+
+- **Erase the disk.** LordOS takes the whole disk. You confirm it, with the disk named, before anything is written.
+- **Beside what is there.** LordOS goes into the disk's largest free space as a new partition, and every existing partition stays exactly as it was. Since 0.8.8 on a computer started through UEFI; in development for 0.8.10, also on one started in **Legacy BIOS** mode, on a GPT disk: GRUB then goes in the disk's first sector and a 1 MB BIOS boot partition, and both are saved first and put back if anything fails.
+- **Advanced** (in development for 0.8.10). You choose which partitions LordOS uses, deletes, formats or creates.
+
+## Advanced: start from a template, change anything
+
+Advanced can start from a template that fills the list for the space you chose (a free region, a partition, or the whole disk):
+
+- **Simple**: `/` uses all the space, with a swap file.
+- **Separate /home**: `/` for the system, `/home` for your files, and swap.
+- **Server**: `/`, swap, `/var/log`, `/home` and `/var/lib` on their own partitions.
+
+Or start with an empty list. Either way, every row can then be changed: its size, its mount point (from a fixed list: `/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`, `/opt`, swap and BIOS boot), its file system (**ext4**, **XFS** or **Btrfs**, each with a one-line note), whether an existing `/home` keeps its files. A template is only a way of filling the list: what is sent is an ordinary plan, and the part of the installer that runs as root checks it like any other.
+
+## Windows on the same disk
+
+Before you choose, the installer reads the disk, without writing to it, and warns you about what could cost you data or stop Windows from starting:
+
+- a partition encrypted with **BitLocker** (have your recovery key);
+- Windows able to **turn encryption on by itself**;
+- Windows **hibernated or closed with Fast Startup** (start it and shut it down fully first);
+- an NTFS volume that **needs a disk check** (run `chkdsk` in Windows first).
+
+Each warning names its partitions and has its own switch, and Install stays off until you have read every one. A state the installer can't check counts as the warning, never as "fine".
+
+## Nothing written before you see it
+
+- **A dry run.** The root side checks your plan with every check of a real install and lists each write: the partition table, each format, the copy, the mount points, the boot code, GRUB and the boot entry. Nothing has been written at that point.
+- **Typed names.** Every existing partition the plan erases, deleted or formatted, must be typed by its name, like `sda3`, before Install turns on.
+- **The same disk.** The plan is bound to the partition table you saw: if anything changed the table since, the install stops before writing.
+- **Put back on failure.** The partition table, the disk's first sector and the BIOS boot partition are saved first and restored if a step fails.
+
+A live USB made with **Ventoy** works: the disk under the live system is left out of the targets, and when a disk is busy the installer says which partition and what holds it (GitHub #333). The installed system also gets GRUB's own Debian package for its firmware, so GRUB's security updates reach the boot loader on the disk.
+
+## Make room with Disks
+
+In development for 0.8.10, **Disks** can resize partitions on GPT disks: ext4 and NTFS shrink and grow, Btrfs on one device shrinks and grows, and XFS grows. **Resize…** shows the smallest and largest size and what will happen; changes wait in a list of pending changes, and **Apply…** first runs a dry run that shows every command and write. BitLocker partitions are always refused, and a hibernated or not cleanly closed Windows partition is refused with what to do in Windows. The partition table is saved first, and the programs that read the partition never run with root's powers. After shrinking a Windows partition, run `chkdsk C: /f` once in Windows before resizing it again.
+
+## Unattended installs
+
+The same choices work without anyone at the keyboard, from a `lordos-auto.conf` file: a `manual` plan, `boot`, `dry_run = yes` to stop after the dry run, and `accept_warnings`, which must list exactly the Windows warnings the disk raises (see `docs/UNATTENDED.md`).
+
+## What isn't done yet
+
+- The Advanced mode was checked by its tests and by an installer test bench on virtual machines (one BIOS, one UEFI with Windows, BitLocker and a hibernated NTFS built for the test); an install beside a real Windows on a real computer hasn't been reported yet. Back up first.
+- Btrfs is installed without subvolumes, and there is no encryption of the installed system yet.
+- Disks' resizing is a first phase: GPT disks only (MBR is planned), only a partition's end moves, XFS can't shrink and FAT isn't resized.
+- Secure Boot has to be turned off for now.

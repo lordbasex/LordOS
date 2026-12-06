@@ -38,7 +38,7 @@ La Tienda y el diálogo de instalación muestran uno de estos niveles de confian
 | **Firmado por <nombre>** | firmado con una clave que LordOS no conoce |
 | **Sin firma** | no tiene firma |
 
-**Por ahora solo se puede instalar el nivel LordOS** (desde la 0.8.9.6.4, en desarrollo). `lord-server` rechaza, en su propio código en C, cualquier `.lpk` que no esté firmado con la clave de LordOS, así que ninguna app ni script lo puede saltear, y la Tienda muestra el nivel con el mensaje "Todavía no se pueden instalar apps de otros autores. Está previsto para LordOS 1.0." Los otros niveles se siguen mostrando para las apps instaladas antes, que siguen funcionando y se pueden quitar. **Instalar apps de otros autores está previsto para LordOS 1.0.**
+**Por ahora solo se puede instalar el nivel LordOS** (desde la 0.8.10, en desarrollo). `lord-server` rechaza, en su propio código en C, cualquier `.lpk` que no esté firmado con la clave de LordOS, así que ninguna app ni script lo puede saltear, y la Tienda muestra el nivel con el mensaje "Todavía no se pueden instalar apps de otros autores. Está previsto para LordOS 1.0." Los otros niveles se siguen mostrando para las apps instaladas antes, que siguen funcionando y se pueden quitar. **Instalar apps de otros autores está previsto para LordOS 1.0.**
 
 Otras reglas te protegen después de instalar:
 

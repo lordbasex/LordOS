@@ -38,7 +38,7 @@ The Store and the install dialog show one of these trust levels:
 | **Signed by <name>** | signed with a key LordOS doesn't know |
 | **Unsigned** | no signature |
 
-**For now only the LordOS level can be installed** (since 0.8.9.6.4, in development). `lord-server` refuses, in its own C code, any `.lpk` that isn't signed with the LordOS key, so no app or script can get around it, and the Store shows the level with the message "Apps from other authors can't be installed yet. This is planned for LordOS 1.0." The other levels are still shown for apps installed before, which keep working and can be removed. **Installing apps from other authors is planned for LordOS 1.0.**
+**For now only the LordOS level can be installed** (since 0.8.10, in development). `lord-server` refuses, in its own C code, any `.lpk` that isn't signed with the LordOS key, so no app or script can get around it, and the Store shows the level with the message "Apps from other authors can't be installed yet. This is planned for LordOS 1.0." The other levels are still shown for apps installed before, which keep working and can be removed. **Installing apps from other authors is planned for LordOS 1.0.**
 
 More rules protect you after installation:
 
