@@ -258,6 +258,7 @@ EOF
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
+    run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
     run "fswatch-test" build/fswatch-test
     if have node; then run "fs-watch-sdk-test (sdk/fs.js watch)" node tests/fs_watch_sdk_test.mjs; fi
     if have node; then run "desk-icons-watch-test (sdk/deskicons.js follows the Desktop folder)" node tests/desk_icons_watch_test.mjs; fi

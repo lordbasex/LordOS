@@ -45,6 +45,9 @@ export function sessionLayers(session) {
   ];
 }
 
+// Connectors that never carry an EDID: built-in MIPI DSI and DPI panels (DRM names DSI-n and DPI-n).
+export const panelWithoutEdid = (connector) => /^(DSI|DPI)-\d+$/.test(String(connector || ''));
+
 // The Compatibility panel: one row per component, from this machine's detection only (0.8.5).
 export function compatibility(r) {
   const rep = r || {};
@@ -59,7 +62,9 @@ export function compatibility(r) {
 
   const displays = rep.displays || [];
   if (displays.length) {
-    const noEdid = displays.filter((d) => !d.nativeWidth).length;
+    // A MIPI DSI or DPI panel has no EDID by design: the kernel takes its one mode from the firmware (the VBT,
+    // the device tree), so its missing identity is not a limit (a Cherry Trail tablet's DSI-1, #351).
+    const noEdid = displays.filter((d) => !d.nativeWidth && !panelWithoutEdid(d.connector)).length;
     add('display', noEdid ? 'limits' : 'works', noEdid ? 'noEdid' : null, { count: displays.length });
   } else add('display', s.composition === 'headless' ? 'unchecked' : 'absent', s.composition === 'headless' ? 'headless' : null);
 
