@@ -13,6 +13,7 @@
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -103,7 +104,7 @@ static void test_move_busy_folder(void) {
     r = job_end(id, 9000, err, sizeof err);
     double took = now_s() - t0;
     CHECK(r == 0 && !strncmp(err, "fs.moveRemoveFailed", 19));
-    CHECK(took < 5.5);                               /* at most ~5 s in all */
+    CHECK(took < 5 + 0.5 * test_time_scale());       /* at most ~5 s in all */
     CHECK(busy_calls >= 2 && busy_calls <= 8);
     CHECK(!lstat(src, &a) && S_ISDIR(a.st_mode));    /* the folder itself is left, only rmdir was tried again */
     fsops_test_rmdir = rmdir;

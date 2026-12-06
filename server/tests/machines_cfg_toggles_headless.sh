@@ -60,13 +60,15 @@ EOF
   const box = (id) => { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; };
   const ev = (type, id, x, y) => globalThis.__lordEvent(type, id, x, y, 0);
   const click = (id) => { const l = box(id); if (!l) return false; const x = l[0] + l[2] / 2, y = l[1] + l[3] / 2; ev('move', id, x, y); ev('down', id, x, y); ev('up', id, x, y); return true; };
-  // a Row's switch: the label's Text → its line → the Row; the switch is the Row's other child with a box
+  // a Row's switch: the label's Text → its line → the Row; the switch is the Row's other child with a switch's box
+  // (Toggle: 42x24, 36x20 small). The Row also holds its note's text, and the kids lists only grow (a re-insert adds the
+  // child again), so "the first other child" was sometimes the note: the clicks landed on it and nothing switched
   const toggleOf = (label) => {
     for (const [raw, s] of S.texts) {
       if (s.trim() !== label) continue;
       const text = S.parent.get(raw), line = S.parent.get(text), row = S.parent.get(line);
       if (!text || !box(line)) continue;
-      const k = (S.kids.get(row) || []).filter((c) => c !== line && S.parent.get(c) === row && box(c));
+      const k = (S.kids.get(row) || []).filter((c) => { const l = c !== line && S.parent.get(c) === row && box(c); return l && l[2] <= 48 && l[3] <= 28; });
       if (k.length) return k[0];
     }
     return null;

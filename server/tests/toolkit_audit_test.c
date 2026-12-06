@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: FAIL %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -597,7 +598,7 @@ static void test_runs(void) {
     r = &rep.r[combo("qt5-wayland")];
     CHECK(r->status == TK_ST_FATAL && r->fatal == TK_F_CRASH && r->signal_no == SIGSEGV);
     r = &rep.r[combo("qt5-xcb")];
-    CHECK(r->status == TK_ST_FATAL && r->fatal == TK_F_TIMEOUT && r->elapsed_ms >= 1500 && r->elapsed_ms < 4000);
+    CHECK(r->status == TK_ST_FATAL && r->fatal == TK_F_TIMEOUT && r->elapsed_ms >= 1500 && r->elapsed_ms < 1500 + 2500 * test_time_scale());
     CHECK(rep.r[combo("qt6-wayland")].status == TK_ST_NOT_INSTALLED);       /* the probe failed */
     CHECK(rep.r[combo("qt6-xcb")].status == TK_ST_NOT_INSTALLED);
     CHECK(rep.r[combo("x11-xwayland")].status == TK_ST_NOT_INSTALLED);      /* {"installed":false} */

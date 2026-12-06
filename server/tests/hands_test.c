@@ -633,6 +633,21 @@ static int hello(DConn *c, DMsg *m) {
     return hello_to(c, m, HANDS_BUS_NAME);
 }
 
+/* the stand-in's status once it has recorded the caller: it writes the file after each message, and the caller's
+ * program comes in a later one (its pidfd's answer), so the first Hello's reply can come before it. Waits for it with
+ * a deadline, while the connection is still open (a closed one may leave the list), never a fixed sleep */
+static char bus_status[2048];
+static void wait_caller_recorded(void) {
+    bus_status[0] = 0;
+    for (int i = 0; i < 1000; i++) {                     /* 10 s */
+        FILE *f = fopen(status_path, "r");
+        if (f) { size_t k = fread(bus_status, 1, sizeof bus_status - 1, f); bus_status[k] = 0; fclose(f); }
+        if (strstr(bus_status, "\"exe\":\"")) return;
+        struct timespec ts = { 0, 10000000 };
+        nanosleep(&ts, NULL);
+    }
+}
+
 static void bus_round(const char *dir, int delta, int *rc, char *state, size_t n, char *err, size_t en) {
     char conf[PATH_MAX], sock[PATH_MAX], addr[PATH_MAX + 16];
     snprintf(conf, sizeof conf, "%s/bus.conf", dir);
@@ -676,6 +691,7 @@ static void bus_round(const char *dir, int delta, int *rc, char *state, size_t n
         if (*rc == 1) { DRd d; dr_init(&d, &m); snprintf(state, n, "%s", dr_str(&d, NULL)); }
         if (*rc == 0) snprintf(err, en, "%s", m.error ? m.error : "");
         if (*rc >= 0) dbus_msg_free(&m);
+        if (*rc == 1) wait_caller_recorded();
         dbus_close(&c);
     }
     kill(srv, SIGTERM);
@@ -696,11 +712,10 @@ static void on_bus(void) {
     CHECK(rc == 1 && !strcmp(state, "asking"), "the same user: Hello answered (the prompt): rc %d [%s] %s", rc, state, err);
     CHECK(!strcmp(portal_err, "org.freedesktop.DBus.Error.UnknownObject"), "Hands1 through the portal's name: refused (%s)", portal_err);
     /* the program that opened the connection, from its pidfd: this test itself, in the build folder (no system one) */
-    char self[PATH_MAX], st[2048] = "";
+    char self[PATH_MAX];
+    const char *st = bus_status;
     ssize_t l = readlink("/proc/self/exe", self, sizeof self - 1);
     if (l > 0) self[l] = 0;
-    FILE *f = fopen(status_path, "r");
-    if (f) { size_t k = fread(st, 1, sizeof st - 1, f); st[k] = 0; fclose(f); }
     unlink(status_path);
     char want[PATH_MAX + 32];
     snprintf(want, sizeof want, "\"exe\":\"%s\"", self);

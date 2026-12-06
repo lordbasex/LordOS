@@ -10,6 +10,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
+  wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
+  (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new
+  `server/tests/timescale.h` gives one factor, `test_time_scale()`: `LORD_TEST_TIME_SCALE` when set, else a 5-run
+  calibration (1 MB pointer chase plus integer work, never sanitizer-instrumented) against the development machine,
+  never below 1, so the limits stay as strict there. Used by every upper time bound: `mail_test.c` (3),
+  `bgsave_test.c` (2), `fsasync_test.c` (3), `fsops_test.c`, `toolkit_audit_test.c`, `vmlogind_test.c`.
+  `hands_test.c` waited a fixed time for the stand-in's status file and could read it before the caller was recorded
+  (`"clients":[]`, about 1 run in 6 under load); it now polls for the recorded caller with a 10 s deadline, before the
+  connection closes. `vm_storage_test.sh` waits up to 30 s for a machine to run (nested KVM) instead of `sleep 2`.
+  `hands_e2e.py` case 5 opens a socket of its own so Monitor → Network has an app row with a Rule switch on every
+  computer (a runner with systemd-networkd had only system services), and says "skipped" if there is still none.
+  `vm_whonix_xml_test.sh` gives lord-vm a copy of the catalog outside the home folder, which its namespace hides
+  (a tree under `/home` failed with "whonix isn't a machine group of the catalog").
+  `machines_cfg_toggles_headless.sh` (#267) clicked the Row's first other child, which could be its note: it now
+  picks the switch-sized child, and passes again. `src/web/webselect.c` includes `<stdio.h>` for its `snprintf`
+  (it compiled only because WPE's headers pulled it in).
+
 - **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
   for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
   as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",

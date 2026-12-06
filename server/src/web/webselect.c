@@ -50,6 +50,7 @@
 #include "websearch.h"
 #include "../sec/json.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define SELECT_WORLD "lordos-web-select"

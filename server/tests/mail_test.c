@@ -36,6 +36,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <sys/mman.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -620,7 +621,7 @@ static void test_html_conformance(void) {
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "many") && !strstr(j, "#004e1f"));          /* rule 19999 was never kept */
         CHECK(j && strstr(j, "\"c\":\"#0001ff\""));                                       /* rule 511 was */
-        CHECK(now_s() - t0 < 2.0);
+        CHECK(now_s() - t0 < 2.0 * test_time_scale());
         free(j);
         free(b.p);
     }
@@ -633,7 +634,7 @@ static void test_html_conformance(void) {
         double t0 = now_s();
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "#123456"));
-        CHECK(now_s() - t0 < 3.0);
+        CHECK(now_s() - t0 < 3.0 * test_time_scale());
         free(j);
         free(b.p);
     }
@@ -648,7 +649,7 @@ static void test_html_conformance(void) {
         double t0 = now_s();
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "#700001") && (strstr(j, "END-OF-DOC") || st.truncated));
-        CHECK(now_s() - t0 < 4.0);
+        CHECK(now_s() - t0 < 4.0 * test_time_scale());
         free(j);
         free(b.p);
     }
