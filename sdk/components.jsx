@@ -3,7 +3,7 @@
 import { View, Text, addListener, displayFor, onCommit, onScreenChange, capsLock } from '@lordos/runtime';
 import { Component, createContext, memo, use, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme, stateBorder, bevelStyle } from './theme.js';
-import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf, transientDesktops } from './windows.js';
+import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf, transientDesktops, overviewShowing } from './windows.js';
 import { onDesktop, escapeLeavesFullScreen } from './desktopmodel.js';
 import { useStore } from './store.js';
 import { textDirection, direction, t as tr } from './i18n.js';
@@ -1577,6 +1577,9 @@ export function FloatingWindows() {
   // windows full screen in their own desktop (sdk/windows.js transientDesktops): drawn in the `fullscreen` layer, under
   // the Dock and the bars, which hide over them and come back at their edge
   const own = useStore(transientDesktops, (rs) => rs.map((r) => r.win).join('\n'));
+  // the Overview is drawn in the base tree under that layer: while it shows, such a window steps aside (its card in the
+  // strip stands for it), as the desktop's own windows become the Overview's miniatures
+  const overviewOn = useStore(overviewShowing);
   const fs = list.filter((w) => w.fullscreen && !w.minimized);
   const pips = list.filter((w) => w.pip && !w.minimized && !w.fullscreen);
   const drag = useRef(null);
@@ -1620,12 +1623,13 @@ export function FloatingWindows() {
         const d = displayFor(w);              // the display the window was on (docs/DISPLAYS.md)
         const here = onDesktop(w, desktop);
         const space = !w.capture && own.split('\n').includes(w.id);
+        const shown = here && !(space && overviewOn);
         // a capture window (Screenshots' ❖⇧4) goes above every layer. keepFocus: a press on it is not a
         // click elsewhere, so the menu, sheet or text field under the still stays as it was. A press on it brings it
         // to the front, so it has the keyboard again (AppHost: only the front window does)
         const win = (
         <View key={w.id} keepFocus={w.capture || undefined} onMouseDownCapture={() => { if (wm.focused() !== w.id) wm.focus(w.id); }}
-          style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: here ? 'flex' : 'none' }}>
+          style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: shown ? 'flex' : 'none' }}>
           <AppHost id={w.id} focused={here} />
           {w.shellFull && !w.capture ? <ExitFullScreen id={w.id} inset={space ? Math.max(0, workAreaOf(d).y - d.y) : 0} /> : null}
         </View>

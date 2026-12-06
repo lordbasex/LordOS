@@ -107,15 +107,16 @@
       sdk.closeOverview();
       await sleep(600);
       // 5. ❖⌃← goes home, ❖⌃→ comes back (the desktops' own keys)
-      key(105, 'ArrowLeft', 4 | 8);
+      // (Luna has no desktop keys, Overview or swipe of its own: its taskbar's buttons are the way, wm.focus)
+      if (theme === 'luna') sdk.wm.focus(find((w) => w.app === 'calculator').id); else key(105, 'ArrowLeft', 2 | 16);
       await sleep(900);
-      step('❖⌃← goes home', sdk.activeDesktop.get() === sdk.desktopList.get()[0]);
+      step(theme === 'luna' ? 'the Calculator\'s taskbar button goes home' : '❖⌃← goes home', sdk.activeDesktop.get() === sdk.desktopList.get()[0]);
       await shot('home');
-      key(106, 'ArrowRight', 4 | 8);
+      if (theme === 'luna') sdk.wm.focus(ed.id); else key(106, 'ArrowRight', 2 | 16);
       await sleep(900);
-      step('❖⌃→ comes back to it', sdk.activeDesktop.get() === T);
+      step(theme === 'luna' ? 'the Text Editor\'s taskbar button comes back to it' : '❖⌃→ comes back to it', sdk.activeDesktop.get() === T);
       // 6. ❖⌃F leaves: the window back with its frame, the desktop gone
-      key(33, 'F', 4 | 8);
+      key(33, 'F', 2 | 16);
       await sleep(1200);
       const back = find((w) => w.app === 'editor');
       step('❖⌃F leaves full screen', !back.fullscreen && sdk.transientDesktops.get().length === 0 && sdk.activeDesktop.get() === sdk.desktopList.get()[0]);
