@@ -284,7 +284,7 @@
   "resize.max": "Daugiausiai {size}",
   "resize.newSize": "Naujas dydis",
   "resize.unitHint": "GB, arba įveskite MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Tai {win} skaidinys: po pakeitimo {win} kito paleidimo metu gali patikrinti diską. Tai normalu; leiskite patikrai baigtis.",
+  "resize.ntfsNote": "Tai {win} skaidinys: po pakeitimo, prieš vėl keisdami jo dydį, vieną kartą paleiskite „chkdsk C: /f“ sistemoje {win} (atsakykite T (Y), paleiskite iš naujo).",
   "resize.backupFirst": "Pirmiausia pasidarykite svarbių failų atsarginę kopiją. Dingus elektrai vykdymo metu, failų sistema gali būti sugadinta.",
   "resize.update": "Atnaujinti laukiantį pakeitimą",
   "resize.add": "Pridėti prie laukiančių pakeitimų",
@@ -353,7 +353,7 @@
   "apply.doneTitle": "Pakeitimai pritaikyti",
   "apply.failedTitle": "Nepavyko pritaikyti pakeitimo",
   "apply.allDone": "Visi pakeitimai pritaikyti.",
-  "apply.windowsCheck": "Kitą kartą paleidus {win}, ji gali patikrinti diską („Nuskaitomas ir taisomas diskas“ arba chkdsk ekranas). Po dydžio keitimo tai normalu: leiskite patikrai baigtis ir neišjunkite kompiuterio. Tada {win} pasileis kaip įprastai.",
+  "apply.windowsCheck": "{win} ir toliau paleidžiama kaip įprasta. Prieš vėl keisdami šio skaidinio dydį, paleiskite {win}, administratoriaus terminale paleiskite „chkdsk C: /f“ (su šio skaidinio raide), atsakykite T (Y) ir paleiskite iš naujo, kad patikra galėtų baigtis. Iki tol „Diskai“ jo dydžio daugiau nekeis.",
   "apply.saveReport": "Įrašyti ataskaitą",
   "apply.saveBackup": "Įrašyti lentelės kopiją",
   "apply.saved": "Įrašyta: {path}"

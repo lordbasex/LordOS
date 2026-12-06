@@ -282,7 +282,7 @@
   "resize.max": "Terbesar {size}",
   "resize.newSize": "Ukuran baru",
   "resize.unitHint": "dalam GB, atau ketik MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Ini adalah partisi {win}: setelah perubahan, {win} mungkin memeriksa disk saat mulai berikutnya. Itu normal; biarkan sampai selesai.",
+  "resize.ntfsNote": "Ini adalah partisi {win}: setelah perubahan, jalankan “chkdsk C: /f” sekali di {win} (jawab Y, mulai ulang) sebelum mengubah ukurannya lagi.",
   "resize.backupFirst": "Cadangkan file penting terlebih dahulu. Listrik padam di tengah proses dapat merusak sistem berkas.",
   "resize.update": "Perbarui Perubahan Tertunda",
   "resize.add": "Tambahkan ke Perubahan Tertunda",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "Perubahan diterapkan",
   "apply.failedTitle": "Sebuah perubahan tidak dapat diterapkan",
   "apply.allDone": "Semua perubahan sudah diterapkan.",
-  "apply.windowsCheck": "Saat {win} mulai berikutnya, disk mungkin diperiksa (“Memindai dan memperbaiki drive” atau layar chkdsk). Itu normal setelah ukuran diubah: biarkan sampai selesai dan jangan matikan komputer. Setelah itu {win} menyala seperti biasa.",
+  "apply.windowsCheck": "{win} tetap mulai seperti biasa. Sebelum Anda mengubah ukuran partisi ini lagi, mulai {win}, jalankan “chkdsk C: /f” di terminal administrator (dengan huruf partisi ini), jawab Y, lalu mulai ulang agar pemeriksaan dapat selesai. Sampai saat itu Disk tidak akan mengubah ukurannya lagi.",
   "apply.saveReport": "Simpan Laporan",
   "apply.saveBackup": "Simpan Cadangan Tabel",
   "apply.saved": "Disimpan: {path}"

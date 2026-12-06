@@ -284,7 +284,7 @@
   "resize.max": "Maxim {size}",
   "resize.newSize": "Dimensiune nouă",
   "resize.unitHint": "în GB, sau tastați MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Aceasta este o partiție {win}: după modificare, {win} poate verifica discul la următoarea pornire. Este normal; lăsați verificarea să se termine.",
+  "resize.ntfsNote": "Aceasta este o partiție {win}: după modificare, rulați o dată „chkdsk C: /f” în {win} (răspundeți D, reporniți) înainte de a o redimensiona din nou.",
   "resize.backupFirst": "Faceți mai întâi o copie de rezervă a fișierelor importante. O pană de curent în timpul operației poate deteriora sistemul de fișiere.",
   "resize.update": "Actualizează modificarea în așteptare",
   "resize.add": "Adaugă la modificările în așteptare",
@@ -353,7 +353,7 @@
   "apply.doneTitle": "Modificări aplicate",
   "apply.failedTitle": "O modificare nu a putut fi aplicată",
   "apply.allDone": "Toate modificările au fost aplicate.",
-  "apply.windowsCheck": "La următoarea pornire, {win} poate verifica discul („Scanarea și repararea unității” sau un ecran chkdsk). Este normal după o redimensionare: lăsați verificarea să se termine și nu opriți computerul. Apoi {win} pornește ca de obicei.",
+  "apply.windowsCheck": "{win} pornește în continuare ca de obicei. Înainte de a redimensiona din nou această partiție, porniți {win}, rulați „chkdsk C: /f” într-un terminal de administrator (cu litera acestei partiții), răspundeți D și reporniți ca verificarea să se poată termina. Până atunci Discuri nu o va mai redimensiona.",
   "apply.saveReport": "Salvează raportul",
   "apply.saveBackup": "Salvează copia tabelei",
   "apply.saved": "Salvat: {path}"

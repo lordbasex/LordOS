@@ -283,7 +283,7 @@
   "resize.max": "Largest {size}",
   "resize.newSize": "New size",
   "resize.unitHint": "in GB, or type MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "This is a {win} partition: after the change, {win} may check the disk the next time it starts. That is normal; let it finish.",
+  "resize.ntfsNote": "This is a {win} partition: after the change, run \"chkdsk C: /f\" once in {win} (answer Y, restart) before resizing it again.",
   "resize.backupFirst": "Back up important files first. A power cut in the middle can damage the file system.",
   "resize.update": "Update Pending Change",
   "resize.add": "Add to Pending Changes",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Changes applied",
   "apply.failedTitle": "A change could not be applied",
   "apply.allDone": "Every change was applied.",
-  "apply.windowsCheck": "The next time {win} starts it may check the disk (\"Scanning and repairing drive\" or a chkdsk screen). That is normal after a resize: let it finish and don't turn the computer off. Then {win} starts as usual.",
+  "apply.windowsCheck": "{win} still starts as usual. Before you resize this partition again, start {win}, run \"chkdsk C: /f\" in an administrator terminal (with this partition's letter), answer Y and restart so the check can finish. Until then Disks will not resize it again.",
   "apply.saveReport": "Save Report",
   "apply.saveBackup": "Save Table Backup",
   "apply.saved": "Saved: {path}"

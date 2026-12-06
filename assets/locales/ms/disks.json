@@ -282,7 +282,7 @@
   "resize.max": "Terbesar {size}",
   "resize.newSize": "Saiz baharu",
   "resize.unitHint": "dalam GB, atau taip MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Ini ialah partisi {win}: selepas perubahan, {win} mungkin menyemak cakera apabila ia dimulakan seterusnya. Itu perkara biasa; biarkan ia selesai.",
+  "resize.ntfsNote": "Ini ialah partisi {win}: selepas perubahan, jalankan “chkdsk C: /f” sekali dalam {win} (jawab Y, mulakan semula) sebelum mengubah saiznya lagi.",
   "resize.backupFirst": "Sandarkan fail penting dahulu. Gangguan bekalan elektrik di tengah-tengah proses boleh merosakkan sistem fail.",
   "resize.update": "Kemas kini perubahan tertangguh",
   "resize.add": "Tambah ke perubahan tertangguh",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "Perubahan telah diguna",
   "apply.failedTitle": "Satu perubahan tidak dapat diguna",
   "apply.allDone": "Setiap perubahan telah diguna.",
-  "apply.windowsCheck": "Apabila {win} dimulakan seterusnya, ia mungkin menyemak cakera (“Mengimbas dan membaiki pemacu” atau skrin chkdsk). Itu perkara biasa selepas mengubah saiz: biarkan ia selesai dan jangan matikan komputer. Kemudian {win} dimulakan seperti biasa.",
+  "apply.windowsCheck": "{win} masih dimulakan seperti biasa. Sebelum anda mengubah saiz partisi ini lagi, mulakan {win}, jalankan “chkdsk C: /f” dalam terminal pentadbir (dengan huruf partisi ini), jawab Y dan mulakan semula supaya semakan dapat selesai. Sehingga itu Cakera tidak akan mengubah saiznya lagi.",
   "apply.saveReport": "Simpan laporan",
   "apply.saveBackup": "Simpan sandaran jadual",
   "apply.saved": "Disimpan: {path}"

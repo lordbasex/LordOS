@@ -282,7 +282,7 @@
   "resize.max": "最大 {size}",
   "resize.newSize": "新大小",
   "resize.unitHint": "單位為 GB，也可以輸入 MB（1 GB = 1024 MB）",
-  "resize.ntfsNote": "這是 {win} 分割區：變更後，{win} 下次啟動時可能會檢查磁碟。這是正常的，請讓它完成。",
+  "resize.ntfsNote": "這是 {win} 分割區：變更後，再次調整大小之前，請在 {win} 中執行一次「chkdsk C: /f」（回答 Y，然後重新啟動）。",
   "resize.backupFirst": "請先備份重要檔案。如果中途斷電，檔案系統可能會損壞。",
   "resize.update": "更新待處理的變更",
   "resize.add": "加入待處理的變更",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "已套用變更",
   "apply.failedTitle": "有一項變更無法套用",
   "apply.allDone": "所有變更都已套用。",
-  "apply.windowsCheck": "{win} 下次啟動時可能會檢查磁碟（「正在掃描並修復磁碟機」或 chkdsk 畫面）。調整大小後出現這種情況是正常的：請讓它完成，不要關閉電腦。之後 {win} 會照常啟動。",
+  "apply.windowsCheck": "{win} 仍會照常啟動。再次調整此分割區大小之前，請啟動 {win}，在系統管理員終端機中執行「chkdsk C: /f」（使用此分割區的磁碟機代號），回答 Y 並重新啟動，讓檢查完成。在此之前，「磁碟」不會再調整它的大小。",
   "apply.saveReport": "儲存報告",
   "apply.saveBackup": "儲存分割表備份",
   "apply.saved": "已儲存：{path}"

@@ -91,6 +91,14 @@ export function sizeText(bytes, dec = '.') {
   return String(g).replace('.', dec);
 }
 
+// The bytes the size field stands for. The field shows a rounded number (126.66 for a 126.664 GiB partition): while it
+// still shows exactly what sizeText() wrote for one of `exact` (the current size, a queued size), that size is meant,
+// not the rounded number, so the dialog opens on "the size it already has" and never on a 1 MiB change nobody asked for.
+export function fieldBytes(text, exact = [], dec = '.') {
+  for (const b of exact) if (b > 0 && String(text).trim() === sizeText(b, dec)) return b;
+  return parseSize(text, 'GB');
+}
+
 // The size the root side will take (docs: /var/tmp api.md §2): the partition's END on the probe's alignment (1 MiB)
 // unless it is the maximum, inside [min, max]. { bytes, why } where why is '' or 'tooSmall' / 'tooLarge' / 'same' /
 // 'noShrink' / 'noGrow' / 'bad' (and bytes the nearest allowed size, for the field to offer).

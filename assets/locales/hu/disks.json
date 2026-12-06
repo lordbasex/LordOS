@@ -283,7 +283,7 @@
   "resize.max": "Legnagyobb: {size}",
   "resize.newSize": "Új méret",
   "resize.unitHint": "GB-ban, vagy írja mögé: MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Ez egy {win}-partíció: a módosítás után a(z) {win} a következő indításkor ellenőrizheti a lemezt. Ez normális; hagyja, hogy befejezze.",
+  "resize.ntfsNote": "Ez egy {win}-partíció: a módosítás után futtassa egyszer a „chkdsk C: /f” parancsot a(z) {win} rendszerben (válaszoljon I-vel, indítsa újra), mielőtt újra átméretezné.",
   "resize.backupFirst": "Előbb mentse el a fontos fájlokat. Egy menet közbeni áramszünet károsíthatja a fájlrendszert.",
   "resize.update": "Függő módosítás frissítése",
   "resize.add": "Hozzáadás a függő módosításokhoz",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Módosítások alkalmazva",
   "apply.failedTitle": "Egy módosítást nem sikerült alkalmazni",
   "apply.allDone": "Minden módosítás alkalmazva lett.",
-  "apply.windowsCheck": "A(z) {win} a következő indításkor ellenőrizheti a lemezt („Meghajtó vizsgálata és javítása” vagy egy chkdsk-képernyő). Átméretezés után ez normális: hagyja befejezni, és ne kapcsolja ki a számítógépet. Utána a(z) {win} a szokásos módon elindul.",
+  "apply.windowsCheck": "A(z) {win} továbbra is a szokásos módon indul. Mielőtt újra átméretezné ezt a partíciót, indítsa el a(z) {win} rendszert, futtassa a „chkdsk C: /f” parancsot egy rendszergazdai terminálban (ennek a partíciónak a betűjelével), válaszoljon I-vel, és indítsa újra a gépet, hogy az ellenőrzés befejeződhessen. Addig a Lemezek nem méretezi át újra.",
   "apply.saveReport": "Jelentés mentése",
   "apply.saveBackup": "Táblamásolat mentése",
   "apply.saved": "Mentve: {path}"

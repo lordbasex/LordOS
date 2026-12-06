@@ -282,7 +282,7 @@
   "resize.max": "最大 {size}",
   "resize.newSize": "新大小",
   "resize.unitHint": "单位为 GB，也可以输入 MB（1 GB = 1024 MB）",
-  "resize.ntfsNote": "这是 {win} 分区：更改后，{win} 下次启动时可能会检查磁盘。这是正常的，请让它完成。",
+  "resize.ntfsNote": "这是 {win} 分区：更改后，再次调整大小之前，请在 {win} 中运行一次“chkdsk C: /f”（回答 Y，然后重启）。",
   "resize.backupFirst": "请先备份重要文件。如果中途断电，文件系统可能会损坏。",
   "resize.update": "更新待处理的更改",
   "resize.add": "添加到待处理的更改",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "更改已应用",
   "apply.failedTitle": "有一项更改无法应用",
   "apply.allDone": "所有更改均已应用。",
-  "apply.windowsCheck": "{win} 下次启动时可能会检查磁盘（“正在扫描和修复驱动器”或 chkdsk 界面）。调整大小后出现这种情况是正常的：请让它完成，不要关闭电脑。之后 {win} 会照常启动。",
+  "apply.windowsCheck": "{win} 仍会照常启动。再次调整此分区大小之前，请启动 {win}，在管理员终端中运行“chkdsk C: /f”（使用此分区的盘符），回答 Y 并重启，让检查完成。在此之前，“磁盘”不会再调整它的大小。",
   "apply.saveReport": "保存报告",
   "apply.saveBackup": "保存分区表备份",
   "apply.saved": "已保存：{path}"

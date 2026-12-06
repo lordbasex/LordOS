@@ -283,7 +283,7 @@
   "resize.max": "Maximaal {size}",
   "resize.newSize": "Nieuwe grootte",
   "resize.unitHint": "in GB, of typ MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Dit is een {win}-partitie: na de wijziging kan {win} de schijf controleren als het de volgende keer opstart. Dat is normaal; laat de controle afmaken.",
+  "resize.ntfsNote": "Dit is een {win}-partitie: voer na de wijziging één keer „chkdsk C: /f” uit in {win} (antwoord J, start opnieuw op) voordat je de grootte opnieuw aanpast.",
   "resize.backupFirst": "Maak eerst een back-up van je belangrijke bestanden. Een stroomstoring halverwege kan het bestandssysteem beschadigen.",
   "resize.update": "Werk wachtende wijziging bij",
   "resize.add": "Voeg toe aan wachtende wijzigingen",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Wijzigingen toegepast",
   "apply.failedTitle": "Een wijziging kon niet worden toegepast",
   "apply.allDone": "Alle wijzigingen zijn toegepast.",
-  "apply.windowsCheck": "De volgende keer dat {win} opstart, kan het de schijf controleren („Station scannen en herstellen” of een chkdsk-scherm). Dat is normaal na een groottewijziging: laat het afmaken en zet de computer niet uit. Daarna start {win} zoals gewoonlijk.",
+  "apply.windowsCheck": "{win} start nog steeds zoals gewoonlijk. Voordat je de grootte van deze partitie opnieuw aanpast, start je {win}, voer je „chkdsk C: /f” uit in een terminal als administrator (met de letter van deze partitie), antwoord je J en start je opnieuw op zodat de controle kan worden afgerond. Tot die tijd past Schijven de grootte niet opnieuw aan.",
   "apply.saveReport": "Sla rapport op",
   "apply.saveBackup": "Sla tabelback-up op",
   "apply.saved": "Opgeslagen: {path}"

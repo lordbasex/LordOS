@@ -283,7 +283,7 @@
   "resize.max": "Massimo {size}",
   "resize.newSize": "Nuova dimensione",
   "resize.unitHint": "in GB, oppure scrivi MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "È una partizione di {win}: dopo la modifica, {win} potrebbe controllare il disco al prossimo avvio. È normale; lascialo finire.",
+  "resize.ntfsNote": "Questa è una partizione di {win}: dopo la modifica, esegui una volta «chkdsk C: /f» in {win} (rispondi S, riavvia) prima di ridimensionarla di nuovo.",
   "resize.backupFirst": "Prima fai un backup dei file importanti. Un’interruzione di corrente a metà può danneggiare il file system.",
   "resize.update": "Aggiorna modifica in sospeso",
   "resize.add": "Aggiungi alle modifiche in sospeso",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Modifiche applicate",
   "apply.failedTitle": "Non è stato possibile applicare una modifica",
   "apply.allDone": "Tutte le modifiche sono state applicate.",
-  "apply.windowsCheck": "Al prossimo avvio, {win} potrebbe controllare il disco («Analisi e riparazione dell’unità» o una schermata di chkdsk). È normale dopo un ridimensionamento: lascialo finire e non spegnere il computer. Poi {win} si avvia come al solito.",
+  "apply.windowsCheck": "{win} si avvia ancora come sempre. Prima di ridimensionare di nuovo questa partizione, avvia {win}, esegui «chkdsk C: /f» in un terminale da amministratore (con la lettera di questa partizione), rispondi S e riavvia perché il controllo possa terminare. Fino ad allora Dischi non la ridimensionerà di nuovo.",
   "apply.saveReport": "Salva rapporto",
   "apply.saveBackup": "Salva backup della tabella",
   "apply.saved": "Salvato: {path}"

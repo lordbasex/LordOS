@@ -283,7 +283,7 @@
   "resize.max": "Maximal {size}",
   "resize.newSize": "Neue Größe",
   "resize.unitHint": "in GB, oder gib MB ein (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Dies ist eine {win}-Partition: Nach der Änderung prüft {win} beim nächsten Start möglicherweise den Datenträger. Das ist normal; lass die Prüfung zu Ende laufen.",
+  "resize.ntfsNote": "Dies ist eine {win}-Partition: Führe nach der Änderung einmal „chkdsk C: /f“ in {win} aus (antworte mit J, starte neu), bevor du ihre Größe erneut änderst.",
   "resize.backupFirst": "Sichere zuerst deine wichtigen Dateien. Ein Stromausfall mittendrin kann das Dateisystem beschädigen.",
   "resize.update": "Ausstehende Änderung aktualisieren",
   "resize.add": "Zu ausstehenden Änderungen hinzufügen",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Änderungen angewendet",
   "apply.failedTitle": "Eine Änderung konnte nicht angewendet werden",
   "apply.allDone": "Alle Änderungen wurden angewendet.",
-  "apply.windowsCheck": "Beim nächsten Start prüft {win} möglicherweise den Datenträger („Laufwerk wird gescannt und repariert“ oder ein chkdsk-Bildschirm). Das ist nach einer Größenänderung normal: Lass die Prüfung zu Ende laufen und schalte den Computer nicht aus. Danach startet {win} wie gewohnt.",
+  "apply.windowsCheck": "{win} startet weiterhin wie gewohnt. Bevor du die Größe dieser Partition erneut änderst, starte {win}, führe „chkdsk C: /f“ in einem Administrator-Terminal aus (mit dem Laufwerksbuchstaben dieser Partition), antworte mit J und starte neu, damit die Prüfung abgeschlossen werden kann. Bis dahin ändert die App Datenträger ihre Größe nicht erneut.",
   "apply.saveReport": "Bericht speichern",
   "apply.saveBackup": "Tabellensicherung speichern",
   "apply.saved": "Gespeichert: {path}"

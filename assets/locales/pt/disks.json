@@ -283,7 +283,7 @@
   "resize.max": "Máximo {size}",
   "resize.newSize": "Novo tamanho",
   "resize.unitHint": "em GB, ou digite MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Esta é uma partição do {win}: depois da alteração, o {win} pode verificar o disco na próxima vez que iniciar. Isso é normal; deixe terminar.",
+  "resize.ntfsNote": "Esta é uma partição do {win}: depois da alteração, execute “chkdsk C: /f” uma vez no {win} (responda S e reinicie) antes de redimensioná-la de novo.",
   "resize.backupFirst": "Faça backup dos arquivos importantes antes. Uma queda de energia no meio do processo pode danificar o sistema de arquivos.",
   "resize.update": "Atualizar alteração pendente",
   "resize.add": "Adicionar às alterações pendentes",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Alterações aplicadas",
   "apply.failedTitle": "Uma alteração não pôde ser aplicada",
   "apply.allDone": "Todas as alterações foram aplicadas.",
-  "apply.windowsCheck": "Na próxima vez que o {win} iniciar, ele pode verificar o disco (“Verificando e reparando a unidade” ou uma tela do chkdsk). Isso é normal depois de redimensionar: deixe terminar e não desligue o computador. Depois o {win} inicia normalmente.",
+  "apply.windowsCheck": "O {win} continua iniciando normalmente. Antes de redimensionar esta partição de novo, inicie o {win}, execute “chkdsk C: /f” em um terminal de administrador (com a letra desta partição), responda S e reinicie para que a verificação termine. Até lá, o Discos não vai redimensioná-la de novo.",
   "apply.saveReport": "Salvar relatório",
   "apply.saveBackup": "Salvar backup da tabela",
   "apply.saved": "Salvo: {path}"

@@ -285,7 +285,7 @@
   "resize.max": "Najwięcej {size}",
   "resize.newSize": "Nowy rozmiar",
   "resize.unitHint": "w GB lub wpisz MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "To partycja {win}: po zmianie {win} może sprawdzić dysk przy następnym uruchomieniu. To normalne; pozwól sprawdzaniu się zakończyć.",
+  "resize.ntfsNote": "To jest partycja {win}: po zmianie wykonaj raz „chkdsk C: /f” w {win} (odpowiedz T, uruchom ponownie), zanim znów zmienisz jej rozmiar.",
   "resize.backupFirst": "Najpierw zrób kopię zapasową ważnych plików. Zanik zasilania w trakcie może uszkodzić system plików.",
   "resize.update": "Zaktualizuj oczekującą zmianę",
   "resize.add": "Dodaj do oczekujących zmian",
@@ -354,7 +354,7 @@
   "apply.doneTitle": "Zmiany zastosowane",
   "apply.failedTitle": "Nie udało się zastosować zmiany",
   "apply.allDone": "Wszystkie zmiany zostały zastosowane.",
-  "apply.windowsCheck": "Przy następnym uruchomieniu {win} może sprawdzić dysk („Skanowanie i naprawianie dysku” lub ekran chkdsk). Po zmianie rozmiaru to normalne: pozwól mu się zakończyć i nie wyłączaj komputera. Potem {win} uruchomi się jak zwykle.",
+  "apply.windowsCheck": "{win} nadal uruchamia się normalnie. Zanim ponownie zmienisz rozmiar tej partycji, uruchom {win}, wykonaj „chkdsk C: /f” w terminalu administratora (z literą tej partycji), odpowiedz T i uruchom ponownie komputer, aby sprawdzanie mogło się zakończyć. Do tego czasu Dyski nie zmienią ponownie jej rozmiaru.",
   "apply.saveReport": "Zapisz raport",
   "apply.saveBackup": "Zapisz kopię tablicy",
   "apply.saved": "Zapisano: {path}"

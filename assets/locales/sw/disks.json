@@ -283,7 +283,7 @@
   "resize.max": "Kubwa zaidi {size}",
   "resize.newSize": "Ukubwa mpya",
   "resize.unitHint": "kwa GB, au andika MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Hiki ni kizigeu cha {win}: baada ya mabadiliko, {win} inaweza kukagua diski itakapowashwa tena. Hilo ni la kawaida; iache imalize.",
+  "resize.ntfsNote": "Hiki ni kizigeu cha {win}: baada ya mabadiliko, endesha “chkdsk C: /f” mara moja katika {win} (jibu Y, washa upya) kabla ya kubadilisha tena ukubwa wake.",
   "resize.backupFirst": "Hifadhi nakala ya faili muhimu kwanza. Umeme ukikatika katikati unaweza kuharibu mfumo wa faili.",
   "resize.update": "Sasisha badiliko linalosubiri",
   "resize.add": "Ongeza kwenye mabadiliko yanayosubiri",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Mabadiliko yametekelezwa",
   "apply.failedTitle": "Badiliko moja halikuweza kutekelezwa",
   "apply.allDone": "Kila badiliko limetekelezwa.",
-  "apply.windowsCheck": "{win} itakapowashwa tena inaweza kukagua diski (“Inachanganua na kurekebisha hifadhi” au skrini ya chkdsk). Hilo ni la kawaida baada ya kubadilisha ukubwa: iache imalize na usizime kompyuta. Kisha {win} itawaka kama kawaida.",
+  "apply.windowsCheck": "{win} bado inawaka kama kawaida. Kabla ya kubadilisha tena ukubwa wa kizigeu hiki, washa {win}, endesha “chkdsk C: /f” kwenye terminali ya msimamizi (kwa herufi ya kizigeu hiki), jibu Y na uwashe upya ili ukaguzi ukamilike. Hadi hapo Diski haitabadilisha tena ukubwa wake.",
   "apply.saveReport": "Hifadhi ripoti",
   "apply.saveBackup": "Hifadhi nakala ya jedwali",
   "apply.saved": "Imehifadhiwa: {path}"

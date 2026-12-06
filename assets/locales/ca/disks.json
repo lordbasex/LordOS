@@ -283,7 +283,7 @@
   "resize.max": "Màxim {size}",
   "resize.newSize": "Mida nova",
   "resize.unitHint": "en GB, o escriu MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "És una partició de {win}: després del canvi, {win} pot revisar el disc el proper cop que s’iniciï. És normal; deixa que acabi.",
+  "resize.ntfsNote": "Aquesta és una partició de {win}: després del canvi, executa una vegada «chkdsk C: /f» a {win} (respon S i reinicia) abans de tornar-la a redimensionar.",
   "resize.backupFirst": "Primer fes una còpia de seguretat dels fitxers importants. Un tall de corrent a mig procés pot malmetre el sistema de fitxers.",
   "resize.update": "Actualitza el canvi pendent",
   "resize.add": "Afegeix als canvis pendents",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Canvis aplicats",
   "apply.failedTitle": "No s’ha pogut aplicar un canvi",
   "apply.allDone": "S’han aplicat tots els canvis.",
-  "apply.windowsCheck": "El proper cop que s’iniciï, {win} pot revisar el disc («S’està analitzant i reparant la unitat» o una pantalla de chkdsk). És normal després de canviar la mida: deixa que acabi i no apaguis l’ordinador. Després {win} s’inicia com sempre.",
+  "apply.windowsCheck": "{win} continua arrencant com sempre. Abans de tornar a redimensionar aquesta partició, inicia {win}, executa «chkdsk C: /f» en un terminal d’administrador (amb la lletra d’aquesta partició), respon S i reinicia perquè la revisió pugui acabar. Fins aleshores Discos no la tornarà a redimensionar.",
   "apply.saveReport": "Desa l’informe",
   "apply.saveBackup": "Desa la còpia de la taula",
   "apply.saved": "Desat: {path}"

@@ -283,7 +283,7 @@
   "resize.max": "Pinakamalaki {size}",
   "resize.newSize": "Bagong laki",
   "resize.unitHint": "sa GB, o i-type ang MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Isa itong partition ng {win}: pagkatapos ng pagbabago, maaaring suriin ng {win} ang disk sa susunod nitong pagsisimula. Normal iyon; hayaan itong matapos.",
+  "resize.ntfsNote": "Partition ito ng {win}: pagkatapos ng pagbabago, patakbuhin nang isang beses ang “chkdsk C: /f” sa {win} (sumagot ng Y, mag-restart) bago ulit baguhin ang laki nito.",
   "resize.backupFirst": "Mag-back up muna ng mahahalagang file. Kapag nawalan ng kuryente sa gitna, maaaring masira ang file system.",
   "resize.update": "I-update ang nakabinbing pagbabago",
   "resize.add": "Idagdag sa mga nakabinbing pagbabago",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Nailapat ang mga pagbabago",
   "apply.failedTitle": "May pagbabagong hindi nailapat",
   "apply.allDone": "Nailapat ang lahat ng pagbabago.",
-  "apply.windowsCheck": "Sa susunod na pagsisimula ng {win}, maaari nitong suriin ang disk (“Scanning and repairing drive” o isang screen ng chkdsk). Normal iyon pagkatapos baguhin ang laki: hayaan itong matapos at huwag i-off ang computer. Pagkatapos, magsisimula ang {win} gaya ng dati.",
+  "apply.windowsCheck": "Nagsisimula pa rin ang {win} gaya ng dati. Bago mo ulit baguhin ang laki ng partition na ito, simulan ang {win}, patakbuhin ang “chkdsk C: /f” sa isang administrator terminal (gamit ang letra ng partition na ito), sumagot ng Y at mag-restart para matapos ang pagsusuri. Hanggang doon, hindi na ulit babaguhin ng Mga Disk ang laki nito.",
   "apply.saveReport": "I-save ang ulat",
   "apply.saveBackup": "I-save ang backup ng table",
   "apply.saved": "Na-save: {path}"

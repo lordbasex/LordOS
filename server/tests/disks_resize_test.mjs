@@ -85,6 +85,17 @@ yes('text round-trips through the parser (±1 MiB×10)', [3 * GIB + 7 * MIB, 77 
 // ---- fitSize ----
 const probe = { start: MIB, size: 200 * GIB, min: 80 * GIB, max: 250 * GIB, align: MIB, canShrink: true, canGrow: true };
 eq('fit: inside', M.fitSize(150 * GIB, probe), { bytes: 150 * GIB, why: '' });
+{
+  // the dialog opens on the exact current size (seen on Windows 11: 126.664 GiB showed "126.66" and a 1 MiB shrink)
+  const win = { ...probe, start: 317 * 1024 * 1024, size: 129700 * 1024 * 1024, min: 13 * GIB, max: 129700 * 1024 * 1024, canGrow: false };
+  const shown = M.sizeText(win.size);
+  eq('field: the untouched default is the exact size', M.fieldBytes(shown, [win.size]), win.size);
+  eq('field: so it fits as "same", never a 1 MiB change', M.fitSize(M.fieldBytes(shown, [win.size]), win).why, 'same');
+  eq('field: a queued size shown untouched is that size', M.fieldBytes(M.sizeText(60 * GIB + 3 * 1024 * 1024), [win.size, 60 * GIB + 3 * 1024 * 1024]), 60 * GIB + 3 * 1024 * 1024);
+  eq('field: anything typed is read as typed', M.fieldBytes('60', [win.size]), 60 * GIB);
+  eq('field: a decimal comma for the shown text', M.fieldBytes(M.sizeText(win.size, ','), [win.size], ','), win.size);
+}
+
 eq('fit: aligned down to MiB', M.fitSize(150 * GIB + 12345, probe), { bytes: 150 * GIB, why: '' });
 {
   // a start that is not on 1 MiB (an old Windows XP-style 63-sector start): the END is aligned, not the size

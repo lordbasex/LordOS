@@ -282,7 +282,7 @@
   "resize.max": "최대 {size}",
   "resize.newSize": "새 크기",
   "resize.unitHint": "GB 단위, 또는 MB로 입력(1GB = 1024MB)",
-  "resize.ntfsNote": "{win} 파티션입니다. 변경 후 다음에 {win}이(가) 시작될 때 디스크를 검사할 수 있습니다. 정상적인 동작이니 끝날 때까지 기다리십시오.",
+  "resize.ntfsNote": "이것은 {win} 파티션입니다: 변경한 뒤 크기를 다시 조정하기 전에 {win}에서 \"chkdsk C: /f\"를 한 번 실행하십시오(Y로 답하고 다시 시작).",
   "resize.backupFirst": "먼저 중요한 파일을 백업하십시오. 작업 도중 정전이 되면 파일 시스템이 손상될 수 있습니다.",
   "resize.update": "대기 중인 변경 업데이트",
   "resize.add": "대기 중인 변경에 추가",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "변경 사항 적용됨",
   "apply.failedTitle": "적용하지 못한 변경이 있습니다",
   "apply.allDone": "모든 변경이 적용되었습니다.",
-  "apply.windowsCheck": "다음에 {win}이(가) 시작될 때 디스크를 검사할 수 있습니다(\"드라이브 검사 및 복구 중\" 또는 chkdsk 화면). 크기 조정 후에는 정상적인 동작이니 끝날 때까지 기다리고 컴퓨터를 끄지 마십시오. 그러면 {win}이(가) 평소처럼 시작됩니다.",
+  "apply.windowsCheck": "{win}은(는) 평소처럼 시작됩니다. 이 파티션의 크기를 다시 조정하기 전에 {win}을(를) 시작하고 관리자 터미널에서 \"chkdsk C: /f\"를 (이 파티션의 드라이브 문자로) 실행한 뒤 Y로 답하고 다시 시작해 검사가 끝나게 하십시오. 그때까지 디스크는 이 파티션의 크기를 다시 조정하지 않습니다.",
   "apply.saveReport": "보고서 저장",
   "apply.saveBackup": "테이블 백업 저장",
   "apply.saved": "저장됨: {path}"

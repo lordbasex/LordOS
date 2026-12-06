@@ -282,7 +282,7 @@
   "resize.max": "Lớn nhất {size}",
   "resize.newSize": "Kích thước mới",
   "resize.unitHint": "tính bằng GB, hoặc gõ MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Đây là phân vùng {win}: sau khi thay đổi, {win} có thể kiểm tra ổ đĩa ở lần khởi động tới. Điều đó là bình thường; hãy để nó chạy xong.",
+  "resize.ntfsNote": "Đây là phân vùng {win}: sau khi thay đổi, hãy chạy “chkdsk C: /f” một lần trong {win} (trả lời Y, khởi động lại) trước khi thay đổi kích thước lần nữa.",
   "resize.backupFirst": "Hãy sao lưu các tệp quan trọng trước. Mất điện giữa chừng có thể làm hỏng hệ thống tệp.",
   "resize.update": "Cập nhật thay đổi đang chờ",
   "resize.add": "Thêm vào thay đổi đang chờ",
@@ -351,7 +351,7 @@
   "apply.doneTitle": "Đã áp dụng thay đổi",
   "apply.failedTitle": "Không thể áp dụng một thay đổi",
   "apply.allDone": "Mọi thay đổi đã được áp dụng.",
-  "apply.windowsCheck": "Lần tới khi {win} khởi động, nó có thể kiểm tra ổ đĩa (“Đang quét và sửa chữa ổ đĩa” hoặc màn hình chkdsk). Điều đó là bình thường sau khi đổi kích thước: hãy để nó chạy xong và đừng tắt máy. Sau đó {win} sẽ khởi động như bình thường.",
+  "apply.windowsCheck": "{win} vẫn khởi động như bình thường. Trước khi thay đổi kích thước phân vùng này lần nữa, hãy khởi động {win}, chạy “chkdsk C: /f” trong terminal quản trị viên (với ký tự ổ của phân vùng này), trả lời Y và khởi động lại để quá trình kiểm tra hoàn tất. Cho đến lúc đó, Ổ đĩa sẽ không thay đổi kích thước phân vùng này nữa.",
   "apply.saveReport": "Lưu báo cáo",
   "apply.saveBackup": "Lưu bản sao lưu bảng",
   "apply.saved": "Đã lưu: {path}"

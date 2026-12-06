@@ -283,7 +283,7 @@
   "resize.max": "Máximo {size}",
   "resize.newSize": "Tamaño nuevo",
   "resize.unitHint": "en GB, o escribí MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Es una partición de {win}: después del cambio, {win} puede revisar el disco la próxima vez que arranque. Es normal; dejá que termine.",
+  "resize.ntfsNote": "Esta es una partición de {win}: después del cambio, ejecutá una vez «chkdsk C: /f» en {win} (respondé S y reiniciá) antes de volver a cambiarle el tamaño.",
   "resize.backupFirst": "Primero hacé una copia de seguridad de tus archivos importantes. Un corte de luz a mitad de camino puede dañar el sistema de archivos.",
   "resize.update": "Actualizar cambio pendiente",
   "resize.add": "Agregar a cambios pendientes",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Cambios aplicados",
   "apply.failedTitle": "No se pudo aplicar un cambio",
   "apply.allDone": "Se aplicaron todos los cambios.",
-  "apply.windowsCheck": "La próxima vez que arranque, {win} puede revisar el disco («Examinando y reparando la unidad» o una pantalla de chkdsk). Es normal después de cambiar el tamaño: dejá que termine y no apagues la computadora. Después {win} arranca como siempre.",
+  "apply.windowsCheck": "{win} sigue arrancando como siempre. Antes de volver a cambiar el tamaño de esta partición, iniciá {win}, ejecutá «chkdsk C: /f» en una terminal de administrador (con la letra de esta partición), respondé S y reiniciá para que termine la revisión. Hasta entonces Discos no le va a volver a cambiar el tamaño.",
   "apply.saveReport": "Guardar informe",
   "apply.saveBackup": "Guardar copia de la tabla",
   "apply.saved": "Guardado: {path}"

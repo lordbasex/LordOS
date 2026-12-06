@@ -283,7 +283,7 @@
   "resize.max": "En büyük {size}",
   "resize.newSize": "Yeni boyut",
   "resize.unitHint": "GB cinsinden ya da MB yazın (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Bu bir {win} bölümü: değişiklikten sonra {win} bir sonraki açılışta diski denetleyebilir. Bu normaldir; bitmesini bekleyin.",
+  "resize.ntfsNote": "Bu bir {win} bölümü: değişiklikten sonra, yeniden boyutlandırmadan önce {win} içinde bir kez “chkdsk C: /f” çalıştırın (E yanıtını verin, yeniden başlatın).",
   "resize.backupFirst": "Önce önemli dosyalarınızı yedekleyin. İşlemin ortasında bir elektrik kesintisi dosya sistemine zarar verebilir.",
   "resize.update": "Bekleyen Değişikliği Güncelle",
   "resize.add": "Bekleyen Değişikliklere Ekle",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Değişiklikler uygulandı",
   "apply.failedTitle": "Bir değişiklik uygulanamadı",
   "apply.allDone": "Tüm değişiklikler uygulandı.",
-  "apply.windowsCheck": "{win} bir sonraki açılışında diski denetleyebilir (“Sürücü taranıyor ve onarılıyor” ya da bir chkdsk ekranı). Yeniden boyutlandırmadan sonra bu normaldir: bitmesini bekleyin ve bilgisayarı kapatmayın. Ardından {win} her zamanki gibi açılır.",
+  "apply.windowsCheck": "{win} her zamanki gibi açılmaya devam ediyor. Bu bölümü yeniden boyutlandırmadan önce {win} başlatın, yönetici olarak açılmış bir terminalde “chkdsk C: /f” çalıştırın (bu bölümün harfiyle), E yanıtını verin ve denetim bitebilsin diye yeniden başlatın. O zamana kadar Diskler onu yeniden boyutlandırmaz.",
   "apply.saveReport": "Raporu Kaydet",
   "apply.saveBackup": "Tablo Yedeğini Kaydet",
   "apply.saved": "Kaydedildi: {path}"

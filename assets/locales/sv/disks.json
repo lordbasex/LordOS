@@ -283,7 +283,7 @@
   "resize.max": "Störst {size}",
   "resize.newSize": "Ny storlek",
   "resize.unitHint": "i GB, eller skriv MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Det här är en {win}-partition: efter ändringen kan {win} kontrollera skivan nästa gång det startar. Det är normalt; låt kontrollen bli klar.",
+  "resize.ntfsNote": "Det här är en {win}-partition: kör efter ändringen ”chkdsk C: /f” en gång i {win} (svara J, starta om) innan du ändrar storleken på den igen.",
   "resize.backupFirst": "Säkerhetskopiera viktiga filer först. Ett strömavbrott mitt i kan skada filsystemet.",
   "resize.update": "Uppdatera väntande ändring",
   "resize.add": "Lägg till i väntande ändringar",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Ändringarna verkställda",
   "apply.failedTitle": "En ändring kunde inte verkställas",
   "apply.allDone": "Alla ändringar verkställdes.",
-  "apply.windowsCheck": "Nästa gång {win} startar kan det kontrollera disken (”Söker igenom och reparerar enhet” eller en chkdsk-skärm). Det är normalt efter en storleksändring: låt det bli klart och stäng inte av datorn. Sedan startar {win} som vanligt.",
+  "apply.windowsCheck": "{win} startar fortfarande som vanligt. Innan du ändrar storlek på den här partitionen igen, starta {win}, kör ”chkdsk C: /f” i en administratörsterminal (med den här partitionens bokstav), svara J och starta om så att kontrollen kan bli klar. Tills dess ändrar Skivor inte storleken på den igen.",
   "apply.saveReport": "Spara rapport",
   "apply.saveBackup": "Spara tabellkopia",
   "apply.saved": "Sparad: {path}"

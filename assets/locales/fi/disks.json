@@ -283,7 +283,7 @@
   "resize.max": "Suurin {size}",
   "resize.newSize": "Uusi koko",
   "resize.unitHint": "gigatavuina (GB), tai kirjoita MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Tämä on {win}-osio: muutoksen jälkeen {win} saattaa tarkistaa levyn seuraavalla käynnistyskerralla. Se on normaalia; anna tarkistuksen valmistua.",
+  "resize.ntfsNote": "Tämä on {win}-osio: suorita muutoksen jälkeen kerran ”chkdsk C: /f” järjestelmässä {win} (vastaa K, käynnistä uudelleen) ennen kuin muutat sen kokoa uudelleen.",
   "resize.backupFirst": "Varmuuskopioi tärkeät tiedostot ensin. Sähkökatko kesken toimenpiteen voi vahingoittaa tiedostojärjestelmää.",
   "resize.update": "Päivitä odottava muutos",
   "resize.add": "Lisää odottaviin muutoksiin",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Muutokset toteutettu",
   "apply.failedTitle": "Muutosta ei voitu toteuttaa",
   "apply.allDone": "Kaikki muutokset toteutettiin.",
-  "apply.windowsCheck": "Kun {win} seuraavan kerran käynnistyy, se saattaa tarkistaa levyn (”Tarkistetaan ja korjataan asemaa” tai chkdsk-näyttö). Se on normaalia koon muuttamisen jälkeen: anna sen valmistua äläkä sammuta tietokonetta. Sen jälkeen {win} käynnistyy tavalliseen tapaan.",
+  "apply.windowsCheck": "{win} käynnistyy edelleen tavalliseen tapaan. Ennen kuin muutat tämän osion kokoa uudelleen, käynnistä {win}, suorita ”chkdsk C: /f” järjestelmänvalvojan päätteessä (tämän osion asemakirjaimella), vastaa K ja käynnistä uudelleen, jotta tarkistus valmistuu. Siihen asti Levyt ei muuta sen kokoa uudelleen.",
   "apply.saveReport": "Tallenna raportti",
   "apply.saveBackup": "Tallenna taulun varmuuskopio",
   "apply.saved": "Tallennettu: {path}"

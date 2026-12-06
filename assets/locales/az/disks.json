@@ -283,7 +283,7 @@
   "resize.max": "Ən böyük {size}",
   "resize.newSize": "Yeni ölçü",
   "resize.unitHint": "GB ilə, və ya MB yazın (1 GB = 1024 MB)",
-  "resize.ntfsNote": "Bu, {win} bölməsidir: dəyişiklikdən sonra {win} növbəti açılışda diski yoxlaya bilər. Bu normaldır; qoyun başa çatsın.",
+  "resize.ntfsNote": "Bu {win} bölməsidir: dəyişiklikdən sonra, ölçüsünü yenidən dəyişməzdən əvvəl {win} daxilində bir dəfə “chkdsk C: /f” icra edin (H (Y) cavabını verin, yenidən başladın).",
   "resize.backupFirst": "Əvvəlcə vacib faylların ehtiyat nüsxəsini çıxarın. Prosesin ortasında elektrik kəsilməsi fayl sisteminə zərər verə bilər.",
   "resize.update": "Gözləyən dəyişikliyi yenilə",
   "resize.add": "Gözləyən dəyişikliklərə əlavə et",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Dəyişikliklər tətbiq edildi",
   "apply.failedTitle": "Bir dəyişikliyi tətbiq etmək mümkün olmadı",
   "apply.allDone": "Bütün dəyişikliklər tətbiq edildi.",
-  "apply.windowsCheck": "{win} növbəti dəfə açılanda diski yoxlaya bilər (“Disk skan edilir və bərpa olunur” və ya chkdsk ekranı). Ölçü dəyişdirildikdən sonra bu normaldır: qoyun başa çatsın və kompüteri söndürməyin. Sonra {win} həmişəki kimi açılır.",
+  "apply.windowsCheck": "{win} hələ də həmişəki kimi açılır. Bu bölmənin ölçüsünü yenidən dəyişməzdən əvvəl {win} sistemini başladın, administrator terminalında “chkdsk C: /f” əmrini icra edin (bu bölmənin hərfi ilə), H (Y) cavabını verin və yoxlama bitsin deyə yenidən başladın. O vaxta qədər Disklər onun ölçüsünü yenidən dəyişməyəcək.",
   "apply.saveReport": "Hesabatı saxla",
   "apply.saveBackup": "Cədvəlin ehtiyat nüsxəsini saxla",
   "apply.saved": "Saxlanıldı: {path}"

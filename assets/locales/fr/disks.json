@@ -283,7 +283,7 @@
   "resize.max": "Maximum {size}",
   "resize.newSize": "Nouvelle taille",
   "resize.unitHint": "en GB, ou saisissez MB (1 GB = 1024 MB)",
-  "resize.ntfsNote": "C’est une partition {win} : après la modification, {win} pourra vérifier le disque à son prochain démarrage. C’est normal ; laissez-le terminer.",
+  "resize.ntfsNote": "Ceci est une partition {win} : après la modification, exécutez une fois « chkdsk C: /f » dans {win} (répondez O, redémarrez) avant de la redimensionner à nouveau.",
   "resize.backupFirst": "Sauvegardez d’abord vos fichiers importants. Une coupure de courant en cours d’opération peut endommager le système de fichiers.",
   "resize.update": "Mettre à jour la modification en attente",
   "resize.add": "Ajouter aux modifications en attente",
@@ -352,7 +352,7 @@
   "apply.doneTitle": "Modifications appliquées",
   "apply.failedTitle": "Une modification n’a pas pu être appliquée",
   "apply.allDone": "Toutes les modifications ont été appliquées.",
-  "apply.windowsCheck": "Au prochain démarrage, {win} pourra vérifier le disque (« Analyse et réparation du lecteur » ou un écran chkdsk). C’est normal après un redimensionnement : laissez-le terminer et n’éteignez pas l’ordinateur. Ensuite, {win} démarre comme d’habitude.",
+  "apply.windowsCheck": "{win} démarre toujours normalement. Avant de redimensionner à nouveau cette partition, démarrez {win}, exécutez « chkdsk C: /f » dans un terminal administrateur (avec la lettre de cette partition), répondez O et redémarrez pour que la vérification puisse se terminer. D’ici là, Disques ne la redimensionnera plus.",
   "apply.saveReport": "Enregistrer le rapport",
   "apply.saveBackup": "Enregistrer la sauvegarde de la table",
   "apply.saved": "Enregistré : {path}"

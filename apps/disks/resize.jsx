@@ -11,7 +11,7 @@ import { View, Text, ScrollView, Button, TextInput, Segmented, Slider, ConfirmDi
 import { useEffect, useRef, useState } from 'react';
 import { PartGlyph, fsColor } from './icons.jsx';
 import { fsName, diskTitle, partTitle } from './index.jsx';
-import { parseProbe, parseSize, sizeText, fitSize, helpKey, localRefusal, add, undo, clear, kindOf, resizeArg, parseLog, parseDone, report, reportName, fromBase64, MIB } from './resizemodel.js';
+import { parseProbe, fieldBytes, sizeText, fitSize, helpKey, localRefusal, add, undo, clear, kindOf, resizeArg, parseLog, parseDone, report, reportName, fromBase64, MIB } from './resizemodel.js';
 
 const RED = '#ff453a', ORANGE = '#ff9f0a', GREEN = '#30d158';
 // disk-resize's phases, in order (api.md §2)
@@ -85,7 +85,7 @@ export function ResizeDialog({ disk, part, queue, onQueue, onClose }) {
   }, [part.name]);
   const refusal = local ? local.code : (err && err.code) || (probe && probe.refuse) || '';
   const refusalParams = local ? local.params : err ? err.params : probe ? probe.refuseParams : {};
-  const bytes = parseSize(text, 'GB');
+  const bytes = probe ? fieldBytes(text, [probe.size, queued ? queued.to : 0], decimalMark()) : null;
   const fit = probe ? fitSize(bytes, probe) : null;
   const ok = probe && !refusal && fit && !fit.why;
   const addIt = () => {
