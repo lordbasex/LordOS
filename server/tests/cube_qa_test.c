@@ -1,6 +1,6 @@
 /* cube_qa_test.c — the cube's security invariants under random input (docs/CUBE.md "Security tests"; AGENTS.md "The
- * desktop cube"). build/cube-test checks each rule once by hand; this drives src/cube/input.c (with physics.c and
- * prism.c, no GL) with long random sequences of keys, buttons, motion, wheel, swipes, foreign input, guards, frame times
+ * desktop cube"). build/cube-test checks each rule once by hand; this drives src/cube/input.c (with physics.c,
+ * prism.c and guard.c, no GL) with long random sequences of keys, buttons, motion, wheel, swipes, foreign input, guards, frame times
  * and hostile numbers (NaN, infinities, huge values) and checks after every step:
  *   I1  while open, every key, button, motion, wheel and swipe is taken (returns 1: no app sees it); closed, none is
  *   I2  Esc (press) closes in every state, mode and mid-drag, at once
@@ -14,6 +14,9 @@
  *       available() says "slow" for the rest of the session
  *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
  *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
+ *   I11 a released drag settles at most one face past the face in front at the release (also across the +-pi wrap)
+ *   I12 guard.c: a missing host answer is the unsafe one; foreign input closes only an open cube; leaving the monitor
+ *       closes it and frees every snapshot
  * Seeded (CUBE_QA_SEED, default 1) and bounded (CUBE_QA_STEPS, default 200000). Run by `make test`. */
 #include "../src/cube/input.h"
 #include "../src/cube/physics.h"
@@ -26,9 +29,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* the kill switch's parser lives with the guards (src/cube/guard.c, which needs lord-server's state): checked when the
- * test is linked with a build of it that has the parser, skipped otherwise */
-int cube_kill_switch(const char *env, const char *cmdline) __attribute__((weak));
+#include "../src/cube/guard.h"
+
+/* guard.c is linked in (it has no lord-server state of its own); the snapshots it frees are counted here */
+static int snap_frees;
+void cube_snap_free_all(void) { snap_frees++; }
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { if (fails++ < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
@@ -238,6 +243,36 @@ static void slow_steps(void) {
     cube_core_close(CUBE_C_API);
 }
 
+/* I11: a released drag or swipe settles at most one face past the face nearest the front at the release, whatever the
+ * angle (also across the +-pi wrap) and the speed; it never spins to a far face */
+static int circ_dist(int a, int b, int n) { int d = abs(a - b) % n; return d < n - d ? d : n - d; }
+static void release_bounded(void) {
+    int worst = 0, bad = 0, tries = 0;
+    for (int n = 3; n <= CUBE_FACES_MAX; n++)
+        for (int start = 0; start < n; start++)
+            for (int speed = 4; speed <= 64; speed += 6)
+                for (int dir = -1; dir <= 1; dir += 2)
+                    for (int rtl = 0; rtl < 2; rtl++) {
+                        cube_core_init(on_emit, on_closed);
+                        CubeOpenReq r = make_req(n, CUBE_M_ROTATE, start, -1, rtl);
+                        remember(&r);
+                        double t = 1000;
+                        cube_core_open(&r, &OK_ENV, 1.78f, t);
+                        for (int i = 0; i < 40; i++) cube_core_tick(&OK_ENV, t += 16.67);
+                        cube_core_button(0, 1, 960, 540, 1920, 1080, t);
+                        for (int i = 0; i < 20; i++) { cube_core_motion((float)(dir * speed), 0, 1920, 1080, t); cube_core_tick(&OK_ENV, t += 16.67); }
+                        int at = cube_core()->front;
+                        cube_core_button(0, 0, 960, 540, 1920, 1080, t);
+                        for (int i = 0; i < 120 && cube_core_is_open(); i++) cube_core_tick(&OK_ENV, t += 16.67);
+                        int d = circ_dist(cube_core()->front, at, n);
+                        tries++;
+                        if (d > worst) worst = d;
+                        if (d > 1) { if (bad++ < 3) fprintf(stderr, "I11 n %d start %d speed %d dir %d rtl %d: released at face %d, settled on %d (yaw %.3f)\n", n, start, speed, dir, rtl, at, cube_core()->front, cube_core()->ph.yaw); }
+                        cube_core_close(CUBE_C_API);
+                    }
+    CHECK(bad == 0, "I11 %d of %d releases settled more than one face past (worst %d faces)", bad, tries, worst);
+}
+
 /* I9 */
 static void watchdog(void) {
     cube_core_init(on_emit, on_closed);
@@ -273,9 +308,8 @@ static void kill_switch(void) {
         { NULL, "lordos.cube=01", 0 }, { NULL, "xlordos.cube=0", 0 }, { NULL, "lordos.cube=0x", 0 }, { NULL, "lordos.cube=", 0 },
         { NULL, "lordos.cube=1", 0 }, { NULL, "", 0 }, { NULL, NULL, 0 }, { NULL, "lordos.cube=01 lordos.cube=0", 1 },
     };
-    if (!cube_kill_switch) printf("cube-qa: kill switch parser not linked: its cases skipped\n");
-    for (size_t i = 0; cube_kill_switch && i < sizeof k / sizeof k[0]; i++)
-        CHECK(cube_kill_switch(k[i].env, k[i].cmd) == k[i].want, "I10 kill switch '%s' '%s' -> %d", k[i].env ? k[i].env : "(null)",
+    for (size_t i = 0; i < sizeof k / sizeof k[0]; i++)
+        CHECK(cube_guard_kill_parse(k[i].env, k[i].cmd) == k[i].want, "I10 kill switch '%s' '%s' -> %d", k[i].env ? k[i].env : "(null)",
               k[i].cmd ? k[i].cmd : "(null)", k[i].want);
     cube_core_init(on_emit, on_closed);
     CubeEnv killed = OK_ENV;
@@ -287,6 +321,66 @@ static void kill_switch(void) {
     cube_core_open(&r, &OK_ENV, 1.78f, 0);
     cube_core_tick(&killed, 16);
     CHECK(!cube_core_is_open() && closed_to_origin(), "killed while open closes");
+}
+
+/* I12: src/cube/guard.c — a missing host answer is the unsafe one; foreign input closes only an open cube and is
+ * dropped only then; leaving the monitor closes it and frees every snapshot; the env it builds keeps the cube closed */
+static int g_capture, g_open_calls, g_closed_why = -1;
+static int yes(void) { return 1; }
+static int no(void) { return 0; }
+static int cap(void) { return g_capture; }
+static void g_close(int why) { g_closed_why = why; cube_core_close(CUBE_C_API); }
+static int g_is_open(void) { g_open_calls++; return cube_core_is_open(); }
+static void guards(void) {
+    CubeEnv e;
+    cube_guard_host(NULL);
+    cube_guard_env(&e);
+    CHECK(!e.gpu && e.software && e.capture && e.prompt && e.locked && e.agent && !e.display_ok, "I12 no host: every answer unsafe");
+    CHECK(!cube_guard_snap_ok(), "I12 no host: no snapshot");
+    CubeGuardHost partial = { yes, NULL, NULL, NULL, NULL, yes, NULL };
+    cube_guard_host(&partial);
+    cube_guard_env(&e);
+    CHECK(e.gpu && e.software && e.capture && e.prompt && e.locked && e.agent && e.display_ok, "I12 a NULL member is the unsafe answer");
+    CubeGuardHost ok = { yes, no, cap, no, no, yes, no };
+    cube_guard_host(&ok);
+    cube_guard_closer(g_close, g_is_open);
+    cube_guard_session_back();
+    cube_guard_env(&e);
+    CHECK(cube_guard_snap_ok() == !e.killed, "I12 all clear: snapshots allowed (unless LORD_CUBE=0 here)");
+    /* foreign input */
+    cube_core_init(on_emit, on_closed);
+    CubeOpenReq r = make_req(3, CUBE_M_ROTATE, 1, -1, 0);
+    remember(&r);
+    CHECK(cube_guard_input(CUBE_IN_AGENT) == 0 && cube_guard_input(CUBE_IN_REMOTE) == 0, "I12 closed: foreign input goes its usual way");
+    int origins[] = { CUBE_IN_AGENT, CUBE_IN_REMOTE, CUBE_IN_TESTHOOK, CUBE_IN_SHARE };
+    for (int i = 0; i < 4; i++) {
+        cube_core_open(&r, &OK_ENV, 1.78f, 0);
+        CHECK(cube_guard_input(CUBE_IN_PERSON) == 0 && cube_core_is_open(), "I12 the person's input keeps it");
+        CHECK(cube_guard_input(origins[i]) == 1 && !cube_core_is_open(), "I12 origin %d closes and drops", origins[i]);
+    }
+    /* a capture starting: the tick closes it */
+    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    g_capture = 1;
+    CHECK(cube_guard_tick() == 1 && !cube_core_is_open(), "I12 a capture closes it at the guard tick");
+    g_capture = 0;
+    /* leaving the monitor: lock, a text console, a user switch, logout, the seat lost */
+    const char *leave[] = { "{\"a\":\"lock\"}", "{\"a\":\"vt\",\"n\":2}", "{\"x\":1,\"a\":\"switch\"}", "{\"a\":\"logout\"}", NULL };
+    for (int i = 0; i < 5; i++) {
+        cube_guard_session_back();
+        cube_core_open(&r, &OK_ENV, 1.78f, 0);
+        int f0 = snap_frees;
+        cube_guard_session(leave[i]);
+        CHECK(!cube_core_is_open() && snap_frees > f0 && cube_guard_away(), "I12 leaving (%s) closes and frees", leave[i] ? leave[i] : "NULL");
+        cube_guard_env(&e);
+        CHECK(e.locked && !cube_guard_snap_ok(), "I12 away: locked, no snapshots");
+    }
+    cube_guard_session_back();
+    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    cube_guard_session("{\"a\":\"scale\",\"k\":2}");
+    CHECK(cube_core_is_open() && !cube_guard_away(), "I12 other session messages keep it");
+    cube_core_close(CUBE_C_API);
+    cube_guard_host(NULL);
+    cube_guard_closer(NULL, NULL);
 }
 
 /* hostile open requests never open with bad data */
@@ -332,6 +426,8 @@ int main(void) {
     kill_switch();
     slow_steps();
     watchdog();
+    release_bounded();
+    guards();
     bad_requests();
     fuzz(steps);
     printf("cube-qa-test: %d checks, %d failed\n", checks, fails);

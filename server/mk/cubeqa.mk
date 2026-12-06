@@ -2,8 +2,8 @@
 # official-only gating, a community theme against the real policy, and the GPU harness (frame times per quality
 # level, scripted scenes with screenshots, the snapshot's protected fill) on a surfaceless context: Mesa llvmpipe by
 # default (correctness only), a real GPU only with --hw (tools/cube/bench-real-gpu.sh).
-CUBE_CORE_SRC := $(wildcard src/cube/input.c src/cube/physics.c src/cube/prism.c)
-ifeq ($(words $(CUBE_CORE_SRC)),3)
+CUBE_CORE_SRC := $(wildcard src/cube/input.c src/cube/physics.c src/cube/prism.c src/cube/guard.c)
+ifeq ($(words $(CUBE_CORE_SRC)),4)
 test: build/cube-qa-test
 build/cube-qa-test: tests/cube_qa_test.c $(CUBE_CORE_SRC) $(wildcard src/cube/*.h)
 	@mkdir -p build
@@ -23,7 +23,7 @@ cube-community-headless: build/lord-server
 .PHONY: cube-community-headless
 # The GPU harness (tests/cube_bench.c): perf | scene SCRIPT OUTDIR | secure. Built when the prism pass exists and the
 # GPU path is on; `make cube-bench-check` runs `secure` and a short scripted scene on llvmpipe (77: no render node).
-CUBE_GL_SRC := $(filter-out src/cube/guard.c,$(wildcard src/cube/*.c))
+CUBE_GL_SRC := $(filter-out src/cube/sstub.c,$(wildcard src/cube/*.c)) src/media/nv12.c
 CUBE_GL_OBJ := $(if $(wildcard src/cube/gltf.c),build/obj/ui/stb.o)
 ifneq ($(wildcard src/cube/view.c),)
 ifeq ($(GPU),1)
