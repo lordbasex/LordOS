@@ -20,6 +20,7 @@
 #include "../sec/json.h"
 #include "crypto.h"
 #include "deb.h"
+#include "grubmeta.h"
 #include "http.h"
 #include "idx.h"
 #include "pgp.h"
@@ -1194,6 +1195,16 @@ static void auto_load(AutoList *a) {
 
 static void auto_free(AutoList *a) { free(a->buf); free(a->v); }
 
+/* GRUB's firmware package that migration 014 asked for (grubmeta.h), to add to an upgrade: NULL when there is none,
+ * when it is installed already or the other firmware's is (they conflict; the request is then dropped) */
+static const char *grub_meta_wanted(const Status *st, char *want, size_t n) {
+    if (grubmeta_read_want(GRUBMETA_WANT, want, n)) return NULL;
+    static const char *const all[] = { "grub-pc", "grub-efi-amd64", "grub-efi-arm64" };
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++)
+        if (status_find(st, all[i], strlen(all[i]))) { unlink(GRUBMETA_WANT); return NULL; }
+    return want;
+}
+
 static void run_plan_action(const char *const *ins, int ni, const char *const *rem, int nr, const PlanOpts *o, int purge) {
     int lk = lock_pkg();
     if (lk == -2) { admin_err("pkg.busy", NULL); return; }
@@ -1207,7 +1218,16 @@ static void run_plan_action(const char *const *ins, int ni, const char *const *r
     po.autos = al.v;
     po.nautos = al.n;
     Plan p;
-    plan_make(&x, &st, ins, ni, rem, nr, &po, &p);
+    /* an upgrade also installs GRUB's firmware package when migration 014 asked for it; if that can't be planned
+     * (not in the sources, a conflict) the upgrade goes on without it, and the next one tries again */
+    char want[32];
+    const char *gm = o->upgrade_all && !ni && !nr ? grub_meta_wanted(&st, want, sizeof want) : NULL;
+    if (gm) {
+        const char *const gins[1] = { gm };
+        plan_make(&x, &st, gins, 1, NULL, 0, &po, &p);
+        if (!p.ok) { plan_free(&p); gm = NULL; }
+    }
+    if (!gm) plan_make(&x, &st, ins, ni, rem, nr, &po, &p);
     auto_free(&al);
     say_plan(&p, &x);
     if (!p.ok) admin_say("ERR", "%s", p.err);   /* i18n-ok: already a code line */

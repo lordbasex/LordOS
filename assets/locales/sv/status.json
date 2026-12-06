@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} misslyckades (kod {code})",
   "install.timezoneWarning": "Varning: kunde inte ställa in tidszonen",
   "install.tabletPowerWarning": "Varning: kunde inte ställa in strömknappen för en surfplatta",
+  "install.grubMetaWarning": "Varning: GRUB-paketet {package} kunde inte konfigureras. Systemet startar, men GRUB-uppdateringar förnyar inte starthanteraren",
   "lang.installed": {
     "one": "{count} paket installerat för ”{lang}”",
     "other": "{count} paket installerade för ”{lang}”"

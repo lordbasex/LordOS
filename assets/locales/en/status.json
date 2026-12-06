@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} failed (code {code})",
   "install.timezoneWarning": "Warning: could not set the time zone",
   "install.tabletPowerWarning": "Warning: could not set the power button for a tablet",
+  "install.grubMetaWarning": "Warning: GRUB's package {package} could not be set up. The system starts, but GRUB updates won't renew its boot loader",
   "lang.installed": {
     "one": "{count} package installed for “{lang}”",
     "other": "{count} packages installed for “{lang}”"

@@ -72,7 +72,10 @@ esac
 # kernel and firmware change (Raspberry Pi) and there is no live-boot, grub or disk installer.
 PKGS_BASE="initramfs-tools systemd-sysv udev kmod dbus dbus-user-session sudo locales tzdata
  iproute2 iputils-ping less nano ca-certificates apt dpkg passwd procps e2fsprogs fdisk dosfstools util-linux
- systemd-timesyncd"
+ systemd-timesyncd ntfs-3g"
+# ntfs-3g (0.8.10, approved by the maintainer 2026-12-06): ntfsresize for Disks' resize of an NTFS drive, run contained
+# (server/src/disk/fstool.c), as on the ISO. Making and renaming NTFS stay the Store's Disk Formats item's (its marker),
+# and mounting NTFS stays the kernel's ntfs3. Also a Recommends of the lordos package (tools/iso/mkdeb.sh DISKRECS)
 # command-line tools, the same in the ISO and the Raspberry Pi image (also Recommends of the lordos package)
 . "$ROOT/tools/iso/packages-tools.sh"
 PKGS_LORDOS="libwayland-server0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec

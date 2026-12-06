@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ناموفق بود (کد {code})",
   "install.timezoneWarning": "هشدار: تنظیم منطقهٔ زمانی ممکن نشد",
   "install.tabletPowerWarning": "هشدار: تنظیم دکمهٔ روشن/خاموش برای تبلت ممکن نشد",
+  "install.grubMetaWarning": "هشدار: بستهٔ {package} از GRUB راه‌اندازی نشد. سیستم بالا می‌آید، اما به‌روزرسانی‌های GRUB بارکنندهٔ راه‌اندازی را تازه نمی‌کنند",
   "lang.installed": {
     "one": "{count} بسته برای «{lang}» نصب شد",
     "other": "{count} بسته برای «{lang}» نصب شد"

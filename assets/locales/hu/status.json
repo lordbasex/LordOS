@@ -45,6 +45,7 @@
   "install.stepFailed": "A(z) {program} sikertelen (kód: {code})",
   "install.timezoneWarning": "Figyelem: az időzónát nem sikerült beállítani",
   "install.tabletPowerWarning": "Figyelem: a bekapcsológombot nem sikerült táblagéphez beállítani",
+  "install.grubMetaWarning": "Figyelmeztetés: a GRUB {package} csomagját nem sikerült beállítani. A rendszer elindul, de a GRUB frissítései nem újítják meg a rendszerbetöltőt",
   "lang.installed": {
     "one": "{count} csomag telepítve ehhez: „{lang}”",
     "other": "{count} csomag telepítve ehhez: „{lang}”"

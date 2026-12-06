@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} nepavyko (kodas {code})",
   "install.timezoneWarning": "Įspėjimas: nepavyko nustatyti laiko juostos",
   "install.tabletPowerWarning": "Įspėjimas: nepavyko nustatyti planšetės maitinimo mygtuko",
+  "install.grubMetaWarning": "Įspėjimas: nepavyko nustatyti GRUB paketo {package}. Sistema paleidžiama, bet GRUB atnaujinimai neatnaujins paleidyklės",
   "lang.installed": {
     "one": "Kalbai „{lang}“ įdiegtas {count} paketas",
     "few": "Kalbai „{lang}“ įdiegti {count} paketai",

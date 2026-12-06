@@ -650,6 +650,13 @@ if [ -x "$L/bin/lord-tts" ]; then TTSDEPS=", libvulkan1, libgomp1, libstdc++6"; 
 # lord-upscale: the C++ runtime (ncnn is linked in, with its own OpenMP); Vulkan's loader is dlopen'd (the processor
 # works without it), so it is the same libvulkan1 as lord-tts's
 if [ -x "$L/bin/lord-upscale" ]; then case "$TTSDEPS" in *libstdc++6*) ;; *) TTSDEPS="$TTSDEPS, libstdc++6, libvulkan1" ;; esac; fi
+# lord-stt (dictation, 0.8.10): whisper.cpp and ggml come in lib/stt, and those link the C++ runtime and libgcc_s
+# (readelf -d lib/stt/*.so*: libstdc++.so.6, libgcc_s.so.1); no OpenMP, no Vulkan. Named here on their own, not only
+# through lord-tts's, so a package built with ALLOW_MISSING="lord-tts lord-upscale" still has them
+if [ -x "$L/bin/lord-stt" ]; then
+    case "$TTSDEPS" in *libstdc++6*) ;; *) TTSDEPS="$TTSDEPS, libstdc++6" ;; esac
+    TTSDEPS="$TTSDEPS, libgcc-s1"
+fi
 CASTDEPS=""
 if [ -x "$L/bin/lord-screencast" ]; then CASTDEPS=", libpipewire-0.3-0t64"; fi
 MEDIADEPS=""
@@ -674,6 +681,13 @@ RCLONEDEPS=", lordos-rclone (>= 1.75.2)"
 # Recommends (non-free-firmware, like the microcode above): the Store's update
 # brings the Recommends a new version adds, and one the sources don't have doesn't stop it (server/src/pkg/resolve.c)
 FIRMWARERECS=", firmware-mediatek"
+# Disks' tools (0.8.10): ntfs-3g for ntfsresize, which Disks runs contained (server/src/disk/fstool.c, feat/disks-r) to
+# shrink or grow an NTFS partition ("make room for LordOS" next to Windows; approved by the maintainer 2026-12-06).
+# Making and renaming NTFS stay the Store's Disk Formats item's (disk-format/disk-label check its marker, not the
+# program); mounting NTFS stays the kernel's ntfs3, never ntfs-3g's FUSE helper. e2fsprogs for resize2fs/e2fsck (ext4
+# resize) and mkfs.ext4 (Disks' Format). The ISO and the Raspberry Pi image carry both; this brings them to an install
+# over Debian and, through the Store's update (new Recommends, server/src/pkg/resolve.c), to older installs
+DISKRECS=", ntfs-3g, e2fsprogs"
 # The toolkit audit's bindings (lordos-testbench --toolkits, docs/TOOLKIT-AUDIT.md) and Qt's platform theme
 # (QT_QPA_PLATFORMTHEME=gnome, server/src/wl/toolkitenv.h), the same as the images' PKGS_TOOLKITS: an installed
 # system gets them with the Store's update, which installs the Recommends a new version adds
@@ -694,7 +708,7 @@ Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
 Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION), lordos-machines (<< $VERSION), lordos-databases (<< $VERSION)
-Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, pipewire-alsa, wireplumber, alsa-ucm-conf, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS
+Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, pipewire-alsa, wireplumber, alsa-ucm-conf, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS$DISKRECS
 Section: x11
 Priority: optional
 Protected: yes

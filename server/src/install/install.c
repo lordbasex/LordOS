@@ -76,6 +76,7 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #endif
 #include "../hw/tabletpower.h"
 #include "../localename.h"
+#include "../pkg/grubmeta.h"
 
 #include <crypt.h>
 #include <ctype.h>
@@ -1170,6 +1171,60 @@ static int grub_bios(const char *dev, void *ctx) {
     return in_target(a);
 }
 
+/* GRUB's firmware package in the new system (src/pkg/grubmeta.h, 0.8.10): grub-pc after a Legacy BIOS install,
+ * grub-efi-amd64 (grub-efi-arm64) after a UEFI one, never both, from the copy the ISO keeps in GRUBMETA_DEB_DIR, with
+ * debconf answers that keep what was just written: grub-pc's install device is this disk by its by-id name;
+ * grub-efi's leaves the firmware's entries alone and uses the removable path only where the installer did. Its
+ * postinst runs grub-install and update-grub once more (the same boot loader), and from then on Debian's GRUB updates
+ * rewrite the boot loader on the disk. Last, after the boot loader is in place: a failure here is logged and the
+ * package removed again (never purged: its purge deletes /etc/default/grub), and the system still boots. */
+static void install_grub_meta(const char *disk, int efi, int removable) {
+    const char *pkg = grubmeta_pkg(efi);
+    if (!pkg) return;
+    char deb[PATH_MAX] = "", id[PATH_MAX] = "", seed[512];
+    DIR *d = opendir(TARGET GRUBMETA_DEB_DIR);
+    struct dirent *e;
+    int found = 0;
+    while (d && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (strncmp(e->d_name, pkg, strlen(pkg)) || e->d_name[strlen(pkg)] != '_' || l < 4 || strcmp(e->d_name + l - 4, ".deb")) continue;
+        snprintf(deb, sizeof deb, GRUBMETA_DEB_DIR "/%s", e->d_name);
+        found++;
+    }
+    if (d) closedir(d);
+    if (found != 1) { admin_log("install.grubMetaWarning", "package", pkg, NULL); return; }
+    if (!efi && grubmeta_disk_id("/dev/disk/by-id", disk, id, sizeof id)) {
+        admin_log("install.grubMetaWarning", "package", pkg, NULL);
+        return;
+    }
+    if (grubmeta_seed(seed, sizeof seed, pkg, efi ? NULL : id, removable) < 0) return;
+    if (write_file(TARGET "/run/lordos-grub-meta.seed", seed, 0600)) return;
+    const char *const sel[] = { "/usr/bin/debconf-set-selections", "/run/lordos-grub-meta.seed", NULL };
+    int bad = in_target(sel);
+    unlink(TARGET "/run/lordos-grub-meta.seed");
+    if (!bad) {
+        const char *const a[] = { "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "DEBCONF_NONINTERACTIVE_SEEN=true",
+                                  "UCF_FORCE_CONFFOLD=1", "/usr/bin/dpkg", "--force-confdef", "--force-confold", "--install", deb, NULL };
+        bad = in_target(a);
+        if (bad) { const char *const b[] = { "/usr/bin/dpkg", "--remove", pkg, NULL }; in_target(b); }
+    }
+    if (bad) admin_log("install.grubMetaWarning", "package", pkg, NULL);
+}
+
+/* The live system's copies of those packages have no use in the installed one */
+static void drop_grub_debs(void) {
+    DIR *d = opendir(TARGET GRUBMETA_DEB_DIR);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char p[PATH_MAX];
+        if (snprintf(p, sizeof p, TARGET GRUBMETA_DEB_DIR "/%s", e->d_name) < (int)sizeof p) unlink(p);
+    }
+    if (d) closedir(d);
+    rmdir(TARGET GRUBMETA_DEB_DIR);
+    rmdir(TARGET "/usr/lib/lordos/installer");
+}
+
 /* fstab options and pass of / for its file system */
 static void root_opts(const char *fs, const char **opts, int *pass) {
     if (!strcmp(fs, "ext4")) { *opts = "errors=remount-ro"; *pass = 1; }
@@ -1393,6 +1448,8 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         fp_commit(&undo);
         fp_commit(&mres.undo);
         mres.kept_new_table = 0;
+        install_grub_meta(pl.disk, 0, 0);
+        drop_grub_debs();
         umount_target();
         explicit_bzero(&pl, sizeof pl);
         admin_ok("install.done", "dev", dev, NULL);
@@ -1440,6 +1497,10 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         fp_commit(&mres.undo);
         mres.kept_new_table = 0;
     }
+    /* the firmware this live system booted with is the one the new system boots with; the removable path where the
+     * installer wrote it: a disk that was LordOS's alone, or an EFI partition it formatted */
+    install_grub_meta(pl.disk, fp_booted_uefi(), !shared || (manual && mres.esp_formatted));
+    drop_grub_debs();
     umount_target();
     explicit_bzero(&pl, sizeof pl);
     admin_ok("install.done", "dev", dev, NULL);

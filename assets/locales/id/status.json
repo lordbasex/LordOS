@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} gagal (kode {code})",
   "install.timezoneWarning": "Peringatan: tidak dapat mengatur zona waktu",
   "install.tabletPowerWarning": "Peringatan: tidak dapat mengatur tombol daya untuk tablet",
+  "install.grubMetaWarning": "Peringatan: paket {package} milik GRUB tidak dapat disiapkan. Sistem tetap menyala, tetapi pembaruan GRUB tidak akan memperbarui boot loader-nya",
   "lang.installed": {
     "other": "{count} paket diinstal untuk “{lang}”"
   },

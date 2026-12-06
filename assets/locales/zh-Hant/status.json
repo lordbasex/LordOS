@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} 失敗（代碼 {code}）",
   "install.timezoneWarning": "警告：無法設定時區",
   "install.tabletPowerWarning": "警告：無法為平板電腦設定電源按鈕",
+  "install.grubMetaWarning": "警告：無法設定 GRUB 的 {package} 套件。系統可以啟動，但 GRUB 更新不會更新其開機載入程式",
   "lang.installed": {
     "other": "已為「{lang}」安裝 {count} 個套件"
   },

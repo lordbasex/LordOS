@@ -3266,6 +3266,33 @@ entries here only once merged and checked; until then nothing in this file, the 
 - `tests/hands_e2e.py` section 14 finds Mail's Add Account button on the display's picture (the first band of an
   accent-coloured run with its white label below the title band) instead of an offset from the window's corner, which
   missed it by about 21 px once Mail's isolated window gained its menu row.
+- **Packages: what 0.8.10 needs from Debian, on every kind of system** (in development for 0.8.10-beta). An audit of
+  the work after 0.8.9.6.3-beta followed every program, library and data file it uses to its Debian 13 package
+  (`docs/PACKAGES.md`, "What 0.8.10 needs from Debian"). The Raspberry Pi image carries `ntfs-3g` (`PKGS_BASE`) for
+  Disks' NTFS resize (`ntfsresize`); the `lordos` package recommends `ntfs-3g` and `e2fsprogs` (`DISKRECS`), so an
+  install over Debian gets them and an older install gets them with the Store's update; and when it ships `lord-stt` it
+  depends on `libstdc++6` and `libgcc-s1`, which the whisper.cpp and ggml libraries in `lib/stt` link, instead of only
+  through `lord-tts`. The ISO's own list (`PKGS_INSTALLER`: `xfsprogs`, `btrfs-progs`, `ntfs-3g`) comes with the
+  installer and Disks work. Making and renaming NTFS stay the Store's Disk Formats item's (its marker), and NTFS is
+  still mounted by the kernel's ntfs3. `THIRD_PARTY.md` and `docs/COMPLIANCE.md` list `ntfs-3g` on the images;
+  `docs/VM-SETUP.md` lists what the new disk tests need. `server/tests/iso_firmware_test.mjs`: 5 new checks (the
+  Recommends, the Pi image, lord-stt's runtime). No migration: the new Recommends come with the update.
+- **GRUB updates reach the boot loader on installed systems; NVIDIA firmware on the amd64 ISO; CJK fonts recommended**
+  (in development for 0.8.10-beta; approved by the maintainer 2026-12-06). An installed LordOS had GRUB's binaries
+  for both firmwares but neither `grub-pc` nor `grub-efi-amd64`, so a Debian security update of GRUB never reached the
+  boot loader on the disk. The installer now installs exactly one of them for the firmware it installed with, from
+  copies the ISO keeps in `/usr/lib/lordos/installer/grub` (with `ucf`), with debconf answers that keep its choices:
+  `grub-pc` writes to the disk by its `/dev/disk/by-id` name; `grub-efi-amd64` never touches the firmware's entries
+  and keeps the removable path up to date only where the installer wrote it (`server/src/pkg/grubmeta.c`,
+  `install.c` `install_grub_meta`; a failure is logged as `install.grubMetaWarning` in all 35 languages and the
+  system boots as before). Systems installed earlier get it from migration `014-0.8.10-grub-meta.sh`, which decides
+  only when it is sure (LordOS's GRUB on the EFI partition, or GRUB's boot code in the first sector of the one disk
+  holding `/boot`, with a by-id name), says why otherwise, never fails the update, and names the package in
+  `/var/lib/lordos/grub-meta.want` for the engine's next upgrade to install (`pkg.c` `pkg_act_upgrade`; a plan that
+  can't include it goes on without it). Tests: `build/grubmeta-test` (22), `tests/migration_grub_meta_test.sh` (13).
+  The amd64 ISO carries `firmware-nvidia-graphics` (nouveau needs its GSP firmware to drive an RTX 40, and an RTX 30
+  its GR firmware for acceleration), and the `lordos` package recommends `fonts-noto-cjk`, so the language lists show
+  日本語, 中文 and 한국어 on an install over Debian too. `iso_firmware_test.mjs` checks both.
 
 ## [0.8.9.6.3-beta] - 2026-11-30
 

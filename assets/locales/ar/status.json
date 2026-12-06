@@ -45,6 +45,7 @@
   "install.stepFailed": "فشل {program} (الرمز {code})",
   "install.timezoneWarning": "تحذير: تعذّر ضبط المنطقة الزمنية",
   "install.tabletPowerWarning": "تحذير: تعذّر ضبط زر التشغيل للجهاز اللوحي",
+  "install.grubMetaWarning": "تحذير: تعذّر إعداد حزمة GRUB {package}. يبدأ النظام، لكن تحديثات GRUB لن تجدّد محمّل الإقلاع",
   "lang.installed": {
     "zero": "لم تُثبَّت أي حزمة للغة «{lang}»",
     "one": "تم تثبيت حزمة واحدة للغة «{lang}»",

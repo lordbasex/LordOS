@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} a eșuat (cod {code})",
   "install.timezoneWarning": "Atenție: nu s-a putut seta fusul orar",
   "install.tabletPowerWarning": "Atenție: nu s-a putut configura butonul de pornire pentru o tabletă",
+  "install.grubMetaWarning": "Avertisment: pachetul {package} al GRUB nu a putut fi configurat. Sistemul pornește, dar actualizările GRUB nu vor reînnoi încărcătorul de pornire",
   "lang.installed": {
     "one": "{count} pachet instalat pentru „{lang}”",
     "few": "{count} pachete instalate pentru „{lang}”",

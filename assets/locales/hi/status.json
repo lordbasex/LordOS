@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} विफल रहा (कोड {code})",
   "install.timezoneWarning": "चेतावनी: समय क्षेत्र सेट नहीं किया जा सका",
   "install.tabletPowerWarning": "चेतावनी: टैबलेट के लिए पावर बटन सेट नहीं किया जा सका",
+  "install.grubMetaWarning": "चेतावनी: GRUB का {package} पैकेज सेट नहीं हो सका। सिस्टम शुरू होता है, लेकिन GRUB के अपडेट बूट लोडर को नवीनीकृत नहीं करेंगे",
   "lang.installed": {
     "one": "“{lang}” के लिए {count} पैकेज इंस्टॉल किया गया",
     "other": "“{lang}” के लिए {count} पैकेज इंस्टॉल किए गए"

@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ล้มเหลว (รหัส {code})",
   "install.timezoneWarning": "คำเตือน: ไม่สามารถตั้งค่าเขตเวลาได้",
   "install.tabletPowerWarning": "คำเตือน: ไม่สามารถตั้งค่าปุ่มเปิดปิดสำหรับแท็บเล็ตได้",
+  "install.grubMetaWarning": "คำเตือน: ไม่สามารถตั้งค่าแพ็กเกจ {package} ของ GRUB ได้ ระบบเริ่มทำงานได้ แต่การอัปเดต GRUB จะไม่ต่ออายุบูตโหลดเดอร์",
   "lang.installed": {
     "other": "ติดตั้ง {count} แพ็กเกจสำหรับ “{lang}” แล้ว"
   },

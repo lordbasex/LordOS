@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} се провали (код {code})",
   "install.timezoneWarning": "Внимание: часовата зона не можа да бъде зададена",
   "install.tabletPowerWarning": "Внимание: бутонът за захранване не можа да бъде настроен за таблет",
+  "install.grubMetaWarning": "Внимание: пакетът {package} на GRUB не можа да бъде настроен. Системата стартира, но обновленията на GRUB няма да подновяват зареждащата програма",
   "lang.installed": {
     "one": "{count} пакет е инсталиран за „{lang}“",
     "other": "{count} пакета са инсталирани за „{lang}“"

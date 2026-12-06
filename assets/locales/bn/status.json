@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ব্যর্থ হয়েছে (কোড {code})",
   "install.timezoneWarning": "সতর্কতা: টাইম জোন সেট করা যায়নি",
   "install.tabletPowerWarning": "সতর্কতা: ট্যাবলেটের জন্য পাওয়ার বোতাম সেট করা যায়নি",
+  "install.grubMetaWarning": "সতর্কতা: GRUB-এর {package} প্যাকেজ সেট আপ করা যায়নি। সিস্টেম চালু হয়, কিন্তু GRUB-এর আপডেট বুট লোডার নবায়ন করবে না",
   "lang.installed": {
     "one": "“{lang}”-এর জন্য {count}টি প্যাকেজ ইনস্টল করা হয়েছে",
     "other": "“{lang}”-এর জন্য {count}টি প্যাকেজ ইনস্টল করা হয়েছে"

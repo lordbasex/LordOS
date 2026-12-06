@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ha fallat (codi {code})",
   "install.timezoneWarning": "Avís: no s’ha pogut establir el fus horari",
   "install.tabletPowerWarning": "Avís: no s’ha pogut configurar el botó d’engegada per a una tauleta",
+  "install.grubMetaWarning": "Avís: no s'ha pogut configurar el paquet {package} de GRUB. El sistema arrenca, però les actualitzacions de GRUB no renovaran el carregador d'arrencada",
   "lang.installed": {
     "one": "{count} paquet instal·lat per a «{lang}»",
     "other": "{count} paquets instal·lats per a «{lang}»"

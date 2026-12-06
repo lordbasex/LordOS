@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} thất bại (mã {code})",
   "install.timezoneWarning": "Cảnh báo: không thể đặt múi giờ",
   "install.tabletPowerWarning": "Cảnh báo: không thể đặt nút nguồn cho máy tính bảng",
+  "install.grubMetaWarning": "Cảnh báo: không thể thiết lập gói {package} của GRUB. Hệ thống vẫn khởi động, nhưng các bản cập nhật GRUB sẽ không làm mới trình nạp khởi động",
   "lang.installed": {
     "other": "Đã cài {count} gói cho “{lang}”"
   },

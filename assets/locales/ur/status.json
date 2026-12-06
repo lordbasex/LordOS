@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ناکام ہوا (کوڈ {code})",
   "install.timezoneWarning": "انتباہ: ٹائم زون سیٹ نہیں ہو سکا",
   "install.tabletPowerWarning": "انتباہ: ٹیبلیٹ کے لیے پاور بٹن سیٹ نہیں ہو سکا",
+  "install.grubMetaWarning": "انتباہ: GRUB کا پیکج {package} سیٹ اپ نہیں ہو سکا۔ سسٹم شروع ہو جاتا ہے، لیکن GRUB کی تازہ کاریاں بوٹ لوڈر کو نیا نہیں کریں گی",
   "lang.installed": {
     "one": "“{lang}” کے لیے {count} پیکج انسٹال ہوا",
     "other": "“{lang}” کے لیے {count} پیکج انسٹال ہوئے"

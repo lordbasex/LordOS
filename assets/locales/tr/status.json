@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} başarısız oldu (kod {code})",
   "install.timezoneWarning": "Uyarı: saat dilimi ayarlanamadı",
   "install.tabletPowerWarning": "Uyarı: güç düğmesi tablet için ayarlanamadı",
+  "install.grubMetaWarning": "Uyarı: GRUB'un {package} paketi kurulamadı. Sistem açılır, ancak GRUB güncellemeleri önyükleyiciyi yenilemez",
   "lang.installed": {
     "one": "“{lang}” için {count} paket kuruldu",
     "other": "“{lang}” için {count} paket kuruldu"

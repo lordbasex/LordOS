@@ -45,6 +45,7 @@
   "install.stepFailed": "{program} ist fehlgeschlagen (Code {code})",
   "install.timezoneWarning": "Warnung: Die Zeitzone konnte nicht festgelegt werden",
   "install.tabletPowerWarning": "Warnung: Der Ein-/Aus-Schalter konnte nicht für ein Tablet eingestellt werden",
+  "install.grubMetaWarning": "Warnung: GRUBs Paket {package} konnte nicht eingerichtet werden. Das System startet, aber GRUB-Updates erneuern den Bootloader nicht",
   "lang.installed": {
     "one": "{count} Paket für „{lang}“ installiert",
     "other": "{count} Pakete für „{lang}“ installiert"
