@@ -15,6 +15,7 @@
  *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
  *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
  *   I11 a released drag settles at most one face past the face in front at the release (also across the +-pi wrap)
+ *   I14 the person's clicks in the tank: the front face chooses, elsewhere water or glass inside the prism, NaN nothing
  *   I13 opening needs the person's own fresh press, one open per press, and the rate limit holds
  *   I12 guard.c: a missing host answer is the unsafe one; foreign input closes only an open cube; leaving the monitor
  *       closes it and frees every snapshot
@@ -472,6 +473,60 @@ static void activation(void) {
     cube_gate_reset();
 }
 
+/* I14: the person's clicks in the tank (cube_core_click_kind, the on_click hook): a click on the front face chooses the
+ * desktop and never feeds or taps; elsewhere it is the water surface (the ray meets y = half_h inside the n-gon) or a
+ * face's glass (the point on that face, inside the prism), or nothing; NaN never reaches the hook */
+static int clicks[3];
+static float last_p[3], last_o[3], last_d[3];
+static void on_click_cb(int kind, const float o[3], const float d[3], const float p[3]) {
+    if (kind >= 1 && kind <= 2) clicks[kind]++;
+    memcpy(last_o, o, sizeof last_o); memcpy(last_d, d, sizeof last_d); if (kind == CUBE_CLICK_GLASS) memcpy(last_p, p, sizeof last_p);
+}
+static void tank_clicks(void) {
+    cube_core_init(on_emit, on_closed);
+    cube_core_on_click(on_click_cb);
+    int water = 0, glass = 0, none = 0;
+    for (int n = 2; n <= CUBE_FACES_MAX; n++)
+        for (int tilt = 0; tilt < 3; tilt++) {
+            CubeOpenReq r = make_req(n, CUBE_M_ROTATE, 0, -1, n & 1);
+            remember(&r);
+            double t = qnow();
+            if (qa_open(&r, &OK_ENV, 1.78f, t)) { CHECK(0, "I14 open"); continue; }
+            for (int k = 0; k < tilt; k++) cube_core_key(KEY_UP, 1, t);
+            for (int i = 0; i < 90; i++) cube_core_tick(&OK_ENV, t += 16.67);
+            const CubeState *S = cube_core();
+            for (int y = 0; y < 1080; y += 27)
+                for (int x = 0; x < 1920; x += 48) {
+                    float o[3], d[3], p[3];
+                    int k = cube_core_click_kind((float)x, (float)y, 1920, 1080, o, d, p);
+                    if (k == CUBE_CLICK_WATER) {
+                        water++;
+                        float tt = (S->pr.half_h - o[1]) / d[1];
+                        CHECK(tt > 0 && isfinite(tt), "I14 water: the ray goes up to the surface");
+                    } else if (k == CUBE_CLICK_GLASS) {
+                        glass++;
+                        CHECK(isfinite(p[0]) && fabsf(p[1]) <= S->pr.half_h + 1e-3f && hypotf(p[0], p[2]) <= S->pr.circ + 1e-3f, "I14 glass: the point is on the prism (%f %f %f)", p[0], p[1], p[2]);
+                    } else { CHECK(k == 0, "I14 kind %d", k); none++; }
+                }
+            /* a real click (press and release without moving) on the middle: untilted, the front face is there: it chooses,
+             * no hook (tilted, the middle may be the water above it) */
+            int c0 = clicks[1] + clicks[2];
+            cube_core_button(0, 1, 960, 540, 1920, 1080, t);
+            cube_core_button(0, 0, 960, 540, 1920, 1080, t);
+            if (tilt == 0) CHECK(clicks[1] + clicks[2] == c0, "I14 the front face's click feeds or taps nothing");
+            c0 = clicks[1] + clicks[2];
+            if (!cube_core_is_open()) qa_open(&r, &OK_ENV, 1.78f, t = qnow());
+            /* NaN positions never reach the hook */
+            cube_core_button(0, 1, NAN, NAN, 1920, 1080, t);
+            cube_core_button(0, 0, NAN, NAN, 1920, 1080, t);
+            CHECK(clicks[1] + clicks[2] == c0, "I14 a NaN click reaches nothing");
+            cube_core_close(CUBE_C_API);
+        }
+    printf("cube-qa tank clicks: water %d, glass %d, nothing or front %d; hook calls %d/%d\n", water, glass, none, clicks[1], clicks[2]);
+    CHECK(water > 0 && glass > 0, "I14 both kinds are reachable (water %d, glass %d)", water, glass);
+    cube_core_on_click(NULL);
+}
+
 /* hostile open requests never open with bad data */
 static void bad_requests(void) {
     cube_core_init(on_emit, on_closed);
@@ -518,6 +573,7 @@ int main(void) {
     release_bounded();
     guards();
     activation();
+    tank_clicks();
     bad_requests();
     fuzz(steps);
     printf("cube-qa-test: %d checks, %d failed\n", checks, fails);
