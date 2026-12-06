@@ -177,6 +177,9 @@ static int nclosed, closed_why = -1;
 static void on_emit(const char *t, const char *j) { snprintf(last_type, sizeof last_type, "%s", t); snprintf(last_json, sizeof last_json, "%s", j); }
 static void on_closed(int why) { nclosed++; closed_why = why; }
 static const CubeEnv OK_ENV = { 0, 1, 0, 0, 0, 0, 0, 1 };
+/* the slow cooldown's clock (cube_core_clock) */
+static double fake_ms = 1e7;
+static double fake_now(void) { return fake_ms; }
 static CubeOpenReq req(int n, int mode, int cur, int to) {
     CubeOpenReq r;
     memset(&r, 0, sizeof r);
@@ -330,10 +333,48 @@ static void test_core(void) {
     CHECK(cube_core()->quality == q0, "fast frames keep the quality");
     for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(i % 10 == 0 ? 40 : 16.6, 16.6);
     CHECK(cube_core()->quality == q0 - 1, "one level down (%d)", cube_core()->quality);
+    cube_core_clock(fake_now);
     for (int k = 0; k < 4 && cube_core_is_open(); k++)
         for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(40, 16.6);
-    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW, "off when still slow at the lowest");
-    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW, "why slow for the session");
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW, "closed when still slow at the lowest");
+    /* one bad burst is not the session: a cooldown, longer each time, then off for the session at the third */
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_COOLDOWN && open_at(&r, &OK_ENV, &t) == CUBE_E_UNAVAILABLE, "cooldown after the first");
+    fake_ms += CUBE_SLOW_COOL_MS - 1;
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_COOLDOWN, "still cooling just before the end");
+    fake_ms += 2;
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_OK, "offered again after the cooldown");
+    CHECK(open_at(&r, &OK_ENV, &t) == CUBE_E_OK && cube_core()->quality == q0, "reopens at the quality asked (%d)", cube_core()->quality);
+    for (int k = 0; k < 4 && cube_core_is_open(); k++)
+        for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(40, 16.6);
+    CHECK(!cube_core_is_open() && cube_core_available(&OK_ENV) == CUBE_WHY_COOLDOWN, "second strike: cooling");
+    fake_ms += CUBE_SLOW_COOL_MS * 2;
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_COOLDOWN, "the second cooldown is longer");
+    fake_ms += CUBE_SLOW_COOL_MS * 2 + 1;
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_OK && open_at(&r, &OK_ENV, &t) == CUBE_E_OK, "offered again after the second");
+    for (int k = 0; k < 4 && cube_core_is_open(); k++)
+        for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(40, 16.6);
+    fake_ms += 1e9;
+    CHECK(!cube_core_is_open() && cube_core_available(&OK_ENV) == CUBE_WHY_SLOW, "third strike: off for the session");
+    CHECK(!strcmp(cube_why_word(CUBE_WHY_COOLDOWN), "cooldown"), "why word cooldown");
+    /* warm-up: the frames after one-off work (compiles, the tank built, models loaded) are not counted */
+    cube_core_init(on_emit, on_closed);
+    cube_core_config(&cfg);
+    open_at(&r, &OK_ENV, &t);
+    q0 = cube_core()->quality;
+    for (int i = 0; i < 10; i++) cube_core_frame_time(500, 16.6);      /* the first frames after the open */
+    for (int k = 0; k < 3 * CUBE_SLOW_WINDOW; k++) {
+        if (k % 6 == 0) { cube_core_warming(); cube_core_frame_time(300, 16.6); cube_core_frame_time(300, 16.6); }
+        cube_core_frame_time(16.6, 16.6);
+    }
+    CHECK(cube_core_is_open() && cube_core()->quality == q0, "warm-up frames are not counted (%d)", cube_core()->quality);
+    cube_core_close(CUBE_C_API);
+    open_at(&r, &OK_ENV, &t);
+    for (int i = 0; i < CUBE_WARM_FRAMES; i++) cube_core_frame_time(16.6, 16.6);
+    CubeFramePhases ph = { 120, 2, 1, 0.5f, 0.3f, 3 };
+    for (int i = 0; i < CUBE_SLOW_WINDOW; i++) cube_core_frame_phases(130, 16.6, &ph);
+    CHECK(cube_core()->quality == q0 - 1, "phases: a slow window steps down (%d)", cube_core()->quality);
+    cube_core_close(CUBE_C_API);
+    cube_core_clock(NULL);
     /* the kill switch (guard.c sets killed) */
     cube_core_init(on_emit, on_closed);
     CubeEnv killed = OK_ENV;

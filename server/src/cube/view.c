@@ -121,6 +121,7 @@ static int programs(void) {
     memset(&P, 0, sizeof P);
     P.gen = gpu_generation();
     P.tried = 1;
+    cube_core_warming();                    /* compiling: not a frame the quality is judged by */
     P.face = program(vs_face, fs_face);
     P.bg = program(vs_2d, fs_bg);
     P.blit = program(vs_2d, fs_blit);
@@ -185,6 +186,7 @@ static GpuTex *miniature(OutGL *v, int i, const CubeFace *f, int W, int H) {
     if (h < 16) h = 16;
     if (v->mini[i] && !strcmp(v->miniid[i], f->id) && gpu_tex_current(v->mini[i])) return v->mini[i];
     if (!gpu_target(&v->mini[i], w, h)) return NULL;
+    cube_core_warming();
     gpu_tex_noread(v->mini[i]);
     snprintf(v->miniid[i], sizeof v->miniid[i], "%s", f->id);
     GLuint fbo = 0;
@@ -225,6 +227,7 @@ static GpuTex *miniature(OutGL *v, int i, const CubeFace *f, int W, int H) {
 static int scene_target(OutGL *v, int w, int h) {
     if (v->scol && v->sw == w && v->sh == h && gpu_tex_current(v->scol) && v->fbo) return 0;
     if (!gpu_target(&v->scol, w, h)) return -1;
+    cube_core_warming();
     gpu_tex_noread(v->scol);
     if (!v->fbo) glGenFramebuffers(1, &v->fbo);
     if (!v->depth) glGenRenderbuffers(1, &v->depth);
@@ -349,7 +352,7 @@ void cube_view_draw(void *ctx, int out, int W, int H) {
         for (int i = 0; i < st->n; i++)
             if (!front[i]) draw_face(mvp, (const float(*)[3])corners[i], tex[i], 1.0f, 0.42f, 0.0f);
     /* the interior */
-    if (scene && scene_ok == -2) scene_ok = scene->init ? scene->init() : 0;
+    if (scene && scene_ok == -2) { scene_ok = scene->init ? scene->init() : 0; cube_core_warming(); }
     if (scene && scene_ok == 0) {
         CubeSceneCtx sc;
         memset(&sc, 0, sizeof sc);
@@ -377,6 +380,7 @@ void cube_view_draw(void *ctx, int out, int W, int H) {
         glDepthMask(GL_TRUE);
         glClear(GL_DEPTH_BUFFER_BIT);
         scene->draw(&sc);
+        if (scene->warming && scene->warming()) cube_core_warming();    /* it built or loaded something */
         glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_FRAMEBUFFER, v->fbo);
         glViewport(0, 0, sw, sh);

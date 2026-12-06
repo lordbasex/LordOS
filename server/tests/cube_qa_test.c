@@ -11,7 +11,7 @@
  *   I6  every event names a face that exists (no index or id out of range), and is valid JSON-ish (no raw quote)
  *   I7  yaw, pitch and the zoom stay finite; the pitch stays within +-35 degrees (plus the spring's overshoot)
  *   I8  frame times: quality only steps down while open, never below LOW; still slow at LOW closes with "slow" and
- *       available() says "slow" for the rest of the session
+ *       available() says "cooldown" (then, at the third time in a session, "slow" for the rest of it)
  *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
  *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
  *   I11 a released drag settles at most one face past the face in front at the release (also across the +-pi wrap)
@@ -164,8 +164,8 @@ static void fuzz(int steps) {
                 opened++;
                 CHECK(cube_core_is_open() && !strcmp(last_type, "open"), "open emits open");
             } else {
-                CHECK(rc == CUBE_E_UNAVAILABLE && (av == CUBE_WHY_SLOW || av == CUBE_WHY_OFF), "unexpected open rc %d av %d", rc, av);
-                if (av == CUBE_WHY_SLOW || av == CUBE_WHY_OFF) cube_core_init(on_emit, on_closed);   /* a new session */
+                CHECK(rc == CUBE_E_UNAVAILABLE && (av == CUBE_WHY_SLOW || av == CUBE_WHY_COOLDOWN || av == CUBE_WHY_OFF), "unexpected open rc %d av %d", rc, av);
+                if (av == CUBE_WHY_SLOW || av == CUBE_WHY_COOLDOWN || av == CUBE_WHY_OFF) cube_core_init(on_emit, on_closed);   /* a new session */
             }
             continue;
         }
@@ -223,7 +223,8 @@ static void fuzz(int steps) {
             else CHECK(closed_to_origin(), "I5 close why %d returns to origin: %s", closed_why, last_json);
             if (closed_why == CUBE_C_SLOW) {
                 slow_offs++;
-                CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW, "I8 slow for the session");
+                int av = cube_core_available(&OK_ENV);
+                CHECK(av == CUBE_WHY_COOLDOWN || av == CUBE_WHY_SLOW, "I8 slow: cooling or off (%d)", av);
             }
         }
         /* closed: nothing is taken */
@@ -253,7 +254,7 @@ static void slow_steps(void) {
     }
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW && closed_to_origin(), "I8 still slow at LOW closes with slow to origin");
     CHECK(steps == 2, "high -> medium -> low before off (%d steps)", steps);
-    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW && qa_open(&r, &OK_ENV, 1.78f, qnow()) == CUBE_E_UNAVAILABLE, "I8 refused after slow");
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_COOLDOWN && qa_open(&r, &OK_ENV, 1.78f, qnow()) == CUBE_E_UNAVAILABLE, "I8 refused after slow");
     /* frame times while closed do nothing */
     cube_core_init(on_emit, on_closed);
     for (int i = 0; i < 500; i++) cube_core_frame_time(500, 16.6);

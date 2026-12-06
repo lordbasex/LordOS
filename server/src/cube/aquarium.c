@@ -352,6 +352,7 @@ static struct {
     unsigned prog[3][6];            /* per quality: sand, static, fish, rays, points, surface */
     double last_time;
     int has_time;
+    int warm;                       /* one-off work in this draw (aq_warming) */
     AquaStats st;
 } A;
 
@@ -452,6 +453,7 @@ GL_ONLY static void place_props(uint32_t seed) {
 GL_ONLY static FishModel *fish_model(int kind) {
     FishModel *fm = &A.fish[kind];
     if (fm->ok) return fm;
+    A.warm = 1;                     /* a model read, checked and converted now */
     if (!load_model(aq_fish_kinds[kind].file, &fm->g)) {
         fm->a_norm = gltf_find_anim(&fm->g, "Swimming_Normal");
         fm->a_fast = gltf_find_anim(&fm->g, "Swimming_Fast");
@@ -712,6 +714,7 @@ static unsigned program(int q, const char *vs, const char *fs, const char *a3, c
 
 static int programs(int q) {
     if (A.prog[q][P_FISH]) return 0;
+    A.warm = 1;
     A.prog[q][P_SAND] = program(q, VS_STATIC, FS_SAND, "a_sway", NULL);
     A.prog[q][P_STATIC] = program(q, VS_STATIC, FS_STATIC, "a_sway", NULL);
     A.prog[q][P_FISH] = program(q, VS_FISH, FS_FISH, "a_jnt", "a_wgt");
@@ -752,6 +755,7 @@ static void upload_mesh(const AqMesh *m, unsigned *vbo, unsigned *ibo) {
 }
 
 static void build_env(const CubeSceneCtx *c) {
+    A.warm = 1;
     A.quality = c->quality < 0 ? 0 : c->quality > 2 ? 2 : c->quality;
     A.nfaces = c->nfaces; A.apothem = c->apothem; A.half_h = c->half_h;
     A.card_w = c->vw > 0 && c->vh > 0 ? c->half_h * (float)c->vw / (float)c->vh : c->half_h * 1.6f;
@@ -912,6 +916,7 @@ static void aq_draw(const CubeSceneCtx *c) {
         FishModel *fm = fish_model(f->species);
         if (!fm) continue;
         if (!fm->vbo) {
+            A.warm = 1;
             glGenBuffers(1, &fm->vbo); glGenBuffers(1, &fm->ibo);
             glBindBuffer(GL_ARRAY_BUFFER, fm->vbo);
             glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)fm->mesh.nv * sizeof(AqFishVtx)), fm->mesh.v, GL_STATIC_DRAW);
@@ -1023,7 +1028,9 @@ static void aq_close(void) {
     /* keep the models on the CPU and the GL objects (re-opening is instant); the fish stay where they were */
 }
 
-static const CubeScene SCENE = { "aquarium", aq_init, aq_draw, aq_lost, aq_close };
+/* the draw just done built, compiled, loaded or uploaded something (the cube's guard skips that frame) */
+static int aq_warming(void) { int w = A.warm; A.warm = 0; return w; }
+static const CubeScene SCENE = { "aquarium", aq_init, aq_draw, aq_lost, aq_close, aq_warming };
 const CubeScene *aquarium_scene(void) { return &SCENE; }
 void aquarium_register(void) { cube_scene_set(&SCENE); }
 

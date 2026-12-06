@@ -2188,6 +2188,30 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
+  development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
+  displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality
+  guard logged p95 frame times of 151, 104 and 115 ms and turned it off for the session within four seconds, while
+  offscreen the same GPU drew a 1080p cube in 0.4 ms. The cube's own work was never the cost: every cube frame also
+  painted the UI's damage on the CPU, and compositor.log showed a 50–85 ms "paint display" stall in nearly every frame
+  of those four seconds (the Cube style's blurred glass on three displays). Now, while the cube shows on a GPU display,
+  the UI's damage is not painted there (`cube_holds_paint` in `server/src/main.c`): the live face takes the UI texture
+  as it was when the cube opened (each display sends it whole once, in its first cube frame, instead of the full CPU
+  repaint the open used to ask for), Linux windows, video and machines stay live on it as GPU layers, and the waiting
+  damage is painted when the cube closes. Measured offscreen on the RX 580 with the new `build/cube-bench live` (the
+  frame main.c draws on each display, three displays of 1920×1080, 4 faces, high quality, the pack's models): p50
+  1.31 ms and p95 1.74 ms for the three displays together; the first frame after the open 14.6 ms. With the old
+  behaviour stood in (the whole UI uploaded and a 25 ms CPU paint per display each frame) p50 93 ms, p95 105 ms, and the
+  guard stepped 2 → 1 → 0 and closed the cube, as it did live. The guard itself (`server/src/cube/input.c`): frames
+  that compiled programs, built the tank, loaded or uploaded models or made a render target are warm-up and not
+  counted (`cube_core_warming`, the scene's new `warming` hook, besides the 10 frames after an open or a step); still
+  slow at the lowest quality closes the cube for 30 s, then 2 min, and only the third time in a session turns it off
+  until the session ends (`lord.cube.available().why` is the new `cooldown` meanwhile, with its Settings text in every
+  language); and each step or close logs where the frames' time went (UI paint, layout and JavaScript, the cube's GL
+  pass, UI upload, swap and flip, the rest: mean and slowest of the window). Not yet seen on the live display: a build
+  with this fix on the maintainer's three monitors. Tests: `cube-test` (cooldown, strikes, warm-up, phases),
+  `cube-qa-test` (I8 now allows `cooldown`), `cube_model_test`.
+
 - **GTK 3 and GTK 4 apps show their icons** (in development for 0.8.10-beta). GNOME Web (Epiphany 48, GTK 4 and
   libadwaita) drew the missing-image placeholder for every icon in its header bar (new tab, the site icon, tab
   overview, the main menu) on the maintainer's machine, while the launcher showed its app icon (LordOS draws that one

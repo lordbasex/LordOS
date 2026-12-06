@@ -32,6 +32,9 @@ typedef struct {
     void (*draw)(const CubeSceneCtx *c);        /* GL state on entry and exit: api.md section 1 */
     void (*lost)(void);                         /* the context died: forget GL names, delete nothing */
     void (*close)(void);                        /* may be NULL */
+    /* may be NULL: 1 when the last draw did one-off work (compiled, built the tank, loaded or uploaded models), so the
+     * cube's quality guard doesn't count that frame (input.h cube_core_warming) */
+    int  (*warming)(void);
 } CubeScene;
 
 void cube_scene_set(const CubeScene *s);        /* NULL: no interior */

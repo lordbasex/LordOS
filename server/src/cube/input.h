@@ -7,7 +7,10 @@
  * nowhere else); Esc always closes; an AI agent's or the remote desktop's input closes it (cube_core_foreign_input);
  * a system prompt, the lock, a capture starting, the GPU going away or a display change close it at the next tick;
  * it does not open while any of those holds; 60 s without input close it; LORD_CUBE=0 / lordos.cube=0 keep it off;
- * frames slower than 1.2 x the refresh step the quality down and, at the lowest, turn it off for the session. */
+ * frames slower than 1.2 x the refresh step the quality down and, still slow at the lowest, close it and keep it closed
+ * for a cooldown (CUBE_SLOW_COOL_MS, longer each time); the CUBE_SLOW_STRIKES-th time it is off for the session. The
+ * first frames after it opens or steps down, and any frame that compiled, built or loaded something, are warm-up and
+ * never counted. */
 #ifndef LORD_CUBE_INPUT_H
 #define LORD_CUBE_INPUT_H
 
@@ -17,7 +20,7 @@
 
 /* why it can't open now (lord.cube.available().why) */
 enum { CUBE_WHY_OK, CUBE_WHY_OFF, CUBE_WHY_CPU, CUBE_WHY_SOFTWARE, CUBE_WHY_CAPTURE, CUBE_WHY_SLOW, CUBE_WHY_DISPLAY,
-       CUBE_WHY_PROMPT, CUBE_WHY_LOCKED, CUBE_WHY_AGENT, CUBE_WHY_N };
+       CUBE_WHY_PROMPT, CUBE_WHY_LOCKED, CUBE_WHY_AGENT, CUBE_WHY_COOLDOWN, CUBE_WHY_N };
 /* why it closed (__lordCube('closed').why) */
 enum { CUBE_C_SELECT, CUBE_C_ESC, CUBE_C_API, CUBE_C_AGENT, CUBE_C_PROMPT, CUBE_C_LOCK, CUBE_C_CAPTURE, CUBE_C_SLOW,
        CUBE_C_GPU, CUBE_C_DISPLAY, CUBE_C_WATCHDOG, CUBE_C_OFF, CUBE_C_N };
@@ -29,6 +32,9 @@ enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -
 #define CUBE_ID_MAX 64
 #define CUBE_WATCHDOG_MS 60000.0
 #define CUBE_SLOW_WINDOW 30
+#define CUBE_WARM_FRAMES 10             /* frames not counted after it opens or steps down */
+#define CUBE_SLOW_COOL_MS 30000.0       /* closed for slow frames: offered again after this, x4 the second time */
+#define CUBE_SLOW_STRIKES 3             /* the third close for slow frames in a session: off until the session ends */
 
 
 const char *cube_why_word(int why);
@@ -115,6 +121,22 @@ int  cube_core_config(const CubeConfig *c);
 int  cube_core_tick(const CubeEnv *e, double now_ms);
 /* the time between two shown frames of the cube and the display's refresh period (ms): steps quality down */
 void cube_core_frame_time(double interval_ms, double period_ms);
+/* Where one frame interval went (ms, summed over the displays drawn in it): logged with the step when the guard trips,
+ * so a slow cube says whether its own drawing or the rest of the compositor took the time. */
+typedef struct {
+    float paint;        /* the UI painted on the CPU (paint_out) */
+    float layout;       /* layout and the JS frame callbacks (paint_ui) */
+    float cube;         /* the cube's GL pass on the CPU, faces and aquarium (cube_view_draw) */
+    float upload;       /* UI pixels sent to the GPU */
+    float swap;         /* eglSwapBuffers and the page flip's submission */
+    int outs;           /* displays drawn */
+} CubeFramePhases;
+void cube_core_frame_phases(double interval_ms, double period_ms, const CubeFramePhases *ph);
+/* One-off work in this frame (programs compiled, the tank built, models loaded, targets made): the next intervals are
+ * warm-up, not counted against the quality. */
+void cube_core_warming(void);
+/* (tests) the clock the slow cooldown is read with (ms, monotonic); NULL: CLOCK_MONOTONIC */
+void cube_core_clock(double (*now_ms)(void));
 void cube_core_turn_off(void);                                  /* a GL error: off for the session, closes */
 
 /* Input while open; each returns 1 when it took the event (always, while open), 0 when closed. */

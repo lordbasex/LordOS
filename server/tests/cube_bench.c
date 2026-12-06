@@ -11,6 +11,15 @@
  *        per quality level: the cube open with N faces (snapshots of synthetic desktops), rotating continuously (a
  *        drag, then the spring), F frames; prints and writes the time per frame (p50, p95, p99, max) of the cube's
  *        draw with the GPU finished, the read-back's own cost measured apart and taken out
+ *   build/cube-bench live  [--hw] [--outs N] [--size WxH] [--faces N] [--quality Q] [--frames N] [--fish N] [--models DIR]
+ *                          [--ui-damage F] [--paint-ms MS]
+ *        the frame lord-server draws on every display while the cube shows (main.c cube_frame), for N displays (3 by
+ *        default) in turn, each phase finished on the GPU and timed apart: the UI's damage uploaded (F: the share of the
+ *        display, 0 = what 0.8.10 after the fix sends, 1 = the whole UI repainted every frame), the live face composed
+ *        from the UI texture, the prism with the aquarium (one scene framebuffer per display, as live); MS: a CPU paint
+ *        of that many ms per display and frame (busy, to stand for paint_out). The first frames (compiles, the tank's
+ *        build, the models) are printed apart, and every interval goes through the quality guard as main.c feeds it, so
+ *        the run says whether the guard would step down. No page flip and no vblank: the times are the work alone.
  *   build/cube-bench scene [--hw] [--render NODE] SCRIPT OUTDIR
  *        a scripted scene, one command a line (# comments):
  *          size W H | faces N [current I] [rtl] | open rotate|switch [to I] | key NAME [n] | drag DX DY FRAMES |
@@ -326,6 +335,91 @@ static int perf(int faces, const char *qualities, int nframes, int fish, const c
     return 0;
 }
 
+/* ---- live: N displays, the live face and the UI's upload as main.c does them ---- */
+
+static void busy_ms(double ms) { double t0 = now_ms(); while (now_ms() - t0 < ms) {} }
+static int live(int outs, int faces, const char *quality, int nframes, int fish, double damage, double paint_ms) {
+    if (outs < 1 || outs > 8) outs = 3;
+    disp_w = W; disp_h = H;
+    printf("cube-bench live: %d display%s of %dx%d, %d faces, %d fish, quality %s, UI damage %.0f%% a frame, CPU paint %.1f ms a display\n",
+           outs, outs == 1 ? "" : "s", W, H, faces, fish, quality, damage * 100, paint_ms);
+    printf("  snapshots kept: %d of %d\n", snap_faces(faces), faces - 1);
+    int ql = !strcmp(quality, "low") ? CUBE_Q_LOW : !strcmp(quality, "medium") ? CUBE_Q_MEDIUM : CUBE_Q_HIGH;
+    CubeConfig c = { ql, 0.85f, fish, 0 };
+    cube_core_config(&c);
+    /* each display's UI texture (gpu_frame_custom's o->canvas) and its live face (gpu_compose_to's target) */
+    GpuTex *canvas[8] = { 0 }, *livef[8] = { 0 };
+    make_desktop(0, W, H, NULL, 0);
+    for (int o = 0; o < outs; o++) canvas[o] = gpu_tex_pixels(NULL, desk_px, W, H, 1);
+    if (!perf_fbo && timed_frame()) return 1;        /* (makes the kept render target) */
+    CubeOpenReq r = request(faces, CUBE_M_ROTATE, 0, -1, 0);
+    double t_open = now_ms();
+    if (cube_core_open(&r, &ENV_OK, (float)W / H, sim_t)) { fprintf(stderr, "cube-bench: open failed\n"); return 1; }
+    cube_core_button(0, 1, W / 2.0f, H / 2.0f, W, H, sim_t);
+    double *ft = calloc((size_t)nframes, sizeof *ft);
+    double sum[4] = { 0 }, mx[4] = { 0 };            /* paint, upload, live face, cube */
+    int counted = 0, lw = W > 1920 ? 1920 : W, lh = (int)((long)H * lw / W), dh = (int)(H * damage);
+    double last = 0;
+    for (int i = 0; i < nframes && cube_core_is_open(); i++) {
+        if (i % 80 < 40) cube_core_motion(-W / 60.0f, (i % 160 < 80 ? 1 : -1) * 1.5f, W, H, sim_t);
+        else if (i % 80 == 40) cube_core_button(0, 0, W / 2.0f, H / 2.0f, W, H, sim_t);
+        if (i % 80 == 79) cube_core_button(0, 1, W / 2.0f, H / 2.0f, W, H, sim_t);
+        double f0 = now_ms(), ph[4] = { 0 };
+        CubeFramePhases cp = { 0 };
+        sim_t += 1000.0 / 60;
+        cube_core_tick(&ENV_OK, sim_t);
+        for (int o = 0; o < outs; o++) {
+            double t0 = now_ms();
+            if (paint_ms > 0) busy_ms(paint_ms);
+            double t1 = now_ms();
+            if (dh > 0) {                                /* the damage's rows sent as upload_rect sends them */
+                canvas[o] = gpu_tex_pixels_rect(canvas[o], desk_px, W, H, 1, (Rect){ 0, 0, W, dh });
+                glFinish();
+            }
+            double t2 = now_ms();
+            gpu_snap_compose_tex(canvas[o], &livef[o], lw, lh, NULL, 0, 0);    /* the live face's UI quad */
+            glFinish();
+            double t3 = now_ms();
+            glBindFramebuffer(GL_FRAMEBUFFER, perf_fbo);
+            glViewport(0, 0, W, H);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            cube_view_draw(&frame, o, W, H);
+            glFinish();
+            double t4 = now_ms();
+            ph[0] += t1 - t0; ph[1] += t2 - t1; ph[2] += t3 - t2; ph[3] += t4 - t3;
+            cp.paint += (float)(t1 - t0); cp.upload += (float)(t2 - t1); cp.cube += (float)(t4 - t2); cp.outs++;
+        }
+        if (glGetError() != GL_NO_ERROR) { fprintf(stderr, "cube-bench: GL error at frame %d\n", i); break; }
+        double f1 = now_ms();
+        ft[i] = f1 - f0;
+        /* main.c's feed: the interval between two frames of the main display (here back to back, no vblank) */
+        if (last > 0) cube_core_frame_phases(f1 - last, 1000.0 / 60, &cp);
+        last = f1;
+        if (i < 6) printf("  frame %d: %.2f ms (paint %.2f, upload %.2f, live face %.2f, prism and aquarium %.2f)%s\n", i, ft[i], ph[0], ph[1], ph[2], ph[3],
+                          i == 0 ? "  <- warm-up: programs, the tank, the models" : "");
+        if (i >= 10) {
+            counted++;
+            for (int k = 0; k < 4; k++) { sum[k] += ph[k]; if (ph[k] > mx[k]) mx[k] = ph[k]; }
+        }
+    }
+    printf("  first frame %.1f ms after the open (warm-up)\n", ft[0]);
+    int got = 0;
+    while (got < nframes && ft[got] > 0) got++;
+    int n = got > 10 ? got - 10 : 0;
+    double *v = ft + (got > 10 ? 10 : 0);
+    qsort(v, n ? n : 1, sizeof *v, cmp_d);
+    if (n) printf("  frames 10..%d: p50 %.2f ms, p95 %.2f ms, max %.2f ms for %d displays; per frame, mean (max): paint %.2f (%.2f), upload %.2f (%.2f), live face %.2f (%.2f), prism and aquarium %.2f (%.2f) ms\n",
+                  got - 1, pct(v, n, 0.5), pct(v, n, 0.95), v[n - 1], outs, sum[0] / counted, mx[0], sum[1] / counted, mx[1], sum[2] / counted, mx[2],
+                  sum[3] / counted, mx[3]);
+    printf("  quality guard: %s (quality %d at the end; %.0f ms run)\n", cube_core_is_open() ? "kept open" : "closed it", cube_core()->quality, now_ms() - t_open);
+    cube_core_close(CUBE_C_API);
+    cube_view_closed();
+    for (int o = 0; o < outs; o++) { gpu_tex_free(canvas[o]); gpu_tex_free(livef[o]); }
+    free(ft);
+    return 0;
+}
+
 /* ---- scene ---- */
 
 static int key_code(const char *s) {
@@ -481,7 +575,8 @@ static int secure(void) {
 
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "perf", *qual = "low,medium,high", *csv = NULL;
-    int faces = 4, nframes = 300, fish = 34, ai = 2;
+    int faces = 4, nframes = 300, fish = 34, ai = 2, outs = 3;
+    double damage = 0, paint = 0;
     for (; ai < argc && argv[ai][0] == '-'; ai++) {
         if (!strcmp(argv[ai], "--hw")) hw = 1;
         else if (!strcmp(argv[ai], "--render") && ai + 1 < argc) render_node = argv[++ai];
@@ -492,6 +587,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[ai], "--fish") && ai + 1 < argc) fish = atoi(argv[++ai]);
         else if (!strcmp(argv[ai], "--csv") && ai + 1 < argc) csv = argv[++ai];
         else if (!strcmp(argv[ai], "--models") && ai + 1 < argc) models_dir = argv[++ai];
+        else if (!strcmp(argv[ai], "--outs") && ai + 1 < argc) outs = atoi(argv[++ai]);
+        else if (!strcmp(argv[ai], "--ui-damage") && ai + 1 < argc) damage = atof(argv[++ai]);
+        else if (!strcmp(argv[ai], "--paint-ms") && ai + 1 < argc) paint = atof(argv[++ai]);
         else { fprintf(stderr, "cube-bench: %s?\n", argv[ai]); return 2; }
     }
     if (W < 64 || H < 64 || W > 7680 || H > 4320 || faces < 2 || faces > 9 || nframes < 10) { fprintf(stderr, "cube-bench: bad size, faces or frames\n"); return 2; }
@@ -508,7 +606,9 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "perf")) rc = perf(faces, qual, nframes, fish, csv);
     else if (!strcmp(mode, "scene") && ai + 1 < argc) rc = scene(argv[ai], argv[ai + 1]);
     else if (!strcmp(mode, "secure")) rc = secure();
-    else { fprintf(stderr, "usage: cube-bench perf|scene SCRIPT OUTDIR|secure [options] (see the top of tests/cube_bench.c)\n"); return 2; }
+    else if (!strcmp(mode, "live")) rc = live(outs, faces, strchr(qual, ',') ? "high" : qual, nframes, fish,
+                                              damage < 0 ? 0 : damage > 1 ? 1 : damage, paint < 0 ? 0 : paint > 500 ? 500 : paint);
+    else { fprintf(stderr, "usage: cube-bench perf|live|scene SCRIPT OUTDIR|secure [options] (see the top of tests/cube_bench.c)\n"); return 2; }
     printf("cube-bench %s: %d checks, %d failed\n", mode, checks, fails);
     return rc ? rc : fails ? 1 : 0;
 }
