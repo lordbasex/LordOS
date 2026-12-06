@@ -643,7 +643,7 @@
   "dock.windows.sizes.small": "Klein",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Groß",
-  "dock.windows.sizes.xlarge": "Sehr groß",
+  "dock.windows.sizes.xlarge": "Extragroß",
   "dock.windows.height": "Höhe der Titelleiste",
   "dock.windows.heightHint": "Für diesen Stil: {min} bis {max} px bei dieser Tastengröße. Die Tasten behalten ihre Größe.",
   "dock.windows.heightDefault": "Standard ({n} px)",

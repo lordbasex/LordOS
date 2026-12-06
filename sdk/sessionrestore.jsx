@@ -84,9 +84,9 @@ const snapshot = () => windows.get().map(entryOf).filter(Boolean).slice(-MAX_WIN
 // clean (the session's last word: logout, power, the end of lord-server): on the disk before this returns. Otherwise (the
 // autosave after each window change, GitHub #250, QA 0.8.9.6.2 BUG-I) durable too, but written and synced on
 // lord-server's save worker: the fsync of settings.json took 94 to 145 ms of the interface's thread under disk load.
-function write(list, clean) {
+function write(list, clean, quitting = false) {
   settings.set({ sessionSaved: { clean, windows: list, active: activeIndex() } });
-  saveSettingsNow(markerSave(clean));
+  saveSettingsNow(markerSave(clean, quitting));
 }
 function fire() {
   timer = 0;
@@ -108,19 +108,20 @@ export function setRestoreMode(mode) {
 }
 
 // The last word of a session whose JS is still in control: session.quit and the power dialog. Taken
-// before anything closes; the windows closing afterwards are not the user closing them.
-export function flushSession() {
+// before anything closes; the windows closing afterwards are not the user closing them. quitting: a log out, whose
+// save main.c waits for before the session ends (sessionmodel.js markerSave).
+export function flushSession(quitting = false) {
   if (!armed || frozen || restoreMode() === 'off') return;
   frozen = true;
   clearTimeout(timer);
   timer = 0;
-  write(hold ? savedList() : snapshot(), true);
+  write(hold ? savedList() : snapshot(), true, quitting);
 }
 // Every logout in the shell comes through here (session.quit, Search).
 export function logOut() {
   // never on an AI agent's click or key (Hands, docs/HANDS.md): logging out is the person's own
   if (typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) { console.log('hands: log out refused'); return; }
-  flushSession();
+  flushSession(true);
   clipboard.beforeLogout();
   lord.quit();
 }

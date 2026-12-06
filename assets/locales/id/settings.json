@@ -636,7 +636,7 @@
   "dock.windows.sizes.small": "Kecil",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Besar",
-  "dock.windows.sizes.xlarge": "Sangat besar",
+  "dock.windows.sizes.xlarge": "Ekstra besar",
   "dock.windows.height": "Tinggi bilah judul",
   "dock.windows.heightHint": "Untuk gaya ini: dari {min} hingga {max} px pada ukuran tombol ini. Tombol tetap pada ukurannya.",
   "dock.windows.heightDefault": "Default ({n} px)",

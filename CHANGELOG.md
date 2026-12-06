@@ -2293,6 +2293,51 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   pass, UI upload, swap and flip, the rest: mean and slowest of the window). Not yet seen on the live display: a build
   with this fix on the maintainer's three monitors. Tests: `cube-test` (cooldown, strikes, warm-up, phases),
   `cube-qa-test` (I8 now allows `cooldown`), `cube_model_test`.
+- **The first session after an update no longer freezes on a slow or busy disk** (in development for 0.8.10-beta;
+  QA of 0.8.10~ws229 on test VM 128, with the Proxmox host at load ~30). The first start after the upgrade sat 17 s in
+  uninterruptible disk waits on lord-server's main thread (`stall: 4988.0 ms call portal.set`, `stall: 9707.5 ms layout
+  tree`, the watchdog stopping the JavaScript twice), and logging out of the old session froze 2 s on
+  `call settings.save`. Reproduced headless on a cold, throttled disk (`server/tests/coldstart_slowdisk.sh`, new: a fresh ext4 image on a loop device, mounted
+  again before each run, in a cgroup with `io.max` riops=40 rbps=4 MB/s, with copies of `/usr/share/{fonts,themes,
+  applications,icons}` bind-mounted from it): `call locale.languages` 5.7 s (every language's `meta.json`),
+  `call apps.linux` 3.1 s (the `.desktop` files and their icons), `layout tree` 12.8 s (the first text Inter can't draw
+  builds the font catalog: a few scattered pages of each of the 339 font files) and a 10 s watchdog stop. Now:
+  - **The font catalog has a cache** (`~/.cache/lordos/fonts.cache`, `src/ui/fonts.c`): per folder its mtime, its
+    subfolders and each font file's identity (inode, size, mtime, ctime) with the faces read from it, in readdir order.
+    An unchanged folder is walked from the cache (each file only `stat()`ed, and read again when it changed); a folder
+    that changed is read as before; the result is the full scan's catalog, in the same order. The cache holds names,
+    never paths, is checked line by line, and a damaged one is ignored; it is saved through bgsave's worker, only when
+    it changed. A rescan (a font installed) still reads every file.
+  - **The first catalog is built on a thread of its own** from the start of the session (`fonts_scan_async`), while the
+    theme loads. Text layout doesn't wait for it: until it is there a character Inter lacks draws as Inter's missing
+    glyph, and when it arrives the main loop takes it and lays out and paints every text again. The Terminal,
+    `lord.fonts` and the coverage check of Emoji & Symbols wait for it, as for a scan of their own.
+  - **What the session's first seconds read is read first on another thread** (`src/startwarm.c`): every language's
+    `meta.json` and the start's catalogs in the person's language and English, the GTK themes the portal checks, the
+    `.desktop` files and the icons they name. It reads and throws away (only the kernel's caches keep it), so the main
+    thread decides exactly what it did before; it runs at nice 10 and the lowest best-effort disk priority, never
+    writes, never calls `getenv`, and ends when its list is done.
+  - **Logging out no longer syncs `settings.json` on the click**: the session's last word is queued on bgsave's worker
+    (synced, then its folder) and `main.c` already waits for every queued save before the session ends, so it is on the
+    disk just the same (`sdk/sessionmodel.js` `markerSave`). Shut down and restart keep the synchronous save.
+  Measured on that throttled disk, same theme and settings, two runs each: main-thread stalls over 100 ms in the first
+  40 s went from 22.1–22.2 s (longest 12.6 s, one watchdog stop, the main loop away 13.5 s) to 2.6–3.2 s on the
+  first session (longest 1.4–1.6 s, `call apps.linux`; no watchdog; the catalog arrives 18.7 s in and the text is laid
+  out again) and 1.3–1.4 s on the next ones (longest 0.6 s). Tests: `build/fonts-cache-test`
+  (new: the cache's catalog equals a full scan's, a changed folder and a file changed in place are read again, seven
+  damaged or forged caches ignored, the threaded scan equal to the full one and `fonts_ready`/`fonts_bg_dispatch`),
+  `server/tests/session_model_test.mjs` (the log out's save is queued). No migration: the cache is made by the first
+  session.
+
+- **One size scale in Settings, in every language** (in development for 0.8.10-beta; QA of 0.8.10~ws229). Spanish
+  called the window buttons' sizes "Pequeño … Muy grande" and the desktop icons' "Chico … Extra grande". Every size
+  list (the Dock's, the window switcher's, the window buttons', the widgets', the desktop icons', the pointer's) now
+  uses one word per step, as English does (Small, Medium, Large, Extra large): Spanish "Pequeño, Mediano, Grande, Extra
+  grande" (and "Pequeñas" for the wallpaper thumbnails), Portuguese "Extragrande", German "Extragroß", Hungarian
+  "Extra nagy", Indonesian "Ekstra besar", Italian "Extra grande", Bengali and Thai the widgets' word, Russian
+  "Маленький / Большой / Очень большой" (the Dock and the window buttons said "Мелкий / Крупный"), Korean "중간" and
+  Swedish "Mellan" for Medium. Where a language agrees the adjective with the noun (French, Italian, Catalan, Romanian,
+  Greek, Swahili), the agreement is kept. Locale files only.
 
 - **GTK 3 and GTK 4 apps show their icons** (in development for 0.8.10-beta). GNOME Web (Epiphany 48, GTK 4 and
   libadwaita) drew the missing-image placeholder for every icon in its header bar (new tab, the site icon, tab

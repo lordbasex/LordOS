@@ -636,7 +636,7 @@
   "dock.windows.sizes.small": "เล็ก",
   "dock.windows.sizes.normal": "ปกติ",
   "dock.windows.sizes.large": "ใหญ่",
-  "dock.windows.sizes.xlarge": "ใหญ่มาก",
+  "dock.windows.sizes.xlarge": "ใหญ่พิเศษ",
   "dock.windows.height": "ความสูงของแถบชื่อเรื่อง",
   "dock.windows.heightHint": "สำหรับสไตล์นี้: ตั้งแต่ {min} ถึง {max} px ที่ขนาดปุ่มนี้ ปุ่มจะคงขนาดเดิม",
   "dock.windows.heightDefault": "ค่าเริ่มต้น ({n} px)",

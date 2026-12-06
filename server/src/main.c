@@ -37,6 +37,8 @@
 #include "ui/js_cloud.h"
 #include "fsasync.h"
 #include "bgsave.h"
+#include "startwarm.h"
+#include "ui/fonts.h"
 #include "fswatch.h"
 #include "sound/snd.h"
 #include "ui/wave.h"
@@ -572,6 +574,12 @@ static int drop_privileges(const char *user) {
 }
 
 static void update_cursor(Server *s);
+
+/* fonts.c's catalog cache, written on bgsave's worker (never on this thread) */
+static void fonts_cache_save(const char *path, const char *text, size_t len) {
+    char tmp[700];
+    if ((size_t)snprintf(tmp, sizeof tmp, "%s.tmp", path) < sizeof tmp) bgsave_put(path, tmp, text, len, BGS_PRIVATE);
+}
 static int gpu_start(Server *s);
 
 /* Forma del cursor del nodo bajo el puntero: la del primero hacia arriba que tenga `cursor`. */
@@ -4159,6 +4167,31 @@ int main(int argc, char **argv) {
      * Here, before this server starts any process or thread: it takes the real-time priority
      * lord-sessiond allows and lowers that limit to 0, so nothing started later inherits it. */
     par_init(0);
+    /* what the session's first seconds read (locales, .desktop files and icons, the font catalog, GTK themes), read
+     * first on threads of their own while the theme is checked and compiled (startwarm.h; QA 0.8.10~ws229: 17 s of
+     * the main thread in disk waits on a cold, busy disk). After par_init: no thread before it. */
+    if (ok && !s.greeter && getenv("HOME") && strlen(getenv("HOME")) < 512) {
+        /* the font catalog's cache (fonts.c): a session start stat()s the font files instead of reading them */
+        char p[600];
+        snprintf(p, sizeof p, "%s/.cache", getenv("HOME"));
+        mkdir(p, 0700);
+        snprintf(p, sizeof p, "%s/.cache/lordos", getenv("HOME"));
+        mkdir(p, 0700);
+        snprintf(p, sizeof p, "%s/.cache/lordos/fonts.cache", getenv("HOME"));
+        fonts_set_cache(p, fonts_cache_save);
+    }
+    if (ok) {
+        static StartWarm warm;
+        const char *h = getenv("HOME"), *l = getenv("LANG");
+        if (h && strlen(h) < sizeof warm.home) snprintf(warm.home, sizeof warm.home, "%s", h);
+        char a[PATH_MAX + 8];
+        snprintf(a, sizeof a, "%s/..", fonts);
+        if (!realpath(a, warm.assets)) warm.assets[0] = 0;
+        snprintf(warm.fonts, sizeof warm.fonts, "%s", fonts);   /* as fonts.c has it: the cache's folders are compared as written */
+        if (l) snprintf(warm.lang, sizeof warm.lang, "%.*s", (int)strcspn(l, "_.@"), l);
+        warm.greeter = s.greeter;
+        startwarm_start(&warm);
+    }
     /* GPU (Mesa) after dropping root: if there is no usable one, the CPU path goes on */
     /* Settings' hardware pages: displays, uevents, Bluetooth, power profiles (src/hw) */
     kms_set_picker(display_pick);
@@ -4604,6 +4637,8 @@ int main(int argc, char **argv) {
         if (fabase >= 0) pfd[n++] = (struct pollfd){ fsasync_fd(), POLLIN, 0 };
         int fwbase = fswatch_fd() >= 0 ? n : -1;                 /* lord.fs.watch's inotify (fswatch.c) */
         if (fwbase >= 0) pfd[n++] = (struct pollfd){ fswatch_fd(), POLLIN, 0 };
+        int fobase = fonts_bg_fd() >= 0 ? n : -1;                 /* the first font catalog, built off this thread (fonts.c) */
+        if (fobase >= 0) pfd[n++] = (struct pollfd){ fonts_bg_fd(), POLLIN, 0 };
         int imbase = image_async_fd() >= 0 ? n : -1;              /* thumbnails decoded off this thread (ui/image.c) */
         if (imbase >= 0) pfd[n++] = (struct pollfd){ image_async_fd(), POLLIN, 0 };
         int sbase = snd_fd() >= 0 ? n : -1;
@@ -4763,6 +4798,14 @@ int main(int argc, char **argv) {
         if (fwbase >= 0 && pfd[fwbase].revents) fswatch_read(now_ms());
         js_fswatch_dispatch(now_ms());                  /* the watches whose coalesced call is due */
         if (imbase >= 0 && pfd[imbase].revents) image_async_dispatch();
+        if (fobase >= 0 && pfd[fobase].revents && fonts_bg_dispatch()) {
+            /* text was laid out before the catalog was there (a character Inter lacks drew as a missing glyph): every
+             * text measured and painted again with its real font */
+            text_layout_flush();
+            for (int k = 0; k < ui.cap; k++) if (ui.nodes[k]) node_invalidate(ui.nodes[k]);
+            ui.dirty = 1;
+            fprintf(stderr, "lord-server: the font catalog is ready: text laid out again with its fonts\n");
+        }
         if (lgbase >= 0 && pfd[lgbase].revents) logs_dispatch(js_logs_event);
         if (lbibase >= 0 && pfd[lbibase].revents) lbi_drain();  /* taken once per frame by grab_script_tick */
 #ifdef LORD_TEST_HOOKS
