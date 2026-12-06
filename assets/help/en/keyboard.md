@@ -10,7 +10,7 @@ keywords: keyboard, layout, language, japanese, chinese, korean, ime
 
 In [Settings → Keyboard](settings:keyboard) you add the layouts you use (any XKB layout: US,
 Latin American, Spanish, Portuguese, Arabic, Hebrew…). The active one shows in the menu bar; a click
-there, **Ctrl+Alt+Space** or **Super+Alt+Space** (the Windows key) switches to the next. Alt+Space
+there, **Ctrl+Alt+Space** or **Super+Alt+Space** switches to the next. Alt+Space
 alone opens the window menu instead.
 
 ## Input methods
