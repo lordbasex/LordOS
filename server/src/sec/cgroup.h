@@ -12,6 +12,7 @@
 #define LORD_SEC_CGROUP_H
 
 #include <stddef.h>
+#include <sys/types.h>
 #include <string.h>
 
 typedef struct {
@@ -55,10 +56,13 @@ int cgroup_delegate_session(unsigned uid, unsigned gid);
  *     kernel then reclaims everyone else's pages first. It only works up the whole chain: lordos.service and
  *     system.slice carry MemoryLow= in their units (tools/iso/rootfs/etc/systemd/system/).
  *   - lord-sessiond starts each lord-server (session and login screen) with oom_score_adj CG_SERVER_OOM_ADJ, so the
- *     global OOM killer takes an app first. The score is inherited: lord-sessiond writes 0 for every process it places
- *     in a scope (cgroup_place_serve; as root, which also makes 0 that process's floor), and a process that can write
- *     its own /proc file goes back to 0 itself (cgroup_enter, and every fork() of lord-server, cgroup_oom_reset_atfork;
- *     the children of a non-dumpable lord-server can't, lord-sessiond does it for them). Apps and helpers never keep it.
+ *     global OOM killer takes an app first. A write by root also sets the process's floor (oom_score_adj_min), and
+ *     both are inherited by every process lord-server starts, by any path (fork, posix_spawn, vfork, clone). So root
+ *     puts every other process back to 0, which also puts the floor back to 0 (no unprivileged process can go under
+ *     it again): lord-sessiond for each process it places in a scope, before it answers (cgroup_place_serve, checked
+ *     by reading the value back), and, for whatever is never placed, a sweep of the whole lordos.service tree every
+ *     second (cgroup_oom_sweep, cgsup.c) that keeps only the lord-server pids it started itself. Nothing relies on
+ *     the child resetting itself.
  *   - every Linux app's scope and the Terminal's get memory.max (and with swap memory.high) from the machine's RAM
  *     (cgroup_app_mem_limits): at memory.max the kernel's OOM killer ends a process of that app only, before the rest
  *     of the desktop runs out. */
@@ -76,11 +80,14 @@ void cgroup_app_mem_limits(long total_mb, long swap_mb, CgroupLimits *lim);
 void cgroup_protect_session(int sessfd, long total_mb);
 /* lord-sessiond, in the child that execs lord-server (root): oom_score_adj CG_SERVER_OOM_ADJ for it. 0 if written. */
 int cgroup_oom_protect_self(void);
-/* oom_score_adj 0 again (no privilege needed to raise it, but a non-dumpable process can't open its own /proc file: then it
- * stays, silently). Async-signal-safe. */
-void cgroup_oom_reset_self(void);
-/* lord-server at startup: when it runs protected (oom_score_adj < 0), every fork() child goes back to 0 at once. */
-void cgroup_oom_reset_atfork(void);
+/* Root: oom_score_adj 0 for pid, which as root's write also sets its floor to 0. 0 if /proc/<pid>/oom_score_adj reads
+ * back 0 afterwards, -1 otherwise (the process is gone, or the write was refused). */
+int cgroup_oom_zero(pid_t pid);
+/* Root: every process in the cgroup folder dirfd and every folder under it (their cgroup.procs) whose oom_score_adj is
+ * under 0, besides the keep[] pids, gets cgroup_oom_zero. The number put back. cgroup_oom_sweep: the same on the
+ * lordos.service tree of the caller (its own cgroup, or the parent of its "supervisor" leaf). */
+int cgroup_oom_sweep_at(int dirfd, const pid_t *keep, int nkeep);
+int cgroup_oom_sweep(const pid_t *keep, int nkeep);
 
 /* (docs/VIRTUALIZATION.md 3.7) The machines' parent: every machine's scope (app-lordos-lordos-vm-<id>.scope and a
  * Tor gateway's app-lordos-lordos-vm-tor-<id>.scope) goes into lordos-session-<uid>/lordos-machines.slice, made by

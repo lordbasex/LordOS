@@ -307,6 +307,11 @@ static void session_reaper(pid_t pid, const char *user, int greeter) {
     int st = 0;
     pid_t r;
     while ((r = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    if (greeter) {                          /* no longer the login screen's: the OOM sweep keeps nothing for it */
+        rd_lock();
+        if (rd_shared->greeter_pid == pid) rd_shared->greeter_pid = 0;
+        rd_unlock();
+    }
     if (r == pid) {
         char how[64];
         sigwho_status(st, how, sizeof how);
@@ -335,6 +340,11 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
         if (sp > 0) session_reaper(sp, user, greeter);
         signal(SIGTERM, SIG_DFL);
         signal(SIGHUP, SIG_DFL);
+        if (greeter) {                      /* the one login screen whose low OOM score the sweep keeps (cgsup.c) */
+            rd_lock();
+            rd_shared->greeter_pid = getpid();
+            rd_unlock();
+        }
         if (!greeter) {
             rd_lock();
             for (int i = 0; i < SD_MAX_SESSIONS; i++) {
@@ -372,8 +382,10 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
         for (int i = 0; i < SD_TUNE_N && !greeter; i++) if (sd_tune_env[i][0]) env[ne++] = sd_tune_env[i];
         env[ne] = NULL;
         if (!greeter) cgroup_delegate_session(uid, pw->pw_gid);   /* cgroup subtree for the apps (docs/SESSIONS.md) */
-        /* the global OOM killer takes an app before the compositor or the login and lock screen; lord-server's
-         * children go back to 0 (cgroup.h, "Memory protection of the desktop") */
+        /* the global OOM killer takes an app before the compositor or the login and lock screen. This pid is in
+         * rd_shared (sessions[] or greeter_pid) before the write, so lord-sessiond's OOM sweep keeps it; every other
+         * process of the session, which inherits the score and its floor, is put back to 0 by root (cgroup.h,
+         * "Memory protection of the desktop") */
         if (cgroup_oom_protect_self()) sd_log("could not lower the OOM score of %s's lord-server: %s", user, strerror(errno));
         /* real-time priority for the compositor's threads: lord-server takes it in par_init and lowers
          * the limit to 0 before it starts anything, so no app inherits it; a thread that runs 5 s

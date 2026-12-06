@@ -114,7 +114,6 @@
 #include "sec/pkgstate.h"
 #include "sec/sign.h"
 #include "sec/netconn.h"
-#include "sec/cgroup.h"
 #include "bench/lbframes.h"
 #include "fpipe.h"
 #include "nofile.h"
@@ -3998,8 +3997,6 @@ static void bss_no_huge_pages(void) {
 
 int main(int argc, char **argv) {
     bss_no_huge_pages();
-    /* lord-sessiond starts the compositor with a low OOM score; nothing it forks keeps it (sec/cgroup.h) */
-    cgroup_oom_reset_atfork();
     wdog_crash_hooks(LORD_VERSION " (" LORD_BUILD ")");     /* a crash leaves its C stack in the log (wdog.h) */
     struct sigaction pipe_sa = { .sa_handler = on_sigpipe };
     sigemptyset(&pipe_sa.sa_mask);

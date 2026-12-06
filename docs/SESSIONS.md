@@ -559,13 +559,23 @@ desktop"); none takes a value from a user or an app:
   default) what the leaves don't use goes to their siblings.
 - **The OOM score.** lord-sessiond starts each lord-server, the session's and the login screen's, with
   `oom_score_adj` -800 (`CG_SERVER_OOM_ADJ`, `cgroup_oom_protect_self` in `sess.c`), so the global OOM killer takes an
-  app first. The score is inherited, so every process lord-sessiond places in a scope gets 0 written by lord-sessiond
-  itself (`cgroup_place_serve`, on the same pid it already checked and moves; root's write also makes 0 that process's
-  floor, so the app can't lower it again). A child of lord-server can't write its own value: lord-server is
-  non-dumpable after dropping root, and so are its forks until they exec, so their `/proc/self` files are root's. Where
-  a process can (after an exec, or the root administration helper), it resets itself too: in `cgroup_enter` and in a
-  `pthread_atfork` handler lord-server registers only when its own score is negative (`cgroup_oom_reset_atfork`). What
-  keeps -800 is lord-server and the small processes in its own leaf (its log writer).
+  app first. A write by a process with `CAP_SYS_RESOURCE` also sets the target's floor (`oom_score_adj_min`), and the
+  value and the floor are inherited by everything lord-server starts, whatever the path (fork, posix_spawn, vfork,
+  clone): any child could otherwise put itself back to -800 after raising it. Only root can lift that floor, so root
+  does it, and nothing relies on the child resetting itself:
+  - lord-sessiond writes 0 for every process it places in a scope and reads it back before it answers; if that fails
+    the placement is refused (`cgroup_place_serve`, `cgroup_oom_zero`). Linux and Flatpak apps, the Terminal's shell,
+    the helpers with a scope, Xwayland, web apps and machines all go through it.
+  - For whatever is never placed (lord-server's log writer and administration helper, a helper started without a
+    scope, a Terminal whose placement failed), lord-sessiond's placement child sweeps the whole `lordos.service` tree
+    after each request and every second, and puts back to 0 every process with a negative score besides the
+    lord-server pids it started itself (`rd_shared` sessions and `greeter_pid`, and only while that pid still runs
+    lord-server or, before its exec, lord-sessiond's binary; `cgroup_oom_sweep`, `remote/cgsup.c`). No process can
+    leave the tree (its `cgroup.procs` are root's), so nothing is missed; a child keeps the inherited value for at most
+    about a second.
+  - `build/cgmem-test` (as root) starts children of a stand-in compositor by fork, posix_spawn, vfork + exec and a
+    shell on a pseudo-terminal: before the sweep each can put itself back to -800, after it each is at 0 and refused
+    -1, and the stand-in keeps -800.
 - **Limits for Linux apps and the Terminal.** `app_scope_enter` (Linux and Flatpak apps) and the Terminal's
   `lordos-net-terminal.scope` ask for memory.max = RAM less a reserve of a third (1.5 GB to 4 GB), never under half the
   RAM (`cgroup_app_mem_limits`): 3.8 GB on 5.7 GB, 5.1 GB on 8 GB, 11.4 GB on 16 GB. At memory.max the kernel's OOM

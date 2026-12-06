@@ -2324,11 +2324,15 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     a restart (#140 turns the memory controller off for a moment). `lordos.service` gets `MemoryLow=12.5%` and the
     package adds `system.slice.d/lordos-memory.conf` with the same, since the kernel honours memory.low only as far as
     every parent carries it. Nothing is set aside: those pages are only reclaimed last.
-  - lord-sessiond starts each lord-server (session and login screen) with `oom_score_adj` -800. The score is inherited,
-    so lord-sessiond writes 0 for every process it places in a scope (`cgroup_place_serve`; as root, which also makes 0
-    that process's floor), and lord-server's own forks and scoped helpers reset themselves where they can
-    (`pthread_atfork`, `cgroup_enter`). Checked on the VM: lord-server -800, lord-vault, lord-maild, Epiphany and its
-    web processes 0.
+  - lord-sessiond starts each lord-server (session and login screen) with `oom_score_adj` -800. Root's write also sets
+    the process's floor, and both are inherited by everything lord-server starts by any path (fork, posix_spawn,
+    vfork, clone), so root lifts them: lord-sessiond writes 0 for every process it places in a scope and reads it
+    back before answering (a failure refuses the placement), and its placement child sweeps the whole
+    `lordos.service` tree after each request and every second, putting back to 0 every negative score besides the
+    lord-server pids it started (security review of this change: a child not placed in a scope could put itself back
+    to -800, and lord-server's `pthread_atfork` reset, now gone, missed posix_spawn and vfork). Checked on the VM:
+    lord-server -800, every other process of the session 0, and `echo -800 > /proc/$$/oom_score_adj` refused in a
+    Terminal.
   - Linux and Flatpak apps' scopes and the Terminal's get memory.max = RAM less a third (1.5 to 4 GB kept back), never
     under half the RAM (3.8 GB on 5.7 GB, 11.4 GB on 16 GB); memory.high a tenth under it only on a machine with swap.
     Without swap memory.high only throttled the app: GNOME Web sat frozen for more than 8 minutes between the two, a
@@ -2345,8 +2349,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
       launch, nothing over 170 ms while memory was tight (the 0.4 to 0.5 s round trips were the launcher opening, as
       before).
   - `build/cgmem-test` (in `make -C server test`): the limits and memory.low for RAM sizes from 1 to 4096 GB, the
-    session folder on a stand-in tree, and the OOM score (lowered for lord-server only, 0 in a forked child; that part
-    as root). Not done: a pressure (PSI) killer in lord-sessiond, as systemd-oomd, which would be new root behaviour.
+    session folder on a stand-in tree, and (as root) the OOM score through fork, posix_spawn, vfork + exec and a shell
+    on a pseudo-terminal: each child can put itself back to -800 before root's sweep and is refused anything under 0
+    after it, while the kept compositor stays at -800. Not done: a pressure (PSI) killer in lord-sessiond, as systemd-oomd, which would be new root behaviour.
 
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p

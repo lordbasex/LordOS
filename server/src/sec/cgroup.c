@@ -18,7 +18,6 @@
 #include <sys/un.h>
 #include <string.h>
 #include <time.h>
-#include <pthread.h>
 #include <unistd.h>
 
 #define CG_ROOT "/sys/fs/cgroup"
@@ -158,8 +157,6 @@ int cgroup_enter(const char *name, const CgroupLimits *lim) {
     /* With lord-sessiond the scopes belong to root (root-owned cgroup.procs): it creates them and
      * moves us, so an app cannot migrate to another cgroup of the session. Without it
      * (development) we fall back to the old self-migration. */
-    /* a process in a scope of its own is not the compositor: it never keeps lord-server's OOM protection */
-    cgroup_oom_reset_self();
     int via = enter_via_sessiond(name, lim);
     if (via != -2) return via;
     if (base_dir(base, sizeof base)) { fprintf(stderr, "cgroup: no delegated subtree (%s); the app runs without a scope\n", errno == EACCES ? "not writable" : strerror(errno)); return -1; }
@@ -715,20 +712,68 @@ int cgroup_oom_protect_self(void) {
     return write_file("/proc/self/oom_score_adj", CG_SERVER_OOM_ADJ);
 }
 
-void cgroup_oom_reset_self(void) {
-    int fd = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
-    if (fd < 0) return;
-    if (write(fd, "0", 1) < 0) {}
-    close(fd);
+static long read_adj(pid_t pid, int *ok) {
+    char p[48], b[16] = "";
+    snprintf(p, sizeof p, "/proc/%d/oom_score_adj", (int)pid);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, b, sizeof b - 1) : -1;
+    if (fd >= 0) close(fd);
+    *ok = n > 0;
+    return n > 0 ? strtol(b, NULL, 10) : 0;
 }
 
-void cgroup_oom_reset_atfork(void) {
-    char buf[16] = "";
-    int fd = open("/proc/self/oom_score_adj", O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
-    ssize_t n = read(fd, buf, sizeof buf - 1);
-    close(fd);
-    if (n > 0 && buf[0] == '-') pthread_atfork(NULL, NULL, cgroup_oom_reset_self);
+int cgroup_oom_zero(pid_t pid) {
+    char p[48];
+    int ok;
+    if (pid <= 1) return -1;
+    snprintf(p, sizeof p, "/proc/%d/oom_score_adj", (int)pid);
+    write_file(p, "0");
+    return read_adj(pid, &ok) == 0 && ok ? 0 : -1;
+}
+
+static int in_keep(pid_t pid, const pid_t *keep, int nkeep) {
+    for (int i = 0; i < nkeep; i++) if (keep[i] > 0 && keep[i] == pid) return 1;
+    return 0;
+}
+
+static int sweep_depth(int dirfd, const pid_t *keep, int nkeep, int depth) {
+    int put = 0;
+    int pfd = openat(dirfd, "cgroup.procs", O_RDONLY | O_CLOEXEC);
+    if (pfd >= 0) {
+        FILE *f = fdopen(pfd, "r");
+        if (f) {
+            char line[32];
+            while (fgets(line, sizeof line, f)) {
+                pid_t pid = (pid_t)strtol(line, NULL, 10);
+                int ok;
+                if (pid > 1 && !in_keep(pid, keep, nkeep) && read_adj(pid, &ok) < 0 && ok && !cgroup_oom_zero(pid)) put++;
+            }
+            fclose(f);
+        } else close(pfd);
+    }
+    if (depth >= 8) return put;                 /* session / scope / a machine's leaves: never deeper */
+    int d = openat(dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR *dir = d >= 0 ? fdopendir(d) : NULL;
+    if (!dir) { if (d >= 0) close(d); return put; }
+    struct dirent *e;
+    while ((e = readdir(dir))) {
+        if (e->d_name[0] == '.' || e->d_type != DT_DIR) continue;
+        int c = openat(dirfd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (c >= 0) { put += sweep_depth(c, keep, nkeep, depth + 1); close(c); }
+    }
+    closedir(dir);
+    return put;
+}
+
+int cgroup_oom_sweep_at(int dirfd, const pid_t *keep, int nkeep) { return dirfd < 0 ? 0 : sweep_depth(dirfd, keep, nkeep, 0); }
+
+int cgroup_oom_sweep(const pid_t *keep, int nkeep) {
+    char svc[PATH_MAX];
+    if (geteuid() != 0 || service_root(svc, sizeof svc)) return 0;
+    int fd = open(svc, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    int put = cgroup_oom_sweep_at(fd, keep, nkeep);
+    if (fd >= 0) close(fd);
+    return put;
 }
 
 int app_scope_enter(const char *id) {
@@ -827,12 +872,10 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     if (mh > 0 && mh <= CG_LIMIT_MAX_MB) { snprintf(val, sizeof val, "%ld", mh * 1024L * 1024L); write_at(dfd, "memory.high", val); }
     if (mm > 0 && mm <= CG_LIMIT_MAX_MB) { snprintf(val, sizeof val, "%ld", mm * 1024L * 1024L); write_at(dfd, "memory.max", val); }
     if (cpu > 0 && cpu <= 6400) { snprintf(val, sizeof val, "%ld 100000", (long)cpu * 1000L); write_at(dfd, "cpu.max", val); }
-    /* lord-server's low OOM score (CG_SERVER_OOM_ADJ) is inherited by what it forks; a process placed in a scope of its
-     * own goes back to 0 here. The child of a non-dumpable lord-server can't write its own /proc file, and root's
-     * write also sets the process's floor to 0, so the app can't lower it again (cgroup.h, "Memory protection"). */
-    char oom[64];
-    snprintf(oom, sizeof oom, "/proc/%d/oom_score_adj", (int)cr.pid);
-    if (write_file(oom, "0")) fprintf(stderr, "cgroup: the OOM score of pid %d: %s\n", (int)cr.pid, strerror(errno));
+    /* lord-server's low OOM score (CG_SERVER_OOM_ADJ) and its floor are inherited by whatever it starts: a process
+     * placed in a scope gets 0 for both, written by root and read back, before it is placed (cgroup.h, "Memory
+     * protection"). Refused if that fails: the process would keep the compositor's protection. */
+    if (cgroup_oom_zero(cr.pid)) { close(dfd); fprintf(stderr, "cgroup: the OOM score of pid %d: %s\n", (int)cr.pid, strerror(errno)); reply(cfd, "err oom"); return -1; }
     snprintf(val, sizeof val, "%d", (int)cr.pid);
     int w = write_at(dfd, "cgroup.procs", val);
     close(dfd);
