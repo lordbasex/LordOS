@@ -214,6 +214,10 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     Only a libadwaita main window with its buttons at the start of a left-to-right bar: dialogs, windows with a parent,
     fixed-size and full-screen ones, the right side and right-to-left keep the app's own buttons (already traffic
     lights by the sheet), and a right click on their bar opens the window menu with the same tiling choices.
+  - **GTK 4 main windows are no longer taken for dialogs.** GTK 4 makes an xdg-dialog object for every toplevel (to
+    set it modal later), and lord-server called any window with one a dialog: GNOME Web's main window was neither
+    remembered nor placed as a window. A dialog is now a window with a parent or a modal one (`wl.c`, the map event's
+    `dialog`); seen in the isolated session (`dialog` gone from GNOME Web's window).
   - Tests: `build/tkdetect-test`, `build/gtktheme-test` (the user style sheet's text and when it may be written),
     `build/portal-gs-test` (the file written, switched with the look, a person's own kept) and
     `tests/csd_lights_test.mjs` (the place agrees with the sheet and Flow's lights).
