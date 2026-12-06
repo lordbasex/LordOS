@@ -96,8 +96,10 @@ int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profi
     const SndCard *c = snd_cards_find(l, card);
     const SndProfile *to = c && profile && *profile ? snd_card_profile(c, profile) : NULL;
     if (!to) return 0;
-    const SndProfile *now = snd_card_profile(c, c->active);     /* none known ("off" not listed): no inputs now */
-    return to->sources > (now ? now->sources : 0);
+    /* any other profile with an input is another capture set, whatever the count (the built-in microphone for a
+     * headset's, a line in for a microphone: the same number of sources, another source); only the active profile
+     * again, a profile with outputs only, or "off" is no capture change */
+    return to->sources > 0 && strcmp(to->name, c->active) != 0;
 }
 
 int snd_vol_from_zero(const uint32_t *cur, int ch, const double *v, int n) {

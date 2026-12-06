@@ -40,10 +40,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Hands: a sound card's profile that brings up a microphone is not an agent's input** (`js_sound.c`
     `setProfile`, `sndcard.c` `snd_cards_adds_inputs`, `sdk/sound.js` `apply`). `lord.sound.setProfile` was outside the
     camera and microphone rule: an agent choosing a headset's headset mode, or a card's "with microphone" mode, brought
-    up a microphone. It is now refused under an agent's input (and an agent-origin run) when the profile has more
-    inputs than the card's active one, by the card's own profile data; a profile that only changes outputs, or has
-    fewer inputs, stays allowed. "Use the headset's microphone" drops its pending choice when the switch is refused, so
-    no later sound state makes that microphone the default by itself. Tests: `build/sound-test` (7 checks),
+    up a microphone. It is now refused under an agent's input (and an agent-origin run) when the profile has any
+    input and is not the card's active one, by the card's own profile data (input counts are not compared: the same
+    number of inputs can be another device's, as the security review of the fix found); a profile with outputs only,
+    "off", or the active one again stays allowed. "Use the headset's microphone" drops its pending choice when the switch is refused, so
+    no later sound state makes that microphone the default by itself. Tests: `build/sound-test` (10 checks, the same number of inputs from another source included),
     `tests/sound_pending_test.mjs` (new, in `run_suites.sh`), `tests/hands_deny_test.mjs`.
   - **Hands: a microphone raised from silence is not an agent's input** (`js_sound.c` `setVolume`, `sndcard.c`
     `snd_vol_from_zero`, `snd.c` `snd_level_from_zero`). A microphone at 0 % was as good as muted, but raising its
