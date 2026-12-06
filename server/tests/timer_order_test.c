@@ -238,7 +238,8 @@ static double bench(const char *prel) {
 /* ---- the origins (BUG-10 of the 0.8.9.6.2 QA): each timer and frame runs as the run that set it ----
  * A fake lord.__origin / __originSet over one C variable (js.c's run_origin): 0 the shell's, 1 other, 2 the agent's. */
 static int cur_origin = 1;
-static char seen[256];
+static int hot, hot_worst;                       /* js.c's call_hot: the jobs after a tick run as the worst callback's */
+static char seen[384];
 static JSValue f_origin(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewInt32(c, cur_origin);
@@ -246,7 +247,7 @@ static JSValue f_origin(JSContext *c, JSValueConst this_val, int argc, JSValueCo
 static JSValue f_origin_set(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     int32_t o = 1;
-    if (argc > 0 && !JS_ToInt32(c, &o, argv[0])) cur_origin = o;
+    if (argc > 0 && !JS_ToInt32(c, &o, argv[0])) { cur_origin = o; if (hot && o > hot_worst) hot_worst = o; }
     return JS_UNDEFINED;
 }
 static JSValue f_seen(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -279,14 +280,19 @@ static int origins(void) {
                  "setInterval(() => seen('interval'), 10);", "<start>")) exit(2);
     cur_origin = 2;                              /* the agent's click: a timer, a timer it sets, a frame */
     if (!eval(c, "setTimeout(() => { seen('agentTimer'); setTimeout(() => seen('agentChained'), 1); }, 5);"
-                 "requestAnimationFrame(() => seen('agentFrame'));", "<agent>")) exit(2);
+                 "requestAnimationFrame(() => seen('agentFrame'));"
+                 /* (review 2026-12-05) an async chain the agent's click started: what runs after its awaits is the
+                  * agent's too, so a capture it asks for then is refused even after the person's key (hands.c) */
+                 "(async () => { await new Promise((r) => setTimeout(r, 3)); seen('agentAwait'); await null; seen('agentAwait2'); })();",
+                 "<agent>")) exit(2);
     cur_origin = 1;                              /* the main loop's own tick (js.c makes it the shell's first) */
     for (int i = 0; i < 6; i++) {
-        cur_origin = 0;
+        cur_origin = 0; hot = 1; hot_worst = 0;
         JSValue arg = JS_NewFloat64(c, 1000 + 12.0 * (i + 1));
         JS_FreeValue(c, call(c, "__lordTick", 1, &arg));
+        hot = 0; cur_origin = hot_worst;
         drain(rt);
-        if (i == 0) { cur_origin = 0; JS_FreeValue(c, call(c, "__lordFrame", 1, &arg)); drain(rt); }
+        if (i == 0) { cur_origin = 0; hot = 1; hot_worst = 0; JS_FreeValue(c, call(c, "__lordFrame", 1, &arg)); hot = 0; cur_origin = hot_worst; drain(rt); }
     }
     JS_FreeContext(c);
     JS_FreeRuntime(rt);
@@ -294,6 +300,7 @@ static int origins(void) {
      * agent's, wherever they ran */
     if (strncmp(seen, "undefined,undefined=0", 21)) { printf("✗ the prelude left lord.__origin or __originSet: %s\n", seen); bad++; }
     if (!strstr(seen, "interval=0") || strstr(seen, "interval=1") || strstr(seen, "interval=2")) { printf("✗ the start's interval ran as another origin: %s\n", seen); bad++; }
+    if (!strstr(seen, "agentAwait=2") || !strstr(seen, "agentAwait2=2")) { printf("✗ an async chain the agent started did not stay the agent's: %s\n", seen); bad++; }
     if (!strstr(seen, "agentTimer=2") || !strstr(seen, "agentChained=2") || !strstr(seen, "agentFrame=2")) { printf("✗ the agent's timers did not run as the agent's: %s\n", seen); bad++; }
     printf("timer-order-test origins: %s (%s)\n", bad ? "FAIL" : "ok", seen);
     return bad;

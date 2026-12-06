@@ -401,7 +401,6 @@
   "sound.mode.offHint": "یہ کارڈ بند ہے: اس کا نہ کوئی آؤٹ پٹ ہے نہ مائیکروفون۔",
   "sound.fixed.title": "ساؤنڈ کارڈ کا موڈ بدل گیا",
   "sound.fixed.pro": "”{card}“ Pro Audio موڈ میں تھا، جس میں ہیڈفون اور اسکرینیں شناخت نہیں ہوتیں۔ اب یہ ”{mode}“ استعمال کرتا ہے۔",
-  "sound.fixed.off": "”{card}“ بند تھا۔ اب یہ ”{mode}“ استعمال کرتا ہے۔",
   "sound.fixed.undo": "واپس کریں",
   "sound.moved.title": "آواز اب {name} سے آ رہی ہے",
   "sound.moved.body": "”{name}“ سے کچھ منسلک نہیں ہے۔",

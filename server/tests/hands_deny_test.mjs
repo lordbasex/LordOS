@@ -48,29 +48,46 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   const hc = readFileSync(`${root}server/src/hands/hands.c`, 'utf8'), jm = readFileSync(`${root}server/src/ui/js_media.c`, 'utf8'), jv = readFileSync(`${root}server/src/ui/js_voice.c`, 'utf8');
   yes('the capture natives are on the closed list an agent\'s input never sets off', /"media\.camera", "media\.photo", "media\.audioRecord", "studio\.preview",/.test(hc) && /"media\.screenshot", "media\.screenRecord",/.test(hc));
   yes('a video\'s start is refused in the native, its end never',
-    /static JSValue f_camera_record\([\s\S]{0,500}?MM_RECORD, 2, NULL, NULL, 0, NULL, 0\);\s*return JS_NewBool\(c, r == 0\);\s*\}\s*if \(tmp\[0\]\) return JS_FALSE;[\s\S]{0,400}?if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(jm));
-  yes('Dictation is refused in the native too', /if \(hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
+    /static JSValue f_camera_record\([\s\S]{0,500}?MM_RECORD, 2, NULL, NULL, 0, NULL, 0\);\s*return JS_NewBool\(c, r == 0\);\s*\}\s*if \(tmp\[0\]\) return JS_FALSE;[\s\S]{0,400}?if \(hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(jm));
+  yes('Dictation is refused in the native too', /if \(hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
   // Machines: a machine's microphone, a USB camera or sound device, a rule that gives one by itself (one place: hands.c)
   const vmc = readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8');
   yes('a machine\'s microphone is not turned on by an agent\'s input', /int was = hands_capture_same\(m\.microphone, m\.sound_in, in\), live_n = 0;/.test(vmc) &&
-    /int same = hands_capture_same\(s->mic_allowed, s->snd_in, in\);\s*was = live_n\+\+ \? \(was && same\) : same;\s*\}\s*if \(hands_capture_on_refused\(was, mi\)\) return JS_NULL;/.test(vmc));
+    /int same = hands_capture_same\(s->mic_allowed, s->snd_in, in\);\s*was = live_n\+\+ \? \(was && same\) : same;\s*\}\s*if \(hands_capture_on_refused\(was, mi, js_run_origin\(\)\)\) return JS_NULL;/.test(vmc));
   yes('nor is another input device chosen for it: the running session\'s word, not only the file\'s', !/hands_capture_on_refused\(m\.microphone, mi\)/.test(vmc));
   {
     const stc = readFileSync(`${root}server/src/ui/js_studio.c`, 'utf8');
     yes('LordOS Studio\'s camera for every app, and another camera for it, are not an agent\'s input',
-      /hands_capture_on_refused\(hands_capture_same\(on_now, cam_now, have_cam \? camera : cam_now\), s\.on != 0\)/.test(stc) && /have_cam && strcmp\(cam_now, camera\) && hands_capture_on_refused\(0, 1\)/.test(stc));
+      /hands_capture_on_refused\(hands_capture_same\(on_now, cam_now, have_cam \? camera : cam_now\), s\.on != 0, js_run_origin\(\)\)/.test(stc) && /have_cam && strcmp\(cam_now, camera\) && hands_capture_on_refused\(0, 1, js_run_origin\(\)\)/.test(stc));
   }
   yes('nor a USB camera or sound device given to it', /if \(usb_capture_refused\(s, bus, dev\)\) return JS_NewString\(c, "hands\.refused"\);/.test(vmc) &&
-    /int capture = vmusb_find\(VMUSB_SYS, bus, dev, &d\) \? 1 : \(d\.flags & \(VMUSB_F_VIDEO \| VMUSB_F_AUDIO\)\) != 0;\s*return capture && hands_capture_on_refused\(0, 1\);/.test(vmc));
-  yes('nor a rule that gives a device by itself, with the machine running or off', /if \(hands_capture_on_refused\(0, JS_ToBool\(c, argv\[2\]\)\)\) return JS_FALSE;/.test(vmc) &&
-    /if \(ok && !usb_rule_known\(dir, ua\[i\]\) && hands_capture_on_refused\(0, 1\)\) ok = 0;/.test(vmc));
+    /int capture = vmusb_find\(VMUSB_SYS, bus, dev, &d\) \? 1 : \(d\.flags & \(VMUSB_F_VIDEO \| VMUSB_F_AUDIO\)\) != 0;\s*return capture && hands_capture_on_refused\(0, 1, js_run_origin\(\)\);/.test(vmc));
+  yes('nor a rule that gives a device by itself, with the machine running or off', /if \(hands_capture_on_refused\(0, JS_ToBool\(c, argv\[2\]\), js_run_origin\(\)\)\) return JS_FALSE;/.test(vmc) &&
+    /if \(ok && !usb_rule_known\(dir, ua\[i\]\) && hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) ok = 0;/.test(vmc));
   const sndc = readFileSync(`${root}server/src/ui/js_sound.c`, 'utf8');
-  yes('the input level meter and a microphone\'s wave are not turned on by an agent\'s input', /if \(hands_capture_on_refused\(0, idx != 0xffffffffu\)\) return JS_FALSE;/.test(sndc) && /if \(hands_capture_on_refused\(0, kind == SND_SOURCE\)\) return JS_FALSE;/.test(sndc));
+  yes('the input level meter and a microphone\'s wave are not turned on by an agent\'s input', /if \(hands_capture_on_refused\(0, idx != 0xffffffffu, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc) && /if \(hands_capture_on_refused\(0, kind == SND_SOURCE, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc));
   yes('a microphone un-muted, another default microphone or port, a recording moved to another microphone: not an agent\'s input',
-    /hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && !JS_ToBool\(c, argv\[2\]\)\)/.test(sndc) && (sndc.match(/if \(hands_capture_on_refused\(0, kind == SND_SOURCE\)\) return JS_FALSE;/g) || []).length === 3 &&
-    /if \(hands_capture_on_refused\(0, kind == SND_OUTPUT\)\) return JS_FALSE;/.test(sndc));
+    /hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && !JS_ToBool\(c, argv\[2\]\), js_run_origin\(\)\)/.test(sndc) && (sndc.match(/if \(hands_capture_on_refused\(0, kind == SND_SOURCE, js_run_origin\(\)\)\) return JS_FALSE;/g) || []).length === 3 &&
+    /if \(hands_capture_on_refused\(0, kind == SND_OUTPUT, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc));
+  // (review 2026-12-05) a card's profile with more inputs than its active one (a headset's microphone mode) is a
+  // microphone brought up: refused by the card's own profile data, before it is sent
+  yes('a profile that adds inputs is not an agent\'s input', /if \(hands_capture_on_refused\(0, snd_profile_adds_inputs\(idx, profile\), js_run_origin\(\)\)\) \{ JS_FreeCString\(c, profile\); return JS_FALSE; \}\s*int ok = snd_set_profile\(idx, profile\) == 0;/.test(sndc));
+  // a microphone, or an app's recording, raised from silence is turned on like un-muting; lowering and outputs never
+  yes('a microphone raised from silence is not an agent\'s input', (sndc.match(/if \(hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && snd_level_from_zero\(kind, idx, (?:&v, 1|vol, n)\), js_run_origin\(\)\)\) return JS_FALSE;\s*return JS_NewBool\(c, snd_set_(?:level|volume)\(/g) || []).length === 2);
   yes('a web app\'s permission question is answered by the person only', /"webapps\.answer",/.test(hc));
-  yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
+  yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on, int origin\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
+  // (review 2026-12-05) by the run's origin too: a timer or a promise the agent's click started stays refused after the
+  // person's key, as the named list (hands_origin_refused); and every capture native passes the run's origin
+  yes('an agent-origin run is refused, the sticky check kept for every origin',
+    /int hands_capture_on_refused\(int was_on, int now_on, int origin\) \{\s*if \(!now_on \|\| was_on\) return 0;[^\n]*\n\s*return S\.injecting \|\| S\.shell_depth > 0 \|\| origin >= HANDS_ORIGIN_AGENT \|\| hands_agent_owns_input\(\);/.test(hc));
+  {
+    const js = readFileSync(`${root}server/src/ui/js.c`, 'utf8');
+    yes('js_run_origin is the run\'s origin, the agent\'s while its input is delivered', /int js_run_origin\(void\) \{ return hands_delivering\(\) \? HANDS_ORIGIN_AGENT : run_origin; \}/.test(js));
+    const files = ['js_sound.c', 'js_vm.c', 'js_studio.c', 'js_media.c', 'js_voice.c'].map((f) => [f, readFileSync(`${root}server/src/ui/${f}`, 'utf8')]);
+    const calls = files.flatMap(([f, src]) => [...src.matchAll(/hands_capture_on_refused\((.*)$/gm)].map((m) => [f, m[1]]));
+    yes(`every capture check passes the run's origin (${calls.length})`, calls.length >= 14 && calls.every(([, rest]) => /js_run_origin\(\)\)/.test(rest)));
+    yes('a video\'s start and dictation no longer look only at the sticky input', !/hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone/.test(files[4][1]));
+  }
   const bc = readFileSync(`${root}server/src/sec/brokercam.c`, 'utf8'), bs = readFileSync(`${root}server/src/sec/brokersrv.c`, 'utf8');
   yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
   // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)

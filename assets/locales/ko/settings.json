@@ -395,7 +395,6 @@
   "sound.mode.offHint": "이 카드는 꺼져 있습니다. 출력도 마이크도 없습니다.",
   "sound.fixed.title": "사운드 카드 모드가 변경됨",
   "sound.fixed.pro": "“{card}”이(가) 헤드폰과 디스플레이가 감지되지 않는 Pro Audio 모드였습니다. 이제 “{mode}”을(를) 사용합니다.",
-  "sound.fixed.off": "“{card}”이(가) 꺼져 있었습니다. 이제 “{mode}”을(를) 사용합니다.",
   "sound.fixed.undo": "실행 취소",
   "sound.moved.title": "이제 소리가 {name}(으)로 재생됩니다",
   "sound.moved.body": "“{name}”에 연결된 것이 없습니다.",

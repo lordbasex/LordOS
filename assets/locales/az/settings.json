@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Bu kart sönülüdür: nə çıxışı, nə də mikrofonu var.",
   "sound.fixed.title": "Səs kartının rejimi dəyişdi",
   "sound.fixed.pro": "“{card}” qulaqlıqların və ekranların aşkarlanmadığı Pro Audio rejimində idi. İndi “{mode}” istifadə edir.",
-  "sound.fixed.off": "“{card}” sönülü idi. İndi “{mode}” istifadə edir.",
   "sound.fixed.undo": "Geri qaytar",
   "sound.moved.title": "Səs indi {name} vasitəsilə səslənir",
   "sound.moved.body": "“{name}” çıxışına heç nə qoşulmayıb.",

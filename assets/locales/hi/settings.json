@@ -401,7 +401,6 @@
   "sound.mode.offHint": "यह कार्ड बंद है: इसमें न आउटपुट है, न माइक्रोफ़ोन।",
   "sound.fixed.title": "साउंड कार्ड का मोड बदल गया",
   "sound.fixed.pro": "“{card}” Pro Audio मोड में था, जिसमें हेडफ़ोन और डिस्प्ले पहचाने नहीं जाते। अब यह “{mode}” का उपयोग करता है।",
-  "sound.fixed.off": "“{card}” बंद था। अब यह “{mode}” का उपयोग करता है।",
   "sound.fixed.undo": "पूर्ववत करें",
   "sound.moved.title": "ध्वनि अब {name} से आ रही है",
   "sound.moved.body": "“{name}” से कुछ भी कनेक्ट नहीं है।",

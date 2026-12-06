@@ -1797,7 +1797,7 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
             if (rs && vm_usb_rule_valid(rs)) { snprintf(ua[i], sizeof ua[i], "%s", rs); args[n++] = "--usb-auto"; args[n++] = ua[i]; }
             else ok = 0;
             /* a rule the machine does not have yet (f_usb_auto: never an agent's input); one that can't be compared is new */
-            if (ok && !usb_rule_known(dir, ua[i]) && hands_capture_on_refused(0, 1)) ok = 0;
+            if (ok && !usb_rule_known(dir, ua[i]) && hands_capture_on_refused(0, 1, js_run_origin())) ok = 0;
             if (rs) JS_FreeCString(c, rs);
             JS_FreeValue(c, e);
         }
@@ -4800,7 +4800,7 @@ static int usb_capture_refused(Sess *s, int bus, int dev) {
     int h = usb_holder(bus, dev);
     if (h >= 0 && h == (int)(s - sess)) return 0;           /* this machine has it already: nothing changes */
     int capture = vmusb_find(VMUSB_SYS, bus, dev, &d) ? 1 : (d.flags & (VMUSB_F_VIDEO | VMUSB_F_AUDIO)) != 0;
-    return capture && hands_capture_on_refused(0, 1);
+    return capture && hands_capture_on_refused(0, 1, js_run_origin());
 }
 
 /* usbAttach(id, bus, dev) → "" asked (poll's usb says how it went), or why not: an errors.json code (vm.usbCameraPerm and
@@ -4835,7 +4835,7 @@ static JSValue f_usb_auto(JSContext *c, JSValueConst t, int argc, JSValueConst *
     if (!s || s->vm < 0 || !JS_IsString(argv[1])) return JS_FALSE;
     /* a rule names a maker and a product, never what the device is, and it gives the device to the machine by itself
      * from then on (a camera too): a new rule is the person's own doing at every Hands level; removing one never is */
-    if (hands_capture_on_refused(0, JS_ToBool(c, argv[2]))) return JS_FALSE;
+    if (hands_capture_on_refused(0, JS_ToBool(c, argv[2]), js_run_origin())) return JS_FALSE;
     const char *r = JS_ToCString(c, argv[1]);
     int ok = r && vm_usb_rule_valid(r);
     if (ok) {
@@ -5103,7 +5103,7 @@ static JSValue f_sound(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
             int same = hands_capture_same(s->mic_allowed, s->snd_in, in);
             was = live_n++ ? (was && same) : same;
         }
-        if (hands_capture_on_refused(was, mi)) return JS_NULL;
+        if (hands_capture_on_refused(was, mi, js_run_origin())) return JS_NULL;
     }
     int live = 0, job = 0;
     for (int i = 0; i < MAX_SESS; i++) {

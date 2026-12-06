@@ -216,6 +216,9 @@ static struct { int open; double t_end; JSAtom name; JSValue detail; } run;
  * runs as what set it: the prelude's lord.__originSet) and a theme's start; other for any other call from C. Back to
  * other when the run ends, so a callback nobody classified (a JS_Call of another module) takes the sticky check. */
 static int run_origin = HANDS_ORIGIN_OTHER;
+/* the run's origin for a native that decides by it itself (hands_capture_on_refused): the agent's while its input is
+ * delivered, as lord.__origin says */
+int js_run_origin(void) { return hands_delivering() ? HANDS_ORIGIN_AGENT : run_origin; }
 static int next_origin = -1;           /* what the next run that starts is (call_hot, eval), -1 by the rule above */
 static int hot_call;                   /* inside __lordTick or __lordFrame: lord.__originSet is taken */
 static int hot_worst;                  /* the most refused origin a callback of that call ran as: its promise jobs' */

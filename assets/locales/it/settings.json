@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Questa scheda è disattivata: non ha uscita né microfono.",
   "sound.fixed.title": "Modalità della scheda audio cambiata",
   "sound.fixed.pro": "“{card}” era in modalità Pro Audio, in cui cuffie e schermi non vengono rilevati. Ora usa “{mode}”.",
-  "sound.fixed.off": "“{card}” era disattivata. Ora usa “{mode}”.",
   "sound.fixed.undo": "Annulla",
   "sound.moved.title": "L’audio ora esce da {name}",
   "sound.moved.body": "Non c’è niente collegato a “{name}”.",

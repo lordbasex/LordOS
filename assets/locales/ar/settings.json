@@ -425,7 +425,6 @@
   "sound.mode.offHint": "هذه البطاقة متوقفة: ليس لها مخرج ولا ميكروفون.",
   "sound.fixed.title": "تغيّر وضع بطاقة الصوت",
   "sound.fixed.pro": "كانت «{card}» في وضع Pro Audio الذي لا تُكتشف فيه السماعات والشاشات. تستخدم الآن «{mode}».",
-  "sound.fixed.off": "كانت «{card}» متوقفة. تستخدم الآن «{mode}».",
   "sound.fixed.undo": "تراجع",
   "sound.moved.title": "يخرج الصوت الآن عبر {name}",
   "sound.moved.body": "لا شيء متصل بـ «{name}».",

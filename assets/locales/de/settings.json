@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Diese Karte ist aus: Sie hat weder Ausgang noch Mikrofon.",
   "sound.fixed.title": "Modus der Soundkarte geändert",
   "sound.fixed.pro": "„{card}“ war im Modus Pro Audio, in dem Kopfhörer und Bildschirme nicht erkannt werden. Jetzt verwendet sie „{mode}“.",
-  "sound.fixed.off": "„{card}“ war aus. Jetzt verwendet sie „{mode}“.",
   "sound.fixed.undo": "Rückgängig",
   "sound.moved.title": "Der Ton kommt jetzt über {name}",
   "sound.moved.body": "An „{name}“ ist nichts angeschlossen.",

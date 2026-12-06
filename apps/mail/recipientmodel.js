@@ -63,3 +63,13 @@ export function mergeTyped(draft, typed) {
   }
   return { draft: changed ? { ...draft, ...out } : draft, rest, changed, left: rest.to || rest.cc || rest.bcc || '' };
 }
+
+// What Send checks, on the draft it sends: the one mergeTyped committed in that same call (review 2026-12-05: Send
+// re-ran itself a moment later with the draft as it was before the commit, so an address typed only in Cc could be
+// dropped or "Add at least one recipient" shown). → { error: '' | 'noRecipients' | 'badAddress', addr }
+export function sendCheck(draft) {
+  const all = ['to', 'cc', 'bcc'].flatMap((k) => (Array.isArray(draft?.[k]) ? draft[k] : []));
+  if (!all.length) return { error: 'noRecipients', addr: '' };
+  const bad = all.find((a) => !emailOk(a?.email));
+  return bad ? { error: 'badAddress', addr: String(bad?.email || '') } : { error: '', addr: '' };
+}

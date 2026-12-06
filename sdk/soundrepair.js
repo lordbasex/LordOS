@@ -41,7 +41,7 @@ export function createSoundRepair({ state, mem, saveMem, canAct, setProfile, set
       const card = cardByName(r.name);
       notify({
         title: tr('settings.sound.fixed.title'),
-        body: tr(r.from === 'off' ? 'settings.sound.fixed.off' : 'settings.sound.fixed.pro', { card: r.label, mode: modeLabel(profileOf(card, r.to), tr) }),
+        body: tr('settings.sound.fixed.pro', { card: r.label, mode: modeLabel(profileOf(card, r.to), tr) }),
         undo: () => undoMode(r),
       });
     }

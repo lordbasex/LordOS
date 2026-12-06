@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Esta placa está desligada: não tem saída nem microfone.",
   "sound.fixed.title": "O modo da placa de som mudou",
   "sound.fixed.pro": "“{card}” estava no modo Pro Audio, em que fones e telas não são detectados. Agora usa “{mode}”.",
-  "sound.fixed.off": "“{card}” estava desligada. Agora usa “{mode}”.",
   "sound.fixed.undo": "Desfazer",
   "sound.moved.title": "O som agora sai por {name}",
   "sound.moved.body": "Não há nada conectado a “{name}”.",

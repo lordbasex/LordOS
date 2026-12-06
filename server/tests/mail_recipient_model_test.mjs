@@ -42,5 +42,16 @@ eq(M.mergeTyped({ to: [], cc: [], bcc: [], subject: 's' }, { to: 'olga@friends.e
   { draft: { to: [{ name: '', email: 'olga@friends.example' }], cc: [], bcc: [], subject: 's' }, rest: { to: '', cc: 'x', bcc: '' }, changed: true, left: 'x' }, 'the three fields of a draft at once');
 const d0 = { to: list0, cc: [], bcc: [] };
 ok(M.mergeTyped(d0, { to: '', cc: '', bcc: '' }).draft === d0 && !M.mergeTyped(d0, {}).changed, 'nothing typed: the draft itself');
+// (review 2026-12-05) Send with a typed address only in Cc: what Send checks and sends is the draft committed in that same
+// call (sendCheck over mergeTyped's draft), never a later run with the draft as it was before the commit
+{
+  const r = M.mergeTyped({ to: [], cc: [], bcc: [], subject: 'Cc only' }, { to: '', cc: 'bob@friends.example', bcc: '' });
+  eq(M.sendCheck(r.draft), { error: '', addr: '' }, 'an address typed only in Cc: ready to send');
+  eq(r.draft.cc, [{ name: '', email: 'bob@friends.example' }], 'and it is in the draft that is sent');
+  eq(M.sendCheck({ to: [], cc: [], bcc: [] }), { error: 'noRecipients', addr: '' }, 'no recipient at all');
+  eq(M.sendCheck({ to: [], cc: [{ name: '', email: 'not-an-address' }], bcc: [] }), { error: 'badAddress', addr: 'not-an-address' }, 'a chip that is no address');
+  eq(M.sendCheck({ to: [], cc: [], bcc: [{ name: '', email: 'c@z.example' }] }), { error: '', addr: '' }, 'Bcc alone is a recipient');
+  eq(M.sendCheck(null), { error: 'noRecipients', addr: '' }, 'no draft');
+}
 console.log(`mail-recipient-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

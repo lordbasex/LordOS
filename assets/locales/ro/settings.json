@@ -407,7 +407,6 @@
   "sound.mode.offHint": "Această placă este oprită: nu are ieșire și nici microfon.",
   "sound.fixed.title": "Modul plăcii de sunet s-a schimbat",
   "sound.fixed.pro": "„{card}” era în modul Pro Audio, în care căștile și ecranele nu sunt detectate. Acum folosește „{mode}”.",
-  "sound.fixed.off": "„{card}” era oprită. Acum folosește „{mode}”.",
   "sound.fixed.undo": "Anulează",
   "sound.moved.title": "Sunetul se aude acum prin {name}",
   "sound.moved.body": "Nu este nimic conectat la „{name}”.",

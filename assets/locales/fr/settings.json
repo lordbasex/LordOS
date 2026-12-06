@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Cette carte est désactivée : elle n’a ni sortie ni microphone.",
   "sound.fixed.title": "Mode de la carte son modifié",
   "sound.fixed.pro": "« {card} » était en mode Pro Audio, où les casques et les écrans ne sont pas détectés. Elle utilise maintenant « {mode} ».",
-  "sound.fixed.off": "« {card} » était désactivée. Elle utilise maintenant « {mode} ».",
   "sound.fixed.undo": "Annuler",
   "sound.moved.title": "Le son sort maintenant par {name}",
   "sound.moved.body": "Rien n’est connecté à « {name} ».",

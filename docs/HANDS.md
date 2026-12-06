@@ -544,7 +544,11 @@ the other:
   tomorrow may forget its mark. **Ending is never refused**: closing a source, stopping a recording, letting go of the
   microphone, so nothing the person started is kept running by an agent being connected.
 - **Settings that are one call for on and for off** are decided in one place (`hands.c` `hands_capture_on_refused`):
-  refused only when an agent's input turns capture on, never when it turns it off or leaves it as it was. In
+  refused only when an agent's input turns capture on, never when it turns it off or leaves it as it was. "An agent's
+  input" is its input being delivered, the agent's sticky input (until the person's own click or key), **or a
+  JavaScript run whose origin is the agent's** (review 2026-12-05; `js.h` `js_run_origin`, as the named list's
+  `hands_origin_refused`): a timer or a promise the agent's click started is still refused after the person pressed a
+  key meanwhile. The video's start and Dictation use the same check. In
   **Machines** (`ui/js_vm.c`; its windows are ordinary ones an agent may use): a machine's **microphone** switched on
   (`lord.vm.sound`, running or off), a **USB camera or sound device** given to a machine (`lord.vm.usbAttach`: a
   webcam, a headset; a device that can't be told is treated as one), and a rule that gives a device to a machine by
@@ -559,7 +563,14 @@ the other:
   (`lord.studio.set`: refused only when `on` goes on or the camera changes, so the shell re-sending the same settings
   is never refused), and in sound: un-muting a microphone or an app's recording (`setMute`), another default
   microphone (`setDefault` of a source), another port of an input (`setPort`), an app's recording moved to another
-  microphone (`move`). Muting, and everything of an output, is never refused. Choosing another camera in the Camera
+  microphone (`move`), and a card's **other profile with any input** (`setProfile`: a headset's headset mode, a
+  card's "with microphone" mode, or the same number of inputs from another device; decided by the card's own profile
+  data, `sndcard.c` `snd_cards_adds_inputs`; review 2026-12-05: counts are not compared, a profile's capture set can't
+  be told from them). Settings → Sound's "use the headset's microphone" then leaves nothing
+  waiting, so no later state makes that microphone the default (`sdk/sound.js` `apply`). A microphone's or an app's
+  recording's **level raised from silence** (`setVolume` from 0 to more than 0, `snd_vol_from_zero`) is turned on like
+  un-muting and refused too; lowering it is never refused. Muting, a profile with
+  outputs only, "off", and everything of an output, is never refused. Choosing another camera in the Camera
   is `media.camera` again, refused by name.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
   system band, and the native under it (`lord.webapps.answer`) is on the closed list too.

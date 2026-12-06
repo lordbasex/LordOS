@@ -24,6 +24,7 @@
 #include "mail/autoreply.h"
 #include "mail/unsub.h"
 #include "mail/maild.h"
+#include "mail/keydir.h"
 #include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
@@ -37,6 +38,9 @@
 #include <math.h>
 #include <sys/mman.h>
 #include "timescale.h"
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <dirent.h>
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -3584,6 +3588,44 @@ static void test_jobq(void) {
     CHECK(msgs_neighbours(m, 1, 10, 4096, nb, 8) == 0);
 }
 
+/* (review 2026-12-05) the person's imported public keys (mailsigd.c key_import, key_list): an S/MIME certificate kept as
+ * .pem counts against the limit like an OpenPGP key (.asc); before, only .asc counted and .pem files were unlimited */
+static void test_keydir(void) {
+    CHECK(mail_key_file("0123456789abcdef.asc") == MAIL_KEY_PGP);
+    CHECK(mail_key_file("0123456789abcdef.pem") == MAIL_KEY_SMIME);
+    CHECK(mail_key_file("0123456789abcdef.name") == 0);
+    CHECK(mail_key_file("0123456789abcde.asc") == 0 && mail_key_file("0123456789abcdef0.pem") == 0);
+    CHECK(mail_key_file(".asc") == 0 && mail_key_file("") == 0 && mail_key_file(NULL) == 0);
+    CHECK(mail_key_file("0123456789abcdef.PEM") == 0 && mail_key_file("0123456789abcdef.asc~") == 0);
+    char dir[] = "/tmp/lordos-keydir-XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(!"mkdtemp"); return; }
+    int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    CHECK(dfd >= 0 && mail_keys_count(dfd) == 0);
+    char nm[32];
+    for (int i = 0; i < MAIL_KEYS_MAX; i++) {
+        snprintf(nm, sizeof nm, "%016x.pem", i);           /* certificates only */
+        int f = openat(dfd, nm, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (f >= 0) close(f);
+        snprintf(nm, sizeof nm, "%016x.name", i);          /* their names are no keys */
+        f = openat(dfd, nm, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (f >= 0) close(f);
+    }
+    CHECK(mail_keys_count(dfd) == MAIL_KEYS_MAX);
+    CHECK(mail_keys_full(dfd));                               /* the next import is refused, "too-many" */
+    CHECK(mail_keys_count(dfd) == MAIL_KEYS_MAX);             /* the folder's fd is still usable */
+    snprintf(nm, sizeof nm, "%016x.pem", 0);
+    unlinkat(dfd, nm, 0);
+    CHECK(!mail_keys_full(dfd));
+    int f = openat(dfd, "00000000000000aa.asc", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (f >= 0) close(f);
+    CHECK(mail_keys_count(dfd) == MAIL_KEYS_MAX && mail_keys_full(dfd));  /* both kinds together */
+    CHECK(mail_keys_count(-1) < 0 && mail_keys_full(-1));     /* a folder that can't be read: nothing more is kept */
+    DIR *d = fdopendir(dfd);
+    for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.') unlinkat(dirfd(d), e->d_name, 0);
+    if (d) closedir(d); else if (dfd >= 0) close(dfd);
+    rmdir(dir);
+}
+
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--html-dump")) return html_dump(argv[2]);
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
@@ -3591,7 +3633,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } parts[] = {
         { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
         { "compose", test_compose }, { "outbox", test_outbox }, { "scam", test_scam },
-        { "rules", test_rules }, { "autorep", test_autoreply }, { "unsub", test_unsub }, { "jobq", test_jobq },
+        { "rules", test_rules }, { "autorep", test_autoreply }, { "unsub", test_unsub }, { "jobq", test_jobq }, { "keydir", test_keydir },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

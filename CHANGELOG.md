@@ -64,6 +64,53 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - New headless scene `settings_region_follow_scene` checks all three (it fails on the previous code: one card per
     row at four widths, fr_FR saved, the Appearance page back after the change).
 
+- **Pre-release review fixes (2026-12-05)** (in development for 0.8.9.6.4).
+  - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
+    repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's
+    microphone (a new microphone source) and a graphics card's HDMI audio the person had turned off; and since
+    `settings.sound.fixed` and `modes` are new, every updated install looked never repaired. Now only a card on
+    `pro-audio` is repaired. Leaving `pro-audio`, an output-only profile goes first whatever its priority; a profile
+    that brings up inputs the card did not expose on `pro-audio` is chosen only when it is the card's only usable
+    profile that plays (a built-in card on Pro Audio now gets "Analog stereo", not "Analog stereo + microphone"). The
+    notice's text for a card that was off (`settings.sound.fixed.off`) is gone from every language. Tests:
+    `tests/sound_card_model_test.mjs` (a webcam off stays off, a graphics card's HDMI off stays off, a Pro Audio analog
+    card goes to analog stereo output, inputs only when nothing else plays), `tests/sound_repair_test.mjs`.
+  - **Mail: Send with an address typed only in Cc** (`apps/mail/Compose.jsx` `send`, `apps/mail/recipientmodel.js`
+    `sendCheck`). After turning the typed addresses into chips, Send ran itself again a moment later through a ref
+    that could still hold the draft as it was before, so an address typed only in Cc (or Bcc) could be dropped or
+    "Add at least one recipient." shown. Send now checks and sends the draft committed in that same call, the
+    encryption keys' check included. Tests: `tests/mail_recipient_model_test.mjs` (6 cases), the
+    `mail_compose_scene` check "Send with a typed address only in Cc".
+  - **Hands: the camera and microphone check also decides by the run's origin** (`hands.c`
+    `hands_capture_on_refused(was_on, now_on, origin)`, `js.c` `js_run_origin`; callers in `js_sound.c`, `js_vm.c`,
+    `js_studio.c`, `js_media.c` `cameraRecord`, `js_voice.c` `dictateStart`). The check looked only at the agent's
+    input being delivered and its sticky input, which the person's next press clears, while the named list refuses
+    any JavaScript run whose origin is the agent's. A timer or a promise an agent's click started could turn a
+    microphone on after the person pressed a key meanwhile. Now an agent-origin run is refused too; the sticky check
+    stays for every origin (fail closed). Tests: `build/hands-test` (4 new checks: an agent-origin async chain after the
+    person's key, off or already on never refused, the shell's run under sticky input still refused),
+    `build/timer-order-test` (an async chain the agent started keeps its origin across awaits),
+    `tests/hands_deny_test.mjs` (every capture check passes the run's origin).
+  - **Hands: a sound card's profile that brings up a microphone is not an agent's input** (`js_sound.c`
+    `setProfile`, `sndcard.c` `snd_cards_adds_inputs`, `sdk/sound.js` `apply`). `lord.sound.setProfile` was outside the
+    camera and microphone rule: an agent choosing a headset's headset mode, or a card's "with microphone" mode, brought
+    up a microphone. It is now refused under an agent's input (and an agent-origin run) when the profile has any
+    input and is not the card's active one, by the card's own profile data (input counts are not compared: the same
+    number of inputs can be another device's, as the security review of the fix found); a profile with outputs only,
+    "off", or the active one again stays allowed. "Use the headset's microphone" drops its pending choice when the switch is refused, so
+    no later sound state makes that microphone the default by itself. Tests: `build/sound-test` (10 checks, the same number of inputs from another source included),
+    `tests/sound_pending_test.mjs` (new, in `run_suites.sh`), `tests/hands_deny_test.mjs`.
+  - **Hands: a microphone raised from silence is not an agent's input** (`js_sound.c` `setVolume`, `sndcard.c`
+    `snd_vol_from_zero`, `snd.c` `snd_level_from_zero`). A microphone at 0 % was as good as muted, but raising its
+    level was allowed where un-muting was refused. Raising a microphone, or an app's recording, from silence to any
+    level is now refused under an agent's input or an agent-origin run; lowering is always allowed, and outputs and
+    apps that play are never refused. Tests: `build/sound-test` (4 checks), `tests/hands_deny_test.mjs`.
+  - **Mail: S/MIME certificates count against the 200 imported keys** (`server/src/mail/keydir.c`, used by
+    `mailsigd.c` `key_import` and `key_list`). The limit counted only `keys/*.asc`; certificates kept as `.pem` were
+    unlimited. Both kinds now count together, through one helper that also says which files are keys. Test:
+    `build/mail-test` part `keydir` (200 certificates fill it, an OpenPGP key and a certificate together, names and
+    other files are no keys, an unreadable folder keeps nothing more).
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
@@ -238,8 +285,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
     card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
     state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
-  - **A card found on Pro Audio or off gets its best profile once**, 3 s after it is seen that way, with a notice
-    and **Undo**. Never a Bluetooth card, never one with nothing usable (a graphics card's HDMI audio with no display),
+  - **A card found on Pro Audio gets its best profile once**, 3 s after it is seen that way, with a notice and
+    **Undo**; a card that is off stays off (review fixes above). Never a Bluetooth card, never one with nothing usable
+    (a graphics card's HDMI audio with no display),
     never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
     in the session on the monitor.
   - **A default output with nothing connected gives way to one that has**, when its port says so and another card's

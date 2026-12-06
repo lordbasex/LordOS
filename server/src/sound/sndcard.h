@@ -51,4 +51,16 @@ const SndCard *snd_cards_find(const SndCardList *l, uint32_t index);
  * card's own, by its exact name (never another card's, never a name the server did not give). */
 int snd_cards_can_set(const SndCardList *l, uint32_t card, const char *profile);
 
+/* (Hands, review 2026-12-05) 1 when that profile of that card has any input (source) and is not the card's active one:
+ * switching to it brings up a microphone or another capture source (a headset's headset mode, a card turned on with
+ * its input, the same number of inputs from another device). Counts are not compared: a profile's capture set can't be
+ * told from them. 0 for a profile with outputs only, "off", the active profile again, and a card or profile the list
+ * doesn't have (it can't be set). */
+int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profile);
+
+/* 1 when a level change turns a capture on: every channel is silent now (cur, ch channels) and one of the new values
+ * (v, n; fewer values repeat the last, as snd_set_volume) is heard (at least the smallest step above 0). NULL or no
+ * channels: 0 (snd_set_volume refuses those anyway). */
+int snd_vol_from_zero(const uint32_t *cur, int ch, const double *v, int n);
+
 #endif

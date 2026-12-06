@@ -566,8 +566,11 @@ int  hands_agent_recent(void);
  * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
  * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last
  * input); turning it off, or leaving it as it was, is never refused. The one place this is decided for such settings;
- * the natives that only start a capture are in hands_native_guard by name. */
-int  hands_capture_on_refused(int was_on, int now_on);
+ * the natives that only start a capture are in hands_native_guard by name. origin is the JavaScript run's
+ * (HANDS_ORIGIN_*, js.h js_run_origin): an agent-origin run (a timer or a promise its click started) is refused even
+ * after the person's own key, like the named list; the sticky check stays for every origin (fail closed; review
+ * 2026-12-05). */
+int  hands_capture_on_refused(int was_on, int now_on, int origin);
 /* "was on" for a capture that names its device (a machine's input, LordOS Studio's camera): on before, and on that very
  * device. Another device while it is (or becomes) on is another capture source going on, so it counts as turning on.
  * "" is the system's default device; NULL is read as "". */

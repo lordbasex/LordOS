@@ -1220,9 +1220,9 @@ int hands_agent_recent(void) { return hands_agent_owns_input(); }
 int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
     return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
 }
-int hands_capture_on_refused(int was_on, int now_on) {
+int hands_capture_on_refused(int was_on, int now_on, int origin) {
     if (!now_on || was_on) return 0;                /* off, or already on: nothing is turned on */
-    return S.injecting || S.shell_depth > 0 || hands_agent_owns_input();
+    return S.injecting || S.shell_depth > 0 || origin >= HANDS_ORIGIN_AGENT || hands_agent_owns_input();
 }
 
 int hands_delivering(void) { return S.injecting || S.shell_depth > 0; }

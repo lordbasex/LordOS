@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Det här kortet är av: det har varken utgång eller mikrofon.",
   "sound.fixed.title": "Ljudkortets läge har ändrats",
   "sound.fixed.pro": "”{card}” var i läget Pro Audio, där hörlurar och skärmar inte upptäcks. Det använder nu ”{mode}”.",
-  "sound.fixed.off": "”{card}” var av. Det använder nu ”{mode}”.",
   "sound.fixed.undo": "Ångra",
   "sound.moved.title": "Ljudet spelas nu via {name}",
   "sound.moved.body": "Inget är anslutet till ”{name}”.",

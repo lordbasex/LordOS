@@ -395,7 +395,6 @@
   "sound.mode.offHint": "此声卡已关闭：没有输出，也没有麦克风。",
   "sound.fixed.title": "声卡模式已更改",
   "sound.fixed.pro": "“{card}”之前处于 Pro Audio 模式，该模式下无法检测耳机和显示器。现在使用“{mode}”。",
-  "sound.fixed.off": "“{card}”之前处于关闭状态。现在使用“{mode}”。",
   "sound.fixed.undo": "撤销",
   "sound.moved.title": "声音现在通过 {name} 播放",
   "sound.moved.body": "“{name}”没有连接任何设备。",

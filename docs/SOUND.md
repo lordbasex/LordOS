@@ -206,10 +206,12 @@ Bluetooth cards, so Settings → Sound could neither show that state nor change 
   `sdk/soundcardmodel.js` `modeLabel`; a name it doesn't know keeps PipeWire's description). A profile with nothing
   connected is left out unless it is the active one. A card on Pro Audio or off says what that means. A choice made
   there is remembered (`settings.sound.modes`, by the card's name) and LordOS never changes that card by itself.
-- **A card found on `pro-audio` or `off` gets its best profile, once** (`cardRepair`): the highest priority profile
-  that is available and plays, what WirePlumber would choose (`bestProfile`). Only when all of this holds: it isn't a
-  Bluetooth card; it has such a profile (a graphics card's HDMI audio that is off because no display is connected has
-  none, and is left alone); the person never chose a mode for it; it was never repaired before
+- **A card found on `pro-audio` gets its best profile, once** (`cardRepair`): the highest priority profile that is
+  available and plays with no input (`bestProfile`); one that brings up inputs the card did not expose on
+  `pro-audio` only when it is the card's only usable profile that plays; a card with no output (a USB microphone)
+  gets its best input with no more inputs than it had. **A card that is `off` is never turned on** (review
+  2026-12-05): the person or WirePlumber turned it off, and turning it on can bring up a microphone (a webcam's) or a
+  graphics card's HDMI audio. Only when all of this holds: it isn't a Bluetooth card; it has such a profile; the person never chose a mode for it; it was never repaired before
   (`settings.sound.fixed`, kept across sessions, so a card put back on Pro Audio by any means stays there); the state
   is still the same 3 s after it was first seen (WirePlumber picks a profile by itself a moment after a card
   appears); and the session is the one on the monitor (never the login screen or a session without a display). A

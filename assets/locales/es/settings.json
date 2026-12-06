@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Esta tarjeta está apagada: no tiene salida ni micrófono.",
   "sound.fixed.title": "Cambió el modo de la tarjeta de sonido",
   "sound.fixed.pro": "«{card}» estaba en modo Pro Audio, en el que no se detectan auriculares ni pantallas. Ahora usa «{mode}».",
-  "sound.fixed.off": "«{card}» estaba apagada. Ahora usa «{mode}».",
   "sound.fixed.undo": "Deshacer",
   "sound.moved.title": "El sonido ahora sale por {name}",
   "sound.moved.body": "No hay nada conectado a «{name}».",

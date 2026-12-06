@@ -359,6 +359,7 @@ EOF
     if have node; then run "bt-audio-model-test (sdk/btaudiomodel.js)" node tests/bt_audio_model_test.mjs; fi
     if have node; then run "sound-card-model-test (sdk/soundcardmodel.js, #332)" node tests/sound_card_model_test.mjs; fi
     if have node; then run "sound-repair-test (sdk/soundrepair.js, #332)" node tests/sound_repair_test.mjs; fi
+    if have node; then run "sound-pending-test (sdk/sound.js: a refused profile switch leaves nothing waiting)" node tests/sound_pending_test.mjs; fi
     if have node; then run "bt-list-model-test (sdk/btlistmodel.js)" node tests/bt_list_model_test.mjs; fi
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi

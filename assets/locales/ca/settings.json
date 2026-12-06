@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Aquesta targeta està apagada: no té sortida ni micròfon.",
   "sound.fixed.title": "Ha canviat el mode de la targeta de so",
   "sound.fixed.pro": "«{card}» estava en mode Pro Audio, en què no es detecten auriculars ni pantalles. Ara fa servir «{mode}».",
-  "sound.fixed.off": "«{card}» estava apagada. Ara fa servir «{mode}».",
   "sound.fixed.undo": "Desfés",
   "sound.moved.title": "El so ara surt per {name}",
   "sound.moved.body": "No hi ha res connectat a «{name}».",

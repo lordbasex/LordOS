@@ -395,7 +395,6 @@
   "sound.mode.offHint": "このカードはオフです。出力もマイクもありません。",
   "sound.fixed.title": "サウンドカードのモードを変更しました",
   "sound.fixed.pro": "「{card}」は、ヘッドフォンやディスプレイが検出されない Pro Audio モードになっていました。現在は「{mode}」を使用しています。",
-  "sound.fixed.off": "「{card}」はオフになっていました。現在は「{mode}」を使用しています。",
   "sound.fixed.undo": "取り消す",
   "sound.moved.title": "音声の出力先を {name} に切り替えました",
   "sound.moved.body": "「{name}」には何も接続されていません。",

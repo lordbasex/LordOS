@@ -415,9 +415,9 @@ static void policy(void) {
     /* (2026-12-04) the camera and the microphone: a setting that is one call for on and off (a machine's microphone, a
      * USB camera or sound device for a machine, a rule that gives one by itself; ui/js_vm.c) is refused to the agent's
      * input only when it turns capture on */
-    CHECK(hands_capture_on_refused(0, 1), "capture: the agent's input never turns a machine's microphone or a USB camera on");
-    CHECK(!hands_capture_on_refused(1, 0) && !hands_capture_on_refused(0, 0), "capture: turning it off, or leaving it off, is never refused");
-    CHECK(!hands_capture_on_refused(1, 1), "capture: one that is on already (another setting saved with it) is not turned on");
+    CHECK(hands_capture_on_refused(0, 1, HANDS_ORIGIN_OTHER), "capture: the agent's input never turns a machine's microphone or a USB camera on");
+    CHECK(!hands_capture_on_refused(1, 0, HANDS_ORIGIN_OTHER) && !hands_capture_on_refused(0, 0, HANDS_ORIGIN_OTHER), "capture: turning it off, or leaving it off, is never refused");
+    CHECK(!hands_capture_on_refused(1, 1, HANDS_ORIGIN_OTHER), "capture: one that is on already (another setting saved with it) is not turned on");
     /* a capture that names its device (a machine's input, LordOS Studio's camera): another device while it is on is
      * another source going on */
     CHECK(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a") && hands_capture_same(1, "", "") && hands_capture_same(1, NULL, ""),
@@ -425,10 +425,10 @@ static void policy(void) {
     CHECK(!hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b") && !hands_capture_same(1, "", "alsa_input.usb-b") && !hands_capture_same(1, "alsa_input.usb-a", ""),
           "capture: another device is not the same capture");
     CHECK(!hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a") && !hands_capture_same(0, "", ""), "capture: off before is never the same");
-    CHECK(hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: the agent's input never moves a machine's microphone to another device");
-    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: the same device again (the output or the volume changed) goes");
-    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0), "capture: off with another device named is still off");
-    CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: a live session that has it off decides, whatever the file says");
+    CHECK(hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1, HANDS_ORIGIN_OTHER), "capture: the agent's input never moves a machine's microphone to another device");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: the same device again (the output or the volume changed) goes");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0, HANDS_ORIGIN_OTHER), "capture: off with another device named is still off");
+    CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1, HANDS_ORIGIN_OTHER), "capture: a live session that has it off decides, whatever the file says");
     clock_ms += 600000;
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
@@ -437,17 +437,28 @@ static void policy(void) {
     CHECK(!hands_origin_refused(HANDS_ORIGIN_SHELL), "sticky: the shell's own refresh (an admin query) is not refused");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "sticky: a timer the agent's click set is refused");
     CHECK(hands_origin_refused(HANDS_ORIGIN_OTHER), "sticky: an unknown callback (an fs or admin answer) is refused");
+    /* (review 2026-12-05) the capture rule fails closed: under the agent's sticky input even the shell's own run does not
+     * turn a microphone or a camera on, unlike the named list */
+    CHECK(hands_capture_on_refused(0, 1, HANDS_ORIGIN_SHELL) && hands_capture_on_refused(0, 1, HANDS_ORIGIN_AGENT),
+          "capture: under the agent's sticky input, refused whatever the run's origin");
     hands_person_input();
     CHECK(hands_agent_owns_input(), "nor the person's motion");
     hands_person_press();
     CHECK(!hands_agent_owns_input(), "the person's own click or key: theirs again");
-    CHECK(!hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the person's own click turns it on, and off");
-    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: and chooses another microphone");
+    CHECK(!hands_capture_on_refused(0, 1, HANDS_ORIGIN_OTHER) && !hands_capture_on_refused(1, 0, HANDS_ORIGIN_OTHER), "capture: the person's own click turns it on, and off");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1, HANDS_ORIGIN_OTHER), "capture: and chooses another microphone");
     CHECK(!hands_origin_refused(HANDS_ORIGIN_OTHER) && !hands_origin_refused(HANDS_ORIGIN_SHELL), "the person's again: callbacks and the shell's runs go");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "a timer the agent's click set stays the agent's after the person's click");
+    /* (review 2026-12-05) an agent-origin chain (its click started a timer or a promise that awaits) asks for a capture
+     * after the person pressed a key meanwhile: still the agent's, refused like the named list (hands_origin_refused) */
+    CHECK(hands_capture_on_refused(0, 1, HANDS_ORIGIN_AGENT), "capture: an agent-origin async chain is refused after the person's key");
+    CHECK(!hands_capture_on_refused(1, 1, HANDS_ORIGIN_AGENT) && !hands_capture_on_refused(1, 0, HANDS_ORIGIN_AGENT) && !hands_capture_on_refused(0, 0, HANDS_ORIGIN_AGENT),
+          "capture: an agent-origin run that leaves it on, or turns it off, is never refused");
+    CHECK(!hands_capture_on_refused(0, 1, HANDS_ORIGIN_SHELL) && !hands_capture_on_refused(0, 1, HANDS_ORIGIN_OTHER),
+          "capture: the person's own run, or a callback, after the person's key goes");
     clock_ms += 4000;                       /* past the pause the person's input asks for */
     CHECK(call(":1.1", &pv, &why) == HANDS_OK && hands_agent_owns_input(), "the agent's key again: the agent's");
-    CHECK(hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the agent's again: on refused, off not");
+    CHECK(hands_capture_on_refused(0, 1, HANDS_ORIGIN_OTHER) && !hands_capture_on_refused(1, 0, HANDS_ORIGIN_OTHER), "capture: the agent's again: on refused, off not");
     hands_gone(":1.1");
     CHECK(!hands_active() && hands_agent_owns_input(), "the agent disconnecting never gives the input back");
     hands_hello(":1.1", "Claude Code", "");

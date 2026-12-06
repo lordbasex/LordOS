@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Ez a kártya ki van kapcsolva: nincs kimenete és mikrofonja.",
   "sound.fixed.title": "A hangkártya módja megváltozott",
   "sound.fixed.pro": "A(z) „{card}” Pro Audio módban volt, amelyben a fejhallgatót és a kijelzőt nem ismeri fel. Most ezt használja: „{mode}”.",
-  "sound.fixed.off": "A(z) „{card}” ki volt kapcsolva. Most ezt használja: „{mode}”.",
   "sound.fixed.undo": "Visszavonás",
   "sound.moved.title": "A hang most itt szól: {name}",
   "sound.moved.body": "Ehhez nincs semmi csatlakoztatva: „{name}”.",

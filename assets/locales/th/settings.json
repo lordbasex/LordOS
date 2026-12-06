@@ -395,7 +395,6 @@
   "sound.mode.offHint": "การ์ดนี้ปิดอยู่: ไม่มีเอาต์พุตและไม่มีไมโครโฟน",
   "sound.fixed.title": "โหมดของการ์ดเสียงเปลี่ยนแล้ว",
   "sound.fixed.pro": "“{card}” อยู่ในโหมด Pro Audio ซึ่งไม่ตรวจพบหูฟังและจอภาพ ตอนนี้ใช้ “{mode}”",
-  "sound.fixed.off": "“{card}” ปิดอยู่ ตอนนี้ใช้ “{mode}”",
   "sound.fixed.undo": "เลิกทำ",
   "sound.moved.title": "ตอนนี้เสียงออกทาง {name}",
   "sound.moved.body": "ไม่มีอะไรเชื่อมต่อกับ “{name}”",

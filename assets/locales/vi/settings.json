@@ -395,7 +395,6 @@
   "sound.mode.offHint": "Card này đang tắt: không có đầu ra và không có micrô.",
   "sound.fixed.title": "Chế độ của card âm thanh đã thay đổi",
   "sound.fixed.pro": "“{card}” đang ở chế độ Pro Audio, trong đó tai nghe và màn hình không được nhận diện. Giờ card dùng “{mode}”.",
-  "sound.fixed.off": "“{card}” đang tắt. Giờ card dùng “{mode}”.",
   "sound.fixed.undo": "Hoàn tác",
   "sound.moved.title": "Âm thanh giờ phát qua {name}",
   "sound.moved.body": "Không có gì được kết nối với “{name}”.",

@@ -173,6 +173,30 @@ static void card_list_tests(void) {
     CHECK(!snd_cards_can_set(&l, 46, "") && !snd_cards_can_set(&l, 46, NULL));
     CHECK(!snd_cards_can_set(&l, 49, "off") && !snd_cards_can_set(&l, PA_INVALID_INDEX, "off"));
     CHECK(!snd_cards_can_set(&l, 47, "output:hdmi-stereo-extra67"));   /* past SND_MAX_PROFILES: read and dropped */
+    /* (review 2026-12-05, Hands) another profile with any input (a headset's "with microphone", a card turned on with
+     * its microphone, another input device): js_sound.c refuses it under an agent's input; outputs only, "off" or the
+     * active profile again, never */
+    CHECK(snd_cards_adds_inputs(&l, 57, "headset-head-unit-cvsd"));               /* a2dp-sink (0) → headset (1) */
+    CHECK(!snd_cards_adds_inputs(&l, 57, "a2dp-sink-sbc") && !snd_cards_adds_inputs(&l, 57, "off"));
+    /* the same number of inputs is not the same capture: pro-audio's raw input (1) → the duplex profile's analog
+     * microphone (1), a headset's mSBC microphone → its CVSD one (security review of 2026-12-05) */
+    CHECK(snd_cards_adds_inputs(&l, 46, "output:analog-stereo+input:analog-stereo"));
+    CHECK(snd_cards_adds_inputs(&l, 57, "headset-head-unit"));
+    CHECK(!snd_cards_adds_inputs(&l, 46, "output:analog-stereo") && !snd_cards_adds_inputs(&l, 46, "off"));   /* outputs only, off */
+    CHECK(!snd_cards_adds_inputs(&l, 46, "output:hdmi-stereo-extra1"));                /* another output only */
+    CHECK(!snd_cards_adds_inputs(&l, 46, "pro-audio"));                /* the active profile again (it has an input): no change */
+    CHECK(snd_cards_adds_inputs(&l, 47, "output:analog-stereo+input:analog-stereo"));    /* off (0) → duplex (1) */
+    CHECK(!snd_cards_adds_inputs(&l, 47, "output:analog-stereo"));
+    CHECK(!snd_cards_adds_inputs(&l, 49, "off") && !snd_cards_adds_inputs(&l, 46, "nope") && !snd_cards_adds_inputs(&l, 46, NULL));
+    /* raising a microphone's level from silence is turning it on; anything else is not */
+    {
+        const uint32_t zero[2] = { 0, 0 }, half[2] = { PA_VOLUME_NORM / 2, 0 };
+        const double up = 0.5, none = 0, tiny = 1e-9, nan = 0.0 / 0.0, both[2] = { 0, 0.3 };
+        CHECK(snd_vol_from_zero(zero, 2, &up, 1) && snd_vol_from_zero(zero, 2, both, 2));
+        CHECK(!snd_vol_from_zero(zero, 2, &none, 1) && !snd_vol_from_zero(zero, 2, &tiny, 1) && !snd_vol_from_zero(zero, 2, &nan, 1));
+        CHECK(!snd_vol_from_zero(half, 2, &up, 1) && !snd_vol_from_zero(half, 2, &none, 1));   /* not silent before */
+        CHECK(!snd_vol_from_zero(zero, 0, &up, 1) && !snd_vol_from_zero(NULL, 2, &up, 1));      /* unknown: snd says no */
+    }
     /* the same index again replaces the card (its profile changed) */
     ts_free(&o);
     ts_init(&o);

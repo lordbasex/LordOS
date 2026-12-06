@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Tämä kortti on pois päältä: siinä ei ole ulostuloa eikä mikrofonia.",
   "sound.fixed.title": "Äänikortin tila vaihdettiin",
   "sound.fixed.pro": "”{card}” oli Pro Audio -tilassa, jossa kuulokkeita ja näyttöjä ei tunnisteta. Nyt se käyttää tilaa ”{mode}”.",
-  "sound.fixed.off": "”{card}” oli pois päältä. Nyt se käyttää tilaa ”{mode}”.",
   "sound.fixed.undo": "Kumoa",
   "sound.moved.title": "Ääni kuuluu nyt laitteesta {name}",
   "sound.moved.body": "Laitteeseen ”{name}” ei ole kytketty mitään.",

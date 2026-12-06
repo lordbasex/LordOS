@@ -401,7 +401,6 @@
   "sound.mode.offHint": "Kadi hii imezimwa: haina towe wala maikrofoni.",
   "sound.fixed.title": "Hali ya kadi ya sauti imebadilika",
   "sound.fixed.pro": "“{card}” ilikuwa katika hali ya Pro Audio, ambapo vipokea sauti na skrini havitambuliwi. Sasa inatumia “{mode}”.",
-  "sound.fixed.off": "“{card}” ilikuwa imezimwa. Sasa inatumia “{mode}”.",
   "sound.fixed.undo": "Tendua",
   "sound.moved.title": "Sauti sasa inatoka kupitia {name}",
   "sound.moved.body": "Hakuna kilichounganishwa kwenye “{name}”.",

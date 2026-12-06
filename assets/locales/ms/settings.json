@@ -395,7 +395,6 @@
   "sound.mode.offHint": "Kad ini dimatikan: ia tiada output dan tiada mikrofon.",
   "sound.fixed.title": "Mod kad bunyi telah berubah",
   "sound.fixed.pro": "“{card}” berada dalam mod Pro Audio, yang tidak mengesan fon kepala dan paparan. Kini ia menggunakan “{mode}”.",
-  "sound.fixed.off": "“{card}” dimatikan. Kini ia menggunakan “{mode}”.",
   "sound.fixed.undo": "Buat asal",
   "sound.moved.title": "Bunyi kini dimainkan melalui {name}",
   "sound.moved.body": "Tiada apa-apa disambungkan ke “{name}”.",
