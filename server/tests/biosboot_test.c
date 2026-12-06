@@ -107,6 +107,18 @@ int main(void) {
     T(fp_boot_save(img, IMG_BYTES - 4096, BLEN, dir, &b) != 0);         /* past the end */
     T(fp_boot_table_kept(&b) != 0);                                     /* nothing saved: nothing proven */
 
+    /* fp_dev_of_disk: whole device names in /proc/mounts and /proc/swaps lines (sdb is not sdba) */
+    { char pt[40];
+      T(fp_dev_of_disk("/dev/sdb1 /media/x ext4 rw 0 0\n", "sdb", pt, sizeof pt) && !strcmp(pt, "sdb1"));
+      T(fp_dev_of_disk("/dev/sdb /mnt ext4 rw 0 0\n", "sdb", pt, sizeof pt) && !strcmp(pt, "sdb"));
+      T(!fp_dev_of_disk("/dev/sdba1 /media/x ext4 rw 0 0\n", "sdb", pt, sizeof pt));
+      T(!fp_dev_of_disk("/dev/sdb1x /media/x ext4 rw 0 0\n", "sdb", pt, sizeof pt));
+      T(fp_dev_of_disk("/dev/nvme0n1p2 /boot vfat rw 0 0\n", "nvme0n1", pt, sizeof pt) && !strcmp(pt, "nvme0n1p2"));
+      T(!fp_dev_of_disk("/dev/nvme0n10p2 /boot vfat rw 0 0\n", "nvme0n1", pt, sizeof pt));
+      T(fp_dev_of_disk("/dev/sdb5\tpartition\t1048572\t0\t-2\n", "sdb", pt, sizeof pt) && !strcmp(pt, "sdb5"));
+      T(!fp_dev_of_disk("/dev/mapper/ventoy /run/live/medium iso9660 ro 0 0\n", "sdb", pt, sizeof pt));
+      T(!fp_dev_of_disk("sysfs /sys sysfs rw 0 0\n", "sdb", pt, sizeof pt)); }
+
     unlink(img);
     rmdir(dir);
     printf("biosboot-test: %d checks, %d failed\n", checks, fails);

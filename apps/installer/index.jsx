@@ -457,8 +457,9 @@ function ManualRow({ d, row, m }) {
     const a = row.a;
     return (
       <View style={{ backgroundColor: t.mode === 'dark' ? 'rgba(48,209,88,0.10)' : 'rgba(48,209,88,0.08)' }}>
-      <View style={line}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+      {/* the title keeps room for itself; the controls go to the next line when the window is narrow */}
+      <View style={{ ...line, flexWrap: 'wrap' }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0 }}>
           <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>
             {[tr('installer.manual.new'), formatBytes(row.bytes), mountName(a.mount, tr), fsName(a.fs)].filter(Boolean).join(' · ')}</Text>
         </View>

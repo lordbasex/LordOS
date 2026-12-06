@@ -868,15 +868,14 @@ static int bind(const char *what) {
 }
 
 static int disk_busy(const char *disk) {
-    char dev[48], line[1024];
-    snprintf(dev, sizeof dev, "/dev/%s", disk);
-    size_t dl = strlen(dev);
+    char line[1024], part[40];
     int busy = 0;
+    /* whole device names: "sdb" is not "sdba" */
     FILE *f = fopen("/proc/self/mounts", "r");
-    while (f && !busy && fgets(line, sizeof line, f)) if (!strncmp(line, dev, dl)) busy = 1;
+    while (f && !busy && fgets(line, sizeof line, f)) if (fp_dev_of_disk(line, disk, part, sizeof part)) busy = 1;
     if (f) fclose(f);
     f = fopen("/proc/swaps", "r");
-    while (f && !busy && fgets(line, sizeof line, f)) if (!strncmp(line, dev, dl)) busy = 1;
+    while (f && !busy && fgets(line, sizeof line, f)) if (fp_dev_of_disk(line, disk, part, sizeof part)) busy = 1;
     if (f) fclose(f);
     return busy;
 }
@@ -959,7 +958,14 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
       if (f) fclose(f);
       if (!has) { f = fopen(p, "a"); if (f) { fprintf(f, "%s UTF-8\n", pl->locale); fclose(f); }
                   const char *const a[] = { "/usr/sbin/locale-gen", NULL }; in_target(a); } }
-    writef(TARGET "/etc/default/locale", 0644, "LANG=%s\n", pl->locale);
+    /* systemd reads /etc/locale.conf first, and Debian 13 makes /etc/default/locale a symlink to it: writing
+     * /etc/default/locale alone (temp + rename) replaced that link with a file and left locale.conf at the live
+     * system's LANG=en_US.UTF-8, whatever language was chosen (D7). Both get the language now; the link is kept
+     * as a link (never followed: it is the copied system's, not ours to resolve) */
+    writef(TARGET "/etc/locale.conf", 0644, "LANG=%s\n", pl->locale);
+    { struct stat ls;
+      if (lstat(TARGET "/etc/default/locale", &ls) || !S_ISLNK(ls.st_mode))
+          writef(TARGET "/etc/default/locale", 0644, "LANG=%s\n", pl->locale); }
     { char zp[PATH_MAX]; snprintf(zp, sizeof zp, "/usr/share/zoneinfo/%s", pl->timezone);
       unlink(TARGET "/etc/localtime"); if (symlink(zp, TARGET "/etc/localtime")) admin_log("install.timezoneWarning", NULL);
       writef(TARGET "/etc/timezone", 0644, "%s\n", pl->timezone); }
@@ -1227,7 +1233,9 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         /* every level: /var/log and /var/lib on a new root whose /var doesn't exist yet (the copy comes after) */
         for (char *s = mp + strlen(TARGET) + 1; *s; s++) if (*s == '/') { *s = 0; mkdir(mp, 0755); *s = '/'; }
         mkdir(mp, 0755);
-        if (mount(mres.dev[ro], mp, mres.fs[ro], 0, NULL)) FAIL("install.mountFailed", "path", mres.dev[ro], "errno", lerr_errno(errno));
+        /* ENOENT is the mount point's (a missing folder), anything else the partition's */
+        if (mount(mres.dev[ro], mp, mres.fs[ro], 0, NULL)) { int e = errno;
+            FAIL("install.mountFailed", "path", e == ENOENT ? mp_role_mount(ro) : mres.dev[ro], "errno", lerr_errno(e)); }
     }
     progress("partition", 4, 4);
 

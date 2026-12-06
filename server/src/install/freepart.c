@@ -102,16 +102,31 @@ int fp_same_snapshot(const FpSnap *a, const FpSnap *b) {
         && a->g1.count == b->g1.count && !memcmp(a->ent1, b->ent1, bytes) && !memcmp(a->ent2, b->ent2, bytes);
 }
 
+/* "/dev/sdb1 ..." names a partition of disk "sdb" (not of "sdba"): the name, then nothing, a digit or "p<digit>". */
+int fp_dev_of_disk(const char *line, const char *disk, char *part, size_t n) {
+    size_t dl = strlen(disk);
+    if (strncmp(line, "/dev/", 5) || strncmp(line + 5, disk, dl)) return 0;
+    const char *t = line + 5 + dl;
+    if (*t == 'p' && isdigit((unsigned char)t[1])) t++;
+    while (isdigit((unsigned char)*t)) t++;
+    if (*t != ' ' && *t != '\t') return 0;
+    size_t l = (size_t)(t - (line + 5));
+    if (l >= n) l = n - 1;
+    memcpy(part, line + 5, l);
+    part[l] = 0;
+    return 1;
+}
+
 /* Mounted, swapped or held by device-mapper, md or anything else that claims a partition. */
 int fp_in_use(const char *disk) {
-    char dev[48], line[1024], p[PATH_MAX];
+    char line[1024], p[PATH_MAX], part[40];
     int busy = 0;
-    size_t dl = (size_t)snprintf(dev, sizeof dev, "/dev/%s", disk);
     FILE *f = fopen("/proc/self/mounts", "r");
-    while (f && !busy && fgets(line, sizeof line, f)) if (!strncmp(line, dev, dl)) busy = 1;
+    /* whole device names only: "sdb" is not "sdba" (fp_dev_of_disk) */
+    while (f && !busy && fgets(line, sizeof line, f)) if (fp_dev_of_disk(line, disk, part, sizeof part)) busy = 1;
     if (f) fclose(f);
     f = fopen("/proc/swaps", "r");
-    while (f && !busy && fgets(line, sizeof line, f)) if (!strncmp(line, dev, dl)) busy = 1;
+    while (f && !busy && fgets(line, sizeof line, f)) if (fp_dev_of_disk(line, disk, part, sizeof part)) busy = 1;
     if (f) fclose(f);
     snprintf(p, sizeof p, "/sys/block/%s", disk);
     DIR *d = opendir(p);
@@ -130,34 +145,19 @@ int fp_in_use(const char *disk) {
     return busy;
 }
 
-/* "/dev/sdb1 ..." names a partition of disk "sdb" (not of "sdba"): the name, then nothing, a digit or "p<digit>". */
-static int dev_of_disk(const char *line, const char *disk, char *part, size_t n) {
-    size_t dl = strlen(disk);
-    if (strncmp(line, "/dev/", 5) || strncmp(line + 5, disk, dl)) return 0;
-    const char *t = line + 5 + dl;
-    if (*t == 'p' && isdigit((unsigned char)t[1])) t++;
-    while (isdigit((unsigned char)*t)) t++;
-    if (*t != ' ' && *t != '\t') return 0;
-    size_t l = (size_t)(t - (line + 5));
-    if (l >= n) l = n - 1;
-    memcpy(part, line + 5, l);
-    part[l] = 0;
-    return 1;
-}
-
 int fp_busy_what(const char *disk, FpBusy *b) {
     char line[1024], p[PATH_MAX];
     memset(b, 0, sizeof *b);
     FILE *f = fopen("/proc/self/mounts", "r");
     while (f && fgets(line, sizeof line, f)) {
-        if (!dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
+        if (!fp_dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
         char dev[256], mnt[256];
         if (sscanf(line, "%255s %255s", dev, mnt) == 2) { snprintf(b->how, sizeof b->how, "mount"); snprintf(b->at, sizeof b->at, "%s", mnt); fclose(f); return 1; }
     }
     if (f) fclose(f);
     f = fopen("/proc/swaps", "r");
     while (f && fgets(line, sizeof line, f)) {
-        if (!dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
+        if (!fp_dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
         snprintf(b->how, sizeof b->how, "swap");
         fclose(f);
         return 1;

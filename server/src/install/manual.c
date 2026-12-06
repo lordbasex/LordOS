@@ -234,11 +234,11 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
             if (!deleted(pl, t->p[k].num) && overlaps(s, e, t->p[k].start, t->p[k].end)) return "install.manual.overlap";
         for (int j = 0; j < i; j++) if (overlaps(s, e, pl->add[j].start, pl->add[j].end)) return "install.manual.overlap";
     }
-    /* their numbers: the lowest the table doesn't use. A deleted number is left empty, so the proof
-     * afterwards never has to tell a deleted entry from a new one */
+    /* their numbers: the lowest free one (contract §3), a deleted partition's number included; the proof
+     * afterwards tells that new entry from the old one by its place, its type and its own new GUID */
     unsigned next = 1;
     for (int i = 0; i < pl->nadd; i++) {
-        while (next <= t->max_entries && next <= FSP_MAX_PARTS && (by_num(t, next) || deleted(pl, next))) next++;
+        while (next <= t->max_entries && next <= FSP_MAX_PARTS && by_num(t, next) && !deleted(pl, next)) next++;
         if (next > t->max_entries || next > FSP_MAX_PARTS) return "install.manual.tableFull";
         pl->add[i].num = next;
         pl->slot[pl->add[i].role].num = next;
@@ -330,7 +330,8 @@ int mp_entries_proven(const uint8_t *before, const uint8_t *after, uint32_t coun
         if (k >= 0) {
             MpRole r = pl->add[k].role;
             const uint8_t *type = role_guid(r, root_type);
-            if (memcmp(a, empty, FSP_ENTRY_SIZE) || deleted(pl, num)) return -1;
+            /* an empty entry before, or the deleted partition's whose number it takes (then a new GUID) */
+            if (deleted(pl, num) ? !memcmp(a, empty, 16) || !memcmp(a + 16, b + 16, 16) : !!memcmp(a, empty, FSP_ENTRY_SIZE)) return -1;
             if (memcmp(b, type, 16) || rd64(b + 32) != pl->add[k].start || rd64(b + 40) != pl->add[k].end) return -1;
             if (!memcmp(b + 16, empty, 16)) return -1;          /* a partition without its own GUID */
         } else if (deleted(pl, num)) {

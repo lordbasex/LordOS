@@ -99,6 +99,9 @@ int  fp_snapshot(const char *disk, FpSnap *s);
 int  fp_same_snapshot(const FpSnap *a, const FpSnap *b);
 /* Something on the disk is mounted, swapped or held. */
 int  fp_in_use(const char *disk);
+/* A /proc/mounts or /proc/swaps line whose device is DISK or one of its partitions ("/dev/sdb", "/dev/sdb3",
+ * "/dev/nvme0n1p2"; never "/dev/sdba1" for "sdb"): 1 and the kernel name in PART. */
+int  fp_dev_of_disk(const char *line, const char *disk, char *part, size_t n);
 /* What makes fp_in_use() say yes, for the person (#333: "something is in use" named nothing): the first
  * partition (or the disk itself) that is mounted, swapped or held, and how: how = "mount" (at = the mount
  * point), "swap", or "holder" (at = the holder: a device-mapper name such as "ventoy", else the kernel name).

@@ -15,7 +15,7 @@ function Warning({ w, disk, acks, onChange, summary }) {
   const part = w.parts.length ? w.parts.join(', ') : disk.name;
   const on = isAcked(acks, disk, w.id);
   // the body's lines are paragraphs or the points of a list ("- " in the catalogue)
-  const lines = tr(`installer.warn.${w.key}.body`, { part, ...NAMES }).split('\n').filter((l) => l.trim());
+  const lines = tr(`installer.warn.${w.key}.body`, { part, count: w.parts.length || 1, ...NAMES }).split('\n').filter((l) => l.trim());
   return (
     <View style={{ gap: 6, paddingVertical: 4 }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text }}>{tr(`installer.warn.${w.key}.title`, NAMES)}</Text>

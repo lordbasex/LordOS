@@ -2088,6 +2088,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Open Disks, in the Disk step, opens Disks on the disk being installed to instead of the first removable one (the
     live USB).
   - The install-run dry run's answer (`install.dryRun`) has its text in all 35 languages.
+  - The installed system's language: `/etc/locale.conf` (what systemd reads first) now gets the chosen language too.
+    Debian 13 makes `/etc/default/locale` a link to it, and the installer replaced that link with a file, so the
+    system kept the live image's `LANG=en_US.UTF-8` whatever language was chosen (also in unattended installs).
+  - New partitions take the lowest free number, a deleted partition's included (the plan contract); the table proof
+    tells the new entry from the old one by its type, place and new GUID.
+  - "In use" and the erase-mode check match whole device names (`sdb` is no longer matched by `sdba1`).
+  - A mount point that can't be made is named in `install.mountFailed` (ENOENT is the folder's, not the partition's).
+  - The BitLocker warning agrees in number when several partitions are encrypted (plural forms, 35 languages).
+  - A new partition's row in the Advanced editor no longer cuts its title on narrow windows (the controls wrap).
 
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.

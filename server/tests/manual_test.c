@@ -170,12 +170,12 @@ static void geometry(void) {
     snprintf(s, sizeof s, "root:%llu:%llu,home:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 20 * GIB - 1),
              (unsigned long long)(FREE0 + 10 * GIB), (unsigned long long)(FREE0 + 30 * GIB - 1)); mp_parse_create(s, &p);
     WHY(&facts, &p, "install.manual.overlap");
-    /* over a partition that is deleted, it is allowed; that number stays empty */
+    /* over a partition that is deleted, it is allowed; its number is free again */
     setup(); plan(&p); p.part[MP_ESP] = 1; mp_parse_delete("3", &p);
     snprintf(s, sizeof s, "root:%llu:%llu,swap:%llu:%llu", (unsigned long long)(101 * MIB), (unsigned long long)(101 * MIB + 18 * GIB - 1),
              (unsigned long long)(101 * MIB + 18 * GIB), (unsigned long long)(101 * MIB + 20 * GIB - 1)); mp_parse_create(s, &p);
     WHY(&facts, &p, NULL);
-    T(p.add[0].num == 2 && p.add[1].num == 5 && p.slot[MP_SWAP].num == 5);
+    T(p.add[0].num == 2 && p.add[1].num == 3 && p.slot[MP_SWAP].num == 3);
     /* sizes of new partitions */
     setup(); plan(&p); p.part[MP_ESP] = 1;
     snprintf(s, sizeof s, "root:%llu:%llu", (unsigned long long)FREE0, (unsigned long long)(FREE0 + 8 * GIB - MIB - 1)); mp_parse_create(s, &p);
@@ -217,7 +217,7 @@ static void argv_built(void) {
     WHY(&facts, &p, NULL);
     int n = mp_sgdisk_argv(&p, "/usr/sbin/sgdisk", "/dev/sda", "8304", buf, sizeof buf, argv);
     static const char *const want[] = { "/usr/sbin/sgdisk", "-d", "3", "-n", "2:206848:37955583", "-t", "2:8304", "-c", "2:LordOS",
-                                        "-n", "5:37955584:42149887", "-t", "5:8200", "-c", "5:swap", "/dev/sda", NULL };
+                                        "-n", "3:37955584:42149887", "-t", "3:8200", "-c", "3:swap", "/dev/sda", NULL };
     T(n == 16);
     for (int i = 0; want[i] && i < n; i++) if (strcmp(argv[i], want[i])) { fails++; printf("FAILED argv[%d]: %s, wanted %s\n", i, argv[i], want[i]); }
     T(argv[n] == NULL);
@@ -252,26 +252,35 @@ static void proof(void) {
     put_entry(before + 2 * FSP_ENTRY_SIZE, root_type, 3, table.p[1].start, table.p[1].end);
     put_entry(before + 3 * FSP_ENTRY_SIZE, root_type, 4, table.p[2].start, table.p[2].end);
     memcpy(after, before, sizeof after);
-    memset(after + 2 * FSP_ENTRY_SIZE, 0, FSP_ENTRY_SIZE);
+    /* 3 is deleted and the new swap takes its number, with its own new GUID */
     put_entry(after + 1 * FSP_ENTRY_SIZE, root_type, 0x22, p.add[0].start, p.add[0].end);
-    put_entry(after + 4 * FSP_ENTRY_SIZE, swap_type, 0x55, p.add[1].start, p.add[1].end);
+    put_entry(after + 2 * FSP_ENTRY_SIZE, swap_type, 0x55, p.add[1].start, p.add[1].end);
     T(mp_entries_proven(before, after, 128, &p, root_type) == 0);
+    /* the reused number still holding the old partition's GUID is not a new partition */
+    memset(after + 2 * FSP_ENTRY_SIZE + 16, 3, 16); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
+    memset(after + 2 * FSP_ENTRY_SIZE + 16, 0x55, 16);
+    /* the old entry left as it was (nothing written there) */
+    memcpy(after + 2 * FSP_ENTRY_SIZE, before + 2 * FSP_ENTRY_SIZE, FSP_ENTRY_SIZE); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
+    put_entry(after + 2 * FSP_ENTRY_SIZE, swap_type, 0x55, p.add[1].start, p.add[1].end);
     /* any other byte, anywhere */
     after[3 * FSP_ENTRY_SIZE + 60] ^= 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[3 * FSP_ENTRY_SIZE + 60] ^= 1;
     after[100 * FSP_ENTRY_SIZE + 3] = 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[100 * FSP_ENTRY_SIZE + 3] = 0;
-    /* the deleted entry not empty */
-    after[2 * FSP_ENTRY_SIZE + 70] = 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[2 * FSP_ENTRY_SIZE + 70] = 0;
+    /* a byte of the reused entry's name */
+    after[2 * FSP_ENTRY_SIZE + 70] ^= 1; T(mp_entries_proven(before, after, 128, &p, root_type) == 0); after[2 * FSP_ENTRY_SIZE + 70] ^= 1;
     /* a new one elsewhere, of another type, or without its own GUID */
     after[1 * FSP_ENTRY_SIZE + 32] ^= 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[1 * FSP_ENTRY_SIZE + 32] ^= 1;
-    after[4 * FSP_ENTRY_SIZE + 0] ^= 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[4 * FSP_ENTRY_SIZE + 0] ^= 1;
-    memset(after + 4 * FSP_ENTRY_SIZE + 16, 0, 16); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
-    memset(after + 4 * FSP_ENTRY_SIZE + 16, 0x55, 16);
+    after[2 * FSP_ENTRY_SIZE + 0] ^= 1; T(mp_entries_proven(before, after, 128, &p, root_type) != 0); after[2 * FSP_ENTRY_SIZE + 0] ^= 1;
+    memset(after + 2 * FSP_ENTRY_SIZE + 16, 0, 16); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
+    memset(after + 2 * FSP_ENTRY_SIZE + 16, 0x55, 16);
+    /* a new entry where nothing was planned */
+    put_entry(after + 4 * FSP_ENTRY_SIZE, swap_type, 0x66, p.add[1].start, p.add[1].end); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
+    memset(after + 4 * FSP_ENTRY_SIZE, 0, FSP_ENTRY_SIZE);
     T(mp_entries_proven(before, after, 128, &p, root_type) == 0);
     /* a deleted partition that was empty before isn't a deletion */
     memset(before + 2 * FSP_ENTRY_SIZE, 0, FSP_ENTRY_SIZE); T(mp_entries_proven(before, after, 128, &p, root_type) != 0);
     /* nonsense counts */
     T(mp_entries_proven(before, after, 0, &p, root_type) != 0);
-    T(mp_entries_proven(before, after, 4, &p, root_type) != 0);       /* number 5 is outside 4 entries */
+    T(mp_entries_proven(before, after, 2, &p, root_type) != 0);       /* number 3 is outside 2 entries */
 }
 
 static void small(void) {
@@ -359,7 +368,7 @@ static void bios(void) {
     setup_bios(); plan(&p); p.part[MP_ROOT] = 3; mp_parse_delete("1", &p);
     snprintf(s, sizeof s, "bios:%llu:%llu", (unsigned long long)BFREE, (unsigned long long)(BFREE + MIB - 1)); mp_parse_create(s, &p);
     WHY(&facts, &p, NULL);
-    T(p.slot[MP_BIOS].is_new && p.slot[MP_BIOS].num == 6);
+    T(p.slot[MP_BIOS].is_new && p.slot[MP_BIOS].num == 1);   /* the deleted one's number: the lowest free */
     /* two on the disk already */
     setup_bios(); table.p[3].bios = 1; table.p[3].end = table.p[3].start + MIB - 1; plan(&p); p.part[MP_ROOT] = 3; WHY(&facts, &p, "install.manual.manyBiosBoot");
     /* sizes of an existing one */
@@ -381,8 +390,8 @@ static void bios(void) {
     T(mp_parse_create(s, &p) == 0 && mp_parse_fs("root:ext4,boot:ext4,var:ext4", &p) == 0);
     p.part[MP_SWAP] = 4; p.part[MP_HOME] = 5;
     WHY(&facts, &p, NULL);
-    /* numbers: the lowest unused, never a deleted one (3 stays empty) */
-    T(p.slot[MP_ROOT].num == 6 && p.slot[MP_BOOT].num == 7 && p.slot[MP_VAR].num == 8 && p.slot[MP_SWAP].format && !p.slot[MP_HOME].format);
+    /* numbers: the lowest free, a deleted one included (contract §3): 3, then 6, 7 */
+    T(p.slot[MP_ROOT].num == 3 && p.slot[MP_BOOT].num == 6 && p.slot[MP_VAR].num == 7 && p.slot[MP_SWAP].format && !p.slot[MP_HOME].format);
     T(p.slot[MP_BIOS].num == 1 && !p.slot[MP_ESP].num);
     { int n = mp_erased(&p, er, 16); T(n == 2 && er[0] == 3 && er[1] == 4); }
 #endif

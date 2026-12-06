@@ -172,7 +172,12 @@ const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *
 #endif
         fp_settle();
         if (!proven(res, disk, pl)) { fp_undo(u); return "install.manual.verifyFailed"; }
-        for (int i = 0; i < pl->ndel; i++) if (!kernel_dropped(disk, pl->del[i])) { fp_undo(u); return "install.noPartitions"; }
+        /* a deleted number a new partition took is checked below, where the kernel must show the new one */
+        for (int i = 0; i < pl->ndel; i++) {
+            int reused = 0;
+            for (int j = 0; j < pl->nadd; j++) if (pl->add[j].num == pl->del[i]) reused = 1;
+            if (!reused && !kernel_dropped(disk, pl->del[i])) { fp_undo(u); return "install.noPartitions"; }
+        }
     }
     for (int r = 0; r < MP_ROLES; r++)
         if (pl->slot[r].num && !fp_kernel_sees(disk, res->dev[r], lsec, pl->slot[r].start, pl->slot[r].end)) { fp_undo(u); return "install.noPartitions"; }
