@@ -26,13 +26,12 @@ installer, Settings), and Settings → Language & Region reworked. **Security**:
 in JavaScript ("secret fields") across LordOS, and the camera and the microphone kept out of an AI agent's reach.
 **Alma and Hands**: Alma uses the computer through Hands with the small local model, asks for a detail an order lacks,
 and Hands gets levels, events and an audit trail in Logs. **Mail**: the new window, compose ribbon, labels, rules,
-signing and encryption, calendars, contacts and tasks of the big providers' accounts, and Alma in Mail. Also: a Wi-Fi card ifupdown configured can be
+signing and encryption, calendars, contacts and tasks of the big providers' accounts, and Alma in Mail. **The desktop
+cube**'s engine and SDK are in, off and inert until a style asks for them (the Cube style publishes after 0.8.10), and
+every PNG is checked chunk by chunk before stb_image decodes it. Also: a Wi-Fi card ifupdown configured can be
 handed over to LordOS (#350), sound fixes (#332, Bay Trail and Cherry Trail firmware #345), NVIDIA's firmware on the
 amd64 ISO, CJK fonts recommended, Whisper's dictation models as packages, and fixes proposed by @ffabiomc (#340, #342;
 his pull request #3 to the official themes made Flow's bar and Dock solid with Transparency off).
-
-<!-- TODO(0.8.10, Cube): the desktop cube engine and its SDK (feat/cube-*) may still land in this release. Add their
-entries here only once merged and checked; until then nothing in this file, the paper or the site claims them. -->
 
 ### Security
 
@@ -50,7 +49,8 @@ entries here only once merged and checked; until then nothing in this file, the 
   (two commented lines), so a file that changes between the check and the decode still can't reach that `memcpy`.
   Tests: the new `build/pngcheck-test` (under ASan + UBSan; it stops at the `memcpy` without the stb change), a case
   in `wallpaper-image-test`, and two `vt-dump` cases (an inline PNG is placed, the same PNG with an empty first IDAT
-  is not; `vt-dump` now prints how many images the screen holds). The Cube's glTF loader will use the same header.
+  is not; `vt-dump` now prints how many images the screen holds). The cube's glTF reader uses the same header
+  (`pngcheck_chunks` in `src/cube/gltf.c`).
 - **Pre-release review fixes (2026-12-05)** (in development for 0.8.10-beta).
   - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
     repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's
@@ -3159,6 +3159,12 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Documentation
 
+- **The paper and its validation catch up with the last merges** (2026-12-06, en, es and pt). The desktop cube is
+  described now that it is merged, off and inert: a bullet in §8 and a sentence in §10.1 replace the TODO comments, as
+  in this changelog's summary; §10.1 also says every PNG is checked before stb_image decodes it.
+  `docs/PAPER-VALIDATION.md`'s 0.8.10 section drops its twelve "(not merged)" marks (the installer's Advanced mode,
+  Disks' resizing and `fix/packages-0810` checked again on the release line) and gains rows for the cube (gating, the
+  person's press, snapshots that can't be read back, the glTF reader) and for the PNG check.
 - **The release is called 0.8.10** (it was first planned as 0.8.9.6.4): `package.json` says `0.8.10`, and the docs, code
   comments and test names that named this release say 0.8.10 (the theme sources too, LordOS-themes-official@130e11dc);
   the ids of real test builds (`0.8.9.6.4~ws196`, `~vm228`) are kept where they name what was tested.
