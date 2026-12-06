@@ -1327,6 +1327,9 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     if (bios_shared) {
         const int boot_steps = 2;
         progress("bootloader", 0, boot_steps);
+        /* grub-install (which makes /boot/grub) comes after this here, and neither the copied live
+         * system nor a new /boot partition has the folder: grub-mkconfig can't write grub.cfg without it */
+        if (mkdir(TARGET "/boot/grub", 0755) && errno != EEXIST) FAIL("install.grubConfigFailed");
         { const char *const a[] = { "/usr/sbin/grub-mkconfig", "-o", "/boot/grub/grub.cfg", NULL };
           if (in_target(a)) FAIL("install.grubConfigFailed"); }
         progress("bootloader", 1, boot_steps);
