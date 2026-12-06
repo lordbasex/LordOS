@@ -222,5 +222,12 @@
   "fs.ext4": "默认:稳健,每次启动都会检查",
   "fs.xfs": "大文件读写快;可以扩大,但不能缩小",
   "fs.btrfs": "快照和校验和;此版本不使用子卷",
-  "adv.fsLabel": "文件系统"
+  "adv.fsLabel": "文件系统",
+  "adv.resize": "更改大小",
+  "adv.apply": "应用",
+  "adv.sizeUpTo": "最多 {max}:向紧随其后的空闲空间扩展。",
+  "adv.noResize": "要更改现有分区的大小,请打开{app},在那里缩小或扩大它,然后回来按“{refresh}”。",
+  "disk.makeRoom": "要腾出空间,请在{app}中缩小一个分区,然后回来按“{refresh}”。",
+  "adv.openDisks": "打开{app}",
+  "adv.refresh": "刷新"
 }

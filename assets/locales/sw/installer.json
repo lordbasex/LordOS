@@ -222,5 +222,12 @@
   "fs.ext4": "chaguo-msingi: imara, hukaguliwa kila inapowashwa",
   "fs.xfs": "haraka kwa faili kubwa; inaweza kukua lakini haiwezi kupungua",
   "fs.btrfs": "picha za papo hapo na checksum; hakuna subvolume katika toleo hili",
-  "adv.fsLabel": "Mfumo wa faili"
+  "adv.fsLabel": "Mfumo wa faili",
+  "adv.resize": "Badilisha ukubwa",
+  "adv.apply": "Tekeleza",
+  "adv.sizeUpTo": "Hadi {max}: inakua kuelekea nafasi tupu iliyo mara baada yake.",
+  "adv.noResize": "Ili kubadilisha ukubwa wa kizigeu kilichopo, fungua {app}, kipunguze au kikuze hapo, kisha rudi na ubonyeze {refresh}.",
+  "disk.makeRoom": "Ili kupata nafasi, punguza kizigeu katika {app}, kisha rudi na ubonyeze {refresh}.",
+  "adv.openDisks": "Fungua {app}",
+  "adv.refresh": "Onyesha upya"
 }

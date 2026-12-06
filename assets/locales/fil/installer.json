@@ -222,5 +222,12 @@
   "fs.ext4": "default: matibay, sinusuri sa bawat pagsisimula",
   "fs.xfs": "mabilis sa malalaking file; puwedeng lumaki pero hindi kailanman lumiit",
   "fs.btrfs": "mga snapshot at checksum; walang subvolume sa bersyong ito",
-  "adv.fsLabel": "File system"
+  "adv.fsLabel": "File system",
+  "adv.resize": "Baguhin ang laki",
+  "adv.apply": "Ilapat",
+  "adv.sizeUpTo": "Hanggang {max}: lumalaki ito papunta sa bakanteng espasyo kasunod nito.",
+  "adv.noResize": "Para baguhin ang laki ng isang umiiral na partition, buksan ang {app}, paliitin o palakihin ito roon, saka bumalik at pindutin ang {refresh}.",
+  "disk.makeRoom": "Para magkaroon ng espasyo, paliitin ang isang partition sa {app}, saka bumalik at pindutin ang {refresh}.",
+  "adv.openDisks": "Buksan ang {app}",
+  "adv.refresh": "I-refresh"
 }

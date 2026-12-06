@@ -222,5 +222,12 @@
   "fs.ext4": "predefinito: robusto, controllato a ogni avvio",
   "fs.xfs": "veloce con file grandi; può crescere ma mai ridursi",
   "fs.btrfs": "snapshot e checksum; nessun sottovolume in questa versione",
-  "adv.fsLabel": "File system"
+  "adv.fsLabel": "File system",
+  "adv.resize": "Cambia dimensione",
+  "adv.apply": "Applica",
+  "adv.sizeUpTo": "Fino a {max}: si estende nello spazio libero subito dopo.",
+  "adv.noResize": "Per cambiare la dimensione di una partizione esistente, apri {app}, riducila o ingrandiscila lì, poi torna qui e premi {refresh}.",
+  "disk.makeRoom": "Per fare spazio, riduci una partizione in {app}, poi torna qui e premi {refresh}.",
+  "adv.openDisks": "Apri {app}",
+  "adv.refresh": "Aggiorna"
 }

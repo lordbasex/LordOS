@@ -58,7 +58,8 @@
   // the switch in front of a row's text
   const toggleBefore = async (label) => {
     await reveal(label);
-    const id = find(label);
+    const hit = shown().reverse().find(([, x]) => x === label);   // the newest copy of the text
+    const id = hit && hit[0];
     const row = id && P.parent.get(id);
     const sw = row && children(row).find((c) => c !== id);   // the other child, wherever it sits (RTL too)
     return sw ? click(sw) : false;
@@ -116,6 +117,43 @@
     step('the boot code write is listed', has((s) => s.includes(t('installer.ch.bootcode', { disk: '/dev/sda' }))));
     step('sda3\'s name is asked for', has(t('installer.adv.typeName', { name: 'sda3' })));
     await shot('bios-template-home');
+    // a new partition's size, changed in place: / from 28 to 20 GB, the rest becomes free space right after it
+    const DISKS = sdk.appName(sdk.getApp('disks'));
+    step('existing partitions: how to change their size, with Disks', has(t('installer.adv.noResize', { app: DISKS, refresh: t('installer.adv.refresh') })));
+    const upTo = t('installer.adv.sizeUpTo', { max: '#' }).split('#')[0];
+    // the "/" row (28 GB, swap right after it): its own Change size button, the one level with it
+    const rootRow = () => shown().find(([, x]) => x.startsWith(`${t('installer.manual.new')} · `) && x.endsWith(' · / · ext4'));
+    await reveal(rootRow()?.[1] || t('installer.adv.resize'));
+    const rr = rootRow(), ry = rr && box(rr[0])[1];
+    const rb = shown().filter(([, x]) => x === t('installer.adv.resize')).sort((a, b) => Math.abs(box(a[0])[1] - ry) - Math.abs(box(b[0])[1] - ry))[0];
+    if (rb) click(rb[0]);
+    await sleep(800);
+    await reveal(t('installer.adv.apply'));
+    const sl = shown().filter(([, x]) => x === t('installer.manual.size')).pop();
+    const sb = sl && box(sl[0]);
+    if (sb) {
+      const rtl = sdk.direction() === 'rtl';   // the field sits after the label: to its left in Arabic
+      const x = rtl ? sb[0] - 50 : sb[0] + sb[2] + 50, y = sb[1] + sb[3] / 2;
+      let best = null, area = Infinity;
+      for (const node of new Set([...P.parent.keys(), ...P.parent.values()])) {
+        if (P.texts.has(node)) continue;
+        const q = box(node);
+        if (q && x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3] && q[2] * q[3] < area) { best = node; area = q[2] * q[3]; }
+      }
+      clickAt(best || sl[0], x, y);
+      await sleep(250);
+      for (let i = 0; i < 8; i++) { globalThis.__lordKey(14, 1, 'Backspace', '', '', 0); globalThis.__lordKey(14, 0, 'Backspace', '', '', 0); await sleep(20); }
+      await type('20');
+      await sleep(300);
+    }
+    const freeBefore = shown().filter(([, x]) => x.startsWith(t('installer.manual.free'))).length;
+    await shot('bios-resize-new');
+    click(shown().filter(([, x]) => x === t('installer.adv.apply')).pop()?.[0]);
+    await sleep(900);
+    const G20 = sdk.formatBytes(20 * 1024 ** 3);
+    step('the new / is now 20 GB, in place', has((x) => x.startsWith(t('installer.manual.new')) && x.includes(G20) && x.endsWith(' · / · ext4')));
+    step('and the space it left is free right after it', shown().filter(([, x]) => x.startsWith(t('installer.manual.free'))).length > freeBefore, shown().filter(([, x]) => x.startsWith(t('installer.manual.free'))).map(([, x]) => x).join(' | '));
+    await shot('bios-resized');
     await fieldUnder(t('installer.adv.typeName', { name: 'sda3' }), 'sda3');
     step('typed', P.inst && true, shown().filter(([, x]) => x.includes('sda3')).map(([, x]) => x).join(' | ').slice(0, 300));
     step('the switch was found', await toggleBefore(t('installer.manual.understand')));
@@ -141,7 +179,27 @@
     const cancels = shown().filter(([, s]) => s === t('installer.manual.cancel'));
     if (cancels.length) click(cancels[cancels.length - 1][0]);
     await sleep(600);
-    step('no real install was sent', P.inst.plans.every((x) => x && x.dryRun === true));
+    step('cancel sends nothing', P.inst.plans.every((x) => x && x.dryRun === true));
+    // Install for real (the made-up helper refuses it): the password never sits in adminBusy, progress still shows
+    click(find(t('installer.summary.install')));
+    await sleep(900);
+    // the dialog's own Install (the footer's has the same label): each one until the request goes out
+    for (const [id] of shown().filter(([, x]) => x === t('installer.summary.install'))) {
+      click(id); await sleep(150);
+      if (P.inst.plans.some((x) => x && x.dryRun === false)) break;
+    }
+    const seen = [];
+    for (let i = 0; i < 30 && !has((x) => x.startsWith(t('installer.phase.copy'))); i++) { seen.push(JSON.stringify(sdk.admin.busy.get())); await sleep(100); }
+    seen.push(JSON.stringify(sdk.admin.busy.get()));
+    const real = P.inst.plans.find((x) => x && x.dryRun === false);
+    step('the real request carried the password', !!real && real.password === 'x1');
+    step('adminBusy never held the plan or the password', seen.every((x) => !x.includes('password') && !x.includes('"x1"') && !x.includes('install-run')), seen.find((x) => x !== 'null') || '');
+    step('the window still shows the progress', has((x) => x.startsWith(t('installer.phase.copy'))), shown().map(([, x]) => x).filter((x) => x.includes('%')).join(' | '));
+    await shot('bios-install-progress');
+    for (let i = 0; i < 60 && !has(t('installer.error.title')); i++) await sleep(100);
+    step('the refusal is shown and Back returns to the summary', has(t('installer.error.title')));
+    click(find(t('installer.back')));
+    await sleep(1500);
     // ---- 2. UEFI with Windows ----
     click(find(t('installer.back'))); await sleep(700);
     click(find(t('installer.back'))); await sleep(900);
@@ -170,7 +228,17 @@
     await sleep(500);
     await shot('uefi-warnings-read');
     await next();
+    // (an older copy of the "I have checked" text may still be laid out: try each one's switch until Next goes on)
+    for (const [id] of shown().filter(([, x]) => x === t('installer.manual.understand'))) {
+      if (has(t('installer.user.fullname'))) break;
+      await reveal(t('installer.manual.understand'));
+      const sw = children(P.parent.get(id) || 0).find((c) => c !== id);
+      if (sw) { click(sw); await sleep(400); await next(); }
+    }
     step('then it goes on', has(t('installer.user.fullname')));
+    // the real install above cleared the password (it never stays in the UI): type it again
+    await fieldUnder(t('installer.user.pass'), 'x1');
+    await fieldUnder(t('installer.user.pass2'), 'x1');
     await next();
     await sleep(1500);
     const pu = P.inst.plans.filter((x) => x && x.dryRun && x.boot === 'uefi').pop() || {};
@@ -188,6 +256,19 @@
     step('a new partition: mount point, size, and the note about other folders', has(t('installer.adv.mountLabel')) && has(t('installer.manual.size')) && has(t('installer.adv.mountHint')));
     step('an image with xfs and btrfs: the file system with its note, no "ext4 only" line', has(t('installer.adv.fsLabel')) && has(t('installer.fs.ext4')) && !has(t('installer.adv.ext4Only')));
     await shot('uefi-scratch-add');
+    // Open Disks, then Refresh (the person changes a partition's size there and comes back)
+    const DN = sdk.appName(sdk.getApp('disks'));
+    await reveal(t('installer.adv.openDisks', { app: DN }));
+    click(shown().filter(([, x]) => x === t('installer.adv.openDisks', { app: DN })).pop()?.[0]);
+    await sleep(2500);
+    const dw = (sdk.windows.get() || []).find((x) => x.app === 'disks');
+    step('Open Disks opens the Disks window', !!dw);
+    await shot('open-disks');
+    if (dw) { sdk.wm.close(dw.id); await sleep(800); }
+    const before = P.inst.diskCalls || 0;
+    click(shown().filter(([, x]) => x === t('installer.adv.refresh')).pop()?.[0]);
+    await sleep(1200);
+    step('Refresh reads the disks again', (P.inst.diskCalls || 0) > before);
     log('done');
   })();
 })();

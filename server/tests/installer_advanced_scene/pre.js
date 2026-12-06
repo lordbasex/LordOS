@@ -85,6 +85,7 @@
     request(action, arg) {
       const id = next++;
       if (action === 'install-disks') {
+        st.diskCalls = (st.diskCalls || 0) + 1;
         const list = st.firmware === 'bios' ? [disk333()] : [diskWin()];
         list.forEach((d, i) => answer(id, 'LOG', JSON.stringify(d), 100 + i * 10));
         answer(id, 'OK', String(list.length), 200);
@@ -92,7 +93,11 @@
         let pl = null;
         try { pl = JSON.parse(arg); } catch (e) { /* refused below */ }
         st.plans.push(pl);
-        if (!pl || pl.dryRun !== true) { answer(id, 'ERR', 'install.badPlan', 100); return id; }   // never a real install here
+        // never a real install here: a few progress lines (the window must still show them), then refused
+        if (!pl || pl.dryRun !== true) {
+          answer(id, 'LOG', 'progress partition 1 4', 300); answer(id, 'LOG', 'progress copy 2 10', 900);
+          answer(id, 'ERR', 'install.badPlan', 5000); return id;
+        }
         dryWrites(pl).forEach((w, i) => answer(id, 'LOG', `write ${JSON.stringify(w)}`, 150 + i * 5));
         answer(id, 'OK', 'install.dryRun', 400);
       } else answer(id, 'ERR', 'admin.unknownAction', 50);

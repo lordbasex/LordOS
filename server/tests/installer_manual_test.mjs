@@ -4,7 +4,7 @@
 // (/var/tmp/lordos-install/contract.md: examples B, C and D).
 import {
   MOUNTS, emptyManual, mountsFor, mountsForNew, setPart, addPartition, editAdded, removeAdded, freeGaps, placeIn, rows, review,
-  planFields, typedAll, parseSize, fsChoices,
+  planFields, typedAll, parseSize, fsChoices, resizeAdded, maxMibOf,
 } from '../../apps/installer/manualmodel.js';
 
 let fails = 0, n = 0;
@@ -111,6 +111,21 @@ eq('C: create in disk order with role tokens', fc.create.split(',').map((x) => x
 eq('C: fs names the formatted roles only (no swap, no kept EFI)', fc.fs, 'root:ext4,varlog:ext4,home:ext4,varlib:ext4');
 eq('C: EFI kept', [fc.espPart, fc.espFormat, fc.boot], [1, false, 'uefi']);
 eq('C: writes listed in order', r.changes.map((x) => x.kind), ['create', 'create', 'create', 'create', 'create', 'reuse', 'efi']);
+
+// ---- a new partition's size, in place ----
+const hi = c.adds.findIndex((a) => a.mount === '/home');
+const homeMib = (c.adds[hi].end - c.adds[hi].start + 1) / MIB;
+eq('in place: no free space after /home, so it can only shrink', maxMibOf(uefi, c, hi), homeMib);
+let rz = resizeAdded(uefi, c, hi, 4096);
+eq('shrink /home to 4 GiB: same start, new end', [rz.adds[hi].start, rz.adds[hi].end], [c.adds[hi].start, c.adds[hi].start + 4 * GIB - 1]);
+const after = freeGaps(uefi, rz).find((g) => g.start === rz.adds[hi].end + 1);
+eq('the freed space shows right after it', after && after.bytes, (homeMib - 4096) * 1024 * 1024);
+eq('and it can grow back into it, not further', maxMibOf(uefi, rz, hi), homeMib);
+eq('grow back', resizeAdded(uefi, rz, hi, homeMib).adds[hi].end, c.adds[hi].end);
+eq('past the next partition: refused, plan unchanged', resizeAdded(uefi, rz, hi, homeMib + 1), rz);
+eq('0, negative or junk: unchanged', [resizeAdded(uefi, rz, hi, 0), resizeAdded(uefi, rz, hi, -5), resizeAdded(uefi, rz, hi, 'x')], [rz, rz, rz]);
+eq('the same checks apply: a 500 MiB /home is too small', codes(review(uefi, resizeAdded(uefi, c, hi, 500), 0)), ['check.tooSmall']);
+eq('a resized plan still sends 1 MiB-aligned ranges', resizeAdded(uefi, c, hi, 4096).adds.every((a) => a.start % MIB === 0 && (a.end + 1) % MIB === 0), true);
 
 // ---- rows and removing ----
 const kinds = rows(uefi, c).map((x) => x.kind + (x.p ? x.p.num : ''));

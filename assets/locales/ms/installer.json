@@ -222,5 +222,12 @@
   "fs.ext4": "lalai: teguh, disemak setiap kali dimulakan",
   "fs.xfs": "pantas dengan fail besar; boleh membesar tetapi tidak boleh mengecil",
   "fs.btrfs": "petikan dan hasil tambah semak; tiada subvolum dalam versi ini",
-  "adv.fsLabel": "Sistem fail"
+  "adv.fsLabel": "Sistem fail",
+  "adv.resize": "Tukar saiz",
+  "adv.apply": "Guna",
+  "adv.sizeUpTo": "Sehingga {max}: ia membesar ke ruang kosong tepat selepasnya.",
+  "adv.noResize": "Untuk menukar saiz partisyen sedia ada, buka {app}, kecilkan atau besarkan di sana, kemudian kembali dan tekan {refresh}.",
+  "disk.makeRoom": "Untuk memberi ruang, kecilkan satu partisyen dalam {app}, kemudian kembali dan tekan {refresh}.",
+  "adv.openDisks": "Buka {app}",
+  "adv.refresh": "Segar semula"
 }

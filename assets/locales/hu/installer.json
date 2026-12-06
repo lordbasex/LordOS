@@ -222,5 +222,12 @@
   "fs.ext4": "alapértelmezett: megbízható, minden induláskor ellenőrzött",
   "fs.xfs": "gyors nagy fájlokkal; nőhet, de sosem zsugorodhat",
   "fs.btrfs": "pillanatképek és ellenőrzőösszegek; ebben a verzióban kötetrészek nélkül",
-  "adv.fsLabel": "Fájlrendszer"
+  "adv.fsLabel": "Fájlrendszer",
+  "adv.resize": "Méret módosítása",
+  "adv.apply": "Alkalmaz",
+  "adv.sizeUpTo": "Legfeljebb {max}: a közvetlenül utána lévő szabad helyre nő.",
+  "adv.noResize": "Meglévő partíció méretének módosításához nyisd meg a(z) {app} alkalmazást, ott kicsinyítsd vagy nagyítsd, majd gyere vissza, és nyomd meg a(z) {refresh} gombot.",
+  "disk.makeRoom": "Hely felszabadításához kicsinyíts egy partíciót a(z) {app} alkalmazásban, majd gyere vissza, és nyomd meg a(z) {refresh} gombot.",
+  "adv.openDisks": "{app} megnyitása",
+  "adv.refresh": "Frissítés"
 }

@@ -222,5 +222,12 @@
   "fs.ext4": "bawaan: tangguh, diperiksa setiap kali mulai",
   "fs.xfs": "cepat untuk berkas besar; bisa membesar tetapi tidak bisa mengecil",
   "fs.btrfs": "snapshot dan checksum; tanpa subvolume di versi ini",
-  "adv.fsLabel": "Sistem berkas"
+  "adv.fsLabel": "Sistem berkas",
+  "adv.resize": "Ubah ukuran",
+  "adv.apply": "Terapkan",
+  "adv.sizeUpTo": "Hingga {max}: membesar ke ruang kosong tepat setelahnya.",
+  "adv.noResize": "Untuk mengubah ukuran partisi yang sudah ada, buka {app}, kecilkan atau besarkan di sana, lalu kembali dan tekan {refresh}.",
+  "disk.makeRoom": "Untuk memberi ruang, kecilkan sebuah partisi di {app}, lalu kembali dan tekan {refresh}.",
+  "adv.openDisks": "Buka {app}",
+  "adv.refresh": "Segarkan"
 }
