@@ -699,7 +699,6 @@
   "lang.primary": "主要",
   "lang.preferredHint": "LordOS 及其 App 會使用第一個語言（登入畫面會使用在那裡選擇的語言）。文字尚未翻譯時，會依序使用後面的語言。",
   "lang.add": "加入語言",
-  "lang.remove": "移除語言",
   "lang.up": "上移",
   "lang.down": "下移",
   "lang.search": "搜尋語言",
@@ -707,6 +706,22 @@
   "lang.notYet": "尚未翻譯",
   "lang.notYetHint": "LordOS 尚未翻譯成{name}。你已經可以透過下方的「地區」使用其日期和數字格式，也可以在 github.com/lordbasex/LordOS/issues 要求這個語言。",
   "lang.none": "沒有符合的語言。",
+  "lang.count": {
+    "other": "LordOS 支援 {count} 種語言"
+  },
+  "lang.second": "第二",
+  "lang.third": "第三",
+  "lang.addButton": "加入語言…",
+  "lang.removeButton": "移除",
+  "lang.makePrimary": "設為主要語言",
+  "lang.inList": "已在列表中",
+  "lang.missing.title": "沒有你的語言？",
+  "lang.missing.text": "請先查看完整列表。如果確實沒有，可以提出要求。",
+  "lang.missing.all": {
+    "other": "查看全部 {count} 種語言"
+  },
+  "lang.missing.ask": "要求語言",
+  "lang.missing.noBrowser": "沒有可開啟該頁面的網頁瀏覽器。其位址為 lordos.org/language。",
   "ai.backend": "處理方式",
   "ai.backend.auto": "自動",
   "ai.backend.cpu": "處理器",

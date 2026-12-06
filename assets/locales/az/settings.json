@@ -706,7 +706,6 @@
   "lang.primary": "Əsas",
   "lang.preferredHint": "Birinci dildən LordOS və onun tətbiqləri istifadə edir (giriş ekranı orada seçilmiş öz dilini saxlayır). Mətn tərcümə olunmayıbsa, növbəti dillər sıra ilə istifadə olunur.",
   "lang.add": "Dil əlavə et",
-  "lang.remove": "Dili sil",
   "lang.up": "Yuxarı köçür",
   "lang.down": "Aşağı köçür",
   "lang.search": "Dilləri axtarın",
@@ -714,6 +713,24 @@
   "lang.notYet": "HƏLƏ TƏRCÜMƏ OLUNMAYIB",
   "lang.notYetHint": "LordOS hələ {name} dilinə tərcümə olunmayıb. Onun tarix və rəqəm formatlarından aşağıdakı Region vasitəsilə artıq istifadə edə və dili github.com/lordbasex/LordOS/issues ünvanında istəyə bilərsiniz.",
   "lang.none": "Uyğun dil yoxdur.",
+  "lang.count": {
+    "one": "LordOS {count} dildədir",
+    "other": "LordOS {count} dildədir"
+  },
+  "lang.second": "İkinci",
+  "lang.third": "Üçüncü",
+  "lang.addButton": "Dil əlavə et…",
+  "lang.removeButton": "Sil",
+  "lang.makePrimary": "Əsas et",
+  "lang.inList": "artıq siyahıdadır",
+  "lang.missing.title": "Diliniz burada yoxdur?",
+  "lang.missing.text": "Əvvəlcə tam siyahıya baxın. Həqiqətən yoxdursa, onu istəyə bilərsiniz.",
+  "lang.missing.all": {
+    "one": "Dilə bax ({count})",
+    "other": "Bütün {count} dilə bax"
+  },
+  "lang.missing.ask": "Dil istə",
+  "lang.missing.noBrowser": "Səhifəni açmaq üçün veb brauzer yoxdur. Ünvanı: lordos.org/language.",
   "ai.backend": "Emal vasitəsi",
   "ai.backend.auto": "Avtomatik",
   "ai.backend.cpu": "Prosessor",

@@ -809,6 +809,7 @@ EOF
     if have node; then run "screenshots-toolbar-model-test (apps/screenshots/toolbarmodel.js)" node tests/screenshots_toolbar_model_test.mjs; fi
     # Settings → Privacy's rows: a built-in app that declares a permission is listed before it asked (GitHub #219)
     if have node; then run "privacy-model-test (apps/settings/privacymodel.js)" node tests/privacy_model_test.mjs; fi
+    if have node; then run "lang-model-test (apps/settings/langmodel.js: Preferred languages' count, places and buttons; the new texts in every language)" node tests/lang_model_test.mjs; fi
     # the clipboard history panels: keys, scrolling to the selection only, a pointer at rest never takes it (GitHub #203, #204)
     if have node; then run "clipboard-panel-model-test (sdk/clipboardpanelmodel.js)" node tests/clipboard_panel_model_test.mjs; fi
     # the clipboard's Snippets: add, edit, rename, delete, reorder, search, the file and its limits (GitHub #205)

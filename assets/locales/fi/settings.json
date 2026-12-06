@@ -706,7 +706,6 @@
   "lang.primary": "Ensisijainen",
   "lang.preferredHint": "LordOS ja sen sovellukset käyttävät ensimmäistä kieltä (kirjautumisnäyttö pitää oman, siellä valitun kielensä). Kun tekstiä ei ole käännetty, käytetään seuraavia kieliä järjestyksessä.",
   "lang.add": "Lisää kieli",
-  "lang.remove": "Poista kieli",
   "lang.up": "Siirrä ylös",
   "lang.down": "Siirrä alas",
   "lang.search": "Etsi kieliä",
@@ -714,6 +713,24 @@
   "lang.notYet": "EI VIELÄ KÄÄNNETTY",
   "lang.notYetHint": "LordOS:ää ei ole vielä käännetty kielelle {name}. Voit jo käyttää sen päivämäärä- ja lukumuotoja alla olevalla Alue-asetuksella ja pyytää kieltä osoitteessa github.com/lordbasex/LordOS/issues.",
   "lang.none": "Yksikään kieli ei vastaa hakua.",
+  "lang.count": {
+    "one": "LordOS on saatavilla {count} kielellä",
+    "other": "LordOS on saatavilla {count} kielellä"
+  },
+  "lang.second": "Toinen",
+  "lang.third": "Kolmas",
+  "lang.addButton": "Lisää kieli…",
+  "lang.removeButton": "Poista",
+  "lang.makePrimary": "Aseta ensisijaiseksi",
+  "lang.inList": "jo luettelossa",
+  "lang.missing.title": "Eikö kieltäsi ole täällä?",
+  "lang.missing.text": "Katso ensin koko luettelo. Jos kieli todella puuttuu, voit pyytää sitä.",
+  "lang.missing.all": {
+    "one": "Näytä kieli ({count})",
+    "other": "Näytä kaikki {count} kieltä"
+  },
+  "lang.missing.ask": "Pyydä kieltä",
+  "lang.missing.noBrowser": "Sivun avaamiseen ei ole verkkoselainta. Sen osoite on lordos.org/language.",
   "ai.backend": "Käsittele",
   "ai.backend.auto": "Automaattinen",
   "ai.backend.cpu": "Suoritin",

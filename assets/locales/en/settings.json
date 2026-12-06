@@ -706,7 +706,6 @@
   "lang.primary": "Primary",
   "lang.preferredHint": "The first language is used by LordOS and its apps (the login screen keeps its own, chosen there). When a text isn’t translated, the next ones are used, in order.",
   "lang.add": "Add a language",
-  "lang.remove": "Remove the language",
   "lang.up": "Move up",
   "lang.down": "Move down",
   "lang.search": "Search languages",
@@ -714,6 +713,24 @@
   "lang.notYet": "NOT TRANSLATED YET",
   "lang.notYetHint": "LordOS isn’t translated into {name} yet. You can already use its date and number formats with Region below, and ask for the language at github.com/lordbasex/LordOS/issues.",
   "lang.none": "No language matches.",
+  "lang.count": {
+    "one": "LordOS is in {count} language",
+    "other": "LordOS is in {count} languages"
+  },
+  "lang.second": "Second",
+  "lang.third": "Third",
+  "lang.addButton": "Add language…",
+  "lang.removeButton": "Remove",
+  "lang.makePrimary": "Use as primary",
+  "lang.inList": "already in the list",
+  "lang.missing.title": "Isn’t your language here?",
+  "lang.missing.text": "Look at the full list first. If it is really missing, you can ask for it.",
+  "lang.missing.all": {
+    "one": "See the {count} language",
+    "other": "See all {count} languages"
+  },
+  "lang.missing.ask": "Ask for a language",
+  "lang.missing.noBrowser": "There is no web browser to open the page. Its address is lordos.org/language.",
   "ai.backend": "Process with",
   "ai.backend.auto": "Automatic",
   "ai.backend.cpu": "Processor",

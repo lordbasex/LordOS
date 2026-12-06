@@ -706,7 +706,6 @@
   "lang.primary": "Birincil",
   "lang.preferredHint": "İlk dili LordOS ve uygulamaları kullanır (giriş ekranı orada seçilen kendi dilini korur). Bir metin çevrilmemişse sıradaki diller kullanılır.",
   "lang.add": "Dil ekle",
-  "lang.remove": "Dili kaldır",
   "lang.up": "Yukarı taşı",
   "lang.down": "Aşağı taşı",
   "lang.search": "Dil ara",
@@ -714,6 +713,24 @@
   "lang.notYet": "HENÜZ ÇEVRİLMEDİ",
   "lang.notYetHint": "LordOS henüz {name} diline çevrilmedi. Tarih ve sayı biçimlerini aşağıdaki Bölge ile şimdiden kullanabilir, dili github.com/lordbasex/LordOS/issues adresinden isteyebilirsiniz.",
   "lang.none": "Eşleşen dil yok.",
+  "lang.count": {
+    "one": "LordOS {count} dilde",
+    "other": "LordOS {count} dilde"
+  },
+  "lang.second": "İkinci",
+  "lang.third": "Üçüncü",
+  "lang.addButton": "Dil ekle…",
+  "lang.removeButton": "Kaldır",
+  "lang.makePrimary": "Birincil yap",
+  "lang.inList": "zaten listede",
+  "lang.missing.title": "Diliniz burada yok mu?",
+  "lang.missing.text": "Önce tam listeye bakın. Gerçekten eksikse isteyebilirsiniz.",
+  "lang.missing.all": {
+    "one": "Dili gör ({count})",
+    "other": "{count} dilin tümünü gör"
+  },
+  "lang.missing.ask": "Dil iste",
+  "lang.missing.noBrowser": "Sayfayı açacak bir web tarayıcısı yok. Adresi: lordos.org/language.",
   "ai.backend": "Şununla işle",
   "ai.backend.auto": "Otomatik",
   "ai.backend.cpu": "İşlemci",

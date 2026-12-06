@@ -706,7 +706,6 @@
   "lang.primary": "Principal",
   "lang.preferredHint": "O primeiro idioma é o do LordOS e dos seus apps (a tela de início de sessão tem o dela, escolhido lá). Se um texto não estiver traduzido, os seguintes são usados, em ordem.",
   "lang.add": "Adicionar um idioma",
-  "lang.remove": "Remover o idioma",
   "lang.up": "Subir",
   "lang.down": "Descer",
   "lang.search": "Buscar idiomas",
@@ -714,6 +713,24 @@
   "lang.notYet": "AINDA SEM TRADUÇÃO",
   "lang.notYetHint": "O LordOS ainda não está traduzido para {name}. Você já pode usar os formatos de data e números dele em Região, mais abaixo, e pedir o idioma em github.com/lordbasex/LordOS/issues.",
   "lang.none": "Nenhum idioma corresponde.",
+  "lang.count": {
+    "one": "O LordOS está em {count} idioma",
+    "other": "O LordOS está em {count} idiomas"
+  },
+  "lang.second": "Segundo",
+  "lang.third": "Terceiro",
+  "lang.addButton": "Adicionar idioma…",
+  "lang.removeButton": "Remover",
+  "lang.makePrimary": "Usar como principal",
+  "lang.inList": "já está na lista",
+  "lang.missing.title": "Seu idioma não está aqui?",
+  "lang.missing.text": "Veja primeiro a lista completa. Se ele realmente faltar, você pode pedi-lo.",
+  "lang.missing.all": {
+    "one": "Ver o idioma ({count})",
+    "other": "Ver os {count} idiomas"
+  },
+  "lang.missing.ask": "Pedir um idioma",
+  "lang.missing.noBrowser": "Não há navegador web para abrir a página. O endereço é lordos.org/language.",
   "ai.backend": "Processar com",
   "ai.backend.auto": "Automático",
   "ai.backend.cpu": "Processador",

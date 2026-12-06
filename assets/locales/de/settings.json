@@ -706,7 +706,6 @@
   "lang.primary": "Primär",
   "lang.preferredHint": "Die erste Sprache verwenden LordOS und seine Apps (der Anmeldebildschirm behält seine eigene, dort gewählte). Ist ein Text nicht übersetzt, werden der Reihe nach die nächsten verwendet.",
   "lang.add": "Sprache hinzufügen",
-  "lang.remove": "Sprache entfernen",
   "lang.up": "Nach oben",
   "lang.down": "Nach unten",
   "lang.search": "Sprachen suchen",
@@ -714,6 +713,24 @@
   "lang.notYet": "NOCH NICHT ÜBERSETZT",
   "lang.notYetHint": "LordOS ist noch nicht auf {name} übersetzt. Die Datums- und Zahlenformate kannst du schon jetzt unten unter „Region“ verwenden, und die Sprache kannst du auf github.com/lordbasex/LordOS/issues anfragen.",
   "lang.none": "Keine Sprache gefunden.",
+  "lang.count": {
+    "one": "LordOS gibt es in {count} Sprache",
+    "other": "LordOS gibt es in {count} Sprachen"
+  },
+  "lang.second": "Zweite",
+  "lang.third": "Dritte",
+  "lang.addButton": "Sprache hinzufügen…",
+  "lang.removeButton": "Entfernen",
+  "lang.makePrimary": "Als primäre verwenden",
+  "lang.inList": "bereits in der Liste",
+  "lang.missing.title": "Deine Sprache ist nicht dabei?",
+  "lang.missing.text": "Sieh dir zuerst die ganze Liste an. Wenn sie wirklich fehlt, kannst du sie anfragen.",
+  "lang.missing.all": {
+    "one": "Die {count} Sprache ansehen",
+    "other": "Alle {count} Sprachen ansehen"
+  },
+  "lang.missing.ask": "Eine Sprache anfragen",
+  "lang.missing.noBrowser": "Es gibt keinen Webbrowser, um die Seite zu öffnen. Ihre Adresse ist lordos.org/language.",
   "ai.backend": "Verarbeiten mit",
   "ai.backend.auto": "Automatisch",
   "ai.backend.cpu": "Prozessor",
