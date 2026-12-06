@@ -13,12 +13,14 @@
 // With every language it also runs tools/err-check.mjs: error/status codes used by the server
 // without an English string, and prose (or Spanish) in ERR lines and JS exceptions, and
 // tools/brand-check.mjs: third-party brand names in the catalogs, Help, README and CHANGELOG, and (0.8.9.6)
-// tools/desc-check.mjs: an app or LordOS program without an English description.
+// tools/desc-check.mjs: an app or LordOS program without an English description, and tools/gen-open-desktop.mjs: the
+// names of LordOS's file-handler entries for Linux apps (packaging/desktop/open/) against the catalogs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkErrors } from './err-check.mjs';
 import { checkBrands } from './brand-check.mjs';
+import { checkOpenDesktop } from './gen-open-desktop.mjs';
 import { checkDescriptions } from './desc-check.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -132,7 +134,9 @@ for (const id of langs) {
   bad += (l.partial ? 0 : missing.length) + varDiff.length + pluralBad.length;
 }
 if (!process.argv[2]) {
-  bad += checkErrors().problems.length + checkBrands().problems.length;
+  const od = checkOpenDesktop().problems;
+  for (const m of od) console.log(`open-desktop: ${m}`);
+  bad += checkErrors().problems.length + checkBrands().problems.length + od.length;
   // (0.8.9.6) every LordOS app and program says what it is, in English at least (tools/desc-check.mjs)
   const d = checkDescriptions();
   for (const p of d.problems) console.log(`✗ ${p}`);

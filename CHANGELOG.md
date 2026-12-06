@@ -2161,6 +2161,51 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **Linux apps open files and folders in LordOS's own apps, and "Show in folder" opens Files** (in development for
+  0.8.10-beta; seen with GNOME Web 48.5 on 0.8.10~ws229). Clicking a finished download (or its folder button) in GNOME
+  Web did nothing, and the app's log said "No available application to open …/linux-7.4-rc5.tar.gz: No application is
+  registered as handling this file". The cause, reproduced with GLib 2.84 in a clean XDG tree: a Linux app outside
+  Flatpak never asks the desktop to open a file. GLib (`g_file_query_default_handler`,
+  `g_app_info_launch_default_for_uri`, GTK 4's `GtkFileLauncher`) and `xdg-open` only read `mimeapps.list` and run the
+  program a `.desktop` file names, and LordOS's apps (Files, Photos, PDF, Player, Editor…) had none: GNOME Web takes the
+  portal path (`ephy_open_uri_via_flatpak_portal`) only inside a sandbox, and GTK uses the OpenURI portal LordOS already
+  served only in Flatpak or with `GDK_DEBUG=portals`. Even the choices made in Settings → Default Apps
+  (`lordos-photos.desktop` in `~/.config/mimeapps.list`) named entries that did not exist, so GLib skipped them.
+  Nothing listened on `org.freedesktop.FileManager1` either, which Chromium, Firefox, Electron apps and GTK 4 call for
+  "Show in folder". Now:
+  - **`lord-open`** (`/usr/lib/lordos/bin/lord-open`, `server/src/cli/lordopen.c`, libc only, no privilege) takes the
+    file URIs or paths GLib passes and asks the session's portal for each one, exactly as a Flatpak app does:
+    `org.freedesktop.portal.OpenURI.OpenFile` with the file as an `O_PATH` fd, then waits for the `Response`. Only
+    local files; any other scheme or host is refused.
+  - **`/usr/share/applications/lordos-{files,photos,pdf,player,editor,calendar,contacts}.desktop`** (NoDisplay,
+    `OnlyShowIn=LordOS`, `Exec=/usr/lib/lordos/bin/lord-open %U`) and **`lordos-mimeapps.list`**, the defaults GLib and
+    `xdg-open` read for `XDG_CURRENT_DESKTOP=LordOS` only after the person's own `~/.config/mimeapps.list`: folders and
+    archives to Files, pictures to Photos, PDF, audio and video to Player, text to Editor, `.ics` to Calendar, `.vcf` to
+    Contacts. A Linux app the person chose in Settings → Default Apps still wins. Generated from the app names in every
+    language by `tools/gen-open-desktop.mjs` into `packaging/desktop/open/` (`tools/i18n-check.mjs` fails when they are
+    stale). lord-server never reads `lordos-mimeapps.list` and skips NoDisplay entries, so its own "open with the
+    default app" can never come back to `lord-open`, and the entries never show in the launcher or the Open with menus.
+  - From there it is the portal's existing request: lord-server checks the file (home folder or the person's disks,
+    not a protected folder, never an executable or a launcher), the bus names the asking process (`lord-open` runs in
+    the app's own scope, so the app in front opens it at once and an app in the background makes the person confirm
+    it), and the shell opens it the way Files does (`openFileWithApps`). An archive no app is chosen for now opens
+    browsed in Files (as a double click there) instead of only being selected.
+  - **`org.freedesktop.FileManager1`** (`ShowItems`, `ShowFolders`, `ShowItemProperties`) is served by lord-server
+    (`server/src/ui/portal.c`, `fm_call`) as OpenURI's `OpenDirectory` under another name: the first `file://` URI only,
+    the same checks and the same front-or-ask rule, Files on the folder with the item selected (`ShowFolders` on a
+    folder opens it; on a file it only shows it). Nothing here opens a file with an app. Only apps outside a sandbox:
+    a Flatpak caller (its `app-lordos-fp-<id>.scope`, or a `/.flatpak-info` in its root) or one whose pid the bus can't
+    give is never shown anything, so a sandboxed app can't point the person at, or probe, host folders (it has
+    `OpenURI.OpenDirectory` with an fd). No existence oracle: a well-formed request gets the same empty answer whether
+    the path exists, is outside the home folder or is protected; only a malformed URI (another scheme or host, a bad
+    or `%00` escape) is `InvalidArgs`. Awaiting the maintainer's approval as a new bus interface (wording in the
+    branch's report).
+  - Tests: the new `build/portal-open-test` (48 checks over a private bus: OpenFile with an fd, an executable refused,
+    the three FileManager1 methods, encoded names, malformed URIs, paths outside the home folder, protected or missing
+    answered exactly as shown ones with nothing reaching the shell, a Flatpak caller never shown anything while its
+    OpenFile with an fd still works, the interface only at its own name, an app in the background asked, a request gone with its app, and `lord-open` run as
+    GLib runs it: opened, cancelled, refused, a folder, non-local URIs), and a GLib check in a clean XDG tree
+    (`query_default_handler` names `lordos-files.desktop` for a `.tar.gz` and a folder, `xdg-mime` and `xdg-open` agree).
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset
