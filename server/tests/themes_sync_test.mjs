@@ -23,6 +23,11 @@ eq('format', checkCatalog({ format: 2, themes: [] }).length > 0, true);
 eq('dot-dot', checkCatalog(cat(theme('x', 'x', [f('index.jsx'), f('theme.json'), f('../../etc/passwd')]))).length > 0, true);
 eq('absolute', checkCatalog(cat(theme('x', 'x', [f('index.jsx'), f('theme.json'), f('/etc/passwd')]))).length > 0, true);
 eq('hidden', checkCatalog(cat(theme('x', 'x', [f('index.jsx'), f('theme.json'), f('a/.git/config')]))).length > 0, true);
+// "@" only as a wallpaper's size twin right before the extension (sdk/wallpapers.js: reef-dusk@3840x2160.jpg)
+const withFile = (p) => checkCatalog(cat(theme('x', 'x', [f('index.jsx'), f('theme.json'), f(p)])));
+eq('a 4K wallpaper twin', withFile('assets/wallpapers/reef-dusk@3840x2160.jpg'), []);
+for (const p of ['a@b.jpg', 'x@3840x2160.jpg/y', 'assets/@3840x2160.jpg', 'a@3840x2160', 'a@0x0.jpg', 'a@@3840x2160.jpg'])
+  eq(`"@" elsewhere: ${p}`, withFile(p).length > 0, true);
 eq('bad folder', checkCatalog(cat(theme('x', '../x'))).length > 0, true);
 eq('greeter reserved', checkCatalog(cat(theme('greeter', 'greeter'))).length > 0, true);
 eq('twice', checkCatalog(cat(theme('a', 'a'), theme('a', 'b'))).length > 0, true);
