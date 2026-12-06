@@ -19,6 +19,8 @@
  *                                       (webreg_profile_default_color). Each colored profile's icon (the app's icon
  *                                       with the color's dot and the profile's initial) is kept as
  *                                       ~/.config/lordos/web/icons/<app>.<profile>.png for lord-web's tray icon
+ *   setDiscardHidden(app, on)           "Free memory when hidden" (registry "discardHidden", off by default; lord-web
+ *                                       reads it when the app has been out of sight 15 min: web/webrest.h)
  *   setTray(app, on)                    the app's tray icon, Open and Quit (registry "tray"; lord-web reads it); background
  *                                       mode (setBackground) stays its own switch
  *   setNotifySound(app, value)          auto|app|system|none (registry "notifySound": whose sound a notification makes)
@@ -285,13 +287,14 @@ static void profile_icons_of(const char *app) {
     free(a);
 }
 
-/* field: 0 tray (value 0/1), 1 notifySound (value WEBREG_SOUND_*), 2 colorScheme (value WEBREG_SCHEME_*) */
+/* field: 0 tray (value 0/1), 1 notifySound (value WEBREG_SOUND_*), 2 colorScheme (value WEBREG_SCHEME_*), 3 discardHidden
+ * (value 0/1) */
 static const char *set_field(const char *app, int field, int value) {
     if (!webreg_id_ok(app)) return "webapps.badId";
     WebApp *a = malloc(sizeof *a);
     if (!a) return "webapps.writeFailed";
     const char *e = webmgr_load(app, a);
-    int *f = field == 2 ? &a->color_scheme : field ? &a->notify_sound : &a->tray;
+    int *f = field == 3 ? &a->discard_hidden : field == 2 ? &a->color_scheme : field ? &a->notify_sound : &a->tray;
     if (!e && *f != value) { *f = value; e = save_entry(a); }
     free(a);
     return e;
@@ -334,6 +337,15 @@ static JSValue f_set_tray(JSContext *c, JSValueConst t, int argc, JSValueConst *
     const char *app = arg_str(c, argc, argv, 0);
     int ok = argc > 1 && JS_IsBool(argv[1]);
     const char *err = !app || !ok ? "sys.badArgument" : set_field(app, 0, JS_ToBool(c, argv[1]) == 1);
+    JS_FreeCString(c, app);
+    return done(c, err, JS_TRUE);
+}
+
+static JSValue f_set_discard_hidden(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *app = arg_str(c, argc, argv, 0);
+    int ok = argc > 1 && JS_IsBool(argv[1]);
+    const char *err = !app || !ok ? "sys.badArgument" : set_field(app, 3, JS_ToBool(c, argv[1]) == 1);
     JS_FreeCString(c, app);
     return done(c, err, JS_TRUE);
 }
@@ -807,6 +819,7 @@ static const JSCFunctionListEntry webapps_funcs[] = {
     JS_CFUNC_DEF("setBackground", 2, f_set_background),
     JS_CFUNC_DEF("uninstall", 2, f_uninstall),
     JS_CFUNC_DEF("setTray", 2, f_set_tray),
+    JS_CFUNC_DEF("setDiscardHidden", 2, f_set_discard_hidden),
     JS_CFUNC_DEF("setProfileColor", 3, f_set_profile_color),
     JS_CFUNC_DEF("setNotifySound", 2, f_set_notify_sound),
     JS_CFUNC_DEF("setColorScheme", 2, f_set_color_scheme),

@@ -173,6 +173,8 @@
   "settings.unread": "{count} necitite",
   "settings.tray": "Afișează în bara de meniu",
   "settings.trayHint": "Pictograma sa lângă ceas, cu Deschide și Închide. Rularea în fundal nu are nevoie de ea.",
+  "settings.discardHidden": "Eliberează memoria când e ascunsă",
+  "settings.discardHiddenHint": "După 15 minute în afara vederii, aplicația se oprește și se reîncarcă atunci când o deschizi. Între timp nu primește mesaje sau notificări.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Afișează numărul de necitite în Dock",
   "settings.badgeHint": "Numărul numărat de site, pe pictograma aplicației (suma profilurilor sale).",

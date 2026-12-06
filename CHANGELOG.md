@@ -222,6 +222,27 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Added
 
+- **Web apps: "Free memory when hidden"** (in development for the release after 0.8.10; docs/WEBAPPS.md "Out of sight:
+  memory"). A new switch per web app in Settings → Web Apps, off by default: after 15 minutes out of sight
+  (minimized, on another desktop, covered, or closed into the background) lord-web ends the page's web process and the
+  page loads again when the window is shown. Never while the page plays audio, captures a camera, microphone or
+  screen, is on another site (a sign-in), downloads or has a menu open. The switch says that the app gets no messages
+  or notifications meanwhile. Measured with lord-web's WebKit settings: 81 to 87 % less memory (WhatsApp Web's sign-in
+  page 512 → 96 MB, YouTube 611 → 90 MB, a heavy messaging-like page 467 → 60 MB), loaded again in 0.9 to 3.6 s.
+  - The rules are `server/src/web/webrest.h` (pure, `build/webrest-test`); `webidle.c` follows them in lord-web, from
+    the same visibility signal the CPU throttling uses (xdg_toplevel `suspended`). The registry key is `discardHidden`
+    (a boolean, written only when on; `webreg.c`), set by `lord.webapps.setDiscardHidden(app, on)`. lord-web reads it
+    again when the window goes out of sight and right before acting, so no restart is needed. A web process ended this
+    way is not a crash: lord-web neither quits nor reloads it while hidden, and its page watch doesn't ping it.
+  - Measured too, and not done: hidden alone gives no memory back in WPE 2.54 (the page keeps its caches, images and
+    compiled code); taking the view out of its window as well only adds a malloc trim (nothing measurable) and keeps a
+    page from starting new media until it is back. Two further steps await the maintainer's approval: a WebKit backport
+    patch that releases memory as under critical pressure once no page of a web process has been visible for 2 minutes
+    (15 to 32 % less, the page still running and notifying), and a `reclaim` request to lord-sessiond for swap on zram.
+  - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
+  - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
+    headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
+
 - **LordOS's traffic lights on GTK 4 and libadwaita apps** (in development for 0.8.10-beta; GNOME Web, the new
   default browser, first). libadwaita apps draw their own bar and ignore the GTK theme, so they kept Adwaita's grey
   round ×, – and □ next to LordOS's own windows. Now:

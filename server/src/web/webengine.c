@@ -538,6 +538,12 @@ static void on_crash(WebKitWebView *v, WebKitWebProcessTerminationReason why, gp
     Web *w = d;
     static gint64 last;
     gint64 now = g_get_monotonic_time();
+    if (web_idle_take(w)) {
+        /* ended by webidle.c to free the memory of an app hidden for long ("Free memory when hidden"): it loads
+         * again when the window is shown */
+        web_hang_take(w);
+        return;
+    }
     if (web_hang_take(w)) {
         /* ended by webhang.c because the page didn't answer: the page again in a new web process, and the person is told */
         w->offline_retrying = 0;
@@ -602,8 +608,18 @@ static void on_download_failed(WebKitDownload *dl, GError *e, gpointer d) {
     webbus_notify_text(d, weblang("download.failed"), base ? base + 1 : "");
 }
 
+/* every download ends with "finished", a failed one too (after "failed") */
+static void on_download_end(WebKitDownload *dl, gpointer d) {
+    (void)dl;
+    Web *w = d;
+    if (w->downloads > 0) w->downloads--;
+    web_idle_changed(w);
+}
+
 static void on_download(WebKitNetworkSession *s, WebKitDownload *dl, gpointer d) {
     (void)s;
+    ((Web *)d)->downloads++;
+    g_signal_connect(dl, "finished", G_CALLBACK(on_download_end), d);
     g_signal_connect(dl, "decide-destination", G_CALLBACK(on_destination), d);
     g_signal_connect(dl, "failed", G_CALLBACK(on_download_failed), d);
     g_signal_connect(dl, "finished", G_CALLBACK(on_download_done), d);
@@ -685,6 +701,7 @@ int web_engine_start(Web *w) {
     g_signal_connect(w->view, "close", G_CALLBACK(on_close), w);
     g_signal_connect(w->view, "web-process-terminated", G_CALLBACK(on_crash), w);
     web_hang_start(w);
+    web_idle_init(w);
     g_signal_connect(w->view, "notify::is-playing-audio", G_CALLBACK(on_audio), w);
     g_signal_connect(w->view, "load-changed", G_CALLBACK(on_load), w);
     g_signal_connect(w->view, "load-failed", G_CALLBACK(on_load_failed), w);

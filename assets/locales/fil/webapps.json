@@ -171,6 +171,8 @@
   "settings.unread": "{count} hindi pa nababasa",
   "settings.tray": "Ipakita sa menu bar",
   "settings.trayHint": "Ang icon nito sa tabi ng orasan, may Buksan at Umalis. Hindi ito kailangan para tumakbo sa background.",
+  "settings.discardHidden": "Magbakante ng memory kapag nakatago",
+  "settings.discardHiddenHint": "Pagkalipas ng 15 minutong hindi nakikita, hihinto ang app at maglo-load ulit kapag binuksan mo. Habang ganoon, hindi ito tatanggap ng mga mensahe o notification.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Ipakita ang bilang ng hindi pa nababasa sa Dock",
   "settings.badgeHint": "Ang numerong binibilang ng site, sa icon ng app (ang kabuuan ng mga profile nito).",

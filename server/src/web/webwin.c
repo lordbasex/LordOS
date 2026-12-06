@@ -626,7 +626,9 @@ static const WebBackSink sink = { on_frame, on_cursor };
 
 /* WebKit's visible and in-window states follow the window (webpage_view_visible) */
 static void update_activity(WebWin *win) {
-    if (win->back) webback_set_visible(win->back, webpage_view_visible(win->shown, win->configured, win->suspended));
+    int visible = webpage_view_visible(win->shown, win->configured, win->suspended);
+    if (win->back) webback_set_visible(win->back, visible);
+    web_idle_visible(win->w, visible);          /* the memory given back out of sight (webidle.c) */
 }
 
 static void xsurf_configure(void *d, struct xdg_surface *xs, uint32_t serial) {

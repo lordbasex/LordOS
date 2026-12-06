@@ -171,6 +171,8 @@
   "settings.unread": "{count} ungelesen",
   "settings.tray": "In der Menüleiste anzeigen",
   "settings.trayHint": "Ihr Symbol neben der Uhr, mit „Öffnen“ und „Beenden“. Für den Hintergrundbetrieb ist es nicht nötig.",
+  "settings.discardHidden": "Speicher freigeben, wenn ausgeblendet",
+  "settings.discardHiddenHint": "Nach 15 Minuten außer Sicht hält die App an und lädt neu, wenn Sie sie öffnen. In der Zwischenzeit erhält sie keine Nachrichten oder Mitteilungen.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Anzahl ungelesener Elemente im Dock anzeigen",
   "settings.badgeHint": "Die Zahl, die die Website zählt, auf dem Symbol der App (die Summe ihrer Profile).",

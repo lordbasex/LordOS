@@ -171,6 +171,8 @@
   "settings.unread": "{count} sense llegir",
   "settings.tray": "Mostra a la barra de menús",
   "settings.trayHint": "La seva icona al costat del rellotge, amb Obre i Surt. Per executar-se en segon pla no cal.",
+  "settings.discardHidden": "Allibera memòria quan està amagada",
+  "settings.discardHiddenHint": "Després de 15 minuts fora de la vista l'app s'atura i torna a carregar-se quan l'obres. Mentrestant no rep missatges ni notificacions.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Mostra el nombre de no llegits al Dock",
   "settings.badgeHint": "El nombre que compta el lloc, a la icona de l’app (la suma dels seus perfils).",

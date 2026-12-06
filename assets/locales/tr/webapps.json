@@ -171,6 +171,8 @@
   "settings.unread": "{count} okunmamış",
   "settings.tray": "Menü çubuğunda göster",
   "settings.trayHint": "Saatin yanında Aç ve Çık seçenekleriyle simgesi. Arka planda çalışmak için gerekmez.",
+  "settings.discardHidden": "Gizliyken belleği boşalt",
+  "settings.discardHiddenHint": "15 dakika görünmeden kalınca uygulama durur ve açtığınızda yeniden yüklenir. Bu sırada mesaj veya bildirim almaz.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Okunmamış sayısını Dock’ta göster",
   "settings.badgeHint": "Sitenin saydığı sayı, uygulamanın simgesinde (profillerinin toplamı).",

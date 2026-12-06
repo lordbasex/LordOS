@@ -1692,6 +1692,9 @@ EOF
     if [ -x build/webhang-check ] && have bwrap && have xdg-dbus-proxy; then
         for m in fine hang urgent; do run "webhang-check $m (a page that stops answering gets a new web process)" build/webhang-check $m; done
     else skip "webhang-check" "WPEPlatform (build/webhang-check), bubblewrap and xdg-dbus-proxy"; fi
+    if [ -x build/webidle-check ] && have bwrap && have xdg-dbus-proxy; then
+        for m in off on; do run "webidle-check $m (Free memory when hidden: the page's web process ended out of sight, loaded again when shown)" build/webidle-check $m; done
+    else skip "webidle-check" "WPEPlatform (build/webidle-check), bubblewrap and xdg-dbus-proxy"; fi
     # (0.8.8.6) Claude Code in the Terminal's footer: the status line bridge and the footer's model
     run "claude-bridge-test (lord-claude-status)" sh tests/claude_bridge_test.sh
     if have node; then run "terminal-claude-test (apps/terminal/claude.js)" node tests/terminal_claude_test.mjs
