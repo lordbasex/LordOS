@@ -10,7 +10,8 @@ keywords: teclado, distribución, idioma, japonés, chino, coreano, ime
 
 En [Ajustes → Teclado](settings:keyboard) agregás las distribuciones que uses (todas las de XKB:
 latinoamericana, española, inglesa, portuguesa, árabe, hebrea…). La activa se ve en la barra de
-menú; un clic ahí o **❖⌥Espacio** pasa a la siguiente.
+menú; un clic ahí, **Ctrl+Alt+Espacio** o **Super+Alt+Espacio** (la tecla Windows) pasa a la siguiente.
+Alt+Espacio solo abre el menú de la ventana.
 
 ## Métodos de entrada
 

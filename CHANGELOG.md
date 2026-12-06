@@ -10,6 +10,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
+  for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
+  as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",
+  taken from the `nextKeyboard` entry of `BASE` in `sdk/shortcuts.js` through the new `comboWords(combo)` and
+  `shortcutWords(id)` (Meta is written Super, Space in the person's language), so it can't drift from the shortcut.
+  The hint was only under Input methods, so someone with two layouts and no method (US + Russian) never saw it: with
+  two or more layouts or methods configured the Layouts footer says the same keys as well (new
+  `settings.kb.hintSeveral`). `settings.ime.hint` and `settings.kb.hintSeveral` in all 35 languages, and the
+  Keyboard help page (en, es, pt) names both keys and notes that Alt+Space alone is the window menu. 3 new checks in
+  `server/tests/shortcuts_list_scene.mjs` (both themes): the words from `BASE`, a combination with Shift and Esc,
+  and every language's two hints carrying `{a}` and `{b}` with no ⌥ or ❖ left.
 - **Settings: three fixes from the QA run on build 0.8.9.6.4~vm228** (in development).
   - **The region follows the first language until the person picks one.** With no region chosen, adding a language
     (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it

@@ -291,6 +291,20 @@ export function comboLabel(combo) {
   return parts.map((m) => SYMBOLS[m]).join('') + name;
 }
 
+// The same in words, as hints write them ("Super+Alt+Space", never "❖⌥Space": ⌥Space was read as Alt+Space, the
+// window menu, #348). shortcutWords(id) gives a BASE entry's keys this way, so a hint names the keys it really has.
+const WORDS = { Meta: 'Super', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
+export function comboWords(combo) {
+  const parts = combo.split('+');
+  const key = parts.pop();
+  const name = key === 'Space' ? t('shell.shortcuts.space') : key === 'Escape' ? 'Esc' : key;
+  return [...parts.map((m) => WORDS[m] || m), name].join('+');
+}
+export function shortcutWords(id) {
+  const entry = BASE.find((e) => e.id === id);
+  return entry ? entry.keys.map(comboWords) : [];
+}
+
 // [{ group, items: [{ id, label, keys: '❖Space · ⌃Space' }] }], groups in a fixed order. Entries with
 // the same label become one row.
 // from: where it comes from ('app' a module's or an app's own, Screenshots…; 'theme'; 'lordos' the base every theme
