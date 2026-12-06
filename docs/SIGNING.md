@@ -194,6 +194,7 @@ development tree), lists the size and SHA-256 of every file LordOS runs as JavaS
 
 | File | What it is |
 |---|---|
+| `themes/<theme>/assets/aquarium/*.glb` | (in development, the desktop cube) the Cube theme's fish models: lord-server reads them only through `codesig_load` (`server/src/cube/aquarium.c`, our glTF reader), so they are listed like code, in `lordos-themes`' manifest; only that folder and only `.glb` (docs/CUBE.md) |
 | `themes/<theme>/theme.bundle.js` | the shell, the SDK, the React runtime and **every native app** (they are bundled into each theme), for `default` (Flow) and `greeter` (the login screen); since 0.8.9.6.3 Classic, Workspaces and Luna are listed by the `lordos-themes` package's own manifest instead (below, "Package manifests") |
 | `assets/app-host.bundle.js` | React + SDK of isolated app processes (`lord-server --app <id>`) |
 | `assets/sysapps/<id>/app.js` | system apps that run as their own sandboxed process (Passwords; Mail, Calendar, Contacts and Reminders since 0.8.2; System Information's Sandbox Probe `sysprobe` in 0.8.5) |
@@ -235,7 +236,8 @@ manifest, signed with **the same release key**:
 ```
 /usr/lib/lordos/code-manifest.json              lordos: Flow, the login screen, the app hosts, the system apps
 /usr/lib/lordos/code-manifest.sig
-/usr/lib/lordos/code-manifest.d/lordos-themes.json   lordos-themes: themes/{classic,luna,workspaces}/theme.bundle.js
+/usr/lib/lordos/code-manifest.d/lordos-themes.json   lordos-themes: themes/{classic,cube,luna,workspaces}/theme.bundle.js,
+                                                      themes/cube/assets/aquarium/*.glb
 /usr/lib/lordos/code-manifest.d/lordos-themes.sig
 ```
 
@@ -255,7 +257,7 @@ manifest, signed with **the same release key**:
 The rules (`server/src/sec/codesig.c`, `pkgs`, `codesig_parse_pkg`, `pkg_login`, `pkg_reload_locked`, `check_rel`):
 
 - **A fixed table compiled into lord-server** says which packages exist and where each may list code:
-  `lordos-themes` → `themes/<id>/…` for `classic`, `luna` and `workspaces` only. Nothing in a file can add a package,
+  `lordos-themes` → `themes/<id>/…` for `classic`, `cube` (in development), `luna` and `workspaces` only. Nothing in a file can add a package,
   an id or a path. Only `<root>/code-manifest.d/<package>.json` and `.sig` of a package in the table are read; any
   other file there is ignored. `tools/code-manifest.mjs` (`PACKAGES`) and `tools/iso/lordos-themes.ids` hold the same
   list, and `server/tests/codesig_pkgs_test.mjs` fails when they differ.

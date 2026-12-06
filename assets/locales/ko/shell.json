@@ -1026,5 +1026,13 @@
   "deskIcons.size.xl": "아주 크게",
   "deskIcons.trashFailed": "휴지통으로 이동할 수 없습니다: {error}",
   "deskIcons.trashOriginal": "바로 가기 파일을 휴지통으로 이동할까요?",
-  "deskIcons.trashOriginalDetail": "{name}은(는) 앱으로 데스크톱에 남습니다. 파일만 휴지통으로 이동합니다."
+  "deskIcons.trashOriginalDetail": "{name}은(는) 앱으로 데스크톱에 남습니다. 파일만 휴지통으로 이동합니다.",
+  "shortcuts.cube": "데스크톱 큐브 열기",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "떠 있는 유리 알약, 앱의 산호초, 3D 유리 큐브 위의 데스크톱.",
+  "cube.pager": "데스크톱",
+  "cube.turn": "큐브 돌리기",
+  "cube.reef": "앱 및 시스템",
+  "wallpaper.reef-dusk": "해 질 녘의 산호초",
+  "wallpaper.reef-lagoon": "석호"
 }

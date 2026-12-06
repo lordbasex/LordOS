@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Extragroß",
   "deskIcons.trashFailed": "Konnte nicht in den Papierkorb gelegt werden: {error}",
   "deskIcons.trashOriginal": "Die Verknüpfungsdatei in den Papierkorb legen?",
-  "deskIcons.trashOriginalDetail": "{name} bleibt als App auf dem Schreibtisch. Nur die Datei kommt in den Papierkorb."
+  "deskIcons.trashOriginalDetail": "{name} bleibt als App auf dem Schreibtisch. Nur die Datei kommt in den Papierkorb.",
+  "shortcuts.cube": "Schreibtisch-Würfel öffnen",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Schwebende Glaspillen, ein Riff aus Apps und Schreibtische auf einem 3D-Glaswürfel.",
+  "cube.pager": "Schreibtische",
+  "cube.turn": "Würfel drehen",
+  "cube.reef": "Apps und System",
+  "wallpaper.reef-dusk": "Riff in der Dämmerung",
+  "wallpaper.reef-lagoon": "Lagune"
 }

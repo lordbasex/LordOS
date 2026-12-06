@@ -4,7 +4,7 @@ import { render, onScreenChange } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { locale, tOptional } from './i18n.js';
-import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX } from './thememeta.js';
+import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX, communitySupports } from './thememeta.js';
 import { lordosVersion as lordosVersionOf } from './system.js';
 
 export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, useClock, system, layouts, getLayout, modifiers } from '@lordos/runtime';
@@ -374,7 +374,7 @@ export const themes = {
       failed: t.failed === true, failedWhy: typeof t.failedWhy === 'string' ? t.failedWhy : '', failedCode: t.failedCode === true,
       // (0.8.9.6.2) installed from a file by the person (docs/THEMES-GUIDE.md "Community themes"): a community theme
       // whatever its theme.json says, confirmed or not, and the capabilities it declared
-      ...(t.user === true ? { user: true, community: true, trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
+      ...(t.user === true ? { user: true, community: true, supports: communitySupports(cleanThemeMeta(meta, t.id).supports), trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
         author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : ''),
         // (0.8.9.6.3) where it came from (a file or the verified styles catalog), its archive's SHA-256, the version
         // installed, and whether LordOS withdrew it (the catalog's revoked list: lord-server won't start it)
@@ -619,6 +619,10 @@ export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, l
 export { runningTheme } from './runningtheme.js';
 export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
+// the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): every theme that lists "cube", community ones too (their
+// facade, sdk/themeapi.js, has all of these but cubePatch, the person's own Settings rows: PERSON_ONLY_SDK)
+export { cubeOn, cubeSupported, cubeAvailable, cubeSwitchEffect, openCube, closeCube, cubeState, cubeKeys } from './cube.js';
+export { cubeFaces, cubeWhyKey, cubePrefs, cubePatch, CUBE_WHY, CUBE_QUALITY, DESKTOP_EFFECTS } from './cubemodel.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';
 // Network streams: cameras, IPTV and the Player's addresses through lord-stream (sdk/streams.jsx, sdk/streammodel.js)

@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Много голям",
   "deskIcons.trashFailed": "Не можа да се премести в Кошчето: {error}",
   "deskIcons.trashOriginal": "Да се премести ли файлът на прекия път в Кошчето?",
-  "deskIcons.trashOriginalDetail": "{name} остава на работния плот като приложение. Само файлът отива в Кошчето."
+  "deskIcons.trashOriginalDetail": "{name} остава на работния плот като приложение. Само файлът отива в Кошчето.",
+  "shortcuts.cube": "Отваряне на куба на плотовете",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Плаващи стъклени хапчета, риф от приложения и работни плотове върху стъклен 3D куб.",
+  "cube.pager": "Работни плотове",
+  "cube.turn": "Завъртане на куба",
+  "cube.reef": "Приложения и система",
+  "wallpaper.reef-dusk": "Риф при здрач",
+  "wallpaper.reef-lagoon": "Лагуна"
 }

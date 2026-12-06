@@ -60,6 +60,20 @@ shape() {
 
 quick() {
     echo "== suites (tests/run_suites.sh)"
+    # the cube's snapshots (docs/CUBE.md "Snapshots"): nothing reaches their pixels (static checks), and on Mesa's
+    # software renderer through a render node: protected boxes filled before the texture is kept, every read back refused
+    run "cube-snap-sec (no capture, Hands, broker or remote path reaches a cube snapshot)" sh tests/cube_snap_sec.sh
+    if [ -x build/cube-snap-gpu-test ]; then
+        rn=$(ls /dev/dri/renderD* 2>/dev/null | head -n 1)
+        if [ -n "$rn" ]; then
+            GBM_ALWAYS_SOFTWARE=1 build/cube-snap-gpu-test "$rn" >"$T/out" 2>&1
+            case $? in
+                0) ok "cube-snap-gpu-test (snapshot fill and no-readback, llvmpipe)" ;;
+                77) skip "cube-snap-gpu-test" "a render node with Mesa's software renderer" ;;
+                *) bad "cube-snap-gpu-test (snapshot fill and no-readback, llvmpipe)" ;;
+            esac
+        else skip "cube-snap-gpu-test" "a render node (/dev/dri/renderD*)"; fi
+    else skip "cube-snap-gpu-test" "build/cube-snap-gpu-test (make, Mesa's -dev packages)"; fi
     # terminal emulator (examples of docs/TERMINAL.md and docs/VM-SETUP.md)
     vt "vt-dump: colors, resize and search" 'hello\033[31m red\r\n' 20 5 12 6 red <<'EOF'
 --- 20x5 cursor 0,1 history 0 alt 0
@@ -325,6 +339,15 @@ EOF
         77) skip "sign-code-test" "openssl with Ed25519 and node" ;;
         *) bad "sign-code-test (tools/release/sign-code.sh, sign-themes.sh)"; cat "$T/out" ;;
     esac
+    # the cube's GL pass on a surfaceless context (mk/cube.mk); a software renderer only unless CUBE_RENDER_HW=1
+    if [ -x build/cube-render-test ]; then
+        build/cube-render-test >"$T/out" 2>&1
+        case $? in
+            0) ok "cube-render-test (src/cube/view.c: prism, glass, interior order, no read back of cube textures)" ;;
+            77) skip "cube-render-test" "$(sed -n 's/^cube-render-test: skipped: needs //p' "$T/out" | head -n 1)" ;;
+            *) bad "cube-render-test (src/cube/view.c)" ;;
+        esac
+    else skip "cube-render-test" "a build with Mesa (GPU=1)"; fi
     if have node; then run "editor-scrollbar-test (apps/editor/scrollbar.js)" node tests/editor_scrollbar_test.mjs; fi
     if have node; then run "editor-recent-test (apps/editor/recent.js, File → Open Recent, #113)" node tests/editor_recent_test.mjs; fi
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
@@ -959,6 +982,12 @@ EOF
     # (0.8.9.6.4) full screen in its own desktop: transient desktops, never counted, named or saved by position
     if have node; then run "fullscreen-desktops-test (sdk/desktopmodel.js transient desktops, sdk/menubarmodel.js fullscreenBars)" node tests/fullscreen_desktops_test.mjs
     else skip "fullscreen-desktops-test" "node"; fi
+    # the CPU path's 2D desktop cube: both faces, the fit, right to left, frame pacing (sdk/cubeflatmodel.js)
+    if have node; then run "cube-flat-model-test (sdk/cubeflatmodel.js)" node tests/cube_flat_model_test.mjs
+    else skip "cube-flat-model-test" "node"; fi
+    # the desktop cube's rules: faces, right to left, settling, which effect a switch uses (sdk/cubemodel.js)
+    if have node; then run "cube-model-test (sdk/cubemodel.js)" node tests/cube_model_test.mjs
+    else skip "cube-model-test" "node"; fi
     # (0.8.8.8) a Linux app's dialog kept with its window: over it, moved with it, a modal one above it (sdk/dialogmodel.js)
     if have node; then run "dialog-model-test (sdk/dialogmodel.js)" node tests/dialog_model_test.mjs
     else skip "dialog-model-test" "node"; fi
@@ -1540,6 +1569,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "app-shortcuts-scene (sdk/appshortcuts.js over sdk/shortcuts.js and the window manager)" node tests/workspaces_test.mjs app_shortcuts_scene.mjs default
     else skip "app-shortcuts-scene" "node and the repository's node_modules (npm install)"; fi
+    # the desktop cube with a community theme that lists it (since 2026-12-06): the facade's cube names, no cube without
+    # the person's press (the stub keeps gate.c's rule), select switches, Esc and an agent leave the desktop as it was
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "cube-community-scene (sdk/cube.js through the community facade, lord.cube stub with the gate)" node tests/workspaces_test.mjs cube_community_scene.mjs default
+    else skip "cube-community-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
     # during the session, back (sdk/optionalapps.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

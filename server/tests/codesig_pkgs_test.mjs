@@ -57,6 +57,19 @@ eq('package manifest header', [pm.format, pm.kind, pm.package, pm.version, pm.lo
 const cm = JSON.parse(manifestText(t, '1.2'));
 ok('code-manifest.json has no package field', !('package' in cm) && !('lordos' in cm));
 eq('code-manifest.json lists the core files', cm.files.map((f) => f.path), core);
+// (the desktop cube) the Cube theme's aquarium models are listed in its package's manifest, nothing else of assets/:
+// only assets/aquarium/, only plain .glb names; a core theme's would go to code-manifest.json
+put('themes/cube/theme.json', '{}');
+put('themes/cube/theme.bundle.js', '// cube\n');
+for (const f of ['Clownfish.glb', 'Dock_Long_NoRope.glb', 'CREDITS.md', 'LICENSE', 'x.gltf', 'a b.glb', 'sub/Deep.glb', '..glb'])
+  put(`themes/cube/assets/aquarium/${f}`, 'glTF');
+put('themes/cube/assets/wallpapers/reef.glb', 'glTF');
+put('themes/default/assets/aquarium/Core.glb', 'glTF');
+const cubePkg = packageFiles(t, 'lordos-themes').filter((f) => f.startsWith('themes/cube/'));
+eq('cube: its bundle and its .glb models only', cubePkg,
+  ['themes/cube/assets/aquarium/Clownfish.glb', 'themes/cube/assets/aquarium/Dock_Long_NoRope.glb', 'themes/cube/theme.bundle.js']);
+ok('a core theme\'s models are core code', codeFiles(t).includes('themes/default/assets/aquarium/Core.glb'));
+eq('owner: the cube\'s model', ownerOf('themes/cube/assets/aquarium/Clownfish.glb'), 'lordos-themes');
 fs.rmSync(t, { recursive: true });
 
 // the package's version: lordos's, +t<N> from THEMES_SERIAL, kept from a manifest built with the same lordos

@@ -21,6 +21,7 @@ bad() { echo "FAIL $1"; R=1; }
 check() { what=$1; shift; if "$@"; then ok "$what"; else bad "$what"; fi; }
 LV=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 IDS=$(grep -v '^#' tools/iso/lordos-themes.ids)
+IDS=$(for id in $IDS; do [ -f "themes/$id/theme.json" ] && echo "$id"; done)   # as mkdeb-themes.sh: the themes this tree has
 
 # the helpers this machine didn't build are left out of lordos on purpose: this test is about the themes
 allow=$(sed -n '/^for h in lord-media/,/; do$/p' tools/iso/mkdeb.sh | grep -o 'lord[a-z0-9-]*:' | tr -d : |

@@ -1040,5 +1040,13 @@
   "deskIcons.size.xl": "Foarte mare",
   "deskIcons.trashFailed": "Nu a putut fi mutat la Coșul de gunoi: {error}",
   "deskIcons.trashOriginal": "Muți fișierul scurtăturii la Coșul de gunoi?",
-  "deskIcons.trashOriginalDetail": "{name} rămâne pe birou ca aplicație. Doar fișierul merge la Coșul de gunoi."
+  "deskIcons.trashOriginalDetail": "{name} rămâne pe birou ca aplicație. Doar fișierul merge la Coșul de gunoi.",
+  "shortcuts.cube": "Deschide cubul birourilor",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Pastile de sticlă plutitoare, un recif de aplicații și birouri pe un cub de sticlă 3D.",
+  "cube.pager": "Birouri",
+  "cube.turn": "Rotește cubul",
+  "cube.reef": "Aplicații și sistem",
+  "wallpaper.reef-dusk": "Recif la amurg",
+  "wallpaper.reef-lagoon": "Lagună"
 }

@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Çok büyük",
   "deskIcons.trashFailed": "Çöp Kutusu’na taşınamadı: {error}",
   "deskIcons.trashOriginal": "Kısayol dosyası Çöp Kutusu’na taşınsın mı?",
-  "deskIcons.trashOriginalDetail": "{name} masaüstünde uygulama olarak kalır. Yalnızca dosya Çöp Kutusu’na gider."
+  "deskIcons.trashOriginalDetail": "{name} masaüstünde uygulama olarak kalır. Yalnızca dosya Çöp Kutusu’na gider.",
+  "shortcuts.cube": "Masaüstü küpünü aç",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Yüzen cam kapsüller, bir uygulama resifi ve 3B cam küp üzerinde masaüstleri.",
+  "cube.pager": "Masaüstleri",
+  "cube.turn": "Küpü döndür",
+  "cube.reef": "Uygulamalar ve sistem",
+  "wallpaper.reef-dusk": "Alacakaranlıkta resif",
+  "wallpaper.reef-lagoon": "Lagün"
 }

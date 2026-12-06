@@ -39,6 +39,7 @@
 #include "../cursor.h"
 #include "../wl/wl.h"
 #include "../pointerlock.h"
+#include "../cube/input.h"
 
 #include <linux/input.h>
 
@@ -211,6 +212,7 @@ static JSValue f_tap(JSContext *c, JSValueConst this, int argc, JSValueConst *ar
 
 void js_input_flush(void) {
     OskTap t;
+    if (cube_core_is_open()) { osk_clear(); return; }  /* the cube holds the keyboard: queued taps never reach an app */
     while (osk_pop(&t)) {
         if (pkagent_blocks_injected(1)) continue;   /* the authentication prompt takes only physical keys */
         if (t.level & OSK_LEVEL_ALTGR) js_key(KEY_RIGHTALT, 1);

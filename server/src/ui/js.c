@@ -85,6 +85,8 @@ static JSRuntime *rt;
 static JSContext *ctx;
 static void set_screen_displays(JSValue screen);
 
+#include "js_cube.h"
+#include "../cube/input.h"
 #include "js_prelude.h"         /* the polyfills: console, timers, animation frames */
 
 static double now_ms(void) {
@@ -700,6 +702,10 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
             n = arg_node(c, argv[0]);
         }
         if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "cubeTrigger")) {
+        /* the shell's own control that opens the cube (cube/trigger.h): a community theme can set it only on its own
+         * nodes (js_theme.c, setProp) */
+        n->cube_trigger = JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "surface") && n->type == NODE_SURFACE) {
         int32_t id = 0;                     /* window of a Wayland app (wl/wl.c) */
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);
@@ -1020,6 +1026,7 @@ static void session_context(void) {
     js_sentinela_register(ctx, lord);  /* lord.sentinela: Sentinela's local model engine (llm/engine.c, docs/SENTINELA.md) */
     js_secfield_register(ctx, lord);     /* lord.secret: a password field typed outside JavaScript (secret/secfield.h) */
     js_hands_register(ctx, lord);      /* lord.hands: an AI agent using the desktop (hands/hands.h, docs/HANDS.md) */
+    js_cube_register(ctx, lord);       /* lord.cube: the desktops cube, official themes only (cube/, docs/CUBE.md) */
     js_spell_register(ctx, lord);      /* lord.spell: the spell checker through lord-spell (spell/spellsvc.c, docs/SPELLING.md) */
     if (jst_active()) jst_register_main(ctx, lord);    /* a community theme's session: its host's natives (js_theme.c) */
     prof_wrap_obj(ctx, lord, "", 0);   /* every lord.<ns>.* call timed (the stall detector) and guarded (js_theme.c) */
@@ -1444,6 +1451,14 @@ int js_pointer_modgrab(int target, float x, float y, int button) {
 }
 
 void js_gesture(const char *kind, const char *phase, int target, float x, float y, double a, double b, double c, double d) {
+    /* the cube holds the touchpad while it shows: a swipe turns it, nothing reaches JS (docs/CUBE.md) */
+    if (cube_core_is_open()) {
+        if (!strcmp(kind, "swipe")) {
+            int ph = !strcmp(phase, "begin") ? 0 : !strcmp(phase, "update") ? 1 : 2;
+            if (strcmp(phase, "momentum")) cube_core_swipe(ph, (float)a, (float)b, 1600, 1000, now_ms());
+        }
+        return;
+    }
     if (!ctx) return;
     if (!ctx) return;
     JSValueConst args[9] = {
@@ -1747,6 +1762,17 @@ void js_logs_event(const char *kind, int id, const char *name) {
     JS_FreeValue(ctx, call_global("__lordLogs", 3, args));
     JS_FreeValue(ctx, args[0]);
     JS_FreeValue(ctx, args[2]);
+    drain_jobs();
+}
+
+/* The cube (cube/input.c): "open", "face", "closed" → __lordCube(type, data) */
+void js_cube_event(const char *type, const char *json) {
+    if (!ctx) return;
+    JSValueConst args[2] = { JS_NewString(ctx, type), JS_ParseJSON(ctx, json, strlen(json), "<cube>") };
+    if (JS_IsException(args[1])) { JS_FreeValue(ctx, JS_GetException(ctx)); args[1] = JS_NULL; }
+    JS_FreeValue(ctx, call_global("__lordCube", 2, args));
+    JS_FreeValue(ctx, args[0]);
+    JS_FreeValue(ctx, args[1]);
     drain_jobs();
 }
 

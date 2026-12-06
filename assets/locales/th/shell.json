@@ -1026,5 +1026,13 @@
   "deskIcons.size.xl": "ใหญ่พิเศษ",
   "deskIcons.trashFailed": "ย้ายไปที่ถังขยะไม่ได้: {error}",
   "deskIcons.trashOriginal": "ย้ายไฟล์ทางลัดไปที่ถังขยะไหม",
-  "deskIcons.trashOriginalDetail": "{name} ยังอยู่บนเดสก์ท็อปในฐานะแอป มีเพียงไฟล์ที่ไปที่ถังขยะ"
+  "deskIcons.trashOriginalDetail": "{name} ยังอยู่บนเดสก์ท็อปในฐานะแอป มีเพียงไฟล์ที่ไปที่ถังขยะ",
+  "shortcuts.cube": "เปิดลูกบาศก์เดสก์ท็อป",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "แคปซูลแก้วลอยตัว แนวปะการังของแอป และเดสก์ท็อปบนลูกบาศก์แก้ว 3 มิติ",
+  "cube.pager": "เดสก์ท็อป",
+  "cube.turn": "หมุนลูกบาศก์",
+  "cube.reef": "แอปและระบบ",
+  "wallpaper.reef-dusk": "แนวปะการังยามพลบค่ำ",
+  "wallpaper.reef-lagoon": "ลากูน"
 }

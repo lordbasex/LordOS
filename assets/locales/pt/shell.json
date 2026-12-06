@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Extragrande",
   "deskIcons.trashFailed": "Não foi possível mover para o Lixo: {error}",
   "deskIcons.trashOriginal": "Mover o arquivo do atalho para o Lixo?",
-  "deskIcons.trashOriginalDetail": "{name} fica na área de trabalho como app. Só o arquivo vai para o Lixo."
+  "deskIcons.trashOriginalDetail": "{name} fica na área de trabalho como app. Só o arquivo vai para o Lixo.",
+  "shortcuts.cube": "Abrir o cubo de áreas de trabalho",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Pílulas de vidro flutuantes, um recife de apps e áreas de trabalho num cubo de vidro em 3D.",
+  "cube.pager": "Áreas de trabalho",
+  "cube.turn": "Girar o cubo",
+  "cube.reef": "Apps e sistema",
+  "wallpaper.reef-dusk": "Recife ao entardecer",
+  "wallpaper.reef-lagoon": "Lagoa"
 }

@@ -117,6 +117,8 @@ typedef struct Node {
     uint8_t hands_final;        /* handsFinal: the control does the final step (Restore, Delete, Connect…): an agent never
                                  * activates it, even with the window lent; 1 always, 2 inside a person-only surface only */
     uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
+    uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
+                                 * cube/trigger.h) */
     uint8_t hands_black;        /* black in the AI agent's screenshot being taken now (hands/handsmark.c sets and clears it) */
     uint8_t rtl;                /* effective direction (computed in layout) */
     uint8_t own_tf, has_tf;     /* it has a scale/rotate; it or an ancestor has one (tf is set) */

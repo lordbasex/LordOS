@@ -201,6 +201,9 @@ let fsDesktopsOverride = null;
 export const fullscreenDesktopsOn = () => settings.get().fullscreenDesktops !== false &&
   (fsDesktopsOverride != null ? fsDesktopsOverride : runningTheme().fullscreenDesktops === true);
 
+// The desktop the CPU path's cube is turning away, for the quarter of a second it shows (sdk/cubeflat.js sets it): its
+// windows stay drawn, folding away, and take no input. Null otherwise.
+export const leavingDesktop = createStore(null);
 export function setActiveDesktop(id) {
   if (desktopList.get().includes(id) || isTransientDesktop(id)) activeDesktop.set(id);
 }
@@ -881,7 +884,8 @@ export function useWindows() {
   // the front window, a full-screen one included (on a full-screen desktop the menu bar brought back at the top edge
   // shows that app's menus, as the keyboard is its: desktopmodel.js focusedOn); none while the desktop has the keys
   const top = onDesk ? null : (focusedOn(list, desktop)?.id ?? null);
-  return { windows: list, visible, mounted: mountedOn(list, desktop, overview), focused: top, desktop };
+  const leaving = useStore(leavingDesktop);
+  return { windows: list, visible, mounted: mountedOn(list, desktop, overview, leaving), focused: top, desktop };
 }
 // The window is out of sight (minimized or on a hidden desktop): what animates in it should stop.
 export function useWindowHidden(id) {

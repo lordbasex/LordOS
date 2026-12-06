@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "অনেক বড়",
   "deskIcons.trashFailed": "ট্র্যাশে সরানো যায়নি: {error}",
   "deskIcons.trashOriginal": "শর্টকাট ফাইলটি ট্র্যাশে সরাবেন?",
-  "deskIcons.trashOriginalDetail": "{name} ডেস্কটপে অ্যাপ হিসেবে থাকে। শুধু ফাইলটি ট্র্যাশে যায়।"
+  "deskIcons.trashOriginalDetail": "{name} ডেস্কটপে অ্যাপ হিসেবে থাকে। শুধু ফাইলটি ট্র্যাশে যায়।",
+  "shortcuts.cube": "ডেস্কটপ কিউব খুলুন",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "ভাসমান কাচের পিল, অ্যাপের প্রবালপ্রাচীর আর 3D কাচের কিউবে ডেস্কটপ।",
+  "cube.pager": "ডেস্কটপ",
+  "cube.turn": "কিউব ঘোরান",
+  "cube.reef": "অ্যাপ ও সিস্টেম",
+  "wallpaper.reef-dusk": "গোধূলিতে প্রবালপ্রাচীর",
+  "wallpaper.reef-lagoon": "উপহ্রদ"
 }

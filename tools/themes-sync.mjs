@@ -42,7 +42,9 @@ const CATALOG = path.join(THEMES, 'catalog.json');
 // what the build leaves in themes/<id>/ (ignored by git): never part of the snapshot
 const BUILT = [/^theme\.bundle\.js(\.map)?$/, /\.vm-e2e\./];
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
-const FILE = /^(?!\/)(?!.*\/\/)(?!.*(^|\/)\.)[A-Za-z0-9_./-]{1,200}$/;   // relative, no "..", no hidden file, no "//"
+// relative, no "..", no hidden file, no "//"; "@" only as a wallpaper's size twin ("reef-dusk@3840x2160.jpg",
+// sdk/wallpapers.js), right before the extension
+const FILE = /^(?!\/)(?!.*\/\/)(?!.*(^|\/)\.)(?=[A-Za-z0-9_./@-]{1,200}$)[A-Za-z0-9_./-]*[A-Za-z0-9_-](@[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\.[a-z0-9]{2,5})?$/;
 const HEX = /^[0-9a-f]{64}$/;
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');

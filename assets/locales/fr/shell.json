@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Très grand",
   "deskIcons.trashFailed": "Impossible de mettre à la Corbeille : {error}",
   "deskIcons.trashOriginal": "Mettre le fichier du raccourci à la Corbeille ?",
-  "deskIcons.trashOriginalDetail": "{name} reste sur le bureau comme app. Seul le fichier va à la Corbeille."
+  "deskIcons.trashOriginalDetail": "{name} reste sur le bureau comme app. Seul le fichier va à la Corbeille.",
+  "shortcuts.cube": "Ouvrir le cube des bureaux",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Des pastilles de verre flottantes, un récif d'apps et des bureaux sur un cube de verre en 3D.",
+  "cube.pager": "Bureaux",
+  "cube.turn": "Tourner le cube",
+  "cube.reef": "Apps et système",
+  "wallpaper.reef-dusk": "Récif au crépuscule",
+  "wallpaper.reef-lagoon": "Lagon"
 }

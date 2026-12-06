@@ -1026,5 +1026,13 @@
   "deskIcons.size.xl": "特大",
   "deskIcons.trashFailed": "ゴミ箱に入れられませんでした: {error}",
   "deskIcons.trashOriginal": "ショートカットファイルをゴミ箱に入れますか？",
-  "deskIcons.trashOriginalDetail": "{name} はアプリとしてデスクトップに残ります。ゴミ箱に入るのはファイルだけです。"
+  "deskIcons.trashOriginalDetail": "{name} はアプリとしてデスクトップに残ります。ゴミ箱に入るのはファイルだけです。",
+  "shortcuts.cube": "デスクトップキューブを開く",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "浮かぶガラスのピル、アプリのリーフ、3D ガラスキューブ上のデスクトップ。",
+  "cube.pager": "デスクトップ",
+  "cube.turn": "キューブを回す",
+  "cube.reef": "アプリとシステム",
+  "wallpaper.reef-dusk": "夕暮れのリーフ",
+  "wallpaper.reef-lagoon": "ラグーン"
 }

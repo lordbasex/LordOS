@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Molt gran",
   "deskIcons.trashFailed": "No s’ha pogut moure a la Paperera: {error}",
   "deskIcons.trashOriginal": "Vols moure el fitxer de la drecera a la Paperera?",
-  "deskIcons.trashOriginalDetail": "{name} es queda a l’escriptori com a app. Només el fitxer va a la Paperera."
+  "deskIcons.trashOriginalDetail": "{name} es queda a l’escriptori com a app. Només el fitxer va a la Paperera.",
+  "shortcuts.cube": "Obre el cub d'escriptoris",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Píndoles de vidre flotants, un escull d'apps i escriptoris en un cub de vidre en 3D.",
+  "cube.pager": "Escriptoris",
+  "cube.turn": "Fes girar el cub",
+  "cube.reef": "Apps i sistema",
+  "wallpaper.reef-dusk": "Escull al capvespre",
+  "wallpaper.reef-lagoon": "Llacuna"
 }

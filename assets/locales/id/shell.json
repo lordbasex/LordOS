@@ -1026,5 +1026,13 @@
   "deskIcons.size.xl": "Ekstra besar",
   "deskIcons.trashFailed": "Tidak dapat memindahkan ke Tempat Sampah: {error}",
   "deskIcons.trashOriginal": "Pindahkan berkas pintasan ke Tempat Sampah?",
-  "deskIcons.trashOriginalDetail": "{name} tetap di desktop sebagai aplikasi. Hanya berkasnya yang masuk ke Tempat Sampah."
+  "deskIcons.trashOriginalDetail": "{name} tetap di desktop sebagai aplikasi. Hanya berkasnya yang masuk ke Tempat Sampah.",
+  "shortcuts.cube": "Buka kubus desktop",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Kapsul kaca mengambang, terumbu aplikasi, dan desktop di atas kubus kaca 3D.",
+  "cube.pager": "Desktop",
+  "cube.turn": "Putar kubus",
+  "cube.reef": "Aplikasi dan sistem",
+  "wallpaper.reef-dusk": "Terumbu saat senja",
+  "wallpaper.reef-lagoon": "Laguna"
 }

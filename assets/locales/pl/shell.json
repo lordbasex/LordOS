@@ -1040,5 +1040,13 @@
   "deskIcons.size.xl": "Bardzo duży",
   "deskIcons.trashFailed": "Nie można przenieść do Kosza: {error}",
   "deskIcons.trashOriginal": "Przenieść plik skrótu do Kosza?",
-  "deskIcons.trashOriginalDetail": "{name} zostaje na biurku jako aplikacja. Tylko plik trafia do Kosza."
+  "deskIcons.trashOriginalDetail": "{name} zostaje na biurku jako aplikacja. Tylko plik trafia do Kosza.",
+  "shortcuts.cube": "Otwórz kostkę pulpitów",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Pływające szklane pigułki, rafa aplikacji i pulpity na szklanej kostce 3D.",
+  "cube.pager": "Pulpity",
+  "cube.turn": "Obróć kostkę",
+  "cube.reef": "Aplikacje i system",
+  "wallpaper.reef-dusk": "Rafa o zmierzchu",
+  "wallpaper.reef-lagoon": "Laguna"
 }

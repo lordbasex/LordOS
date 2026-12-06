@@ -83,9 +83,17 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     screen in its own desktop"): its bars hide over a full-screen desktop and come back at their edge
 //                     (useFullscreenBars with useEdgeReveal); without it full screen stays in place, above its bars. Official
 //                     themes only for now (sdk/runningtheme.js): the community API has neither hook
+//   cube              (the desktop cube, AGENTS.md "The desktop cube") desktops switch on lord-server's 3D cube when the
+//                     person picks Desktop & Dock → Switch effect → Cube, and the cube's rows show (sdk/cube.js). Open to
+//                     community themes too since 2026-12-06 (maintainer's decision): lord-server's guards are the
+//                     protection (the cube opens only right after the person's own key, click or gesture, checked in C:
+//                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
   'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons',
-  'fullscreenDesktops'];
+  'fullscreenDesktops', 'cube'];
+// The names only LordOS's own themes may declare: a community theme's "supports" never keeps them. Empty since
+// 2026-12-06 ("cube" was the only one, and community themes may support the cube now); kept as the place for the next.
+export const OFFICIAL_ONLY = Object.freeze([]);
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops
@@ -183,18 +191,23 @@ export function cleanThemeMeta(meta, id = '') {
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
-    supports: cleanSupports(m.supports), windowMenu: cleanWindowMenu(m.windowMenu),
+    supports: cleanSupports(m.supports, { community: m.community === true }), windowMenu: cleanWindowMenu(m.windowMenu),
     windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '',
     desktopIcons: cleanThemeDeskIcons(m.desktopIcons) };
 }
 
 // (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else
-// dropped), or null when it isn't a list (a theme made before 0.8.9.6.3 says nothing).
-export function cleanSupports(v) {
+// dropped), or null when it isn't a list (a theme made before 0.8.9.6.3 says nothing). community: a theme LordOS didn't
+// make (its theme.json says so, or it was installed from a file: sdk/index.js themes.list), which never keeps an
+// OFFICIAL_ONLY name.
+export function cleanSupports(v, { community = false } = {}) {
   if (!Array.isArray(v)) return null;
   const seen = new Set(v.slice(0, 64).filter((x) => typeof x === 'string'));
-  return SUPPORTS.filter((k) => seen.has(k));
+  return SUPPORTS.filter((k) => seen.has(k) && !(community && OFFICIAL_ONLY.includes(k)));
 }
+// A themes.list entry's supports with the official-only names taken out for a community theme (installed from a file
+// whatever its theme.json says: t.user).
+export const communitySupports = (list) => (Array.isArray(list) ? list.filter((k) => !OFFICIAL_ONLY.includes(k)) : list);
 
 // Does Settings show `key` (one of SUPPORTS or UNIVERSAL_SETTINGS) for this theme (a themes.list entry, or anything
 // with its cleaned `supports`)? The universal ones always; the others when the theme lists them. A theme that says
@@ -203,6 +216,8 @@ export function cleanSupports(v) {
 export function themeSupports(theme, key) {
   if (UNIVERSAL_SETTINGS.includes(key)) return true;
   if (!SUPPORTS.includes(key)) return false;
+  // a community theme never has an official-only name, whatever its entry says (belt and braces: cleanSupports drops it)
+  if (OFFICIAL_ONLY.includes(key) && theme && (theme.community === true || theme.user === true)) return false;
   const list = theme && Array.isArray(theme.supports) ? theme.supports : null;
   return !!list && list.includes(key);
 }

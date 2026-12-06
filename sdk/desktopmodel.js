@@ -129,10 +129,13 @@ export const inPager = (w) => !w?.args?.skipPager;
 // stays mounted (and display: none, WindowShell), so it keeps its state, unsaved text included. A Linux
 // window has its state in its own process, and with no node it can't be reached or painted. In the
 // overview, the minimized windows of this desktop are shown too, and a window left out of the pager isn't drawn.
-export function mountedOn(list, active, overview = false) {
+// leaving: the desktop the CPU path's cube is turning away (sdk/cubeflat.js, a quarter of a second): its Linux windows
+// stay mounted so its face shows them folding away. They stay parked (surfaceState: the keyboard rules don't change).
+export function mountedOn(list, active, overview = false, leaving = null) {
   return stackOrder(list.filter((w) => {
     if (w.fullscreen || w.pip) return false;
     if (!w.args?.surface) return true;
+    if (!overview && leaving != null && leaving !== active && !w.minimized && (w.desktop ?? FIRST_DESKTOP) === leaving) return true;
     return onDesktop(w, active) && (overview ? inPager(w) : !w.minimized);
   }), list);
 }

@@ -1026,5 +1026,13 @@
   "deskIcons.size.xl": "特大",
   "deskIcons.trashFailed": "無法移到垃圾桶：{error}",
   "deskIcons.trashOriginal": "要將捷徑檔案移到垃圾桶嗎？",
-  "deskIcons.trashOriginalDetail": "{name} 以 App 形式留在桌面上，只有檔案會移到垃圾桶。"
+  "deskIcons.trashOriginalDetail": "{name} 以 App 形式留在桌面上，只有檔案會移到垃圾桶。",
+  "shortcuts.cube": "打開桌面立方體",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "漂浮的玻璃膠囊、App 珊瑚礁，以及 3D 玻璃立方體上的桌面。",
+  "cube.pager": "桌面",
+  "cube.turn": "旋轉立方體",
+  "cube.reef": "App 與系統",
+  "wallpaper.reef-dusk": "黃昏珊瑚礁",
+  "wallpaper.reef-lagoon": "潟湖"
 }

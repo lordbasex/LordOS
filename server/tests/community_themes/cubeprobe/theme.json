@@ -1,0 +1,2 @@
+{ "name": "Cube Probe", "description": "A test fixture: a community theme that tries to reach the desktop cube (lord.cube.*).",
+  "community": true, "author": "LordOS tests", "license": "MIT", "version": "1.0.0", "supports": ["accent", "cube"] }

@@ -1061,5 +1061,13 @@
   "deskIcons.size.xl": "كبير جدًا",
   "deskIcons.trashFailed": "تعذّر النقل إلى سلة المهملات: {error}",
   "deskIcons.trashOriginal": "نقل ملف الاختصار إلى سلة المهملات؟",
-  "deskIcons.trashOriginalDetail": "يبقى {name} على سطح المكتب كتطبيق. الملف وحده ينتقل إلى سلة المهملات."
+  "deskIcons.trashOriginalDetail": "يبقى {name} على سطح المكتب كتطبيق. الملف وحده ينتقل إلى سلة المهملات.",
+  "shortcuts.cube": "فتح مكعب أسطح المكتب",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "كبسولات زجاجية عائمة، وشعاب من التطبيقات، وأسطح مكتب على مكعب زجاجي ثلاثي الأبعاد.",
+  "cube.pager": "أسطح المكتب",
+  "cube.turn": "تدوير المكعب",
+  "cube.reef": "التطبيقات والنظام",
+  "wallpaper.reef-dusk": "الشعاب عند الغسق",
+  "wallpaper.reef-lagoon": "البحيرة الشاطئية"
 }

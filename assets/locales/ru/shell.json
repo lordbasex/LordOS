@@ -1040,5 +1040,13 @@
   "deskIcons.size.xl": "Очень большой",
   "deskIcons.trashFailed": "Не удалось переместить в Корзину: {error}",
   "deskIcons.trashOriginal": "Переместить файл ярлыка в Корзину?",
-  "deskIcons.trashOriginalDetail": "{name} остаётся на рабочем столе как приложение. В Корзину отправится только файл."
+  "deskIcons.trashOriginalDetail": "{name} остаётся на рабочем столе как приложение. В Корзину отправится только файл.",
+  "shortcuts.cube": "Открыть куб рабочих столов",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Парящие стеклянные капсулы, риф приложений и рабочие столы на стеклянном 3D-кубе.",
+  "cube.pager": "Рабочие столы",
+  "cube.turn": "Повернуть куб",
+  "cube.reef": "Приложения и система",
+  "wallpaper.reef-dusk": "Риф в сумерках",
+  "wallpaper.reef-lagoon": "Лагуна"
 }

@@ -42,6 +42,9 @@ command -v dpkg-deb >/dev/null || { echo "missing dpkg-deb" >&2; exit 1; }
 [ -f code-manifest.json ] || { echo "missing code-manifest.json (npm run build writes it)" >&2; exit 1; }
 LV=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 IDS=$(grep -v '^#' tools/iso/lordos-themes.ids | tr -s ' \n' ' ')
+# an id of the table whose theme isn't in this tree yet (Cube: its code ships in 0.8.10, the theme after it, from
+# LordOS-themes-official) is left out: the package holds the themes the pinned snapshot has
+IDS=$(for id in $IDS; do [ -f "themes/$id/theme.json" ] && printf '%s ' "$id"; done)
 
 # the manifest as tools/code-manifest.mjs writes it: one header field per line, one file per line
 field() { sed -n "s/^  \"$1\": \"\\([^\"]*\\)\",\$/\\1/p" "$M"; }
@@ -53,7 +56,10 @@ case "$VERSION" in
     *) echo "$M: version $VERSION is neither $LV nor $LV+t<N>" >&2; exit 1 ;;
 esac
 listed=$(sed -n 's/^    { "path": "\([^"]*\)".*/\1/p' "$M" | LC_ALL=C sort)
-want=$(for id in $IDS; do echo "themes/$id/theme.bundle.js"; done | LC_ALL=C sort)
+want=$(for id in $IDS; do
+    echo "themes/$id/theme.bundle.js"
+    for m in themes/"$id"/assets/aquarium/*.glb; do [ -f "$m" ] && echo "$m"; done   # (the desktop cube) its fish models
+done | LC_ALL=C sort)
 [ "$listed" = "$want" ] || { printf '%s lists\n%s\ninstead of\n%s\n' "$M" "$listed" "$want" >&2; exit 1; }
 if [ "${REQUIRE_SIGNED_CODE:-0}" = 1 ]; then
     [ -f "$SIG" ] || { echo "missing $SIG: sign it on the maintainer's machine (tools/release/sign-code.sh)" >&2; exit 1; }

@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Πολύ μεγάλο",
   "deskIcons.trashFailed": "Δεν ήταν δυνατή η μετακίνηση στον Κάδο: {error}",
   "deskIcons.trashOriginal": "Μετακίνηση του αρχείου συντόμευσης στον Κάδο;",
-  "deskIcons.trashOriginalDetail": "Η εφαρμογή {name} μένει στην επιφάνεια εργασίας. Μόνο το αρχείο πηγαίνει στον Κάδο."
+  "deskIcons.trashOriginalDetail": "Η εφαρμογή {name} μένει στην επιφάνεια εργασίας. Μόνο το αρχείο πηγαίνει στον Κάδο.",
+  "shortcuts.cube": "Άνοιγμα του κύβου επιφανειών εργασίας",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Αιωρούμενες γυάλινες κάψουλες, ένας ύφαλος εφαρμογών και επιφάνειες εργασίας σε γυάλινο κύβο 3D.",
+  "cube.pager": "Επιφάνειες εργασίας",
+  "cube.turn": "Περιστροφή του κύβου",
+  "cube.reef": "Εφαρμογές και σύστημα",
+  "wallpaper.reef-dusk": "Ύφαλος στο σούρουπο",
+  "wallpaper.reef-lagoon": "Λιμνοθάλασσα"
 }

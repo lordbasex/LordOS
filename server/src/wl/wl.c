@@ -5089,6 +5089,8 @@ static void draw_safety(void) {
 }
 
 int wl_gpu_layers_empty(void) { float x, y; return !ndraws[0] && !ndraws[1] && !fs_surf && !npopups && !dnd_icon_at(&x, &y); }
+/* the cube's snapshots (cube/snap.c): a fullscreen surface, a menu or popup, or a drag icon is drawn over the desktop */
+int wl_gpu_layer1_busy(void) { float x, y; return fs_surf != NULL || npopups > 0 || dnd_icon_at(&x, &y) != NULL; }
 
 void wl_gpu_draw_layer(int layer) {
     Rect all = { -65536, -65536, 65536, 65536 };

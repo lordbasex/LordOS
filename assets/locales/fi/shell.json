@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Erittäin suuri",
   "deskIcons.trashFailed": "Siirto roskakoriin epäonnistui: {error}",
   "deskIcons.trashOriginal": "Siirretäänkö pikakuvaketiedosto roskakoriin?",
-  "deskIcons.trashOriginalDetail": "{name} jää työpöydälle sovelluksena. Vain tiedosto menee roskakoriin."
+  "deskIcons.trashOriginalDetail": "{name} jää työpöydälle sovelluksena. Vain tiedosto menee roskakoriin.",
+  "shortcuts.cube": "Avaa työpöytäkuutio",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Leijuvat lasipillerit, sovellusten riutta ja työpöydät 3D-lasikuutiolla.",
+  "cube.pager": "Työpöydät",
+  "cube.turn": "Käännä kuutiota",
+  "cube.reef": "Sovellukset ja järjestelmä",
+  "wallpaper.reef-dusk": "Riutta hämärässä",
+  "wallpaper.reef-lagoon": "Laguuni"
 }

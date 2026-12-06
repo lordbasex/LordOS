@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "Extra stor",
   "deskIcons.trashFailed": "Det gick inte att flytta till papperskorgen: {error}",
   "deskIcons.trashOriginal": "Flytta genvägsfilen till papperskorgen?",
-  "deskIcons.trashOriginalDetail": "{name} stannar på skrivbordet som app. Bara filen hamnar i papperskorgen."
+  "deskIcons.trashOriginalDetail": "{name} stannar på skrivbordet som app. Bara filen hamnar i papperskorgen.",
+  "shortcuts.cube": "Öppna skrivbordskuben",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "Svävande glaspiller, ett rev av appar och skrivbord på en 3D-glaskub.",
+  "cube.pager": "Skrivbord",
+  "cube.turn": "Vrid kuben",
+  "cube.reef": "Appar och system",
+  "wallpaper.reef-dusk": "Rev i skymningen",
+  "wallpaper.reef-lagoon": "Lagun"
 }

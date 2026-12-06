@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanThemeMeta, themeModePatch, cleanSupports, themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS, GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
+import { cleanThemeMeta, themeModePatch, cleanSupports, themeSupports, themeHides, communitySupports, SUPPORTS, OFFICIAL_ONLY, UNIVERSAL_SETTINGS, GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry } from '../../sdk/themegallery.js';
 import { mergeStyles, PREVIEW_VIEWS, previewView, previewMode, heroHalves } from '../../sdk/themecatalog.js';
 import { loadThemec } from './community_theme_install.mjs';
@@ -80,6 +80,50 @@ const rules = (r, level) => r.findings.filter((f) => f.level === level && f.rule
   eq('themec: windowMenu without the supports name is a warning', wr(compile({ windowMenu: { opener: ['icon'] } }), 'warning'), 1);
 }
 
+// ---- the desktop cube: open to community themes since 2026-12-06 (AGENTS.md "The desktop cube") ----
+eq('cube is a SUPPORTS name, and no name is official-only now', [SUPPORTS.includes('cube'), [...OFFICIAL_ONLY]], [true, []]);
+eq('an official theme keeps cube', cleanThemeMeta({ supports: ['accent', 'cube'] }, 'cube').supports, ['accent', 'cube']);
+eq('a community theme.json keeps cube', cleanThemeMeta({ community: true, supports: ['accent', 'cube'] }, 'x').supports, ['accent', 'cube']);
+eq('cleanSupports community flag', [cleanSupports(['cube'], { community: true }), cleanSupports(['cube'])], [['cube'], ['cube']]);
+eq('an installed theme (user) keeps it', communitySupports(['snap', 'cube']), ['snap', 'cube']);
+eq('themeSupports: official, community and installed themes that list it', [themeSupports({ supports: ['cube'] }, 'cube'), themeSupports({ supports: ['cube'], community: true }, 'cube'),
+  themeSupports({ supports: ['cube'], user: true }, 'cube'), themeSupports({ supports: ['snap'], user: true }, 'cube')], [true, true, true, false]);
+eq('no official theme of 0.8.10 declares cube (inert without the Cube theme)',
+  ['default', 'classic', 'workspaces', 'luna'].map((id) => cleanThemeMeta(JSON.parse(fs.readFileSync(path.join(root, 'themes', id, 'theme.json'), 'utf8')), id).supports.includes('cube')), [false, false, false, false]);
+{
+  const cr = (r, level) => r.findings.filter((f) => f.level === level && /supports/.test(f.rule)).length;
+  eq('themec: cube in a community theme is no error', cr(compile({ supports: ['accent', 'cube'] }), 'error'), 0);
+  eq('themec: no official-only names', [...C.OFFICIAL_ONLY], []);
+  const lordCube = C.compile({ id: 'tt', files: Object.entries({ 'theme.json': JSON.stringify(base), 'index.jsx': "export default () => lord.cube.open({ mode: 'rotate' });\n" })
+    .map(([name, text]) => ({ name, size: text.length, text })) }).report.findings.filter((f) => f.rule === 'lord.forbidden').length;
+  eq('themec: lord.cube itself stays forbidden (themes use the SDK)', lordCube, 1);
+  const idErr = (id) => C.compile({ id, files: Object.entries({ 'theme.json': JSON.stringify(base), 'index.jsx': 'export default 1;\n' })
+    .map(([name, text]) => ({ name, size: text.length, text })) }).report.findings.filter((f) => f.rule === 'id').length;
+  eq('themec: LordOS\'s own ids are refused (cube too, before it ships)', ['cube', 'default', 'classic', 'luna', 'workspaces', 'greeter', 'meridian'].map(idErr), [1, 1, 1, 1, 1, 1, 0]);
+}
+
+// sdk/themeapi.js: the community facade has the cube's names but the person's own ones; js_theme.c lets the facade's
+// calls through, but never lord.cube.config
+{
+  const src = fs.readFileSync(path.join(root, 'sdk/themeapi.js'), 'utf8');
+  const re = new RegExp(/export const PERSON_ONLY_SDK = (\/.*\/);/.exec(src)[1].slice(1, -1));
+  const lists = ['COMPONENTS', 'FUNCTIONS'].flatMap((k) => [...new RegExp(`const ${k} = \\[([\\s\\S]*?)\\];`).exec(src)[1].matchAll(/'([\w$]+)'/g)].map((m) => m[1]));
+  const caps = [.../const CAPABILITY = \{([\s\S]*?)\};/.exec(src)[1].matchAll(/'([\w$]+)'/g)].map((m) => m[1]);
+  eq('the facade lists no person-only name', [...lists, ...caps].filter((n) => re.test(n)), []);
+  eq('the facade drops person-only names before it freezes', /PERSON_ONLY_SDK\.test\(k\)\) delete sdk\[k\]/.test(src), true);
+  eq('person-only: the Settings patch and desktops.js\'s hooks', ['cubePatch', 'cubeSwitch', 'cubeLeaving', 'takeCubeSwitched', 'openCube', 'cubeState'].map((n) => re.test(n)),
+    [true, true, true, true, false, false]);
+  const idx = fs.readFileSync(path.join(root, 'sdk/index.js'), 'utf8');
+  const cubeExports = [...idx.matchAll(/export \{([^}]*)\} from '\.\/cube(model)?\.js'/g)].flatMap((m) => m[1].split(',').map((x) => x.trim()).filter(Boolean));
+  eq('every cube name the SDK exports is on the facade or person-only', [cubeExports.length >= 10, cubeExports.filter((n) => !re.test(n) && !lists.includes(n))], [true, []]);
+  eq('the facade has openCube, closeCube, cubeState, cubeKeys', ['openCube', 'closeCube', 'cubeState', 'cubeKeys'].every((n) => lists.includes(n)), true);
+  const jst = fs.readFileSync(path.join(root, 'server/src/ui/js_theme.c'), 'utf8');
+  const rules = [...jst.matchAll(/\{ "(cube[^"]*)", 0, (JST_\w+) \}/g)].map((m) => `${m[1]}=${m[2]}`);
+  eq('js_theme.c: the facade\'s cube calls allowed, config never', rules,
+    ['cube.available=JST_ALLOW', 'cube.state=JST_ALLOW', 'cube.open=JST_ALLOW', 'cube.close=JST_ALLOW', 'cube.snapshot=JST_ALLOW', 'cube.forget=JST_ALLOW']);
+  eq('js_theme.c: no prefix rule "cube." (config stays denied)', /\{ "cube\.", /.test(jst), false);
+}
+
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
   // (0.8.9.6.4) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
@@ -139,11 +183,11 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
   const { runningTheme } = await import('../../sdk/runningtheme.js');
   const said = { declared: false, openers: ['altSpace'], linuxMenuRow: true };
-  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, fullscreenDesktops: false });
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: ['windowButtonSide'], cube: false });
   globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
-  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false });
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false });
   // (0.8.9.6.4) full screen in its own desktop: an official theme that declares it; a community one never (no hooks)
   globalThis.lord = { themes: { list: () => [{ id: 'default', current: true, meta: JSON.stringify({ supports: ['menuBar', 'fullscreenDesktops'] }) }] } };
   eq('(0.8.9.6.4) an official theme declaring fullscreenDesktops', (await import(`../../sdk/runningtheme.js?fs`)).runningTheme().fullscreenDesktops, true);
@@ -152,9 +196,18 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   globalThis.lord = { themes: { list: () => [{ id: 'menu', current: true, meta: JSON.stringify({ supports: ['windowMenu'], windowMenu: { opener: ['button'] } }) }] } };
   const wm = await import(`../../sdk/runningtheme.js?menu`);
   eq('(0.8.9.6.3) a theme that declares windowMenu', wm.runningTheme().windowMenu, { declared: true, openers: ['altSpace', 'button'], linuxMenuRow: false });
+  // the desktop cube: any theme that lists it, community ones too since 2026-12-06 (lord-server's gate decides when)
+  globalThis.lord = { themes: { list: () => [{ id: 'cube', current: true, meta: JSON.stringify({ supports: ['cube'] }) }] } };
+  eq('(cube) an official theme with cube', (await import('../../sdk/runningtheme.js?cube')).runningTheme().cube, true);
+  globalThis.lord = { themes: { list: () => [{ id: 'reef', current: true, user: true, meta: JSON.stringify({ supports: ['cube'] }) }] } };
+  eq('(cube) an installed theme with cube', (await import('../../sdk/runningtheme.js?cubeuser')).runningTheme().cube, true);
+  globalThis.lord = { themes: { list: () => [{ id: 'reef2', current: true, meta: JSON.stringify({ community: true, supports: ['cube'] }) }] } };
+  eq('(cube) a community theme.json with cube', (await import('../../sdk/runningtheme.js?cubecomm')).runningTheme().cube, true);
+  globalThis.lord = { themes: { list: () => [{ id: 'plain', current: true, user: true, meta: JSON.stringify({ supports: ['snap'] }) }] } };
+  eq('(cube) a community theme without it', (await import('../../sdk/runningtheme.js?cubenone')).runningTheme().cube, false);
   globalThis.lord = undefined;
   const none = await import(`../../sdk/runningtheme.js?none`);
-  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, fullscreenDesktops: false });
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false });
   delete globalThis.lord;
 }
 

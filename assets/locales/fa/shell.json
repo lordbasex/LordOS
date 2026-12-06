@@ -1033,5 +1033,13 @@
   "deskIcons.size.xl": "خیلی بزرگ",
   "deskIcons.trashFailed": "انتقال به سطل زباله ممکن نشد: {error}",
   "deskIcons.trashOriginal": "فایل میان‌بر به سطل زباله منتقل شود؟",
-  "deskIcons.trashOriginalDetail": "{name} به‌عنوان برنامه روی میز کار می‌ماند. فقط فایل به سطل زباله می‌رود."
+  "deskIcons.trashOriginalDetail": "{name} به‌عنوان برنامه روی میز کار می‌ماند. فقط فایل به سطل زباله می‌رود.",
+  "shortcuts.cube": "باز کردن مکعب میزکارها",
+  "theme.cube.name": "Cube",
+  "theme.cube.description": "قرص‌های شیشه‌ای شناور، صخره‌ای از برنامه‌ها و میزکارها روی مکعب شیشه‌ای سه‌بعدی.",
+  "cube.pager": "میزکارها",
+  "cube.turn": "چرخاندن مکعب",
+  "cube.reef": "برنامه‌ها و سیستم",
+  "wallpaper.reef-dusk": "صخره‌های مرجانی در غروب",
+  "wallpaper.reef-lagoon": "مرداب"
 }

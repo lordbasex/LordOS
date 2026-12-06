@@ -195,6 +195,20 @@ entries here only once merged and checked; until then nothing in this file, the 
 
 ### Added
 
+- **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
+  AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
+  aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the
+  aquarium, a bounded glTF reader whose PNGs go through the shared `ui/pngcheck.h`; `lord.cube` in `ui/js_cube.c`;
+  `sdk/cube.js`, `sdk/cubemodel.js`, the CPU path's 2D cube in `sdk/cubeflat.js`; Settings → Desktop & Dock → Switch
+  effect → Cube; the sandboxed `lord-model` for a community theme's models). Nothing is allocated, compiled or drawn
+  until a style that lists `"cube"` in `supports` asks for it, so Flow, Classic, Luna and Workspaces are unchanged;
+  the cube opens only right after the person's own key, click or gesture (checked in C, `src/cube/gate.c`), snapshots
+  are never readable, and Esc always closes. The Cube style and its fish package publish after 0.8.10 from
+  LordOS-themes-official: the `lordos-themes` table already names `cube` (codesig, code manifest, `.ids`), and
+  `mkdeb-themes.sh` leaves out an id whose theme isn't in the tree. Full screen in its own desktop gives the cube its
+  transient faces (`sdk/windows.js` `transientDesktops`). Tests: the cube's C suites (input, physics, gate, guard,
+  snapshots, render on llvmpipe, glTF and model-blob fuzzers, `lordmodel-test`), `cube-model-test`,
+  `cube-flat-model-test`, `cube-community-scene`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
