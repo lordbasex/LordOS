@@ -85,10 +85,11 @@ function AppMenuStrip({ t, win, focused, transparent }) {
 }
 
 // size: Settings → Appearance → Window options → Window buttons: the button (its hit area) and its glyph grow with the bar
-function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y }) {
+// max: the most the button may measure (the bar less its margins, Title bar height)
+function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y, max = 1000 }) {
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
-  const k = buttonSizeScale(size), b = Math.round(BTN * k);
+  const k = buttonSizeScale(size), b = Math.min(Math.round(BTN * k), max);
   const glyph = children(hover && danger ? '#ffffff' : t.text);
   return (
     <View {...a11y} ref={ref} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} title={onHover ? undefined : label}
@@ -101,9 +102,9 @@ function FrameButton({ t, focused, onClick, danger, children, label, onHover, si
 }
 
 // ⋯ beside the window buttons: the window menu (a Linux app's window without LordOS's strip)
-function MoreButton({ t, focused, onClick, anchor, size = 'normal' }) {
+function MoreButton({ t, focused, onClick, anchor, size = 'normal', max = 1000 }) {
   const [hover, setHover] = useState(false);
-  const k = buttonSizeScale(size), b = Math.round(BTN * k);
+  const k = buttonSizeScale(size), b = Math.min(Math.round(BTN * k), max);
   return (
     <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
@@ -131,12 +132,12 @@ function groupItems(win) {
 
 // The app's icon at the start of the title (the window menu under it); a Linux app's window without LordOS's strip
 // shows a small ▾ beside it
-function TitleIcon({ t, Icon, win, anchor, onOpen, open, mark }) {
+function TitleIcon({ t, Icon, win, anchor, onOpen, open, mark, h = 24 }) {
   const [hover, setHover] = useState(false);
   return (
     <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 24, paddingHorizontal: mark ? 5 : 3, borderRadius: 7,
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: h, paddingHorizontal: mark ? 5 : 3, borderRadius: 7,
         backgroundColor: hover || open ? t.hover : 'transparent' }}>
       {Icon ? <Icon size={16} /> : <View style={{ width: 16, height: 16 }} />}
       {mark ? <Text style={{ fontSize: 9, color: t.textDim }}>▾</Text> : null}
@@ -158,8 +159,8 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
   const iconRef = useRef(null), moreRef = useRef(null);
   const row = useLinuxMenuRow(win);
   const linuxNoRow = ownMenusWindow(win) && !row;
-  const { atStart, order: buttonOrder, size, px } = useWindowButtons(false);
-  const bar = px(TITLE_H), btn = px(BTN);
+  const { atStart, order: buttonOrder, size, px, font, fit } = useWindowButtons(false);
+  const bar = px(TITLE_H), btn = fit(px(BTN));      // the buttons never past the bar (Small, Title bar height)
   // on a locked display (the frame's padlock): only minimize, no move, resize or window menu (the SDK refuses them too)
   const order = locked ? [] : buttonOrder;
   const floating = isFloating(win.id);
@@ -250,10 +251,10 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
   }
 
   function button(k) {
-    if (k === 'close') return <FrameButton key={k} t={t} focused={focused} size={size} danger label={tr('shell.classic.close')} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} size={11} />}</FrameButton>;
-    if (k === 'minimize') return <FrameButton key={k} t={t} focused={focused} size={size} label={tr('shell.classic.minimize')} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>;
+    if (k === 'close') return <FrameButton key={k} t={t} focused={focused} size={size} max={btn} danger label={tr('shell.classic.close')} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} size={11} />}</FrameButton>;
+    if (k === 'minimize') return <FrameButton key={k} t={t} focused={focused} size={size} max={btn} label={tr('shell.classic.minimize')} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>;
     return (
-      <FrameButton key={k} t={t} focused={focused} size={size} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} a11y={windowButtonName('maximize', win)} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }} onHover={maxHover}>
+      <FrameButton key={k} t={t} focused={focused} size={size} max={btn} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} a11y={windowButtonName('maximize', win)} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }} onHover={maxHover}>
         {(c) => (win.maximized ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}
       </FrameButton>
     );
@@ -273,9 +274,9 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
       <View style={{ flexDirection: 'row', gap: px(4) }}>
         {/* ⋯: the window menu, for a Linux app's window without LordOS's strip (next to the buttons, on their outer side's
             other end) */}
-        {linuxNoRow && !atStart ? <MoreButton t={t} focused={focused} size={size} anchor={moreRef} onClick={() => menuUnder(moreRef, true)} /> : null}
+        {linuxNoRow && !atStart ? <MoreButton t={t} focused={focused} size={size} max={btn} anchor={moreRef} onClick={() => menuUnder(moreRef, true)} /> : null}
         {order.map(button)}
-        {linuxNoRow && atStart ? <MoreButton t={t} focused={focused} size={size} anchor={moreRef} onClick={() => menuUnder(moreRef, false)} /> : null}
+        {linuxNoRow && atStart ? <MoreButton t={t} focused={focused} size={size} max={btn} anchor={moreRef} onClick={() => menuUnder(moreRef, false)} /> : null}
       </View>
     );
   // a maximized window fills the group frame's work area, inside its margins: it keeps its rounded corners
@@ -301,8 +302,8 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
           </View>
         ) : null}
         {locked ? (Icon ? <Icon size={16} /> : null)
-          : <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={() => menuUnder(iconRef, false)} open={!!wmenu} mark={linuxNoRow} />}
-        <Text style={{ flex: 1, fontSize: 12.5, fontWeight: focused ? 600 : 500, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
+          : <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={() => menuUnder(iconRef, false)} open={!!wmenu} mark={linuxNoRow} h={fit(24)} />}
+        <Text style={{ flex: 1, fontSize: font(12.5), fontWeight: focused ? 600 : 500, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
         {tight ? <View title={tr('shell.ws.layout.tight')} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#E59A12' }} /> : null}
         {atStart ? <View style={{ width: 4 }} /> : buttons}
       </View>

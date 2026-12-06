@@ -5,6 +5,7 @@
 // The lights go at the start of the bar (close, minimize, maximize), or at the end (minimize, maximize, close) when
 // Settings → Desktop & Dock → Title bars puts the buttons on that side (useWindowButtons, issue #58). Its Size makes the
 // bar, the lights, their glyphs and their hit areas larger (px, GitHub #151 and #219); index.jsx's chrome follows it.
+// (0.8.9.6.4) Small: a 24 px bar with 11 px lights and a 12 px title; Title bar height sets the bar alone (px(TITLE_H)).
 // (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
 // window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
 // systemMenuItems, flavor 'mac').
@@ -36,18 +37,37 @@ function LightGlyph({ l, px }) {
 }
 
 // The three lights in `order` (useWindowButtons); hovering the group shows every glyph. px: the title bar's size.
-function Lights({ win, t, focused, order, style, px }) {
+// (0.8.9.6.4) At the
+// Small size (`hit`: the bar's height) each light sits in a box as tall as the bar and half the gap wider on each side,
+// which is what takes the click: the circle is 11 px, its target 18 px by the bar.
+function Lights({ win, t, focused, order, style, px, hit = 0 }) {
   const [hover, setHover] = useState(false);
-  const size = px(LIGHT);
+  const size = px(LIGHT), gap = px(8);
+  const circle = (l, more) => ({ width: size, height: size, borderRadius: size / 2, direction: 'ltr', backgroundColor: focused || hover ? l.color : t.lightOff, ...more });
+  if (hit) {
+    return (
+      <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+        style={{ flexDirection: 'row', marginHorizontal: -Math.floor(gap / 2), ...style }}>
+        {order.map((key) => {
+          const l = LIGHTS[key];
+          return (
+            <View key={key} {...windowButtonName(key, win)} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
+              style={{ width: size + gap, height: hit, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={circle(l, { pointerEvents: 'none' })}>{hover && <LightGlyph l={l} px={px} />}</View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ flexDirection: 'row', gap: px(8), paddingVertical: px(6), ...style }}>
+      style={{ flexDirection: 'row', gap, paddingVertical: px(6), ...style }}>
       {order.map((key) => {
         const l = LIGHTS[key];
         return (
           <View key={key} {...windowButtonName(key, win)} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
-            style={{ width: size, height: size, borderRadius: size / 2, direction: 'ltr',
-              backgroundColor: focused || hover ? l.color : t.lightOff }}>
+            style={circle(l)}>
             {hover && <LightGlyph l={l} px={px} />}
           </View>
         );
@@ -66,8 +86,9 @@ function fxStyle(fx, geo) {
 
 function WindowFrame({ win, app, t, focused, fx }) {
   const drag = useRef(null);
-  const { atStart, order, px } = useWindowButtons(true);
+  const { atStart, order, size, px, font } = useWindowButtons(true);
   const bar = px(TITLE_H);
+  const hit = size === 'small' ? bar : 0;      // Small: the lights' targets are as tall as the bar
   const geo = wm.frame(win);
   const fxs = fxStyle(fx, geo);
   const wmenu = win.windowMenu;
@@ -113,7 +134,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
         {app.ownFrame && !atStart ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, pointerEvents: 'box-none' }}>
             <View style={{ flex: 1, pointerEvents: 'none' }} />
-            <Lights win={win} t={t} focused={focused} order={order} px={px} />
+            <Lights win={win} t={t} focused={focused} order={order} px={px} hit={hit} />
           </View>
         ) : null}
         {windowMenu}
@@ -136,10 +157,10 @@ function WindowFrame({ win, app, t, focused, fx }) {
             at 125 % or 150 % (GitHub #162) */}
         {app.transparent ? <SeamCover color={t.titleBg} below={2} /> : null}
         <Text style={{ position: 'absolute', left: 0, right: 0, top: 0, lineHeight: bar, textAlign: 'center',
-          fontSize: 13, fontWeight: 600, color: focused ? t.text : t.textDim, pointerEvents: 'none', whiteSpace: 'nowrap',
+          fontSize: font(13), fontWeight: 600, color: focused ? t.text : t.textDim, pointerEvents: 'none', whiteSpace: 'nowrap',
           paddingHorizontal: px(80) }}>{windowTitle(win)}</Text>
         {atStart ? null : <View style={{ flex: 1 }} />}
-        <Lights win={win} t={t} focused={focused} order={order} px={px} />
+        <Lights win={win} t={t} focused={focused} order={order} px={px} hit={hit} />
       </View>
       <View style={{ height: 1, backgroundColor: app.transparent ? solidOver(t.separator, t.titleBg) : t.separator }} />
       <View style={{ flex: 1 }}><AppHost id={win.id} focused={focused} /></View>

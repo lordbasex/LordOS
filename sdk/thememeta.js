@@ -56,7 +56,7 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 // the theme's code.
 //   accent            its colours follow Appearance → Accent color (settings.accent)
 //   transparency      its surfaces follow Appearance → Transparency (settings.effects: false is opaque)
-//   windowButtonSize  its title bar follows Window buttons Normal / Large / Extra large (useWindowButtons().px, titleBarPx)
+//   windowButtonSize  its title bar follows Window buttons Small / Normal / Large / Extra large and Title bar height (useWindowButtons().px, titleBarPx)
 //   windowButtonSide  its window buttons follow Desktop & Dock → Title bars (useWindowButtons().order / atStart)
 //   windowMenuTiling  its window menu is the SDK's (windowMenuItems), with the tiling options Windows can hide
 //   snap              dragging a window to an edge snaps it (configureWindows({ snap: true })), with its switch

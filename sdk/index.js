@@ -185,8 +185,8 @@ export { LevelHud, showLevel } from './levelhud.js';
 export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, toggleAppWindows, overviewOpen, setDesktopDecor } from './overview.jsx';
 export { codeStatus } from './codesig.js';
 import { reportRefusedCode } from './codesig.js';
-export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, SeamCover, windowButtonName } from './windowshell.jsx';
-export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
+export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, themeTitleBar, SeamCover, windowButtonName } from './windowshell.jsx';
+export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, titleFontSize, fitInBar, SMALL_BAR, BAR_MIN, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
 export { DRAG_MODIFIERS, dragModifierPref } from './moddragmodel.js';   // ❖ or Alt + drag anywhere in a window (#219)
 import { startModDrag } from './moddrag.js';
 import { startStylePack } from './appskins.jsx';

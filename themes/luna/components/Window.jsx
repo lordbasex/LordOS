@@ -62,15 +62,29 @@ function AppMenuStrip(props) {
   return menus.length ? <MenuStrip {...props} menus={menus} /> : null;
 }
 
-function FrameButton({ t, kind, focused, onClick, size, a11y }) {
+// (0.8.9.6.4) max: the most the square may measure (the bar less its margins: Title bar height); hit: at the Small size,
+// the bar's height: the square sits in a box as tall as the bar and 2 px wider, which is what takes the click; more:
+// over the square (the maximize button's MaximizeHover: the SDK's tiling menu).
+function FrameButton({ t, kind, focused, onClick, size, a11y, max, hit = 0, more }) {
   const [hover, setHover] = useState(false);
   const k = buttonSizeScale(size);
-  const s = Math.round(21 * k);
+  const s = Math.min(Math.round(21 * k), max ?? 1000);
+  const look = { width: s, height: s, borderRadius: 3, alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.85)',
+    background: kind === 'close' ? t.closeBg : t.frameButtonBg, opacity: focused ? (hover ? 0.88 : 1) : 0.72 };
+  if (hit) {
+    return (
+      <View {...a11y} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+        style={{ width: s + 2, height: hit, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ ...look, pointerEvents: 'none' }}><FrameGlyph kind={kind} size={s} /></View>
+        {more}
+      </View>
+    );
+  }
   return (
     <View {...a11y} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ width: s, height: s, borderRadius: 3, alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.85)',
-        background: kind === 'close' ? t.closeBg : t.frameButtonBg, opacity: focused ? (hover ? 0.88 : 1) : 0.72 }}>
+      style={look}>
       <FrameGlyph kind={kind} size={s} />
+      {more}
     </View>
   );
 }
@@ -96,8 +110,9 @@ function WindowFrame({ win, t, focused, app, font }) {
   const geo = wm.frame(win);
   const iconRef = useRef(null);
   const flat = win.maximized || !!win.snapped;       // no side and bottom edges then; the top corners stay round (fullscreen: square)
-  const { atStart, order, size, px } = useWindowButtons(false);
+  const { atStart, order, size, px, font: titleFont, fit } = useWindowButtons(false);
   const bar = px(TITLE_H);
+  const hit = size === 'small' ? bar : 0, max = fit(1000, 4);      // Small: targets as tall as the bar; the squares never past it
   const edge = focused ? t.frameEdge : t.frameEdgeBlur;
   const shadow = focused ? t.shadow : '0 4px 12px rgba(0,0,0,0.25)';
   // the system menu (w.windowMenu: the icon, a right click on the bar, Alt+Space, a Linux app's own bar)
@@ -120,10 +135,10 @@ function WindowFrame({ win, t, focused, app, font }) {
   }
 
   const Icon = windowIcon(win);
-  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} kind="close" size={size} focused={focused} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)} />
-    : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} focused={focused} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)} />
-      : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} focused={focused} a11y={windowButtonName('maximize', win)} onClick={() => wm.toggleMaximize(win.id)} />);
-  const buttons = <View style={{ flexDirection: 'row', gap: 2 }}>{order.map(button)}</View>;
+  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} kind="close" size={size} max={max} hit={hit} focused={focused} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)} />
+    : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} max={max} hit={hit} focused={focused} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)} />
+      : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} max={max} hit={hit} focused={focused} a11y={windowButtonName('maximize', win)} onClick={() => wm.toggleMaximize(win.id)} />);
+  const buttons = <View style={{ flexDirection: 'row', gap: hit ? 0 : 2 }}>{order.map(button)}</View>;
   const round = win.fullscreen ? 0 : 8;
   const border = app.transparent ? solidOver(edge, '#000000') : edge;
   return (
@@ -139,7 +154,7 @@ function WindowFrame({ win, t, focused, app, font }) {
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: Math.round(bar * 0.3), backgroundColor: 'rgba(255,255,255,0.16)', pointerEvents: 'none' }} />
         {atStart ? buttons : null}
         <TitleIcon Icon={Icon} win={win} anchor={iconRef} />
-        <Text style={{ flex: 1, fontSize: 13, fontWeight: 700, fontFamily: font, color: focused ? t.titleText : t.titleTextBlur, whiteSpace: 'nowrap', textOverflow: 'ellipsis',
+        <Text style={{ flex: 1, fontSize: titleFont(13), fontWeight: 700, fontFamily: font, color: focused ? t.titleText : t.titleTextBlur, whiteSpace: 'nowrap', textOverflow: 'ellipsis',
           textAlign: 'start' }}>{windowTitle(win)}</Text>
         {atStart ? null : buttons}
       </View>

@@ -115,14 +115,15 @@ function SnapLayouts({ t, win, at, onEnter, onLeave, onDone, bw = BTN_W }) {
 }
 
 // size: Settings → Appearance → Window options → Window buttons: the button (its hit area) and its glyph grow with the bar
-function FrameButton({ t, focused, onClick, danger, children, anchor, onEnter, onLeave, size = 'normal', a11y }) {
+// h: the bar's height now (the button is as tall as the bar, whatever Title bar height says)
+function FrameButton({ t, focused, onClick, danger, children, anchor, onEnter, onLeave, size = 'normal', a11y, h }) {
   const [hover, setHover] = useState(false);
   const k = buttonSizeScale(size);
   const glyph = children(hover && danger ? '#ffffff' : t.text);
   return (
     <View {...a11y} ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onClick}
       onMouseEnter={() => { setHover(true); onEnter?.(); }} onMouseLeave={() => { setHover(false); onLeave?.(); }}
-      style={{ width: Math.round(BTN_W * k), height: Math.round(TITLE_H * k), alignItems: 'center', justifyContent: 'center', opacity: focused || hover ? 1 : 0.55,
+      style={{ width: Math.round(BTN_W * k), height: h ?? Math.round(TITLE_H * k), alignItems: 'center', justifyContent: 'center', opacity: focused || hover ? 1 : 0.55,
         backgroundColor: hover ? (danger ? t.closeHover : t.hover) : 'transparent' }}>
       {k === 1 ? glyph : <View style={{ transform: `scale(${k})`, pointerEvents: 'none' }}>{glyph}</View>}
     </View>
@@ -140,14 +141,14 @@ const rtl = () => direction() === 'rtl';
 
 // The app's icon at the start of the title bar: a click opens the window menu (Windows' system menu). A Linux app's
 // window without LordOS's menu strip shows a small ▾ beside it, so the menu is found.
-function TitleIcon({ t, Icon, win, anchor, onOpen, open }) {
+function TitleIcon({ t, Icon, win, anchor, onOpen, open, h = 22 }) {
   const [hover, setHover] = useState(false);
   const row = useLinuxMenuRow(win);
   const mark = ownMenusWindow(win) && !row;
   return (
     <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 22, paddingHorizontal: mark ? 4 : 2, borderRadius: 4,
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: h, paddingHorizontal: mark ? 4 : 2, borderRadius: 4,
         backgroundColor: hover || open ? t.hover : 'transparent' }}>
       {Icon ? <Icon size={16} /> : <View style={{ width: 16, height: 16 }} />}
       {mark ? <Text style={{ fontSize: 9, color: t.textDim }}>▾</Text> : null}
@@ -162,7 +163,7 @@ function WindowFrame({ win, t, focused, app }) {
   const [layouts, setLayouts] = useState(null);       // where the snap layouts open
   const iconRef = useRef(null);
   const hoverTimer = useRef(0), leaveTimer = useRef(0);
-  const { atStart, order, size, px } = useWindowButtons(false);
+  const { atStart, order, size, px, font, fit } = useWindowButtons(false);
   const bar = px(TITLE_H), bw = px(BTN_W);
   useEffect(() => {
     const offMove = addListener('pointermove', (e) => {
@@ -208,9 +209,9 @@ function WindowFrame({ win, t, focused, app }) {
         {app.ownFrame ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, flexDirection: 'row', pointerEvents: 'box-none' }}>
             {atStart ? null : <View style={{ flex: 1, pointerEvents: 'none' }} />}
-            {order.map((k) => (k === 'close' ? <FrameButton key={k} t={t} focused={focused} size={size} danger a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} />}</FrameButton>
-              : k === 'minimize' ? <FrameButton key={k} t={t} focused={focused} size={size} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>
-                : <FrameButton key={k} t={t} focused={focused} size={size} a11y={windowButtonName('maximize', win)} onClick={() => wm.toggleMaximize(win.id)}>{(c) => (win.maximized || win.snapped ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}</FrameButton>))}
+            {order.map((k) => (k === 'close' ? <FrameButton key={k} t={t} focused={focused} size={size} h={bar} danger a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} />}</FrameButton>
+              : k === 'minimize' ? <FrameButton key={k} t={t} focused={focused} size={size} h={bar} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>
+                : <FrameButton key={k} t={t} focused={focused} size={size} h={bar} a11y={windowButtonName('maximize', win)} onClick={() => wm.toggleMaximize(win.id)}>{(c) => (win.maximized || win.snapped ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}</FrameButton>))}
             {atStart ? <View style={{ flex: 1, pointerEvents: 'none' }} /> : null}
           </View>
         ) : null}
@@ -238,10 +239,10 @@ function WindowFrame({ win, t, focused, app }) {
     const [x, y, w, h] = lord.getLayout(n.id);
     openWindowMenu(win.id, { x: rtl() ? x + w : x, y: y + h + 4 });
   };
-  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} focused={focused} size={size} danger a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} />}</FrameButton>
-    : k === 'minimize' ? <FrameButton key={k} t={t} focused={focused} size={size} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>
+  const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} focused={focused} size={size} h={bar} danger a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} />}</FrameButton>
+    : k === 'minimize' ? <FrameButton key={k} t={t} focused={focused} size={size} h={bar} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>
       : (
-        <FrameButton key={k} t={t} focused={focused} size={size} anchor={maxRef} a11y={windowButtonName('maximize', win)} onClick={() => { setLayouts(null); wm.toggleMaximize(win.id); }} onEnter={enterMax} onLeave={leaveMax}>
+        <FrameButton key={k} t={t} focused={focused} size={size} h={bar} anchor={maxRef} a11y={windowButtonName('maximize', win)} onClick={() => { setLayouts(null); wm.toggleMaximize(win.id); }} onEnter={enterMax} onLeave={leaveMax}>
           {(c) => (win.maximized || win.snapped ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}
         </FrameButton>
       ));
@@ -262,8 +263,8 @@ function WindowFrame({ win, t, focused, app }) {
         {/* a transparent app: under the bar and the next one's first row, so their edges let nothing through (GitHub #162) */}
         {app.transparent ? <SeamCover color={focused ? t.titleBg : t.titleBgBlur} /> : null}
         {atStart ? buttons : null}
-        <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={iconMenu} open={!!wmenu} />
-        <Text style={{ flex: 1, fontSize: 12, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
+        <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={iconMenu} open={!!wmenu} h={fit(22)} />
+        <Text style={{ flex: 1, fontSize: font(12), color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
         {atStart ? null : buttons}
       </View>
       <AppMenuStrip t={t} win={win} focused={focused} transparent={!!app.transparent} />

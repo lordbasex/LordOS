@@ -10,6 +10,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.9.6.4; Settings → Appearance → Style
+  settings → Window options; `sdk/windowbuttons.js`, `sdk/windowshell.jsx`, `apps/settings/WindowPrefs.jsx`, every official
+  theme's `Window.jsx`; docs/WINDOWS.md "Small, and Title bar height").
+  - **Button size is now Small, Normal, Large, Extra large.** Small draws the buttons at 0.85 and makes the bar slim
+    instead of scaling it: 24 px in Flow (from 40), Classic (34), Workspaces (36) and Luna (30), the buttons almost
+    touching its edges, the title one font size smaller (Flow and Luna 12, Classic 11, Workspaces 11.5). What takes
+    the click stays comfortable: Flow's 11 px lights sit in boxes of 18 × 24 px (at Normal the target is the 13 px
+    circle itself), Classic's buttons are 37 × 24 px, Workspaces' 22 × 22 px, Luna's 18 px squares 20 × 24 px.
+    Normal stays the default and Normal, Large and Extra large draw what they drew. It applies to LordOS apps, isolated
+    apps and Linux windows with LordOS's title bar; a browser with its tabs in the title bar, like any app that draws
+    its own bar, keeps its own height.
+  - **`settings.windowButtonSize` gains `"small"`**; no migration: an older LordOS reads a value it doesn't know as
+    Normal (`windowButtonSizePref`).
+  - **The preview shows the four sizes side by side**, each with its height in pixels, the chosen one outlined.
+  - **Hands.** Close, Minimize and Maximize / Restore keep their accessible names at every size (at Small the name is
+    on the box that takes the click).
+  - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
+    Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
+
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
   `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
