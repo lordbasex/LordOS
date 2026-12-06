@@ -174,11 +174,11 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
   const { runningTheme } = await import('../../sdk/runningtheme.js');
   const said = { declared: false, openers: ['altSpace'], linuxMenuRow: true };
-  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, cube: false });
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, supports: ['windowButtonSide'], cube: false });
   globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
-  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, cube: false });
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, supports: null, cube: false });
   globalThis.lord = { themes: { list: () => [{ id: 'menu', current: true, meta: JSON.stringify({ supports: ['windowMenu'], windowMenu: { opener: ['button'] } }) }] } };
   const wm = await import(`../../sdk/runningtheme.js?menu`);
   eq('(0.8.9.6.3) a theme that declares windowMenu', wm.runningTheme().windowMenu, { declared: true, openers: ['altSpace', 'button'], linuxMenuRow: false });
@@ -191,7 +191,7 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   eq('(cube) a community theme.json never', (await import('../../sdk/runningtheme.js?cubecomm')).runningTheme().cube, false);
   globalThis.lord = undefined;
   const none = await import(`../../sdk/runningtheme.js?none`);
-  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, cube: false });
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, supports: null, cube: false });
   delete globalThis.lord;
 }
 
