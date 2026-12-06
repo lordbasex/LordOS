@@ -7,7 +7,8 @@
  *   net-up / net-down <if>
  *   net-config <if>\n<lines>    method=dhcp|static|off, address=ip/prefix (several),
  *                               gateway=ip, dns=ip (several)
- *   net-manage / net-unmanage <if>   hand an interface from systemd-networkd to LordOS and back
+ *   net-manage / net-unmanage <if>   hand an interface from the system (systemd-networkd, NetworkManager, ifupdown, a
+ *                               wpa_supplicant or DHCP client of the system's) to LordOS and back
  *   net-wifi-scan <if>          LOG per network (JSON) and OK <count>
  *   net-wifi-connect <if>\n<ssid>\n<password>[\n<options>]   options: "hidden" and/or
  *                               "security=open|wpa2|wpa3|wpa2-wpa3" (wifi_parse_opts), for a network joined by name
@@ -31,6 +32,7 @@
 #include "ifwatch.h"
 #include "wake.h"
 #include "nmtake.h"
+#include "ifdtake.h"
 #include "../pkg/pkg.h"
 
 #include <net/if.h>                 /* before the linux/ ones */
@@ -49,10 +51,12 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
 #define NETWORKCTL "/usr/bin/networkctl"
+#define TIMEOUT    "/usr/bin/timeout"
 
 /* Splits the argument into up to n lines (in place, on a copy). */
 static int split_lines(char *s, char **out, int n) {
@@ -116,6 +120,13 @@ static int start_dhcp(const char *ifname) {
 
 /* Applies the saved config (key=value text). */
 static int apply_config(const char *ifname, const char *t) {
+    /* never beside another manager's DHCP client or wpa_supplicant (issue #350): every caller checked already, and
+     * this is the last word before anything starts */
+    int mgr = net_system_manager(ifname);
+    if (mgr != NET_MGR_NONE) {
+        fprintf(stderr, "lord-netd: %s is %s's: not configured\n", ifname, net_manager_name(mgr));
+        return -1;
+    }
     char method[16];
     kv_get(t, "method", 0, method, sizeof method);
     int fd = nl_open(NETLINK_ROUTE, 0);
@@ -568,44 +579,140 @@ static int release_networkmanager(const char *arg) {
     return mgr;
 }
 
-/* Hands an interface the system manages to LordOS. systemd-networkd is told to let go with a .network that marks it
- * Unmanaged, NetworkManager with a file in its conf.d (release_networkmanager). ifupdown keeps its interfaces in
- * /etc/network/interfaces, which this action doesn't edit: it answers at once with what the person can do (issue
- * #325: before, it wrote networkd's file whoever held the interface, waited three seconds and said "ifupdown?"). */
+/* systemd-networkd lets go with a .network that marks the interface Unmanaged. The manager afterwards, or -1. */
+static int release_networkd(const char *arg) {
+    char path[160];
+    snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
+    char body[200];
+    int n = snprintf(body, sizeof body, "# LordOS manages this interface (net-manage)\n[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n", arg);
+    if (write_file_atomic(path, body, (size_t)n, 0644)) { admin_err("sys.writeFailed", "path", path, NULL); return -1; }
+    char out[256];
+    const char *argv[] = { NETWORKCTL, "reload", NULL };
+    if (access(NETWORKCTL, X_OK) == 0) admin_run_capture(argv, out, sizeof out);
+    int mgr = wait_released(arg, NET_MGR_NETWORKD);
+    if (mgr == NET_MGR_NETWORKD) {
+        unlink(path);
+        admin_run_capture(argv, out, sizeof out);
+        admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
+        return -1;
+    }
+    return mgr;
+}
+
+/* ifupdown's own programs, at Debian's fixed paths (/sbin is /usr/sbin on a merged-/usr system) */
+static const char *ifupdown_bin(const char *name) {
+    static char p[32];
+    snprintf(p, sizeof p, "/usr/sbin/%s", name);
+    if (access(p, X_OK) == 0) return p;
+    snprintf(p, sizeof p, "/sbin/%s", name);
+    return access(p, X_OK) == 0 ? p : NULL;
+}
+
+/* "ifdown --force <if>" or "ifup <if>", bounded to 30 s by coreutils' timeout when it is there; clean environment */
+static void ifupdown_run(const char *verb, const char *arg) {
+    const char *bin = ifupdown_bin(verb);
+    if (!bin) return;
+    char out[512], b[32];
+    snprintf(b, sizeof b, "%s", bin);
+    int down = !strcmp(verb, "ifdown");
+    const char *with[] = { TIMEOUT, "30", b, down ? "--force" : arg, down ? arg : NULL, NULL };
+    const char *bare[] = { b, down ? "--force" : arg, down ? arg : NULL, NULL };
+    admin_run_capture(access(TIMEOUT, X_OK) == 0 ? with : bare, out, sizeof out);
+}
+
+/* ifupdown lets go (issue #350; ifdtake.h): checked first (nothing is touched when its lines can't be edited), then
+ * "ifdown --force <if>" while its lines are still there (ifdown needs them to stop the wpa_supplicant and DHCP client
+ * it started), then its lines commented out, with a copy of each file in IFD_BACKUP_DIR. If they can't be written, ifup
+ * puts the interface back as it was. A record of an interface ifupdown brought up whose lines are gone (edited by
+ * hand) is cleared once ifdown can't. The manager afterwards, or -1 with the error sent. */
+static int release_ifupdown(const char *arg) {
+    int plan = ifd_disable("", arg, 0);
+    if (plan < 0) { admin_err("net.heldIfupdown", "name", arg, NULL); return -1; }
+    ifupdown_run("ifdown", arg);
+    if (plan > 0) {
+        int w = ifd_disable("", arg, 1);
+        if (w < 0) {
+            ifupdown_run("ifup", arg);
+            admin_err("sys.writeFailed", "path", IFD_MAIN, NULL);
+            return -1;
+        }
+    }
+    if (ifd_state_up("", arg)) ifd_state_clear("", arg);
+    net_proc_forget();
+    return wait_released(arg, NET_MGR_IFUPDOWN);
+}
+
+/* Sends SIGTERM to one process, only if it is still a program at one of the fixed paths and root's: through a pidfd,
+ * so a pid used again in between is never signalled. */
+static int term_verified(int pid) {
+    static const char *const ok_exe[] = { "/usr/sbin/wpa_supplicant", "/usr/sbin/dhclient", "/usr/sbin/dhcpcd",
+                                          "/sbin/wpa_supplicant", "/sbin/dhclient", "/sbin/dhcpcd", NULL };
+    int pfd = (int)syscall(SYS_pidfd_open, pid, 0);
+    if (pfd < 0) return -1;
+    char p[64], exe[PATH_MAX];
+    snprintf(p, sizeof p, "/proc/%d/exe", pid);
+    ssize_t n = readlink(p, exe, sizeof exe - 1);
+    int ok = 0;
+    if (n > 0) { exe[n] = 0; for (int i = 0; ok_exe[i]; i++) if (!strcmp(exe, ok_exe[i])) ok = 1; }
+    struct stat st;
+    snprintf(p, sizeof p, "/proc/%d", pid);
+    if (ok && (stat(p, &st) || st.st_uid != 0)) ok = 0;
+    int r = ok ? (int)syscall(SYS_pidfd_send_signal, pfd, SIGTERM, NULL, 0) : -1;
+    close(pfd);
+    return r;
+}
+
+/* A wpa_supplicant or DHCP client of root's runs for the interface (issue #350; one ifupdown started and left behind
+ * when its lines were edited by hand, or another of the system's): found by the interface's name on this side
+ * (net_foreign_pids, never pids from the caller) and asked to stop, only while it is still a program at one of the
+ * fixed paths (term_verified). A wpa_supplicant@<if>.service unit is not disabled (not approved): it would start again
+ * at the next boot, and the interface would show as held by it again. The manager afterwards, or -1 with the error sent. */
+static int release_processes(const char *arg, int mgr) {
+    net_proc_forget();
+    int pids[16];
+    int n = net_foreign_pids("", arg, 0, pids, 16);
+    for (int i = 0; i < n; i++) term_verified(pids[i]);
+    for (int i = 0; i < 30; i++) {
+        net_proc_forget();
+        if (!net_foreign_pids("", arg, 0, pids, 1)) break;
+        usleep(100000);
+    }
+    net_proc_forget();
+    int now = net_system_manager(arg);
+    if (now == mgr) { admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(now), NULL); return -1; }
+    return now;
+}
+
+/* Hands an interface the system manages to LordOS, one manager after the other (one letting go can show the next
+ * behind it: networkd's Wi-Fi card may still have a wpa_supplicant; ifupdown's may have left a process running).
+ * systemd-networkd: a .network that marks it Unmanaged. NetworkManager: a file in its conf.d (release_networkmanager).
+ * ifupdown: ifdown, and its lines commented out (release_ifupdown; issue #350, before which it only said what to edit).
+ * A wpa_supplicant or DHCP client of root's for that interface: stopped (release_processes). */
 void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
     if (check_if(arg, 0)) return;
     int mgr = net_system_manager(arg);
     if (mgr == NET_MGR_NONE) { admin_ok("net.alreadyLordos", "name", arg, NULL); return; }
-    if (mgr == NET_MGR_LOOPBACK) { admin_err("net.unknownInterface", "name", arg, NULL); return; }
-    if (mgr == NET_MGR_NETWORKD) {
-        char path[160];
-        snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
-        char body[200];
-        int n = snprintf(body, sizeof body, "# LordOS manages this interface (net-manage)\n[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n", arg);
-        if (write_file_atomic(path, body, (size_t)n, 0644)) { admin_err("sys.writeFailed", "path", path, NULL); return; }
-        char out[256];
-        const char *argv[] = { NETWORKCTL, "reload", NULL };
-        if (access(NETWORKCTL, X_OK) == 0) admin_run_capture(argv, out, sizeof out);
-        mgr = wait_released(arg, NET_MGR_NETWORKD);
-        if (mgr == NET_MGR_NETWORKD) {
-            unlink(path);
-            admin_run_capture(argv, out, sizeof out);
-            admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
-            return;
-        }
+    for (int step = 0; step < 8 && mgr != NET_MGR_NONE; step++) {
+        int was = mgr;
+        if (mgr == NET_MGR_LOOPBACK) { admin_err("net.unknownInterface", "name", arg, NULL); return; }
+        else if (mgr == NET_MGR_NETWORKD) mgr = release_networkd(arg);
+        else if (mgr == NET_MGR_NETWORKMANAGER) mgr = release_networkmanager(arg);
+        else if (mgr == NET_MGR_IFUPDOWN) mgr = release_ifupdown(arg);
+        else if (mgr == NET_MGR_WPA || mgr == NET_MGR_DHCLIENT || mgr == NET_MGR_DHCPCD) mgr = release_processes(arg, mgr);
+        else { admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL); return; }
+        if (mgr < 0) return;
+        if (mgr == was) { admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL); return; }
     }
-    /* one after the other: networkd letting go can show NetworkManager behind it */
-    if (mgr == NET_MGR_NETWORKMANAGER && (mgr = release_networkmanager(arg)) < 0) return;
-    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
     if (mgr != NET_MGR_NONE) { admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL); return; }
     take_over(arg);
-    admin_ok("net.managed", "name", arg, NULL);
+    admin_ok(is_wifi(arg) ? "net.managedWifi" : "net.managed", "name", arg, NULL);
 }
 
-/* Gives it back: LordOS stops configuring it and removes only its own files (networkd's .network, NetworkManager's
- * conf.d file when it is exactly ours), then asks each to read its configuration again. A device NetworkManager was
- * told "managed no" at run time comes back to it when NetworkManager next starts. */
+/* Gives it back: LordOS stops configuring it and undoes only what is its own: networkd's .network, NetworkManager's
+ * conf.d file when it is exactly ours, ifupdown's lines it commented out (the marked ones, then ifup); then asks each to
+ * take it again. A device
+ * NetworkManager was told "managed no" at run time comes back to it when NetworkManager next starts. */
 void net_act_unmanage(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
     if (check_if(arg, 0)) return;
@@ -624,6 +731,7 @@ void net_act_unmanage(const AdminReq *r, const char *arg, size_t len) {
         const char *reload[] = { NM_NMCLI, "--wait", "5", "general", "reload", "conf", NULL };
         admin_run_capture(reload, out, sizeof out);
     }
+    if (ifd_restore("", arg) > 0) ifupdown_run("ifup", arg);
     admin_ok("net.unmanaged", "name", arg, NULL);
 }
 

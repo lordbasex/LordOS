@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Piliin ang seguridad ng network.",
   "wifi.errPassChars": "May mga character sa password na hindi magagamit.",
   "wifi.errPassShort": "Kailangan ng password ng hindi bababa sa 8 character.",
-  "wifi.errPassLong": "Masyadong mahaba ang password para sa seguridad na ito."
+  "wifi.errPassLong": "Masyadong mahaba ang password para sa seguridad na ito.",
+  "ifupdownHolds": "Ang {name} ay pinamamahalaan ng ifupdown (/etc/network/interfaces). Ang pagbigay nito sa LordOS ay humihinto rito roon at ginagawang komento ang mga linya nito, na may kopya sa /etc/lordos/net/ifupdown-backup; ang pagbalik nito sa system ay nagbabalik sa mga iyon. Gawin lang ito kung hindi ito ang koneksyong ginagamit mo para pamahalaan nang malayuan ang computer na ito.",
+  "procHolds": "May {manager} ng system na tumatakbo para sa {name}. Ang pagbigay nito sa LordOS ay humihinto sa programang iyon. Gawin lang ito kung hindi ito ang koneksyong ginagamit mo para pamahalaan nang malayuan ang computer na ito.",
+  "wifi.heldTitle": "{name} · pinamamahalaan ng {manager}",
+  "wifi.network": "Network",
+  "wifi.notJoined": "Hindi nakakonekta",
+  "wifi.signal": "Signal",
+  "wifi.heldNote": "Habang pinamamahalaan ng {manager} ang {name}, hindi nag-i-scan o kumokonekta ang LordOS gamit ito: ito ang ginagawa ng card ngayon. Pagkatapos ibigay, piliin ang network mo at i-type minsan ang password nito; hindi ito kinokopya ng LordOS mula sa configuration ng system."
 }

@@ -183,5 +183,6 @@
   "gpu.memlockSet": "Zapisano pamięć, którą maszyny mogą zablokować",
   "vm.memlockSet": "Pamięć maszyny zablokowana",
   "dkms.mokState": "Klucz Secure Boot: {state}",
-  "dkms.mokPassword": "Klucz zostanie zarejestrowany przy następnym ponownym uruchomieniu."
+  "dkms.mokPassword": "Klucz zostanie zarejestrowany przy następnym ponownym uruchomieniu.",
+  "net.managedWifi": "LordOS zarządza teraz {name}. Wybierz swoją sieć Wi-Fi i wpisz jej hasło."
 }

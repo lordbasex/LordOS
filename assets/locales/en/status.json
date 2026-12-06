@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Memory machines may lock saved",
   "vm.memlockSet": "Machine's memory locked",
   "dkms.mokState": "Secure Boot key: {state}",
-  "dkms.mokPassword": "The key will be enrolled at the next restart."
+  "dkms.mokPassword": "The key will be enrolled at the next restart.",
+  "net.managedWifi": "{name} is now managed by LordOS. Choose your Wi-Fi network and type its password."
 }

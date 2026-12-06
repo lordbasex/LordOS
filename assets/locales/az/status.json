@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Maşınların kilidləyə biləcəyi yaddaş saxlanıldı",
   "vm.memlockSet": "Maşının yaddaşı kilidləndi",
   "dkms.mokState": "Secure Boot açarı: {state}",
-  "dkms.mokPassword": "Açar növbəti yenidən başlatmada qeydiyyata salınacaq."
+  "dkms.mokPassword": "Açar növbəti yenidən başlatmada qeydiyyata salınacaq.",
+  "net.managedWifi": "{name} indi LordOS tərəfindən idarə olunur. Wi-Fi şəbəkənizi seçin və parolunu yazın."
 }

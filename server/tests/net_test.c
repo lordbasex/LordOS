@@ -23,6 +23,7 @@
  * so one action after another can be run from the command line. */
 #define LORD_NET_ACTIONS
 #include "../src/net/nmtake.h"
+#include "../src/net/ifdtake.h"
 #include "net/net.h"
 #include "net/netpriv.h"
 #include "net/vpn.h"
@@ -321,6 +322,66 @@ static int test_managers(void) {
        !strcmp(net_manager_name(NET_MGR_IFUPDOWN), "ifupdown") && !net_manager_name(NET_MGR_NONE)[0] && !net_manager_name(NET_MGR_LOOPBACK)[0]);
     MG(!strcmp(net_manager_word(NET_MGR_NETWORKD), "networkd") && !strcmp(net_manager_word(NET_MGR_NETWORKMANAGER), "networkmanager") &&
        !strcmp(net_manager_word(NET_MGR_IFUPDOWN), "ifupdown") && !strcmp(net_manager_word(NET_MGR_LOOPBACK), "loopback") && !net_manager_word(NET_MGR_NONE)[0]);
+    /* issue #350: the Debian installer's file (source with a star, the Wi-Fi card in interfaces.d with its network) */
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n", 0644));
+    MG(!mg_write(root, "/etc/network/interfaces", "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n", 0644));
+    MG(!mg_write(root, "/etc/network/interfaces.d/wifi", "allow-hotplug wlp0s20f3\niface wlp0s20f3 inet dhcp\n\twpa-ssid Casa\n\twpa-psk  12345678\n", 0600));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    MG(!mg_write(root, "/etc/network/interfaces", "source interfaces.d/wifi\n", 0644));          /* relative, one file */
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    MG(!mg_write(root, "/etc/network/interfaces", "source /etc/elsewhere/*\n", 0644));          /* not followed */
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    /* a dot name isn't read by source-directory (run-parts names), nor a backup of ours */
+    MG(!mg_write(root, "/etc/network/interfaces", "source-directory interfaces.d\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    snprintf(cmd, sizeof cmd, "%s/etc/network/interfaces.d/wifi", root);
+    char moved[160];
+    snprintf(moved, sizeof moved, "%s/etc/network/interfaces.d/wifi.bak", root);
+    MG(!rename(cmd, moved) && net_system_manager_at(root, 3, w) == NET_MGR_NONE && !rename(moved, cmd));
+    /* the lines are in a file the shell can't read (0600, as the installer leaves one with a Wi-Fi password): ifupdown's
+     * own record that it brought the interface up says it */
+    MG(!mg_write(root, "/etc/network/interfaces", "allow-hotplug wlp0s20f3\niface wlp0s20f3 inet dhcp\n\twpa-ssid Casa\n", 0600));
+    snprintf(cmd, sizeof cmd, "%s/etc/network/interfaces", root);
+    if (geteuid() != 0) {
+        MG(!chmod(cmd, 0000) && net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+        MG(!mg_write(root, "/run/network/ifstate.wlp0s20f3", "wlp0s20f3=wlp0s20f3\n", 0644));
+        MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+        MG(!mg_write(root, "/run/network/ifstate.wlp0s20f3", "", 0644));                   /* ifdown empties it */
+        MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+        MG(!chmod(cmd, 0600));
+    }
+    MG(!mg_write(root, "/etc/network/interfaces", "auto lo\niface lo inet loopback\n", 0644));
+    MG(!mg_write(root, "/run/network/ifstate", "lo=lo\nwlp0s20f3=wlp0s20f3\n", 0644));        /* the older single file */
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    MG(!mg_write(root, "/run/network/ifstate", "lo=lo\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    /* a wpa_supplicant of root's for the card (wpa_supplicant@wlp0s20f3.service, or one ifup left behind) */
+    const char wpa_ifup[] = "/sbin/wpa_supplicant\0-s\0-B\0-P\0/run/wpa_supplicant.wlp0s20f3.pid\0-i\0wlp0s20f3\0-D\0nl80211,wext\0-C\0/run/wpa_supplicant";
+    char pp[96];
+    MG(!mg_write(root, "/proc/812/comm", "wpa_supplicant\n", 0644) && !mg_write(root, "/proc/812/status", "Name:\twpa_supplicant\nUmask:\t0022\nState:\tS\nUid:\t0\t0\t0\t0\n", 0644));
+    snprintf(pp, sizeof pp, "%s/proc/812/cmdline", root);
+    FILE *cf = fopen(pp, "w");
+    if (cf) { fwrite(wpa_ifup, 1, sizeof wpa_ifup, cf); fclose(cf); }
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_WPA);
+    MG(net_system_manager_at(root, 2, "enp1s0") == NET_MGR_NONE);
+    int pids[4];
+    MG(net_foreign_pids(root, w, 0, pids, 4) == 1 && pids[0] == 812 && net_foreign_pids(root, w, NET_MGR_DHCLIENT, pids, 4) == 0);
+    /* the same process under a user's account is no one's word */
+    MG(!mg_write(root, "/proc/812/status", "Name:\twpa_supplicant\nUid:\t1000\t1000\t1000\t1000\n", 0644));
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    MG(!mg_write(root, "/proc/812/status", "Name:\twpa_supplicant\nUid:\t0\t0\t0\t0\n", 0644));
+    /* ...and a networkd that holds the interface still comes first */
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=configured\n", 0644));
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NETWORKD);
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n", 0644));
+    MG(!strcmp(net_manager_name(NET_MGR_WPA), "wpa_supplicant") && !strcmp(net_manager_word(NET_MGR_WPA), "wpa_supplicant") &&
+       !strcmp(net_manager_word(NET_MGR_DHCLIENT), "dhclient") && !strcmp(net_manager_word(NET_MGR_DHCPCD), "dhcpcd"));
+    snprintf(cmd, sizeof cmd, "rm -rf '%s/proc'", root);
+    if (system(cmd)) bad++;
+    net_proc_forget();
     /* a root too long for the paths, or none: nobody (never a crash) */
     MG(net_system_manager_at(NULL, 3, w) == NET_MGR_NONE);
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
@@ -721,12 +782,217 @@ static int test_wireless(void) {
     return bad;
 }
 
+/* One process's word about an interface (issue #350; state.c net_proc_holds): what makes a wpa_supplicant or DHCP
+ * client the system's, never LordOS's own, never a user's. */
+#define PH(x) do { if (!(x)) { printf("FAIL prochold:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+static int test_prochold(void) {
+    int bad = 0;
+    const char *w = "wlp13s0";
+#define HOLDS(comm, args, uid) net_proc_holds(comm, args, sizeof args, uid, w)
+    static const char ifup[] = "/sbin/wpa_supplicant\0-s\0-B\0-P\0/run/wpa_supplicant.wlp13s0.pid\0-i\0wlp13s0\0-D\0nl80211,wext\0-C\0/run/wpa_supplicant";
+    static const char unit[] = "/sbin/wpa_supplicant\0-c/etc/wpa_supplicant/wpa_supplicant-wlp13s0.conf\0-Dnl80211,wext\0-iwlp13s0";
+    static const char ours[] = "/usr/sbin/wpa_supplicant\0-i\0wlp13s0\0-c\0/run/lordos/wpa/wlp13s0.conf\0-D\0nl80211\0-P\0/run/lordos/wpa/wlp13s0.pid";
+    static const char dbus[] = "/usr/sbin/wpa_supplicant\0-u\0-s\0-O\0/run/wpa_supplicant";
+    static const char other[] = "/sbin/wpa_supplicant\0-i\0wlan1\0-c\0/etc/wpa_supplicant/wlp13s0.conf";
+    static const char dhcl[] = "/sbin/dhclient\0-4\0-v\0-i\0-pf\0/run/dhclient.wlp13s0.pid\0-lf\0/var/lib/dhcp/dhclient.wlp13s0.leases\0-I\0-df\0/var/lib/dhcp/dhclient6.wlp13s0.leases\0wlp13s0";
+    static const char dhcpcd[] = "dhcpcd: wlp13s0 [ip4]";
+    static const char dhcpcd_other[] = "dhcpcd: wlp13s01 [ip4]";
+    static const char dhcpcd_args[] = "/usr/sbin/dhcpcd\0-4\0-w\0wlp13s0";
+    PH(HOLDS("wpa_supplicant\n", ifup, 0) == NET_MGR_WPA);
+    PH(HOLDS("wpa_supplicant", unit, 0) == NET_MGR_WPA);
+    PH(HOLDS("wpa_supplicant", ours, 0) == NET_MGR_NONE);           /* LordOS's own */
+    PH(HOLDS("wpa_supplicant", dbus, 0) == NET_MGR_NONE);           /* NetworkManager's, over D-Bus: NetworkManager's word */
+    PH(HOLDS("wpa_supplicant", other, 0) == NET_MGR_NONE);          /* another card, whatever its file is called */
+    PH(HOLDS("wpa_supplicant", ifup, 1000) == NET_MGR_NONE);        /* anyone can call a process that */
+    PH(HOLDS("dhclient", dhcl, 0) == NET_MGR_DHCLIENT);
+    PH(HOLDS("dhcpcd", dhcpcd, 0) == NET_MGR_DHCPCD);
+    PH(HOLDS("dhcpcd", dhcpcd_args, 0) == NET_MGR_DHCPCD);
+    PH(HOLDS("dhcpcd", dhcpcd_other, 0) == NET_MGR_NONE);           /* a longer name isn't this one */
+    PH(HOLDS("bash", ifup, 0) == NET_MGR_NONE && HOLDS("wpa_supplicant_x", ifup, 0) == NET_MGR_NONE);
+    PH(net_proc_holds("wpa_supplicant", ifup, sizeof ifup, 0, "wlp13") == NET_MGR_NONE);
+    PH(net_proc_holds(NULL, ifup, sizeof ifup, 0, w) == NET_MGR_NONE && net_proc_holds("dhclient", NULL, 0, 0, w) == NET_MGR_NONE);
+    PH(net_proc_holds("dhclient", "dhclient", 8, 0, w) == NET_MGR_NONE);       /* not NUL-terminated, no arguments */
+#undef HOLDS
+    printf("prochold: %s\n", bad ? "BAD" : "ok");
+    return bad;
+}
+
+/* ifupdown's lines for one interface, commented out and back (issue #350; ifdtake.c). The Debian installer's file with a
+ * Wi-Fi card is the case reported. */
+#define IT(x) do { if (!(x)) { printf("FAIL ifdtake:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+static int it_same(const char *path, const char *want) {
+    char *t = read_file(path, 65536, NULL);
+    int ok = t && !strcmp(t, want);
+    if (t && !ok) printf("--- %s\n%s---\n", path, t);
+    free(t);
+    return ok;
+}
+static int test_ifdtake(void) {
+    int bad = 0;
+    const char *w = "wlp13s0";
+    char *out = NULL;
+    int ch = -1;
+    static const char debian[] =
+        "# This file describes the network interfaces available on your system\n"
+        "# and how to activate them. For more information, see interfaces(5).\n\n"
+        "source /etc/network/interfaces.d/*\n\n"
+        "# The loopback network interface\nauto lo\niface lo inet loopback\n\n"
+        "# The primary network interface\nallow-hotplug wlp13s0\niface wlp13s0 inet dhcp\n"
+        "\twpa-ssid Sameer\n\twpa-psk  not-a-real-password\n\n"
+        "allow-hotplug enp7s0\niface enp7s0 inet dhcp\n";
+    static const char debian_off[] =
+        "# This file describes the network interfaces available on your system\n"
+        "# and how to activate them. For more information, see interfaces(5).\n\n"
+        "source /etc/network/interfaces.d/*\n\n"
+        "# The loopback network interface\nauto lo\niface lo inet loopback\n\n"
+        "# The primary network interface\n"
+        "# LordOS (net-manage wlp13s0): allow-hotplug wlp13s0\n"
+        "# LordOS (net-manage wlp13s0): iface wlp13s0 inet dhcp\n"
+        "# LordOS (net-manage wlp13s0): \twpa-ssid Sameer\n"
+        "# LordOS (net-manage wlp13s0): \twpa-psk  not-a-real-password\n\n"
+        "allow-hotplug enp7s0\niface enp7s0 inet dhcp\n";
+    IT(ifd_text_names(debian, w) && ifd_text_names(debian, "enp7s0") && !ifd_text_names(debian, "wlp13s") && !ifd_text_names(debian, "eth0"));
+    IT(ifd_disable_text(debian, w, &out, &ch) == IFD_OK && ch == 4 && out && !strcmp(out, debian_off));
+    if (out && strcmp(out, debian_off)) printf("--- got\n%s---\n", out);
+    IT(!ifd_text_names(out, w) && ifd_text_names(out, "enp7s0"));
+    /* again: nothing more to do */
+    char *again = NULL;
+    IT(ifd_disable_text(out, w, &again, &ch) == IFD_OK && ch == 0 && again && !strcmp(again, debian_off));
+    free(again);
+    /* and back, exactly */
+    IT(ifd_restore_text(out, w, &again, &ch) == IFD_OK && ch == 4 && again && !strcmp(again, debian));
+    free(again);
+    /* another interface's marks are its own */
+    IT(ifd_restore_text(out, "enp7s0", &again, &ch) == IFD_OK && ch == 0 && !strcmp(again, debian_off));
+    free(again);
+    free(out);
+    /* a line that lists others too stays for them; aliases and inet6 go with the interface; the next stanza is untouched */
+    static const char multi[] = "auto lo wlp13s0 enp7s0\nallow-hotplug wlp13s0\nno-auto-down wlp13s0\n"
+        "iface wlp13s0 inet6 auto\n  privext 2\n# a note\niface wlp13s0:1 inet static\n  address 10.0.0.2/24\n"
+        "mapping eth9\n  script /bin/true\niface enp7s0 inet dhcp\n";
+    static const char multi_off[] =
+        "# LordOS (net-manage wlp13s0): auto lo wlp13s0 enp7s0\n# LordOS (net-manage wlp13s0) wrote the next line\nauto lo enp7s0\n"
+        "# LordOS (net-manage wlp13s0): allow-hotplug wlp13s0\n# LordOS (net-manage wlp13s0): no-auto-down wlp13s0\n"
+        "# LordOS (net-manage wlp13s0): iface wlp13s0 inet6 auto\n# LordOS (net-manage wlp13s0):   privext 2\n# a note\n"
+        "# LordOS (net-manage wlp13s0): iface wlp13s0:1 inet static\n# LordOS (net-manage wlp13s0):   address 10.0.0.2/24\n"
+        "mapping eth9\n  script /bin/true\niface enp7s0 inet dhcp\n";
+    IT(ifd_disable_text(multi, w, &out, &ch) == IFD_OK && ch == 7 && out && !strcmp(out, multi_off));
+    if (out && strcmp(out, multi_off)) printf("--- got\n%s---\n", out);
+    IT(ifd_restore_text(out, w, &again, &ch) == IFD_OK && !strcmp(again, multi));
+    free(again);
+    free(out);
+    /* a last line without its newline */
+    IT(ifd_disable_text("iface wlp13s0 inet dhcp", w, &out, &ch) == IFD_OK && ch == 1 && !strcmp(out, "# LordOS (net-manage wlp13s0): iface wlp13s0 inet dhcp\n"));
+    free(out);
+    /* what isn't edited: a continuation, a mapping or a rename that names it */
+    IT(ifd_disable_text("iface wlp13s0 inet dhcp\n  wpa-ssid \\\n  Sameer\n", w, &out, &ch) == IFD_E_COMPLEX && !out);
+    IT(ifd_disable_text("mapping wlp13s0\n  script /usr/local/bin/pick\n  map home wlp13s0-home\n", w, &out, &ch) == IFD_E_COMPLEX);
+    IT(ifd_disable_text("rename wlan0=wlp13s0\niface wlp13s0 inet dhcp\n", w, &out, &ch) == IFD_E_COMPLEX);
+    /* a continuation in a file that doesn't name it doesn't matter; one in a comment never does */
+    IT(ifd_disable_text("iface eth0 inet dhcp \\\n  hwaddress 00:11:22:33:44:55\n", w, &out, &ch) == IFD_OK && ch == 0);
+    free(out);
+    IT(ifd_disable_text("# see \\\niface wlp13s0 inet dhcp\n", w, &out, &ch) == IFD_OK && ch == 1);
+    free(out);
+    /* names that aren't interface names */
+    static const char *const hostile[] = { "", "..", "a/b", "a b", "wl\nauto", "abcdefghijklmnop", "a*", NULL };
+    for (int i = 0; hostile[i]; i++) {
+        IT(ifd_disable_text(debian, hostile[i], &out, &ch) == IFD_E_NAME && !out);
+        IT(ifd_restore_text(debian, hostile[i], &out, &ch) == IFD_E_NAME && !out);
+        IT(!ifd_text_names(debian, hostile[i]));
+    }
+
+    /* ---- on files, under a root of fixtures ---- */
+    char root[] = "/tmp/lordos-net-ifdtake-XXXXXX", p[600], q[600], cmd[700];
+    if (!mkdtemp(root)) { printf("FAIL ifdtake: no temp folder\n"); return 1; }
+    static const char wifi_d[] = "allow-hotplug wlp13s0\niface wlp13s0 inet dhcp\n\twpa-ssid Sameer\n\twpa-psk  not-a-real-password\n";
+    static const char wifi_d_off[] = "# LordOS (net-manage wlp13s0): allow-hotplug wlp13s0\n# LordOS (net-manage wlp13s0): iface wlp13s0 inet dhcp\n"
+        "# LordOS (net-manage wlp13s0): \twpa-ssid Sameer\n# LordOS (net-manage wlp13s0): \twpa-psk  not-a-real-password\n";
+    static const char main_txt[] = "source /etc/network/interfaces.d/*\nauto lo\niface lo inet loopback\nauto lo wlp13s0\n";
+    static const char main_off[] = "source /etc/network/interfaces.d/*\nauto lo\niface lo inet loopback\n"
+        "# LordOS (net-manage wlp13s0): auto lo wlp13s0\n# LordOS (net-manage wlp13s0) wrote the next line\nauto lo\n";
+    IT(!mg_write(root, "/etc/network/interfaces", main_txt, 0644));
+    IT(!mg_write(root, "/etc/network/interfaces.d/wifi", wifi_d, 0600));
+    IT(!mg_write(root, "/etc/network/interfaces.d/eth", "iface enp7s0 inet dhcp\n", 0644));
+    char files[IFD_MAX_FILES][IFD_PATH_MAX];
+    int nf = ifd_files(root, files, IFD_MAX_FILES);
+    IT(nf == 3 && !strcmp(files[0], "/etc/network/interfaces") && !strcmp(files[1], "/etc/network/interfaces.d/eth") && !strcmp(files[2], "/etc/network/interfaces.d/wifi"));
+    IT(ifd_names(root, w) && ifd_names(root, "enp7s0") && !ifd_names(root, "eth0"));
+    /* a dry run: two files would change, nothing is written, no backup */
+    IT(ifd_disable(root, w, 0) == 2);
+    snprintf(p, sizeof p, "%s/etc/network/interfaces", root);
+    snprintf(q, sizeof q, "%s/etc/network/interfaces.d/wifi", root);
+    IT(it_same(p, main_txt) && it_same(q, wifi_d));
+    snprintf(cmd, sizeof cmd, "%s/etc/lordos", root);
+    IT(access(cmd, F_OK) != 0);
+    /* for real */
+    IT(ifd_disable(root, w, 1) == 2);
+    IT(it_same(p, main_off) && it_same(q, wifi_d_off) && !ifd_names(root, w) && ifd_names(root, "enp7s0"));
+    struct stat st;
+    IT(!stat(q, &st) && (st.st_mode & 0777) == 0600 && !stat(p, &st) && (st.st_mode & 0777) == 0644);    /* modes kept */
+    /* the copies: 0600 in a 0700 folder, word for word */
+    snprintf(cmd, sizeof cmd, "%s" IFD_BACKUP_DIR, root);
+    IT(!stat(cmd, &st) && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700);
+    DIR *bd = opendir(cmd);
+    struct dirent *e;
+    int nb = 0, okb = 0;
+    while (bd && (e = readdir(bd))) {
+        if (e->d_name[0] == '.') continue;
+        nb++;
+        char bp[1024];
+        snprintf(bp, sizeof bp, "%s/%s", cmd, e->d_name);
+        IT(!stat(bp, &st) && (st.st_mode & 0777) == 0600);
+        if (!strncmp(e->d_name, "etc_network_interfaces.d_wifi.wlp13s0.", 38) && it_same(bp, wifi_d)) okb++;
+        if (!strncmp(e->d_name, "etc_network_interfaces.wlp13s0.", 31) && it_same(bp, main_txt)) okb++;
+    }
+    if (bd) closedir(bd);
+    IT(nb == 2 && okb == 2);
+    /* no temporary file left beside them */
+    snprintf(cmd, sizeof cmd, "%s/etc/network/interfaces.d/.wifi.lordos-tmp", root);
+    IT(access(cmd, F_OK) != 0);
+    /* again: nothing to change */
+    IT(ifd_disable(root, w, 1) == 0);
+    /* and back */
+    IT(ifd_restore(root, w) == 2 && it_same(p, main_txt) && it_same(q, wifi_d) && ifd_restore(root, w) == 0);
+    /* a file that must change but is a link: refused, nothing written anywhere */
+    snprintf(cmd, sizeof cmd, "%s/elsewhere", root);
+    mkdir(cmd, 0755);
+    snprintf(cmd, sizeof cmd, "%s/elsewhere/wifi", root);
+    IT(!rename(q, cmd) && !symlink(cmd, q));
+    IT(ifd_disable(root, w, 1) == IFD_E_FILE && it_same(p, main_txt) && it_same(cmd, wifi_d));
+    IT(!unlink(q) && !rename(cmd, q));
+    /* writable by others, or in a folder writable by others: refused */
+    IT(!chmod(q, 0666) && ifd_disable(root, w, 1) == IFD_E_FILE && it_same(p, main_txt));
+    IT(!chmod(q, 0600));
+    snprintf(cmd, sizeof cmd, "%s/etc/network/interfaces.d", root);
+    IT(!chmod(cmd, 0777) && ifd_disable(root, w, 1) == IFD_E_FILE && it_same(p, main_txt) && it_same(q, wifi_d));
+    IT(!chmod(cmd, 0755));
+    /* one file can't be edited safely: neither is touched */
+    IT(!mg_write(root, "/etc/network/interfaces.d/wifi", "iface wlp13s0 inet dhcp\n  wpa-ssid \\\n  Sameer\n", 0600));
+    IT(ifd_disable(root, w, 1) == IFD_E_COMPLEX && it_same(p, main_txt));
+    IT(!mg_write(root, "/etc/network/interfaces.d/wifi", wifi_d, 0600));
+    /* ifupdown's record of having brought it up, emptied as ifdown leaves it */
+    IT(!mg_write(root, "/run/network/ifstate.wlp13s0", "wlp13s0=wlp13s0\n", 0644));
+    IT(ifd_state_up(root, w) && !ifd_state_up(root, "enp7s0"));
+    IT(ifd_state_clear(root, w) == IFD_OK && !ifd_state_up(root, w));
+    snprintf(cmd, sizeof cmd, "%s/run/network/ifstate.wlp13s0", root);
+    IT(!stat(cmd, &st) && st.st_size == 0);
+    IT(ifd_state_clear(root, "eth0") == IFD_OK);                 /* none: nothing to do */
+    IT(!unlink(cmd) && !symlink(p, cmd) && ifd_state_clear(root, w) == IFD_E_FILE && it_same(p, main_txt));   /* a link: never */
+    IT(ifd_disable(root, "a/b", 1) == IFD_E_NAME && ifd_state_clear(root, "../x") == IFD_E_NAME && !ifd_state_up(root, "../x"));
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    if (system(cmd)) bad++;
+    printf("ifdtake: %s\n", bad ? "BAD" : "ok");
+    return bad;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: net-test crypto | errors | state | monitor <s> | act <action> <arg> | daemons\n"); return 2; }
     if (!strcmp(argv[1], "crypto")) return test_crypto() ? 1 : 0;
     if (!strcmp(argv[1], "errors")) return test_errors() ? 1 : 0;
     if (!strcmp(argv[1], "managers")) return test_managers() ? 1 : 0;
     if (!strcmp(argv[1], "nmtake")) return test_nmtake() ? 1 : 0;
+    if (!strcmp(argv[1], "ifdtake")) return test_ifdtake() ? 1 : 0;
+    if (!strcmp(argv[1], "prochold")) return test_prochold() ? 1 : 0;
     if (!strcmp(argv[1], "ifwatch")) return test_ifwatch() ? 1 : 0;
     if (!strcmp(argv[1], "wake")) return test_wake() ? 1 : 0;
     if (!strcmp(argv[1], "wifi-saved")) return test_wifi_saved() ? 1 : 0;

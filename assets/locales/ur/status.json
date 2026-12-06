@@ -174,5 +174,6 @@
   "gpu.memlockSet": "وہ میموری جو مشینیں لاک کر سکتی ہیں محفوظ ہو گئی",
   "vm.memlockSet": "مشین کی میموری لاک ہو گئی",
   "dkms.mokState": "Secure Boot کلید: {state}",
-  "dkms.mokPassword": "کلید اگلی ری اسٹارٹ پر درج ہو جائے گی۔"
+  "dkms.mokPassword": "کلید اگلی ری اسٹارٹ پر درج ہو جائے گی۔",
+  "net.managedWifi": "اب {name} کو LordOS سنبھالتا ہے۔ اپنا Wi-Fi نیٹ ورک چنیں اور اس کا پاس ورڈ لکھیں۔"
 }

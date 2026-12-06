@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Válaszd ki a hálózat biztonságát.",
   "wifi.errPassChars": "A jelszó nem használható karaktereket tartalmaz.",
   "wifi.errPassShort": "A jelszónak legalább 8 karakterből kell állnia.",
-  "wifi.errPassLong": "A jelszó túl hosszú ehhez a biztonsághoz."
+  "wifi.errPassLong": "A jelszó túl hosszú ehhez a biztonsághoz.",
+  "ifupdownHolds": "A(z) {name} csatolót az ifupdown kezeli (/etc/network/interfaces). Az átadás a LordOS-nek ott leállítja, és megjegyzéssé alakítja a sorait, másolatot hagyva itt: /etc/lordos/net/ifupdown-backup; a rendszernek való visszaadás visszaállítja őket. Csak akkor tedd, ha nem ezen a kapcsolaton keresztül kezeled távolról ezt a számítógépet.",
+  "procHolds": "Egy rendszerszintű {manager} fut a(z) {name} számára. Az átadás a LordOS-nek leállítja ezt a programot. Csak akkor tedd, ha nem ezen a kapcsolaton keresztül kezeled távolról ezt a számítógépet.",
+  "wifi.heldTitle": "{name} · kezeli: {manager}",
+  "wifi.network": "Hálózat",
+  "wifi.notJoined": "Nincs csatlakozva",
+  "wifi.signal": "Jel",
+  "wifi.heldNote": "Amíg a(z) {manager} kezeli a(z) {name} csatolót, a LordOS nem keres vele hálózatot és nem csatlakozik: ezt csinálja most a kártya. Az átadás után válaszd ki a hálózatodat, és egyszer írd be a jelszavát; a LordOS nem másolja át a rendszer beállításaiból."
 }

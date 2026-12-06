@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Välj nätverkets säkerhet.",
   "wifi.errPassChars": "Lösenordet innehåller tecken som inte kan användas.",
   "wifi.errPassShort": "Lösenordet måste ha minst 8 tecken.",
-  "wifi.errPassLong": "Lösenordet är för långt för den här säkerheten."
+  "wifi.errPassLong": "Lösenordet är för långt för den här säkerheten.",
+  "ifupdownHolds": "ifupdown hanterar {name} (/etc/network/interfaces). Att lämna över den till LordOS stoppar den där och kommenterar bort dess rader, med en kopia i /etc/lordos/net/ifupdown-backup; att ge tillbaka den till systemet återställer dem. Gör det bara om det inte är anslutningen du använder för att fjärrhantera den här datorn.",
+  "procHolds": "En {manager} från systemet körs för {name}. Att lämna över den till LordOS stoppar det programmet. Gör det bara om det inte är anslutningen du använder för att fjärrhantera den här datorn.",
+  "wifi.heldTitle": "{name} · hanteras av {manager}",
+  "wifi.network": "Nätverk",
+  "wifi.notJoined": "Inte ansluten",
+  "wifi.signal": "Signal",
+  "wifi.heldNote": "Så länge {manager} hanterar {name} söker LordOS inte efter nätverk eller ansluter med den: det här är vad kortet gör just nu. Välj ditt nätverk efter överlämningen och skriv dess lösenord en gång; LordOS kopierar det inte från systemets inställningar."
 }

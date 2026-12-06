@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Kies de beveiliging van het netwerk.",
   "wifi.errPassChars": "Het wachtwoord bevat tekens die niet gebruikt kunnen worden.",
   "wifi.errPassShort": "Het wachtwoord moet minstens 8 tekens hebben.",
-  "wifi.errPassLong": "Het wachtwoord is te lang voor deze beveiliging."
+  "wifi.errPassLong": "Het wachtwoord is te lang voor deze beveiliging.",
+  "ifupdownHolds": "ifupdown beheert {name} (/etc/network/interfaces). Overdragen aan LordOS stopt het daar en zet de regels ervan in commentaar, met een kopie in /etc/lordos/net/ifupdown-backup; teruggeven aan het systeem herstelt ze. Doe dit alleen als het niet de verbinding is waarmee je deze computer op afstand beheert.",
+  "procHolds": "Een {manager} van het systeem draait voor {name}. Overdragen aan LordOS stopt dat programma. Doe dit alleen als het niet de verbinding is waarmee je deze computer op afstand beheert.",
+  "wifi.heldTitle": "{name} · beheerd door {manager}",
+  "wifi.network": "Netwerk",
+  "wifi.notJoined": "Niet verbonden",
+  "wifi.signal": "Signaal",
+  "wifi.heldNote": "Zolang {manager} {name} beheert, zoekt LordOS er geen netwerken mee en maakt het geen verbinding: dit is wat de kaart nu doet. Kies na de overdracht je netwerk en typ het wachtwoord één keer; LordOS neemt het niet over uit de configuratie van het systeem."
 }

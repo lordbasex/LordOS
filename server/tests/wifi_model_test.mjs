@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { wifiRows, markCurrent, currentOf, savedRows, utf8Length, hiddenError, connectArg, connectWords, HIDDEN_SECURITY } = await import(path.join(here, '../../apps/settings/wifimodel.js'));
+const { wifiRows, markCurrent, currentOf, savedRows, utf8Length, hiddenError, connectArg, connectWords, HIDDEN_SECURITY, heldRadio, heldSavedRows } = await import(path.join(here, '../../apps/settings/wifimodel.js'));
 const { wifiBars } = await import(path.join(here, '../../sdk/menubarmodel.js'));
 
 let n = 0, bad = 0;
@@ -92,5 +92,22 @@ eq('hidden: the field says chars', hiddenError({ ssid: 'Oculta', security: 'wpa2
 eq('hidden: any other word is not a yes', hiddenError({ ssid: 'Oculta', security: 'wpa2' }, 'bad'), 'network.wifi.errSecurity');
 eq('hidden: the name is checked first, and an open network asks nothing of the field', [hiddenError({ ssid: '', security: 'wpa2' }, 'ok'), hiddenError({ ssid: 'Oculta', security: 'open' }, 'short')], ['network.wifi.errSsidEmpty', null]);
 eq('the request\'s fourth line alone', [connectWords({ hidden: true, security: 'wpa2' }), connectWords({ hidden: true }), connectWords(null), connectWords({ security: 'wpa3' })], ['hidden security=wpa2', 'hidden', '', 'security=wpa3']);
+
+// issue #350: a radio ifupdown holds is shown as the kernel sees it, read-only, never "not in range"
+const sameer = { name: 'wlp13s0', type: 'wifi', managed: 'system', manager: 'ifupdown', up: true, carrier: true, ssid: 'Sameer', signal: -14,
+  addresses: [{ family: 4, address: '10.142.81.58', prefix: 24, scope: 'global' }, { family: 6, address: 'fe80::1', prefix: 64, scope: 'link' }] };
+eq('held: what the kernel says', heldRadio(sameer), { name: 'wlp13s0', manager: 'ifupdown', ssid: 'Sameer', ipv4: ['10.142.81.58/24'], signal: -14 });
+eq('held: not joined, no signal claimed', heldRadio({ ...sameer, ssid: undefined, addresses: [] }), { name: 'wlp13s0', manager: 'ifupdown', ssid: null, ipv4: [], signal: null });
+eq('held: a radio that is down has no network', heldRadio({ ...sameer, up: false }).ssid, null);
+eq('held: an impossible level is not shown', [heldRadio({ ...sameer, signal: 0 }).signal, heldRadio({ ...sameer, signal: -14.5 }).signal, heldRadio({ ...sameer, signal: '-14' }).signal], [null, null, null]);
+eq('LordOS\'s own radio is not held', [heldRadio({ ...sameer, managed: 'lordos' }), heldRadio({ ...sameer, managed: 'none' }), heldRadio(null)], [null, null, null]);
+eq('a scan refused as held (an older state without managed): held, by the manager it named',
+  heldRadio({ ...sameer, managed: 'none', manager: '' }, 'ifupdown').manager, 'ifupdown');
+eq('a scan refused naming an unknown manager: held, no name', heldRadio({ ...sameer, managed: 'none' }, 'toString').manager, '');
+eq('held by wpa_supplicant', heldRadio({ ...sameer, manager: 'wpa_supplicant' }).manager, 'wpa_supplicant');
+eq('saved while held: the one the card is on first, none claimed in or out of range',
+  heldSavedRows([{ ssid: 'Zeta', security: 'psk' }, { ssid: 'Sameer', security: 'psk' }, { ssid: 'Alfa', security: 'open' }], 'Sameer')
+    .map((r) => [r.ssid, r.current, r.inRange]), [['Sameer', true, null], ['Alfa', false, null], ['Zeta', false, null]]);
+eq('saved while held, not joined', heldSavedRows([{ ssid: 'B' }, { ssid: 'A' }, null, { ssid: '' }], null).map((r) => [r.ssid, r.current]), [['A', false], ['B', false]]);
 console.log(`wifi-model-test: ${n - bad}/${n} ok`);
 process.exit(bad ? 1 : 0);

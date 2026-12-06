@@ -476,7 +476,7 @@
   "net.missingMethod": "Valitse menetelmä: DHCP, kiinteä tai pois",
   "net.netlinkFailed": "Yhteys ytimeen epäonnistui (netlink)",
   "net.saveFailed": "Asetuksia ei voitu tallentaa",
-  "net.heldIfupdown": "Liitäntää {name} hallitsee ifupdown, eikä LordOS voi ottaa sitä siltä. Poista sen rivit tiedostosta /etc/network/interfaces (tai poista paketti ifupdown) ja käynnistä uudelleen.",
+  "net.heldIfupdown": "LordOS ei voinut ottaa liitäntää {name} ifupdownilta: sen rivit tiedostossa /etc/network/interfaces käyttävät jotain, mitä LordOS ei muokkaa (mapping, rename tai jatkorivi), tai tiedostoa ei voi muuttaa turvallisesti. Muuta ne itse kommenteiksi ja käynnistä uudelleen.",
   "net.heldNetworkManager": "Liitäntää {name} hallitsee NetworkManager, eikä LordOS voi ottaa sitä siltä. Poista paketti network-manager ja käynnistä uudelleen, tai määritä tämä yhteys edelleen NetworkManagerilla.",
   "net.stillSystem": "Liitäntää {name} hallitsee yhä järjestelmä ({manager})",
   "net.systemManaged": "Liitäntää {name} hallitsee järjestelmä ({manager}): luovuta se ensin LordOS:lle",

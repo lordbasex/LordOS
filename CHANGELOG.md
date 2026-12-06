@@ -2488,6 +2488,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Settings → Network → Wi-Fi: a Wi-Fi card ifupdown configures can be handed over to LordOS from the Wi-Fi tab, and
+  until then LordOS shows what it is really doing and never fights it** (GitHub #350; in development for 0.8.10-beta).
+  On Debian 13 with LordOS added by `install.sh`, the Debian installer had configured the card through ifupdown
+  (`/etc/network/interfaces` with `wpa-ssid`/`wpa-psk`, so ifup ran its own wpa_supplicant and DHCP client). Four
+  things went wrong. (1) The Wi-Fi tab said "managed by the system, hand it over to LordOS" (the scan's refusal) but had
+  no button, and the card's own tab had none either: that file is 0600 (it holds the password), the shell couldn't read
+  it and showed the card as free. (2) `net-manage` refused ifupdown outright (#325). (3) The tab scanned anyway, so the
+  saved network read "Not in range" and Connect stayed on "Connecting…". (4) Once the person removed the lines by hand,
+  ifup's wpa_supplicant and DHCP client kept running and lord-netd started its own beside them: the status flapped
+  between "Connected", "No address" and "Cable unplugged". Now: lord-netd and the shell also know an ifupdown interface
+  by ifupdown's own record (`/run/network/ifstate.<if>`, world-readable), read files pulled in with `source` (Debian's
+  default `source /etc/network/interfaces.d/*`) besides `source-directory`, and count a wpa_supplicant, dhclient or
+  dhcpcd of root's running for that interface as its holder (`net_proc_holds`: never a user's process, never LordOS's
+  own; the shell's state says `manager: wpa_supplicant|dhclient|dhcpcd`), so `apply_config` never starts a second
+  supplicant or DHCP client beside it (it checks again itself). `net-manage` takes an interface from ifupdown (widened
+  with the maintainer's approval on 2026-12-06; `server/src/net/ifdtake.c`): it first checks every file can be edited
+  (nothing is touched otherwise: a line continuation, or a `mapping`/`rename` naming it, answers `net.heldIfupdown`
+  with what to do by hand), runs `ifdown --force <if>` while the lines are still there, then comments out only that
+  interface's lines (its `iface` stanzas and aliases with their options, its name in `auto`/`allow-*` lines; a line
+  that lists others is written again without it), each with the marker `# LordOS (net-manage <if>): `, after a 0600
+  copy of each changed file in `/etc/lordos/net/ifupdown-backup`. Files are opened without following links, must be
+  root's and writable by nobody else, and are replaced by a renamed sibling; if writing fails, ifup puts the interface
+  back. A wpa_supplicant or DHCP client still running for that interface is stopped (found by the interface's name on
+  the root side, checked through a pidfd to still be `/usr/sbin/wpa_supplicant`, `dhclient` or `dhcpcd` of root's).
+  `net-unmanage` uncomments exactly the marked lines and runs ifup. The Wi-Fi tab, for a card another manager holds,
+  no longer scans or joins: it shows the network nl80211 says the card is on, its address and signal, the hand-over
+  button and why LordOS doesn't scan (`wifimodel.js` `heldRadio`, `heldSavedRows`); after the hand-over it says to pick
+  the network and type its password once (the password is not copied out of `/etc/network/interfaces`). The card's own
+  tab offers the same button with a text that says what happens to ifupdown's lines (`ifupdownHolds`, `procHolds`; the
+  `ifHeldBy` refusal is gone). New texts in all 35 languages.
+
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
   The panel at the top is a wrapping row: a picture and a column of `flex: 1, minWidth: 280`. `measure()` measured
@@ -2914,6 +2945,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Tests
+
+- `net-test ifdtake` (issue #350): the Debian installer's `/etc/network/interfaces` with a Wi-Fi card commented out and
+  back word for word; lists with other interfaces, aliases, inet6, a last line without its newline; continuation,
+  `mapping` and `rename` refused; hostile names; on fixture files: `ifd_files` (`source` with a star, one file,
+  `source-directory`), a dry run that writes nothing, the 0600 backups, modes kept, no leftover, idempotence, links,
+  files and folders writable by others refused with nothing written; ifupdown's state record read and cleared.
+  `net-test prochold`: which processes hold an interface (ifup's and a unit's wpa_supplicant, dhclient, dhcpcd's title;
+  not LordOS's own, not NetworkManager's D-Bus one, not a user's, not another card's). `net-test managers` grew the
+  installer's layouts, an unreadable file with ifupdown's state record, and a wpa_supplicant under a fixture `/proc`.
+  `netmodel_test.mjs` and `wifi_model_test.mjs`: the new managers' names and texts, the held radio's view. New scene
+  `settings_wifi_held_scene` (the Wi-Fi tab held by ifupdown, then handed over; en and es shots).
 
 - `build/uevent-test`: 28 new checks on uevents as a laptop with an HDMI monitor sends them (backlight changes from
   sysfs and from a key, drm hot-plugs with and without a connector, a connector added, drm changes without

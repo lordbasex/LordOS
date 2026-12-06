@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Choose the network's security.",
   "wifi.errPassChars": "The password has characters that can't be used.",
   "wifi.errPassShort": "The password needs at least 8 characters.",
-  "wifi.errPassLong": "The password is too long for this security."
+  "wifi.errPassLong": "The password is too long for this security.",
+  "ifupdownHolds": "ifupdown manages {name} (/etc/network/interfaces). Handing it over to LordOS stops it there and comments out its lines, keeping a copy in /etc/lordos/net/ifupdown-backup; giving it back to the system restores them. Only do this if it is not the connection you use to manage this computer remotely.",
+  "procHolds": "A {manager} of the system runs for {name}. Handing it over to LordOS stops that program. Only do this if it is not the connection you use to manage this computer remotely.",
+  "wifi.heldTitle": "{name} · managed by {manager}",
+  "wifi.network": "Network",
+  "wifi.notJoined": "Not connected",
+  "wifi.signal": "Signal",
+  "wifi.heldNote": "While {manager} manages {name}, LordOS doesn't scan or connect with it: this is what the card is doing now. After the hand-over, choose your network and type its password once; LordOS doesn't copy it from the system's configuration."
 }

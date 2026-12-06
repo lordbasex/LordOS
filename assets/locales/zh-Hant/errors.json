@@ -476,7 +476,7 @@
   "net.missingMethod": "請選擇方式：DHCP、靜態或關閉",
   "net.netlinkFailed": "無法與核心通訊（netlink）",
   "net.saveFailed": "無法儲存設定",
-  "net.heldIfupdown": "{name} 由 ifupdown 管理，LordOS 無法從它那裡接管。請從 /etc/network/interfaces 中刪除它的相關行（或移除 ifupdown 套件），然後重新啟動。",
+  "net.heldIfupdown": "LordOS 無法從 ifupdown 接管 {name}：它在 /etc/network/interfaces 中的行用到了 LordOS 不編輯的內容（mapping、rename 或續行），或無法安全地修改該檔案。請自行註解掉這些行並重新啟動。",
   "net.heldNetworkManager": "{name} 由 NetworkManager 管理，LordOS 無法從它那裡接管。請移除 network-manager 套件並重新啟動，或繼續用 NetworkManager 設定此連線。",
   "net.stillSystem": "{name} 仍由系統管理（{manager}）",
   "net.systemManaged": "{name} 由系統管理（{manager}）：請先將它交由 LordOS 管理",

@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Tria la seguretat de la xarxa.",
   "wifi.errPassChars": "La contrasenya té caràcters que no es poden fer servir.",
   "wifi.errPassShort": "La contrasenya necessita almenys 8 caràcters.",
-  "wifi.errPassLong": "La contrasenya és massa llarga per a aquesta seguretat."
+  "wifi.errPassLong": "La contrasenya és massa llarga per a aquesta seguretat.",
+  "ifupdownHolds": "ifupdown gestiona {name} (/etc/network/interfaces). Passar-la a LordOS l'atura allà i comenta les seves línies, amb una còpia a /etc/lordos/net/ifupdown-backup; tornar-la al sistema les restaura. Fes-ho només si no és la connexió que fas servir per administrar aquest ordinador a distància.",
+  "procHolds": "Un {manager} del sistema s'executa per a {name}. Passar-la a LordOS atura aquest programa. Fes-ho només si no és la connexió que fas servir per administrar aquest ordinador a distància.",
+  "wifi.heldTitle": "{name} · gestionada per {manager}",
+  "wifi.network": "Xarxa",
+  "wifi.notJoined": "No connectada",
+  "wifi.signal": "Senyal",
+  "wifi.heldNote": "Mentre {manager} gestiona {name}, LordOS no hi cerca xarxes ni s'hi connecta: això és el que fa la targeta ara. Després del traspàs, tria la teva xarxa i escriu-ne la contrasenya una vegada; LordOS no la copia de la configuració del sistema."
 }

@@ -476,7 +476,7 @@
   "net.missingMethod": "Wybierz metodę: DHCP, statyczna lub wyłączona",
   "net.netlinkFailed": "Nie udało się porozumieć z jądrem (netlink)",
   "net.saveFailed": "Nie udało się zapisać konfiguracji",
-  "net.heldIfupdown": "{name} jest zarządzany przez ifupdown i LordOS nie może go stamtąd przejąć. Usuń jego wiersze z /etc/network/interfaces (albo usuń pakiet ifupdown) i uruchom ponownie.",
+  "net.heldIfupdown": "LordOS nie mógł przejąć {name} od ifupdown: jego wiersze w /etc/network/interfaces używają czegoś, czego LordOS nie edytuje (mapping, rename lub kontynuacja wiersza), albo pliku nie da się bezpiecznie zmienić. Zamień je w komentarze samodzielnie i uruchom ponownie.",
   "net.heldNetworkManager": "{name} jest zarządzany przez NetworkManager i LordOS nie może go stamtąd przejąć. Usuń pakiet network-manager i uruchom ponownie albo dalej konfiguruj to połączenie w NetworkManager.",
   "net.stillSystem": "{name} jest wciąż zarządzany przez system ({manager})",
   "net.systemManaged": "{name} jest zarządzany przez system ({manager}): najpierw przekaż go LordOS",

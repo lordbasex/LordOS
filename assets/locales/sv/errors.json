@@ -476,7 +476,7 @@
   "net.missingMethod": "Välj en metod: DHCP, statisk eller av",
   "net.netlinkFailed": "Kunde inte kommunicera med kärnan (netlink)",
   "net.saveFailed": "Kunde inte spara konfigurationen",
-  "net.heldIfupdown": "{name} hanteras av ifupdown, och LordOS kan inte ta över det därifrån. Ta bort dess rader ur /etc/network/interfaces (eller ta bort paketet ifupdown) och starta om.",
+  "net.heldIfupdown": "LordOS kunde inte ta över {name} från ifupdown: dess rader i /etc/network/interfaces använder något som LordOS inte redigerar (en mapping, en rename eller en fortsättningsrad), eller så går filen inte att ändra säkert. Kommentera bort dem själv och starta om.",
   "net.heldNetworkManager": "{name} hanteras av NetworkManager, och LordOS kan inte ta över det därifrån. Ta bort paketet network-manager och starta om, eller fortsätt ställa in den här anslutningen med NetworkManager.",
   "net.stillSystem": "{name} hanteras fortfarande av systemet ({manager})",
   "net.systemManaged": "{name} hanteras av systemet ({manager}): lämna över det till LordOS först",

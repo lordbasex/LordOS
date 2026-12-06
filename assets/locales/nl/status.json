@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Geheugen dat machines mogen vastzetten opgeslagen",
   "vm.memlockSet": "Geheugen van de machine vastgezet",
   "dkms.mokState": "Secure Boot-sleutel: {state}",
-  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd."
+  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd.",
+  "net.managedWifi": "{name} wordt nu door LordOS beheerd. Kies je wifinetwerk en typ het wachtwoord."
 }

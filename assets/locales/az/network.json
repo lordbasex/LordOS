@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Şəbəkənin təhlükəsizliyini seçin.",
   "wifi.errPassChars": "Parolda istifadə oluna bilməyən simvollar var.",
   "wifi.errPassShort": "Parol ən azı 8 simvol olmalıdır.",
-  "wifi.errPassLong": "Parol bu təhlükəsizlik növü üçün çox uzundur."
+  "wifi.errPassLong": "Parol bu təhlükəsizlik növü üçün çox uzundur.",
+  "ifupdownHolds": "{name} interfeysini ifupdown idarə edir (/etc/network/interfaces). LordOS-a təhvil vermək onu orada dayandırır və sətirlərini şərhə çevirir, surətini /etc/lordos/net/ifupdown-backup qovluğunda saxlayır; sistemə qaytarmaq onları bərpa edir. Bunu yalnız bu kompüteri uzaqdan idarə etdiyiniz bağlantı deyilsə edin.",
+  "procHolds": "{name} üçün sistemin {manager} proqramı işləyir. LordOS-a təhvil vermək həmin proqramı dayandırır. Bunu yalnız bu kompüteri uzaqdan idarə etdiyiniz bağlantı deyilsə edin.",
+  "wifi.heldTitle": "{name} · idarə edən: {manager}",
+  "wifi.network": "Şəbəkə",
+  "wifi.notJoined": "Qoşulmayıb",
+  "wifi.signal": "Siqnal",
+  "wifi.heldNote": "{manager} {name} interfeysini idarə etdikcə LordOS onunla şəbəkə axtarmır və qoşulmur: kart indi bunu edir. Təhvildən sonra şəbəkənizi seçin və parolunu bir dəfə yazın; LordOS onu sistemin ayarlarından köçürmür."
 }

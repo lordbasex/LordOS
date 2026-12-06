@@ -183,5 +183,6 @@
   "gpu.memlockSet": "Atmintis, kurią mašinos gali užrakinti, išsaugota",
   "vm.memlockSet": "Mašinos atmintis užrakinta",
   "dkms.mokState": "Secure Boot raktas: {state}",
-  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu."
+  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu.",
+  "net.managedWifi": "Dabar {name} valdo LordOS. Pasirinkite savo Wi-Fi tinklą ir įveskite jo slaptažodį."
 }

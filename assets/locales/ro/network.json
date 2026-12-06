@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Alege securitatea rețelei.",
   "wifi.errPassChars": "Parola conține caractere care nu pot fi folosite.",
   "wifi.errPassShort": "Parola trebuie să aibă cel puțin 8 caractere.",
-  "wifi.errPassLong": "Parola este prea lungă pentru această securitate."
+  "wifi.errPassLong": "Parola este prea lungă pentru această securitate.",
+  "ifupdownHolds": "ifupdown gestionează {name} (/etc/network/interfaces). Predarea către LordOS o oprește acolo și comentează liniile ei, cu o copie în /etc/lordos/net/ifupdown-backup; înapoierea către sistem le restaurează. Fă asta doar dacă nu este conexiunea prin care administrezi acest calculator de la distanță.",
+  "procHolds": "Un {manager} al sistemului rulează pentru {name}. Predarea către LordOS oprește acel program. Fă asta doar dacă nu este conexiunea prin care administrezi acest calculator de la distanță.",
+  "wifi.heldTitle": "{name} · gestionată de {manager}",
+  "wifi.network": "Rețea",
+  "wifi.notJoined": "Neconectată",
+  "wifi.signal": "Semnal",
+  "wifi.heldNote": "Cât timp {manager} gestionează {name}, LordOS nu caută rețele și nu se conectează cu ea: aceasta este ce face placa acum. După predare, alege-ți rețeaua și scrie parola o singură dată; LordOS nu o copiază din configurația sistemului."
 }

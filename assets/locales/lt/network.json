@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Pasirinkite tinklo saugą.",
   "wifi.errPassChars": "Slaptažodyje yra simbolių, kurių negalima naudoti.",
   "wifi.errPassShort": "Slaptažodis turi būti bent 8 simbolių.",
-  "wifi.errPassLong": "Slaptažodis per ilgas šiai saugai."
+  "wifi.errPassLong": "Slaptažodis per ilgas šiai saugai.",
+  "ifupdownHolds": "{name} valdo ifupdown (/etc/network/interfaces). Perdavus LordOS, ji ten sustabdoma, o jos eilutės paverčiamos komentarais, kopiją paliekant /etc/lordos/net/ifupdown-backup; grąžinus sistemai jos atkuriamos. Darykite tai tik tada, jei tai ne tas ryšys, kuriuo nuotoliniu būdu valdote šį kompiuterį.",
+  "procHolds": "Sistemos {manager} veikia sąsajai {name}. Perdavus LordOS ta programa sustabdoma. Darykite tai tik tada, jei tai ne tas ryšys, kuriuo nuotoliniu būdu valdote šį kompiuterį.",
+  "wifi.heldTitle": "{name} · valdo {manager}",
+  "wifi.network": "Tinklas",
+  "wifi.notJoined": "Neprisijungta",
+  "wifi.signal": "Signalas",
+  "wifi.heldNote": "Kol {name} valdo {manager}, LordOS ja neieško tinklų ir neprisijungia: štai ką plokštė daro dabar. Po perdavimo pasirinkite savo tinklą ir vieną kartą įveskite jo slaptažodį; LordOS jo nekopijuoja iš sistemos nustatymų."
 }

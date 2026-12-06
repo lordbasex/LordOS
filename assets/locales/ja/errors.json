@@ -476,7 +476,7 @@
   "net.missingMethod": "方式を選んでください：DHCP、静的、またはオフ",
   "net.netlinkFailed": "カーネルと通信できませんでした（netlink）",
   "net.saveFailed": "設定を保存できませんでした",
-  "net.heldIfupdown": "{name} は ifupdown が管理しており、LordOS はそこから引き継げません。/etc/network/interfaces からこのインターフェースの行を削除し（または ifupdown パッケージを削除し）、再起動してください。",
+  "net.heldIfupdown": "LordOS は {name} を ifupdown から引き継げませんでした。/etc/network/interfaces の行に LordOS が編集しないもの（mapping、rename、行の継続）が使われているか、ファイルを安全に変更できません。ご自身でコメントにして再起動してください。",
   "net.heldNetworkManager": "{name} は NetworkManager が管理しており、LordOS はそこから引き継げません。network-manager パッケージを削除して再起動するか、この接続を引き続き NetworkManager で設定してください。",
   "net.stillSystem": "{name} はまだシステムが管理しています（{manager}）",
   "net.systemManaged": "{name} はシステム（{manager}）が管理しています：先に LordOS に管理を移してください",

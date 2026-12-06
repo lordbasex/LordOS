@@ -174,5 +174,6 @@
   "gpu.memlockSet": "Memória que as máquinas podem bloquear salva",
   "vm.memlockSet": "Memória da máquina bloqueada",
   "dkms.mokState": "Chave do Secure Boot: {state}",
-  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização."
+  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização.",
+  "net.managedWifi": "Agora o LordOS gerencia {name}. Escolha sua rede Wi-Fi e digite a senha."
 }

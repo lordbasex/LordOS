@@ -174,5 +174,12 @@
   "wifi.errSecurity": "Wybierz zabezpieczenia sieci.",
   "wifi.errPassChars": "Hasło zawiera znaki, których nie można użyć.",
   "wifi.errPassShort": "Hasło musi mieć co najmniej 8 znaków.",
-  "wifi.errPassLong": "Hasło jest za długie dla tych zabezpieczeń."
+  "wifi.errPassLong": "Hasło jest za długie dla tych zabezpieczeń.",
+  "ifupdownHolds": "ifupdown zarządza {name} (/etc/network/interfaces). Przekazanie do LordOS zatrzymuje je tam i zamienia jego wiersze w komentarze, z kopią w /etc/lordos/net/ifupdown-backup; oddanie systemowi je przywraca. Zrób to tylko wtedy, gdy nie jest to połączenie, przez które zdalnie zarządzasz tym komputerem.",
+  "procHolds": "Systemowy {manager} działa dla {name}. Przekazanie do LordOS zatrzymuje ten program. Zrób to tylko wtedy, gdy nie jest to połączenie, przez które zdalnie zarządzasz tym komputerem.",
+  "wifi.heldTitle": "{name} · zarządza {manager}",
+  "wifi.network": "Sieć",
+  "wifi.notJoined": "Nie połączono",
+  "wifi.signal": "Sygnał",
+  "wifi.heldNote": "Dopóki {manager} zarządza {name}, LordOS nie szuka nią sieci ani się nie łączy: tak karta działa teraz. Po przekazaniu wybierz swoją sieć i raz wpisz jej hasło; LordOS nie kopiuje go z konfiguracji systemu."
 }

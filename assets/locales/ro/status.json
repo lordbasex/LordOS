@@ -183,5 +183,6 @@
   "gpu.memlockSet": "Memoria pe care mașinile o pot bloca a fost salvată",
   "vm.memlockSet": "Memoria mașinii a fost blocată",
   "dkms.mokState": "Cheie Secure Boot: {state}",
-  "dkms.mokPassword": "Cheia va fi înregistrată la următoarea repornire."
+  "dkms.mokPassword": "Cheia va fi înregistrată la următoarea repornire.",
+  "net.managedWifi": "{name} este acum gestionată de LordOS. Alege-ți rețeaua Wi-Fi și scrie parola."
 }

@@ -476,7 +476,7 @@
   "net.missingMethod": "یک روش انتخاب کنید: DHCP، ایستا یا خاموش",
   "net.netlinkFailed": "ارتباط با هسته برقرار نشد (netlink)",
   "net.saveFailed": "پیکربندی ذخیره نشد",
-  "net.heldIfupdown": "{name} توسط ifupdown مدیریت می‌شود و LordOS نمی‌تواند آن را از آنجا بگیرد. خط‌های آن را از /etc/network/interfaces پاک کنید (یا بستهٔ ifupdown را حذف کنید) و سیستم را دوباره راه‌اندازی کنید.",
+  "net.heldIfupdown": "LordOS نتوانست {name} را از ifupdown بگیرد: خط‌های آن در /etc/network/interfaces از چیزی استفاده می‌کنند که LordOS ویرایش نمی‌کند (mapping، rename یا خط ادامه‌دار) یا پرونده را نمی‌توان با اطمینان تغییر داد. خودتان آن‌ها را به توضیح تبدیل کنید و دوباره راه‌اندازی کنید.",
   "net.heldNetworkManager": "{name} توسط NetworkManager مدیریت می‌شود و LordOS نمی‌تواند آن را از آنجا بگیرد. بستهٔ network-manager را حذف و سیستم را دوباره راه‌اندازی کنید، یا همچنان این اتصال را با NetworkManager پیکربندی کنید.",
   "net.stillSystem": "{name} هنوز توسط سیستم مدیریت می‌شود ({manager})",
   "net.systemManaged": "{name} توسط سیستم مدیریت می‌شود ({manager}): ابتدا آن را به LordOS بسپارید",

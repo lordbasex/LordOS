@@ -476,7 +476,7 @@
   "net.missingMethod": "एक तरीका चुनें: DHCP, स्थिर या बंद",
   "net.netlinkFailed": "कर्नेल से बात नहीं हो सकी (netlink)",
   "net.saveFailed": "कॉन्फ़िगरेशन सहेजा नहीं जा सका",
-  "net.heldIfupdown": "{name} को ifupdown प्रबंधित करता है, और LordOS इसे वहाँ से नहीं ले सकता। /etc/network/interfaces से इसकी पंक्तियाँ हटाएँ (या ifupdown पैकेज हटाएँ) और पुनः आरंभ करें।",
+  "net.heldIfupdown": "LordOS {name} को ifupdown से नहीं ले सका: /etc/network/interfaces में इसकी पंक्तियाँ ऐसी चीज़ इस्तेमाल करती हैं जिसे LordOS संपादित नहीं करता (mapping, rename या जारी पंक्ति), या फ़ाइल को सुरक्षित रूप से बदला नहीं जा सकता। उन्हें स्वयं टिप्पणी बनाएँ और पुनः आरंभ करें।",
   "net.heldNetworkManager": "{name} को NetworkManager प्रबंधित करता है, और LordOS इसे वहाँ से नहीं ले सकता। network-manager पैकेज हटाकर पुनः आरंभ करें, या इस कनेक्शन को NetworkManager से ही कॉन्फ़िगर करते रहें।",
   "net.stillSystem": "{name} अभी भी सिस्टम द्वारा प्रबंधित है ({manager})",
   "net.systemManaged": "{name} सिस्टम द्वारा प्रबंधित है ({manager}): पहले इसे LordOS को सौंपें",
