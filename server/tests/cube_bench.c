@@ -133,7 +133,18 @@ static int host_compose(int gpu_out, void **dst, int w, int h, const Rect *fill,
     return r;
 }
 static void host_free(void *t) { gpu_tex_free(t); }
-static const CubeSnapHost HOST = { host_root, NULL, host_layer1_busy, host_display, host_compose, host_free, gpu_generation, 0 };
+/* the snapshots' clock (ms, monotonic); a snapshot is kept only right after the person's own press (guard.h) */
+static double snap_clock = 1e6;
+static double host_now(void) { return snap_clock; }
+static const CubeSnapHost HOST = { .root = host_root, .media_protected = NULL, .layer1_busy = host_layer1_busy, .display = host_display,
+                                   .compose = host_compose, .free_tex = host_free, .generation = gpu_generation, .now = host_now, .pi = 0 };
+/* what main.c does when the person presses a key before a desktop switch, then lord.cube.snapshot */
+static int take_pressed(const char *id) {
+    snap_clock += 2000;
+    cube_guard_person_press(snap_clock);
+    snap_clock += 60;
+    return cube_snap_take(id);
+}
 
 /* the guards' answers: a GPU (llvmpipe counts as one here: the harness tests the code, not the policy on software
  * renderers), no capture, prompt, agent or greeter, an upright display */
@@ -199,7 +210,7 @@ static int snap_faces(int n) {
         char id[16];
         snprintf(id, sizeof id, "d%d", i + 1);
         make_desktop(i, disp_w, disp_h, NULL, 0);
-        int ok = cube_snap_take(id) == 1;
+        int ok = take_pressed(id) == 1;
         kept += ok;
         CHECK(ok && cube_snap_tex(0, id) != NULL, "snapshot of %s kept (composes %d)", id, composes);
     }
@@ -364,7 +375,9 @@ static int secure(void) {
     /* 1. a snapshot is kept with every guarded box filled */
     make_desktop(1, W, H, secret, nsecret);
     composes = 0;
-    CHECK(cube_snap_take("d2") == 1 && composes == 1, "snapshot kept (composes %d)", composes);
+    snap_clock += 5000;
+    CHECK(cube_snap_take("d2") == 0 && composes == 0, "no press of the person's: no snapshot");
+    CHECK(take_pressed("d2") == 1 && composes == 1, "snapshot kept (composes %d)", composes);
     /* the escaping child is in its protected parent's union: one box fewer */
     CHECK(last_nfill >= nsecret - 1, "every guarded box given to the fill (%d of %d)", last_nfill, nsecret - 1);
     GpuTex *t = cube_snap_tex(0, "d2");
@@ -398,7 +411,7 @@ static int secure(void) {
     prot->protect = field->protect = 0;
     deny->hands_deny = person->hands_deny = 0;
     cube_snap_forget("d2", host_free);
-    CHECK(cube_snap_take("d2") == 1, "control snapshot kept");
+    CHECK(take_pressed("d2") == 1, "control snapshot kept");
     cube_core_open(&r, &ENV_OK, (float)W / H, sim_t);
     for (int i = 0; i < 90 && cube_core_is_open(); i++) draw_frame();
     gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
