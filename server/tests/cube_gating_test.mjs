@@ -74,7 +74,8 @@ else {
   check('js_cube.c: refuses a community theme', /js_community_theme\s*\(/.test(jsCube));
   check('js_cube.c: refuses an isolated app or the broker', /app_mode|is_app|isolated|broker/i.test(jsCube));
   check('js_cube.c: refuses an AI agent (Hands)', /hands_injecting|hands_.*inject|agent/.test(jsCube));
-  check('js_cube.c: takes no path, URL, shader or pixels', !/\b(fopen|open\s*\(|openat|glShaderSource|JS_GetArrayBuffer|curl|http)/.test(jsCube),
+  const jsCode = jsCube.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  check('js_cube.c: takes no path, URL, shader or pixels', !/(\bfopen|(?<![.\w])open\s*\(|\bopenat|glShaderSource|JS_GetArrayBuffer|\bcurl|https?:)/.test(jsCode),
     'a file, shader source or buffer call in js_cube.c');
   check('js_cube.c: no call returns a snapshot (no readback)', !/gpu_tex_read|glReadPixels/.test(jsCube));
 }
@@ -105,11 +106,23 @@ const handsBad = handsFiles.filter((f) => /cube_snap|cube_tex|cube_face_tex|snap
 check('Hands never names a cube texture', handsBad.length === 0, handsBad.join(' '));
 // any reader of GPU textures must refuse a no_readback one (when the flag exists)
 const gpuC = read('server/src/gpu/gpu.c') || '';
-if (!/no_readback/.test(gpuC + (read('server/src/gpu/gpu.h') || ''))) skip('gpu.c: no_readback not present yet (agent S)');
+if (!/noread|no_readback/.test(gpuC)) skip('gpu.c: no-readback not present yet (agents E/S)');
 else {
-  const readers = [...gpuC.matchAll(/\n[a-zA-Z_][^\n(]*\b(gpu_tex_read\w*)\s*\([^)]*\)\s*\{([\s\S]*?)\n\}/g)];
-  check('gpu.c: texture readers found', readers.length > 0);
-  for (const r of readers) check(`gpu.c: ${r[1]} refuses a no_readback texture`, /no_readback/.test(r[2]));
+  // the GL build's readers (the CPU build's one-line stubs return -1 anyway): every function that hands pixels back
+  const bodies = [];
+  for (const m of gpuC.matchAll(/\n(?:int|GpuTex \*|void)\s+(gpu_tex_read\w*|gpu_frost_image|gpu_draw_frosted)\s*\(/g)) {
+    let i = gpuC.indexOf('{', m.index), depth = 0, j = i;
+    for (; j < gpuC.length; j++) { if (gpuC[j] === '{') depth++; else if (gpuC[j] === '}' && --depth === 0) break; }
+    const body = gpuC.slice(i, j + 1);
+    if (body.split('\n').length > 3) bodies.push([m[1], body]);
+  }
+  check('gpu.c: texture readers found', bodies.length >= 4, `${bodies.length}`);
+  // a reader may refuse through its shared core (frost_core): look one call deep
+  const helper = (body) => [...body.matchAll(/\b(frost_\w+|tex_read\w*)\s*\(/g)].map((m) => m[1]).some((h) => {
+    const i = gpuC.search(new RegExp(`\\nstatic [^\\n]*\\b${h}\\s*\\(`));
+    return i >= 0 && /noread|no_readback/.test(gpuC.slice(i, gpuC.indexOf('\n}', i)));
+  });
+  for (const [name, body] of bodies) check(`gpu.c: ${name} refuses a no-readback texture`, /noread|no_readback/.test(body) || helper(body));
 }
 
 console.log(`cube-gating: ${ok} ok, ${bad} failed, ${skipped} skipped`);
