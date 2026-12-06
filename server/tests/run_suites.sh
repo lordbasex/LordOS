@@ -1164,6 +1164,10 @@ EOF
     # (0.8.9.6) Monitor → Processes: Grouped, the steady list, who started it and the origin badges (apps/monitor/procgroupmodel.js)
     if have node; then run "monitor-procgroup-test (apps/monitor/procgroupmodel.js, seal.js)" node tests/monitor_procgroup_test.mjs
     else skip "monitor-procgroup-test" "node"; fi
+    # (0.8.10) Monitor → Processes kept from one list to the next: the same groups, rows and statistics as before
+    # (apps/monitor/procgroupmodel.js groupTracker, topProcs, holdTop; procstatsmodel.js; sightmodel.js)
+    if have node; then run "monitor-tracker-test (apps/monitor/procgroupmodel.js, procstatsmodel.js, sightmodel.js)" node tests/monitor_tracker_test.mjs
+    else skip "monitor-tracker-test" "node"; fi
     # (Machines to 100 %) a running machine's own disk and network numbers on its row (apps/monitor/vmiomodel.js)
     if have node; then run "monitor-vmio-test (apps/monitor/vmiomodel.js)" node tests/monitor_vmio_test.mjs
     else skip "monitor-vmio-test" "node"; fi

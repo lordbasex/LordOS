@@ -248,6 +248,34 @@
         end();
       }
     },
+    // (0.8.10) Monitor's process list in front, with however many processes the machine has (start a few thousand
+    // `sleep`s first for a heavy list): Memory, Processes (flat, then Grouped); then the CPU tab at the top (the
+    // per-core charts below the window are out of sight) and scrolled to its end
+    monitorLists() {
+      const setPrefs = (patch) => sdk.settings.set({ monitor: { ...(sdk.settings.get().monitor || {}), ...patch } });
+      for (const [name, tab, prefs] of [['Memory', 'memory', null], ['Processes', 'processes', { procGrouped: false }], ['Processes grouped', 'processes', { procGrouped: true }]]) {
+        begin(`Monitor ${name}: in front`);
+        step('close the others', closeAll);
+        step('open', () => { if (prefs) setPrefs(prefs); sdk.wm.open('monitor', { args: { tab } }); });
+        for (let i = 0; i < 10; i++) step('wait', () => {});
+        end();
+      }
+      begin('Monitor CPU: at the top');
+      step('close the others', () => { closeAll(); setPrefs({ procGrouped: false }); });
+      step('open', () => sdk.wm.open('monitor', { args: { tab: 'cpu' } }));
+      for (let i = 0; i < 6; i++) step('wait', () => {});
+      end();
+      begin('Monitor CPU: scrolled to the end');
+      step('scroll', () => {
+        const f = frameOf('monitor');
+        const it = f && labels({ x: f.x + 20, y: f.y + 120, w: f.w - 40, h: f.h - 200 })[0];
+        if (!it) return false;
+        for (let k = 0; k < 40; k++) globalThis.__lordEvent('wheel', it.id, it.x, it.y, -3);
+        return true;
+      });
+      for (let i = 0; i < 6; i++) step('wait', () => {});
+      end();
+    },
     // Monitor → Processes on screen (the list refreshes once a second): its native call, lord.monitor.processes, was
     // ~20 ms on the main thread and a third of a session's stall lines (docs/MACHINES-GPU.md, Part 1 step 6)
     monitorProcs() {

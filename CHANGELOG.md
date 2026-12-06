@@ -2569,6 +2569,41 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - `server/tests/perf/driver.js` has a new plan, `monitorCharts` (`tests/perf_headless.sh default monitorCharts`):
     the CPU, Overview and Memory tabs each in front, behind Settings and minimized.
 
+- **Monitor's Memory and Processes tabs do less work each second** (in development for 0.8.10-beta). With a few
+  thousand processes, the Memory and Processes tabs in front still logged about 16 stall lines in 15 seconds at about
+  72 ms each, in `apps/monitor/procgroupmodel.js`: the process list (once a second) was grouped from scratch twice, for
+  the rolling statistics and again for the table, and the flat table sorted every process and worked out every
+  process's origin to show 150 rows.
+  - `procgroupmodel.js` has a `groupTracker`, kept from one list to the next. Each process (PID and start time) keeps
+    what it is (its key, program, group key, whether it is LordOS, a service manager or a wrapper) while its name,
+    executable, app, user and protection stay the same. Each parent chain is walked once per list, and each group's
+    running totals are reused, with nothing made per process. The statistics and the table share one grouping per
+    list. `buildGroups` and `groupKeys` give the same results as before; the new `tests/monitor_tracker_test.mjs` (in
+    `make test`) compares them with the previous code over 480 changing lists (exec, reparenting, a new user, a scope,
+    a PID used again, chains deeper than the walk's 64 steps, loops).
+  - The flat table takes its first 150 rows with `topProcs` (the same rows in the same order as sorting everything)
+    and holds the order of only those (`holdTop`). Every process's origin is only worked out while an origin filter is
+    on (the badges on screen are unchanged), and the statistics' columns are only worked out for the rows shown unless the table is sorted by one
+    of them. In the grouped view only open groups (and groups the search matched) sort their processes, and owners
+    are only asked for the processes drawn; a group opened while the order is held starts from the sorted order.
+  - `procstatsmodel.js` keeps each series in one `Float64Array` instead of seven typed arrays (the same values, CPU
+    still rounded to 32 bits). With 2,400 series, every QuickJS collection pass in the session took 1.3 to 4 ms longer
+    for them; now 0.3 ms.
+  - Charts in a tab scrolled out of sight are not drawn again (`apps/monitor/sight.js` `SightScroll` and `useInSight`,
+    `sightmodel.js`): a chart's place in the scrolled content (from the last layout) is compared with the offset the
+    view reports, with a 32-pixel margin, and a chart scrolled away keeps its last pixels. On the CPU tab at the top
+    of a 700-pixel window (20 threads), 78 of the 126 chart renders per 1.5 s step
+    draw (48 skipped); scrolled to the end, 120.
+  - Measured, the per-second model work in QuickJS (the engine's own build, thread CPU time, collector off, 2,186
+    processes): the statistics' grouping and feed went from 9.8 to 4.3 ms; the flat table from 22.3 to 1.1 ms; the
+    grouped table (groups closed) from 12.2 to 0.3 ms. In a headless lord-server on a 20-thread machine with 1,500
+    extra processes (`tests/perf_headless.sh default monitorLists`, three runs each alternated): JavaScript per 1.5 s
+    step went from 101 to 80 ms (Processes), from 59 to 49 ms (Processes grouped) and from 84 to 76 ms (Memory); stall
+    lines for the plan from 15 to 12, on average 70 to 62 ms. The stalls left are React updating the table and the
+    cards, and lord-server building the list (`monitor.processes`), no longer the grouping.
+  - `server/tests/perf/driver.js` has a new plan, `monitorLists`: Memory, Processes (flat and grouped) in front, and
+    the CPU tab at the top and scrolled to its end.
+
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset
