@@ -386,5 +386,7 @@
   "trash.settings": "Ρυθμίσεις Κάδου…",
   "confirm.restoreAll": "Επαναφορά όλων όσων βρίσκονται στον Κάδο;",
   "confirm.restoreAllDetail": "Κάθε στοιχείο επιστρέφει στον φάκελο όπου ήταν.",
-  "trash.emptyAsk": "Άδειασμα Κάδου…"
+  "trash.emptyAsk": "Άδειασμα Κάδου…",
+  "col.resize": "Αλλαγή πλάτους της στήλης {name}",
+  "sidebar.resize": "Αλλαγή πλάτους της πλαϊνής στήλης"
 }

@@ -52,5 +52,6 @@
   "sw.stop": "Stoppen",
   "sw.lap": "Runde",
   "sw.reset": "Zurücksetzen",
-  "sw.lapN": "Runde {n}"
+  "sw.lapN": "Runde {n}",
+  "world.remove": "{city} entfernen"
 }

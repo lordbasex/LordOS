@@ -52,13 +52,23 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   yes('Dictation is refused in the native too', /if \(hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
   // Machines: a machine's microphone, a USB camera or sound device, a rule that gives one by itself (one place: hands.c)
   const vmc = readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8');
-  yes('a machine\'s microphone is not turned on by an agent\'s input', /if \(hands_capture_on_refused\(m\.microphone, mi\)\) return JS_NULL;/.test(vmc));
+  yes('a machine\'s microphone is not turned on by an agent\'s input', /int was = hands_capture_same\(m\.microphone, m\.sound_in, in\), live_n = 0;/.test(vmc) &&
+    /int same = hands_capture_same\(s->mic_allowed, s->snd_in, in\);\s*was = live_n\+\+ \? \(was && same\) : same;\s*\}\s*if \(hands_capture_on_refused\(was, mi\)\) return JS_NULL;/.test(vmc));
+  yes('nor is another input device chosen for it: the running session\'s word, not only the file\'s', !/hands_capture_on_refused\(m\.microphone, mi\)/.test(vmc));
+  {
+    const stc = readFileSync(`${root}server/src/ui/js_studio.c`, 'utf8');
+    yes('LordOS Studio\'s camera for every app, and another camera for it, are not an agent\'s input',
+      /hands_capture_on_refused\(hands_capture_same\(on_now, cam_now, have_cam \? camera : cam_now\), s\.on != 0\)/.test(stc) && /have_cam && strcmp\(cam_now, camera\) && hands_capture_on_refused\(0, 1\)/.test(stc));
+  }
   yes('nor a USB camera or sound device given to it', /if \(usb_capture_refused\(s, bus, dev\)\) return JS_NewString\(c, "hands\.refused"\);/.test(vmc) &&
     /int capture = vmusb_find\(VMUSB_SYS, bus, dev, &d\) \? 1 : \(d\.flags & \(VMUSB_F_VIDEO \| VMUSB_F_AUDIO\)\) != 0;\s*return capture && hands_capture_on_refused\(0, 1\);/.test(vmc));
   yes('nor a rule that gives a device by itself, with the machine running or off', /if \(hands_capture_on_refused\(0, JS_ToBool\(c, argv\[2\]\)\)\) return JS_FALSE;/.test(vmc) &&
     /if \(ok && !usb_rule_known\(dir, ua\[i\]\) && hands_capture_on_refused\(0, 1\)\) ok = 0;/.test(vmc));
   const sndc = readFileSync(`${root}server/src/ui/js_sound.c`, 'utf8');
   yes('the input level meter and a microphone\'s wave are not turned on by an agent\'s input', /if \(hands_capture_on_refused\(0, idx != 0xffffffffu\)\) return JS_FALSE;/.test(sndc) && /if \(hands_capture_on_refused\(0, kind == SND_SOURCE\)\) return JS_FALSE;/.test(sndc));
+  yes('a microphone un-muted, another default microphone or port, a recording moved to another microphone: not an agent\'s input',
+    /hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && !JS_ToBool\(c, argv\[2\]\)\)/.test(sndc) && (sndc.match(/if \(hands_capture_on_refused\(0, kind == SND_SOURCE\)\) return JS_FALSE;/g) || []).length === 3 &&
+    /if \(hands_capture_on_refused\(0, kind == SND_OUTPUT\)\) return JS_FALSE;/.test(sndc));
   yes('a web app\'s permission question is answered by the person only', /"webapps\.answer",/.test(hc));
   yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
   const bc = readFileSync(`${root}server/src/sec/brokercam.c`, 'utf8'), bs = readFileSync(`${root}server/src/sec/brokersrv.c`, 'utf8');

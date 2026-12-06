@@ -141,7 +141,7 @@ done
 # (tools/iso/mkdeb-machines.sh, tools/iso/mkdeb-databases.sh, which check their own) or named here as not shipped (tests,
 # development tools, lord-web in its own package): 0.8.9.6.2's ws171 left lord-themec out, and Settings → Appearance →
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
-NOT_SHIPPED=" alma-agent-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
+NOT_SHIPPED=" alma-agent-body writing-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
  lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
  vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
 unlisted=""

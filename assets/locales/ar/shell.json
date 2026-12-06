@@ -1017,5 +1017,7 @@
   "voice.dictate.noMicrophone": "لا يتوفر ميكروفون",
   "voice.dictate.timeout": "استغرقت كتابة الإملاء وقتًا طويلًا",
   "voice.dictate.failed": "تعذّرت كتابة الإملاء",
-  "portalShortcuts.problem.needKeys": "{keys} لن يعمل فوق كل التطبيقات: استخدم ❖ مع Ctrl أو Alt أو Shift ومفتاح آخر."
+  "portalShortcuts.problem.needKeys": "{keys} لن يعمل فوق كل التطبيقات: استخدم ❖ مع Ctrl أو Alt أو Shift ومفتاح آخر.",
+  "disclosure.expand": "توسيع",
+  "disclosure.collapse": "طي"
 }

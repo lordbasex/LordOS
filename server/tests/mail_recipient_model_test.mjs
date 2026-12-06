@@ -21,5 +21,26 @@ eq(M.recipientSuggestions('me@mine', [trap], []).length, 1, 'not an address yet:
 eq(M.recipientSuggestions('me@mine.example', [trap], [{ email: 'Me@Mine.example' }]).map((x) => x.email), ['other@elsewhere.example'], 'already a recipient: not offered again');
 eq(M.recipientSuggestions('x', [{ name: 'Bad', email: 'not an address' }, null, {}], []), [], 'junk entries are left out');
 eq(M.recipientSuggestions('a', Array.from({ length: 20 }, (_, i) => ({ name: '', email: `a${i}@many.example` })), []).length, 8, 'at most eight');
+
+// (QA ws226, E1) an address typed in To, Cc or Bcc and left there (no Enter, no Tab: a click on Subject, Ctrl+S, the
+// window closed) was in no draft. commitTyped: every complete address of the text becomes a recipient, the rest stays text.
+eq(M.parseTyped('  "Olga Ruiz" <olga@friends.example> '), { name: 'Olga Ruiz', email: 'olga@friends.example' }, 'a name and an address');
+eq(M.parseTyped('olga@friends.example'), { name: '', email: 'olga@friends.example' }, 'an address alone');
+eq(M.commitTyped([], 'olga@friends.example'), { list: [{ name: '', email: 'olga@friends.example' }], rest: '' }, 'a whole address typed becomes a recipient');
+eq(M.commitTyped([{ name: 'Ana', email: 'ana@x.example' }], ' olga@friends.example '), { list: [{ name: 'Ana', email: 'ana@x.example' }, { name: '', email: 'olga@friends.example' }], rest: '' }, 'after the ones already there');
+eq(M.commitTyped([], 'olga@friends'), { list: [], rest: 'olga@friends' }, 'not an address yet: it stays text');
+eq(M.commitTyped([], 'olga'), { list: [], rest: 'olga' }, 'a name being typed stays text');
+eq(M.commitTyped([], ''), { list: [], rest: '' }, 'nothing typed');
+eq(M.commitTyped([], '   '), { list: [], rest: '' }, 'only spaces');
+eq(M.commitTyped([], 'a@x.example, b@y.example; nope'), { list: [{ name: '', email: 'a@x.example' }, { name: '', email: 'b@y.example' }], rest: 'nope' }, 'several: the whole ones in, the rest kept');
+eq(M.commitTyped([], 'Olga Ruiz <olga@friends.example>'), { list: [{ name: 'Olga Ruiz', email: 'olga@friends.example' }], rest: '' }, 'a name with its address');
+eq(M.commitTyped([{ name: '', email: 'Olga@Friends.example' }], 'olga@friends.example'), { list: [{ name: '', email: 'Olga@Friends.example' }], rest: '' }, 'already a recipient: not twice, and the text goes');
+eq(M.commitTyped([], 'me <me@mine.example> <other@elsewhere.example>').list.length, 0, 'a text with two addresses in one piece is not guessed');
+const list0 = [{ name: '', email: 'a@x.example' }];
+ok(M.commitTyped(list0, 'zzz').list === list0, 'nothing committed: the same list (no change to save)');
+eq(M.mergeTyped({ to: [], cc: [], bcc: [], subject: 's' }, { to: 'olga@friends.example', cc: 'x', bcc: '' }),
+  { draft: { to: [{ name: '', email: 'olga@friends.example' }], cc: [], bcc: [], subject: 's' }, rest: { to: '', cc: 'x', bcc: '' }, changed: true, left: 'x' }, 'the three fields of a draft at once');
+const d0 = { to: list0, cc: [], bcc: [] };
+ok(M.mergeTyped(d0, { to: '', cc: '', bcc: '' }).draft === d0 && !M.mergeTyped(d0, {}).changed, 'nothing typed: the draft itself');
 console.log(`mail-recipient-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

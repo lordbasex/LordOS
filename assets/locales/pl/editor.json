@@ -85,5 +85,6 @@
   "find.case": "Uwzględniaj wielkość liter",
   "recent.none": "Brak ostatnich plików",
   "recent.clear": "Wyczyść menu",
-  "recent.gone": "{name} już nie istnieje; usunięto z Otwórz ostatnie"
+  "recent.gone": "{name} już nie istnieje; usunięto z Otwórz ostatnie",
+  "textArea": "Tekst dokumentu"
 }

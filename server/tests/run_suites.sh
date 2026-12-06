@@ -369,6 +369,8 @@ EOF
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
     if have node; then run "greeter-inbox-test (themes/greeter/inbox.js, #172)" node tests/greeter_inbox_test.mjs; fi
+    if have node; then run "greeter-language-test (themes/greeter/language.js: the login screen follows the computer's language, #341)" node tests/greeter_language_test.mjs; fi
+    if have node; then run "greeter-popup-test (themes/greeter/popup.js: the language list fits the display and scrolls, #337)" node tests/greeter_popup_test.mjs; fi
     # Settings → Flatpak with 200 000 files to measure: never on the main thread (the 2 s freeze of 2026-11-23)
     sh tests/settings_nofreeze.sh >"$T/out" 2>&1
     case $? in
@@ -807,6 +809,7 @@ EOF
     if have node; then run "screenshots-toolbar-model-test (apps/screenshots/toolbarmodel.js)" node tests/screenshots_toolbar_model_test.mjs; fi
     # Settings → Privacy's rows: a built-in app that declares a permission is listed before it asked (GitHub #219)
     if have node; then run "privacy-model-test (apps/settings/privacymodel.js)" node tests/privacy_model_test.mjs; fi
+    if have node; then run "lang-model-test (apps/settings/langmodel.js: Preferred languages' count, places and buttons; the new texts in every language)" node tests/lang_model_test.mjs; fi
     # the clipboard history panels: keys, scrolling to the selection only, a pointer at rest never takes it (GitHub #203, #204)
     if have node; then run "clipboard-panel-model-test (sdk/clipboardpanelmodel.js)" node tests/clipboard_panel_model_test.mjs; fi
     # the clipboard's Snippets: add, edit, rename, delete, reorder, search, the file and its limits (GitHub #205)
@@ -1496,6 +1499,12 @@ EOF
             run "hands-names-scene-$th (accessible names over themes/$th)" node tests/workspaces_test.mjs hands_names_scene.mjs "$th"
         done
     else skip "hands-names-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA ws226) every native app an agent may open, mounted over a stub: no control without a name (F8, F10, F11 and their
+    # class); and the hand-made editors are text areas that take set_value through their own edit path (F3)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "hands-app-names-scene (apps/*: every control of an app's main window has a name; never Camera, Studio, Recorder or a person-only app)" node tests/menubar_test.mjs hands_app_names_scene.mjs
+        run "hands-editors-scene (apps/notes/NoteEditor.jsx, apps/editor/EditorView.jsx, apps/mail/BodyEditor.jsx, RichEditor.jsx: textarea, value, set_value, Undo)" node tests/menubar_test.mjs hands_editors_scene.mjs
+    else skip "hands-app-names-scene" "node and the repository's node_modules (npm install)"; fi
     # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic; do

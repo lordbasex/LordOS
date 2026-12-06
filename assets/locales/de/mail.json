@@ -1375,6 +1375,7 @@
   "labels.alma": "Mit Alma etikettieren",
   "labels.almaWorking": "Alma liest …",
   "labels.almaNone": "Kein Etikett passt.",
+  "labels.almaSmall": "Das Modell auf diesem Computer ist klein und kann sich bei Etiketten irren: Prüfe sie vor dem Anwenden.",
   "labels.almaApply": "Anwenden",
   "labels.almaNew": "Alma analysiert neue E-Mails",
   "labels.almaNewHint": "Neue E-Mails erhalten die Etiketten mit Häkchen bei „Alma vergibt es“, auf diesem Computer, solange Mail geöffnet oder minimiert ist. Betrug und Spam markieren die Nachricht nur: nichts wird verschoben oder gelöscht.",

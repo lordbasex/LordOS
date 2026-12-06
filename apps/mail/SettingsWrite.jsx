@@ -149,7 +149,7 @@ export function Signatures() {
                 </FormatBar>
                 <View style={{ height: 1, backgroundColor: th.separator }} />
                 <View style={{ height: 200 }}>
-                  <RichEditor key={cur.id} doc={doc} onChange={save} colors={editorColors(th)} apiRef={ed} imgs={imgs} padding={12}
+                  <RichEditor key={cur.id} doc={doc} onChange={save} colors={editorColors(th)} apiRef={ed} imgs={imgs} padding={12} label={t('mail.sig.menu')}
                     onSel={() => setFmt(ed.current?.state?.() || null)} onLinkRequest={(link) => setSheet({ link })}
                     renderImage={(k, w, h) => <InlinePicture k={k} pic={null} w={w} h={h} onSize={(key, sz) => setImgs((m) => (m[key] && m[key].w === sz.w ? m : { ...m, [key]: sz }))} />} />
                 </View>

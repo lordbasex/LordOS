@@ -418,6 +418,17 @@ static void policy(void) {
     CHECK(hands_capture_on_refused(0, 1), "capture: the agent's input never turns a machine's microphone or a USB camera on");
     CHECK(!hands_capture_on_refused(1, 0) && !hands_capture_on_refused(0, 0), "capture: turning it off, or leaving it off, is never refused");
     CHECK(!hands_capture_on_refused(1, 1), "capture: one that is on already (another setting saved with it) is not turned on");
+    /* a capture that names its device (a machine's input, LordOS Studio's camera): another device while it is on is
+     * another source going on */
+    CHECK(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a") && hands_capture_same(1, "", "") && hands_capture_same(1, NULL, ""),
+          "capture: on, and on the same device (the default is a device too)");
+    CHECK(!hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b") && !hands_capture_same(1, "", "alsa_input.usb-b") && !hands_capture_same(1, "alsa_input.usb-a", ""),
+          "capture: another device is not the same capture");
+    CHECK(!hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a") && !hands_capture_same(0, "", ""), "capture: off before is never the same");
+    CHECK(hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: the agent's input never moves a machine's microphone to another device");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: the same device again (the output or the volume changed) goes");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 0), "capture: off with another device named is still off");
+    CHECK(hands_capture_on_refused(hands_capture_same(0, "alsa_input.usb-a", "alsa_input.usb-a"), 1), "capture: a live session that has it off decides, whatever the file says");
     clock_ms += 600000;
     CHECK(hands_agent_owns_input(), "time passing never gives it back");
     /* by origin (BUG-10 of the 0.8.9.6.2 QA): under the agent's sticky input the shell's own runs (its timers set by
@@ -431,6 +442,7 @@ static void policy(void) {
     hands_person_press();
     CHECK(!hands_agent_owns_input(), "the person's own click or key: theirs again");
     CHECK(!hands_capture_on_refused(0, 1) && !hands_capture_on_refused(1, 0), "capture: the person's own click turns it on, and off");
+    CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1), "capture: and chooses another microphone");
     CHECK(!hands_origin_refused(HANDS_ORIGIN_OTHER) && !hands_origin_refused(HANDS_ORIGIN_SHELL), "the person's again: callbacks and the shell's runs go");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "a timer the agent's click set stays the agent's after the person's click");
     clock_ms += 4000;                       /* past the pause the person's input asks for */
@@ -1023,7 +1035,7 @@ static void native_guard(void) {
                              * (hands_capture_on_refused, ownership test above), never the name */
                             "vm.sound", "vm.usbAttach", "vm.usbDetach", "vm.usbAuto", "vm.set",
                             /* the level meter and the wave of a microphone: refused in the natives when turned on */
-                            "sound.meter", "sound.spectrum", "webapps.asks", "webapps.answerx" };
+                            "sound.meter", "sound.spectrum", "sound.setMute", "sound.setDefault", "sound.setPort", "sound.move", "webapps.asks", "webapps.answerx" };
     for (size_t i = 0; i < sizeof free_ / sizeof free_[0]; i++) CHECK(hands_native_guard(free_[i]) == HANDS_G_NONE, "lord.%s left alone", free_[i]);
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in
@@ -2468,10 +2480,69 @@ static void levels(void) {
     }
     CHECK(call(":7.1", &cl, &why) == HANDS_E_BUSY && call(":7.1", &rd, &why) == HANDS_OK, "while it waits: no other action, reads go on");
     CHECK(hands_approve_answer(999999, 1) == -1 && keys == k0, "an answer to another approval: nothing");
-    clock_ms += HANDS_APPROVE_MS + 10;
+    int late_id = 0;
+    { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; if (q) late_id = atoi(q + 16); free(st); }
+    /* (QA ws226, F13) shortly before the card's time it still waits: a client that waits MCP_CALL_MS is still there */
+    int d1 = done_n;
+    clock_ms += HANDS_APPROVE_MS - 4000;            /* (the two calls above took 2 s of the test's clock) */
     hands_tick();
+    CHECK(done_n == d1 && late_id > 0, "two seconds before its time the card still waits (%d, %d, id %d)", done_n, d1, late_id);
+    CHECK(MCP_CALL_MS >= HANDS_APPROVE_MS + 10000, "lordos-mcp waits for a call's answer longer than the card waits for the person (%d ms, %d ms)", MCP_CALL_MS, HANDS_APPROVE_MS);
+    clock_ms += 2010;
+    hands_tick();
+    dn = d1;
     CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && keys == k0, "nobody answered: refused (approval), nothing delivered");
     CHECK(strstr(audit_last, "claude approve key danger app=terminal terminal") && strstr(audit_last, "refused approval approval"), "its log line: [%s]", audit_last);
+    /* (QA ws226, F13) an unanswered card is not a Stop: it is taken down, a late press on it runs nothing, the agent
+     * is still let in and Hands is not held */
+    {
+        char *st = hands_status_json();
+        CHECK(st && !strstr(st, "\"approve\":{\"id\":"), "the card is off the status when its time is up: %s", st ? st : "");
+        free(st);
+        int d0 = done_n;
+        CHECK(hands_approve_answer(late_id, 1) == -1, "a late Allow on the card that timed out is not taken");
+        clock_ms += 500;
+        hands_tick();
+        CHECK(keys == k0 && done_n == d0, "and nothing runs after the agent was told no");
+        clock_ms += 5000;
+        CHECK(call(":7.1", &rd, &why) == HANDS_OK, "the connection is still let in after the timeout: a read goes on (not stopped, not forgotten)");
+        char e[HANDS_ERROR_TEXT_MAX];
+        CHECK(strstr(hands_error_text(HANDS_ERR_REFUSED, "approval", e, sizeof e), "didn't answer in time") && !strstr(e, "No LordOS session"), "what the agent is told: the person did not answer (%s)", e);
+        CHECK(strstr(mcp_noanswer_text(1, e, sizeof e), "did not answer this call in time") && !strstr(e, "No LordOS session"), "a call lordos-mcp gave up waiting for is never \"no session\" (%s)", e);
+        CHECK(strstr(mcp_noanswer_text(0, e, sizeof e), "No LordOS session"), "nobody on the bus still is");
+    }
+    /* (QA ws226, F14) every sentence a refusal can tell the agent is whole: it fits lordos-mcp's buffer (two were cut at
+     * 256 bytes, mid-sentence) and ends with a full stop */
+    {
+        static const char *const ERRS[] = { HANDS_ERR_OFF, HANDS_ERR_ASKING, HANDS_ERR_DENIED, HANDS_ERR_STOPPED, HANDS_ERR_ACTIVE, HANDS_ERR_RATE, HANDS_ERR_NOTFOUND,
+            HANDS_ERR_FAILED, HANDS_ERR_BUSY, HANDS_ERR_TURN, HANDS_ERR_ACCESS, HANDS_ERR_ARGS, "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NoReply", "" };
+        char big[4096], e[HANDS_ERROR_TEXT_MAX];
+        size_t longest = 0;
+        int whole = 1, over256 = 0;
+        const char *bad = "";
+        for (size_t i = 0; i < sizeof ERRS / sizeof ERRS[0] + HANDS_WHY_COUNT + 2; i++) {
+            const char *err = i < sizeof ERRS / sizeof ERRS[0] ? ERRS[i] : HANDS_ERR_REFUSED;
+            size_t wi = i - sizeof ERRS / sizeof ERRS[0];
+            const char *word = i < sizeof ERRS / sizeof ERRS[0] ? NULL : wi < HANDS_WHY_COUNT ? hands_why_word((int)wi) : wi == HANDS_WHY_COUNT ? "a-word-lord-server-never-says" : NULL;
+            if (i >= sizeof ERRS / sizeof ERRS[0] + HANDS_WHY_COUNT + 2) break;
+            hands_error_text(err, word, big, sizeof big);
+            mcp_error_text(err, word, e, sizeof e);
+            size_t l = strlen(big);
+            if (l > longest) longest = l;
+            if (l > 255) over256++;
+            if (!l || big[l - 1] != '.' || strcmp(big, e)) { whole = 0; bad = word ? word : err; }
+        }
+        for (int t = 0; t < 2; t++) {
+            mcp_noanswer_text(t, big, sizeof big);
+            mcp_noanswer_text(t, e, sizeof e);
+            size_t l = strlen(big);
+            if (l > longest) longest = l;
+            if (!l || big[l - 1] != '.' || strcmp(big, e)) { whole = 0; bad = "no answer"; }
+        }
+        CHECK(whole, "every refusal's sentence reaches the agent whole, ending in a full stop (cut or unfinished: %s)", bad);
+        CHECK(longest + 64 < HANDS_ERROR_TEXT_MAX, "the longest (%zu bytes) fits lordos-mcp's buffer with room (%d)", longest, HANDS_ERROR_TEXT_MAX);
+        CHECK(over256 >= 2, "and some are longer than the 256 bytes they were cut at (%d)", over256);
+    }
     /* a no */
     clock_ms += 5000;
     o = NULL;

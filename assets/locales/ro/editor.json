@@ -85,5 +85,6 @@
   "find.case": "Potrivește majusculele",
   "recent.none": "Niciun fișier recent",
   "recent.clear": "Golește meniul",
-  "recent.gone": "{name} nu mai există; a fost eliminat din Deschide recente"
+  "recent.gone": "{name} nu mai există; a fost eliminat din Deschide recente",
+  "textArea": "Textul documentului"
 }

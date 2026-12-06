@@ -6,7 +6,7 @@
 //   variants  [{ w, h, src }] from small to large: wallpaperSrc() picks the one that fits a screen
 import index from '../assets/wallpapers/index.json';
 import catalog from '../assets/wallpapers/motion.json';
-import { DEFAULT_WALLPAPER } from './wallpapermodel.js';
+import { DEFAULT_WALLPAPER, wallpaperEnglishName } from './wallpapermodel.js';
 import { catalogOnly, twinMap, stillOf, stillWallpaper, storeIndex, withTwin } from './wallpapergallery.js';
 import { settings } from './settings.js';
 import { createStore } from './store.js';
@@ -24,15 +24,11 @@ export const GREETER_WALLPAPER = 'crystal-crown';
 // Categories in the order Settings shows them; a theme's own wallpapers come after.
 export const WALLPAPER_CATEGORIES = ['signature', 'lumo', 'cosmos', 'cyberpunk', 'gradients'];
 
-// English fallback for an id: "crystal-crown" → "Crystal Crown", "lumo-celestial" → "Celestial",
-// "cyberpunk-sky-terrace" → "Sky Terrace"
-const englishName = (id) => id.replace(/^(alma|cyberpunk)-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
-
 export const lordosWallpapers = index.map((e) => ({
   id: e.id,
   category: e.category,
   nameKey: `shell.wallpaper.${e.id}`,
-  name: englishName(e.id),
+  name: wallpaperEnglishName(e.id),
   src: `asset:wallpapers/${e.file}`,
   thumb: `asset:wallpapers/${e.thumb}`,
   variants: e.variants.map((v) => ({ w: v.w, h: v.h, src: `asset:wallpapers/${v.file}` })),

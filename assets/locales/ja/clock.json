@@ -52,5 +52,6 @@
   "sw.stop": "停止",
   "sw.lap": "ラップ",
   "sw.reset": "リセット",
-  "sw.lapN": "ラップ {n}"
+  "sw.lapN": "ラップ {n}",
+  "world.remove": "{city}を削除"
 }

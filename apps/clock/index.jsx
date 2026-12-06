@@ -135,7 +135,9 @@ function CityRow({ zone, now, local, onRemove }) {
         <Text style={{ fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{local ? `${cityName(local)}${z.abbr ? ` · ${z.abbr}` : ''}` : `${day}, ${diff}${z.abbr && !/^[+-]/.test(z.abbr) ? ` · ${z.abbr}` : ''}`}</Text>
       </View>
       <Text style={{ fontSize: 28, fontWeight: 300, color: t.text, whiteSpace: 'nowrap', textAlign: 'end' }}>{formatTime(d)}</Text>
-      <View onClick={onRemove} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: hover && onRemove ? t.control : 'transparent' }}>
+      {/* named with its city: every row's ✕ read the same (QA ws226, F10) */}
+      <View onClick={onRemove} accessibilityRole={onRemove ? 'button' : undefined} accessibilityLabel={onRemove ? tr('clock.world.remove', { city: cityName(zone) }) : undefined}
+        style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: hover && onRemove ? t.control : 'transparent' }}>
         <Text style={{ fontSize: 11, fontWeight: 600, color: hover && onRemove ? t.text : 'transparent' }}>✕</Text>
       </View>
     </View>

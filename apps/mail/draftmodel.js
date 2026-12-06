@@ -14,6 +14,8 @@
 //   pickSlot(items, mine)            the slot for a window's copy: its own, a free one, else the oldest copy's
 //   recoveryOffers(items, active)    what Mail offers when it opens: newest first, without the open windows' own
 //   draftOfEntry(entry, slot)        the compose window's draft for an offered copy
+//   saveReason(error)                why a save failed, for the status line: { key, params } of the locale files, or
+//                                    { text } with the server's own words; null without an error
 
 export const RECOVERY_SLOTS = 16;         // outbox.h RECOVER_SLOTS
 export const LOCAL_IDLE_MS = 1500;        // the copy on this computer: this long after the last change
@@ -74,4 +76,20 @@ export function recoveryOffers(items, active = []) {
 // goes on using, and the server draft it replaces when there was one.
 export function draftOfEntry(entry, slot) {
   return { src: entry.src, recoverSlot: slot, ...(entry.draftUid ? { draftUid: entry.draftUid, draftFolder: entry.draftFolder || 'Drafts' } : {}) };
+}
+
+// Why a save on the server failed (QA ws226: the status line said "(connect)", lord-maild's code word). The sentences
+// are the ones Add Account already uses; what the server itself answered is shown as it said it, on one line.
+const NOT_REACHED = new Set(['connect', 'dns', 'offline', 'timeout', 'tls', 'greeting', 'denied', 'crash', 'unavailable', 'no-starttls', 'insecure']);
+const NO_PASSWORD = new Set(['auth', 'no-password', 'need-pass', 'signin', 'oauth', 'oauth-server']);
+export function saveReason(e) {
+  if (!e) return null;
+  const code = String(e.code || e.message || '').trim();
+  if (NOT_REACHED.has(code)) return { key: 'mail.setup.result.offline' };
+  if (NO_PASSWORD.has(code)) return { key: 'mail.setup.result.auth' };
+  if (code === 'cert') return { key: 'mail.setup.result.cert' };
+  if (code === 'hands.refused') return { key: 'mail.crypto.err.hands' };
+  const said = String(e.message || '').replace(/\s+/g, ' ').trim();
+  if ((code === 'server' || code === 'append') && said && said !== code) return { text: said.slice(0, 200) };
+  return { key: 'mail.crypto.err.other', params: { code: code.slice(0, 40) || 'error' } };
 }

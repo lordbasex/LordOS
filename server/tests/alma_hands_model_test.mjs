@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import * as A from '../../sdk/almahandsmodel.js';
 import * as K from '../../sdk/almaskills.js';
 import * as D from '../../sdk/handsdeny.js';
+import { LLM_MODELS, llmHandsModel, llmHandsSmall } from '../../sdk/llmcatalog.js';
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log(`FAIL ${name}`); } };
@@ -688,6 +689,29 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     [[`clock: ${K.NEEDS_LINE}`], ['clock: An alarm: set the hour.'], ['clock: An alarm: set the hour.'], ['clock: An alarm: set the hour.'], ['clock: Its tabs.']], 'needs: with no number in the order the note is that it is missing');
   eq([K.skillsOf(CLOCKAPP[0]).map((s) => s.needs || ''), K.hasNumber('una alarma'), K.hasNumber('a las 7'), K.hasNumber('daqui a quinze minutos'), K.hasNumber('٧')], [['number', '', ''], false, true, true, true], 'needs: one closed word; a number is a digit of any script or a number word');
   ok(K.NEEDS_LINE.length < 200 && !/[{}<>\n]/.test(K.NEEDS_LINE), 'needs: the line is one the request takes');
+}
+
+// ---- which model for acting (sdk/llmcatalog.js `hands`): the panel's notice and Settings' "Recommended for acting" ----
+eq(LLM_MODELS.map((m) => [m.id, m.hands]), [['qwen3-1.7b', 'limited'], ['qwen3-4b', 'recommended']], 'catalog: 1.7B limited, 4B recommended for acting');
+eq(LLM_MODELS.filter((m) => m.recommended).map((m) => m.id), ['qwen3-1.7b'], 'catalog: the general mark stays the light model\'s');
+eq([llmHandsModel().id, llmHandsModel().name, llmHandsModel().ramMb], ['qwen3-4b', 'Qwen3 4B', 4200], 'the model recommended for acting, with its memory');
+eq(llmHandsSmall('qwen3-4b', ['qwen3-1.7b', 'qwen3-4b']), null, 'no small-model notice with the 4B in use');
+eq(llmHandsSmall('qwen3-4b', []), null, 'nor whatever is said to be installed');
+eq(llmHandsSmall('qwen3-1.7b', ['qwen3-1.7b']), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: false }, 'the 1.7B alone: small, and the model to install');
+eq(llmHandsSmall('qwen3-1.7b', ['qwen3-1.7b', 'qwen3-4b']), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: true }, 'the 4B installed but not in use: to use, not to install');
+eq(llmHandsSmall('qwen3-1.7b'), { model: 'Qwen3 1.7B', better: 'Qwen3 4B', have: false }, 'no list of installed models');
+eq([llmHandsSmall(''), llmHandsSmall('other-model', ['qwen3-4b']), llmHandsSmall(undefined)], [null, null, null], 'no model, or one the catalog does not know: no notice');
+{
+  // every language has the sentences, each with the model's name as {model} and none with a model's name written in
+  const dir = new URL('../../assets/locales/', import.meta.url);
+  const bad = [];
+  for (const l of fs.readdirSync(dir)) {
+    const h = JSON.parse(fs.readFileSync(new URL(`${l}/hands.json`, dir), 'utf8'));
+    for (const k of ['alma.smallModelInstall', 'alma.smallModelUse', 'settings.almaRecommended'])
+      if (typeof h[k] !== 'string' || !h[k].includes('{model}') || /Qwen|\d ?B\b/.test(h[k])) bad.push(`${l}:${k}`);
+    for (const k of ['settings.almaRecommendedHint', 'settings.almaRecommendedInUse']) if (typeof h[k] !== 'string' || !h[k].includes('{size}')) bad.push(`${l}:${k}`);
+  }
+  eq(bad, [], 'the notice and the Settings row in every language, the name from the catalog');
 }
 
 console.log(`alma-hands-model-test: ${pass} passed, ${fail} failed`);

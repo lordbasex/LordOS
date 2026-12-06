@@ -164,6 +164,12 @@ const char *mcp_error_kind(const char *error, const char *word) {
 
 const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n) { return hands_error_text(error, word, buf, n); }
 
+const char *mcp_noanswer_text(int timed_out, char *buf, size_t n) {
+    if (!timed_out) return hands_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, buf, n);
+    snprintf(buf, n, "LordOS did not answer this call in time. It may or may not have been done: read the window again before going on, and do not repeat the action blindly.");
+    return buf;
+}
+
 int mcp_forgotten(const char *error, const char *member, int granted) {
     if (!granted || !error || !member || strcmp(error, HANDS_ERR_DENIED)) return 0;
     return strcmp(member, "Hello") && strcmp(member, "Hello2");

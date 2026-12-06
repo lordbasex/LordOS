@@ -52,5 +52,6 @@
   "sw.stop": "روکیں",
   "sw.lap": "لیپ",
   "sw.reset": "ری سیٹ کریں",
-  "sw.lapN": "لیپ {n}"
+  "sw.lapN": "لیپ {n}",
+  "world.remove": "{city} ہٹائیں"
 }

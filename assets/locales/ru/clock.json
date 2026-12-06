@@ -52,5 +52,6 @@
   "sw.stop": "Стоп",
   "sw.lap": "Круг",
   "sw.reset": "Сброс",
-  "sw.lapN": "Круг {n}"
+  "sw.lapN": "Круг {n}",
+  "world.remove": "Удалить: {city}"
 }

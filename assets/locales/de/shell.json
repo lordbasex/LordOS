@@ -989,5 +989,7 @@
   "voice.dictate.noMicrophone": "Kein Mikrofon verfügbar",
   "voice.dictate.timeout": "Das Aufschreiben des Diktats hat zu lange gedauert",
   "voice.dictate.failed": "Das Diktat konnte nicht aufgeschrieben werden",
-  "portalShortcuts.problem.needKeys": "{keys} würde nicht über jeder App funktionieren: Verwende ❖ mit Strg, Alt oder Umschalt und einer weiteren Taste."
+  "portalShortcuts.problem.needKeys": "{keys} würde nicht über jeder App funktionieren: Verwende ❖ mit Strg, Alt oder Umschalt und einer weiteren Taste.",
+  "disclosure.expand": "Ausklappen",
+  "disclosure.collapse": "Einklappen"
 }

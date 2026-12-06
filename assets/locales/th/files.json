@@ -378,5 +378,7 @@
   "trash.settings": "การตั้งค่าถังขยะ…",
   "confirm.restoreAll": "นำทุกอย่างในถังขยะกลับหรือไม่",
   "confirm.restoreAllDetail": "แต่ละรายการจะกลับไปยังโฟลเดอร์เดิม",
-  "trash.emptyAsk": "เทถังขยะ…"
+  "trash.emptyAsk": "เทถังขยะ…",
+  "col.resize": "ปรับความกว้างของคอลัมน์ {name}",
+  "sidebar.resize": "ปรับความกว้างของแถบด้านข้าง"
 }

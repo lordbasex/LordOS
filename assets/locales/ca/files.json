@@ -386,5 +386,7 @@
   "trash.settings": "Configuració de la Paperera…",
   "confirm.restoreAll": "Vols retornar tot el que hi ha a la Paperera?",
   "confirm.restoreAllDetail": "Cada element torna a la carpeta on era.",
-  "trash.emptyAsk": "Buida la Paperera…"
+  "trash.emptyAsk": "Buida la Paperera…",
+  "col.resize": "Canvia l'amplada de la columna {name}",
+  "sidebar.resize": "Canvia l'amplada de la barra lateral"
 }

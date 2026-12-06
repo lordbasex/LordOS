@@ -52,5 +52,6 @@
   "sw.stop": "Oprește",
   "sw.lap": "Tur",
   "sw.reset": "Resetează",
-  "sw.lapN": "Turul {n}"
+  "sw.lapN": "Turul {n}",
+  "world.remove": "Elimină {city}"
 }

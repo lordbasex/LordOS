@@ -1387,6 +1387,7 @@
   "labels.alma": "Žymėti su Alma",
   "labels.almaWorking": "Alma skaito…",
   "labels.almaNone": "Netinka jokia etiketė.",
+  "labels.almaSmall": "Šio kompiuterio modelis mažas ir gali suklysti parinkdamas etiketes: prieš taikydami jas patikrinkite.",
   "labels.almaApply": "Taikyti",
   "labels.almaNew": "Alma analizuoja naujus laiškus",
   "labels.almaNewHint": "Nauji laiškai gauna etiketes, prie kurių pažymėta „Taiko Alma“, šiame kompiuteryje, kol Mail atidarytas arba sumažintas. Sukčiavimas ir Šlamštas tik pažymi laišką: niekas neperkeliama ir netrinama.",

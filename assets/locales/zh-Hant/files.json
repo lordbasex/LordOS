@@ -378,5 +378,7 @@
   "trash.settings": "垃圾桶設定…",
   "confirm.restoreAll": "要將垃圾桶中的所有內容放回原處嗎？",
   "confirm.restoreAllDetail": "每個項目都會回到原本所在的檔案夾。",
-  "trash.emptyAsk": "清空垃圾桶…"
+  "trash.emptyAsk": "清空垃圾桶…",
+  "col.resize": "調整「{name}」欄的寬度",
+  "sidebar.resize": "調整側邊欄寬度"
 }

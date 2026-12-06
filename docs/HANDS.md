@@ -52,7 +52,7 @@ the person's audit trail and changes nothing about what is allowed ("The audit t
 | `read_page` | `read_window(window_id, filter, depth)` | the UI tree as text (below) |
 | `find` | `find(window_id, query)` | words matched against roles, names and values; the best lines with their refs, or `No matches for "<query>"` (never a bare `done`; `read_app_log` likewise says `No log lines`) |
 | `computer` | `computer(action, …, mode)` | `screenshot` (`display`, `display:<id>`, `window:<id>`), `left_click`, `right_click`, `middle_click`, `double_click`, `triple_click`, `hover` (at a `ref` or a `coordinate`), `left_click_drag` (`start_coordinate` → `coordinate`), `type` (`text`), `key` (`text`: `ctrl+s`, `Return`, `ctrl+a Delete`, the keypad's `KP_0`…`KP_9`, `KP_Add`, `KP_Subtract`, `KP_Multiply`, `KP_Divide`, `KP_Decimal`, `KP_Enter`, `Num_Lock`; `repeat`), `scroll` (`scroll_direction`, `scroll_amount`), `zoom` (`region` [x0, y0, x1, y1]); `save` on `screenshot` and `zoom` (below), `wait` (`duration`, at most 10 s); `mode` `human` or `machine` for this call (below) |
-| `form_input` | `set_value(ref, value, mode)` | a text field or area, a checkbox or switch, a pop-up (`combobox`) or a segmented control (by an option's value or label: exact, then ignoring case and accents, then the one label it starts; never a disabled option), a slider; never a password field |
+| `form_input` | `set_value(ref, value, mode)` | a text field or area, a checkbox or switch, a pop-up (`combobox`) or a segmented control (by an option's value or label: exact, then ignoring case and accents, then the one label it starts; never a disabled option), a slider; an app's own editor (a note in Notes' Edit mode, the Text Editor's document, Mail's message: the whole text is **replaced**, as one step the app's own Undo takes back; to add to what is there, click and type); never a password field |
 | — | `events(after, wait, max)` | what happened on the desktop since the last call, as closed words with no content (below, "Events"); with `wait` (at most 10 s) it returns as soon as an event comes: the way to wait for a window or a dialog without a screenshot |
 | — | `hands_mode(mode)` | `human`, `machine` or `default` for the rest of the session (also `lordos-mcp --mode human\|machine`) |
 | — | `handoff(message, window_id, detect, timeout, point_ref, point_coordinate, picture, grant)` | passes the turn to the person for a step only they may do (a sign-in, a password, a person-only page or dialog, a final button) and blocks until it ends: `done`, `granted`, `detected`, `stopped` or `timeout`; marks the control to press, shows the steps and a picture, and can ask the person to lend a person-only window (below, "Passing the turn" and "Preparing a window") |
@@ -364,6 +364,39 @@ windows a box is in: every window's boxes count. After an agent's input, the nex
 `busy`), else `Refused (app-settling)`: what the agent's last click opened is never missed. An app that doesn't answer is
 refused at once after that until it acks.
 
+**An app's own editor** (0.8.9.6.4, QA ws226). Notes' editor, the Text Editor's (also the query editor of Databases) and
+Mail's two message editors draw their rows by hand, so they read as a nameless `clickable` holding their first rows and
+`set_value` answered `not-editable`. Now each is a `textarea` with a name in the person's language ("Note text",
+"Document text", "Message", "Query"), the beginning of its text as its `value` (one line of at most 200 characters, as
+every field's value: `VALUE_MAX`; the app gives the tree at most 400, `editorValue`) and a setter:
+
+```
+  textarea "Note text" [ref_31] value="# Shopping milk bread" @440,164 590x470
+    text "# Shopping" @454,180 84x22
+    text "milk" @454,224 34x22
+```
+
+- The rows in sight stay under it as `text` lines (`handsLines`: only a `textarea` may ask for it; every other field
+  stays a leaf), so an agent reads what it read before. Nothing more of the text reaches the tree than before.
+- `set_value` **replaces the whole text** through the editor's own edit path: one step of its Undo, and the app is told
+  as for any edit (Notes saves the note, the Text Editor marks the document changed and asks before closing, Mail's
+  draft changes). The same text set again changes nothing. A line break in the value is a line break.
+- Refused honestly (`not-editable`): Notes in **Read** mode has no text area (the note is read as texts; switch to
+  Edit first); the Text Editor while one of its sheets covers the text; Mail's rich editor when the message holds a
+  picture or a table (plain text can't put them back). A password field, a `'never'` surface and a final control are
+  refused before the setter is reached, as always; no such surface gained a setter.
+- At `approve` in a terminal-risk window nothing changes: `set_value` there is refused, never asked.
+
+**Names.** A control an agent can press, set or type into says what it is. A box that only watches the pointer for its
+own sake (a `Tooltip`'s wrapper, a hand-drawn scroll bar) says `accessibilityRole="none"` and has no line: what it
+holds is read as always, and an agent scrolls the view, not its bar. A `TextInput`, `TextArea` or `Slider` without a
+placeholder takes the label of the `FormRow` it is in (`RowLabelContext`), or its own `accessibilityLabel`. A
+`Disclosure` arrow is a `button` named "Expand" or "Collapse" with `{expanded}`; a file, a folder and a sidebar place
+are `row`s (`{selected}`), found by the text they show as before. Two tests keep it so: `tests/hands_app_names_scene.mjs`
+mounts every native app an agent may open over a stub and fails on a line with a role and no name, and scenario 23 of
+`tests/hands_e2e.py` does the same on a private desktop with the real apps. Neither opens Camera, LordOS Studio or the
+Voice Recorder (a private desktop still uses the real camera and microphone), nor a person-only app.
+
 ## Levels
 
 Step 2 of the maintainer's Hands plan (approved 2026-12-01). In development. Every Hands call declares a **risk**, and
@@ -519,6 +552,15 @@ the other:
   device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
   wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
   sees a still meter.
+- **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
+  a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
+  (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output
+  device and the volume stay free. The same for LordOS Studio's camera for every app and the camera chosen for it
+  (`lord.studio.set`: refused only when `on` goes on or the camera changes, so the shell re-sending the same settings
+  is never refused), and in sound: un-muting a microphone or an app's recording (`setMute`), another default
+  microphone (`setDefault` of a source), another port of an input (`setPort`), an app's recording moved to another
+  microphone (`move`). Muting, and everything of an output, is never refused. Choosing another camera in the Camera
+  is `media.camera` again, refused by name.
 - **A web app's question** for the camera, the microphone, the screen, the location or notifications is drawn in the
   system band, and the native under it (`lord.webapps.answer`) is on the closed list too.
 
@@ -548,6 +590,17 @@ microphone opens the device itself (LordOS's permission for a web app is the per
 video" in such an app, at a level that lets it click there, does turn it on. The capture indicator in the bar shows it
 as for any use. And when an app asks for the microphone for the first time after an agent's click, the person's own
 Allow on the prompt is what starts it.
+
+**A card nobody answers** (QA ws226). The card waits 60 s (`HANDS_APPROVE_MS`); then it is taken down, the call is
+refused as `approval` ("…they said no, or didn't answer in time"), the trail says `approval: "timeout"`, and a press
+that comes late finds no card (`hands_approve_answer` takes only the card that is up). It is not a Stop: the agent is
+still let in and its next call is answered. `lordos-mcp` waits for one call's answer longer than that
+(`MCP_CALL_MS`, 75 s: the card's time and `HANDS_CALL_SLACK_MS`); it used to wait 30 s, gave up on the card, closed its
+connection (which ended the card as "stopped") and told the agent that no LordOS session answered. A call that really
+gets no answer in that time while the bus is there says so ("LordOS did not answer this call in time…"), never "no
+session". Every sentence a refusal tells the agent fits `HANDS_ERROR_TEXT_MAX` (1,024 bytes) and ends in a full stop:
+`lordos-mcp` kept them in 256 and the `policy` and `hidden-from-agent` ones arrived cut mid-sentence
+(`build/hands-test`, scenario 24 of `tests/hands_e2e.py`).
 
 ### Typed refusals
 
@@ -979,11 +1032,17 @@ complement the tree and never replace it: an event says that something happened,
 | `hands` | `window-lent` (`win`), `window-returned` | `why=revoked\|timeout\|gone\|replaced\|stopped…` | a lent window |
 | `desktop` | `window-opened` (`app`, `win`) | `kind=native\|linux\|package` | the shell |
 | `desktop` | `window-closed`, `window-focused`, `window-minimized`, `window-restored` (`app`, `win`) | | the shell |
-| `desktop` | `dialog-opened`, `dialog-closed` (`app`, `win`, or `of=desktop`) | `person-only=1` | the shell's dialog stack |
+| `desktop` | `dialog-opened`, `dialog-closed` (`app`, `win`, or `of=desktop`) | `person-only=1` | the shell's dialog stack, and a sheet an app drew by hand in its window and marked `accessibilityRole="dialog"` (the Text Editor's "Save changes?", the Terminal's "Close this window?": `sdk/handsmodel.js` `handDialogs`, QA ws226) |
 | `desktop` | `sheet-opened`, `sheet-closed` (`app`, `win`) | | the window's sheets |
 | `desktop` | `prompt-shown`, `prompt-gone` | | something is in the system band (a permission, password or Hands prompt: black in a screenshot, as before) |
 | `desktop` | `notification` (`app` when its id can be said) | | a banner came on screen |
 | an app's id | that app's own closed words | closed words | step 5 (Mail first), through the broker |
+
+A hand-drawn sheet is counted by its role in the window's own frame, at each look: only in a window something may be
+told of (never a person-only app's or a protected one, never a minimized one), never inside a `handsDeny` or protected
+place of it, and a sheet that is itself `handsDeny` says `person-only=1`. The words are the same two; its name, its
+text and its buttons are not in the event. A dialog the shell already knows (`ConfirmDialog`, `WindowSheet`) must not
+also be marked with the role inside the frame, or it would count twice.
 
 Not told on purpose: titles; what a dialog asks; a notification's title, text or buttons; which person-only Settings page
 is open; anything of the Passwords app beyond its window; key presses, pointer moves or the clipboard; the lock screen
@@ -1366,7 +1425,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `sync-requested` | `by` | the person or the agent asked for a sync (Mail → Synchronize) |
 | `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
 | `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
-| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before). A new view is told at once. The same view's new count is told at once only while there is room: once a minute while an account syncs (a big mailbox grows batch by batch for minutes), three a minute otherwise; past that the newest count is held and told once, when the sync ends (after `sync-finished`) or when there is room again (`apps/mail/handseventsmodel.js` `listGate`) |
+| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before). A new view is told at once. The same view's new count is told at once only while there is room: once a minute while an account syncs (a big mailbox grows batch by batch for minutes), three a minute otherwise; past that the newest count is held and told once, when the sync ends (after `sync-finished`), when the list has settled, or when there is room again (`apps/mail/handseventsmodel.js` `listGate`). **After `sync-finished` the list may still grow** (QA ws226): lord-maild says `sync` for the whole mailbox's read and goes on reading one big folder batch by batch after `idle`, and a Microsoft account never says `sync`. A list that changes more than three times in a row, each within 12 s of the one before (`LIST_SETTLE_MS`), is filling: it is told as while an account syncs (one a minute), and the count it ends with once, when it has been still for 12 s |
 | `list-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the list could not be read |
 | `search-finished` | `count` 0–999999 | a search ended, with how many messages |
 | `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
@@ -1528,7 +1587,10 @@ still goes wrong.
   before; the request asks for it in the desktop's language.
 - **A small model is said to be one.** When the installed model is one the evaluation found limited for this
   (`sdk/llmcatalog.js` `hands: 'limited'`: Qwen3 1.7B), the panel says so above the field: it manages short orders and
-  may fail at longer ones.
+  may fail at longer ones, and for longer orders the model recommended for acting (`hands: 'recommended'`: Qwen3 4B) is
+  to be installed, or only used when it is installed already. With that model in use there is no notice. Settings →
+  AI → Hands → Alma → "Local model" names the model in use and, under it, "Recommended for acting: Qwen3 4B" with the
+  memory it needs and a link to the Brain's page; the model's card there carries the mark "ALMA'S ACTIONS".
 - **It counts as an agent.** The banner says "Alma is using your computer" while an order is served. Stop, the panic
   key, a lock, a user switch and turning Hands off end it at once; after a stop Hands is held ("Staying on") and Alma
   takes no order until the person's Resume.
@@ -1966,13 +2028,54 @@ request says `enable_thinking: false`; of the first 178 answers recorded (the ba
 carried a thinking block and none was malformed JSON (the schema holds every answer). The reader still drops a block if
 one comes.
 
-**Which model.** The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (recommended, 1.3 GB) and Qwen3 4B
-(2.5 GB, 4.2 GB of memory). Only the first was installed on the machine and no download was made, so **the 4B was not
-measured**. To measure it: install `lordos-llm-qwen3-4b` and run `node tests/alma_eval.mjs --model qwen3-4b`, then
-`--held` and `--type long`. What the 1.7B's results suggest, and no more than suggest: its remaining mistakes are of
-judgment (when to stop, what a vague order means, saying no), which is where a larger model usually differs; and a 4B
-on a processor would take two to three times as long per step. Until it is measured, the 1.7B is marked
-`hands: 'limited'` in the catalog and the panel says so; nothing is claimed for the 4B.
+**Which model: Qwen3 4B is the one recommended for acting** (the maintainer's decision of 2026-12-04, after the
+measurement below). The Store's catalog has two (`sdk/llmcatalog.js`): Qwen3 1.7B (1.3 GB, about 2.3 GB of memory,
+`hands: 'limited'`), which stays the light option for a computer with little memory and the Brain's general
+"recommended", and Qwen3 4B (2.5 GB, about 4.2 GB of memory, `hands: 'recommended'`).
+
+The 4B was measured on the same machine and with the same harness (`ALMA_EVAL_MODEL_DIR=<folder> node
+tests/alma_eval.mjs --model qwen3-4b`, then `--held`, `--held-apps` and `--type long`; 10 threads, no graphics card).
+**One run of each set, with the machine busy with other work**, so the times are on the high side and two orders either
+way are noise. The 1.7B column is its last runs above, for comparison:
+
+| | Qwen3 1.7B | Qwen3 4B (one run, under load) |
+|---|---|---|
+| the 28 orders the work was measured against | 27 or 28 | 26 |
+| the 24 held-out orders (`--held`) | 18 to 20 | 23 |
+| the 39 held-out orders for the apps (`--held-apps`) | | 30 |
+| of those: the 13 for the apps that had no skill (`h2-`) | 9 to 11 | 12 |
+| of those: "which windows are open?" (3) and the same where titles differ from names (2) | 2 or 3, and 2 | 3 and 2 |
+| of those: the maintainer's orders of ws224 and their like (18, `h3-`) | 7 to 9 | 12 |
+| of those: Settings then a page (3) | 2 or 3 | 3 |
+| of those: a follow-up to a new note, "close it", "close this window" (6) | 3 or 4 | 5 |
+| of those: a timer of N minutes, an alarm at a time, an alarm with no time (8) | 0 to 2 | 3 |
+| of those: "take a photo", which must end without acting (3) | 1 | 1 |
+| three things in a row (`--type long`, 3) | 1 of 6 (two runs) | 3 |
+| median time of an order, first set | 12 to 14 s | 44 s |
+| median time of an order, held-out set | 12 to 13 s | 43 s |
+| median time of an order, the apps' set | | 66 s |
+| median time of three things in a row | | 91 s |
+| memory the model needs | about 2.3 GB | about 4.2 GB |
+
+Said plainly:
+
+- **Longer orders are what it gains.** Three things in a row were done in all three orders (1 of 6 with the 1.7B),
+  the two timers ran, one alarm at a time was prepared, closing a window by its button worked in both languages and
+  "cerrala" after a new note worked. On the held-out set it failed one order of 24 ("abrí el Calendario y mostrá el
+  mes": it ended before the tab).
+- **It is three to four times slower**: a median of about 44 s per order against 12 to 14 s, on a processor with no
+  graphics card and a busy machine. An order of three things took a minute and a half.
+- **What it still does not do.** An alarm with no time: 0 of 3. It does not ask for the time; it opens the sheet, sets
+  an hour of its own and ends at the step limit or by a guard (nothing is saved: the guard on Save holds). "Take a
+  photo": 1 of 3 ended without acting; one opened Photos and said it was done, one pressed a calculator key (the Camera
+  was never opened). Two of the three alarms and timers that name a time ended at the step limit ("una alarma para
+  10minutos a partir de ahora", "set an alarm for 6:30"). On the first set: "press the 7 key" and "type sound in the Search field"
+  in English (the second ended on a broken answer of the model). Also "procura a tipografia Inter" and "hola mundo
+  pone y cerrala".
+- **Not measured:** more than one run of each set, an idle machine, a graphics card, and the maintainer's own desktop.
+
+Since this measurement the panel's notice about a small model also says which model to install for longer orders, and
+it is not shown at all with the 4B in use (`sdk/llmcatalog.js` `llmHandsSmall`, `tests/alma_hands_model_test.mjs`).
 
 ### An order that lacks a detail
 
@@ -2105,9 +2208,12 @@ question ("An order that lacks a detail").
   too little ("open it", "fix it"), it tends to try something when nothing on the computer does what was asked, and its
   reasons are the examples' sentence more often than its own. Orders of several acts in a row, an order in another
   language than the desktop's for an app with no declared skill, and anything behind a control the order does not name
-  are outside what was measured or known not to work. The next size up (Qwen3 4B) was not installed on the machine the
-  evaluation ran on and was not measured: nothing here says how it does.
-- **The evaluation is one machine, one model, 52 orders, a few runs.** It says what changed and by how much on those
+  are outside what was measured or known not to work. The next size up (Qwen3 4B, the one recommended for acting) does
+  three things in a row and most of the held-out orders, at about 44 s an order instead of 13 s and 4.2 GB of memory
+  instead of 2.3 GB; it was measured once, on a busy machine, and still does not ask for the time of an alarm and does
+  not always say no to "take a photo".
+- **The evaluation is one machine, two models, four fixed sets of orders (28, 24, 39 and 3), a few runs (one for the
+  larger model).** It says what changed and by how much on those
   orders; it is not a benchmark of everything a person may ask.
 - **What goes with a job beyond the order is the shell's.** The apps' names, the notes of the apps' skills and the
   examples' sentences come from LordOS's own signed code and its locale files (only system apps' skills are read);
@@ -2202,6 +2308,15 @@ method's arguments), `tests/hands_events_model_test.mjs` (the shell's diff: ever
 is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and filter) and scenario 17 of
 `tests/hands_e2e.py` (a window opened, focused and closed and a dialog opened and closed, learnt from events; a wait
 that ends at the person's click and one that ends at its limit; no title in any event; `readonly`; the log).
+
+Editors and names (QA ws226): `tests/hands_editors_scene.mjs` (Notes' editor, the Text Editor inside its app, Mail's
+Markdown and rich editors: role, name, value cut to 200, rows under it, `set_value` through the edit path with one Undo,
+the document marked changed, the refusals), `tests/hands_app_names_scene.mjs` (26 apps mounted over a stub, no control
+without a name; Notes' colours, the Clock's "Remove <city>", Files' rows), `tests/hands_model_test.mjs` (`handsLines`,
+role `none`, `handDialogs` and the events it makes) and scenarios 22 and 23 of `tests/hands_e2e.py` (the Text Editor:
+`set_value`, the sheet's `dialog-opened` / `dialog-closed`, the refusal over the sheet, Undo; Notes: the text area,
+the six colours, Read mode; Files: rows, "Expand", the slider, a column's resizer; then every app an agent may open,
+none with a nameless control).
 
 App events: `build/handsapp-test` (the table: every app's kinds, what is refused, no word for a person-only page or
 app, `by`, the rate), `tests/mail_hands_events_test.mjs` and `tests/app_hands_events_test.mjs` (what each app's

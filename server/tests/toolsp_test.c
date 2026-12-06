@@ -39,6 +39,39 @@ int main(void) {
     r.receipts = 0;
     CHECK(tools_arrival(&r, "new@x.y", "Invoice 42") == TA_NONE, "both off");
     CHECK(tools_arrival(&r, "spam@x.y", "x") == TA_BLOCK, "blocked even with both off");
+    /* the arrival mark (QA ws226, 12.6): the first mail after the rules are turned on is sorted, old mail never */
+    {
+        ToolsRules off = { 0 };
+        focus_set_init(&off.approved); focus_set_init(&off.blocked); focus_set_init(&off.vip);
+        CHECK(!tools_rules_on(&off), "no rule on");
+        focus_set_add(&off.blocked, "spam@x.y");
+        CHECK(tools_rules_on(&off), "a blocked sender alone is a rule");
+        focus_set_free(&off.approved); focus_set_free(&off.blocked); focus_set_free(&off.vip);
+        ToolsMark m = { 0, 0 };
+        uint32_t from = 99;
+        int ch = 0;
+        tools_mark_start(&m, 1700, 22);                      /* the screener turned on over an Inbox whose top is 22 */
+        CHECK(m.validity == 1700 && m.uid == 22, "turned on: the mark at the Inbox's top");
+        CHECK(tools_mark_sync(&m, 1700, 22, &from, &ch) == 0 && !ch, "a sync with nothing new sorts nothing");
+        CHECK(tools_mark_sync(&m, 1700, 24, &from, &ch) == 1 && from == 22 && ch && m.uid == 24, "the first mail after turning on is sorted (23, 24)");
+        CHECK(tools_mark_sync(&m, 1700, 24, &from, &ch) == 0 && !ch, "and only once");
+        CHECK(tools_mark_sync(&m, 1700, 25, &from, &ch) == 1 && from == 24, "the next one too");
+        CHECK(tools_mark_sync(&m, 1700, 20, &from, &ch) == 0 && m.uid == 25, "mail deleted: the mark never goes back");
+        CHECK(tools_mark_sync(&m, 1801, 300, &from, &ch) == 0 && ch && m.validity == 1801 && m.uid == 300, "the Inbox rebuilt: from now on, nothing old sorted");
+        ToolsMark e = { 0, 0 };
+        tools_mark_start(&e, 1700, 0);                       /* an empty Inbox */
+        CHECK(e.validity == 1700 && e.uid == 0, "an empty Inbox has a mark at 0");
+        CHECK(tools_mark_sync(&e, 1700, 1, &from, &ch) == 1 && from == 0, "its first mail ever is sorted");
+        ToolsMark n = { 0, 0 };
+        tools_mark_start(&n, 0, 0);                          /* an account added later: its Inbox was never synced */
+        CHECK(n.validity == 0, "an Inbox never synced gets no mark");
+        CHECK(tools_mark_sync(&n, 1900, 5000, &from, &ch) == 0 && ch && n.uid == 5000, "its first sync sorts none of its old mail");
+        CHECK(tools_mark_sync(&n, 1900, 5001, &from, &ch) == 1 && from == 5000, "and what comes after is sorted");
+        ToolsMark r2 = { 1700, 24 };                         /* a mark read from the saved file after a restart */
+        CHECK(tools_mark_sync(&r2, 1700, 26, &from, &ch) == 1 && from == 24, "after a restart: what came while lord-maild was down is sorted");
+        ToolsMark z = { 0, 0 };
+        CHECK(tools_mark_sync(&z, 0, 7, &from, &ch) == 0 && !ch, "no uidvalidity yet: nothing");
+    }
     focus_set_free(&r.approved); focus_set_free(&r.blocked); focus_set_free(&r.vip);
     printf("toolsp-test: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;

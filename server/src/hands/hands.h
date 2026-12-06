@@ -192,6 +192,13 @@ int  hands_level_ceiling(int kind);
  * no person, a danger call is approved as the grant itself is) and how long an approval waits (ms; 0 the default) */
 void hands_qa_level(int level, int ask, int wait_ms);
 #define HANDS_APPROVE_MS      60000     /* an approval waits this long for the person; then it is a no */
+/* A client's wait for one call's answer must outlast every wait lord-server holds a call for (the approval's is the
+ * longest): lordos-mcp waited 30 s, gave up on a card nobody answered, closed its connection (which ended the card as
+ * "stopped") and told the agent no LordOS session answered (QA ws226, F13). mcp.h MCP_CALL_MS is built from this. */
+#define HANDS_CALL_SLACK_MS   15000
+/* The longest sentence hands_error_text writes fits this (tests/hands_test.c checks every one whole, ending in a full
+ * stop): lordos-mcp kept them in 256 bytes and two reached the agent cut mid-sentence (QA ws226, F14). */
+#define HANDS_ERROR_TEXT_MAX  1024
 #define HANDS_APPROVE_TEXT    160       /* bytes of the call's text shown in the approval prompt (what would be typed) */
 /* the person's answer to an approval prompt (lord.hands.approve, refused natively to an agent's input like resume): 0, or
  * -1 no such approval waiting */
@@ -561,6 +568,10 @@ int  hands_agent_recent(void);
  * input); turning it off, or leaving it as it was, is never refused. The one place this is decided for such settings;
  * the natives that only start a capture are in hands_native_guard by name. */
 int  hands_capture_on_refused(int was_on, int now_on);
+/* "was on" for a capture that names its device (a machine's input, LordOS Studio's camera): on before, and on that very
+ * device. Another device while it is (or becomes) on is another capture source going on, so it counts as turning on.
+ * "" is the system's default device; NULL is read as "". */
+int  hands_capture_same(int was_on, const char *was_dev, const char *now_dev);
 int  hands_active(void);                     /* a Hands client is granted and connected */
 /* Where a JavaScript run came from, for the security-state natives (js.c prof_call; BUG-10 of the 0.8.9.6.2 QA: the
  * shell's own refreshes were refused while the agent's input was sticky, 237 times in one session).

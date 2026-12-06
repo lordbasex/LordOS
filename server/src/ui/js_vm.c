@@ -5091,8 +5091,20 @@ static JSValue f_sound(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (JS_IsNumber(v)) { double d = 0; JS_ToFloat64(c, &d, v); if (d >= 0 && d <= 100) vo = (int)(d + 0.5); else ok = 0; } else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     if (!ok) return JS_NULL;
-    /* the machine's microphone turned on is the person's own doing at every Hands level (hands.h); off is never refused */
-    if (hands_capture_on_refused(m.microphone, mi)) return JS_NULL;
+    /* the machine's microphone turned on is the person's own doing at every Hands level (hands.h), and so is another
+     * input device while it is on (another microphone goes on); off, the output and the volume are never refused. What
+     * is on now is the running session's word where there is one (machine.json may lag behind it), and every session
+     * of this machine must agree */
+    {
+        int was = hands_capture_same(m.microphone, m.sound_in, in), live_n = 0;
+        for (int i = 0; i < MAX_SESS; i++) {
+            const Sess *s = &sess[i];
+            if (!s->used || s->vm < 0 || s->ended || strcmp(s->dir, dir)) continue;
+            int same = hands_capture_same(s->mic_allowed, s->snd_in, in);
+            was = live_n++ ? (was && same) : same;
+        }
+        if (hands_capture_on_refused(was, mi)) return JS_NULL;
+    }
     int live = 0, job = 0;
     for (int i = 0; i < MAX_SESS; i++) {
         Sess *s = &sess[i];

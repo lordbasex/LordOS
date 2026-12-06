@@ -51,7 +51,7 @@ export function VirtualList({ items, selected, onSelect, stick, onStick, renderR
     <View ref={box} onWheel={(e) => scrollTo(y + e.deltaY)} style={{ flex: 1, overflow: 'hidden' }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: first * ROW - y }}>{rows}</View>
       {bar > 0 && (
-        <View onMouseDown={(e) => { drag.current = { py: e.y, y0: y }; }}
+        <View accessibilityRole="none" onMouseDown={(e) => { drag.current = { py: e.y, y0: y }; }}
           style={{ position: 'absolute', right: 2, width: 7, borderRadius: 4, height: bar, top: (h - bar) * (y / (max || 1)),
             backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.28)' }} />
       )}

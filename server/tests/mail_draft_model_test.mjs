@@ -1,6 +1,6 @@
 // A draft never loses text (apps/mail/draftmodel.js), from server/: node tests/mail_draft_model_test.mjs
 import assert from 'node:assert/strict';
-import { dueSaves, recoveryEntry, worthKeeping, pickSlot, recoveryOffers, draftOfEntry, RECOVERY_SLOTS, LOCAL_IDLE_MS, LOCAL_MAX_MS, SERVER_IDLE_MS, SERVER_MAX_MS } from '../../apps/mail/draftmodel.js';
+import { dueSaves, recoveryEntry, worthKeeping, pickSlot, recoveryOffers, draftOfEntry, RECOVERY_SLOTS, LOCAL_IDLE_MS, saveReason, LOCAL_MAX_MS, SERVER_IDLE_MS, SERVER_MAX_MS } from '../../apps/mail/draftmodel.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -52,5 +52,20 @@ eq(offers.map((o) => o.slot), [8, 0, 2], 'newest first; an open window\'s own co
 eq([offers[0].subject, offers[0].to, offers[0].lost, offers[1].lost], ['Re: Rates', ['ana@x.org'], true, false], 'what the offer shows');
 eq(draftOfEntry(e, 8), { src, recoverSlot: 8, draftUid: 12, draftFolder: 'Drafts' }, 'opened again with its state, its slot and the server draft it replaces');
 eq(draftOfEntry(recoveryEntry(src, { at: 1 }), 3), { src, recoverSlot: 3 }, 'never saved on the server');
+
+// (QA ws226, 5.4) why a save failed, as a sentence of the locale files and never lord-maild's code word ("(connect)")
+const err = (code, message) => Object.assign(new Error(message || code), { code });
+eq(saveReason(err('connect')), { key: 'mail.setup.result.offline' }, 'connect: the server could not be reached');
+for (const c of ['dns', 'offline', 'timeout', 'tls', 'greeting', 'denied', 'crash', 'unavailable', 'no-starttls']) eq(saveReason(err(c)), { key: 'mail.setup.result.offline' }, `${c}: not reached`);
+for (const c of ['auth', 'no-password', 'need-pass', 'signin', 'oauth']) eq(saveReason(err(c)), { key: 'mail.setup.result.auth' }, `${c}: the password`);
+eq(saveReason(err('cert')), { key: 'mail.setup.result.cert' }, 'the certificate');
+eq(saveReason(err('hands.refused')), { key: 'mail.crypto.err.hands' }, 'an agent\'s input');
+eq(saveReason(err('server', 'Mailbox is over quota')), { text: 'Mailbox is over quota' }, 'what the server itself said, as it said it');
+eq(saveReason(err('append', '[OVERQUOTA] Quota exceeded')), { text: '[OVERQUOTA] Quota exceeded' }, 'an APPEND the server refused: its words');
+eq(saveReason(err('append', 'append')), { key: 'mail.crypto.err.other', params: { code: 'append' } }, 'no words from the server: the code inside a sentence');
+eq(saveReason(err('busy')), { key: 'mail.crypto.err.other', params: { code: 'busy' } }, 'another code: inside a sentence');
+eq(saveReason(null), null, 'no error, no reason');
+eq(saveReason(err('server', 'x'.repeat(500))).text.length, 200, 'a long answer of the server is cut');
+eq(saveReason(err('server', 'line one\r\nline two')), { text: 'line one line two' }, 'one line');
 
 console.log(`mail-draft-model-test: ${n} checks passed`);

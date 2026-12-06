@@ -17,7 +17,7 @@
 import { createStore } from './store.js';
 import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, answerOrder, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT, ALMA_EXAMPLE_KEYS, WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
 import { guideFor, appWords, declaredSkills } from './almaskills.js';
-import { llmModel } from './llmcatalog.js';
+import { llmHandsSmall } from './llmcatalog.js';
 import { listApps, getApp } from './windows.js';
 import { t, appName, locale } from './i18n.js';
 import { handsStatus, refreshHands } from './hands.jsx';
@@ -59,11 +59,13 @@ export function almaHandsModel() {
 
 // Is the installed model below what this mode needs (sdk/llmcatalog.js `hands`)? Measured with tests/alma_eval.mjs
 // (docs/HANDS.md "The evaluation"): the panel says so before an order, rather than letting the person watch it fail.
-// → { model: its name } or null
+// → null (never with the recommended model), or { model: its name, better: the model recommended for acting, have:
+// that one is installed already, only not the one in use }
 export function almaModelSmall() {
-  const m = llmModel(almaHandsModel());
-  if (!m || m.hands !== 'limited') return null;
-  return { model: m.name };
+  const a = llm();
+  let have = [];
+  try { have = a ? (a.models() || []).map((m) => String(m.id || '')) : []; } catch (e) { have = []; }
+  return llmHandsSmall(almaHandsModel(), have);
 }
 
 const TICK_MS = 60, MODEL_MAX_MS = 320000, STEP_MAX_MS = 150000;

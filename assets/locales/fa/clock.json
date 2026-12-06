@@ -52,5 +52,6 @@
   "sw.stop": "توقف",
   "sw.lap": "دور",
   "sw.reset": "بازنشانی",
-  "sw.lapN": "دور {n}"
+  "sw.lapN": "دور {n}",
+  "world.remove": "حذف {city}"
 }

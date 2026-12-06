@@ -386,5 +386,7 @@
   "trash.settings": "ردی کی ٹوکری کی ترتیبات…",
   "confirm.restoreAll": "ردی کی ٹوکری میں موجود سب کچھ واپس رکھیں؟",
   "confirm.restoreAllDetail": "ہر آئٹم اسی فولڈر میں واپس جاتا ہے جہاں وہ تھا۔",
-  "trash.emptyAsk": "ردی کی ٹوکری خالی کریں…"
+  "trash.emptyAsk": "ردی کی ٹوکری خالی کریں…",
+  "col.resize": "کالم {name} کی چوڑائی بدلیں",
+  "sidebar.resize": "سائڈبار کی چوڑائی بدلیں"
 }

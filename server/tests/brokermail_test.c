@@ -198,6 +198,14 @@ int main(void) {
     check(req(0, "{\"op\":\"sig-image-put\"}", &f, 1) == BST_OK && req_nfds == 1, "Mail: sig-image-put with a picked file");
     f = file_fd("sig2.png", "x");
     check(req(0, "{\"op\":\"sig-image\",\"id\":\"0123456789abcdef.png\"}", &f, 1) == BST_ERROR, "sig-image takes no file");
+    /* (QA ws226, E2) Settings → Security → Import Public Key…: the picked file's fd goes with key-import (docs/MAIL.md
+     * "Signatures"); it was answered fs.outsideHome. Mail's only, one file, a regular file */
+    f = file_fd("pablo.asc", "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxyz\n-----END PGP PUBLIC KEY BLOCK-----\n");
+    check(req(0, "{\"op\":\"key-import\",\"name\":\"pablo.asc\"}", &f, 1) == BST_OK && req_nfds == 1, "Mail: key-import with a picked file");
+    f = file_fd("pablo2.asc", "x");
+    check(req(3, "{\"op\":\"key-import\",\"name\":\"pablo2.asc\"}", &f, 1) == BST_DENIED, "Contacts cannot send key-import");
+    f = file_fd("k.asc", "x");
+    check(req(0, "{\"op\":\"key-remove\",\"id\":\"0123456789abcdef\"}", &f, 1) == BST_ERROR, "key-remove takes no file");
     f = file_fd("pic2.png", "x");
     check(req(1, "{\"op\":\"image-file\"}", &f, 1) == BST_DENIED, "Calendar cannot send image-file");
     check(req(1, "{\"op\":\"outbox\"}", NULL, 0) == BST_DENIED && req(3, "{\"op\":\"replied\"}", NULL, 0) == BST_DENIED &&

@@ -52,5 +52,6 @@
   "sw.stop": "중단",
   "sw.lap": "랩",
   "sw.reset": "재설정",
-  "sw.lapN": "랩 {n}"
+  "sw.lapN": "랩 {n}",
+  "world.remove": "{city} 제거"
 }

@@ -69,5 +69,6 @@
   "color.green": "초록색",
   "color.blue": "파란색",
   "color.purple": "보라색",
-  "color.gray": "회색"
+  "color.gray": "회색",
+  "textArea": "메모 내용"
 }

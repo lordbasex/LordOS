@@ -378,5 +378,7 @@
   "trash.settings": "Pengaturan Sampah…",
   "confirm.restoreAll": "Kembalikan semua isi Sampah?",
   "confirm.restoreAllDetail": "Setiap item kembali ke folder asalnya.",
-  "trash.emptyAsk": "Kosongkan Sampah…"
+  "trash.emptyAsk": "Kosongkan Sampah…",
+  "col.resize": "Ubah lebar kolom {name}",
+  "sidebar.resize": "Ubah lebar bilah sisi"
 }

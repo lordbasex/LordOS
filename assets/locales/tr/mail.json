@@ -1375,6 +1375,7 @@
   "labels.alma": "Alma ile etiketle",
   "labels.almaWorking": "Alma okuyor…",
   "labels.almaNone": "Uygun etiket yok.",
+  "labels.almaSmall": "Bu bilgisayardaki model küçüktür ve etiketlerde yanılabilir: uygulamadan önce kontrol edin.",
   "labels.almaApply": "Uygula",
   "labels.almaNew": "Alma yeni postayı analiz eder",
   "labels.almaNewHint": "Yeni posta, “Alma uygular” işaretli etiketleri bu bilgisayarda, Mail açık veya simge durumundayken alır. Dolandırıcılık ve Spam yalnızca iletiyi işaretler: hiçbir şey taşınmaz veya silinmez.",

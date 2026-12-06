@@ -386,5 +386,7 @@
   "trash.settings": "تنظیمات سطل زباله…",
   "confirm.restoreAll": "همه‌چیز در سطل زباله بازگردانده شود؟",
   "confirm.restoreAllDetail": "هر مورد به پوشه‌ای که در آن بود برمی‌گردد.",
-  "trash.emptyAsk": "خالی کردن سطل زباله…"
+  "trash.emptyAsk": "خالی کردن سطل زباله…",
+  "col.resize": "تغییر عرض ستون {name}",
+  "sidebar.resize": "تغییر عرض نوار کناری"
 }

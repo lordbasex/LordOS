@@ -69,5 +69,6 @@
   "color.green": "أخضر",
   "color.blue": "أزرق",
   "color.purple": "بنفسجي",
-  "color.gray": "رمادي"
+  "color.gray": "رمادي",
+  "textArea": "نص الملاحظة"
 }

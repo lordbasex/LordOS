@@ -69,5 +69,6 @@
   "color.green": "Vert",
   "color.blue": "Bleu",
   "color.purple": "Violet",
-  "color.gray": "Gris"
+  "color.gray": "Gris",
+  "textArea": "Texte de la note"
 }

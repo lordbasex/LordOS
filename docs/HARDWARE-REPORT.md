@@ -20,11 +20,10 @@ the FAQ "How do I share how LordOS runs on my computer?"). The hardware-report w
 checks the file and labels the issue (`report:valid` or `report:missing`, `kind:*`, `gpu:*`, `cpu:*`, `boot:*`). A
 report a maintainer accepts goes to `web/content/hardware/reports/` and from there to lordos.org/hardware and the signed
 snapshot System Information's Compatibility panel reads (`tools/hwreport/catalog.mjs`); so far that is every
-`report:valid` report: #42, #105, #129, #135, #136, #137, #155, #156, #212, #221, #224, #230, #245, #249 and #272 (15
-reports from 14 machines: #105, #212 and #230 are the same ASUS K72F on three versions); all but #272 are in the `lordos-hwdata`
-2026.11.25 snapshot, and #272 goes into the next one. #343's file (made on 0.8.9.6.3-beta) is complete but not in the
-catalogue yet: the checker, the catalogue and the snapshot's reader take version numbers of three or four parts, and
-0.8.9.6.3 has five ("Known problems, open" below).
+`report:valid` report: #42, #105, #129, #135, #136, #137, #155, #156, #212, #221, #224, #230, #245, #249, #272 and
+#343 (16 reports from 15 machines: #105, #212 and #230 are the same ASUS K72F on three versions); all but #272 and
+#343 are in the `lordos-hwdata` 2026.11.25 snapshot, and those two go into the next one. #343 is the first report made
+on a five-part version (0.8.9.6.3-beta): the checker refused it until 2026-12-04 ("Version numbers" below).
 
 The report has no serial numbers, MAC or IP addresses, host, user or network names, or paths, and this page adds none.
 
@@ -150,8 +149,7 @@ not say. Two other issues are about machines already above: [#132](https://githu
 
 ## Comparison
 
-All 35 physical machines: the maintainer's PC, the fifteen with a report's data (#149 is incomplete and #343's file is
-not in the catalogue yet, but their data is readable), the twelve from other issues and the seven graphics card reports #235, #274, #276, #278, #283, #331 and #346 (their cards only; #273, #277 and #284 come from the machines of #274, #278 and #272). A count of "not given" means the issue does not say. Virtual machines are
+All 35 physical machines: the maintainer's PC, the fifteen with a report's data (#149 is incomplete, but its data is readable), the twelve from other issues and the seven graphics card reports #235, #274, #276, #278, #283, #331 and #346 (their cards only; #273, #277 and #284 come from the machines of #274, #278 and #272). A count of "not given" means the issue does not say. Virtual machines are
 counted apart.
 
 **By GPU vendor and model family**
@@ -249,12 +247,8 @@ yet); Monitor → GPU's NVIDIA numbers, which don't find `libnvidia-ml.so.1` whe
 apps (Chrome, Firefox, Discord, web apps, VNC) whose windows don't show on a GTX 960 and an RTX 3070 Ti after the
 proprietary driver 550.163.01 is installed, but do on nouveau (no separate issue yet); lag, said without details or a
 measurement, on a Raptor Lake-P Iris Xe (#346) and, when switching while one window is busy, on a Core 2 Quad with
-G41 graphics that runs from a USB 2.0 storage device (#343); a computer that crashed while it was updated to
-0.8.9.6.3 on Gemini Lake, with the update in place at the next start (#331, no log); and hardware reports made on
-0.8.9.6.1 or later, whose five-part version number the report's checker, the catalogue and the snapshot's reader
-refuse (`apps/sysinfo/hwreport.schema.json` `$defs/version`, `tools/hwreport/catalog.mjs` `base` and `VERSION_RE`,
-`server/src/sysreport/hwsnap.c` `is_version`: three or four parts), so the check labels them invalid and #343 can't
-join the catalogue until that is fixed (no separate issue yet).
+G41 graphics that runs from a USB 2.0 storage device (#343); and a computer that crashed while it was updated to
+0.8.9.6.3 on Gemini Lake, with the update in place at the next start (#331, no log).
 
 **Untested combinations**: NVIDIA cards other than a GTX 1070 (#276), an RTX 3060 (#171) and a GTX 1650 Mobile (#274, not
 drawing the desktop) on the proprietary driver and an RTX 5070 Ti on the open kernel modules (#235), `nouveau` on cards other than a GT 730
@@ -296,6 +290,30 @@ mode"); the saved result and what the report takes from it are the same. No repo
   between releases, so the default snapshot stays in that shape (`build/hwsnap-test` and
   `tests/hwreport_test.mjs` check it against the old reader's rule). Turn it on once no supported release reads
   the snapshot with the old check.
+
+## Version numbers (three to five parts)
+
+LordOS's version has five parts since 0.8.9.6.1 (0.8.9.6.3-beta). Until 2026-12-04 the report's schema
+(`apps/sysinfo/hwreport.schema.json` `$defs/version`), the catalogue (`tools/hwreport/catalog.mjs`) and the snapshot's
+reader (`server/src/sysreport/hwsnap.c` `is_version`) took three or four, so the workflow labelled every report made
+on 0.8.9.6.1 or later `report:invalid` (#343 was the first one seen). Now:
+
+- **A report** may name a version of three, four or five parts, with the same optional suffix as before (`-beta`).
+  The workflow on GitHub uses the schema of the default branch, so reports are accepted there once this is merged;
+  nothing changes on the computers that make them.
+- **lordos.org/hardware** shows each report's full version.
+- **The signed snapshot keeps four parts at most**: a report made on 0.8.9.6.3 is filed with its release, 0.8.9.6
+  (`catalog.mjs` `snapVersion`). The reader in LordOS 0.8.9.6.3 and older refuses the whole snapshot if any entry
+  names a five-part version, and `lordos-hwdata` reaches those systems between releases; with four parts they read
+  the new snapshot as before. Their Compatibility panel already compared on the first four parts of the running
+  version (`apps/sysinfo/community.js`), so an installed 0.8.9.6.3 shows the reports of 0.8.9.6, 0.8.9.6.1, 0.8.9.6.2
+  and 0.8.9.6.3 together as its own.
+- **The reader takes five parts since 0.8.9.6.4** (`is_version`: three to five), and the panel adds up the rows of
+  one release if a snapshot ever carries several of its patches. The snapshot can write five parts once no supported
+  release reads it with the old check: the same rule as the `toolkits` field above.
+
+Tests: `tests/hwreport_test.mjs` (versions of two to six parts, a five-part report through the checker, the snapshot
+filed under four parts and accepted by the old reader's rule, the panel on 0.8.9.6.3) and `build/hwsnap-test`.
 
 ## Thanks
 

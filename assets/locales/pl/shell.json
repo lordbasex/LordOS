@@ -996,5 +996,7 @@
   "voice.dictate.noMicrophone": "Brak dostępnego mikrofonu",
   "voice.dictate.timeout": "Zapisywanie dyktowania trwało zbyt długo",
   "voice.dictate.failed": "Nie udało się zapisać dyktowania",
-  "portalShortcuts.problem.needKeys": "{keys} nie działałby nad każdą aplikacją: użyj ❖ z Ctrl, Alt lub Shift i jeszcze jednym klawiszem."
+  "portalShortcuts.problem.needKeys": "{keys} nie działałby nad każdą aplikacją: użyj ❖ z Ctrl, Alt lub Shift i jeszcze jednym klawiszem.",
+  "disclosure.expand": "Rozwiń",
+  "disclosure.collapse": "Zwiń"
 }

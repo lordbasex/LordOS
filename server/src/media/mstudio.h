@@ -47,6 +47,8 @@ typedef struct {
     int mode, blur, mirror, key, similarity, smoothness, spill, framing, light, match, filter, filter_amt, retouch;
 } MStudioSet;
 int  mstudio_set(const MStudioSet *c);
+/* what is set now: LordOS Studio's camera for every app (1 on), and the camera chosen ("" the first one) */
+int  mstudio_on(const char **camera);
 /* the background (picture or video): "asset:wallpapers/…", "asset:studio/backgrounds/…", a catalog download in
  * /var/lib/lordos/studio or a path inside lord.fs's roots; NULL or "" clears it. 0 ok, -1 refused */
 int  mstudio_set_background(const char *path);

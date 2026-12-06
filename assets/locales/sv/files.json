@@ -386,5 +386,7 @@
   "trash.settings": "Inställningar för papperskorgen…",
   "confirm.restoreAll": "Lägga tillbaka allt i papperskorgen?",
   "confirm.restoreAllDetail": "Varje objekt går tillbaka till mappen där det låg.",
-  "trash.emptyAsk": "Töm papperskorgen…"
+  "trash.emptyAsk": "Töm papperskorgen…",
+  "col.resize": "Ändra bredden på kolumnen {name}",
+  "sidebar.resize": "Ändra sidofältets bredd"
 }

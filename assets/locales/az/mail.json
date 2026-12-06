@@ -1375,6 +1375,7 @@
   "labels.alma": "Alma ilə etiketlə",
   "labels.almaWorking": "Alma oxuyur…",
   "labels.almaNone": "Heç bir etiket uyğun gəlmir.",
+  "labels.almaSmall": "Bu kompüterdəki model kiçikdir və etiketlərdə səhv edə bilər: tətbiq etməzdən əvvəl yoxlayın.",
   "labels.almaApply": "Tətbiq et",
   "labels.almaNew": "Alma yeni poçtu təhlil edir",
   "labels.almaNewHint": "Yeni poçt “Alma tətbiq edir” işarəli etiketləri bu kompüterdə, Mail açıq və ya kiçildilmiş olanda alır. Fırıldaqçılıq və Spam yalnız məktubu işarələyir: heç nə köçürülmür və silinmir.",

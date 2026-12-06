@@ -52,5 +52,6 @@
   "sw.stop": "থামান",
   "sw.lap": "ল্যাপ",
   "sw.reset": "রিসেট",
-  "sw.lapN": "ল্যাপ {n}"
+  "sw.lapN": "ল্যাপ {n}",
+  "world.remove": "{city} সরান"
 }

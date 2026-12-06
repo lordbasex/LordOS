@@ -1375,6 +1375,7 @@
   "labels.alma": "Label with Alma",
   "labels.almaWorking": "Alma is reading…",
   "labels.almaNone": "No label fits.",
+  "labels.almaSmall": "The model on this computer is small and can get labels wrong: check them before you apply.",
   "labels.almaApply": "Apply",
   "labels.almaNew": "Alma analyses new mail",
   "labels.almaNewHint": "New mail gets the labels ticked “Alma applies it”, on this computer, while Mail is open or minimized. Scam and Spam only mark the message: nothing is moved or deleted.",

@@ -386,5 +386,7 @@
   "trash.settings": "ট্র্যাশ সেটিংস…",
   "confirm.restoreAll": "ট্র্যাশের সবকিছু ফিরিয়ে রাখবেন?",
   "confirm.restoreAllDetail": "প্রতিটি আইটেম যে ফোল্ডারে ছিল সেখানে ফিরে যায়।",
-  "trash.emptyAsk": "ট্র্যাশ খালি করুন…"
+  "trash.emptyAsk": "ট্র্যাশ খালি করুন…",
+  "col.resize": "{name} কলামের প্রস্থ বদলান",
+  "sidebar.resize": "সাইডবারের প্রস্থ বদলান"
 }

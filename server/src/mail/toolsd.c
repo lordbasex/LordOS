@@ -27,7 +27,7 @@
 
 typedef struct { char acct[41], screen[201], receipts[201], snoozed[201]; } TFolders;
 typedef struct { char acct[41], folder[501], subject[301]; long long date, until; } TSnooze;
-typedef struct { char acct[41]; uint32_t validity, uid; } TMark;
+typedef struct { char acct[41]; ToolsMark m; } TMark;
 
 static pthread_mutex_t tm = PTHREAD_MUTEX_INITIALIZER;
 static int have;
@@ -92,8 +92,8 @@ static void apply(const JVal *o, int with_marks) {
             if (!e->key || strlen(e->key) > 40 || e->type != J_ARR || e->len != 2) continue;
             TMark *k = &marks[nmarks++];
             cpy(k->acct, sizeof k->acct, e->key);
-            k->validity = (uint32_t)e->kid->num;
-            k->uid = (uint32_t)e->kid->next->num;
+            k->m.validity = (uint32_t)e->kid->num;
+            k->m.uid = (uint32_t)e->kid->next->num;
         }
     }
     have = 1;
@@ -135,7 +135,7 @@ static void save(void) {
     for (int i = 0; i < nmarks; i++) {
         if (i) jb_raw(&b, ",");
         jb_str(&b, marks[i].acct);
-        jb_printf(&b, ":[%u,%u]", marks[i].validity, marks[i].uid);
+        jb_printf(&b, ":[%u,%u]", marks[i].m.validity, marks[i].m.uid);
     }
     jb_raw(&b, "}}");
     if (!b.oom && fs_write("tools.json", b.p, b.n)) fprintf(stderr, "lord-maild: tools.json not saved\n");
@@ -153,14 +153,35 @@ void tools_load(void) {
     free(t);
 }
 
-/* "tools-set": Mail's lists (its tools.json, normalizeTools); the marks stay lord-maild's own */
+static TMark *mark_of(const char *acct);
+
+/* "tools-set": Mail's lists (its tools.json, normalizeTools); the marks stay lord-maild's own. When the lists turn the
+ * arrival rules on (none was before), every account's mark goes to its Inbox's top as it is now: the first mail that
+ * arrives after is sorted even with Mail closed, and nothing that was already there is (QA ws226: the mark was only set
+ * by the first sync after, which was the one that brought that mail). */
 void tools_set(uint32_t id, const JVal *args) {
     const JVal *o = args ? json_get(args, "tools") : NULL;
     if (!o || o->type != J_OBJ) { reply_err(id, "bad-tools", ""); return; }
+    pthread_mutex_lock(&G);
     pthread_mutex_lock(&tm);
+    int was = have && tools_rules_on(&rules);
     apply(o, 0);
+    if (!was && tools_rules_on(&rules)) {
+        for (int i = 0; i < naccounts; i++) {
+            Account *a = accounts[i];
+            if (!a || a->stop || strcmp(a->kind, "mail")) continue;
+            Folder *in = store_folder(a, "INBOX", 0);
+            TMark *mk = mark_of(a->id);
+            if (!mk) continue;
+            uint32_t top = 0;
+            for (int k = 0; in && k < in->n; k++) if (in->msgs[k].uid > top) top = in->msgs[k].uid;
+            if (in && in->uidnext && in->uidnext - 1 > top) top = in->uidnext - 1;
+            tools_mark_start(&mk->m, in ? in->uidvalidity : 0, top);
+        }
+    }
     save();
     pthread_mutex_unlock(&tm);
+    pthread_mutex_unlock(&G);
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"server\":true}");
@@ -204,7 +225,7 @@ static void queue_move(Account *a, const char *from, const uint32_t *uids, int n
 /* after an Inbox sync: the new mail (uids above the account's mark) by the arrival rules */
 void tools_on_inbox(Account *a) {
     pthread_mutex_lock(&tm);
-    int on = have && (rules.screener || rules.receipts || rules.blocked.n);
+    int on = have && tools_rules_on(&rules);
     pthread_mutex_unlock(&tm);
     if (!on) return;
     char to[3][512] = { "", "", "" };
@@ -216,20 +237,16 @@ void tools_on_inbox(Account *a) {
     TMark *mk = mark_of(a->id);
     const TFolders *f = folders_of(a->id);
     if (in && mk && in->n) {
-        uint32_t maxuid = 0;
+        uint32_t maxuid = 0, from = 0;
         for (int i = 0; i < in->n; i++) if (in->msgs[i].uid > maxuid) maxuid = in->msgs[i].uid;
-        if (!mk->uid || mk->validity != in->uidvalidity) {          /* first time, or the Inbox was rebuilt: from now on */
-            mk->validity = in->uidvalidity;
-            mk->uid = maxuid;
-            changed = 1;
-        } else if (maxuid > mk->uid) {
+        if (tools_mark_sync(&mk->m, in->uidvalidity, maxuid, &from, &changed)) {
             if (junk && junk != in) snprintf(to[0], sizeof to[0], "%s", junk->name);
             if (f && f->screen[0] && store_folder(a, f->screen, 0)) snprintf(to[1], sizeof to[1], "%s", f->screen);
             if (f && f->receipts[0] && store_folder(a, f->receipts, 0)) snprintf(to[2], sizeof to[2], "%s", f->receipts);
             for (int k = 0; k < 3; k++) lists[k] = malloc(sizeof *lists[k] * (size_t)in->n);
             for (int i = 0; i < in->n; i++) {
                 const Msg *m = &in->msgs[i];
-                if (m->uid <= mk->uid || away_has(m->uid, AWAY_MOVED)) continue;     /* a rule already moved it */
+                if (m->uid <= from || away_has(m->uid, AWAY_MOVED)) continue;     /* a rule already moved it */
                 int act = tools_arrival(&rules, m->from_email, m->subject);
                 int k = act == TA_BLOCK ? 0 : act == TA_SCREEN ? 1 : act == TA_RECEIPT ? 2 : -1;
                 if (k >= 0 && to[k][0] && lists[k]) {
@@ -237,8 +254,6 @@ void tools_on_inbox(Account *a) {
                     if (k < 2) away_add(m->uid, AWAY_MOVED | AWAY_DISCARD);          /* Junk or the screener: no automatic reply */
                 }
             }
-            mk->uid = maxuid;
-            changed = 1;
         }
     }
     if (changed) save();

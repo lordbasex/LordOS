@@ -52,5 +52,6 @@
   "sw.stop": "停止",
   "sw.lap": "計圈",
   "sw.reset": "重置",
-  "sw.lapN": "第 {n} 圈"
+  "sw.lapN": "第 {n} 圈",
+  "world.remove": "移除{city}"
 }

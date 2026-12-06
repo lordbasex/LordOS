@@ -69,5 +69,6 @@
   "color.green": "緑",
   "color.blue": "青",
   "color.purple": "紫",
-  "color.gray": "グレイ"
+  "color.gray": "グレイ",
+  "textArea": "メモの本文"
 }

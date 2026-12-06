@@ -394,5 +394,7 @@
   "trash.settings": "Налаштування Кошика…",
   "confirm.restoreAll": "Відновити весь вміст Кошика?",
   "confirm.restoreAllDetail": "Кожен елемент повернеться до теки, де він був.",
-  "trash.emptyAsk": "Очистити Кошик…"
+  "trash.emptyAsk": "Очистити Кошик…",
+  "col.resize": "Змінити ширину стовпця «{name}»",
+  "sidebar.resize": "Змінити ширину бічної панелі"
 }

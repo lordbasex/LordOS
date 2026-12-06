@@ -1363,6 +1363,7 @@
   "labels.alma": "Alma でラベルを付ける",
   "labels.almaWorking": "Alma が読んでいます…",
   "labels.almaNone": "合うラベルがありません。",
+  "labels.almaSmall": "このコンピュータのモデルは小さく、ラベルを誤ることがあります。適用する前に確認してください。",
   "labels.almaApply": "適用",
   "labels.almaNew": "Alma が新着メールを分析",
   "labels.almaNewHint": "新着メールには、Mail が開いているか最小化されている間、このコンピュータ上で「Alma が付ける」にチェックしたラベルが付きます。詐欺とスパムはメッセージに印を付けるだけで、移動や削除はしません。",
