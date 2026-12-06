@@ -175,5 +175,10 @@
   "vm.memlockSet": "مشین کی میموری لاک ہو گئی",
   "dkms.mokState": "Secure Boot کلید: {state}",
   "dkms.mokPassword": "کلید اگلی ری اسٹارٹ پر درج ہو جائے گی۔",
-  "net.managedWifi": "اب {name} کو LordOS سنبھالتا ہے۔ اپنا Wi-Fi نیٹ ورک چنیں اور اس کا پاس ورڈ لکھیں۔"
+  "net.managedWifi": "اب {name} کو LordOS سنبھالتا ہے۔ اپنا Wi-Fi نیٹ ورک چنیں اور اس کا پاس ورڈ لکھیں۔",
+  "install.dryRun": "آزمائشی رن: کچھ نہیں لکھا گیا؛ {count} تحریریں کی جاتیں",
+  "install.bios.restoring": "ڈسک کا آغاز اور BIOS بوٹ پارٹیشن واپس رکھے جا رہے ہیں",
+  "install.bios.restored": "ڈسک کا آغاز اور BIOS بوٹ پارٹیشن پہلے جیسے ہیں",
+  "install.bios.restoreFailed": "ڈسک کا آغاز واپس نہیں رکھا جا سکا۔ کاپیاں {sector0} اور {biosgrub} میں ہیں",
+  "install.bios.notRestored": "ڈسک کا آغاز واپس نہیں رکھا جا سکا"
 }

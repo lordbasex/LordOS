@@ -175,5 +175,10 @@
   "vm.memlockSet": "Паметта на машината е заключена",
   "dkms.mokState": "Ключ за Secure Boot: {state}",
   "dkms.mokPassword": "Ключът ще бъде записан при следващото рестартиране.",
-  "net.managedWifi": "Сега LordOS управлява {name}. Изберете своята Wi-Fi мрежа и въведете паролата ѝ."
+  "net.managedWifi": "Сега LordOS управлява {name}. Изберете своята Wi-Fi мрежа и въведете паролата ѝ.",
+  "install.dryRun": "Пробно изпълнение: нищо не е записано; биха се направили {count} записа",
+  "install.bios.restoring": "Възстановяване на началото на диска и зареждащия BIOS дял",
+  "install.bios.restored": "Началото на диска и зареждащият BIOS дял са както преди",
+  "install.bios.restoreFailed": "Началото на диска не можа да се възстанови. Копия има в {sector0} и {biosgrub}",
+  "install.bios.notRestored": "Началото на диска не можа да се възстанови"
 }

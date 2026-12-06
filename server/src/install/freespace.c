@@ -91,6 +91,8 @@ int fsp_gpt_pair(const FspGpt *a, const FspGpt *b, const uint8_t *ea, const uint
 /* C12A7328-F81F-11D2-BA4B-00A0C93EC93B as it lies on disk */
 static const uint8_t esp_guid[16] = { 0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b };
 static const uint8_t zero16[16];
+/* "Hah!IdontNeedEFI" */
+const uint8_t fsp_bios_guid[16] = { 0x48, 0x61, 0x68, 0x21, 0x49, 0x64, 0x6f, 0x6e, 0x74, 0x4e, 0x65, 0x65, 0x64, 0x45, 0x46, 0x49 };
 
 int fsp_raw_table(const FspGpt *g, unsigned lsec, uint64_t total, const uint8_t *entries, FspTable *t) {
     memset(t, 0, sizeof *t);
@@ -107,6 +109,7 @@ int fsp_raw_table(const FspGpt *g, unsigned lsec, uint64_t total, const uint8_t 
         p->start = rd64(e + 32);
         p->end = rd64(e + 40);
         p->esp = !memcmp(e, esp_guid, 16);
+        p->bios = !memcmp(e, fsp_bios_guid, 16);
         if (p->start > p->end) return -1;
     }
     return 0;
@@ -163,6 +166,7 @@ static int parse_row(const char *l, FspPart *p) {
     if (r[4] && r[4] != ' ') return -1;
     p->num = (unsigned)num;
     p->esp = !strncmp(r, "EF00", 4);
+    p->bios = !strncmp(r, "EF02", 4);
     return p->start > p->end ? -1 : 0;
 }
 
@@ -257,7 +261,7 @@ int fsp_tables_agree(const FspTable *a, const FspTable *b) {
     if (a->max_entries != b->max_entries || a->n != b->n) return 0;
     for (int i = 0; i < a->n; i++) {
         const FspPart *q = by_num(b, a->p[i].num);
-        if (!q || q->start != a->p[i].start || q->end != a->p[i].end || q->esp != a->p[i].esp) return 0;
+        if (!q || q->start != a->p[i].start || q->end != a->p[i].end || q->esp != a->p[i].esp || q->bios != a->p[i].bios) return 0;
     }
     return 1;
 }
@@ -307,15 +311,62 @@ int fsp_esp_count(const FspTable *t, unsigned *num) {
     return c;
 }
 
+int fsp_bios_count(const FspTable *t, unsigned *num) {
+    int c = 0;
+    if (num) *num = 0;
+    for (int i = 0; i < t->n; i++) if (t->p[i].bios) { if (!c && num) *num = t->p[i].num; c++; }
+    return c;
+}
+
+/* Legacy BIOS on a GPT disk: GRUB i386-pc in exactly one bios_grub partition, made in the region's first
+ * MiB when there is none. The EFI partitions, if any, are left as they are and not needed. */
+static const char *decide_bios(const FspTable *t, FspChoice *c) {
+    c->bios = 1;
+    int n = fsp_bios_count(t, &c->bios_num);
+    if (n > 1) return "install.free.manyBiosBoot";
+    if (n == 1) {
+        for (int i = 0; i < t->n; i++) if (t->p[i].num == c->bios_num) {
+            uint64_t b = (t->p[i].end - t->p[i].start + 1) * t->lsec;
+            if (b < FSP_BIOS_MIN) return "install.free.biosBootSmall";
+            if (b > FSP_BIOS_MAX) return "install.free.biosBootBig";
+        }
+    }
+    if (fsp_largest_free(t, &c->region)) return "install.free.tableDamaged";
+    uint64_t mib = FSP_BIOS_NEW / t->lsec;
+    c->root_start = c->region.start;
+    c->root_end = c->region.end;
+    if (!n) {
+        if (c->region.bytes < FSP_MIN_BYTES + FSP_BIOS_NEW) return "install.free.noRoom";
+        c->bios_new = 1;
+        c->bios_start = c->region.start;
+        c->bios_end = c->region.start + mib - 1;
+        c->root_start = c->bios_end + 1;
+    } else if (c->region.bytes < FSP_MIN_BYTES) return "install.free.noRoom";
+    if (!(c->num = fsp_free_number(t))) return "install.free.tableFull";
+    if (c->bios_new) {
+        unsigned k = c->num + 1;
+        while (k <= t->max_entries && k <= FSP_MAX_PARTS) {
+            int used = 0;
+            for (int i = 0; i < t->n; i++) if (t->p[i].num == k) used = 1;
+            if (!used) break;
+            k++;
+        }
+        if (k > t->max_entries || k > FSP_MAX_PARTS) return "install.free.tableFull";
+        c->bios_num = k;
+    }
+    return NULL;
+}
+
 const char *fsp_decide(const FspFacts *f, FspChoice *c) {
     memset(c, 0, sizeof *c);
-    if (!f->uefi) return "install.free.needUefi";
+    if (!f->uefi && !FSP_CAN_BIOS) return "install.free.needUefi";
     if (f->busy) return "install.free.busy";
     if (f->mbr == FSP_MBR_DOS) return "install.free.mbr";
     if (f->mbr == FSP_MBR_HYBRID) return "install.free.hybridMbr";
     if (f->mbr != FSP_MBR_PROTECTIVE) return "install.free.noTable";
     if (!f->table_ok || !f->table) return "install.free.tableDamaged";
     const FspTable *t = f->table;
+    if (!f->uefi) return decide_bios(t, c);
     int esps = fsp_esp_count(t, &c->esp_num);
     if (!esps) return "install.free.noEsp";
     if (esps > 1) return "install.free.manyEsps";
@@ -327,6 +378,8 @@ const char *fsp_decide(const FspFacts *f, FspChoice *c) {
     if (c->region.bytes < FSP_MIN_BYTES) return "install.free.noRoom";
     if (!(c->num = fsp_free_number(t))) return "install.free.tableFull";
     if (!f->boot_tool) return "install.free.noBootTool";
+    c->root_start = c->region.start;
+    c->root_end = c->region.end;
     return NULL;
 }
 
@@ -341,6 +394,25 @@ int fsp_entries_changed_only(const uint8_t *before, const uint8_t *after, uint32
         static const uint8_t empty[FSP_ENTRY_SIZE];
         if (memcmp(a, empty, FSP_ENTRY_SIZE)) return -1;
         if (memcmp(b, type, 16) || rd64(b + 32) != start || rd64(b + 40) != end) return -1;
+    }
+    return 0;
+}
+
+int fsp_entries_new_only(const uint8_t *before, const uint8_t *after, uint32_t count, const FspNewEntry *n, int nn) {
+    static const uint8_t empty[FSP_ENTRY_SIZE];
+    if (!count || count > FSP_MAX_PARTS || nn < 0) return -1;
+    for (int k = 0; k < nn; k++) {
+        if (n[k].idx >= count) return -1;
+        for (int j = 0; j < k; j++) if (n[j].idx == n[k].idx) return -1;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *a = before + (size_t)i * FSP_ENTRY_SIZE, *b = after + (size_t)i * FSP_ENTRY_SIZE;
+        int k = -1;
+        for (int j = 0; j < nn; j++) if (n[j].idx == i) k = j;
+        if (k < 0) { if (memcmp(a, b, FSP_ENTRY_SIZE)) return -1; continue; }
+        if (memcmp(a, empty, FSP_ENTRY_SIZE)) return -1;
+        if (memcmp(b, n[k].type, 16) || rd64(b + 32) != n[k].start || rd64(b + 40) != n[k].end) return -1;
+        if (!memcmp(b + 16, empty, 16)) return -1;
     }
     return 0;
 }

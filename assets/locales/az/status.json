@@ -175,5 +175,10 @@
   "vm.memlockSet": "Maşının yaddaşı kilidləndi",
   "dkms.mokState": "Secure Boot açarı: {state}",
   "dkms.mokPassword": "Açar növbəti yenidən başlatmada qeydiyyata salınacaq.",
-  "net.managedWifi": "{name} indi LordOS tərəfindən idarə olunur. Wi-Fi şəbəkənizi seçin və parolunu yazın."
+  "net.managedWifi": "{name} indi LordOS tərəfindən idarə olunur. Wi-Fi şəbəkənizi seçin və parolunu yazın.",
+  "install.dryRun": "Sınaq: heç nə yazılmadı; {count} yazma edilərdi",
+  "install.bios.restoring": "Diskin başlanğıcı və BIOS yükləmə bölməsi geri qoyulur",
+  "install.bios.restored": "Diskin başlanğıcı və BIOS yükləmə bölməsi əvvəlki kimidir",
+  "install.bios.restoreFailed": "Diskin başlanğıcını geri qoymaq mümkün olmadı. Nüsxələr {sector0} və {biosgrub} içindədir",
+  "install.bios.notRestored": "Diskin başlanğıcını geri qoymaq mümkün olmadı"
 }

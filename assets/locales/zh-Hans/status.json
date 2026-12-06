@@ -166,5 +166,10 @@
   "vm.memlockSet": "已锁定虚拟机的内存",
   "dkms.mokState": "Secure Boot 密钥：{state}",
   "dkms.mokPassword": "密钥将在下次重新启动时注册。",
-  "net.managedWifi": "{name} 现在由 LordOS 管理。请选择你的 Wi-Fi 网络并输入密码。"
+  "net.managedWifi": "{name} 现在由 LordOS 管理。请选择你的 Wi-Fi 网络并输入密码。",
+  "install.dryRun": "试运行：未写入任何内容；将进行 {count} 次写入",
+  "install.bios.restoring": "正在恢复磁盘开头部分和 BIOS boot 分区",
+  "install.bios.restored": "磁盘开头部分和 BIOS boot 分区已恢复原状",
+  "install.bios.restoreFailed": "无法恢复磁盘开头部分。副本位于 {sector0} 和 {biosgrub}",
+  "install.bios.notRestored": "无法恢复磁盘开头部分"
 }

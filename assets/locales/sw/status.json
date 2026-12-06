@@ -175,5 +175,10 @@
   "vm.memlockSet": "Kumbukumbu ya mashine imefungwa",
   "dkms.mokState": "Ufunguo wa Secure Boot: {state}",
   "dkms.mokPassword": "Ufunguo utasajiliwa wakati wa kuwasha upya ujao.",
-  "net.managedWifi": "Sasa {name} inasimamiwa na LordOS. Chagua mtandao wako wa Wi-Fi na uandike nenosiri lake."
+  "net.managedWifi": "Sasa {name} inasimamiwa na LordOS. Chagua mtandao wako wa Wi-Fi na uandike nenosiri lake.",
+  "install.dryRun": "Jaribio: hakuna kilichoandikwa; maandiko {count} yangefanywa",
+  "install.bios.restoring": "Inarudisha mwanzo wa diski na kigawanyo cha BIOS boot",
+  "install.bios.restored": "Mwanzo wa diski na kigawanyo cha BIOS boot viko kama vilivyokuwa",
+  "install.bios.restoreFailed": "Haikuweza kurudisha mwanzo wa diski. Nakala ziko katika {sector0} na {biosgrub}",
+  "install.bios.notRestored": "Mwanzo wa diski haukuweza kurudishwa"
 }

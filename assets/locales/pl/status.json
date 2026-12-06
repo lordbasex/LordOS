@@ -184,5 +184,10 @@
   "vm.memlockSet": "Pamięć maszyny zablokowana",
   "dkms.mokState": "Klucz Secure Boot: {state}",
   "dkms.mokPassword": "Klucz zostanie zarejestrowany przy następnym ponownym uruchomieniu.",
-  "net.managedWifi": "LordOS zarządza teraz {name}. Wybierz swoją sieć Wi-Fi i wpisz jej hasło."
+  "net.managedWifi": "LordOS zarządza teraz {name}. Wybierz swoją sieć Wi-Fi i wpisz jej hasło.",
+  "install.dryRun": "Próba na sucho: nic nie zapisano; zostałoby wykonanych zapisów: {count}",
+  "install.bios.restoring": "Przywracanie początku dysku i partycji rozruchowej BIOS",
+  "install.bios.restored": "Początek dysku i partycja rozruchowa BIOS są takie, jak były",
+  "install.bios.restoreFailed": "Nie udało się przywrócić początku dysku. Kopie znajdują się w {sector0} i {biosgrub}",
+  "install.bios.notRestored": "Nie udało się przywrócić początku dysku"
 }

@@ -175,5 +175,10 @@
   "vm.memlockSet": "حافظهٔ ماشین قفل شد",
   "dkms.mokState": "کلید Secure Boot: {state}",
   "dkms.mokPassword": "کلید در راه‌اندازی مجدد بعدی ثبت می‌شود.",
-  "net.managedWifi": "اکنون LordOS {name} را مدیریت می‌کند. شبکهٔ Wi-Fi خود را انتخاب کنید و گذرواژه‌اش را بنویسید."
+  "net.managedWifi": "اکنون LordOS {name} را مدیریت می‌کند. شبکهٔ Wi-Fi خود را انتخاب کنید و گذرواژه‌اش را بنویسید.",
+  "install.dryRun": "اجرای آزمایشی: چیزی نوشته نشد؛ {count} نوشتن انجام می‌شد",
+  "install.bios.restoring": "در حال بازگرداندن ابتدای دیسک و پارتیشن راه‌اندازی BIOS",
+  "install.bios.restored": "ابتدای دیسک و پارتیشن راه‌اندازی BIOS مثل قبل شد",
+  "install.bios.restoreFailed": "ابتدای دیسک بازگردانده نشد. نسخه‌ها در {sector0} و {biosgrub} هستند",
+  "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد"
 }

@@ -166,5 +166,10 @@
   "vm.memlockSet": "ล็อกหน่วยความจำของเครื่องแล้ว",
   "dkms.mokState": "คีย์ Secure Boot: {state}",
   "dkms.mokPassword": "คีย์จะได้รับการลงทะเบียนในการรีสตาร์ทครั้งถัดไป",
-  "net.managedWifi": "ตอนนี้ LordOS จัดการ {name} แล้ว เลือกเครือข่าย Wi-Fi ของคุณและพิมพ์รหัสผ่าน"
+  "net.managedWifi": "ตอนนี้ LordOS จัดการ {name} แล้ว เลือกเครือข่าย Wi-Fi ของคุณและพิมพ์รหัสผ่าน",
+  "install.dryRun": "ทดลองรัน: ไม่ได้เขียนอะไรเลย จะมีการเขียน {count} ครั้ง",
+  "install.bios.restoring": "กำลังคืนส่วนต้นของดิสก์และพาร์ติชัน BIOS boot",
+  "install.bios.restored": "ส่วนต้นของดิสก์และพาร์ติชัน BIOS boot กลับเป็นเหมือนเดิมแล้ว",
+  "install.bios.restoreFailed": "ไม่สามารถคืนส่วนต้นของดิสก์ได้ สำเนาอยู่ใน {sector0} และ {biosgrub}",
+  "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้"
 }

@@ -175,5 +175,10 @@
   "vm.memlockSet": "Geheugen van de machine vastgezet",
   "dkms.mokState": "Secure Boot-sleutel: {state}",
   "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd.",
-  "net.managedWifi": "{name} wordt nu door LordOS beheerd. Kies je wifinetwerk en typ het wachtwoord."
+  "net.managedWifi": "{name} wordt nu door LordOS beheerd. Kies je wifinetwerk en typ het wachtwoord.",
+  "install.dryRun": "Proefrun: er is niets geschreven; er zouden {count} schrijfacties gebeuren",
+  "install.bios.restoring": "Het begin van de schijf en de BIOS-bootpartitie worden teruggezet",
+  "install.bios.restored": "Het begin van de schijf en de BIOS-bootpartitie zijn zoals ze waren",
+  "install.bios.restoreFailed": "Het begin van de schijf kon niet worden teruggezet. Kopieën staan in {sector0} en {biosgrub}",
+  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet"
 }

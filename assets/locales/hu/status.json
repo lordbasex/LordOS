@@ -175,5 +175,10 @@
   "vm.memlockSet": "A gép memóriája zárolva",
   "dkms.mokState": "Secure Boot-kulcs: {state}",
   "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva.",
-  "net.managedWifi": "A(z) {name} csatolót most a LordOS kezeli. Válaszd ki a Wi-Fi-hálózatodat, és írd be a jelszavát."
+  "net.managedWifi": "A(z) {name} csatolót most a LordOS kezeli. Válaszd ki a Wi-Fi-hálózatodat, és írd be a jelszavát.",
+  "install.dryRun": "Próbafuttatás: semmi sem lett kiírva; {count} írás történne",
+  "install.bios.restoring": "A lemez elejének és a BIOS-rendszerindító partíciónak a visszaállítása",
+  "install.bios.restored": "A lemez eleje és a BIOS-rendszerindító partíció olyan, mint korábban",
+  "install.bios.restoreFailed": "Nem sikerült visszaállítani a lemez elejét. A másolatok itt vannak: {sector0} és {biosgrub}",
+  "install.bios.notRestored": "A lemez elejét nem sikerült visszaállítani"
 }

@@ -175,5 +175,10 @@
   "vm.memlockSet": "Arbeitsspeicher der Maschine gesperrt",
   "dkms.mokState": "Secure-Boot-Schlüssel: {state}",
   "dkms.mokPassword": "Der Schlüssel wird beim nächsten Neustart registriert.",
-  "net.managedWifi": "{name} wird jetzt von LordOS verwaltet. Wähle dein WLAN und gib sein Passwort ein."
+  "net.managedWifi": "{name} wird jetzt von LordOS verwaltet. Wähle dein WLAN und gib sein Passwort ein.",
+  "install.dryRun": "Probelauf: nichts wurde geschrieben; {count} Schreibvorgänge würden erfolgen",
+  "install.bios.restoring": "Der Anfang des Datenträgers und die BIOS-Boot-Partition werden wiederhergestellt",
+  "install.bios.restored": "Der Anfang des Datenträgers und die BIOS-Boot-Partition sind wieder wie zuvor",
+  "install.bios.restoreFailed": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden. Kopien liegen in {sector0} und {biosgrub}",
+  "install.bios.notRestored": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden"
 }

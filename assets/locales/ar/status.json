@@ -211,5 +211,10 @@
   "vm.memlockSet": "تم قفل ذاكرة الجهاز",
   "dkms.mokState": "مفتاح Secure Boot: {state}",
   "dkms.mokPassword": "سيُسجَّل المفتاح عند إعادة التشغيل القادمة.",
-  "net.managedWifi": "أصبح LordOS يدير {name}. اختر شبكة Wi-Fi الخاصة بك واكتب كلمة مرورها."
+  "net.managedWifi": "أصبح LordOS يدير {name}. اختر شبكة Wi-Fi الخاصة بك واكتب كلمة مرورها.",
+  "install.dryRun": "تشغيل تجريبي: لم يُكتب شيء؛ ستُنفَّذ {count} عمليات كتابة",
+  "install.bios.restoring": "إعادة بداية القرص وقسم إقلاع BIOS كما كانا",
+  "install.bios.restored": "بداية القرص وقسم إقلاع BIOS كما كانا",
+  "install.bios.restoreFailed": "تعذّرت إعادة بداية القرص. النسختان في {sector0} و{biosgrub}",
+  "install.bios.notRestored": "تعذّرت إعادة بداية القرص"
 }

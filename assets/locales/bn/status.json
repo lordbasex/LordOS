@@ -175,5 +175,10 @@
   "vm.memlockSet": "মেশিনের মেমরি লক করা হয়েছে",
   "dkms.mokState": "Secure Boot কী: {state}",
   "dkms.mokPassword": "পরের রিস্টার্টে কী নথিভুক্ত হবে।",
-  "net.managedWifi": "এখন {name} পরিচালনা করে LordOS। আপনার Wi-Fi নেটওয়ার্ক বেছে নিন এবং এর পাসওয়ার্ড লিখুন।"
+  "net.managedWifi": "এখন {name} পরিচালনা করে LordOS। আপনার Wi-Fi নেটওয়ার্ক বেছে নিন এবং এর পাসওয়ার্ড লিখুন।",
+  "install.dryRun": "পরীক্ষামূলক চালনা: কিছুই লেখা হয়নি; {count}টি লেখা করা হতো",
+  "install.bios.restoring": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন ফিরিয়ে রাখা হচ্ছে",
+  "install.bios.restored": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন আগের মতোই আছে",
+  "install.bios.restoreFailed": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি। কপিগুলো {sector0} ও {biosgrub}-এ আছে",
+  "install.bios.notRestored": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি"
 }

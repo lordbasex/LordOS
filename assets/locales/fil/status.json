@@ -175,5 +175,10 @@
   "vm.memlockSet": "Na-lock ang memory ng makina",
   "dkms.mokState": "Susi ng Secure Boot: {state}",
   "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart.",
-  "net.managedWifi": "Pinamamahalaan na ng LordOS ang {name}. Piliin ang Wi-Fi network mo at i-type ang password nito."
+  "net.managedWifi": "Pinamamahalaan na ng LordOS ang {name}. Piliin ang Wi-Fi network mo at i-type ang password nito.",
+  "install.dryRun": "Pagsubok lang: walang naisulat; {count} pagsulat ang gagawin",
+  "install.bios.restoring": "Ibinabalik ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restored": "Nasa dati na ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restoreFailed": "Hindi maibalik ang simula ng disk. Nasa {sector0} at {biosgrub} ang mga kopya",
+  "install.bios.notRestored": "Hindi naibalik ang simula ng disk"
 }

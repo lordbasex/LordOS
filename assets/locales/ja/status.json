@@ -166,5 +166,10 @@
   "vm.memlockSet": "マシンのメモリをロックしました",
   "dkms.mokState": "Secure Boot キー: {state}",
   "dkms.mokPassword": "キーは次回の再起動時に登録されます。",
-  "net.managedWifi": "{name} は LordOS が管理するようになりました。Wi-Fi ネットワークを選び、パスワードを入力してください。"
+  "net.managedWifi": "{name} は LordOS が管理するようになりました。Wi-Fi ネットワークを選び、パスワードを入力してください。",
+  "install.dryRun": "テスト実行: 何も書き込まれていません。{count} 件の書き込みが行われます",
+  "install.bios.restoring": "ディスクの先頭部分と BIOS boot パーティションを元に戻しています",
+  "install.bios.restored": "ディスクの先頭部分と BIOS boot パーティションは元の状態です",
+  "install.bios.restoreFailed": "ディスクの先頭部分を元に戻せませんでした。コピーは {sector0} と {biosgrub} にあります",
+  "install.bios.notRestored": "ディスクの先頭部分を元に戻せませんでした"
 }

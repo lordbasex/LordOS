@@ -175,5 +175,10 @@
   "vm.memlockSet": "Memoria della macchina bloccata",
   "dkms.mokState": "Chiave Secure Boot: {state}",
   "dkms.mokPassword": "La chiave sarà registrata al prossimo riavvio.",
-  "net.managedWifi": "Ora {name} è gestita da LordOS. Scegli la tua rete Wi-Fi e digita la sua password."
+  "net.managedWifi": "Ora {name} è gestita da LordOS. Scegli la tua rete Wi-Fi e digita la sua password.",
+  "install.dryRun": "Prova a vuoto: non è stato scritto nulla; verrebbero fatte {count} scritture",
+  "install.bios.restoring": "Ripristino dell’inizio del disco e della partizione di avvio BIOS",
+  "install.bios.restored": "L’inizio del disco e la partizione di avvio BIOS sono come prima",
+  "install.bios.restoreFailed": "Impossibile ripristinare l’inizio del disco. Le copie si trovano in {sector0} e {biosgrub}",
+  "install.bios.notRestored": "Impossibile ripristinare l’inizio del disco"
 }

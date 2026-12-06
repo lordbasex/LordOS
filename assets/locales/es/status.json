@@ -175,5 +175,10 @@
   "vm.memlockSet": "Memoria de la máquina bloqueada",
   "dkms.mokState": "Clave de Secure Boot: {state}",
   "dkms.mokPassword": "La clave se inscribirá en el próximo reinicio.",
-  "net.managedWifi": "Ahora LordOS administra {name}. Elegí tu red Wi-Fi y escribí su contraseña."
+  "net.managedWifi": "Ahora LordOS administra {name}. Elegí tu red Wi-Fi y escribí su contraseña.",
+  "install.dryRun": "Prueba sin escribir: no se escribió nada; se harían {count} escrituras",
+  "install.bios.restoring": "Restaurando el comienzo del disco y la partición de arranque BIOS",
+  "install.bios.restored": "El comienzo del disco y la partición de arranque BIOS están como estaban",
+  "install.bios.restoreFailed": "No se pudo restaurar el comienzo del disco. Hay copias en {sector0} y {biosgrub}",
+  "install.bios.notRestored": "No se pudo restaurar el comienzo del disco"
 }

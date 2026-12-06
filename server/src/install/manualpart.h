@@ -16,8 +16,11 @@ typedef struct {
 
 typedef struct {
     FpUndo undo;                /* the table's undo; dropped once deleted space may have been written */
-    char dev[MP_ROLES][48];     /* /dev/... of each role, "" when not used */
-    char home_fs[16];           /* the file system /home ends up with */
+    char dev[MP_ROLES][48];     /* /dev/... of each role, "" when not used (MP_BIOS: the bios_grub partition on BIOS) */
+    char fs[MP_ROLES][16];      /* the file system each mounted role ends up with ("" when not used) */
+    char home_fs[16];           /* the file system /home ends up with (= fs[MP_HOME]) */
+    int bios;                   /* booted through Legacy BIOS: GRUB i386-pc into dev[MP_BIOS] and sector 0 */
+    uint64_t bios_off, bios_len;    /* the bios_grub partition, in bytes */
     unsigned esp_num;
     int esp_formatted;          /* the EFI partition is new or was formatted: it holds only LordOS */
     int table_changed;

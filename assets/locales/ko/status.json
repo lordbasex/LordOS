@@ -166,5 +166,10 @@
   "vm.memlockSet": "머신의 메모리를 잠갔습니다",
   "dkms.mokState": "Secure Boot 키: {state}",
   "dkms.mokPassword": "키는 다음 재시동 때 등록됩니다.",
-  "net.managedWifi": "이제 LordOS가 {name}을(를) 관리합니다. Wi-Fi 네트워크를 고르고 비밀번호를 입력하세요."
+  "net.managedWifi": "이제 LordOS가 {name}을(를) 관리합니다. Wi-Fi 네트워크를 고르고 비밀번호를 입력하세요.",
+  "install.dryRun": "시험 실행: 아무것도 쓰지 않았습니다. {count}개의 쓰기가 이루어집니다",
+  "install.bios.restoring": "디스크의 시작 부분과 BIOS boot 파티션을 되돌리는 중",
+  "install.bios.restored": "디스크의 시작 부분과 BIOS boot 파티션이 원래대로입니다",
+  "install.bios.restoreFailed": "디스크의 시작 부분을 되돌릴 수 없습니다. 사본은 {sector0}와 {biosgrub}에 있습니다",
+  "install.bios.notRestored": "디스크의 시작 부분을 되돌릴 수 없습니다"
 }

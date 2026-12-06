@@ -193,5 +193,10 @@
   "vm.memlockSet": "Пам’ять машини закріплено",
   "dkms.mokState": "Ключ Secure Boot: {state}",
   "dkms.mokPassword": "Ключ буде зареєстровано під час наступного перезавантаження.",
-  "net.managedWifi": "Тепер {name} керує LordOS. Виберіть мережу Wi-Fi і введіть її пароль."
+  "net.managedWifi": "Тепер {name} керує LordOS. Виберіть мережу Wi-Fi і введіть її пароль.",
+  "install.dryRun": "Пробний запуск: нічого не записано; було б виконано записів: {count}",
+  "install.bios.restoring": "Відновлення початку диска та завантажувального розділу BIOS",
+  "install.bios.restored": "Початок диска та завантажувальний розділ BIOS відновлено в попередньому вигляді",
+  "install.bios.restoreFailed": "Не вдалося відновити початок диска. Копії містяться в {sector0} і {biosgrub}",
+  "install.bios.notRestored": "Не вдалося відновити початок диска"
 }

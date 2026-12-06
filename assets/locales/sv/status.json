@@ -175,5 +175,10 @@
   "vm.memlockSet": "Maskinens minne låst",
   "dkms.mokState": "Secure Boot-nyckel: {state}",
   "dkms.mokPassword": "Nyckeln registreras vid nästa omstart.",
-  "net.managedWifi": "LordOS hanterar nu {name}. Välj ditt Wi-Fi-nätverk och skriv dess lösenord."
+  "net.managedWifi": "LordOS hanterar nu {name}. Välj ditt Wi-Fi-nätverk och skriv dess lösenord.",
+  "install.dryRun": "Testkörning: inget skrevs; {count} skrivningar skulle göras",
+  "install.bios.restoring": "Återställer början av disken och BIOS-startpartitionen",
+  "install.bios.restored": "Början av disken och BIOS-startpartitionen är som de var",
+  "install.bios.restoreFailed": "Det gick inte att återställa början av disken. Kopior finns i {sector0} och {biosgrub}",
+  "install.bios.notRestored": "Det gick inte att återställa början av disken"
 }

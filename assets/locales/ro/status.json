@@ -184,5 +184,10 @@
   "vm.memlockSet": "Memoria mașinii a fost blocată",
   "dkms.mokState": "Cheie Secure Boot: {state}",
   "dkms.mokPassword": "Cheia va fi înregistrată la următoarea repornire.",
-  "net.managedWifi": "{name} este acum gestionată de LordOS. Alege-ți rețeaua Wi-Fi și scrie parola."
+  "net.managedWifi": "{name} este acum gestionată de LordOS. Alege-ți rețeaua Wi-Fi și scrie parola.",
+  "install.dryRun": "Rulare de probă: nu s-a scris nimic; s-ar face {count} scrieri",
+  "install.bios.restoring": "Se pune la loc începutul discului și partiția de pornire BIOS",
+  "install.bios.restored": "Începutul discului și partiția de pornire BIOS sunt așa cum au fost",
+  "install.bios.restoreFailed": "Nu s-a putut pune la loc începutul discului. Copiile se află în {sector0} și {biosgrub}",
+  "install.bios.notRestored": "Nu s-a putut pune la loc începutul discului"
 }

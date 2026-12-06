@@ -2068,6 +2068,11 @@ entries here only once merged and checked; until then nothing in this file, the 
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PACKAGES.md](docs/PACKAGES.md),
   [docs/PRIVACY.md](docs/PRIVACY.md), [docs/IMMUTABLE.md](docs/IMMUTABLE.md), [docs/README.md](docs/README.md), and
   [docs/ROADMAP.md](docs/ROADMAP.md), which gets the item under "Before 1.0".
+- **XFS and Btrfs tools on the images** (in development; `tools/iso/build.sh` `PKGS_INSTALLER`, approved by the
+  maintainer on 2026-12-05). Both ISOs now carry `xfsprogs` and `btrfs-progs` (Debian's `main`), so the disk
+  installer's advanced mount points can format XFS and Btrfs, and an installed system, a copy of the image, can check
+  and repair them. Before, only ext4 and FAT tools were on the images; the kernel already had both drivers.
+  `tests/iso_firmware_test.mjs` checks the list.
 
 ### Fixed
 
@@ -2614,6 +2619,29 @@ entries here only once merged and checked; until then nothing in this file, the 
   the network and type its password once (the password is not copied out of `/etc/network/interfaces`). The card's own
   tab offers the same button with a text that says what happens to ifupdown's lines (`ifupdownHolds`, `procHolds`; the
   `ifHeldBy` refusal is gone). New texts in all 35 languages.
+- **Advanced install (in development for 0.8.10-beta), found by the installer harness on the integrated test images:**
+  - Legacy BIOS beside other systems: `grub-mkconfig` ran before anything had made `/boot/grub` (GRUB i386-pc is
+    the very last step there), so every free-space and manual install on BIOS failed with
+    `install.grubConfigFailed`. It rolled back cleanly; now `/boot/grub` is made first.
+  - Manual mode: `/var/log` and `/var/lib` were mounted on the new root before the copy, where `/var` doesn't exist
+    yet, so the Server template (and any plan with them and no `/var` partition) failed with
+    `install.mountFailed … ENOENT` after the table write. Every level of a mount point is made now.
+  - "Something on the disk is in use" (GitHub #333) now names the partition and what holds it: mounted at a folder,
+    used as swap, or held by a device-mapper layer such as Ventoy's (install-disks' new `busy` field, 35 languages).
+  - A live system started through a device-mapper layer (Ventoy maps its USB as `/dev/mapper/ventoy`) leaves the disk
+    under it out of the install targets, like any live medium.
+  - Open Disks, in the Disk step, opens Disks on the disk being installed to instead of the first removable one (the
+    live USB).
+  - The install-run dry run's answer (`install.dryRun`) has its text in all 35 languages.
+  - The installed system's language: `/etc/locale.conf` (what systemd reads first) now gets the chosen language too.
+    Debian 13 makes `/etc/default/locale` a link to it, and the installer replaced that link with a file, so the
+    system kept the live image's `LANG=en_US.UTF-8` whatever language was chosen (also in unattended installs).
+  - New partitions take the lowest free number, a deleted partition's included (the plan contract); the table proof
+    tells the new entry from the old one by its type, place and new GUID.
+  - "In use" and the erase-mode check match whole device names (`sdb` is no longer matched by `sdba1`).
+  - A mount point that can't be made is named in `install.mountFailed` (ENOENT is the folder's, not the partition's).
+  - The BitLocker warning agrees in number when several partitions are encrypted (plural forms, 35 languages).
+  - A new partition's row in the Advanced editor no longer cuts its title on narrow windows (the controls wrap).
 
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.

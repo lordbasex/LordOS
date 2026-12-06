@@ -175,5 +175,10 @@
   "vm.memlockSet": "मशीन की मेमोरी लॉक की गई",
   "dkms.mokState": "Secure Boot कुंजी: {state}",
   "dkms.mokPassword": "अगले रीस्टार्ट पर कुंजी नामांकित हो जाएगी।",
-  "net.managedWifi": "अब {name} को LordOS प्रबंधित करता है। अपना Wi-Fi नेटवर्क चुनें और उसका पासवर्ड टाइप करें।"
+  "net.managedWifi": "अब {name} को LordOS प्रबंधित करता है। अपना Wi-Fi नेटवर्क चुनें और उसका पासवर्ड टाइप करें।",
+  "install.dryRun": "परीक्षण रन: कुछ भी नहीं लिखा गया; {count} लेखन किए जाते",
+  "install.bios.restoring": "डिस्क की शुरुआत और BIOS बूट पार्टीशन वापस रखे जा रहे हैं",
+  "install.bios.restored": "डिस्क की शुरुआत और BIOS बूट पार्टीशन पहले जैसे हैं",
+  "install.bios.restoreFailed": "डिस्क की शुरुआत वापस नहीं रखी जा सकी। प्रतियाँ {sector0} और {biosgrub} में हैं",
+  "install.bios.notRestored": "डिस्क की शुरुआत वापस नहीं रखी जा सकी"
 }

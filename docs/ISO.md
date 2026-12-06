@@ -655,7 +655,7 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
 - **Network:** LordOS's own DHCP, in `lord-netd` from boot (`NETWORK.md`). No ifupdown,
   systemd-networkd or NetworkManager.
 - **Sound:** PipeWire, pipewire-pulse, pipewire-alsa, WirePlumber, alsa-ucm-conf, the SOF firmware
-  (`firmware-sof-signed`, audio on Intel laptops) and, since 0.8.9.6.4, `firmware-intel-sound` (the older
+  (`firmware-sof-signed`, audio on Intel laptops) and, since 0.8.10, `firmware-intel-sound` (the older
   Intel sound DSPs: Bay Trail and Cherry Trail, Skylake and Kaby Lake; #345). The `lordos` package
   recommends all of them, the two firmware packages on amd64 only.
 - **GPU:** Mesa (radeonsi, iris, nouveau, llvmpipe and RADV/ANV/NVK for Vulkan), `libgbm1`,
@@ -664,6 +664,10 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
 - **Wi-Fi:** wpa_supplicant and Intel (iwlwifi), Realtek and Atheros firmware.
 - **Fonts:** Noto (core, CJK, emoji) and DejaVu; the rest of what M5b needs: libthai-data, skkdic
   and rime-data-pinyin-simp.
+- **Disk installer:** `gdisk` (sgdisk), `dosfstools`, `e2fsprogs`, `squashfs-tools`, `util-linux`, `grub-common`,
+  `grub2-common`, `efibootmgr`, `os-prober`, `grub-efi-amd64-bin` and `grub-pc-bin` (`grub-efi-arm64-bin` on arm64)
+  and, since 0.8.10, `xfsprogs` and `btrfs-progs`, for the XFS and Btrfs choices of the advanced mount points.
+  The disk installer copies this image, so an installed system has the same ones.
 - **Linux apps:** Chromium and Firefox ESR (preinstalled browsers that draw their own bar with
   LordOS's window buttons, `WAYLAND.md`), plus foot and FeatherPad as samples.
 - **X11 apps (0.8.3):** `xwayland`, started by lord-server only when an X11 app connects
