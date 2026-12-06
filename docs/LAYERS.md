@@ -73,7 +73,7 @@ band, as before.
 
 **The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
 keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a
-capture starts during the full screen (a new kind: the microphone, then the camera) or when the full screen begins with
+capture starts during the full screen (any new app-and-kind pair: a second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with
 a capture running, and while the person rests the pointer at that display's top edge (`useEdgeReveal`, as a hidden bar
 comes back: 400 ms on the edge, gone 500 ms after leaving the top 40 px); leaving the full screen brings the bar and its
 pill back. In between nothing of it is in the tree, the band draws nothing and scanout resumes (`sdk/capturemodel.js`

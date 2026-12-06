@@ -26,8 +26,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     no clicks, so the app keeps them; and while a `system` prompt or Screenshots' selection shows, the full-screen window
     never takes the keys back, so a password typed into the prompt never reaches the app.
   - **The capture pill over a Linux full screen** (the maintainer's decision): not kept over the window, so a game or a
-    video keeps direct scanout. It shows for 3 s when a capture starts during the full screen (the microphone, then the
-    camera too) or when the full screen begins with one running, comes back while the pointer rests at the display's
+    video keeps direct scanout. It shows for 3 s when a capture starts during the full screen (any new app and kind: a
+    second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with one running, comes back while the pointer rests at the display's
     top edge, and the bar shows it again when the full screen ends (`sdk/capturestatus.jsx` `FsPill`,
     `sdk/capturemodel.js` `cornerDisplays`, `fsPillFlashes`). A LordOS window in full screen keeps the steady pill.
   - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
