@@ -115,6 +115,28 @@ check('scheduled for tomorrow at 8:00 through tz', s2 && s2.sendAt === want.getT
 check('the scheduled message keeps its src for Edit', s2 && s2.src && s2.src.subject === 'Dinner' && s2.src.acct === 'h1');
 check('the outbox has it', fake.outbox().some((x) => x.subject === 'Dinner'));
 
+// ---- (review 2026-12-05) Send with a typed address only in Cc: committed and sent in the same call ----
+await show({ acct: 'w1', to: [], cc: [], subject: 'Cc only', options: { show: { cc: true } } });
+{
+  // a press in Cc's field gives it the keys (To had them: a new message)
+  const kids = new Map();
+  for (const [c, p] of parents) if (inTree(c)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(c); }
+  const under = (n, out = []) => { for (const c of kids.get(n) || []) { out.push(c); under(c, out); } return out; };
+  let label = nodes(mailEn['compose.cc']).pop();
+  while (label && (kids.get(parents.get(label)) || []).length < 2) label = parents.get(label);
+  const row = parents.get(label);
+  const inField = under((kids.get(row) || [])[1] || -1);
+  for (const n of inField) { __lordEvent('down', n, 2, 2, 0); __lordEvent('up', n, 2, 2, 0); }
+  await flush();
+  await type('bob@friends.example');
+  const before = fake.reqs.filter((r) => r.op === 'send').length;
+  await clickText(`➤ ${mailEn['compose.send']}`, () => fake.reqs.filter((r) => r.op === 'send').length > before, -1);
+  const s3 = fake.reqs.filter((r) => r.op === 'send')[before];
+  check('Send with a typed address only in Cc: sent to it, no "Add at least one recipient"',
+    !!s3 && JSON.stringify(s3.cc || []).includes('bob@friends.example') && !shown(mailEn['compose.noRecipients']),
+    JSON.stringify(s3 ? { to: s3.to, cc: s3.cc } : { none: true, noRecipients: shown(mailEn['compose.noRecipients']), typed: allText().includes('bob@friends.example') }));
+}
+
 // ---- the Scheduled folder ----
 const Sched = () => { const o = useOutbox(); return h(rt.View, { style: { width: 700, height: 500 } }, h(ScheduledList, { outbox: o })); };
 rt.render(h(Sched, { key: ++key0 }));

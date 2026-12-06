@@ -29,7 +29,7 @@ import { LinkSheet } from './FormatBar.jsx';
 import { Ribbon } from './ribbon/Ribbon.jsx';
 import { normOptions, formatOf } from './ribbon/ribbonmodel.js';
 import { requestOptions } from './ribbon/optionsmodel.js';
-import { emailOk, recipientName, recipientLabel, recipientSuggestions, parseTyped, commitTyped, mergeTyped } from './recipientmodel.js';
+import { emailOk, recipientName, recipientLabel, recipientSuggestions, parseTyped, commitTyped, mergeTyped, sendCheck } from './recipientmodel.js';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
 import { mailPrefs, useMailPrefs, setMailPref } from './prefs.js';
@@ -524,30 +524,30 @@ export function Compose({ draft: initial }) {
   // "When they'll read it": the hour the first recipient usually writes back (Schedule Send at it, the person's click)
   const usual = useUsualHour(d.to.length === 1 ? d.to[0].email : '');
   // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
-  const sendRef = useRef(null);
   const send = async (sendAt, { skipSpell = false, translated = null } = {}) => {
     setErr('');
-    // an address still in a field as text goes with the message; a text that is no address stops it, said
+    // an address still in a field as text goes with the message; a text that is no address stops it, said. What is
+    // checked and sent is the draft committed here, in this same call (dd), never a later run with the draft as it was
+    // before the commit (review 2026-12-05: an address typed only in Cc was dropped or "noRecipients" shown)
     const ty = commitRecipients();
     if (ty.left) { setErr(t('mail.compose.badAddress', { addr: ty.left })); return; }
-    if (ty.changed) { setTimeout(() => sendRef.current?.(sendAt, { skipSpell, translated }), 0); return; }
-    const all = [...d.to, ...d.cc, ...d.bcc];
-    if (!all.length) { setErr(t('mail.compose.noRecipients')); return; }
-    const bad = all.find((a) => !emailOk(a.email));
-    if (bad) { setErr(t('mail.compose.badAddress', { addr: bad.email })); return; }
+    const dd = ty.draft;
+    const chk = sendCheck(dd);
+    if (chk.error === 'noRecipients') { setErr(t('mail.compose.noRecipients')); return; }
+    if (chk.error) { setErr(t('mail.compose.badAddress', { addr: chk.addr })); return; }
     if (!skipSpell && prefs.warnSpelling && misspelled() > 0) { setSheet({ spell: sendAt || 0 }); return; }
-    if (missing.length) { setErr(t('mail.crypto.missingBlock')); return; }
+    if (cr.encrypt && missingKeys([...dd.to, ...dd.cc, ...dd.bcc], ks).length) { setErr(t('mail.crypto.missingBlock')); return; }
     if (sendIn && !translated) {
       const o = ownPart();
       if (o) { setSheet({ translate: sendAt || 0, own: o.text }); return; }
     }
-    const x = translated ? translated.draft : d;
+    const x = translated ? { ...translated.draft, to: dd.to, cc: dd.cc, bcc: dd.bcc } : dd;
     const p = payload(x);
     const crypto = cryptoRequest(cr, prefs, legendText(t, tEnglish, locale.get().lang));
     if (crypto?.encrypt && prefs.brandLine) p.args = withBrand(p.args, t, cr.kind);
     if (crypto) p.args = { ...p.args, crypto };
     const undo = !sendAt && prefs.undoSend > 0 ? prefs.undoSend : 0;
-    const follow = d.followUp ? { followUp: { due: followDue(sendAt || Date.now(), d.followUp.days), resend: !!d.followUp.resend } } : {};
+    const follow = dd.followUp ? { followUp: { due: followDue(sendAt || Date.now(), dd.followUp.days), resend: !!dd.followUp.resend } } : {};
     const extra = sendAt ? { sendAt, src: srcOf(p.cids, x) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids, x) } : {};
     setBusy(t('mail.compose.sending'));
     try {
@@ -558,13 +558,12 @@ export function Compose({ draft: initial }) {
       dropLocal();
       setDraftErr(null);
       // the person's own words stay on this computer (Settings → Alma), found again by account, subject and recipient
-      if (translated) keepOwnCopy(`o${Date.now()}`, { lang: translated.mine, text: translated.own, at: sendAt || Date.now(), acct: d.acct, subject: d.subject, to: d.to[0]?.email || '' });
+      if (translated) keepOwnCopy(`o${Date.now()}`, { lang: translated.mine, text: translated.own, at: sendAt || Date.now(), acct: dd.acct, subject: dd.subject, to: dd.to[0]?.email || '' });
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
       setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
       setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
     } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.code === 'crypto' || e.code === 'hands.refused' ? cryptoError(e) : sendErrorKey(e.code) ? t(sendErrorKey(e.code), { reason: e.message && e.message !== e.code ? e.message : '?' }) : e.message}`); }
   };
-  sendRef.current = send;
   // Undo send: the countdown, then the window closes (the message is lord-maild's: it goes even if the window closes)
   useEffect(() => {
     if (!held) return undefined;

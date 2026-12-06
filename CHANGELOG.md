@@ -21,6 +21,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     notice's text for a card that was off (`settings.sound.fixed.off`) is gone from every language. Tests:
     `tests/sound_card_model_test.mjs` (a webcam off stays off, a graphics card's HDMI off stays off, a Pro Audio analog
     card goes to analog stereo output, inputs only when nothing else plays), `tests/sound_repair_test.mjs`.
+  - **Mail: Send with an address typed only in Cc** (`apps/mail/Compose.jsx` `send`, `apps/mail/recipientmodel.js`
+    `sendCheck`). After turning the typed addresses into chips, Send ran itself again a moment later through a ref
+    that could still hold the draft as it was before, so an address typed only in Cc (or Bcc) could be dropped or
+    "Add at least one recipient." shown. Send now checks and sends the draft committed in that same call, the
+    encryption keys' check included. Tests: `tests/mail_recipient_model_test.mjs` (6 cases), the
+    `mail_compose_scene` check "Send with a typed address only in Cc".
 
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
