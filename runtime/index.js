@@ -2,7 +2,8 @@
 // the <View>, <Text> and <Image> components are native nodes drawn by the server in C.
 import Reconciler from 'react-reconciler';
 import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from 'react-reconciler/constants';
-import { createContext, useEffect, useState } from 'react';
+import { Component, createContext, createElement, useEffect, useState } from 'react';
+import { retryDelay, nextFailures, describeThrown, shortStack } from './rootguard.js';
 import { flatten, normalize, applyStyle } from './style.js';
 import { register, unregister, ops, wrapTick, currentPriority, addListener, setKeyFilter, setKeyFocus, setModGrab, instanceOf } from './events.js';
 
@@ -380,6 +381,39 @@ export function hostRoots() {
   return out;
 }
 
+// The boundary above the whole tree (runtime/rootguard.js): an error no other boundary caught used to make React
+// unmount the root, and the desktop went black for good while everything else ran on (2026-12-06). A LordOS theme
+// is mounted again, after a wait that grows while it keeps failing; a community theme is taken off (rootError).
+class ShellGuard extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+    this.failures = 0;
+    this.mountedAt = Date.now();
+    this.timer = null;
+  }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error, info) {
+    this.failures = nextFailures(this.failures, this.mountedAt, Date.now());
+    const what = describeThrown(error), where = shortStack(info);
+    if (rootError) {
+      console.error(`react: the theme failed and is taken off: ${what}${where ? `\n${where}` : ''}`);
+      try { rootError(error); } catch (e) { /* the fallback is lord-server's */ }
+      return;
+    }
+    const wait = retryDelay(this.failures);
+    console.error(`react: the shell failed (${this.failures} in a row) and is mounted again in ${wait} ms: ${what}${where ? `\n${where}` : ''}`);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.mountedAt = Date.now();
+      this.setState({ failed: false });
+    }, wait);
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 export function render(element) {
   wrapTick();
   const rootId = lord.createNode('view');
@@ -389,14 +423,16 @@ export function render(element) {
   lord.setRoot(rootId);
   const container = { id: rootId, isContainer: true, ...treeLinks() };
   rootContainer = container;
-  const report = (kind) => (e) => {
-    console.error(`react (${kind}):`, e?.message ? `${e.message}\n${e.stack || ''}` : e);
+  // never an empty line (2026-12-06's read "react (error): "): what was thrown, in words, and where in the tree
+  const report = (kind) => (e, info) => {
+    const where = shortStack(info);
+    console.error(`react (${kind}): ${describeThrown(e)}${where ? `\n${where}` : ''}`);
     if (kind === 'error' && rootError) rootError(e);
   };
   // React 19: uncaught errors, errors caught by a boundary, and recoverable ones, separately
   const root = reconciler.createContainer(container, ConcurrentRoot, null, false, null, 'lord',
     report('error'), report('capturado'), report('recuperable'), null);
-  reconciler.updateContainer(element, root, null, null);
+  reconciler.updateContainer(createElement(ShellGuard, null, element), root, null, null);
   return root;
 }
 

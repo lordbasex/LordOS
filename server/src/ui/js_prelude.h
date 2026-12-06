@@ -19,8 +19,12 @@
 static const char prelude[] =
     "(function(){\n"
     "const g = globalThis;\n"
-    "const fmt = v => typeof v === 'string' ? v : v instanceof Error ? (v.message + '\\n' + (v.stack || '')) :\n"
-    "  (() => { try { return JSON.stringify(v); } catch (e) { return String(v); } })();\n"
+    /* never nothing: undefined, a function, and QuickJS's "no value" (typeof 'unknown': a native call that returned an
+     * exception without throwing one) used to print as an empty string (the 2026-12-06 "react (error): " line) */
+    "const fmt = v => typeof v === 'string' ? v : v instanceof Error ? ((v.message || v.name || 'Error') + '\\n' + (v.stack || '')) :\n"
+    "  (() => { try { const s = JSON.stringify(v); if (s !== undefined) return s; } catch (e) {}\n"
+    "    const t = typeof v; if (t === 'undefined') return 'undefined'; if (t === 'function') return '<function ' + (v.name || '') + '>';\n"
+    "    try { return t === 'symbol' || t === 'object' ? String(v) : '<' + t + '>'; } catch (e) { return '<' + t + '>'; } })();\n"
     "const out = p => (...a) => lord.log(p + a.map(fmt).join(' '));\n"
     "g.console = { log: out(''), info: out(''), debug: out(''), warn: out('[warn] '), error: out('[error] ') };\n"
     "g.performance = { now: () => lord.now() };\n"

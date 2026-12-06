@@ -292,6 +292,7 @@ EOF
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
+    if have node; then run "root-guard-test (runtime: an error in the shell mounts it again, never a black desktop)" node tests/root_guard_test.mjs; fi
     if have node; then run "store-subscribers-test (sdk/store.js: one failing subscriber skips none)" node tests/store_subscribers_test.mjs; fi
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi

@@ -774,6 +774,12 @@ build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h $(QJS_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/timer_order_test.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
+# tests/console_fmt_test.c: console.error never prints an empty value (src/ui/js_prelude.h, runtime/rootguard.js)
+test: build/console-fmt-test
+build/console-fmt-test: tests/console_fmt_test.c src/ui/js_prelude.h ../runtime/rootguard.js $(QJS_OBJ)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/console_fmt_test.c $(QJS_OBJ) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
 test: build/tzif-test
 build/tzif-test: tests/tzif_test.c src/ui/tzif.c src/ui/tzif.h
 	@mkdir -p build
