@@ -198,16 +198,16 @@ int main(void) {
       said[0] = 0;
       dry_run(&dp);
       static const char *const want_bios =
-        "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"-d\",\"3\",\"-n\",\"6:1054720:42997759\",\"-t\",\"6:8304\",\"-c\",\"6:LordOS\","
-            "\"-n\",\"7:42997760:44046335\",\"-t\",\"7:8300\",\"-c\",\"7:boot\",\"/dev/sda\"]}\n"
-        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"-d\",\"3\",\"-n\",\"3:1054720:42997759\",\"-t\",\"3:8304\",\"-c\",\"3:LordOS\","
+            "\"-n\",\"6:42997760:44046335\",\"-t\",\"6:8300\",\"-c\",\"6:boot\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda3\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}\n"
         "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda4\",\"fs\":\"swap\",\"role\":\"swap\",\"erases\":\"sda4\"}\n"
-        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda7\",\"fs\":\"ext4\",\"role\":\"boot\",\"erases\":\"\"}\n"
-        "LOG write {\"op\":\"fstab\",\"mount\":\"/\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\",\"role\":\"boot\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"/\",\"dev\":\"/dev/sda3\",\"fs\":\"ext4\"}\n"
         "LOG write {\"op\":\"fstab\",\"mount\":\"/home\",\"dev\":\"/dev/sda5\",\"fs\":\"ext4\"}\n"
         "LOG write {\"op\":\"fstab\",\"mount\":\"swap\",\"dev\":\"/dev/sda4\",\"fs\":\"swap\"}\n"
-        "LOG write {\"op\":\"fstab\",\"mount\":\"/boot\",\"dev\":\"/dev/sda7\",\"fs\":\"ext4\"}\n"
-        "LOG write {\"op\":\"copy\",\"dev\":\"/dev/sda6\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"/boot\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\"}\n"
+        "LOG write {\"op\":\"copy\",\"dev\":\"/dev/sda3\"}\n"
         "LOG write {\"op\":\"biosgrub\",\"dev\":\"/dev/sda1\",\"bytes\":1048576}\n"
         "LOG write {\"op\":\"bootcode\",\"dev\":\"/dev/sda\",\"offset\":0,\"length\":440}\n";
       T(!strncmp(said, want_bios, strlen(want_bios)));
