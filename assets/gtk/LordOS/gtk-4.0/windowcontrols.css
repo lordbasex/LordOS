@@ -1,0 +1,25 @@
+/* LordOS's traffic lights for GTK 4 and libadwaita window controls (0.8.10), the same as Flow's own frame: 13 px
+ * circles 8 px apart, 14 px in from the window's edge, red, yellow and green, the glyphs on hover over the group, grey
+ * when the window isn't the active one. Imported by this theme's gtk.css (plain GTK 4 apps, which follow gtk-theme) and
+ * by the GTK 4 user style sheet LordOS keeps (~/.config/gtk-4.0/gtk.css, server/src/ui/gtktheme.h), which libadwaita
+ * apps load too: they ignore gtk-theme. Only CSS, nothing runs in the app. The glyphs are GTK's own symbolic icons
+ * (window-close, -minimize, -maximize, -restore), drawn in the color below. Where a style draws its own lights over a
+ * libadwaita window (Flow, sdk/csdlights.js) they sit exactly on these. */
+windowcontrols { border-spacing: 8px; }
+windowcontrols.start { margin-left: 8px; }
+windowcontrols.end { margin-right: 8px; }
+windowcontrols > button, windowcontrols > button:hover, windowcontrols > button:active, windowcontrols > button:backdrop,
+windowcontrols > button:checked, windowcontrols > button:focus {
+  min-width: 13px; min-height: 13px; padding: 0; margin: 0; border: none; border-radius: 100%; box-shadow: none;
+  outline: none; background: none; transition: none;
+}
+windowcontrols > button > image {
+  min-width: 13px; min-height: 13px; padding: 0; margin: 0; border-radius: 100%; box-shadow: none; transition: none;
+  color: transparent; -gtk-icon-size: 9px;
+}
+windowcontrols > button.close > image { background-color: #ff5f57; }
+windowcontrols > button.minimize > image { background-color: #febc2e; }
+windowcontrols > button.maximize > image { background-color: #28c840; }
+windowcontrols:hover > button > image { color: rgba(0, 0, 0, 0.6); }
+windowcontrols > button:backdrop > image { background-color: alpha(currentColor, 0.22); }
+windowcontrols:hover > button:backdrop > image { color: transparent; }

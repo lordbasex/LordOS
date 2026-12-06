@@ -387,6 +387,7 @@ EOF
     if have node; then run "theme-focus-model-test (sdk/themefocusmodel.js: a theme's text focus is its own, never LordOS's)" node tests/theme_focus_model_test.mjs; fi
     if have node; then run "theme-child-model-test (sdk/themechildmodel.js: a render prop reaches a community theme's own component)" node tests/theme_child_model_test.mjs; fi
     if have node; then run "gpu-report-test (sdk/gpureport.js, Settings → Graphics cards' compatibility report)" node tests/gpu_report_test.mjs; fi
+    if have node; then run "csd-lights-test (a style's lights over a libadwaita window's and the GTK 4 sheet agree)" node tests/csd_lights_test.mjs; fi
     if have node; then run "toolkit-pkgs-test (the toolkit audit's bindings and Qt theme in both images and the Recommends)" node tests/toolkit_pkgs_test.mjs; fi
     if have node; then run "iso-firmware-test (tools/iso/build.sh firmware list vs the Store map, #227)" node tests/iso_firmware_test.mjs; fi
     if have node; then run "vm-cli-test (apps/machines/model.js cliPlan, the machines command's session requests)" node tests/vm_cli_test.mjs; fi

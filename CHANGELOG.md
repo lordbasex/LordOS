@@ -195,6 +195,29 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Added
 
+- **LordOS's traffic lights on GTK 4 and libadwaita apps** (in development for 0.8.10-beta; GNOME Web, the new
+  default browser, first). libadwaita apps draw their own bar and ignore the GTK theme, so they kept Adwaita's grey
+  round ×, – and □ next to LordOS's own windows. Now:
+  - **Every GTK 4 app, libadwaita or not, gets LordOS's buttons** through GTK 4's user style sheet: lord-server keeps
+    `~/.config/gtk-4.0/gtk.css` with one import of the running style's sheet, LordOS's traffic lights
+    (`/usr/share/themes/LordOS/gtk-4.0/windowcontrols.css`: 13 px circles 8 px apart, 14 px in, glyphs on hover, grey
+    when inactive) or Classic's and Workspaces' flat buttons (`Flat/gtk-4.0/windowcontrols.css`), switched with the
+    style (`server/src/ui/gtktheme.h`, `portal.c`). Only CSS: nothing runs in the app. The file is LordOS's only while
+    its first line is LordOS's mark: a person's own `gtk.css` (any file that doesn't start with it, even one comment)
+    is never touched. Plain GTK 4 apps get the same sheets from the LordOS and Flat themes' `gtk-4.0/gtk.css`. Open
+    apps take a style change when they are opened again (GTK reads the sheet at start).
+  - **Flow draws its own lights over a libadwaita window's**, exactly where the sheet puts the app's (`sdk/csdlights.js`):
+    they are Flow's real buttons, so close, minimize and maximize work as on a native window, the glyphs show on
+    hover, and the green one opens the tiling menu on hover, long press and right click (Move & Resize, Fill &
+    Arrange). lord-server tells the shell which GTK a window's process loaded (`/proc/<pid>/maps`,
+    `server/src/wl/tkdetect.h`, the map event's `toolkit`): a drawing hint only, never used for a security decision.
+    Only a libadwaita main window with its buttons at the start of a left-to-right bar: dialogs, windows with a parent,
+    fixed-size and full-screen ones, the right side and right-to-left keep the app's own buttons (already traffic
+    lights by the sheet), and a right click on their bar opens the window menu with the same tiling choices.
+  - Tests: `build/tkdetect-test`, `build/gtktheme-test` (the user style sheet's text and when it may be written),
+    `build/portal-gs-test` (the file written, switched with the look, a person's own kept) and
+    `tests/csd_lights_test.mjs` (the place agrees with the sheet and Flow's lights).
+
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
   aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the

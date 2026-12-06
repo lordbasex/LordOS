@@ -346,6 +346,12 @@ build/toolkitenv-test: tests/toolkitenv_test.c src/wl/toolkitenv.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/toolkitenv_test.c
 	./$@ || { rm -f $@; exit 1; }
+# which GTK a client draws with, from its process's maps (src/wl/tkdetect.h): Flow's lights over libadwaita windows
+test: build/tkdetect-test
+build/tkdetect-test: tests/tkdetect_test.c src/wl/tkdetect.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -fsanitize=address,undefined -o $@ tests/tkdetect_test.c
+	./$@ || { rm -f $@; exit 1; }
 # XSETTINGS for GTK 3 on X11: the property the X window manager serves (src/wl/xsettings.h, docs/TOOLKIT-AUDIT.md)
 test: build/xsettings-test
 build/xsettings-test: tests/xsettings_test.c src/wl/xsettings.h

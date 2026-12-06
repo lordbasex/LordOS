@@ -189,6 +189,7 @@ export { codeStatus } from './codesig.js';
 import { reportRefusedCode } from './codesig.js';
 export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, themeTitleBar, SeamCover, windowButtonName } from './windowshell.jsx';
 export { MaximizeHover, MaximizeMenu, maximizeMenu, openMaximizeMenu, closeMaximizeMenu } from './maximizemenu.jsx';
+export { csdLightsPlace, CSD_LIGHT, CSD_GAP, CSD_INSET, CSD_BAR } from './csdlights.js';   // a style's lights over a libadwaita window's (0.8.10)
 export { maximizeMenuModel, maximizeMenuEntries, maximizeMenuStep, maximizeMenuPlace, canOpenByHover } from './maximizemenumodel.js';
 export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, titleFontSize, fitInBar, maximizeMenuOn, SMALL_BAR, BAR_MIN, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
 export { DRAG_MODIFIERS, dragModifierPref } from './moddragmodel.js';   // ❖ or Alt + drag anywhere in a window (#219)
