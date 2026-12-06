@@ -27,8 +27,8 @@ import { statsStore, WINDOWS } from './procstatsmodel.js';
 import { DescriptionPanel } from './Describe.jsx';
 import { VM_IO_EVERY_MS, machineIds, machineIdOf, netOf, sweep } from './vmiomodel.js';
 import {
-  HOLD_MS, procKey, procText, groupRowKey, rowKeyOf, isPaused, buildGroups, filterGroups, sortGroups, sortProcs, holdOrder, holdGroups,
-  flattenRows, groupSummary, snapshotOf, planStop, stillRunning, groupKeys, chainCache, originOf, groupOriginOf, passesFilter, programChoices,
+  HOLD_MS, procKey, procText, groupRowKey, rowKeyOf, isPaused, groupTracker, filterGroups, sortGroups, sortProcs, topProcs, holdTop, holdGroups,
+  flattenRows, groupSummary, snapshotOf, planStop, stillRunning, chainCache, originOf, groupOriginOf, passesFilter, programChoices,
   ORIGINS, exePath,
 } from './procgroupmodel.js';
 
@@ -124,18 +124,30 @@ const facts = {
 };
 const chainOfProc = chainCache();
 const STAT_KEYS = ['cpuAvg', 'cpuPeak', 'memAvg', 'memPeak'];
+// the rows the flat table shows: the first FLAT_ROWS of the order
+const FLAT_ROWS = 150;
 const SORT_KEYS = ['name', 'cpu', 'rss', 'threads', 'count', 'pid', 'user', ...STAT_KEYS];
 
 // The rolling statistics (procstatsmodel.js): every process (PID and start time) and group, fed from each new process
 // list (once a second while Monitor shows Processes or Memory); a series not seen for 15 minutes is dropped.
+// (0.8.10) One grouping per process list (procgroupmodel.js groupTracker, which keeps what it can from the last list),
+// for the statistics and the table alike.
 const stats = statsStore();
+const grouping = groupTracker();
+const groupRowKeys = new Map();
+const rowKeyOfGroup = (key) => {
+  let k = groupRowKeys.get(key);
+  if (k === undefined) { if (groupRowKeys.size > 4096) groupRowKeys.clear(); groupRowKeys.set(key, (k = groupRowKey(key))); }
+  return k;
+};
 let lastSweep = 0;
 monitorProcesses.subscribe(() => {
   const p = monitorProcesses.get();
   if (!p) return;
   const t = Date.now();
-  for (const x of p.list) stats.feed(procKey(x), t, x.cpu || 0, x.rss || 0);
-  for (const g of buildGroups(p.list)) stats.feed(groupRowKey(g.key), t, g.cpu, g.mem);
+  const { groups, pkeys } = grouping(p.list);
+  for (let i = 0; i < p.list.length; i++) { const x = p.list[i]; stats.feed(pkeys[i], t, x.cpu || 0, x.rss || 0); }
+  for (const g of groups) stats.feed(rowKeyOfGroup(g.key), t, g.cpu, g.mem);
   if (t - lastSweep > 30000) { lastSweep = t; stats.sweep(t); }
 });
 // a row's statistics over w minutes, as sortable fields (the current values while there is no series yet)
@@ -376,30 +388,41 @@ export function ProcessesTab() {
   useEffect(() => { refreshWebApps(); return () => clearTimeout(tipTimer.current); }, []);
   // choosing another order, filter or search shows it at once, held or not
   const reset = `${grouped}|${mine}|${needle}|${sort.key}|${sort.dir}|${filter.origins.join(',')}|${filter.program}|${win}`;
+  // (0.8.10) Only what is shown is sorted and given its statistics: the flat table's first FLAT_ROWS rows (topProcs),
+  // and in the grouped view the processes of the groups that are open (or matched by the search); a closed group's
+  // processes stay in the list's order (sorted: false). An origin is only worked out while a filter needs it.
+  const openKey = grouped ? [...open].join('\n') : '';
   const view = useMemo(() => {
-    if (!procs) return { list: [], groups: [], programs: [], byPid: new Map(), keys: new Map() };
+    if (!procs) return { list: [], groups: [], programs: [], byPid: new Map(), live: 0 };
     const hold = paused && held.current.reset === reset;
     const uid = mine === 'all' ? null : me;
-    const byPid = new Map(procs.list.map((p) => [p.pid, p]));
-    const all = buildGroups(procs.list);
+    const tracked = grouping(procs.list);
+    const { groups: all, byPid } = tracked;
     const label = (g) => groupLabel(tr, g);
     const programs = programChoices(all.filter((g) => uid == null || g.uid === uid), label);
+    const filtering = filter.origins.length > 0 || !!filter.program;
+    const statSort = STAT_KEYS.includes(sort.key);
+    const procStats = (p) => (p.gone ? p : withStats(p, procKey(p), win, p.cpu, p.rss));
     if (grouped) {
-      const kept = all.filter((g) => passesFilter(groupOriginOf(g, facts), g.key, filter));
-      const fresh = sortGroups(filterGroups(kept, { uid, needle, label }).map((g) => (win ? withStats(g, groupRowKey(g.key), win, g.cpu, g.mem) : g)), sort, label)
-        .map((g) => ({ ...g, shown: sortProcs(win ? g.shown.map((p) => withStats(p, procKey(p), win, p.cpu, p.rss)) : g.shown, sort, (p) => p.name) }));
+      const kept = filtering ? all.filter((g) => passesFilter(filter.origins.length ? groupOriginOf(g, facts) : null, g.key, filter)) : all;
+      const fresh = sortGroups(filterGroups(kept, { uid, needle, label }).map((g) => (win ? withStats(g, rowKeyOfGroup(g.key), win, g.cpu, g.mem) : g)), sort, label)
+        .map((g) => (open.has(g.key) || g.match === 'procs'
+          ? { ...g, shown: sortProcs(win ? g.shown.map(procStats) : g.shown, sort, (p) => p.name) }
+          : { ...g, sorted: false }));
       const groups = holdGroups(hold ? held.current.groups : null, fresh, hold);
       held.current = { reset, flat: null, groups };
-      return { list: [], groups, programs, byPid, keys: new Map() };
+      return { list: [], groups, programs, byPid, live: 0 };
     }
-    const keys = groupKeys(procs.list);
     const kept = procs.list.filter((p) => (uid == null || p.uid === uid) && (!needle || procText(p).includes(needle))
-      && passesFilter(originOf(p, facts), keys.get(p.pid)?.key, filter));
-    const fresh = sortProcs(win ? kept.map((p) => withStats(p, procKey(p), win, p.cpu, p.rss)) : kept, sort, (p) => procLabel(tr, p));
-    const list = holdOrder(hold ? held.current.flat : null, fresh, procKey, hold);
+      && (!filtering || passesFilter(filter.origins.length ? originOf(p, facts) : null, tracked.keyOf(p.pid)?.key, filter)));
+    const ranked = win && statSort ? kept.map(procStats) : kept;
+    const top = topProcs(ranked, sort, (p) => procLabel(tr, p), FLAT_ROWS);
+    let list = holdTop(hold ? held.current.flat : null, top, ranked, procKey, hold, FLAT_ROWS);
+    if (win && !statSort) list = list.map(procStats);
     held.current = { reset, flat: list, groups: null };
-    return { list, groups: [], programs, byPid, keys };
-  }, [procs, reset, paused, me, tr]);
+    // every process kept is in sight or below it (a held order adds the ones that ended): the footer's count
+    return { list, groups: [], programs, byPid, live: kept.length };
+  }, [procs, reset, paused, me, tr, openKey]);
   shownGroups.list = view.groups;
   const vmIo = useMachineIo(grouped ? view.groups : []);
   const fwCounts = useStore(firewallState, (s) => s.counts);
@@ -408,13 +431,14 @@ export function ProcessesTab() {
     return id ? machineIoText(tr, vmIo.get(id)?.disk ?? null, netOf(fwCounts, id)) : '';
   };
   // the origin badges: ask lord-server who owns the executables on screen (answered by its worker thread)
+  // (0.8.10) grouped: each group's main process, and the processes of the open ones (a closed group's aren't drawn)
   useEffect(() => {
     if (!procs) return;
-    const shownProcs = grouped ? view.groups.flatMap((g) => [g.lead, ...g.rows]) : view.list.slice(0, 150);
+    const shownProcs = grouped ? view.groups.flatMap((g) => (g.sorted === false ? [g.lead] : [g.lead, ...g.rows])) : view.list;
     monitor.askOwners(shownProcs.map((p) => exePath(p?.exe)).filter(Boolean));
-  }, [procs, grouped]);
+  }, [procs, grouped, openKey]);
   // grouped: every row (a group of hundreds of processes too), drawn only while in sight (the table's sight below)
-  const rows = grouped ? flattenRows(view.groups, open) : view.list.slice(0, 150).map((p) => ({ proc: p }));
+  const rows = grouped ? flattenRows(view.groups, open) : view.list.map((p) => ({ proc: p }));
   // the table's place in the scrolled tab (the last layout's), and the part of it in sight
   let tableTop = 0;
   try { tableTop = lord.getLayout(tableBox.current.id)[1] - lord.getLayout(procScroll.current.inner.current.id)[1]; } catch (e) { /* not laid out yet */ }
@@ -563,7 +587,7 @@ export function ProcessesTab() {
       default: return p.user;
     }
   };
-  const liveProcs = grouped ? view.groups.reduce((s, g) => s + g.rows.filter((p) => !p.gone).length, 0) : view.list.filter((p) => !p.gone).length;
+  const liveProcs = grouped ? view.groups.reduce((s, g) => s + g.rows.filter((p) => !p.gone).length, 0) : view.live;
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 10, flexWrap: narrow ? 'wrap' : 'nowrap' }}>

@@ -12,7 +12,7 @@ import { registerDockActions } from '@lordos/sdk';
 import * as sdk from '@lordos/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { Chart } from './Chart.jsx';
-import { useOutOfSight } from './sight.js';
+import { useOutOfSight, SightScroll } from './sight.js';
 import { memTop } from './memtop.js';
 import { Glyph, MonitorIcon } from './icons.jsx';
 import { NetworkTab } from './Network.jsx';
@@ -442,14 +442,14 @@ function Charts({ tab, rate, onTab }) {
   const last = samples[samples.length - 1];
   if (!last) return null;
   return (
-    <ScrollView resetKey={tab} style={{ flex: 1 }}>
+    <SightScroll resetKey={tab} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>
         {tab === 'overview' && <Overview s={s} last={last} onTab={onTab} />}
         {tab === 'cpu' && <CpuTab s={s} last={last} />}
         {tab === 'memory' && <MemTab s={s} last={last} />}
         {tab === 'disks' && <DisksTab s={s} last={last} />}
       </View>
-    </ScrollView>
+    </SightScroll>
   );
 }
 
@@ -542,22 +542,22 @@ export default function Monitor() {
         gpuFit ? (
           <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 16, paddingVertical: 12 }}><GpuTab fit /></View>
         ) : (
-          <ScrollView resetKey="gpu" style={{ flex: 1 }}>
+          <SightScroll resetKey="gpu" style={{ flex: 1 }}>
             <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><GpuTab /></View>
-          </ScrollView>
+          </SightScroll>
         )
       ) : view === 'voltage' ? (
-        <ScrollView resetKey="voltage" style={{ flex: 1 }}>
+        <SightScroll resetKey="voltage" style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><VoltageTab /></View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'battery' || view === 'devices' ? (
-        <ScrollView resetKey={view} style={{ flex: 1 }}>
+        <SightScroll resetKey={view} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>{view === 'battery' ? <BatteryTab /> : <DevicesTab />}</View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'cooling' ? (
-        <ScrollView resetKey="cooling" style={{ flex: 1 }}>
+        <SightScroll resetKey="cooling" style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><CoolingTab /></View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'processes' ? (
         <ScrollView resetKey="processes" style={{ flex: 1 }} scrollRef={procScroll} onScroll={noteSight}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><ProcessesTab /></View>
