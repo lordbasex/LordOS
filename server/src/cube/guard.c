@@ -1,6 +1,7 @@
 /* guard.c — when the cube may show and keep pictures of desktops (guard.h). */
 #include "guard.h"
 #include "snap.h"
+#include "../sec/json.h"
 
 #include <fcntl.h>
 #include <stdlib.h>
@@ -83,10 +84,20 @@ int cube_guard_input(int origin) {
 
 void cube_guard_session(const char *json) {
     /* leaving the monitor: lock, a text console, a user switch, logout, or the seat lost (NULL). Other messages (the
-     * login screen's main display or scale, power) keep the session where it is. */
-    static const char *const words[] = { "\"a\":\"lock\"", "\"a\":\"vt\"", "\"a\":\"switch\"", "\"a\":\"logout\"" };
-    int leaves = !json;
-    for (size_t i = 0; json && i < sizeof words / sizeof *words; i++) leaves |= strstr(json, words[i]) != NULL;
+     * login screen's main display or scale, power) keep the session where it is. The message's "a" field is read
+     * exactly (sec/json.c); a message that isn't JSON, or has no text "a", counts as leaving (fail closed: the cube
+     * closes and its snapshots are freed, which is always safe). */
+    static const char *const words[] = { "lock", "vt", "switch", "logout" };
+    int leaves = 1;
+    JDoc d;
+    if (json && !json_parse(json, strlen(json), &d, NULL, 0)) {
+        const char *a = json_str(d.root, "a");
+        if (a) {
+            leaves = 0;
+            for (size_t i = 0; i < sizeof words / sizeof *words; i++) leaves |= !strcmp(a, words[i]);
+        }
+        json_free(&d);
+    }
     if (!leaves) return;
     away = 1;
     close_cube(CUBE_GUARD_LOCK);

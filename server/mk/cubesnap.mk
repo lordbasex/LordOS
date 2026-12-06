@@ -13,7 +13,7 @@ build/obj/main.o build/obj-testhooks/main.o build/obj/remote/mirror.o build/obj/
 test: build/cube-snap-test
 build/cube-snap-test: tests/cube_snap_test.c $(CUBE_SNAP_SRC) $(CUBE_SNAP_HDR) src/ui/ui.h src/cube/input.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/cube_snap_test.c $(CUBE_SNAP_SRC) -lm
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/cube_snap_test.c $(CUBE_SNAP_SRC) src/sec/json.c -lm
 	./$@ || { rm -f $@; exit 1; }
 
 ifeq ($(GPU),1)

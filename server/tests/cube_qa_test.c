@@ -15,6 +15,7 @@
  *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
  *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
  *   I11 a released drag settles at most one face past the face in front at the release (also across the +-pi wrap)
+ *   I15 the whole prism stays on the display for 5..9 faces in both modes at every yaw
  *   I14 the person's clicks in the tank: the front face chooses, elsewhere water or glass inside the prism, NaN nothing
  *   I13 opening needs the person's own fresh press, one open per press, and the rate limit holds
  *   I12 guard.c: a missing host answer is the unsafe one; foreign input closes only an open cube; leaving the monitor
@@ -400,6 +401,20 @@ static void guards(void) {
     qa_open(&r, &OK_ENV, 1.78f, qnow());
     cube_guard_session("{\"a\":\"scale\",\"k\":2}");
     CHECK(cube_core_is_open() && !cube_guard_away(), "I12 other session messages keep it");
+    /* the "a" field read exactly: spacing doesn't hide a lock; a lock word elsewhere in the text doesn't fake one;
+     * a message that isn't JSON or has no text "a" counts as leaving (fail closed) */
+    struct { const char *j; int leaves; } sm[] = {
+        { "{ \"a\" : \"lock\" }", 1 }, { "{\"a\":\"vt\",\"n\":3}", 1 }, { "{\"a\":\"locked\"}", 0 },
+        { "{\"a\":\"scale\",\"note\":\"\\\"a\\\":\\\"lock\\\"\"}", 0 }, { "{\"a\":\"lock\"", 1 }, { "{}", 1 },
+        { "{\"a\":7}", 1 }, { "not json", 1 }, { "{\"b\":\"lock\",\"a\":\"display\"}", 0 },
+    };
+    for (size_t i = 0; i < sizeof sm / sizeof sm[0]; i++) {
+        cube_guard_session_back();
+        qa_open(&r, &OK_ENV, 1.78f, qnow());
+        cube_guard_session(sm[i].j);
+        CHECK((!cube_core_is_open()) == sm[i].leaves && cube_guard_away() == sm[i].leaves, "I12 session message %s: leaves %d", sm[i].j, sm[i].leaves);
+        cube_core_close(CUBE_C_API);
+    }
     cube_core_close(CUBE_C_API);
     cube_guard_host(NULL);
     cube_guard_closer(NULL, NULL);
@@ -527,6 +542,42 @@ static void tank_clicks(void) {
     cube_core_on_click(NULL);
 }
 
+/* I15: the whole prism stays on the display in switch mode (fill 0.8) and in rotate mode, for 5..9 faces, at every yaw:
+ * every face corner projects inside x in [-1, 1] (the prism used to run past the edges with six faces) */
+static void framing(void) {
+    float worst = 0;
+    for (int n = 5; n <= CUBE_FACES_MAX; n++)
+        for (int mode = 0; mode < 2; mode++) {
+            cube_core_init(on_emit, on_closed);
+            CubeOpenReq r = make_req(n, mode ? CUBE_M_SWITCH : CUBE_M_ROTATE, 0, mode ? 1 : -1, 0);
+            remember(&r);
+            double t = qnow();
+            if (qa_open(&r, &OK_ENV, 1.78f, t)) { CHECK(0, "I15 open"); continue; }
+            const CubeState *S = cube_core();
+            float view[16], proj[16], vp[16], eye[3];
+            cube_core_camera(1.78f, view, proj, vp, eye);
+            for (int a = 0; a < 72; a++) {
+                float m[16], mvp[16];
+                m4_rot_y(m, (float)a * CUBE_PI / 36);
+                m4_mul(mvp, vp, m);
+                for (int f = 0; f < n; f++) {
+                    float c[4][3];
+                    cube_face_corners(&S->pr, f, 1, c);
+                    for (int k = 0; k < 4; k++) {
+                        float o[4];
+                        m4_point(mvp, c[k], o);
+                        if (o[3] <= 0) { CHECK(0, "I15 a corner behind the eye (n %d)", n); continue; }
+                        float x = fabsf(o[0] / o[3]);
+                        if (x > worst) worst = x;
+                        CHECK(x <= 1.0f, "I15 n %d %s yaw %d: a corner at x %.3f, off the display", n, mode ? "switch" : "rotate", a * 5, x);
+                    }
+                }
+            }
+            cube_core_close(CUBE_C_API);
+        }
+    printf("cube-qa framing: widest corner at %.3f of the half-width (5..9 faces, both modes, every 5 degrees)\n", worst);
+}
+
 /* hostile open requests never open with bad data */
 static void bad_requests(void) {
     cube_core_init(on_emit, on_closed);
@@ -574,6 +625,7 @@ int main(void) {
     guards();
     activation();
     tank_clicks();
+    framing();
     bad_requests();
     fuzz(steps);
     printf("cube-qa-test: %d checks, %d failed\n", checks, fails);

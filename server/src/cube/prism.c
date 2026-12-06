@@ -166,6 +166,13 @@ float cube_camera_dist(const CubePrism *p, float fovy, float aspect, float fill)
     float dy = p->apothem + p->half_h / (0.92f * ty);       /* and never taller than the display */
     if (dy > d) d = dy;
     if (d < p->circ + 0.2f) d = p->circ + 0.2f;             /* the nearest edge stays in front of the near plane */
+    /* five faces and more: the prism is much wider than its front face, and at the fill the switch uses (0.8) its side
+     * edges ran past the display. Every vertical edge, at any yaw, stays inside 95 % of the width: an edge at angle a on
+     * the circle of radius c projects to c sin a / (d - c cos a) of the half-width, at most 1 / sqrt((d/c)^2 - 1). */
+    if (p->n >= 5) {
+        float k = 0.95f * tx, dfit = p->circ * sqrtf(1.0f + 1.0f / (k * k));
+        if (dfit > d) d = dfit;
+    }
     return d;
 }
 

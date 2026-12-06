@@ -81,7 +81,11 @@ void lordmodel_lockdown(void) {
     struct rlimit nocore = { 0, 0 }, cpu = { 6, 6 }, as = { 512ul << 20, 512ul << 20 }, fsz = { 0, 0 };
     setrlimit(RLIMIT_CORE, &nocore);
     setrlimit(RLIMIT_CPU, &cpu);
-    setrlimit(RLIMIT_FSIZE, &fsz);      /* fd 1 is a pipe: no file grows */
+    /* fd 1 is a pipe: no file grows. fd 2 is whatever lord-server's stderr is, a regular file when the session logs to
+     * one (/var/log/lordos): with a 0 limit the first log line there raised SIGXFSZ and killed the helper (seen in
+     * lordmodel-test whenever its output went to a file). Ignored, such a write fails with EFBIG instead. */
+    signal(SIGXFSZ, SIG_IGN);
+    setrlimit(RLIMIT_FSIZE, &fsz);
 #if !defined(__SANITIZE_ADDRESS__)
     setrlimit(RLIMIT_AS, &as);          /* (ASan's shadow memory needs far more address space: tests only) */
 #else

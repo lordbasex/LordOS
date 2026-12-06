@@ -4,6 +4,7 @@
  * prism (api.md §1). Checks the scene hook's contract (GL state on return, no GL error), that the picture has
  * content, the fish models loaded through the loader, and measures frame times per quality level.
  *
+ * Each timing line names the renderer it ran on (GL_RENDERER).
  *   aquarium-render [--models DIR] [--out DIR] [--size WxH] [--frames N] [--faces N] [--still FILE.png] [--hw]
  *
  * Without --models the fish are the procedural stand-ins. --still renders one picture at --size (the 4K wallpaper
@@ -174,6 +175,11 @@ int main(int argc, char **argv) {
     EGLContext ctx = eglCreateContext(d, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, ca);
     if (ctx == EGL_NO_CONTEXT || !eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) { printf("aquarium-render: skipped: no GLES2 context\n"); return 0; }
     const char *rend = (const char *)glGetString(GL_RENDERER);
+    /* the renderer's name for the timing lines, without the driver details in brackets */
+    static char rshort[96];
+    snprintf(rshort, sizeof rshort, "%s", rend ? rend : "?");
+    char *br = strchr(rshort, '(');
+    if (br && br > rshort) { *br = 0; while (br > rshort && br[-1] == ' ') *--br = 0; }
     printf("renderer: %s\n", rend);
     if (!hw && !strstr(rend, "llvmpipe") && !strstr(rend, "softpipe")) { printf("aquarium-render: refusing a hardware renderer without --hw\n"); return 1; }
 
@@ -228,8 +234,8 @@ int main(int argc, char **argv) {
         char path[1024];
         if (out) snprintf(path, sizeof path, "%s/aquarium-%s-%dfaces.png", out, QN[q], faces);
         save(&t, out ? path : NULL, &content);
-        printf("%-6s %4dx%-4d fish %2d draws %3d tris %6d | frame %.1f ms avg, %.1f worst (llvmpipe; draw() %.2f ms CPU, physics %.2f, poses %.2f) | %.0f%% drawn\n",
-               QN[q], w, h, st.fish, st.draws, st.tris, sum / frames, worst, st.cpu_ms, st.sim_ms, st.pose_ms, content * 100);
+        printf("%-6s %4dx%-4d fish %2d draws %3d tris %6d | frame %.1f ms avg, %.1f worst (%s; draw() %.2f ms CPU, physics %.2f, poses %.2f) | %.0f%% drawn\n",
+               QN[q], w, h, st.fish, st.draws, st.tris, sum / frames, worst, rshort, st.cpu_ms, st.sim_ms, st.pose_ms, content * 100);
         CHECK(content > 0.12, "%s: the picture has content (%.2f)", QN[q], content);
         CHECK(st.fish > 0 && st.draws > st.fish, "%s: fish drawn", QN[q]);
         target_free(&t);

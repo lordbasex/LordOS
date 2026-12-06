@@ -21,15 +21,22 @@ static inline int cube_shortcut_kind(int code, int meta, int ctrl, int alt, int 
     return 0;
 }
 
-/* a press on n may open the cube: n or an ancestor is marked cubeTrigger, and neither it nor an ancestor is an app's
- * surface, a terminal or a video */
+/* a press on n may open the cube: n or an ancestor is marked cubeTrigger, neither it nor an ancestor is an app's
+ * surface, a terminal or a video, and the marked node is a control-sized one (at most a quarter of the screen) */
 static inline int cube_node_trigger(const Node *n) {
-    int marked = 0;
+    const Node *marked = NULL, *root = n;
     for (const Node *p = n; p; p = p->parent) {
         if (p->type == NODE_SURFACE || p->type == NODE_TERM || p->type == NODE_MEDIA) return 0;
-        if (p->cube_trigger) marked = 1;
+        if (p->cube_trigger && !marked) marked = p;
+        root = p;
     }
-    return marked;
+    if (!marked || marked == root) return 0;
+    /* a control, not a backdrop: the marked node is at most a quarter of the screen's area and half its width and height
+     * (a theme that marks its whole desktop would make every click on the wallpaper open the cube) */
+    float mw = marked->prev_box.x1 - marked->prev_box.x0, mh = marked->prev_box.y1 - marked->prev_box.y0;
+    float rw = root->prev_box.x1 - root->prev_box.x0, rh = root->prev_box.y1 - root->prev_box.y0;
+    if (!(mw > 0 && mh > 0 && rw > 0 && rh > 0)) return 0;
+    return mw * mh <= 0.25f * rw * rh && mw <= 0.5f * rw && mh <= 0.5f * rh;
 }
 
 #endif

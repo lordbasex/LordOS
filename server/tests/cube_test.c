@@ -433,6 +433,11 @@ static void test_core(void) {
     memset(&win, 0, sizeof win); memset(&surf, 0, sizeof surf);
     pager.parent = &root; square.parent = &pager; win.parent = &root; surf.parent = &win;
     surf.type = NODE_SURFACE;
+    root.prev_box = (Box){ 0, 0, 1920, 1080 };
+    pager.prev_box = (Box){ 800, 8, 1120, 40 };
+    square.prev_box = (Box){ 810, 12, 830, 32 };
+    win.prev_box = (Box){ 100, 100, 600, 500 };
+    surf.prev_box = (Box){ 100, 130, 600, 500 };
     CHECK(!cube_node_trigger(&square), "unmarked: no");
     pager.cube_trigger = 1;
     CHECK(cube_node_trigger(&square) && cube_node_trigger(&pager), "inside a marked pager: yes");
@@ -443,6 +448,26 @@ static void test_core(void) {
     CHECK(!cube_node_trigger(&surf), "a terminal: no");
     surf.type = NODE_MEDIA;
     CHECK(!cube_node_trigger(&surf), "a video: no");
+    /* control-sized only (QA): a theme marking a backdrop, the root, or more than a quarter of the screen gets nothing */
+    Node back;
+    memset(&back, 0, sizeof back);
+    back.parent = &root;
+    back.prev_box = (Box){ 0, 0, 1920, 1080 };
+    back.cube_trigger = 1;
+    CHECK(!cube_node_trigger(&back), "a marked full-screen backdrop: no");
+    back.prev_box = (Box){ 0, 0, 1100, 600 };
+    CHECK(!cube_node_trigger(&back), "a marked node over a quarter of the screen: no");
+    back.prev_box = (Box){ 0, 0, 1000, 100 };
+    CHECK(!cube_node_trigger(&back), "a marked node over half the screen's width: no");
+    back.prev_box = (Box){ 0, 0, 900, 500 };
+    CHECK(cube_node_trigger(&back), "a marked panel under a quarter: yes");
+    back.prev_box = (Box){ 0, 0, NAN, 10 };
+    CHECK(!cube_node_trigger(&back), "a NaN box: no");
+    root.cube_trigger = 1;
+    pager.cube_trigger = 0;
+    CHECK(!cube_node_trigger(&square), "the root marked: no");
+    root.cube_trigger = 0;
+    pager.cube_trigger = 1;
     cube_gate_activation(CUBE_ACT_ROTATE, t + 1000);
     CHECK(js_open(&r, t + 1100) == CUBE_E_OK, "reopen for the quality check");
     /* a theme can only lower the quality drawn, never raise it past the steps down */
