@@ -69,9 +69,9 @@ All are in the closed table of `admin.c` (macro `DISK_ADMIN_ACTIONS` in `disk/di
 | `disk-unmount` | `device` or `disk` | Unmounts whatever is under `/media` or `/run/media` (`umount2`) and removes the empty folder. On the system disk, only one of its partitions, by an administrator |
 | `disk-eject` | `disk` | Unmounts everything, flushes caches (`BLKFLSBUF`) and sends `START STOP UNIT` (eject). Over USB it also powers the device off (`/sys/block/<d>/device/delete`), like "Power Off" in GNOME Disks. An optical drive gets its door unlocked and `CDROMEJECT` (the tray opens; in a virtual machine the image is removed) |
 | `disk-format` | `device\nfat32\|exfat\|ext4\|ntfs\nlabel` | **Whole disk:** wipes the signatures (first and last MiB) and writes our own MBR table with one partition from 1 MiB. A `loop` image without `partscan` gets it turned on. Then the fixed-path `mkfs` runs. On ext4 the root belongs to the user (`-E root_owner=uid:gid`) |
-| `disk-label` | `partition\nlabel` | `fatlabel`, `exfatlabel`, `e2label` or `ntfslabel`, run contained (0.8.9.6.4, see "Resize"). FAT, exFAT and NTFS must be unmounted. NTFS needs the Store's Disk Formats item (`disk.formatsNeeded`), as `disk-format … ntfs` does |
-| `disk-resize-probe` | `partition` | (0.8.9.6.4) Read-only: what the partition can become, as one JSON object (`OK {…}`), see "Resize" |
-| `disk-resize` | `partition\nbytes\ntag\napply\|dry` | (0.8.9.6.4) Shrinks or grows one partition and its file system, see "Resize" |
+| `disk-label` | `partition\nlabel` | `fatlabel`, `exfatlabel`, `e2label` or `ntfslabel`, run contained (0.8.10, see "Resize"). FAT, exFAT and NTFS must be unmounted. NTFS needs the Store's Disk Formats item (`disk.formatsNeeded`), as `disk-format … ntfs` does |
+| `disk-resize-probe` | `partition` | (0.8.10) Read-only: what the partition can become, as one JSON object (`OK {…}`), see "Resize" |
+| `disk-resize` | `partition\nbytes\ntag\napply\|dry` | (0.8.10) Shrinks or grows one partition and its file system, see "Resize" |
 | `disk-erase` | `device\nquick\|zero` | `quick`: wipes the signatures (first and last MiB) and rereads the table. `zero`: writes zeros everywhere, with progress, cancellable |
 | `disk-write-image` | `disk\npath` | Copies an ISO/IMG image to the whole disk and verifies it |
 | `disk-cancel` | `disk` | Stops a `zero` erase or a copy in progress. Only whoever started it, or an administrator |
@@ -147,7 +147,7 @@ and `disk-eject` or `disk-unmount` from its ⏏ (`FILES.md`).
 - **Fixed-path programs, no shell:**
   - `/usr/sbin/mkfs.fat`, `/usr/sbin/mkfs.exfat`, `/usr/sbin/mkfs.ext4` and `/usr/sbin/mkfs.ntfs`;
   - `/usr/sbin/fatlabel`, `/usr/sbin/exfatlabel`, `/usr/sbin/e2label` and `/usr/sbin/ntfslabel` (contained since
-    0.8.9.6.4: never with root's powers, see "Resize");
+    0.8.10: never with root's powers, see "Resize");
   - `/usr/bin/udevadm settle`.
 
   Labels are validated per format and cannot start with `-`:
@@ -182,7 +182,7 @@ and `disk-eject` or `disk-unmount` from its ⏏ (`FILES.md`).
   - The red button does nothing until it matches.
   - Either way, the real validation is the one on the root side.
 
-### Resize (0.8.9.6.4, phase 1)
+### Resize (0.8.10, phase 1)
 
 "Make room for LordOS" beside Windows or another Linux, and growing a partition into free space after it.
 Root side: `server/src/disk/resize_admin.c` (the actions), `resize.c` (pure decisions, the GPT editor and its proof,
