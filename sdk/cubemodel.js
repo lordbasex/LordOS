@@ -14,8 +14,8 @@
 //   squeezeAt(p, step, rtl)           the CPU fallback's "orthographic cube" at progress p; windowSqueeze places a window
 //   cubeConfig(settings)              the lord.cube.config values from the settings, clamped
 //
-// The cube is for LordOS's official themes only (theme.json "supports": ["cube"], AGENTS.md "The desktop cube"): the
-// SDK asks themeSupports(theme, 'cube'), which a community theme never passes (sdk/thememeta.js drops the name).
+// The cube is for any theme that lists it (theme.json "supports": ["cube"], AGENTS.md "The desktop cube"), community
+// themes too since 2026-12-06: the SDK asks themeSupports(theme, 'cube'); lord-server decides when it may open (gate.c).
 
 export const CUBE_MIN_FACES = 2;
 export const CUBE_MAX_FACES = 9;
@@ -111,7 +111,7 @@ export const rotateStep = (from, to) => (to > from ? 1 : to < from ? -1 : 0);
 
 // The effect of one desktop switch.
 //   effect      settings.desktopEffect ('slide' | 'cube')
-//   supports    the running theme lists "cube" (official themes only)
+//   supports    the running theme lists "cube"
 //   available   lord.cube.available(): { ok, why }
 //   faces       how many faces the switch has
 //   reduceMotion, batterySaver, overview (the Overview is showing: it switches by itself)

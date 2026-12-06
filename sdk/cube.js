@@ -1,10 +1,12 @@
 // cube.js — the desktop cube's runtime in the SDK (the rules are in cubemodel.js; the cube itself is lord-server's GPU
 // scene, lord.cube.*, server/src/cube/; AGENTS.md "The desktop cube"). It switches desktops on the cube when the running
-// theme is an official one that lists "cube" in its theme.json "supports" and the person chose Settings → Desktop & Dock
-// → Switch effect → Cube; otherwise nothing here calls lord.cube at all, so every theme without it (Flow, Classic, Luna,
-// Workspaces, every community theme) is exactly as before.
+// theme lists "cube" in its theme.json "supports" (an official theme or, since 2026-12-06, a community one) and the person
+// chose Settings → Desktop & Dock → Switch effect → Cube; otherwise nothing here calls lord.cube at all, so every theme
+// without it (Flow, Classic, Luna, Workspaces, every community theme that doesn't list it) is exactly as before.
+// Whoever calls it, lord-server opens the cube only right after the person's own key, click or gesture (gate.c, in C):
+// an open from a timer, an effect or an agent's input is refused and the switch slides as usual.
 //
-//   cubeOn()                        the cube is this session's switch effect (official theme + the setting)
+//   cubeOn()                        the cube is this session's switch effect (a theme listing cube + the setting)
 //   cubeSupported()                 the running theme lists "cube" (Settings shows the cube's rows)
 //   cubeAvailable()                 lord.cube.available(), cleaned: { ok, why } (why: cubemodel.js CUBE_WHY)
 //   cubeSwitch(from, to)            sdk/desktops.js: turn the cube to `to`; true when it took the switch over
@@ -78,7 +80,8 @@ export function cubeSwitch(from, to) {
 }
 
 // Free rotation: the person turns the cube and picks a desktop (Enter, a click on the front face, 1–9) or goes back
-// with Esc. lord-server refuses it to an agent's input ('refused') and to a community theme.
+// with Esc. lord-server refuses it to an agent's input ('refused') and to any call that doesn't follow the person's own
+// key, click or gesture within a second ('refused'), whatever theme asks.
 export function openCube() {
   if (!cubeOn() || cubeState.get().open) return false;
   const from = activeDesktop.get();
@@ -90,7 +93,8 @@ export function openCube() {
 }
 export const closeCube = () => !!(api() && call(() => api().close(), false));
 // The theme's key table entry (sdk/shortcuts.js): ❖⇧↑ opens the free cube, only while it is the switch effect. The
-// person's own: lord-server refuses lord.cube.open while an agent's input is being delivered.
+// person's own: lord-server refuses lord.cube.open while an agent's input is being delivered, and without a press of the
+// person's just before it.
 export const cubeKeys = [
   { id: 'cube', keys: ['Meta+Shift+ArrowUp'], show: ['❖⇧↑'], run: () => { openCube(); }, when: cubeOn, listed: cubeOn, label: 'shell.shortcuts.cube', group: 'desktops' },
 ];

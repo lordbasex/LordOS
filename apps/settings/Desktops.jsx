@@ -40,7 +40,7 @@ export function DesktopsSection({ tr }) {
 }
 
 // The desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): only for a style that lists "cube" in its theme.json
-// "supports" (official themes only: a community theme never keeps the name); every other style shows nothing here. The
+// "supports" (an official or a community one); every other style shows nothing here. The
 // 3D cube needs graphics acceleration: when it can't open now, the reason is under the rows (lord.cube.available().why)
 // and switching uses the 2D effect or the slide instead.
 function CubeSection({ tr }) {

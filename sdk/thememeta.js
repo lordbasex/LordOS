@@ -80,13 +80,15 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   desktopIcons      (#307) it draws the Desktop folder's icons (<DesktopIcons />, docs/DESKTOP-ICONS.md) and
 //                     follows Desktop & Dock → Desktop icons; not listed: that section is hidden for it
 //   cube              (the desktop cube, AGENTS.md "The desktop cube") desktops switch on lord-server's 3D cube when the
-//                     person picks Desktop & Dock → Switch effect → Cube, and the cube's rows show (sdk/cube.js). Official
-//                     themes only: OFFICIAL_ONLY below, dropped from a community theme's list (cleanSupports), whose
-//                     code never gets lord.cube either (sdk/themeapi.js, js_theme.c jst_policy)
+//                     person picks Desktop & Dock → Switch effect → Cube, and the cube's rows show (sdk/cube.js). Open to
+//                     community themes too since 2026-12-06 (maintainer's decision): lord-server's guards are the
+//                     protection (the cube opens only right after the person's own key, click or gesture, checked in C:
+//                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
   'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons', 'cube'];
-// The names only LordOS's own themes may declare: a community theme's "supports" never keeps them.
-export const OFFICIAL_ONLY = Object.freeze(['cube']);
+// The names only LordOS's own themes may declare: a community theme's "supports" never keeps them. Empty since
+// 2026-12-06 ("cube" was the only one, and community themes may support the cube now); kept as the place for the next.
+export const OFFICIAL_ONLY = Object.freeze([]);
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops

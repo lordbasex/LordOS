@@ -32,9 +32,10 @@
   // for a newer one still installs, and Settings drops the name.
   const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
     'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons', 'cube'];
-  // Names only LordOS's own themes may declare (sdk/thememeta.js OFFICIAL_ONLY; AGENTS.md "The desktop cube"): an error
-  // in a community theme, which never gets lord.cube either.
-  const OFFICIAL_ONLY = ['cube'];
+  // Names only LordOS's own themes may declare (sdk/thememeta.js OFFICIAL_ONLY): an error in a community theme. Empty
+  // since 2026-12-06: community themes may list "cube" (AGENTS.md "The desktop cube"); they reach it through the SDK
+  // (openCube, closeCube, cubeState), never through lord.cube itself (below).
+  const OFFICIAL_ONLY = [];
   // Ids LordOS's own themes have or will have (an installed theme never shadows one: js_theme.c system_theme refuses it
   // at install time; this refuses it before, including Cube's id before that theme ships).
   const RESERVED_IDS = ['default', 'classic', 'workspaces', 'luna', 'greeter', 'cube', 'zperf', 'zscene'];
@@ -60,7 +61,7 @@
     clipboard: 'the clipboard', keyboard: 'keyboard layouts', net: 'the network (use the SDK models)', portal: 'the desktop portal',
     remote: 'remote access', rdesk: 'remote desktop', cloud: 'cloud accounts', mail: 'mail', settings: 'the settings file',
     wayland: "Linux apps' windows", sec: 'security', ssh: 'SSH', users: 'accounts', share: 'screen sharing', media: 'cameras and recordings',
-    cube: 'the desktop cube (LordOS\'s official themes only)',
+    cube: 'the desktop cube itself (use the SDK\'s openCube, closeCube and cubeState)',
   };
   const VISIBLE_PROPS = /^(label|accessibilityLabel|title|placeholder|hint|alt|tooltip|text|message|caption|description|subtitle|aria-label|confirmLabel|cancelLabel|okLabel|emptyText|header)$/;
   const WORDS = /\p{L}{2,}/u;
