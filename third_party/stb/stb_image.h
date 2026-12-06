@@ -1665,6 +1665,9 @@ static void stbi__skip(stbi__context *s, int n)
 #else
 static int stbi__getn(stbi__context *s, stbi_uc *buffer, int n)
 {
+   // LordOS: nothing to copy. An empty first IDAT reaches here with buffer == NULL, and
+   // memcpy(NULL, src, 0) is undefined behaviour (found by the Cube glTF fuzzer).
+   if (n == 0) return 1;
    if (s->io.read) {
       int blen = (int) (s->img_buffer_end - s->img_buffer);
       if (blen < n) {

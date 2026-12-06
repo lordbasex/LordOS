@@ -83,6 +83,21 @@ EOF
    |[é][🇦🇷]|
    ||
 EOF
+    # an inline image (OSC 1337 File=): a 2x2 PNG is placed; the same PNG with an empty first IDAT is refused before
+    # stb_image sees it (src/ui/pngcheck.h)
+    vt "vt-dump: inline PNG" 'a\033]1337;File=inline=1:iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=\007b' 10 3 <<'EOF'
+--- 10x3 cursor 3,0 history 0 alt 0
+   |a.b|
+   ||
+   ||
+images: 1
+EOF
+    vt "vt-dump: inline PNG with an empty first IDAT refused" 'a\033]1337;File=inline=1:iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAElEQVQ1rwYeAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=\007b' 10 3 <<'EOF'
+--- 10x3 cursor 2,0 history 0 alt 0
+   |ab|
+   ||
+   ||
+EOF
     vt "vt-dump: reflow with wide characters" '123456789日本語\r\n' 10 3 7 3 <<'EOF'
 --- 10x3 cursor 0,2 history 0 alt 0
   +|123456789|

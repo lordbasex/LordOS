@@ -23,6 +23,7 @@
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #include "stb_image_write.h"
 #pragma GCC diagnostic pop
+#include "../ui/pngcheck.h"
 #pragma GCC diagnostic ignored "-Wunused-function"      /* the writer's other formats, reported at the end of the file */
 
 #define THUMB_W 320
@@ -181,7 +182,7 @@ int wp_encode(const unsigned char *in, size_t n, unsigned char **full, size_t *f
     if (n > WP_MAX_FILE) return WP_TOOBIG;
     if (!is_png(in, n) && !is_jpg(in, n)) return WP_BAD;
     int w, h, comp;
-    if (!stbi_info_from_memory(in, (int)n, &w, &h, &comp) || w < 1 || h < 1) return WP_BAD;
+    if (!png_ok_for_stb(in, n) || !stbi_info_from_memory(in, (int)n, &w, &h, &comp) || w < 1 || h < 1) return WP_BAD;
     if ((long long)w * h > WP_MAX_PIXELS) return WP_TOOBIG;
     int orient = wp_orientation(in, n);
     unsigned char *px = stbi_load_from_memory(in, (int)n, &w, &h, &comp, 4);

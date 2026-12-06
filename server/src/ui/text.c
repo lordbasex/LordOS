@@ -17,6 +17,7 @@
 #include "caret.h"
 #include "stb_truetype.h"
 #include "stb_image.h"
+#include "pngcheck.h"
 
 typedef struct {
     stbtt_fontinfo info;
@@ -318,7 +319,7 @@ const Glyph *text_glyph_color(int font, uint32_t gid, int max_w, int max_h) {
     int ppem;
     const uint8_t *png = otf_color_png(&fonts[font].otf, (uint16_t)gid, max_h, &len, &ppem);
     int w, h, n;
-    unsigned char *rgba = png ? stbi_load_from_memory(png, (int)len, &w, &h, &n, 4) : NULL;
+    unsigned char *rgba = png && len <= 0x7fffffff && png_ok_for_stb(png, len) ? stbi_load_from_memory(png, (int)len, &w, &h, &n, 4) : NULL;
     if (!rgba) return g;
     uint32_t *argb = malloc((size_t)w * h * 4);
     if (argb) {
