@@ -61,7 +61,12 @@ static void test_sandbox(void) {
     pid_t pid = fork();
     if (pid == 0) {
         close(p[0]);
+        /* stderr a regular file, as when lord-server logs to /var/log/lordos: the helper must survive writing to it */
+        char logf[] = "/tmp/lordmodel-probe-log.XXXXXX";
+        int lf = mkstemp(logf);
+        if (lf >= 0) { dup2(lf, 2); close(lf); unlink(logf); }
         lordmodel_lockdown();
+        if (write(2, "probe\n", 6) < 0) { /* EFBIG: the file can't grow, and that is all */ }
         unsigned char r[P_N];
         memset(r, 0, sizeof r);
         r[P_OPEN] = open("/etc/hostname", O_RDONLY | O_CLOEXEC) < 0;
@@ -101,8 +106,6 @@ static void test_sandbox(void) {
     close(p[0]);
     int st = 0;
     waitpid(pid, &st, 0);
-    if (!(n == (ssize_t)sizeof r && WIFEXITED(st) && WEXITSTATUS(st) == 0))
-        printf("probe: read %zd, %s %d\n", n, WIFSIGNALED(st) ? "signal" : "exit", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
     CHECK(n == (ssize_t)sizeof r && WIFEXITED(st) && WEXITSTATUS(st) == 0, "the probe ran to the end");
     if (n != (ssize_t)sizeof r || !WIFEXITED(st) || WEXITSTATUS(st)) printf("  probe: read %zd, status 0x%x\n", n, st);
     if (n != (ssize_t)sizeof r) return;
