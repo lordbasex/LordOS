@@ -27,10 +27,14 @@ eq('tools/iso/lordos-themes.ids (the .deb builders) agrees', shellIds, PACKAGES[
 for (const keep of ['default', 'greeter']) ok(`${keep} stays in lordos`, !Object.values(PACKAGES).flat().includes(keep));
 const catalog = JSON.parse(fs.readFileSync(path.join(repo, 'themes/catalog.json'), 'utf8'));
 const official = new Set((catalog.themes || []).map((t) => t.id));
+// an id of the table is in the pinned catalog with its themes/<id>, or in neither yet: the Cube theme publishes after
+// 0.8.10 (its code ships inert), and tools/iso/mkdeb-themes.sh leaves out an id whose theme isn't in the tree
 for (const id of PACKAGES['lordos-themes']) {
-  ok(`${id} is an official theme of the pinned catalog`, official.has(id));
-  ok(`${id} has its theme.json in themes/`, fs.existsSync(path.join(repo, 'themes', id, 'theme.json')));
+  const inTree = fs.existsSync(path.join(repo, 'themes', id, 'theme.json'));
+  ok(`${id}: in the pinned catalog and in themes/, or in neither`, official.has(id) === inTree);
 }
+for (const id of ['classic', 'luna', 'workspaces']) ok(`${id} is an official theme of the pinned catalog, in themes/`,
+  official.has(id) && fs.existsSync(path.join(repo, 'themes', id, 'theme.json')));
 
 // the territory rule (codesig_pkg_owner)
 eq('owner: classic', ownerOf('themes/classic/theme.bundle.js'), 'lordos-themes');
