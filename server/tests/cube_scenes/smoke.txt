@@ -1,0 +1,40 @@
+# cube_bench scene: open, rotate by keys, by a drag, select; quality levels; Esc; switch mode (docs/CUBE.md)
+size 1280 720
+faces 4 current 0
+open rotate
+frames 30
+shot 01-open
+expect open
+key Right
+frames 40
+expect front 1
+shot 02-right
+drag -640 0 20
+frames 60
+shot 03-dragged
+key Up 2
+frames 30
+shot 04-tilt
+quality low
+frames 10
+shot 05-low
+quality high
+frames 10
+shot 06-high
+key Esc
+expect closed
+expect event esc
+faces 6 current 2 rtl
+open rotate
+key Right
+frames 40
+expect front 1
+shot 07-rtl-six
+key Enter
+frames 60
+expect closed
+expect event select
+open switch to 4
+frames 120
+expect closed
+expect event d5

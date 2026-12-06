@@ -1,0 +1,339 @@
+/* cube_qa_test.c — the cube's security invariants under random input (docs/CUBE.md "Security tests"; AGENTS.md "The
+ * desktop cube"). build/cube-test checks each rule once by hand; this drives src/cube/input.c (with physics.c and
+ * prism.c, no GL) with long random sequences of keys, buttons, motion, wheel, swipes, foreign input, guards, frame times
+ * and hostile numbers (NaN, infinities, huge values) and checks after every step:
+ *   I1  while open, every key, button, motion, wheel and swipe is taken (returns 1: no app sees it); closed, none is
+ *   I2  Esc (press) closes in every state, mode and mid-drag, at once
+ *   I3  foreign input (an AI agent's or the remote desktop's) closes at once and is reported taken (dropped)
+ *   I4  a guard (capture, prompt, lock, agent, no GPU, software renderer, display, kill switch) holding at a tick
+ *       closes it at that tick, and open() is refused while any holds
+ *   I5  only why "select" may name another desktop: every other close names the desktop it was opened from
+ *   I6  every event names a face that exists (no index or id out of range), and is valid JSON-ish (no raw quote)
+ *   I7  yaw, pitch and the zoom stay finite; the pitch stays within +-35 degrees (plus the spring's overshoot)
+ *   I8  frame times: quality only steps down while open, never below LOW; still slow at LOW closes with "slow" and
+ *       available() says "slow" for the rest of the session
+ *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
+ *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
+ * Seeded (CUBE_QA_SEED, default 1) and bounded (CUBE_QA_STEPS, default 200000). Run by `make test`. */
+#include "../src/cube/input.h"
+#include "../src/cube/physics.h"
+#include "../src/cube/prism.h"
+
+#include <linux/input-event-codes.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* the kill switch's parser lives with the guards (src/cube/guard.c, which needs lord-server's state): checked when the
+ * test is linked with a build of it that has the parser, skipped otherwise */
+int cube_kill_switch(const char *env, const char *cmdline) __attribute__((weak));
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { if (fails++ < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
+
+static uint64_t rng = 1;
+static uint32_t rnd(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (uint32_t)(rng >> 11); }
+static int rint_(int n) { return n > 0 ? (int)(rnd() % (uint32_t)n) : 0; }
+static int finite_only;     /* CUBE_QA_FINITE=1: no NaN or infinities (only huge and ordinary numbers) */
+static float hostile(void) {
+    switch (finite_only ? 3 + rint_(9) : rint_(12)) {
+    case 0: return NAN;
+    case 1: return INFINITY;
+    case 2: return -INFINITY;
+    case 3: return 1e30f;
+    case 4: return -1e30f;
+    case 5: return 0;
+    default: return (float)(rint_(4001) - 2000) / 4.0f;
+    }
+}
+
+static char last_type[16], last_json[600];
+static int nclosed, closed_why = -1, events;
+static int origin_face = -1, nfaces = 0;
+static char ids[CUBE_FACES_MAX][CUBE_ID_MAX + 1];
+static void on_emit(const char *type, const char *json) {
+    events++;
+    snprintf(last_type, sizeof last_type, "%s", type);
+    snprintf(last_json, sizeof last_json, "%s", json);
+    /* I6: an event names a face that exists */
+    const char *f = strstr(json, "\"face\":");
+    if (f) { int k = atoi(f + 7); CHECK(k >= 0 && k < nfaces, "event %s face %d of %d: %s", type, k, nfaces, json); }
+    const char *id = strstr(json, "\"id\":\"");
+    if (id) {
+        char got[CUBE_ID_MAX + 2] = "";
+        sscanf(id + 6, "%65[^\"]", got);
+        int known = 0;
+        for (int i = 0; i < nfaces; i++) known |= !strcmp(ids[i], got);
+        CHECK(known, "event %s names unknown id '%s'", type, got);
+    }
+}
+static void on_closed(int why) { nclosed++; closed_why = why; }
+
+static const CubeEnv OK_ENV = { .gpu = 1, .display_ok = 1 };
+
+static CubeOpenReq make_req(int n, int mode, int current, int to, int rtl) {
+    CubeOpenReq r;
+    memset(&r, 0, sizeof r);
+    r.mode = mode; r.n = n; r.current = current; r.to = to; r.rtl = rtl;
+    for (int i = 0; i < n; i++) snprintf(r.faces[i].id, sizeof r.faces[i].id, "d%d", i + 1);
+    return r;
+}
+static void remember(const CubeOpenReq *r) {
+    nfaces = r->n;
+    origin_face = r->current;
+    for (int i = 0; i < r->n; i++) snprintf(ids[i], sizeof ids[i], "%s", r->faces[i].id);
+}
+static int closed_to_origin(void) {
+    char want[80];
+    snprintf(want, sizeof want, "\"id\":\"%s\"", ids[origin_face]);
+    return strstr(last_json, want) != NULL;
+}
+
+/* one random guard set: each field on with probability 1/24 */
+static CubeEnv random_env(void) {
+    CubeEnv e = OK_ENV;
+    if (!rint_(24)) e.capture = 1;
+    if (!rint_(24)) e.prompt = 1;
+    if (!rint_(24)) e.locked = 1;
+    if (!rint_(24)) e.agent = 1;
+    if (!rint_(48)) e.gpu = 0;
+    if (!rint_(48)) e.software = 1;
+    if (!rint_(48)) e.display_ok = 0;
+    if (!rint_(96)) e.killed = 1;
+    return e;
+}
+static int env_guarded(const CubeEnv *e) {
+    return e->killed || !e->gpu || e->software || !e->display_ok || e->locked || e->capture || e->prompt || e->agent;
+}
+
+static const int KEYS[] = { KEY_ESC, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KPENTER, KEY_SPACE, KEY_1, KEY_2,
+                            KEY_5, KEY_9, KEY_0, KEY_A, KEY_TAB, KEY_LEFTMETA, KEY_F4, KEY_DELETE, KEY_SYSRQ, 0, 767 };
+
+static void fuzz(int steps) {
+    cube_core_init(on_emit, on_closed);
+    double t = 1000;
+    int opened = 0, refused_guard = 0, esc_closes = 0, agent_closes = 0, guard_closes = 0, selects = 0, slow_offs = 0;
+    for (int s = 0; s < steps; s++) {
+        const CubeState *S = cube_core();
+        int was_open = cube_core_is_open();
+        if (!was_open) {
+            if (rint_(4)) { t += rint_(50); continue; }
+            int n = CUBE_FACES_MIN + rint_(CUBE_FACES_MAX - CUBE_FACES_MIN + 1);
+            int mode = rint_(4) ? CUBE_M_ROTATE : CUBE_M_SWITCH;
+            int cur = rint_(n);
+            int to = mode == CUBE_M_SWITCH ? rint_(n) : rint_(n + 1) - 1;
+            CubeOpenReq r = make_req(n, mode, cur, to, rint_(2));
+            CubeEnv e = random_env();
+            remember(&r);
+            int av = cube_core_available(&e);
+            int rc = cube_core_open(&r, &e, rint_(8) ? 1.78f : 0.5f + (float)rint_(300) / 100.0f, t);
+            if (env_guarded(&e)) {
+                CHECK(rc == CUBE_E_UNAVAILABLE && !cube_core_is_open() && av != CUBE_WHY_OK, "I4 open refused under guard (rc %d av %d)", rc, av);
+                refused_guard++;
+            } else if (rc == CUBE_E_OK) {
+                opened++;
+                CHECK(cube_core_is_open() && !strcmp(last_type, "open"), "open emits open");
+            } else {
+                CHECK(rc == CUBE_E_UNAVAILABLE && (av == CUBE_WHY_SLOW || av == CUBE_WHY_OFF), "unexpected open rc %d av %d", rc, av);
+                if (av == CUBE_WHY_SLOW || av == CUBE_WHY_OFF) cube_core_init(on_emit, on_closed);   /* a new session */
+            }
+            continue;
+        }
+        int mode = S->mode, nc = nclosed;
+        double dt = 1 + rint_(40);
+        t += dt;
+        int what = rint_(100), took = -1;
+        if (what < 30) {
+            int code = KEYS[rint_((int)(sizeof KEYS / sizeof KEYS[0]))], value = rint_(3);
+            took = cube_core_key(code, value, t);
+            if (code == KEY_ESC && value == 1) {
+                CHECK(!cube_core_is_open() && closed_why == CUBE_C_ESC && closed_to_origin(), "I2 Esc closes to origin (mode %d): %s", mode, last_json);
+                esc_closes++;
+            }
+        } else if (what < 45) {
+            took = cube_core_button(rint_(3), rint_(2), hostile(), hostile(), rint_(5) ? 1920 : rint_(3) - 1, rint_(5) ? 1080 : rint_(3) - 1, t);
+        } else if (what < 65) {
+            took = cube_core_motion(hostile(), hostile(), rint_(9) ? 1920 : rint_(3) - 1, rint_(9) ? 1080 : rint_(3) - 1, t);
+        } else if (what < 70) {
+            took = cube_core_wheel(hostile(), t);
+        } else if (what < 80) {
+            took = cube_core_swipe(rint_(4) - (rint_(9) ? 0 : 2), hostile(), hostile(), rint_(9) ? 1920 : 0, 1080, t);
+        } else if (what < 82) {
+            took = cube_core_foreign_input();
+            CHECK(took == 1 && !cube_core_is_open() && closed_why == CUBE_C_AGENT && closed_to_origin(), "I3 foreign input closes to origin: %s", last_json);
+            agent_closes++;
+        } else if (what < 88) {
+            for (int k = 0; k < 5; k++) cube_core_frame_time(rint_(3) ? 16.6 : 16.6 * (1 + rint_(6)), 16.6);
+        } else if (what < 89) {
+            CubeConfig c = { rint_(7) - 1, hostile(), rint_(200) - 50, rint_(3) };
+            cube_core_config(&c);
+            CHECK(cube_core()->cfg.glass >= 0.5f && cube_core()->cfg.glass <= 1 && cube_core()->cfg.fish >= 0 && cube_core()->cfg.fish <= 60, "config clamps");
+        } else {
+            CubeEnv e = random_env();
+            int q0 = S->quality;
+            int r = cube_core_tick(&e, t);
+            if (env_guarded(&e)) {
+                CHECK(!r && !cube_core_is_open() && closed_to_origin(), "I4 a guard closes at the tick to origin: %s", last_json);
+                guard_closes++;
+            }
+            (void)q0;
+        }
+        if (took >= 0) CHECK(took == 1, "I1 input taken while open (what %d)", what);
+        /* the state's numbers stay sane */
+        S = cube_core();
+        if (cube_core_is_open()) {
+            CHECK(isfinite(S->ph.yaw) && isfinite(S->ph.pitch) && isfinite(S->ph.fill), "I7 finite yaw/pitch/fill (%f %f %f)", S->ph.yaw, S->ph.pitch, S->ph.fill);
+            CHECK(fabsf(S->ph.pitch) <= CUBE_PITCH_MAX + 0.2f, "I7 pitch %f within the clamp", S->ph.pitch);
+            CHECK(S->front >= 0 && S->front < S->n, "front %d of %d", S->front, S->n);
+            CHECK(S->quality >= CUBE_Q_LOW && S->quality <= CUBE_Q_HIGH, "quality %d", S->quality);
+        }
+        /* I5: a close that is not a choice goes back where it was opened */
+        if (nclosed != nc) {
+            if (closed_why == CUBE_C_SELECT) selects++;
+            else CHECK(closed_to_origin(), "I5 close why %d returns to origin: %s", closed_why, last_json);
+            if (closed_why == CUBE_C_SLOW) {
+                slow_offs++;
+                CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW, "I8 slow for the session");
+            }
+        }
+        /* closed: nothing is taken */
+        if (!cube_core_is_open()) {
+            CHECK(!cube_core_key(KEY_A, 1, t) && !cube_core_button(0, 1, 1, 1, 1920, 1080, t) && !cube_core_motion(1, 1, 1920, 1080, t) &&
+                  !cube_core_wheel(1, t) && !cube_core_swipe(1, 1, 1, 1920, 1080, t) && !cube_core_foreign_input(), "I1 closed: nothing taken");
+        }
+    }
+    printf("cube-qa fuzz: %d steps, %d opened, %d refused under a guard, closed by Esc %d, agent %d, guard %d, select %d, slow %d; %d events\n",
+           steps, opened, refused_guard, esc_closes, agent_closes, guard_closes, selects, slow_offs, events);
+    CHECK(opened > 100 && esc_closes > 10 && agent_closes > 10 && guard_closes > 10 && selects > 0, "the fuzz reached every kind of close");
+}
+
+/* I8: slow frames step one level at a time, never below LOW, then "slow" */
+static void slow_steps(void) {
+    cube_core_init(on_emit, on_closed);
+    CubeConfig c = { CUBE_Q_HIGH, 0.9f, 10, 0 };
+    cube_core_config(&c);
+    CubeOpenReq r = make_req(4, CUBE_M_ROTATE, 2, -1, 0);
+    remember(&r);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_OK, "open high");
+    int q = cube_core()->quality, steps = 0;
+    for (int i = 0; i < 2000 && cube_core_is_open(); i++) {
+        cube_core_frame_time(60, 16.6);
+        int nq = cube_core()->quality;
+        if (cube_core_is_open() && nq != q) { CHECK(nq == q - 1, "one level at a time (%d -> %d)", q, nq); q = nq; steps++; }
+    }
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW && closed_to_origin(), "I8 still slow at LOW closes with slow to origin");
+    CHECK(steps == 2, "high -> medium -> low before off (%d steps)", steps);
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW && cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_UNAVAILABLE, "I8 refused after slow");
+    /* frame times while closed do nothing */
+    cube_core_init(on_emit, on_closed);
+    for (int i = 0; i < 500; i++) cube_core_frame_time(500, 16.6);
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_OK, "closed: frame times ignored");
+    /* hostile frame times never step anything */
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_OK, "reopen");
+    q = cube_core()->quality;
+    for (int i = 0; i < 500; i++) { cube_core_frame_time(NAN, 16.6); cube_core_frame_time(-5, 16.6); cube_core_frame_time(30, 0); cube_core_frame_time(30, NAN); }
+    CHECK(cube_core_is_open() && cube_core()->quality == q, "NaN / negative / zero period ignored");
+    cube_core_close(CUBE_C_API);
+}
+
+/* I9 */
+static void watchdog(void) {
+    cube_core_init(on_emit, on_closed);
+    CubeOpenReq r = make_req(5, CUBE_M_ROTATE, 3, -1, 1);
+    remember(&r);
+    double t = 0;
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    /* input every 59 s keeps it open */
+    for (int i = 0; i < 5; i++) {
+        for (double end = t + 59000; t < end; t += 100) cube_core_tick(&OK_ENV, t);
+        cube_core_key(KEY_UP, 1, t);
+    }
+    CHECK(cube_core_is_open(), "input keeps it open past 60 s");
+    for (double end = t + 60500; t < end && cube_core_is_open(); t += 100) cube_core_tick(&OK_ENV, t);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_WATCHDOG && closed_to_origin(), "I9 watchdog closes to origin");
+    /* switch mode ends by itself even with every key held */
+    for (int k = 0; k < 9; k++) {
+        CubeOpenReq sw = make_req(9, CUBE_M_SWITCH, k, (k + 4) % 9, k & 1);
+        remember(&sw);
+        cube_core_open(&sw, &OK_ENV, 1.78f, t);
+        double t0 = t;
+        while (cube_core_is_open() && t - t0 < 3000) { t += 16.6; cube_core_key(KEY_RIGHT, 2, t); cube_core_tick(&OK_ENV, t); }
+        CHECK(!cube_core_is_open() && t - t0 <= 1600, "I9 switch %d ends within 1.5 s (%.0f ms)", k, t - t0);
+        CHECK(closed_why == CUBE_C_SELECT, "switch ends with select");
+    }
+}
+
+/* I10 */
+static void kill_switch(void) {
+    struct { const char *env, *cmd; int want; } k[] = {
+        { "0", NULL, 1 }, { NULL, "lordos.cube=0", 1 }, { NULL, "ro quiet lordos.cube=0", 1 }, { NULL, "lordos.cube=0 splash", 1 },
+        { NULL, "a\tlordos.cube=0\n", 1 }, { "1", NULL, 0 }, { "", NULL, 0 }, { "00", NULL, 0 }, { " 0", NULL, 0 },
+        { NULL, "lordos.cube=01", 0 }, { NULL, "xlordos.cube=0", 0 }, { NULL, "lordos.cube=0x", 0 }, { NULL, "lordos.cube=", 0 },
+        { NULL, "lordos.cube=1", 0 }, { NULL, "", 0 }, { NULL, NULL, 0 }, { NULL, "lordos.cube=01 lordos.cube=0", 1 },
+    };
+    if (!cube_kill_switch) printf("cube-qa: kill switch parser not linked: its cases skipped\n");
+    for (size_t i = 0; cube_kill_switch && i < sizeof k / sizeof k[0]; i++)
+        CHECK(cube_kill_switch(k[i].env, k[i].cmd) == k[i].want, "I10 kill switch '%s' '%s' -> %d", k[i].env ? k[i].env : "(null)",
+              k[i].cmd ? k[i].cmd : "(null)", k[i].want);
+    cube_core_init(on_emit, on_closed);
+    CubeEnv killed = OK_ENV;
+    killed.killed = 1;
+    CubeOpenReq r = make_req(3, CUBE_M_ROTATE, 0, -1, 0);
+    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && cube_core_open(&r, &killed, 1.78f, 0) == CUBE_E_UNAVAILABLE, "killed: off");
+    /* killed while open: closes at the next tick */
+    remember(&r);
+    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    cube_core_tick(&killed, 16);
+    CHECK(!cube_core_is_open() && closed_to_origin(), "killed while open closes");
+}
+
+/* hostile open requests never open with bad data */
+static void bad_requests(void) {
+    cube_core_init(on_emit, on_closed);
+    for (int i = 0; i < 20000; i++) {
+        CubeOpenReq r;
+        memset(&r, 0, sizeof r);
+        r.mode = rint_(4) - 1; r.n = rint_(13) - 1; r.current = rint_(12) - 1; r.to = rint_(12) - 2; r.rtl = rint_(3);
+        for (int f = 0; f < CUBE_FACES_MAX; f++) {
+            int len = rint_(70);
+            for (int c = 0; c < len && c < CUBE_ID_MAX; c++) r.faces[f].id[c] = (char)(rint_(8) ? "abcdefghijklmnopqrstuvwxyz0123456789._:-"[rint_(40)] : 1 + rint_(254));
+            r.faces[f].nframes = rint_(40) - 3;
+            for (int k = 0; k < CUBE_MINI_MAX; k++) r.faces[f].frames[k] = (CubeRect){ hostile(), hostile(), hostile(), hostile() };
+            r.faces[f].accent = rnd();
+        }
+        if (r.n >= 1 && r.n <= CUBE_FACES_MAX && r.current >= 0 && r.current < r.n) remember(&r);
+        int rc = cube_core_open(&r, &OK_ENV, rint_(5) ? 1.78f : hostile(), 0);
+        if (rc == CUBE_E_OK) {
+            const CubeState *S = cube_core();
+            CHECK(S->n >= CUBE_FACES_MIN && S->n <= CUBE_FACES_MAX && S->current >= 0 && S->current < S->n, "opened with a sane n/current");
+            for (int f = 0; f < S->n; f++) {
+                CHECK(cube_id_ok(S->faces[f].id), "opened with a bad id");
+                CHECK(S->faces[f].nframes >= 0 && S->faces[f].nframes <= CUBE_MINI_MAX, "opened with %d frames", S->faces[f].nframes);
+                for (int k = 0; k < S->faces[f].nframes; k++) {
+                    const CubeRect *q = &S->faces[f].frames[k];
+                    CHECK(q->x >= 0 && q->y >= 0 && q->w >= 0 && q->h >= 0 && q->x + q->w <= 1.0001f && q->y + q->h <= 1.0001f,
+                          "frame clamped (%f %f %f %f)", q->x, q->y, q->w, q->h);
+                }
+                CHECK(S->faces[f].accent <= 0xffffff, "accent masked");
+            }
+            CHECK(isfinite(S->aspect) && S->aspect > 0, "aspect finite (%f)", S->aspect);
+            cube_core_close(CUBE_C_API);
+        }
+    }
+}
+
+int main(void) {
+    const char *seed = getenv("CUBE_QA_SEED"), *st = getenv("CUBE_QA_STEPS");
+    rng = seed && *seed ? strtoull(seed, NULL, 10) * 2654435761ull + 1 : 1;
+    int steps = st && *st ? atoi(st) : 200000;
+    finite_only = getenv("CUBE_QA_FINITE") && !strcmp(getenv("CUBE_QA_FINITE"), "1");
+    kill_switch();
+    slow_steps();
+    watchdog();
+    bad_requests();
+    fuzz(steps);
+    printf("cube-qa-test: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}
