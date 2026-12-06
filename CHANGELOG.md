@@ -32,14 +32,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     Screen" while it is), the new shortcut ❖⌃F (free in every theme's table), and the maximize button's
     "Full Screen" now take the same path (`wm.toggleFullScreen`). Esc leaves unless a text field has the keys (then the
     top edge's "Exit Full Screen", now placed under a bar that comes back there) or the app keeps Esc for itself (the
-    Terminal: manifest `ownsEscape`). Linux and isolated apps keep their own full screen for now.
+    Terminal: manifest `ownsEscape`). Isolated apps keep their full screen in place.
   - **Themes**: theme.json `supports` gains `fullscreenDesktops` (Flow, Classic, Luna; official themes only, as the
     community API has no `useFullscreenBars` or `FullscreenEdge` yet). Flow's menu bar and Dock read
     `useFullscreenBars()`; Classic's and Luna's taskbars are wrapped in the SDK's `<FullscreenEdge>`. A new layer,
     `fullscreen` (5, under the Dock and the bars), draws such a window. All new text in the 35 languages.
+  - **Linux and Xwayland apps too** (phase C): an app's own full screen (F11, a video) gets its desktop of its own. Its
+    full screen stays lord-server's and goes straight to the screen while nothing is drawn over it; the menu bar, Dock,
+    taskbars, their menus, search and the launcher are drawn by lord-server over the app when they come back at their
+    edge, and take their clicks there (the safety band of the fix below starts at the Dock's layer while the full screen
+    has a desktop of its own; two shell natives, `lord.wayland.fullscreenDesktop` and `exitFullscreen`). Switching away
+    keeps the app full screen, waiting, and its desktop with it (lord-server's "unfullscreen" says `away`); the Overview
+    opens over it; the card's × ends its full screen. The capture pill keeps the rule below.
   - Tests: `server/tests/fullscreen_desktops_test.mjs` (56 checks, the pure rules),
     `fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores), new rows in `window_menu_model_test.mjs`
-    and `theme_supports_test.mjs`, and the headless scene `fullscreen_desktops_headless_scene` (screenshots per theme).
+    and `theme_supports_test.mjs`, and the headless scene `fullscreen_desktops_headless_scene` (screenshots per theme);
+    for phase C `fullscreen_linux_scene.mjs` (34), `engine-test` and `fsfocus-test` cases, and the headless scene
+    `fullscreen_linux_headless_scene` with a real Wayland client in Flow, Classic and Luna.
 - **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (in
   development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
   presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were

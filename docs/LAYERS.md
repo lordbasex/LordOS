@@ -72,6 +72,14 @@ is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill)
 a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
 band, as before.
 
+**Full screen in its own desktop** (0.8.9.6.4, phase C; docs/DESKTOPS.md): while a Linux window's full screen has a desktop
+of its own (`lord.wayland.fullscreenDesktop`, wl.c `wl_set_fs_desktop`), the band starts at the Dock's layer instead
+(`ui.h` `PAINT_BAR_Z`, 10; `paint_safety_from`): the menu bar, Dock and taskbars the theme brings back at their edge,
+their menus, search and the launcher are painted over the window and are the shell's to click. The base tree and layer 5
+stay under it, everything from 95 up is in it either way, and a hidden bar draws nothing there, so scanout is as above.
+The keys a LordOS surface takes there stay with it (`fsfocus.h` `fsf_take_own`). Tests: `engine-test`
+`test_fullscreen_safety`, `fsfocus-test`, `fullscreen_linux_scene.mjs`, `fullscreen_linux_headless_scene`.
+
 **The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
 keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a
 capture starts during the full screen (any new app-and-kind pair: a second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with

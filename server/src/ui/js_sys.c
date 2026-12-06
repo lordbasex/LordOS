@@ -1989,6 +1989,26 @@ static JSValue f_wl_state(JSContext *c, JSValueConst this_val, int argc, JSValue
     return JS_UNDEFINED;
 }
 
+/* (0.8.9.6.4, full screen in its own desktop) lord.wayland.fullscreenDesktop(id, on): window id's fullscreen has a
+ * desktop of its own (sdk/windows.js transientDesktops), so the shell's bars and menus are drawn over it and take its
+ * clicks there (wl_set_fs_desktop). lord.wayland.exitFullscreen(id): the person took it out of full screen from LordOS
+ * (the Overview). Neither gives the shell anything of the app's: they change what LordOS draws over it, or end its full
+ * screen as the app's own request would. */
+static JSValue f_wl_fs_desktop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0]) || id <= 0) return JS_UNDEFINED;
+    wl_set_fs_desktop(id, argc > 1 && JS_ToBool(c, argv[1]));
+    return JS_UNDEFINED;
+}
+static JSValue f_wl_exit_fullscreen(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0]) || id <= 0) return JS_UNDEFINED;
+    wl_exit_fullscreen(id);
+    return JS_UNDEFINED;
+}
+
 static JSValue f_wl_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
@@ -2263,6 +2283,8 @@ static const JSCFunctionListEntry wayland_funcs[] = {
     JS_CFUNC_DEF("close", 1, f_wl_close),
     JS_CFUNC_DEF("kill", 1, f_wl_kill),
     JS_CFUNC_DEF("state", 9, f_wl_state),
+    JS_CFUNC_DEF("fullscreenDesktop", 2, f_wl_fs_desktop),
+    JS_CFUNC_DEF("exitFullscreen", 1, f_wl_exit_fullscreen),
     JS_CFUNC_DEF("workAreas", 1, f_wl_work_areas),
     JS_CFUNC_DEF("idleAnswer", 2, f_wl_idle_answer),
     JS_CFUNC_DEF("leaseAnswer", 2, f_wl_lease_answer),

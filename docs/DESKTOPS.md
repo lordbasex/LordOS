@@ -171,8 +171,20 @@ the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's m
   capture indicator's pill (`notification`), Hands' banner (`agent`) and system prompts stay above.
 - In the Overview its card is black with the app's icon and name; it can't be renamed or dragged, and its × or its menu's
   Exit Full Screen leave full screen. Windows can't be dropped on it.
-- Off (the setting, Workspaces, a community theme, a capture, a Linux or isolated app's window): full screen stays in
-  place, in the `floating` layer above the bars, as before. A Linux app's own full screen is lord-server's (phase C).
+- **Linux and Xwayland apps** (phase C). When lord-server shows a Linux window full screen (the app's own request: F11,
+  a video; its "fullscreen" event, `sdk/wayland.js`), the window gets a transient desktop the same way
+  (`linuxFullscreenDesktop`, a record with `linux: true`). Its full screen stays lord-server's: the record only moves
+  the window and tells lord-server (`lord.wayland.fullscreenDesktop(id, true)`) to draw the shell's bars, Dock, menus,
+  search and launcher over it from the Dock's layer up and to leave the keys a LordOS surface takes there (docs/LAYERS.md
+  "The safety band over a Linux app's own full screen"). Switching away parks the window as any window on a hidden
+  desktop: lord-server keeps its full screen waiting and says "unfullscreen" with `away`, so the desktop stays
+  (`args.fsAway`); back on it, the window is full screen again. The Overview parks it too while it shows. A plain
+  "unfullscreen" (the app left full screen) removes the desktop; the Overview card's × asks lord-server to end its full
+  screen (`lord.wayland.exitFullscreen`). The window and the record enter and leave in an order that never parks the
+  window on the way, which would take its full screen away and give it back. The capture pill keeps fs-pill's rule (3 s
+  when a capture starts or the full screen begins, and at the top edge).
+- Off (the setting, Workspaces, a community theme, a capture, an isolated app's window): full screen stays in place, a
+  LordOS window in the `floating` layer above the bars and a Linux window over the whole scene, as before.
 
 ## Checked
 

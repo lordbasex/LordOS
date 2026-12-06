@@ -242,8 +242,10 @@ export function fullscreenBars(displays, windows, active, records, overview = fa
   if (overview || !Array.isArray(records)) return [];
   const r = records.find((x) => x && x.id === active);
   const w = r && Array.isArray(windows) ? windows.find((x) => x && x.id === r.win) : null;
-  if (!w || !w.fullscreen || w.minimized || w.desktop !== active) return [];
-  const id = displayIdFor(displays, w);
+  // a LordOS window full screen, or a Linux one lord-server shows full screen (args.fullscreenRect: that display's box)
+  const fr = r && r.linux ? w?.args?.fullscreenRect : null;
+  if (!w || !(r.linux ? fr : w.fullscreen) || w.minimized || w.desktop !== active) return [];
+  const id = displayIdFor(displays, fr || w);
   return id == null ? [] : [id];
 }
 

@@ -56,8 +56,8 @@ export function keptSlot(strip, id, slot) {
   return keptOf(moved).indexOf(id);
 }
 
-// What each transient desktop shows besides its own window: transient id → { home, rect } (rect: the display its window
-// covers). sdk/windows.js keeps it in step with its records and the displays; a plain module value so that every rule
+// What each transient desktop shows besides its own window: transient id → { home, rect, win } (rect: the display its
+// window covers; win: that window, which is on it from the moment the desktop exists, before its w.desktop says so). sdk/windows.js keeps it in step with its records and the displays; a plain module value so that every rule
 // below (onDesktop and all that uses it) reads it with no new argument.
 let views = new Map();
 export function setTransientViews(m) { views = m instanceof Map ? m : new Map(); }
@@ -75,7 +75,8 @@ export const onDesktop = (w, active) => {
   if (d === active) return true;
   // a transient desktop in view: the other displays keep their home desktop's windows (never a full-screen one)
   const v = views.size && isTransient(active) ? views.get(active) : null;
-  return !!v && d === v.home && !w.fullscreen && !!v.rect && !mostlyOn(w, v.rect);
+  if (v && v.win != null && w.id === v.win) return true;
+  return !!v && d === v.home && !w.fullscreen && !w.args?.fullscreenRect && !!v.rect && !mostlyOn(w, v.rect);
 };
 // the window is out of sight: minimized, or on a desktop that isn't showing
 export const windowHidden = (w, active) => !w || !!w.minimized || !onDesktop(w, active);

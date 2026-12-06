@@ -65,8 +65,9 @@ activeDesktop.subscribe(refresh);
 desktopStrip.subscribe(refresh);
 desktopNames.subscribe(refresh);
 
-// A fullscreen Linux app is presented above every layer: the overview wouldn't be seen.
-const blocked = () => typeof lord !== 'undefined' && !!lord.wayland?.fullscreen?.();
+// A fullscreen Linux app is presented above every layer: the overview wouldn't be seen. One full screen in its own
+// desktop (phase C) is put aside while the Overview shows (sdk/wayland.js parks it), so the Overview opens there.
+const blocked = () => typeof lord !== 'undefined' && !!lord.wayland?.fullscreen?.() && !transientOf(activeDesktop.get());
 
 export function openOverview({ app = null } = {}) {
   if (blocked()) return;

@@ -14,7 +14,7 @@ import { View, Text, Surface, mainDisplay, displayFor } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { Layer } from './layers.js';
-import { windows, wm, getApp, activeDesktop, onActiveDesktop, windowTitle } from './windows.js';
+import { windows, wm, getApp, activeDesktop, onActiveDesktop, windowTitle, transientOf } from './windows.js';
 import { settings } from './settings.js';
 import { switcherPrefs, groupWindows, SIZES, skinColors, digitOf, WINDOW_NEXT, WINDOW_BACK, stepWindow, fitScale, switcherGrabName, switcherMods, switcherBits } from './switchermodel.js';
 import { pickWindow } from './desktopmodel.js';
@@ -63,7 +63,8 @@ function listApps() {
 }
 
 export function openSwitcher(hold, back = false) {
-  if (typeof lord !== 'undefined' && lord.wayland?.fullscreen?.()) return;    // a fullscreen app is presented above every layer
+  // a fullscreen app is presented above every layer, unless it has a desktop of its own: the shell is drawn over it there
+  if (typeof lord !== 'undefined' && lord.wayland?.fullscreen?.() && !transientOf(activeDesktop.get())) return;
   const items = listApps();
   if (!items.length) return;
   const top = wm.get(wm.focused());

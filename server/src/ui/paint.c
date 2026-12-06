@@ -2820,8 +2820,11 @@ static void safety_walk(const Node *n, float op, Box *acc, int depth) {
     for (const Node *k = n->first; k; k = k->next) safety_walk(k, op, acc, depth + 1);
 }
 
+int paint_safety_from = PAINT_SAFETY_Z;
+
 int paint_safety_layer(const Node *n) {
-    return n && ui.root && n->parent == ui.root && n->s.z_index >= PAINT_SAFETY_Z;
+    int from = paint_safety_from >= PAINT_BAR_Z && paint_safety_from <= PAINT_SAFETY_Z ? paint_safety_from : PAINT_SAFETY_Z;
+    return n && ui.root && n->parent == ui.root && n->s.z_index >= from;
 }
 
 int paint_safety_box(Box *out) {

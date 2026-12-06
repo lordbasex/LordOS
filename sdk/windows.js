@@ -163,7 +163,10 @@ function syncViews() {
   for (const r of transientDesktops.get()) {
     const w = windows.get().find((x) => x.id === r.win);
     const d = w ? displayFor(w) : null;
-    m.set(r.id, { home: r.home, rect: d ? { x: d.x, y: d.y, w: d.w, h: d.h } : null });
+    // a Linux window's full screen covers the display lord-server put it on (args.fullscreenRect)
+    const fr = r.linux && w?.args?.fullscreenRect;
+    const rect = fr ? { x: fr.x, y: fr.y, w: fr.w, h: fr.h } : d ? { x: d.x, y: d.y, w: d.w, h: d.h } : null;
+    m.set(r.id, { home: r.home, rect, win: r.win });
   }
   setTransientViews(m);
 }
@@ -204,9 +207,16 @@ export function setDesktops(list, active, names = {}) {
 }
 // Its own name, or the default by position. An empty name goes back to the default.
 // A transient desktop is named after its window's app (a web app's or a Linux app's title when it has no app name).
+// a Linux window's app name (sdk/apps.js windowAppName sets it: that module imports this one, and may run before this
+// module's own variables exist in the bundle's import cycle, so it is kept on the function, which exists from the start)
+export function setTransientNamer(fn) { setTransientNamer.fn = typeof fn === 'function' ? fn : null; }
 export const desktopName = (id) => {
   const r = isTransient(id) ? transientOf(id) : null;
-  if (r) { const w = windows.get().find((x) => x.id === r.win); return (w && (appName(getApp(w.id)) || windowTitle(w))) || ''; }
+  if (r) {
+    const w = windows.get().find((x) => x.id === r.win);
+    if (!w) return '';
+    return (r.linux && setTransientNamer.fn ? setTransientNamer.fn(w) : appName(getApp(w.id))) || windowTitle(w) || '';
+  }
   return desktopNames.get()[id] || t('shell.desktops.name', { n: desktopList.get().indexOf(id) + 1 });
 };
 export function renameDesktop(id, name) {
@@ -359,16 +369,34 @@ const patch = (id, p) => windows.set((ws) => ws.map((w) => (w.id === id ? { ...w
 // full screen in lord-server, phase C of the plan), not picture-in-picture, not the theme's panels.
 export const canFullScreen = (w) => !!w && !w.args?.surface && !String(w.id).startsWith('linux#') && !w.pip && !getApp(w.id)?.builtin;
 const ownDesktopFor = (w) => canFullScreen(w) && fullscreenDesktopsOn() && !isTransient(w.desktop) && transientDesktops.get().length < MAX_TRANSIENT;
-function enterTransient(w, shell) {
+// The record first (what the other displays show, and that its window is on it whatever its w.desktop says yet:
+// desktopmodel.js onDesktop), then the desktop in view, then the window: a Linux window is never parked in between, which
+// would take its full screen away and give it back (lord-server's wl_set_parked).
+function enterTransient(w, shell, linux = false) {
   const home = homeDesktop(w.desktop ?? FIRST_DESKTOP);
   const inView = onActiveDesktop(w);
   const id = nextTransientId(transientDesktops.get());
-  // the record first (what the other displays show), then the window, then the desktop in view
-  transientDesktops.set([...transientDesktops.get(), { id, win: w.id, home }]);
-  windows.set((ws) => raiseUnlessTop(ws.map((x) => (x.id === w.id
-    ? { ...x, desktop: id, fullscreen: true, capture: false, shellFull: !!shell, minimized: false } : x)), w.id));
+  transientDesktops.set([...transientDesktops.get(), { id, win: w.id, home, ...(linux ? { linux: true } : null) }]);
   if (inView) activeDesktop.set(id);
+  windows.set((ws) => raiseUnlessTop(ws.map((x) => (x.id !== w.id ? x : linux ? { ...x, desktop: id, minimized: false }
+    : { ...x, desktop: id, fullscreen: true, capture: false, shellFull: !!shell, minimized: false })), w.id));
+  return id;
 }
+// (phase C) A Linux window lord-server shows full screen (sdk/wayland.js, its "fullscreen" event; the app's own F11, a
+// video): a desktop of its own as for a LordOS window, when fullscreenDesktopsOn(). Its full screen stays lord-server's
+// (args.fullscreenRect); the shell only moves it and tells lord-server to draw its bars over it (lord.wayland
+// .fullscreenDesktop, set from wayland.js). Returns the desktop, or null when it stays in place.
+export function linuxFullscreenDesktop(id) {
+  const w = windows.get().find((x) => x.id === id);
+  const rec = transientDesktops.get().find((r) => r.win === id);
+  if (rec) return rec.id;
+  if (!w || !w.args?.surface || w.pip || w.minimized || w.args?.notice || !fullscreenDesktopsOn() || isTransient(w.desktop) ||
+    transientDesktops.get().length >= MAX_TRANSIENT) return null;
+  return enterTransient(w, false, true);
+}
+// sdk/wayland.js: how the person takes a Linux window out of full screen from LordOS (lord.wayland.exitFullscreen)
+let linuxExit = null;
+export function setLinuxFullscreenExit(fn) { linuxExit = typeof fn === 'function' ? fn : null; }
 // The transient desktop goes: its window (if still there and on it) leaves full screen and is back on its home desktop,
 // which comes into view if the transient one was. The desktop in view changes first, so a window on another display
 // that both show is never hidden in between.
@@ -377,11 +405,14 @@ function dissolveTransient(rec) {
   if (dissolving) return;
   dissolving = true;
   try {
-    if (activeDesktop.get() === rec.id) activeDesktop.set(rec.home);
+    // the window home first (still shown: its record says it is on the transient desktop), then the desktop in view,
+    // then the record: no window on another display both show is ever hidden in between, and no Linux window parked
     const w = windows.get().find((x) => x.id === rec.win);
     if (w && (w.desktop === rec.id || w.fullscreen)) {
-      patch(rec.win, { fullscreen: false, capture: false, shellFull: false, ...(w.desktop === rec.id ? { desktop: rec.home } : null) });
+      patch(rec.win, { ...(rec.linux ? { args: { ...(w.args || {}), fsAway: false } } : { fullscreen: false, capture: false, shellFull: false }),
+        ...(w.desktop === rec.id ? { desktop: rec.home } : null) });
     }
+    if (activeDesktop.get() === rec.id) activeDesktop.set(rec.home);
     transientDesktops.set(transientDesktops.get().filter((r) => r.id !== rec.id));
   } finally { dissolving = false; }
 }
@@ -394,7 +425,10 @@ windows.subscribe(() => {
   const ws = windows.get();
   for (const r of rs) {
     const w = ws.find((x) => x.id === r.win);
-    if (!w || w.desktop !== r.id || !w.fullscreen || w.minimized || w.pip) dissolveTransient(r);
+    // a Linux window keeps it while lord-server shows it full screen, or holds its full screen while away (parked on
+    // another desktop or under the Overview: wayland.js sets args.fsAway)
+    const full = r.linux ? !!(w?.args?.fullscreenRect || w?.args?.fsAway) : !!w?.fullscreen;
+    if (!w || w.desktop !== r.id || !full || w.minimized || w.pip) dissolveTransient(r);
   }
 });
 
@@ -725,7 +759,7 @@ export const wm = {
   setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => {
     const w = windows.get().find((x) => x.id === id);
     const rec = transientDesktops.get().find((r) => r.win === id);
-    if (!on && rec) { dissolveTransient(rec); return; }
+    if (!on && rec) { if (rec.linux && linuxExit) linuxExit(id); dissolveTransient(rec); return; }
     if (on && w && rec) { if (w.shellFull !== !!shell && shell) patch(id, { shellFull: true }); return; }
     if (on && w && !capture && !w.fullscreen && ownDesktopFor(w)) { enterTransient(w, shell); return; }
     windows.set((ws) => {

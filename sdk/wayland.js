@@ -8,7 +8,8 @@
 // menu from the app's own bar arrive as requests from the compositor.
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
-import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks } from './windows.js';
+import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks,
+  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -261,8 +262,18 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     case 'resize': if (acceptsAppRequest(win, activeDesktop.get())) { wm.focus(id); if (!wm.beginResize(id, d.edges || 10)) drag = { id, edges: d.edges || 10, start: { x: d.x, y: d.y, f: wm.frame(wm.get(id)) } }; } break;
     // lord-server shows it over a whole display (its own frame stays the size it comes back to): the display's box, for
     // whoever needs where it really is (Hands' windows_context, BUG-30b of the ws170 QA)
-    case 'fullscreen': if (win) wm.setArgs(id, { fullscreenRect: fullscreenRectOf(d) }); break;
-    case 'unfullscreen': if (win && win.args?.fullscreenRect) wm.setArgs(id, { fullscreenRect: null }); break;
+    // (0.8.9.6.4, phase C) with Settings' "Full screen in its own desktop" on, it gets a desktop of its own
+    // (sdk/windows.js linuxFullscreenDesktop); back from a desktop it was parked on, it is on that one already
+    case 'fullscreen': if (win) { wm.setArgs(id, { fullscreenRect: fullscreenRectOf(d), fsAway: false }); linuxFullscreenDesktop(id); } break;
+    // away (lord-server): it only waits, parked on a desktop not in view, under the Overview or minimized, and comes back
+    // full screen with the window: its desktop of its own stays (fsAway); otherwise the app left full screen
+    case 'unfullscreen': {
+      if (!win) break;
+      const own = transientDesktops.get().some((r) => r.win === id);
+      if (d && d.away === true && own) wm.setArgs(id, { fullscreenRect: null, fsAway: true });
+      else if (win.args?.fullscreenRect || win.args?.fsAway) wm.setArgs(id, { fullscreenRect: null, fsAway: false });
+      break;
+    }
     case 'maximize': if (win && !win.maximized) wm.toggleMaximize(id); break;
     case 'unmaximize': if (win && win.maximized) wm.toggleMaximize(id); break;
     case 'minimize':        // a move still under way ends with it: a minimized window never follows the pointer (#189)
@@ -400,7 +411,7 @@ function sendWorkAreas() {
 }
 function sync() {
   if (typeof lord.wayland === 'undefined') return;
-  const list = windows.get(), active = activeDesktop.get();
+  const list = windows.get(), active = activeDesktop.get(), overview = overviewShowing.get();
   // wholly under an opaque window: lord-server paces it once a second (desktopmodel.js coveredIds)
   const covered = coveredIds(list, active, overviewShowing.get(), (w) => wm.frame(w),
     (w) => !!w.args?.web || (!w.args?.surface && !getApp(w.id)?.transparent));
@@ -408,6 +419,9 @@ function sync() {
     const s = surfaceOf(w.id);
     if (!s) continue;
     const st = surfaceState(w, active);
+    // (phase C) under the Overview a Linux window full screen in its own desktop is put aside like one on a hidden
+    // desktop: lord-server stops showing it over the Overview and gives it back its full screen after (wl_set_parked)
+    if (overview && !st.parked && ownDesktop.has(w.id) && w.desktop === active) { st.parked = true; st.iconic = true; }
     const cov = covered.has(w.id);
     // locked (the theme's padlock, isWindowLocked): the app is told it can't maximize (minimize stays), and its own buttons go
     const fixed = isWindowLocked(w.id);
@@ -428,6 +442,23 @@ function sync() {
 }
 windows.subscribe(sync);
 windowLocks.subscribe(sync);
+
+// (0.8.9.6.4, phase C) The Linux windows whose full screen has a desktop of its own: lord-server draws the shell's
+// bars, menus, search and launcher over them there and lets the shell keep the keys it takes (lord.wayland
+// .fullscreenDesktop, wl.c wl_set_fs_desktop). Told when a record comes and goes.
+const ownDesktop = new Set();
+function syncOwnDesktops() {
+  if (typeof lord.wayland?.fullscreenDesktop !== 'function') return;
+  const now = new Set(transientDesktops.get().filter((r) => r.linux).map((r) => r.win));
+  for (const id of now) if (!ownDesktop.has(id)) { const s = surfaceOf(id); if (s) lord.wayland.fullscreenDesktop(s, true); }
+  for (const id of ownDesktop) if (!now.has(id)) { const s = surfaceOf(id); if (s) lord.wayland.fullscreenDesktop(s, false); }
+  ownDesktop.clear();
+  for (const id of now) ownDesktop.add(id);
+  sync();
+}
+transientDesktops.subscribe(syncOwnDesktops);
+// the Overview card's ×: LordOS takes the window out of full screen (wl.c wl_exit_fullscreen), as the app's own request
+setLinuxFullscreenExit((id) => { const s = surfaceOf(id); if (s && typeof lord.wayland?.exitFullscreen === 'function') lord.wayland.exitFullscreen(s); });
 // (after the theme set its work area, configureWindows; again when the displays change)
 setTimeout(sendWorkAreas, 0);
 onScreenChange(() => setTimeout(sendWorkAreas, 0));

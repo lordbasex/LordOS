@@ -214,6 +214,7 @@ struct Surf {
     int own_w, own_h;               /* an X window's own size when it was attached (before any configure of ours) */
     uint32_t conf_serial, acked_serial;   /* xdg_surface: the last configure sent, the last one acked */
     int parked, fs_resume;          /* on a hidden desktop (wl_set_parked); fullscreen waits for its return */
+    int own_desktop;                /* its fullscreen has a desktop of its own (wl_set_fs_desktop, the shell's) */
     int covered;                    /* wholly under an opaque window of its desktop (wl_set_covered) */
     int layer;                      /* 1 always on top, -1 kept below, 0 normal (wl_set_layer; an X window's is xwm's) */
     FrameGate fgate;                /* its frame callbacks while it can't be seen (framegate.h) */
@@ -337,7 +338,12 @@ static int on_fs(float x, float y) {
 /* The same where the UI's hit test found a node of the safety band (ui.h PAINT_SAFETY_Z: Hands' banner and turn card, a
  * system prompt), which is drawn over the fullscreen window: the pointer is the band's there, not the window's. A node
  * that takes no clicks (the privacy pill) is never hit, so the window keeps those. */
-static int on_fs_hit(float x, float y, const Node *hit) { return on_fs(x, y) && !(hit && paint_safety_node(hit)); }
+/* (0.8.9.6.4) While the fullscreen window has a desktop of its own (wl_set_fs_desktop), the band starts at the Dock's
+ * layer (ui.h PAINT_BAR_Z): the menu bar and Dock brought back at their edge, their menus, search and the launcher are
+ * drawn over the window and are the shell's to click. Asked at each use, so it follows fs_surf wherever it changes. */
+static int fs_own(void) { return fs_surf && fs_surf->content && fs_surf->own_desktop; }
+static void band_sync(void) { paint_safety_from = fs_own() ? PAINT_BAR_Z : PAINT_SAFETY_Z; }
+static int on_fs_hit(float x, float y, const Node *hit) { band_sync(); return on_fs(x, y) && !(hit && paint_safety_node(hit)); }
 /* before the pointer ever moved, it counts as on the fullscreen window's display */
 static int ptr_on_fs(void) { return ptr_last_x < 0 ? fs_surf && fs_surf->content : on_fs(ptr_last_x, ptr_last_y); }
 static Surf *toplevel_of(Surf *s);
@@ -367,7 +373,7 @@ static int fs_takes_keys(Surf *s) {
     /* a system prompt or Screenshots' selection is drawn over it (paint_safety) and holds the keys: a password typed
      * there never goes to the fullscreen window */
     if (!s && paint_safety_prompt()) return 0;
-    return fsf_take(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()));
+    return fsf_take_own(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()), fs_own());
 }
 
 /* cursor of the app with the pointer: 0 LordOS arrow, 1 app image, 2 hidden */
@@ -3966,7 +3972,9 @@ static void leave_fullscreen(Surf *s) {
     s->fullscreen = 0;
     if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
     send_toplevel_configure(s);
-    if (s->mapped) emit(s, "unfullscreen", "{}");
+    /* away: it only waits, on a hidden desktop or minimized (wl_set_parked, wl_set_minimized), and comes back full screen
+     * with the window: the shell keeps its desktop of its own for it */
+    if (s->mapped) emit(s, "unfullscreen", s->parked || s->xmin ? "{\"away\":true}" : "{}");
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
@@ -5020,6 +5028,7 @@ static void draw_frost(const Draw *d) {
  * it draws nothing there. */
 static int safety_over_fs(Box *b) {
     Box sb;
+    band_sync();
     if (!fs_surf || !fs_surf->content || !paint_safety_box(&sb)) return 0;
     float fx, fy, fw, fh;
     fs_rect(&fx, &fy, &fw, &fh);
@@ -5117,6 +5126,7 @@ static void blit_tree_r(Canvas *c, Surf *s, float x, float y, float sxk, float s
 
 /* CPU path: fullscreen and its menus are copied over the already built frame. */
 void wl_paint_fullscreen(Canvas *out) {
+    band_sync();
     if (!fs_surf || !fs_surf->content) return;
     float x, y, sx, sy, fx, fy, fw, fh;
     fs_box(&x, &y, &sx, &sy);
@@ -7784,6 +7794,28 @@ void wl_set_parked(int id, int parked) {
         enter_fullscreen(s);
     }
     if (!s->xw) suspended_changed(s);
+    if (dpy) wl_display_flush_clients(dpy);
+}
+
+/* (0.8.9.6.4, full screen in its own desktop; docs/DESKTOPS.md) The shell gave window id's fullscreen a desktop of its
+ * own (on) or took it back. Only what LordOS draws over the window changes: its menu bar, Dock, menus, search and
+ * launcher are painted over it and take their clicks there (paint_safety_from), and a LordOS surface the shell gives the
+ * keys keeps them (fsfocus.h fsf_take_own). The safety band is in it either way. */
+void wl_set_fs_desktop(int id, int on) {
+    Surf *s = find(id);
+    if (!s || (!s->top && !s->xw) || s->own_desktop == !!on) return;
+    s->own_desktop = !!on;
+    if (s == fs_surf) { damage_add((Box){ 0, 0, ui.width, ui.height }); ui.dirty = 1; }
+}
+
+/* The person asked LordOS to take window id out of full screen (the Overview's card of its desktop): as if the app
+ * had asked, and it doesn't come back with the window. */
+void wl_exit_fullscreen(int id) {
+    Surf *s = find(id);
+    if (!s || (!s->top && !s->xw)) return;
+    s->fs_resume = 0;
+    if (s == fs_surf) leave_fullscreen(s);
+    else if (s->fullscreen) { s->fullscreen = 0; send_toplevel_configure(s); }
     if (dpy) wl_display_flush_clients(dpy);
 }
 

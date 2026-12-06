@@ -1299,6 +1299,8 @@ EOF
     # the Overview, the Window menu, ❖⌃F, Esc, every way out, the setting off
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "fullscreen-desktops-scene (sdk/windows.js transientDesktops, sdk/desktops.js, sdk/overview.jsx, sdk/windowmenu.js)" node tests/menubar_test.mjs fullscreen_desktops_scene.mjs
+        # (phase C) a Linux window's own full screen in a desktop of its own: wayland.js's events, parking, away, the ×
+        run "fullscreen-linux-scene (sdk/wayland.js fullscreen, sdk/windows.js linuxFullscreenDesktop)" node tests/menubar_test.mjs fullscreen_linux_scene.mjs
     else skip "fullscreen-desktops-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8, #99) Files' column view: a tagged item shows its tag dots after the name, as the list view does;
     # (#133) every column down the chain is drawn, none dropped to make room
