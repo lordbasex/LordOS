@@ -790,7 +790,18 @@ def theme_switch_cursor():
         time.sleep(1.0)
         t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
         check(r is not None, 'the Classic card')
-        a.text('computer', action='left_click', ref=r, mode='machine')
+        # the card is found as soon as a strip of it shows at the page's bottom edge, where its middle can be under the
+        # Dock: Hands refuses that click ("obscured"), the style was never picked and no Apply showed (ws227: the page
+        # got a line taller with the wrapping-row fix of #328). As in 4: scroll it up into the open and look again
+        c = ''
+        for _ in range(4):
+            c = a.text('computer', action='left_click', ref=r, mode='machine')
+            if 'obscured' not in c:
+                break
+            a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction='down', scroll_amount=3, mode='machine')
+            time.sleep(0.4)
+            t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
+        check('obscured' not in c, f'the Classic card selected ({c[:60]})')
         time.sleep(1.0)
         t, r = scroll_find(a, 'Apply', r'button "Apply', 'up', mode='machine')
         check(r is not None, 'its Apply')

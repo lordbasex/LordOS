@@ -10,6 +10,62 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
+  unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
+  switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
+  28 px, a LordOS app and a Linux app (Wayland or X11) alike; the bar comes back over the window when the pointer rests
+  at the top edge, and goes 500 ms after the pointer leaves. With no maximized window, or with it restored, minimized,
+  closed or on another desktop or display, the bar is there as always. [docs/DOCK.md](docs/DOCK.md) "The menu bar over
+  a maximized window".
+  - **Stored as a mode**, `settings.menuBar.hide`: `never` (the default; no migration) or `maximized`, with room for
+    an `always` (`sdk/menubarmodel.js` `barHideMode`, `barHidePatch`). The row is a switch between the two.
+  - **Nothing else moves.** The work area is the same with the bar hidden or shown; the theme declares the strip its
+    bar gives up (`configureWindows({ barStrip })`) and the SDK adds it to a maximized window's frame alone
+    (`sdk/windows.js` `maxAreaOf`, `wm.frame`). Floating and snapped windows, the widgets, the banners, the Overview and
+    the work areas sent to Linux apps don't change, a floating window can't be moved above the bar's place, and no
+    window is pushed back when the bar returns. The SDK, not the theme, says which bars are hidden (`hiddenBarIds`,
+    `useHiddenBars`); every bar shows in the Overview.
+  - **Bringing it back** is one SDK hook, shared with the Dock's auto-hide (`sdk/barreveal.js` `useEdgeReveal`; the
+    Dock behaves as before). The bar waits 400 ms at the edge, not the Dock's 120, because the top edge is where a
+    maximized window has its buttons and a browser its tabs; it never comes with a button down (a click on a tab, a
+    tab being dragged) nor while a window is dragged to the top; a press begun on the edge and pulled down brings it
+    (a finger on a touchscreen). No slide with Reduce motion. F10 or ⌥ brings it with its first menu.
+  - **What keeps it:** its menus, its Control Center, its clock panel, the privacy panel, and, once in view, any
+    pop-up of the shell (a status item's panel, a menu, the clipboard's panel; `holdBars`, `useBarHold`). Before, a
+    status item's panel closed under the pointer when the bar went.
+  - **Its look over a window** is always the style's own, never the thinned fill of "Bar opacity" (#313). Hidden, the
+    bar stays mounted and is not laid out or hit.
+  - **The capture indicator never leaves with the bar** (a security indicator). While a display's bar is hidden and
+    not wholly in view, the green pill is drawn in that display's top corner, as on full screen
+    (`sdk/capturestatus.jsx` `CaptureCorner`, from the SDK's own `useHiddenBars`); the bar's pill is drawn only while
+    the bar is in view and the two change places in one pass, with or without Reduce motion, so a screen share always
+    has an indicator on screen and is not ended by the bar hiding. Hands' banner, pill, "Hands is paused" notice and
+    "Your turn" card never depended on the bar. The switch stays an ordinary appearance switch.
+  - Tests: `server/tests/menubar_model_test.mjs` (the mode, hidden bars, the maximized area, the dwell and the pull),
+    `server/tests/menubar_autohide_scene.mjs` (in `menubar_test.mjs`: 38 checks over two displays) and the headless
+    session `tests/app_scene_headless.sh menubar_autohide_headless_scene` (every line a check: the capture indicator at
+    every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
+    Dock on a side, a Linux window).
+- **The paper, the site and the FAQ catch up with the work after 0.8.9.6.3** (paper edition of 2026-12-05, en, es and
+  pt; `docs/PAPER-VALIDATION.md` has a section for it). Much of this cycle had landed with its changelog entry only.
+  - **Paper.** §6.7 gains a paragraph on Hands in development: LordOS's isolated apps read as a tree, risk and levels,
+    the switch that stays on with the login password and the token, Stop and Resume, events and app events, the audit
+    trail in Logs → "Alma - Hands", and the settings column with Skills as Markdown. It also says which three claims
+    made for the released Hands change in the code in development (the switch for the session only, the line in
+    `shell.log`, Settings → Privacy among the windows that can be lent). Alma's paragraph says how it is turned on,
+    its level and the 57 skills of 23 apps. §6.3 records `user-verify` and `net-manage`'s hand-over from
+    NetworkManager (#325); §3.6 the login screen's language list and language (#337, #341); §4.2 the wrapping-row fix
+    (#328); §4.4 Settings → Language & Region; §5.1 Mail's ribbon, labels, panes and drafts, the Terminal's export and
+    SSH form, and Machines (#267, #305, #308); §8 the menu bar, Dock and app shortcuts (#310, #311, #313, #314); §9,
+    §10.1 and §10.2 follow, and the abstract names the work in development.
+  - **Site.** Private by design (Hands in development), Machines (#267, #305, #308), Desktops (menu bar and Dock
+    options), Mail and Calendar (the compose ribbon, labels, panes and drafts).
+  - **FAQ.** "Can an AI agent use my desktop?", "Which languages does LordOS speak?" and "Can I run other systems in
+    virtual machines?" say what is in development for 0.8.9.6.4.
+  - **Then, once merged:** Flow's menu bar hidden over a maximized window (§8) and the window buttons' Small size,
+    title bar height and tiling menu (§3.3), in the paper, `docs/PAPER-VALIDATION.md`, the Desktops page and a new FAQ
+    question, "Can windows and the menu bar take less room on a small screen?".
+
 - **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
   maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
   French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
@@ -38,6 +94,63 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     pop-up, moved down, made primary and removed, the whole list, the address asked for, the bar at window widths
     from 1000 to 540 px; run in es, en, ar, fr and de).
   - Docs: docs/LANGUAGES.md "Preferred languages".
+- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.9.6.4; Settings → Appearance → Style
+  settings → Window options; `sdk/windowbuttons.js`, `sdk/windowshell.jsx`, `apps/settings/WindowPrefs.jsx`, every official
+  theme's `Window.jsx`; docs/WINDOWS.md "Small, and Title bar height").
+  - **Button size is now Small, Normal, Large, Extra large.** Small draws the buttons at 0.85 and makes the bar slim
+    instead of scaling it: 24 px in Flow (from 40), Classic (34), Workspaces (36) and Luna (30), the buttons almost
+    touching its edges, the title one font size smaller (Flow and Luna 12, Classic 11, Workspaces 11.5). What takes
+    the click stays comfortable: Flow's 11 px lights sit in boxes of 18 × 24 px (at Normal the target is the 13 px
+    circle itself), Classic's buttons are 37 × 24 px, Workspaces' 22 × 22 px, Luna's 18 px squares 20 × 24 px.
+    Normal stays the default and Normal, Large and Extra large draw what they drew. It applies to LordOS apps, isolated
+    apps and Linux windows with LordOS's title bar; a browser with its tabs in the title bar, like any app that draws
+    its own bar, keeps its own height.
+  - **`settings.windowButtonSize` gains `"small"`**; no migration: an older LordOS reads a value it doesn't know as
+    Normal (`windowButtonSizePref`).
+  - **The preview shows the four sizes side by side**, each with its height in pixels, the chosen one outlined.
+  - **Hands.** Close, Minimize and Maximize / Restore keep their accessible names at every size (at Small the name is
+    on the box that takes the click).
+  - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
+    Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
+- **Title bar height** (in development, for 0.8.9.6.4; the same page; `sdk/windowbuttons.js` `titleBarRange`,
+  `titleBarHeight`, `titleBarHeightPref`, `titleBarHeightPatch`).
+  - **A − / + row in pixels with Default**, for the style in use, to fit a laptop's screen exactly. The button size
+    picks the buttons and the bar's default height; this row sets the height alone, and reads "Default (40 px)" until
+    it is changed. Remembered per style (`settings.titleBarHeightByTheme`, a new key, no migration). The − / + is the
+    SDK's Stepper, a spinbutton named "Title bar height" that also takes a value.
+  - **The range follows the button size**: from 20 px at Small and Normal (25 at Large, 30 at Extra large) up to twice
+    the style's own bar (Flow 80, Classic 68, Workspaces 72, Luna 60 px). What is saved is held to the range each time
+    it is read, so a bigger button size raises a bar that would be too low for it, and going back gives the saved
+    height again. The themes keep their buttons' boxes inside the bar.
+  - **One number for everyone**: the theme's chrome (`titleBarPx(TITLE_H)`) and its frame (`useWindowButtons().px`)
+    read the same height, so work areas, snapping, maximized frames, a Linux window's content size and the on-screen
+    keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
+    that follows Button size follows this too, with no change.
+- **The tiling menu on the maximize button** (in development, for 0.8.9.6.4; `sdk/maximizemenu.jsx`,
+  `sdk/maximizemenumodel.js`, the official themes' `Window.jsx`; docs/WINDOWS.md).
+  - **Resting the pointer on the maximize button for about half a second, a long press or a right click** opens a
+    small panel under the button, in Flow, Classic, Workspaces and Luna alike: **Move & Resize** (the halves, the four
+    corners, the thirds) and **Fill & Arrange** (Fill, and the arrangements of two or four windows) as small pictures
+    of the screen, then **Full Screen** and, for a maximized or snapped window, **Return to Previous Size**. They are
+    the Window menu's own actions (`wm.snap`, `wm.arrange`); no new tiling.
+  - **A plain click does exactly what it did** in each theme, also with the panel open. The panel follows the
+    buttons' side and right-to-left languages, never opens while a window is dragged or a mouse button is held, and
+    closes when the pointer leaves, on Escape or on a press elsewhere. A right click or a long press gives it the
+    keyboard (arrows, Enter, Escape); from the keyboard alone the same choices are in the window menu (Alt+Space →
+    Tiling). It appears with no animation.
+  - **Full Screen** is for LordOS apps' windows: the top edge of the display then shows **Exit Full Screen** (Esc
+    works too). A Linux app goes full screen by itself, so its menu has no such row, and Alt + click on the button
+    was left out for that reason: full screen from the shell doesn't exist for every kind of window.
+  - **Classic and Workspaces**: their own layout flyouts no longer open by resting on the button (two panels would
+    open at once). Classic's snap layouts stay in the window menu of an app with its own bar; Workspaces' layouts are
+    the panel's last row and in its window menu.
+  - **Settings → Appearance → Style settings → Window options → "Tiling menu on the maximize button"**, on by default
+    (`settings.windowMaximizeMenu`, a new key, no migration), next to the tiling switch.
+  - **Hands.** The button keeps its name; the panel is a menu whose entries have the Window menu's names; an agent's
+    plain click on Maximize does what it always did.
+  - Community themes draw their own buttons and don't get the panel (the theme API is unchanged).
+  - Tests: `server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` (four themes).
+  - New texts in all 35 languages.
 
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,

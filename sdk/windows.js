@@ -10,11 +10,12 @@ import { createStore, useStore } from './store.js';
 import { appName, t } from './i18n.js';
 import { webAppOfWindow } from './webapps.js';
 import { webWindowTitles, profileHex } from './webappsmodel.js';
-import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed } from './snap.js';
+import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed, ARRANGE_ZONES } from './snap.js';
 import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js';
 import { settings } from './settings.js';
 import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
 import { packAppIcon } from './appskins.jsx';
+import { hiddenBars, withBarStrip } from './menubarmodel.js';
 import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight } from './desktopmodel.js';
 
 export { SNAP_ZONES, snapRect };
@@ -50,6 +51,31 @@ export function workAreaOf(d) {
 export const pointerDisplay = () => (pointer.x >= 0 ? displayAt(pointer.x, pointer.y) : mainDisplay());
 // Work area of the display under the pointer (where a new window opens).
 export const pointerWorkArea = () => workAreaOf(pointerDisplay());
+// A bar that hides over a maximized window (Flow's menu bar, settings.menuBar.hide; sdk/menubarmodel.js). The theme
+// says which strip of a display its bar gives up while hidden (configureWindows({ barStrip }): display → { edge, size },
+// or null where there is no bar or it never hides). The work area above never changes for it: only a maximized
+// window's frame takes the strip (maxAreaOf, used by wm.frame), so nothing else moves when a bar hides or returns.
+// The SDK, not the theme, decides which bars are hidden now (hiddenBarIds): the capture indicator's corner pill
+// (sdk/capturestatus.jsx) and the theme's bar both read it from here.
+let barStripFn = null;
+export function barStripOf(d) {
+  if (!barStripFn) return null;
+  let k = null;
+  try { k = barStripFn(d || mainDisplay()); } catch (e) { k = null; }
+  return k && k.size > 0 && ['top', 'bottom', 'left', 'right'].includes(k.edge) ? { edge: k.edge, size: k.size } : null;
+}
+export const maxAreaOf = (d) => withBarStrip(workAreaOf(d), barStripOf(d || mainDisplay()));
+export function hiddenBarIds(list) {
+  if (!barStripFn) return [];
+  return hiddenBars(screen.displays, barStripOf, list || windows.get(), activeDesktop.get(), overviewShowing.get());
+}
+// (a hook) the ids of the displays whose bar is hidden now, joined by commas: redraws only when the answer changes
+export function useHiddenBars() {
+  useStore(settings, (s) => JSON.stringify([s && s.menuBar && s.menuBar.hide, s && s.menuBarAllDisplays]));
+  useStore(activeDesktop);
+  useStore(overviewShowing);
+  return useStore(windows, (l) => hiddenBarIds(l).join(','));
+}
 // The display an app's new windows open on: the one the user assigned it to in the Dock (Options ›
 // Assign to, sdk/dock.js sets the hook), else the one under the pointer.
 let assignHook = null;
@@ -176,12 +202,14 @@ const menuRecs = new Map();          // window id → what its menu bar entry is
 // ways to move, resize, maximize, minimize, snap or close it refuse (see "Locked windows" below).
 // snapThirds: true (Workspaces) turns a left or right half into a third after the pointer rests on that edge for
 // SNAP_DWELL_MS while dragging; off, nothing changes for the other themes.
-export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds }) {
+// barStrip: (display) => { edge, size } | null, the strip a bar that hides over a maximized window gives it (see barStripOf).
+export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds, barStrip }) {
   themeApps = apps;
   rebuild();
   if (typeof workArea === 'function') areaFn = workArea;
   else if (workArea) { area = workArea; areaFn = null; }
   if (c) chrome = c;
+  if (typeof barStrip === 'function') barStripFn = barStrip;
   if (snap != null) snapOn = !!snap;
   if (typeof locked === 'function') lockedFn = locked;
   if (snapThirds != null) thirdsOn = !!snapThirds;
@@ -501,8 +529,7 @@ export const wm = {
   // Several windows at once on the display of the first: 'left-right', 'right-left', 'top-bottom',
   // 'bottom-top' (two windows) or 'quarters' (up to four).
   arrange(ids, layout) {
-    const zones = { 'left-right': ['left', 'right'], 'right-left': ['right', 'left'], 'top-bottom': ['top', 'bottom'], 'bottom-top': ['bottom', 'top'],
-      quarters: ['top-left', 'top-right', 'bottom-left', 'bottom-right'] }[layout];
+    const zones = ARRANGE_ZONES[layout];
     const first = windows.get().find((x) => x.id === ids[0]);
     if (!zones || !first) return;
     const d = displayFor(first);
@@ -580,8 +607,10 @@ export const wm = {
   // { capture: true }: Screenshots' area selection, a still of the screen. It goes in the capture layer,
   // above every other one (sheets, menus, prompts, Live Speech), and Esc is the selection's own.
   // Going full screen brings the window to the front: the keyboard is the front window's (wm.hasKeyboard, AppHost).
-  setFullscreen: (id, on = true, { capture = false } = {}) => windows.set((ws) => {
-    const next = ws.map((w) => (w.id === id ? { ...w, fullscreen: !!on, capture: !!(on && capture), minimized: false } : w));
+  // { shell: true } (0.8.9.6.4): the person asked from the maximize button's menu, for an app that has no way out of
+  // its own: the SDK shows "Exit Full Screen" at the top edge of the display (FloatingWindows), besides Esc.
+  setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => windows.set((ws) => {
+    const next = ws.map((w) => (w.id === id ? { ...w, fullscreen: !!on, capture: !!(on && capture), shellFull: !!(on && shell), minimized: false } : w));
     return on && next.some((w) => w.id === id) ? raiseUnlessTop(next, id) : next;
   }),
   // Always on top (docs/WINDOWS.md, "Always on top"; the rules are desktopmodel.js stackOrder): layer 'above' keeps the
@@ -635,7 +664,8 @@ export const wm = {
   },
   stopScript: () => { if (typeof lord !== 'undefined' && lord.wm) lord.wm.cancel(); },
   // Effective geometry (a maximized window takes the work area).
-  frame: (w) => { if (!w.maximized) return w; const a = areaOfWindow(w); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
+  // a maximized window fills its display's work area, and the strip of a bar that hides over it (maxAreaOf)
+  frame: (w) => { if (!w.maximized) return w; const a = maxAreaOf(displayFor(w)); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
   // The radius of the frame's corners in logical px, as the theme draws it now (0: square, or not drawn).
   cornerRadius: (id) => frameRadii.get(id) || 0,
   // The node of the window's frame (WindowShell), 0 when the theme doesn't draw one: media.screenshot's

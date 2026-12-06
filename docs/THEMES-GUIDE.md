@@ -155,7 +155,7 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   Workspaces' `theme.json` uses the first three.
 - (0.8.9.6.3) `"supports"`: which of LordOS's own appearance settings the theme follows. A style's General and Windows
   tabs (Settings → Appearance → Style settings) and Desktop & Dock show only these, so a switch never sits there doing
-  nothing (Meridian's title bar has one height: "Window buttons: Normal / Large / Extra large" isn't offered for it).
+  nothing (Meridian's title bar has one height: "Window buttons: Small / Normal / Large / Extra large" isn't offered for it).
   `cleanThemeMeta` keeps the known names in this order and drops the rest (`themeSupports`, `sdk/thememeta.js`;
   `server/tests/theme_supports_test.mjs`); lord-themec refuses anything but a list of names and warns about a name it
   doesn't know (a theme made for a newer LordOS still installs). List only what the code does:
@@ -164,9 +164,9 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   |---|---|---|
   | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
   | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
-  | `windowButtonSize` | Window buttons Normal / Large / Extra large (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)` |
+  | `windowButtonSize` | Window buttons Small / Normal / Large / Extra large and Title bar height (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)`. Since 0.8.9.6.4 `px(TITLE_H)` (the same number the chrome gives `titleBarPx`) is the bar's height now: 24 px at Small, or what Title bar height says, down to 20 px. Keep each button's box inside the bar (`useWindowButtons().fit(n)`; a button drawn as tall as the bar uses the bar's height) and use `font(n)` for the title, one notch smaller at Small |
   | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
-  | `windowMenuTiling` | Show tiling options in the window menu (Windows) | its window menu is `windowMenuItems(id)` |
+  | `windowMenuTiling` | Show tiling options in the window menu and (0.8.9.6.4) Tiling menu on the maximize button (Windows) | its window menu is `windowMenuItems(id)`. The official themes also put the SDK's `<MaximizeHover win={w} />` inside their maximize button (`sdk/maximizemenu.jsx`: resting the pointer, a long press or a right click opens the tiling menu, a plain click stays the theme's own). A community theme doesn't have it: `MaximizeHover` is not in the theme API (`sdk/themeapi.js`), and its window menu keeps offering the same choices |
   | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
   | `browserTabs` | Browsers: tabs in the title bar (Windows) | a window with `win.args.csd` gets only its `<AppHost>` |
   | `dock` | Dock position, size, magnification, hiding, recent apps, Reset (Desktop & Dock) | Flow's Dock, following `dockPrefs` |
@@ -379,7 +379,10 @@ startShell(<App />);
 - `workArea`: a function `display → { x, y, w, h }`, the free area for windows on that display
   (without the bar and the Dock). Maximize, snapping, new windows and `wm.beginMove`'s top limit use
   it. An object is still accepted and means the main display's area. Call it again when the bar or
-  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size).
+  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size). A bar
+  that hides over a maximized window (Flow's menu bar) doesn't change this area: the theme passes `barStrip`
+  (display → `{ edge, size }` or `null`) and the SDK adds the strip to a maximized window's frame alone and says which
+  bars are hidden (`useHiddenBars`); `barStrip` is LordOS's own themes' for now, not in the community facade.
 - `chrome: { w, h }`: how much the frame adds around the content (borders plus title bar), so a
   Linux window opens at the size it asked for.
 - `snap: true`: window snapping (drag to the edges, `wm.snap`, `wm.snapKey`, the `snapPreview`
@@ -576,7 +579,8 @@ Flow draws a menu bar on every display (`<MenuBars>` in `themes/default/componen
 off with `settings.menuBarAllDisplays === false`, read it with `menuBarEveryDisplay(settings)`):
 `barDisplays`, `hasBar`, `activeBarId`, `pinBar` and `panelLeft` (`sdk/menubarmodel.js`) say which
 displays get a bar, which work areas reserve it, which bar has the app's menus lit and where a panel
-opens; `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
+opens; with `settings.menuBar.hide` (Flow's "Hide the menu bar when a window is maximized"), `useHiddenBars()` says
+which bars are hidden now and `useEdgeReveal` (`sdk/barreveal.js`) brings one back at its edge ([DOCK.md](DOCK.md#the-menu-bar-over-a-maximized-window)); `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
 opens Search on that display. Classic draws a taskbar on every display under the same setting
 (`themes/classic/placement.js`; each bar registers its own `registerDockTarget`, and a drop goes to the first
 bar that is hit). Your `workArea` function receives each display; `workAreaOf(d)` and
