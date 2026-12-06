@@ -49,6 +49,16 @@ O JavaScript do LordOS não consegue escrever arquivos `.desktop`, então a inte
 
 [[shot:3]]
 
+## Em desenvolvimento para a 0.8.10
+
+Ainda não publicado; a última versão é a 0.8.9.6.3-beta.
+
+- **Os botões do LordOS nos apps GTK 4 e libadwaita.** Os apps libadwaita como GNOME Web, Calculadora e Arquivos ignoram o tema GTK e desenhavam os botões redondos cinza do Adwaita. O LordOS agora mantém a folha de estilo pessoal do GTK 4 (`~/.config/gtk-4.0/gtk.css`) apontando para os botões de janela do seu estilo, os semáforos do Flow ou os planos, então todo app GTK 4 instalado pelo Debian os mostra. É só uma folha de estilo: nada roda dentro do app. Se você já tem seu próprio `gtk.css`, o LordOS não mexe nele, e o mesmo se for um link para seus dotfiles, ilegível ou muito grande.
+- **Botões reais do Flow sobre as janelas libadwaita.** No Flow, a janela principal de um app libadwaita recebe os semáforos do próprio Flow desenhados exatamente por cima dos do app, então se comportam como os de qualquer janela do LordOS: os símbolos ao passar o ponteiro e o menu de lado a lado da luz verde. Diálogos, janelas de tamanho fixo e em tela cheia, apps Flatpak, idiomas da direita para a esquerda e um `gtk.css` próprio mantêm os botões do app.
+- **As janelas principais do GTK 4 voltam a ser janelas,** não diálogos: o LordOS lembra seu lugar e seu tamanho.
+- **Ícones nos apps GTK.** O GNOME Web desenhava um quadro de imagem ausente em vez dos ícones da sua barra, porque o pacote que permite ao GTK ler ícones SVG (`librsvg2-common`) era só recomendado. Agora vem com o LordOS.
+- **"Abrir" e "Mostrar na pasta" a partir de apps Linux.** Clicar num download concluído no GNOME Web não fazia nada. Os apps Linux fora do Flatpak agora abrem arquivos e pastas nos apps do próprio LordOS (Arquivos, Fotos, PDF, Player, Editor, Calendário, Contatos) por meio de um pequeno programa, `lord-open`, que pergunta ao desktop do mesmo jeito que um app Flatpak; um app que você escolheu em Ajustes → Apps padrão continua valendo. "Mostrar na pasta" nos navegadores e apps Electron abre o Arquivos com o item selecionado. Valem as mesmas regras dos apps Flatpak: só arquivos da sua pasta pessoal e dos seus discos, nunca uma pasta protegida, e um app em segundo plano faz você confirmar.
+
 ## Novo na 0.8.8.8
 
 Lançada em 12 de novembro de 2026.
@@ -109,12 +119,14 @@ Ausente de propósito: qualquer protocolo que permita a um app capturar a tela o
 - **Apps de terminal** com arquivo `.desktop` não aparecem no lançador de apps até a 0.8.8.7; inicie-os pelo Terminal. Desde a 0.8.8.8 eles abrem numa aba do Terminal.
 - **Os apps GTK 3 mantêm o próprio destaque azul;** a leitura do esquema de cores pelo portal no Qt 6 não foi testada.
 - **Apps Electron na 0.8.8.8** podem fechar ao abrir ([#150](https://github.com/lordbasex/LordOS/issues/150)); abra-os pelo Terminal com `env -u GTK_IM_MODULE <app>`. Está corrigido na 0.8.8.9, que também faz os botões voltar e avançar do mouse funcionarem nos apps Linux.
+- **Os apps Flatpak feitos com libadwaita mantêm os botões do Adwaita** (em desenvolvimento para a 0.8.10): leem sua própria pasta de configuração, não a folha de estilo do LordOS. Um app GTK 4 que já está aberto pega uma mudança de estilo na próxima vez que abrir.
 
 ## Leia o código
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): o compositor Wayland e seus protocolos
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): o lançador de `.desktop`
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): o portal de configurações para GTK e libadwaita, e o portal FileChooser
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) e [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): abrir arquivos a partir de apps Linux, e os semáforos do Flow sobre as janelas libadwaita (em desenvolvimento)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): as janelas Linux no gerenciador de janelas
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): o motor de pacotes Debian
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): a Loja

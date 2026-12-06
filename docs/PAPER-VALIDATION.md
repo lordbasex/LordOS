@@ -484,6 +484,22 @@ release. Its old wording (four styles including Celeste, "a new `lord.fs.watch`"
 | 4.4, 6 | Nothing in the Desktop folder runs; a `.desktop` file only opens the installed app with the same id, its contents never read; a Desktop folder pointing into a protected folder shows nothing | Test (`desk_icons_model_test.mjs`; `desk_icons_all_scene` checks a hostile `.desktop` never runs; `build/fsasync-test` for `protected` in `statAsync`); review (`/var/tmp/lordos-desk-icons/review.md`, 2026-12-06) | Holds in tests and headless |
 | 4.4 | No new root action, helper or library | Review of the diff (no change to `admin.c`, the Makefile's helpers or AGENTS.md) | Holds |
 
+## In development for 0.8.10: GTK 4 and libadwaita window buttons, GTK icons, files from Linux apps; the paper's edition of 2026-12-06
+
+The paper (§3, the paragraph after "Linux windows enter the SDK's window manager") labels these "in development for
+0.8.10" and keeps 0.8.9.6.3 Beta as the latest release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 3 | `lord-server` keeps `~/.config/gtk-4.0/gtk.css` as one `@import` of a fixed window-controls sheet (round or flat), switched with the style | Test (`build/gtktheme-test`: the text, the two fixed paths; `build/portal-gs-test`: written, switched with the look) | Holds |
+| 3, 6 | A person's own `gtk.css`, a link to one, an unreadable one, one over 1 MB or one changed since the read is never replaced | Test (`build/gtktheme-test` `gtk4_css_should_write`, `gtk4_css_may_replace`; `build/portal-gs-test`: a person's file, a link to their dotfiles, a 000 file and a 2 MB file left as they were) | Holds |
+| 3 | Flow draws its lights over a libadwaita main window's only where LordOS's round sheet is loaded; never over a dialog, a modal, fixed-size or full-screen window, a Flatpak app's window, a person's own `gtk.css`, the right side or right to left | Test (`tests/csd_lights_test.mjs`: the place agrees with the sheet and Flow's lights, each excluded case) | Holds; screenshot `docs/epiphany-buttons-after.png` |
+| 3, 6 | The toolkit read from `/proc/<pid>/maps` is a drawing hint only, read once per client through the connecting process's pidfd, bounded | Test (`build/tkdetect-test`: library names, GTK modules and look-alike folders refused); review (`wl.c` `client_toolkit`: used only in the map event's `toolkit`) | Holds (design + unit) |
+| 3 | A GTK 4 main window (an `xdg-dialog` object, no parent, not modal) is not a dialog | Review (`wl.c` `emit_map`); seen in the isolated session | Holds (seen) |
+| 3 | `librsvg2-common` is in the ISO's and the Pi image's toolkit packages and the `lordos` package's Recommends | Test (`tests/toolkit_pkgs_test.mjs`) | Holds |
+| 3, 6 | Linux apps open files through `lord-open` and the session's OpenURI portal (an `O_PATH` fd, the portal's checks and front-or-ask rule); the shell never runs a `lordos-` handler | Test (`build/portal-open-test`, `lord-open` run as GLib runs it; `build/defaults-test`: `launchWith('lordos-…')` refused, `launchWith('')` leaves `lordos-` defaults to the theme) | Holds |
+| 3, 6 | `org.freedesktop.FileManager1` shows nothing to a Flatpak or unknown caller and answers the same whether a path exists, is outside the home folder or is protected | Test (`build/portal-open-test`) | Holds |
+
 ## 0.8.9.6.3 (released 2026-11-30; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.3 Beta as the latest release (an update of 0.8.9.6.2, package only) and turns "in
