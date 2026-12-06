@@ -130,6 +130,8 @@
 #include "cube/guard.h"
 #include "cube/input.h"
 #include "cube/snap.h"
+#include "cube/trigger.h"
+#include "wl/keygrab.h"
 #include "cube/view.h"
 #include "gpu/gpuext.h"
 #include "ui/js_cube.h"
@@ -600,6 +602,12 @@ static int drag_mod_really_held(Server *s) {
 /* shake the pointer to find it (shake.h): every motion, from any device, feeds it */
 static Shake pointer_shake;
 static int cube_pointer(Server *s);
+/* this computer's primary press where the pointer is: on a cube trigger it is an activation (cube/trigger.h) */
+static void cube_trigger_press(Server *s) {
+    if (cube_core_is_open() || !ui.root) return;
+    Node *t = hit_test(ui.root, (float)s->cx, (float)s->cy);
+    if (t && cube_node_trigger(t)) cube_core_activation(now_ms(), CUBE_ACT_ROTATE);
+}
 static void dispatch_pointer(Server *s) {
     s->motion_pending = 0;
     if (cube_pointer(s)) return;            /* the cube holds the pointer: nothing reaches JS or an app */
@@ -1899,13 +1907,19 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* the cube holds the keyboard while it shows: Esc always closes it (cube/input.c); no app or JS gets a key */
         /* (releases still pass: a modifier held when it opened must not stay down in the app that had it) */
         if (ev->code < BTN_MISC && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
-        if (ev->value == 1) cube_core_activation(now_ms());     /* this computer's own press: lord.cube.open may follow */
+        /* the cube's shortcuts, matched here before any JavaScript (cube/trigger.h): lord.cube.open may follow */
+        if (ev->value == 1 && ev->code < BTN_MISC) {
+            int kind = cube_shortcut_kind(ev->code, s->meta, s->ctrl, s->alt, s->shift);
+            unsigned mods = (s->meta ? KG_META : 0) | (s->ctrl ? KG_CTRL : 0) | (s->shift ? KG_SHIFT : 0);
+            if (kind && !wl_key_to_inhibitor(ev->code, 0, mods)) cube_core_activation(now_ms(), kind);
+        }
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
         /* Settings → Mouse & Trackpad, primary button on the right: a mouse's (not a touchpad's) */
         if ((button == 0 || button == 2) && !d->tp && d->fd >= 0 && tp_config()->mouse_left_handed) button = 2 - button;
         /* a pointer lock with a button sink takes them straight, with no hit test (pointerlock.h) */
         if (button >= 0 && ev->value != 2 && ptrlock_button(button, ev->value == 1)) break;
+        if (button == 0 && ev->value == 1) cube_trigger_press(s);    /* a press on the shell's cube trigger */
         if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
             s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
         else if (ev->code < BTN_MISC) {
@@ -2184,7 +2198,7 @@ static void tp_warp(double x, double y) {
 }
 static void tp_button(int button, int down) {
     Server *s = remote_server;
-    if (down) cube_core_activation(now_ms());   /* a touchpad's own tap or click (not the remote desktop's) */
+    if (down && button == 0) cube_trigger_press(s);     /* a touchpad's own tap or click (not the remote desktop's) */
     if (ptrlock_button(button, down)) return;
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
