@@ -31,7 +31,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     top edge, and the bar shows it again when the full screen ends (`sdk/capturestatus.jsx` `FsPill`,
     `sdk/capturemodel.js` `cornerDisplays`, `fsPillFlashes`). A LordOS window in full screen keeps the steady pill.
   - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
-    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+23),
+    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+28),
     `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
     entering again, a LordOS full screen).
 
