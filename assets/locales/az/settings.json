@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Pəncərə menyusunda və başlıq zolağının menyusunda yarımlar, dörddəbirlər, üçdəbirlər və bir neçə pəncərənin düzülüşləri. Pəncərəni ekranın kənarına sürüşdürməyin ayrıca açarı var.",
   "dock.maxMenu.label": "Böyütmə düyməsində kafel menyusu",
   "dock.maxMenu.footer": "Düzülüş seçmək üçün göstəricini düymənin üzərində saxlayın, düyməni basıb saxlayın və ya sağ düymə ilə klikləyin. Adi klik yenə pəncərəni böyüdür.",
+  "dock.gtkMenus.label": "Menyu zolağında GNOME tətbiqlərinin menyuları",
+  "dock.gtkMenus.footer": "Öz menyusu olmayan GNOME tətbiqləri, məsələn GNOME Web, menyu zolağında Fayl, Redaktə, Görünüş və digərlərini alır.",
   "dock.size": "Ölçü",
   "dock.small": "Kiçik",
   "dock.taskbar": "Tapşırıq panelinin mövqeyi",

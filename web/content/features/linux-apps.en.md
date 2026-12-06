@@ -44,6 +44,7 @@ JavaScript in LordOS can't write `.desktop` files, so the interface can't invent
 - **Passwords:** the standard Secret Service is served by LordOS's keyring, so browsers can keep their secrets there without another keyring daemon.
 - **Force Quit** (since 0.8.5): in Flow, the crown menu's Force Quit… lists the open apps and ends the chosen one without asking it. For a Linux app it ends only that app's own process; an X11 app is asked to close instead.
 - **Default apps without choosing** (since 0.8.6): when you haven't chosen an app for a file type, the file opens with the system's default or the first installed app that declares its type, shown as "Automatic" in Settings → Default Apps. Apps you chose stay as they are.
+- **Menus for GNOME apps** (in development for 0.8.10): GNOME Web and other GNOME apps keep their commands in a header bar and have no menu bar of their own, so in Flow the menu bar now gives them File, Edit, View, History and Bookmarks. Each item runs one of the app's own commands or presses its shortcut for you. `lord-server` checks over D-Bus that the command really goes to the app whose window it is, so a window that pretends to be GNOME Web gets nothing. On by default; Settings → Appearance → Window options → Menus for GNOME apps in the menu bar turns it off.
 
 [[shot:2]]
 
@@ -58,6 +59,8 @@ Not released yet; the latest release is 0.8.9.6.3-beta.
 - **GTK 4 main windows are windows again,** not dialogs: LordOS remembers their place and size.
 - **Icons in GTK apps.** GNOME Web drew a missing-image box instead of its header bar icons, because the package that lets GTK read SVG icons (`librsvg2-common`) was only recommended. It now comes with LordOS.
 - **"Open" and "Show in folder" from Linux apps.** Clicking a finished download in GNOME Web did nothing. Linux apps outside Flatpak now open files and folders in LordOS's own apps (Files, Photos, PDF, Player, Editor, Calendar, Contacts) through a small program, `lord-open`, that asks the desktop the same way a Flatpak app does; an app you chose in Settings → Default Apps still wins. "Show in folder" in browsers and Electron apps opens Files with the item selected. The same rules as for Flatpak apps apply: only files in your home folder and your disks, never a protected folder, and an app in the background makes you confirm.
+
+[[shot:6]]
 
 ## New in 0.8.8.8
 

@@ -6,6 +6,7 @@
 #include "bt.h"
 #include "jbuf.h"
 #include "mpris.h"
+#include "gtkact.h"
 #include "notifyd.h"
 #include "../sec/pwguard.h"
 #include "../media/mstudio.h"
@@ -128,6 +129,7 @@ int hw_pollfds(struct pollfd *p, int max) {
     if (n < max && uevent_fd() >= 0) p[n++] = (struct pollfd){ uevent_fd(), POLLIN, 0 };
     if (n < max && notifyd_fd() >= 0) p[n++] = (struct pollfd){ notifyd_fd(), (short)(POLLIN | (notifyd_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && mpris_fd() >= 0) p[n++] = (struct pollfd){ mpris_fd(), (short)(POLLIN | (mpris_wants_write() ? POLLOUT : 0)), 0 };
+    if (n < max && gtkact_fd() >= 0) p[n++] = (struct pollfd){ gtkact_fd(), (short)(POLLIN | (gtkact_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && sysbus_fd() >= 0) p[n++] = (struct pollfd){ sysbus_fd(), (short)(POLLIN | (sysbus_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && fpspawn_fd() >= 0) p[n++] = (struct pollfd){ fpspawn_fd(), (short)(POLLIN | (fpspawn_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && camuse_fd() >= 0) p[n++] = (struct pollfd){ camuse_fd(), POLLIN, 0 };
@@ -157,6 +159,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
         } else if (p[i].fd == sysbus_fd()) sysbus_dispatch();
         else if (p[i].fd == notifyd_fd()) notifyd_dispatch();
         else if (p[i].fd == mpris_fd()) mpris_dispatch();
+        else if (p[i].fd == gtkact_fd()) gtkact_dispatch();
         else if (p[i].fd == pwguard_fd()) pwguard_dispatch();
         else if (p[i].fd == fpspawn_fd()) fpspawn_dispatch();
         else if (p[i].fd == camuse_fd()) camuse_dispatch();
@@ -172,6 +175,7 @@ void hw_events(void) {
     bt_flush_events();
     notifyd_tick();
     mpris_tick();
+    gtkact_tick();
     pwguard_tick();
     camuse_tick(hw_now_ms());
     fplent_tick(hw_now_ms());

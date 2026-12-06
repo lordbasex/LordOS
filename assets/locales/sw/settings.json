@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Nusu, robo, theluthi na mipangilio ya madirisha kadhaa kwenye menyu ya Dirisha na kwenye menyu ya upau wa kichwa. Kuburuta dirisha hadi ukingo wa skrini kuna swichi yake yenyewe.",
   "dock.maxMenu.label": "Menyu ya vigae kwenye kitufe cha kukuza",
   "dock.maxMenu.footer": "Weka kielekezi juu ya kitufe, kibonyeze na ushikilie, au bofya kulia ili kuchagua mpangilio. Mbofyo wa kawaida bado hukuza dirisha.",
+  "dock.gtkMenus.label": "Menyu za programu za GNOME kwenye upau wa menyu",
+  "dock.gtkMenus.footer": "Programu za GNOME zisizo na menyu zao, kama GNOME Web, hupata Faili, Hariri, Tazama na zaidi kwenye upau wa menyu.",
   "dock.size": "Ukubwa",
   "dock.small": "Ndogo",
   "dock.taskbar": "Mahali pa upau wa kazi",

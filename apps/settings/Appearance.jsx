@@ -23,7 +23,7 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
-  themeSupports, themeHides, Hairline,
+  themeSupports, themeHides, Hairline, gtkMenusTheme,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
@@ -677,7 +677,7 @@ function HiddenNote({ e, keys }) {
 function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)} />
       {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
       <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>

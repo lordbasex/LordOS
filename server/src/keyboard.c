@@ -217,6 +217,19 @@ void kb_label(int code, int level, char *out, size_t n) {
     if ((unsigned char)out[0] < 0x20 || out[0] == 0x7f) out[0] = 0;    /* control characters: Tab, Enter */
 }
 
+/* The key that types ch (a lowercase letter, a digit, '=' or '-') at the first level of the active layout, or 0
+ * (gtkmenu.h: a menu row's Ctrl+R stays the key that types "r" on AZERTY or Dvorak). */
+int kb_code_for(char ch) {
+    if (!keymap || !ch) return 0;
+    xkb_layout_index_t group = (xkb_layout_index_t)kb_group();
+    for (int code = 1; code < 248; code++) {
+        const xkb_keysym_t *syms;
+        int n = xkb_keymap_key_get_syms_by_level(keymap, (xkb_keycode_t)code + 8, group, 0, &syms);
+        if (n == 1 && xkb_keysym_to_utf32(syms[0]) == (uint32_t)(unsigned char)ch) return code;
+    }
+    return 0;
+}
+
 int kb_has_altgr(void) {
     if (!keymap) return 0;
     const xkb_keysym_t *syms;

@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Metà, quarti, terzi e disposizioni di più finestre nel menu Finestra e nel menu della barra del titolo. Trascinare una finestra verso un bordo dello schermo ha un interruttore a parte.",
   "dock.maxMenu.label": "Menu di affiancamento sul pulsante di ingrandimento",
   "dock.maxMenu.footer": "Lascia il puntatore sul pulsante, tienilo premuto o fai clic con il tasto destro per scegliere una disposizione. Un clic normale continua a ingrandire la finestra.",
+  "dock.gtkMenus.label": "Menu delle app GNOME nella barra dei menu",
+  "dock.gtkMenus.footer": "Le app GNOME senza menu propri, come GNOME Web, hanno File, Modifica, Vista e altro nella barra dei menu.",
   "dock.size": "Dimensione",
   "dock.small": "Piccolo",
   "dock.taskbar": "Posizione della barra delle applicazioni",

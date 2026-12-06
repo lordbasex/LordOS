@@ -32,6 +32,8 @@ export function galleryEntry(t, { lordosVersion = '' } = {}) {
     supports: Array.isArray(t.supports) ? t.supports : null,
     // (0.8.9.6.3) its own side for the window buttons, theme.json "windowButtonsDefault" ('' when it doesn't say)
     windowButtonsDefault: t.windowButtonsDefault === 'left' || t.windowButtonsDefault === 'right' ? t.windowButtonsDefault : '',
+    // (0.8.10) theme.json "windowMenu", cleaned (thememeta.js): where it opens the window menu (gtkmenusmodel.js gtkMenusTheme)
+    windowMenu: t.windowMenu && typeof t.windowMenu === 'object' ? t.windowMenu : null,
   };
 }
 

@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Meitats, quarts, terços i disposicions de diverses finestres al menú Finestra i al menú de la barra de títol. Arrossegar una finestra a una vora de la pantalla té el seu propi interruptor.",
   "dock.maxMenu.label": "Menú de mosaic al botó de maximitzar",
   "dock.maxMenu.footer": "Deixa el punter sobre el botó, mantén-lo premut o fes-hi clic amb el botó dret per triar una disposició. Un clic normal continua maximitzant.",
+  "dock.gtkMenus.label": "Menús de les aplicacions de GNOME a la barra de menús",
+  "dock.gtkMenus.footer": "Les aplicacions de GNOME sense menús propis, com el GNOME Web, tenen Fitxer, Edita, Visualitza i més a la barra de menús.",
   "dock.size": "Mida",
   "dock.small": "Petit",
   "dock.taskbar": "Posició de la barra de tasques",

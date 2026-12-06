@@ -91,6 +91,7 @@ export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
 import { startOsk } from './osk.js';
+import { startGtkMenus } from './gtkmenus.js';
 import { startWindowMemory } from './windowmemory.js';
 import { OskPanel, OskStatus } from './osk.jsx';
 import { registerStatusItem } from './statusitems.js';
@@ -544,6 +545,7 @@ export function startShell(element) {
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)
+  startGtkMenus();                      // (0.8.10) GTK apps' menus in Flow's bar while settings.gtkAppMenus is on (gtkmenus.js)
   registerStatusItem('osk', OskStatus, 6);
   watchPackaged();                      // an app dpkg installed or removed shows without a new session
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)
@@ -618,6 +620,7 @@ export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopI
 // (0.8.9.6.3) "Linux apps: one menu bar": LordOS's menu row in a Linux app's window, and the rule behind it
 export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, linuxMenuKey } from './linuxmenurow.js';
 export { runningTheme } from './runningtheme.js';
+export { gtkMenusTheme, gtkMenusOn } from './gtkmenusmodel.js';   // (0.8.10) Settings → Appearance → Window options' switch
 export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
 // the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): every theme that lists "cube", community ones too (their

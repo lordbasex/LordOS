@@ -44,6 +44,7 @@ El JavaScript de LordOS no puede escribir archivos `.desktop`, así que la inter
 - **Contraseñas:** el Secret Service estándar lo sirve el llavero de LordOS, así que los navegadores pueden guardar ahí sus secretos sin otro demonio de llavero.
 - **Forzar salida** (desde 0.8.5): en Flow, Forzar salida… en el menú de la corona lista las apps abiertas y termina la elegida sin preguntarle. Para una app de Linux termina solo el proceso de esa app; a una app X11 se le pide que se cierre.
 - **Apps por defecto sin elegir** (desde 0.8.6): si no se eligió una app para un tipo de archivo, el archivo se abre con la predeterminada del sistema o con la primera app instalada que declara su tipo, que se muestra como "Automática" en Ajustes → Apps por defecto. Las apps elegidas quedan como están.
+- **Menús para las apps de GNOME** (en desarrollo para la 0.8.10): GNOME Web y otras apps de GNOME tienen sus comandos en una barra de cabecera y no tienen barra de menús propia, así que en Flow la barra de menús ahora les da Archivo, Edición, Ver, Historial y Marcadores. Cada ítem ejecuta uno de los comandos de la propia app o aprieta su atajo por vos. `lord-server` verifica por D-Bus que el comando vaya de verdad a la app dueña de la ventana, así que una ventana que se hace pasar por GNOME Web no consigue nada. Activado por defecto; se apaga en Configuración → Apariencia → Opciones de ventana → Menús de las apps de GNOME en la barra de menús.
 
 [[shot:2]]
 
@@ -58,6 +59,8 @@ Todavía no publicado; la última versión es la 0.8.9.6.3-beta.
 - **Las ventanas principales de GTK 4 vuelven a ser ventanas,** no diálogos: LordOS recuerda su lugar y su tamaño.
 - **Íconos en las apps GTK.** GNOME Web dibujaba un recuadro de imagen faltante en vez de los íconos de su barra, porque el paquete que le permite a GTK leer íconos SVG (`librsvg2-common`) era solo recomendado. Ahora viene con LordOS.
 - **"Abrir" y "Mostrar en carpeta" desde apps Linux.** Hacer clic en una descarga terminada en GNOME Web no hacía nada. Las apps Linux fuera de Flatpak ahora abren archivos y carpetas en las apps propias de LordOS (Archivos, Fotos, PDF, Reproductor, Editor, Calendario, Contactos) mediante un programa pequeño, `lord-open`, que le pregunta al escritorio igual que una app Flatpak; una app que elegiste en Ajustes → Apps por defecto sigue ganando. "Mostrar en carpeta" en los navegadores y las apps Electron abre Archivos con el elemento seleccionado. Valen las mismas reglas que para las apps Flatpak: solo archivos de tu carpeta personal y tus discos, nunca una carpeta protegida, y una app en segundo plano te hace confirmar.
+
+[[shot:6]]
 
 ## Nuevo en la 0.8.8.8
 

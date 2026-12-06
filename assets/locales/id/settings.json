@@ -93,6 +93,8 @@
   "dock.tiling.footer": "Setengah, seperempat, sepertiga, dan susunan beberapa jendela di menu Jendela dan di menu bilah judul. Menyeret jendela ke tepi layar punya sakelar tersendiri.",
   "dock.maxMenu.label": "Menu ubin pada tombol maksimalkan",
   "dock.maxMenu.footer": "Diamkan penunjuk di atas tombol, tekan lama, atau klik kanan untuk memilih tata letak. Klik biasa tetap memaksimalkan jendela.",
+  "dock.gtkMenus.label": "Menu untuk aplikasi GNOME di bilah menu",
+  "dock.gtkMenus.footer": "Aplikasi GNOME tanpa menu sendiri, seperti GNOME Web, mendapat File, Edit, Tampilan, dan lainnya di bilah menu.",
   "dock.size": "Ukuran",
   "dock.small": "Kecil",
   "dock.taskbar": "Posisi bilah tugas",

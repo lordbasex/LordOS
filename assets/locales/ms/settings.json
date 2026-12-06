@@ -93,6 +93,8 @@
   "dock.tiling.footer": "Separuh, suku, pertiga dan susunan beberapa tetingkap dalam menu Tetingkap dan dalam menu bar tajuk. Menyeret tetingkap ke tepi skrin mempunyai suisnya sendiri.",
   "dock.maxMenu.label": "Menu jubin pada butang maksimumkan",
   "dock.maxMenu.footer": "Biarkan penuding pada butang, tekan dan tahan, atau klik kanan untuk memilih susun atur. Klik biasa masih memaksimumkan tetingkap.",
+  "dock.gtkMenus.label": "Menu untuk apl GNOME dalam bar menu",
+  "dock.gtkMenus.footer": "Apl GNOME tanpa menu sendiri, seperti GNOME Web, mendapat Fail, Edit, Paparan dan lagi dalam bar menu.",
   "dock.size": "Saiz",
   "dock.small": "Kecil",
   "dock.taskbar": "Kedudukan bar tugas",

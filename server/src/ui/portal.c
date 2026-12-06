@@ -1851,6 +1851,8 @@ void portal_cast_away(int away) {
     if (away) csm_token_drop(&csm, NULL);
 }
 
+int portal_session_away(void) { return cast_away; }
+
 void portal_cast_tokens_drop(void) { csm_token_drop(&csm, NULL); }
 
 void portal_cast_stop(int id) {
