@@ -115,29 +115,20 @@ static int host_display(int i, CubeSnapDisplay *d) {
     return 1;
 }
 static int composes, last_nfill;
-/* lord-server draws the output's newest frame (gpu_snap_compose); here, the synthetic desktop's pixels, then the same
- * fill the production code does: the rects with fill_argb, then no-readback */
+/* lord-server draws the output's newest frame with gpu_snap_compose; here the synthetic desktop's texture goes through
+ * gpu_snap_compose_tex, the same code from a texture: the scaling, the fill of the boxes snap.c computed and the
+ * no-readback tag are all production code, only the source picture is ours */
 static int host_compose(int gpu_out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned fill_argb) {
     (void)gpu_out;
     composes++;
     last_nfill = nfill;
     GpuTex *src = gpu_tex_pixels(NULL, desk_px, desk_w, desk_h, 1);
-    GpuTex *t = gpu_target((GpuTex **)dst, w, h);
-    if (!src || !t) { gpu_tex_free(src); return -1; }
-    /* draw src scaled into t, then each fill */
-    uint32_t *tmp = malloc((size_t)w * h * 4);
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) tmp[y * w + x] = desk_px[(y * desk_h / h) * desk_w + x * desk_w / w];
-    for (int r = 0; r < nfill; r++)
-        for (int y = fill[r].y; y < fill[r].y + fill[r].h && y < h; y++)
-            for (int x = fill[r].x; x < fill[r].x + fill[r].w && x < w; x++)
-                if (x >= 0 && y >= 0) tmp[y * w + x] = fill_argb | 0xff000000u;
+    if (!src) return -1;
+    GpuTex *t = *dst;
+    int r = gpu_snap_compose_tex(src, &t, w, h, fill, nfill, fill_argb);
     gpu_tex_free(src);
-    GpuTex *up = gpu_tex_pixels(t, tmp, w, h, 1);
-    free(tmp);
-    if (!up) return -1;
-    *dst = up;
-    gpu_tex_noread(up);
-    return 0;
+    *dst = t;
+    return r;
 }
 static void host_free(void *t) { gpu_tex_free(t); }
 static const CubeSnapHost HOST = { host_root, NULL, host_layer1_busy, host_display, host_compose, host_free, 0 };
@@ -366,7 +357,7 @@ static int secure(void) {
     if (t) {
         uint32_t *px = malloc((size_t)W * H * 4);
         uint8_t *rows = malloc((size_t)W * H * 4);
-        CHECK(gpu_tex_noread_is(t), "the snapshot is tagged no-readback");
+        CHECK(gpu_tex_noread(t), "the snapshot is tagged no-readback");
         CHECK(gpu_tex_read(t, px, gpu_tex_width(t), gpu_tex_height(t)) != 0, "gpu_tex_read refuses the snapshot");
         CHECK(gpu_tex_read_rows(t, rows, 0, 4, 0) != 0, "gpu_tex_read_rows refuses the snapshot");
         free(px);
