@@ -23,7 +23,7 @@ cube-community-headless: build/lord-server
 .PHONY: cube-community-headless
 # The GPU harness (tests/cube_bench.c): perf | scene SCRIPT OUTDIR | secure. Built when the prism pass exists and the
 # GPU path is on; `make cube-bench-check` runs `secure` and a short scripted scene on llvmpipe (77: no render node).
-CUBE_GL_SRC := $(filter-out src/cube/guard.c,$(wildcard src/cube/*.c))
+CUBE_GL_SRC := $(filter-out src/cube/sstub.c,$(wildcard src/cube/*.c)) src/media/nv12.c
 CUBE_GL_OBJ := $(if $(wildcard src/cube/gltf.c),build/obj/ui/stb.o)
 ifneq ($(wildcard src/cube/view.c),)
 ifeq ($(GPU),1)

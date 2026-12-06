@@ -94,8 +94,8 @@ static void make_desktop(int k, int W, int H, const Box *secret, int nsecret) {
     for (int y = H / 6; y < H / 2; y++) for (int x = W / 10; x < W / 2; x++) desk_px[y * W + x] = WINDOW;
     for (int y = H / 2; y < H * 5 / 6; y++) for (int x = W / 2; x < W * 9 / 10; x++) desk_px[y * W + x] = WINDOW ^ (uint32_t)(k * 0x101010);
     for (int s = 0; s < nsecret; s++)
-        for (int y = (int)secret[s].y; y < (int)(secret[s].y + secret[s].h) && y < H; y++)
-            for (int x = (int)secret[s].x; x < (int)(secret[s].x + secret[s].w) && x < W; x++)
+        for (int y = (int)secret[s].y0; y < (int)secret[s].y1 && y < H; y++)
+            for (int x = (int)secret[s].x0; x < (int)secret[s].x1 && x < W; x++)
                 if (x >= 0 && y >= 0) desk_px[y * W + x] = MAGENTA;
 }
 
@@ -131,14 +131,14 @@ static int host_compose(int gpu_out, void **dst, int w, int h, const Rect *fill,
     return r;
 }
 static void host_free(void *t) { gpu_tex_free(t); }
-static const CubeSnapHost HOST = { host_root, NULL, host_layer1_busy, host_display, host_compose, host_free, 0 };
+static const CubeSnapHost HOST = { host_root, NULL, host_layer1_busy, host_display, host_compose, host_free, gpu_generation, 0 };
 
 /* a node with a box on screen */
 static Node *node(Node *parent, float x, float y, float w, float h) {
     Node *n = calloc(1, sizeof *n);
     n->parent = parent;
     n->x = x; n->y = y; n->w = w; n->h = h;
-    n->prev_box = (Box){ x, y, w, h };
+    n->prev_box = (Box){ x, y, x + w, y + h };
     n->prev_full = n->prev_box;
     if (parent) {
         if (parent->last) { parent->last->next = n; n->prev = parent->last; } else parent->first = n;
@@ -357,7 +357,7 @@ static int secure(void) {
     if (t) {
         uint32_t *px = malloc((size_t)W * H * 4);
         uint8_t *rows = malloc((size_t)W * H * 4);
-        CHECK(gpu_tex_noread(t), "the snapshot is tagged no-readback");
+        CHECK(gpu_tex_noread_is(t), "the snapshot is tagged no-readback");
         CHECK(gpu_tex_read(t, px, gpu_tex_width(t), gpu_tex_height(t)) != 0, "gpu_tex_read refuses the snapshot");
         CHECK(gpu_tex_read_rows(t, rows, 0, 4, 0) != 0, "gpu_tex_read_rows refuses the snapshot");
         free(px);
