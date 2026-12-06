@@ -9,7 +9,10 @@
 #include "../src/gpu/gpu.h"
 #include "../src/gpu/gpuext.h"
 
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
 #include <drm/drm_fourcc.h>
 #include <fcntl.h>
 #include <gbm.h>
@@ -19,7 +22,7 @@
 #include <unistd.h>
 
 static const char *vendor(uint64_t m) {
-    switch (m >> 56) { case 0: return m == DRM_FORMAT_MOD_LINEAR ? "linear" : "none"; case 1: return "Intel"; case 2: return "AMD"; default: return "other"; }
+    switch (m >> 56) { case 0: return m == DRM_FORMAT_MOD_LINEAR ? "linear" : "?"; case 1: return "Intel"; case 2: return "AMD"; default: return m == DRM_FORMAT_MOD_INVALID ? "implicit" : "other"; }
 }
 static int near(uint32_t a, uint32_t b) {
     for (int s = 0; s < 24; s += 8) if (abs((int)((a >> s) & 255) - (int)((b >> s) & 255)) > 3) return 0;
@@ -37,15 +40,19 @@ int main(int argc, char **argv) {
     if (!gbm) { printf("skipped: no GBM device\n"); return 77; }
     GpuFormat f[256];
     int nf = gpu_formats(f, 256), fails = 0, tested = 0;
+    printf("  the driver imports %d (format, modifier) pairs\n", nf);
     const int W = 512, H = 288;
     const uint32_t Q[4] = { 0xffd03030, 0xff30d030, 0xff3030d0, 0xffd0d030 }, FILL = 0xff101010;
+    /* each explicit modifier, and the implicit layout (a driver without modifiers, as Polaris: the kernel's tiling) */
     for (int i = 0; i < nf; i++) {
         uint32_t fmt = f[i].fourcc;
         uint64_t mod = f[i].modifier;
-        if ((fmt != DRM_FORMAT_XRGB8888 && fmt != DRM_FORMAT_ARGB8888) || mod == DRM_FORMAT_MOD_INVALID) continue;
-        struct gbm_bo *bo = gbm_bo_create_with_modifiers2(gbm, W, H, fmt, &mod, 1, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
+        if (fmt != DRM_FORMAT_XRGB8888 && fmt != DRM_FORMAT_ARGB8888) continue;
+        struct gbm_bo *bo = mod == DRM_FORMAT_MOD_INVALID ? gbm_bo_create(gbm, W, H, fmt, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING)
+                                                          : gbm_bo_create_with_modifiers2(gbm, W, H, fmt, &mod, 1, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
         if (!bo) { printf("  %.4s mod 0x%016llx (%s): no buffer\n", (const char *)&fmt, (unsigned long long)mod, vendor(mod)); continue; }
-        GpuDmabuf d = { .width = W, .height = H, .nplanes = gbm_bo_get_plane_count(bo), .fourcc = fmt, .modifier = gbm_bo_get_modifier(bo) };
+        GpuDmabuf d = { .width = W, .height = H, .nplanes = gbm_bo_get_plane_count(bo), .fourcc = fmt,
+                        .modifier = mod == DRM_FORMAT_MOD_INVALID ? DRM_FORMAT_MOD_INVALID : gbm_bo_get_modifier(bo) };
         for (int p = 0; p < d.nplanes && p < 4; p++) {
             d.fd[p] = gbm_bo_get_fd_for_plane(bo, p);
             d.offset[p] = gbm_bo_get_offset(bo, p);
@@ -54,32 +61,62 @@ int main(int argc, char **argv) {
         tested++;
         GpuTex *src = gpu_tex_dmabuf(&d);
         int ok = src != NULL;
+        const char *step = ok ? "" : "import";
         int ext = 0, swp = 0, opq = 0;
         unsigned name = src ? gpu_tex_gl(src, &ext, &swp, &opq) : 0;
-        if (ok && name) {
-            /* the "screen": four quadrants rendered into the scanout buffer through its import */
-            GLuint fbo;
-            glGenFramebuffers(1, &fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, name, 0);
-            ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-            glEnable(GL_SCISSOR_TEST);
-            for (int q = 0; ok && q < 4; q++) {
-                glScissor((q & 1) * W / 2, (q >> 1) * H / 2, W / 2, H / 2);
-                glClearColor(((Q[q] >> 16) & 255) / 255.0f, ((Q[q] >> 8) & 255) / 255.0f, (Q[q] & 255) / 255.0f, 1);
-                glClear(GL_COLOR_BUFFER_BIT);
+        (void)name;
+        if (ok) {
+            /* the "screen": four quadrants rendered into the scanout buffer as a compositor does, through an EGLImage
+             * bound as a renderbuffer (the sampling import above may be external-only) */
+            EGLDisplay dpy = eglGetCurrentDisplay();
+            PFNEGLCREATEIMAGEKHRPROC ci = (PFNEGLCREATEIMAGEKHRPROC)eglGetProcAddress("eglCreateImageKHR");
+            PFNEGLDESTROYIMAGEKHRPROC di = (PFNEGLDESTROYIMAGEKHRPROC)eglGetProcAddress("eglDestroyImageKHR");
+            PFNGLEGLIMAGETARGETRENDERBUFFERSTORAGEOESPROC rs = (PFNGLEGLIMAGETARGETRENDERBUFFERSTORAGEOESPROC)eglGetProcAddress("glEGLImageTargetRenderbufferStorageOES");
+            EGLint at[64];
+            int k = 0;
+            at[k++] = EGL_WIDTH; at[k++] = W; at[k++] = EGL_HEIGHT; at[k++] = H; at[k++] = EGL_LINUX_DRM_FOURCC_EXT; at[k++] = (EGLint)fmt;
+            static const EGLint PF[4] = { EGL_DMA_BUF_PLANE0_FD_EXT, EGL_DMA_BUF_PLANE1_FD_EXT, EGL_DMA_BUF_PLANE2_FD_EXT, EGL_DMA_BUF_PLANE3_FD_EXT };
+            static const EGLint PO[4] = { EGL_DMA_BUF_PLANE0_OFFSET_EXT, EGL_DMA_BUF_PLANE1_OFFSET_EXT, EGL_DMA_BUF_PLANE2_OFFSET_EXT, EGL_DMA_BUF_PLANE3_OFFSET_EXT };
+            static const EGLint PP[4] = { EGL_DMA_BUF_PLANE0_PITCH_EXT, EGL_DMA_BUF_PLANE1_PITCH_EXT, EGL_DMA_BUF_PLANE2_PITCH_EXT, EGL_DMA_BUF_PLANE3_PITCH_EXT };
+            static const EGLint ML[4] = { EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, EGL_DMA_BUF_PLANE1_MODIFIER_LO_EXT, EGL_DMA_BUF_PLANE2_MODIFIER_LO_EXT, EGL_DMA_BUF_PLANE3_MODIFIER_LO_EXT };
+            static const EGLint MH[4] = { EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, EGL_DMA_BUF_PLANE1_MODIFIER_HI_EXT, EGL_DMA_BUF_PLANE2_MODIFIER_HI_EXT, EGL_DMA_BUF_PLANE3_MODIFIER_HI_EXT };
+            for (int q = 0; q < d.nplanes && q < 4; q++) {
+                at[k++] = PF[q]; at[k++] = d.fd[q]; at[k++] = PO[q]; at[k++] = (EGLint)d.offset[q]; at[k++] = PP[q]; at[k++] = (EGLint)d.stride[q];
+                if (d.modifier != DRM_FORMAT_MOD_INVALID) { at[k++] = ML[q]; at[k++] = (EGLint)(d.modifier & 0xffffffff); at[k++] = MH[q]; at[k++] = (EGLint)(d.modifier >> 32); }
             }
-            glDisable(GL_SCISSOR_TEST);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            glDeleteFramebuffers(1, &fbo);
-            glFinish();
-        } else ok = 0;
+            at[k++] = EGL_NONE;
+            EGLImageKHR img = ci && rs ? ci(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, at) : EGL_NO_IMAGE_KHR;
+            GLuint fbo = 0, rb = 0;
+            if (img == EGL_NO_IMAGE_KHR) { ok = 0; step = "EGLImage for rendering"; }
+            else {
+                glGenRenderbuffers(1, &rb);
+                glBindRenderbuffer(GL_RENDERBUFFER, rb);
+                rs(GL_RENDERBUFFER, img);
+                glGenFramebuffers(1, &fbo);
+                glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
+                ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+                if (!ok) step = "render (incomplete framebuffer)";
+                glEnable(GL_SCISSOR_TEST);
+                for (int q = 0; ok && q < 4; q++) {
+                    glScissor((q & 1) * W / 2, (q >> 1) * H / 2, W / 2, H / 2);
+                    glClearColor(((Q[q] >> 16) & 255) / 255.0f, ((Q[q] >> 8) & 255) / 255.0f, (Q[q] & 255) / 255.0f, 1);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                }
+                glDisable(GL_SCISSOR_TEST);
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                glDeleteFramebuffers(1, &fbo);
+                glDeleteRenderbuffers(1, &rb);
+                glFinish();
+                di(dpy, img);
+            }
+        }
         /* the snapshot: production scaling + fill + tag, half size, one protected box in the middle */
         GpuTex *snap = NULL;
         Rect box = { W / 8, H / 8, W / 4, H / 4 };       /* in snapshot pixels (x0, y0, x1, y1) */
-        if (ok) ok = !gpu_snap_compose_tex(src, &snap, W / 2, H / 2, &box, 1, FILL) && snap && gpu_tex_noread_is(snap);
+        if (ok) { ok = !gpu_snap_compose_tex(src, &snap, W / 2, H / 2, &box, 1, FILL) && snap && gpu_tex_noread_is(snap); if (!ok) step = "snapshot compose"; }
         uint32_t *px = malloc((size_t)W * H);
-        if (ok) ok = !gpu_snap_test_read(snap, px);
+        if (ok) { ok = !gpu_snap_test_read(snap, px); if (!ok) step = "test read"; }
         if (ok) {
             int w = W / 2, h = H / 2, bad = 0;
             /* quadrant centres away from the box, and the box itself */
@@ -93,13 +130,15 @@ int main(int argc, char **argv) {
                 if (!known) bad++;
                 for (int b = 0; b < a; b++) if (near(seen[a], seen[b])) bad++;
             }
-            uint32_t mid = px[(h * 3 / 8) * w + w * 3 / 8];   /* the box's centre */
+            /* the box's centre; snapshot rows are bottom-up (gpu_snap_compose's, like gpu_compose_to's), the box top-down */
+            uint32_t mid = px[(h - 1 - h * 3 / 8) * w + w * 3 / 8];
             if (!near(mid, FILL)) bad++;
             ok = !bad;
+            if (bad) step = "pixels";
             if (bad) printf("    corners %08x %08x %08x %08x, box %08x\n", seen[0], seen[1], seen[2], seen[3], mid);
         }
-        printf("  %.4s mod 0x%016llx (%s, %d plane%s): %s\n", (const char *)&fmt, (unsigned long long)d.modifier, vendor(d.modifier),
-               d.nplanes, d.nplanes == 1 ? "" : "s", ok ? "ok" : "FAIL");
+        printf("  %.4s mod 0x%016llx (%s, %d plane%s): %s%s\n", (const char *)&fmt, (unsigned long long)d.modifier, vendor(d.modifier),
+               d.nplanes, d.nplanes == 1 ? "" : "s", ok ? "ok" : "FAIL at ", ok ? "" : step);
         fails += !ok;
         free(px);
         gpu_tex_free(snap);
