@@ -976,6 +976,7 @@
   "theme.noHost": "Het LordOS-deel van de bureaubladstijl ontbreekt",
   "hands.refused": "Alleen jij kunt dit doen: nooit de invoer van een AI-agent",
   "install.diskTooManyParts": "Deze schijf heeft te veel partities om door het installatieprogramma te worden weergegeven",
+  "install.warningNotAcknowledged": "De waarschuwingen van de schijf zijn veranderd of niet allemaal gelezen: zoek opnieuw naar schijven en lees ze allemaal",
   "cloud.parentDown": "Wacht op het account waarin deze versleutelde map staat.",
   "cloud.cryptNotEmpty": "Deze map bevat gewone bestanden. Kies een lege of een nieuwe map.",
   "cloud.cryptExisting": "Deze map is al een versleutelde map: hij heeft zijn eigen wachtzin nodig.",

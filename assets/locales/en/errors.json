@@ -976,6 +976,7 @@
   "theme.noHost": "The desktop style's LordOS part is missing",
   "hands.refused": "Only you can do this: an AI agent's input never can",
   "install.diskTooManyParts": "This disk has too many partitions for the installer to list them",
+  "install.warningNotAcknowledged": "The disk's warnings have changed or were not all read: search for disks again and read each one",
   "cloud.parentDown": "Waiting for the account this encrypted folder is in.",
   "cloud.cryptNotEmpty": "This folder has ordinary files. Choose an empty folder or a new one.",
   "cloud.cryptExisting": "This folder is already an encrypted folder: it needs its own passphrase.",

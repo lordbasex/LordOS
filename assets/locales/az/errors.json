@@ -976,6 +976,7 @@
   "theme.noHost": "Masaüstü üslubunun LordOS hissəsi yoxdur",
   "hands.refused": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt",
   "install.diskTooManyParts": "Bu diskdə quraşdırıcının sadalaya biləcəyindən çox bölmə var",
+  "install.warningNotAcknowledged": "Diskin xəbərdarlıqları dəyişib və ya hamısı oxunmayıb: diskləri yenidən axtarın və hər birini oxuyun",
   "cloud.parentDown": "Bu şifrələnmiş qovluğun daxil olduğu hesab gözlənilir.",
   "cloud.cryptNotEmpty": "Bu qovluqda adi fayllar var. Boş və ya yeni qovluq seçin.",
   "cloud.cryptExisting": "Bu qovluq artıq şifrələnmiş qovluqdur: onun öz parol ifadəsi lazımdır.",

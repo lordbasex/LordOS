@@ -976,6 +976,7 @@
   "theme.noHost": "Der LordOS-Teil des Schreibtischstils fehlt",
   "hands.refused": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten",
   "install.diskTooManyParts": "Dieser Datenträger hat zu viele Partitionen, als dass das Installationsprogramm sie auflisten könnte",
+  "install.warningNotAcknowledged": "Die Warnungen des Datenträgers haben sich geändert oder wurden nicht alle gelesen: Suche erneut nach Datenträgern und lies jede einzelne",
   "cloud.parentDown": "Warte auf das Konto, in dem dieser verschlüsselte Ordner liegt.",
   "cloud.cryptNotEmpty": "Dieser Ordner enthält normale Dateien. Wähle einen leeren oder einen neuen Ordner.",
   "cloud.cryptExisting": "Dieser Ordner ist bereits ein verschlüsselter Ordner: Er braucht seine eigene Passphrase.",

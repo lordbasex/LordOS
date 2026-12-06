@@ -975,6 +975,7 @@
   "theme.noHost": "데스크톱 스타일의 LordOS 부분이 없습니다",
   "hands.refused": "이 작업은 본인만 할 수 있습니다. AI 에이전트의 입력으로는 할 수 없습니다",
   "install.diskTooManyParts": "이 디스크는 파티션이 너무 많아 설치 프로그램이 표시할 수 없습니다",
+  "install.warningNotAcknowledged": "디스크 경고가 바뀌었거나 모두 읽지 않았습니다: 디스크를 다시 찾고 하나씩 읽으세요",
   "cloud.parentDown": "이 암호화된 폴더가 있는 계정을 기다리는 중입니다.",
   "cloud.cryptNotEmpty": "이 폴더에는 일반 파일이 있습니다. 빈 폴더나 새 폴더를 선택하십시오.",
   "cloud.cryptExisting": "이 폴더는 이미 암호화된 폴더입니다. 그 폴더의 암호 문구가 필요합니다.",
