@@ -300,6 +300,24 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   transient faces (`sdk/windows.js` `transientDesktops`). Tests: the cube's C suites (input, physics, gate, guard,
   snapshots, render on llvmpipe, glTF and model-blob fuzzers, `lordmodel-test`), `cube-model-test`,
   `cube-flat-model-test`, `cube-community-scene`.
+  - **The desktop left with ❖⌃← / → keeps its face** (`sdk/cube.js` `cubeSwitch`; cube QA on the live ISO,
+    2026-12-06). The snapshot of the desktop being left was asked only after the turn, when the person's press could
+    be older than lord-server's window for it (`CUBE_PRESS_MS`, 1.5 s: the first open of a session loads the fish and
+    compiles the shaders) and the display had just drawn the cube: every desktop left with the switch shortcut kept a
+    miniature. It is now kept right before the cube opens, while the press is fresh and the screen still shows it;
+    the guards are unchanged. Test: `cube-community-scene` (the snapshot comes before the open).
+  - **A face is never a picture of the cube itself** (`src/cube/snap.h` `cube_frame`, `src/main.c`; cube QA on the
+    live ISO, 2026-12-06). A snapshot draws the display's newest frame, and right after the cube closed that frame was
+    still the cube's: faces showed the cube inside the cube, and the protected boxes, placed where the tree has them,
+    did not cover the smaller, turned live face, so a protected window's pixels could be kept unfilled (only ever shown
+    on the person's own cube; still against the rule). lord-server now keeps nothing of a display whose newest frame
+    the cube drew, until a desktop frame is shown there again, and free rotation keeps the desktop it opens from right
+    before it opens. Tests: `cube-snap-test` (a cube frame keeps nothing, on that display only), `cube-community-scene`.
+  - **A click on the shell's pager or cube button opens the cube** (`runtime/index.js`; cube QA on the live ISO,
+    2026-12-06). The React runtime dropped the `cubeTrigger` prop, so lord-server never saw a node marked as the cube's
+    trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
+    (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
+    marks its pager squares. Test: `cube-trigger-scene`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
