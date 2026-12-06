@@ -372,6 +372,9 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
         for (int i = 0; i < SD_TUNE_N && !greeter; i++) if (sd_tune_env[i][0]) env[ne++] = sd_tune_env[i];
         env[ne] = NULL;
         if (!greeter) cgroup_delegate_session(uid, pw->pw_gid);   /* cgroup subtree for the apps (docs/SESSIONS.md) */
+        /* the global OOM killer takes an app before the compositor or the login and lock screen; lord-server's
+         * children go back to 0 (cgroup.h, "Memory protection of the desktop") */
+        if (cgroup_oom_protect_self()) sd_log("could not lower the OOM score of %s's lord-server: %s", user, strerror(errno));
         /* real-time priority for the compositor's threads: lord-server takes it in par_init and lowers
          * the limit to 0 before it starts anything, so no app inherits it; a thread that runs 5 s
          * without blocking gets SIGXCPU and goes back to the normal policy (par.h) */

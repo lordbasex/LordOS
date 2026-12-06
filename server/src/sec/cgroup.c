@@ -14,9 +14,11 @@
 #include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <sys/sysinfo.h>
 #include <sys/un.h>
 #include <string.h>
 #include <time.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #define CG_ROOT "/sys/fs/cgroup"
@@ -94,6 +96,8 @@ static int write_at(int dirfd, const char *leaf, const char *val) {
     return w == (ssize_t)n ? 0 : -1;
 }
 
+static void write_low(int dirfd, const char *leaf, long mb);
+
 /* Is this a scope name lord-sessiond agrees to create? "app-lordos-<id>.scope" (Linux and .lpk
  * apps, lord-media) or "lordos-<helper>.scope" (lord-doc, lord-vault), never "lordos-session-…". */
 int cgroup_scope_name_ok(const char *name) {
@@ -154,6 +158,8 @@ int cgroup_enter(const char *name, const CgroupLimits *lim) {
     /* With lord-sessiond the scopes belong to root (root-owned cgroup.procs): it creates them and
      * moves us, so an app cannot migrate to another cgroup of the session. Without it
      * (development) we fall back to the old self-migration. */
+    /* a process in a scope of its own is not the compositor: it never keeps lord-server's OOM protection */
+    cgroup_oom_reset_self();
     int via = enter_via_sessiond(name, lim);
     if (via != -2) return via;
     if (base_dir(base, sizeof base)) { fprintf(stderr, "cgroup: no delegated subtree (%s); the app runs without a scope\n", errno == EACCES ? "not writable" : strerror(errno)); return -1; }
@@ -540,6 +546,14 @@ int cgroup_service_init(void) {
     close(fd);
     if (r) { fprintf(stderr, "cgroup: lordos.service without Delegate=yes (could not use the supervisor leaf)\n"); return -1; }
     enable_controllers(svc);        /* now the root has no processes: it can enable controllers */
+    /* the login and lock screen's lord-server runs in this leaf, beside lord-sessiond (cgroup.h, "Memory protection") */
+    long total = cgroup_mem_total_mb();
+    int pfd = open(svc, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (pfd >= 0) {
+        long sl = cgroup_supervisor_low_mb(total);
+        if (sl) write_low(pfd, "supervisor", sl);
+        close(pfd);
+    }
     /* sessions that survived a restart (or were delegated by an older lord-sessiond): back to root */
     DIR *dir = opendir(svc);
     struct dirent *e;
@@ -551,6 +565,8 @@ int cgroup_service_init(void) {
         if (sfd < 0) continue;
         /* its app scopes' controllers again: ExecStartPre turned them off (cgroup_service_release, #140) */
         write_at(sfd, "cgroup.subtree_control", "+memory +cpu +pids");
+        /* and its memory.low, gone with the controller (not among the noted limits: it is only ever this value) */
+        cgroup_protect_session(sfd, total);
         /* (3.7) the machines' slice, if this session has one: its controllers and weights again */
         struct stat vs;
         if (!fstatat(sfd, CG_MACHINES_SLICE, &vs, AT_SYMLINK_NOFOLLOW) && S_ISDIR(vs.st_mode)) {
@@ -644,10 +660,75 @@ int cgroup_delegate_session(unsigned uid, unsigned gid) {
      * app scopes on request (cgroup_place_serve) with a root-owned cgroup.procs, so no user
      * process can migrate to another cgroup of the session (see docs/PRIVACY.md). */
     close(lfd);
+    /* the compositor's pages are reclaimed last (cgroup.h, "Memory protection of the desktop") */
+    long total = cgroup_mem_total_mb();
+    cgroup_protect_session(sfd, total);
     cgroup_harden_session(sfd);
     close(sfd);
-    fprintf(stderr, "cgroup: session %u in lordos-session-%u (root-owned scopes)\n", uid, uid);
+    fprintf(stderr, "cgroup: session %u in lordos-session-%u (root-owned scopes, memory.low %ld MB)\n", uid, uid, cgroup_server_low_mb(total));
     return 0;
+}
+
+/* ---- memory protection of the desktop (cgroup.h, docs/SESSIONS.md "Memory") ---- */
+
+static long sysinfo_mb(int swap) {
+    struct sysinfo si;
+    if (sysinfo(&si) || !si.mem_unit) return 0;
+    return (long)((unsigned long long)(swap ? si.totalswap : si.totalram) * si.mem_unit / (1024ULL * 1024ULL));
+}
+long cgroup_mem_total_mb(void) { return sysinfo_mb(0); }
+long cgroup_swap_total_mb(void) { return sysinfo_mb(1); }
+
+static long clamp_mb(long v, long lo, long hi) { return v < lo ? lo : v > hi ? hi : v; }
+long cgroup_server_low_mb(long total_mb) { return total_mb > 0 ? clamp_mb(total_mb / 12, 128, 512) : 0; }
+long cgroup_supervisor_low_mb(long total_mb) { return total_mb > 0 ? clamp_mb(total_mb / 24, 64, 256) : 0; }
+
+void cgroup_app_mem_limits(long total_mb, long swap_mb, CgroupLimits *lim) {
+    lim->mem_high_mb = lim->mem_max_mb = 0;
+    if (total_mb < 1024) return;            /* unknown, or nothing to keep back */
+    long mx = total_mb - clamp_mb(total_mb / 3, 1536, 4096);
+    if (mx < total_mb / 2) mx = total_mb / 2;
+    lim->mem_max_mb = mx;
+    /* without swap an app's anonymous memory can't be reclaimed: memory.high would only slow it down, for minutes
+     * (GNOME Web stayed frozen 8 minutes between the two on VM 146), before memory.max ends it anyway */
+    if (swap_mb > 0) lim->mem_high_mb = mx - mx / 10;
+}
+
+static void write_low(int dirfd, const char *leaf, long mb) {
+    char val[32];
+    snprintf(val, sizeof val, "%lld", (long long)mb * 1024LL * 1024LL);
+    int fd = openat(dirfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    if (write_at(fd, "memory.low", val)) fprintf(stderr, "cgroup: memory.low of %s: %s\n", leaf, strerror(errno));
+    close(fd);
+}
+
+void cgroup_protect_session(int sessfd, long total_mb) {
+    long low = cgroup_server_low_mb(total_mb);
+    if (sessfd < 0 || !low) return;
+    /* the session folder as much as its server leaf: the apps share only what the leaf doesn't use */
+    write_low(sessfd, ".", low);
+    write_low(sessfd, "server", low);
+}
+
+int cgroup_oom_protect_self(void) {
+    return write_file("/proc/self/oom_score_adj", CG_SERVER_OOM_ADJ);
+}
+
+void cgroup_oom_reset_self(void) {
+    int fd = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    if (write(fd, "0", 1) < 0) {}
+    close(fd);
+}
+
+void cgroup_oom_reset_atfork(void) {
+    char buf[16] = "";
+    int fd = open("/proc/self/oom_score_adj", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n > 0 && buf[0] == '-') pthread_atfork(NULL, NULL, cgroup_oom_reset_self);
 }
 
 int app_scope_enter(const char *id) {
@@ -656,7 +737,9 @@ int app_scope_enter(const char *id) {
         fprintf(stderr, "cgroup: %s can't be an app scope\n", id);
         return -1;
     }
-    CgroupLimits lim = { .mem_high_mb = 0, .mem_max_mb = 0, .cpu_percent = 0 };   /* Linux apps: no limit, attribution only */
+    /* Linux apps: memory.max (and memory.high with swap) from the RAM (cgroup_app_mem_limits), no CPU limit */
+    CgroupLimits lim = { .mem_high_mb = 0, .mem_max_mb = 0, .cpu_percent = 0 };
+    cgroup_app_mem_limits(cgroup_mem_total_mb(), cgroup_swap_total_mb(), &lim);
     return cgroup_enter(name, &lim);
 }
 
@@ -741,9 +824,15 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     if (dfd < 0) { reply(cfd, "err open"); return -1; }
     chown_root_dir(dfd);            /* a scope left by an older lord-sessiond may be the user's */
     char val[64];
-    if (mh > 0 && mh <= 65536) { snprintf(val, sizeof val, "%ld", mh * 1024L * 1024L); write_at(dfd, "memory.high", val); }
-    if (mm > 0 && mm <= 65536) { snprintf(val, sizeof val, "%ld", mm * 1024L * 1024L); write_at(dfd, "memory.max", val); }
+    if (mh > 0 && mh <= CG_LIMIT_MAX_MB) { snprintf(val, sizeof val, "%ld", mh * 1024L * 1024L); write_at(dfd, "memory.high", val); }
+    if (mm > 0 && mm <= CG_LIMIT_MAX_MB) { snprintf(val, sizeof val, "%ld", mm * 1024L * 1024L); write_at(dfd, "memory.max", val); }
     if (cpu > 0 && cpu <= 6400) { snprintf(val, sizeof val, "%ld 100000", (long)cpu * 1000L); write_at(dfd, "cpu.max", val); }
+    /* lord-server's low OOM score (CG_SERVER_OOM_ADJ) is inherited by what it forks; a process placed in a scope of its
+     * own goes back to 0 here. The child of a non-dumpable lord-server can't write its own /proc file, and root's
+     * write also sets the process's floor to 0, so the app can't lower it again (cgroup.h, "Memory protection"). */
+    char oom[64];
+    snprintf(oom, sizeof oom, "/proc/%d/oom_score_adj", (int)cr.pid);
+    if (write_file(oom, "0")) fprintf(stderr, "cgroup: the OOM score of pid %d: %s\n", (int)cr.pid, strerror(errno));
     snprintf(val, sizeof val, "%d", (int)cr.pid);
     int w = write_at(dfd, "cgroup.procs", val);
     close(dfd);

@@ -2313,6 +2313,41 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   draw through a memo (still plain functions for the community-theme facade), and Classic's search, Task View, bell
   and Trash glyphs and tray clock are memoized. Nodes drawn again per title change: Flow 60 → 51, Classic 115 → 58,
   Luna 116 → 82, Workspaces 38 → 36.
+
+- **A Linux app that runs out of memory no longer freezes the desktop: the compositor's memory is protected and the app
+  is ended inside its own limit** (in development for 0.8.10-beta; [docs/SESSIONS.md](docs/SESSIONS.md), "Memory"). QA
+  of 0.8.10 on test VM 146 (5.7 GB, no swap): GNOME Web opening a 20000x20000 PNG grew its web process to 4.3 GB, the
+  whole system went into reclaim and lord-server's main loop waited 16.9 s in page faults until the kernel's global
+  OOM killer ended the web process. Linux apps had no memory limit and nothing protected the compositor.
+  - lord-sessiond gives each session's compositor leaf and the session folder memory.low (RAM/12, 128 to 512 MB) and
+    its own `supervisor` leaf, where the login and lock screen runs, RAM/24 (64 to 256 MB); it writes them again after
+    a restart (#140 turns the memory controller off for a moment). `lordos.service` gets `MemoryLow=12.5%` and the
+    package adds `system.slice.d/lordos-memory.conf` with the same, since the kernel honours memory.low only as far as
+    every parent carries it. Nothing is set aside: those pages are only reclaimed last.
+  - lord-sessiond starts each lord-server (session and login screen) with `oom_score_adj` -800. The score is inherited,
+    so lord-sessiond writes 0 for every process it places in a scope (`cgroup_place_serve`; as root, which also makes 0
+    that process's floor), and lord-server's own forks and scoped helpers reset themselves where they can
+    (`pthread_atfork`, `cgroup_enter`). Checked on the VM: lord-server -800, lord-vault, lord-maild, Epiphany and its
+    web processes 0.
+  - Linux and Flatpak apps' scopes and the Terminal's get memory.max = RAM less a third (1.5 to 4 GB kept back), never
+    under half the RAM (3.8 GB on 5.7 GB, 11.4 GB on 16 GB); memory.high a tenth under it only on a machine with swap.
+    Without swap memory.high only throttled the app: GNOME Web sat frozen for more than 8 minutes between the two, a
+    test app for over 5. lord-sessiond's largest accepted limit went from 64 GB to 4 TB, so a large machine's limit is
+    not dropped.
+  - Measured on VM 146 with a Wayland client asking lord-server for `wl_display.sync` every 50 ms (the longest round
+    trip is how long the main loop was away), before and after:
+    - GNOME Web, two tabs of the 20000x20000 PNG. **Before**: the main loop away 43.5 s (stall watchdog: 5.7 s, then
+      38.1 s), the kernel's global OOM killer took the web process. **After**: the longest round trip 194 ms, no
+      watchdog, at least 1.2 GB always available; the app's own limit ended three web processes
+      (`CONSTRAINT_MEMCG`), the browser itself kept running.
+    - A test app taking memory until it is killed (64 MB steps, then 4 MB every 100 ms under 900 MB available).
+      **Before**: 5.4 s away (watchdog 3.0 s and 4.4 s), global OOM. **After**: ended by its own limit about 20 s after
+      launch, nothing over 170 ms while memory was tight (the 0.4 to 0.5 s round trips were the launcher opening, as
+      before).
+  - `build/cgmem-test` (in `make -C server test`): the limits and memory.low for RAM sizes from 1 to 4096 GB, the
+    session folder on a stand-in tree, and the OOM score (lowered for lord-server only, 0 in a forked child; that part
+    as root). Not done: a pressure (PSI) killer in lord-sessiond, as systemd-oomd, which would be new root behaviour.
+
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
   displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality

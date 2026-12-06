@@ -46,6 +46,42 @@ int cgroup_delegate_session(unsigned uid, unsigned gid);
 /* cpu.weight of the session's «server» leaf (the compositor), against 100 for each app scope and helper */
 #define CG_SERVER_CPU_WEIGHT "1000"
 
+/* ---- Memory protection of the desktop (docs/SESSIONS.md, "Memory") ----
+ * A Linux app that grew without bound (GNOME Web on a 20000x20000 PNG: 4.3 GB on a 5.7 GB machine without swap) put
+ * the whole system into reclaim, and lord-server's main loop waited 17 s in page faults until the kernel's global OOM
+ * killer ended the app. Three fixed rules, no input from anyone:
+ *   - lord-sessiond gives the session's «server» leaf and the session folder memory.low (cgroup_server_low_mb), and
+ *     its own «supervisor» leaf, where the login and lock screen runs, a smaller one (cgroup_supervisor_low_mb). The
+ *     kernel then reclaims everyone else's pages first. It only works up the whole chain: lordos.service and
+ *     system.slice carry MemoryLow= in their units (tools/iso/rootfs/etc/systemd/system/).
+ *   - lord-sessiond starts each lord-server (session and login screen) with oom_score_adj CG_SERVER_OOM_ADJ, so the
+ *     global OOM killer takes an app first. The score is inherited: lord-sessiond writes 0 for every process it places
+ *     in a scope (cgroup_place_serve; as root, which also makes 0 that process's floor), and a process that can write
+ *     its own /proc file goes back to 0 itself (cgroup_enter, and every fork() of lord-server, cgroup_oom_reset_atfork;
+ *     the children of a non-dumpable lord-server can't, lord-sessiond does it for them). Apps and helpers never keep it.
+ *   - every Linux app's scope and the Terminal's get memory.max (and with swap memory.high) from the machine's RAM
+ *     (cgroup_app_mem_limits): at memory.max the kernel's OOM killer ends a process of that app only, before the rest
+ *     of the desktop runs out. */
+#define CG_SERVER_OOM_ADJ "-800"
+long cgroup_mem_total_mb(void);                         /* MemTotal in MB (sysinfo), 0 if unknown */
+long cgroup_swap_total_mb(void);                        /* SwapTotal in MB (sysinfo) */
+long cgroup_server_low_mb(long total_mb);               /* RAM/12, 128 MB to 512 MB */
+long cgroup_supervisor_low_mb(long total_mb);           /* RAM/24, 64 MB to 256 MB */
+/* memory.max: RAM less a reserve of a third (1.5 GB to 4 GB), never under half the RAM. memory.high a tenth under it,
+ * only with swap (the app's pages then go to swap first); without swap nothing can be reclaimed from a growing app
+ * and memory.high only froze it for minutes before memory.max (measured on VM 146), so there is none. 0 and 0 when
+ * total_mb is unknown (0) or too small to leave a reserve (under 1 GB). */
+void cgroup_app_mem_limits(long total_mb, long swap_mb, CgroupLimits *lim);
+/* memory.low of a session folder and its «server» leaf (sessfd: the open session folder). Root only. */
+void cgroup_protect_session(int sessfd, long total_mb);
+/* lord-sessiond, in the child that execs lord-server (root): oom_score_adj CG_SERVER_OOM_ADJ for it. 0 if written. */
+int cgroup_oom_protect_self(void);
+/* oom_score_adj 0 again (no privilege needed to raise it, but a non-dumpable process can't open its own /proc file: then it
+ * stays, silently). Async-signal-safe. */
+void cgroup_oom_reset_self(void);
+/* lord-server at startup: when it runs protected (oom_score_adj < 0), every fork() child goes back to 0 at once. */
+void cgroup_oom_reset_atfork(void);
+
 /* (docs/VIRTUALIZATION.md 3.7) The machines' parent: every machine's scope (app-lordos-lordos-vm-<id>.scope and a
  * Tor gateway's app-lordos-lordos-vm-tor-<id>.scope) goes into lordos-session-<uid>/lordos-machines.slice, made by
  * lord-sessiond (root-owned like the rest of the subtree) with fixed weights: CPU and I/O half of one app scope's, a
@@ -125,6 +161,10 @@ int cgroup_scope_name_ok(const char *name);
 
 /* chown root:root a session subtree (lordos-session-<uid>, its leaves and scopes). Root only. */
 void cgroup_harden_session(int sessfd);
+
+/* The largest memory.high or memory.max (MB) lord-sessiond writes for a request: 4 TB. It was 64 GB, and a Linux app's
+ * limits come from the RAM now (cgroup_app_mem_limits): on a machine with more, a larger value was dropped (no limit). */
+#define CG_LIMIT_MAX_MB 4194304L
 
 /* lord-sessiond: serve one connection on CGROUP_SOCK ("enter <scope> <memhigh> <memmax> <cpu%>").
  * Only a peer that is in its session's «server» leaf and runs a binary from bindir can be placed,
