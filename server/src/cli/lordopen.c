@@ -17,6 +17,10 @@
  * may call. It runs nothing itself and opens no file for reading (O_PATH). Only local files: a URI of any other
  * scheme is refused here (web addresses go to the browser through the person's own defaults, not to this program).
  *
+ * The Response is taken only from the portal's own connection: the bus names the unique name that owns
+ * org.freedesktop.portal.Desktop (GetNameOwner), OpenFile is sent to that name, and a signal from any other sender
+ * (another program on the session bus can send a signal straight to this one, whatever its match rules) is ignored.
+ *
  * Exit status: 0 every item was opened, 1 one was refused or cancelled, 2 the arguments or the session bus. */
 #include "../vault/dbus.h"
 
@@ -74,6 +78,31 @@ static void request_path(const char *token, char *out, size_t n) {
     snprintf(out, n, "%s/request/%s/%s", PORTAL_PATH, who, token);
 }
 
+/* the unique name (":1.42") that owns the portal's name now; 0 ok */
+static int portal_owner(char *out, size_t n) {
+    DBuf b;
+    dw_init(&b);
+    dw_str(&b, PORTAL_NAME);
+    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus", .member = "GetNameOwner",
+               .dest = "org.freedesktop.DBus", .sig = "s" };
+    uint32_t s = dbus_send(&bus, &h, &b);
+    dw_free(&b);
+    DMsg m;
+    int r = s ? dbus_wait_reply(&bus, s, &m, 3000) : -1;
+    if (r < 0) return -1;
+    int ok = 0;
+    if (r == 1 && m.type == DBUS_RETURN && m.sig && !strcmp(m.sig, "s")) {
+        DRd d;
+        dr_init(&d, &m);
+        uint32_t l = 0;
+        const char *o = dr_str(&d, &l);
+        ok = !d.err && o && o[0] == ':' && l > 1 && l < n;
+        if (ok) memcpy(out, o, (size_t)l + 1);
+    }
+    dbus_msg_free(&m);
+    return ok ? 0 : -1;
+}
+
 static long now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -100,6 +129,9 @@ static int open_one(const char *path, int i) {
     int r = ms ? dbus_wait_reply(&bus, ms, &m, 3000) : -1;
     if (ms && r >= 0) dbus_msg_free(&m);
     if (r != 1) { close(fd); fprintf(stderr, "lord-open: the session bus refused to listen\n"); return 2; }
+    /* the portal's own connection: the request goes to it, and only its Response counts */
+    char owner[256];
+    if (portal_owner(owner, sizeof owner)) { close(fd); fprintf(stderr, "lord-open: no desktop portal on the session bus (is a LordOS session running?)\n"); return 2; }
 
     dw_init(&b);
     dw_str(&b, "");                         /* no parent window: the question, if any, is the system's */
@@ -110,7 +142,7 @@ static int open_one(const char *path, int i) {
     dw_variant(&b, "s");
     dw_str(&b, token);
     dw_arr_end(&b, a);
-    DHdr h = { .type = DBUS_CALL, .path = PORTAL_PATH, .iface = OU_IFACE, .member = "OpenFile", .dest = PORTAL_NAME,
+    DHdr h = { .type = DBUS_CALL, .path = PORTAL_PATH, .iface = OU_IFACE, .member = "OpenFile", .dest = owner,
                .sig = "sha{sv}", .flags = DBUS_NO_AUTOSTART };
     uint32_t s = dbus_send_fd(&bus, &h, &b, fd);
     dw_free(&b);
@@ -130,8 +162,8 @@ static int open_one(const char *path, int i) {
                 done = 1;
             } else if (m.reply_serial == s && m.type == DBUS_RETURN) {
                 replied = 1;
-            } else if (m.type == DBUS_SIGNAL && m.path && !strcmp(m.path, handle) && m.member && !strcmp(m.member, "Response")
-                       && m.sig && !strcmp(m.sig, "ua{sv}")) {
+            } else if (m.type == DBUS_SIGNAL && m.sender && !strcmp(m.sender, owner) && m.path && !strcmp(m.path, handle)
+                       && m.member && !strcmp(m.member, "Response") && m.sig && !strcmp(m.sig, "ua{sv}")) {
                 DRd d;
                 dr_init(&d, &m);
                 uint32_t code = dr_u32(&d);

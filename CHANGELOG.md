@@ -35,10 +35,26 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Security
 
+- **Security: "Show in folder" (`org.freedesktop.FileManager1`) holds its caller to a pidfd** (in development for
+  0.8.10-beta; review of the GTK work). lord-server decided whether a caller is sandboxed (its root-owned Flatpak scope,
+  a `/.flatpak-info` in its root) through the pid the bus named, so a caller that exited right after asking could have
+  its pid taken by another process before the check. FileManager1 callers are now asked of the bus with
+  `GetConnectionCredentials`: its `ProcessFD` must be a pidfd of that same pid (the kernel's `/proc/self/fdinfo`), and
+  it must still name it after every check made through the pid (scope, root, name); otherwise the request never reaches
+  the shell. A bus that gives no pidfd is refused as an unknown caller (dbus-daemon 1.16 and dbus-broker give one).
+  OpenURI keeps its pid check (it only decides whether the person is asked first). `server/src/ui/portal.c`
+  (`portal_pidfd_is`); `portal-open-test`: a live process's pidfd, another pid, no fd, a file that isn't a pidfd and a
+  reaped process, plus ShowItems through the bus's pidfd.
+- **Security: `lord-open` takes the portal's answer only from the portal** (in development for 0.8.10-beta). Any
+  program on the session bus can send a signal straight to another connection, whatever its match rules, so a forged
+  `Response` "opened" could have ended `lord-open` with success before the person or the shell answered. `lord-open`
+  now asks the bus which unique name owns `org.freedesktop.portal.Desktop` (`GetNameOwner`), sends `OpenFile` to that
+  name, and counts a `Response` only from it (`server/src/cli/lordopen.c`). `portal-open-test`: a forged "opened" sent
+  to every connection before the shell refuses leaves `lord-open` waiting for the portal's own answer (exit 1).
 - **Security: Files shows a file's name the way the desktop does, without the characters that reorder it** (QA of
   ws229 on test VM 128). A file named `invoice` + U+202E (RIGHT-TO-LEFT OVERRIDE) + `fdp.exe` showed in Files as
   "invoiceexe.pdf" (with the EXE badge), while the desktop's icons (#307) already showed it as it is. Files' views
-  (icons, list, columns, gallery), Get Info and Quick Look now take the name through the desktop's rule
+  (icons, list, columns, gallery), Get Info and Quick Preview now take the name through the desktop's rule
   (`sdk/deskiconsmodel.js` `displayName`, via the new `shownFileName` in `apps/files/names.js`): bidi controls
   (U+202A–U+202E, U+2066–U+2069) and zero-width marks are dropped, control characters show as U+FFFD, and "show
   extensions" off still hides the extension (never a folder's or an app's). Renaming, copying, opening and drag and

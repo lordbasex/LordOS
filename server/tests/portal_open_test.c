@@ -16,7 +16,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -165,6 +167,64 @@ static int run_lord_open(const char *arg, int code, int *emitted) {
         if (waitpid(pid, &st, WNOHANG) == pid) { status = WIFEXITED(st) ? WEXITSTATUS(st) : 128; break; }
     }
     if (status < 0) { kill(pid, 9); waitpid(pid, NULL, 0); }
+    *emitted = emits_open - before;
+    return status;
+}
+
+/* lord-open while another program on the bus sends it a Response of its own (code 0, "opened") straight to its
+ * connection before the shell answers `code`: the child's status. Every unique name on the bus gets the forged signal
+ * on the Request path it would have (the child's pid makes the token), so lord-open's is among them. */
+static int run_lord_open_forged(const char *arg, int code, int *emitted) {
+    int before = emits_open;
+    DConn forger;
+    int ffd = dbus_connect_session();
+    if (ffd < 0 || dbus_open(&forger, ffd, 2000)) return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        execl("build/lord-open", "lord-open", arg, (char *)NULL);
+        _exit(127);
+    }
+    int status = -1, forged = 0, answered = 0;
+    for (int left = 5000; left > 0; left -= 10) {
+        pump(10);
+        if (!forged && emits_open > before) {
+            DBuf b; dw_init(&b);
+            DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus", .member = "ListNames",
+                       .dest = "org.freedesktop.DBus" };
+            uint32_t s = dbus_send(&forger, &h, &b);
+            dw_free(&b);
+            DMsg m;
+            if (s && dbus_wait_reply(&forger, s, &m, 2000) == 1) {
+                DRd r; dr_init(&r, &m);
+                size_t end = dr_arr(&r, 4);
+                while (!r.err && dr_more(&r, end)) {
+                    const char *name = dr_str(&r, NULL);
+                    if (r.err || !name || name[0] != ':' || !strcmp(name, forger.unique)) continue;
+                    char who[256], path[512];
+                    size_t w = 0;
+                    for (const char *q = name + 1; *q && w + 1 < sizeof who; q++) who[w++] = *q == '.' ? '_' : *q;
+                    who[w] = 0;
+                    snprintf(path, sizeof path, "/org/freedesktop/portal/desktop/request/%s/lordopen%d_1", who, (int)pid);
+                    DBuf sb; dw_init(&sb);
+                    dw_u32(&sb, 0);
+                    size_t a = dw_arr_begin(&sb, 8); dw_arr_end(&sb, a);
+                    DHdr sh = { .type = DBUS_SIGNAL, .path = path, .iface = "org.freedesktop.portal.Request", .member = "Response",
+                                .dest = name, .sig = "ua{sv}" };
+                    dbus_send(&forger, &sh, &sb);
+                    dw_free(&sb);
+                }
+                dbus_msg_free(&m);
+            }
+            dbus_flush(&forger);
+            forged = 1;
+            pump(300);                      /* lord-open has the forged signal by now */
+        }
+        if (forged && !answered && code >= 0) { portal_open_done(json_id(), code); answered = 1; }
+        int st;
+        if (waitpid(pid, &st, WNOHANG) == pid) { status = WIFEXITED(st) ? WEXITSTATUS(st) : 128; break; }
+    }
+    if (status < 0) { kill(pid, 9); waitpid(pid, NULL, 0); }
+    dbus_close(&forger);
     *emitted = emits_open - before;
     return status;
 }
@@ -359,6 +419,39 @@ int main(int argc, char **argv) {
     CHECK(run_lord_open("mailto:someone@example.org", 0, &emitted) == 2 && emitted == 0);
     CHECK(run_lord_open("file://otherhost/etc/passwd", 0, &emitted) == 2 && emitted == 0);
     CHECK(run_lord_open("file:///etc/passwd", 0, &emitted) == 1 && emitted == 0);                       /* outside the home folder */
+
+    /* 5b. a Response from anyone but the portal is not lord-open's answer: a forged "opened" sent straight to it before
+     *     the shell refuses leaves it waiting for the portal's own, which says refused */
+    snprintf(uri, sizeof uri, "file://%s", tgz);
+    CHECK(run_lord_open_forged(uri, 2, &emitted) == 1 && emitted == 1);
+    CHECK(run_lord_open_forged(uri, 0, &emitted) == 0 && emitted == 1);   /* and the portal's own "opened" still counts */
+
+    /* 6. the FileManager1 caller is held to its pidfd (portal_pidfd_is): a live process's pidfd names it, another pid,
+     *    no fd, a file that isn't a pidfd and a process that is gone (reaped: its pid free for another) do not */
+    {
+        pid_t c = fork();
+        if (c == 0) { pause(); _exit(0); }
+        int pfd = (int)syscall(SYS_pidfd_open, c, 0);
+        CHECK(pfd >= 0);
+        CHECK(portal_pidfd_is(pfd, (unsigned)c) == 1);
+        CHECK(portal_pidfd_is(pfd, (unsigned)c + 1) == 0);
+        CHECK(portal_pidfd_is(pfd, 0) == 0);
+        CHECK(portal_pidfd_is(-1, (unsigned)c) == 0);
+        int nul = open("/dev/null", O_RDONLY | O_CLOEXEC);
+        CHECK(portal_pidfd_is(nul, (unsigned)c) == 0);
+        close(nul);
+        kill(c, SIGKILL);
+        waitpid(c, NULL, 0);
+        CHECK(portal_pidfd_is(pfd, (unsigned)c) == 0);
+        if (pfd >= 0) close(pfd);
+        /* ...and through the bus: this test's own connection asks, so the bus's pidfd is this live process's */
+        snprintf(uri, sizeof uri, "file://%s", tgz);
+        const char *u[1] = { uri };
+        emits_open = 0;
+        fm(&app, "ShowItems", u, 1, err);
+        CHECK(!err[0] && emits_open == 1 && json_has("\"kind\":\"reveal\""));
+        portal_open_done(json_id(), 0);
+    }
 
     printf("portal-open-test: %d passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;

@@ -75,6 +75,10 @@ void portal_note_action(uint32_t nid, const char *key);
 /* a notification button's target (approved 2026-11-28): well-formed UTF-8 without control characters, at most
  * 256 bytes; 1 when it is one (used by the parser; exported for build/portal-cast-test) */
 int portal_note_target_ok(const char *s, size_t n);
+/* 1 when pidfd is a pidfd of the live (or not yet reaped) process pid, from the kernel (/proc/self/fdinfo's "Pid:"):
+ * a FileManager1 caller is checked by its pid and then held to this, so a pid reused meanwhile is refused (exported
+ * for build/portal-open-test) */
+int portal_pidfd_is(int pidfd, unsigned pid);
 /* From JS (lord.portal.set): mode, accent (0..1), GNOME accent name, GTK button order and the look of the style's
  * window buttons ("round" or "flat", gtktheme.h; anything else or NULL is round). */
 void portal_set(int dark, const double rgb[3], const char *accent_name, const char *button_layout, const char *button_style);
