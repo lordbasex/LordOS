@@ -8,7 +8,8 @@
 #   2. Every function of gpu.c that calls glReadPixels refuses a no-readback texture or a frame that drew one, except
 #      the GPU drag self-test (its own framebuffer of generated pixels), the test-only reader, which is compiled only
 #      under LORD_GPU_SNAP_TEST, and gpu_offscreen_draw, which refuses any context with a display (G.offscreen).
-#   3. LORD_GPU_SNAP_TEST is never defined for lord-server: only build/cube-snap-gpu-test's rule names it.
+#   3. LORD_GPU_SNAP_TEST is never defined for lord-server: only build/cube-snap-gpu-test's rule and the test program
+#      build/cube-modifier-probe's (mk/cubeqa.mk) name it.
 #   4. gpu_snap_compose tags the texture no-readback before it draws into it, and fills before it returns success.
 #   5. lord.cube's snapshot call returns no pixels: js_cube.c (when present) names neither cube_snap_tex nor any
 #      gpu_tex_read*.
@@ -67,7 +68,7 @@ awk '/#ifdef LORD_GPU_SNAP_TEST/{on=1} /#endif/{on=0} /gpu_snap_test_read\(/{ if
     fail "gpu_snap_test_read outside #ifdef LORD_GPU_SNAP_TEST"
 
 # 3
-if grep -n 'LORD_GPU_SNAP_TEST' Makefile mk/*.mk | grep -v '^mk/cubesnap.mk:.*cube-snap-gpu-test\|^mk/cubesnap.mk:[0-9]*:	\$(CC).*-DLORD_GPU_SNAP_TEST.*-o \$@ tests/cube_snap_gpu_test.c' | grep -q .; then
+if grep -n 'LORD_GPU_SNAP_TEST' Makefile mk/*.mk | grep -v '^mk/cubesnap.mk:.*cube-snap-gpu-test\|^mk/cubesnap.mk:[0-9]*:	\$(CC).*-DLORD_GPU_SNAP_TEST.*-o \$@ tests/cube_snap_gpu_test.c\|^mk/cubeqa.mk:[0-9]*:	\$(CC).*-DLORD_GPU_SNAP_TEST.*-o \$@ tests/cube_modifier_probe.c' | grep -q .; then
     fail "LORD_GPU_SNAP_TEST appears outside build/cube-snap-gpu-test's rule"
 fi
 grep -rq 'LORD_GPU_SNAP_TEST' src --include=*.c --include=*.h -l | grep -v -e 'src/gpu/gpu\.[ch]' | grep -q . 2>/dev/null &&
