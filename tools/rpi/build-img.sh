@@ -100,8 +100,11 @@ PKGS_BT="bluez bluez-firmware libspa-0.2-bluetooth rfkill"
 # The toolkit audit's bindings and Qt's platform theme, the same as the ISO's PKGS_TOOLKITS (tools/iso/build.sh; every
 # one is in trixie for arm64): python3-gi, the GTK 3 and GTK 4 typelibs, PyQt5, PyQt6, Qt's Wayland plugins and
 # QGnomePlatform (QT_QPA_PLATFORMTHEME=gnome: Qt apps follow LordOS's dark mode)
+# librsvg2-common: gdk-pixbuf's SVG loader, a Recommends of libgtk-3-0 and libgtk-4-1 that --no-install-recommends
+# leaves out. Adwaita's symbolic icons are SVG only, so without it every GTK 3 and GTK 4 app (GNOME Web's header bar)
+# drew the missing-image placeholder instead of its icons.
 PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-pyqt6 qtwayland5 qt6-wayland
- qgnomeplatform-qt5 qgnomeplatform-qt6"
+ qgnomeplatform-qt5 qgnomeplatform-qt6 librsvg2-common"
 PKGS_RPI_EXTRA="rpi-eeprom raspi-utils"
 # Kernels: Pi 5 (2712: 16K pages) and Pi 4/400/CM4 (v8: 4K pages). Ours (Landlock) if built,
 # per flavour; otherwise Raspberry Pi's.

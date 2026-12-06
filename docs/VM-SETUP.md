@@ -312,8 +312,9 @@ sudo apt-get install -y --no-install-recommends clang lld wabt git ca-certificat
 `clang` and `lld` compile C to wasm32 (`tests/wasm/demo.c`, `examples/apps/fractal/src/mandel.c`);
 `wabt` converts the official specification suite (`~/wasm-spec`).
 
-**Clipboard**: `librsvg2-common`, testing only. Without it, `gtk4-demo --run=clipboard` doesn't
-start, because its icons are SVG.
+**Clipboard**: `librsvg2-common`. Without it, `gtk4-demo --run=clipboard` doesn't
+start, because its icons are SVG. Since 0.8.10 LordOS ships it (`PKGS_TOOLKITS`, the `lordos` package's
+Recommends): without it every GTK 3 and GTK 4 app drew missing-image icons (docs/TOOLKIT-AUDIT.md).
 
 **Sound card** (to test with hardware and not only virtual outputs): in Proxmox,
 `qm set 115 --audio0 device=ich9-intel-hda,driver=none` with the VM powered off; on the VM,

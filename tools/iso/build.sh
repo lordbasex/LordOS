@@ -81,8 +81,11 @@ PKGS_APPS="foot featherpad qt6-wayland chromium firefox-esr"
 # GTK 4 bindings and typelibs, PyQt5 and PyQt6, and Qt's Wayland plugins (without them a Qt app falls back to X11).
 # qgnomeplatform-qt5/-qt6: the Qt platform theme lord-server names (QT_QPA_PLATFORMTHEME=gnome, server/src/wl/toolkitenv.h),
 # with which Qt 5 and Qt 6 apps follow LordOS's dark mode. Also Recommends of the lordos package (tools/iso/mkdeb.sh).
+# librsvg2-common: gdk-pixbuf's SVG loader, a Recommends of libgtk-3-0 and libgtk-4-1 that --no-install-recommends
+# leaves out. Adwaita's symbolic icons are SVG only, so without it every GTK 3 and GTK 4 app (GNOME Web's header bar)
+# drew the missing-image placeholder instead of its icons.
 PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-pyqt6 qtwayland5 qt6-wayland
- qgnomeplatform-qt5 qgnomeplatform-qt6"
+ qgnomeplatform-qt5 qgnomeplatform-qt6 librsvg2-common"
 # the disk installer (server/src/install): partition, format, copy and grub (UEFI and BIOS on amd64, UEFI on
 # arm64). efibootmgr and os-prober are for installing in free space: the boot entry and the other system's menu entry.
 # xfsprogs and btrfs-progs (0.8.10, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced

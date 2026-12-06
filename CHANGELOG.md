@@ -2161,6 +2161,21 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **GTK 3 and GTK 4 apps show their icons** (in development for 0.8.10-beta). GNOME Web (Epiphany 48, GTK 4 and
+  libadwaita) drew the missing-image placeholder for every icon in its header bar (new tab, the site icon, tab
+  overview, the main menu) on the maintainer's machine, while the launcher showed its app icon (LordOS draws that one
+  itself). Adwaita's symbolic icons are SVG only, and GTK loads them through gdk-pixbuf's SVG loader,
+  `librsvg2-common`, which `libgtk-3-0` and `libgtk-4-1` only recommend: the images install with
+  `--no-install-recommends` and the Store installs without Recommends, so the GTK 4 that the `lordos` package's toolkit
+  bindings bring (or any app) never got it. Proven in an isolated headless session: Epiphany without the loader drew
+  the placeholders, the same Epiphany with the loader from that package (`GDK_PIXBUF_MODULE_FILE`) drew every icon,
+  and GdkPixbuf refused Adwaita's `tab-new-symbolic.svg` ("Couldn't recognize the image file format") until the loader
+  was there. `librsvg2-common` (400 KiB installed; its library `librsvg2-2` was already in the images) is now in the ISO's
+  and the Raspberry Pi image's `PKGS_TOOLKITS` and the `lordos` package's Recommends (`TOOLKITRECS`), so an installed
+  system gets it with the Store's update, which installs the Recommends a new version adds. No migration.
+  `server/tests/toolkit_pkgs_test.mjs` checks the three lists carry it. Before the update: `sudo apt install
+  librsvg2-common` and reopen the app.
+
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset

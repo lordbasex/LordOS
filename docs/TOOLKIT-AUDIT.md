@@ -42,7 +42,9 @@ harnesses need come with LordOS: `python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-gtk-4.0
 are in the ISO and the Raspberry Pi image (`PKGS_TOOLKITS` in `tools/iso/build.sh` and `tools/rpi/build-img.sh`; every
 one is in trixie for amd64 and arm64) and Recommends of the `lordos` package (`TOOLKITRECS` in `tools/iso/mkdeb.sh`),
 so an installed system gets them with the Store's update, which installs the Recommends a new version adds.
-`server/tests/toolkit_pkgs_test.mjs` keeps the three lists in step. The cost, from the trixie index's dependency
+`server/tests/toolkit_pkgs_test.mjs` keeps the three lists in step. Since 0.8.10 the lists also carry `librsvg2-common`, gdk-pixbuf's SVG loader: GTK 3
+and GTK 4 only recommend it, and Adwaita's symbolic icons are SVG only, so without it every GTK app (GNOME Web's
+header bar) drew missing-image icons (400 KiB). The cost, from the trixie index's dependency
 closure without Recommends (how the images install): **+142 MiB installed on the ISO** (51 packages: 126 MiB for the
 bindings, which bring Qt 5, PyQt and the GObject typelibs; 16 MiB more for QGnomePlatform and adwaita-qt) and **+272 MiB
 on the Raspberry Pi image** (114 packages; it had no GTK 3 or Qt before). The import probe still runs first (a person may

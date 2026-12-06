@@ -694,8 +694,9 @@ FIRMWARERECS=", firmware-mediatek"
 DISKRECS=", ntfs-3g, e2fsprogs"
 # The toolkit audit's bindings (lordos-testbench --toolkits, docs/TOOLKIT-AUDIT.md) and Qt's platform theme
 # (QT_QPA_PLATFORMTHEME=gnome, server/src/wl/toolkitenv.h), the same as the images' PKGS_TOOLKITS: an installed
-# system gets them with the Store's update, which installs the Recommends a new version adds
-TOOLKITRECS=", python3-gi, gir1.2-gtk-3.0, gir1.2-gtk-4.0, python3-pyqt5, python3-pyqt6, qtwayland5, qt6-wayland, qgnomeplatform-qt5, qgnomeplatform-qt6"
+# system gets them with the Store's update, which installs the Recommends a new version adds. librsvg2-common: GTK's
+# SVG icon loader (gdk-pixbuf), without which GTK 3 and GTK 4 apps show missing-image icons (docs/TOOLKIT-AUDIT.md)
+TOOLKITRECS=", python3-gi, gir1.2-gtk-3.0, gir1.2-gtk-4.0, python3-pyqt5, python3-pyqt6, qtwayland5, qt6-wayland, qgnomeplatform-qt5, qgnomeplatform-qt6, librsvg2-common"
 # Intel graphics firmware (i915/xe DMC, GuC, HuC), split out of firmware-misc-nonfree the same way: amd64 only
 [ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ] && FIRMWARERECS="$FIRMWARERECS, firmware-intel-graphics"
 # Intel sound DSP firmware, amd64 only: firmware-sof-signed (Sound Open Firmware, most laptops since 2019; the images
