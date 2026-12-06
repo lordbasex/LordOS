@@ -679,3 +679,35 @@ export function cleanThemeDeskIcons(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   return { default: v.default === true, places: Array.isArray(v.places) ? PLACES.filter((p) => v.places.includes(p)) : [] };
 }
+
+// ---- <DesktopIcons /> props (deskicons.jsx): a style re-renders its desktop whenever any window changes (a terminal's
+// spinning title four times a second), handing new objects and closures that say the same. The callbacks (on…,
+// menuItems) are called through the newest props, so they never decide a re-render; the rest is the same when each
+// prop is the same value, or an object or array whose own entries are the same values (a display, an area, a look,
+// a list of obstacles of such rects). A function anywhere else (area or obstacles as a function of the display) is
+// compared as itself: its result may differ.
+export const isDeskCallback = (k) => k === 'menuItems' || /^on[A-Z]/.test(k);
+const sameEntry = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => x === b[i] || sameFlat(x, b[i]));
+  return sameFlat(a, b);
+};
+function sameFlat(a, b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+}
+export function sameDeskProps(a, b) {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (isDeskCallback(k)) {
+      // a callback that comes or goes (onChangeWallpaper={null} hides the item) is a change; another closure is not
+      if ((typeof a[k] === 'function') !== (typeof b[k] === 'function') || (typeof a[k] !== 'function' && a[k] !== b[k])) return false;
+    } else if (!sameEntry(a[k], b[k])) return false;
+  }
+  return true;
+}

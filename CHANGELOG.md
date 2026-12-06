@@ -2221,6 +2221,21 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **Flow's lights over a libadwaita window (GNOME Web): the 8 px between them drag the window** (in development for
+  0.8.10-beta). The row Flow puts over the app's header bar took the pointer in its gaps too, so a press between two
+  lights did nothing. Only the circles take it now (`pointerEvents: 'box-none'` on the row and its box): a press in a
+  gap reaches the app's header bar, which moves the window as anywhere else on it. The glyphs stay while the pointer
+  crosses a gap (the hover waits 120 ms for the next light). `themes/default/components/Window.jsx` (`passGaps`);
+  `csd-lights-test` checks the overlay. Themes pinned to LordOS-themes-official@ca120609e34c (Flow's green-light glyph,
+  its lights over libadwaita windows and this, and Classic's glyphs below, ported there as signed-off commits).
+- **A window's title changing draws less of the desktop again** (in development for 0.8.10-beta). A terminal's
+  spinning title (Claude Code's "◐ ◓ ◑ ◒", four times a second) re-rendered every style's desktop icons, the bar's
+  status items, the LordOS logo and the signal glyph, and in Classic every taskbar glyph and the clock, although none
+  of them changed. `<DesktopIcons />` is memoized with its callbacks called through the newest props
+  (`sdk/deskicons.jsx`, `sameDeskProps` in `sdk/deskiconsmodel.js`), `StatusItems`, `LordOSLogo` and `SignalGlyph`
+  draw through a memo (still plain functions for the community-theme facade), and Classic's search, Task View, bell
+  and Trash glyphs and tray clock are memoized. Nodes drawn again per title change: Flow 60 → 51, Classic 115 → 58,
+  Luna 116 → 82, Workspaces 38 → 36.
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
   displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality
@@ -3424,6 +3439,14 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Tests
 
+- **Tests: idle-rerender counts each title change by itself** (in development for 0.8.10-beta). It took the nodes
+  React changed in a 6 s phase with the title spinning, minus a quiet 6 s phase, divided by the title changes: on a
+  loaded machine the widgets' ticks and the title changes landed in different numbers, and Classic (124) and Luna (121)
+  went over the limit of 120 that they kept idle (111, 116). Each title change is now rendered and committed
+  synchronously (`flushSyncFromReconciler`, exposed only in the test bundle) and counted alone, so the number is the
+  same idle and under load (Classic 58 every time, on a run at load 16); the limit is 100, and a change that draws
+  nothing fails as not measured. `server/tests/idle_rerender_scene.mjs`, `idle_rerender_headless.sh`;
+  `desk-icons-model` +12 checks for `sameDeskProps`.
 - **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
   wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
   (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new

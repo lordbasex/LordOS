@@ -92,7 +92,7 @@ import {
   deskGridOf, layoutIcons, assignDisplays, nearestFreeCell, freeCells, blockedCells, cellAtPoint, nearestCellToPoint, keyTarget, rangeKeys,
   typeAheadTarget, TYPE_AHEAD_MS, withCells, renamedCells, packedMoves, dropMoves, sortItems, desktopFileApp, displayName, renameTarget,
   sizeOf, stepSize, deskDisplayKey, placeKey, appKey, isFileKey, SELECTED_LINES, SORT_KEYS, SIZE_ORDER,
-  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir,
+  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir, isDeskCallback, sameDeskProps,
 } from './deskiconsmodel.js';
 import {
   useDeskIconsPrefs, deskIconsPrefs, setDeskIconsPrefs, useDeskFolder, deskFolder, holdDeskFolder, ensureDeskFolder, refreshDeskFolder,
@@ -370,7 +370,23 @@ export function deskDropTarget(x, y) {
 }
 
 // ---- the component ----
+// (0.8.10) A style draws its desktop again whenever any window changes (a terminal's spinning title four times a
+// second); the icons only when what they show changed (sameDeskProps, deskiconsmodel.js). Their callbacks are called
+// through the newest props, so a closure kept by the memo never acts on an old desktop.
 export function DesktopIcons(props) {
+  const live = useRef(props);
+  live.current = props;
+  const fwd = useRef({});
+  const out = {};
+  for (const k of Object.keys(props)) {
+    if (isDeskCallback(k) && typeof props[k] === 'function') {
+      if (!fwd.current[k]) fwd.current[k] = (...a) => { const f = live.current[k]; return typeof f === 'function' ? f(...a) : undefined; };
+      out[k] = fwd.current[k];
+    } else out[k] = props[k];
+  }
+  return <DesktopIconsSame {...out} />;
+}
+const DesktopIconsSame = memo(function DesktopIconsDrawn(props) {
   const prefs = useDeskIconsPrefs();
   useStore(screenStamp);
   if (!prefs.on) return null;
@@ -380,7 +396,7 @@ export function DesktopIcons(props) {
   if (props.display) return gets(props.display) ? <DeskIconsOn {...props} prefs={prefs} /> : null;
   const ds = (screenDisplays() || []).filter(gets);
   return <>{ds.map((d) => <DeskIconsOn key={`${d.id}:${d.connector || ''}`} {...props} display={d} prefs={prefs} />)}</>;
-}
+}, sameDeskProps);
 const screenStamp = createStore(0);
 onScreenChange(() => setTimeout(() => screenStamp.set((n) => n + 1), 0));
 

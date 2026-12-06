@@ -1,6 +1,7 @@
 // Classic theme glyphs, drawn with views (our own shapes: no icon font, no color emoji; see
 // docs/DESIGN.md, "Icons"). Each one takes a color and, where it needs to cut a hole, the color
 // of what is behind it (bg).
+import { memo } from 'react';
 import { View } from '@lordos/sdk';
 // The quick settings' glyphs are the SDK's, shared with Flow's Control Center (sdk/quickglyphs.jsx, issue #114).
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph as NetworkGlyph } from '@lordos/sdk';
@@ -28,7 +29,7 @@ export function CloseGlyph({ color, size = 12 }) {
 }
 
 // A magnifier.
-export function SearchGlyph({ color, size = 16 }) {
+export const SearchGlyph = memo(function SearchGlyph({ color, size = 16 }) {
   const r = size * 0.62;
   return (
     <View style={{ width: size, height: size }}>
@@ -36,17 +37,17 @@ export function SearchGlyph({ color, size = 16 }) {
       <View style={{ position: 'absolute', left: r * 0.82, top: r * 0.98, width: size * 0.42, height: Math.max(1.6, size / 9), borderRadius: 1, backgroundColor: color, transform: 'rotate(45deg)', transformOrigin: 'left top' }} />
     </View>
   );
-}
+});
 
 // Task view: two cards, one in front of the other.
-export function TaskViewGlyph({ color, bg, size = 18 }) {
+export const TaskViewGlyph = memo(function TaskViewGlyph({ color, bg, size = 18 }) {
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ position: 'absolute', left: size * 0.32, top: size * 0.12, width: size * 0.62, height: size * 0.5, borderRadius: 2, border: `1.4px solid ${color}` }} />
       <View style={{ position: 'absolute', left: size * 0.06, top: size * 0.38, width: size * 0.62, height: size * 0.5, borderRadius: 2, border: `1.4px solid ${color}`, backgroundColor: bg }} />
     </View>
   );
-}
+});
 
 // A speaker with 0–2 sound waves; muted: a short cross. The cone is the left half of a diamond
 // (a rotated square clipped at its middle), so it widens away from the body.
@@ -72,7 +73,7 @@ export function SpeakerGlyph({ color, size = 16, level = 2, muted }) {
 }
 
 // A bell (notifications); with `dot`, a small accent dot for unread ones.
-export function BellGlyph({ color, size = 16, dot }) {
+export const BellGlyph = memo(function BellGlyph({ color, size = 16, dot }) {
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ position: 'absolute', left: size * 0.2, top: size * 0.1, width: size * 0.6, height: size * 0.62, borderTopLeftRadius: size * 0.3, borderTopRightRadius: size * 0.3,
@@ -82,7 +83,7 @@ export function BellGlyph({ color, size = 16, dot }) {
       {dot ? <View style={{ position: 'absolute', right: -1, top: -1, width: size * 0.38, height: size * 0.38, borderRadius: size, backgroundColor: dot }} /> : null}
     </View>
   );
-}
+});
 
 // The power symbol.
 export function PowerGlyph({ color, bg, size = 14 }) {
@@ -138,7 +139,7 @@ export function PageGlyph({ color, size = 20 }) {
 }
 
 // The Trash: a small bin, with a paper when it isn't empty.
-export function TrashGlyph({ size: s, full, dark }) {
+export const TrashGlyph = memo(function TrashGlyph({ size: s, full, dark }) {
   const line = dark ? 'rgba(255,255,255,0.78)' : 'rgba(30,34,44,0.7)';
   return (
     <View style={{ width: s, height: s }}>
@@ -151,7 +152,7 @@ export function TrashGlyph({ size: s, full, dark }) {
       </View>
     </View>
   );
-}
+});
 
 // The snap layouts, in miniature: each zone of `cells` ([[x, y, w, h] in 0..1]) is a tile.
 export function LayoutGlyph({ cells, w = 60, h = 40, color, hoverIndex, accent, onPick, onHover }) {

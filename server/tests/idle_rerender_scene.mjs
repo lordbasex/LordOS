@@ -3,8 +3,9 @@
 // each changed node belongs to) and a driver that opens five apps with desktop widgets on, counts the nodes React
 // changes in a quiet phase, then spins one window's title as a terminal's does (Claude Code's "◐ ◓ ◑ ◒") for as long
 // and counts again, then switches to the next desktop through the SDK's themes.use. It logs to shell.log
-// "PROBE idle step=<n> theme=<id> idle=<n> spun=<n> titles=<n> windows=<n>" and what drew again while the title spun,
-// most first ("PROBE comp <n> <chain>"). Test only: the bundles go to the folder given and are never shipped. BUG-9 of the
+// "PROBE idle step=<n> theme=<id> idle=<n> spun=<n> titles=<n> windows=<n> most=<n> least=<n>" (most and least: the
+// nodes one title change drew again, each change rendered and committed by itself) and what those changes drew, most
+// first ("PROBE comp <n> <chain>"). Test only: the bundles go to the folder given and are never shipped. BUG-9 of the
 // 0.8.9.6.2 QA: one title changing drew ~4300 nodes again (the whole desktop: every window, widget, bar and Dock icon).
 //   node server/tests/idle_rerender_scene.mjs OUT_DIR
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,9 @@ const probePlugin = {
     b.onLoad({ filter: /runtime[\/\\]index\.js$/ }, (a) => {
       let s = fs.readFileSync(a.path, 'utf8');
       s = s.replace('commitUpdate(inst, _type, prev, next) {', 'commitUpdate(inst, _type, prev, next, fiber) { globalThis.__probeHit && globalThis.__probeHit(fiber, prev, next);');
+      // a title change rendered and committed on the spot (a sync lane): its own nodes only, never a widget's clock
+      // or graph that happened to tick in the same wall-clock window
+      s = s.replace('const reconciler = Reconciler(host);', 'const reconciler = Reconciler(host); globalThis.__probeFlushSync = (fn) => reconciler.flushSyncFromReconciler(fn);');
       return { contents: s, loader: 'js', resolveDir: path.dirname(a.path) };
     });
   },
@@ -55,11 +59,23 @@ const file = () => lord.fs.home() + '/.scene-step';
 let step = 0;
 try { step = parseInt(lord.fs.read(file()), 10) || 0; } catch (e) { step = 0; }
 const tally = new Map();
-let on = false, spinning = false, titles = 0, spin = 0;
+let on = false, spinning = false, titles = 0, spin = 0, inChange = false;
+const per = [];
 const chainOf = (f) => { const out = []; for (let n = f && f.return; n && out.length < 8; n = n.return) { const t = n.type; if (typeof t === 'function') out.push(t.displayName || t.name || '?'); } return out.join('<'); };
-globalThis.__probeHit = (fiber) => { if (on && spinning) { const k = chainOf(fiber); tally.set(k, (tally.get(k) || 0) + 1); } };
+globalThis.__probeHit = (fiber) => { if (inChange) { const k = chainOf(fiber); tally.set(k, (tally.get(k) || 0) + 1); } };
 if (step === 0) setTimeout(() => { for (const a of APPS) launchApp(a); }, 1500);
-setInterval(() => { if (!spinning) return; titles++; try { wm.setTitle(SPIN, '◐◓◑◒'[spin++ % 4] + ' claude'); } catch (e) { console.log('settitle ' + e); } }, 250);
+// each title change is counted by itself: the nodes React changes while rendering and committing it synchronously
+// (flushSync), so the count is the same on an idle machine and a loaded one (wall-clock phases are not: under load
+// the widgets' ticks and the title changes land in different numbers)
+setInterval(() => {
+  if (!spinning) return;
+  titles++;
+  const a = ops();
+  inChange = true;
+  try { globalThis.__probeFlushSync(() => wm.setTitle(SPIN, '◐◓◑◒'[spin++ % 4] + ' claude')); } catch (e) { console.log('settitle ' + e); }
+  inChange = false;
+  per.push(ops() - a);
+}, 250);
 const ops = () => globalThis.__lordReactOps();
 setTimeout(() => {
   on = true;
@@ -72,7 +88,8 @@ setTimeout(() => {
       spinning = false; on = false;
       const spun = ops() - t1;
       const wins = wm.get ? APPS.filter((a) => wm.get(a)).length : -1;
-      console.log('PROBE idle step=' + step + ' theme=' + themes.current() + ' idle=' + idle + ' spun=' + spun + ' titles=' + titles + ' windows=' + wins + ' phase=' + PHASE);
+      const most = per.length ? Math.max(...per) : 0, least = per.length ? Math.min(...per) : 0;
+      console.log('PROBE idle step=' + step + ' theme=' + themes.current() + ' idle=' + idle + ' spun=' + spun + ' titles=' + titles + ' windows=' + wins + ' most=' + most + ' least=' + least + ' phase=' + PHASE);
       for (const [k, v] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8)) console.log('PROBE comp ' + v + ' ' + k);
       if (step + 1 >= ORDER.length) { console.log('PROBE done'); return; }
       lord.fs.write(file(), String(step + 1));

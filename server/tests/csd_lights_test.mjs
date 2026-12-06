@@ -45,6 +45,15 @@ check('sheet: Flow\'s colors', ['#ff5f57', '#febc2e', '#28c840'].every((c) => cs
 const flow = readFileSync(path.join(repo, 'themes/default/components/Window.jsx'), 'utf8');
 check('Flow: 13 px lights', /const LIGHT = 13;/.test(flow));
 check('Flow draws them over libadwaita windows', flow.includes('csdLightsPlace('));
+// only the circles take the pointer over a libadwaita window's bar: the 8 px gaps (and the row around them) let a press
+// through to the app's header bar, which drags the window
+const overlay = flow.slice(flow.indexOf('{csdAt ? ('), flow.indexOf(') : null}', flow.indexOf('{csdAt ? (')));
+check('Flow: the overlay\'s box lets the pointer through', /position: 'absolute', left: csdAt\.left[^}]*pointerEvents: 'box-none'/.test(overlay));
+check('Flow: the overlay\'s lights pass their gaps', /<Lights [^>]*\bpassGaps\b/.test(overlay));
+check('Flow: passGaps makes the row box-none', /passGaps \? \{ pointerEvents: 'box-none' \}/.test(flow));
+const lightsFn = flow.slice(flow.indexOf('function Lights('), flow.indexOf('// fx: the minimize effect'));
+const plain = lightsFn.slice(lightsFn.lastIndexOf('  return ('));
+check('Flow: each circle still takes the pointer', !/style=\{circle\(l, \{ pointerEvents/.test(plain) && /onClick=\{\(\) => l\.act\(win\.id\)\}/.test(plain));
 // every GTK 4 theme imports its sheet, and the user style sheet names them (gtktheme.h)
 for (const [t, sheet] of [['LordOS', 'windowcontrols.css'], ['LordOS-dark', '../../LordOS/gtk-4.0/windowcontrols.css'],
   ['Flat', 'windowcontrols.css'], ['Flat-dark', '../../Flat/gtk-4.0/windowcontrols.css']]) {

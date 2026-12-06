@@ -58,8 +58,16 @@ function TileGlyph({ color, light, size, px }) {
 // (0.8.10) Resting on the green one opens the SDK's tiling menu (MaximizeHover); a plain click is unchanged. At the
 // Small size (`hit`: the bar's height) each light sits in a box as tall as the bar and half the gap wider on each side,
 // which is what takes the click: the circle is 11 px, its target 18 px by the bar.
-function Lights({ win, t, focused, order, style, px, hit = 0 }) {
+// passGaps: (0.8.10) the lights over a libadwaita window's: only the circles take the pointer, so a press in the 8 px
+// between them reaches the app's header bar under them and drags the window as anywhere else on it. The glyphs stay
+// while the pointer crosses a gap (the leave waits GAP_LEAVE ms for the next light's enter).
+const GAP_LEAVE = 120;
+function Lights({ win, t, focused, order, style, px, hit = 0, passGaps = false }) {
   const [hover, setHover] = useState(false);
+  const leave = useRef(null);
+  useEffect(() => () => clearTimeout(leave.current), []);
+  const enter = () => { clearTimeout(leave.current); setHover(true); };
+  const away = passGaps ? () => { clearTimeout(leave.current); leave.current = setTimeout(() => setHover(false), GAP_LEAVE); } : () => setHover(false);
   const size = px(LIGHT), gap = px(8);
   const circle = (l, more) => ({ width: size, height: size, borderRadius: size / 2, direction: 'ltr', backgroundColor: focused || hover ? l.color : t.lightOff, ...more });
   if (hit) {
@@ -80,8 +88,8 @@ function Lights({ win, t, focused, order, style, px, hit = 0 }) {
     );
   }
   return (
-    <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ flexDirection: 'row', gap, paddingVertical: px(6), ...style }}>
+    <View onMouseEnter={enter} onMouseLeave={away}
+      style={{ flexDirection: 'row', gap, paddingVertical: px(6), ...style, ...(passGaps ? { pointerEvents: 'box-none' } : null) }}>
       {order.map((key) => {
         const l = LIGHTS[key];
         return (
@@ -155,8 +163,8 @@ function WindowFrame({ win, app, t, focused, fx }) {
             its buttons (sdk/csdlights.js), so they work as a native window's, the green one's tiling menu included. At
             the normal size: the app's header bar doesn't follow Flow's button size */}
         {csdAt ? (
-          <View style={{ position: 'absolute', left: csdAt.left, top: csdAt.top, flexDirection: 'row' }}>
-            <Lights win={win} t={t} focused={focused} order={order} px={one} style={{ paddingVertical: 0 }} />
+          <View style={{ position: 'absolute', left: csdAt.left, top: csdAt.top, flexDirection: 'row', pointerEvents: 'box-none' }}>
+            <Lights win={win} t={t} focused={focused} order={order} px={one} style={{ paddingVertical: 0 }} passGaps />
           </View>
         ) : null}
         {/* an app that draws its own frame (Cleaner) draws its lights at the start; at the end they are the theme's */}

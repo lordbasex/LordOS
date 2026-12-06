@@ -88,8 +88,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 10716,
-     "sha256": "47275637103214decee122d661eb81582ff4cda4dd3fd432e4de1f9c6af1a1c7"
+     "size": 13501,
+     "sha256": "4ff3119b7a45ab2d464b7522db7eb1ff397745d3dd59b0501cf2483c3c05f229"
     },
     {
      "path": "index.jsx",
@@ -253,8 +253,8 @@
     },
     {
      "path": "components/Taskbar.jsx",
-     "size": 21421,
-     "sha256": "4a8c5c0dfad2b4480c75297a2cb2efaeab63cb9c69585dd61f0b0cf96befe654"
+     "size": 21446,
+     "sha256": "30360a93e9c0e897171e27ca4a4d17fccb3ffaacf8fd2a01100d652587211089"
     },
     {
      "path": "components/Window.jsx",
@@ -268,8 +268,8 @@
     },
     {
      "path": "glyphs.jsx",
-     "size": 10021,
-     "sha256": "fcdccf5760051636eae1fbda72ea9ccec0b28443bc39a26d45584d0aa66f49ec"
+     "size": 10158,
+     "sha256": "fd80aa3f0554f120eb3ba9be290895e54be21a37c7f21e9aa41c032fbea94055"
     },
     {
      "path": "index.jsx",

@@ -1,10 +1,11 @@
 // quickglyphs.jsx — the glyphs of the quick settings, drawn with views (our own shapes: no icon font, no color emoji;
 // docs/DESIGN.md, "Icons"): Classic's Quick Settings and (issue #114) Flow's Control Center draw the same
 // ones. Each takes a color and, where it cuts a hole, the color of what is behind it (bg).
+import { memo } from 'react';
 import { View } from '@lordos/runtime';
 
 // Signal bars (a network, Wi-Fi's strength): level 0–4 lit; off: every bar dims.
-export function SignalGlyph({ color, size = 16, level = 4, off }) {
+const SignalGlyphSame = memo(function SignalGlyph({ color, size = 16, level = 4, off }) {
   const bars = [0.35, 0.55, 0.75, 1];
   return (
     <View style={{ width: size, height: size, flexDirection: 'row', alignItems: 'flex-end', gap: size * 0.08, direction: 'ltr' }}>
@@ -13,7 +14,9 @@ export function SignalGlyph({ color, size = 16, level = 4, off }) {
       ))}
     </View>
   );
-}
+});
+// a plain function for the theme facade (sdk/themeapi.js wraps functions as components); the memo inside draws again only for new props
+export function SignalGlyph(props) { return <SignalGlyphSame {...props} />; }
 
 // A crescent (Do Not Disturb): a disc with another one of the background's color over it.
 export function MoonGlyph({ color, bg, size = 16 }) {

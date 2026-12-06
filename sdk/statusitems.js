@@ -10,7 +10,7 @@
 // An item with a panel opens it with statusPanelAt(button): below the button when the bar is in the top half of its
 // display (Flow's menu bar, a Classic taskbar at the top) and above it when the bar is at the bottom (the Classic
 // taskbar's default), aligned to the button's edge on the side away from the display's nearer edge.
-import { createElement as h } from 'react';
+import { createElement as h, memo } from 'react';
 import { View, displayAt } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { workAreaOf } from './windows.js';
@@ -49,7 +49,9 @@ export function lightColor(color) {
 // registered order, as always). only: draw just that item (a theme that places its own buttons between the items, as
 // Flow's bar does with the keyboard layout, the search and the bell, asks for them one by one in barOrder's order).
 export { shownStatusIds };
-export function StatusItems({ color, height = 22, vertical = false, only = null }) {
+// memo: a bar draws again for any window's change (a terminal's spinning title); the items only for their own props,
+// the list or the bar's settings
+const StatusItemsSame = memo(function StatusItems({ color, height = 22, vertical = false, only = null }) {
   const list = useStore(statusItems);
   const menuBar = useStore(settings, (x) => x.menuBar);      // only the bar's own choices redraw the items
   const s = { menuBar };
@@ -59,7 +61,9 @@ export function StatusItems({ color, height = 22, vertical = false, only = null 
   const by = new Map(list.map((x) => [x.id, x.Component]));
   return h(View, { style: vertical ? { flexDirection: 'column', alignItems: 'center' } : { flexDirection: 'row', alignItems: 'center', height } },
     ...ids.map((id) => h(by.get(id), { key: id, color, height })));
-}
+});
+// a plain function for the theme facade (sdk/themeapi.js wraps functions as components); the memo inside draws again only for new props
+export function StatusItems(props) { return h(StatusItemsSame, props); }
 
 // A theme can put the items' panels where its own open (Workspaces: where its notifications do, under its band):
 // fn(box) → the style inside <Overlay anchor={button}> (box: the button's [x, y, w, h]), or null for the default.

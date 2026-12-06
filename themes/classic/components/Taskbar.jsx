@@ -317,7 +317,7 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
 // Time over the date; its own component, so only it renders when the minute (or second) changes. One timer for every
 // taskbar's clock (sdk/ticker.js); it reads Settings → Date & Time on each tick, so a change shows within a second.
 const clockTicker = sharedTicker((d) => `${formatTime(d, { seconds: !!settings.get().clock?.seconds })}\n${formatDate(d, 'numeric')}`, 1000);
-function TrayClock({ t, vert }) {
+const TrayClock = memo(function TrayClock({ t, vert }) {
   const txt = useStore(clockTicker);
   const [time, date] = txt.split('\n');
   return (
@@ -326,7 +326,7 @@ function TrayClock({ t, vert }) {
       {vert ? null : <Text style={{ fontSize: 11, color: t.text, whiteSpace: 'nowrap' }}>{date}</Text>}
     </View>
   );
-}
+});
 
 // The SDK's Dock items (dockMenu), with taskbar wording: pin/unpin, close all windows.
 function jumpItems(entry) {

@@ -8,7 +8,7 @@ import {
   typeAheadTarget, cleanLaunchers, addLauncher, removeLaunchers, pruneLaunchers, desktopFileApp, displayName, nameIsOdd,
   renameTarget, stemRange, parseDesktopDir, desktopDirState, cleanDeskPrefs, deskPrefsFor, deskPrefsPatch, cleanThemeDeskIcons,
   stepSize, deskDisplayKey, placeKey, appKey, isFileKey, MAX_LAUNCHERS, MAX_POSITIONS, LAUNCHER_GRACE_MS, MARGIN,
-  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir,
+  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir, isDeskCallback, sameDeskProps,
 } from '../../sdk/deskiconsmodel.js';
 import { parseDockId, dockId } from '../../sdk/dockmodel.js';
 import { cleanThemeMeta } from '../../sdk/thememeta.js';
@@ -348,6 +348,23 @@ eq('theme.json field', cleanThemeDeskIcons({ default: true, places: ['drives', '
 eq('theme.json junk', [cleanThemeDeskIcons('yes'), cleanThemeDeskIcons({ default: 'true' }).default], [null, false]);
 eq('thememeta passes it', cleanThemeMeta({ desktopIcons: { default: true, places: ['home'] } }).desktopIcons, { default: true, places: ['home'] });
 eq('thememeta without it', cleanThemeMeta({}).desktopIcons, null);
+
+// ---- <DesktopIcons /> props: a style's re-render with the same desktop draws no icon again (0.8.10, idle-rerender) ----
+const dsp = () => ({ id: 1, x: 0, y: 0, w: 1920, h: 1080, connector: 'HDMI-A-1' });
+const base = (more) => ({ display: dsp(), look: { radius: 6 }, area: { x: 0, y: 32, w: 1920, h: 980 }, menuItems: () => [], onShowInLauncher: () => 1, ...more });
+eq('callbacks are on… and menuItems', [isDeskCallback('onDrop'), isDeskCallback('menuItems'), isDeskCallback('once'), isDeskCallback('area')], [true, true, false, false]);
+eq('new objects and closures that say the same: same', sameDeskProps(base(), base()), true);
+eq('another display: not', sameDeskProps(base(), base({ display: { ...dsp(), x: 1920 } })), false);
+eq('another area: not', sameDeskProps(base(), base({ area: { x: 0, y: 0, w: 1920, h: 980 } })), false);
+eq('a callback that goes (null hides the item): not', sameDeskProps(base({ onChangeWallpaper: () => 1 }), base({ onChangeWallpaper: null })), false);
+eq('null stays null: same', sameDeskProps(base({ onChangeWallpaper: null }), base({ onChangeWallpaper: null })), true);
+eq('area as a function is compared as itself', sameDeskProps(base({ area: () => null }), base({ area: () => null })), false);
+const fa = () => null;
+eq('the same area function: same', sameDeskProps(base({ area: fa }), base({ area: fa })), true);
+eq('obstacles with the same rects: same', sameDeskProps(base({ obstacles: [{ x: 1, y: 2, w: 3, h: 4 }] }), base({ obstacles: [{ x: 1, y: 2, w: 3, h: 4 }] })), true);
+eq('obstacles that moved: not', sameDeskProps(base({ obstacles: [{ x: 1, y: 2, w: 3, h: 4 }] }), base({ obstacles: [{ x: 9, y: 2, w: 3, h: 4 }] })), false);
+eq('a prop that comes: not', sameDeskProps(base(), base({ dropPath: false })), false);
+eq('a look one level deeper changed: not', sameDeskProps(base({ look: { label: { color: 'a' } } }), base({ look: { label: { color: 'b' } } })), false);
 
 console.log(`desk-icons-model: ${ok} ok, ${bad} failed`);
 if (bad) process.exit(1);
