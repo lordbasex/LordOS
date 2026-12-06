@@ -460,6 +460,13 @@ EOF
         77) skip "moddrag" "build/lord-server-test and the default theme (make, npm run build)" ;;
         *) bad "moddrag (tests/moddrag_client.c, moddrag_x11.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
+    # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
+    sh tests/fskbd_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays: full screen and the keyboard)" ;;
+        77) skip "fskbd" "build/lord-server-test, build/fskbd-client and the default theme (make, npm run build)" ;;
+        *) bad "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays)"; cat "$T/out" ;;
+    esac
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
     case $? in

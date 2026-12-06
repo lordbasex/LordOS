@@ -2379,6 +2379,30 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   line), the new `build/console-fmt-test` (the prelude's console and `describeThrown` in QuickJS, with a native that
   returns an exception without throwing), and in a headless session of this tree with a component that throws
   `undefined` 15 s after login: before, black screen with the loop running; now the desktop is back 50 ms later.
+- **A click into a window on another display takes the keys from a Linux app in full screen** (in development for
+  0.8.10-beta; the maintainer's report on ws229, three monitors). YouTube played full screen in a browser on one
+  monitor; after a click on the video, a click into a terminal on another monitor left the keys with the browser, and
+  Space paused the video. A press on a full-screen Linux window gives it the keys in lord-server (`wl.c`), but never
+  reaches the shell: `wl_pointer` answers 2 over it, so the theme's tree, where only the desktop is under the window,
+  doesn't see it. The shell still had the terminal as the window in front, a click into it changed nothing there, and
+  `sdk/wayland.js` sends the keyboard's window only when its choice changes, so lord-server was never asked to move
+  the keys back. Two changes, either of which alone fixes the report:
+  - lord-server tells the shell about such a press (`fs_pressed`: a button or a tablet's tip on the full-screen window;
+    a new `pressed` event), and the shell brings the window forward, as a click on any window does (`sdk/wayland.js`).
+  - Every `wm.focus` (a click on a window, a request that brings one forward) tells lord-server the keyboard's window
+    again, even one already in front, once per call (`sdk/windows.js` `focusAsked`): lord-server may have moved the keys
+    by itself meanwhile (a press on the full-screen window, the full screen taking them back from a window hidden under
+    it), and the remembered choice kept the click from ever reaching it.
+  - The rules of `src/wl/fsfocus.h` (who has the keys on which display) are unchanged; with one display the full-screen
+    window still has them.
+  - Tests: `tests/fskbd_headless.sh` with the new `build/fskbd-client` (in `make test` through `tests/run_suites.sh`):
+    a headless `lord-server-test` split into three displays by the new test hook `displays N`
+    (`src/testhooks.h`), a Wayland "video" full screen on the first, a "term" window on the second and the Calculator
+    on the third; clicks and Space through the hooks, checked as the app sees them (`wl_keyboard` enter, leave, key),
+    twice, the second time with the click on the video away from where its window was (23 checks), then the same with
+    two X11 windows under Xwayland, `build/fskbd-x11` (14 checks: an X11 Chromium beside an xterm). Before the fix both
+    failed at the second click into "term" (Space went to the video); with it, all pass. `fullscreen_linux_scene.mjs`
+    gains 5 checks (the `pressed` event, a click into a window already in front still reaching lord-server, once).
 
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`

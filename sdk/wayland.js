@@ -9,7 +9,7 @@
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
 import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopFocus,
-  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit } from './windows.js';
+  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -335,6 +335,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         done: (how) => lord.wayland.leaseAnswer(d.app, how) });
       break;
     }
+    // the person pressed on the window lord-server shows full screen (wl.c fs_pressed): no node of the shell's is under
+    // it, so this is the click the theme's window never got; it comes forward and takes the keys, as a click would
+    case 'pressed': if (acceptsAppRequest(win, activeDesktop.get())) wm.focus(id); break;
     case 'activate': case 'attention': {
       const how = activationOutcome(win, wm.focused(), type === 'activate');
       if (how === 'focus') wm.focus(id); else if (how === 'attention' && !win.attention) wm.setAttention(id, true);
@@ -405,6 +408,7 @@ windows.subscribe(() => {
 // takes the keyboard and fullscreen from a window that just left the desktop in view, so the focus
 // below lands on a compositor that agrees.
 let lastFocus = -1;
+let focusForced = false;                // a window was asked for since the last send (focusAsked below)
 const lastState = new Map();
 // Each display's work area (menu bar and Dock out): a new Linux window is told it as the most it can fill
 // (xdg_toplevel.configure_bounds). Sent when it changes.
@@ -442,12 +446,18 @@ function sync() {
   // search, the launcher, a sheet or a system prompt is open: the keys are LordOS's, not the app's
   // the desktop's icons have the keyboard (windows.js desktopFocus): no Linux app does
   const f = keyboardSurface(list, active, shellHasKeyboard() || desktopFocus.get(), surfaceOf);
-  if (f !== lastFocus) { lastFocus = f; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
+  if (f !== lastFocus || focusForced) { lastFocus = f; focusForced = false; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
   // the window in front no longer wants attention, however it got there (the one above it closed)
   const top = focusedOn(list, active);
   if (top?.attention) setTimeout(() => wm.setAttention(top.id, false), 0);
 }
 windows.subscribe(sync);
+// a window asked for (a click, wm.focus) tells lord-server again even when it was already in front here: lord-server may
+// have moved the keys by itself meanwhile (a press on a full-screen window, which the shell may not have heard of, or the
+// full screen taking them back from a window hidden under it), and the remembered choice above would keep the click from
+// ever reaching it (the full-screen video kept the keys after a click into a terminal on another display). Once: the
+// sync the window's raise causes sends it; when nothing changed here, the one queued here does.
+focusAsked.subscribe(() => { focusForced = true; Promise.resolve().then(() => { if (focusForced) sync(); }); });
 windowLocks.subscribe(sync);
 desktopFocus.subscribe(sync);
 

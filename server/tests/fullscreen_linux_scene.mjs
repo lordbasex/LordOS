@@ -5,7 +5,9 @@
 // (fullscreenDesktop) without ever parking the window on the way; that "unfullscreen" with away (parked on a desktop not in
 // view, under the Overview) keeps that desktop and a plain one (the app left full screen) removes it, the window back
 // home; that the Overview parks it and opens; that the card's × asks lord-server to end its full screen; that the
-// bars give way on its display; and that with the setting off nothing changes. One line per check: "ok <name>" or "FAIL …".
+// bars give way on its display; that with the setting off nothing changes; and (maintainer's report on ws229) that a
+// click into a window on the other display always reaches lord-server, also after lord-server gave the keys back to the
+// full-screen window by itself (a press on it, "pressed", or none the shell heard of). One line per check: "ok <name>" or "FAIL …".
 import { settings } from '../../sdk/settings.js';
 import { windows, wm, configureWindows, desktopList, desktopStrip, activeDesktop, transientDesktops, fullscreenBarIds, setDesktops, overviewShowing } from '../../sdk/windows.js';
 import { desktopName, nextDesktopBy, indexOfDesktop } from '../../sdk/desktops.js';
@@ -30,7 +32,7 @@ const told = [];
 let presenting = false;
 lord.wayland = new Proxy({
   state: (s, max, fs, iconic, parked) => { told.push(`state:${s}:${parked ? 'parked' : 'shown'}`); },
-  focus: () => {}, workAreas: () => {},
+  focus: (s) => { told.push(`focus:${s}`); }, workAreas: () => {},
   fullscreen: () => presenting,
   fullscreenDesktop: (s, on) => { told.push(`own:${s}:${on ? 1 : 0}`); },
   exitFullscreen: (s) => { told.push(`exit:${s}`); },
@@ -140,3 +142,41 @@ await ev(7, 'unmap', {});
 wm.close(id, true);
 await flush();
 check('closed: its desktop is gone', [transientDesktops.get().length, desktopStrip.get(), activeDesktop.get()], [0, [1, 2], 2]);
+
+// (ws229) a video full screen on the left display, a terminal on the right one. lord-server moves the keys by itself on a
+// press on the video (wl.c fs_pressed): the shell hears "pressed" and brings the video forward; and when it hears nothing
+// (lord-server took them back at a key), a click into the terminal still tells lord-server, though the terminal was
+// already in front here
+await ev(9, 'map', { title: 'Terminal', appId: 'org.gnome.Console', width: 700, height: 500, csd: true });
+const term = windows.get().find((w) => w.args?.surface === 9)?.id;
+wm.setFrame(term, { x: 2100, y: 150, w: 700, h: 500 });
+await ev(8, 'map', { title: 'YouTube — Chromium', appId: 'chromium', width: 1000, height: 700, csd: true });
+const yt = windows.get().find((w) => w.args?.surface === 8)?.id;
+wm.setFrame(yt, { x: 200, y: 100, w: 1000, h: 700 });
+await flush();
+await ev(8, 'fullscreen', { x: 0, y: 0, w: 1920, h: 1080 });
+check('the video is full screen in a desktop of its own, the terminal in view beside it',
+  [activeDesktop.get() < 0, (await import('../../sdk/desktopmodel.js')).onDesktop(wm.get(term), activeDesktop.get())], [true, true]);
+told.length = 0;
+wm.focus(term);
+await flush();
+check('a click into the terminal gives it the keys', told.filter((x) => x.startsWith('focus:')), ['focus:9']);
+told.length = 0;
+await ev(8, 'pressed', {});
+check('a press on the video (lord-server\'s "pressed"): the video comes forward and the shell agrees it has the keys',
+  [wm.focused() === yt, told.filter((x) => x.startsWith('focus:'))], [true, ['focus:8']]);
+told.length = 0;
+wm.focus(term);
+await flush();
+check('a click into the terminal again: lord-server is told', told.filter((x) => x.startsWith('focus:')), ['focus:9']);
+told.length = 0;
+wm.focus(term);
+await flush();
+check('the terminal already in front: lord-server is told again (it may have given the keys back to the video), once',
+  told.filter((x) => x.startsWith('focus:')), ['focus:9']);
+await ev(8, 'unfullscreen', {});
+await ev(8, 'unmap', {});
+wm.close(yt, true);
+await ev(9, 'unmap', {});
+wm.close(term, true);
+await flush();

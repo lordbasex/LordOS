@@ -2056,7 +2056,9 @@ Xwayland runs, so xwayland-shell-v1 is spoken under the very rule that keeps it 
 plug|unplug` gives `drmlease.c` a fake card (a desktop display and a non-desktop "LordOS test headset", memfds for
 `drm_fd` and every `lease_fd`, no ioctl) while the rest is real: `drmlcore.c`'s rules, the `vr` permission, the
 theme's prompt; `painted` answers how many pixels of the UI were repainted since it was last asked (a fullscreen window's
-subsurface repaints its own box, `tests/fsub_headless.sh`, GitHub #232). None of it reaches a device, a card or another session.
+subsurface repaints its own box, `tests/fsub_headless.sh`, GitHub #232); `displays N` splits the headless frame into N
+displays side by side, one `wl_output` each and `lord.screen.displays`, still one frame painted (a full-screen window on
+one display and the keyboard on another, `tests/fskbd_headless.sh`). None of it reaches a device, a card or another session.
 
 **What it reads.** The protocol XML files: the ones the build names in `server/Makefile` and `server/mk/*.mk` first, then
 copies vendored in the repository, then `/usr/share/wayland`, `/usr/share/wayland-protocols` and
