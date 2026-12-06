@@ -22,6 +22,8 @@ typedef struct {
     int comment_l10n;                   /* (0.8.9.6) the Comment is in the language asked for (Comment[lang]) */
 } DesktopApp;
 
+/* startwarm.c's thread: reads what apps_list will (the .desktop files, their icons) into the caches; home: $HOME */
+void apps_warm(const char *home);
 /* Lists the apps visible to LordOS (Type=Application, no NoDisplay/Hidden, OnlyShowIn and
  * NotShowIn, TryExec present). Terminal apps (Terminal=true) are listed with terminal = 1 only if
  * their Exec line's program is also found in the launcher's fixed PATH. lang = "es-AR": translated names.

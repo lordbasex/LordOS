@@ -104,6 +104,8 @@ eq('an unclean end without a fall back asks', M.sameSession({ clean: false }, fa
 eq('nothing saved', M.sameSession(undefined, false), false);
 eq('the last word is synchronous', M.markerSave(true), true);
 eq('the autosave is queued and durable', [M.markerSave(false), M.markerSave('theme')], ['queued', 'queued']);
+// a log out: queued (main.c waits for it, synced, before the session ends), never an fsync on the click (QA ws229)
+eq('the log out\'s last word is queued', [M.markerSave(true, true), M.markerSave(false, true)], ['queued', 'queued']);
 
 console.log(bad ? `session-model: ${bad}/${n} failed` : `session-model: ${n} ok`);
 process.exit(bad ? 1 : 0);
