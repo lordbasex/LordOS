@@ -1,15 +1,16 @@
-// cube_gating_test.mjs — the desktop cube is for LordOS's official themes only (AGENTS.md "The desktop cube",
-// docs/CUBE.md "Security tests"). Checks that do not need a running lord-server; cube_community_headless.sh runs a
-// community theme against the real policy.
-//   1. js_theme.c's community policy (rules[]) has no rule that reaches lord.cube.* (no "cube" name, no prefix that
-//      covers it, no catch-all)
-//   2. sdk/themeapi.js's facade lists none of the cube's names
-//   3. sdk/thememeta.js: "cube" is dropped from a community theme's supports (its theme.json says community, or it was
-//      installed from a file) and kept for an official one
-//   4. js_cube.c (when present) refuses a community theme, an isolated app and an AI agent's call, takes no pixels,
-//      shaders, paths or URLs, and is registered only in the main realm
-//   5. nothing an isolated app or an agent reaches names the cube: the broker (src/sec/broker*.c), Hands
-//      (src/hands*) and the capture paths never call a cube texture
+// cube_gating_test.mjs — what reaches the desktop cube (AGENTS.md "The desktop cube", docs/CUBE.md "Security tests").
+// Since the maintainer's change of 2026-12-06 community themes may use the cube too: the engine's guards are the
+// protection, so this checks that the surface a theme can reach is exactly that and no more. Checks that do not need a
+// running lord-server; cube_community_headless.sh runs a community theme against the real policy.
+//   1. js_theme.c's community policy reaches at most lord.cube's seven closed calls (no catch-all, no other cube name)
+//   2. js_cube.c registers exactly available/open/close/state/snapshot/forget/config; none returns pixels; none sets a
+//      guard, the kill switch, the snapshot store or the budget; open is refused to an AI agent's call; the person's
+//      press is checked in C (gate.c: cube_gate_open before cube_core_open, the rate limits), never trusted from JS;
+//      only main.c notes a press
+//   3. the facade (sdk/themeapi.js) never calls lord.cube itself (it reaches it only through the SDK's own code)
+//   4. "cube" look-alikes in theme.json "supports" are dropped
+//   5. nothing an isolated app or an agent reaches names the cube: the broker (src/sec), app mode (src/app), Hands
+//      never names a cube texture; every pixel reader in gpu.c refuses a no-readback texture
 // Run from server/: node tests/cube_gating_test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +25,16 @@ function check(name, cond, detail = '') {
   if (cond) ok++;
   else { bad++; console.log(`FAIL ${name}${detail ? `\n  ${detail}` : ''}`); }
 }
+const scanText = (dir) => {
+  let out = '';
+  const walk = (d) => { if (!fs.existsSync(d)) return; for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.[ch]$/.test(n)) out += fs.readFileSync(p, 'utf8'); } };
+  walk(dir);
+  return out;
+};
 const skip = (name) => { skipped++; console.log(`skip ${name}`); };
+
+const CALLS = ['available', 'open', 'close', 'state', 'snapshot', 'forget', 'config'];
+const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 // ---- 1. the community policy ----
 const jst = read('server/src/ui/js_theme.c');
@@ -33,52 +43,46 @@ check('js_theme.c rules[] found', !!m);
 if (m) {
   const names = [...m[1].matchAll(/\{\s*"([^"]*)"\s*,/g)].map((x) => x[1]);
   check('rules[] parsed', names.length > 10, `${names.length} rules`);
-  const reaches = names.filter((n) => n === '' || n === 'cube' || n.startsWith('cube') || ('cube.open'.startsWith(n) && n.endsWith('.')));
-  check('no community rule reaches lord.cube.*', reaches.length === 0, `rules: ${JSON.stringify(reaches)}`);
+  check('no catch-all rule', !names.includes('') && !names.includes('.'), JSON.stringify(names.filter((n) => n.length < 2)));
+  const cube = names.filter((n) => n === 'cube' || n.startsWith('cube'));
+  const okCube = cube.every((n) => n === 'cube.' || CALLS.some((c) => n === `cube.${c}`));
+  check('the community policy reaches only lord.cube\'s closed calls', okCube, JSON.stringify(cube));
 }
 
-// ---- 2. the facade ----
+// ---- 2. js_cube.c ----
+const jsCube = read('server/src/ui/js_cube.c');
+if (!jsCube) skip('server/src/ui/js_cube.c not present (agent E)');
+else {
+  const code = strip(jsCube);
+  const reg = [...code.matchAll(/JS_CFUNC_DEF\(\s*"(\w+)"/g)].map((x) => x[1]).sort();
+  check('js_cube.c registers exactly the seven calls', JSON.stringify(reg) === JSON.stringify([...CALLS].sort()), JSON.stringify(reg));
+  check('js_cube.c: refuses an AI agent\'s call', /js_run_origin\(\)\s*==\s*HANDS_ORIGIN_AGENT/.test(code) && /hands_injecting\(\)/.test(code));
+  check('js_cube.c: takes no path, URL, shader or pixels', !/(\bfopen|(?<![.\w])open\s*\(|\bopenat|glShaderSource|JS_GetArrayBuffer|JS_NewArrayBuffer|\bcurl|https?:)/.test(code));
+  check('js_cube.c: nothing reads pixels back', !/gpu_tex_read|glReadPixels|gpu_snap_test_read|cube_snap_tex/.test(code));
+  const SETTERS = /cube_guard_(host|closer|reset_kill|session|person_press)|cube_snap_(host|config)|cube_core_(init|turn_off|activation|frame_time|lowend)|cube_gate_(activation|reset|foreign)/g;
+  check('js_cube.c: never sets a guard, the kill switch, the store, the budget or a press',
+    !SETTERS.test(code), (code.match(SETTERS) || []).join(' '));
+  check('js_cube.c: open goes through the gate (the person\'s press, the rate) before the state machine',
+    /cube_gate_open\(/.test(code) && code.indexOf('cube_gate_open(') < code.indexOf('cube_core_open('));
+  check('js_cube.c: snapshot goes through the gate\'s rate', /cube_gate_snapshot\(/.test(code));
+  const main = strip(read('server/src/main.c') || '');
+  const acts = [...main.matchAll(/cube_gate_activation\(|cube_core_activation\(/g)].length;
+  check('main.c notes the press (on_input)', acts >= 1, `${acts}`);
+  const brokered = ['src/sec', 'src/app', 'src/hands', 'src/remote', 'src/ui'].some((d) => /cube_gate_activation\(|cube_core_activation\(|cube_guard_person_press\(/.test(strip(scanText(src(`server/${d}`)))));
+  check('no injected path or JS native notes a press (broker, app mode, Hands, remote, ui/js*)', !brokered);
+}
+
+// ---- 3. the facade ----
 const api = read('sdk/themeapi.js');
 check('sdk/themeapi.js found', !!api);
-if (api) {
-  const lists = [...api.matchAll(/const (COMPONENTS|FUNCTIONS)\s*=\s*\[([\s\S]*?)\];/g)];
-  check('facade lists found', lists.length === 2, `${lists.length}`);
-  const names = lists.flatMap((l) => [...l[2].matchAll(/'([^']+)'/g)].map((x) => x[1]));
-  const cubeish = names.filter((n) => /cube/i.test(n));
-  check('the facade lists no cube name', cubeish.length === 0, JSON.stringify(cubeish));
-  const code = api.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-  check('the facade never calls lord.cube itself', !/lord\.cube\b/.test(code));
-}
+if (api) check('the facade never calls lord.cube itself', !/lord\.cube\b/.test(strip(api)));
 
-// ---- 3. supports ----
+// ---- 4. supports look-alikes ----
 const meta = await import(src('sdk/thememeta.js'));
-if (!meta.SUPPORTS.includes('cube')) skip('thememeta: "cube" is not a SUPPORTS name yet (agent T)');
-else {
-  const off = meta.cleanThemeMeta({ supports: ['accent', 'cube'] }).supports;
-  check('an official theme keeps "cube"', Array.isArray(off) && off.includes('cube'), JSON.stringify(off));
-  const com = meta.cleanThemeMeta({ community: true, supports: ['accent', 'cube', 'cube'] }).supports;
-  check('a community theme loses "cube"', Array.isArray(com) && !com.includes('cube') && com.includes('accent'), JSON.stringify(com));
-  check('themeSupports: community entry never supports cube', !meta.themeSupports({ community: true, supports: ['cube'] }, 'cube'));
-  check('themeSupports: installed from a file (user) never supports cube', !meta.themeSupports({ user: true, supports: ['cube'] }, 'cube'));
-  check('themeSupports: official entry that lists it supports cube', meta.themeSupports({ supports: ['cube'] }, 'cube'));
-  check('themeSupports: official entry that does not list it', !meta.themeSupports({ supports: ['accent'] }, 'cube'));
-  // case and look-alikes never pass
+if (meta.SUPPORTS.includes('cube')) {
   const odd = meta.cleanThemeMeta({ supports: ['Cube', 'CUBE', 'cube ', ' cube', 'cube\u0000'] }).supports;
   check('look-alike names are dropped', Array.isArray(odd) && odd.length === 0, JSON.stringify(odd));
-}
-
-// ---- 4. js_cube.c ----
-const jsCube = read('server/src/ui/js_cube.c');
-if (!jsCube) skip('server/src/ui/js_cube.c not present yet (agent E)');
-else {
-  check('js_cube.c: refuses a community theme', /js_community_theme\s*\(/.test(jsCube));
-  check('js_cube.c: refuses an isolated app or the broker', /app_mode|is_app|isolated|broker/i.test(jsCube));
-  check('js_cube.c: refuses an AI agent (Hands)', /hands_injecting|hands_.*inject|agent/.test(jsCube));
-  const jsCode = jsCube.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  check('js_cube.c: takes no path, URL, shader or pixels', !/(\bfopen|(?<![.\w])open\s*\(|\bopenat|glShaderSource|JS_GetArrayBuffer|\bcurl|https?:)/.test(jsCode),
-    'a file, shader source or buffer call in js_cube.c');
-  check('js_cube.c: no call returns a snapshot (no readback)', !/gpu_tex_read|glReadPixels/.test(jsCube));
-}
+} else skip('thememeta: "cube" is not a SUPPORTS name');
 
 // ---- 5. what isolated apps, agents and captures reach ----
 const scan = (dir, re) => {

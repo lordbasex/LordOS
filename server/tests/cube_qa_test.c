@@ -15,6 +15,7 @@
  *   I9  the watchdog: 60 s without input in rotate mode closes it; switch mode ends by itself within 1.5 s
  *   I10 the kill switch: LORD_CUBE=0 / lordos.cube=0 as a word, never as part of another word
  *   I11 a released drag settles at most one face past the face in front at the release (also across the +-pi wrap)
+ *   I13 opening needs the person's own fresh press, one open per press, and the rate limit holds
  *   I12 guard.c: a missing host answer is the unsafe one; foreign input closes only an open cube; leaving the monitor
  *       closes it and frees every snapshot
  * Seeded (CUBE_QA_SEED, default 1) and bounded (CUBE_QA_STEPS, default 200000). Run by `make test`. */
@@ -30,6 +31,7 @@
 #include <string.h>
 
 #include "../src/cube/guard.h"
+#include "../src/cube/gate.h"
 
 /* guard.c is linked in (it has no lord-server state of its own); the snapshots it frees are counted here */
 static int snap_frees;
@@ -77,6 +79,23 @@ static void on_emit(const char *type, const char *json) {
 static void on_closed(int why) { nclosed++; closed_why = why; }
 
 static const CubeEnv OK_ENV = { .gpu = 1, .display_ok = 1 };
+
+/* Opening needs the person's own fresh press (cube_gate_activation, noted by main.c from this computer's devices) and
+ * keeps to the rate limit: the tests press right before each open, and opens that don't care about time are 6 s apart
+ * (qnow), under CUBE_OPEN_BURST a minute */
+static double qclock = 100000;
+static double qnow(void) { return qclock += 6000; }
+/* what js_cube.c does for lord.cube.open: the gate (the person's press, the rate), then the state machine */
+static double qa_last = -1e18;
+static int qa_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double t) {
+    if (t < qa_last) cube_gate_reset();     /* a new test section with its own clock (lord-server's is monotonic) */
+    qa_last = t;
+    cube_gate_activation(r->mode == CUBE_M_SWITCH ? CUBE_ACT_SWITCH : CUBE_ACT_ROTATE, t);
+    int g = cube_gate_open(t, r->mode == CUBE_M_SWITCH);
+    if (g == CUBE_GATE_RATE) return -100;
+    if (g != CUBE_GATE_OK) return -101;
+    return cube_core_open(r, e, aspect, t);
+}
 
 static CubeOpenReq make_req(int n, int mode, int current, int to, int rtl) {
     CubeOpenReq r;
@@ -133,7 +152,9 @@ static void fuzz(int steps) {
             CubeEnv e = random_env();
             remember(&r);
             int av = cube_core_available(&e);
-            int rc = cube_core_open(&r, &e, rint_(8) ? 1.78f : 0.5f + (float)rint_(300) / 100.0f, t);
+            float asp = rint_(8) ? 1.78f : 0.5f + (float)rint_(300) / 100.0f;
+            int rc = qa_open(&r, &e, asp, t);
+            if (rc == -100) { t += CUBE_OPEN_WINDOW_MS + 1; rc = qa_open(&r, &e, asp, t); }
             if (env_guarded(&e)) {
                 CHECK(rc == CUBE_E_UNAVAILABLE && !cube_core_is_open() && av != CUBE_WHY_OK, "I4 open refused under guard (rc %d av %d)", rc, av);
                 refused_guard++;
@@ -221,7 +242,7 @@ static void slow_steps(void) {
     cube_core_config(&c);
     CubeOpenReq r = make_req(4, CUBE_M_ROTATE, 2, -1, 0);
     remember(&r);
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_OK, "open high");
+    CHECK(qa_open(&r, &OK_ENV, 1.78f, qnow()) == CUBE_E_OK, "open high");
     int q = cube_core()->quality, steps = 0;
     for (int i = 0; i < 2000 && cube_core_is_open(); i++) {
         cube_core_frame_time(60, 16.6);
@@ -230,13 +251,13 @@ static void slow_steps(void) {
     }
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW && closed_to_origin(), "I8 still slow at LOW closes with slow to origin");
     CHECK(steps == 2, "high -> medium -> low before off (%d steps)", steps);
-    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW && cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_UNAVAILABLE, "I8 refused after slow");
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW && qa_open(&r, &OK_ENV, 1.78f, qnow()) == CUBE_E_UNAVAILABLE, "I8 refused after slow");
     /* frame times while closed do nothing */
     cube_core_init(on_emit, on_closed);
     for (int i = 0; i < 500; i++) cube_core_frame_time(500, 16.6);
     CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_OK, "closed: frame times ignored");
     /* hostile frame times never step anything */
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, 0) == CUBE_E_OK, "reopen");
+    CHECK(qa_open(&r, &OK_ENV, 1.78f, qnow()) == CUBE_E_OK, "reopen");
     q = cube_core()->quality;
     for (int i = 0; i < 500; i++) { cube_core_frame_time(NAN, 16.6); cube_core_frame_time(-5, 16.6); cube_core_frame_time(30, 0); cube_core_frame_time(30, NAN); }
     CHECK(cube_core_is_open() && cube_core()->quality == q, "NaN / negative / zero period ignored");
@@ -257,7 +278,7 @@ static void release_bounded(void) {
                         CubeOpenReq r = make_req(n, CUBE_M_ROTATE, start, -1, rtl);
                         remember(&r);
                         double t = 1000;
-                        cube_core_open(&r, &OK_ENV, 1.78f, t);
+                        qa_open(&r, &OK_ENV, 1.78f, t);
                         for (int i = 0; i < 40; i++) cube_core_tick(&OK_ENV, t += 16.67);
                         cube_core_button(0, 1, 960, 540, 1920, 1080, t);
                         for (int i = 0; i < 20; i++) { cube_core_motion((float)(dir * speed), 0, 1920, 1080, t); cube_core_tick(&OK_ENV, t += 16.67); }
@@ -278,8 +299,8 @@ static void watchdog(void) {
     cube_core_init(on_emit, on_closed);
     CubeOpenReq r = make_req(5, CUBE_M_ROTATE, 3, -1, 1);
     remember(&r);
-    double t = 0;
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    double t = qnow();
+    qa_open(&r, &OK_ENV, 1.78f, t);
     /* input every 59 s keeps it open */
     for (int i = 0; i < 5; i++) {
         for (double end = t + 59000; t < end; t += 100) cube_core_tick(&OK_ENV, t);
@@ -292,7 +313,7 @@ static void watchdog(void) {
     for (int k = 0; k < 9; k++) {
         CubeOpenReq sw = make_req(9, CUBE_M_SWITCH, k, (k + 4) % 9, k & 1);
         remember(&sw);
-        cube_core_open(&sw, &OK_ENV, 1.78f, t);
+        qa_open(&sw, &OK_ENV, 1.78f, t);
         double t0 = t;
         while (cube_core_is_open() && t - t0 < 3000) { t += 16.6; cube_core_key(KEY_RIGHT, 2, t); cube_core_tick(&OK_ENV, t); }
         CHECK(!cube_core_is_open() && t - t0 <= 1600, "I9 switch %d ends within 1.5 s (%.0f ms)", k, t - t0);
@@ -315,10 +336,10 @@ static void kill_switch(void) {
     CubeEnv killed = OK_ENV;
     killed.killed = 1;
     CubeOpenReq r = make_req(3, CUBE_M_ROTATE, 0, -1, 0);
-    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && cube_core_open(&r, &killed, 1.78f, 0) == CUBE_E_UNAVAILABLE, "killed: off");
+    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && qa_open(&r, &killed, 1.78f, qnow()) == CUBE_E_UNAVAILABLE, "killed: off");
     /* killed while open: closes at the next tick */
     remember(&r);
-    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    qa_open(&r, &OK_ENV, 1.78f, qnow());
     cube_core_tick(&killed, 16);
     CHECK(!cube_core_is_open() && closed_to_origin(), "killed while open closes");
 }
@@ -354,12 +375,12 @@ static void guards(void) {
     CHECK(cube_guard_input(CUBE_IN_AGENT) == 0 && cube_guard_input(CUBE_IN_REMOTE) == 0, "I12 closed: foreign input goes its usual way");
     int origins[] = { CUBE_IN_AGENT, CUBE_IN_REMOTE, CUBE_IN_TESTHOOK, CUBE_IN_SHARE };
     for (int i = 0; i < 4; i++) {
-        cube_core_open(&r, &OK_ENV, 1.78f, 0);
+        qa_open(&r, &OK_ENV, 1.78f, qnow());
         CHECK(cube_guard_input(CUBE_IN_PERSON) == 0 && cube_core_is_open(), "I12 the person's input keeps it");
         CHECK(cube_guard_input(origins[i]) == 1 && !cube_core_is_open(), "I12 origin %d closes and drops", origins[i]);
     }
     /* a capture starting: the tick closes it */
-    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    qa_open(&r, &OK_ENV, 1.78f, qnow());
     g_capture = 1;
     CHECK(cube_guard_tick() == 1 && !cube_core_is_open(), "I12 a capture closes it at the guard tick");
     g_capture = 0;
@@ -367,7 +388,7 @@ static void guards(void) {
     const char *leave[] = { "{\"a\":\"lock\"}", "{\"a\":\"vt\",\"n\":2}", "{\"x\":1,\"a\":\"switch\"}", "{\"a\":\"logout\"}", NULL };
     for (int i = 0; i < 5; i++) {
         cube_guard_session_back();
-        cube_core_open(&r, &OK_ENV, 1.78f, 0);
+        qa_open(&r, &OK_ENV, 1.78f, qnow());
         int f0 = snap_frees;
         cube_guard_session(leave[i]);
         CHECK(!cube_core_is_open() && snap_frees > f0 && cube_guard_away(), "I12 leaving (%s) closes and frees", leave[i] ? leave[i] : "NULL");
@@ -375,12 +396,69 @@ static void guards(void) {
         CHECK(e.locked && !cube_guard_snap_ok(), "I12 away: locked, no snapshots");
     }
     cube_guard_session_back();
-    cube_core_open(&r, &OK_ENV, 1.78f, 0);
+    qa_open(&r, &OK_ENV, 1.78f, qnow());
     cube_guard_session("{\"a\":\"scale\",\"k\":2}");
     CHECK(cube_core_is_open() && !cube_guard_away(), "I12 other session messages keep it");
     cube_core_close(CUBE_C_API);
     cube_guard_host(NULL);
     cube_guard_closer(NULL, NULL);
+}
+
+/* I13: (community themes may call lord.cube, maintainer 2026-12-06) src/cube/gate.c: the cube opens only on the
+ * person's own fresh press — no press, a stale one, one already tried, a press "in the future", the wrong kind, a kind
+ * that isn't one, or foreign input in between are refused — and the open and snapshot rate limits hold whatever JS does */
+static void activation(void) {
+    cube_gate_reset();
+    double t = 1000000;
+    CHECK(cube_gate_open(t, 0) == CUBE_GATE_NO_ACTIVATION, "I13 no press: refused");
+    cube_gate_activation(CUBE_ACT_ROTATE, t);
+    CHECK(cube_gate_open(t + CUBE_ACTIVATION_MS + 1, 0) == CUBE_GATE_NO_ACTIVATION, "I13 a stale press: refused");
+    cube_gate_activation(CUBE_ACT_ROTATE, t += 10000);
+    CHECK(cube_gate_open(t + 10, 0) == CUBE_GATE_OK, "I13 a fresh press opens");
+    CHECK(cube_gate_open(t + 900, 0) == CUBE_GATE_NO_ACTIVATION, "I13 one press, one try");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 5000);
+    CHECK(cube_gate_open(t + 4000, 0) != CUBE_GATE_OK, "I13 a press in the future does not count");
+    cube_gate_activation(CUBE_ACT_SWITCH, t += 10000);
+    CHECK(cube_gate_open(t, 0) != CUBE_GATE_OK, "I13 a switch shortcut never opens the free rotation");
+    cube_gate_activation(CUBE_ACT_SWITCH, t += 10000);
+    CHECK(cube_gate_open(t, 1) == CUBE_GATE_OK, "I13 a switch shortcut opens a switch");
+    cube_gate_activation(CUBE_ACT_ROTATE, t += 10000);
+    CHECK(cube_gate_open(t, 1) == CUBE_GATE_OK, "I13 the rotate shortcut or a trigger opens either mode");
+    for (int k = -3; k <= 99; k += 17) {
+        if (k == CUBE_ACT_ROTATE || k == CUBE_ACT_SWITCH) continue;
+        cube_gate_activation(k, t += 10000);
+        CHECK(cube_gate_open(t, 0) != CUBE_GATE_OK && cube_gate_open(t, 1) != CUBE_GATE_OK, "I13 kind %d opens nothing", k);
+    }
+    cube_gate_activation(CUBE_ACT_ROTATE, t += 10000);
+    cube_gate_foreign();
+    CHECK(cube_gate_open(t + 10, 0) == CUBE_GATE_NO_ACTIVATION, "I13 foreign input throws a pending press away");
+    cube_gate_activation(CUBE_ACT_ROTATE, t += 10000);
+    cube_gate_reset();
+    CHECK(cube_gate_open(t + 10, 0) == CUBE_GATE_NO_ACTIVATION, "I13 reset (lock, logout, theme) throws it away");
+    CHECK(cube_gate_open(NAN, 0) != CUBE_GATE_OK && cube_gate_open(INFINITY, 1) != CUBE_GATE_OK, "I13 NaN/inf now never opens");
+    /* the open rate: a press every 100 ms (the person typing the shortcut) and an open on each, two minutes */
+    cube_gate_reset();
+    int opened = 0, rate = 0;
+    double last = -1e9;
+    for (int i = 0; i < 1200; i++) {
+        t += 100;
+        cube_gate_activation(CUBE_ACT_ROTATE, t);
+        int g = cube_gate_open(t, 0);
+        if (g == CUBE_GATE_OK) { CHECK(t - last >= CUBE_OPEN_GAP_MS, "I13 opens %.0f ms apart", t - last); last = t; opened++; }
+        else if (g == CUBE_GATE_RATE) rate++;
+    }
+    CHECK(opened <= 2 * CUBE_OPEN_BURST && opened >= CUBE_OPEN_BURST, "I13 %d opens in two minutes (at most %d a minute)", opened, CUBE_OPEN_BURST);
+    CHECK(rate > 1000, "I13 the rest refused by the rate limit (%d)", rate);
+    /* the snapshot rate: a theme calling snapshot every 10 ms for a minute */
+    cube_gate_reset();
+    int snaps = 0;
+    last = -1e9;
+    for (int i = 0; i < 6000; i++) {
+        t += 10;
+        if (cube_gate_snapshot(t) == CUBE_GATE_OK) { CHECK(t - last >= CUBE_SNAP_GAP_MS, "I13 snapshots %.0f ms apart", t - last); last = t; snaps++; }
+    }
+    CHECK(snaps <= 6 * CUBE_SNAP_BURST + CUBE_SNAP_BURST, "I13 %d snapshots in a minute (at most %d each %.0f s)", snaps, CUBE_SNAP_BURST, CUBE_SNAP_WINDOW_MS / 1000);
+    cube_gate_reset();
 }
 
 /* hostile open requests never open with bad data */
@@ -398,7 +476,7 @@ static void bad_requests(void) {
             r.faces[f].accent = rnd();
         }
         if (r.n >= 1 && r.n <= CUBE_FACES_MAX && r.current >= 0 && r.current < r.n) remember(&r);
-        int rc = cube_core_open(&r, &OK_ENV, rint_(5) ? 1.78f : hostile(), 0);
+        int rc = qa_open(&r, &OK_ENV, rint_(5) ? 1.78f : hostile(), qnow());
         if (rc == CUBE_E_OK) {
             const CubeState *S = cube_core();
             CHECK(S->n >= CUBE_FACES_MIN && S->n <= CUBE_FACES_MAX && S->current >= 0 && S->current < S->n, "opened with a sane n/current");
@@ -428,6 +506,7 @@ int main(void) {
     watchdog();
     release_bounded();
     guards();
+    activation();
     bad_requests();
     fuzz(steps);
     printf("cube-qa-test: %d checks, %d failed\n", checks, fails);

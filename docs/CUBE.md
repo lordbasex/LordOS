@@ -5,7 +5,7 @@ with an aquarium inside. It can be the switch effect (❖⌃← / → turns the 
 the pointer, the touchpad or the keys and close on the desktop you want.
 
 **Status: in development.** The engine, the SDK pieces and every guard are in the 0.8.10 line **off and inert**: nothing
-is allocated, compiled or drawn until an official style that lists `"cube"` in its `supports` asks for it, so Flow,
+is allocated, compiled or drawn until a style that lists `"cube"` in its `supports` asks for it, so Flow,
 Classic, Luna and Workspaces look and behave exactly as before. The **Cube** style itself (LordOS-themes-official) and
 the fish package publish after 0.8.10. The latest release is 0.8.9.6.4-beta.
 
@@ -15,7 +15,7 @@ maintainer's notes; this document describes what was built.
 ## How it is made
 
 ```
-lord.cube.open (the SDK, an official style only)
+lord.cube.open (the SDK; any style that supports the cube; only right after the person's own press)
   → src/cube/input.c   the state machine: guards, input grab, physics, quality, events (no GL)
   → src/cube/view.c    one display's frame: gpu_frame_custom draws it instead of the normal composition
        background → back faces (glass) → the interior scene (aquarium*.c, depth on) → front faces → edges and rim
@@ -94,7 +94,12 @@ after 60 s without input.
 
 ## The JavaScript API (`server/src/ui/js_cube.c`)
 
-Main realm only; refused to community styles, isolated apps and AI agents. Nothing takes pixels, shaders, meshes, paths
+Main realm only (isolated apps have no `lord.cube`); official and community styles alike; `open` refused to anything
+an AI agent's input started. **The cube opens only right after the person's own press, checked in C:** its shortcuts
+(❖⇧↑ free rotation, ❖⌃←/→ a switch, matched before any JavaScript) or a primary press on a node the style marked
+`cubeTrigger` (never inside an app, a terminal or a video); one open per press within 1 s, a switch shortcut opens only
+a switch, at most 12 opens a minute, 400 ms apart (`open` then returns `no-activation` or `rate`). Snapshots are kept
+only right after such a press too. No call sets a guard, the kill switch or the budget. Nothing takes pixels, shaders, meshes, paths
 or URLs.
 
 | Call | Returns |
@@ -118,8 +123,10 @@ Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why:
 - Settings → Desktop & Dock → Desktops: **Switch effect** (Slide / Cube), the cube's glass, fish and quality. The rows
   show only for a style whose `supports` lists `cube`; otherwise they explain why (`available().why`), in every
   language.
-- `"cube"` is an **official-only** `supports` name: a community style never gets it, never sees `lord.cube`, and the
-  SDK's switch falls back to the slide under it. lordos-theme-kit's community `check` refuses it.
+- `"cube"` is a `supports` name any style may list, community styles included (the maintainer's decision of
+  2026-12-06): the engine's guards, not the style's origin, are the protection. A community style may ship its own
+  models; they are parsed only by the sandboxed helper `lord-model` (an fd in, a validated compact blob out), never
+  inside lord-server.
 
 ### Without a GPU
 
@@ -141,8 +148,8 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | `build/cube-qa-test` | 200 000 random steps (keys, buttons, motion, wheel, swipes, foreign input, guards, frame times, hostile numbers) with the invariants: input grabbed only while open, Esc closes, foreign input closes and is dropped, any guard closes at the tick, only `select` names another desktop, events name real faces, the state stays finite, quality only steps down, then `slow`; the watchdog; the kill switch's parser | `make test` |
 | `build/cube-snap-test` | which nodes are filled, the mapping to snapshot pixels, fail closed | `make test` |
 | `build/gltf-test`, `build/gltf-fuzz` | the fish reader's refusals and promises under ASan/UBSan | `make test` |
-| `tests/cube_gating_test.mjs` | the community policy, the facade, `supports`, `js_cube.c`'s refusals, nothing in the broker, app mode or Hands naming the cube, texture readers refusing no-readback | `make test` |
-| `tests/cube_community_headless.sh` | a community style (fixture `cubeprobe`) against the real policy in a headless session; the switch still works with the cube effect chosen | `make test-full` |
+| `tests/cube_gating_test.mjs` | what a style can reach: at most the seven closed calls, the press checked in C, no guard setters, no pixels, nothing in the broker, app mode or Hands naming the cube, texture readers refusing no-readback | `make test` |
+| `tests/cube_community_headless.sh` | a community style (fixture `cubeprobe`) flooding `open` and `snapshot` with no press: nothing opens, nothing is kept; the switch still works with the cube effect chosen | `make test-full` |
 | `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |
 | `build/cube-bench scene` | a scripted scene (`tests/cube_scenes/*.txt`) with expectations and PPM stills | `make test-full` (llvmpipe) |
 | `build/cube-bench perf` | frame times per quality level while rotating | by hand |
