@@ -209,6 +209,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Latitude 5590 hit is **not known**: an i915 or NVIDIA hang in the kernel would look the same from outside and is
   not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
   boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
+- **XFS and Btrfs tools on the images** (in development; `tools/iso/build.sh` `PKGS_INSTALLER`, approved by the
+  maintainer on 2026-12-05). Both ISOs now carry `xfsprogs` and `btrfs-progs` (Debian's `main`), so the disk
+  installer's advanced mount points can format XFS and Btrfs, and an installed system, a copy of the image, can check
+  and repair them. Before, only ext4 and FAT tools were on the images; the kernel already had both drivers.
+  `tests/iso_firmware_test.mjs` checks the list.
 - **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
   #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
   firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
