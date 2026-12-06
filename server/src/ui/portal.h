@@ -18,6 +18,11 @@ void portal_open_done(int id, int code);
 /* Right before the shell opens what request id named (lord.portal.still): 1 when a local file is still the
  * one checked when the app asked (or it is a web address), 0 otherwise. */
 int  portal_open_still(int id);
+/* An OpenURI or FileManager1 caller (pid) counts as the app in front (fp, wl_focus_pid) when it is lord-open (the same
+ * file as portal_lord_open_path), in no app scope (who "" from appid_of_pid) and no sandbox, and fp is its parent or
+ * grandparent… (at most 4 steps, this user's processes), never lord-server or one of its ancestors. 1 or 0. */
+int  portal_started_by_front(unsigned pid, int fp, const char *who);
+extern const char *portal_lord_open_path;
 /* An app holds idle or sleep off (Inhibit portal, ScreenSaver.Inhibit): counts as wl_idle_inhibited. */
 int  portal_inhibited(void);
 /* A key before anything else gets it (js_key): 1 when it is an app's global shortcut and went to that app

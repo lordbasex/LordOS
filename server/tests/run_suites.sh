@@ -1225,6 +1225,8 @@ EOF
     if have node && [ -d ../node_modules/esbuild ]; then run "notes-store-test (apps/notes/store.js, links.js)" node tests/notes_store_test.mjs
     else skip "notes-store-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "sysopen-untrusted-test (sdk/runscode.js: attachments that would run never reach a Linux app)" node tests/sysopen_untrusted_test.mjs; else skip "sysopen-untrusted-test" node; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "defaults-opener-test (sdk/defaults.js, sysopen.js: an archive or other application/ type is never the PDF viewer's)" node tests/defaults_opener_test.mjs
+    else skip "defaults-opener-test" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8, #117) Notes: Edit and Format menus and the editor's right-click menu send the editor's own keys
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-editor-scene (apps/notes/NoteEditor.jsx, editmenu.js)" node tests/textfield_menu_test.mjs notes_editor_scene.mjs

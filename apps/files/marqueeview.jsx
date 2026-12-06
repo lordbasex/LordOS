@@ -14,6 +14,7 @@
 import { View, createStore, useStore, addListener, useTheme } from '@lordos/sdk';
 import { useEffect, useMemo, useRef } from 'react';
 import { DRAG_MIN, rectOf, hitPaths, modeOf, combine, sameSet, autoscrollStep, frameGate } from './marquee.js';
+import { revealOffset } from './reveal.js';
 
 export function useMarquee(ctx) {
   const scrollRef = useRef(null);
@@ -113,6 +114,24 @@ export function useMarquee(ctx) {
       start: { x: ev.x - o[0], y: ev.y - o[1] }, sx: ev.x, sy: ev.y, px: ev.x, py: ev.y, gate: frameGate(frame),
     };
   };
+
+  // "Show in folder" (ctx.reveal, reveal.js): once laid out, the item's box is scrolled into sight. An item out of sight
+  // in a big list has no box of its own (an empty box stands for a run of rows): it stays selected, unscrolled
+  const reveal = ctx.reveal;
+  useEffect(() => {
+    if (!reveal) return undefined;
+    const id = setTimeout(() => {
+      const n = nodes.current.get(reveal.path), sc = scrollRef.current, o = origin();
+      const outer = sc?.outer?.current;
+      if (!n || !o || !outer) return;
+      try {
+        const l = lord.getLayout(n.id), v = lord.getLayout(outer.id);
+        const to = revealOffset({ y: l[1] - o[1], h: l[3] }, v[3], sc.offset());
+        if (to !== null) sc.scrollTo(to);
+      } catch (e) { /* not laid out */ }
+    }, 60);
+    return () => clearTimeout(id);
+  }, [reveal?.at]);
 
   return { scrollRef, itemRef, onDown, band };
 }

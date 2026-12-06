@@ -2355,6 +2355,52 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     OpenFile with an fd still works, the interface only at its own name, an app in the background asked, a request gone with its app, and `lord-open` run as
     GLib runs it: opened, cancelled, refused, a folder, non-local URIs), and a GLib check in a clean XDG tree
     (`query_default_handler` names `lordos-files.desktop` for a `.tar.gz` and a folder, `xdg-mime` and `xdg-open` agree).
+- **Chromium's downloads open in LordOS's apps, without a question, and "Show in folder" selects the file** (in
+  development for 0.8.10-beta; ws231 QA with Chromium 156 on PROXMOX2 VM 146). Four follow-ups to "Linux apps open files
+  in LordOS's own apps":
+  - **Downloads opened in Firefox ESR or GNOME Web instead of Photos or the Editor.** Chromium (like most Linux apps)
+    opens a download with `xdg-open`, which treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds the
+    file's type with `file` or `mimetype`. Neither was installed, so `xdg-mime query filetype` answered nothing and
+    `xdg-open` handed every file to a web browser, never reading `lordos-mimeapps.list` or reaching `lord-open`. The
+    `lordos` package now **Depends on `file`** (Debian's `file` 1:5.46-5 with `libmagic1t64` and `libmagic-mgc`: about
+    0.5 MB to download, 10.5 MB installed, almost all of it the compiled magic database; C, no interpreter, where
+    `mimetype` would bring Perl), and the ISO (`tools/iso/build.sh`) and the Raspberry Pi image
+    (`tools/rpi/build-img.sh`) list it too. An install or an update gets it with the package (a new Depends, no
+    migration). `lordos-mimeapps.list` also names the types `file` reports for the Editor's files (`text/x-c`,
+    `text/x-script.python`; `application/gzip` and the others were already there). With `file` installed, a PNG opened
+    in Photos and a TXT in the Editor through `lord-open` (QA, screenshots 30 and 31).
+  - **Every download asked "lord-open wants to open a file · It isn't the app you're using" with Chromium in front.**
+    The front-or-ask rule (`open_show`, `server/src/ui/portal.c`) compared the asking process with the one holding the
+    keyboard by pid, then by launcher scope. Chromium's browser process moves itself out of its scope into the user's
+    service manager, and `lord-open` is its grandchild (through `xdg-open`), so neither matched. Now `lord-open` started
+    by the process with the keyboard counts as that app (`portal_started_by_front`): a process is created as its
+    parent's child and no other app can put one under the app in front. Narrowed after a security review: only for
+    `lord-open` itself (its `/proc/<pid>/exe` is the installed file by device and inode, read while a pidfd holds the
+    process, so a copy or a program that names itself "lord-open" never passes), only for a caller in no app scope (an
+    app with its own scope is judged by it, so a different app is never the front one by descent), never in a sandbox
+    (`/.flatpak-info`), at most 4 steps up through this user's processes (`/proc/<pid>/status`), and never when the
+    process in front is lord-server or one of its ancestors (every app is lord-server's child). An app in the
+    background still makes the person confirm.
+  - **`sample.tar.gz` opened in the PDF viewer ("Not a valid PDF").** `defaultOpenerId` (`sdk/defaults.js`) fell back
+    to a category by the type's top level, and the first category whose type starts with `application/` was PDF's, so
+    every archive, office document or unknown file with no app chosen went to the PDF viewer, also from Files' double
+    click. Only `text/`, `image/`, `audio/` and `video/` are families now (`familyCategory`); an `application/` type
+    goes by its exact type, the person's or the system's choice or an app that declares it, so an archive browses in
+    Files (`sdk/sysopen.js`) and anything else is shown in its folder.
+  - **"Show in folder" opened Files on the folder with nothing selected.** `revealPath` (`sdk/sysopen.js`) passed the
+    item as `args.select`, which Files never read. Files now selects that item once its folder lists it and scrolls it
+    into sight in the icon and list views (`apps/files/reveal.js`, `marqueeview.jsx`); the same fixes the desktop's
+    "Show in Files" and Mail's attachments shown in Files.
+  - Tests: `build/portal-open-test` 63 checks (was 48): `lord-open` run through a shell as `xdg-open` runs it, the
+    grandchild of the app with the keyboard (in front, nobody asked), of a program in the background (asked), with
+    lord-server itself in front (asked); started by the front app but in another app's scope (asked) or a Flatpak
+    app's (asked); a copy of `lord-open` elsewhere, with the same name, started by the front app (asked); FileManager1
+    from a process that isn't the front app's child (asked); the rule refuses no pid, the same pid, lord-server's own
+    children and its ancestors. The new
+    `tests/defaults_opener_test.mjs` (46 checks: every category by exact type and by family, `application/` types with
+    no app, a declared app, the person's and the system's choice, and where `openFileWithApps` sends a `.tar.gz`, a
+    `.zip`, a PDF, a PNG, a TXT, audio, video, an `.odt` and an unknown file); 19 of them fail on the old
+    `defaults.js`. `tests/files_model_test.mjs`: `revealedPath` and `revealOffset`.
 - **An error in the shell no longer leaves every display black until a reset** (in development for 0.8.10-beta).
   On 2026-12-06 at 16:23, while an agent tested GNOME Web with Hands (a right-click on a page's picture), all three
   displays went black and the maintainer had to reset the computer. The logs show what happened: shell.log has
