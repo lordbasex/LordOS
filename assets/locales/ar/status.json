@@ -25,6 +25,7 @@
   "imager.verifiedImage": "صورة القرص تطابق قيمة SHA-256 الموقّعة",
   "imager.written": "تمت الكتابة والتحقق",
   "install.chownWarning": "تحذير: تعذّر تغيير مالك أحد الملفات",
+  "install.dryRun": "تشغيل تجريبي: لم يُكتب شيء؛ ستُنفَّذ {count} عمليات كتابة",
   "install.done": "تم تثبيت LordOS على {dev}",
   "install.homedirsWarning": "تحذير: تعذّر إنشاء مجلدات المستخدم",
   "install.installingTo": "جارٍ التثبيت على {dev}",
@@ -210,5 +211,9 @@
   "gpu.memlockSet": "تم حفظ الذاكرة التي يمكن للأجهزة قفلها",
   "vm.memlockSet": "تم قفل ذاكرة الجهاز",
   "dkms.mokState": "مفتاح Secure Boot: {state}",
-  "dkms.mokPassword": "سيُسجَّل المفتاح عند إعادة التشغيل القادمة."
+  "dkms.mokPassword": "سيُسجَّل المفتاح عند إعادة التشغيل القادمة.",
+  "install.bios.restoring": "إعادة بداية القرص وقسم إقلاع BIOS كما كانا",
+  "install.bios.restored": "بداية القرص وقسم إقلاع BIOS كما كانا",
+  "install.bios.restoreFailed": "تعذّرت إعادة بداية القرص. النسختان في {sector0} و{biosgrub}",
+  "install.bios.notRestored": "تعذّرت إعادة بداية القرص"
 }

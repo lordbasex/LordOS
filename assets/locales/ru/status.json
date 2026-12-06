@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Образ совпадает со своей подписанной суммой SHA-256",
   "imager.written": "Записано и проверено",
   "install.chownWarning": "Внимание: не удалось сменить владельца файла",
+  "install.dryRun": "Пробный запуск: ничего не записано; было бы выполнено записей: {count}",
   "install.done": "LordOS установлена на {dev}",
   "install.homedirsWarning": "Внимание: не удалось создать папки пользователя",
   "install.installingTo": "Установка на {dev}",
@@ -192,5 +193,9 @@
   "gpu.memlockSet": "Память, которую могут закрепить машины, сохранена",
   "vm.memlockSet": "Память машины закреплена",
   "dkms.mokState": "Ключ Secure Boot: {state}",
-  "dkms.mokPassword": "Ключ будет зарегистрирован при следующей перезагрузке."
+  "dkms.mokPassword": "Ключ будет зарегистрирован при следующей перезагрузке.",
+  "install.bios.restoring": "Восстановление начала диска и загрузочного раздела BIOS",
+  "install.bios.restored": "Начало диска и загрузочный раздел BIOS восстановлены в прежнем виде",
+  "install.bios.restoreFailed": "Не удалось восстановить начало диска. Копии находятся в {sector0} и {biosgrub}",
+  "install.bios.notRestored": "Не удалось восстановить начало диска"
 }

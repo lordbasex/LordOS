@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Imej sepadan dengan SHA-256 yang ditandatangani",
   "imager.written": "Ditulis dan disahkan",
   "install.chownWarning": "Amaran: tidak dapat menukar pemilik sesuatu fail",
+  "install.dryRun": "Larian cubaan: tiada apa-apa ditulis; {count} penulisan akan dibuat",
   "install.done": "LordOS telah dipasang pada {dev}",
   "install.homedirsWarning": "Amaran: tidak dapat mencipta folder pengguna",
   "install.installingTo": "Memasang pada {dev}",
@@ -165,5 +166,9 @@
   "gpu.memlockSet": "Memori yang boleh dikunci oleh mesin disimpan",
   "vm.memlockSet": "Memori mesin dikunci",
   "dkms.mokState": "Kunci Secure Boot: {state}",
-  "dkms.mokPassword": "Kunci akan didaftarkan pada mula semula seterusnya."
+  "dkms.mokPassword": "Kunci akan didaftarkan pada mula semula seterusnya.",
+  "install.bios.restoring": "Memulihkan bahagian awal cakera dan partition BIOS boot",
+  "install.bios.restored": "Bahagian awal cakera dan partition BIOS boot seperti sedia kala",
+  "install.bios.restoreFailed": "Tidak dapat memulihkan bahagian awal cakera. Salinan ada dalam {sector0} dan {biosgrub}",
+  "install.bios.notRestored": "Bahagian awal cakera tidak dapat dipulihkan"
 }

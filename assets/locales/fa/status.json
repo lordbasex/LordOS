@@ -25,6 +25,7 @@
   "imager.verifiedImage": "ایمیج با SHA-256 امضاشده‌اش مطابقت دارد",
   "imager.written": "نوشته و تأیید شد",
   "install.chownWarning": "هشدار: تغییر مالک یک فایل ممکن نشد",
+  "install.dryRun": "اجرای آزمایشی: چیزی نوشته نشد؛ {count} نوشتن انجام می‌شد",
   "install.done": "LordOS روی {dev} نصب شد",
   "install.homedirsWarning": "هشدار: ساختن پوشه‌های کاربر ممکن نشد",
   "install.installingTo": "در حال نصب روی {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "حافظه‌ای که ماشین‌ها می‌توانند قفل کنند ذخیره شد",
   "vm.memlockSet": "حافظهٔ ماشین قفل شد",
   "dkms.mokState": "کلید Secure Boot: {state}",
-  "dkms.mokPassword": "کلید در راه‌اندازی مجدد بعدی ثبت می‌شود."
+  "dkms.mokPassword": "کلید در راه‌اندازی مجدد بعدی ثبت می‌شود.",
+  "install.bios.restoring": "در حال بازگرداندن ابتدای دیسک و پارتیشن راه‌اندازی BIOS",
+  "install.bios.restored": "ابتدای دیسک و پارتیشن راه‌اندازی BIOS مثل قبل شد",
+  "install.bios.restoreFailed": "ابتدای دیسک بازگردانده نشد. نسخه‌ها در {sector0} و {biosgrub} هستند",
+  "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد"
 }

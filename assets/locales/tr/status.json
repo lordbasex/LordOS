@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Kalıp, imzalı SHA-256 değeriyle eşleşiyor",
   "imager.written": "Yazıldı ve doğrulandı",
   "install.chownWarning": "Uyarı: bir dosyanın sahibi değiştirilemedi",
+  "install.dryRun": "Deneme çalıştırması: hiçbir şey yazılmadı; {count} yazma yapılacaktı",
   "install.done": "LordOS {dev} üzerine kuruldu",
   "install.homedirsWarning": "Uyarı: kullanıcının klasörleri oluşturulamadı",
   "install.installingTo": "{dev} üzerine kuruluyor",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "Makinelerin kilitleyebileceği bellek kaydedildi",
   "vm.memlockSet": "Makinenin belleği kilitlendi",
   "dkms.mokState": "Secure Boot anahtarı: {state}",
-  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek."
+  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek.",
+  "install.bios.restoring": "Diskin başı ve BIOS önyükleme bölümü geri konuluyor",
+  "install.bios.restored": "Diskin başı ve BIOS önyükleme bölümü eski haline döndü",
+  "install.bios.restoreFailed": "Diskin başı geri konulamadı. Kopyalar {sector0} ve {biosgrub} içinde",
+  "install.bios.notRestored": "Diskin başı geri konulamadı"
 }

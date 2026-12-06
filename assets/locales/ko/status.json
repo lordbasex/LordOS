@@ -25,6 +25,7 @@
   "imager.verifiedImage": "이미지가 서명된 SHA-256과 일치합니다",
   "imager.written": "기록 및 확인 완료",
   "install.chownWarning": "경고: 파일 소유자를 변경하지 못했습니다",
+  "install.dryRun": "시험 실행: 아무것도 쓰지 않았습니다. {count}개의 쓰기가 이루어집니다",
   "install.done": "LordOS가 {dev}에 설치되었습니다",
   "install.homedirsWarning": "경고: 사용자 폴더를 만들지 못했습니다",
   "install.installingTo": "{dev}에 설치하는 중",
@@ -165,5 +166,9 @@
   "gpu.memlockSet": "머신들이 잠글 수 있는 메모리를 저장했습니다",
   "vm.memlockSet": "머신의 메모리를 잠갔습니다",
   "dkms.mokState": "Secure Boot 키: {state}",
-  "dkms.mokPassword": "키는 다음 재시동 때 등록됩니다."
+  "dkms.mokPassword": "키는 다음 재시동 때 등록됩니다.",
+  "install.bios.restoring": "디스크의 시작 부분과 BIOS boot 파티션을 되돌리는 중",
+  "install.bios.restored": "디스크의 시작 부분과 BIOS boot 파티션이 원래대로입니다",
+  "install.bios.restoreFailed": "디스크의 시작 부분을 되돌릴 수 없습니다. 사본은 {sector0}와 {biosgrub}에 있습니다",
+  "install.bios.notRestored": "디스크의 시작 부분을 되돌릴 수 없습니다"
 }

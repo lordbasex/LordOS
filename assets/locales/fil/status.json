@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Tugma ang image sa naka-sign nitong SHA-256",
   "imager.written": "Naisulat at na-verify",
   "install.chownWarning": "Babala: hindi mapalitan ang may-ari ng isang file",
+  "install.dryRun": "Pagsubok lang: walang naisulat; {count} pagsulat ang gagawin",
   "install.done": "Na-install ang LordOS sa {dev}",
   "install.homedirsWarning": "Babala: hindi magawa ang mga folder ng user",
   "install.installingTo": "Ini-install sa {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "Na-save ang memory na puwedeng i-lock ng mga makina",
   "vm.memlockSet": "Na-lock ang memory ng makina",
   "dkms.mokState": "Susi ng Secure Boot: {state}",
-  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart."
+  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart.",
+  "install.bios.restoring": "Ibinabalik ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restored": "Nasa dati na ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restoreFailed": "Hindi maibalik ang simula ng disk. Nasa {sector0} at {biosgrub} ang mga kopya",
+  "install.bios.notRestored": "Hindi naibalik ang simula ng disk"
 }

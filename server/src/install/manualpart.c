@@ -49,6 +49,9 @@ void mpp_probe(const char *disk, MppProbe *p) {
     f->mbr = p->fp.facts.mbr;
     f->table_ok = p->fp.facts.table_ok;
     f->table = &p->fp.table;
+    f->fs_avail = 1u << MP_FS_EXT4;
+    if (access("/usr/sbin/mkfs.xfs", X_OK) == 0) f->fs_avail |= 1u << MP_FS_XFS;
+    if (access("/usr/sbin/mkfs.btrfs", X_OK) == 0) f->fs_avail |= 1u << MP_FS_BTRFS;
     if (p->fp.snap.ok) mp_table_tag(&p->fp.snap.g1, p->tag, sizeof p->tag);
     if (f->table_ok && !f->busy)
         for (int i = 0; i < p->fp.table.n; i++) {
@@ -65,7 +68,7 @@ const char *mpp_check(const char *disk, const char *tag, MpPlan *pl, MppProbe *p
     mpp_probe(disk, p);
     if (p->why) return p->why;
     if (!tag[0] || strcmp(tag, p->tag)) return "install.manual.diskChanged";
-    if (pl->part[MP_ESP] && !pl->esp_format) {
+    if (p->facts.uefi && pl->part[MP_ESP] && !pl->esp_format) {
         FspFacts ef;
         char path[48];
         memset(&ef, 0, sizeof ef);
@@ -102,21 +105,23 @@ static int proven(const MppResult *r, const char *disk, const MpPlan *pl) {
 
 static int run_ok(const char *const argv[]) { return admin_run(argv) == 0; }
 
-/* wipefs, then the role's file system. */
-static const char *format(MpRole role, const char *dev) {
-    static const char *const fail[MP_ROLES] = { "install.formatRootFailed", "install.manual.formatHomeFailed",
-                                                "install.manual.formatSwapFailed", "install.formatEfiFailed" };
+/* wipefs, then the role's file system. Labels are fixed words of this file (xfs takes at most 12). */
+static const char *format(MpRole role, MpFs fs, const char *dev) {
+    static const char *const labels[MP_ROLES] = { "LordOS", "home", "swap", "EFI", "boot", "var", "varlib", "varlog", "srv", "opt", "" };
+    const char *fail = role == MP_ROOT ? "install.formatRootFailed" : role == MP_HOME ? "install.manual.formatHomeFailed"
+                     : role == MP_SWAP ? "install.manual.formatSwapFailed" : role == MP_ESP ? "install.formatEfiFailed"
+                     : "install.manual.formatFailed";
+    if (role >= MP_BIOS) return "install.badPlan";              /* bios_grub never gets a file system */
     const char *const w[] = { "/usr/sbin/wipefs", "-a", "-q", dev, NULL };
-    if (!run_ok(w)) return fail[role];
+    if (!run_ok(w)) return fail;
     int ok = 0;
-    switch (role) {
-    case MP_ROOT: { const char *const a[] = { "/usr/sbin/mkfs.ext4", "-F", "-q", "-L", "LordOS", dev, NULL }; ok = run_ok(a); break; }
-    case MP_HOME: { const char *const a[] = { "/usr/sbin/mkfs.ext4", "-F", "-q", "-L", "home", dev, NULL }; ok = run_ok(a); break; }
-    case MP_SWAP: { const char *const a[] = { "/usr/sbin/mkswap", "-q", "-L", "swap", dev, NULL }; ok = run_ok(a); break; }
-    case MP_ESP:  { const char *const a[] = { "/usr/sbin/mkfs.vfat", "-F", "32", "-n", "EFI", dev, NULL }; ok = run_ok(a); break; }
-    default: break;
-    }
-    return ok ? NULL : fail[role];
+    const char *l = labels[role];
+    if (role == MP_SWAP) { const char *const a[] = { "/usr/sbin/mkswap", "-q", "-L", l, dev, NULL }; ok = run_ok(a); }
+    else if (role == MP_ESP) { const char *const a[] = { "/usr/sbin/mkfs.vfat", "-F", "32", "-n", l, dev, NULL }; ok = run_ok(a); }
+    else if (fs == MP_FS_XFS) { const char *const a[] = { "/usr/sbin/mkfs.xfs", "-f", "-q", "-L", l, dev, NULL }; ok = run_ok(a); }
+    else if (fs == MP_FS_BTRFS) { const char *const a[] = { "/usr/sbin/mkfs.btrfs", "-f", "-q", "-L", l, dev, NULL }; ok = run_ok(a); }
+    else { const char *const a[] = { "/usr/sbin/mkfs.ext4", "-F", "-q", "-L", l, dev, NULL }; ok = run_ok(a); }
+    return ok ? NULL : fail;
 }
 
 const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *res) {
@@ -131,8 +136,15 @@ const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *
     for (int r = 0; r < MP_ROLES; r++) if (pl->slot[r].num) fsp_part_path(disk, pl->slot[r].num, res->dev[r], sizeof res->dev[r]);
     res->esp_num = pl->slot[MP_ESP].num;
     res->esp_formatted = pl->slot[MP_ESP].format;
-    snprintf(res->home_fs, sizeof res->home_fs, "%s",
-             !pl->slot[MP_HOME].num ? "" : pl->slot[MP_HOME].format ? "ext4" : p.facts.fstype[pl->slot[MP_HOME].num]);
+    for (int r = 0; r < MP_ROLES; r++)
+        if (pl->slot[r].num && mp_role_mounted((MpRole)r))
+            snprintf(res->fs[r], sizeof res->fs[r], "%s", r == MP_ESP ? "vfat" : pl->slot[r].format ? mp_fs_name(pl->fs[r]) : p.facts.fstype[pl->slot[r].num]);
+    snprintf(res->home_fs, sizeof res->home_fs, "%s", res->fs[MP_HOME]);
+    res->bios = !p.facts.uefi;
+    if (res->bios) {
+        res->bios_off = pl->slot[MP_BIOS].start * p.fp.snap.lsec;
+        res->bios_len = (pl->slot[MP_BIOS].end - pl->slot[MP_BIOS].start + 1) * p.fp.snap.lsec;
+    }
     res->table_changed = mp_changes_table(pl);
     unsigned lsec = p.fp.snap.lsec;
 
@@ -172,7 +184,7 @@ const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *
     if (fp_test_fail == 2) { fp_undo(u); return "install.formatRootFailed"; }
 #endif
     for (int r = 0; r < MP_ROLES; r++)
-        if (pl->slot[r].num && pl->slot[r].format && (why = format((MpRole)r, res->dev[r]))) { fp_undo(u); return why; }
+        if (pl->slot[r].num && pl->slot[r].format && (why = format((MpRole)r, pl->fs[r], res->dev[r]))) { fp_undo(u); return why; }
     return NULL;
 }
 

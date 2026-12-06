@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Das Image stimmt mit seiner signierten SHA-256 überein",
   "imager.written": "Geschrieben und überprüft",
   "install.chownWarning": "Warnung: Der Besitzer einer Datei konnte nicht geändert werden",
+  "install.dryRun": "Probelauf: nichts wurde geschrieben; {count} Schreibvorgänge würden erfolgen",
   "install.done": "LordOS wurde auf {dev} installiert",
   "install.homedirsWarning": "Warnung: Die Ordner des Benutzers konnten nicht erstellt werden",
   "install.installingTo": "Installation auf {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "Sperrbarer Speicher für Maschinen gespeichert",
   "vm.memlockSet": "Arbeitsspeicher der Maschine gesperrt",
   "dkms.mokState": "Secure-Boot-Schlüssel: {state}",
-  "dkms.mokPassword": "Der Schlüssel wird beim nächsten Neustart registriert."
+  "dkms.mokPassword": "Der Schlüssel wird beim nächsten Neustart registriert.",
+  "install.bios.restoring": "Der Anfang des Datenträgers und die BIOS-Boot-Partition werden wiederhergestellt",
+  "install.bios.restored": "Der Anfang des Datenträgers und die BIOS-Boot-Partition sind wieder wie zuvor",
+  "install.bios.restoreFailed": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden. Kopien liegen in {sector0} und {biosgrub}",
+  "install.bios.notRestored": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden"
 }

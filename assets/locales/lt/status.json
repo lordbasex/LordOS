@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Atvaizdas atitinka pasirašytą SHA-256",
   "imager.written": "Įrašyta ir patikrinta",
   "install.chownWarning": "Įspėjimas: nepavyko pakeisti failo savininko",
+  "install.dryRun": "Bandomasis vykdymas: nieko neįrašyta; būtų atlikta įrašymų: {count}",
   "install.done": "LordOS įdiegta į {dev}",
   "install.homedirsWarning": "Įspėjimas: nepavyko sukurti naudotojo aplankų",
   "install.installingTo": "Diegiama į {dev}",
@@ -183,5 +184,9 @@
   "gpu.memlockSet": "Atmintis, kurią mašinos gali užrakinti, išsaugota",
   "vm.memlockSet": "Mašinos atmintis užrakinta",
   "dkms.mokState": "Secure Boot raktas: {state}",
-  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu."
+  "dkms.mokPassword": "Raktas bus užregistruotas kito paleidimo iš naujo metu.",
+  "install.bios.restoring": "Atkuriama disko pradžia ir BIOS įkrovos skaidinys",
+  "install.bios.restored": "Disko pradžia ir BIOS įkrovos skaidinys tokie, kokie buvo",
+  "install.bios.restoreFailed": "Nepavyko atkurti disko pradžios. Kopijos yra {sector0} ir {biosgrub}",
+  "install.bios.notRestored": "Nepavyko atkurti disko pradžios"
 }

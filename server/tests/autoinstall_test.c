@@ -1,6 +1,7 @@
 /* autoinstall_test.c — lordos-auto.conf's reader (src/install/autoinstall.c): defaults, refusals and the
  * checks that decide whether a disk gets erased. Nothing here touches a disk. */
 #define AUTOINSTALL_TEST
+#define INSTALL_PLAN_CONTRACT 1      /* the plan contract's paths (install.h defines it once install-run takes plans) */
 #include "install/autoinstall.c"
 
 static int fails, checks;
@@ -34,10 +35,133 @@ int main(void) {
     T(parse("hostname = 0123456789012345678901234567890123456789012345678901234567890123456789\n", &c) != NULL);
     /* the target: no disk, no exact size, a disk that doesn't exist → stop before anything */
     unsigned long long fs, fe;
-    T(parse("user = alex\n", &c) == NULL && check(&c, NULL, &fs, &fe) == 1);
-    T(parse("disk = vda\n", &c) == NULL && check(&c, NULL, &fs, &fe) == 1);
-    T(parse("disk = ../sda\ndisk_bytes = 1\n", &c) == NULL && check(&c, NULL, &fs, &fe) == 1);
-    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\n", &c) == NULL && check(&c, NULL, &fs, &fe) == 1);
+    static PlanFrag pf;
+    T(parse("user = alex\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1);
+    T(parse("disk = vda\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1);
+    T(parse("disk = ../sda\ndisk_bytes = 1\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1);
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1);
+    /* a key given twice never lets the later value win */
+    T(parse("disk = vda\ndisk = vdb\n", &c) != NULL);
+    T(parse("mode = free\nmode = erase\n", &c) != NULL);
+    T(parse("swap = 1\nswap = 2\n", &c) != NULL);
+    T(parse("disk_bytes = 1\ndisk_bytes = 1\n", &c) != NULL);
+    /* the new keys */
+    T(parse("mode = manual\nboot = bios\ndry_run = yes\ntest_fail = grub-pc\nplan = {\"rootPart\":3}\n", &c) == NULL);
+    T(!strcmp(c.mode, "manual") && !strcmp(c.boot, "bios") && !strcmp(c.dry_run, "yes") && !strcmp(c.test_fail, "grub-pc"));
+    T(!strcmp(c.plan, "{\"rootPart\":3}"));
+
+    /* the plan: the contract's manual fields, each of one kind */
+    static PlanFrag f;
+    T(plan_parse("{}", 1, &f) == NULL && !f.inner[0]);
+    T(plan_parse(" { } ", 0, &f) == NULL && !f.inner[0]);
+    T(plan_parse("{\"boot\":\"bios\",\"tableTag\":\"0011-abcd\",\"delete\":\"3\",\"create\":\"root:1052672:63967231,swap:63967232:68161535\","
+                 "\"typed\":{\"sda3\":\"sda3\"},\"homePart\":6,\"homeFormat\":false,\"fs\":\"root:ext4\"}", 1, &f) == NULL);
+    T(!strcmp(f.boot, "bios") && !strcmp(f.table_tag, "0011-abcd") && f.ntyped == 1);
+    T(f.inner[0] == '"' && strstr(f.inner, "\"homePart\":6") && f.inner[strlen(f.inner) - 1] == '"');
+    T(plan_parse("{ \"boot\" : \"uefi\" , \"typed\" : { } }", 1, &f) == NULL && f.ntyped == 0);
+    /* the Windows acknowledgements come only from accept_warnings, never from the plan */
+    T(plan_parse("{\"acks\":[\"W1\"]}", 1, &f) != NULL);
+    T(plan_parse("{\"acks\":[]}", 0, &f) != NULL);
+    T(plan_parse("{\"rootPart\":3,\"varPart\":0,\"varlibPart\":12,\"optPart\":128,\"espFormat\":true}", 1, &f) == NULL);
+    /* fields this program owns: never from the plan */
+    T(plan_parse("{\"mode\":\"erase\"}", 1, &f) != NULL);
+    T(plan_parse("{\"disk\":\"sdb\"}", 1, &f) != NULL);
+    T(plan_parse("{\"passwordHash\":\"$6$x\"}", 1, &f) != NULL);
+    T(plan_parse("{\"autologin\":true}", 1, &f) != NULL);
+    T(plan_parse("{\"dryRun\":false}", 1, &f) != NULL);
+    T(plan_parse("{\"swap\":0}", 1, &f) != NULL);
+    T(plan_parse("{\"freeStart\":1}", 1, &f) != NULL);
+    T(plan_parse("{\"user\":\"root\"}", 1, &f) != NULL);
+    /* manual fields outside mode manual */
+    T(plan_parse("{\"boot\":\"uefi\"}", 0, &f) == NULL);
+    T(plan_parse("{\"rootPart\":3}", 0, &f) != NULL);
+    T(plan_parse("{\"typed\":{}}", 0, &f) != NULL);
+    /* shapes */
+    T(plan_parse("{\"rootPart\":3,\"rootPart\":4}", 1, &f) != NULL);          /* twice */
+    T(plan_parse("{\"rootPart\":\"3\"}", 1, &f) != NULL);                     /* wrong kind */
+    T(plan_parse("{\"rootPart\":-3}", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":03}", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":1234}", 1, &f) != NULL);
+    T(plan_parse("{\"homeFormat\":1}", 1, &f) != NULL);
+    T(plan_parse("{\"boot\":\"efi\"}", 1, &f) != NULL);
+    T(plan_parse("{\"delete\":\"3\\\",\\\"mode\\\":\\\"erase\"}", 1, &f) != NULL);  /* escapes: never */
+    T(plan_parse("{\"delete\":{\"x\":1}}", 1, &f) != NULL);
+    T(plan_parse("{\"typed\":{\"sda3\":{\"x\":\"y\"}}}", 1, &f) != NULL);    /* nested */
+    T(plan_parse("{\"typed\":{\"sda3\":3}}", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":3,}", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":3} x", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":3", 1, &f) != NULL);
+    T(plan_parse("[1]", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\" 3}", 1, &f) != NULL);
+    T(plan_parse("{\"rootPart\":3 \"homePart\":4}", 1, &f) != NULL);
+    T(plan_parse("{\"create\":\"root:1:2\u00e9\"}", 1, &f) != NULL);
+
+    /* accept_warnings */
+    unsigned m;
+    T(accept_mask("", &m) == 0 && m == 0);
+    T(accept_mask("none", &m) == 0 && m == 0);
+    T(accept_mask("W1,W2,W3,W4", &m) == 0 && m == (WP_W1 | WP_W2 | WP_W3 | WP_W4));
+    T(accept_mask("W3, W1", &m) == 0 && m == (WP_W1 | WP_W3));
+    T(accept_mask("W1,W1", &m) != 0);
+    T(accept_mask("W5", &m) != 0);
+    T(accept_mask("W1 maybe", &m) != 0);
+    T(accept_mask("[\"W1\"]", &m) != 0);
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nerase = yes\naccept_warnings = all\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "accept_warnings is"));
+    static WpDisk wd;
+    memset(&wd, 0, sizeof wd);
+    wd.n = 3;
+    snprintf(wd.p[0].name, 40, "sda3"); wd.p[0].ntfs = 1; wd.p[0].hib = 1; wd.p[0].dirty = 0;
+    snprintf(wd.p[1].name, 40, "sda5"); wd.p[1].bitlocker = WPB_FVE; wd.p[1].hib = wd.p[1].dirty = -1;
+    snprintf(wd.p[2].name, 40, "sda6"); wd.p[2].ntfs = 1; wd.p[2].hib = 0; wd.p[2].dirty = -1;
+    char wt[400];
+    warn_text(&wd, WP_W1 | WP_W3 | WP_W4, wt, sizeof wt);
+    T(!strcmp(wt, "W1 (BitLocker: sda5), W3 (Windows hibernated or closed with Fast Startup: sda3), W4 (an NTFS volume not closed cleanly: sda6)"));
+    warn_text(&wd, WP_W2, wt, sizeof wt);
+    T(!strcmp(wt, "W2 (Windows may turn on encryption by itself)"));
+    warn_text(&wd, WP_W1 | WP_W2 | WP_W3 | WP_W4, wt, 20);
+    T(strlen(wt) == 19 && !strcmp(wt + 16, "..."));
+
+    /* the checks before any disk is looked at */
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "needs plan"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nerase = yes\nplan = {}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "leave erase"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = free\nerase = yes\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "only for mode erase"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {\"mode\":\"erase\"}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "can't set"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = free\nplan = {\"rootPart\":3}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "in this mode"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nboot = bios\nplan = {\"boot\":\"uefi\"}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "but the plan says"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = erase\nerase = yes\ndry_run = maybe\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "dry_run"));
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "no disk /dev/nosuchdisk0"));
+
+    /* install-run's JSON: this program's fields, then the plan's members; boot only once */
+    T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nboot = bios\n"
+            "plan = {\"tableTag\":\"t\",\"rootPart\":3,\"typed\":{\"sda3\":\"sda3\"}}\n", &c) == NULL);
+    T(plan_parse(c.plan, 1, &pf) == NULL);
+    pf.accept = WP_W1 | WP_W3;
+    size_t jl;
+    char *js = plan_json(&c, &pf, 0, 0, 1, &jl);
+    T(js && strstr(js, "{\"mode\":\"manual\",\"disk\":\"sda\"") == js);
+    T(js && strstr(js, ",\"boot\":\"bios\",\"dryRun\":true,\"acks\":[\"W1\",\"W3\"],\"tableTag\":\"t\",\"rootPart\":3,\"typed\":{\"sda3\":\"sda3\"}}"));
+    free(js);
+    T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nplan = {\"boot\":\"uefi\"}\n", &c) == NULL);
+    T(plan_parse(c.plan, 1, &pf) == NULL);
+    js = plan_json(&c, &pf, 0, 0, 0, &jl);
+    char *b1 = js ? strstr(js, "\"boot\"") : NULL;
+    T(b1 && !strstr(b1 + 1, "\"boot\"") && strstr(js, "\"dryRun\":false,\"acks\":[]"));
+    free(js);
+
+    /* test failure points: only after the program they name, once */
+    const char *sg_new[] = { "/usr/sbin/sgdisk", "-d", "3", "-n", "4:2048:4095", "/dev/sda", NULL };
+    const char *sg_read[] = { "/usr/sbin/sgdisk", "--backup=/run/x", "/dev/sda", NULL };
+    const char *grub_pc[] = { "/usr/sbin/chroot", "/target", "/usr/sbin/grub-install", "--target=i386-pc", "/dev/sda", NULL };
+    const char *grub_efi[] = { "/usr/sbin/chroot", "/target", "/usr/sbin/grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", NULL };
+    const char *efib[] = { "/usr/bin/efibootmgr", "-q", "-c", "-d", "/dev/sda", NULL };
+    T(!fail_here(grub_pc));                       /* off */
+    fail_at = 0; T(!fail_here(sg_read) && !fail_here(grub_pc) && fail_here(sg_new) && fail_at == -1 && !fail_here(sg_new));
+    fail_at = 1; T(!fail_here(grub_efi) && fail_here(grub_pc) && !fail_here(grub_pc));
+    fail_at = 2; T(!fail_here(grub_pc) && fail_here(grub_efi));
+    fail_at = 3; T(!fail_here(sg_new) && fail_here(efib));
+    T(parse("test_fail = everything\n", &c) == NULL);
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nerase = yes\ntest_fail = everything\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "test_fail is"));
+
     /* the whole-disk name of a device */
     char par[64];
     parent_disk("/dev/nosuchdisk9", par, sizeof par);

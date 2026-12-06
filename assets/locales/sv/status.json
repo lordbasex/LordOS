@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Avbilden stämmer med sin signerade SHA-256",
   "imager.written": "Skriven och verifierad",
   "install.chownWarning": "Varning: kunde inte ändra ägare för en fil",
+  "install.dryRun": "Testkörning: inget skrevs; {count} skrivningar skulle göras",
   "install.done": "LordOS installerades på {dev}",
   "install.homedirsWarning": "Varning: kunde inte skapa användarens mappar",
   "install.installingTo": "Installerar på {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "Minne som maskiner får låsa sparat",
   "vm.memlockSet": "Maskinens minne låst",
   "dkms.mokState": "Secure Boot-nyckel: {state}",
-  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart."
+  "dkms.mokPassword": "Nyckeln registreras vid nästa omstart.",
+  "install.bios.restoring": "Återställer början av disken och BIOS-startpartitionen",
+  "install.bios.restored": "Början av disken och BIOS-startpartitionen är som de var",
+  "install.bios.restoreFailed": "Det gick inte att återställa början av disken. Kopior finns i {sector0} och {biosgrub}",
+  "install.bios.notRestored": "Det gick inte att återställa början av disken"
 }

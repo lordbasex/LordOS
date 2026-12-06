@@ -130,6 +130,70 @@ int fp_in_use(const char *disk) {
     return busy;
 }
 
+/* "/dev/sdb1 ..." names a partition of disk "sdb" (not of "sdba"): the name, then nothing, a digit or "p<digit>". */
+static int dev_of_disk(const char *line, const char *disk, char *part, size_t n) {
+    size_t dl = strlen(disk);
+    if (strncmp(line, "/dev/", 5) || strncmp(line + 5, disk, dl)) return 0;
+    const char *t = line + 5 + dl;
+    if (*t == 'p' && isdigit((unsigned char)t[1])) t++;
+    while (isdigit((unsigned char)*t)) t++;
+    if (*t != ' ' && *t != '\t') return 0;
+    size_t l = (size_t)(t - (line + 5));
+    if (l >= n) l = n - 1;
+    memcpy(part, line + 5, l);
+    part[l] = 0;
+    return 1;
+}
+
+int fp_busy_what(const char *disk, FpBusy *b) {
+    char line[1024], p[PATH_MAX];
+    memset(b, 0, sizeof *b);
+    FILE *f = fopen("/proc/self/mounts", "r");
+    while (f && fgets(line, sizeof line, f)) {
+        if (!dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
+        char dev[256], mnt[256];
+        if (sscanf(line, "%255s %255s", dev, mnt) == 2) { snprintf(b->how, sizeof b->how, "mount"); snprintf(b->at, sizeof b->at, "%s", mnt); fclose(f); return 1; }
+    }
+    if (f) fclose(f);
+    f = fopen("/proc/swaps", "r");
+    while (f && fgets(line, sizeof line, f)) {
+        if (!dev_of_disk(line, disk, b->part, sizeof b->part)) continue;
+        snprintf(b->how, sizeof b->how, "swap");
+        fclose(f);
+        return 1;
+    }
+    if (f) fclose(f);
+    snprintf(p, sizeof p, "/sys/block/%s", disk);
+    DIR *d = opendir(p);
+    struct dirent *e;
+    size_t nl = strlen(disk);
+    while (d && (e = readdir(d))) {
+        int whole = !strcmp(e->d_name, "holders");
+        if (!whole && strncmp(e->d_name, disk, nl)) continue;
+        if (whole) snprintf(p, sizeof p, "/sys/block/%s/holders", disk);
+        else snprintf(p, sizeof p, "/sys/block/%s/%s/holders", disk, e->d_name);
+        DIR *h = opendir(p);
+        struct dirent *x;
+        while (h && (x = readdir(h))) {
+            if (x->d_name[0] == '.') continue;
+            snprintf(b->part, sizeof b->part, "%.39s", whole ? disk : e->d_name);
+            snprintf(b->how, sizeof b->how, "holder");
+            snprintf(b->at, sizeof b->at, "%s", x->d_name);
+            char nm[PATH_MAX], name[128] = "";
+            snprintf(nm, sizeof nm, "/sys/block/%s/dm/name", x->d_name);
+            FILE *g = fopen(nm, "r");
+            if (g && fgets(name, sizeof name, g)) { name[strcspn(name, "\n")] = 0; if (name[0]) snprintf(b->at, sizeof b->at, "%s", name); }
+            if (g) fclose(g);
+            closedir(h);
+            closedir(d);
+            return 1;
+        }
+        if (h) closedir(h);
+    }
+    if (d) closedir(d);
+    return 0;
+}
+
 static int capture(const char *const argv[], char *out, size_t cap) {
     int r = admin_run_capture(argv, out, cap);
     return r || strlen(out) >= cap - 1 ? -1 : 0;         /* a cut text says nothing about the disk */
@@ -166,15 +230,22 @@ static int disk_table(const char *dev, FpProbe *p) {
     return fsp_tables_agree(&p->table, &raw) ? 0 : -1;
 }
 
+int fp_booted_uefi(void) {
+#ifdef FP_TEST
+    if (fp_test_uefi) return fp_test_uefi > 0;
+#endif
+    return access("/sys/firmware/efi", F_OK) == 0;
+}
+
 void fp_probe(const char *disk, FpProbe *p) {
     char dev[48];
     memset(p, 0, sizeof *p);
     FspFacts *f = &p->facts;
     snprintf(dev, sizeof dev, "/dev/%s", disk);
-    f->uefi = access("/sys/firmware/efi", F_OK) == 0;
+    f->uefi = fp_booted_uefi();
     f->boot_tool = access(EFIBOOTMGR, X_OK) == 0;
 #ifdef FP_TEST
-    if (fp_test_uefi) f->uefi = f->boot_tool = 1;
+    if (fp_test_uefi > 0) f->boot_tool = 1;
 #endif
     f->busy = fp_in_use(disk);
     f->table = &p->table;
@@ -196,6 +267,33 @@ void fp_probe(const char *disk, FpProbe *p) {
 }
 
 /* ---- creating the partition ---- */
+
+int fp_create_argv(const FspChoice *c, const char *dev, char *buf, size_t n, const char *argv[24]) {
+    int k = 0;
+    size_t used = 0;
+#define PUT(...) do { \
+        if (k >= 22 || used >= n) return -1; \
+        int w_ = snprintf(buf + used, n - used, __VA_ARGS__); \
+        if (w_ < 0 || (size_t)w_ >= n - used) return -1; \
+        argv[k++] = buf + used; used += (size_t)w_ + 1; \
+    } while (0)
+    if (!c->num || !c->root_start || c->root_start > c->root_end) return -1;
+    PUT("%s", SGDISK);
+    /* the root entry first: argv[4] is its type (FP_TEST's fail 3 replaces it) */
+    PUT("-n"); PUT("%u:%llu:%llu", c->num, (unsigned long long)c->root_start, (unsigned long long)c->root_end);
+    PUT("-t"); PUT("%u:%s", c->num, ROOT_CODE);
+    PUT("-c"); PUT("%u:LordOS", c->num);
+    if (c->bios_new) {
+        if (!c->bios_num || c->bios_num == c->num) return -1;
+        PUT("-n"); PUT("%u:%llu:%llu", c->bios_num, (unsigned long long)c->bios_start, (unsigned long long)c->bios_end);
+        PUT("-t"); PUT("%u:ef02", c->bios_num);
+        PUT("-c"); PUT("%u:biosboot", c->bios_num);
+    }
+    PUT("%s", dev);
+#undef PUT
+    argv[k] = NULL;
+    return k;
+}
 
 int fp_settle(void) {
     const char *const a[] = { "/usr/bin/udevadm", "settle", "--timeout=10", NULL };
@@ -221,13 +319,15 @@ int fp_kernel_sees(const char *disk, const char *part, unsigned lsec, uint64_t s
 }
 
 /* The write did what it should, and only that. */
-static int proven(const FpUndo *u, const char *disk, uint64_t start, uint64_t end) {
+static int proven(const FpUndo *u, const char *disk, const FspChoice *c) {
     static FpSnap now;
     if (fp_snapshot(disk, &now) || !now.ok) return 0;
     const FpSnap *b = &u->before;
     if (!fsp_mbr_same(b->mbr, now.mbr)) return 0;
     if (!fsp_header_kept(&b->g1, &now.g1) || !fsp_header_kept(&b->g2, &now.g2)) return 0;
-    return fsp_entries_changed_only(b->ent1, now.ent1, b->g1.count, u->num - 1, start, end, fp_root_type) == 0;
+    FspNewEntry n[2] = { { u->num - 1, c->root_start, c->root_end, fp_root_type },
+                         { c->bios_num - 1, c->bios_start, c->bios_end, fsp_bios_guid } };
+    return fsp_entries_new_only(b->ent1, now.ent1, b->g1.count, n, c->bios_new ? 2 : 1) == 0;
 }
 
 const char *fp_create(const char *disk, uint64_t start, uint64_t end, FpUndo *u) {
@@ -241,11 +341,21 @@ const char *fp_create(const char *disk, uint64_t start, uint64_t end, FpUndo *u)
 
     snprintf(u->dev, sizeof u->dev, "/dev/%s", disk);
     snprintf(u->backup, sizeof u->backup, RUNDIR "/gpt-%s.backup", disk);
-    u->num = p.choice.num;
-    u->esp_num = p.choice.esp_num;
+    const FspChoice *ch = &p.choice;
+    u->num = ch->num;
+    u->esp_num = ch->esp_num;
+    u->bios = ch->bios;
+    u->bios_new = ch->bios_new;
+    u->bios_num = ch->bios_num;
+    if (ch->bios_new) { u->bios_off = ch->bios_start * p.snap.lsec; u->bios_len = (ch->bios_end - ch->bios_start + 1) * p.snap.lsec; }
+    else if (ch->bios)
+        for (int i = 0; i < p.table.n; i++) if (p.table.p[i].num == ch->bios_num) {
+            u->bios_off = p.table.p[i].start * p.snap.lsec;
+            u->bios_len = (p.table.p[i].end - p.table.p[i].start + 1) * p.snap.lsec;
+        }
     u->before = p.snap;
     fsp_part_path(disk, u->num, u->root, sizeof u->root);
-    fsp_part_path(disk, u->esp_num, u->esp, sizeof u->esp);
+    if (u->esp_num) fsp_part_path(disk, u->esp_num, u->esp, sizeof u->esp);
 
     mkdir(RUNDIR, 0700);
     unlink(u->backup);
@@ -258,22 +368,26 @@ const char *fp_create(const char *disk, uint64_t start, uint64_t end, FpUndo *u)
     /* the region and the table one last time, against the bytes taken above */
     if (fp_snapshot(disk, &again) || !fp_same_snapshot(&p.snap, &again) || fp_in_use(disk)) { unlink(u->backup); return "install.free.diskChanged"; }
 
-    char n[64], t[24], c[24];
-    snprintf(n, sizeof n, "%u:%llu:%llu", u->num, (unsigned long long)start, (unsigned long long)end);
-    snprintf(t, sizeof t, "%u:" ROOT_CODE, u->num);
-    snprintf(c, sizeof c, "%u:LordOS", u->num);
+    static char buf[512];
+    const char *a[24];
+    if (fp_create_argv(ch, u->dev, buf, sizeof buf, a) < 0) { unlink(u->backup); return "install.badPlan"; }
 #ifdef FP_TEST
-    if (fp_test_fail == 3) snprintf(t, sizeof t, "%u:zzzz", u->num);
+    char bad[24];
+    if (fp_test_fail == 3) { snprintf(bad, sizeof bad, "%u:zzzz", u->num); a[4] = bad; }
 #endif
-    const char *const a[] = { SGDISK, "-n", n, "-t", t, "-c", c, u->dev, NULL };
     u->active = 1;
     if (admin_run(a)) { fp_undo(u); return "install.partitionFailed"; }
 #ifdef FP_TEST
     if (fp_test_fail == 1) { fp_undo(u); return "install.free.verifyFailed"; }
 #endif
     fp_settle();
-    if (!proven(u, disk, start, end)) { fp_undo(u); return "install.free.verifyFailed"; }
-    if (!fp_kernel_sees(disk, u->root, u->before.lsec, start, end)) { fp_undo(u); return "install.noPartitions"; }
+    if (!proven(u, disk, ch)) { fp_undo(u); return "install.free.verifyFailed"; }
+    if (!fp_kernel_sees(disk, u->root, u->before.lsec, ch->root_start, ch->root_end)) { fp_undo(u); return "install.noPartitions"; }
+    if (ch->bios_new) {
+        char bp[48];
+        fsp_part_path(disk, ch->bios_num, bp, sizeof bp);
+        if (!fp_kernel_sees(disk, bp, u->before.lsec, ch->bios_start, ch->bios_end)) { fp_undo(u); return "install.noPartitions"; }
+    }
 #ifdef FP_TEST
     if (fp_test_fail == 2) { fp_undo(u); return "install.formatRootFailed"; }
 #endif
@@ -308,4 +422,135 @@ int fp_undo(FpUndo *u) {
 void fp_commit(FpUndo *u) {
     if (u->active) unlink(u->backup);
     u->active = 0;
+}
+
+/* ---- Legacy BIOS: the first sector and the bios_grub partition (AGENTS.md, exception E1) ---- */
+
+static int write_at(int fd, const void *buf, size_t n, uint64_t off) {
+    size_t done = 0;
+    while (done < n) {
+        ssize_t w = pwrite(fd, (const char *)buf + done, n - done, (off_t)(off + done));
+        if (w <= 0) return -1;
+        done += (size_t)w;
+    }
+    return 0;
+}
+
+static int save_file(const char *path, const void *buf, size_t n) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int r = write_at(fd, buf, n, 0);
+    if (fsync(fd)) r = -1;
+    if (close(fd)) r = -1;
+    return r;
+}
+
+/* Reads n bytes at off past the page cache (O_DIRECT, 4096-aligned), so a proof is of what the disk
+ * holds; a file system without O_DIRECT (tests on tmpfs) is read normally. */
+static int read_direct(const char *dev, void *out, size_t n, uint64_t off) {
+    uint64_t a0 = off / 4096 * 4096, a1 = (off + n + 4095) / 4096 * 4096;
+    int fd = open(dev, O_RDONLY | O_CLOEXEC | O_DIRECT);
+    if (fd < 0) {
+        fd = open(dev, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return -1;
+        int r = read_at(fd, out, n, off);
+        close(fd);
+        return r;
+    }
+    void *al = NULL;
+    if (posix_memalign(&al, 4096, (size_t)(a1 - a0))) { close(fd); return -1; }
+    int r = read_at(fd, al, (size_t)(a1 - a0), a0);
+    if (!r) memcpy(out, (char *)al + (off - a0), n);
+    free(al);
+    close(fd);
+    return r;
+}
+
+int fp_boot_save(const char *dev, uint64_t bios_off, uint64_t bios_len, const char *dir, FpBoot *b) {
+    memset(b, 0, sizeof *b);
+    if (!bios_len || bios_len > FSP_BIOS_MAX || bios_off < 512 || strlen(dev) >= sizeof b->dev) return -1;
+    snprintf(b->dev, sizeof b->dev, "%s", dev);
+    b->bios_off = bios_off;
+    b->bios_len = bios_len;
+    if (!(b->bios = malloc((size_t)bios_len))) return -1;
+    if (read_direct(dev, b->mbr, sizeof b->mbr, 0) || read_direct(dev, b->bios, (size_t)bios_len, bios_off)) goto fail;
+    const char *base = strrchr(dev, '/') ? strrchr(dev, '/') + 1 : dev;
+    mkdir(dir, 0700);
+    if (snprintf(b->mbr_file, sizeof b->mbr_file, "%s/sector0-%s.bin", dir, base) >= (int)sizeof b->mbr_file) goto fail;
+    if (snprintf(b->bios_file, sizeof b->bios_file, "%s/biosgrub-%s.bin", dir, base) >= (int)sizeof b->bios_file) goto fail;
+    if (save_file(b->mbr_file, b->mbr, sizeof b->mbr) || save_file(b->bios_file, b->bios, (size_t)bios_len)) {
+        unlink(b->mbr_file);
+        unlink(b->bios_file);
+        goto fail;
+    }
+    b->active = 1;
+    return 0;
+fail:
+    free(b->bios);
+    b->bios = NULL;
+    return -1;
+}
+
+int fp_boot_table_kept(const FpBoot *b) {
+    uint8_t now[512];
+    if (!b->active || read_direct(b->dev, now, sizeof now, 0)) return -1;
+    return memcmp(now + 440, b->mbr + 440, 512 - 440) ? -1 : 0;
+}
+
+int fp_boot_restore(FpBoot *b) {
+    if (!b->active) return 0;
+    admin_log("install.bios.restoring", NULL);
+    int fd = open(b->dev, O_WRONLY | O_CLOEXEC);
+    int r = fd < 0 ? -1 : 0;
+    if (!r && (write_at(fd, b->mbr, sizeof b->mbr, 0) || write_at(fd, b->bios, (size_t)b->bios_len, b->bios_off))) r = -1;
+    if (fd >= 0) { if (fsync(fd)) r = -1; close(fd); }
+    if (!r) {
+        uint8_t now[512];
+        uint8_t *bn = malloc((size_t)b->bios_len);
+        if (!bn || read_direct(b->dev, now, sizeof now, 0) || read_direct(b->dev, bn, (size_t)b->bios_len, b->bios_off)
+            || memcmp(now, b->mbr, sizeof now) || memcmp(bn, b->bios, (size_t)b->bios_len)) r = -1;
+        free(bn);
+    }
+    if (r) {
+        admin_log("install.bios.restoreFailed", "sector0", b->mbr_file, "biosgrub", b->bios_file, NULL);
+        b->active = 0;                          /* the files stay for a manual restore */
+        free(b->bios);
+        b->bios = NULL;
+        return -1;
+    }
+    admin_log("install.bios.restored", NULL);
+    fp_boot_commit(b);
+    return 0;
+}
+
+void fp_boot_commit(FpBoot *b) {
+    if (b->mbr_file[0]) unlink(b->mbr_file);
+    if (b->bios_file[0]) unlink(b->bios_file);
+    free(b->bios);
+    memset(b, 0, sizeof *b);
+}
+
+int fp_same_table(const FpSnap *a, const FpSnap *b) {
+    if (!a->ok || !b->ok || a->lsec != b->lsec || a->total != b->total || a->g1.count != b->g1.count) return 0;
+    size_t bytes = (size_t)a->g1.count * FSP_ENTRY_SIZE;
+    return !memcmp(a->hdr1, b->hdr1, a->lsec) && !memcmp(a->hdr2, b->hdr2, a->lsec) && !memcmp(a->ent1, b->ent1, bytes) && !memcmp(a->ent2, b->ent2, bytes);
+}
+
+const char *fp_bios_grub(const char *disk, uint64_t off, uint64_t len, const char *dir,
+                         int (*grub)(const char *dev, void *ctx), void *ctx, FpBoot *b) {
+    static FpSnap pre, post;
+    char dev[48];
+    snprintf(dev, sizeof dev, "/dev/%s", disk);
+    if (fp_snapshot(disk, &pre) || !pre.ok) return "install.bios.saveFailed";
+    /* the bios_grub partition is one the table says, inside the disk */
+    if (!len || off % pre.lsec || len % pre.lsec || off / pre.lsec < pre.g1.first || (off + len) / pre.lsec > pre.g1.last + 1) return "install.bios.saveFailed";
+    if (fp_boot_save(dev, off, len, dir, b)) return "install.bios.saveFailed";
+    if (grub(dev, ctx)) { fp_boot_restore(b); return "install.grubBiosFailed"; }
+#ifdef FP_TEST
+    if (fp_test_fail == 4) { fp_boot_restore(b); return "install.grubBiosFailed"; }
+#endif
+    sync();
+    /* grub wrote only the boot code and bios_grub: the table bytes and both GPT copies are as they were */
+    if (fp_boot_table_kept(b) || fp_snapshot(disk, &post) || !fp_same_table(&pre, &post)) { fp_boot_restore(b); return "install.bios.verifyFailed"; }
+    return NULL;
 }

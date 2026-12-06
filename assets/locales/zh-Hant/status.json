@@ -25,6 +25,7 @@
   "imager.verifiedImage": "映像檔與其簽署的 SHA-256 相符",
   "imager.written": "已寫入並驗證",
   "install.chownWarning": "警告：無法變更檔案的擁有者",
+  "install.dryRun": "試執行：未寫入任何內容；將進行 {count} 次寫入",
   "install.done": "LordOS 已安裝在 {dev}",
   "install.homedirsWarning": "警告：無法建立使用者的資料夾",
   "install.installingTo": "正在安裝到 {dev}",
@@ -165,5 +166,9 @@
   "gpu.memlockSet": "已儲存虛擬機器可鎖定的記憶體",
   "vm.memlockSet": "已鎖定虛擬機器的記憶體",
   "dkms.mokState": "Secure Boot 金鑰：{state}",
-  "dkms.mokPassword": "金鑰將在下次重新啟動時登錄。"
+  "dkms.mokPassword": "金鑰將在下次重新啟動時登錄。",
+  "install.bios.restoring": "正在還原磁碟開頭部分和 BIOS boot 分割區",
+  "install.bios.restored": "磁碟開頭部分和 BIOS boot 分割區已還原原狀",
+  "install.bios.restoreFailed": "無法還原磁碟開頭部分。副本位於 {sector0} 和 {biosgrub}",
+  "install.bios.notRestored": "無法還原磁碟開頭部分"
 }

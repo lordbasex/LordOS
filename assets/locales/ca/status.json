@@ -25,6 +25,7 @@
   "imager.verifiedImage": "La imatge coincideix amb el seu SHA-256 signat",
   "imager.written": "Escrit i verificat",
   "install.chownWarning": "Avís: no s’ha pogut canviar el propietari d’un fitxer",
+  "install.dryRun": "Prova sense escriure: no s'ha escrit res; es farien {count} escriptures",
   "install.done": "LordOS s’ha instal·lat a {dev}",
   "install.homedirsWarning": "Avís: no s’han pogut crear les carpetes de l’usuari",
   "install.installingTo": "S’està instal·lant a {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "S’ha desat la memòria que poden bloquejar les màquines",
   "vm.memlockSet": "S’ha bloquejat la memòria de la màquina",
   "dkms.mokState": "Clau de Secure Boot: {state}",
-  "dkms.mokPassword": "La clau s’inscriurà al proper reinici."
+  "dkms.mokPassword": "La clau s’inscriurà al proper reinici.",
+  "install.bios.restoring": "Restaurant l’inici del disc i la partició d’arrencada BIOS",
+  "install.bios.restored": "L’inici del disc i la partició d’arrencada BIOS són com eren",
+  "install.bios.restoreFailed": "No s’ha pogut restaurar l’inici del disc. Hi ha còpies a {sector0} i {biosgrub}",
+  "install.bios.notRestored": "No s’ha pogut restaurar l’inici del disc"
 }

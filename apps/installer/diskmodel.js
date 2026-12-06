@@ -33,3 +33,37 @@ export function diskCollector() {
     result: () => ({ disks, unreadable }),
   };
 }
+
+// install-run's dry run (0.8.9.6.4, contract §5): one "write {json}" LOG line per write, in the order it would
+// happen. A collector for admin.run's onLog: add(line), then result() → { writes: [{ op, … }], unreadable }.
+// Only known ops with string/number fields are kept as they are; anything else counts as unreadable, so the
+// preview never hides a write it couldn't read.
+const DRY_OPS = ['table', 'format', 'copy', 'fstab', 'bootcode', 'biosgrub', 'efi', 'nvram', 'swapfile'];
+export function dryCollector() {
+  const writes = [];
+  let unreadable = 0;
+  return {
+    add(line) {
+      const m = /^\s*write\s+(\{.*\})\s*$/.exec(String(line));
+      if (!m) return;
+      let w;
+      try { w = JSON.parse(m[1]); } catch (e) { unreadable++; return; }
+      const flat = w && typeof w === 'object' && !Array.isArray(w)
+        && Object.entries(w).every(([k, v]) => (k === 'argv' ? Array.isArray(v) && v.every(isStr) : isStr(v) || isNum(v)));
+      if (flat && DRY_OPS.includes(w.op)) writes.push(w); else unreadable++;
+    },
+    result: () => ({ writes, unreadable }),
+  };
+}
+
+// install-disks names what holds a busy disk (#333): busy = { part, how: 'mount'|'swap'|'holder', at }. For the free
+// and manual reasons "install.free.busy"/"install.manual.busy", the key and variables of a sentence that names the
+// partition and the holder; null for any other reason, or a busy field of an unknown shape (the generic text stays).
+const BUSY_KEYS = { mount: 'installer.disk.busyMount', swap: 'installer.disk.busySwap', holder: 'installer.disk.busyHolder' };
+export function busyReason(d, why) {
+  if (why !== 'install.free.busy' && why !== 'install.manual.busy') return null;
+  const b = d && d.busy;
+  if (!b || typeof b !== 'object' || !isStr(b.part) || !b.part || !isStr(b.how) || !isStr(b.at)) return null;
+  const key = Object.prototype.hasOwnProperty.call(BUSY_KEYS, b.how) ? BUSY_KEYS[b.how] : null;
+  return key ? { key, vars: { part: b.part, at: b.at } } : null;
+}

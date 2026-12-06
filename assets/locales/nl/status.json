@@ -25,6 +25,7 @@
   "imager.verifiedImage": "De image komt overeen met de ondertekende SHA-256",
   "imager.written": "Geschreven en gecontroleerd",
   "install.chownWarning": "Waarschuwing: de eigenaar van een bestand kon niet worden gewijzigd",
+  "install.dryRun": "Proefrun: er is niets geschreven; er zouden {count} schrijfacties gebeuren",
   "install.done": "LordOS is geïnstalleerd op {dev}",
   "install.homedirsWarning": "Waarschuwing: de mappen van de gebruiker konden niet worden aangemaakt",
   "install.installingTo": "Bezig met installeren op {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "Geheugen dat machines mogen vastzetten opgeslagen",
   "vm.memlockSet": "Geheugen van de machine vastgezet",
   "dkms.mokState": "Secure Boot-sleutel: {state}",
-  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd."
+  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd.",
+  "install.bios.restoring": "Het begin van de schijf en de BIOS-bootpartitie worden teruggezet",
+  "install.bios.restored": "Het begin van de schijf en de BIOS-bootpartitie zijn zoals ze waren",
+  "install.bios.restoreFailed": "Het begin van de schijf kon niet worden teruggezet. Kopieën staan in {sector0} en {biosgrub}",
+  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet"
 }

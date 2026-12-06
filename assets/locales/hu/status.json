@@ -25,6 +25,7 @@
   "imager.verifiedImage": "A lemezkép megegyezik az aláírt SHA-256 értékével",
   "imager.written": "Kiírva és ellenőrizve",
   "install.chownWarning": "Figyelem: egy fájl tulajdonosát nem sikerült módosítani",
+  "install.dryRun": "Próbafuttatás: semmi sem lett kiírva; {count} írás történne",
   "install.done": "A LordOS telepítve lett ide: {dev}",
   "install.homedirsWarning": "Figyelem: a felhasználó mappáit nem sikerült létrehozni",
   "install.installingTo": "Telepítés ide: {dev}",
@@ -174,5 +175,9 @@
   "gpu.memlockSet": "A gépek által zárolható memória mentve",
   "vm.memlockSet": "A gép memóriája zárolva",
   "dkms.mokState": "Secure Boot-kulcs: {state}",
-  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva."
+  "dkms.mokPassword": "A kulcs a következő újraindításkor lesz regisztrálva.",
+  "install.bios.restoring": "A lemez elejének és a BIOS-rendszerindító partíciónak a visszaállítása",
+  "install.bios.restored": "A lemez eleje és a BIOS-rendszerindító partíció olyan, mint korábban",
+  "install.bios.restoreFailed": "Nem sikerült visszaállítani a lemez elejét. A másolatok itt vannak: {sector0} és {biosgrub}",
+  "install.bios.notRestored": "A lemez elejét nem sikerült visszaállítani"
 }

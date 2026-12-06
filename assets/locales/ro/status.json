@@ -25,6 +25,7 @@
   "imager.verifiedImage": "Imaginea corespunde SHA-256-ului său semnat",
   "imager.written": "Scris și verificat",
   "install.chownWarning": "Atenție: nu s-a putut schimba proprietarul unui fișier",
+  "install.dryRun": "Rulare de probă: nu s-a scris nimic; s-ar face {count} scrieri",
   "install.done": "LordOS a fost instalat pe {dev}",
   "install.homedirsWarning": "Atenție: nu s-au putut crea dosarele utilizatorului",
   "install.installingTo": "Se instalează pe {dev}",
@@ -183,5 +184,9 @@
   "gpu.memlockSet": "Memoria pe care mașinile o pot bloca a fost salvată",
   "vm.memlockSet": "Memoria mașinii a fost blocată",
   "dkms.mokState": "Cheie Secure Boot: {state}",
-  "dkms.mokPassword": "Cheia va fi înregistrată la următoarea repornire."
+  "dkms.mokPassword": "Cheia va fi înregistrată la următoarea repornire.",
+  "install.bios.restoring": "Se pune la loc începutul discului și partiția de pornire BIOS",
+  "install.bios.restored": "Începutul discului și partiția de pornire BIOS sunt așa cum au fost",
+  "install.bios.restoreFailed": "Nu s-a putut pune la loc începutul discului. Copiile se află în {sector0} și {biosgrub}",
+  "install.bios.notRestored": "Nu s-a putut pune la loc începutul discului"
 }

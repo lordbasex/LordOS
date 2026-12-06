@@ -664,6 +664,10 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
 - **Wi-Fi:** wpa_supplicant and Intel (iwlwifi), Realtek and Atheros firmware.
 - **Fonts:** Noto (core, CJK, emoji) and DejaVu; the rest of what M5b needs: libthai-data, skkdic
   and rime-data-pinyin-simp.
+- **Disk installer:** `gdisk` (sgdisk), `dosfstools`, `e2fsprogs`, `squashfs-tools`, `util-linux`, `grub-common`,
+  `grub2-common`, `efibootmgr`, `os-prober`, `grub-efi-amd64-bin` and `grub-pc-bin` (`grub-efi-arm64-bin` on arm64)
+  and, since 0.8.9.6.4, `xfsprogs` and `btrfs-progs`, for the XFS and Btrfs choices of the advanced mount points.
+  The disk installer copies this image, so an installed system has the same ones.
 - **Linux apps:** Chromium and Firefox ESR (preinstalled browsers that draw their own bar with
   LordOS's window buttons, `WAYLAND.md`), plus foot and FeatherPad as samples.
 - **X11 apps (0.8.3):** `xwayland`, started by lord-server only when an X11 app connects
