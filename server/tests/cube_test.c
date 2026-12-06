@@ -182,6 +182,12 @@ static CubeOpenReq req(int n, int mode, int cur, int to) {
     for (int i = 0; i < n; i++) snprintf(r.faces[i].id, sizeof r.faces[i].id, "desk%d", i);
     return r;
 }
+/* the person's press, then open (opens 6 s apart: the rate limit is checked on its own below) */
+static int open_at(const CubeOpenReq *r, const CubeEnv *e, double *t) {
+    *t += 6000;
+    cube_core_activation(*t - 100);
+    return cube_core_open(r, e, 1.78f, *t);
+}
 static void run(double *t, double ms, const CubeEnv *e) {
     for (double end = *t + ms; *t < end; *t += 16.6) cube_core_tick(e, *t);
 }
@@ -198,28 +204,28 @@ static void test_core(void) {
     };
     for (size_t i = 0; i < sizeof g / sizeof g[0]; i++) {
         CHECK(cube_core_available(&g[i].e) == g[i].why, "available why %zu", i);
-        CHECK(cube_core_open(&r, &g[i].e, 1.78f, t) == CUBE_E_UNAVAILABLE && !cube_core_is_open(), "refused under guard %zu", i);
+        CHECK(open_at(&r, &g[i].e, &t) == CUBE_E_UNAVAILABLE && !cube_core_is_open(), "refused under guard %zu", i);
     }
     CHECK(!strcmp(cube_why_word(CUBE_WHY_CAPTURE), "capture") && !strcmp(cube_why_word(CUBE_WHY_OK), ""), "why words");
     /* bad requests */
     CubeOpenReq bad = req(1, CUBE_M_ROTATE, 0, -1);
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "1 face refused");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "1 face refused");
     bad = req(10, CUBE_M_ROTATE, 0, -1);
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "10 faces refused");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "10 faces refused");
     bad = req(4, CUBE_M_SWITCH, 0, 7);
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "switch target out of range");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "switch target out of range");
     bad = req(4, CUBE_M_ROTATE, 0, -1);
     strcpy(bad.faces[2].id, "desk1");
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "duplicate ids");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "duplicate ids");
     strcpy(bad.faces[2].id, "../x");
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "bad id");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "bad id");
     bad = req(4, CUBE_M_ROTATE, 0, -1);
     bad.faces[0].nframes = 33;
-    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "too many frames");
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "too many frames");
     /* open; a second open is busy */
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK && cube_core_is_open(), "opens");
+    CHECK(open_at(&r, &OK_ENV, &t) == CUBE_E_OK && cube_core_is_open(), "opens");
     CHECK(!strcmp(last_type, "open"), "open event");
-    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_BUSY, "busy");
+    CHECK(open_at(&r, &OK_ENV, &t) == CUBE_E_BUSY, "busy");
     /* Esc always closes, back to where it was opened */
     CHECK(cube_core_key(KEY_RIGHT, 1, t), "key taken");
     run(&t, 300, &OK_ENV);
@@ -234,32 +240,32 @@ static void test_core(void) {
         { { 0, 0, 0, 0, 0, 0, 0, 1 }, CUBE_C_GPU }, { { 0, 1, 0, 0, 0, 0, 0, 0 }, CUBE_C_DISPLAY },
     };
     for (size_t i = 0; i < sizeof gc / sizeof gc[0]; i++) {
-        CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK, "reopen %zu", i);
+        CHECK(open_at(&r, &OK_ENV, &t) == CUBE_E_OK, "reopen %zu", i);
         cube_core_tick(&gc[i].e, t += 16);
         CHECK(!cube_core_is_open() && closed_why == gc[i].c, "guard %zu closes (why %d)", i, closed_why);
         CHECK(strstr(last_json, "\"id\":\"desk1\""), "guard returns to origin");
     }
     /* an agent's input closes it and is dropped */
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     CHECK(cube_core_foreign_input() == 1 && !cube_core_is_open() && closed_why == CUBE_C_AGENT, "agent input closes");
     CHECK(cube_core_foreign_input() == 0, "closed: agent input passes");
     /* the watchdog */
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     run(&t, CUBE_WATCHDOG_MS + 200, &OK_ENV);
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_WATCHDOG, "watchdog after 60 s");
     /* Enter selects the front face */
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     cube_core_key(KEY_LEFT, 1, t);
     run(&t, 400, &OK_ENV);
     cube_core_key(KEY_ENTER, 1, t);
     run(&t, 400, &OK_ENV);
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "\"id\":\"desk0\""), "Enter selects: %s", last_json);
     /* a digit animates there and selects */
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     cube_core_key(KEY_4, 1, t);
     run(&t, 1500, &OK_ENV);
     CHECK(!cube_core_is_open() && strstr(last_json, "\"id\":\"desk3\"") && strstr(last_json, "select"), "digit: %s", last_json);
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     cube_core_key(KEY_9, 1, t);     /* no ninth face: nothing */
     run(&t, 300, &OK_ENV);
     CHECK(cube_core_is_open(), "digit past the faces ignored");
@@ -268,7 +274,7 @@ static void test_core(void) {
     /* RTL: right goes to the previous face */
     CubeOpenReq rr = r;
     rr.rtl = 1;
-    cube_core_open(&rr, &OK_ENV, 1.78f, t);
+    open_at(&rr, &OK_ENV, &t);
     cube_core_key(KEY_RIGHT, 1, t);
     run(&t, 400, &OK_ENV);
     CHECK(cube_core()->front == 0, "RTL right = previous (%d)", cube_core()->front);
@@ -279,22 +285,22 @@ static void test_core(void) {
     cube_core_close(CUBE_C_API);
     /* switch mode: animates to `to` and selects by itself; only Esc is taken */
     CubeOpenReq sw = req(5, CUBE_M_SWITCH, 0, 4);
-    cube_core_open(&sw, &OK_ENV, 1.78f, t);
+    open_at(&sw, &OK_ENV, &t);
     cube_core_key(KEY_RIGHT, 1, t);
     run(&t, 1200, &OK_ENV);
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "\"id\":\"desk4\""), "switch 0->4 (shortest, one step back): %s", last_json);
-    cube_core_open(&sw, &OK_ENV, 1.78f, t);
+    open_at(&sw, &OK_ENV, &t);
     run(&t, 50, &OK_ENV);
     cube_core_key(KEY_ESC, 1, t);
     CHECK(!cube_core_is_open() && strstr(last_json, "desk0") && strstr(last_json, "esc"), "switch cancelled by Esc");
     /* a click on the front face selects; a drag rotates */
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     run(&t, 600, &OK_ENV);
     cube_core_button(0, 1, 960, 540, 1920, 1080, t);
     cube_core_button(0, 0, 960, 540, 1920, 1080, t);
     run(&t, 600, &OK_ENV);
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "desk1"), "click selects front: %s", last_json);
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     run(&t, 300, &OK_ENV);
     cube_core_button(0, 1, 960, 540, 1920, 1080, t);
     for (int i = 0; i < 10; i++) { t += 16; cube_core_motion(-60, 0, 1920, 1080, t); cube_core_tick(&OK_ENV, t); }
@@ -309,7 +315,7 @@ static void test_core(void) {
     /* slow frames: quality steps down, then off for the session */
     CubeConfig cfg = { CUBE_Q_AUTO, 0.9f, 20, 0 };
     cube_core_config(&cfg);
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     int q0 = cube_core()->quality;
     for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(16.6, 16.6);
     CHECK(cube_core()->quality == q0, "fast frames keep the quality");
@@ -323,13 +329,13 @@ static void test_core(void) {
     cube_core_init(on_emit, on_closed);
     CubeEnv killed = OK_ENV;
     killed.killed = 1;
-    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && cube_core_open(&r, &killed, 1.78f, t) == CUBE_E_UNAVAILABLE, "LORD_CUBE=0");
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && open_at(&r, &killed, &t) == CUBE_E_UNAVAILABLE, "LORD_CUBE=0");
+    open_at(&r, &OK_ENV, &t);
     cube_core_tick(&killed, t += 16);
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_OFF, "kill switch closes an open cube");
     /* a GL error turns it off */
     cube_core_init(on_emit, on_closed);
-    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    open_at(&r, &OK_ENV, &t);
     cube_core_turn_off();
     CHECK(!cube_core_is_open() && closed_why == CUBE_C_OFF && cube_core_available(&OK_ENV) == CUBE_WHY_OFF, "GL error: off");
     /* config clamps */
@@ -347,12 +353,49 @@ static void test_core(void) {
     m.faces[1].frames[0] = (CubeRect){ -1, 0.5f, 5, 0.9f };
     m.faces[1].frames[1] = (CubeRect){ NAN, NAN, NAN, NAN };
     m.faces[1].accent = 0xff123456;
-    cube_core_open(&m, &OK_ENV, 1.78f, t);
+    open_at(&m, &OK_ENV, &t);
     const CubeRect *f0 = &cube_core()->faces[1].frames[0];
     CHECK(f0->x == 0 && f0->w == 1 && f0->y == 0.5f && near(f0->h, 0.5f, 1e-6f), "frame clamped");
     const CubeRect *f1 = &cube_core()->faces[1].frames[1];
     CHECK(f1->w == 0 && f1->h == 0 && isfinite(f1->x), "NaN frame emptied");
     CHECK(cube_core()->faces[1].accent == 0x123456, "accent masked");
+    cube_core_close(CUBE_C_API);
+    /* the person's own fresh press, once; the rate limit */
+    cube_core_init(on_emit, on_closed);
+    t += 100000;
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION && !cube_core_is_open(), "no press: refused");
+    cube_core_activation(t - CUBE_ACTIVATION_MS - 1);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "a stale press: refused");
+    cube_core_activation(t + 500);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_ACTIVATION, "a press from the future: refused");
+    cube_core_activation(t - 10);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK, "a fresh press opens");
+    cube_core_close(CUBE_C_API);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 500) == CUBE_E_ACTIVATION, "the press is used once");
+    cube_core_activation(t + 100);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 200) == CUBE_E_RATE, "too soon after the last open");
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + 600) == CUBE_E_ACTIVATION, "the refused attempt used its press too");
+    int opened = 1, rated = 0;
+    for (int i = 0; i < 40; i++) {
+        double when = t + 1000 + i * 500.0;
+        cube_core_activation(when - 5);
+        int rc = cube_core_open(&r, &OK_ENV, 1.78f, when);
+        if (rc == CUBE_E_OK) { opened++; cube_core_close(CUBE_C_API); }
+        else if (rc == CUBE_E_RATE) rated++;
+    }
+    CHECK(opened == CUBE_RATE_N && rated == 40 - (CUBE_RATE_N - 1), "at most %d opens a minute (%d, %d refused)", CUBE_RATE_N, opened, rated);
+    cube_core_activation(t + CUBE_RATE_MS + 30000);
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t + CUBE_RATE_MS + 30000) == CUBE_E_OK, "a minute later it opens again");
+    /* a theme can only lower the quality drawn, never raise it past the steps down */
+    int q1 = cube_core()->quality;
+    for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(i % 10 == 0 ? 40 : 16.6, 16.6);
+    int q2 = cube_core()->quality;
+    CubeConfig hi = { CUBE_Q_HIGH, 0.9f, 10, 0 };
+    cube_core_config(&hi);
+    CHECK(q2 < q1 && cube_core()->quality == q2, "config can't undo a step down (%d %d %d)", q1, q2, cube_core()->quality);
+    CubeConfig low = { CUBE_Q_LOW, 0.9f, 10, 0 };
+    cube_core_config(&low);
+    CHECK(cube_core()->quality == CUBE_Q_LOW, "config may lower it");
     cube_core_close(CUBE_C_API);
     CHECK(nclosed > 10, "closed callbacks ran");
 }

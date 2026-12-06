@@ -1899,6 +1899,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* the cube holds the keyboard while it shows: Esc always closes it (cube/input.c); no app or JS gets a key */
         /* (releases still pass: a modifier held when it opened must not stay down in the app that had it) */
         if (ev->code < BTN_MISC && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
+        if (ev->value == 1) cube_core_activation(now_ms());     /* this computer's own press: lord.cube.open may follow */
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
         /* Settings → Mouse & Trackpad, primary button on the right: a mouse's (not a touchpad's) */
@@ -2183,6 +2184,7 @@ static void tp_warp(double x, double y) {
 }
 static void tp_button(int button, int down) {
     Server *s = remote_server;
+    if (down) cube_core_activation(now_ms());   /* a touchpad's own tap or click (not the remote desktop's) */
     if (ptrlock_button(button, down)) return;
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
