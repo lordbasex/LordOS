@@ -111,7 +111,9 @@
     step('the search field has the keys; a language of the list is shown as already in it', !!textId('Português') && !!textId(t('inList')) && !textId(add.other));
     await shot('all-languages');
     await escape();
-    step('Escape closes it', !textId(t('ready')));
+    step('the first Escape clears the search and keeps the pop-up (0.8.10, sdk/langpicker.jsx)', !!textId(t('ready')) && !!textId(add.other));
+    await escape();
+    step('the second Escape closes it', !textId(t('ready')));
     await click(up(textId(t('missing.ask')), 1));
     { const u = P.uris[P.uris.length - 1];
       if (u) step('Ask for a language opens the site\'s language page in the default browser', u[1] === 'https://lordos.org/language/#lg-r' && P.uris.length === 1, `${u[0]} ${u[1]}`);

@@ -6,6 +6,8 @@
   "confirmRestart": "Hi ha sessions obertes: es perdrà la feina no desada. Vols reiniciar igualment?",
   "confirmShutdown": "Hi ha sessions obertes: es perdrà la feina no desada. Vols apagar igualment?",
   "error": "No s’ha pogut obrir la sessió.",
+  "langNone": "No s’ha trobat cap llengua",
+  "langSearch": "Cerca llengües",
   "locked": "Pantalla bloquejada",
   "noUsers": "No hi ha usuaris",
   "password": "Contrasenya",

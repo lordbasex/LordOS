@@ -6,6 +6,8 @@
   "confirmRestart": "Yra atvirų seansų: neišsaugoti darbai bus prarasti. Vis tiek paleisti iš naujo?",
   "confirmShutdown": "Yra atvirų seansų: neišsaugoti darbai bus prarasti. Vis tiek išjungti?",
   "error": "Nepavyko atidaryti seanso.",
+  "langNone": "Kalba nerasta",
+  "langSearch": "Ieškoti kalbų",
   "locked": "Ekranas užrakintas",
   "noUsers": "Naudotojų nėra",
   "password": "Slaptažodis",

@@ -6,6 +6,8 @@
   "confirmRestart": "May mga bukas na session: mawawala ang hindi na-save na gawa. I-restart pa rin?",
   "confirmShutdown": "May mga bukas na session: mawawala ang hindi na-save na gawa. I-shut down pa rin?",
   "error": "Hindi mabuksan ang session.",
+  "langNone": "Walang nahanap na wika",
+  "langSearch": "Maghanap ng wika",
   "locked": "Naka-lock ang screen",
   "noUsers": "Walang user",
   "password": "Password",

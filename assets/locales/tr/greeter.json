@@ -6,6 +6,8 @@
   "confirmRestart": "Açık oturumlar var: kaydedilmemiş çalışmalar kaybolacak. Yine de yeniden başlatılsın mı?",
   "confirmShutdown": "Açık oturumlar var: kaydedilmemiş çalışmalar kaybolacak. Yine de kapatılsın mı?",
   "error": "Oturum açılamadı.",
+  "langNone": "Dil bulunamadı",
+  "langSearch": "Dil ara",
   "locked": "Ekran kilitli",
   "noUsers": "Kullanıcı yok",
   "password": "Parola",

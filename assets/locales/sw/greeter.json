@@ -6,6 +6,8 @@
   "confirmRestart": "Kuna vipindi vilivyofunguliwa: kazi ambayo haijahifadhiwa itapotea. Uwashe upya hata hivyo?",
   "confirmShutdown": "Kuna vipindi vilivyofunguliwa: kazi ambayo haijahifadhiwa itapotea. Uzime hata hivyo?",
   "error": "Kipindi hakikuweza kufunguliwa.",
+  "langNone": "Hakuna lugha iliyopatikana",
+  "langSearch": "Tafuta lugha",
   "locked": "Skrini imefungwa",
   "noUsers": "Hakuna watumiaji",
   "password": "Nenosiri",

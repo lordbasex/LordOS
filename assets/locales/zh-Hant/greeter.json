@@ -6,6 +6,8 @@
   "confirmRestart": "還有開啟的工作階段：未儲存的工作將會遺失。仍要重新開機嗎？",
   "confirmShutdown": "還有開啟的工作階段：未儲存的工作將會遺失。仍要關機嗎？",
   "error": "無法開啟工作階段。",
+  "langNone": "找不到語言",
+  "langSearch": "搜尋語言",
   "locked": "螢幕已鎖定",
   "noUsers": "沒有使用者",
   "password": "密碼",

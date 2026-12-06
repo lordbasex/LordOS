@@ -6,6 +6,8 @@
   "confirmRestart": "Są otwarte sesje: niezapisana praca zostanie utracona. Uruchomić ponownie mimo to?",
   "confirmShutdown": "Są otwarte sesje: niezapisana praca zostanie utracona. Wyłączyć mimo to?",
   "error": "Nie udało się otworzyć sesji.",
+  "langNone": "Nie znaleziono języka",
+  "langSearch": "Szukaj języków",
   "locked": "Ekran zablokowany",
   "noUsers": "Brak użytkowników",
   "password": "Hasło",

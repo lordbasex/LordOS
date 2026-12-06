@@ -249,6 +249,9 @@ export {
   ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
   Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph,
 } from './controls.jsx';
+// the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…
+export { LanguagePicker, LANG_SEARCH_H, LANG_PAD } from './langpicker.jsx';
+export { matchRank, filterLanguages, secondName } from './langpickermodel.js';
 export { CommandBlock } from './codeblock.jsx';   // a command shown as code, with Copy (Settings → AI → Hands)
 // (0.8.8.8) lists whose rows are chosen with the pointer and the keys: Shift ranges, Ctrl toggles, type-to-find
 export { List, Table, TABLE_HEAD, tableWindow } from './lists.jsx';

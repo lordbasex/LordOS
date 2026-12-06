@@ -6,6 +6,8 @@
   "confirmRestart": "Hay sesiones abiertas: lo que no esté guardado se pierde. ¿Reiniciar igual?",
   "confirmShutdown": "Hay sesiones abiertas: lo que no esté guardado se pierde. ¿Apagar igual?",
   "error": "No se pudo abrir la sesión.",
+  "langNone": "No se encontró ningún idioma",
+  "langSearch": "Buscar idiomas",
   "locked": "Pantalla bloqueada",
   "noUsers": "No hay usuarios",
   "password": "Contraseña",

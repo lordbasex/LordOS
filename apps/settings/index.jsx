@@ -8,7 +8,7 @@ import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
-  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, regionOf, localeOf, regionLabel, compareNames,
+  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
@@ -222,6 +222,7 @@ function PreferredLanguages({ langs, onPrimary }) {
   const list = preferredLanguages().filter((id) => langs.some((l) => l.id === id));
   const [sel, setSel] = useState(lang);
   const [adding, setAdding] = useState(null);     // null, 'add' (the ones not in the list yet) or 'all'
+  const escCleared = useRef(false);               // the Escape that only cleared Add language…'s search (AddLanguage)
   const [noBrowser, setNoBrowser] = useState(false);
   const plus = useRef(null);
   const count = shippedCount(langs);
@@ -264,8 +265,8 @@ function PreferredLanguages({ langs, onPrimary }) {
           </View>
         </View>
         {adding ? (
-          <Overlay anchor={plus} onClose={() => setAdding(null)}>
-            <AddLanguage langs={langs} have={list} all={adding === 'all'} count={count} onAdd={add} onPick={(id) => { setAdding(null); setSel(id); }} />
+          <Overlay anchor={plus} onClose={() => { if (escCleared.current) { escCleared.current = false; return; } setAdding(null); }}>
+            <AddLanguage langs={langs} have={list} all={adding === 'all'} count={count} onAdd={add} onPick={(id) => { setAdding(null); setSel(id); }} escCleared={escCleared} />
           </Overlay>
         ) : null}
       </Section>
@@ -294,45 +295,34 @@ function TextLink({ label, onClick }) {
   );
 }
 
-// The Add language… pop-up: a search field, the languages ready to use (bundled or installed packs not in the
-// list yet) and the ones LordOS isn't translated into, which can't be added: picking one says so and
-// how to ask for it. all ("See all N languages"): the ones already in the list are shown too, marked; picking one
-// of those only selects its row.
-function AddLanguage({ langs, have, all, count, onAdd, onPick }) {
+// The Add language… pop-up: the SDK's language list with its search field (sdk/langpicker.jsx, as on the login screen
+// and in the installer): the languages ready to use (bundled or installed packs not in the list yet) and the ones
+// LordOS isn't translated into, which can't be added: picking one says so and how to ask for it. all ("See all N
+// languages"): the ones already in the list are shown too, marked; picking one of those only selects its row.
+// Escape clears the search, then closes (escCleared: the Overlay hears the first Escape too).
+function AddLanguage({ langs, have, all, count, onAdd, onPick, escCleared }) {
   const t = useTheme();
-  const { t: tr } = useLocale();
-  const [q, setQ] = useState('');
+  const { t: tr, lang } = useLocale();
   const [missing, setMissing] = useState(null);
-  const fold = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const needle = fold(q.trim());
-  const match = (...xs) => !needle || xs.some((x) => fold(x).includes(needle));
-  const ready = langs.filter((l) => (all || !have.includes(l.id)) && match(l.name, l.english, l.id));
+  const local = (id) => tOptional(`languages.${id.split('-')[0]}`);
+  const ready = langs.filter((l) => all || !have.includes(l.id)).map((l) => ({ id: l.id, name: l.name, english: l.english, local: local(l.id),
+    right: have.includes(l.id) ? tr('settings.lang.inList') : l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '' }));
   // zh is listed while neither zh-Hans nor zh-Hant is installed
-  const later = LANGUAGE_NAMES.filter(([id, name, en]) => !langs.some((l) => l.id === id || l.id.startsWith(`${id}-`)) && match(name, en, id));
-  const head = (text) => <Text style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 3, fontSize: 11, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{text}</Text>;
-  const row = (key, name, en, right, onClick) => (
-    <View key={key} onClick={onClick} style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: 8, borderRadius: 5 }}>
-      <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{name}</Text>
-      <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{`— ${en}`}</Text>
-      {right ? <Text style={{ fontSize: typeScale.caption, color: t.textDim }}>{right}</Text> : null}
-    </View>
-  );
+  const later = LANGUAGE_NAMES.filter(([id]) => !langs.some((l) => l.id === id || l.id.startsWith(`${id}-`)))
+    .map(([id, name, en]) => ({ id: `later:${id}`, name, english: en, local: local(id), later: true }));
+  const pick = (id, item) => {
+    if (item.later) setMissing(item.name);
+    else if (have.includes(id)) onPick(id);
+    else onAdd(id);
+  };
   return (
     <View style={{ position: 'absolute', ...(direction() === 'rtl' ? { right: 0 } : { left: 0 }), top: 34, width: 380, padding: 10, gap: 8, borderRadius: 10, backgroundColor: t.mode === 'dark' ? '#2a2b30' : '#ffffff',
       border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.35)' }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{all ? tr('settings.lang.count', { count }) : tr('settings.lang.add')}</Text>
-      <SearchField value={q} onChange={(v) => { setQ(v); setMissing(null); }} placeholder={tr('settings.lang.search')} autoFocus />
-      <View style={{ height: 260, borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.15)' : '#fafafb' }}>
-        <ScrollView style={{ padding: 4 }}>
-          {ready.length ? head(tr('settings.lang.ready')) : null}
-          {ready.map((l) => (have.includes(l.id)
-            ? row(l.id, l.name, l.english, tr('settings.lang.inList'), () => onPick(l.id))
-            : row(l.id, l.name, l.english, l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '', () => onAdd(l.id))))}
-          {later.length ? head(tr('settings.lang.notYet')) : null}
-          {later.map(([id, name, en]) => row(id, name, en, '', () => setMissing(name)))}
-          {!ready.length && !later.length ? <Text style={{ padding: 10, fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('settings.lang.none')}</Text> : null}
-        </ScrollView>
-      </View>
+      <LanguagePicker groups={[{ key: 'ready', title: tr('settings.lang.ready'), items: ready }, { key: 'later', title: tr('settings.lang.notYet'), items: later }]}
+        uiLang={lang} height={260} rowHeight={28} checkMarks={false} placeholder={tr('settings.lang.search')} emptyText={tr('settings.lang.none')}
+        onQuery={(v, how) => { setMissing(null); if (how === 'escape') escCleared.current = true; }} onPick={pick}
+        listStyle={{ borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.15)' : '#fafafb' }} />
       {missing ? <Note>{tr('settings.lang.notYetHint', { name: missing })}</Note> : null}
     </View>
   );

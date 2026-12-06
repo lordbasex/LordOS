@@ -294,15 +294,16 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   );
 }
 
-// Search field: a TextInput with a magnifier and a clear button.
-export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style }) {
+// Search field: a TextInput with a magnifier and a clear button. writing={false}: no ✨ writing menu (the login
+// screen's language search, sdk/langpicker.jsx).
+export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style, writing }) {
   const t = useTheme();
   // the magnifier sits at the leading edge and the clear button at the trailing one
   const rtl = direction() === 'rtl';
   const lead = rtl ? 'right' : 'left', trail = rtl ? 'left' : 'right';
   return (
     <View style={[{ width, flexDirection: 'row', alignItems: 'center' }, style]}>
-      <TextInput spellCheck={false} value={value} onChange={onChange} placeholder={placeholder} onSubmit={onSubmit} onKeyDown={onKeyDown} autoFocus={autoFocus}
+      <TextInput spellCheck={false} writing={writing} value={value} onChange={onChange} placeholder={placeholder} onSubmit={onSubmit} onKeyDown={onKeyDown} autoFocus={autoFocus}
         onCancel={() => { if (value) onChange(''); onCancel?.(); }}
         style={{ flex: 1, [rtl ? 'paddingRight' : 'paddingLeft']: 26, [rtl ? 'paddingLeft' : 'paddingRight']: value ? 26 : 10 }} />
       <Text style={{ position: 'absolute', [lead]: 9, top: 5, fontSize: 13, color: t.textDim, pointerEvents: 'none' }}>⌕</Text>
