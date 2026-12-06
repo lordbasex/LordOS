@@ -138,6 +138,27 @@ export function captureGlyph(rows) {
   return null;
 }
 
+// The displays the corner pill is drawn on (capturestatus.jsx CaptureCorner): every one while a LordOS window is full
+// screen or the theme is a community one (always), else each display a Linux window covers in its own full screen (its
+// fullscreenRect: the bar is under it there) and each whose bar is hidden and not in view (under: display ids). A
+// display without a height (the fallback of one display) counts as reaching down without end.
+export function cornerDisplays(displays, { full = false, always = false, under = [], fsRects = [] } = {}) {
+  const list = Array.isArray(displays) ? displays : [];
+  if (full || always) return list;
+  const meets = (r, d) => {
+    const x = d.x || 0, y = d.y || 0, w = d.w > 0 ? d.w : Infinity, h = d.h > 0 ? d.h : Infinity;
+    return r && r.w > 0 && r.h > 0 && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y;
+  };
+  return list.filter((d) => under.includes(String(d.id)) || fsRects.some((r) => meets(r, d)));
+}
+
+// The full-screen rects of the Linux windows shown in their own full screen (sdk/wayland.js sets args.fullscreenRect),
+// as one string for a store selector ("x,y,w,h;…"), and back
+export const linuxFullscreenKey = (list) => (Array.isArray(list) ? list : [])
+  .filter((w) => w && !w.minimized && w.args?.fullscreenRect)
+  .map((w) => { const r = w.args.fullscreenRect; return `${r.x},${r.y},${r.w},${r.h}`; }).join(';');
+export const linuxFullscreenRects = (key) => (key ? key.split(';').map((s) => { const [x, y, w, h] = s.split(',').map(Number); return { x, y, w, h }; }) : []);
+
 // What each of a row's buttons does: Stop for the screen (the share's own stop path), Turn off for the camera and the
 // microphone (the app's permission for LordOS's own; the firewall's restriction for a Linux app's)
 export function rowStops(row) {

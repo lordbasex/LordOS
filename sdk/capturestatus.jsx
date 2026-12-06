@@ -37,7 +37,7 @@ import { perms, brokerDevices, linuxCapture, studioUse, cameraUse } from './priv
 import { closeDevicesOf } from './media.js';
 import { firewall } from './monitor.js';
 import { componentOf } from './netmodel.js';
-import { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects } from './capturemodel.js';
 import { StudioPanel, MicModePanel, studioAvailable, useMicModeName, openStudioApp } from './studio.jsx';
 import { studioWhat } from './studiomodel.js';
 
@@ -328,7 +328,9 @@ export function PrivacyIndicators({ height = 22 }) {
 function Handshake() { useShownHandshake(); return null; }
 
 // Full screen: the bars may be under the window, so the pill stays in the top right corner of each display (no clicks:
-// the window's own). Mounted in the notification layer, above full-screen windows. (0.8.9.6.2) With a community theme
+// the window's own). Mounted in the notification layer, above full-screen windows. A Linux window in its own full screen
+// (Chromium's F11, a video) gets it on the display it covers: lord-server draws the notification layer and the system
+// band over that window (server/src/ui/paint.c paint_safety). (0.8.9.6.2) With a community theme
 // it is always there while something captures: LordOS draws it above every layer the theme draws in, whatever the
 // theme shows or hides (sdk/themeapi.js, docs/THEMES-GUIDE.md "Community themes").
 let cornerAlways = false;
@@ -350,13 +352,15 @@ export function CaptureCorner() {
   const rows = useCaptureRows();
   const glyph = captureGlyph(rows);
   const full = useStore(windows, (l) => l.some((w) => w.fullscreen && !w.minimized));
+  const fsRects = linuxFullscreenRects(useStore(windows, linuxFullscreenKey));
   const hidden = useHiddenBars();
   const inView = useStore(barsInView);
   const shown = inView ? inView.split(',') : [];
   const under = (hidden ? hidden.split(',') : []).filter((id) => !shown.includes(id));
-  if (!glyph || !(full || cornerAlways || under.length)) return null;
+  if (!glyph || !(full || cornerAlways || under.length || fsRects.length)) return null;
   const all = screen.displays?.length ? screen.displays : [{ x: 0, y: 0, w: screen.width }];
-  const list = full || cornerAlways ? all : all.filter((d) => under.includes(String(d.id)));
+  const list = cornerDisplays(all, { full, always: cornerAlways, under, fsRects });
+  if (!list.length) return null;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none' }} accessibilityLabel={summaryLabel(rows)}>
       <Handshake />

@@ -10,6 +10,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Security: the privacy pill, Hands' banner and system prompts stay above a Linux app's own full screen** (in
+  development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
+  presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were
+  Hands' banner, its "Your turn" card and "Hands is paused" notice, and the permission and password prompts.
+  [docs/LAYERS.md](docs/LAYERS.md) "The safety band over a Linux app's own full screen".
+  - **The safety band** (every layer at `notification`, 95, and above: notification banners and the pill, Hands' agent
+    cursor, `system`, `agent`, `input`, `capture`) is painted again over the full-screen window and its menus on the
+    display it covers (`server/src/ui/paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's
+    box alone, drawn last). LordOS windows in full screen were already below it (`floating`, 30).
+  - **Direct scanout** of the full-screen window waits only while the band draws something there (`wl_try_scanout`):
+    when the pill, a banner or a prompt go, the window goes straight to the card again. Empty layers and bare
+    wrappers don't count.
+  - **Input over it:** a click on a node of the band (Stop, a prompt's buttons) is LordOS's, not the app's; the pill takes
+    no clicks, so the app keeps them; and while a `system` prompt or Screenshots' selection shows, the full-screen window
+    never takes the keys back, so a password typed into the prompt never reaches the app.
+  - **The corner pill** is now also drawn on the display a Linux full-screen window covers (`sdk/capturemodel.js`
+    `cornerDisplays`; before, only for LordOS's own full-screen windows and hidden bars).
+  - Tests: `engine-test` `test_fullscreen_safety` (25 checks: the copy alone hides the pill, the band over it, an empty
+    band leaves scanout on, clicks and keys, the GPU picture equals the CPU frame), `capture_model_test.mjs` (+10).
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's

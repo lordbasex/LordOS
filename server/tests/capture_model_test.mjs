@@ -1,6 +1,6 @@
 // capture_model_test.mjs — the capture indicator by the clock (sdk/capturemodel.js): which glyph the pill shows for what
 // is captured, the rows of its panel (one per app, whatever source said so) and what each row's buttons do.
-import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf } from '../../sdk/capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects } from '../../sdk/capturemodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -156,6 +156,28 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   const u = rows({ cameras: [''] });
   eq('an unknown program\'s camera: one unnamed row', u.map((x) => [x.key, x.name, x.camera]), [['unknown', '', true]]);
   eq('an unknown program\'s camera: no stops', rowStops(u[0]).off, null);
+}
+
+// ---- the corner pill's displays (CaptureCorner): a Linux window in its own full screen covers its display's bar ----
+{
+  const ds = [{ id: 1, x: 0, y: 0, w: 1280, h: 800 }, { id: 2, x: 1280, y: 0, w: 1920, h: 1080 }];
+  const ids = (l) => l.map((d) => d.id);
+  eq('corner: nothing full screen, no bar hidden: none', ids(cornerDisplays(ds, {})), []);
+  eq('corner: a LordOS window full screen: every display', ids(cornerDisplays(ds, { full: true })), [1, 2]);
+  eq('corner: a community theme: every display', ids(cornerDisplays(ds, { always: true })), [1, 2]);
+  eq('corner: a hidden bar not in view: its display', ids(cornerDisplays(ds, { under: ['2'] })), [2]);
+  eq('corner: Chromium F11 on the first display: that display only', ids(cornerDisplays(ds, { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] })), [1]);
+  eq('corner: a video full screen on the second display', ids(cornerDisplays(ds, { fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] })), [2]);
+  eq('corner: one display without a height (the fallback) meets a full-screen rect', ids(cornerDisplays([{ x: 0, y: 0, w: 1280 }], { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }).map((d) => ({ id: d.w }))), [1280]);
+  const list = [
+    { id: 'linux#3', args: { fullscreenRect: { x: 0, y: 0, w: 1280, h: 800 } } },
+    { id: 'linux#4', minimized: true, args: { fullscreenRect: { x: 1280, y: 0, w: 1920, h: 1080 } } },
+    { id: 'files', args: {} },
+  ];
+  const key = linuxFullscreenKey(list);
+  eq('corner: the Linux full-screen key leaves out a minimized window and windows without a rect', key, '0,0,1280,800');
+  eq('corner: and back to rects', linuxFullscreenRects(key), [{ x: 0, y: 0, w: 1280, h: 800 }]);
+  eq('corner: no Linux full screen: an empty key, no rects', [linuxFullscreenKey([]), linuxFullscreenRects('')], ['', []]);
 }
 
 console.log(`capture-model-test: ${ok}/${ok + bad}`);

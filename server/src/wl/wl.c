@@ -334,6 +334,10 @@ static int on_fs(float x, float y) {
     fs_rect(&fx, &fy, &fw, &fh);
     return x >= fx && x < fx + fw && y >= fy && y < fy + fh;
 }
+/* The same where the UI's hit test found a node of the safety band (ui.h PAINT_SAFETY_Z: Hands' banner and turn card, a
+ * system prompt), which is drawn over the fullscreen window: the pointer is the band's there, not the window's. A node
+ * that takes no clicks (the privacy pill) is never hit, so the window keeps those. */
+static int on_fs_hit(float x, float y, const Node *hit) { return on_fs(x, y) && !(hit && paint_safety_node(hit)); }
 /* before the pointer ever moved, it counts as on the fullscreen window's display */
 static int ptr_on_fs(void) { return ptr_last_x < 0 ? fs_surf && fs_surf->content : on_fs(ptr_last_x, ptr_last_y); }
 static Surf *toplevel_of(Surf *s);
@@ -357,8 +361,12 @@ static int fs_hides(Surf *s) {
  * resting there (or taken back there after an agent's click) gave the next key to the fullscreen window (BUG-30 of the
  * ws170 QA). */
 static int none_on_fs = -1;
+static int focus_none;                  /* the last wl_set_focus asked for no window (a LordOS surface holds the keys) */
 static int fs_takes_keys(Surf *s) {
     if (!fs_surf || !fs_surf->content) return 0;
+    /* a system prompt or Screenshots' selection is drawn over it (paint_safety) and holds the keys: a password typed
+     * there never goes to the fullscreen window */
+    if (!s && paint_safety_prompt()) return 0;
     return fsf_take(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()));
 }
 
@@ -3946,7 +3954,7 @@ static void enter_fullscreen(Surf *s) {
     send_toplevel_configure(s);
     if (s->mapped) emit_fullscreen(s);
     /* the keys: its own, unless they are with a window on another display (fsfocus.h) */
-    if (s->mapped && key_focus != s && (!key_focus || fs_hides(key_focus))) wl_set_focus(s->id);
+    if (s->mapped && key_focus != s && (key_focus ? fs_hides(key_focus) : !paint_safety_prompt())) wl_set_focus(s->id);
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
@@ -4456,7 +4464,7 @@ static void map_fullscreen(Surf *s, int w, int h) {
     emit_map(s, s->fs_saved_w, s->fs_saved_h);
     emit_fullscreen(s);
     if (w != s->conf_w || h != s->conf_h) send_toplevel_configure(s);
-    if (key_focus != s && (!key_focus || fs_hides(key_focus))) wl_set_focus(s->id);
+    if (key_focus != s && (key_focus ? fs_hides(key_focus) : !paint_safety_prompt())) wl_set_focus(s->id);
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
@@ -5008,6 +5016,51 @@ static void draw_frost(const Draw *d) {
                      PVX(d->fx), PVY(d->fy), d->fw * k, d->fh * k, d->frad * k, (int)(d->fblur * k + 0.5f), phys_rect(d->clip));
 }
 
+/* The safety band over the fullscreen window (ui.h PAINT_SAFETY_Z): the box it draws in on the window's display, 0 when
+ * it draws nothing there. */
+static int safety_over_fs(Box *b) {
+    Box sb;
+    if (!fs_surf || !fs_surf->content || !paint_safety_box(&sb)) return 0;
+    float fx, fy, fw, fh;
+    fs_rect(&fx, &fy, &fw, &fh);
+    Box r = { sb.x0 > fx ? sb.x0 : fx, sb.y0 > fy ? sb.y0 : fy, sb.x1 < fx + fw ? sb.x1 : fx + fw, sb.y1 < fy + fh ? sb.y1 : fy + fh };
+    if (b) *b = r;
+    return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
+/* GPU path: the band painted by the CPU into a transparent picture of its box alone (the pill is a few hundred pixels,
+ * a prompt a few hundred thousand), uploaded and drawn over the fullscreen window and its menus. The scene's own copy
+ * of it is below the window, so it is drawn once. */
+static GpuTex *safety_tex;
+static uint32_t *safety_px;
+static size_t safety_cap;
+static void draw_safety(void) {
+    Box b;
+    if (!safety_over_fs(&b)) return;
+    Rect p = phys_rect((Rect){ (int)floorf(b.x0), (int)floorf(b.y0), (int)ceilf(b.x1), (int)ceilf(b.y1) });
+    if (p.x0 < 0) p.x0 = 0;
+    if (p.y0 < 0) p.y0 = 0;
+    int w = p.x1 - p.x0, h = p.y1 - p.y0;
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return;
+    size_t need = (size_t)w * (size_t)h;
+    if (need > safety_cap) {
+        uint32_t *n = realloc(safety_px, need * 4);
+        if (!n) return;
+        safety_px = n;
+        safety_cap = need;
+    }
+    memset(safety_px, 0, need * 4);
+    Canvas c;
+    canvas_init(&c, safety_px, w, h, w);
+    PaintView v = paint_view;
+    paint_view.dx -= (float)p.x0;                   /* the picture's (0, 0) is the box's top left */
+    paint_view.dy -= (float)p.y0;
+    paint_safety(&c, b);
+    paint_view = v;
+    safety_tex = gpu_tex_pixels(safety_tex, safety_px, w, h, 0);
+    if (safety_tex) gpu_draw(safety_tex, (float)p.x0, (float)p.y0, (float)w, (float)h, 0, 0, (float)w, (float)h, p, 1);
+}
+
 int wl_gpu_layers_empty(void) { float x, y; return !ndraws[0] && !ndraws[1] && !fs_surf && !npopups && !dnd_icon_at(&x, &y); }
 
 void wl_gpu_draw_layer(int layer) {
@@ -5037,6 +5090,7 @@ void wl_gpu_draw_layer(int layer) {
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
     if (icon) draw_tree(icon, ix, iy, 1, 1, all);
+    if (fs_surf && fs_surf->content) draw_safety();
 }
 
 /* A fullscreen window and its subsurfaces, scaled as one (the GPU path's draw_tree): a browser such as Firefox draws
@@ -5078,6 +5132,7 @@ void wl_paint_fullscreen(Canvas *out) {
         canvas_set_clip(out, (Rect){ 0, 0, out->w, out->h });
         paint_protected_fill(out, PVX(fx), PVY(fy), fw * paint_view.k, fh * paint_view.k, r0);
         canvas_set_clip(out, oc);
+        paint_safety(out, (Box){ fx, fy, fx + fw, fy + fh });
         return;
     }
     Rect oc = out->clip;
@@ -5098,6 +5153,8 @@ void wl_paint_fullscreen(Canvas *out) {
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
     if (icon) paint_tree(out, icon, ix, iy, 1, (Rect){ -65536, -65536, 65536, 65536 });
+    /* the safety band over all of it, on the display the window covers (elsewhere the scene shows it already) */
+    paint_safety(out, (Box){ fx, fy, fx + fw, fy + fh });
 }
 
 int wl_fullscreen_active(void) { return fs_surf && fs_surf->content; }
@@ -5117,7 +5174,8 @@ unsigned wl_new_content(void) {
 }
 
 /* Direct scanout: the fullscreen window has a dmabuf the size of the output, there are no
- * menus on top and the cursor does not need to be drawn (cursor plane or hidden). */
+ * menus on top, the safety band draws nothing over it (the privacy pill, Hands' banner, a prompt: composed while one
+ * shows) and the cursor does not need to be drawn (cursor plane or hidden). */
 static void scanout_done(void *data) {
     Dmabuf *d = data;
     d->scanned = 0;
@@ -5132,6 +5190,7 @@ static void scanout_done(void *data) {
 int wl_try_scanout(int cursor_free) {
     float ix, iy;
     if (!gpu_active() || !fs_surf || !fs_surf->dmabuf || npopups || fs_surf->nkids || !cursor_free || dnd_icon_at(&ix, &iy)) return 0;
+    if (safety_over_fs(NULL)) return 0;
     Dmabuf *d = fs_surf->dmabuf;
     int pw = 0, ph = 0, nused = 0;              /* one display, at its physical size */
     for (int i = 0; i < OUT_MAX; i++) if (oslots[i].used) { nused++; pw = oslots[i].o.pw; ph = oslots[i].o.ph; }
@@ -5423,7 +5482,7 @@ static Surf *surface_under_ex(float x, float y, Node *hit, float *lx, float *ly,
         if (skip_xicon && popups[i]->xw && xwm_is_dnd_icon(popups[i]->xw)) continue;   /* an X app's drag icon */
         if (origin(popups[i], &ox, &oy)) target = surface_at(popups[i], x - ox, y - oy, lx, ly);
     }
-    if (!target && on_fs(x, y)) {
+    if (!target && on_fs_hit(x, y, hit)) {
         float ox, oy;
         if (origin(fs_surf, &ox, &oy)) target = surface_at(fs_surf, x - ox, y - oy, lx, ly);
     } else if (!target && hit && hit->type == NODE_SURFACE) {
@@ -6109,7 +6168,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
             if (!t || t->role != R_POPUP) dismiss_popups();
         }
     pointer_enter(target, lx, ly);
-    if (!target) return on_fs(x, y) ? 2 : 0;    /* a hole in a fullscreen window: not the UI below */
+    if (!target) return on_fs_hit(x, y, hit) ? 2 : 0;    /* a hole in a fullscreen window: not the UI below */
     /* a window under a modal dialog gets no presses and no wheel (releases still go: a drag ends);
      * the theme still sees the click and brings the dialog forward (sdk/dialogmodel.js) */
     Surf *owner = target;
@@ -6145,7 +6204,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     if (xheld && !buttons_held) xdrag_release();
     Surf *top = target;
     while (top && top->role == R_SUB) top = top->parent;
-    if (on_fs(x, y)) return 2;                  /* over a fullscreen window: the UI does not see the pointer */
+    if (on_fs_hit(x, y, hit)) return 2;         /* over a fullscreen window: the UI does not see the pointer */
     return top && top->role == R_POPUP ? 2 : 1;
 }
 
@@ -6805,6 +6864,9 @@ int wl_key(int code, int value, const KeyInfo *k) {
         else if (!value && key_focus) send_key_to_focus(code, 0);   /* pressed before the switcher opened */
         return 0;
     }
+    /* the shell asked for no window while a prompt mounted (its nodes had no box yet, so the fullscreen window kept the
+     * keys): the prompt drawn over it holds them from this key on */
+    if (focus_none && fs_surf && key_focus == fs_surf && paint_safety_prompt()) wl_set_focus(0);
     if (fs_takes_keys(key_focus)) wl_set_focus(fs_surf->id);   /* not a window it hides (fsfocus.h) */
     /* An app holding the shortcuts gets every key but the few kbi_route keeps; ❖Esc turns that off, and with it
      * a locked pointer and fullscreen, so everything is LordOS's again; pressed again it holds again. */
@@ -7549,6 +7611,7 @@ static void key_focus_gone(Surf *s) {
 
 void wl_set_focus(int id) {
     if (!dpy) return;
+    focus_none = !id;
     if (!id) none_on_fs = fs_surf && fs_surf->content ? ptr_on_fs() : -1;   /* where "no window" was chosen (fsfocus.h) */
     Surf *s = id ? find(id) : NULL;
     if (s && s->role != R_TOPLEVEL) s = NULL;
@@ -7989,11 +8052,11 @@ struct wl_resource *wl__surface_at(float x, float y, float *lx, float *ly) {
         float ox, oy;
         if (origin(popups[i], &ox, &oy)) target = surface_at(popups[i], x - ox, y - oy, lx, ly);
     }
-    if (!target && on_fs(x, y)) {
+    Node *hit = target ? NULL : hit_test(ui.root, x, y);
+    if (!target && on_fs_hit(x, y, hit)) {
         float ox, oy;
         if (origin(fs_surf, &ox, &oy)) target = surface_at(fs_surf, x - ox, y - oy, lx, ly);
     } else if (!target) {
-        Node *hit = hit_test(ui.root, x, y);
         if (hit && hit->type == NODE_SURFACE) {
             Surf *s = find(hit->term);
             float ox, oy;
