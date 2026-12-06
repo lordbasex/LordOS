@@ -17,6 +17,11 @@
 #      Studio's stgl.c), and neither of those can reach a GpuTex.
 #   7. The guards are wired: the main loop ticks them, the session's lock/switch/logout frees snapshots, a theme change
 #      frees them.
+#   8. Theme code (official or community: the cube is open to community themes, maintainer 2026-12-06) can't reach a
+#      snapshot or steer the guards: no lord.* native names the snapshot store's internals or a GPU read/compose call;
+#      lord.cube.snapshot returns only a boolean; the guards' and the store's setup (hosts, closer, budget, the kill
+#      switch's re-read) is called only by main.c (and tests); the person's press comes only from on_input (this
+#      computer's devices); nothing in lord-server sets LORD_CUBE.
 cd "$(dirname "$0")/.." || exit 1
 bad=0
 fail() { echo "FAILED: $*"; bad=1; }
@@ -103,6 +108,31 @@ grep -q 'cube_guard_session(json);' src/remote/mirror.c || fail "lock/switch/log
 awk '/^static int start_theme\(/,/^}/' src/main.c | grep -q 'cube_snap_free_all();' || fail "a theme change keeps snapshots"
 grep -q 'cube_guard_session_back();' src/main.c || fail "the session coming back is not told to the guards"
 awk '/^static int cube_capture\(/,/^}/' src/main.c | grep -q 'mirror_watchers' || fail "a remote viewer is not a capture for the cube"
+
+# 8
+for f in src/ui/js_*.c src/ui/js.c; do
+    if grep -qE 'cube_snap_(tex|find|reserve|drop|host|config)|gpu_tex_gl|gpu_compose_to|gpu_snap_|gpu_offscreen_draw' "$f"; then
+        fail "$f (a lord.* native) names the snapshot store or a GPU read/compose call"
+    fi
+done
+if [ -f src/ui/js_cube.c ]; then
+    snapfn=$(awk '/^static JSValue f_snapshot\(/,/^}/' src/ui/js_cube.c)
+    [ -n "$snapfn" ] || fail "js_cube.c: f_snapshot not found (update this test)"
+    printf '%s\n' "$snapfn" | grep 'return ' | grep -vqE 'return (JS_TRUE|JS_FALSE|JS_NewBool\(c, [a-z_]+\)|JS_EXCEPTION);' &&
+        fail "lord.cube.snapshot returns something other than a boolean"
+fi
+for fn in cube_guard_host cube_guard_closer cube_snap_host cube_snap_config cube_snap_config_for cube_guard_session_back; do
+    who=$(grep -rlE "\b$fn\(" src | grep -v -e '^src/cube/' -e '^src/main\.c$' || true)
+    [ -z "$who" ] || fail "$fn called outside main.c: $who"
+done
+who=$(grep -rlE '\bcube_guard_reset_kill\(' src | grep -v -e '^src/cube/guard\.[ch]$' || true)
+[ -z "$who" ] || fail "the kill switch is re-read from lord-server code: $who"
+who=$(grep -rlE '\bcube_guard_person_press\(' src | grep -v -e '^src/cube/guard\.[ch]$' -e '^src/main\.c$' || true)
+[ -z "$who" ] || fail "a person's press is told to the cube from outside main.c: $who"
+[ "$(grep -c 'cube_guard_person_press(' src/main.c)" = 1 ] || fail "main.c tells the cube of a press in more than one place"
+awk '/^static void on_input\(/,/^}/' src/main.c | grep -q 'cube_guard_person_press(now_ms())' || fail "the press does not come from on_input"
+grep -rnE '(setenv|putenv)\([^)]*LORD_CUBE' src && fail "lord-server sets LORD_CUBE"
+awk '/^int cube_snap_take\(/,/^}/' src/cube/snap.c | grep -q 'cube_guard_take_allowed(' || fail "cube_snap_take does not ask for the person's press"
 
 [ "$bad" = 0 ] && echo "cube-snap-sec: ok"
 exit "$bad"
