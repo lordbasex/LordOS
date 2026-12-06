@@ -156,7 +156,12 @@ On real hardware, `tools/cube/bench-real-gpu.sh [OUTDIR]` runs `perf` at 1080p, 
 
 | Machine | Renderer | Size | Quality | p50 | p95 | Notes |
 |---|---|---|---|---|---|---|
-| CI runner (VM, 12 vCPU) | llvmpipe | 1280×720 | low / medium / high | — | — | correctness only |
+| Development PC (i9-10900), 2 llvmpipe threads | llvmpipe (LLVM 19) | 1280×720, 4 faces | low | 5.6 ms | 6.4 ms | correctness only; prism and faces, no aquarium yet |
+| same | same | same | medium | 8.5 ms | 9.3 ms | same |
+| same | same | same | high | 12.2 ms | 13.4 ms | same |
+
+`cube-bench secure` on the same context: 0 protected pixels on the drawn face (66 712 in the control with nothing
+guarded), the snapshot refused by every read-back function.
 
 **Not yet proven on real hardware:** frame times on an Intel iGPU, the RX 580 with three displays, a Raspberry Pi 5 at
 1080p and 4K; driver behaviour of the first compile; GPU memory use of the snapshots on a 4 GB Pi.
