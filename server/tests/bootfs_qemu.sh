@@ -40,6 +40,10 @@ one() {     # one <fs> <bios|uefi>
     local r
     if [ "$fw" = bios ]; then grub-install --target=i386-pc --boot-directory="$MNT/boot" "$LOOP" >/dev/null 2>&1; r=$?
     else grub-install --target=x86_64-efi --efi-directory="$MNT/efi" --boot-directory="$MNT/boot" --removable --no-nvram >/dev/null 2>&1; r=$?; fi
+    # what grub-mkconfig asks first about /boot: grub-probe must name its file system
+    local probed; probed=$(grub-probe --target=fs "$MNT/boot" 2>/dev/null)
+    [ "$probed" = "$fs" ] || [ "$fs" = ext4 -a "$probed" = ext2 ] && { pass=$((pass + 1)); echo "  ok      grub-probe sees /boot as $probed"; } \
+        || { fail=$((fail + 1)); echo "  FAILED  grub-probe on $fs: [$probed]"; }
     printf 'serial --unit=0 --speed=115200\nterminal_output serial console\necho LORDOS-BOOT-OK-%s-%s\nsleep 1\nhalt\n' "$fs" "$fw" >"$MNT/boot/grub/grub.cfg"
     sync; detach
     [ $r = 0 ] || { fail=$((fail + 1)); echo "  FAILED  $fs/$fw: grub-install"; return; }
