@@ -127,12 +127,18 @@ for (const name of named) {
   const dark = name.endsWith('-dark');
   eq(`${name}: index.theme names it`, /\nName=([^\n]*)/.exec(read(`${dir}/index.theme`))?.[1], name);
   eq(`${name}: index.theme's GtkTheme`, /\nGtkTheme=([^\n]*)/.exec(read(`${dir}/index.theme`))?.[1], name);
-  const g3 = read(`${dir}/gtk-3.0/gtk.css`), g4 = read(`${dir}/gtk-4.0/gtk.css`);
+  const g3 = read(`${dir}/gtk-3.0/gtk.css`), g4own = read(`${dir}/gtk-4.0/gtk.css`);
+  // (0.8.10) the window controls are a sheet of their own, which the GTK 4 user style sheet imports too (gtktheme.h):
+  // gtk.css imports it, the round themes LordOS's and the flat ones Flat's
+  const wc = `${name.includes('Flat') ? 'Flat' : 'LordOS'}/gtk-4.0/windowcontrols.css`;
+  const wcUrl = name === 'LordOS' || name === 'Flat' ? 'windowcontrols.css' : `../../${wc}`;
+  eq(`${name}: GTK 4 imports its window controls`, g4own.includes(`@import url("${wcUrl}");`), true);
+  const g4 = g4own + read(`assets/gtk/${wc}`);
   eq(`${name}: GTK 3 Adwaita in its mode`, /Adwaita\/(gtk-contained(?:-dark)?)\.css/.exec(g3)?.[1], dark ? 'gtk-contained-dark' : 'gtk-contained');
   eq(`${name}: GTK 4 default in its mode`, /Default\/(Default-(?:light|dark))\.css/.exec(g4)?.[1], dark ? 'Default-dark' : 'Default-light');
   eq(`${name}: the LordOS bar's radius`, /decoration \{ border-radius: 12px 12px 0 0; \}/.test(g3), true);
   // only GTK's own resources: an image file needs gdk-pixbuf's SVG loader (librsvg2-common), not always installed
-  eq(`${name}: no image files`, [...g3.matchAll(/url\("([^"]+)"\)/g), ...g4.matchAll(/url\("([^"]+)"\)/g)].every((m) => m[1].startsWith('resource:///org/gtk/')), true);
+  eq(`${name}: no image files`, [...g3.matchAll(/url\("([^"]+)"\)/g), ...g4.matchAll(/url\("([^"]+)"\)/g)].every((m) => m[1].startsWith('resource:///org/gtk/') || m[1] === wcUrl), true);
   if (name.includes('Flat')) {
     // a generic name: the portal takes it only with the lordos package's line (gtktheme.h gtk_theme_ours)
     eq(`${name}: index.theme has the lordos marker`, read(`${dir}/index.theme`).split('\n').includes(`X-LordOS-Theme=${name}`), true);

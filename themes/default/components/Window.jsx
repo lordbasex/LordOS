@@ -9,7 +9,7 @@
 // (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
 // window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
 // systemMenuItems, flavor 'mac').
-import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu, windowButtonName, MaximizeHover } from '@lordos/sdk';
+import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu, windowButtonName, MaximizeHover, csdLightsPlace, direction } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -28,6 +28,7 @@ const LIGHTS = {
 // of the same primitives as the bars: the square in the glyph color and, over its diagonal, a thin bar in the light's
 // own color (the light is always in its color while the glyph shows). Never mirrored: the light is drawn left to right.
 const TILE = 7, TILE_R = 1.5, TILE_GAP = 1.25;
+const one = (n) => n;        // the normal size, for the lights over a libadwaita window's
 
 // The × and − drawn as bars centered on the light (issue #69: text glyphs sat off-center by their
 // font metrics). Solid colors, so where two bars cross the color does not darken twice.
@@ -145,10 +146,19 @@ function WindowFrame({ win, app, t, focused, fx }) {
   // title bar was square; the content is cut to the window's geometry, its shadow is outside it). A right click on its
   // bar asks for the window menu (w.windowMenu): the same items as the menu bar's Window menu.
   if (win.args?.csd || app.ownFrame) {
+    const csdAt = app.ownFrame ? null : csdLightsPlace(win, { atStart, rtl: direction() === 'rtl' });
     return (
       <WindowShell win={win} leaving={!!fx} onMouseDown={() => wm.focus(win.id)}
         style={{ borderRadius: win.fullscreen ? 0 : 12, overflow: 'hidden', boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
         <AppHost id={win.id} focused={focused} />
+        {/* (0.8.10) a libadwaita window (GNOME Web): Flow's own lights exactly over the ones LordOS's GTK 4 sheet makes of
+            its buttons (sdk/csdlights.js), so they work as a native window's, the green one's tiling menu included. At
+            the normal size: the app's header bar doesn't follow Flow's button size */}
+        {csdAt ? (
+          <View style={{ position: 'absolute', left: csdAt.left, top: csdAt.top, flexDirection: 'row' }}>
+            <Lights win={win} t={t} focused={focused} order={order} px={one} style={{ paddingVertical: 0 }} />
+          </View>
+        ) : null}
         {/* an app that draws its own frame (Cleaner) draws its lights at the start; at the end they are the theme's */}
         {app.ownFrame && !atStart ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, pointerEvents: 'box-none' }}>

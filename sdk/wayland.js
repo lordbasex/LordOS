@@ -191,6 +191,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       const restored = linuxRestored(sid, c);
       // a dialog goes where its app asks and isn't remembered; a fixed window keeps its size
       if (d.dialog) args.dialog = true;
+      // which GTK draws it (lord-server reads its process's libraries, src/wl/tkdetect.h): a drawing hint only, for a style's
+      // lights over a libadwaita window's (sdk/csdlights.js); never read for anything that matters to security
+      if (d.toolkit === 'adw' || d.toolkit === 'gtk4' || d.toolkit === 'gtk3') args.toolkit = d.toolkit;
       if (d.fixed) args.fixedLinux = true;
       if (d.skipTaskbar) args.skipTaskbar = true;      // X11 _NET_WM_STATE_SKIP_TASKBAR: no Dock entry of its own
       if (d.skipPager) args.skipPager = true;          // X11 _NET_WM_STATE_SKIP_PAGER: not in the Overview

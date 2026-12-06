@@ -812,6 +812,23 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
   button by its 16 px icon, and Chromium does the same when it draws its tab strip with the GTK
   theme, so the button stays 16 px and the circle is a 13 px radial gradient inside it; measured on
   the VM: 12–13 px circles, 21 px from center to center, like LordOS's own frame.
+- **GTK 4 and libadwaita window buttons** (0.8.10). libadwaita always draws its own bar and ignores `gtk-theme`, so
+  GNOME Web, Calculator or Files kept Adwaita's grey round buttons. lord-server keeps GTK 4's user style sheet,
+  `~/.config/gtk-4.0/gtk.css`, which every GTK 4 app loads over its own style: one `@import` of the running style's
+  window-controls sheet (`assets/gtk/LordOS/gtk-4.0/windowcontrols.css`, traffic lights; `assets/gtk/Flat/gtk-4.0/
+  windowcontrols.css`, Classic's flat buttons). It is LordOS's only while its first line is LordOS's mark
+  (`GTK4_CSS_MARK`, `server/src/ui/gtktheme.h`); any other file there is the person's and is left alone. Flow then
+  draws its own lights over a libadwaita main window's, at the place the sheet fixes (14 px in, centered in the 47 px
+  header bar, `sdk/csdlights.js`): those are Flow's buttons, with a native window's close, minimize, maximize and the
+  green one's tiling menu. lord-server's map event says which GTK the client's process loaded (`toolkit`: `adw`,
+  `gtk4`, `gtk3`, from `/proc/<pid>/maps`, `server/src/wl/tkdetect.h`), a drawing hint only. Other windows (dialogs,
+  fixed size, plain GTK 4, GTK 3 with its own bar, the buttons on the right) keep the app's own buttons, drawn by the
+  sheets as LordOS's, and their bar's right click opens the window menu with the same tiling choices.
+
+  | | |
+  |---|---|
+  | ![before](epiphany-buttons-before.png) | ![after](epiphany-buttons-after.png) |
+  | GNOME Web 48 before: Adwaita's grey buttons (and, without `librsvg2-common`, missing icons) | With the sheet and Flow's lights over it |
 - **GTK 4 / libadwaita (GNOME).** They read the mode, the accent and the button order from
   **`org.freedesktop.portal.Settings`**, and **`org.freedesktop.portal.FileChooser`** for apps with no file dialog of their own (`OpenFile`, `SaveFile`, version 3 since 0.8.9.6, so Chromium and Google Chrome use it instead of their own GTK dialog, checked with Chrome 158 by `tests/chrome_portal_headless.sh`; it said 2 until then so browsers kept theirs; the dialog is the shell's, inside the home folder, and the answer goes only to the app that asked). It also serves **`org.freedesktop.portal.OpenURI`** (`OpenURI` for http and https, `OpenFile` and `OpenDirectory` with the file as an fd: opened the way LordOS opens files, never an executable or a launcher, and asked first when the app is not the one with the keyboard) and **`org.freedesktop.portal.Inhibit`**, plus **`org.freedesktop.ScreenSaver`**'s `Inhibit`/`UnInhibit`: a hold counts as an idle inhibitor and ends when the app lets it go or leaves the bus (docs/FLATPAK.md, "Portals"). **`org.freedesktop.portal.GlobalShortcuts`** gives an app the keys the person chooses in LordOS's sheet (push-to-talk: `Activated` on press, `Deactivated` on release), and those keys then go only to that app (docs/SHORTCUTS.md, "Linux apps' global shortcuts"). lord-server itself serves them all (`server/src/ui/portal.c`)
   on the session bus, without xdg-desktop-portal, with Passwords' own D-Bus client

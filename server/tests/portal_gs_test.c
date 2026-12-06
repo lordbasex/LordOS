@@ -426,6 +426,35 @@ int main(void) {
         portal_gtk_values(&gt, &bl, &fo, &ic);
         CHECK(!strcmp(gt, lflat));
         bgsave_flush(NULL);
+
+        /* GTK 4's user style sheet (gtktheme.h GTK4_CSS_MARK): LordOS's while its first line is the mark, following the
+         * look (the last call was flat); a style of the person's own is never touched */
+        char css[600];
+        snprintf(css, sizeof css, "%s/.config/gtk-4.0/gtk.css", home);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strncmp(text, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)));
+        struct stat cst;
+        if (!stat(GTK4_CSS_FLAT, &cst)) CHECK(strstr(text, "@import url(\"file://" GTK4_CSS_FLAT "\");") != NULL);
+        else CHECK(!strstr(text, "@import"));
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", NULL);          /* round */
+        bgsave_flush(NULL);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strncmp(text, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)) && !strstr(text, GTK4_CSS_FLAT));
+        f = fopen(css, "w");
+        if (f) { fputs("/* mine */\nwindow { background: red; }\n", f); fclose(f); }
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+        bgsave_flush(NULL);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strcmp(text, "/* mine */\nwindow { background: red; }\n"));
+        unlink(css);
+        snprintf(css, sizeof css, "%s/.config/gtk-4.0", home);
+        rmdir(css);
         unlink(th);
         unlink(idx);
         for (size_t i = sizeof made / sizeof made[0]; i-- > 0;) {

@@ -16,6 +16,7 @@
 #ifndef LORD_UI_GTKTHEME_H
 #define LORD_UI_GTKTHEME_H
 
+#include <stdio.h>
 #include <string.h>
 
 enum { GTK_BTN_ROUND = 0, GTK_BTN_FLAT = 1 };
@@ -54,6 +55,39 @@ static inline const char *gtk_theme_pick(int dark, int style, int (*installed)(c
     }
     if (installed(base)) return base;
     return dark ? "Adwaita-dark" : "Adwaita";
+}
+
+/* GTK 4's user style sheet, ~/.config/gtk-4.0/gtk.css (0.8.10). libadwaita apps (GNOME Web, Calculator, Files…)
+ * ignore gtk-theme and draw Adwaita's grey round window buttons; the user style sheet is the one style every GTK 4 app,
+ * libadwaita or not, loads over its own (GTK_STYLE_PROVIDER_PRIORITY_USER). LordOS keeps a file there that only imports
+ * the window-controls style of the running look from the lordos package's themes (assets/gtk/<theme>/gtk-4.0/
+ * windowcontrols.css): LordOS's traffic lights (round) or the flat buttons (flat). CSS is data: no code runs in the app.
+ *
+ * The file is LordOS's only while its first line is GTK4_CSS_MARK. A file that doesn't start with it (the person's own
+ * style, or a comment they put there to keep LordOS out) is never changed; a missing or empty one is created. The
+ * import names one of the fixed paths below, never a string from JS. */
+#define GTK4_CSS_MARK "/* LordOS: this file is written by LordOS while this line is first."
+#define GTK4_CSS_HEAD GTK4_CSS_MARK " To keep a GTK 4 style of your own, replace it:\n" \
+    " * a file that doesn't start with this line is left alone. It gives GTK 4 and libadwaita apps LordOS's window buttons. */\n"
+#define GTK4_CSS_ROUND "/usr/share/themes/LordOS/gtk-4.0/windowcontrols.css"
+#define GTK4_CSS_FLAT "/usr/share/themes/Flat/gtk-4.0/windowcontrols.css"
+
+/* the window-controls sheet for a look (GTK_BTN_*) */
+static inline const char *gtk4_css_sheet(int style) { return style == GTK_BTN_FLAT ? GTK4_CSS_FLAT : GTK4_CSS_ROUND; }
+
+/* the file's text: the import of sheet, or the header alone when the sheet isn't installed (have 0), so the next
+ * session can still fill it in */
+static inline void gtk4_css_text(char *out, size_t n, const char *sheet, int have) {
+    if (have) snprintf(out, n, "%s@import url(\"file://%s\");\n", GTK4_CSS_HEAD, sheet);
+    else snprintf(out, n, "%s", GTK4_CSS_HEAD);
+}
+
+/* 1 when the file whose text is old (oldlen bytes; "" when there is none) may be replaced by want: missing, empty or
+ * LordOS's, and different */
+static inline int gtk4_css_should_write(const char *old, size_t oldlen, const char *want) {
+    size_t ml = sizeof GTK4_CSS_MARK - 1, wl = strlen(want);
+    if (oldlen && (oldlen < ml || memcmp(old, GTK4_CSS_MARK, ml))) return 0;     /* the person's own */
+    return !(oldlen == wl && !memcmp(old, want, wl));
 }
 
 #endif

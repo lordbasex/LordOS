@@ -3,6 +3,8 @@
  * desktop (BUG-29 of the ws170 QA). libadwaita apps ignore gtk-theme and follow the portal's color-scheme by themselves.
  * The accent stays GTK 4's: it reads the portal's accent-color on its own. */
 @import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+/* LordOS's traffic lights (the same sheet the GTK 4 user style sheet imports for libadwaita apps) */
+@import url("../../LordOS/gtk-4.0/windowcontrols.css");
 
 /* Maximized and tiled windows keep their corners, as LordOS's own frames do in every style but fullscreen (GTK 4
  * squares them); LordOS also clips the window to the running style's radius. Fullscreen stays square. */

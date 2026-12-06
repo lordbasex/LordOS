@@ -1,23 +1,12 @@
 /* LordOS's GTK 4 theme with flat window buttons (Flat-dark, dark mode): GTK 4's own style, as in the LordOS theme, with
  * the window controls flat like the Classic and Workspaces frames: no circle behind the icon, a tint under the pointer,
  * close red. GTK 4 draws its own symbolic icons (restore while maximized) in the button's color. libadwaita apps ignore
- * gtk-theme and keep their own buttons.
+ * gtk-theme: they get the same buttons through the GTK 4 user style sheet LordOS keeps.
  * Idea and first version: Arthur Lozano (@arthurlozano), PR #300. */
 @import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
 
-windowcontrols > button {
-  min-width: 28px; min-height: 28px; padding: 0 8px; margin: 0;
-  border: none; border-radius: 0; box-shadow: none; background: none;
-  transition: background-color 100ms ease-out;
-}
-windowcontrols > button > image { background: none; box-shadow: none; border-radius: 0; padding: 0; }
-windowcontrols > button:hover { background-color: alpha(currentColor, 0.09); }
-windowcontrols > button:hover > image, windowcontrols > button:active > image { background: none; }
-windowcontrols > button:active { background-color: alpha(currentColor, 0.16); }
-windowcontrols > button.close:hover { background-color: #d83b33; color: #ffffff; }
-windowcontrols > button.close:active { background-color: #b8322b; color: #ffffff; }
-windowcontrols > button:backdrop { opacity: 0.55; }
-windowcontrols > button:backdrop:hover { opacity: 1; }
+/* the flat window controls (the same sheet the GTK 4 user style sheet imports for libadwaita apps) */
+@import url("../../Flat/gtk-4.0/windowcontrols.css");
 
 /* Maximized and tiled windows keep their corners, as LordOS's own frames do in every style but fullscreen (GTK 4
  * squares them); LordOS also clips the window to the running style's radius. Fullscreen stays square. */

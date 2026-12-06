@@ -2629,6 +2629,32 @@ static void keyfile_write(void) {
         fprintf(stderr, "lord-server: %s not saved: %s\n", path, strerror(errno));
 }
 
+/* GTK 4's user style sheet with LordOS's window buttons (gtktheme.h, GTK4_CSS_MARK): on bgsave's worker, the file's
+ * current text decides (no link followed); NULL leaves it as it is */
+static char *gtk4css_edit(const char *dst, const char *old, size_t oldlen, const char *data, size_t len, size_t *outlen) {
+    if (!gtk4_css_should_write(old, oldlen, data)) return NULL;
+    keyfile_dirs(dst);
+    char *buf = malloc(len + 1);
+    if (!buf) return NULL;
+    memcpy(buf, data, len);
+    buf[len] = 0;
+    *outlen = len;
+    return buf;
+}
+
+static void gtk4css_write(int style) {
+    const char *home = getenv("HOME");
+    if (!home) return;
+    char path[600], tmp[620], text[512];
+    snprintf(path, sizeof path, "%s/.config/gtk-4.0/gtk.css", home);
+    snprintf(tmp, sizeof tmp, "%s/.config/gtk-4.0/.gtk.css-lordos", home);
+    const char *sheet = gtk4_css_sheet(style);
+    struct stat st;
+    gtk4_css_text(text, sizeof text, sheet, !stat(sheet, &st) && S_ISREG(st.st_mode));
+    if (bgsave_edit(path, tmp, gtk4css_edit, text, strlen(text), 0))
+        fprintf(stderr, "lord-server: %s not saved: %s\n", path, strerror(errno));
+}
+
 static int theme_installed(const char *name) {
     char p[256];
     struct stat st;
@@ -2701,4 +2727,9 @@ void portal_set(int is_dark, const double rgb[3], const char *accent_name, const
         written = 1;
         keyfile_write();
     }
+    /* GTK 4's user style sheet follows the look of the style's buttons (round or flat), not the mode: the sheet's
+     * colors follow the app's own */
+    static int css_style = -1;
+    int style = gtk_button_style(button_style);
+    if (style != css_style) { css_style = style; gtk4css_write(style); }
 }

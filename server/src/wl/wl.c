@@ -74,6 +74,7 @@
 #include "seatbtn.h"
 #include "fsfocus.h"
 #include "toolkitenv.h"
+#include "tkdetect.h"
 #include "urilist.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
@@ -3575,6 +3576,29 @@ static pid_t client_pid(struct wl_client *c) {
     return pid;
 }
 
+/* which GTK the client draws with (tkdetect.h), from the libraries its process maps: a drawing hint for the style,
+ * read when a toplevel is mapped; "" for lord-server itself, a client it can't read or one with no GTK */
+static const char *client_toolkit(struct wl_client *c) {
+    pid_t pid = client_pid(c);
+    if (pid <= 0 || pid == getpid()) return "";
+    char path[40];
+    snprintf(path, sizeof path, "/proc/%d/maps", (int)pid);
+    FILE *f = fopen(path, "re");
+    if (!f) return "";
+    char *line = NULL;
+    size_t cap = 0;
+    int bits = 0, n = 0;
+    /* a browser maps a few thousand lines; GTK and libadwaita come early (the program's own libraries) */
+    while (n++ < 20000 && getline(&line, &cap, f) > 0) {
+        line[strcspn(line, "\n")] = 0;
+        bits |= tk_line(line);
+        if ((bits & TK_ADW) && (bits & TK_GTK4)) break;
+    }
+    free(line);
+    fclose(f);
+    return tk_name(bits);
+}
+
 static int prim_rank(const char *m) {
     return !strcmp(m, "text/plain;charset=utf-8") ? 4 : !strcmp(m, "UTF8_STRING") ? 3 : !strcmp(m, "text/plain") ? 2 : text_mime(m) ? 1 : 0;
 }
@@ -4454,11 +4478,15 @@ static void emit_map(Surf *s, int w, int h) {
         if (!strncmp(who, "flatpak:", 8)) json_str(fp, sizeof fp, who + 8);
         /* one of lord-server's own isolated apps (`--app <id>`, known by its broker connection's pid): the shell and Hands
          * take "this is LordOS's Mail" from here, never from the app_id, which any client may set to "mail" */
+        /* a dialog: one with a parent, or a modal one. Not the xdg-dialog object alone: GTK 4 makes one for every toplevel
+         * (to set it modal later), so GNOME Web's main window came as a dialog, which the shell neither remembers nor
+         * places as a window */
+        int dialog = s->owner || (s->dlg && s->modal);
         const char *mine = brokersrv_app_of_pid((int)client_pid(s->client));
         char own[80] = "";
         if (mine && *mine) json_str(own, sizeof own, mine);
-        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
-             t, a, fp, own, w, h, s->csd ? "true" : "false", s->owner || s->dlg ? "true" : "false", fixed ? "true" : "false",
+        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
+             t, a, fp, own, client_toolkit(s->client), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */

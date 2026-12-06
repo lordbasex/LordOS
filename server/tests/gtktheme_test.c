@@ -68,6 +68,28 @@ int main(void) {
     CHECK(!gtk_theme_ours("Comment=X-LordOS-Theme=Flat\n", "Flat"));               /* only at a line's start */
     CHECK(!gtk_theme_ours("", "Flat"));
 
+    /* GTK 4's user style sheet (~/.config/gtk-4.0/gtk.css): the fixed sheet of each look, LordOS's file only while its
+     * first line is the mark, a person's own never replaced, rewritten only when it differs */
+    CHECK(!strcmp(gtk4_css_sheet(GTK_BTN_FLAT), "/usr/share/themes/Flat/gtk-4.0/windowcontrols.css"));
+    CHECK(!strcmp(gtk4_css_sheet(GTK_BTN_ROUND), "/usr/share/themes/LordOS/gtk-4.0/windowcontrols.css"));
+    CHECK(!strcmp(gtk4_css_sheet(gtk_button_style("../x")), GTK4_CSS_ROUND));
+    char round[512], flat[512], bare[512];
+    gtk4_css_text(round, sizeof round, GTK4_CSS_ROUND, 1);
+    gtk4_css_text(flat, sizeof flat, GTK4_CSS_FLAT, 1);
+    gtk4_css_text(bare, sizeof bare, GTK4_CSS_FLAT, 0);
+    CHECK(!strncmp(round, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)) && !strncmp(bare, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)));
+    CHECK(strstr(round, "@import url(\"file:///usr/share/themes/LordOS/gtk-4.0/windowcontrols.css\");\n") != NULL);
+    CHECK(strstr(flat, "Flat/gtk-4.0/windowcontrols.css") && !strstr(bare, "@import"));
+    CHECK(strlen(round) < 400);
+    CHECK(gtk4_css_should_write("", 0, round));                          /* no file, or an empty one */
+    CHECK(gtk4_css_should_write(flat, strlen(flat), round));             /* LordOS's, another look */
+    CHECK(gtk4_css_should_write(bare, strlen(bare), round));             /* LordOS's, the sheet installed since */
+    CHECK(!gtk4_css_should_write(round, strlen(round), round));          /* already so */
+    static const char mine[] = "/* my own */\nwindow { background: red; }\n";
+    CHECK(!gtk4_css_should_write(mine, strlen(mine), round));
+    CHECK(!gtk4_css_should_write("/* LordOS", 9, round));                /* shorter than the mark: not ours */
+    CHECK(!gtk4_css_should_write(" " GTK4_CSS_MARK, strlen(GTK4_CSS_MARK) + 1, round));   /* not first */
+    CHECK(!gtk4_css_should_write("\n", 1, round));                       /* a blank line keeps LordOS out */
     if (fails) { printf("gtktheme-test: %d failures\n", fails); return 1; }
     printf("gtktheme-test: ok\n");
     return 0;
