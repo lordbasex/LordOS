@@ -11,16 +11,18 @@
 //   components/StartMenu.jsx    search, pinned, recent, all apps, user and power
 //   components/QuickSettings.jsx, NotificationCenter.jsx, Menu.jsx
 //   placement.js                the work areas and the panels' places, with a taskbar on every display
+//   deskicons.js                the desktop icons' look and this desktop's own items of their menu
 import {
   startShell, settings, View, Image, Layer, screen, addListener, ThemeProvider, useSettings, useTrackedSettings, useWindows, useStore, configureWindows,
-  getApp, wm, t as tr, DesktopWidgets, displayAt, WidgetDropTarget, WidgetPicker, widgetPicker, startDeskWidgets, registerGestureActions, dockPrefs, mainDisplay, screenDisplays, dockDrag, dockPoof,
+  getApp, wm, t as tr, DesktopWidgets, WidgetDropTarget, WidgetPicker, startDeskWidgets, registerGestureActions, dockPrefs, mainDisplay, screenDisplays, dockDrag, dockPoof,
   emptyTrash, ConfirmDialog, PowerDialog, findWallpaper, wallpaperIdFor, wallpaperSrc, MotionWallpaper, snapPreview, notifyHistory, setBannerPlacement, Text,
-  useShortcuts, runShortcut, AppSwitcher, openSwitcher, switcherKeys, switcherGrabs, switcherHold, toggleShowDesktop, spotlight, launchApp, dockActivate,
+  useShortcuts, runShortcut, AppSwitcher, openSwitcher, switcherKeys, switcherGrabs, switcherHold, spotlight, launchApp, dockActivate,
   classicDesktopKeys, desktopSwipe, DesktopHud, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, overview, LevelHud,
   menuBarPrefs, menuBarEveryDisplay, barDisplays, pointerDisplay, keepWindowsInWorkAreas,
   guestAppsMode,
   titleBarPx,
   windowFrameKey,
+  DesktopIcons,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -32,6 +34,7 @@ import { QuickSettings } from './components/QuickSettings.jsx';
 import { NotificationCenter } from './components/NotificationCenter.jsx';
 import { Menu } from './components/Menu.jsx';
 import { workAreaFor, onBar, trayPanel } from './placement.js';
+import { deskLook, deskMenuItems, showDesktop } from './deskicons.js';
 
 // The taskbar's alignment (Settings → Desktop & Dock): 'center' (default) or 'start'.
 const alignOf = (s) => (s.taskbarAlign === 'start' ? 'start' : 'center');
@@ -111,7 +114,7 @@ const classicTable = (ui) => {
     { id: 'searchRun', keys: ['Meta+R'], run: openSearch, label: 'shell.shortcuts.search', group: 'system' },
     { id: 'quick', keys: ['Meta+A'], run: () => ui.current.toggle('quick'), label: 'shell.shortcuts.quickSettings', group: 'system' },
     { id: 'notif', keys: ['Meta+N'], run: () => ui.current.toggle('notif'), label: 'shell.shortcuts.notifications', group: 'system' },
-    { id: 'showDesktop', keys: ['Meta+D'], run: toggleShowDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
+    { id: 'showDesktop', keys: ['Meta+D'], run: showDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
     { id: 'files', keys: ['Meta+E'], run: openFiles, label: 'shell.shortcuts.files', group: 'system' },
     { id: 'settings', keys: ['Meta+I'], run: openSettings, label: 'shell.shortcuts.settings', group: 'system' },
     { id: 'monitor', keys: ['Ctrl+Shift+Escape'], run: openMonitor, label: 'shell.shortcuts.monitor', group: 'system' },
@@ -200,6 +203,12 @@ function App() {
             style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
         ))}
         {!ga && all.map((d) => <MotionWallpaper key={d.id + ':' + d.x} display={d} />)}
+        {/* the icons of the Desktop folder (sdk/deskicons.jsx): in each display's work area, so never under a taskbar;
+            the desktop widgets are obstacles by themselves. Their menu is this desktop's menu while they are on. */}
+        {!ga && all.map((d) => (
+          <DesktopIcons key={'icons:' + d.id + ':' + d.x} display={d} look={deskLook}
+            menuItems={deskMenuItems} onShowInLauncher={() => { closeOverview(); setPanel({ name: 'start', display: (bars.find((b) => b.id === d.id) || here()).id }); }} />
+        ))}
         {!ga && <DesktopWidgets layer="below" />}
         <WidgetDropTarget />
         <OverviewBackdrop />
@@ -230,14 +239,7 @@ function App() {
         {open === 'quick' && <Layer name="popover"><QuickSettings key={pd.id} t={t} at={qsAt} onClose={close} isOnBar={isOnBar} /></Layer>}
         {open === 'notif' && <Layer name="popover"><NotificationCenter key={pd.id} t={t} at={ncAt} onClose={close} isOnBar={isOnBar} /></Layer>}
         {desk && (
-          <Menu t={t} x={desk.x} y={desk.y} onClose={() => setDesk(null)} items={[
-            { label: tr('shell.desktops.overview'), onClick: () => openOverview() },
-            '-',
-            { label: tr('shell.classic.personalize'), onClick: () => wm.open('settings', { args: { section: 'appearance' } }) },
-            { label: tr('shell.desktop.wallpaper'), onClick: () => wm.open('settings', { args: { section: 'wallpaper' } }) },
-            { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(desk.x, desk.y) || mainDisplay(), x: desk.x, y: desk.y }) },
-            { label: tr('shell.classic.displaySettings'), onClick: () => wm.open('settings', { args: { section: 'displays' } }) },
-          ]} />
+          <Menu t={t} x={desk.x} y={desk.y} onClose={() => setDesk(null)} items={deskMenuItems({ x: desk.x, y: desk.y, wallpaper: true })} />
         )}
         <Layer name="drag">
           <DragGhost t={t} />

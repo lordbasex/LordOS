@@ -58,6 +58,13 @@
 # rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
 # removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
 # the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
+# desk_icons_scene (#307: the desktop's icons, sdk/deskicons.jsx, mounted through a widget type when the theme
+# doesn't draw them), desk_icons_flow_scene (Flow's icons round widgets, the menu bar and the Dock), classic_deskicons_scene
+# (Classic's icons; run it with classic), ws_desk_icons_scene (the icons in Workspaces round its empty-activity card and a
+# widget; run it with workspaces), desk_dnd_scene (their drag and drop: the grid, folders, Trash, Files, LordOS and Linux
+# apps, a Linux app's .eml), desk_icons_all_scene (the same icon checks in every official theme: drawn, clear of a widget,
+# F2 rename, opening) and desk_icons_switch_scene (Settings → Desktop & Dock → Desktop icons' switch: on, off and on again
+# in every official theme, the icons following it; run it in es and ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

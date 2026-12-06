@@ -21,12 +21,13 @@ import {
   View, Text, Layer, useSettings, useWindows, wm, windowTitle, formatTime, formatDate, t as tr, settings, sharedTicker,
   useDockEntries, dockActivate, dockMenu, useStore, dockDrag, beginDockDrag, registerDockTarget, dockDragJustEnded,
   useTrash, openTrash, refreshTrash, trashMenu, StatusItems, PrivacyIndicators, keyboard, useSound, defaultSink, LordOSLogo,
-  mainDisplay, toggleShowDesktop, menuBarPrefs, statusItems, useIndicators, wifiBars,
+  mainDisplay, menuBarPrefs, statusItems, useIndicators, wifiBars,
 } from '@lordos/sdk';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 import { taskbarFit, iconFor } from '../taskbarfit.js';
 import { SearchGlyph, TaskViewGlyph, NetworkGlyph, SpeakerGlyph, BellGlyph, TrashGlyph } from '../glyphs.jsx';
+import { showDesktop } from '../deskicons.js';
 // an icon draws again only for its own picture and size, not with every render of the bar (a window's title changing
 // re-renders the bar's list: BUG-9 of the 0.8.9.6.2 QA)
 const IconGlyph = memo(function IconGlyph({ Icon, size }) { return Icon ? <Icon size={size} /> : null; });
@@ -284,7 +285,7 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
         <TrayClock t={t} vert={vert} />
         {bar.bell ? <BellGlyph color={t.text} size={14} dot={unread ? t.accent : null} /> : null}
       </BarButton>
-      {vert ? null : <View onClick={toggleShowDesktop} style={{ width: 8, height: BAR_H, marginStart: 2, borderStartWidth: 1, borderColor: t.separator }} />}
+      {vert ? null : <View onClick={showDesktop} style={{ width: 8, height: BAR_H, marginStart: 2, borderStartWidth: 1, borderColor: t.separator }} />}
     </View>
   );
 

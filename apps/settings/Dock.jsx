@@ -12,6 +12,8 @@
 // (0.8.9.6.3) A style other than Flow and Classic gets only the sections it follows (theme.json "supports",
 // sdk/thememeta.js themeSupports): its own options, the desktops (every style), and the Dock, Menu Bar, Control Center,
 // snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
+// Desktop icons (#307): DesktopIcons.jsx, its on/off switch first, in every style that draws them (Flow,
+// Classic, and any other that lists desktopIcons in "supports").
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, barHideMode, barHidePatch, cleanerItemShown, getApp, menuBarEveryDisplay,
@@ -23,6 +25,7 @@ import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
 import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
 import { WindowSideRow } from './WindowPrefs.jsx';
+import { DesktopIconsSection } from './DesktopIcons.jsx';
 
 // A small picture of the screen with the Dock (or the taskbar) on the chosen side.
 function Preview({ side, t }) {
@@ -322,7 +325,7 @@ function LauncherSection() {
   );
 }
 
-const PAGE_SUPPORTS = ['dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
+const PAGE_SUPPORTS = ['desktopIcons', 'dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
 
 export function DockSettings() {
   const { t: tr } = useLocale();
@@ -338,6 +341,8 @@ export function DockSettings() {
     return (
       <Stack>
         <DesktopsSection tr={tr} />
+        {/* a community style can't draw them yet (the theme facade has no <DesktopIcons />): no switch that does nothing */}
+        {has('desktopIcons') && !info.community ? <DesktopIconsSection /> : null}
         <ThemeOptions theme={info} />
         {has('dock') ? <DockSections minimized={has('dockMinimized')} /> : null}
         <LauncherSection />
@@ -357,6 +362,7 @@ export function DockSettings() {
         <Section title={tr('settings.dock.taskbar')} footer={`${tr('settings.dock.taskbarHint')} ${tr('settings.dock.sidesHint')}`}>
           <SidePicker value={p.taskbarPosition} sides={['bottom', 'top', 'left', 'right']} onChange={(v) => set({ taskbarPosition: v })} />
         </Section>
+        <DesktopIconsSection />
         {p.taskbarPosition === 'bottom' || p.taskbarPosition === 'top' ? (
           <Section>
             <SettingRow label={tr('settings.dock.taskbarAlign')}>
@@ -376,6 +382,7 @@ export function DockSettings() {
   return (
     <Stack>
       <DesktopsSection tr={tr} />
+      <DesktopIconsSection />
       <DockSections minimized />
       <LauncherSection />
       <MenuBarSection flow look autohide />

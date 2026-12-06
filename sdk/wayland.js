@@ -8,7 +8,7 @@
 // menu from the app's own bar arrive as requests from the compositor.
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
-import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks } from './windows.js';
+import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopFocus } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -420,7 +420,8 @@ function sync() {
   }
   sendWorkAreas();
   // search, the launcher, a sheet or a system prompt is open: the keys are LordOS's, not the app's
-  const f = keyboardSurface(list, active, shellHasKeyboard(), surfaceOf);
+  // the desktop's icons have the keyboard (windows.js desktopFocus): no Linux app does
+  const f = keyboardSurface(list, active, shellHasKeyboard() || desktopFocus.get(), surfaceOf);
   if (f !== lastFocus) { lastFocus = f; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
   // the window in front no longer wants attention, however it got there (the one above it closed)
   const top = focusedOn(list, active);
@@ -428,6 +429,7 @@ function sync() {
 }
 windows.subscribe(sync);
 windowLocks.subscribe(sync);
+desktopFocus.subscribe(sync);
 // (after the theme set its work area, configureWindows; again when the displays change)
 setTimeout(sendWorkAreas, 0);
 onScreenChange(() => setTimeout(sendWorkAreas, 0));

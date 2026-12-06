@@ -140,6 +140,23 @@ int main(void) {
     st = submit(FSA_STAT, "/etc/hostname");                    /* readable, never writable */
     j = wait_for(st, 3000);
     CHECK(has(j, "\"writable\":false") || has(j, "\"error\":\"sys.errno"));
+    /* `protected`, as lord.fs.stat's: the desktop resolves its folder with statAsync and shows nothing for one that is,
+     * or is a link to, a folder lord.fs never writes */
+    CHECK(has(j, "\"protected\":false") || has(j, "\"error\":\"sys.errno"));
+    st = submit(FSA_STAT, "fast/a.txt");
+    CHECK(has(wait_for(st, 3000), "\"protected\":false"));
+    {
+        char ap[512], ln[512];
+        snprintf(ap, sizeof ap, "%s/.config/autostart", H);
+        snprintf(ln, sizeof ln, "%s/fast/deskln", H);
+        CHECK(!mkdir(ap, 0700) || errno == EEXIST);
+        CHECK(!symlink(ap, ln));
+        st = submit(FSA_STAT, ".config/autostart");
+        CHECK(has(wait_for(st, 3000), "\"protected\":true"));
+        st = submit(FSA_STAT, "fast/deskln");                  /* the link itself: followed for this question */
+        CHECK(has(wait_for(st, 3000), "\"protected\":true"));
+        unlink(ln);
+    }
 
     int fr = submit(FSA_FREE, "fast");
     j = wait_for(fr, 3000);

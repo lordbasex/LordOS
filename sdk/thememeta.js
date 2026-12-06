@@ -39,6 +39,9 @@
 //                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
 //                  without unknown or repeated names, or null when theme.json has no such field (then only the
 //                  universal ones are shown: themeSupports)
+//   desktopIcons   { default: bool, places: ['home' | 'trash' | 'drives' | 'network'] }: whether the desktop shows the
+//                  Desktop folder's icons for a user who never chose (sdk/deskiconsmodel.js), and which places. Settings
+//                  → Desktop & Dock shows the switch for a style that draws them ("desktopIcons" in "supports")
 //
 // theme.json is data (at most 4 KB, read by lord-server), never code: every field is checked here, labels must be
 // locale keys of the shell catalog or (0.8.9.6.2) of the theme's own namespace "theme-<id>" (themeNamespace: a
@@ -46,6 +49,7 @@
 // dropped. The texts behind a theme's own keys are the theme's, so they are shown through themeText (one line, no
 // control or bidi-override characters, cut at a fixed length).
 import { cleanWindowMenu } from './windowmenumodel.js';
+import { cleanThemeDeskIcons } from './deskiconsmodel.js';
 
 const KEY = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const LABEL = /^shell\.[A-Za-z0-9_.-]{1,80}$/;
@@ -73,8 +77,10 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
+//   desktopIcons      (#307) it draws the Desktop folder's icons (<DesktopIcons />, docs/DESKTOP-ICONS.md) and
+//                     follows Desktop & Dock → Desktop icons; not listed: that section is hidden for it
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized'];
+  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons'];
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops
@@ -173,7 +179,8 @@ export function cleanThemeMeta(meta, id = '') {
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
     supports: cleanSupports(m.supports), windowMenu: cleanWindowMenu(m.windowMenu),
-    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '' };
+    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '',
+    desktopIcons: cleanThemeDeskIcons(m.desktopIcons) };
 }
 
 // (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else
