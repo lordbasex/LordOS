@@ -163,6 +163,7 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   const ds = [{ id: 1, x: 0, y: 0, w: 1280, h: 800 }, { id: 2, x: 1280, y: 0, w: 1920, h: 1080 }];
   const ids = (l) => l.map((d) => d.id);
   const plan = (o) => { const r = cornerDisplays(ds, o); return { pill: ids(r.pill), fs: ids(r.fs) }; };
+  const aside = (o) => ids(cornerDisplays(ds, o).aside);
   eq('corner: nothing full screen, no bar hidden: none', plan({}), { pill: [], fs: [] });
   eq('corner: a LordOS window full screen: the pill on every display, as before', plan({ full: true, fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [1, 2], fs: [] });
   eq('corner: a community theme: every display', plan({ always: true }), { pill: [1, 2], fs: [] });
@@ -170,6 +171,14 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   eq('corner: Chromium F11 on the first display: flash/reveal there, not a steady pill', plan({ fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [], fs: [1] });
   eq('corner: a video full screen on the second display', plan({ fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] }), { pill: [], fs: [2] });
   eq('corner: a Linux full screen wins over a hidden bar and a community theme on its display', plan({ always: true, under: ['1'], fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [2], fs: [1] });
+  // (0.8.9.6.4, maintainer's decision) the bar brought back over a Linux full screen shows its own indicator: one only
+  const F1 = [{ x: 0, y: 0, w: 1280, h: 800 }];
+  eq('corner: the bar wholly in view over the full screen: the pill steps aside there (kept mounted)', [plan({ fsRects: F1, barShown: ['1'] }), aside({ fsRects: F1, barShown: ['1'] })], [{ pill: [], fs: [1] }, [1]]);
+  eq('corner: another display\'s bar in view changes nothing here', aside({ fsRects: F1, barShown: ['2'] }), []);
+  eq('corner: the bar gone again: the flash and top-edge pill are back', aside({ fsRects: F1, barShown: [] }), []);
+  eq('corner: never both hidden: a community theme keeps the pill even with its bar in view', aside({ always: true, fsRects: F1, barShown: ['1'] }), []);
+  eq('corner: ids as numbers too', aside({ fsRects: F1, barShown: [1] }), [1]);
+  eq('corner: junk barShown is ignored', aside({ fsRects: F1, barShown: 'x' }), []);
   eq('corner: one display without a height (the fallback) meets a full-screen rect', cornerDisplays([{ x: 0, y: 0, w: 1280 }], { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }).fs.length, 1);
   // the flash: FS_PILL_MS, when a capture starts during the full screen or the full screen begins with one running
   const F = '0,0,1280,800';

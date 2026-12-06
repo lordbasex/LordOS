@@ -355,7 +355,8 @@ export const useBarInView = (id) => useStore(barsInView, (v) => (v ? v.split(','
 export const useCapturePanelOpen = () => useStore(openAt, (v) => !!v);
 // The pill over a Linux full screen on one display: in view while it flashes (a capture began, the full screen began),
 // and brought back like a hidden bar by the pointer resting at the display's top edge; gone (nothing drawn) otherwise.
-function FsPill({ d, glyph, flash }) {
+// aside: the bar is wholly in view there with its own indicator (cornerDisplays): not drawn, but kept mounted
+function FsPill({ d, glyph, flash, aside = false }) {
   const x0 = d.x || 0, y0 = d.y || 0, x1 = x0 + (d.w || screen.width);
   const inX = (x) => x >= x0 && x < x1;
   const p = useEdgeReveal({
@@ -363,7 +364,7 @@ function FsPill({ d, glyph, flash }) {
     atEdge: (x, y) => inX(x) && y <= y0 + 1, isOver: (x, y) => inX(x) && y < y0 + 40,
   });
   const k = flash ? 1 : p;                      // a capture that begins shows at once, not sliding in
-  if (k <= 0) return null;
+  if (k <= 0 || aside) return null;
   return (
     <View style={{ position: 'absolute', left: x1 - 34, top: y0 + 4, opacity: 0.92 * k }}>
       <Pill glyph={glyph} scale={0.85} />
@@ -397,7 +398,8 @@ export function CaptureCorner() {
   const under = (hidden ? hidden.split(',') : []).filter((id) => !shown.includes(id));
   if (!glyph || !(full || cornerAlways || under.length || fsRects.length)) return null;
   const all = screen.displays?.length ? screen.displays : [{ x: 0, y: 0, w: screen.width }];
-  const list = cornerDisplays(all, { full, always: cornerAlways, under, fsRects });
+  // the full-screen pill steps aside where the bar is wholly in view with its own indicator (cornerDisplays barShown)
+  const list = cornerDisplays(all, { full, always: cornerAlways, under, fsRects, barShown: shown });
   if (!list.pill.length && !list.fs.length) return null;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none' }} accessibilityLabel={summaryLabel(rows)}>
@@ -407,7 +409,7 @@ export function CaptureCorner() {
           <Pill glyph={glyph} scale={0.85} />
         </View>
       ))}
-      {list.fs.map((d) => <FsPill key={`fs${d.id ?? 0}`} d={d} glyph={glyph} flash={flash} />)}
+      {list.fs.map((d) => <FsPill key={`fs${d.id ?? 0}`} d={d} glyph={glyph} flash={flash} aside={list.aside.includes(d)} />)}
     </View>
   );
 }

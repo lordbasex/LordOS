@@ -69,6 +69,13 @@
       await shot('capture-pill-flash');
       await sleep(3200);
       await shot('capture-pill-after-3s');
+      // (maintainer's decision) the bar brought back at the top edge has its own indicator: the corner pill steps aside
+      pointer(W() / 2, 0);
+      await sleep(1300);
+      if (theme === 'default') step('Flow: the bar in view over the app with a capture running (the screenshot shows one indicator)', barTop());
+      await shot('top-edge-capture-one-indicator');
+      pointer(W() / 2, H() / 2);
+      await sleep(1300);
       sdk.markDeviceUse('calculator', 'microphone', false);
       const client = { bus: ':1.7', name: 'Claude Code', exe: '/usr/bin/lordos-mcp', kind: 'claude', state: 'granted', actions: 3, level: 'approve', token: true };
       P.fake = { hold: false, on: true, idle: false, qa: false, allow: [], clients: [client], motion: 'human', events: 0, cursor: 'none', turn: null, grant: null, approve: null,

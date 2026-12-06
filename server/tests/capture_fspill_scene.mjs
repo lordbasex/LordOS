@@ -8,7 +8,7 @@
 import './capture_studio_scene_stubs.js';
 import React from 'react';
 import * as rt from '@lordos/runtime';
-import { CaptureCorner } from '../../sdk/capturestatus.jsx';
+import { CaptureCorner, setBarInView } from '../../sdk/capturestatus.jsx';
 import { enableShellLayers } from '../../sdk/layers.js';
 import { linuxCapture } from '../../sdk/privacy.js';
 import { windows } from '../../sdk/windows.js';
@@ -57,6 +57,24 @@ __lordEvent('move', 0, W / 2, 400, 0);
 await wait(1100);
 await flush();
 check('and it goes when the pointer leaves the top', !pill());
+
+// (0.8.9.6.4, maintainer's decision) the bar brought back over the full screen shows its own indicator (it says so:
+// setBarInView): the corner pill steps aside while it is wholly in view, and the rule applies again once it goes
+const D0 = String(rt.screen.displays?.[0]?.id ?? 0);
+__lordEvent('move', 0, W / 2, 0, 0);
+await wait(600);
+await flush();
+check('(bar) the top edge brings the pill before the bar says it is in view', pill());
+setBarInView(D0, true);
+await flush();
+check('(bar) the bar wholly in view with its own indicator: the corner pill steps aside', !pill());
+setBarInView(D0, false);
+await flush();
+check('(bar) the bar going: the top-edge pill is back at once (never both hidden)', pill());
+__lordEvent('move', 0, W / 2, 400, 0);
+await wait(1100);
+await flush();
+check('(bar) and gone when the pointer leaves the top', !pill());
 
 // a second kind of capture starts: another flash
 linuxCapture.set([{ ...mic[0], camera: true }]);

@@ -78,7 +78,9 @@ of its own (`lord.wayland.fullscreenDesktop`, wl.c `wl_set_fs_desktop`), the ban
 their menus, search and the launcher are painted over the window and are the shell's to click. The base tree and layer 5
 stay under it, everything from 95 up is in it either way, and a hidden bar draws nothing there, so scanout is as above.
 The keys a LordOS surface takes there stay with it (`fsfocus.h` `fsf_take_own`). Parked (its desktop not in view, the
-Overview) or minimized, such a window keeps its full screen and is only not presented (`fs_put_away`). Tests: `engine-test`
+Overview) or minimized, such a window keeps its full screen and is only not presented (`fs_put_away`). While the bar is wholly
+in view there with its own capture indicator (`setBarInView`), the corner pill steps aside (`cornerDisplays` `barShown`,
+kept mounted), so one indicator shows; a bar that doesn't say so keeps it. Tests: `engine-test`
 `test_fullscreen_safety`, `fsfocus-test`, `fullscreen_linux_scene.mjs`, `fullscreen_linux_headless_scene`.
 
 **The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window

@@ -188,8 +188,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     edge, and take their clicks there (the safety band of the fix below starts at the Dock's layer while the full screen
     has a desktop of its own; two shell natives, `lord.wayland.fullscreenDesktop` and `exitFullscreen`). Switching away
     keeps the app full screen, only not shown, and its desktop with it (lord-server's "unfullscreen" says `away`); the
-    Overview opens over it; the card's × ends its full screen. The capture pill keeps the rule below. Checked on a test
-    VM with Chromium's F11 and `pw-record`.
+    Overview opens over it; the card's × ends its full screen. The capture pill keeps the rule below, with one change
+    (maintainer's decision): while the bar is wholly in view over the full screen it shows its own indicator, and the
+    corner pill steps aside, so one indicator shows; a bar that doesn't draw one (Classic's, Luna's, a community
+    theme's) keeps the corner pill. Checked on a test VM with Chromium's F11 and `pw-record`.
   - **Fixed on the way: a Linux window given the keys while modifiers were held** (❖⌃→ coming back to it) kept them as
     held: lord-server told the window the modifiers on its keyboard's enter but compared later changes with older ones, so
     releasing them changed nothing for it (Chromium took the next F11 as ⌃F11). Any Linux window reached by a desktop
