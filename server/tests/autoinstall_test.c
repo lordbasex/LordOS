@@ -55,10 +55,13 @@ int main(void) {
     T(plan_parse("{}", 1, &f) == NULL && !f.inner[0]);
     T(plan_parse(" { } ", 0, &f) == NULL && !f.inner[0]);
     T(plan_parse("{\"boot\":\"bios\",\"tableTag\":\"0011-abcd\",\"delete\":\"3\",\"create\":\"root:1052672:63967231,swap:63967232:68161535\","
-                 "\"typed\":{\"sda3\":\"sda3\"},\"acks\":[],\"homePart\":6,\"homeFormat\":false,\"fs\":\"root:ext4\"}", 1, &f) == NULL);
-    T(!strcmp(f.boot, "bios") && !strcmp(f.table_tag, "0011-abcd") && f.ntyped == 1 && f.nacks == 0);
+                 "\"typed\":{\"sda3\":\"sda3\"},\"homePart\":6,\"homeFormat\":false,\"fs\":\"root:ext4\"}", 1, &f) == NULL);
+    T(!strcmp(f.boot, "bios") && !strcmp(f.table_tag, "0011-abcd") && f.ntyped == 1);
     T(f.inner[0] == '"' && strstr(f.inner, "\"homePart\":6") && f.inner[strlen(f.inner) - 1] == '"');
-    T(plan_parse("{ \"acks\" : [ \"W1\" , \"W3\" ] , \"typed\" : { } }", 1, &f) == NULL && f.nacks == 2 && f.ntyped == 0);
+    T(plan_parse("{ \"boot\" : \"uefi\" , \"typed\" : { } }", 1, &f) == NULL && f.ntyped == 0);
+    /* the Windows acknowledgements come only from accept_warnings, never from the plan */
+    T(plan_parse("{\"acks\":[\"W1\"]}", 1, &f) != NULL);
+    T(plan_parse("{\"acks\":[]}", 0, &f) != NULL);
     T(plan_parse("{\"rootPart\":3,\"varPart\":0,\"varlibPart\":12,\"optPart\":128,\"espFormat\":true}", 1, &f) == NULL);
     /* fields this program owns: never from the plan */
     T(plan_parse("{\"mode\":\"erase\"}", 1, &f) != NULL);
@@ -70,7 +73,7 @@ int main(void) {
     T(plan_parse("{\"freeStart\":1}", 1, &f) != NULL);
     T(plan_parse("{\"user\":\"root\"}", 1, &f) != NULL);
     /* manual fields outside mode manual */
-    T(plan_parse("{\"acks\":[\"W3\"],\"boot\":\"uefi\"}", 0, &f) == NULL);
+    T(plan_parse("{\"boot\":\"uefi\"}", 0, &f) == NULL);
     T(plan_parse("{\"rootPart\":3}", 0, &f) != NULL);
     T(plan_parse("{\"typed\":{}}", 0, &f) != NULL);
     /* shapes */
@@ -85,9 +88,6 @@ int main(void) {
     T(plan_parse("{\"delete\":{\"x\":1}}", 1, &f) != NULL);
     T(plan_parse("{\"typed\":{\"sda3\":{\"x\":\"y\"}}}", 1, &f) != NULL);    /* nested */
     T(plan_parse("{\"typed\":{\"sda3\":3}}", 1, &f) != NULL);
-    T(plan_parse("{\"acks\":[\"W1\",\"W2\",\"W3\",\"W4\",\"W1\"]}", 1, &f) != NULL);  /* more than 4 */
-    T(plan_parse("{\"acks\":[[\"W1\"]]}", 1, &f) != NULL);
-    T(plan_parse("{\"acks\":\"W1\"}", 1, &f) != NULL);
     T(plan_parse("{\"rootPart\":3,}", 1, &f) != NULL);
     T(plan_parse("{\"rootPart\":3} x", 1, &f) != NULL);
     T(plan_parse("{\"rootPart\":3", 1, &f) != NULL);
@@ -95,6 +95,31 @@ int main(void) {
     T(plan_parse("{\"rootPart\" 3}", 1, &f) != NULL);
     T(plan_parse("{\"rootPart\":3 \"homePart\":4}", 1, &f) != NULL);
     T(plan_parse("{\"create\":\"root:1:2\u00e9\"}", 1, &f) != NULL);
+
+    /* accept_warnings */
+    unsigned m;
+    T(accept_mask("", &m) == 0 && m == 0);
+    T(accept_mask("none", &m) == 0 && m == 0);
+    T(accept_mask("W1,W2,W3,W4", &m) == 0 && m == (WP_W1 | WP_W2 | WP_W3 | WP_W4));
+    T(accept_mask("W3, W1", &m) == 0 && m == (WP_W1 | WP_W3));
+    T(accept_mask("W1,W1", &m) != 0);
+    T(accept_mask("W5", &m) != 0);
+    T(accept_mask("W1 maybe", &m) != 0);
+    T(accept_mask("[\"W1\"]", &m) != 0);
+    T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nerase = yes\naccept_warnings = all\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "accept_warnings is"));
+    static WpDisk wd;
+    memset(&wd, 0, sizeof wd);
+    wd.n = 3;
+    snprintf(wd.p[0].name, 40, "sda3"); wd.p[0].ntfs = 1; wd.p[0].hib = 1; wd.p[0].dirty = 0;
+    snprintf(wd.p[1].name, 40, "sda5"); wd.p[1].bitlocker = WPB_FVE; wd.p[1].hib = wd.p[1].dirty = -1;
+    snprintf(wd.p[2].name, 40, "sda6"); wd.p[2].ntfs = 1; wd.p[2].hib = 0; wd.p[2].dirty = -1;
+    char wt[400];
+    warn_text(&wd, WP_W1 | WP_W3 | WP_W4, wt, sizeof wt);
+    T(!strcmp(wt, "W1 (BitLocker: sda5), W3 (Windows hibernated or closed with Fast Startup: sda3), W4 (an NTFS volume not closed cleanly: sda6)"));
+    warn_text(&wd, WP_W2, wt, sizeof wt);
+    T(!strcmp(wt, "W2 (Windows may turn on encryption by itself)"));
+    warn_text(&wd, WP_W1 | WP_W2 | WP_W3 | WP_W4, wt, 20);
+    T(strlen(wt) == 19 && !strcmp(wt + 16, "..."));
 
     /* the checks before any disk is looked at */
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "needs plan"));
@@ -110,16 +135,17 @@ int main(void) {
     T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nboot = bios\n"
             "plan = {\"tableTag\":\"t\",\"rootPart\":3,\"typed\":{\"sda3\":\"sda3\"}}\n", &c) == NULL);
     T(plan_parse(c.plan, 1, &pf) == NULL);
+    pf.accept = WP_W1 | WP_W3;
     size_t jl;
     char *js = plan_json(&c, &pf, 0, 0, 1, &jl);
     T(js && strstr(js, "{\"mode\":\"manual\",\"disk\":\"sda\"") == js);
-    T(js && strstr(js, ",\"boot\":\"bios\",\"dryRun\":true,\"tableTag\":\"t\",\"rootPart\":3,\"typed\":{\"sda3\":\"sda3\"}}"));
+    T(js && strstr(js, ",\"boot\":\"bios\",\"dryRun\":true,\"acks\":[\"W1\",\"W3\"],\"tableTag\":\"t\",\"rootPart\":3,\"typed\":{\"sda3\":\"sda3\"}}"));
     free(js);
     T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nplan = {\"boot\":\"uefi\"}\n", &c) == NULL);
     T(plan_parse(c.plan, 1, &pf) == NULL);
     js = plan_json(&c, &pf, 0, 0, 0, &jl);
     char *b1 = js ? strstr(js, "\"boot\"") : NULL;
-    T(b1 && !strstr(b1 + 1, "\"boot\"") && strstr(js, "\"dryRun\":false"));
+    T(b1 && !strstr(b1 + 1, "\"boot\"") && strstr(js, "\"dryRun\":false,\"acks\":[]"));
     free(js);
 
     /* test failure points: only after the program they name, once */

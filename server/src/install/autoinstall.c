@@ -9,7 +9,9 @@
  *   3. checks the target: the disk named by `disk` has to exist, be installable (install-disks' own list)
  *      and have exactly `disk_bytes` bytes. An erase install also needs `erase = yes`; a manual install
  *      carries the person's plan in `plan` (install-run's own JSON fields: the partitions, `tableTag`, which
- *      must still be the disk's, `typed` for every partition it erases, `acks` for the Windows warnings);
+ *      must still be the disk's, `typed` for every partition it erases). A disk that holds Windows (winprobe:
+ *      warnings W1-W4) stops every mode unless `accept_warnings` lists exactly its warnings, which go to
+ *      install-run as the plan's acks;
  *   4. calls install-run's own code (install.c) with the plan, plus the password as a hash, an SSH key
  *      and automatic login, which only this program may pass;
  *   5. reboots, powers off or stops, as `after` says.
@@ -29,6 +31,7 @@
 #include "install.h"
 #include "freepart.h"
 #include "manualpart.h"
+#include "winprobe.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -158,7 +161,7 @@ int admin_run_capture(const char *const argv[], char *out, size_t cap) { return 
 typedef struct {
     char disk[32], mode[16], erase[8], user[33], fullname[128], password_hash[256], ssh_key[1024], hostname[64],
          lang[16], locale[64], timezone[64], keyboard[24], keyboard_variant[40], autologin[8], after[16],
-         boot[8], dry_run[8], test_fail[16], plan[PLAN_MAX];
+         boot[8], dry_run[8], test_fail[16], accept_warnings[32], plan[PLAN_MAX];
     unsigned long long disk_bytes;
     long swap;
     int has_disk_bytes;
@@ -216,6 +219,7 @@ static const char *parse_conf(char *text, Conf *c, int *ln) {
             { "keyboard_variant", c->keyboard_variant, sizeof c->keyboard_variant }, { "autologin", c->autologin, sizeof c->autologin },
             { "after", c->after, sizeof c->after }, { "boot", c->boot, sizeof c->boot }, { "dry_run", c->dry_run, sizeof c->dry_run },
             { "test_fail", c->test_fail, sizeof c->test_fail }, { "plan", c->plan, sizeof c->plan },
+            { "accept_warnings", c->accept_warnings, sizeof c->accept_warnings },
         };
         int known = 0;
         for (size_t i = 0; i < sizeof f / sizeof *f; i++)
@@ -251,13 +255,13 @@ static int yes_no(const char *s) { return !strcmp(s, "yes") || !strcmp(s, "no");
 /* ---- the plan (`plan = {...}`, one line): install-run's own fields, in the plan contract's shape ----
  * Only the fields that describe the partitions and the person's confirmations may come from the file; every
  * other field (mode, disk, the account, swap, freeStart/freeEnd, dryRun, the unattended-only ones) is this
- * program's, so the plan can never override them. Each key has one kind; nothing is nested beyond acks (an
- * array of strings) and typed (a flat object of strings); strings are plain printable ASCII. install-run then
+ * program's, so the plan can never override them (the Windows acknowledgements come only from accept_warnings).
+ * Each key has one kind; nothing is nested beyond typed (a flat object of strings); strings are plain printable ASCII. install-run then
  * checks the meaning of every field against the disk, exactly as for the graphical installer. */
 
-enum { PK_STR, PK_NUM, PK_BOOL, PK_ARR, PK_OBJ };
+enum { PK_STR, PK_NUM, PK_BOOL, PK_OBJ };
 static const struct { const char *k; int kind, manual_only; } plan_keys[] = {
-    { "boot", PK_STR, 0 }, { "acks", PK_ARR, 0 },
+    { "boot", PK_STR, 0 },
     { "typed", PK_OBJ, 1 }, { "tableTag", PK_STR, 1 }, { "delete", PK_STR, 1 }, { "create", PK_STR, 1 }, { "fs", PK_STR, 1 },
     { "rootPart", PK_NUM, 1 }, { "homePart", PK_NUM, 1 }, { "swapPart", PK_NUM, 1 }, { "espPart", PK_NUM, 1 },
     { "bootPart", PK_NUM, 1 }, { "varPart", PK_NUM, 1 }, { "varlibPart", PK_NUM, 1 }, { "varlogPart", PK_NUM, 1 },
@@ -266,10 +270,11 @@ static const struct { const char *k; int kind, manual_only; } plan_keys[] = {
 #define PLAN_KEYS (sizeof plan_keys / sizeof *plan_keys)
 
 typedef struct {
+    unsigned accept;            /* accept_warnings as WP_W* bits (set by check) */
     char inner[PLAN_MAX];       /* the object's members without the braces, "" for {} */
     char boot[8];               /* its boot, "" when absent */
     char table_tag[64];         /* its tableTag, "" when absent */
-    int nacks, ntyped;
+    int ntyped;
 } PlanFrag;
 
 static const char *pws(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
@@ -335,17 +340,6 @@ static const char *plan_parse(const char *s, int manual, PlanFrag *pf) {
             else if (!strncmp(p, "false", 5)) p += 5;
             else { snprintf(why, sizeof why, "plan's \"%s\" is true or false", key); return why; }
             break;
-        case PK_ARR:                     /* acks: ["W1", ...] */
-            if (*p++ != '[') return "plan's acks isn't an array";
-            p = pws(p);
-            while (*p != ']') {
-                if (!(p = pstr(p, v, 8)) || ++pf->nacks > 4) return "plan's acks holds at most 4 short strings (\"W1\" to \"W4\")";
-                p = pws(p);
-                if (*p == ',') p = pws(p + 1);
-                else if (*p != ']') return "plan's acks isn't valid JSON";
-            }
-            p++;
-            break;
         case PK_OBJ: {                   /* typed: {"sda3": "sda3", ...} */
             if (*p++ != '{') return "plan's typed isn't an object";
             p = pws(p);
@@ -373,6 +367,35 @@ static const char *plan_parse(const char *s, int manual, PlanFrag *pf) {
     memcpy(pf->inner, first, (size_t)(last - first));
     pf->inner[last - first] = 0;
     return NULL;
+}
+
+/* accept_warnings: "none", or "W1,W3" (each once). -1 when malformed or absent: it must be said either way only
+ * when the disk raises warnings, so absent is 0 here and the check below explains what to write. */
+static int accept_mask(const char *s, unsigned *mask) {
+    *mask = 0;
+    if (!*s || !strcmp(s, "none")) return 0;
+    if (strchr(s, '[') || strchr(s, '"')) return -1;
+    return winprobe_acks_parse(s, mask);
+}
+
+/* "W1 (BitLocker: sda5, sda6), W3 (...)": the warnings in `mask`, with the partitions that raise them. */
+static void warn_text(const WpDisk *d, unsigned mask, char *out, size_t n) {
+    static const char *const what[4] = { "BitLocker", "Windows may turn on encryption by itself",
+                                         "Windows hibernated or closed with Fast Startup", "an NTFS volume not closed cleanly" };
+    size_t o = 0;
+    out[0] = 0;
+    for (int w = 0; w < 4; w++) {
+        if (!(mask & 1u << w)) continue;
+        o += (size_t)snprintf(out + o, o < n ? n - o : 0, "%sW%d (%s", o ? ", " : "", w + 1, what[w]);
+        int first = 1;
+        for (int i = 0; i < d->n && w != 1; i++) {
+            const WpPart *p = &d->p[i];
+            int hit = w == 0 ? p->bitlocker != WPB_NONE : w == 2 ? p->ntfs && p->hib != 0 && !p->bitlocker : p->ntfs && p->dirty != 0 && !p->bitlocker;
+            if (hit && o < n) { o += (size_t)snprintf(out + o, n - o, "%s%s", first ? ": " : ", ", p->name); first = 0; }
+        }
+        if (o < n) o += (size_t)snprintf(out + o, n - o, ")");
+    }
+    if (o >= n && n > 4) memcpy(out + n - 4, "...", 4);
 }
 
 /* How the live system started: what install-run itself compares the plan's boot with. */
@@ -441,6 +464,7 @@ static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long
         if (why) return fail("%s", why);
         if (pf->boot[0] && c->boot[0] && strcmp(pf->boot, c->boot)) return fail("boot = %s but the plan says \"%s\"", c->boot, pf->boot);
     } else memset(pf, 0, sizeof *pf);
+    if (accept_mask(c->accept_warnings, &pf->accept)) return fail("accept_warnings is none, or warning names among W1, W2, W3, W4, each once (W1,W3)");
     if (!c->has_disk_bytes) return fail("lordos-auto.conf has no disk_bytes (the disk's exact size, so no other disk is ever erased)");
     unsigned long long size = disk_size(c->disk);
     if (!size) return fail("there is no disk /dev/%s on this computer", c->disk);
@@ -456,6 +480,25 @@ static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long
     if (c->ssh_key[0] && !install_ssh_key_ok(c->ssh_key)) return fail("ssh_key isn't one public key line");
     if (!yes_no(c->autologin)) return fail("autologin is yes or no");
     if (strcmp(c->after, "reboot") && strcmp(c->after, "poweroff") && strcmp(c->after, "stay")) return fail("after is reboot, poweroff or stay");
+    {
+        /* Windows on the disk (winprobe, the same probe install-run makes): an unattended install goes on only when
+         * the file accepts exactly the warnings this disk raises now, in every mode */
+        static WpDisk wp;
+        char t[400];
+        if (winprobe_disk(c->disk, WP_MOUNT, &wp)) return fail("/dev/%s can't be checked for Windows", c->disk);
+        if (wp.warn & ~pf->accept) {
+            warn_text(&wp, wp.warn & ~pf->accept, t, sizeof t);
+            char list[16] = "";
+            for (int w = 0, o = 0; w < 4; w++) if (wp.warn & 1u << w) o += snprintf(list + o, sizeof list - (size_t)o, "%sW%d", o ? "," : "", w + 1);
+            return fail("/dev/%s raises Windows warnings the file doesn't accept: %s. An unattended install goes on only with "
+                        "accept_warnings = %s (exactly the warnings of this disk; docs/UNATTENDED.md)", c->disk, t, list);
+        }
+        if (pf->accept & ~wp.warn) {
+            warn_text(&wp, pf->accept & ~wp.warn, t, sizeof t);
+            return fail("accept_warnings names %s, which /dev/%s doesn't raise: it must list exactly this disk's warnings", t, c->disk);
+        }
+        if (wp.warn) { warn_text(&wp, wp.warn, t, sizeof t); printf("lordos-auto: /dev/%s holds Windows; warnings accepted by the file: %s\n", c->disk, t); }
+    }
     if (!strcmp(c->mode, "free")) {
         static FpProbe fp;
         fp_probe(c->disk, &fp);
@@ -497,7 +540,9 @@ static char *plan_json(const Conf *c, const PlanFrag *pf, unsigned long long fs,
     if (PLANS) {
         /* boot: the plan's, else the file's, else how this live system started (install-run compares it with that) */
         if (!pf->boot[0]) { fprintf(j, ",\"boot\":"); json_str(j, c->boot[0] ? c->boot : booted_with()); }
-        fprintf(j, ",\"dryRun\":%s", dry ? "true" : "false");
+        fprintf(j, ",\"dryRun\":%s,\"acks\":[", dry ? "true" : "false");
+        for (int w = 0, k = 0; w < 4; w++) if (pf->accept & 1u << w) fprintf(j, "%s\"W%d\"", k++ ? "," : "", w + 1);
+        fprintf(j, "]");
         if (pf->inner[0]) fprintf(j, ",%s", pf->inner);
     }
     fprintf(j, "}");
