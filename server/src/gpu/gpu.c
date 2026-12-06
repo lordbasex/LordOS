@@ -104,6 +104,8 @@ int  gpu_frost_image(GpuTex *t, float dx, float dy, float dw, float dh, float sx
 void gpu_read_next(uint32_t *px, int w, int h) { (void)px; (void)w; (void)h; }
 int  gpu_read_done(void) { return 0; }
 GpuTex *gpu_target(GpuTex **dst, int w, int h) { (void)dst; (void)w; (void)h; return NULL; }
+GpuTex *gpu_scene_target(GpuTex **dst, int w, int h) { (void)dst; (void)w; (void)h; return NULL; }
+int  gpu_tex_scene_only_is(const GpuTex *t) { (void)t; return 0; }
 void gpu_set_cube_lost(void (*lost)(void)) { (void)lost; }
 void gpu_tex_noread(GpuTex *t) { (void)t; }
 int  gpu_tex_noread_is(const GpuTex *t) { (void)t; return 1; }
@@ -171,6 +173,8 @@ struct GpuTex {
     GLuint id;
     int w, h, opaque, external, swap;
     int noread;                         /* never read back (gpu_tex_noread: the cube's faces, docs/CUBE.md) */
+    int scene_only;                     /* only ever holds lord-server's own aquarium picture (gpu_scene_target: the live
+                                         * background, docs/CUBE.md): nothing composes a desktop into it, so it may be read */
     EGLImageKHR image;
     unsigned gen;                       /* the context it was made in (gpu_generation) */
 };
@@ -2342,9 +2346,20 @@ void gpu_set_cube_lost(void (*lost)(void)) { hook_cube_lost = lost; }
 
 GpuTex *gpu_target(GpuTex **dst, int w, int h) {
     if (!G.on || w <= 0 || h <= 0 || w > 8192 || h > 8192) return NULL;
-    return rgba_target(dst, w, h);
+    if (dst && *dst && (*dst)->scene_only) return NULL;    /* a scene-only picture never becomes a face or a target */
+    GpuTex *t = rgba_target(dst, w, h);
+    if (t) t->scene_only = 0;
+    return t;
 }
-void gpu_tex_noread(GpuTex *t) { if (t) t->noread = 1; }
+GpuTex *gpu_scene_target(GpuTex **dst, int w, int h) {
+    if (!G.on || !dst || w <= 0 || h <= 0 || w > 8192 || h > 8192) return NULL;
+    if (*dst && ((*dst)->noread || !(*dst)->scene_only)) return NULL;   /* only its own kind of texture is drawn over */
+    GpuTex *t = rgba_target(dst, w, h);
+    if (t) t->scene_only = 1;
+    return t;
+}
+int gpu_tex_scene_only_is(const GpuTex *t) { return t && t->scene_only && !t->noread; }
+void gpu_tex_noread(GpuTex *t) { if (t) { t->noread = 1; t->scene_only = 0; } }
 int  gpu_tex_noread_is(const GpuTex *t) { return !t || t->noread; }
 int  gpu_tex_height(const GpuTex *t) { return t ? t->h : 0; }
 unsigned gpu_tex_gl(const GpuTex *t, int *external, int *swap, int *opaque) {
@@ -2369,7 +2384,7 @@ static GLuint cfbo;
 static unsigned cfbo_gen;
 
 int gpu_compose_to(GpuTex *dst, int out, void (*draw_layer)(int layer), const Rect *fill, int nfill, uint32_t fill_argb) {
-    if (!G.on || !gpu_tex_current(dst) || dst->external || out < 0 || out >= OUT_MAX || !G.out[out].used) return -1;
+    if (!G.on || !gpu_tex_current(dst) || dst->scene_only || dst->external || out < 0 || out >= OUT_MAX || !G.out[out].used) return -1;
     GOut *o = &G.out[out];
     if (!eglMakeCurrent(G.dpy, o->surf, o->surf, G.ctx)) return -1;
     while (glGetError() != GL_NO_ERROR) {}
@@ -2508,6 +2523,7 @@ int gpu_snap_compose_tex(const GpuTex *src, GpuTex **dst, int w, int h, const Re
     GpuTex *t = rgba_target(dst, w, h);
     if (!t) return -1;
     t->noread = 1;
+    t->scene_only = 0;
     if (snapf.gen != G.gen || !snapf.fbo) { glGenFramebuffers(1, &snapf.fbo); snapf.gen = G.gen; }
     glBindFramebuffer(GL_FRAMEBUFFER, snapf.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->id, 0);

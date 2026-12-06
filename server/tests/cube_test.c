@@ -664,6 +664,14 @@ static void test_bgpace(void) {
     x = e; x.visible = 0;
     CHECK(!bgpace_due(&x, 5000, 1000, 0, &next) && next < 0, "covered: never due, nothing to wait for");
     CHECK(!bgpace_due(&e, NAN, 1000, 0, &next) && !bgpace_rate(NULL), "NaN time, no environment: nothing");
+    /* the read-back into the CPU's copy only when the texture's real size is the copy's (security review 2026-12-06: a
+     * texture remade at another size, by a failed or a successful draw, must never be read into the old copy) */
+    CHECK(bgpace_read_ok(960, 540, 960, 540, 960, 540, 1), "same sizes, its own copy: read");
+    CHECK(!bgpace_read_ok(1440, 810, 960, 540, 960, 540, 1), "the texture grew (remade): no");
+    CHECK(!bgpace_read_ok(960, 540, 960, 540, 1440, 810, 1), "the source says another size: no");
+    CHECK(!bgpace_read_ok(960, 540, 480, 270, 960, 540, 1), "the copy is smaller: no");
+    CHECK(!bgpace_read_ok(960, 540, 960, 540, 960, 540, 0), "not its own copy: no");
+    CHECK(!bgpace_read_ok(0, 0, 0, 0, 0, 0, 1) && !bgpace_read_ok(9000, 10, 9000, 10, 9000, 10, 1), "empty or huge: no");
 }
 
 int main(void) {

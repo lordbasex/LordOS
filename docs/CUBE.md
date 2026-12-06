@@ -160,8 +160,15 @@ made this way (the maintainer's decision of 2026-12-06).
 - lord-server owns the picture (`src/media/cubebg.c`): a GPU render target per display that `src/cube/view.c`
   `cube_view_background` draws the tank into — the same tank the cube holds (the main display's prism, the cube's face
   count and start quality), seen from just in front of face 0 — and that the compositor shows below the UI like a
-  moving wallpaper: a new picture is a present of the displays that show it, never a UI repaint. It holds no desktop,
-  so it is an ordinary picture: screenshots and frosted glass read it; no snapshot rule is involved.
+  moving wallpaper: a new picture is a present of the displays that show it, never a UI repaint.
+- **Read-back only of the aquarium, by construction.** Its texture is made by `gpu_scene_target` and marked
+  scene-only (`src/gpu/gpuext.h`): `gpu_target`, `gpu_compose_to` and the snapshots refuse a scene-only texture, a
+  no-readback texture (a face, a snapshot, the live face) can never become one, and `gpu_tex_noread` clears the mark.
+  So nothing that holds a desktop, a window or a face is ever drawn into it, and only then may it be read back
+  (screenshots, a recording, frosted glass on the CPU). The read into the CPU's copy (`cubebg.c` `cpu_read`) also
+  requires the texture to be scene-only and its real size to be the copy's (`bgpace_read_ok`); a texture remade at
+  another size, by a draw that worked or one that failed, is not shown or read until its copy matches. Tests:
+  `cube-test` (the size rule), `cube-bench background` (the refusals, a size change, a refused draw).
 - Its pace (`src/cube/bgpace.c`, tested by `cube-test`): nothing while no view of it shows (opaque windows over it, a
   full-screen app, the screen off), on the lock screen or the greeter, or while the cube itself shows; nothing for the
   session with the kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow;

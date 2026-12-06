@@ -402,6 +402,26 @@ static int background(const char *qualities, int nframes, int fish, const char *
             free(ft);
         }
     }
+    /* the picture is scene-only (gpuext.h): readable, and nothing that holds a desktop can be made of it or into it */
+    CHECK(gpu_tex_scene_only_is(tex), "the background's texture is scene-only");
+    CHECK(gpu_target(&tex, 64, 64) == NULL && gpu_tex_scene_only_is(tex), "gpu_target refuses it (never a face or a live target)");
+    CHECK(gpu_compose_to(tex, 0, NULL, NULL, 0, 0) == -1, "no display is composed into it");
+    {
+        GpuTex *probe = tex;
+        CHECK(gpu_snap_compose_tex(tex, &probe, 64, 64, NULL, 0, 0) == -1 && probe == tex, "no snapshot is drawn into it");
+        GpuTex *face = NULL;
+        CHECK(gpu_target(&face, 64, 64) != NULL, "a face target");
+        gpu_tex_noread(face);
+        GpuTex *f2 = face;
+        CHECK(gpu_scene_target(&f2, 64, 64) == NULL && f2 == face && gpu_tex_noread_is(face), "a no-readback face never becomes a scene picture");
+        gpu_tex_free(face);
+    }
+    /* a size change remakes the texture: its real size follows, the old one is never assumed */
+    int w0 = gpu_tex_width(tex);
+    p.scale = 0.5f;
+    CHECK(!cube_view_background(-1, &tex, W / 2, H / 2, &p) && gpu_tex_width(tex) != w0 && gpu_tex_width(tex) == W / 4,
+          "the picture remade at another size (%d → %d)", w0, gpu_tex_width(tex));
+    CHECK(cube_view_background(-1, &tex, 0, 0, &p) == -1 && gpu_tex_width(tex) == W / 4, "a refused draw leaves the texture's size as it is");
     gpu_tex_free(tex);
     cube_view_background_free();
     if (cf) fclose(cf);

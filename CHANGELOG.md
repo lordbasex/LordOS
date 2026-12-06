@@ -326,7 +326,10 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     display: lord-server draws the cube's own tank (the main display's prism, the cube's face count and start quality,
     so opening the cube finds the same fish) seen from just in front of its glass into a GPU render target per display,
     and the compositor shows it below the UI like a moving wallpaper — a new picture is a present, never a UI repaint.
-    It holds no desktop, so it is an ordinary, readable picture (screenshots, frosted glass). It pauses while covered
+    It holds no desktop, so it is a readable picture (screenshots, frosted glass) — by construction: its texture is
+    scene-only (`gpu_scene_target`), which `gpu_target`, `gpu_compose_to` and the snapshots refuse and no no-readback
+    texture can become, and the read into the CPU's copy also needs the texture's real size to be the copy's (a
+    texture remade at another size is neither shown nor read until the copy matches; security review, 2026-12-06). It pauses while covered
     (opaque windows, a full-screen app, the screen off), on the lock screen and while the cube shows; never runs with the
     kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow (the style's
     still picture of the tank shows instead); at most 24 pictures a second and never faster than the display, 12 on

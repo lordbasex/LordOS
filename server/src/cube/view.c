@@ -478,7 +478,8 @@ int cube_view_background(int out, GpuTex **dst, int W, int H, const CubeBgParams
     int w = (int)((float)W * sc), h = (int)((float)H * sc);
     if (w > cap) { h = (int)((long)h * cap / w); w = cap; }
     if (h > maxtex) { w = (int)((long)w * maxtex / h); h = maxtex; }
-    if (w < 16 || h < 16 || !gpu_target(dst, w, h)) return -1;
+    /* a scene-only texture (gpuext.h): nothing composes a desktop into it, so it is a readable picture */
+    if (w < 16 || h < 16 || !gpu_scene_target(dst, w, h)) return -1;
     GLint prev_fb = 0, prev_vp[4];
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fb);
     glGetIntegerv(GL_VIEWPORT, prev_vp);

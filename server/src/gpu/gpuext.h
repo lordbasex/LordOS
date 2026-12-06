@@ -10,6 +10,11 @@
 void     gpu_set_cube_lost(void (*lost)(void));
 /* *dst made or kept as an RGBA render target of w × h in this context (a stale one remade). NULL without a GPU. */
 GpuTex  *gpu_target(GpuTex **dst, int w, int h);
+/* The live background's picture (cube/view.c cube_view_background, media/cubebg.c): made or kept like gpu_target, and
+ * marked scene-only: gpu_target, gpu_compose_to and the snapshots refuse it, so no desktop is ever drawn into it and it
+ * may be read back (screenshots, frosted glass). NULL for a texture of any other kind (*dst a face, a snapshot…). */
+GpuTex  *gpu_scene_target(GpuTex **dst, int w, int h);
+int      gpu_tex_scene_only_is(const GpuTex *t);       /* scene-only and not no-readback */
 /* From now on gpu_tex_read and gpu_tex_read_rows refuse t (sticky; the cube's faces and snapshots hold other desktops'
  * pixels, docs/CUBE.md "Pixels of other desktops"). No call returns its pixels in any other way. */
 void     gpu_tex_noread(GpuTex *t);

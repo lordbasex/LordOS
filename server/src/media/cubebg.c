@@ -58,7 +58,10 @@ static int cpu_read(int id) {
         Slot *sl = &slots[i];
         if (!sl->used || sl->id != id) continue;
         MediaSrc *s = media_src_get(id);
-        if (!s || !s->px || !sl->tex || !gpu_tex_current(sl->tex) || sl->pw != s->w || sl->ph != s->h) return -1;
+        /* only the aquarium's own picture (scene-only: nothing ever composes a desktop into it, gpuext.h), and only
+         * when its real size is the copy's: a texture remade at another size never writes past the copy */
+        if (!s || !s->px || !sl->tex || !gpu_tex_current(sl->tex) || !gpu_tex_scene_only_is(sl->tex)) return -1;
+        if (!bgpace_read_ok(gpu_tex_width(sl->tex), gpu_tex_height(sl->tex), sl->pw, sl->ph, s->w, s->h, s->px == sl->px)) return -1;
         return gpu_tex_read_rows(sl->tex, (uint8_t *)s->px, 0, s->h, 1);
     }
     return -1;
@@ -156,13 +159,18 @@ static void draw_slot(Slot *sl, MediaSrc *s, float main_aspect, double now) {
         .time_s = now / 1000.0,
         .dt = last_pic >= 0 ? (float)fmin(0.1, (now - last_pic) / 1000.0) : 0,
     };
-    if (cube_view_background(sl->out, &sl->tex, W, H, &p) || !sl->tex) return;
+    int rc = cube_view_background(sl->out, &sl->tex, W, H, &p);
+    /* the texture may have been remade at another size even when drawing failed: whatever happened, the source shows
+     * and reads it only while its real size is the copy's (cpu_read checks it again) */
     int tw = gpu_tex_width(sl->tex), th = gpu_tex_height(sl->tex);
-    if (tw <= 0 || th <= 0) return;
+    if (rc || !sl->tex || tw <= 0 || th <= 0 || !gpu_tex_scene_only_is(sl->tex)) {
+        if (!bgpace_read_ok(tw, th, sl->pw, sl->ph, s->w, s->h, s->px == sl->px)) { s->gtex = NULL; s->cpu_stale = 0; }
+        return;
+    }
     if (!s->px || s->px != sl->px || sl->pw != tw || sl->ph != th) {
         /* the CPU's copy: zero pages until a capture reads the picture back into it (cpu_read) */
         uint32_t *px = calloc((size_t)tw * th, 4);
-        if (!px) return;
+        if (!px) { s->gtex = NULL; s->cpu_stale = 0; return; }
         free(sl->px);
         s->px = sl->px = px;
         sl->pw = tw;
