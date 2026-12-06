@@ -62,6 +62,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     options), Mail and Calendar (the compose ribbon, labels, panes and drafts).
   - **FAQ.** "Can an AI agent use my desktop?", "Which languages does LordOS speak?" and "Can I run other systems in
     virtual machines?" say what is in development for 0.8.9.6.4.
+  - **Then, once merged:** Flow's menu bar hidden over a maximized window (§8) and the window buttons' Small size,
+    title bar height and tiling menu (§3.3), in the paper, `docs/PAPER-VALIDATION.md`, the Desktops page and a new FAQ
+    question, "Can windows and the menu bar take less room on a small screen?".
 
 - **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
   maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:

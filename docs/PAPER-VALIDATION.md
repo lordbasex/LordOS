@@ -399,7 +399,8 @@ latest release.
 The paper labels these "in development after 0.8.9.6.3" (§0, §3.6, §4.2, §4.4, §5.1, §6.3, §6.7, §8, §9, §10.1, §10.2) and keeps 0.8.9.6.3 Beta as the
 latest release. It also says, in §6.7, which three things said for the released Hands change in the code in development (the switch for the session only,
 the line in `shell.log`, Settings → Privacy among the windows that can be lent). Not described yet, because they are still being built in other branches:
-the installer's advanced options, the menu bar's auto-hide, window button sizes, full-screen desktops and Alma asking for a missing detail.
+the installer's advanced options, full-screen desktops and Alma asking for a missing detail. Flow's menu bar hidden over a maximized window and the
+window buttons' Small size, title bar height and tiling menu were added to this section after they were merged (the same day).
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -425,6 +426,10 @@ the installer's advanced options, the menu bar's auto-hide, window button sizes,
 | 5.1 | Machines (#305): a machine's picture is always drawn opaque on the GPU path, black where it has no texture | Test (`vmpixel-test`, `mview-test`) | Holds in the tests; not confirmed by the reporter |
 | 6.3 | `net-manage` takes an interface from NetworkManager with one fixed `conf.d` file and `nmcli` (#325) | Test (`net-test managers`, `net-test nmtake`) | Holds in the tests; not tested against a live NetworkManager |
 | 8 | Bar opacity, hidden and ordered bar items, minimized windows in the Dock, a solid bar and Dock with Transparency effects off (#311, #313, #314); app shortcuts (#310) | Test (`flow-tokens-test` 26, `server/tests/bar_dock_options_scene`, `app-shortcuts-model-test` 62, `app-shortcuts-scene` 13) | Holds in the tests |
+| 8 | Flow hides the menu bar over a maximized window (`settings.menuBar.hide`, `never` by default): the window takes the bar's 28 px, the work area doesn't change, the bar returns after 400 ms at the top edge (never with a button down or during a drag) and is kept by its menus and panels; the capture indicator is drawn in the display's corner while the bar is hidden | Test (`server/tests/menubar_model_test.mjs`, `server/tests/menubar_autohide_scene.mjs` 38 checks over two displays, `tests/app_scene_headless.sh menubar_autohide_headless_scene`: the capture indicator at every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, a Linux window) | Holds in the tests and headless; not checked on a real laptop |
+| 3.3 | Window buttons: Small draws a 24 px title bar in Flow, Classic, Workspaces and Luna with larger click boxes; Normal, Large and Extra large draw what they drew; an unknown value reads as Normal | Test (`server/tests/moddrag_model_test.mjs` the size table, `tests/window_buttons_scene.mjs` in the four styles, `tests/window_buttons_headless_scene` screenshots) | Holds in the tests and headless |
+| 3.3 | Title bar height per style, from 20 px (25 at Large, 30 at Extra large) to twice the style's bar, held to the range at each read; the chrome and the frame read the same height | Test (`tests/window_buttons_scene.mjs`; `sdk/windowbuttons.js` `titleBarRange`) | Holds in the tests |
+| 3.3 | The tiling menu on the maximize button (rest, long press or right click) offers the Window menu's own actions; a plain click does what it did; on by default, switchable; not in community themes | Test (`server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` four themes) | Holds in the tests |
 
 ## 0.8.9.6.3 (released 2026-11-30; the paper's edition of that day)
 
