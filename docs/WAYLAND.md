@@ -987,7 +987,7 @@ GNOME Web 48.5 (Debian's `epiphany-browser`) in an isolated session:
 
 | Object | Interface | What is there |
 |---|---|---|
-| `/org/gnome/Epiphany` | `org.gtk.Actions` | the application's actions: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `show-downloads`, `preferences`, `clear-data-view`, `import-bookmarks`, `export-bookmarks`, `import-passwords`, `export-passwords`, `firefox-sync-dialog`, `shortcuts`, `help`, `about`, `quit`, `launch-app` (s), `webextension-*` |
+| `/org/gnome/Epiphany` | `org.gtk.Actions` | the application's actions: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `show-downloads` (a notification's button only: run with no notification it crashes GNOME Web, so Flow's View → Downloads is Ctrl+Shift+Y), `preferences`, `clear-data-view`, `import-bookmarks`, `export-bookmarks`, `import-passwords`, `export-passwords`, `firefox-sync-dialog`, `shortcuts`, `help`, `about`, `quit`, `launch-app` (s), `webextension-*` |
 | `/org/gnome/Epiphany/window/1` | `org.gtk.Actions` | nothing (`List` is empty): the window's actions (`win.reload`, `win.find`, `win.bookmark-page`, `toolbar.navigation-back`, …) are in widget action groups, which GApplication never exports |
 | — | `org.gtk.Menus` | not exported (no menubar or app menu) |
 
@@ -1002,9 +1002,11 @@ passes only a window id and a name (AGENTS.md "GTK apps' menus in the menu bar")
   connection, opened on first use) takes the window's pid and app id itself (`wl_gtkmenu_window`: a mapped Wayland
   toplevel, never Xwayland, a sandboxed client, an isolated LordOS app or a protected window, and its connecting
   process still alive with that pid, by `SO_PEERPIDFD`), asks the bus `GetNameOwner(<app id>)` and
-  `GetConnectionUnixProcessID(<owner>)`, looks at the window again, and sends `org.gtk.Actions.Activate(<name>, [], {})`
-  to that **unique** name (a unique name is never given to another connection, so an owner change in between can't
-  redirect it) only if the pid is the window's Wayland client. Only answers whose sender is the bus count; at most 8
+  `GetConnectionUnixProcessID(<owner>)`, looks at the window again, asks that owner `org.gtk.Actions.Describe(<name>)`
+  (it must say enabled with an **empty parameter type**: an action that wants a parameter would get none, GLib's
+  assertion, and GNOME Web makes criticals fatal; only the owner's own answer counts), looks at the window once more,
+  and sends `org.gtk.Actions.Activate(<name>, [], {})` to that **unique** name (a unique name is never given to another connection, so an owner change in between can't
+  redirect it) only if the pid is the window's Wayland client. Only answers whose sender is the bus count for its two questions; at most 8
   questions in flight, 4 started a second, 2 s each; a bus that can't be reached isn't tried again for 10 s. A window
   that sets another app's id gets nothing (tested with an impostor GTK 4 window: "gtkact: org.gnome.Epiphany is owned
   by another process than the window's; not activated"). A Flatpak app's window gets only the shortcut rows: its bus

@@ -27,7 +27,7 @@ import { themeWindowMenu } from './windowmenumodel.js';
 
 export const SHORTCUT_NAMES = ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'find', 'newTab', 'closeTab', 'openLocation',
   'print', 'savePage', 'reload', 'stop', 'zoomIn', 'zoomOut', 'actualSize', 'readerMode', 'viewSource', 'fullScreen', 'back',
-  'forward', 'home', 'bookmarkPage', 'showBookmarks'];
+  'forward', 'home', 'bookmarkPage', 'showBookmarks', 'showDownloads'];
 
 const ACTION = /^[a-z][a-z0-9-]{0,62}$/;
 const KEY = /^[a-z][A-Za-z]{0,40}$/;
@@ -51,17 +51,18 @@ export const HINTS = {
 };
 
 const A = (key, action) => ({ key, action });
-const K = (key) => ({ key, shortcut: key });
+const K = (key, shortcut = key) => ({ key, shortcut });
 
 export const APP_MENUS = {
-  // GNOME Web 48 (Debian's epiphany-browser): app.* from its D-Bus export, the rest its own accelerators
+  // GNOME Web 48 (Debian's epiphany-browser): app.* from its D-Bus export (only those that take no parameter and aren't a
+  // notification's: app.show-downloads crashed it, so Downloads is its own Ctrl+Shift+Y), the rest its own accelerators
   'org.gnome.Epiphany': [
     { key: 'file', items: [A('newWindow', 'new-window'), A('newPrivateWindow', 'new-incognito'), K('newTab'), K('openLocation'), '-',
       K('closeTab'), '-', K('savePage'), K('print')] },
     { key: 'edit', items: [K('undo'), K('redo'), '-', K('cut'), K('copy'), K('paste'), K('selectAll'), '-', K('find'), '-',
       A('preferences', 'preferences')] },
     { key: 'view', items: [K('reload'), K('stop'), '-', K('zoomIn'), K('zoomOut'), K('actualSize'), '-', K('readerMode'), K('viewSource'), '-',
-      A('downloads', 'show-downloads'), '-', K('fullScreen')] },
+      K('downloads', 'showDownloads'), '-', K('fullScreen')] },
     { key: 'history', items: [K('back'), K('forward'), K('home'), '-', A('reopenTab', 'reopen-closed-tab'), A('showHistory', 'history'), '-',
       A('clearData', 'clear-data-view')] },
     { key: 'bookmarks', items: [K('bookmarkPage'), K('showBookmarks'), '-', A('importBookmarks', 'import-bookmarks'),

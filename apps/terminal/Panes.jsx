@@ -115,6 +115,7 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
   const transparent = (p.transparency || 0) > 0;
   return (
     <View onFilesOver={onFilesOver} onFilesDrop={(paths, how) => { setOver(null); focusPane(wid, sid); if (!how?.alt && dropUpload(wid, sid, paths)) return; term.paste(sid, pathsText(paths)); }}
+      onTextDrop={(text) => { focusPane(wid, sid); term.paste(sid, text); }}
       style={{ flex: 1, overflow: 'hidden', backdropFilter: transparent && p.blur ? 'blur(14px)' : undefined }}>
       <Terminal ref={(inst) => { ref.current = inst; if (inst) paneNodes.set(sid, inst); else paneNodes.delete(sid); }}
         session={sid} onMouseDown={onMouseDown}

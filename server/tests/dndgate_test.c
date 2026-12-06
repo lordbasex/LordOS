@@ -116,6 +116,73 @@ int main(void) {
           dndg_file_mime("application/x-kde-cutselection"));
     CHECK(!dndg_file_mime("text/plain") && !dndg_file_mime("text/plain;charset=utf-8") && !dndg_file_mime("UTF8_STRING") &&
           !dndg_file_mime("image/png") && !dndg_file_mime("text/uri-list2") && !dndg_file_mime("") && !dndg_file_mime(NULL));
+    /* what a drag gives LordOS (QA ws231): Chromium's link and image drags, a file manager's, junk */
+    {
+        const char *link[] = { "text/x-moz-url", "text/plain;charset=utf-8", "text/plain", "chromium/x-renderer-taint" };
+        const char *image[] = { "text/x-moz-url", "text/html", "application/octet-stream;name=\"photo.png\"" };
+        const char *files[] = { "text/uri-list", "text/plain;charset=utf-8" };
+        const char *junk[] = { "chromium/x-renderer-taint", "application/octet-stream", "application/octet-stream;name=\"../x\"" };
+        const char *m = NULL;
+        CHECK(dndg_kinds(link, 4) == DNDG_TEXT);
+        CHECK(dndg_kinds(image, 3) == (DNDG_TEXT | DNDG_DATA));
+        CHECK(dndg_kinds(files, 2) == (DNDG_FILES | DNDG_TEXT));
+        CHECK(dndg_kinds(junk, 3) == 0);
+        CHECK(dndg_pick(link, 4, DNDG_TEXT, &m) == DNDG_TEXT && m == link[1]);      /* UTF-8 text first */
+        CHECK(dndg_pick(link, 4, DNDG_FILES | DNDG_DATA, &m) == 0 && !m);         /* Files takes no link */
+        CHECK(dndg_pick(link, 1, DNDG_TEXT, &m) == DNDG_TEXT && m == link[0]);      /* the URL only */
+        CHECK(dndg_pick(image, 3, DNDG_FILES | DNDG_DATA, &m) == DNDG_DATA && m == image[2]);
+        CHECK(dndg_pick(image, 3, DNDG_FILES | DNDG_TEXT, &m) == DNDG_TEXT && m == image[0]);
+        CHECK(dndg_pick(files, 2, DNDG_FILES | DNDG_TEXT, &m) == DNDG_FILES && m == files[0]);
+        CHECK(dndg_pick(files, 2, DNDG_TEXT, &m) == DNDG_TEXT && m == files[1]);
+        CHECK(dndg_pick(junk, 3, 7, &m) == 0);
+    }
+    {   /* the file name of one file's data */
+        char nm[300];
+        CHECK(dndg_data_name("application/octet-stream;name=\"photo.png\"", nm, sizeof nm) == 0 && !strcmp(nm, "photo.png"));
+        CHECK(dndg_data_name("application/octet-stream;name=\"a \\\"b\\\" \\\\c.png\"", nm, sizeof nm) == 0 && !strcmp(nm, "a \"b\" \\c.png"));
+        CHECK(dndg_data_name("application/octet-stream;name=\"foto ñ €.jpg\"", nm, sizeof nm) == 0);
+        CHECK(dndg_data_name("application/octet-stream;name=\"../etc/x\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"a/b\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\".bashrc\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"..\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"a\nb\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"a\x1b[31m\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"bad\xff\"", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"open", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("application/octet-stream;name=\"a\"x", nm, sizeof nm) == -1);
+        CHECK(dndg_data_name("image/png", nm, sizeof nm) == -1 && dndg_data_name(NULL, nm, sizeof nm) == -1);
+        char longm[400];
+        int o = snprintf(longm, sizeof longm, "application/octet-stream;name=\"");
+        memset(longm + o, 'a', 256);
+        snprintf(longm + o + 256, sizeof longm - (size_t)o - 256, "\"");
+        CHECK(dndg_data_name(longm, nm, sizeof nm) == -1);     /* over 255 bytes */
+        longm[o + 255] = '"'; longm[o + 256] = 0;
+        CHECK(dndg_data_name(longm, nm, sizeof nm) == 0 && strlen(nm) == 255);
+    }
+    {   /* text for LordOS */
+        size_t n;
+        char *t = dndg_text("text/plain;charset=utf-8", "https://lordos.org/\r\n", 21, &n);
+        CHECK(t && !strcmp(t, "https://lordos.org/\n") && n == 20);
+        free(t);
+        t = dndg_text("text/plain", "ls\x1b[201~; rm -rf ~\x07\x9b\x7f ok\tñ", 28, &n);   /* no escape reaches a terminal */
+        CHECK(t && !strchr(t, 0x1b) && !strchr(t, 0x07) && !strchr(t, 0x7f) && strstr(t, "ok\t") && strstr(t, "\xc3\xb1"));
+        free(t);
+        t = dndg_text("UTF8_STRING", "a\xc2\x9b" "b\xff" "c", 6, &n);   /* C1 CSI and invalid bytes left out */
+        CHECK(t && !strcmp(t, "abc"));
+        free(t);
+        const char moz[] = "h\0t\0t\0p\0:\0/\0/\0x\0\xac\x20\n\0T\0i\0t\0l\0e\0";   /* "http://x€\nTitle" UTF-16LE */
+        t = dndg_text("text/x-moz-url", moz, sizeof moz - 1, &n);
+        CHECK(t && !strcmp(t, "http://x\xe2\x82\xac"));
+        free(t);
+        const char uris[] = "# a comment\r\nhttps://a/\r\n\r\nfile:///home/x/y.txt\r\n";
+        t = dndg_text("text/uri-list", uris, sizeof uris - 1, &n);
+        CHECK(t && !strcmp(t, "https://a/\nfile:///home/x/y.txt"));
+        free(t);
+        CHECK(dndg_text("text/plain", "\x1b\x07", 2, &n) == NULL && n == 0);
+        CHECK(dndg_text("text/html", "<b>x</b>", 8, &n) == NULL);
+        CHECK(dndg_text("text/plain", "x", DNDG_TEXT_MAX + 1, &n) == NULL);
+    }
     if (fails) { printf("dndgate-test: %d failed\n", fails); return 1; }
     printf("dndgate-test: ok\n");
     return 0;

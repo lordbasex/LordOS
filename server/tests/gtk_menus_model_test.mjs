@@ -21,6 +21,28 @@ check('the map is already clean', JSON.stringify(M.cleanAppMenus(M.APP_MENUS)) =
 const rows = Object.entries(M.APP_MENUS).flatMap(([app, ms]) => ms.flatMap((m) => m.items.filter((x) => x !== '-').map((x) => ({ app, ...x }))));
 check('every action is in gtkmenu.h for its app', rows.filter((r) => r.action).every((r) => cActions.has(`${r.app} ${r.action}`)));
 check('every action in gtkmenu.h is used', [...cActions].every((a) => rows.some((r) => r.action && `${r.app} ${r.action}` === a)));
+// every action row against the app's own description (org.gtk.Actions.DescribeAll, tests/data/gtkmenu/<app>.json):
+// it must exist, take no parameter (Activate sends none) and not be one only a notification may run (QA ws231: GNOME
+// Web's app.show-downloads from the menu bar crashed it)
+const described = (app) => { try { return JSON.parse(readFileSync(path.join(repo, 'server/tests/data/gtkmenu', `${app}.json`), 'utf8')); } catch { return null; } };
+const actionProblem = (app, action) => {
+  const d = described(app);
+  if (!d || d.app !== app) return 'no DescribeAll for the app';
+  const a = d.actions[action];
+  if (!Array.isArray(a)) return 'not one of its actions';
+  if (a[1] !== '') return `takes a parameter (${a[1]})`;
+  if (d.notificationOnly && Object.hasOwn(d.notificationOnly, action)) return 'a notification\'s action';
+  return null;
+};
+for (const a of cActions) {
+  const [app, action] = a.split(' ');
+  const why = actionProblem(app, action);
+  check(`gtkmenu.h ${a}: ${why || 'ok'}`, why === null);
+}
+check('the audit refuses a row with a parameter', actionProblem('org.gnome.Epiphany', 'launch-app') === 'takes a parameter (s)');
+check('the audit refuses a notification\'s action', actionProblem('org.gnome.Epiphany', 'show-downloads') === 'a notification\'s action');
+check('the audit refuses an unknown action or app', actionProblem('org.gnome.Epiphany', 'nope') !== null && actionProblem('org.example.X', 'new-window') !== null);
+check('Downloads is Ctrl+Shift+Y now', rows.some((r) => r.key === 'downloads' && r.shortcut === 'showDownloads' && !r.action));
 check('every row has a hint or none, never an empty one', rows.every((r) => M.HINTS[r.key] === undefined || M.HINTS[r.key].length > 0));
 check('an unknown app has none', M.gtkMenusFor('org.example.Nothing') === null && M.gtkMenusFor('__proto__') === null && M.gtkMenusFor(undefined) === null);
 
