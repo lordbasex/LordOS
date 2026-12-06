@@ -68,9 +68,19 @@ counts (a fill, a border, a shadow, a blur, text, an image), so the band's empty
 stop scanout. Over that window the band also keeps its input: a click on a node of the band (Stop, a prompt's buttons)
 is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill) leaves them to the app, and while a
 `system` prompt or the `capture` selection shows, the full-screen window never takes the keys back (`fs_takes_keys`):
-a password typed into the prompt never reaches the app. The SDK draws the corner pill on the display a Linux
-full-screen window covers (`sdk/capturemodel.js` `cornerDisplays`). A LordOS window in full screen is in `floating`
-(30), below the band, as before. Tests: `engine-test` `test_fullscreen_safety`, `capture_model_test.mjs`.
+a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
+band, as before.
+
+**The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
+keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a
+capture starts during the full screen (a new kind: the microphone, then the camera) or when the full screen begins with
+a capture running, and while the person rests the pointer at that display's top edge (`useEdgeReveal`, as a hidden bar
+comes back: 400 ms on the edge, gone 500 ms after leaving the top 40 px); leaving the full screen brings the bar and its
+pill back. In between nothing of it is in the tree, the band draws nothing and scanout resumes (`sdk/capturemodel.js`
+`cornerDisplays`, `fsPillFlashes`; `sdk/capturestatus.jsx` `FsPill`). A LordOS window in full screen, a hidden bar and a
+community theme keep the steady corner pill elsewhere. Hands' banner and turn card, notification banners and the system
+prompts are unchanged: always drawn over the window. Tests: `engine-test` `test_fullscreen_safety`,
+`capture_model_test.mjs`, `capture_fspill_scene.mjs`.
 
 ## Using it
 

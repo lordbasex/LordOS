@@ -1,6 +1,6 @@
 // capture_model_test.mjs — the capture indicator by the clock (sdk/capturemodel.js): which glyph the pill shows for what
 // is captured, the rows of its panel (one per app, whatever source said so) and what each row's buttons do.
-import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects } from '../../sdk/capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cameraUseOf, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects, captureKinds, fsPillFlashes, FS_PILL_MS } from '../../sdk/capturemodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -162,13 +162,26 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
 {
   const ds = [{ id: 1, x: 0, y: 0, w: 1280, h: 800 }, { id: 2, x: 1280, y: 0, w: 1920, h: 1080 }];
   const ids = (l) => l.map((d) => d.id);
-  eq('corner: nothing full screen, no bar hidden: none', ids(cornerDisplays(ds, {})), []);
-  eq('corner: a LordOS window full screen: every display', ids(cornerDisplays(ds, { full: true })), [1, 2]);
-  eq('corner: a community theme: every display', ids(cornerDisplays(ds, { always: true })), [1, 2]);
-  eq('corner: a hidden bar not in view: its display', ids(cornerDisplays(ds, { under: ['2'] })), [2]);
-  eq('corner: Chromium F11 on the first display: that display only', ids(cornerDisplays(ds, { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] })), [1]);
-  eq('corner: a video full screen on the second display', ids(cornerDisplays(ds, { fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] })), [2]);
-  eq('corner: one display without a height (the fallback) meets a full-screen rect', ids(cornerDisplays([{ x: 0, y: 0, w: 1280 }], { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }).map((d) => ({ id: d.w }))), [1280]);
+  const plan = (o) => { const r = cornerDisplays(ds, o); return { pill: ids(r.pill), fs: ids(r.fs) }; };
+  eq('corner: nothing full screen, no bar hidden: none', plan({}), { pill: [], fs: [] });
+  eq('corner: a LordOS window full screen: the pill on every display, as before', plan({ full: true, fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [1, 2], fs: [] });
+  eq('corner: a community theme: every display', plan({ always: true }), { pill: [1, 2], fs: [] });
+  eq('corner: a hidden bar not in view: its display', plan({ under: ['2'] }), { pill: [2], fs: [] });
+  eq('corner: Chromium F11 on the first display: flash/reveal there, not a steady pill', plan({ fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [], fs: [1] });
+  eq('corner: a video full screen on the second display', plan({ fsRects: [{ x: 1280, y: 0, w: 1920, h: 1080 }] }), { pill: [], fs: [2] });
+  eq('corner: a Linux full screen wins over a hidden bar and a community theme on its display', plan({ always: true, under: ['1'], fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }), { pill: [2], fs: [1] });
+  eq('corner: one display without a height (the fallback) meets a full-screen rect', cornerDisplays([{ x: 0, y: 0, w: 1280 }], { fsRects: [{ x: 0, y: 0, w: 1280, h: 800 }] }).fs.length, 1);
+  // the flash: FS_PILL_MS, when a capture starts during the full screen or the full screen begins with one running
+  const F = '0,0,1280,800';
+  eq('flash: 3 s', FS_PILL_MS, 3000);
+  eq('flash: the microphone starts during F11', fsPillFlashes({ kinds: '', fsKey: F }, { kinds: 'mic', fsKey: F }), true);
+  eq('flash: F11 begins with the microphone already on', fsPillFlashes({ kinds: 'mic', fsKey: '' }, { kinds: 'mic', fsKey: F }), true);
+  eq('flash: the camera joins the microphone', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: 'camera,mic', fsKey: F }), true);
+  eq('flash: nothing new (a re-render): none, so scanout comes back', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: 'mic', fsKey: F }), false);
+  eq('flash: a capture stops: none', fsPillFlashes({ kinds: 'camera,mic', fsKey: F }, { kinds: 'mic', fsKey: F }), false);
+  eq('flash: nothing captured: none', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: '', fsKey: F }), false);
+  eq('flash: no full screen: none (the bar shows it)', fsPillFlashes({ kinds: '', fsKey: '' }, { kinds: 'mic', fsKey: '' }), false);
+  eq('flash: capture kinds', [captureKinds([]), captureKinds([{ camera: true, mic: true }]), captureKinds([{ screen: 'screen' }])], ['', 'camera,mic', 'screen']);
   const list = [
     { id: 'linux#3', args: { fullscreenRect: { x: 0, y: 0, w: 1280, h: 800 } } },
     { id: 'linux#4', minimized: true, args: { fullscreenRect: { x: 1280, y: 0, w: 1920, h: 1080 } } },

@@ -138,18 +138,36 @@ export function captureGlyph(rows) {
   return null;
 }
 
-// The displays the corner pill is drawn on (capturestatus.jsx CaptureCorner): every one while a LordOS window is full
-// screen or the theme is a community one (always), else each display a Linux window covers in its own full screen (its
-// fullscreenRect: the bar is under it there) and each whose bar is hidden and not in view (under: display ids). A
-// display without a height (the fallback of one display) counts as reaching down without end.
+// The displays the corner pill is drawn on (capturestatus.jsx CaptureCorner), as two lists. pill: drawn for as long as
+// something captures: every display while a LordOS window is full screen (full), and, outside a Linux full screen, every
+// display with a community theme (always) and each whose bar is hidden and not in view (under: display ids). fs: the
+// displays a Linux window covers in its own full screen (fsRects, its fullscreenRect): there the pill is drawn only for
+// FS_PILL_MS when a capture starts or the full screen begins (fsPillFlashes), and while the person brings the bar back
+// at the top edge, so the window goes straight to the card the rest of the time (direct scanout; maintainer's decision,
+// 2026-12-06). A display without a height (the fallback of one display) counts as reaching down without end.
+export const FS_PILL_MS = 3000;
 export function cornerDisplays(displays, { full = false, always = false, under = [], fsRects = [] } = {}) {
   const list = Array.isArray(displays) ? displays : [];
-  if (full || always) return list;
+  if (full) return { pill: list, fs: [] };
   const meets = (r, d) => {
     const x = d.x || 0, y = d.y || 0, w = d.w > 0 ? d.w : Infinity, h = d.h > 0 ? d.h : Infinity;
     return r && r.w > 0 && r.h > 0 && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y;
   };
-  return list.filter((d) => under.includes(String(d.id)) || fsRects.some((r) => meets(r, d)));
+  const fs = list.filter((d) => fsRects.some((r) => meets(r, d)));
+  return { pill: list.filter((d) => !fs.includes(d) && (always || under.includes(String(d.id)))), fs };
+}
+
+// What is captured, as one string for a store selector ('camera,mic,screen', '' for nothing)
+export function captureKinds(rows) {
+  const s = captureSummary(rows);
+  return ['camera', 'mic', 'screen'].filter((k) => s[k]).join(',');
+}
+// The pill flashes over a Linux full screen (FS_PILL_MS): something captures and, since the last look (prev), a kind of
+// capture started (a microphone after the camera too), or a Linux window went full screen (a new rect in its key)
+export function fsPillFlashes(prev, next) {
+  if (!next || !next.kinds || !next.fsKey) return false;
+  const was = new Set((prev?.kinds || '').split(',').filter(Boolean)), rects = new Set((prev?.fsKey || '').split(';').filter(Boolean));
+  return next.kinds.split(',').some((k) => !was.has(k)) || next.fsKey.split(';').some((r) => !rects.has(r));
 }
 
 // The full-screen rects of the Linux windows shown in their own full screen (sdk/wayland.js sets args.fullscreenRect),
