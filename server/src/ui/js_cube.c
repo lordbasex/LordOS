@@ -10,9 +10,10 @@
  *   events: __lordCube(type, data) 'open' | 'face' | 'closed' (js.c js_cube_event)
  *
  * Closed values only: ids of [A-Za-z0-9._:-]{1,64}, at most 9 faces and 32 frames a face, numbers clamped. No call
- * takes pixels, shaders, meshes, paths or URLs, and none returns a snapshot. A community theme (its realm, or a session
- * running one), an isolated app (lord.cube is not registered there) and anything an AI agent's input started are
- * refused: the person opens the cube. */
+ * takes pixels, shaders, meshes, paths or URLs, and none returns a snapshot or any other pixel. Official and community
+ * themes alike (maintainer, 2026-12-06): the engine's guards are the protection. open needs the person's own fresh
+ * press, checked in C (cube_core_activation) and rate-limited; anything an AI agent's input started is refused; an
+ * isolated app has no lord.cube. No call changes a guard, the kill switch or the quality steps. */
 #include "js_cube.h"
 #include "js.h"
 #include "../cube/guard.h"
@@ -35,10 +36,10 @@ static double mono_ms(void) {
 }
 void js_cube_host(const JsCubeHost *h) { if (h) host = *h; }
 
-/* the person's own call: not a community theme's, not an agent's */
+/* never anything an AI agent's input started (the person's fresh press is checked again in C: cube_core_open) */
 static int refused(JSContext *c) {
     (void)c;
-    return js_community_theme() || js_run_origin() == HANDS_ORIGIN_AGENT || hands_injecting();
+    return js_run_origin() == HANDS_ORIGIN_AGENT || hands_injecting();
 }
 
 static int get_str(JSContext *c, JSValueConst o, const char *k, char *out, size_t n) {
@@ -181,6 +182,8 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     int rc = cube_core_open(&r, &e, aspect > 0 ? aspect : 1.78f, mono_ms());
     if (rc == CUBE_E_BUSY) return JS_NewString(c, "busy");
     if (rc == CUBE_E_ARGS) return JS_NewString(c, "bad-args");
+    if (rc == CUBE_E_ACTIVATION) return JS_NewString(c, "no-activation");
+    if (rc == CUBE_E_RATE) return JS_NewString(c, "rate");
     if (rc == CUBE_E_UNAVAILABLE) {
         char w[48];
         snprintf(w, sizeof w, "unavailable:%s", cube_why_word(cube_core_available(&e)));
@@ -215,7 +218,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
 
 static JSValue f_snapshot(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (argc < 1 || !JS_IsString(argv[0]) || js_community_theme()) return JS_FALSE;
+    if (argc < 1 || !JS_IsString(argv[0])) return JS_FALSE;
     const char *id = JS_ToCString(c, argv[0]);
     int ok = id && cube_id_ok(id) && cube_snap_take(id);
     if (id) JS_FreeCString(c, id);
@@ -234,7 +237,7 @@ static JSValue f_forget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 static JSValue f_config(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (argc < 1 || !JS_IsObject(argv[0]) || js_community_theme()) return JS_NewString(c, "bad-args");
+    if (argc < 1 || !JS_IsObject(argv[0])) return JS_NewString(c, "bad-args");
     CubeConfig cfg = cube_core()->cfg;
     char q[16];
     int r = get_str(c, argv[0], "quality", q, sizeof q);

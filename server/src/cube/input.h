@@ -23,12 +23,19 @@ enum { CUBE_C_SELECT, CUBE_C_ESC, CUBE_C_API, CUBE_C_AGENT, CUBE_C_PROMPT, CUBE_
        CUBE_C_GPU, CUBE_C_DISPLAY, CUBE_C_WATCHDOG, CUBE_C_OFF, CUBE_C_N };
 enum { CUBE_M_ROTATE, CUBE_M_SWITCH };
 enum { CUBE_Q_LOW, CUBE_Q_MEDIUM, CUBE_Q_HIGH, CUBE_Q_AUTO };
-enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -3 };
+enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -3, CUBE_E_ACTIVATION = -4, CUBE_E_RATE = -5 };
 
 #define CUBE_MINI_MAX 32
 #define CUBE_ID_MAX 64
 #define CUBE_WATCHDOG_MS 60000.0
 #define CUBE_SLOW_WINDOW 30
+/* Opening needs the person's own fresh input (cube_core_activation, noted by main.c from this computer's devices
+ * only): one open per activation, within this many ms. And no more than CUBE_RATE_N opens per CUBE_RATE_MS, at least
+ * CUBE_RATE_GAP_MS apart (a theme can't flash the cube). */
+#define CUBE_ACTIVATION_MS 1000.0
+#define CUBE_RATE_GAP_MS 400.0
+#define CUBE_RATE_N 12
+#define CUBE_RATE_MS 60000.0
 
 const char *cube_why_word(int why);
 const char *cube_close_word(int c);
@@ -93,10 +100,16 @@ int  cube_id_ok(const char *id);           /* a desktop id: 1..64 of [A-Za-z0-9.
 const CubeState *cube_core(void);
 int  cube_core_is_open(void);
 int  cube_core_available(const CubeEnv *e);                    /* CUBE_WHY_* */
-/* aspect: the main display's w/h (the prism's shape) */
+/* the person pressed a key, a button or the touchpad on this computer (main.c on_input / tp_button; never an agent's,
+ * the remote desktop's, the test hooks' or the screen-sharing API's input) */
+void cube_core_activation(double now_ms);
+/* aspect: the main display's w/h (the prism's shape). Needs an unused activation of the last CUBE_ACTIVATION_MS
+ * (consumed by any attempt that gets that far) and the rate limit; CUBE_E_ACTIVATION / CUBE_E_RATE otherwise. */
 int  cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double now_ms);
 void cube_core_close(int why);                                  /* no-op when closed */
-int  cube_core_config(const CubeConfig *c);                     /* clamps; 0 */
+/* clamps; 0. A quality asked while open never raises the level drawn: the steps down and the "slow" off are the
+ * engine's and nothing undoes them (no call resets them; a theme can't). */
+int  cube_core_config(const CubeConfig *c);
 /* each frame or loop pass: guards, the watchdog, physics, the face events, switch mode's end. 1 while open. */
 int  cube_core_tick(const CubeEnv *e, double now_ms);
 /* the time between two shown frames of the cube and the display's refresh period (ms): steps quality down */

@@ -98,8 +98,9 @@ int main(int argc, char **argv) {
     }
     CubeConfig cfg = { CUBE_Q_HIGH, 1.0f, 0, 0 };
     cube_core_config(&cfg);
-    CHECK(cube_core_open(&r, &env, (float)W / H, 0) == CUBE_E_OK, "opens");
-    for (double t = 0; t < 1500; t += 16) cube_core_tick(&env, t);   /* settled and zoomed in */
+    cube_core_activation(1);
+    CHECK(cube_core_open(&r, &env, (float)W / H, 2) == CUBE_E_OK, "opens");
+    for (double t = 2; t < 1500; t += 16) cube_core_tick(&env, t);   /* settled and zoomed in */
 
     /* 1. the front face in the middle, the background in the corners */
     CHECK(render() == 0, "frame drawn");
