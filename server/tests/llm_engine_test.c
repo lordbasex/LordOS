@@ -192,7 +192,8 @@ static void agent_pure(void) {
               strstr(b, "\\\"why\\\":\\\"Es lo que pide la orden\\\"") && strstr(b, "\\\"answer\\\":\\\"Listo.\\\""),
               "the language, the examples in it and the apps are in the system text: %s", b ? b : "(none)");
         CHECK(b && strstr(b, "{\"role\":\"user\",\"content\":\"abri notas\\u000aWhat LordOS says about the apps this order may need:\\u000a- notes: To make a new note") &&
-              strstr(b, "Answer with the next step, or with done when the order is fulfilled or cannot be. Write \\\"why\\\" and \\\"answer\\\" in Spanish.\"}"),
+              strstr(b, "\\u000aFirst check the order: does it say the time, the name, which one or the text that the step needs?") &&
+              strstr(b, "If it does, answer with the next step, or with done when the order is fulfilled or cannot be. Write \\\"why\\\" and \\\"answer\\\" in Spanish.\"}"),
               "the order is followed by the apps' notes, the question and the language once more");
         CHECK(b && strstr(b, "{\"const\":\"open_app\"},\"app\":{\"enum\":[\"notes\",\"calculator\"]}") && !strstr(b, "{\"const\":\"click\"}") && !strstr(b, "{\"const\":\"set_value\"}") &&
               strstr(b, "{\"const\":\"type\"}") && strstr(b, "{\"const\":\"done\"}"), "open_app only takes a listed id; with no ref given, click and set_value are not offered");
@@ -202,7 +203,7 @@ static void agent_pure(void) {
         b = llm_agent_body("abri notas", seen, 2, 1, nonce, &ctx);
         CHECK(b && strstr(b, "{\"const\":\"click\"},\"ref\":{\"enum\":[\"ref_7\",\"ref_12\"]}") && strstr(b, "{\"const\":\"set_value\"},\"ref\":{\"enum\":[\"ref_7\",\"ref_12\"]}"),
               "click and set_value only take a ref a kept result holds: %s", b ? b : "(none)");
-        CHECK(b && strstr(b, ">>> 0123456789abcdef\\u000aThe order: abri notas\\u000aWhat LordOS says about the apps this order may need:\\u000a- notes:") && strstr(b, "\\u000aAnswer with the next step, or with done") &&
+        CHECK(b && strstr(b, ">>> 0123456789abcdef\\u000aThe order: abri notas\\u000aWhat LordOS says about the apps this order may need:\\u000a- notes:") && strstr(b, "\\u000aFirst check the order:") &&
               strstr(b, "{\"const\":\"read_window\"}") && strstr(b, "{\"const\":\"windows\"}"), "the newest result is followed by the order again, the notes and the question");
         {
             /* after an act that ran the question is whether that is all; with a fresh view no other look is offered but find */
@@ -218,7 +219,7 @@ static void agent_pure(void) {
             free(a);
             LlmTurn refused[2] = { seen[1], { "{\"tool\":\"click\",\"ref\":\"ref_7\"}", "refused: policy", NULL } };
             a = llm_agent_body("abri notas", refused, 2, 1, nonce, &fresh);
-            CHECK(a && strstr(a, "refused: policy\\u000aThe order: abri notas") && strstr(a, "Answer with the next step") && strstr(a, "{\"const\":\"read_window\"}"), "after a refusal: the next step, every look offered");
+            CHECK(a && strstr(a, "refused: policy\\u000aThe order: abri notas") && strstr(a, "answer with the next step") && strstr(a, "{\"const\":\"read_window\"}"), "after a refusal: the next step, every look offered");
             free(a);
         }
         { JDoc d; CHECK(b && !json_parse(b, strlen(b), &d, NULL, 0), "and is JSON"); if (b && d.root) json_free(&d); }
@@ -234,6 +235,64 @@ static void agent_pure(void) {
             CHECK(a && !strstr(a, "{\"const\":\"click\"}") && !strstr(a, "{\"const\":\"open_app\"}") && !strstr(a, "{\"const\":\"type\"}") && !strstr(a, "opens an app") &&
                   strstr(a, "{\"const\":\"done\"}") && strstr(a, "which windows are open?"), "a question: looks and done, nothing else");
             free(a);
+        }
+        {
+            /* (2026-12-04) an order that lacks a detail is asked for: the second shape of `done` ({"tool":"done","ask":…}),
+             * named and offered only where Alma may act, and only before a click, a text or a value of the kept exchanges */
+#define ASK_SHAPE "{\"const\":\"done\"},\"ask\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"required\":[\"tool\",\"ask\"],\"additionalProperties\":false}"
+            CHECK(strstr(llm_agent_schema(1), ASK_SHAPE) && !strstr(llm_agent_schema(0), "\"ask\"") && strstr(llm_agent_system(1), "{\"tool\":\"done\",\"ask\":\"At what time?\"}") &&
+                  strstr(llm_agent_system(1), "\n9. When the order says what to do but lacks a detail only the person knows") && !strstr(llm_agent_system(0), "\"ask\"") && !strstr(llm_agent_system(0), "\n9. "),
+                  "the question for a missing detail: a shape of done, a rule and an example, only with the acting tools");
+            LlmAgentCtx k = ctx;
+            k.ex[4] = "¿A qué hora?";
+            char *a = llm_agent_body("poné una alarma", seen, 2, 1, nonce, &k);
+            CHECK(a && strstr(a, ASK_SHAPE) && strstr(a, "set an alarm (the order does not say at what time): {\\\"tool\\\":\\\"done\\\",\\\"ask\\\":\\\"¿A qué hora?\\\"}") && strstr(a, "{\\\"tool\\\":\\\"done\\\",\\\"ask\\\":\\\"<a question>\\\"} ends the order by asking"),
+                  "before any act the question is offered, its example in the desktop's language: %s", a ? a : "(none)");
+            { JDoc d; CHECK(a && !json_parse(a, strlen(a), &d, NULL, 0), "and is JSON"); if (a && d.root) json_free(&d); }
+            free(a);
+            a = llm_agent_body("poné una alarma", seen, 2, 1, nonce, &ctx);
+            CHECK(a && strstr(a, "\\\"ask\\\":\\\"At what time?\\\"}"), "with no fifth sentence given the example's question is the English one");
+            free(a);
+            LlmTurn opened[2] = { seen[1], { "{\"tool\":\"open_app\",\"app\":\"notes\"}", NULL, "Done so far for this order: opened the app \"Notas\"." } };
+            LlmTurn pressed[2] = { seen[1], { "{\"tool\":\"click\",\"ref\":\"ref_7\"}", NULL, "Done so far for this order: pressed the button \"Nueva nota\"." } };
+            LlmTurn typed[2] = { { "{\"tool\":\"type\",\"text\":\"x\"}", NULL, "Done so far." }, seen[1] }, set[2] = { { "{\"tool\":\"set_value\",\"ref\":\"ref_7\",\"value\":\"x\"}", NULL, "Done so far." }, seen[1] };
+            LlmTurn no[2] = { seen[1], { "{\"tool\":\"click\",\"ref\":\"ref_7\"}", "refused: the person said no", NULL } };
+            char *o = llm_agent_body("o", opened, 2, 1, nonce, &ctx), *p = llm_agent_body("o", pressed, 2, 1, nonce, &ctx), *t2 = llm_agent_body("o", typed, 2, 1, nonce, &ctx), *s2 = llm_agent_body("o", set, 2, 1, nonce, &ctx),
+                 *n2 = llm_agent_body("o", no, 2, 1, nonce, &ctx), *ro = llm_agent_body("o", seen, 2, 0, nonce, &ctx);
+            LlmAgentCtx q = ctx;
+            q.look = 1;
+            char *lk = llm_agent_body("o", seen, 2, 1, nonce, &q);
+            CHECK(o && strstr(o, ASK_SHAPE) && n2 && strstr(n2, ASK_SHAPE), "an app opened, or a click the person refused, committed nothing: the question is still offered");
+            CHECK(o && strstr(o, "answer with that step. If the order lacks a detail only the person knows") && p && !strstr(p, "lacks a detail only the person knows (a time, a name, which one, what text), answer") &&
+                  ro && strstr(ro, "\\u000aAnswer with the next step, or with done") && !strstr(ro, "First check the order") && lk && strstr(lk, "\\u000aAnswer with the next step, or with done"),
+                  "the tail says it only while it is offered: after an app opened, not after a click; never at readonly or for a question");
+            LlmTurn made[2] = { seen[1], { "{\"tool\":\"type\",\"text\":\"Hola\"}", "invalid: not-said", NULL } };
+            char *mu = llm_agent_body("o", made, 2, 1, nonce, &ctx);
+            CHECK(mu && strstr(mu, "invalid: not-said\\u000aThe order: o") && strstr(mu, "\\u000aThe order does not give that text, so it was not written. Never make a text up: ask the person for it with done and \\\"ask\\\".\\u000aFirst check"),
+                  "a text the model made up: told so in one fixed sentence");
+            free(mu);
+            CHECK(p && !strstr(p, ASK_SHAPE) && t2 && !strstr(t2, ASK_SHAPE) && s2 && !strstr(s2, ASK_SHAPE), "after a click, a typed text or a value that ran it is not offered");
+            CHECK(ro && !strstr(ro, "\"ask\"") && !strstr(ro, "ask\\\"") && lk && !strstr(lk, "\"ask\"") && !strstr(lk, "ask\\\""), "nor named, at readonly or for a question about the screen");
+            free(o); free(p); free(t2); free(s2); free(n2); free(ro); free(lk);
+            /* the model's answer read for the audit trail: exactly that shape */
+            CHECK(llm_agent_asks("{\"tool\":\"done\",\"ask\":\"¿Para qué hora?\"}") && llm_agent_asks(" { \"tool\" : \"done\" , \"ask\" : \"At what time?\" } ") && llm_agent_asks("{\"ask\":\"x\",\"tool\":\"done\"}"),
+                  "a done with a question is one");
+            static char longq[LLM_AGENT_ASK_CHARS + 64], fullq[LLM_AGENT_ASK_CHARS + 64];
+            int ln = snprintf(longq, sizeof longq, "{\"tool\":\"done\",\"ask\":\"");
+            memset(longq + ln, 'q', LLM_AGENT_ASK_CHARS + 1);
+            snprintf(longq + ln + LLM_AGENT_ASK_CHARS + 1, sizeof longq - (size_t)ln - LLM_AGENT_ASK_CHARS - 1, "\"}");
+            memcpy(fullq, longq, (size_t)ln + LLM_AGENT_ASK_CHARS);
+            snprintf(fullq + ln + LLM_AGENT_ASK_CHARS, sizeof fullq - (size_t)ln - LLM_AGENT_ASK_CHARS, "\"}");
+            CHECK(llm_agent_asks(fullq), "200 characters are taken");
+            CHECK(!llm_agent_asks("{\"tool\":\"done\",\"ask\":\" q?\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"q? \"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"evil\xe2\x80\xae?\"}") &&
+                  !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"zero\xe2\x80\x8bwidth\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"c1\xc2\x85\"}") && llm_agent_asks("{\"tool\":\"done\",\"ask\":\"¿Qué carpeta? 何時？\"}"),
+                  "a space at an end, a direction, zero-width or C1 character: none, as the shell's reader");
+            CHECK(!llm_agent_asks(NULL) && !llm_agent_asks("") && !llm_agent_asks("{\"tool\":\"done\",\"answer\":\"At what time?\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"q?\",\"answer\":\"x\"}") &&
+                  !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":true}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"two\\nlines\"}") &&
+                  !llm_agent_asks("{\"tool\":\"click\",\"ask\":\"q?\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"q?\"} and more") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"a\",\"ask\":\"b\"}") &&
+                  !llm_agent_asks("[{\"tool\":\"done\",\"ask\":\"q?\"}]") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"nul\\u0000\"}") && !llm_agent_asks("{\"tool\":\"done\",\"ask\":\"bell\\u0007\"}") && !llm_agent_asks(longq),
+                  "an answer, both, an empty or long question, two lines, a control character, another tool, text after it, a key twice, a list: none");
+#undef ASK_SHAPE
         }
         LlmAgentCtx none = { 0 }, odd = { "xx", NULL, 0, NULL, 0, 0, { 0 }, 0 };
         b = llm_agent_body("o", NULL, 0, 1, nonce, &none);

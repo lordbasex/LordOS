@@ -99,6 +99,7 @@
 #include "../secret/secfield.h"
 #include "../fsops.h"
 #include "../llm/engine.h"
+#include "../sec/json.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -408,6 +409,14 @@ static JSValue f_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 
 static int alma_job;                /* the model job of the order being served, 0 none */
 int js_hands_alma_busy(void) { return alma_job > 0 && llm_running(alma_job); }
+void js_hands_alma_took(int id, const char *json) {
+    if (id <= 0 || id != alma_job || !json) return;
+    JDoc d;
+    if (json_parse(json, strlen(json), &d, NULL, 0)) return;
+    const char *content = json_bool(d.root, "ok", 0) ? json_str(d.root, "content") : NULL;
+    if (content && llm_agent_asks(content)) hands_alma_asked();
+    json_free(&d);
+}
 
 static JSValue alma_no(JSContext *c, int rc, int why, const char *error) {
     JSValue o = JS_NewObject(c);

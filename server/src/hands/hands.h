@@ -729,6 +729,11 @@ int  hands_alma_step(const HandsAlmaStep *s, int *id, int *why);
 /* the person's answer to the card: yes marks it once (only right after their own click or key, never under an agent's
  * input), no drops it. 0, -1 no such card (or it ran out), -2 not the person's own press */
 int  hands_alma_approve(int card, int yes);
+/* (2026-12-04) the model ended the order being served with a question for a detail it lacks (llm_agent_asks: read by
+ * lord-server from the job's own answer, never from the shell's word). Recorded once per order in the audit trail as a
+ * `connect` record of Alma's, what `asked`, detail `order=<n>`: no word of the question. Not recorded when a click, a
+ * typed text or a value of this order already ran (then it is no question before acting), or with no order served. */
+void hands_alma_asked(void);
 /* the answer text of the step whose result the status shows (malloc'd; NULL none) */
 char *hands_alma_out(int id);
 

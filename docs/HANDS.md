@@ -1536,6 +1536,10 @@ still goes wrong.
   **Resume** (`lord.hands.unhold`), Send is disabled, Enter does nothing, and nothing is asked of lord-server or of the
   model; what was typed stays in the field and can be sent as soon as Hands resumes. While Hands is off the panel says
   so and where to turn it on.
+- **Alma asks for what an order lacks** (2026-12-04; "An order that lacks a detail" below). "Set an alarm" has no
+  time: Alma presses nothing and ends the order with a question in the order's language ("At what time?"). The panel
+  shows it under "Alma asks:" and its field takes the keys; what you send next is your answer ("Reply"), and Alma goes
+  on with the order and the answer. "New order" drops the question.
 - **Each way an order can fail has its own sentence** (`sdk/almahandsmodel.js` `askEnd`, from the closed word
   `lord.hands.almaAsk` already returns or the model job's error code). Before, every failure of the ask read "The
   model could not answer", also when lord-server had refused the order and the model was never asked.
@@ -1552,6 +1556,7 @@ still goes wrong.
   | `model-failed` | the job failed or ran out of time (`llm.failed`, `llm.timeout`, `llm.answer`) | The model could not answer |
   | `model-error` | two answers in a row that are no step | The model's answer was not a step Alma can take |
   | `step-limit`, `refused`, `stopped` | the bounds, the person's Stop | as before |
+  | `asked` (no failure) | the model ended the order with a question before anything was pressed, typed or set | "Alma asks:" and the question; the field has the keys for the answer |
   | `wandering` | the loop's guard: twice in a row the model proposed something that shares nothing with the order (neither was asked nor run) | Alma was about to press controls that have nothing to do with your order, so it stopped |
   | `repeating` | the loop's guard: the act that had just run, or the same look, proposed again and again | Alma kept repeating the same step without getting anywhere, so it stopped |
 
@@ -1575,7 +1580,7 @@ a step is exactly one existing Hands call:
 | `type` | `text` (one line, at most 160 bytes) | `Type` | write |
 | `set_value` | `ref`, `value` (one line, at most 160 bytes) | `SetValue` | write |
 | `open_app` | `app` (an id) | `OpenApp` | write |
-| `done` | `answer` | none: ends the order | — |
+| `done` | `answer`, or (2026-12-04) `ask` in its place: one clean line, at most 200 characters | none: ends the order (with `ask`: as `asked`, "An order that lacks a detail") | — |
 
 No coordinates, no keys or chords, no paste, no paths, no screenshot, no closing a window, no handoff, nothing that
 runs code. An answer that is not exactly one of these (another tool, another key, a second object, a longer text, a
@@ -1595,7 +1600,8 @@ with the real model no answer carried a `<think>` block, and the reader drops on
 **The fixed text** (rewritten on 2026-12-04, measured) says what each tool is for, that `open_app` is the only way to
 open an app (never clicking through menus), that the order ends with `done` as soon as it is fulfilled or cannot be,
 that nothing is pressed that the order does not need, the language of `why` and of the answer, the rule about data,
-and five examples. A small model copies an example's words into its own answers ("I pressed Save." after pressing
+since 2026-12-04 that an order which lacks a detail only the person knows is asked for and not guessed (rule 9), and
+six examples. A small model copies an example's words into its own answers ("I pressed Save." after pressing
 something else), so the examples hold only sentences that stay true wherever they are copied to ("It is what the order
 asks for", "Done.", "There is no app with that name on this computer.", "I cannot do that on this computer.").
 
@@ -1606,7 +1612,7 @@ asks for", "Done.", "There is no app with that name on this computer.", "I canno
 | `lang` | the desktop's locale code | the text names the language (a closed table of the 35 locales; any other: "the language of the person's order") |
 | `apps` | the launcher's apps, `{ id, name }`, at most 64 | listed after the fixed text; **the schema holds `open_app` to those ids** |
 | `guide` | at most 12 one-line notes from the apps' declared skills ("App skills") | after the order, at the end of the request |
-| `examples` | the examples' four sentences in the desktop's language (`hands.alma.ex.*`, LordOS's own translations; one clean line each, no quote, brace or backslash) | in the examples: a model answers in the language its examples are in |
+| `examples` | the examples' five sentences in the desktop's language (the fifth, since 2026-12-04, the question of the "set an alarm" example; `hands.alma.ex.*`, LordOS's own translations; one clean line each, no quote, brace or backslash) | in the examples: a model answers in the language its examples are in |
 | `fresh` | the newest result already shows the window in front as it is | `windows`, `read_window` and `events` are not offered for this answer |
 | `look` | the order is a question (the shell's reading of it) | no acting tool is named or offered for this job, whatever Alma's level: it can only lower |
 
@@ -1686,8 +1692,10 @@ before: nothing runs that was not asked, and no tool was added.
   before the model; a `read_window` or `windows` proposed then is not run. The model is told once ("answer with
   done"); the second time the order ends as done with the list above, instead of two more looks and an ending that
   reads as not knowing what to do (ws224, "abrí Ajustes y mostrame Pantallas").
-- **What an order lacks is asked for by the skill's sentence.** The fixed text is lord-server's and was not changed.
-  The Clock's alarm skill says it: "With no time in the order: answer done and ask at what time." That skill also
+- **What an order lacks is asked for** (2026-12-04: by the fixed text's rule 9, for every app; "An order that lacks
+  a detail" below). Before that day only the Clock's alarm skill said it, in a sentence of its own that is gone now
+  ("With no time in the order: answer done and ask at what time"); the skill still says "An alarm needs its time in
+  the order". That skill also
   only **prepares** an alarm (hour and minutes set in the sheet, "the person saves it"): measured with Save in the
   sentence, "set an alarm" with no time saved one at 07:00 in two orders of three. A
   time from now ("in 10 minutes", "a partir de ahora", "daqui a 15 minutos") is the timer's skill, since a small
@@ -1726,7 +1734,7 @@ for 30 apps: `guideFor` takes the skills the order asks for in somebody's words,
 | About LordOS | the version; System Report… |
 | Calculator | compute; a key |
 | Calendar | a view or Today; a new event; previous / next |
-| Clock | its tabs; start the stopwatch; a timer of N minutes (also "in N minutes"); an alarm at a time, prepared (hour and minutes set; Save stays the person's; with no time in the order: ask for it) |
+| Clock | its tabs; start the stopwatch; a timer of N minutes (also "in N minutes"); an alarm at a time, prepared (hour and minutes set; Save stays the person's; with no time in the order Alma asks for it, as the fixed text says for any missing detail) |
 | Cleaner | scan (it only looks); a section |
 | Contacts | a new contact; search |
 | Emoji & Symbols | search an emoji; its tabs |
@@ -1966,6 +1974,66 @@ judgment (when to stop, what a vague order means, saying no), which is where a l
 on a processor would take two to three times as long per step. Until it is measured, the 1.7B is marked
 `hands: 'limited'` in the catalog and the panel says so; nothing is claimed for the 4B.
 
+### An order that lacks a detail
+
+In development (unreleased); approved by the maintainer on 2026-12-04, after his own test: "poné una alarma", with no
+time. The small model opened the Clock and ended "Listo."; the larger one set an hour of its own and ran out of steps.
+Now Alma **asks**: it ends the order with a question in the order's language ("¿Para qué hora?"), having pressed
+nothing; the person answers ("a las 7") and Alma goes on. No tool word was added and no native.
+
+**The answer's second shape.** `done` is `{"tool":"done","answer":"…"}` or, in its place,
+`{"tool":"done","ask":"<a question>"}`: one clean line of at most 200 characters, never beside an answer or a reason.
+The key is chosen before the text, so a model that means to ask says so before it writes the question, and neither
+the panel nor the trail has to guess from the words (a question mark is no test: Thai writes none, Greek writes `;`).
+
+**The fixed text** (`llm/agent.c`) gained three things, only where the acting tools are named:
+
+```
+- {"tool":"done","ask":"<a question>"} ends the order by asking the person for what the order does not say
+9. When the order says what to do but lacks a detail only the person knows (at what time, which name, which one of
+   several, what text), do nothing first: answer at once with done and "ask", one short question. When the order has
+   the detail, never ask: do it.
+set an alarm (the order does not say at what time): {"tool":"done","ask":"At what time?"}
+```
+
+The example's question is the fifth of the sentences the shell gives in the desktop's language (`hands.alma.ex.ask`,
+in the 35 locales). TOKENS_TBD
+
+**The schema** offers that shape only where the acting tools are offered (not at `readonly`, not for a question about
+the screen: those are answered) and only while no kept exchange is a click, a typed text or a value that ran. An app
+opened commits nothing, so "open the Clock and set an alarm" may still be asked about after the Clock is open.
+
+**The loop** (`runAlmaHands`). A question before anything was pressed, typed or set ends the order with the closed
+word **`asked`**, the question as its answer. Two cases are not `asked`:
+
+| The model asks… | The order ends as | The panel says |
+|---|---|---|
+| before any click, text or value (an app may be open) | `asked` | "Alma asks:" and the question; the field has the keys; **Reply** / **New order** |
+| again, as its answer to the person's answer | `done` (`say` `missing`) | LordOS's own sentence that a detail is still missing, then the question; nothing to reply to |
+| after a click, a text or a value ran (only a model that ignores its schema can) | `done` (`say` `did-ask`) | what was done, in LordOS's words, then the question |
+
+**The answer.** While the panel stays open and for ten minutes (the bounds of the order before, `priorLine`), what
+the person sends after an `asked` end is served as **the order that lacked the detail with the answer after it**
+(`answerOrder`: "poné una alarma" + "a las 7" → "poné una alarma a las 7"). Both are the person's own words, so the
+order is still only theirs, and the guards, the hint and the apps' notes read it as they read any order. Alma's
+question is the model's text (and a model may have been talked into it by what a window shows), so it never becomes
+part of an order: it goes beside the first look, inside the fenced data, as one line ("A moment ago the person ordered
+"…" and you asked: "…". The order now holds the answer: carry it out, and do not ask again."). It is a new order for
+lord-server, opened by the person's own fresh press like any other. A question is answered once; **New order** in the
+panel drops it, and the next text is an order of its own.
+
+**The trail.** lord-server itself reads one thing of the model's answer, for the trail only: when the result of the
+job of Alma's order is taken (`lord.sentinela.take`), `llm_agent_asks` checks with the strict JSON reader whether it
+is exactly that second shape, and `hands_alma_asked` then writes one record of Alma's, `connect` / `asked` /
+`order=<n>`, unless a click, a text or a value of that order ran (counted in C) or no order is served. The question's
+words are not recorded, kept or acted on. (A second question in a row is also recorded as `asked`: for lord-server it
+is a new order that the model ended with a question; that the panel does not take a reply to it is the shell's rule.)
+
+**The skills agree with the text.** The Clock's alarm skill no longer says how to ask ("With no time: answer done and
+ask at what time"); it keeps the fact ("An alarm needs its time in the order"). No other skill had such a sentence.
+
+EVAL_TBD
+
 ### Alma is lord-server's own client
 
 No program is Alma. Alma is a client inside lord-server with no bus connection, under the reserved id `alma`, which
@@ -2026,7 +2094,9 @@ Everything is recorded under the agent `alma` ("The audit trail"): a `connect` r
 `order`, with the order's length; **its text only while "Record what agents type" is on**), each look, each asking of a
 write step (refused, `approval`, with the real target and the model's reason as `why`), the person's no (`approval`
 `no`) or the card running out (`timeout`), and the step that ran (`approval` `yes`). What was typed follows the same
-switch as for any agent.
+switch as for any agent. Since 2026-12-04 an order that the model ended with a question leaves one more record of
+Alma's: `connect`, `what` `asked`, `detail` `order=<n>` (the number of its `order` record), and nothing of the
+question ("An order that lacks a detail").
 
 ### Limits, said plainly
 

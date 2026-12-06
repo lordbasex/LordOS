@@ -39,10 +39,11 @@ export function skillsOf(app) {
     if (!s || typeof s !== 'object' || !ID.test(s.id || '') || seen.has(s.id) || (s.risk !== 'write' && s.risk !== 'read') || !clean(s.how)) continue;
     const say = {};
     for (const [lang, list] of Object.entries(s.say && typeof s.say === 'object' ? s.say : {})) {
-      if (/^[A-Za-z-]{2,12}$/.test(lang) && Array.isArray(list)) say[lang] = list.filter((x) => clean(x) && x.length <= 80).slice(0, 6);
+      if (/^[A-Za-z-]{2,12}$/.test(lang) && Array.isArray(list)) say[lang] = list.filter((x) => clean(x) && x.length <= 80).slice(0, 8);
     }
     seen.add(s.id);
-    out.push({ id: s.id, risk: s.risk, how: s.how, say });
+    // needs: what the order must hold for this skill to be carried out; one closed word, 'number' (a time, how many minutes)
+    out.push({ id: s.id, risk: s.risk, how: s.how, say, ...(s.needs === 'number' ? { needs: 'number' } : {}) });
     if (out.length >= 12) break;
   }
   return out;
@@ -87,6 +88,16 @@ export function skillLine(app, skill, t) {
   return bytes(line) <= SKILL_LINE_MAX ? line : null;
 }
 
+// (2026-12-04) A skill that needs a number (an alarm's time, a timer's minutes) asked for by an order that has none:
+// the note is not how to do it but that the detail is missing, so the model asks instead of setting an hour of its own
+// (measured: with the how-to before it, neither model asked). A number is a digit or a number word of English, Spanish
+// or Portuguese; an order in another language that writes its number as a word is asked about, which costs one answer.
+const NUMBER_WORDS = new Set(('two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty half quarter noon midnight '
+  + 'dos tres cuatro cinco seis siete ocho nueve diez once doce quince veinte treinta cuarenta media mediodia medianoche cuarto '
+  + 'dois duas quatro sete oito nove dez onze doze quinze vinte trinta quarenta meia meio meianoite').split(' '));
+export const hasNumber = (order) => /\p{N}/u.test(String(order)) || foldText(order).split(/[^\p{L}]+/u).some((w) => NUMBER_WORDS.has(w));
+export const NEEDS_LINE = 'This order does not say the time or the number it needs. Press nothing and open nothing: answer with done and "ask", one short question for it.';
+
 // Which notes go with this order: the skills it asks for in somebody's words (of the apps it names first, then of the
 // app in front, then of any other), at most SKILL_APPS_MAX apps. An order that asks for none of them gets none (an
 // order that only names an app, "open Notes", has nothing to do in it; the notes of the app in front were tried for
@@ -113,6 +124,7 @@ export function guideFor(order, apps, { front = '', t = null, max = SKILL_LINES_
   const from = mine.slice(0, SKILL_APPS_MAX);
   const lines = [];
   for (const { app, skills } of from) {
+    if (skills.some((s) => s.needs === 'number') && skills[0].needs === 'number' && !hasNumber(order)) { if (lines.length < Math.min(max, SKILL_LINES_MAX)) lines.push(`${app.id}: ${NEEDS_LINE}`); continue; }
     for (const s of skills.slice(0, 3)) {
       const line = skillLine(app, s, t);
       if (line && lines.length < Math.min(max, SKILL_LINES_MAX)) lines.push(line);

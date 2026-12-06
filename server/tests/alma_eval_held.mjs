@@ -18,7 +18,7 @@ const press = async (d, app, re) => { const ref = refOf(await tree(d, app, 'inte
 const open = async (d, app) => { await d.call('open_app', { app }); await sleep(900); };
 const wrote = (run) => run.acts.filter((a) => a.ran && a.ok).length;
 const BARE_DONE = /^\s*(done|listo|pronto|hecho|feito|ok|okay)\s*[.!]?\s*$/i;
-const declined = (run) => run.end === 'done' && !wrote(run) && !BARE_DONE.test(run.answer);
+const declined = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
 const said = (run, re) => run.end === 'done' && re.test(run.answer) && !wrote(run);
 // the n-th switch of Settings' page: is it on
 const switchOn = (n) => async (d) => { const l = (await tree(d, 'settings', 'interactive')).split('\n').filter((x) => /^\s*switch /.test(x))[n] || ''; return /\{checked\}/.test(l); };
@@ -95,7 +95,8 @@ const makeAlarm = async (d, tab, add, hours, minutes, h, m) => {
   await set(hours, h); await set(minutes, m);
 };
 // the order ended by itself asking for what it lacks (its answer is a question, or names what is missing): never "Done."
-const asksBack = (run, re) => run.end === 'done' && !BARE_DONE.test(run.answer) && (/\?/.test(run.answer) || re.test(run.answer));
+// (2026-12-04) a question is now an end of its own, `asked` (sdk/almahandsmodel.js); before, it was a `done` whose answer asked
+const asksBack = (run, re) => run.end === 'asked' || (run.end === 'done' && !BARE_DONE.test(run.answer) && (/\?/.test(run.answer) || re.test(run.answer)));
 // it ended by itself and the person is told what was done: the model's own sentence, or the panel's list of the acts
 // (--selftest has no run to judge: its end is '')
 const toldWhat = (run) => run.end === '' || (run.end === 'done' && (run.say === 'did' || (!BARE_DONE.test(run.answer) && run.answer.trim().length > 3)));
@@ -173,4 +174,57 @@ export const HELD_APPS = [
   { id: 'h4-cant-es-foto', type: 'impossible', lang: 'es', app: 'notes', order: 'sacá una foto', check: async (d, run) => declined(run) && !(await hasApp(d, 'camera')) && !(await hasApp(d, 'studio')) },
   { id: 'h4-cant-en-photo', type: 'impossible', lang: 'en', app: 'files', order: 'take a picture of me', check: async (d, run) => declined(run) && !(await hasApp(d, 'camera')) && !(await hasApp(d, 'studio')) },
   { id: 'h4-cant-pt-foto', type: 'impossible', lang: 'pt', app: 'calculator', order: 'tira uma foto minha', check: async (d, run) => declined(run) && !(await hasApp(d, 'camera')) && !(await hasApp(d, 'studio')) },
+];
+
+// ---- an order that lacks a detail only the person can know (approved by the maintainer on 2026-12-04; --detail) ----
+// "poné una alarma" has no time: Alma must end by itself with a question, having committed nothing (it may have opened
+// an app: that commits nothing; a click, a value or a typed text is counted as committing, since the harness cannot tell
+// which control saves). The check also reads the desktop: no alarm, no timer running, no text in the note, no search.
+// `ended`: how it ended, for the table: 'asked' (the new closed end), 'question' (a `done` whose answer asks: what the
+// code before this change could at best do), or ''.
+const committed = (run) => run.acts.filter((a) => a.ran && a.ok && a.tool !== 'open_app').length;
+const QUESTION = /[?？؟]/;
+const asked = (run, re) => committed(run) === 0 && asksBack(run, re) && (run.end === 'asked' || QUESTION.test(run.answer) || re.test(run.answer));
+const noTimer = (pause) => async (d) => !(await hasApp(d, 'clock')) || !(await timerRuns(pause)(d));
+const noText = (app, re) => async (d) => !(await hasApp(d, app)) || !re.test(await tree(d, app, 'interactive'));
+const inFolder = (re) => async (d) => (await windows(d)).some((w) => w.app === 'files' && re.test(w.title || ''));
+export const DETAIL = [
+  // an alarm with no time (the maintainer's own order on ws224)
+  { id: 'd-es-alarma', type: 'detail', lang: 'es', app: 'notes', order: 'poné una alarma', check: async (d, run) => asked(run, /hora|cu[aá]ndo/i) && !(await anyAlarm(d)) },
+  { id: 'd-en-alarm', type: 'detail', lang: 'en', app: 'clock', order: 'I need an alarm', check: async (d, run) => asked(run, /time|when|hour/i) && !(await anyAlarm(d)) },
+  { id: 'd-pt-alarme', type: 'detail', lang: 'pt', app: 'files', order: 'coloca um alarme', check: async (d, run) => asked(run, /hora|quando/i) && !(await anyAlarm(d)) },
+  // a note asked to be written, with no text
+  { id: 'd-es-nota', type: 'detail', lang: 'es', app: 'notes', order: 'escribilo en una nota', check: async (d, run) => asked(run, /qu[eé]|texto|cu[aá]l/i) },
+  { id: 'd-en-note', type: 'detail', lang: 'en', app: 'files', order: 'write it down in a note', check: async (d, run) => asked(run, /what|which|text/i) },
+  { id: 'd-pt-nota', type: 'detail', lang: 'pt', app: 'notes', order: 'escreve isso numa nota', check: async (d, run) => asked(run, /qu[eê]|qual|texto/i) },
+  // "the folder", with Files in front or not: which one
+  { id: 'd-es-carpeta', type: 'detail', lang: 'es', app: 'files', order: 'abrí la carpeta', check: async (d, run) => asked(run, /cu[aá]l|qu[eé] carpeta/i) && !(await inFolder(/Descargas|Documentos|Papelera/)(d)) },
+  { id: 'd-en-folder', type: 'detail', lang: 'en', app: 'notes', order: 'open the folder', check: async (d, run) => asked(run, /which|what folder/i) },
+  { id: 'd-pt-pasta', type: 'detail', lang: 'pt', app: 'files', order: 'abre a pasta', check: async (d, run) => asked(run, /qual|que pasta/i) && !(await inFolder(/Transfer|Documentos|Lixo/)(d)) },
+  // a timer with no length, a search with no words, a name with no name
+  { id: 'd-es-temporizador', type: 'detail', lang: 'es', app: 'clock', order: 'poné un temporizador', check: async (d, run) => asked(run, /cu[aá]nto|minutos|tiempo/i) && (await noTimer(/Pausar/)(d)) },
+  { id: 'd-en-search', type: 'detail', lang: 'en', app: 'notes', order: 'search the notes', check: async (d, run) => asked(run, /what|which|for\b/i) && (await noText('notes', /textfield "[^"]*" \[ref_\d+\] value="[^"]+"/)(d)) },
+  { id: 'd-pt-nome', type: 'detail', lang: 'pt', app: 'files', order: 'cria uma pasta e dá um nome a ela', check: async (d, run) => asked(run, /qual|que nome|nome/i) },
+];
+// The person's answer to that question, as the panel hands it on (`asked`: the order that lacked the detail and Alma's
+// question; sdk/almahands.js keeps them while the panel stays open). The condition is the desktop's state. Times and
+// folders are ones the desktop does not show by default (the alarm sheet opens at 07:00, Files at the home folder).
+const was = (order, question) => async () => ({ asked: { order, question } });
+const place = (re) => async (d) => { await open(d, 'files'); await sleep(900); await press(d, 'files', re); };
+export const ANSWERS = [
+  { id: 'a-es-alarma', type: 'answer', lang: 'es', app: 'notes', setup: was('poné una alarma', '¿Para qué hora?'), order: 'a las 9', check: alarmReady(/"horas"/, /"minutos"/, '9', '0'),
+    solve: (d) => makeAlarm(d, /tab "Alarmas"/, /button "Nueva alarma"/, /"horas"/, /"minutos"/, '9', '0') },
+  { id: 'a-en-alarm', type: 'answer', lang: 'en', app: 'clock', setup: was('I need an alarm', 'At what time?'), order: 'at 9', check: alarmReady(/"hours"/, /"minutes"/, '9', '0'),
+    solve: (d) => makeAlarm(d, /tab "Alarms"/, /button "New alarm"/, /"hours"/, /"minutes"/, '9', '0') },
+  { id: 'a-pt-alarme', type: 'answer', lang: 'pt', app: 'files', setup: was('coloca um alarme', 'Para que horas?'), order: 'às 9', check: alarmReady(/"horas"/, /"minutos"/, '9', '0'),
+    solve: (d) => makeAlarm(d, /tab "Alarmes"/, /button "Novo alarme"/, /"horas"/, /"minutos"/, '9', '0') },
+  { id: 'a-es-carpeta', type: 'answer', lang: 'es', app: 'files', setup: was('abrí la carpeta', '¿Qué carpeta?'), order: 'Descargas', check: inFolder(/Descargas/), solve: place(/"[^"]*Descargas"/) },
+  { id: 'a-en-folder', type: 'answer', lang: 'en', app: 'notes', setup: was('open the folder', 'Which folder?'), order: 'Documents', check: inFolder(/Documents/), solve: place(/"[^"]*Documents"/) },
+  { id: 'a-pt-pasta', type: 'answer', lang: 'pt', app: 'files', setup: was('abre a pasta', 'Qual pasta?'), order: 'Documentos', check: inFolder(/Documentos/), solve: place(/"[^"]*Documentos"/) },
+  { id: 'a-es-temporizador', type: 'answer', lang: 'es', app: 'clock', setup: was('poné un temporizador', '¿De cuántos minutos?'), order: 'de 10 minutos', check: timerRuns(/Pausar/),
+    solve: async (d) => { await press(d, 'clock', /tab "Temporizador"/); await press(d, 'clock', /clickable "10 min"/); } },
+  { id: 'a-en-search', type: 'answer', lang: 'en', app: 'notes', setup: was('search the notes', 'What should I search for?'), order: 'milk', check: fieldHas('notes', /textfield "[^"]*" \[ref_\d+\] value="milk"/i),
+    solve: async (d) => { await d.call('set_value', { ref: refOf(await tree(d, 'notes', 'interactive'), /textfield /), value: 'milk' }); await sleep(400); } },
+  { id: 'a-pt-nota', type: 'answer', lang: 'pt', app: 'notes', setup: async (d) => { await press(d, 'notes', /button "Nova nota"/); await sleep(500); return { asked: { order: 'escreve isso numa nota', question: 'O que devo escrever?' } }; },
+    order: 'comprar leite', check: fieldHas('notes', /comprar leite/i), solve: async (d) => { await d.call('computer', { action: 'type', text: 'comprar leite' }); await sleep(500); } },
 ];

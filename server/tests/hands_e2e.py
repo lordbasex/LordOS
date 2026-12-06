@@ -2216,12 +2216,13 @@ def alma_type(a, text):
         a.hook(f'key {KEYCODE[ch]} 0')
 
 
-def alma_order(a, order, model, card=None, prompt=None, stop_at=0, quiet=2.5, limit=60):
+def alma_order(a, order, model, card=None, prompt=None, stop_at=0, quiet=2.5, limit=60, field=True):
     """The person types an order in Alma's panel and presses Enter; the made-up model answers each job with
     model(messages, n). When a card shows, card(n) says 'approve', 'skip' or 'wait' (leave it); prompt(): LordOS's own
     approval prompt may be up after an Approve. stop_at: the person presses the panel's Stop after that many answers.
     → (requests: each job's parsed body, cards: how many cards showed)"""
-    if a.orders:
+    # field False: the keys are typed without a click on the order's field (it must already have them)
+    if a.orders and field:
         box = alma_panel(a)
         if box:
             click(a, box[0] + 110, box[3] - 28)         # the order's field, at the panel's bottom
@@ -2410,6 +2411,43 @@ def alma_client():
         reqs, cards = alma_order(a, 'order a pizza', model_wander, card=lambda n: 'approve')
         check(len(reqs) == 2 and cards == 0 and len(a.records(agent='alma', call='pointer')) == before and said(reqs[1]['messages']).startswith('invalid: unrelated\n'),
               f'a model that presses what the order never spoke of: told once, then the order ends; no card, nothing pressed ({len(reqs)}, {cards})')
+
+        # (2026-12-04) an order that lacks a detail only the person knows: the model ends it with a question (the second
+        # shape of done), nothing is pressed, nobody is asked, the trail records the order's end as asked; the panel's
+        # field takes the keys for the answer, and what the person types then is served as that order with the answer
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'set an alarm', lambda m, n: J({'tool': 'done', 'ask': 'At what time?'}), card=lambda n: 'approve')
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        rf = J(reqs[0]['response_format']) if reqs else ''
+        sysq = reqs[0]['messages'][0]['content'] if reqs else ''
+        check(len(reqs) == 1 and cards == 0 and made == ['windows', 'read'], f"a question for a missing detail ends the order: one answer, no card, no call but the loop's two looks ({len(reqs)}, {cards}, {made})")
+        check('"ask": {"type": "string", "minLength": 1, "maxLength": 200}' in rf and '{"tool":"done","ask":"At what time?"}' in sysq and '\n9. When the order says what to do but lacks a detail only the person knows' in sysq,
+              "the request offers that shape of done, with lord-server's rule and example for it")
+        orders = a.records(type='connect', agent='alma', what='order')
+        ends = a.records(type='connect', agent='alma', what='asked')
+        check(len(ends) == 1 and orders and ends[0].get('conn') == orders[-1].get('conn') and re.fullmatch(r'order=\d+', ends[0].get('detail', '')) and 'input' not in ends[0],
+              f"the trail: the order's end as asked, a closed word and the order's number, nothing of the question ({ends[:1]})")
+        check('At what time' not in a.action_log(), 'the question is nowhere in the trail')
+        # the answer, typed with no click on the field: the panel gave it the keys when the order ended with a question
+        reqs, cards = alma_order(a, 'at seven', lambda m, n: J({'tool': 'done', 'answer': 'Done.'}), card=lambda n: 'approve', field=False)
+        m2 = reqs[0]['messages'] if reqs else []
+        check(len(reqs) == 1 and len(m2) > 3 and m2[1]['content'].startswith('set an alarm at seven\n') and 'At what time' not in m2[1]['content'],
+              f"the person's answer is served as the order that lacked the detail with the answer after it; the field had the keys ({m2[1]['content'][:40] if len(m2) > 1 else m2!r})")
+        check(len(m2) > 3 and re.search(r'\nA moment ago the person ordered "set an alarm" and you asked: "At what time\?"\. The order now holds the answer: carry it out, and do not ask again\.\n>>> [0-9a-f]{16}$', m2[3]['content']),
+              f"and Alma's own question goes beside the list of windows, fenced as data ({m2[3]['content'][-120:] if len(m2) > 3 else ''!r})")
+        orders = a.records(type='connect', agent='alma', what='order')
+        check(orders and orders[-1].get('input') == {'kind': 'message', 'len': len('set an alarm at seven')}, f"the trail: a new order of the person's, of that length ({orders[-1:]})")
+        check(len(a.records(type='connect', agent='alma', what='asked')) == 1, 'and an order that ended with an answer leaves no such record')
+        # a question after a click that ran is no question before acting: the order ends as done, and the trail has no asked
+        def model_late(m, n):
+            if n == 1:
+                r = re.search(r'(ref_\d+) button "New Note"', said(m))
+                return J({'tool': 'click', 'ref': r.group(1) if r else 'ref_0', 'why': 'the New Note button the order names'})
+            return J({'tool': 'done', 'ask': 'What should it say?'})
+        reqs, cards = alma_order(a, 'press new note', model_late, card=lambda n: 'approve')
+        rf2 = J(reqs[1]['response_format']) if len(reqs) > 1 else ''
+        check(len(reqs) == 2 and cards == 1 and '"ask"' not in rf2, f'after a click that ran the request no longer offers the question ({len(reqs)}, {cards})')
+        check(len(a.records(type='connect', agent='alma', what='asked')) == 1, 'and lord-server records no asked end for an order in which something was pressed')
 
         # the step bound
         before = len(a.records(agent='alma', type='call'))

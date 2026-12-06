@@ -34,6 +34,7 @@
  *   cancel(id)                     drops it or stops the answer being streamed
  *   serve(on, chosen)              the shell's Writing switch and chosen model, for the `alma` command (ui/writebus.h) */
 #include "js_sentinela.h"
+#include "js_hands.h"
 #include "js_err.h"
 #include "../llm/engine.h"
 #include "../llm/blockwatch.h"
@@ -169,7 +170,10 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     (void)t;
     int id;
     if (argc < 1 || JS_ToInt32(c, &id, argv[0])) return JS_NULL;
-    return parsed(c, llm_take(id), "<sentinela.take>");
+    char *r = llm_take(id);
+    /* Alma's Hands job: how it ended is lord-server's own to know, for the audit trail (an order ended with a question) */
+    js_hands_alma_took(id, r);
+    return parsed(c, r, "<sentinela.take>");
 }
 
 static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

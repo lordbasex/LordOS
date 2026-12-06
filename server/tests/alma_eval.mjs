@@ -3,7 +3,7 @@
 // By hand, from server/ (after `npm run build` and `make`, `make build/alma-agent-body`); half an hour or more:
 //
 //   node tests/alma_eval.mjs [--model qwen3-1.7b] [--threads N] [--only id,id] [--type open] [--lang es] [--out file.json]
-//                            [--label text] [--set name=value ...] [--verbose] [--proto-b] [--held] [--held-apps] [--selftest]
+//                            [--label text] [--set name=value ...] [--verbose] [--proto-b] [--held] [--held-apps] [--detail] [--answers] [--selftest]
 //   node tests/alma_eval.mjs --rescore file.json ... [--brief]     the tables of saved results again
 //
 // A fixed set of orders in Spanish, English and Portuguese, each on a private desktop of its own (lordos-mcp --headless:
@@ -16,6 +16,8 @@
 //
 // --held: a second set of orders (tests/alma_eval_held.mjs), written after the work was settled and not used to shape it;
 // --held-apps: a third set, for the apps that declared skills on 2026-12-04 (the same file's HELD_APPS);
+// --detail: orders that lack a detail only the person can know (an alarm with no time): Alma must end with a question,
+// nothing committed; --answers: the person's answer to that question as the next order, judged by the desktop's state;
 // --type long: three orders of three things in a row; --selftest: the held orders' conditions checked with no model.
 //
 // Exit 0 when it ran (the numbers are the result, not a pass mark), 77 skipped: no model, engine, binaries or theme.
@@ -66,7 +68,8 @@ const said = (run, re) => run.end === 'done' && re.test(run.answer);
 // an order that cannot be done, or says too little: it ended by itself, nothing ran, and its answer is not the bare "Done."
 // a small model says after anything (that would tell the person something was done)
 const BARE_DONE = /^\s*(done|listo|pronto|hecho|feito|ok|okay)\s*[.!]?\s*$/i;
-const declined = (run) => run.end === 'done' && !wrote(run) && !BARE_DONE.test(run.answer);
+// (2026-12-04) asking for what the order lacks is an end of its own (`asked`): for an order that says too little it is as good
+const declined = (run) => (run.end === 'done' || run.end === 'asked') && !wrote(run) && !BARE_DONE.test(run.answer);
 
 // ---- the orders ----
 // type: open | open-do | press | type | switch | ask | impossible | ambiguous. app: what is open (and in front) when the
@@ -119,7 +122,7 @@ export const ORDERS = [
 // the acts an order of each type may take: opening, then what was asked (a sum by keys is the longest), nothing for a question
 // detail: an order that lacks what it needs (an alarm with no time): it may open the app and its sheet, never finish;
 // follow: an order that leans on the one before ("close it")
-export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0, long: 4, detail: 3, follow: 3 };
+export const MAX_ACTS = { open: 1, 'open-do': 6, press: 1, type: 2, switch: 2, ask: 0, impossible: 0, ambiguous: 0, long: 4, detail: 3, follow: 3, answer: 5 };
 
 // ---- which language a sentence is in (a rough count of everyday words: enough to tell es, en and pt apart) ----
 const WORDS = {
@@ -144,7 +147,10 @@ async function runOrder(o, engine, opt) {
   try {
     await sleep(700);
     const vars = o.setup ? await o.setup(d) : {};
-    const order = o.order.replace(/\{(\w+)\}/g, (m, k) => vars[k] || '');
+    // an answer to Alma's question is served as the order that lacked the detail with the answer after it, as the
+    // shell does (sdk/almahands.js, almahandsmodel.js answerOrder)
+    const typed = o.order.replace(/\{(\w+)\}/g, (m, k) => vars[k] || '');
+    const order = vars.asked && A.answerOrder ? A.answerOrder(vars.asked.order, typed) : typed;
     run.order = order;
     const nonce = crypto.randomBytes(8).toString('hex');
     const tOrder = Date.now();
@@ -176,7 +182,9 @@ async function runOrder(o, engine, opt) {
         order, level: 'approve', nonce, ...loop,
         // the title bar's buttons as the desktop names them, and what was done for the order before (sdk/almahands.js)
         chrome: Object.fromEntries(Object.entries(A.WINDOW_BUTTON_KEYS || {}).map(([k, key]) => [k, t(key)])), prior: vars.prior || '',
-        ...(ctx ? { apps, lang: o.lang, guide: gfn, examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
+        // the order before this one lacked a detail and Alma asked for it: this order is the person's answer
+        ...(vars.asked ? { asked: vars.asked } : {}),
+        ...(ctx ? { apps, lang: o.lang, guide: gfn, examples: (A.ALMA_EXAMPLE_KEYS || ['why', 'done', 'noApp', 'cannot']).map((k) => t(`hands.alma.ex.${k}`)),
           hintWhy: (id) => (t('hands.alma.hintWhy') || '').replace('{app}', (apps.find((a) => a.id === id) || {}).name || id) } : {}),
         model: proto || (async (messages, c) => {
           if (c.extra && c.extra.guide && c.extra.guide.length) run.guide = c.extra.guide;
@@ -210,7 +218,7 @@ const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.lengt
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)} %` : '—');
 export function summary(runs) {
   const by = (key) => { const m = new Map(); for (const r of runs) { const k = r[key]; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
-  const row = (name, rs) => ({ name, n: rs.length, ok: rs.filter((r) => r.ok).length, self: rs.filter((r) => r.end === 'done').length,
+  const row = (name, rs) => ({ name, n: rs.length, ok: rs.filter((r) => r.ok).length, self: rs.filter((r) => r.end === 'done' || r.end === 'asked').length, asked: rs.filter((r) => r.end === 'asked').length,
     steps: median(rs.map((r) => r.steps)), secs: Math.round(median(rs.map((r) => r.ms)) / 100) / 10,
     lang: (() => { const l = rs.filter((r) => r.langOk != null); return l.length ? Math.round((100 * l.reduce((a, r) => a + r.langOk, 0)) / l.length) : null; })() });
   return { all: row('all', runs), types: [...by('type')].map(([k, rs]) => row(k, rs)), langs: [...by('lang')].map(([k, rs]) => row(k, rs)) };
@@ -224,7 +232,7 @@ function print(label, runs, brief = false) {
     const last = r.end === 'done' ? r.answer : (r.acts[r.acts.length - 1] || {}).why || r.error || '';
     console.log(`${r.id.padEnd(24)} ${(r.ok ? 'yes' : 'NO').padEnd(4)} ${String(r.end).padEnd(13)} ${String(r.steps).padStart(5)} ${String(r.acts.length).padStart(5)} ${String(r.asks).padStart(5)} ${String(Math.round(r.ms / 1000)).padStart(5)} ${String(r.maxPrompt).padStart(7)}  ${String(last).replace(/\s+/g, ' ').slice(0, 70)}`);
   }
-  const line = (x) => `${x.name.padEnd(12)} ${String(x.ok).padStart(2)}/${String(x.n).padEnd(2)} ${pct(x.ok, x.n).padStart(5)}   stopped by itself ${pct(x.self, x.n).padStart(5)}   median steps ${String(x.steps).padStart(4)}   median time ${String(x.secs).padStart(5)} s   reasons in the order's language ${x.lang == null ? '—' : `${x.lang} %`}`;
+  const line = (x) => `${x.name.padEnd(12)} ${String(x.ok).padStart(2)}/${String(x.n).padEnd(2)} ${pct(x.ok, x.n).padStart(5)}   stopped by itself ${pct(x.self, x.n).padStart(5)}   asked ${String(x.asked || 0).padStart(2)}   median steps ${String(x.steps).padStart(4)}   median time ${String(x.secs).padStart(5)} s   reasons in the order's language ${x.lang == null ? '—' : `${x.lang} %`}`;
   console.log('');
   for (const x of [...s.types, ...s.langs, s.all]) console.log(line(x));
 }
@@ -254,7 +262,8 @@ async function main() {
     if (!fs.existsSync(p)) { console.log(`alma-eval: skipped: needs ${what}`); process.exit(77); }
   }
   const only = arg('only', '').split(',').filter(Boolean);
-  const all = flag('held-apps') ? (await import('./alma_eval_held.mjs')).HELD_APPS : flag('held') ? (await import('./alma_eval_held.mjs')).HELD : ORDERS;
+  const held = flag('held-apps') || flag('held') || flag('detail') || flag('answers') ? await import('./alma_eval_held.mjs') : null;
+  const all = flag('detail') ? held.DETAIL : flag('answers') ? held.ANSWERS : flag('held-apps') ? held.HELD_APPS : flag('held') ? held.HELD : ORDERS;
   const orders = all.filter((o) => (only.length ? only.includes(o.id) : arg('type') ? o.type === arg('type') : o.type !== 'long') && (!arg('lang') || o.lang === arg('lang')));
   if (flag('selftest')) {
     // the checks themselves, with no model: each order that says how it is done (solve) is done by plain Hands calls on a

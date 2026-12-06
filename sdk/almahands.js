@@ -15,7 +15,7 @@
 // whatever else ran in the same tick. A promise's continuation has no such guarantee, so the loop's awaits only leave
 // a request here (`op`) and the interval carries it out.
 import { createStore } from './store.js';
-import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT, WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
+import { runAlmaHands, nativeTurns, nativeResult, cardView, almaLevel, answerOrder, ALMA_TOOLS, ALMA_ORDER_MAX, ALMA_STEPS_DEFAULT, ALMA_EXAMPLE_KEYS, WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
 import { guideFor, appWords, declaredSkills } from './almaskills.js';
 import { llmModel } from './llmcatalog.js';
 import { listApps, getApp } from './windows.js';
@@ -30,15 +30,20 @@ const llm = () => (typeof lord !== 'undefined' && lord.sentinela && typeof lord.
 
 // what the panel shows: open; running (an order is being served); order; lines (the steps as they happen: panelLine);
 // card (cardView of lord-server's card, null none) with n its step; thinking (the model is being asked); end
-// ({ end, steps, answer } of the loop, null while it runs or before any); max the step bound
-export const almaHands = createStore({ open: false, running: false, order: '', lines: [], card: null, thinking: false, end: null, max: ALMA_STEPS_DEFAULT });
+// ({ end, steps, answer } of the loop, null while it runs or before any); max the step bound; reply: the last order
+// ended with Alma's question (end 'asked') and what the person sends next is their answer to it
+export const almaHands = createStore({ open: false, running: false, order: '', lines: [], card: null, thinking: false, end: null, reply: false, max: ALMA_STEPS_DEFAULT });
 const patch = (p) => almaHands.set((s) => ({ ...s, ...p }));
 
 export function openAlmaPanel() { refreshHands(); patch({ open: true }); }
-export function closeAlmaPanel() { if (almaHands.get().running) stopAlma(); before = null; patch({ open: false }); }
+export function closeAlmaPanel() { if (almaHands.get().running) stopAlma(); before = null; patch({ open: false, reply: false }); }
 // What was done for the order before this one, while the panel stays open (the loop's own facts: its end's `did`), for
 // ten minutes: "close it", "write hello there" lean on it (almahandsmodel.js priorLine). Closing the panel forgets it.
+// asked: that order lacked a detail and ended with Alma's question ({ order, question }): the next thing the person
+// sends is their answer, served as that order with the answer after it (answerOrder), the question beside the first
+// look. Once: an answer is never answered with a second question, and "New order" in the panel drops it.
 let before = null;
+export function forgetAlmaQuestion() { if (before) before.asked = null; patch({ reply: false }); }
 const PRIOR_MS = 600000;
 
 // the installed model Alma's functions use (Sentinela's chosen one when it is installed, else the first installed), or ''
@@ -113,18 +118,22 @@ const request = (o) => new Promise((resolve, reject) => { op = { ...o, resolve, 
 // The person's own press on Send (call it only from that handler): one order, served until the loop ends.
 export function startAlmaOrder(text) {
   const a = api();
-  const order = String(text || '').trim().slice(0, ALMA_ORDER_MAX);
+  const typed = String(text || '').trim().slice(0, ALMA_ORDER_MAX);
+  // the answer to Alma's question: the order it asked about, with the answer (both the person's own words)
+  const link = typed && before && before.asked && Date.now() - before.at < PRIOR_MS ? before.asked : null;
+  const order = link ? answerOrder(link.order, typed) : typed;
   const st = handsStatus.get();
   const model = almaHandsModel();
   if (!a || !order || almaHands.get().running || !st.alma || !st.alma.use) return false;
   // Hands is paused (the person's Stop) or off: no order is taken at all, nothing is asked of lord-server or the model.
   // The panel says so with the way back (Resume) and keeps what was typed.
   if (pausedNotice(st) || st.hold === true || !st.on) return false;
-  if (!model) { patch({ end: { end: 'no-model', steps: 0, answer: '' }, order, lines: [], card: null }); return false; }
+  if (!model) { patch({ end: { end: 'no-model', steps: 0, answer: '' }, order: typed, lines: [], card: null }); return false; }
   clearTextFocus();                     // the keys leave the panel's own field: what Alma types never lands here
   stop = false;
   op = null;
-  patch({ running: true, order, lines: [], card: null, thinking: false, end: null });
+  if (before) before.asked = null;      // a question is answered once
+  patch({ running: true, order: typed, lines: [], card: null, thinking: false, end: null, reply: false });
   if (timer) clearInterval(timer);
   timer = setInterval(tick, TICK_MS);
   let asked0 = false;                   // the model was asked: the order is open in lord-server
@@ -140,9 +149,9 @@ export function startAlmaOrder(text) {
     apps, lang: locale.get().lang,
     // the title bar's buttons as this desktop names them (offered only when the order asks to close, minimize or
     // maximize), and what was done for the order before
-    chrome: Object.fromEntries(Object.entries(WINDOW_BUTTON_KEYS).map(([k, key]) => [k, t(key)])), prior,
+    chrome: Object.fromEntries(Object.entries(WINDOW_BUTTON_KEYS).map(([k, key]) => [k, t(key)])), prior, asked: link,
     guide: (win) => guideFor(order, apps, { front: win && win.front ? win.front.app : '', t: (key) => t(key) }),
-    examples: ['why', 'done', 'noApp', 'cannot'].map((k) => t(`hands.alma.ex.${k}`)),
+    examples: ALMA_EXAMPLE_KEYS.map((k) => t(`hands.alma.ex.${k}`)),
     hintWhy: (id) => t('hands.alma.hintWhy', { app: appName(getApp(id)) || id }),
     stopped: () => stop,
     onStep: lineOf,
@@ -170,10 +179,11 @@ export function startAlmaOrder(text) {
       return yes === true;
     },
   }).then((end) => {
-    if (end && Array.isArray(end.did) && end.did.length) before = { did: end.did, at: Date.now() };
+    const ask = end && end.end === 'asked' && end.answer ? { order, question: end.answer } : null;
+    if (end && ((Array.isArray(end.did) && end.did.length) || ask)) before = { did: Array.isArray(end.did) ? end.did : [], at: Date.now(), asked: ask };
     if (timer) { clearInterval(timer); timer = null; }
     op = null;
-    patch({ running: false, thinking: false, card: null, end });
+    patch({ running: false, thinking: false, card: null, end, reply: !!ask });
     refreshHands();
   });
   return true;

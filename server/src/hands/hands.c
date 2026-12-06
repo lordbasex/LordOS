@@ -1140,6 +1140,7 @@ static struct {
     unsigned long long order_hash;
     size_t order_len;
     int steps, asks;
+    int wrote, asked;                   /* clicks, texts and values of this order that ran; its end as a question is recorded */
     double active_at;                   /* the last sign of life (an order's job, a step, the person's answer) */
     unsigned long long ev_after;        /* its own place in the events */
     int seq;                            /* steps' and cards' numbers */
@@ -4215,6 +4216,8 @@ static void alma_result(int id, int rc, int why, const char *out) {
         AL.res.out = malloc(n + 1);
         if (AL.res.out) { memcpy(AL.res.out, out, n); AL.res.out[n] = 0; }
     }
+    /* a click, a typed text or a value that ran (not a look, not the card's look, not an app opened) */
+    if (!rc && AL.q.on && AL.q.running && !AL.q.preview && (AL.q.s.tool == HANDS_AT_CLICK || AL.q.s.tool == HANDS_AT_TYPE || AL.q.s.tool == HANDS_AT_SETVALUE)) AL.wrote++;
     /* what its step delivered is Alma's own input (no other agent's input runs while a step of Alma's does) */
     if (AL.q.on && AL.q.running && S.agent_seq != AL.q.seq0) AL.own_seq = S.agent_seq;
     memset(&AL.q, 0, sizeof AL.q);
@@ -4237,6 +4240,7 @@ static void alma_close(int rc) {
     int was = AL.order;
     AL.order = 0;
     AL.steps = AL.asks = 0;
+    AL.wrote = AL.asked = 0;
     if (client_of(HANDS_ALMA_BUS)) hands_gone(HANDS_ALMA_BUS);      /* its action, approval and cursor end with it */
     else if (was) tell();
 }
@@ -4295,6 +4299,7 @@ static int alma_order(const char *text, size_t len, int *why, int ask) {
     AL.order_hash = h;
     AL.order_len = len;
     AL.steps = 0;
+    AL.wrote = AL.asked = 0;
     AL.asks = ask ? 1 : 0;
     AL.ev_after = handsev_last();
     free(AL.res.out);
@@ -4323,6 +4328,23 @@ static int alma_order(const char *text, size_t len, int *why, int ask) {
     return HANDS_OK;
 }
 int hands_alma_order(const char *text, size_t len, int *why) { return alma_order(text, len, why, 1); }
+void hands_alma_asked(void) {
+    Client *k = client_of(HANDS_ALMA_BUS);
+    if (!S.h || !AL.order || !k || k->st != CS_GRANTED || AL.wrote || AL.asked) return;
+    AL.asked = 1;
+    if (S.h->record) {
+        HandsRec r;
+        memset(&r, 0, sizeof r);
+        r.type = "connect";
+        r.kind = HANDS_K_ALMA; r.level = level_of(k); r.conn = k->conn;
+        r.ms = -1;
+        snprintf(r.agent_name, sizeof r.agent_name, "%s", k->name);
+        snprintf(r.what, sizeof r.what, "asked");
+        snprintf(r.detail, sizeof r.detail, "order=%u", AL.order_id);
+        rec_emit(HANDS_RC_ACT, &r);
+    }
+    if (S.h->audit) S.h->audit("alma order asked");
+}
 int hands_alma_begin(const char *text, size_t len, int *why) { return alma_order(text, len, why, 0); }
 
 int hands_alma_step(const HandsAlmaStep *s, int *id, int *why) {
