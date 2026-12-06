@@ -190,6 +190,18 @@ static void live_disk(char *out, size_t n) {
             char real[PATH_MAX], sys[PATH_MAX], rs[PATH_MAX];
             if (!realpath(dev, real)) break;
             const char *b = strrchr(real, '/') ? strrchr(real, '/') + 1 : real;
+            /* booted through a device-mapper layer (Ventoy maps its USB partition as /dev/mapper/ventoy): the
+             * medium is the disk under it, so that disk is left out like any live medium (#333) */
+            char slave[256] = "";
+            if (!strncmp(b, "dm-", 3) && strlen(b) < 32) {
+                char sd[64];
+                snprintf(sd, sizeof sd, "/sys/class/block/%s/slaves", b);
+                DIR *dd = opendir(sd);
+                struct dirent *de;
+                while (dd && (de = readdir(dd))) if (de->d_name[0] != '.') { snprintf(slave, sizeof slave, "%s", de->d_name); break; }
+                if (dd) closedir(dd);
+                if (slave[0]) b = slave;
+            }
             int w = snprintf(sys, sizeof sys, "/sys/class/block/%s", b);
             if (w < 0 || (size_t)w >= sizeof sys || !realpath(sys, rs)) { cpy(out, n, b); break; }
             char part[PATH_MAX + 16];
