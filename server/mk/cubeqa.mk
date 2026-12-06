@@ -24,12 +24,13 @@ cube-community-headless: build/lord-server
 # The GPU harness (tests/cube_bench.c): perf | scene SCRIPT OUTDIR | secure. Built when the prism pass exists and the
 # GPU path is on; `make cube-bench-check` runs `secure` and a short scripted scene on llvmpipe (77: no render node).
 CUBE_GL_SRC := $(filter-out src/cube/guard.c,$(wildcard src/cube/*.c))
+CUBE_GL_OBJ := $(if $(wildcard src/cube/gltf.c),build/obj/ui/stb.o)
 ifneq ($(wildcard src/cube/view.c),)
 ifeq ($(GPU),1)
-build/cube-bench: tests/cube_bench.c $(CUBE_GL_SRC) src/gpu/gpu.c src/gpu/gscissor.c src/kms.c src/canvas.c src/par.c src/sec/json.c $(wildcard src/cube/*.h) src/gpu/gpuext.h
+build/cube-bench: tests/cube_bench.c $(CUBE_GL_SRC) src/gpu/gpu.c src/gpu/gscissor.c src/kms.c src/canvas.c src/par.c src/sec/json.c $(wildcard src/cube/*.h) src/gpu/gpuext.h $(CUBE_GL_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/cube_bench.c $(CUBE_GL_SRC) src/gpu/gpu.c src/gpu/gscissor.c src/kms.c \
-	    src/canvas.c src/par.c src/sec/json.c $(LDLIBS)
+	    src/canvas.c src/par.c src/sec/json.c $(CUBE_GL_OBJ) $(LDLIBS)
 test-full: cube-bench-check
 cube-bench-check: build/cube-bench
 	./build/cube-bench secure; r=$$?; [ $$r -eq 0 ] || [ $$r -eq 77 ]
