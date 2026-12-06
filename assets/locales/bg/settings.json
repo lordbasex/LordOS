@@ -708,7 +708,6 @@
   "lang.primary": "Основен",
   "lang.preferredHint": "Първият език се използва от LordOS и нейните приложения (екранът за вход има собствен, избран там). Когато даден текст не е преведен, се използват следващите езици по ред.",
   "lang.add": "Добави език",
-  "lang.remove": "Премахни езика",
   "lang.up": "Премести нагоре",
   "lang.down": "Премести надолу",
   "lang.search": "Търсене на езици",
@@ -716,6 +715,24 @@
   "lang.notYet": "ОЩЕ НЕ СА ПРЕВЕДЕНИ",
   "lang.notYetHint": "LordOS все още не е преведена на {name}. Вече можете да използвате форматите за дати и числа чрез „Регион“ по-долу и да поискате езика на github.com/lordbasex/LordOS/issues.",
   "lang.none": "Няма подходящ език.",
+  "lang.count": {
+    "one": "LordOS е на {count} език",
+    "other": "LordOS е на {count} езика"
+  },
+  "lang.second": "Втори",
+  "lang.third": "Трети",
+  "lang.addButton": "Добави език…",
+  "lang.removeButton": "Премахни",
+  "lang.makePrimary": "Задай като основен",
+  "lang.inList": "вече е в списъка",
+  "lang.missing.title": "Няма го вашия език?",
+  "lang.missing.text": "Първо вижте пълния списък. Ако наистина липсва, можете да го поискате.",
+  "lang.missing.all": {
+    "one": "Вижте езика ({count})",
+    "other": "Вижте всичките {count} езика"
+  },
+  "lang.missing.ask": "Поискайте език",
+  "lang.missing.noBrowser": "Няма уеб браузър, за да се отвори страницата. Адресът ѝ е lordos.org/language.",
   "ai.backend": "Обработка с",
   "ai.backend.auto": "Автоматично",
   "ai.backend.cpu": "Процесор",

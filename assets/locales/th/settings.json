@@ -701,7 +701,6 @@
   "lang.primary": "หลัก",
   "lang.preferredHint": "ภาษาแรกจะใช้กับ LordOS และแอปต่างๆ (หน้าจอเข้าสู่ระบบใช้ภาษาของตัวเองที่เลือกไว้ที่นั่น) เมื่อข้อความใดยังไม่ได้แปล จะใช้ภาษาถัดไปตามลำดับ",
   "lang.add": "เพิ่มภาษา",
-  "lang.remove": "ลบภาษา",
   "lang.up": "ย้ายขึ้น",
   "lang.down": "ย้ายลง",
   "lang.search": "ค้นหาภาษา",
@@ -709,6 +708,22 @@
   "lang.notYet": "ยังไม่ได้แปล",
   "lang.notYetHint": "LordOS ยังไม่ได้แปลเป็นภาษา{name} คุณใช้รูปแบบวันที่และตัวเลขของภาษานั้นได้แล้วผ่านภูมิภาคด้านล่าง และขอภาษานี้ได้ที่ github.com/lordbasex/LordOS/issues",
   "lang.none": "ไม่มีภาษาที่ตรงกัน",
+  "lang.count": {
+    "other": "LordOS มี {count} ภาษา"
+  },
+  "lang.second": "ลำดับที่สอง",
+  "lang.third": "ลำดับที่สาม",
+  "lang.addButton": "เพิ่มภาษา…",
+  "lang.removeButton": "ลบ",
+  "lang.makePrimary": "ใช้เป็นภาษาหลัก",
+  "lang.inList": "อยู่ในรายการแล้ว",
+  "lang.missing.title": "ไม่มีภาษาของคุณที่นี่ใช่ไหม",
+  "lang.missing.text": "ดูรายการทั้งหมดก่อน หากไม่มีจริง ๆ คุณขอภาษานั้นได้",
+  "lang.missing.all": {
+    "other": "ดูทั้ง {count} ภาษา"
+  },
+  "lang.missing.ask": "ขอภาษา",
+  "lang.missing.noBrowser": "ไม่มีเว็บเบราว์เซอร์สำหรับเปิดหน้านี้ ที่อยู่คือ lordos.org/language",
   "ai.backend": "ประมวลผลด้วย",
   "ai.backend.auto": "อัตโนมัติ",
   "ai.backend.cpu": "โปรเซสเซอร์",

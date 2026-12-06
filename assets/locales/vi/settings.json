@@ -701,7 +701,6 @@
   "lang.primary": "Chính",
   "lang.preferredHint": "Ngôn ngữ đầu tiên được LordOS và các ứng dụng sử dụng (màn hình đăng nhập giữ ngôn ngữ riêng, được chọn tại đó). Khi một văn bản chưa được dịch, các ngôn ngữ tiếp theo sẽ được dùng theo thứ tự.",
   "lang.add": "Thêm ngôn ngữ",
-  "lang.remove": "Xóa ngôn ngữ",
   "lang.up": "Di chuyển lên",
   "lang.down": "Di chuyển xuống",
   "lang.search": "Tìm ngôn ngữ",
@@ -709,6 +708,22 @@
   "lang.notYet": "CHƯA ĐƯỢC DỊCH",
   "lang.notYetHint": "LordOS chưa được dịch sang {name}. Bạn đã có thể dùng định dạng ngày và số của ngôn ngữ đó qua mục Khu vực bên dưới, và yêu cầu ngôn ngữ này tại github.com/lordbasex/LordOS/issues.",
   "lang.none": "Không có ngôn ngữ nào khớp.",
+  "lang.count": {
+    "other": "LordOS có {count} ngôn ngữ"
+  },
+  "lang.second": "Thứ hai",
+  "lang.third": "Thứ ba",
+  "lang.addButton": "Thêm ngôn ngữ…",
+  "lang.removeButton": "Xóa",
+  "lang.makePrimary": "Dùng làm ngôn ngữ chính",
+  "lang.inList": "đã có trong danh sách",
+  "lang.missing.title": "Không thấy ngôn ngữ của bạn?",
+  "lang.missing.text": "Hãy xem danh sách đầy đủ trước. Nếu thật sự chưa có, bạn có thể yêu cầu.",
+  "lang.missing.all": {
+    "other": "Xem tất cả {count} ngôn ngữ"
+  },
+  "lang.missing.ask": "Yêu cầu một ngôn ngữ",
+  "lang.missing.noBrowser": "Không có trình duyệt web để mở trang. Địa chỉ của trang là lordos.org/language.",
   "ai.backend": "Xử lý bằng",
   "ai.backend.auto": "Tự động",
   "ai.backend.cpu": "Bộ xử lý",

@@ -708,7 +708,6 @@
   "lang.primary": "প্রধান",
   "lang.preferredHint": "প্রথম ভাষাটি LordOS ও এর অ্যাপগুলো ব্যবহার করে (লগইন স্ক্রিন সেখানে বেছে নেওয়া নিজের ভাষা রাখে)। কোনো টেক্সট অনূদিত না থাকলে পরের ভাষাগুলো ক্রমানুসারে ব্যবহৃত হয়।",
   "lang.add": "একটি ভাষা যোগ করুন",
-  "lang.remove": "ভাষাটি সরান",
   "lang.up": "উপরে সরান",
   "lang.down": "নিচে সরান",
   "lang.search": "ভাষা খুঁজুন",
@@ -716,6 +715,24 @@
   "lang.notYet": "এখনও অনূদিত নয়",
   "lang.notYetHint": "LordOS এখনও {name}-এ অনূদিত হয়নি। আপনি নিচের অঞ্চল দিয়ে এখনই এর তারিখ ও সংখ্যার ফরম্যাট ব্যবহার করতে পারেন, এবং github.com/lordbasex/LordOS/issues-এ ভাষাটির অনুরোধ করতে পারেন।",
   "lang.none": "কোনো ভাষা মেলেনি।",
+  "lang.count": {
+    "one": "LordOS {count}টি ভাষায় আছে",
+    "other": "LordOS {count}টি ভাষায় আছে"
+  },
+  "lang.second": "দ্বিতীয়",
+  "lang.third": "তৃতীয়",
+  "lang.addButton": "ভাষা যোগ করুন…",
+  "lang.removeButton": "সরান",
+  "lang.makePrimary": "প্রধান হিসেবে ব্যবহার করুন",
+  "lang.inList": "তালিকায় আছে",
+  "lang.missing.title": "আপনার ভাষা এখানে নেই?",
+  "lang.missing.text": "আগে পুরো তালিকাটি দেখুন। সত্যিই না থাকলে আপনি সেটির অনুরোধ করতে পারেন।",
+  "lang.missing.all": {
+    "one": "ভাষাটি দেখুন ({count})",
+    "other": "সব {count}টি ভাষা দেখুন"
+  },
+  "lang.missing.ask": "একটি ভাষার অনুরোধ করুন",
+  "lang.missing.noBrowser": "পৃষ্ঠাটি খোলার জন্য কোনো ওয়েব ব্রাউজার নেই। এর ঠিকানা lordos.org/language।",
   "ai.backend": "যা দিয়ে প্রক্রিয়া করবে",
   "ai.backend.auto": "স্বয়ংক্রিয়",
   "ai.backend.cpu": "প্রসেসর",

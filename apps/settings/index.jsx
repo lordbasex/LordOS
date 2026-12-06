@@ -8,10 +8,11 @@ import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
-  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, ToolbarButton, regionOf, localeOf, regionLabel, compareNames,
-  useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned,
+  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, regionOf, localeOf, regionLabel, compareNames,
+  useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
+import { LANGUAGE_REQUEST_URL, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
 import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
 import { handsLast, handsPlaceFor } from './handsnav.js';
@@ -198,72 +199,97 @@ function LanguageRegion() {
 }
 
 // Preferred languages (docs/LANGUAGES.md): the first one is LordOS's language (its apps too; the
-// login screen keeps its own); when a text isn't translated the next ones are used, in order, then English. A row is
-// selected by clicking it; + adds a language (it becomes the first), − removes the selected one,
-// ↑ ↓ move it. Without a saved list: the current language, then English, Spanish and Portuguese.
+// login screen keeps its own); when a text isn't translated the next ones are used, in order, then English. The header
+// says how many languages LordOS is in, counted from the list itself. A row is selected by clicking it and says its
+// place (Primary, Second, Third). Under the rows, buttons with their names: Add language… opens the pop-up (the one
+// picked becomes the first), Remove takes the selected one out, Use as primary puts it first, ↑ ↓ move it; the bar
+// wraps in a narrow window. Without a saved list: the current language, then English, Spanish and Portuguese.
+// The card under it is for who doesn't find a language: the whole list (the same pop-up, with the ones already in the
+// list too) and the site's page to ask for one. The rules are ./langmodel.js.
 function PreferredLanguages({ langs, onPrimary }) {
   const t = useTheme();
   const { t: tr, lang } = useLocale();
   useSettings();
   const list = preferredLanguages().filter((id) => langs.some((l) => l.id === id));
   const [sel, setSel] = useState(lang);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(null);     // null, 'add' (the ones not in the list yet) or 'all'
+  const [noBrowser, setNoBrowser] = useState(false);
   const plus = useRef(null);
+  const count = shippedCount(langs);
   const save = (next) => {
+    if (next === list) return;
     const first = list[0];
     setPreferredLanguages(next);
     if (next[0] !== first) onPrimary(next[0]);
   };
-  const at = list.indexOf(sel);
-  const move = (d) => {
-    const j = at + d;
-    if (at < 0 || j < 0 || j >= list.length) return;
-    const next = [...list];
-    [next[at], next[j]] = [next[j], next[at]];
-    save(next);
-  };
-  const remove = () => {
-    if (at < 0 || list.length < 2) return;
-    const next = list.filter((x) => x !== sel);
-    save(next);
-    setSel(next[Math.max(0, at - 1)]);
-  };
-  const add = (id) => { setAdding(false); setSel(id); save([id, ...list.filter((x) => x !== id)]); };
+  const remove = () => { const r = removed(list, sel); save(r.list); setSel(r.sel); };
+  const add = (id) => { setAdding(null); setSel(id); save(added(list, id)); };
+  const place = (i) => { const p = positionOf(i); return p === 'primary' ? tr('settings.lang.primary') : p === 'second' ? tr('settings.lang.second') : p === 'third' ? tr('settings.lang.third') : ''; };
+  const group = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.s };
   return (
-    <Section title={tr('settings.lang.preferred')} footer={tr('settings.lang.preferredHint')}>
-      {list.map((id, i) => {
-        const l = langs.find((x) => x.id === id);
-        const on = id === sel;
-        return (
-          <View key={id} onClick={() => setSel(id)} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.m,
-            marginHorizontal: -6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: on ? (t.mode === 'dark' ? 'rgba(10,132,255,0.22)' : 'rgba(10,132,255,0.12)') : 'transparent' }}>
-            <Text style={{ width: 130, fontSize: typeScale.body, fontWeight: i === 0 ? 600 : 400, color: t.text, textAlign: 'start' }}>{l.name}</Text>
-            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
-              {`${l.english}${l.user ? ` · ${tr('settings.lang.pack')}` : ''}${l.partial ? ` · ${tr('settings.lang.partial')}` : ''}`}</Text>
-            {i === 0 ? <Text style={{ fontSize: typeScale.caption, fontWeight: 600, color: t.accent }}>{tr('settings.lang.primary')}</Text> : null}
+    <View style={{ gap: 20 }}>
+      <Section title={tr('settings.lang.preferred')} footer={tr('settings.lang.preferredHint')}
+        accessory={<Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'end' }}>{tr('settings.lang.count', { count })}</Text>}>
+        {list.map((id, i) => {
+          const l = langs.find((x) => x.id === id);
+          const on = id === sel;
+          return (
+            <View key={id} onClick={() => setSel(id)} accessibilityRole="row" accessibilityState={{ selected: on }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.m,
+              marginHorizontal: -6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: on ? (t.mode === 'dark' ? 'rgba(10,132,255,0.22)' : 'rgba(10,132,255,0.12)') : 'transparent' }}>
+              <Text style={{ width: 130, fontSize: typeScale.body, fontWeight: i === 0 ? 600 : 400, color: t.text, textAlign: 'start' }}>{l.name}</Text>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
+                {`${l.english}${l.user ? ` · ${tr('settings.lang.pack')}` : ''}${l.partial ? ` · ${tr('settings.lang.partial')}` : ''}`}</Text>
+              {place(i) ? <Text style={{ fontSize: typeScale.caption, fontWeight: i === 0 ? 600 : 400, color: i === 0 ? t.accent : t.textDim }}>{place(i)}</Text> : null}
+            </View>
+          );
+        })}
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.s, paddingVertical: 6 }}>
+          <View style={group}>
+            <View ref={plus}><Button primary final={false} icon="+" label={tr('settings.lang.addButton')} accessibilityLabel={tr('settings.lang.addButton')} onClick={() => setAdding(adding ? null : 'add')} /></View>
+            <Button label={tr('settings.lang.removeButton')} disabled={!canRemove(list, sel)} onClick={remove} />
           </View>
-        );
-      })}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 }}>
-        <View ref={plus}><ToolbarButton small icon="+" title={tr('settings.lang.add')} onClick={() => setAdding(!adding)} /></View>
-        <ToolbarButton small icon="−" title={tr('settings.lang.remove')} disabled={list.length < 2 || at < 0} onClick={remove} />
-        <View style={{ flex: 1 }} />
-        <ToolbarButton small icon="↑" title={tr('settings.lang.up')} disabled={at <= 0} onClick={() => move(-1)} />
-        <ToolbarButton small icon="↓" title={tr('settings.lang.down')} disabled={at < 0 || at >= list.length - 1} onClick={() => move(1)} />
-      </View>
-      {adding ? (
-        <Overlay anchor={plus} onClose={() => setAdding(false)}>
-          <AddLanguage langs={langs} have={list} onAdd={add} />
-        </Overlay>
-      ) : null}
-    </Section>
+          <View style={group}>
+            <Button label={tr('settings.lang.makePrimary')} disabled={!canPromote(list, sel)} onClick={() => save(promoted(list, sel))} />
+            <Button icon="↑" accessibilityLabel={tr('settings.lang.up')} disabled={!canMove(list, sel, -1)} onClick={() => save(moved(list, sel, -1))} />
+            <Button icon="↓" accessibilityLabel={tr('settings.lang.down')} disabled={!canMove(list, sel, 1)} onClick={() => save(moved(list, sel, 1))} />
+          </View>
+        </View>
+        {adding ? (
+          <Overlay anchor={plus} onClose={() => setAdding(null)}>
+            <AddLanguage langs={langs} have={list} all={adding === 'all'} count={count} onAdd={add} onPick={(id) => { setAdding(null); setSel(id); }} />
+          </Overlay>
+        ) : null}
+      </Section>
+      <Section>
+        <View style={{ paddingVertical: spacing.m, gap: 4 }}>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.lang.missing.title')}</Text>
+          <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.lang.missing.text')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.l }}>
+            <TextLink label={tr('settings.lang.missing.all', { count })} onClick={() => setAdding('all')} />
+            <TextLink label={tr('settings.lang.missing.ask')} onClick={() => setNoBrowser(!openUrl(LANGUAGE_REQUEST_URL))} />
+          </View>
+          {noBrowser ? <Note tone="warn" style={{ marginHorizontal: 0 }}>{tr('settings.lang.missing.noBrowser')}</Note> : null}
+        </View>
+      </Section>
+    </View>
   );
 }
 
-// The + popover: a search field, the languages ready to use (bundled or installed packs not in the
+// A link in a card's text: the accent color, a Tab stop, 28 px high to press.
+function TextLink({ label, onClick }) {
+  const t = useTheme();
+  return (
+    <View onClick={onClick} focusable accessibilityRole="link" style={{ minHeight: 28, justifyContent: 'center' }}>
+      <Text style={{ fontSize: typeScale.callout, fontWeight: 500, color: t.accent, textAlign: 'start' }}>{label}</Text>
+    </View>
+  );
+}
+
+// The Add language… pop-up: a search field, the languages ready to use (bundled or installed packs not in the
 // list yet) and the ones LordOS isn't translated into, which can't be added: picking one says so and
-// how to ask for it.
-function AddLanguage({ langs, have, onAdd }) {
+// how to ask for it. all ("See all N languages"): the ones already in the list are shown too, marked; picking one
+// of those only selects its row.
+function AddLanguage({ langs, have, all, count, onAdd, onPick }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const [q, setQ] = useState('');
@@ -271,7 +297,7 @@ function AddLanguage({ langs, have, onAdd }) {
   const fold = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const needle = fold(q.trim());
   const match = (...xs) => !needle || xs.some((x) => fold(x).includes(needle));
-  const ready = langs.filter((l) => !have.includes(l.id) && match(l.name, l.english, l.id));
+  const ready = langs.filter((l) => (all || !have.includes(l.id)) && match(l.name, l.english, l.id));
   // zh is listed while neither zh-Hans nor zh-Hant is installed
   const later = LANGUAGE_NAMES.filter(([id, name, en]) => !langs.some((l) => l.id === id || l.id.startsWith(`${id}-`)) && match(name, en, id));
   const head = (text) => <Text style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 3, fontSize: 11, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{text}</Text>;
@@ -283,14 +309,16 @@ function AddLanguage({ langs, have, onAdd }) {
     </View>
   );
   return (
-    <View style={{ position: 'absolute', left: 0, top: 30, width: 380, padding: 10, gap: 8, borderRadius: 10, backgroundColor: t.mode === 'dark' ? '#2a2b30' : '#ffffff',
+    <View style={{ position: 'absolute', ...(direction() === 'rtl' ? { right: 0 } : { left: 0 }), top: 34, width: 380, padding: 10, gap: 8, borderRadius: 10, backgroundColor: t.mode === 'dark' ? '#2a2b30' : '#ffffff',
       border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.35)' }}>
-      <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.lang.add')}</Text>
+      <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{all ? tr('settings.lang.count', { count }) : tr('settings.lang.add')}</Text>
       <SearchField value={q} onChange={(v) => { setQ(v); setMissing(null); }} placeholder={tr('settings.lang.search')} autoFocus />
       <View style={{ height: 260, borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.15)' : '#fafafb' }}>
         <ScrollView style={{ padding: 4 }}>
           {ready.length ? head(tr('settings.lang.ready')) : null}
-          {ready.map((l) => row(l.id, l.name, l.english, l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '', () => onAdd(l.id)))}
+          {ready.map((l) => (have.includes(l.id)
+            ? row(l.id, l.name, l.english, tr('settings.lang.inList'), () => onPick(l.id))
+            : row(l.id, l.name, l.english, l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '', () => onAdd(l.id))))}
           {later.length ? head(tr('settings.lang.notYet')) : null}
           {later.map(([id, name, en]) => row(id, name, en, '', () => setMissing(name)))}
           {!ready.length && !later.length ? <Text style={{ padding: 10, fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('settings.lang.none')}</Text> : null}

@@ -46,6 +46,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     session `tests/app_scene_headless.sh menubar_autohide_headless_scene` (every line a check: the capture indicator at
     every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
     Dock on a side, a Linux window).
+- **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
+  maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
+  French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
+  nothing said how many languages there are; `apps/settings/index.jsx`, `apps/settings/langmodel.js`).
+  - **The header** of Preferred languages says "LordOS is in 35 languages" at its end. The number is counted from the
+    languages the session has (bundled and translated in full, the number of lordos.org/language), never written in
+    the page.
+  - **The rows** say their place: Primary, as before, then Second and Third in a quiet color; nothing from the fourth
+    on (the SDK has no ordinal numbers).
+  - **The bar under the rows** has buttons with names instead of icons: a primary **+ Add language…** (the same pop-up
+    and search as before) and **Remove** (off when the list has one language) at the start; **Use as primary** (new:
+    the selected language goes first; off when it already is) and the two arrows at the end. The arrows are named
+    Move up and Move down for a screen reader and for Hands, which reads every one of them by its name. The buttons
+    are 28 px high (they were 22). In a narrow window the bar wraps onto a second line instead of leaving the box.
+  - **A new card, "Isn't your language here?"**: "Look at the full list first. If it is really missing, you can ask for
+    it.", with two links. **See all 35 languages** opens the pop-up with every language, the ones already in the list
+    too (marked "already in the list"; picking one selects its row). **Ask for a language** opens
+    lordos.org/language in the default browser, at the part with the request form's button; without a browser the
+    card says so and gives the address.
+  - **SDK:** `Button` takes `accessibilityLabel` (the name of a button that only shows a glyph).
+  - **Texts:** twelve new ones in all 35 languages (two with plural forms), and the old icon's tooltip
+    (`settings.lang.remove`) removed. Settings' search finds the page by them ("add language").
+  - **Tests:** `server/tests/lang_model_test.mjs` (415 checks: the count, the places, when each button is on and what
+    it does, the address, the texts and the search in every language; in `make test`), and the headless scene
+    `server/tests/settings_language_scene` (the buttons by name as an agent reads them, a language added through the
+    pop-up, moved down, made primary and removed, the whole list, the address asked for, the bar at window widths
+    from 1000 to 540 px; run in es, en, ar, fr and de).
+  - Docs: docs/LANGUAGES.md "Preferred languages".
+
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
   `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
