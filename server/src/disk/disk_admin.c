@@ -35,6 +35,7 @@
  *     mounts, and never from the disk being written. */
 #include "disk.h"
 #include "diskkinds.h"
+#include "fstool.h"
 #include "../pkg/crypto.h"
 
 #include <ctype.h>
@@ -293,7 +294,7 @@ void disk_act_mount(const AdminReq *r, const char *arg, size_t len) {
     /* the Store's Disk Formats item gates the desktop's mount of these; the kernel's drivers, the boot partition, the
      * installer and the live system don't come through here */
     if (k >= 0 && (!strcmp(fs, "vfat") || !strcmp(fs, "exfat") || !strcmp(fs, "ntfs") || !strcmp(fs, "hfsplus") || !strcmp(fs, "apfs")) &&
-        access("/usr/lib/lordos/disk-formats.enabled", F_OK)) { admin_err("disk.formatsNeeded", "fs", fs, NULL); return; }
+        access(DISK_FORMATS_MARK, F_OK)) { admin_err("disk.formatsNeeded", "fs", fs, NULL); return; }
     if (k < 0) { { if (fs[0]) admin_err("disk.cannotMountFs", "fs", fs, NULL); else admin_err("disk.unknownFs", "name", t.name, NULL); } return; }
     char base[96], dir[PATH_MAX], leaf[200];
     mkdir("/media", 0755);
@@ -541,6 +542,8 @@ void disk_act_format(const AdminReq *r, const char *arg, size_t len) {
     for (int i = 0; i < 4; i++) if (!strcmp(fsname, DISK_KINDS[i].id)) k = i;
     if (k < 0) { admin_err("disk.unknownFsName", "fs", fsname, NULL); free(buf); return; }
     if (access(DISK_KINDS[k].prog, X_OK)) { admin_err("disk.missingTool", "program", DISK_KINDS[k].prog, NULL); free(buf); return; }
+    /* ntfs-3g is on the live system for ntfsresize (Disks' resize); making and renaming NTFS stay the Disk Formats item's */
+    if (!strcmp(fsname, "ntfs") && access(DISK_FORMATS_MARK, F_OK)) { admin_err("disk.formatsNeeded", "fs", "ntfs", NULL); free(buf); return; }
     if (!valid_label(fsname, lab)) { admin_err("disk.badLabelFor", "fs", fsname, NULL); free(buf); return; }
     Target t;
     if (target(r, name, 0, 0, &t)) { free(buf); return; }
@@ -623,13 +626,18 @@ void disk_act_label(const AdminReq *r, const char *arg, size_t len) {
                      : !strncmp(fs, "ext", 3) && strlen(fs) == 4 ? "/usr/sbin/e2label" : !strcmp(fs, "ntfs") ? "/usr/sbin/ntfslabel" : NULL;
     if (!prog) { admin_err("disk.cannotRenameFs", "fs", fs, NULL); return; }
     if (access(prog, X_OK)) { admin_err("disk.missingTool", "program", prog, NULL); return; }
+    if (!strcmp(fs, "ntfs") && access(DISK_FORMATS_MARK, F_OK)) { admin_err("disk.formatsNeeded", "fs", fs, NULL); return; }
     if (!valid_label(fs, label)) { admin_err("disk.badLabelFor", "fs", fs, NULL); return; }
     if (strncmp(fs, "ext", 3) && disk_mounts(t.name, NULL, 0)) { admin_err("disk.unmountFirst", NULL); return; }
-    const char *a[] = { prog, t.dev, label, NULL };
-    int rc = admin_run(a);
+    /* the program parses the volume: it runs contained (fstool.c), on the partition as fd 3, never with root's powers */
+    const char *a[] = { FSTOOL_FD_PATH, label, NULL };
+    static char out[8192];
+    int rc = fstool_run(prog, a, t.name, NULL, out, sizeof out, 1);
+    if (rc) fstool_log_out(out);
     uevent_change(t.name);
     settle();
-    if (rc) admin_err("sys.programFailed", "program", prog, "code", lerr_int(rc), NULL);
+    if (rc == FSTOOL_SANDBOX_FAILED) admin_err("disk.resize.sandboxFailed", NULL);
+    else if (rc) admin_err("sys.programFailed", "program", prog, "code", lerr_int(rc), NULL);
     else admin_say("OK", "%s", label);   /* i18n-ok */
 }
 
@@ -855,6 +863,24 @@ void disk_act_eject(const AdminReq *r, const char *arg, size_t len) {
 int disk_admin_whole(const AdminReq *r, const char *name, DiskTarget *o) {
     Target t;
     if (target(r, name, 1, 0, &t)) return -1;
+    memset(o, 0, sizeof *o);
+    snprintf(o->name, sizeof o->name, "%s", t.name);
+    snprintf(o->disk, sizeof o->disk, "%s", t.disk);
+    snprintf(o->dev, sizeof o->dev, "%s", t.dev);
+    o->part = t.part;
+    o->removable = t.removable;
+    o->size = t.size;
+    struct stat st;
+    if (lstat(t.dev, &st) || !S_ISBLK(st.st_mode)) { admin_err("disk.notBlock", "name", t.dev, NULL); return -1; }
+    o->major = major(st.st_rdev);
+    o->minor = minor(st.st_rdev);
+    return 0;
+}
+
+/* A partition that is not on the system disk (disk-resize-probe, disk-resize): the same target() check. */
+int disk_admin_partition(const AdminReq *r, const char *name, DiskTarget *o) {
+    Target t;
+    if (target(r, name, 2, 0, &t)) return -1;
     memset(o, 0, sizeof *o);
     snprintf(o->name, sizeof o->name, "%s", t.name);
     snprintf(o->disk, sizeof o->disk, "%s", t.disk);

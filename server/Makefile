@@ -149,7 +149,8 @@ HDR += $(wildcard src/backup/*.h)
 # optional encryption uses Monocypher (vendored in third_party/monocypher; the object comes from mk/vault.mk)
 build/obj/backup/%.o: CPPFLAGS += -isystem ../third_party/monocypher
 # Disks (docs/SYSTEM.md): disks, partitions and mounts without root, our own SMART and the disk-* actions
-DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c
+DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c \
+            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/install/winprobe.c
 SRC += $(DISK_SRC)
 HDR += $(wildcard src/disk/*.h)
 # LordOS Imager (docs/IMAGER.md): the imager-* actions (verified image → removable disk, downloads
@@ -366,7 +367,6 @@ INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freep
 WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
 INSTALL_DISK_SRC += $(WINPROBE_SRC)
 INSTALL_DISK_HDR += src/install/winprobe.h src/disk/disk.h
-SRC += src/install/winprobe.c
 test: build/winprobe-test
 build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.h src/disk/disk.h
 	@mkdir -p build
@@ -1667,10 +1667,26 @@ build/disk-test: tests/disk_test.c src/disk/diskuse.c src/disk/disk.c src/disk/d
 	./$@ || { rm -f $@; exit 1; }
 # manual test of the disk-* actions (root and real devices; not part of `test`)
 DISKCLI_SRC := tests/disk_cli.c src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/pkg/crypto.c \
-               src/imager/imgverify.c src/imager/imager_admin.c tests/imager_key.c
-build/disk-cli: $(DISKCLI_SRC) src/disk/disk.h src/imager/imager_admin.h
+               src/imager/imgverify.c src/imager/imager_admin.c tests/imager_key.c \
+               src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/install/freepart.c src/install/freespace.c src/install/winprobe.c \
+               src/sec/sandbox.c src/sec/cgroup.c
+# -DRZ_TEST: the resize test hooks (a fake battery, a simulated power cut, the tool without the sandbox to compare);
+# disk-cli is a test tool, never installed
+build/disk-cli: $(DISKCLI_SRC) src/disk/disk.h src/disk/resize.h src/disk/fstool.h src/imager/imager_admin.h src/sec/sandbox.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(DISKCLI_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DRZ_TEST -o $@ $(DISKCLI_SRC)
+# what a contained file-system tool can and can't do (run by disk-cli fstool-probe in tests/resize_loop.sh; never installed)
+build/fstool-probe: tests/fstool_probe.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fstool_probe.c
+# Disks' resize (src/disk/resize.c): the decision table, sizes, our GPT single-entry editor and its proof on hostile
+# tables (bad CRCs, overlaps, 4K sectors, 128 entries, a neighbour in the way), the tools' answers, the fixed fields
+# of ext and NTFS, the battery rule, on a fake sysfs
+test: build/resize-test
+build/resize-test: tests/resize_test.c src/disk/resize.c src/install/freespace.c src/disk/resize.h src/install/freespace.h src/install/freepart.h src/disk/disk.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/resize_test.c src/disk/resize.c src/install/freespace.c
+	./$@ || { rm -f $@; exit 1; }
 # the privileged helper's reply lines (src/adminline.h, GitHub #280): a disk with seven partitions is one whole line,
 # a longer text is cut but stays one line, a reader drops a line too long for it whole and keeps the next one
 test: build/adminline-test

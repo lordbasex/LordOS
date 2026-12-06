@@ -10,6 +10,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Disks: resize partitions, the root side** (in development, phase 1; the app's queue and dialog come with it).
+  Two new closed actions, `disk-resize-probe` (read-only: minimum, maximum, the reason it can't, a table tag) and
+  `disk-resize` (apply or dry run), for GPT disks: ext2/3/4 and NTFS shrink and grow, single-device btrfs shrinks and
+  grows (the kernel does it), xfs grows. Never the system disk, a reserved entry or anything mounted; BitLocker is
+  always refused, a hibernated, Fast Startup or dirty NTFS too, with what to do; on battery below 50 % nothing is
+  written. Shrink does the file system first, grow the table first. The table is saved before every write (the app gets
+  the `sgdisk --backup` file to keep) and changed by LordOS's own GPT editor, one entry's end in both copies, proven
+  byte for byte or put back; the kernel learns the size with `BLKPG_RESIZE_PARTITION`. Every command, its output and
+  exit code go to the app's log. [docs/SYSTEM.md](docs/SYSTEM.md) "Resize".
+  - **The file-system tools run contained**: `ntfsresize`, `resize2fs` and `e2fsck`, and now also `disk-label`'s
+    `e2label`, `ntfslabel`, `fatlabel` and `exfatlabel` (which ran as root before), run as nobody with group `disk`, no
+    capabilities, Landlock writing only that one partition and a seccomp allowlist (`sandbox_exec_fs_tool()`); the
+    partition is handed over as a descriptor.
+  - **ntfs-3g on the live ISO** for `ntfsresize`. Making and renaming NTFS still need the Store's Disk Formats item:
+    `disk-format` and `disk-label` now check its marker, not the program.
+  - Tests: `build/resize-test` (the decisions and the GPT editor on hostile tables: every one-byte change is caught),
+    `tests/resize_loop.sh` on a VM (every file system, every refusal, simulated power cuts, what a contained tool can't
+    do).
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
