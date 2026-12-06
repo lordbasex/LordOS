@@ -3,8 +3,8 @@
 import { View, Text, addListener, displayFor, onCommit, onScreenChange, capsLock } from '@lordos/runtime';
 import { Component, createContext, memo, use, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme, stateBorder, bevelStyle } from './theme.js';
-import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf } from './windows.js';
-import { onDesktop } from './desktopmodel.js';
+import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf, transientDesktops } from './windows.js';
+import { onDesktop, escapeLeavesFullScreen } from './desktopmodel.js';
 import { useStore } from './store.js';
 import { textDirection, direction, t as tr } from './i18n.js';
 import { SCROLLBAR, scrollbarMode, thumbGeometry, offsetForThumb, nearEdge, hitThumb, barShown, barOpacity, hideTime, barWidth } from './scrollbar.js';
@@ -1545,18 +1545,20 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
   );
 });
 
-// (0.8.9.6.4) A window the person put full screen from the maximize button's menu (wm.setFullscreen's `shell`): the
-// app may have no way out of its own, and Esc is a text field's while one has the keyboard. Resting the pointer on the
-// top edge of the display shows "Exit Full Screen", centred; it hides when the pointer leaves that band.
-function ExitFullScreen({ id }) {
+// (0.8.9.6.4) A window the person put full screen from the shell (the maximize button's menu, the Window menu, ❖⌃F:
+// wm.setFullscreen's `shell`): the app may have no way out of its own, and Esc is a text field's while one has the
+// keyboard. Resting the pointer on the top edge of the display shows "Exit Full Screen", centred; it hides when the
+// pointer leaves that band. inset: on a full-screen desktop, the top bar the theme brings back over the window at that
+// edge (its work area's top margin there), so the button sits just under it.
+function ExitFullScreen({ id, inset = 0 }) {
   const [show, setShow] = useState(false);
   const label = tr('shell.window.exitFullScreen');
   return (
     <View onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}
-      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: show ? 44 : 3, alignItems: 'center' }}>
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: show ? 44 + inset : 3, alignItems: 'center' }}>
       {show ? (
         <View accessibilityRole="button" accessibilityLabel={label} onMouseDown={(e) => e.stopPropagation()} onClick={() => wm.setFullscreen(id, false)}
-          style={{ marginTop: 8, height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(30,30,34,0.92)',
+          style={{ marginTop: 8 + inset, height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(30,30,34,0.92)',
             border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 6px 18px rgba(0,0,0,0.45)' }}>
           <Text style={{ fontSize: 12.5, fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap' }}>{label}</Text>
         </View>
@@ -1572,6 +1574,9 @@ function ExitFullScreen({ id }) {
 export function FloatingWindows() {
   const list = useStore(windows);
   const desktop = useStore(activeDesktop);
+  // windows full screen in their own desktop (sdk/windows.js transientDesktops): drawn in the `fullscreen` layer, under
+  // the Dock and the bars, which hide over them and come back at their edge
+  const own = useStore(transientDesktops, (rs) => rs.map((r) => r.win).join('\n'));
   const fs = list.filter((w) => w.fullscreen && !w.minimized);
   const pips = list.filter((w) => w.pip && !w.minimized && !w.fullscreen);
   const drag = useRef(null);
@@ -1584,10 +1589,12 @@ export function FloatingWindows() {
       windows.set((ws) => ws.map((w) => (w.id === d.id ? { ...w, pip: f } : w)));
     });
     const offUp = addListener('pointerup', () => { drag.current = null; });
+    // Esc: the front full-screen window of the desktop in view leaves full screen (desktopmodel.js
+    // escapeLeavesFullScreen; through wm.setFullscreen, so a full-screen desktop goes with it)
     const offKey = addListener('keydown', (e) => {
-      if (e.key !== 'Escape' || hasTextFocus()) return;
+      if (e.key !== 'Escape') return;
       const top = windows.get().filter((w) => w.fullscreen && !w.capture && onActiveDesktop(w)).pop();
-      if (top) windows.set((ws) => ws.map((w) => (w.id === top.id ? { ...w, fullscreen: false } : w)));
+      if (top && escapeLeavesFullScreen(top, getApp(top.id), hasTextFocus())) wm.setFullscreen(top.id, false);
     });
     return () => { offMove(); offUp(); offKey(); };
   }, []);
@@ -1612,6 +1619,7 @@ export function FloatingWindows() {
       {fs.map((w) => {
         const d = displayFor(w);              // the display the window was on (docs/DISPLAYS.md)
         const here = onDesktop(w, desktop);
+        const space = !w.capture && own.split('\n').includes(w.id);
         // a capture window (Screenshots' ❖⇧4) goes above every layer. keepFocus: a press on it is not a
         // click elsewhere, so the menu, sheet or text field under the still stays as it was. A press on it brings it
         // to the front, so it has the keyboard again (AppHost: only the front window does)
@@ -1619,10 +1627,10 @@ export function FloatingWindows() {
         <View key={w.id} keepFocus={w.capture || undefined} onMouseDownCapture={() => { if (wm.focused() !== w.id) wm.focus(w.id); }}
           style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: here ? 'flex' : 'none' }}>
           <AppHost id={w.id} focused={here} />
-          {w.shellFull && !w.capture ? <ExitFullScreen id={w.id} /> : null}
+          {w.shellFull && !w.capture ? <ExitFullScreen id={w.id} inset={space ? Math.max(0, workAreaOf(d).y - d.y) : 0} /> : null}
         </View>
         );
-        return w.capture ? <Layer key={w.id} name="capture">{win}</Layer> : win;
+        return w.capture ? <Layer key={w.id} name="capture">{win}</Layer> : space ? <Layer key={w.id} name="fullscreen">{win}</Layer> : win;
       })}
     </>
   );

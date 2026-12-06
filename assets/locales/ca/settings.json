@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "Fes servir Ctrl + fletxes per als escriptoris",
   "dock.desktops.arrowsHint": "Ctrl+Amunt obre la Vista general, Ctrl+Esquerra i Dreta canvien d’escriptori, Ctrl+Avall mostra les finestres de l’app del davant. Ve desactivat, perquè les apps conservin aquestes tecles per moure’s per paraules; Super+Ctrl+Esquerra i Dreta sempre canvien d’escriptori.",
   "dock.desktops.swipe": "Lliscar amb quatre dits canvia d’escriptori",
+  "dock.desktops.fullscreen": "Pantalla completa en el seu propi escriptori",
+  "dock.desktops.fullscreenHint": "Una finestra a pantalla completa té un escriptori propi, just després d'aquell d'on venia. Les barres s'amaguen i tornen a la vora de la pantalla; en sortir de la pantalla completa aquest escriptori desapareix i la finestra torna on era.",
   "dock.desktops.names": "Noms",
   "dock.desktops.namesHint": "Deixa un nom buit per fer servir el per defecte. A la Vista general, fes doble clic al nom d’un escriptori per canviar-lo, o arrossega’l per la tira per canviar l’ordre.",
   "dock.menubar.title": "Barra de menús",

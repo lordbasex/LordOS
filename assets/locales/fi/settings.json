@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "Vaihda työpöytiä Ctrl + nuolinäppäimillä",
   "dock.desktops.arrowsHint": "Ctrl+Ylös avaa Yleisnäkymän, Ctrl+Vasen ja Oikea vaihtavat työpöytää, Ctrl+Alas näyttää edessä olevan sovelluksen ikkunat. Oletuksena pois päältä, jotta sovellukset voivat käyttää näitä näppäimiä sanoittain siirtymiseen; Super+Ctrl+Vasen ja Oikea vaihtavat aina työpöytää.",
   "dock.desktops.swipe": "Neljän sormen pyyhkäisy vaihtaa työpöytää",
+  "dock.desktops.fullscreen": "Koko näyttö omalla työpöydällään",
+  "dock.desktops.fullscreenHint": "Koko näyttöön siirretty ikkuna saa oman työpöydän heti sen työpöydän jälkeen, jolta se tuli. Palkit piiloutuvat ja palaavat näytön reunasta; kun poistut koko näytöstä, työpöytä poistuu ja ikkuna palaa paikalleen.",
   "dock.desktops.names": "Nimet",
   "dock.desktops.namesHint": "Jätä nimi tyhjäksi käyttääksesi oletusta. Yleisnäkymässä voit nimetä työpöydän uudelleen kaksoisnapsauttamalla sen nimeä tai muuttaa järjestystä vetämällä sitä nauhalla.",
   "dock.menubar.title": "Valikkorivi",

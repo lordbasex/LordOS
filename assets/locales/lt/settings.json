@@ -586,6 +586,8 @@
   "dock.desktops.arrows": "Naudoti Ctrl + rodyklių klavišus darbalaukiams",
   "dock.desktops.arrowsHint": "Ctrl+Aukštyn atidaro Apžvalgą, Ctrl+Kairėn ir Dešinėn perjungia darbalaukius, Ctrl+Žemyn parodo priekyje esančios programos langus. Pagal numatytuosius nustatymus išjungta, kad programose šiais klavišais būtų galima šokinėti per žodžius; Super+Ctrl+Kairėn ir Dešinėn visada perjungia darbalaukius.",
   "dock.desktops.swipe": "Perbraukimas keturiais pirštais perjungia darbalaukius",
+  "dock.desktops.fullscreen": "Visas ekranas atskirame darbalaukyje",
+  "dock.desktops.fullscreenHint": "Viso ekrano režimu įjungtas langas gauna savo darbalaukį iškart po to, iš kurio atėjo. Juostos pasislepia ir grįžta prie ekrano krašto; išėjus iš viso ekrano režimo tas darbalaukis dingsta, o langas grįžta į savo vietą.",
   "dock.desktops.names": "Pavadinimai",
   "dock.desktops.namesHint": "Palikite pavadinimą tuščią, kad būtų naudojamas numatytasis. Apžvalgoje dukart spustelėkite darbalaukio pavadinimą, kad jį pervardytumėte, arba vilkite jį juostoje, kad pakeistumėte tvarką.",
   "dock.menubar.title": "Meniu juosta",

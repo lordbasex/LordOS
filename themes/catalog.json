@@ -63,8 +63,8 @@
     },
     {
      "path": "components/Dock.jsx",
-     "size": 25179,
-     "sha256": "164cd06ffd5da6c4a6863a6d0f127f040c0a0f390b69ac8c2facab4bf68cc484"
+     "size": 25500,
+     "sha256": "6e92bfbfc4dea0003321bdde5d3a23b2a309dd82d72d1cc84cdff0efdcec722a"
     },
     {
      "path": "components/Launchpad.jsx",
@@ -78,8 +78,8 @@
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 22091,
-     "sha256": "bf08cba8a863804acb17e386decb5742194dc0e23d9b690fc43a19503a3f8272"
+     "size": 22449,
+     "sha256": "c036715110099b3a3c44474ff5290a138b9a84952a301a22d2374bdb6b113b7c"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 569,
-     "sha256": "c8e066f4c817ba5050e3ddec1cc20beaee4d852f590d0de98a5bcb593fbfbc24"
+     "size": 591,
+     "sha256": "ca21ebaacfc6826236c8119a5d4e99452c420722e1f23b811b62abc5d50484e8"
     },
     {
      "path": "tokens.js",
@@ -268,8 +268,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17075,
-     "sha256": "e0a0eaefcfc219f53f392d445f926ba7cbef0128d23316f813c6093bc269d06b"
+     "size": 17361,
+     "sha256": "c769a562d71662c1fa1ceeba8ef628f421bd629054f8bdb79b62cd19bea11896"
     },
     {
      "path": "placement.js",
@@ -283,8 +283,8 @@
     },
     {
      "path": "theme.json",
-     "size": 602,
-     "sha256": "504bfb3ae5f420879626397ce3a934704a0b224e509c3718c01d0b079d82ec8f"
+     "size": 624,
+     "sha256": "a52144dadbb7f542f8c4873c1f31cf75f4b6695df9ce4f575e13c1adf66babe5"
     },
     {
      "path": "tokens.js",
@@ -703,8 +703,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 10048,
-     "sha256": "4719a6b8b5196279b8b800bcb1bbcd1c562186a9e0621d1079f7a9455c64a16f"
+     "size": 10330,
+     "sha256": "65783665b9bc7fa14a608071432d6a3e1970d306a48f1bfd0aef74552e43c518"
     },
     {
      "path": "skins/apps.jsx",
@@ -743,8 +743,8 @@
     },
     {
      "path": "theme.json",
-     "size": 669,
-     "sha256": "e651b6a9ad042e17becb3975d00cad1ecb3de3272bdae687ccac75c0ff0c39d9"
+     "size": 691,
+     "sha256": "b968da6c433153f0232da48fc4216b501555875f668609e4dd4f22d690872d15"
     },
     {
      "path": "tokens.js",

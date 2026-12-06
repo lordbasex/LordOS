@@ -572,6 +572,8 @@
   "dock.desktops.arrows": "Gunakan Ctrl + tombol panah untuk Desktop",
   "dock.desktops.arrowsHint": "Ctrl+Atas membuka Ikhtisar, Ctrl+Kiri dan Kanan beralih desktop, Ctrl+Bawah menampilkan jendela aplikasi di depan. Mati secara bawaan, agar aplikasi tetap memakai tombol ini untuk berpindah per kata; Super+Ctrl+Kiri dan Kanan selalu beralih desktop.",
   "dock.desktops.swipe": "Usap empat jari untuk beralih desktop",
+  "dock.desktops.fullscreen": "Layar penuh di desktop sendiri",
+  "dock.desktops.fullscreenHint": "Jendela yang dibuat layar penuh mendapat desktop sendiri, tepat setelah desktop asalnya. Bilah-bilah tersembunyi dan muncul kembali di tepi layar; saat keluar dari layar penuh, desktop itu dihapus dan jendela kembali ke tempatnya.",
   "dock.desktops.names": "Nama",
   "dock.desktops.namesHint": "Biarkan nama kosong untuk memakai bawaan. Di Ikhtisar, klik dua kali nama desktop untuk mengganti namanya, atau seret di sepanjang strip untuk mengubah urutan.",
   "dock.menubar.title": "Bilah Menu",

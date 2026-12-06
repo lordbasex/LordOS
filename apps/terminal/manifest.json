@@ -9,6 +9,7 @@
   ],
   "dock": true,
   "transparent": true,
+  "ownsEscape": true,
   "permissions": [
     "shell"
   ],

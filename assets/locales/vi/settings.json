@@ -572,6 +572,8 @@
   "dock.desktops.arrows": "Dùng Ctrl + phím mũi tên cho Màn hình nền",
   "dock.desktops.arrowsHint": "Ctrl+Lên mở Tổng quan, Ctrl+Trái và Phải chuyển màn hình nền, Ctrl+Xuống hiện các cửa sổ của ứng dụng phía trước. Mặc định tắt, để ứng dụng giữ các phím này cho việc di chuyển theo từ; Super+Ctrl+Trái và Phải luôn chuyển màn hình nền.",
   "dock.desktops.swipe": "Vuốt bốn ngón để chuyển màn hình nền",
+  "dock.desktops.fullscreen": "Toàn màn hình trên màn hình nền riêng",
+  "dock.desktops.fullscreenHint": "Cửa sổ ở chế độ toàn màn hình có một màn hình nền riêng, ngay sau màn hình nền mà nó đến từ đó. Các thanh ẩn đi và trở lại ở mép màn hình; khi thoát toàn màn hình, màn hình nền đó bị xóa và cửa sổ trở về chỗ cũ.",
   "dock.desktops.names": "Tên",
   "dock.desktops.namesHint": "Để trống tên để dùng tên mặc định. Trong Tổng quan, nhấp đúp vào tên màn hình nền để đổi tên, hoặc kéo dọc dải để đổi thứ tự.",
   "dock.menubar.title": "Thanh menu",

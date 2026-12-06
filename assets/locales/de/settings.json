@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "Strg + Pfeiltasten für Schreibtische verwenden",
   "dock.desktops.arrowsHint": "Strg+Oben öffnet die Übersicht, Strg+Links und Rechts wechseln den Schreibtisch, Strg+Unten zeigt die Fenster der App im Vordergrund. Standardmäßig aus, damit Apps diese Tasten zum wortweisen Bewegen behalten; Super+Strg+Links und Rechts wechseln immer den Schreibtisch.",
   "dock.desktops.swipe": "Wischen mit vier Fingern wechselt den Schreibtisch",
+  "dock.desktops.fullscreen": "Vollbild auf eigenem Schreibtisch",
+  "dock.desktops.fullscreenHint": "Ein Fenster im Vollbild erhält einen eigenen Schreibtisch direkt nach dem, von dem es kam. Die Leisten verschwinden und kommen am Bildschirmrand zurück; beim Verlassen des Vollbilds verschwindet dieser Schreibtisch und das Fenster kehrt an seinen Platz zurück.",
   "dock.desktops.names": "Namen",
   "dock.desktops.namesHint": "Lass einen Namen leer, um den Standard zu verwenden. Doppelklicke in der Übersicht auf den Namen eines Schreibtischs, um ihn umzubenennen, oder ziehe ihn entlang der Leiste, um die Reihenfolge zu ändern.",
   "dock.menubar.title": "Menüleiste",

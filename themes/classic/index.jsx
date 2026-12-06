@@ -21,12 +21,13 @@ import {
   guestAppsMode,
   titleBarPx,
   windowFrameKey,
+  FullscreenEdge,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { makeTheme } from './tokens.js';
 import { Window, TITLE_H, MENU_H } from './components/Window.jsx';
-import { Taskbar, BAR_H, taskbarEntries } from './components/Taskbar.jsx';
+import { Taskbar, BAR_H, barSize, taskbarEntries } from './components/Taskbar.jsx';
 import { StartMenu, startBox } from './components/StartMenu.jsx';
 import { QuickSettings } from './components/QuickSettings.jsx';
 import { NotificationCenter } from './components/NotificationCenter.jsx';
@@ -217,11 +218,14 @@ function App() {
         {!ga && <Layer name="dock">
           {bars.map((d) => (
             <View key={d.id + ':' + d.x} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, pointerEvents: 'box-none' }}>
+              {/* (0.8.9.6.4) over a full-screen desktop on this display the bar slides out and comes back at its edge */}
+              <FullscreenEdge display={d} edge={pos} size={barSize(pos)} show={!!pd && pd.id === d.id}>
               <Taskbar t={t} pos={pos} align={align} area={d} start={open === 'start' && pd.id === d.id} onStart={() => { closeOverview(); toggle('start', d); }}
                 onSearch={() => { closeOverview(); toggle('start', d); }} taskView={taskView} onTaskView={() => toggleOverview()}
                 quick={open === 'quick' && pd.id === d.id} onQuick={() => toggle('quick', d)}
                 notif={open === 'notif' && pd.id === d.id} onNotif={() => toggle('notif', d)} unread={unread}
                 onEmptyTrash={() => setAskEmpty(d.id)} />
+              </FullscreenEdge>
             </View>
           ))}
         </Layer>}

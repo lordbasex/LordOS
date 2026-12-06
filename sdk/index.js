@@ -108,6 +108,7 @@ export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, Permi
 // the capture indicator by the clock (screen, camera, microphone): themes draw it as <PrivacyIndicators />
 export { PrivacyIndicators, CaptureGlyph, useCaptureRows, setBarInView, useBarInView, useCapturePanelOpen } from './capturestatus.jsx';
 export { useEdgeReveal, holdBars, useBarHold, useBarsHeld } from './barreveal.js';   // a bar or Dock that hides and comes back at its edge
+export { FullscreenEdge } from './fullscreenedge.jsx';   // (0.8.9.6.4) a bar that gives way to a full-screen desktop
 export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp } from './studio.jsx';
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
@@ -174,7 +175,7 @@ export * as netModel from './netmodel.js';        // (0.8.5) Monitor → Network
 export { packages, packageList, refreshPackages, packageFile, loadWasm } from './packages.js';
 import { refreshPackages, forgetGonePackaged, packageList as packageListOf } from './packages.js';
 export {
-  windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, maxAreaOf, barStripOf, hiddenBarIds, useHiddenBars, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
+  windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, maxAreaOf, barStripOf, hiddenBarIds, useHiddenBars, fullscreenBarIds, useFullscreenBars, transientDesktops, desktopStrip, homeDesktop, fullscreenDesktopsOn, canFullScreen, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
   registerBuiltinApp, isSystemApp, snapPreview, snapRect, snapZoneAt, isWindowLocked, moveGrab, SNAP_DWELL_MS, locksChanged, snapEnabled, SNAP_ZONES, useWindowHidden, windowsOutOfSight, useWindowsOutOfSight, activeDesktop, desktopList, desktopNames, renameDesktop, moveDesktop,
   keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey,
 } from './windows.js';

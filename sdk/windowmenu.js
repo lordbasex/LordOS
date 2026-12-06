@@ -21,7 +21,7 @@ import { settings } from './settings.js';
 import { windowMenuTiling } from './windowbuttons.js';
 import { createStore } from './store.js';
 import { direction } from './i18n.js';
-import { windowChrome, isWindowLocked } from './windows.js';
+import { windowChrome, isWindowLocked, canFullScreen } from './windows.js';
 import { speechMenu } from './voice.js';
 import { runningTheme } from './runningtheme.js';
 import { linuxMenuRowShown, offersRowToggle, setLinuxMenuRow } from './linuxmenurow.js';
@@ -77,6 +77,16 @@ export function alwaysOnTopItem(id) {
     onClick: () => wm.toggleAbove(id) };
 }
 
+// (0.8.9.6.4) Enter Full Screen, or Exit Full Screen while it is: the same path as ❖⌃F and the maximize button's menu
+// (wm.toggleFullScreen); a full-screen desktop of its own with Settings → Desktop & Dock → "Full screen in its own
+// desktop". Only for a LordOS app's window (canFullScreen): a Linux app's full screen is its own.
+export const FULLSCREEN_HINT = '❖⌃F';
+export function fullScreenItem(id) {
+  const w = id ? wm.get(id) : null;
+  return { label: t(w?.fullscreen ? 'shell.window.exitFullScreen' : 'shell.window.enterFullScreen'), hint: FULLSCREEN_HINT,
+    disabled: !canFullScreen(w), onClick: () => wm.toggleFullScreen(id) };
+}
+
 export function windowMenuItems(id, { close = true } = {}) {
   const w = id ? wm.get(id) : null;
   let mine = [];
@@ -87,6 +97,7 @@ export function windowMenuItems(id, { close = true } = {}) {
     { label: t('shell.window.zoom'), disabled: !w, onClick: () => wm.toggleMaximize(id) },
     { label: t('shell.window.fill'), disabled: !w, onClick: () => wm.snap(id, 'max') },
     { label: t('shell.window.center'), disabled: !w, onClick: () => wm.center(id) },
+    fullScreenItem(id),
     alwaysOnTopItem(id),
     ...(windowMenuTiling(settings.get()) ? ['-', { label: t('shell.window.moveResize'), disabled: !w, submenu: w ? moveResizeItems(id) : [] }] : []),
   ];
@@ -137,7 +148,7 @@ export function systemMenuItems(id, { flavor = 'windows', extra = [], desktops =
   const model = windowMenuModel({
     flavor, has: !!w, maximized: !!w?.maximized, snapped: !!w?.snapped, fullscreen: !!w?.fullscreen, pip: !!w?.pip,
     locked: !!w && isWindowLocked(id), tiling: windowMenuTiling(settings.get()), displays: others.length, desktops,
-    extra: own.length, speech: !!speech, rowToggle: !!w && offersRowToggle(w), close,
+    extra: own.length, speech: !!speech, rowToggle: !!w && offersRowToggle(w), close, canFullscreen: canFullScreen(w),
   });
   const item = (e) => {
     const base = { disabled: e.disabled };
@@ -149,6 +160,7 @@ export function systemMenuItems(id, { flavor = 'windows', extra = [], desktops =
       case 'maximize': return mac
         ? { ...base, label: t('shell.window.zoom'), checked: !!w?.maximized, onClick: () => wm.toggleMaximize(id) }
         : { ...base, label: t('shell.classic.maximize'), onClick: () => wm.snap(id, 'max') };
+      case 'fullscreen': return { ...fullScreenItem(id), disabled: e.disabled };
       case 'tiling': return { ...base, label: t(mac ? 'shell.window.tiling' : 'shell.window.snap'), submenu: w ? moveResizeItems(id) : [] };
       case 'display': {
         const to = ({ d, i }) => ({ label: t('shell.window.moveTo', { display: displayName(d, i) }), onClick: () => wm.moveToDisplay(id, d.id) });

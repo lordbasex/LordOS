@@ -10,6 +10,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Full screen in its own desktop** (in development; Settings → Desktop & Dock → Desktops → "Full screen in
+  its own desktop", on by default in Flow, Classic and Luna; Workspaces keeps full screen in place, its activities own
+  the desktops). A LordOS window put in full screen gets a desktop of its own, right after the one it came from and
+  named after its app; it is in the Overview's strip, and the desktop keys (❖⌃← ❖⌃→, ⌃← ⌃→ when turned on) and the
+  sideways swipe step through it. The menu bar, the Dock and the taskbars hide over it and come back when the pointer
+  rests at their edge (the same `useEdgeReveal` hook as the Dock's auto-hide); the capture indicator and Hands' banner
+  stay above it. Leaving full screen (Esc, ❖⌃F, the Window menu, the top edge's "Exit Full Screen", the card's × in the
+  Overview), closing, minimizing or sending the window elsewhere removes that desktop, and the window is back on its
+  desktop with its frame. [docs/DESKTOPS.md](docs/DESKTOPS.md) "Full screen in its own desktop".
+  - **Never counted or saved.** A transient desktop has a negative id; `desktopList` keeps only the person's desktops,
+    so the count in Settings, the names, session restore, a theme switch and Move to Desktop never see it
+    (`sdk/desktopmodel.js` "transient desktops"); `desktopStrip` is the order on screen with them. Session restore and
+    a theme switch save a full-screen window on the desktop it came from.
+  - **Other displays.** Desktops switch on every display together; while a full-screen desktop is in view, the other
+    displays keep showing the windows of the desktop the person came from (they can be clicked and typed in), and only
+    the full-screen display gives its bars away.
+  - **A window opened meanwhile** goes to the desktop the full-screen one came from, which comes into view; a window sent
+    to a full-screen desktop goes there too.
+  - **Enter Full Screen for every LordOS window**: a row in the Window menu and the window's own menu ("Exit Full
+    Screen" while it is), the new shortcut ❖⌃F (free in every theme's table), and the maximize button's
+    "Full Screen" now take the same path (`wm.toggleFullScreen`). Esc leaves unless a text field has the keys (then the
+    top edge's "Exit Full Screen", now placed under a bar that comes back there) or the app keeps Esc for itself (the
+    Terminal: manifest `ownsEscape`). Linux and isolated apps keep their own full screen for now.
+  - **Themes**: theme.json `supports` gains `fullscreenDesktops` (Flow, Classic, Luna; official themes only, as the
+    community API has no `useFullscreenBars` or `FullscreenEdge` yet). Flow's menu bar and Dock read
+    `useFullscreenBars()`; Classic's and Luna's taskbars are wrapped in the SDK's `<FullscreenEdge>`. A new layer,
+    `fullscreen` (5, under the Dock and the bars), draws such a window. All new text in the 35 languages.
+  - Tests: `server/tests/fullscreen_desktops_test.mjs` (56 checks, the pure rules),
+    `fullscreen_desktops_scene.mjs` (57 checks over the real SDK stores), new rows in `window_menu_model_test.mjs`
+    and `theme_supports_test.mjs`, and the headless scene `fullscreen_desktops_headless_scene` (screenshots per theme).
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's

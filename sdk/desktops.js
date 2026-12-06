@@ -16,8 +16,9 @@ import { t, direction } from './i18n.js';
 import { settings } from './settings.js';
 import { useTheme } from './theme.js';
 import { Layer } from './layers.js';
-import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, setActiveDesktop, setDesktops, createDesktop, closeDesktop, fxNodes, overviewShowing } from './windows.js';
-import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition } from './desktopmodel.js';
+import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, setActiveDesktop, setDesktops, createDesktop, closeDesktop, fxNodes, overviewShowing,
+  desktopStrip, homeDesktop, transientOf, transientDesktops } from './windows.js';
+import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition, keptIndex } from './desktopmodel.js';
 import { cycleWindows } from './trackpad.js';
 import { toggleOverview, toggleAppWindows } from './overview.jsx';
 
@@ -25,11 +26,12 @@ const FX_MS = 170, FX_SLIDE = 56, HUD_MS = 800;
 
 // ---- names and positions ----
 
-const positionOf = (id) => desktopList.get().indexOf(id);
+// a kept desktop's position (a transient desktop, full screen in its own desktop: its home's)
+const positionOf = (id) => keptIndex(desktopList.get(), transientDesktops.get(), id);
 export { desktopName };
 // " · Desktop 2" for a window on another desktop, in lists that show every desktop.
 export function desktopSuffix(w) {
-  const list = desktopList.get();
+  const list = desktopStrip.get();
   if (list.length < 2 || !w || w.pip || w.desktop === activeDesktop.get()) return '';
   return ` · ${desktopName(w.desktop)}`;
 }
@@ -37,8 +39,9 @@ export function desktopSuffix(w) {
 // ---- switching ----
 
 export function switchDesktop(id) { setActiveDesktop(id); }
+// along the strip: full-screen desktops are stepped through like the others
 export function nextDesktopBy(step) {
-  const id = neighbor(desktopList.get(), activeDesktop.get(), step);
+  const id = neighbor(desktopStrip.get(), activeDesktop.get(), step);
   if (id != null) switchDesktop(id);
   else showHud();                                     // the end of the strip: at least say where we are
 }
@@ -57,7 +60,12 @@ export function setDesktopCount(n) {
   while (desktopList.get().length > want) { const l = desktopList.get(); if (!closeDesktop(l[l.length - 1])) break; }
 }
 export function removeDesktopById(id) { return closeDesktop(id); }
-export const closeActiveDesktop = () => closeDesktop(activeDesktop.get());
+// a full-screen desktop "closes" by leaving full screen: its window goes back to its desktop
+export function closeActiveDesktop() {
+  const r = transientOf(activeDesktop.get());
+  if (r) { wm.setFullscreen(r.win, false); return true; }
+  return closeDesktop(activeDesktop.get());
+}
 
 // The window menu's Move to Desktop.
 export function moveToDesktopItems(id) {
@@ -96,7 +104,7 @@ export const classicDesktopKeys = [
 
 // Trackpad (registerGestureActions): with one desktop a sideways swipe still switches windows.
 export const desktopSwipe = (dir) => () => {
-  if (desktopList.get().length > 1) nextDesktopBy(swipeStep(dir, direction() === 'rtl'));
+  if (desktopStrip.get().length > 1) nextDesktopBy(swipeStep(dir, direction() === 'rtl'));
   else cycleWindows(dir);
 };
 
@@ -159,7 +167,7 @@ desktopNames.subscribe(saveDesktops);
 const hudState = createStore(false);
 let hudTimer = 0;
 function showHud() {
-  if (desktopList.get().length < 2 || overviewShowing.get()) return;
+  if (desktopStrip.get().length < 2 || overviewShowing.get()) return;
   hudState.set(true);
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => hudState.set(false), HUD_MS);
@@ -202,15 +210,16 @@ activeDesktop.subscribe(() => {
   const to = activeDesktop.get(), from = shown;
   shown = to;
   if (!started || to === from) return;
-  const list = desktopList.get();
-  animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1);
+  const list = desktopStrip.get();
+  // into or out of a full-screen desktop from its own home: the windows that stay in view (other displays) don't move
+  if (homeDesktop(to) !== homeDesktop(from) || to === homeDesktop(to) && from === homeDesktop(from)) animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1);
   showHud();
 });
 
 export function DesktopHud() {
   const on = useStore(hudState);
   const active = useStore(activeDesktop);
-  const list = useStore(desktopList);
+  const list = useStore(desktopStrip);
   useStore(desktopNames);
   const th = useTheme();
   if (!on) return null;

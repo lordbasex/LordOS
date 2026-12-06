@@ -916,6 +916,9 @@ EOF
     # Desktops: what shows and who has the keyboard (sdk/desktopmodel.js)
     if have node; then run "desktop-model-test (sdk/desktopmodel.js)" node tests/desktop_model_test.mjs
     else skip "desktop-model-test" "node"; fi
+    # (0.8.9.6.4) full screen in its own desktop: transient desktops, never counted, named or saved by position
+    if have node; then run "fullscreen-desktops-test (sdk/desktopmodel.js transient desktops, sdk/menubarmodel.js fullscreenBars)" node tests/fullscreen_desktops_test.mjs
+    else skip "fullscreen-desktops-test" "node"; fi
     # (0.8.8.8) a Linux app's dialog kept with its window: over it, moved with it, a modal one above it (sdk/dialogmodel.js)
     if have node; then run "dialog-model-test (sdk/dialogmodel.js)" node tests/dialog_model_test.mjs
     else skip "dialog-model-test" "node"; fi
@@ -1287,6 +1290,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "menubar-test (themes/default ControlCenter, NotificationCenter, MenuBars on every display, sdk/soundoutputs.js)" node tests/menubar_test.mjs
     else skip "menubar-test" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.4) full screen in its own desktop over the real SDK stores: the strip, the count, names, restore positions,
+    # the Overview, the Window menu, ❖⌃F, Esc, every way out, the setting off
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "fullscreen-desktops-scene (sdk/windows.js transientDesktops, sdk/desktops.js, sdk/overview.jsx, sdk/windowmenu.js)" node tests/menubar_test.mjs fullscreen_desktops_scene.mjs
+    else skip "fullscreen-desktops-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8, #99) Files' column view: a tagged item shows its tag dots after the name, as the list view does;
     # (#133) every column down the chain is drawn, none dropped to make room
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

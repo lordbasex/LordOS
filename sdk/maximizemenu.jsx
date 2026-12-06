@@ -22,7 +22,7 @@ import { View, Text, addListener, displayAt, holdKeyboard } from '@lordos/runtim
 import { useStore, createStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t, direction } from './i18n.js';
-import { wm, windows, moveGrab, isWindowLocked } from './windows.js';
+import { wm, windows, moveGrab, isWindowLocked, canFullScreen } from './windows.js';
 import { settings } from './settings.js';
 import { snapRect, ARRANGE_ZONES } from './snap.js';
 import { maximizeMenuOn } from './windowbuttons.js';
@@ -39,7 +39,7 @@ const sigOf = (w) => (w ? `${w.x}|${w.y}|${w.w}|${w.h}|${!!w.maximized}|${w.snap
 const stateOf = (w) => ({ has: !!w, maximized: !!w?.maximized, snapped: w?.snapped || null, fullscreen: !!w?.fullscreen, pip: !!w?.pip,
   locked: !!w && isWindowLocked(w.id), others: w ? tilingOthers(w.id).length : 0,
   // full screen from the shell: a LordOS app's window in this process (a Linux app's surface goes full screen by itself)
-  canFullscreen: !!w && !String(w.id).startsWith('linux#') });
+  canFullscreen: canFullScreen(w) });
 
 export function cancelMaximizeMenuClose() { clearTimeout(leaveTimer); leaveTimer = 0; }
 export function closeMaximizeMenu() { cancelMaximizeMenuClose(); if (maximizeMenu.get()) maximizeMenu.set(null); }
@@ -99,7 +99,7 @@ export function maximizeEntryLabel(e) {
 function run(id, e) {
   if (e.kind === 'zone') { wm.focus(id); wm.snap(id, e.key); }
   else if (e.kind === 'arrange') arrangeWith(id, e.key);
-  else if (e.kind === 'fullscreen') wm.setFullscreen(id, true, { shell: true });
+  else if (e.kind === 'fullscreen') wm.toggleFullScreen(id);       // the Window menu's and ❖⌃F's path
   else wm.snap(id, 'restore');
 }
 

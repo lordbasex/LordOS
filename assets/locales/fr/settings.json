@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "Utiliser Ctrl + flèches pour les bureaux",
   "dock.desktops.arrowsHint": "Ctrl+haut ouvre la Vue d'ensemble, Ctrl+gauche et droite changent de bureau, Ctrl+bas montre les fenêtres de l'app au premier plan. Désactivé par défaut, pour que les apps gardent ces touches pour le déplacement par mot ; Super+Ctrl+gauche et droite changent toujours de bureau.",
   "dock.desktops.swipe": "Balayer à quatre doigts change de bureau",
+  "dock.desktops.fullscreen": "Plein écran dans son propre bureau",
+  "dock.desktops.fullscreenHint": "Une fenêtre en plein écran reçoit son propre bureau, juste après celui d'où elle vient. Les barres se masquent et reviennent au bord de l'écran ; en quittant le plein écran, ce bureau disparaît et la fenêtre revient à sa place.",
   "dock.desktops.names": "Noms",
   "dock.desktops.namesHint": "Laissez un nom vide pour utiliser celui par défaut. Dans la vue d’ensemble, double-cliquez sur le nom d’un bureau pour le renommer, ou faites-le glisser le long de la bande pour changer l’ordre.",
   "dock.menubar.title": "Barre des menus",

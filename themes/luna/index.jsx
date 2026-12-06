@@ -16,6 +16,7 @@ import {
   switcherGrabs, switcherHold, toggleShowDesktop, spotlight, launchApp, screen, screenDisplays, mainDisplay, hasBar, menuBarEveryDisplay, barDisplays,
   pointerDisplay, titleBarPx, registerStylePack, registerAppSkins, useThemeFont, LevelHud,
   windowFrameKey,
+  FullscreenEdge,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { memo, useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -122,7 +123,10 @@ function App() {
         <Layer name="dock">
           {bars.map((d) => (
             <View key={d.id} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, pointerEvents: 'box-none' }}>
-              <Taskbar t={t} font={font} area={d} start={panel?.name === 'start' && pd?.id === d.id} onStart={() => toggle('start', d)} onTray={() => toggle('quick', d)} />
+              {/* (0.8.9.6.4) over a full-screen desktop on this display the bar slides out and comes back at the bottom edge */}
+              <FullscreenEdge display={d} edge="bottom" size={BAR_H} show={!!pd && pd.id === d.id}>
+                <Taskbar t={t} font={font} area={d} start={panel?.name === 'start' && pd?.id === d.id} onStart={() => toggle('start', d)} onTray={() => toggle('quick', d)} />
+              </FullscreenEdge>
             </View>
           ))}
         </Layer>

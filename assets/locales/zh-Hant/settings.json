@@ -572,6 +572,8 @@
   "dock.desktops.arrows": "使用 Ctrl + 方向鍵切換桌面",
   "dock.desktops.arrowsHint": "Ctrl+上 打開「總覽」，Ctrl+左 和 右 切換桌面，Ctrl+下 顯示前方 App 的視窗。預設為關閉，讓 App 保留這些按鍵用於逐字移動；Super+Ctrl+左 和 右 一律可切換桌面。",
   "dock.desktops.swipe": "四指滑動切換桌面",
+  "dock.desktops.fullscreen": "全螢幕使用獨立桌面",
+  "dock.desktops.fullscreenHint": "進入全螢幕的視窗會在原本的桌面之後取得一個獨立桌面。各個列會隱藏，並在螢幕邊緣重新出現；結束全螢幕後該桌面會移除，視窗回到原本的位置。",
   "dock.desktops.names": "名稱",
   "dock.desktops.namesHint": "名稱留空即使用預設名稱。在「總覽」中，按兩下桌面的名稱即可重新命名，或沿著列拖移即可更改順序。",
   "dock.menubar.title": "選單列",

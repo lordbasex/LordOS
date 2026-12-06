@@ -58,6 +58,9 @@
 # rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
 # removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
 # the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
+# fullscreen_desktops_headless_scene (0.8.9.6.4: full screen in its own desktop: the Text Editor's own desktop, the bars away and
+# back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
+# default, classic and luna, and with workspaces, which keeps full screen in place).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

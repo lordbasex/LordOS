@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "İş masaları üçün Ctrl + ox düymələrindən istifadə et",
   "dock.desktops.arrowsHint": "Ctrl+Yuxarı İcmalı açır, Ctrl+Sol və Sağ iş masalarını dəyişir, Ctrl+Aşağı öndəki tətbiqin pəncərələrini göstərir. Standart olaraq söndürülüb ki, tətbiqlər bu düymələri sözbəsöz hərəkət üçün saxlasın; Super+Ctrl+Sol və Sağ həmişə iş masalarını dəyişir.",
   "dock.desktops.swipe": "Dörd barmaqla sürüşdürmə iş masalarını dəyişir",
+  "dock.desktops.fullscreen": "Öz iş masasında tam ekran",
+  "dock.desktops.fullscreenHint": "Tam ekrana keçirilən pəncərə gəldiyi iş masasından dərhal sonra özünə məxsus iş masası alır. Panellər gizlənir və ekranın kənarında geri qayıdır; tam ekrandan çıxanda həmin iş masası silinir və pəncərə əvvəlki yerinə qayıdır.",
   "dock.desktops.names": "Adlar",
   "dock.desktops.namesHint": "Standart addan istifadə üçün adı boş saxlayın. İcmalda adını dəyişmək üçün iş masasının adına iki dəfə klikləyin, sıranı dəyişmək üçün isə onu zolaq boyunca sürüşdürün.",
   "dock.menubar.title": "Menyu paneli",

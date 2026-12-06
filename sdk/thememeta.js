@@ -73,8 +73,12 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
+//   fullscreenDesktops  (0.8.9.6.4) full screen gets a desktop of its own (Settings → Desktop & Dock → Desktops → "Full
+//                     screen in its own desktop"): its bars hide over a full-screen desktop and come back at their edge
+//                     (useFullscreenBars with useEdgeReveal); without it full screen stays in place, above its bars. Official
+//                     themes only for now (sdk/runningtheme.js): the community API has neither hook
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized'];
+  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'fullscreenDesktops'];
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops

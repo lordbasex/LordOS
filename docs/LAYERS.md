@@ -37,6 +37,7 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 | Layer | zIndex | What goes there |
 |---|---|---|
 | base | 0 | the theme's own tree: wallpaper, desktop widgets, windows (in tree order: kept below, normal, always on top; `WINDOWS.md`, "Always on top") |
+| `fullscreen` | 5 | (0.8.9.6.4) a window full screen in its own desktop (docs/DESKTOPS.md): over the windows, under the Dock and the bars, which come back over it at their edge |
 | `dock` | 10 | the Dock; the Classic taskbar |
 | `menubar` | 20 | the top menu bar |
 | `floating` | 30 | fullscreen and picture-in-picture windows |

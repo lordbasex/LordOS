@@ -572,6 +572,8 @@
   "dock.desktops.arrows": "Gunakan Ctrl + kekunci anak panah untuk Desktop",
   "dock.desktops.arrowsHint": "Ctrl+Atas membuka Gambaran Keseluruhan, Ctrl+Kiri dan Kanan menukar desktop, Ctrl+Bawah menunjukkan tetingkap apl di hadapan. Dimatikan secara lalai, supaya apl mengekalkan kekunci ini untuk bergerak mengikut perkataan; Super+Ctrl+Kiri dan Kanan sentiasa menukar desktop.",
   "dock.desktops.swipe": "Leret empat jari menukar desktop",
+  "dock.desktops.fullscreen": "Skrin penuh dalam desktopnya sendiri",
+  "dock.desktops.fullscreenHint": "Tetingkap yang dijadikan skrin penuh mendapat desktop sendiri, betul-betul selepas desktop asalnya. Bar disembunyikan dan kembali di tepi skrin; apabila keluar dari skrin penuh, desktop itu dibuang dan tetingkap kembali ke tempatnya.",
   "dock.desktops.names": "Nama",
   "dock.desktops.namesHint": "Biarkan nama kosong untuk menggunakan lalai. Dalam Gambaran Keseluruhan, dwiklik nama desktop untuk menamakannya semula, atau seretnya di sepanjang jalur untuk menukar susunan.",
   "dock.menubar.title": "Bar Menu",

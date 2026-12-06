@@ -142,6 +142,38 @@ alone, `lord-server` used 0 CPU ticks in 10 s with three desktops and windows op
   arrives (`setLinuxPlacement`).
 - A theme switch keeps the desktops, the desktop in view and each window's place, Linux windows included.
 
+## Full screen in its own desktop
+
+(0.8.9.6.4) With Settings → Desktop & Dock → Desktops → "Full screen in its own desktop" on (the default) in a theme
+that declares `fullscreenDesktops` (Flow, Classic, Luna), a LordOS window going full screen (`wm.setFullscreen`, from
+the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's menu) gets a **transient desktop**:
+
+- It goes right after the desktop the window was on (its *home*), is named after the window's app, comes into view and
+  holds that window only. Its id is negative (`sdk/desktopmodel.js` `isTransient`), so it never meets a kept id.
+- `desktopList` holds the kept desktops only; `desktopStrip` is the order on screen (each transient desktop after its
+  home, `stripOrder`). Everything that counts or names desktops by position reads `desktopList`: Settings' count and
+  names, `settings.desktopCount` and `desktopNames`, session restore (`indexOfDesktop`, `activeIndex`: a transient
+  desktop is saved as its home's position), a theme switch (`desktopsForThemeSwitch`), `desktopAt`, Move to Desktop and
+  Workspaces' activities. The switching keys, the swipe, the brief indicator and the Overview's strip read
+  `desktopStrip`.
+- It is removed when its window leaves full screen, closes, is minimized, goes picture-in-picture or is sent to another
+  desktop (a subscriber of the window list, `sdk/windows.js`); the window goes back to its home with the frame it kept.
+  Closing its home moves it along with the home's windows (`rehome`). ❖⌃F4 (Classic) on it leaves full screen.
+- A window opened while it is in view opens on its home, which comes into view unless the window is already in view on
+  another display; `wm.moveToDesktop` to it sends to its home.
+- **Other displays.** Desktops are global, so while a transient desktop is in view only its window's display shows it;
+  every other display keeps showing its home's windows (`setTransientViews`, read by `onDesktop`). They stay mounted,
+  unparked, clickable and can take the keyboard. This is the least surprising choice in a global model: the person
+  keeps working beside a full-screen video, as with separate spaces per display on macOS.
+- **Bars.** `useFullscreenBars()` names the display a transient desktop in view covers (none in the Overview). There the
+  menu bar and Dock (Flow) or taskbar (Classic, Luna: `<FullscreenEdge>`) slide out and come back over the window when
+  the pointer rests at their edge (`useEdgeReveal`). The window is drawn in the `fullscreen` layer, under them; the
+  capture indicator's pill (`notification`), Hands' banner (`agent`) and system prompts stay above.
+- In the Overview its card is black with the app's icon and name; it can't be renamed or dragged, and its × or its menu's
+  Exit Full Screen leave full screen. Windows can't be dropped on it.
+- Off (the setting, Workspaces, a community theme, a capture, a Linux or isolated app's window): full screen stays in
+  place, in the `floating` layer above the bars, as before. A Linux app's own full screen is lord-server's (phase C).
+
 ## Checked
 
 `server/tests/desktop_model_test.mjs` and `build/keygrab-test`. On VM 116, an isolated headless session driven

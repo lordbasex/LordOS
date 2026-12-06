@@ -572,6 +572,8 @@
   "dock.desktops.arrows": "데스크탑에 Ctrl + 화살표 키 사용",
   "dock.desktops.arrowsHint": "Ctrl+위쪽은 개요를 열고, Ctrl+왼쪽/오른쪽은 데스크탑을 전환하며, Ctrl+아래쪽은 앞에 있는 앱의 윈도우를 표시합니다. 기본값은 꺼짐이며, 앱에서 이 키로 단어 단위로 이동할 수 있습니다. Super+Ctrl+왼쪽/오른쪽은 항상 데스크탑을 전환합니다.",
   "dock.desktops.swipe": "네 손가락으로 쓸어 데스크탑 전환",
+  "dock.desktops.fullscreen": "전체 화면을 전용 데스크톱에서",
+  "dock.desktops.fullscreenHint": "전체 화면으로 전환한 창은 원래 있던 데스크톱 바로 다음에 전용 데스크톱을 갖습니다. 막대는 숨겨졌다가 화면 가장자리에서 다시 나타나며, 전체 화면을 끝내면 그 데스크톱은 사라지고 창은 원래 자리로 돌아갑니다.",
   "dock.desktops.names": "이름",
   "dock.desktops.namesHint": "기본 이름을 사용하려면 비워 두십시오. 개요에서 데스크탑 이름을 이중 클릭하여 이름을 바꾸거나 막대를 따라 드래그하여 순서를 바꿀 수 있습니다.",
   "dock.menubar.title": "메뉴 막대",

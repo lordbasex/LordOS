@@ -586,6 +586,8 @@
   "dock.desktops.arrows": "Folosește Ctrl + săgeți pentru desktopuri",
   "dock.desktops.arrowsHint": "Ctrl+Sus deschide Prezentarea generală, Ctrl+Stânga și Dreapta comută desktopurile, Ctrl+Jos afișează ferestrele aplicației din față. Dezactivată implicit, ca aplicațiile să păstreze aceste taste pentru deplasarea cuvânt cu cuvânt; Super+Ctrl+Stânga și Dreapta comută întotdeauna desktopurile.",
   "dock.desktops.swipe": "Glisarea cu patru degete comută desktopurile",
+  "dock.desktops.fullscreen": "Ecran complet pe un desktop propriu",
+  "dock.desktops.fullscreenHint": "O fereastră pe ecran complet primește un desktop propriu, imediat după cel de unde a venit. Barele se ascund și revin la marginea ecranului; la ieșirea din ecran complet acel desktop dispare, iar fereastra revine unde era.",
   "dock.desktops.names": "Nume",
   "dock.desktops.namesHint": "Lăsați un nume gol pentru a-l folosi pe cel implicit. În Prezentarea generală, faceți dublu clic pe numele unui desktop pentru a-l redenumi sau trageți-l de-a lungul benzii pentru a schimba ordinea.",
   "dock.menubar.title": "Bara de meniu",

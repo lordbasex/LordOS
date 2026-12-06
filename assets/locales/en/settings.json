@@ -579,6 +579,8 @@
   "dock.desktops.arrows": "Use Ctrl + arrow keys for Desktops",
   "dock.desktops.arrowsHint": "Ctrl+Up opens the Overview, Ctrl+Left and Right switch desktops, Ctrl+Down shows the windows of the app in front. Off by default, so apps keep these keys for moving by word; Super+Ctrl+Left and Right always switch desktops.",
   "dock.desktops.swipe": "Four finger swipe switches desktops",
+  "dock.desktops.fullscreen": "Full screen in its own desktop",
+  "dock.desktops.fullscreenHint": "A window put in full screen gets a desktop of its own, right after the one it came from. The bars hide and come back at the edge of the screen; leaving full screen removes that desktop and the window returns where it was.",
   "dock.desktops.names": "Names",
   "dock.desktops.namesHint": "Leave a name empty to use the default. In the Overview, double-click a desktop's name to rename it, or drag it along the strip to change the order.",
   "dock.menubar.title": "Menu Bar",
