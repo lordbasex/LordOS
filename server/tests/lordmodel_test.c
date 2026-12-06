@@ -101,8 +101,9 @@ static void test_sandbox(void) {
     close(p[0]);
     int st = 0;
     waitpid(pid, &st, 0);
-    CHECK(n == (ssize_t)sizeof r && WIFEXITED(st) && WEXITSTATUS(st) == 0, "the probe ran to the end (read %zd, %s %d)", n,
-          WIFSIGNALED(st) ? "signal" : "exit", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
+    if (!(n == (ssize_t)sizeof r && WIFEXITED(st) && WEXITSTATUS(st) == 0))
+        printf("probe: read %zd, %s %d\n", n, WIFSIGNALED(st) ? "signal" : "exit", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
+    CHECK(n == (ssize_t)sizeof r && WIFEXITED(st) && WEXITSTATUS(st) == 0, "the probe ran to the end");
     if (n != (ssize_t)sizeof r || !WIFEXITED(st) || WEXITSTATUS(st)) printf("  probe: read %zd, status 0x%x\n", n, st);
     if (n != (ssize_t)sizeof r) return;
     for (int i = 0; i < P_N; i++) CHECK(r[i] == 1, PNAME[i]);
