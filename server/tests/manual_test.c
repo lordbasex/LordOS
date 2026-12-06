@@ -419,8 +419,12 @@ static void mounts(void) {
     /* xfs only when its mkfs is on the live system (this ISO: ext4 only) */
     T(mp_parse_fs("varlib:xfs", &p) == 0); WHY(&facts, &p, "install.manual.fsUnavailable");
     facts.fs_avail |= 1u << MP_FS_XFS; WHY(&facts, &p, NULL);
-    /* /boot stays ext4; a kept /home or a role not used takes no file system */
-    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_BOOT] = 3; T(mp_parse_fs("boot:xfs", &p) == 0); WHY(&facts, &p, "install.manual.bootFs");
+    /* /boot on xfs or btrfs (GRUB reads both: tests/bootfs_qemu.sh); a kept /home or a role not used takes no file system */
+    facts.fs_avail = 1u << MP_FS_EXT4 | 1u << MP_FS_XFS | 1u << MP_FS_BTRFS;
+    plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_BOOT] = 3; T(mp_parse_fs("boot:btrfs,root:xfs", &p) == 0); WHY(&facts, &p, NULL);
+    T(p.fs[MP_BOOT] == MP_FS_BTRFS && p.fs[MP_ROOT] == MP_FS_XFS);
+    facts.fs_avail = 1u << MP_FS_EXT4 | 1u << MP_FS_XFS;
+    WHY(&facts, &p, "install.manual.fsUnavailable");
     plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; T(mp_parse_fs("home:ext4", &p) == 0); WHY(&facts, &p, "install.badPlan");
     /* every mount point once: a role in create and as an existing partition is twice */
     plan(&p); p.part[MP_ESP] = 1; p.part[MP_ROOT] = 4; p.part[MP_VAR] = 3;

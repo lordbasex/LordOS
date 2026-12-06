@@ -262,12 +262,12 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
     pl->slot[MP_BIOS].format = 0;
     if (!pl->slot[MP_ESP].is_new && pl->esp_format && sz[MP_ESP] < MP_ESP_FMT_MIN) return "install.manual.espTooSmall";
 
-    /* file systems: only for a role that gets one, only those whose tools are here; /boot is ext4 */
+    /* file systems: only for a role that gets one, only those whose tools are here. /boot may be any of
+     * them: GRUB 2.12 reads ext4, xfs and plain btrfs on BIOS and UEFI (tests/bootfs_qemu.sh boots each) */
     for (int r = 0; r < MP_ROLES; r++) {
         if (!(pl->fs_named & 1u << r)) { if (pl->fs[r] != MP_FS_EXT4) return "install.badPlan"; continue; }
         if (!mp_role_mounted((MpRole)r) || r == MP_ESP || !pl->slot[r].format) return "install.badPlan";
         if (pl->fs[r] >= MP_FS_COUNT) return "install.badPlan";
-        if (r == MP_BOOT && pl->fs[r] != MP_FS_EXT4) return "install.manual.bootFs";
         if (pl->fs[r] != MP_FS_EXT4 && !(f->fs_avail & 1u << pl->fs[r])) return "install.manual.fsUnavailable";
     }
 
