@@ -640,7 +640,7 @@
   "dock.windows.sizes.small": "Kicsi",
   "dock.windows.sizes.normal": "Normál",
   "dock.windows.sizes.large": "Nagy",
-  "dock.windows.sizes.xlarge": "Nagyon nagy",
+  "dock.windows.sizes.xlarge": "Extra nagy",
   "dock.windows.height": "Címsor magassága",
   "dock.windows.heightHint": "Ehhez a stílushoz: {min}–{max} px ennél a gombméretnél. A gombok megtartják a méretüket.",
   "dock.windows.heightDefault": "Alapértelmezett ({n} px)",

@@ -38,7 +38,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 - **Security: Files shows a file's name the way the desktop does, without the characters that reorder it** (QA of
   ws229 on test VM 128). A file named `invoice` + U+202E (RIGHT-TO-LEFT OVERRIDE) + `fdp.exe` showed in Files as
   "invoiceexe.pdf" (with the EXE badge), while the desktop's icons (#307) already showed it as it is. Files' views
-  (icons, list, columns, gallery), Get Info and Quick Look now take the name through the desktop's rule
+  (icons, list, columns, gallery), Get Info and Quick Preview now take the name through the desktop's rule
   (`sdk/deskiconsmodel.js` `displayName`, via the new `shownFileName` in `apps/files/names.js`): bidi controls
   (U+202A–U+202E, U+2066–U+2069) and zero-width marks are dropped, control characters show as U+FFFD, and "show
   extensions" off still hides the extension (never a folder's or an app's). Renaming, copying, opening and drag and
@@ -2195,6 +2195,16 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   日本語, 中文 and 한국어 on an install over Debian too. `iso_firmware_test.mjs` checks both.
 
 ### Fixed
+
+- **One size scale in Settings, in every language** (in development for 0.8.10-beta; QA of 0.8.10~ws229). Spanish
+  called the window buttons' sizes "Pequeño … Muy grande" and the desktop icons' "Chico … Extra grande". Every size
+  list (the Dock's, the window switcher's, the window buttons', the widgets', the desktop icons', the pointer's) now
+  uses one word per step, as English does (Small, Medium, Large, Extra large): Spanish "Pequeño, Mediano, Grande, Extra
+  grande" (and "Pequeñas" for the wallpaper thumbnails), Portuguese "Extragrande", German "Extragroß", Hungarian
+  "Extra nagy", Indonesian "Ekstra besar", Italian "Extra grande", Bengali and Thai the widgets' word, Russian
+  "Маленький / Большой / Очень большой" (the Dock and the window buttons said "Мелкий / Крупный"), Korean "중간" and
+  Swedish "Mellan" for Medium. Where a language agrees the adjective with the noun (French, Italian, Catalan, Romanian,
+  Greek, Swahili), the agreement is kept. Locale files only.
 
 - **GTK 3 and GTK 4 apps show their icons** (in development for 0.8.10-beta). GNOME Web (Epiphany 48, GTK 4 and
   libadwaita) drew the missing-image placeholder for every icon in its header bar (new tab, the site icon, tab

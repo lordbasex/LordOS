@@ -640,7 +640,7 @@
   "dock.windows.sizes.small": "Piccola",
   "dock.windows.sizes.normal": "Normale",
   "dock.windows.sizes.large": "Grande",
-  "dock.windows.sizes.xlarge": "Molto grande",
+  "dock.windows.sizes.xlarge": "Extra grande",
   "dock.windows.height": "Altezza della barra del titolo",
   "dock.windows.heightHint": "Per questo stile: da {min} a {max} px con questa dimensione dei pulsanti. I pulsanti mantengono la loro dimensione.",
   "dock.windows.heightDefault": "Predefinita ({n} px)",

@@ -640,7 +640,7 @@
   "dock.windows.sizes.small": "Pequeno",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Grande",
-  "dock.windows.sizes.xlarge": "Muito grande",
+  "dock.windows.sizes.xlarge": "Extragrande",
   "dock.windows.height": "Altura da barra de título",
   "dock.windows.heightHint": "Para este estilo: de {min} a {max} px com este tamanho de botões. Os botões mantêm o tamanho.",
   "dock.windows.heightDefault": "Padrão ({n} px)",

@@ -640,7 +640,7 @@
   "dock.windows.sizes.small": "ছোট",
   "dock.windows.sizes.normal": "সাধারণ",
   "dock.windows.sizes.large": "বড়",
-  "dock.windows.sizes.xlarge": "খুব বড়",
+  "dock.windows.sizes.xlarge": "অনেক বড়",
   "dock.windows.height": "টাইটেল বারের উচ্চতা",
   "dock.windows.heightHint": "এই স্টাইলের জন্য: এই বোতামের আকারে {min} থেকে {max} px। বোতামগুলোর আকার একই থাকে।",
   "dock.windows.heightDefault": "ডিফল্ট ({n} px)",
