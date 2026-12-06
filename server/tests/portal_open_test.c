@@ -169,7 +169,33 @@ static int run_lord_open(const char *arg, int code, int *emitted) {
     return status;
 }
 
-int main(void) {
+/* --serve SECONDS: the portal alone on the bus (no test), every portal-open printed and answered "opened", for real
+ * clients run by hand next to it (GLib's default handler through lord-open, gdbus, GTK's FileLauncher) */
+static int serve(int secs) {
+    char *h = getenv("HOME");
+    if (!h) return 2;
+    fsops_init(h, "tester");
+    fake_app = "linux:org.example.Host";
+    if (portal_start()) return 2;
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    printf("serving\n");
+    int seen = 0;
+    for (int left = secs * 1000; left > 0; left -= 20) {
+        struct pollfd p = { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 };
+        poll(&p, 1, 20);
+        portal_dispatch();
+        if (emits_open > seen) {
+            seen = emits_open;
+            printf("EVENT %s %s\n", last_kind, last_json);
+            if (portal_open_still(json_id()) == 1) portal_open_done(json_id(), 0);
+            else printf("NOT STILL\n");
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--serve")) return serve(atoi(argv[2]));
     char tmp[] = "/tmp/portal-open-XXXXXX";
     if (!mkdtemp(tmp)) return 2;
     char rp[PATH_MAX], home[256];
