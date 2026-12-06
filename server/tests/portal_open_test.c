@@ -38,7 +38,7 @@ static int fake_focus = 1;              /* the pid with the keyboard */
 int wl_focus_pid(void) { return fake_focus; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 int appid_of_pid(unsigned pid, char *out, size_t n) {
-    if (pid == 1) { snprintf(out, n, "linux:org.gnome.Epiphany"); return 0; }
+    if (pid == 1 || (int)pid == fake_focus) { snprintf(out, n, "linux:org.gnome.Epiphany"); return 0; }
     if (!fake_app) return 1;
     snprintf(out, n, "%s", fake_app);
     return 0;
@@ -156,14 +156,15 @@ enum { FOCUS_KEEP, FOCUS_PARENT, FOCUS_OTHER, FOCUS_SERVER };
 /* lord-open as GLib runs it: the child's status once the shell answered `code` (-1: never answers). As xdg-open runs
  * it: through a shell, the child of the app with the keyboard (FOCUS_PARENT, Chromium's "open the download"), of
  * another program (FOCUS_OTHER: an app in the background) or with lord-server itself in front (FOCUS_SERVER). */
+static const char *lord_open_exe = "build/lord-open";   /* run_lord_open_as runs this one */
 static int run_lord_open_as(const char *arg, int code, int *emitted, int focus) {
     int before = emits_open, keep = fake_focus;
     pid_t other = -1;
     if (focus == FOCUS_OTHER && (other = fork()) == 0) { pause(); _exit(0); }
     pid_t pid = fork();
     if (pid == 0) {
-        if (focus == FOCUS_KEEP) execl("build/lord-open", "lord-open", arg, (char *)NULL);
-        else execl("/bin/sh", "sh", "-c", "build/lord-open \"$1\"; exit $?", "sh", arg, (char *)NULL);
+        if (focus == FOCUS_KEEP) execl(lord_open_exe, "lord-open", arg, (char *)NULL);
+        else execl("/bin/sh", "sh", "-c", "\"$0\" \"$1\"; exit $?", lord_open_exe, arg, (char *)NULL);
         _exit(127);
     }
     if (focus == FOCUS_PARENT) fake_focus = pid;
@@ -379,9 +380,30 @@ int main(int argc, char **argv) {
     /* 6. Chromium's "open the download" (ws231 QA): its browser process left its launcher scope, so neither lord-open nor
      *    the app in front is in a scope; xdg-open runs lord-open as the browser's grandchild. Started by the app with the
      *    keyboard: in front, nobody asked. Started by another program, or with lord-server itself in front: asked */
+    static char lo_real[PATH_MAX];
+    CHECK(realpath("build/lord-open", lo_real) != NULL);
+    portal_lord_open_path = lo_real;                 /* the installed lord-open, for this test */
     fake_app = NULL;
     snprintf(uri, sizeof uri, "file://%s", tgz);
     CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_PARENT) == 0 && emitted == 1 && json_has("\"front\":true"));
+    /* an app with a scope of its own, started by the front app: judged by its scope, a different app, so asked */
+    fake_app = "linux:org.example.Other";
+    CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_PARENT) == 0 && emitted == 1 && json_has("\"front\":false"));
+    /* a Flatpak caller is never the front app by descent */
+    fake_app = "flatpak:org.example.App";
+    CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_PARENT) == 0 && emitted == 1 && json_has("\"front\":false"));
+    fake_app = NULL;
+    /* not lord-open: a copy of it elsewhere (its comm is "lord-open" all the same) is asked */
+    {
+        char copy[PATH_MAX + 16], cmd[3 * PATH_MAX];
+        snprintf(copy, sizeof copy, "%s/lord-open", home);
+        snprintf(cmd, sizeof cmd, "cp build/lord-open '%s'", copy);
+        CHECK(system(cmd) == 0);
+        lord_open_exe = copy;
+        CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_PARENT) == 0 && emitted == 1 && json_has("\"front\":false"));
+        lord_open_exe = "build/lord-open";
+        unlink(copy);
+    }
     CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_OTHER) == 0 && emitted == 1 && json_has("\"front\":false"));
     CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_SERVER) == 0 && emitted == 1 && json_has("\"front\":false"));
     CHECK(run_lord_open_as(uri, 0, &emitted, FOCUS_KEEP) == 0 && emitted == 1 && json_has("\"front\":false"));
@@ -398,14 +420,14 @@ int main(int argc, char **argv) {
         fake_focus = 1;
     }
     /* the rule itself: nothing for no pid, the same pid (the pid rule decides that), lord-server or an ancestor of it */
-    CHECK(portal_started_by_front(0, 5) == 0);
-    CHECK(portal_started_by_front((unsigned)getpid(), (int)getpid()) == 0);
-    CHECK(portal_started_by_front((unsigned)getpid(), (int)getppid()) == 0);
-    CHECK(portal_started_by_front((unsigned)getpid(), 1) == 0);
+    CHECK(portal_started_by_front(0, 5, "") == 0);
+    CHECK(portal_started_by_front((unsigned)getpid(), (int)getpid(), "") == 0);
+    CHECK(portal_started_by_front((unsigned)getpid(), (int)getppid(), "") == 0);
+    CHECK(portal_started_by_front((unsigned)getpid(), 1, "") == 0);
     {
         pid_t kid = fork();
         if (kid == 0) { pause(); _exit(0); }
-        CHECK(portal_started_by_front((unsigned)kid, (int)getpid()) == 0);   /* lord-server's own child: every app is */
+        CHECK(portal_started_by_front((unsigned)kid, (int)getpid(), "") == 0);   /* lord-server's own child: every app is */
         kill(kid, 9); waitpid(kid, NULL, 0);
     }
     fake_app = "linux:org.gnome.Epiphany";

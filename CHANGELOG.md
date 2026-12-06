@@ -2372,12 +2372,14 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - **Every download asked "lord-open wants to open a file · It isn't the app you're using" with Chromium in front.**
     The front-or-ask rule (`open_show`, `server/src/ui/portal.c`) compared the asking process with the one holding the
     keyboard by pid, then by launcher scope. Chromium's browser process moves itself out of its scope into the user's
-    service manager, and `lord-open` is its grandchild (through `xdg-open`), so neither matched. Now a caller whose
-    parent, grandparent… is the process with the keyboard counts as that app (`portal_started_by_front`): a process is
-    created as its parent's child and no other app can put one under the app in front. The walk reads
-    `/proc/<pid>/status` only, follows this user's processes only, stops after 16 steps, at pid 1 and at lord-server,
-    and is never used when the process in front is lord-server or one of its ancestors (every app is lord-server's
-    child, so that would let any app pass). A Flatpak caller is still judged by its own scope alone. An app in the
+    service manager, and `lord-open` is its grandchild (through `xdg-open`), so neither matched. Now `lord-open` started
+    by the process with the keyboard counts as that app (`portal_started_by_front`): a process is created as its
+    parent's child and no other app can put one under the app in front. Narrowed after a security review: only for
+    `lord-open` itself (its `/proc/<pid>/exe` is the installed file by device and inode, read while a pidfd holds the
+    process, so a copy or a program that names itself "lord-open" never passes), only for a caller in no app scope (an
+    app with its own scope is judged by it, so a different app is never the front one by descent), never in a sandbox
+    (`/.flatpak-info`), at most 4 steps up through this user's processes (`/proc/<pid>/status`), and never when the
+    process in front is lord-server or one of its ancestors (every app is lord-server's child). An app in the
     background still makes the person confirm.
   - **`sample.tar.gz` opened in the PDF viewer ("Not a valid PDF").** `defaultOpenerId` (`sdk/defaults.js`) fell back
     to a category by the type's top level, and the first category whose type starts with `application/` was PDF's, so
@@ -2389,10 +2391,12 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     item as `args.select`, which Files never read. Files now selects that item once its folder lists it and scrolls it
     into sight in the icon and list views (`apps/files/reveal.js`, `marqueeview.jsx`); the same fixes the desktop's
     "Show in Files" and Mail's attachments shown in Files.
-  - Tests: `build/portal-open-test` 58 checks (was 48): `lord-open` run through a shell as `xdg-open` runs it, the
+  - Tests: `build/portal-open-test` 63 checks (was 48): `lord-open` run through a shell as `xdg-open` runs it, the
     grandchild of the app with the keyboard (in front, nobody asked), of a program in the background (asked), with
-    lord-server itself in front (asked), and FileManager1 from a process that isn't the front app's child (asked); the
-    rule refuses no pid, the same pid, lord-server's own children and its ancestors. The new
+    lord-server itself in front (asked); started by the front app but in another app's scope (asked) or a Flatpak
+    app's (asked); a copy of `lord-open` elsewhere, with the same name, started by the front app (asked); FileManager1
+    from a process that isn't the front app's child (asked); the rule refuses no pid, the same pid, lord-server's own
+    children and its ancestors. The new
     `tests/defaults_opener_test.mjs` (46 checks: every category by exact type and by family, `application/` types with
     no app, a declared app, the person's and the system's choice, and where `openFileWithApps` sends a `.tar.gz`, a
     `.zip`, a PDF, a PNG, a TXT, audio, video, an `.odt` and an unknown file); 19 of them fail on the old

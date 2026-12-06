@@ -45,6 +45,7 @@
 #include <strings.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -574,9 +575,9 @@ static int proc_parent(unsigned pid, unsigned *ppid, unsigned *uid) {
     return got == 3 ? 0 : -1;
 }
 
-/* Whether anc is pid's parent, grandparent… (at most 16 steps), every step a process of this user. */
-static int proc_descends(unsigned pid, unsigned anc) {
-    for (int depth = 0; depth < 16 && pid > 1; depth++) {
+/* Whether anc is pid's parent, grandparent… (at most max steps), every step a process of this user. */
+static int proc_descends(unsigned pid, unsigned anc, int max) {
+    for (int depth = 0; depth < max && pid > 1; depth++) {
         unsigned pp = 0, uid = 0;
         if (proc_parent(pid, &pp, &uid) || uid != (unsigned)getuid()) return 0;
         if (pp == anc) return 1;
@@ -586,13 +587,37 @@ static int proc_descends(unsigned pid, unsigned anc) {
     return 0;
 }
 
-/* The program that asked was started by the app with the keyboard (ws231 QA): Chromium opens a download with xdg-open,
- * which runs lord-open, and Chromium's browser process has moved out of its launcher scope into the user's own service
- * manager (sec/appid.h), so neither the pid nor the scope matches. A process is created as its parent's child and no
- * other app can put one under the app in front, so a descendant of the focused process is that app. Never when the
- * focused pid is lord-server or one of its ancestors: every app is lord-server's child. */
-int portal_started_by_front(unsigned pid, int fp) {
-    if (!pid || fp <= 1 || (unsigned)fp == pid || fp == (int)getpid()) return 0;
+/* The one program the descent rule trusts (tests point it at their own build). */
+const char *portal_lord_open_path = "/usr/lib/lordos/bin/lord-open";
+
+/* pid runs lord-open: the kernel's /proc/<pid>/exe is the same file (device and inode) as the installed one, read
+ * while a pidfd holds the process, so a pid reused meanwhile is caught. A copy elsewhere, another program or a comm
+ * set to "lord-open" never matches. */
+static int runs_lord_open(unsigned pid) {
+    int pfd = (int)syscall(SYS_pidfd_open, (pid_t)pid, 0);
+    if (pfd < 0) return 0;
+    char exe[48];
+    struct stat a, b;
+    snprintf(exe, sizeof exe, "/proc/%u/exe", pid);
+    int same = !stat(exe, &a) && !stat(portal_lord_open_path, &b) && S_ISREG(a.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+    /* still the same process: the pidfd can signal it (signal 0 only checks) */
+    if (same && syscall(SYS_pidfd_send_signal, pfd, 0, NULL, 0) != 0) same = 0;
+    close(pfd);
+    return same;
+}
+
+/* lord-open started by the app with the keyboard (ws231 QA): Chromium opens a download with xdg-open, which runs
+ * lord-open, and Chromium's browser process has moved out of its launcher scope into the user's own service manager
+ * (sec/appid.h), so neither the pid nor the scope matches. A process is created as its parent's child and no other app
+ * can put one under the app in front. Only for lord-open itself (runs_lord_open), with no app scope of its own (an app
+ * with a scope is judged by it: a different app is never the front one by descent), outside any sandbox
+ * (/.flatpak-info), at most 4 steps up (lord-open ← xdg-open's shell ← the app), and never when the focused pid is
+ * lord-server or one of its ancestors: every app is lord-server's child. who: the caller's app (appid_of_pid), "" none. */
+int portal_started_by_front(unsigned pid, int fp, const char *who) {
+    if (!pid || fp <= 1 || (unsigned)fp == pid || fp == (int)getpid() || (who && who[0])) return 0;
+    char f[64];
+    snprintf(f, sizeof f, "/proc/%u/root/.flatpak-info", pid);
+    if (access(f, F_OK) == 0) return 0;
     for (unsigned me = (unsigned)getpid(), depth = 0; me > 1 && depth < 64; depth++) {
         unsigned pp = 0, uid = 0;
         if (proc_parent(me, &pp, &uid)) break;
@@ -600,7 +625,7 @@ int portal_started_by_front(unsigned pid, int fp) {
         if (pp == me) break;
         me = pp;
     }
-    return proc_descends(pid, (unsigned)fp);
+    return runs_lord_open(pid) && proc_descends(pid, (unsigned)fp, 4);
 }
 
 static void open_show(Open *o, unsigned pid) {
@@ -609,8 +634,7 @@ static void open_show(Open *o, unsigned pid) {
     int front = pid && fp > 0 && (int)pid == fp;
     if (pid && appid_of_pid(pid, who, sizeof who) != 0) who[0] = 0;
     if (!front && who[0] && fp > 0 && appid_of_pid((unsigned)fp, front_app, sizeof front_app) == 0) front = !strcmp(who, front_app);
-    /* a Flatpak app's scope is its own: a program it started is in it already, never judged by its parent */
-    if (!front && strncmp(who, "flatpak:", 8)) front = portal_started_by_front(pid, fp);
+    if (!front) front = portal_started_by_front(pid, fp, who);
     if (o->fm && fm_sandboxed(pid, who)) {        /* nothing reaches the shell; the call was answered already */
         fprintf(stderr, "portal: FileManager1 from a sandboxed or unknown caller (%s): not shown\n", who[0] ? who : "?");
         open_drop((int)(o - opens), 0);

@@ -1339,9 +1339,12 @@ is registered as handling this file" because LordOS's apps had no such entry. Tw
   fd and waits for the `Response`: the same request a Flatpak app makes, with the same checks, and it runs in the
   calling app's scope, so the app in front opens the file at once and one in the background makes the person confirm.
   An app that left its launcher's scope (Chromium's browser process moves into the user's service manager) is matched
-  by descent instead: a caller whose parent, grandparent… (this user's processes, at most 16 steps) is the process with
-  the keyboard is that app (`portal_started_by_front`); never when the one in front is lord-server or an ancestor of it,
-  since every app is lord-server's child. A Flatpak caller is judged by its own scope only.
+  by descent instead (`portal_started_by_front`): only when the caller is `lord-open` itself (`/proc/<pid>/exe` is the
+  installed file by device and inode, read while a pidfd holds the process; a copy or a process calling itself
+  "lord-open" never matches), has no app scope of its own (an app with one is judged by it), is in no sandbox
+  (`/.flatpak-info`), and the process with the keyboard is its parent or grandparent… at most 4 steps up through this
+  user's processes (lord-open ← xdg-open's shell ← the app); never when the one in front is lord-server or an ancestor
+  of it, since every app is lord-server's child.
   lord-server never reads `lordos-mimeapps.list` and skips NoDisplay entries, so its own default-app lookup can't loop.
   `xdg-open` treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds a file's type with `file` or
   `mimetype`; without either it handed every file to a web browser (ws231 QA), so the `lordos` package Depends on
