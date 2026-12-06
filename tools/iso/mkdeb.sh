@@ -130,7 +130,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-upscale:"tools/upscale/fetch-ncnn.sh" lord-stt:"tools/stt/fetch-whispercpp.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
          lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
-         lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
+         lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:"" lord-model:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
     case " ${ALLOW_MISSING:-} " in *" $b "*) echo "mkdeb: leaving out $b (ALLOW_MISSING)" >&2; continue ;; esac
@@ -297,6 +297,10 @@ fi
 # lord-server only starts the one in its own folder
 [ -x server/build/lord-mailsig ] && install -m 755 server/build/lord-mailsig "$L/bin/lord-mailsig"
 [ -x "$L/bin/lord-mailsig" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-mailsig" 2>/dev/null || true; }
+# lord-model: the desktop cube's reader of a community theme's 3D models, in its sandbox (docs/CUBE.md "Community
+# models"); lord-server only starts the one in its own folder
+[ -x server/build/lord-model ] && install -m 755 server/build/lord-model "$L/bin/lord-model"
+[ -x "$L/bin/lord-model" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-model" 2>/dev/null || true; }
 # lord-mailimport: reads the mailbox files the person imports into Mail (mbox, .eml, Outlook .pst), in its sandbox
 # (docs/MAIL.md "Import and export")
 [ -x server/build/lord-mailimport ] && install -m 755 server/build/lord-mailimport "$L/bin/lord-mailimport"

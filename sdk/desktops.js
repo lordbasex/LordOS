@@ -37,7 +37,7 @@ export function desktopSuffix(w) {
 
 // ---- switching ----
 
-// (the desktop cube, sdk/cube.js) with an official theme that has it and Switch effect → Cube, the cube turns to the
+// (the desktop cube, sdk/cube.js) with a theme that lists it and Switch effect → Cube, the cube turns to the
 // desktop and switches when it gets there; otherwise, and whenever the cube can't, the switch is immediate as always
 export function switchDesktop(id) { if (!cubeSwitch(activeDesktop.get(), id)) setActiveDesktop(id); }
 export function nextDesktopBy(step) {

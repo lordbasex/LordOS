@@ -21,9 +21,9 @@ export function runningTheme() {
     cached = { id: String(t.id), buttonsDefault: m.windowButtonsDefault,
       // a theme that says nothing about its settings (supports null) keeps its own side, as Settings offers no choice
       followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide'), windowMenu: themeWindowMenu(m),
-      // the desktop cube (sdk/cube.js): official themes only, so never one installed from a file (t.user) whatever its
-      // theme.json says (cleanThemeMeta drops "cube" from one that says "community": true)
-      cube: t.user !== true && Array.isArray(m.supports) && m.supports.includes('cube') };
+      // the desktop cube (sdk/cube.js): any theme that lists it, community themes too since 2026-12-06 (lord-server's
+      // guards decide when it opens: server/src/cube/gate.c, guard.c)
+      cube: Array.isArray(m.supports) && m.supports.includes('cube') };
     return cached;
   } catch (e) {
     return none;

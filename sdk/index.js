@@ -618,8 +618,8 @@ export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, l
 export { runningTheme } from './runningtheme.js';
 export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
-// the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): official themes that list "cube" only; never on the
-// community facade (sdk/themeapi.js OFFICIAL_ONLY_SDK)
+// the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): every theme that lists "cube", community ones too (their
+// facade, sdk/themeapi.js, has all of these but cubePatch, the person's own Settings rows: PERSON_ONLY_SDK)
 export { cubeOn, cubeSupported, cubeAvailable, cubeSwitchEffect, openCube, closeCube, cubeState, cubeKeys } from './cube.js';
 export { cubeFaces, cubeWhyKey, cubePrefs, cubePatch, CUBE_WHY, CUBE_QUALITY, DESKTOP_EFFECTS } from './cubemodel.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)

@@ -275,6 +275,7 @@
     "lord-upscale": "LordOS's image enhancement helper, in a sandbox: enlarges pictures four times with Real-ESRGAN, on the graphics card or the processor.",
     "lord-bench": "LordOS's benchmark: measures this computer's speed.",
     "lord-pgpv": "LordOS's signature checker, in a sandbox: verifies the signatures of downloaded images.",
+    "lord-model": "LordOS's 3D model reader, in a sandbox: reads the fish and decor of a community desktop style's cube, with no network and no files.",
     "lord-themec": "LordOS's theme builder, in a sandbox: checks a community desktop style's files and builds it.",
     "lord-appstream": "LordOS's software catalog reader, in a sandbox: reads the Store's app catalogs.",
     "lord-autoinstall": "LordOS's unattended installer: installs LordOS on a disk without questions.",
