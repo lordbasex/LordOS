@@ -37,8 +37,12 @@ a misspelled key stops the install instead of falling back to a default.
 |---|---|---|---|
 | `disk` | yes | | the target disk's name in `/dev`, such as `vda`, `sda` or `nvme0n1` |
 | `disk_bytes` | yes | | that disk's exact size in bytes (`lsblk -bdno SIZE /dev/vda`). Another disk is never erased by mistake |
-| `mode` | | `erase` | `erase`: the whole disk. `free`: beside another system, in the disk's largest free region ([ISO.md](ISO.md), "Install in free space") |
-| `erase` | with `mode = erase` | | `yes`: says, in the file, that the disk gets wiped |
+| `mode` | | `erase` | `erase`: the whole disk. `free`: beside another system, in the disk's largest free region ([ISO.md](ISO.md), "Install in free space"). `manual`: exactly the partitions `plan` describes (since 0.8.9.6.4; below) |
+| `erase` | with `mode = erase` | | `yes`: says, in the file, that the disk gets wiped. Refused in the other modes |
+| `plan` | with `mode = manual` | | install-run's own plan fields as one line of JSON (below). In modes `erase` and `free` it may hold only `boot` |
+| `accept_warnings` | when the disk holds Windows | `none` | the Windows warnings the file accepts, exactly the ones the disk raises: `W1,W2,W3,W4` (below) |
+| `boot` | | how the live system started | `uefi` or `bios`. install-run refuses a plan whose `boot` isn't how the live system really started |
+| `dry_run` | | `no` | `yes`: every check of a real install, then the exact list of writes on the console, and nothing written |
 | `user` | yes | | the account's user name: lowercase letters, numbers, `-` and `_` |
 | `fullname` | | the user name | the name shown on the login screen |
 | `password_hash` | yes | | the password as a hash: yescrypt (`$y$…`) or SHA-512 (`$6$…`). The password itself never goes in the file |
@@ -51,6 +55,9 @@ a misspelled key stops the install instead of falling back to a default.
 | `swap` | | `0` | a swap file, in MiB, up to 16384 |
 | `autologin` | | `no` | `yes`: the user is signed in at boot, without the login screen (Settings → Users can turn it off) |
 | `after` | | `reboot` | `reboot`, `poweroff` or `stay` (the live system starts) |
+| `test_fail` | | | test machines only (below): `partition`, `grub-pc`, `grub-efi` or `efibootmgr` |
+
+A key may appear only once: a second `disk`, `mode` or `plan` line stops the install instead of replacing the first.
 
 An example:
 
@@ -75,6 +82,76 @@ after = reboot
 Making the hash, on any Debian or LordOS system: `mkpasswd -m yescrypt` (package `whois`) or
 `openssl passwd -6`. Both ask for the password without showing it.
 
+## Mode manual: a plan of partitions (0.8.9.6.4)
+
+`mode = manual` installs exactly what the graphical installer's "Choose partitions" step would send, with the same
+root-side checks: `plan` carries the partition fields of install-run's plan (the plan contract,
+[ISO.md](ISO.md)), on one line:
+
+| Plan field | Meaning |
+|---|---|
+| `tableTag` | **required**: install-disks' tag of the disk's partition table (its GUID and the CRC of its entries). The plan applies only to that exact table: any change to the table since the plan was written stops the install. Without it, `lord-autoinstall` stops and prints the disk's current tag |
+| `delete`, `create` | partitions to delete (`"3"`) and to create (`"root:S:E,home:S:E,swap:S:E"`, in sectors, 1 MiB aligned), as the wizard sends them; roles `root`, `boot`, `esp`, `home`, `var`, `varlib`, `varlog`, `srv`, `opt`, `swap`, `bios` |
+| `rootPart`, `homePart`, `swapPart`, `espPart`, `bootPart`, `varPart`, `varlibPart`, `varlogPart`, `srvPart`, `optPart` | existing partitions used for a mount point (numbers) |
+| `homeFormat`, `espFormat` | `true` to format an existing /home or EFI partition; `false` keeps it as it is |
+| `fs` | the file system of each new one, `"root:ext4,home:xfs,var:btrfs"`: ext4, and xfs or btrfs when the live system has their tools (install-disks reports `fsAvail`); `/boot` is ext4 only |
+| `typed` | **for every existing partition the plan erases** (deleted, or formatted: rootPart, swapPart, …): `{"sda3": "sda3"}`, as a person would type its name in the installer. A missing or extra name stops the install |
+| `boot` | `uefi` or `bios`, like the file's `boot` key (the two must agree) |
+
+Nothing else can come from the plan: `mode`, `disk`, the account, `swap`, the free region, `dryRun`, `acks` (from
+`accept_warnings`) and the
+fields only the unattended install may use are `lord-autoinstall`'s own, and a plan naming one stops the install.
+Every key has one kind (string, partition number, `true`/`false`, the `acks` array, the flat `typed` object);
+strings are plain printable ASCII, without escapes.
+
+Templates ("Simple", "Separate /home", "Server") are the wizard's way of filling such a plan: an unattended
+install takes the resulting plan, not the template's name (the harness sizes them with the wizard's own
+`apps/installer/templates.js`).
+
+An example, the #333 layout on a BIOS computer: `sda1` bios_grub, `sda2` an EFI partition, `sda3` another Linux,
+`sda4` and `sda5` data. `sda3` becomes `/`, everything else stays as it is (GRUB goes into `sda1` and the first
+sectors of the disk, as the last step):
+
+```
+mode = manual
+boot = bios
+swap = 2048
+plan = {"tableTag":"ebb8a43cc6459d4c8b32e5d8847e460d-8de3a0f9","rootPart":3,"typed":{"sda3":"sda3"}}
+```
+
+In modes `free` and `manual` the install always starts with install-run's own dry run (the same checks, nothing
+written): every write it would make is printed (`lordos-auto: LOG write {...}`), and any refusal stops the
+install there with `STOP install-run refused the plan: <code>`, before a single write. `dry_run = yes` ends there.
+`lord-autoinstall --check FILE`, run as root on the live system, does the same dry run.
+
+## A disk with Windows (`accept_warnings`)
+
+Before anything else on the disk, in every mode, `lord-autoinstall` makes the installer's own Windows probe
+(`server/src/install/winprobe.c`): BitLocker (W1), encryption Windows may turn on by itself (W2: UEFI with
+BitLocker, or Windows and a TPM), Windows hibernated or closed with Fast Startup (W3) and an NTFS volume not closed
+cleanly (W4); a state it can't check counts as the warning. When the disk raises any, the install goes on only if
+`accept_warnings` lists **exactly** those warnings, the same rule as the person's switches in the graphical
+installer. Otherwise it stops, naming each warning and the partitions that raise it, and the line to write:
+
+```
+lordos-auto: STOP /dev/sda raises Windows warnings the file doesn't accept: W1 (BitLocker: sda5, sda6), W2 (Windows
+may turn on encryption by itself), W3 (Windows hibernated or closed with Fast Startup: sda3), W4 (an NTFS volume not
+closed cleanly: sda3). An unattended install goes on only with accept_warnings = W1,W2,W3,W4 (exactly the warnings
+of this disk; docs/UNATTENDED.md). Nothing was changed on any disk.
+```
+
+A warning listed that the disk doesn't raise stops it too. The accepted list goes to install-run as the plan's
+`acks`, which checks it against its own fresh probe again.
+
+## Test failures (`test_fail`)
+
+To prove the installer's undo on a test machine, `test_fail` makes one program report a failure **after it really
+ran**: `partition` (the sgdisk call that writes the table), `grub-pc` (GRUB written to the disk's first sectors and
+the bios_grub partition), `grub-efi`, `efibootmgr`. install-run then has to put back what it saved (the partition
+table, sector 0 and the bios_grub contents) and say `FAILED`. It works only when the kernel command line also has
+`lordos.autotest=1`, which no boot menu entry has (the harness boots the ISO's kernel with it directly); otherwise
+the file stops the install.
+
 ## What it checks before touching anything
 
 - It was started from the boot entry (`lordos.auto=1`) on the live system.
@@ -83,7 +160,9 @@ Making the hash, on any Debian or LordOS system: `mkpasswd -m yescrypt` (package
 - `/dev/<disk>` exists, is not the disk the live system started from or the one holding `lordos-auto.conf`,
   and has exactly `disk_bytes` bytes. The installer then checks it is in its own list of installable disks,
   at least 8 GiB, and not mounted.
-- An erase install has `erase = yes`. An install in free space finds a region that qualifies.
+- An erase install has `erase = yes`. An install in free space finds a region that qualifies. A manual install's
+  plan has only the fields above, its `tableTag` is the disk's table now, and install-run's dry run accepts it
+  (which checks `typed` and `acks` against the disk itself).
 - `password_hash` is a yescrypt or SHA-512 hash that `crypt(3)` accepts; `ssh_key` is one plain public key
   line (no `command=` or other options).
 - Then every check of the graphical installer: user name, computer name, language, region, time zone and
@@ -120,7 +199,7 @@ start; the kernel, the seed disk and the ISO are removed and the machine starts 
 
 - It doesn't download anything: the system installed is the ISO's.
 - The Raspberry Pi image has no installer, so it has no unattended install.
-- No encrypted disk, no other partition layout and no second account.
+- No encrypted disk and no second account. Other layouts only as an explicit `mode = manual` plan.
 
 ## Test (November 3)
 
@@ -138,4 +217,25 @@ with the live ISO and a `LORDOSAUTO` ISO made by `make-auto-disk.sh` as two CD d
 
 Not tested yet: mode `free`, a USB stick with a FAT
 `LORDOSAUTO` file system, UEFI firmware and the arm64 ISO.
+
+## The installer harness (0.8.9.6.4)
+
+Two Proxmox machines exist only for the installer: VM 129 `lordos-inst-bios` (SeaBIOS, i440fx, virtio-scsi `sda`,
+160 GB) and VM 130 `lordos-inst-uefi` (OVMF without Secure Boot, q35, same disk). Each has a snapshot
+`layout-base` with a disk built from files on the host (never by hand):
+
+- 129, the #333 layout: GPT, a 1 MiB bios_grub holding a known pattern (another system's GRUB), a 513 MiB FAT32
+  ESP, "Zorin OS 17" on ext4 (`/etc/os-release`), two ext4 data partitions with marker files of known sha256, a
+  known boot-code marker in sector 0, about 147 GiB free (room for the "Separate /home" and "Server" templates).
+- 130: an ESP with Windows' and Zorin's loaders, the Microsoft reserved partition, an NTFS "Windows" (with
+  `Windows/System32`, a `hiberfil.sys` starting with `HIBR`, and the volume's dirty flag set), an NTFS recovery
+  partition, a BitLocker volume and a BitLocker To Go volume (their `-FVE-FS-` headers; blkid says
+  `TYPE=BitLocker`), Zorin, two data partitions; about 139 GiB free.
+
+Each run rolls the machine back, hashes every partition and records every raw GPT entry and sector 0 before the
+install, boots the live ISO with the scenario's `lordos-auto.conf`, hashes again, and checks: the partitions the
+plan keeps identical byte for byte (contents and GPT entry), the ones it may change (bios_grub, a shared ESP),
+sector 0, the new system's `/etc/fstab` against the expected mount points, and a screenshot of the installed
+system's first boot. The failure scenarios check that sector 0, bios_grub and the table are back as they were.
+
 
