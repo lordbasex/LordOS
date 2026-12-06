@@ -164,7 +164,7 @@ export function localRefusal(disk, part) {
   if (part.mountpoint) return { code: 'disk.alreadyMounted', params: { name: part.name } };
   if (part.inuse) return { code: 'disk.partInUse', params: { name: part.name } };
   if (part.reserved) return { code: 'disk.resize.reservedEntry', params: {} };
-  if (/^bitlocker$/i.test(part.fstype || '')) return { code: 'disk.resize.bitlocker', params: {} };
+  if (/^bitlocker$/i.test(part.fstype || '')) return { code: 'disk.resize.bitlocker', params: { win: 'Windows' } };   // the catalogs name the system through {win} (api.md)
   return null;
 }
 

@@ -127,6 +127,7 @@ eq('local: mounted', M.localRefusal(disk, { name: 'sda1', mountpoint: '/media/x'
 eq('local: held', M.localRefusal(disk, { name: 'sda1', inuse: true }).code, 'disk.partInUse');
 eq('local: reserved', M.localRefusal(disk, { name: 'sda1', reserved: true }).code, 'disk.resize.reservedEntry');
 eq('local: BitLocker by udev', M.localRefusal(disk, { name: 'sda1', fstype: 'BitLocker' }).code, 'disk.resize.bitlocker');
+eq('local: BitLocker names the system through {win}', M.localRefusal(disk, { name: 'sda1', fstype: 'BitLocker' }).params.win, 'Windows');
 eq('local: a free data partition asks root', M.localRefusal(disk, { name: 'sda1', fstype: 'ntfs' }), null);
 eq('local: GPT unknown table type is not MBR', M.localRefusal({ ...disk, table: '' }, { name: 'sda1' }), null);
 
