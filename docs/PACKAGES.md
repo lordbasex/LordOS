@@ -423,6 +423,8 @@ Discover, the first install and an app's page".
 - **Disk Formats** (0.8.7, `lordos-disk-formats`, `tools/iso/mkdeb-diskformats.sh`) is one item in the Commercial group,
   from the LordOS repository: it depends on `ntfs-3g`, `exfatprogs` and `dosfstools`, and on amd64 suggests `apfs-dkms`,
   offered as a switch on its page. Those drivers are free software ([FILES.md](FILES.md), "Disks' file systems").
+  Since 0.8.10 (in development) `ntfs-3g` is also on the images and a Recommends of `lordos`, for Disks' NTFS resize
+  only; the item stays what turns on making and renaming NTFS (its marker, `/usr/lib/lordos/disk-formats.enabled`).
 - **The featured banner** comes from the LordOS repository (`apt/featured/featured.json` and
   `banner.png`, published under `main/featured/` and listed in the signed InRelease). The engine takes
   them only from a source whose signed Release says `Origin: LordOS`, checks their hashes, that the
@@ -761,6 +763,32 @@ sudo build/pkg-test run pkg-install "cowsay sl"
 - **`control.tar.zst`** in local `.deb` files (Ubuntu); Debian's use xz.
 - **Incremental index diffs** (`Packages.diff`). Today the whole index is downloaded when it
   changes.
+
+## What 0.8.10 needs from Debian (in development)
+
+The package audit for 0.8.10-beta (2026-12-06) followed every program, library and data file the work after
+0.8.9.6.3-beta uses to the Debian 13 package that ships it, and to where that package comes from on each kind of system:
+
+| Package | For | ISO (live and the installed copy) | Raspberry Pi image | `lordos` package | Install over Debian (`install.sh`) |
+|---|---|---|---|---|---|
+| `xfsprogs`, `btrfs-progs` | the disk installer's XFS and Btrfs mount points (`mkfs.xfs`, `mkfs.btrfs`; `server/src/install/manualpart.c`), and their checks in the installed copy | `PKGS_INSTALLER` | not needed (no disk installer) | not needed: Disks doesn't make them, and resizes them through the kernel (ioctls) | not needed |
+| `ntfs-3g` | Disks' NTFS resize (`ntfsresize`, run contained by `server/src/disk/fstool.c`) | `PKGS_INSTALLER` | `PKGS_BASE` | Recommends (`DISKRECS`) | through the Recommends |
+| `e2fsprogs` | ext4 resize (`resize2fs`, `e2fsck`), Format and labels | `PKGS_INSTALLER` | `PKGS_BASE` | Recommends (`DISKRECS`) | through the Recommends (Debian has it anyway) |
+| `grub-pc-bin`, `grub-efi-amd64-bin`, `grub-common`, `grub2-common`, `gdisk`, `dosfstools`, `efibootmgr`, `os-prober` | the installer's Legacy BIOS (`grub-install --target=i386-pc`) and UEFI installs | `PKGS_INSTALLER` (unchanged since 0.8.9) | not needed | not needed | not needed |
+| `firmware-intel-sound`, `firmware-sof-signed` | Intel sound DSPs (#345, #332), amd64 | `PKGS_FIRMWARE` | not needed | Recommends on amd64 | through the Recommends |
+| `libstdc++6`, `libgcc-s1` | `lord-stt` (dictation): the whisper.cpp and ggml libraries in `lib/stt` link them | from the Depends | from the Depends | Depends when `lord-stt` is built | from the Depends |
+| `libssl3t64` (`libcrypto.so.3`) | `lord-mailsig`, `lord-mailpriv` | from the Depends | from the Depends | Depends (already) | from the Depends |
+| `locales` | the region that follows the first language, `locale-gen` (admin action) | `PKGS_BASE` | `PKGS_BASE` | Recommends (already) | through the Recommends |
+
+From the LordOS repository, not Debian and never on an image (Settings → Artificial intelligence installs them):
+`llama.cpp` with `lordos-llm-qwen3-4b` (Alma acting on the computer) or `lordos-llm-qwen3-1.7b`, and the dictation
+models `lordos-ai-whisper-base`, `-small` and `-turbo` (`tools/stt/build-model-debs.sh`), which must be published in the
+repository with the release. NTFS format and label stay behind the Disk Formats item's marker, so `ntfs-3g` coming with
+the images and the Recommends needs the marker checks of `disk-format`/`disk-label` (`server/src/disk/disk_admin.c`).
+`gdb` is used only by tests and is never on an image or in a package's relations.
+
+None of these needs a migration: a system on 0.8.9.6.3 gets the new Recommends through the Store's update (and
+`apt upgrade`), and the new Depends with the package.
 
 ## Multiarch (0.8.8.9)
 

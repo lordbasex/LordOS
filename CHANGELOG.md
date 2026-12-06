@@ -10,6 +10,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Packages: what 0.8.10 needs from Debian, on every kind of system** (in development for 0.8.10-beta). An audit of
+  the work after 0.8.9.6.3-beta followed every program, library and data file it uses to its Debian 13 package
+  (`docs/PACKAGES.md`, "What 0.8.10 needs from Debian"). The ISO carries `xfsprogs` and `btrfs-progs` for the disk
+  installer's XFS and Btrfs and `ntfs-3g` for Disks' NTFS resize (`ntfsresize`), in `PKGS_INSTALLER`, so an installed
+  copy has them too; the Raspberry Pi image carries `ntfs-3g` (`PKGS_BASE`); the `lordos` package recommends `ntfs-3g`
+  and `e2fsprogs` (`DISKRECS`), so an install over Debian gets them and an older install gets them with the Store's
+  update; and when it ships `lord-stt` it depends on `libstdc++6` and `libgcc-s1`, which the whisper.cpp and ggml
+  libraries in `lib/stt` link, instead of only through `lord-tts`. Making and renaming NTFS stay the Store's Disk
+  Formats item's (its marker), and NTFS is still mounted by the kernel's ntfs3. `THIRD_PARTY.md` and
+  `docs/COMPLIANCE.md` list `ntfs-3g` on the images; `docs/VM-SETUP.md` lists what the new disk tests need.
+  `server/tests/iso_firmware_test.mjs`: 9 new checks (the installer tools, the Recommends, the Pi image, lord-stt's
+  runtime). No migration: the new Recommends come with the update.
 - **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
   for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
   as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",
