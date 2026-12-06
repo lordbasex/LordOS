@@ -41,9 +41,9 @@ export function makeTheme({ mode, accent, effects }) {
     control: dark ? '#3a3a40' : '#e3e3e8',
     inputBg: dark ? '#2a2a2f' : '#ffffff',
     // This theme's own:
-    // the bar and the Dock are glass only with Transparency on: without the blur the same thin tint let the wallpaper
-    // show through sharper than with it, so "off" looked more transparent than "on" (issue #313). Off is solid.
-    menuBg: dark ? (effects ? 'rgba(24,24,30,0.42)' : '#1c1c22') : (effects ? 'rgba(250,250,252,0.55)' : '#f4f4f7'),
+    // Transparency off (effects: false) makes the bar and the dock solid: their translucent colors without the blur
+    // let the wallpaper show through sharper, so turning transparency off looked more transparent (LordOS #313)
+    menuBg: dark ? (effects ? 'rgba(24,24,30,0.42)' : '#1c1c21') : (effects ? 'rgba(250,250,252,0.55)' : '#f6f6f8'),
     menuText: dark ? '#f5f5f7' : '#1d1d1f',
     // the app's menus on a display without the focused window (a bar on every display): menuText at textDim's strength
     menuTextDim: dark ? 'rgba(245,245,247,0.55)' : 'rgba(29,29,31,0.5)',
@@ -51,7 +51,7 @@ export function makeTheme({ mode, accent, effects }) {
     panelBg: dark ? (effects ? 'rgba(36,36,42,0.72)' : '#2a2a30') : (effects ? 'rgba(246,246,248,0.78)' : '#f2f2f5'),
     windowBorder: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.14)',
     titleBg: dark ? '#2b2b30' : '#ececef',
-    dockBg: dark ? (effects ? 'rgba(46,46,56,0.42)' : '#2c2c34') : (effects ? 'rgba(255,255,255,0.38)' : '#eeeef2'),
+    dockBg: dark ? (effects ? 'rgba(46,46,56,0.42)' : '#2a2a30') : (effects ? 'rgba(255,255,255,0.38)' : '#f2f2f5'),
     dockBorder: dark ? 'rgba(255,255,255,0.18)' : (effects ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.10)'),
     lightOff: dark ? '#4a4a50' : '#c8c8cc',
     // overlay scroll bars (sdk/components.jsx ScrollView): a soft pill

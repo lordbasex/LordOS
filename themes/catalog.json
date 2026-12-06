@@ -63,8 +63,8 @@
     },
     {
      "path": "components/Dock.jsx",
-     "size": 25179,
-     "sha256": "164cd06ffd5da6c4a6863a6d0f127f040c0a0f390b69ac8c2facab4bf68cc484"
+     "size": 25500,
+     "sha256": "6e92bfbfc4dea0003321bdde5d3a23b2a309dd82d72d1cc84cdff0efdcec722a"
     },
     {
      "path": "components/Launchpad.jsx",
@@ -78,8 +78,8 @@
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 22091,
-     "sha256": "bf08cba8a863804acb17e386decb5742194dc0e23d9b690fc43a19503a3f8272"
+     "size": 22449,
+     "sha256": "c036715110099b3a3c44474ff5290a138b9a84952a301a22d2374bdb6b113b7c"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -103,13 +103,13 @@
     },
     {
      "path": "theme.json",
-     "size": 644,
-     "sha256": "3a9f42f8a52770f6da28d80815f0f2e9574684d561fa5f52f563c6715c443ad7"
+     "size": 666,
+     "sha256": "534bdfa958904726458b4773285b134c9d796a4192adbcc560270b7e5f592f4e"
     },
     {
      "path": "tokens.js",
-     "size": 3554,
-     "sha256": "4c0648886d0f3553b620cc78e0e21077ad6603ef7e6eacb089ded18c47af8d32"
+     "size": 3552,
+     "sha256": "151770eb773a2c2d25161c6d058ccd438e5327a444289855651073d1b6c9b01c"
     }
    ],
    "docs": [
@@ -273,8 +273,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17149,
-     "sha256": "822191d9bd3893ac6afd3e5ef4a787217a5940542310e0c8264312c5bc8cfbfb"
+     "size": 17435,
+     "sha256": "cca1d74c4d7d9eb04f4264451b0e6799d9cb50530ea708911723d6b159c56e42"
     },
     {
      "path": "placement.js",
@@ -288,8 +288,8 @@
     },
     {
      "path": "theme.json",
-     "size": 684,
-     "sha256": "07ee1826ac165fe1a80e086977dca1feda788e2d50badf477de34d44115de3f2"
+     "size": 706,
+     "sha256": "edc555ba5fd8880a0306c377a9bdcc2a8dd7c7dc5999a820b6b75f74b3844805"
     },
     {
      "path": "tokens.js",
@@ -718,8 +718,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 10398,
-     "sha256": "1342f1f821281dec8973dfbe7734634568fd2c5b20ceca5a2f241e68caaf22bb"
+     "size": 10680,
+     "sha256": "2b4210368e01c0423c6fefff681a6ced945aabbcc55a90b03b935c7aa0349709"
     },
     {
      "path": "skins/apps.jsx",
@@ -758,8 +758,8 @@
     },
     {
      "path": "theme.json",
-     "size": 751,
-     "sha256": "b4c32a85ed14065cbc48c37f4deaae21be6ac33885a8a14da000c977e5139691"
+     "size": 773,
+     "sha256": "06700212f264840e47cffbc2830e3311e49ded3d5c161b488ad2928ea8a5bb3d"
     },
     {
      "path": "tokens.js",

@@ -10,6 +10,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)** (in development for 0.8.10-beta).
+  The local theme commits since 0.8.9.6.3 (desktop icons, full screen in its own desktop, window buttons, menus) are
+  rebased onto the repository's main, which took pull request #3 (Flow's menu bar and Dock solid with Transparency
+  off) and its follow-up (the light Dock's border with Transparency off). Flow's solid bar and Dock now use #3's shades
+  (`themes/default/tokens.js`: menuBg #1c1c21 / #f6f6f8, dockBg #2a2a30 / #f2f2f5 instead of #1c1c22 / #f4f4f7 and
+  #2c2c34 / #eeeef2); `server/tests/flow_tokens_test.mjs` unchanged and passing.
+
 - **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
   wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
   (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new
