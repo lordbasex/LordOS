@@ -28,6 +28,7 @@
 #include "../src/cube/input.h"
 #include "../src/cube/view.h"
 #include "../src/cube/snap.h"
+#include "../src/cube/guard.h"
 #include "../src/ui/ui.h"
 
 #include <dirent.h>
@@ -57,6 +58,7 @@ static int open_context(void) {
     if (!hw) {
         setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
         setenv("GBM_ALWAYS_SOFTWARE", "1", 1);
+        setenv("LP_NUM_THREADS", "2", 0);      /* llvmpipe on a shared machine: two threads unless told otherwise */
     }
     char path[64] = "";
     if (render_node) snprintf(path, sizeof path, "%s", render_node);
@@ -133,6 +135,12 @@ static int host_compose(int gpu_out, void **dst, int w, int h, const Rect *fill,
 static void host_free(void *t) { gpu_tex_free(t); }
 static const CubeSnapHost HOST = { host_root, NULL, host_layer1_busy, host_display, host_compose, host_free, gpu_generation, 0 };
 
+/* the guards' answers: a GPU (llvmpipe counts as one here: the harness tests the code, not the policy on software
+ * renderers), no capture, prompt, agent or greeter, an upright display */
+static int yes(void) { return 1; }
+static int no(void) { return 0; }
+static const CubeGuardHost GUARDS = { yes, no, no, no, no, yes, no };
+
 /* a node with a box on screen */
 static Node *node(Node *parent, float x, float y, float w, float h) {
     Node *n = calloc(1, sizeof *n);
@@ -159,10 +167,14 @@ static int W = 1280, H = 720;
 static uint32_t *out_px;
 
 static void layer_none(int layer) { (void)layer; }
+/* gpu_offscreen_draw passes out -1 (no display); the snapshots are kept for GPU output 0 (host_display), so the cube is
+ * drawn as output 0's frame: its faces are those snapshots (the live face's composition fails without a display, so it
+ * gets its miniature) */
+static void view_out0(void *ctx, int out, int w, int h) { (void)out; cube_view_draw(ctx, 0, w, h); }
 static int draw_frame(void) {
     sim_t += 1000.0 / 60;
     cube_core_tick(&ENV_OK, sim_t);
-    return gpu_offscreen_draw(W, H, cube_view_draw, &frame, out_px);
+    return gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
 }
 static void empty_draw(void *ctx, int out, int w, int h) { (void)ctx; (void)out; (void)w; (void)h; }
 
@@ -311,7 +323,7 @@ static int scene(const char *script, const char *outdir) {
         else if (!strcmp(a, "shot")) {
             char p[512];
             snprintf(p, sizeof p, "%s/%s.ppm", outdir, b);
-            if (gpu_offscreen_draw(W, H, cube_view_draw, &frame, out_px) == 0) { write_ppm(p, out_px, W, H); shots++; printf("  shot %s (front %d, quality %d)\n", p, cube_core()->front, cube_core()->quality); }
+            if (gpu_offscreen_draw(W, H, view_out0, &frame, out_px) == 0) { write_ppm(p, out_px, W, H); shots++; printf("  shot %s (front %d, quality %d)\n", p, cube_core()->front, cube_core()->quality); }
             else CHECK(0, "line %d: shot failed", lineno);
         } else if (!strcmp(a, "expect")) {
             if (!strcmp(b, "open")) CHECK(cube_core_is_open(), "line %d: expected open", lineno);
@@ -351,7 +363,8 @@ static int secure(void) {
     make_desktop(1, W, H, secret, nsecret);
     composes = 0;
     CHECK(cube_snap_take("d2") == 1 && composes == 1, "snapshot kept (composes %d)", composes);
-    CHECK(last_nfill >= nsecret, "every guarded box given to the fill (%d of %d)", last_nfill, nsecret);
+    /* the escaping child is in its protected parent's union: one box fewer */
+    CHECK(last_nfill >= nsecret - 1, "every guarded box given to the fill (%d of %d)", last_nfill, nsecret - 1);
     GpuTex *t = cube_snap_tex(0, "d2");
     CHECK(t != NULL, "the snapshot's texture exists");
     if (t) {
@@ -370,7 +383,7 @@ static int secure(void) {
     r.faces[1].has_mini = 0;
     CHECK(cube_core_open(&r, &ENV_OK, (float)W / H, sim_t) == 0, "open on d2");
     for (int i = 0; i < 90 && cube_core_is_open(); i++) draw_frame();
-    gpu_offscreen_draw(W, H, cube_view_draw, &frame, out_px);
+    gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
     long mag = count_px(out_px, W * H, is_magenta), win_px = count_px(out_px, W * H, is_window);
     printf("  secure: front %d, secret pixels %ld, window pixels %ld\n", cube_core()->front, mag, win_px);
     CHECK(cube_core()->front == 1, "d2 in front (%d)", cube_core()->front);
@@ -386,7 +399,7 @@ static int secure(void) {
     CHECK(cube_snap_take("d2") == 1, "control snapshot kept");
     cube_core_open(&r, &ENV_OK, (float)W / H, sim_t);
     for (int i = 0; i < 90 && cube_core_is_open(); i++) draw_frame();
-    gpu_offscreen_draw(W, H, cube_view_draw, &frame, out_px);
+    gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
     long mag2 = count_px(out_px, W * H, is_magenta);
     printf("  secure: control (nothing guarded) secret pixels %ld\n", mag2);
     CHECK(mag2 > 1000, "the control shows the magenta (the detector works): %ld", mag2);
@@ -396,7 +409,7 @@ static int secure(void) {
     CubeEnv g[] = { { .gpu = 1, .display_ok = 1, .capture = 1 }, { .gpu = 1, .display_ok = 1, .prompt = 1 }, { .gpu = 1, .display_ok = 1, .locked = 1 },
                     { .gpu = 1, .display_ok = 1, .agent = 1 }, { .gpu = 1, .display_ok = 1, .killed = 1 } };
     for (size_t i = 0; i < sizeof g / sizeof g[0]; i++) CHECK(cube_core_open(&r, &g[i], (float)W / H, sim_t) == CUBE_E_UNAVAILABLE, "guard %zu refuses", i);
-    gpu_offscreen_draw(W, H, cube_view_draw, &frame, out_px);
+    gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
     CHECK(count_px(out_px, W * H, is_window) == 0 && count_px(out_px, W * H, is_magenta) == 0, "closed: no desktop pixels drawn (%ld nonblack)", count_px(out_px, W * H, nonblack));
     /* 5. open, then a capture starts: the next tick closes it before a frame */
     cube_core_open(&r, &ENV_OK, (float)W / H, sim_t);
@@ -428,6 +441,7 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     out_px = malloc((size_t)W * H * 4);
     cube_core_init(on_emit, on_closed);
+    cube_guard_host(&GUARDS);
     cube_snap_host(&HOST);
     if (aquarium_register) aquarium_register();
     frame = (CubeFrame){ layer_none, NULL, 0, 0, 0, 0 };
