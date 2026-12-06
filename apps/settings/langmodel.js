@@ -13,8 +13,18 @@
 //   promoted / moved / removed   the list after each of them (the same list when the rule says no); removed also says
 //                                which row is selected next: { list, sel }.
 //   added(list, id)              a language added from the pop-up becomes the first.
+//   followRegion({ explicit, current, lang, langRegion, system })
+//                                (QA 228) where the person's LANG (~/.config/locale.conf) goes when the first language
+//                                changes: '' to leave it, else the region to write. A region the person chose (settings
+//                                .region) is never moved, and following is never saved as a choice, so the region keeps
+//                                following the first language (es_AR → add Italian, it_IT → Spanish first again, es_AR). No
+//                                LANG of the person's own: nothing to move (the region already follows). A LANG already in the
+//                                new language stays (es_MX for Spanish); else the computer's LANG when it is in that language,
+//                                else the language's own region (meta.json "region").
 //   LANGUAGE_REQUEST_URL         where "Ask for a language" goes: the site's language page, at the part that explains how
 //                                a language is chosen and holds the request form's button.
+
+import { regionOf, regionCountry, languageOfLocale } from '../../sdk/localename.js';
 
 export const LANGUAGE_REQUEST_URL = 'https://lordos.org/language/#lg-r';
 
@@ -44,3 +54,15 @@ export function removed(list, sel) {
 }
 
 export const added = (list, id) => [id, ...(Array.isArray(list) ? list : []).filter((x) => x !== id)];
+
+export function followRegion({ explicit, current, lang, langRegion, system } = {}) {
+  if (explicit || !lang) return '';
+  const cur = regionOf(current);
+  if (!regionCountry(cur)) return '';
+  const of = (r) => languageOfLocale(r, [lang, 'zh-Hans', 'zh-Hant']) === lang;   // zh_CN is not zh-Hant's
+  if (of(cur)) return '';
+  const sys = regionOf(system);
+  if (regionCountry(sys) && of(sys)) return sys;
+  const own = regionOf(langRegion);
+  return regionCountry(own) && of(own) && own !== cur ? own : '';
+}

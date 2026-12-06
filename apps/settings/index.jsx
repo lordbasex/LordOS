@@ -6,13 +6,13 @@ import { settingsPageDeny } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
-  reloadCatalogs, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
+  reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, regionOf, localeOf, regionLabel, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
-import { LANGUAGE_REQUEST_URL, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
+import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
 import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
 import { handsLast, handsPlaceFor } from './handsnav.js';
@@ -130,22 +130,31 @@ function LanguageRegion() {
   // Region for formats and for programs (LANG): generated with glibc if needed.
   const regionName = region || langs.find((l) => l.id === lang)?.region || '';
   const generated = (r) => locales.find((l) => regionOf(l.name) === r)?.generated;
-  async function useRegion(r) {
+  // LANG moves to a region (glibc generates it first if needed); false when it could not be generated
+  async function moveLang(r) {
     const name = localeOf(r);
     if (!generated(r)) {
       const ok = await report(admin.run('locale-gen', name), tr('settings.region.generated', { name: r }));
-      if (!ok) return;
+      if (!ok) return false;
       const l = locales.find((x) => regionOf(x.name) === r);
       if (l) l.generated = true;
     }
     lord.locale.set({ LANG: name });
     lord.keyboard?.reloadCompose?.();
-    set({ region: r });
+    refreshRegion();
+    return true;
   }
-  // the first preferred language changed: its region too, if none was chosen
+  // a region the person chose with Change…: the only one saved
+  async function useRegion(r) {
+    if (await moveLang(r)) set({ region: r });
+  }
+  // the first preferred language changed: a region the person never chose follows it (langmodel.js followRegion), and
+  // following is not saved, so it goes on following (QA 228: adding Italian used to keep it_IT after Spanish came back)
   const primaryChanged = (id) => {
-    const r = langs.find((l) => l.id === id)?.region;
-    if (r && !s.region) useRegion(r);
+    let env = {};
+    try { env = lord.locale.get() || {}; } catch (e) { /* no locale */ }
+    const r = followRegion({ explicit: s.region, current: env.user?.LANG, lang: id, langRegion: langs.find((l) => l.id === id)?.region, system: env.system?.LANG });
+    if (r) moveLang(r);
   };
 
   const now = new Date();
@@ -604,6 +613,12 @@ function UserCard({ onClick, selected }) {
 
 // The open section survives the interface being remounted when the language changes.
 let lastSection = 'general';
+// the request (wm.open's args.nonce) already followed: a remount after a language change finds the same args, and
+// following them again opened the section the window was first opened on (QA 228: Appearance instead of Language)
+let lastNonce = null;
+// the theme's page of categories (home skin) shown or left in which window, kept across that remount too (a window
+// opened again starts as before)
+let lastHome = { win: null, at: true };
 // a small window (a Workspaces tile): below SIDE_AT the sections hide behind a button in the title bar
 const SIDE_AT = 700;
 
@@ -611,14 +626,15 @@ const SIDE_AT = 700;
 export default function Settings() {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const { args } = useAppWindow();
+  const { args, id: winId } = useAppWindow();
   const [section, setSectionState] = useState(lastSection);
   const [query, setQuery] = useState('');
   const side = useSidebar(SIDE_AT);
   // (0.8.9.6.2) a theme's `home` skin (docs/THEMES-GUIDE.md, "App skins → Settings"): a page of categories before a
   // section is open; Settings opens on it unless another app asked for a section
   const homeSkin = useSkin('settings', 'home');
-  const [atHomeState, setAtHome] = useState(() => !args?.section);
+  const [atHomeState, setAtHomeState] = useState(() => (winId != null && lastHome.win === winId ? lastHome.at : !args?.section));
+  const setAtHome = (v) => { lastHome = { win: winId, at: v }; setAtHomeState(v); };
   const atHome = !!homeSkin && atHomeState;
   // a person-only page: out of an AI agent's reach (sdk/handsdeny.js); 'person' when the person may lend it to one agent
   const denied = settingsPageDeny(section);
@@ -630,7 +646,8 @@ export default function Settings() {
   // (0.8.9.6.2) AI's pages are sub-pages: { section: 'ai', page: 'sentinela' } opens Sentinela's (set after setSection clears it)
   useEffect(() => {
     const sec = args?.section === 'themes' ? 'appearance' : args?.section;
-    if (!sec || !SECTIONS.some(([id]) => id === sec)) return;
+    if (!sec || !SECTIONS.some(([id]) => id === sec) || args.nonce === lastNonce) return;
+    lastNonce = args.nonce;
     setSection(sec);
     // Hands' pages are places of their own: 'hands/alma' opens Alma's, a bare 'hands' the one handsnav.js picks (General →
     // Settings while Hands is paused)

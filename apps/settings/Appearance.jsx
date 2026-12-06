@@ -795,11 +795,15 @@ export function Appearance() {
   const cats = styleCategories(all, catalog, opts);
   const shown = stylesIn(all, category, opts);
   const counts = styleCounts(all, query, catName);
-  const stackW = Math.max(200, Math.floor((width - 28 - GAP * (Math.max(1, Math.floor((width - 28 + GAP) / (220 + GAP))) - 1)) / Math.max(1, Math.floor((width - 28 + GAP) / (220 + GAP)))));
+  // the categories' box: 14 px of padding and a 1 px border on each side, and one more px for useWidth, which keeps a
+  // width within 1 px of the last (QA 228: the border was left out and two cards that fit took a row each)
+  const catRow = width - 2 * 14 - 2 * 1 - 1;
+  const catFit = Math.max(1, Math.floor((catRow + GAP) / (220 + GAP)));
+  const stackW = Math.max(200, Math.floor((catRow - GAP * (catFit - 1)) / catFit));
   const cols = Math.max(1, Math.floor((width + 18) / (260 + 18)));
   const cardW = Math.floor((width - 18 * (cols - 1)) / cols);
   const grid = useGridKeys(shown.length, cols, (i) => shown[i] && setSelected(shown[i].id));
-  const catCols = Math.max(1, Math.floor((width - 28 + GAP) / (stackW + GAP)));
+  const catCols = Math.max(1, Math.floor((catRow + GAP) / (stackW + GAP)));
   const catKeys = useGridKeys(cats.length, catCols, (i) => cats[i] && subPage.set(`cat:${cats[i].id}`));
   const notice = catalogNotice(cat);
   const ask = (e, what) => {

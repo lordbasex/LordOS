@@ -58,6 +58,10 @@
 # rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
 # removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
 # the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
+# settings_region_follow_scene (QA 228: Appearance's categories two to a row where two fit, at six window widths; with
+# LANG=es_AR and no region chosen, French added moves LANG and the region to fr_FR and Spanish first again brings es_AR
+# back, nothing saved; a region picked with Change… stays; Settings stays on Language & Region after each change; needs
+# fr_FR, es_AR and es_MX generated; run it in es at SCENE_SIZE=1600x1700).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

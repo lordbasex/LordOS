@@ -24,6 +24,13 @@ Hands) reorder them. In a narrow window the bar wraps onto a second line. The fi
 LordOS and its apps (the login screen keeps the one chosen on it); when a text isn't translated the next ones are tried in
 order, then English (`settings.languages`, `sdk/i18n.js`). The **Add language…** list also names the languages
 LordOS isn't translated into yet (`sdk/langnames.js`): picking one says so and where to ask for it.
+Until the person picks a region with **Region → Change…**, the region follows the first language: when the first
+language changes, a `LANG` of the person's own in `~/.config/locale.conf` moves to a region of the new language (one
+already in that language stays, es_MX for Spanish; else the computer's `LANG` when it is in that language; else the
+language's own region, it_IT for Italian), and that is never saved as a choice, so making Spanish first again brings
+es_AR back (`apps/settings/langmodel.js` `followRegion`; until build 228 of 0.8.9.6.4 the first move was saved and the
+region stayed on the added language's). A region picked with Change… is saved (`settings.region`) and no language
+change moves it.
 The card under the list, **Isn't your language here?**, has two links: **See all 35 languages** opens the same list
 with every language, the ones already in the person's list too (marked "already in the list"; picking one only selects
 its row), and **Ask for a language** opens [lordos.org/language](https://lordos.org/language/) in the default browser,

@@ -1324,7 +1324,8 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
       <Btn sign="−" d={-step} />
       <View accessibilityRole="spinbutton" accessibilityLabel={label || undefined} accessibilityValue={String(value)}
         handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; set(n); return true; }}>
-        <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
+        {/* at least `width`, wider for a longer value on one line (QA 228: "Predeterminada (40 px)" took two) */}
+        <Text style={{ minWidth: width, textAlign: 'center', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
       </View>
       <Btn sign="+" d={step} />
     </View>

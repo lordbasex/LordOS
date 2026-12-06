@@ -10,6 +10,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Settings: three fixes from the QA run on build 0.8.9.6.4~vm228** (in development).
+  - **The region follows the first language until the person picks one.** With no region chosen, adding a language
+    (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it
+    as if the person had chosen it, so after Spanish was made primary again and Italian removed the region stayed
+    it_IT. Now following is never saved: when the first language changes, a `LANG` of the person's own moves to a
+    region of the new language (one already in it stays; else the computer's `LANG` when it is in that language; else
+    the language's own region), and moves back when the language does (es_AR → it_IT → es_AR). A region picked with
+    Region → Change… is saved in `settings.region` as before and no language change moves it. The Region row and the
+    desktop's formats read `LANG` again after each move (`sdk/i18n.js` `refreshRegion`), so they always name the
+    region `locale.conf` has. Rules in `apps/settings/langmodel.js` `followRegion`, 18 new checks in
+    `server/tests/lang_model_test.mjs`; [docs/LANGUAGES.md](docs/LANGUAGES.md). No migration: a region the old code
+    saved can't be told from one the person chose (both are `settings.region`), so it stays until changed with
+    Change….
+  - **Settings stays on the page after a language change.** The interface is remounted in the new language and
+    Settings followed the window's opening request again, so a window first opened on Appearance went back to it; a
+    request is now followed once (its `nonce`), and the theme's page of categories, when a style has one, is kept
+    across the remount too.
+  - **Appearance → Categories: two cards per row where two fit.** The cards' width left out the grid's 1 px border,
+    so at an 880 px window (and at 760, 620 and full width) one card took a row each; the border and the 1 px
+    `useWidth` keeps are counted now.
+  - Small ones: a stepper's value stays on one line and widens it when it is longer than the stepper ("Predeterminada
+    (40 px)" in Title bar height took two lines), and a sound card's or a headset's long name ends with "…".
+  - New headless scene `settings_region_follow_scene` checks all three (it fails on the previous code: one card per
+    row at four widths, fr_FR saved, the Appearance page back after the change).
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's

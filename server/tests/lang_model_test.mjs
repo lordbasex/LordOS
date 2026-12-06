@@ -1,6 +1,6 @@
 // lang_model_test.mjs — the rules of Settings → Language & Region → Preferred languages (apps/settings/langmodel.js):
 // how many languages LordOS is in, what each row says, when Remove, Use as primary and the arrows are on and what each
-// does to the list; and the new texts in every language (every plural form there, the count in each).
+// does to the list; where LANG goes when the first language changes (followRegion, QA 228); and the new texts in every language (every plural form there, the count in each).
 //
 //   node tests/lang_model_test.mjs        (from server/; run_suites.sh runs it when node exists)
 import fs from 'node:fs';
@@ -67,6 +67,47 @@ ok('Ask for a language goes to the site\'s language page', /^https:\/\/lordos\.o
 // lord.apps.launchUri takes letters, digits and :/.-_@[]?=&%#+~,; (server/src/apps.c apps_launch_uri)
 ok('with only the characters the launcher takes', /^[A-Za-z0-9:/.\-_@[\]?=&%#+~,;]+$/.test(M.LANGUAGE_REQUEST_URL));
 ok('and the site has that part of the page', fs.readFileSync(path.join(root, 'web/src/language.html'), 'utf8').includes(`id="${M.LANGUAGE_REQUEST_URL.split('#')[1]}"`));
+
+// ---- the region follows the first language until the person picks one (QA 228, followRegion) ----
+// the QA round trip: Spanish with es_AR (from the installer, never chosen in Settings) → Italian added (it goes first) →
+// Spanish first again → Italian removed. LANG follows each time and nothing is saved, so the region comes back to es_AR.
+{
+  const regionOfLang = { es: 'es_AR', it: 'it_IT', en: 'en_US', pt: 'pt_BR', 'zh-Hant': 'zh_TW', 'zh-Hans': 'zh_CN', fr: 'fr_FR' };
+  const env = { user: 'es_AR.UTF-8', system: 'en_US.UTF-8' };
+  const saved = {};                                   // settings: only an explicit choice lands here
+  let list = ['es', 'en'];
+  const change = (next) => {                          // what PreferredLanguages.save does, then Settings' primaryChanged
+    const first = list[0];
+    list = next;
+    if (next[0] === first) return;
+    const r = M.followRegion({ explicit: saved.region, current: env.user, lang: next[0], langRegion: regionOfLang[next[0]], system: env.system });
+    if (r) env.user = `${r}.UTF-8`;
+  };
+  change(M.added(list, 'it'));
+  eq('Italian added (first): LANG follows to it_IT', [list, env.user], [['it', 'es', 'en'], 'it_IT.UTF-8']);
+  change(M.promoted(list, 'es'));
+  eq('Spanish first again: LANG back to es_AR', [list, env.user], [['es', 'it', 'en'], 'es_AR.UTF-8']);
+  change(M.removed(list, 'it').list);
+  eq('Italian removed: es_AR stays', [list, env.user], [['es', 'en'], 'es_AR.UTF-8']);
+  change(M.moved(list, 'en', -1));
+  change(M.moved(list, 'es', -1));
+  eq('English up and Spanish back: en_US, then es_AR', env.user, 'es_AR.UTF-8');
+  eq('following never saved a region', saved, {});
+  // a language added below the first changes nothing (the list's own rule puts an added one first; Move down keeps it)
+  eq('a second language does not move LANG', M.followRegion({ current: 'es_AR.UTF-8', lang: 'es', langRegion: 'es_AR' }), '');
+}
+eq('a region the person chose is never moved', M.followRegion({ explicit: 'es_MX', current: 'es_MX.UTF-8', lang: 'it', langRegion: 'it_IT' }), '');
+eq('no LANG of the person\'s own: nothing to write (the region already follows the language)', M.followRegion({ current: '', lang: 'it', langRegion: 'it_IT', system: 'en_US.UTF-8' }), '');
+eq('C.UTF-8 is no region either', M.followRegion({ current: 'C.UTF-8', lang: 'it', langRegion: 'it_IT' }), '');
+eq('a LANG already in the new language stays (es_MX for Spanish)', M.followRegion({ current: 'es_MX.UTF-8', lang: 'es', langRegion: 'es_AR' }), '');
+eq('the computer\'s LANG when it is in the new language', M.followRegion({ current: 'it_IT.UTF-8', lang: 'es', langRegion: 'es_AR', system: 'es_ES.UTF-8' }), 'es_ES');
+eq('else the language\'s own region', M.followRegion({ current: 'it_IT.UTF-8', lang: 'es', langRegion: 'es_AR', system: 'en_US.UTF-8' }), 'es_AR');
+eq('a region without the codeset (en_IN) is read as one', M.followRegion({ current: 'en_IN', lang: 'pt', langRegion: 'pt_BR' }), 'pt_BR');
+eq('zh_CN is not Traditional Chinese\'s', M.followRegion({ current: 'zh_CN.UTF-8', lang: 'zh-Hant', langRegion: 'zh_TW' }), 'zh_TW');
+eq('zh_HK is', M.followRegion({ current: 'zh_HK.UTF-8', lang: 'zh-Hant', langRegion: 'zh_TW' }), '');
+eq('a language with no region of its own: LANG stays', M.followRegion({ current: 'es_AR.UTF-8', lang: 'xx' }), '');
+eq('a language region of another language is not used', M.followRegion({ current: 'es_AR.UTF-8', lang: 'fr', langRegion: 'es_ES' }), '');
+eq('no arguments', [M.followRegion(), M.followRegion({})], ['', '']);
 
 // ---- the texts, in every language ----
 const KEYS = ['lang.count', 'lang.second', 'lang.third', 'lang.addButton', 'lang.removeButton', 'lang.makePrimary', 'lang.inList', 'lang.missing.title', 'lang.missing.text', 'lang.missing.all',
