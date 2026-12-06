@@ -49,6 +49,16 @@ JavaScript in LordOS can't write `.desktop` files, so the interface can't invent
 
 [[shot:3]]
 
+## In development for 0.8.10
+
+Not released yet; the latest release is 0.8.9.6.3-beta.
+
+- **LordOS's buttons on GTK 4 and libadwaita apps.** libadwaita apps such as GNOME Web, Calculator and Files ignore the GTK theme and drew Adwaita's grey round buttons. LordOS now keeps GTK 4's personal style sheet (`~/.config/gtk-4.0/gtk.css`) pointing at your style's window buttons, Flow's traffic lights or the flat ones, so every GTK 4 app installed from Debian shows them. It is only a style sheet: nothing runs inside the app. If you already have your own `gtk.css`, LordOS leaves it alone, and the same if it is a link to your dotfiles, unreadable or very large.
+- **Real Flow buttons over libadwaita windows.** In Flow, a libadwaita main window gets Flow's own lights drawn exactly on top of the app's, so they behave like any LordOS window's: the glyphs on hover and the green light's tiling menu. Dialogs, fixed-size and full-screen windows, Flatpak apps, right-to-left languages and a `gtk.css` of your own keep the app's buttons.
+- **GTK 4 main windows are windows again,** not dialogs: LordOS remembers their place and size.
+- **Icons in GTK apps.** GNOME Web drew a missing-image box instead of its header bar icons, because the package that lets GTK read SVG icons (`librsvg2-common`) was only recommended. It now comes with LordOS.
+- **"Open" and "Show in folder" from Linux apps.** Clicking a finished download in GNOME Web did nothing. Linux apps outside Flatpak now open files and folders in LordOS's own apps (Files, Photos, PDF, Player, Editor, Calendar, Contacts) through a small program, `lord-open`, that asks the desktop the same way a Flatpak app does; an app you chose in Settings → Default Apps still wins. "Show in folder" in browsers and Electron apps opens Files with the item selected. The same rules as for Flatpak apps apply: only files in your home folder and your disks, never a protected folder, and an app in the background makes you confirm.
+
 ## New in 0.8.8.8
 
 Released on 12 November 2026.
@@ -109,12 +119,14 @@ Deliberately absent: any protocol that lets an app capture the screen or other a
 - **Terminal apps** with a `.desktop` file aren't shown in the app launcher up to 0.8.8.7; start them from the Terminal. Since 0.8.8.8 they open in a Terminal tab.
 - **GTK 3 apps keep their own blue accent;** Qt 6's reading of the colour scheme from the portal hasn't been tested.
 - **Electron apps on 0.8.8.8** can crash at start ([#150](https://github.com/lordbasex/LordOS/issues/150)); start them from the Terminal with `env -u GTK_IM_MODULE <app>`. Fixed in 0.8.8.9, which also makes a mouse's back and forward buttons work in Linux apps.
+- **Flatpak apps built on libadwaita keep Adwaita's buttons** (in development for 0.8.10): they read their own settings folder, not LordOS's style sheet. A GTK 4 app that is already open takes a style change the next time it opens.
 
 ## Read the source
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): the Wayland compositor and its protocols
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): the `.desktop` launcher
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): the Settings portal for GTK and libadwaita, and the FileChooser portal
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) and [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): opening files from Linux apps, and Flow's lights over libadwaita windows (in development)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): Linux windows in the window manager
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): the Debian package engine
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): the Store

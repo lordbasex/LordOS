@@ -49,6 +49,16 @@ El JavaScript de LordOS no puede escribir archivos `.desktop`, así que la inter
 
 [[shot:3]]
 
+## En desarrollo para la 0.8.10
+
+Todavía no publicado; la última versión es la 0.8.9.6.3-beta.
+
+- **Los botones de LordOS en las apps GTK 4 y libadwaita.** Las apps libadwaita como GNOME Web, Calculadora y Archivos ignoran el tema GTK y dibujaban los botones redondos grises de Adwaita. LordOS ahora mantiene la hoja de estilo personal de GTK 4 (`~/.config/gtk-4.0/gtk.css`) apuntando a los botones de ventana de tu estilo, los semáforos de Flow o los planos, así que toda app GTK 4 instalada desde Debian los muestra. Es solo una hoja de estilo: nada se ejecuta dentro de la app. Si ya tenés tu propio `gtk.css`, LordOS no lo toca, y lo mismo si es un enlace a tus dotfiles, no se puede leer o es muy grande.
+- **Botones reales de Flow sobre las ventanas libadwaita.** En Flow, la ventana principal de una app libadwaita recibe los semáforos propios de Flow dibujados exactamente encima de los de la app, así se comportan como los de cualquier ventana de LordOS: los símbolos al pasar el puntero y el menú de mosaico de la luz verde. Los diálogos, las ventanas de tamaño fijo y a pantalla completa, las apps Flatpak, los idiomas de derecha a izquierda y un `gtk.css` propio conservan los botones de la app.
+- **Las ventanas principales de GTK 4 vuelven a ser ventanas,** no diálogos: LordOS recuerda su lugar y su tamaño.
+- **Íconos en las apps GTK.** GNOME Web dibujaba un recuadro de imagen faltante en vez de los íconos de su barra, porque el paquete que le permite a GTK leer íconos SVG (`librsvg2-common`) era solo recomendado. Ahora viene con LordOS.
+- **"Abrir" y "Mostrar en carpeta" desde apps Linux.** Hacer clic en una descarga terminada en GNOME Web no hacía nada. Las apps Linux fuera de Flatpak ahora abren archivos y carpetas en las apps propias de LordOS (Archivos, Fotos, PDF, Reproductor, Editor, Calendario, Contactos) mediante un programa pequeño, `lord-open`, que le pregunta al escritorio igual que una app Flatpak; una app que elegiste en Ajustes → Apps por defecto sigue ganando. "Mostrar en carpeta" en los navegadores y las apps Electron abre Archivos con el elemento seleccionado. Valen las mismas reglas que para las apps Flatpak: solo archivos de tu carpeta personal y tus discos, nunca una carpeta protegida, y una app en segundo plano te hace confirmar.
+
 ## Nuevo en la 0.8.8.8
 
 Publicada el 12 de noviembre de 2026.
@@ -109,12 +119,14 @@ Ausente a propósito: cualquier protocolo que le permita a una app capturar la p
 - **Las apps de terminal** con archivo `.desktop` no aparecen en el lanzador de apps hasta la 0.8.8.7; arrancalas desde la Terminal. Desde la 0.8.8.8 se abren en una pestaña de la Terminal.
 - **Las apps GTK 3 mantienen su propio acento azul;** la lectura del esquema de colores desde el portal en Qt 6 no se probó.
 - **Las apps Electron en la 0.8.8.8** pueden cerrarse al abrir ([#150](https://github.com/lordbasex/LordOS/issues/150)); abrilas desde la Terminal con `env -u GTK_IM_MODULE <app>`. Está corregido en la 0.8.8.9, que además hace andar los botones atrás y adelante del mouse en las apps de Linux.
+- **Las apps Flatpak hechas con libadwaita conservan los botones de Adwaita** (en desarrollo para la 0.8.10): leen su propia carpeta de configuración, no la hoja de estilo de LordOS. Una app GTK 4 que ya está abierta toma un cambio de estilo la próxima vez que se abre.
 
 ## Leé el código
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): el compositor Wayland y sus protocolos
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): el lanzador de `.desktop`
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): el portal de configuración para GTK y libadwaita, y el portal FileChooser
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) y [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): abrir archivos desde apps Linux, y los semáforos de Flow sobre las ventanas libadwaita (en desarrollo)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): las ventanas de Linux en el gestor de ventanas
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): el motor de paquetes Debian
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): la Tienda

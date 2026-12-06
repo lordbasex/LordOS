@@ -11,8 +11,11 @@
 // them are never reached. What it covers:
 //   - a libadwaita window (args.toolkit 'adw': lord-server reads which GTK the client's process loaded, a drawing hint
 //     only) that draws its own bar (args.csd);
-//   - its main window: not a window with a parent (a dialog), not a fixed-size one (GTK shows no maximize there), not
-//     full screen (no header bar);
+//   - whose GTK 4 loads LordOS's round sheet (args.gtkSheet 'round': lord-server reads ~/.config/gtk-4.0/gtk.css when
+//     the window maps). Not when that file is the person's own, nor for a Flatpak app, which reads its own config
+//     folder: its buttons are Adwaita's, bigger and elsewhere, and lights drawn over them would sit off;
+//   - its main window: not a dialog (a window with a parent, or a modal one), not a fixed-size one (GTK shows no
+//     maximize there), not full screen (no header bar);
 //   - the buttons at the start of a left-to-right bar (Flow's default; the side the session publishes to GTK).
 // Anything else keeps the app's own buttons, which the same sheet already draws as traffic lights (and a right click
 // on its bar opens the window menu, with the same tiling choices).
@@ -26,10 +29,10 @@ export const CSD_BAR = 47;        // libadwaita's header bar
 
 export function csdLightsPlace(win, { atStart = true, rtl = false } = {}) {
   const a = win && win.args;
-  if (!a || !a.csd || a.toolkit !== 'adw') return null;
-  // not args.dialog: GTK 4 gives every toplevel an xdg-dialog object (to set it modal later), so its main window
-  // arrives as a dialog too; a real dialog has a parent
-  if (a.parent || a.fixedLinux || a.notice || win.fullscreen || win.pip) return null;
+  if (!a || !a.csd || a.toolkit !== 'adw' || a.gtkSheet !== 'round') return null;
+  // a dialog is one with a parent or a modal one (lord-server: GTK 4 gives every toplevel an xdg-dialog object, to set
+  // it modal later, so that object alone doesn't make its main window a dialog)
+  if (a.dialog || a.parent || a.modal || a.fixedLinux || a.notice || win.fullscreen || win.pip) return null;
   if (!atStart || rtl) return null;
   return { left: CSD_INSET, top: (CSD_BAR - CSD_LIGHT) / 2 };
 }

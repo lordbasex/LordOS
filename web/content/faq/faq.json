@@ -702,6 +702,32 @@
           }
         },
         {
+          "id": "gtk4-buttons",
+          "q": {
+            "en": "Why do GNOME apps like GNOME Web now show LordOS's window buttons? Can I keep my own GTK style?",
+            "es": "¿Por qué las apps de GNOME como GNOME Web ahora muestran los botones de ventana de LordOS? ¿Puedo mantener mi propio estilo GTK?",
+            "pt": "Por que os apps do GNOME como o GNOME Web agora mostram os botões de janela do LordOS? Posso manter meu próprio estilo GTK?"
+          },
+          "a": {
+            "en": "In development for 0.8.10 (the latest release is 0.8.9.6.3). GTK 4 and libadwaita apps draw their own title bar and used to show Adwaita's grey round buttons. LordOS now keeps GTK 4's personal style sheet, ~/.config/gtk-4.0/gtk.css, pointing at your desktop style's buttons (Flow's traffic lights, or flat ones in Classic and Workspaces); in Flow, a libadwaita main window gets Flow's real lights on top, with the green light's tiling menu. It is only a style sheet: nothing runs inside the app. To keep a style of your own, replace that file's first line (LordOS's mark) or the whole file: LordOS never changes a gtk.css that doesn't start with its mark, nor one that is a link to your dotfiles. Flatpak apps read their own settings folder and keep Adwaita's buttons.",
+            "es": "En desarrollo para la 0.8.10 (la última versión es la 0.8.9.6.3). Las apps GTK 4 y libadwaita dibujan su propia barra de título y mostraban los botones redondos grises de Adwaita. LordOS ahora mantiene la hoja de estilo personal de GTK 4, ~/.config/gtk-4.0/gtk.css, apuntando a los botones de tu estilo de escritorio (los semáforos de Flow, o los planos en Classic y Workspaces); en Flow, la ventana principal de una app libadwaita recibe encima los semáforos reales de Flow, con el menú de mosaico de la luz verde. Es solo una hoja de estilo: nada se ejecuta dentro de la app. Para mantener un estilo propio, reemplazá la primera línea de ese archivo (la marca de LordOS) o el archivo entero: LordOS nunca cambia un gtk.css que no empiece con su marca, ni uno que sea un enlace a tus dotfiles. Las apps Flatpak leen su propia carpeta de configuración y conservan los botones de Adwaita.",
+            "pt": "Em desenvolvimento para a 0.8.10 (a última versão é a 0.8.9.6.3). Os apps GTK 4 e libadwaita desenham sua própria barra de título e mostravam os botões redondos cinza do Adwaita. O LordOS agora mantém a folha de estilo pessoal do GTK 4, ~/.config/gtk-4.0/gtk.css, apontando para os botões do seu estilo de desktop (os semáforos do Flow, ou os planos no Classic e no Workspaces); no Flow, a janela principal de um app libadwaita recebe por cima os semáforos reais do Flow, com o menu de lado a lado da luz verde. É só uma folha de estilo: nada roda dentro do app. Para manter um estilo próprio, substitua a primeira linha desse arquivo (a marca do LordOS) ou o arquivo inteiro: o LordOS nunca muda um gtk.css que não comece com sua marca, nem um que seja um link para seus dotfiles. Os apps Flatpak leem sua própria pasta de configuração e mantêm os botões do Adwaita."
+          }
+        },
+        {
+          "id": "linux-open-files",
+          "q": {
+            "en": "When a Linux app opens a file or says \"Show in folder\", what opens it?",
+            "es": "Cuando una app de Linux abre un archivo o dice \"Mostrar en carpeta\", ¿qué lo abre?",
+            "pt": "Quando um app Linux abre um arquivo ou diz \"Mostrar na pasta\", o que o abre?"
+          },
+          "a": {
+            "en": "In development for 0.8.10 (the latest release is 0.8.9.6.3). LordOS's own apps: the app you chose in Settings → Default Apps if it is a Linux app, otherwise Files, Photos, PDF, Player, Editor, Calendar or Contacts. Linux apps outside Flatpak never ask the desktop directly, so LordOS gives them small handlers that run lord-open, which hands the file to LordOS the same way a Flatpak app does. The same rules apply: only files in your home folder and your disks, never a protected folder or a program, and an app in the background makes you confirm. \"Show in folder\" in browsers and Electron apps opens Files with the item selected; a Flatpak app gets nothing from it and uses its own portal instead. Before 0.8.10, clicking a finished download in GNOME Web did nothing.",
+            "es": "En desarrollo para la 0.8.10 (la última versión es la 0.8.9.6.3). Las apps propias de LordOS: la app que elegiste en Ajustes → Apps por defecto si es una app de Linux, si no Archivos, Fotos, PDF, Reproductor, Editor, Calendario o Contactos. Las apps de Linux fuera de Flatpak nunca le preguntan directamente al escritorio, así que LordOS les da pequeños manejadores que ejecutan lord-open, que le entrega el archivo a LordOS igual que una app Flatpak. Valen las mismas reglas: solo archivos de tu carpeta personal y tus discos, nunca una carpeta protegida ni un programa, y una app en segundo plano te hace confirmar. \"Mostrar en carpeta\" en los navegadores y las apps Electron abre Archivos con el elemento seleccionado; una app Flatpak no obtiene nada de ahí y usa su propio portal. Antes de la 0.8.10, hacer clic en una descarga terminada en GNOME Web no hacía nada.",
+            "pt": "Em desenvolvimento para a 0.8.10 (a última versão é a 0.8.9.6.3). Os apps do próprio LordOS: o app que você escolheu em Ajustes → Apps padrão se for um app Linux, senão Arquivos, Fotos, PDF, Player, Editor, Calendário ou Contatos. Os apps Linux fora do Flatpak nunca perguntam diretamente ao desktop, então o LordOS lhes dá pequenos manipuladores que executam o lord-open, que entrega o arquivo ao LordOS do mesmo jeito que um app Flatpak. Valem as mesmas regras: só arquivos da sua pasta pessoal e dos seus discos, nunca uma pasta protegida nem um programa, e um app em segundo plano faz você confirmar. \"Mostrar na pasta\" nos navegadores e apps Electron abre o Arquivos com o item selecionado; um app Flatpak não recebe nada daí e usa seu próprio portal. Antes da 0.8.10, clicar num download concluído no GNOME Web não fazia nada."
+          }
+        },
+        {
           "id": "themes",
           "q": {
             "en": "Which desktop styles does LordOS have?",

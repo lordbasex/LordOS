@@ -90,4 +90,25 @@ static inline int gtk4_css_should_write(const char *old, size_t oldlen, const ch
     return !(oldlen == wl && !memcmp(old, want, wl));
 }
 
+/* 1 when the file as lstat sees it just before the write may be replaced: none there (exists 0), or a regular file
+ * (not a link, a FIFO or a folder) of exactly the oldlen bytes read. A link (a person's dotfiles), a file too big or
+ * not readable (read as "" though it isn't empty) and one the person changed since the read are left alone. */
+static inline int gtk4_css_may_replace(int exists, int regular, long long size, size_t oldlen) {
+    if (!exists) return 1;
+    return regular && size >= 0 && (unsigned long long)size == (unsigned long long)oldlen;
+}
+
+/* the look (GTK_BTN_*) whose window-controls sheet a gtk.css text imports, LordOS's file exactly; -1 for any other
+ * text (the person's own, LordOS's header without the import, nothing). Tells the shell whether GTK 4 apps that read
+ * this file draw LordOS's buttons (a style's lights over a libadwaita window's sit on them, sdk/csdlights.js). */
+static inline int gtk4_css_style_of(const char *text, size_t len) {
+    char want[512];
+    for (int st = GTK_BTN_ROUND; st <= GTK_BTN_FLAT; st++) {
+        gtk4_css_text(want, sizeof want, gtk4_css_sheet(st), 1);
+        size_t wl = strlen(want);
+        if (text && len == wl && !memcmp(text, want, wl)) return st;
+    }
+    return -1;
+}
+
 #endif

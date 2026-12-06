@@ -206,29 +206,38 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 - **LordOS's traffic lights on GTK 4 and libadwaita apps** (in development for 0.8.10-beta; GNOME Web, the new
   default browser, first). libadwaita apps draw their own bar and ignore the GTK theme, so they kept Adwaita's grey
   round ×, – and □ next to LordOS's own windows. Now:
-  - **Every GTK 4 app, libadwaita or not, gets LordOS's buttons** through GTK 4's user style sheet: lord-server keeps
+  - **Every GTK 4 app installed from Debian, libadwaita or not, gets LordOS's buttons** through GTK 4's user style sheet: lord-server keeps
     `~/.config/gtk-4.0/gtk.css` with one import of the running style's sheet, LordOS's traffic lights
     (`/usr/share/themes/LordOS/gtk-4.0/windowcontrols.css`: 13 px circles 8 px apart, 14 px in, glyphs on hover, grey
     when inactive) or Classic's and Workspaces' flat buttons (`Flat/gtk-4.0/windowcontrols.css`), switched with the
     style (`server/src/ui/gtktheme.h`, `portal.c`). Only CSS: nothing runs in the app. The file is LordOS's only while
     its first line is LordOS's mark: a person's own `gtk.css` (any file that doesn't start with it, even one comment)
-    is never touched. Plain GTK 4 apps get the same sheets from the LordOS and Flat themes' `gtk-4.0/gtk.css`. Open
-    apps take a style change when they are opened again (GTK reads the sheet at start).
+    is never touched, nor is one LordOS can't read as a plain file: a link (a person's dotfiles), one made unreadable or
+    bigger than 1 MB, or one changed between the read and the write (checked again just before the rename, and the
+    new file goes through a fresh temporary name). Plain GTK 4 apps get the same sheets from the LordOS and Flat
+    themes' `gtk-4.0/gtk.css`. Open apps take a style change when they are opened again (GTK reads the sheet at start).
+    Flatpak apps read their own config folder and their runtime's `/usr`, so they keep Adwaita's buttons.
   - **Flow draws its own lights over a libadwaita window's**, exactly where the sheet puts the app's (`sdk/csdlights.js`):
     they are Flow's real buttons, so close, minimize and maximize work as on a native window, the glyphs show on
     hover, and the green one opens the tiling menu on hover, long press and right click (Move & Resize, Fill &
     Arrange). lord-server tells the shell which GTK a window's process loaded (`/proc/<pid>/maps`,
-    `server/src/wl/tkdetect.h`, the map event's `toolkit`): a drawing hint only, never used for a security decision.
-    Only a libadwaita main window with its buttons at the start of a left-to-right bar: dialogs, windows with a parent,
+    `server/src/wl/tkdetect.h`, the map event's `toolkit`): a drawing hint only, never used for a security decision,
+    read once per client from the /proc folder of the process that connected (its pidfd, so never a later process
+    with the same pid) and bounded in lines and bytes, so mapping windows again or a theme switch costs nothing more.
+    It also says which sheet the window's GTK 4 loads (`gtkSheet`, from LordOS's `gtk.css` as it is at the map): the
+    lights are drawn only over LordOS's round sheet, never when `gtk.css` is the person's own nor over a Flatpak app's
+    window, whose Adwaita buttons are bigger and elsewhere. Only a libadwaita main window with its buttons at the start of a left-to-right bar: dialogs, windows with a parent,
     fixed-size and full-screen ones, the right side and right-to-left keep the app's own buttons (already traffic
     lights by the sheet), and a right click on their bar opens the window menu with the same tiling choices.
   - **GTK 4 main windows are no longer taken for dialogs.** GTK 4 makes an xdg-dialog object for every toplevel (to
     set it modal later), and lord-server called any window with one a dialog: GNOME Web's main window was neither
     remembered nor placed as a window. A dialog is now a window with a parent or a modal one (`wl.c`, the map event's
-    `dialog`); seen in the isolated session (`dialog` gone from GNOME Web's window).
+    `dialog`; a window made modal after it shows becomes one too); seen in the isolated session (`dialog` gone from
+    GNOME Web's window).
   - Tests: `build/tkdetect-test`, `build/gtktheme-test` (the user style sheet's text and when it may be written),
-    `build/portal-gs-test` (the file written, switched with the look, a person's own kept) and
-    `tests/csd_lights_test.mjs` (the place agrees with the sheet and Flow's lights).
+    `build/portal-gs-test` (the file written, switched with the look, a person's own kept, and a link, an unreadable
+    file and a 2 MB one left as they were, which the first version replaced) and `tests/csd_lights_test.mjs` (the
+    place agrees with the sheet and Flow's lights; none over a person's own sheet, the flat one or a modal window).
 
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
@@ -2259,6 +2268,8 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     language by `tools/gen-open-desktop.mjs` into `packaging/desktop/open/` (`tools/i18n-check.mjs` fails when they are
     stale). lord-server never reads `lordos-mimeapps.list` and skips NoDisplay entries, so its own "open with the
     default app" can never come back to `lord-open`, and the entries never show in the launcher or the Open with menus.
+    `lord.apps.launchWith` also refuses any `lordos-` id outright (`server/src/apps.c`), so even a person's own copy
+    of one without NoDisplay can't make the shell run `lord-open` on the file it is opening (`build/defaults-test`).
   - From there it is the portal's existing request: lord-server checks the file (home folder or the person's disks,
     not a protected folder, never an executable or a launcher), the bus names the asking process (`lord-open` runs in
     the app's own scope, so the app in front opens it at once and an app in the background makes the person confirm

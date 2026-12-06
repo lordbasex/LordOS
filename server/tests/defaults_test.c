@@ -238,6 +238,11 @@ int main(void) {
     userlist("[Default Applications]\ntext/html=lordos-editor.desktop;\n");
     CHECK("the user's lordos- choice", is("text/html", "lordos-editor.desktop", APPS_DEFAULT_USER));
     CHECK("launchWith('') leaves it to the theme", apps_launch_with("", page) != 0);
+    /* LordOS's lordos-<app>.desktop handlers run lord-open, which asks the shell: the shell never runs one, even a
+     * listed one a person made (the theme would be asked again by the file it was opening: a loop) */
+    app(1, "lordos-loop", "text/html;", NULL, NULL);
+    CHECK("launchWith('lordos-…') is refused", apps_launch_with("lordos-loop", page) != 0 && !opened("lordos-loop"));
+    rm_app(1, "lordos-loop");
     userlist("[Default Applications]\ntext/html=ghost.desktop;\n");
     CHECK("an uninstalled user choice falls through", is("text/html", "zeta-browser.desktop", APPS_DEFAULT_LISTED));
     userlist("[Removed Associations]\ntext/html=zeta-browser.desktop;\n");

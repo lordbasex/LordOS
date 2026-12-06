@@ -936,6 +936,9 @@ int apps_launch_with(const char *id, const char *path) {
         def[strlen(def) - 8] = 0;                       /* without ".desktop" */
         id = def;
     }
+    /* never one of LordOS's own handlers (lordos-<app>.desktop, Exec=lord-open): they hand the file back to the shell,
+     * which would land here again; a person's copy of one without NoDisplay included */
+    if (!id || !strncmp(id, "lordos-", 7)) return -1;
     return launch(id, real, NULL, NULL);
 }
 

@@ -817,11 +817,19 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
   `~/.config/gtk-4.0/gtk.css`, which every GTK 4 app loads over its own style: one `@import` of the running style's
   window-controls sheet (`assets/gtk/LordOS/gtk-4.0/windowcontrols.css`, traffic lights; `assets/gtk/Flat/gtk-4.0/
   windowcontrols.css`, Classic's flat buttons). It is LordOS's only while its first line is LordOS's mark
-  (`GTK4_CSS_MARK`, `server/src/ui/gtktheme.h`); any other file there is the person's and is left alone. Flow then
+  (`GTK4_CSS_MARK`, `server/src/ui/gtktheme.h`); any other file there is the person's and is left alone, and so is
+  one LordOS can't read as a plain file: a link (a person's dotfiles), a file made unreadable or over 1 MB, or one
+  changed between the read and the rename (`gtk4_css_may_replace`, checked with `lstat` just before; the new text goes
+  through a fresh `mkstemp` name). Flatpak apps read their own config folder and their runtime's `/usr`: they keep
+  Adwaita's buttons. Flow then
   draws its own lights over a libadwaita main window's, at the place the sheet fixes (14 px in, centered in the 47 px
   header bar, `sdk/csdlights.js`): those are Flow's buttons, with a native window's close, minimize, maximize and the
   green one's tiling menu. lord-server's map event says which GTK the client's process loaded (`toolkit`: `adw`,
-  `gtk4`, `gtk3`, from `/proc/<pid>/maps`, `server/src/wl/tkdetect.h`), a drawing hint only. Other windows (dialogs,
+  `gtk4`, `gtk3`, from `/proc/<pid>/maps`, `server/src/wl/tkdetect.h`), a drawing hint only: read once per client,
+  from the /proc folder of the process that connected (`kbi_peer_proc`, its pidfd), at most 20,000 lines and 4 MB.
+  It also says which sheet the window's GTK 4 loads (`gtkSheet`: `round`, `flat` or `""`, from `gtk.css` as it is at
+  the map; `""` for a Flatpak app or any client in a security context), and Flow draws its lights only on `round`, so
+  never over Adwaita's own buttons, which are bigger and elsewhere. Other windows (dialogs, a modal one,
   fixed size, plain GTK 4, GTK 3 with its own bar, the buttons on the right) keep the app's own buttons, drawn by the
   sheets as LordOS's, and their bar's right click opens the window menu with the same tiling choices.
 
