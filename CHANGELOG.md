@@ -2642,6 +2642,8 @@ entries here only once merged and checked; until then nothing in this file, the 
   - A mount point that can't be made is named in `install.mountFailed` (ENOENT is the folder's, not the partition's).
   - The BitLocker warning agrees in number when several partitions are encrypted (plural forms, 35 languages).
   - A new partition's row in the Advanced editor no longer cuts its title on narrow windows (the controls wrap).
+  - The dry run's plan carries no password and install-run doesn't ask one of a dry run (it writes nothing): the
+    installer's password stays in its secret field and only the real run takes it (`lord.install.start`).
 
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
