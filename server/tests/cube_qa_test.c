@@ -400,6 +400,20 @@ static void guards(void) {
     qa_open(&r, &OK_ENV, 1.78f, qnow());
     cube_guard_session("{\"a\":\"scale\",\"k\":2}");
     CHECK(cube_core_is_open() && !cube_guard_away(), "I12 other session messages keep it");
+    /* the "a" field read exactly: spacing doesn't hide a lock; a lock word elsewhere in the text doesn't fake one;
+     * a message that isn't JSON or has no text "a" counts as leaving (fail closed) */
+    struct { const char *j; int leaves; } sm[] = {
+        { "{ \"a\" : \"lock\" }", 1 }, { "{\"a\":\"vt\",\"n\":3}", 1 }, { "{\"a\":\"locked\"}", 0 },
+        { "{\"a\":\"scale\",\"note\":\"\\\"a\\\":\\\"lock\\\"\"}", 0 }, { "{\"a\":\"lock\"", 1 }, { "{}", 1 },
+        { "{\"a\":7}", 1 }, { "not json", 1 }, { "{\"b\":\"lock\",\"a\":\"display\"}", 0 },
+    };
+    for (size_t i = 0; i < sizeof sm / sizeof sm[0]; i++) {
+        cube_guard_session_back();
+        qa_open(&r, &OK_ENV, 1.78f, qnow());
+        cube_guard_session(sm[i].j);
+        CHECK((!cube_core_is_open()) == sm[i].leaves && cube_guard_away() == sm[i].leaves, "I12 session message %s: leaves %d", sm[i].j, sm[i].leaves);
+        cube_core_close(CUBE_C_API);
+    }
     cube_core_close(CUBE_C_API);
     cube_guard_host(NULL);
     cube_guard_closer(NULL, NULL);
