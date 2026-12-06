@@ -31,7 +31,7 @@ running() { "$LV" --status "$M" 2>/dev/null | grep -q running; }
 # loaded runner takes far longer than the 1-2 s it takes here, so the starts are waited for, never a fixed sleep
 up_within() {
     for _ in $(seq 1 100); do
-        "$1" --status "$2" 2>/dev/null | grep -q running && { [ -z "$3" ] || grep -q "$3" "$2/log/lord-vm.log" 2>/dev/null; } && return 0
+        "$1" --status "$2" 2>/dev/null | grep -q running && { [ -z "${3:-}" ] || grep -q "$3" "$2/log/lord-vm.log" 2>/dev/null; } && return 0
         sleep 0.3
     done
     return 1
