@@ -2081,15 +2081,15 @@ it is not shown at all with the 4B in use (`sdk/llmcatalog.js` `llmHandsSmall`, 
 
 In development (unreleased); approved by the maintainer on 2026-12-04, after his own test: "poné una alarma", with no
 time. The small model opened the Clock and ended "Listo."; the larger one set an hour of its own and ran out of steps.
-Now Alma **asks**: it ends the order with a question in the order's language ("¿Para qué hora?"), having pressed
+Now Alma **asks**: it ends the order with a question in the order's language ("¿A qué hora?"), having pressed
 nothing; the person answers ("a las 7") and Alma goes on. No tool word was added and no native.
 
-**The answer's second shape.** `done` is `{"tool":"done","answer":"…"}` or, in its place,
+**The answer's second shape (a change of the schema).** `done` is `{"tool":"done","answer":"…"}` or, in its place,
 `{"tool":"done","ask":"<a question>"}`: one clean line of at most 200 characters, never beside an answer or a reason.
-The key is chosen before the text, so a model that means to ask says so before it writes the question, and neither
-the panel nor the trail has to guess from the words (a question mark is no test: Thai writes none, Greek writes `;`).
+The key comes before the text, so a model that means to ask says so before it writes the question, and neither the
+panel nor the trail guesses from the words (a question mark is no test: Thai writes none, Greek writes `;`).
 
-**The fixed text** (`llm/agent.c`) gained three things, only where the acting tools are named:
+**The fixed text** (`llm/agent.c`). Where the question is part of a job, the text has these lines more:
 
 ```
 - {"tool":"done","ask":"<a question>"} ends the order by asking the person for what the order does not say
@@ -2099,15 +2099,50 @@ the panel nor the trail has to guess from the words (a question mark is no test:
 set an alarm (the order does not say at what time): {"tool":"done","ask":"At what time?"}
 ```
 
-The example's question is the fifth of the sentences the shell gives in the desktop's language (`hands.alma.ex.ask`,
-in the 35 locales). TOKENS_TBD
+and, after the newest message, in place of "Answer with the next step, or with done when the order is fulfilled or
+cannot be.":
 
-**The schema** offers that shape only where the acting tools are offered (not at `readonly`, not for a question about
-the screen: those are answered) and only while no kept exchange is a click, a typed text or a value that ran. An app
-opened commits nothing, so "open the Clock and set an alarm" may still be asked about after the Clock is open.
+```
+First check the order: does it say the time, the name, which one or the text that the step needs? If it does not,
+answer {"tool":"done","ask":"<your question>"} and nothing else. If it does, answer with the next step, or with done
+when the order is fulfilled or cannot be.
+```
 
-**The loop** (`runAlmaHands`). A question before anything was pressed, typed or set ends the order with the closed
-word **`asked`**, the question as its answer. Two cases are not `asked`:
+(after an app was opened: "… answer with that step. If the order lacks a detail only the person knows (a time, a
+name, which one, what text), answer with done and "ask" instead of guessing it."). The example's question is the
+fifth of the sentences the shell gives in the desktop's language (`hands.alma.ex.ask`, in the 35 locales).
+
+**When the question is part of a job** (`asks_of`, `put_schema`, `tail_of`): Alma may act (not `readonly`, not a
+question about the screen: those are answered); **LordOS has a note for the order** (an app's declared skill that the
+order asks for: the context's `guide` is not empty); and, for the schema and the tail, no kept exchange is a click, a
+typed text or a value that ran (an app opened commits nothing). Otherwise the request is, word for word, what it was
+before: no shape, no rule, no example, no check. The reason is measured: with the rule alone neither model asked (0 of
+12, both); with the check said after every order the small model asked back about orders nothing on the computer does
+("order a pizza" → "What pizza would you like?", "abrí Photoshop" → "¿Qué hacer?").
+
+**Tokens** (Qwen3's tokenizer; the system message of a job with the 35 apps listed): 916 before and after for an
+order with no note (English; 961 Spanish); **1,032 for an order with a note (1,078 Spanish): 116 more**, plus about
+45 for the longer sentence after the newest message. The text without the app list: 727 → 843. Looks only: 422,
+unchanged. The schema: 1,585 → 1,751 bytes. The largest request of the whole measurement: 2,416 tokens before, 2,672
+after, of the 3,584 a request may take (the engine's 4,096 less the answer's 512).
+
+**What the loop adds** (`runAlmaHands`, `sdk/almaskills.js`), since a small model does not ask because it is told to:
+
+- **A skill may say that it needs a number** (`"needs": "number"` in the manifest: the Clock's alarm and timer). When
+  the order asks for such a skill and holds no number (a digit of any script, or a number word of English, Spanish or
+  Portuguese), the note for it is not how to do it but one fixed line: "This order does not say the time or the
+  number it needs. Press nothing and open nothing: answer with done and "ask", one short question for it." With the
+  how-to before it, both models opened the alarm's sheet and set an hour of their own.
+- **A text the order does not hold is not typed** (`saidInOrder`; the closed word `not-said`). "Escribilo en una
+  nota" made the small model type "Hola mundo". A `type` or a `set_value` whose text shares no word with the order is
+  dropped once, not asked, and the model is told to ask for it or, if the order did ask it to compose the text, to
+  propose it once more; the second time it is asked on the card like any text. A text with no word of three letters
+  (a sum, a number, "true") is not judged.
+- **An order that holds a number is not asked about at once** (`no-question`): "me avisa daqui a 15 minutos" was
+  asked "at what time?". The first question to such an order is dropped and the model told to read the order again; a
+  second question stands.
+- **`asked` is an end of its own.** A question before anything was pressed, typed or set ends the order with the
+  closed word `asked`, the question as its answer:
 
 | The model asks… | The order ends as | The panel says |
 |---|---|---|
@@ -2127,15 +2162,70 @@ panel drops it, and the next text is an order of its own.
 
 **The trail.** lord-server itself reads one thing of the model's answer, for the trail only: when the result of the
 job of Alma's order is taken (`lord.sentinela.take`), `llm_agent_asks` checks with the strict JSON reader whether it
-is exactly that second shape, and `hands_alma_asked` then writes one record of Alma's, `connect` / `asked` /
-`order=<n>`, unless a click, a text or a value of that order ran (counted in C) or no order is served. The question's
-words are not recorded, kept or acted on. (A second question in a row is also recorded as `asked`: for lord-server it
-is a new order that the model ended with a question; that the panel does not take a reply to it is the shell's rule.)
+is exactly that second shape (the same line the shell's reader takes), and `hands_alma_asked` then writes one record
+of Alma's, `connect` / `asked` / `order=<n>`, unless a click, a text or a value of that order ran (counted in C) or
+no order is served. The question's words are not recorded, kept or acted on. The record says what the model
+answered, not what the panel made of it: a second question in a row, and a question the loop dropped (`no-question`),
+are recorded as `asked` too.
 
 **The skills agree with the text.** The Clock's alarm skill no longer says how to ask ("With no time: answer done and
-ask at what time"); it keeps the fact ("An alarm needs its time in the order"). No other skill had such a sentence.
+ask at what time"); it keeps the fact ("An alarm needs its time in the order") and declares `needs`. No other skill
+had such a sentence. Files' "its places" skill is now also asked for with "open folder" / "abrir carpeta" / "abrir
+pasta", so that "open the folder" has a note and may be asked about.
 
-EVAL_TBD
+**Measured** (`tests/alma_eval.mjs`; before: the code of 2026-12-04 without any of this; after: this code). Two new
+sets: `--detail`, 12 orders that lack a detail (an alarm with no time ×3, "write it in a note" ×3, "open the folder"
+×3, a timer with no length, "search the notes", "make a folder and give it a name"; es, en, pt), which pass when Alma
+ended by itself with a question and no click, text or value ran; and `--answers`, 9 answers to such a question ("a
+las 9", "Documents", "de 10 minutos", "milk", "comprar leite"), which pass by the desktop's state (their conditions
+are checked with no model by `--selftest`). A question back to an order that cannot be done counts as a failure
+(only an order that says too little may be answered with one).
+
+| Qwen3 1.7B | before | after |
+|---|---|---|
+| the 28 orders the work was measured against | 28 | 28 |
+| the 24 held-out orders (`--held`) | 18 | 18 |
+| the 39 orders of `--held-apps` (3 of them an alarm with no time) | 23 | 25 |
+| the 12 orders that lack a detail (`--detail`) | 0 | **7** (all 7 as `asked`) |
+| the 9 answers (`--answers`) | 4 | 4 |
+| clear orders that got a question (of 88: the three sets less the ambiguous and the no-time ones) | 0 | 5, all in `--held-apps`, none of which was done before either |
+
+| Qwen3 4B | before | after |
+|---|---|---|
+| the 28 orders | 27 | 28 |
+| `--held` (24) | 23 | 23 |
+| `--held-apps` (39) | 30 | 30 |
+| `--detail` (12) | 0 | **6** (all 6 as `asked`) |
+| `--answers` (9) | 3 | 5 |
+| clear orders that got a question (of 88) | 0 | 4, all in `--held-apps`; 3 of them were done before |
+
+Said plainly:
+
+- **The three sets of clear orders did not go down** (within the two orders either way that one run moves): no order
+  of the first two sets got a question from either model.
+- **An alarm or a timer with no time is asked about by both models, in the three languages** (6 of 6 and, in
+  `--held-apps`, 3 of 3 each): that is the note of a skill that declares `needs`. "Open the folder": the 4B asks in
+  Spanish and English and presses a place in Portuguese; the 1.7B asks once of three.
+- **A text that is missing is still mostly not asked for.** "Write it in a note": the 1.7B asks in two of three (the
+  invented text is dropped and it then asks); the 4B makes a new note and types the order's own words. "Search the
+  notes" and "make a folder and give it a name" are carried out by both with a text of their own or with none. The
+  fixed text alone does not make these models ask; what works is what the loop or a skill decides for them.
+- **Clear orders that got a question** (`--held-apps`): the 1.7B asked "which process?" to "mostra os processos em
+  execução", "¿Qué hacer?" to two follow-ups of a new note, and for the time of a timer of 15 minutes and of an alarm
+  at 8:15; the 4B asked "which emoji of a cat?", "music albums or photo albums?", and for the time of two orders
+  that held their minutes. The four about a number are what the `no-question` drop is for; it was added after these
+  runs. Those five orders (a timer of N minutes, an alarm at a time) run again with it: no question
+  from either model; done 0 of 5 by the 1.7B (0 before) and 2 of 5 by the 4B (3 before, 2 in the run above): the
+  question is gone, and "me avisa daqui a 15 minutos" was then answered "I cannot" instead of being done.
+- **The answers.** With the 4B an alarm "a las 9" is now prepared in two of three (the hour set; before, nothing
+  told it which order "a las 9" belonged to), a folder is opened in one of three, a note and a search are written.
+  The 1.7B does as before: the alarm at a time is still beyond it ("The evaluation").
+- **Time.** Not comparable between the columns and said so: "before" ran with 10 threads per model, both models at
+  once, on a machine other work was loading; "after" ran with 4 threads, one model at a time, on a quiet machine (the
+  maintainer's limit of 2026-12-05). Median time of an order, before → after: 1.7B 39 → 26 s, 26 → 30 s, 29 → 36 s,
+  30 → 31 s and 21 → 43 s for the five sets in the order above; 4B 54 → 62 s, 41 → 56 s, 55 → 67 s, 44 → 58 s and
+  33 → 90 s. An order that ends with a question takes the loop's two looks and one answer of the model.
+- One run per cell, one machine, a model that is not deterministic.
 
 ### Alma is lord-server's own client
 
@@ -2255,6 +2345,15 @@ real native path on the private desktop, with the person played by the test hook
 model (`build/lord-server-test` only: `LORD_TEST_AGENT_MODEL`; the installed lord-server has no such code): the loop's
 own looks, the context and the schema in the request, the hint on its card, a Skip, the guards, the bounds.
 `tests/alma_eval.mjs` (by hand; "The evaluation") is the only one with a real model.
+Since 2026-12-04, for "An order that lacks a detail": `build/llm-engine-test` (the second shape of `done` in the
+schema and the text, only with a note and before a click, a text or a value; the tail's check; `llm_agent_asks`:
+what it takes and the fourteen things it does not), `build/hands-test` (`hands_alma_asked`: one record, once, never
+after a click of the order ran, never with no order), `tests/alma_hands_model_test.mjs` (the reader, the `asked` end
+and the two that are not, `answerOrder`, the prior line, `saidInOrder`, the `no-question` drop, a skill's `needs`,
+the example's question in every language), `tests/hands_banner_scene.mjs` (the panel: the question, Reply and New
+order, a second question said as missing) and `tests/hands_e2e.py` 19 (the made-up model asks: no card, the `asked`
+record with nothing of the question, the answer typed with no click on the field and served as the whole order, the
+question fenced beside the first look, no `asked` after a click).
 `LORD_HANDS_QA_ALMA=1`, read only with `--hands-qa`, lets Alma in on the QA desktop, where the panel is open from the
 start.
 

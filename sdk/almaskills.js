@@ -22,7 +22,8 @@
 //   appWords(app)                     the ways it is asked for, for the guard on open_app
 //   guideFor(order, apps, { front, t, max })   → lines for the request (lord.hands.almaAsk's context `guide`), at most `max`
 //       apps: [{ id, name, skills }] (the launcher's); front: the app of the window in front; t(key) → the label
-import { foldText } from './almahandsmodel.js';
+import { foldText, hasNumber } from './almahandsmodel.js';
+export { hasNumber };
 import { utf8Length } from './utf8.js';
 
 export const SKILL_LINE_MAX = 400;      // bytes of one line (llm/agent.h LLM_AGENT_GUIDE_LINE)
@@ -92,10 +93,6 @@ export function skillLine(app, skill, t) {
 // the note is not how to do it but that the detail is missing, so the model asks instead of setting an hour of its own
 // (measured: with the how-to before it, neither model asked). A number is a digit or a number word of English, Spanish
 // or Portuguese; an order in another language that writes its number as a word is asked about, which costs one answer.
-const NUMBER_WORDS = new Set(('two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty half quarter noon midnight '
-  + 'dos tres cuatro cinco seis siete ocho nueve diez once doce quince veinte treinta cuarenta media mediodia medianoche cuarto '
-  + 'dois duas quatro sete oito nove dez onze doze quinze vinte trinta quarenta meia meio meianoite').split(' '));
-export const hasNumber = (order) => /\p{N}/u.test(String(order)) || foldText(order).split(/[^\p{L}]+/u).some((w) => NUMBER_WORDS.has(w));
 export const NEEDS_LINE = 'This order does not say the time or the number it needs. Press nothing and open nothing: answer with done and "ask", one short question for it.';
 
 // Which notes go with this order: the skills it asks for in somebody's words (of the apps it names first, then of the

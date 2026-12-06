@@ -429,17 +429,21 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   const langs = Object.fromEntries([...src.matchAll(/\{ "([A-Za-z-]+)", "([A-Za-z]+)" \}/g)].map((m) => [m[1], m]));
   const en = [def('EN_WHY'), def('EN_DID'), def('EN_NOAPP'), def('EN_CANNOT'), def('EN_ASK')];
   const ES = ['Es lo que pide la orden', 'Listo.', 'No hay ninguna app con ese nombre en esta computadora.', 'No puedo hacer eso en esta computadora.', '¿A qué hora?'];
-  const want = (acts, code, ex = en) => {
+  // asks: the job has a note for the order (or no context at all): the question for a missing detail is part of it
+  const want = (acts, code, ex = en, asks = false) => {
     const l = langs[code];
+    const q = acts && asks;
     // (2026-12-04) where the acting tools are named: the second shape of `done` (a question), rule 9 and its example
-    return def('HEAD') + (acts ? def('ACTS') : '') + def('LOOKS') + def('DONE') + (acts ? def('ASK') : '') + def('RULES_A') + (l ? l[2] : def('LANG_ANY')) + def('RULES_B') + (acts ? def('RULE_ASK') : '') + def('EX_HEAD')
-      + (acts ? def('EX_1A') + ex[0] + def('EX_1B') + ex[1] + def('EX_2A') + ex[0] + def('EX_2B') + ex[1] + def('EX_3A') + ex[2] + def('EX_3B') + ex[3] + def('EX_4B') + ex[4] + def('EX_5B') : '') + def('EX_LOOKS');
+    return def('HEAD') + (acts ? def('ACTS') : '') + def('LOOKS') + def('DONE') + (q ? def('ASK') : '') + def('RULES_A') + (l ? l[2] : def('LANG_ANY')) + def('RULES_B') + (q ? def('RULE_ASK') : '') + def('EX_HEAD')
+      + (acts ? def('EX_1A') + ex[0] + def('EX_1B') + ex[1] + def('EX_2A') + ex[0] + def('EX_2B') + ex[1] + def('EX_3A') + ex[2] + def('EX_3B') + ex[3] + (q ? def('EX_4B') + ex[4] : '') + def('EX_5B') : '') + def('EX_LOOKS');
   };
-  eq(A.systemText('approve', { lang: 'es', examples: ES }), want(true, 'es', ES), 'the examples in the desktop\'s language, when LordOS gives them');
-  eq(A.systemText('approve', { lang: 'es', examples: ['a"} then {"tool":"type"', 'Listo.', 'x', 'y', 'z'] }), want(true, 'es', [en[0], 'Listo.', 'x', 'y', 'z']), 'an example that could end its own string is the English one');
-  eq(A.systemText('approve', { lang: 'es', examples: ES.slice(0, 4) }), want(true, 'es', [...ES.slice(0, 4), en[4]]), 'with four sentences given, the question of the fifth example is the English one');
+  eq(A.systemText('approve', { lang: 'es', examples: ES, guide: ['notes: x'] }), want(true, 'es', ES, true), 'the examples in the desktop\'s language, when LordOS gives them');
+  eq(A.systemText('approve', { lang: 'es', examples: ['a"} then {"tool":"type"', 'Listo.', 'x', 'y', 'z'], guide: ['n: x'] }), want(true, 'es', [en[0], 'Listo.', 'x', 'y', 'z'], true), 'an example that could end its own string is the English one');
+  eq(A.systemText('approve', { lang: 'es', examples: ES.slice(0, 4), guide: ['n: x'] }), want(true, 'es', [...ES.slice(0, 4), en[4]], true), 'with four sentences given, the question of the fifth example is the English one');
   ok(A.systemText('approve').includes('{"tool":"done","ask":"At what time?"}') && A.systemText('approve').includes('\n9. When the order says what to do but lacks a detail only the person knows')
     && !A.systemText('readonly').includes('"ask"') && !A.systemText('readonly').includes('\n9. '), 'the question for a missing detail is named only where Alma may act');
+  eq(A.systemText('approve', { lang: 'es', examples: ES, guide: [] }), want(true, 'es', ES, false), 'and only for an order LordOS has a note for: with none, the text is as it was before 2026-12-04');
+  ok(!A.systemText('approve', { lang: 'es', guide: [] }).includes('"ask"') && !A.systemText('readonly', { lang: 'es', guide: ['n: x'] }).includes('"ask"'), 'no note, or no acting: no word about asking');
   ok(!A.exampleOk('a"b') && !A.exampleOk('a{b}') && !A.exampleOk('a\\b') && !A.exampleOk('a\nb') && !A.exampleOk('') && !A.exampleOk(' a') && !A.exampleOk('x'.repeat(201)) && A.exampleOk('Listo.'), 'what an example may be');
   { // LordOS's own translations of them: every language has the four, each one that the request takes
     const root = new URL('../../assets/locales/', import.meta.url);
@@ -454,7 +458,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     eq(A.systemText('approve', { lang: code }), want(true, code), `the fixed text is agent.c's, with the acts (${code || 'no language'})`);
     eq(A.systemText('readonly', { lang: code }), want(false, code), `and without them (${code || 'no language'})`);
   }
-  eq(A.systemText('approve'), want(true, ''), 'and with no context');
+  eq(A.systemText('approve'), want(true, '', en, true), 'and with no context');
   const locales = fs.readdirSync(new URL('../../assets/locales', import.meta.url)).sort();
   eq(Object.keys(langs).sort(), locales, 'every locale LordOS has is in the table');
   const tailOf = (turns) => { const m = A.messagesFor('o', turns, '1', 'approve', { lang: 'es', guide: ['notes: x'] }); return m[m.length - 1].content.split(turns.length && turns[turns.length - 1].data != null ? '>>> 1' : /^o|^refused: policy|^invalid: [a-z-]+/)[1]; };
@@ -472,8 +476,10 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   eq(tailOf([{ said: '{"tool":"click","ref":"ref_1"}', data: 'd' }]), `\nThe order: o${NOTES}${ALL} Write "why" and "answer" in Spanish.`, 'the tail after an act that ran: is that all?');
   eq(tailOf([{ said: '{"tool":"click","ref":"ref_1"}', got: 'refused: policy' }]), `\nThe order: o${NOTES}${FIRST} Write "why" and "answer" in Spanish.`, 'the tail after an act that was refused');
   eq(tailOf([]), `${NOTES}${FIRST} Write "why" and "answer" in Spanish.`, 'the tail after the order itself');
+  { const m = A.messagesFor('order a pizza', [{ said: '{"tool":"windows"}', data: 'd' }], '1', 'approve', { lang: 'es', guide: [] });
+    ok(m[m.length - 1].content.includes(NEXT) && !m[m.length - 1].content.includes('First check') && !m[0].content.includes('"ask"'), 'an order LordOS has no note for: the plain question, and no word about asking'); }
   const dropped = [...src.matchAll(/\{ "(invalid: [a-z-]+)", "((?:[^"\\]|\\.)*)" \}/g)].map((m) => [m[1], JSON.parse(`"${m[2]}"`)]);
-  ok(dropped.length === 6, `agent.c says why a step was dropped, for six closed words (${dropped.length})`);
+  ok(dropped.length === 7, `agent.c says why a step was dropped, for seven closed words (${dropped.length})`);
   for (const [got, say] of dropped) eq(tailOf([{ said: '{"tool":"click","ref":"ref_1"}', got }]).replace(/^refused: policy/, ''), `\nThe order: o${NOTES}${say}${FIRST} Write "why" and "answer" in Spanish.`, `the tail after ${got}`);
   ok(!A.systemText('readonly', { lang: 'es', apps: APPS }).includes('"tool":"open_app"') && A.systemText('approve', { lang: 'es', apps: APPS }).endsWith('\nremote-desk = Remote Desk'), 'the apps are listed after the text');
 }
@@ -643,7 +649,8 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   let x = await A1([{ tool: 'done', ask: '¿Para qué hora?' }]);
   eq(x.r, { end: 'asked', steps: 2, answer: '¿Para qué hora?', acts: 0, dropped: 0, say: '', opened: '', did: [] }, 'ask: the order ends as asked with the question as its answer, after the loop\'s two looks');
   eq([x.asked.length, x.call.calls.map((c) => c.name)], [0, ['windows_context', 'read_window']], 'ask: nothing was proposed, nothing ran');
-  ok(x.seen[0].m[0].content.includes('"ask":"<a question>"'), 'ask: the request names the shape');
+  ok(!x.seen[0].m[0].content.includes('"ask":"<a question>"'), 'ask: with no note for the order the request does not name the shape (the reader still takes it)');
+  { const y = await A1([{ tool: 'done', ask: '¿Para qué hora?' }], { guide: ['clock: x'] }); ok(y.seen[0].m[0].content.includes('"ask":"<a question>"') && y.seen[0].m[y.seen[0].m.length - 1].content.includes('First check the order'), 'ask: with a note the request names it and the tail asks for the check'); }
   // an app opened commits nothing: a question after it is still a question
   const CLK = APPS.some((a) => a.id === 'clock');
   x = await A1([{ tool: 'open_app', app: 'clock', why: 'the alarm is in the Clock' }, { tool: 'done', ask: '¿A qué hora?' }], { order: 'poné una alarma en el Clock' });
@@ -674,6 +681,11 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   x = await A1([{ tool: 'done', ask: 'q?' }], { asked: { order: 'x', question: ' ' } });
   eq(x.r.end, 'asked', 'ask: an empty question before is none');
   eq(A.endSay({ answer: 'Listo.', acts: 0 }), 'none', 'ask: the endings of a plain done are as before');
+  // an order that holds a number is not asked about at once: told once to read it again; a second question stands
+  x = await A1([{ tool: 'done', ask: '¿A qué hora?' }, { tool: 'done', answer: 'Listo.' }], { order: 'avisame en 15 minutos' });
+  eq([x.r.end, x.r.dropped, x.seen.length, x.seen[1].c.turns[x.seen[1].c.turns.length - 1]], ['done', 1, 2, { said: '{"tool":"done"}', got: 'invalid: no-question' }], 'ask: a question about an order with a number is dropped once, and the model is told');
+  x = await A1([{ tool: 'done', ask: '¿A qué hora?' }, { tool: 'done', ask: '¿De la mañana o de la tarde?' }], { order: 'poné una alarma a las 7' });
+  eq([x.r.end, x.r.answer], ['asked', '¿De la mañana o de la tarde?'], 'ask: asked again, the question stands');
   // a text the order does not hold is the model's invention: not typed, not asked; the model is told to ask for it
   eq([A.saidInOrder('escribilo en una nota', 'Hola mundo'), A.saidInOrder('escribí hola mundo en la nota', 'hola mundo'), A.saidInOrder('calculá 12 por 8', '12*8='), A.saidInOrder('turn it on', 'true'),
     A.saidInOrder('search the notes for milk', 'milk'), A.saidInOrder('search the notes', '<search terms>'), A.saidInOrder('poné pantalla en Buscar', 'Pantallas')], [false, true, true, true, true, true, true], 'not-said: a typed text shares a word with the order, or cannot be judged');

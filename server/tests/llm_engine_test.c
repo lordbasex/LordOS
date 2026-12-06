@@ -266,6 +266,14 @@ static void agent_pure(void) {
             CHECK(o && strstr(o, "answer with that step. If the order lacks a detail only the person knows") && p && !strstr(p, "lacks a detail only the person knows (a time, a name, which one, what text), answer") &&
                   ro && strstr(ro, "\\u000aAnswer with the next step, or with done") && !strstr(ro, "First check the order") && lk && strstr(lk, "\\u000aAnswer with the next step, or with done"),
                   "the tail says it only while it is offered: after an app opened, not after a click; never at readonly or for a question");
+            {
+                LlmAgentCtx bare = ctx;
+                bare.nguide = 0;
+                char *ng = llm_agent_body("order a pizza", seen, 2, 1, nonce, &bare);
+                CHECK(ng && !strstr(ng, ASK_SHAPE) && !strstr(ng, "ask\\\"") && !strstr(ng, "\\u000a9. ") && strstr(ng, "\\u000aAnswer with the next step, or with done") && !strstr(ng, "First check the order"),
+                      "an order LordOS has no note for: no shape, no rule, no example, no check: %s", ng ? ng : "(none)");
+                free(ng);
+            }
             LlmTurn made[2] = { seen[1], { "{\"tool\":\"type\",\"text\":\"Hola\"}", "invalid: not-said", NULL } };
             char *mu = llm_agent_body("o", made, 2, 1, nonce, &ctx);
             CHECK(mu && strstr(mu, "invalid: not-said\\u000aThe order: o") && strstr(mu, "\\u000aThe order does not give that text, so it was not written. If only the person knows what to write, ask for it with done and \\\"ask\\\". If the order asks you to make the text up yourself, answer with that step once more.\\u000aFirst check"),

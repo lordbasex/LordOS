@@ -314,24 +314,32 @@ static void put_schema(Buf *b, const LlmTurn *turns, int nturns, int acts, const
         } else put(b, "," OBJ(TOOL("open_app") "," APP "," WHY, "\"tool\",\"app\",\"why\""));
     }
     put(b, "," S_DONE);
-    /* a question for a missing detail: only where Alma may act, and only before anything was pressed, typed or set for
-     * this order in the exchanges kept (opening an app commits nothing) */
-    if (acts && !committed(turns, nturns)) put(b, "," S_ASK);
+    /* a question for a missing detail: only where Alma may act, only for an order LordOS has a note for (asks_of), and
+     * only before anything was pressed, typed or set for this order in the exchanges kept (opening an app commits nothing) */
+    if (acts && ctx->nguide > 0 && !committed(turns, nturns)) put(b, "," S_ASK);
     put(b, "]}");
 }
 
 /* the system text of one job: the fixed text with the language named and the examples in it, then the apps, as a list */
+/* The question for a missing detail is part of a job only when LordOS has a note for the order (an app's skill that
+ * the order asks for: ctx->nguide). Offered for every order, a small model asked back about orders nothing on the
+ * computer can do ("order a pizza" → "What pizza would you like?", measured), and the text for it costs 116 tokens. */
+static int asks_of(int acts, const LlmAgentCtx *ctx) { return acts && (!ctx || ctx->nguide > 0); }
 static char *system_of(int acts, const LlmAgentCtx *ctx) {
     Buf b = { 0 };
+    int asks = asks_of(acts, ctx);
     const char *lang = ctx ? llm_agent_lang(ctx->lang) : NULL, *ex[LLM_AGENT_EX];
     for (int i = 0; i < LLM_AGENT_EX; i++) ex[i] = ctx && ctx->ex[i] ? ctx->ex[i] : EN_EX[i];
-    put(&b, acts ? HEAD ACTS LOOKS DONE ASK RULES_A : HEAD LOOKS DONE RULES_A);
+    put(&b, acts ? HEAD ACTS LOOKS DONE : HEAD LOOKS DONE);
+    put(&b, asks ? ASK RULES_A : RULES_A);
     put(&b, lang ? lang : LANG_ANY);
-    put(&b, acts ? RULES_B RULE_ASK EX_HEAD : RULES_B EX_HEAD);
+    put(&b, asks ? RULES_B RULE_ASK EX_HEAD : RULES_B EX_HEAD);
     if (acts) {
         put(&b, EX_1A); put(&b, ex[0]); put(&b, EX_1B); put(&b, ex[1]);
         put(&b, EX_2A); put(&b, ex[0]); put(&b, EX_2B); put(&b, ex[1]);
-        put(&b, EX_3A); put(&b, ex[2]); put(&b, EX_3B); put(&b, ex[3]); put(&b, EX_4B); put(&b, ex[4]); put(&b, EX_5B);
+        put(&b, EX_3A); put(&b, ex[2]); put(&b, EX_3B); put(&b, ex[3]);
+        if (asks) { put(&b, EX_4B); put(&b, ex[4]); }
+        put(&b, EX_5B);
     }
     put(&b, EX_LOOKS);
     if (ctx && ctx->napps) {
@@ -350,6 +358,8 @@ static const struct { const char *got, *say; } DROPPED[] = {
     { "invalid: already-open", "\nThat app is open and in front already." },
     { "invalid: unknown-app", "\nNo app of this computer has that id." },
     { "invalid: unknown-ref", "\nNo control you were given has that ref." },
+    /* (2026-12-06) a question asked of an order that holds a number: read it again (told once) */
+    { "invalid: no-question", "\nThe order gives a number: read it again, it may already say what you asked. Do not ask for it: answer with the next step. Only if something else is missing, ask once more." },
     /* (2026-12-04) a text the order does not hold: the model made it up */
     { "invalid: not-said", "\nThe order does not give that text, so it was not written. If only the person knows what to write, ask for it with done and \"ask\". If the order asks you to make the text up yourself, answer with that step once more." },
 };
@@ -377,8 +387,7 @@ static char *tail_of(const char *order, const LlmAgentCtx *ctx, const LlmTurn *l
     put(&b, ran ? "\nIf what was done so far is all the order asks for, answer with done. Only if the order asks for something more, answer with that step."
                 : ask ? TAIL_FIRST : "\nAnswer with the next step, or with done when the order is fulfilled or cannot be.");
     if (ask && ran) put(&b, TAIL_ASK);
-    /* (ask: only for an order LordOS has a note for. Said for every order, a small model asked back about orders that
-     * cannot be done at all: "order a pizza" → "What pizza would you like?", measured) */
+
     put(&b, " Write \"why\" and \"answer\" in ");
     put(&b, lang ? lang : LANG_ANY);
     put(&b, ".");
