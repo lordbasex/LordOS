@@ -13,7 +13,8 @@
 //
 //   modeChoices(card, tr)   the rows of a card's pop-up: [[profile, label], …], usable ones first
 //   modeLabel(profile, tr)  a profile's name for a person
-//   cardRepairs(st, mem)    cards on "pro-audio" or "off" that get their best profile, once per card
+//   cardRepairs(st, mem)    cards on "pro-audio" that get their best profile, once per card (never a card that is
+//                           "off": the person or WirePlumber turned it off, and turning it on can bring up a microphone)
 //   outputMove(st, mem)     the default output has nothing connected and another one has: { from, to }
 //
 // mem is what LordOS remembers (settings.sound, sdk/soundcards.js): { modes: { [card name]: profile } the person's
@@ -31,6 +32,9 @@ const best = (list) => list.reduce((a, p) => (!a || p.priority > a.priority ? p 
 const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 
 export const STUCK_PROFILES = ['pro-audio', 'off'];
+// what the repair leaves (issue #332's case); "off" is never repaired (review 2026-12-05: a webcam's microphone or a
+// graphics card's HDMI audio the person turned off came back on at the next session start)
+export const REPAIRED_PROFILE = 'pro-audio';
 export const isModeCard = (card) => !!card && !!card.name && !isBluetoothCard(card);
 export const stuckProfile = (card) => (isModeCard(card) && STUCK_PROFILES.includes(card.activeProfile) ? card.activeProfile : null);
 
@@ -116,20 +120,31 @@ export function modeChoices(card, tr) {
 export const hasModes = (card) => isModeCard(card)
   && (card.activeProfile === 'pro-audio' || profilesOf(card).some((p) => usable(p) && !STUCK_PROFILES.includes(p.name)));
 
-// ---- a card on "pro-audio" or "off" ----
+// ---- a card on "pro-audio" ----
 
-// The profile WirePlumber would give the card by itself: the highest priority usable one that plays; a card with no
-// output at all (a USB microphone) gets its best input. Never "off" or "pro-audio".
+// The profile a card on "pro-audio" goes to: usable, never "off" or "pro-audio", and never one that brings up inputs
+// the card did not expose on "pro-audio" (a microphone LordOS would turn on by itself) unless it is the card's only
+// usable profile that plays. Output-only profiles go first, whatever their priority; a card with no output at all
+// (a USB microphone) gets its best input with no more inputs than it had. null for a card not on "pro-audio".
 export function bestProfile(card) {
-  const real = profilesOf(card).filter((p) => usable(p) && !STUCK_PROFILES.includes(p.name));
-  return best(real.filter((p) => p.sinks > 0)) || best(real.filter((p) => p.sources > 0)) || null;
+  if (!card || card.activeProfile !== REPAIRED_PROFILE) return null;
+  const all = profilesOf(card);
+  const cur = all.find((p) => p.name === REPAIRED_PROFILE);
+  const had = cur && cur.sources > 0 ? cur.sources : 0;
+  const real = all.filter((p) => usable(p) && !STUCK_PROFILES.includes(p.name));
+  const outs = real.filter((p) => p.sinks > 0);
+  return best(outs.filter((p) => !(p.sources > 0)))
+    || best(outs.filter((p) => !(p.sources > had)))
+    || (outs.length === 1 ? outs[0] : null)
+    || best(real.filter((p) => !(p.sinks > 0) && p.sources > 0 && !(p.sources > had)))
+    || null;
 }
 
 // The repair of one card, or null: { card, name, label, from, to }. Only a card that isn't Bluetooth, sits on
-// "pro-audio" or "off", has a usable profile, was never repaired before and whose mode the person never chose.
+// "pro-audio", has a profile to go to, was never repaired before and whose mode the person never chose.
 export function cardRepair(card, mem) {
   const from = stuckProfile(card);
-  if (!from) return null;
+  if (from !== REPAIRED_PROFILE) return null;
   if (own(mem && mem.modes, card.name) || own(mem && mem.fixed, card.name)) return null;
   const to = bestProfile(card);
   return to ? { card: card.index, name: card.name, label: card.description || card.name, from, to: to.name } : null;

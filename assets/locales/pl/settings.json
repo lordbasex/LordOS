@@ -406,7 +406,6 @@
   "sound.mode.offHint": "Ta karta jest wyłączona: nie ma wyjścia ani mikrofonu.",
   "sound.fixed.title": "Zmieniono tryb karty dźwiękowej",
   "sound.fixed.pro": "Karta „{card}” była w trybie Pro Audio, w którym słuchawki i ekrany nie są wykrywane. Teraz używa trybu „{mode}”.",
-  "sound.fixed.off": "Karta „{card}” była wyłączona. Teraz używa trybu „{mode}”.",
   "sound.fixed.undo": "Cofnij",
   "sound.moved.title": "Dźwięk jest teraz odtwarzany przez {name}",
   "sound.moved.body": "Do „{name}” nic nie jest podłączone.",

@@ -7,9 +7,10 @@ import { createSoundRepair } from '../../sdk/soundrepair.js';
 
 const P = (name, sinks, sources, priority, available = true) => ({ name, description: name, sinks, sources, priority, available });
 const DUPLEX = 'output:analog-stereo+input:analog-stereo';
+const OUT = 'output:analog-stereo';
 const NAME = 'alsa_card.pci-0000_00_1f.3';
 const card = (active) => ({ index: 46, name: NAME, description: 'Built-in Audio', api: 'alsa', bus: 'pci', activeProfile: active,
-  profiles: [P('off', 0, 0, 0), P(DUPLEX, 1, 1, 6565), P('output:hdmi-stereo', 1, 0, 5900, false), P('pro-audio', 4, 1, 1)] });
+  profiles: [P('off', 0, 0, 0), P(DUPLEX, 1, 1, 6565), P(OUT, 1, 0, 6500), P('output:hdmi-stereo', 1, 0, 5900, false), P('pro-audio', 4, 1, 1)] });
 const port = (name, available) => ({ name, description: name, priority: 1, available });
 const sink = (index, name, c, def, ports) => ({ index, name, description: name.toUpperCase(), card: c, default: def, ports, activePort: ports[0].name });
 
@@ -35,7 +36,7 @@ assert.deepEqual(w.sent, []);                                    // nothing yet
 w.r.onState(); w.r.onState();                                    // more states meanwhile: still one wait
 assert.equal(w.timers.length, 1);
 w.fire();
-assert.deepEqual(w.sent, [['profile', 46, DUPLEX]]);
+assert.deepEqual(w.sent, [['profile', 46, OUT]]);
 assert.deepEqual(w.mem.fixed, { [NAME]: 'pro-audio' });
 assert.equal(w.notes.length, 1);
 assert.match(w.notes[0].title, /fixed\.title/);
@@ -48,7 +49,7 @@ assert.equal(w.timers.length, 0);
 w = world([card('pro-audio')]);
 w.r.onState(); w.fire();
 w.notes[0].undo();
-assert.deepEqual(w.sent, [['profile', 46, DUPLEX], ['profile', 46, 'pro-audio']]);
+assert.deepEqual(w.sent, [['profile', 46, OUT], ['profile', 46, 'pro-audio']]);
 assert.deepEqual(w.mem.modes, { [NAME]: 'pro-audio' });
 w.r.onState();
 assert.equal(w.timers.length, 0);
@@ -58,7 +59,7 @@ w.r.onState();
 assert.equal(w.timers.length, 0);
 
 // ---- WirePlumber gets there first: the wait ends on a card that is fine ----
-w = world([card('off')]);
+w = world([card('pro-audio')]);
 w.r.onState();
 w.st.cards[0].activeProfile = DUPLEX;
 w.fire();
@@ -66,10 +67,16 @@ assert.deepEqual(w.sent, []);
 assert.equal(w.notes.length, 0);
 assert.equal(w.saves, 0);                                        // not counted as repaired
 // and it can still be repaired later
-w.st.cards[0].activeProfile = 'off';
+w.st.cards[0].activeProfile = 'pro-audio';
 w.r.onState(); w.fire();
-assert.deepEqual(w.sent, [['profile', 46, DUPLEX]]);
-assert.match(w.notes[0].body, /fixed\.off/);
+assert.deepEqual(w.sent, [['profile', 46, OUT]]);
+assert.match(w.notes[0].body, /fixed\.pro/);
+
+// ---- (review 2026-12-05) a card that is "off" is never turned on, even with no memory of repairs (an update) ----
+w = world([card('off')]);
+w.r.onState();
+assert.equal(w.timers.length, 0);
+assert.deepEqual(w.sent, []);
 
 // ---- the person's own choice in Settings ----
 w = world([card(DUPLEX)]);
@@ -122,7 +129,7 @@ assert.equal(w.timers.length, 0);
 // both at once: the card first, then the output, one notice each
 w = world([card('pro-audio')], sinks());
 w.r.onState(); w.fire();
-assert.deepEqual(w.sent, [['profile', 46, DUPLEX], ['default', 'speakers']]);
+assert.deepEqual(w.sent, [['profile', 46, OUT], ['default', 'speakers']]);
 assert.equal(w.notes.length, 2);
 
 console.log('sound_repair_test: ok');

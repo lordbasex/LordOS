@@ -10,6 +10,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Pre-release review fixes (2026-12-05)** (in development for 0.8.9.6.4).
+  - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
+    repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's
+    microphone (a new microphone source) and a graphics card's HDMI audio the person had turned off; and since
+    `settings.sound.fixed` and `modes` are new, every updated install looked never repaired. Now only a card on
+    `pro-audio` is repaired. Leaving `pro-audio`, an output-only profile goes first whatever its priority; a profile
+    that brings up inputs the card did not expose on `pro-audio` is chosen only when it is the card's only usable
+    profile that plays (a built-in card on Pro Audio now gets "Analog stereo", not "Analog stereo + microphone"). The
+    notice's text for a card that was off (`settings.sound.fixed.off`) is gone from every language. Tests:
+    `tests/sound_card_model_test.mjs` (a webcam off stays off, a graphics card's HDMI off stays off, a Pro Audio analog
+    card goes to analog stereo output, inputs only when nothing else plays), `tests/sound_repair_test.mjs`.
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
@@ -184,8 +196,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     connected are left out; a card on Pro Audio or off says what that means. `lord.sound.setProfile` now takes any
     card of the state, still only with one of that card's own profile names, checked in C (`snd_cards_can_set`). The
     state's `cards` lists every card (up to 16, 64 profiles each), not only Bluetooth ones.
-  - **A card found on Pro Audio or off gets its best profile once**, 3 s after it is seen that way, with a notice
-    and **Undo**. Never a Bluetooth card, never one with nothing usable (a graphics card's HDMI audio with no display),
+  - **A card found on Pro Audio gets its best profile once**, 3 s after it is seen that way, with a notice and
+    **Undo**; a card that is off stays off (review fixes above). Never a Bluetooth card, never one with nothing usable
+    (a graphics card's HDMI audio with no display),
     never one whose mode you chose in Settings or put back with Undo, never a second time for the same card, and only
     in the session on the monitor.
   - **A default output with nothing connected gives way to one that has**, when its port says so and another card's

@@ -400,7 +400,6 @@
   "sound.mode.offHint": "Deze kaart staat uit: ze heeft geen uitgang en geen microfoon.",
   "sound.fixed.title": "Modus van de geluidskaart gewijzigd",
   "sound.fixed.pro": "‘{card}’ stond in de modus Pro Audio, waarin koptelefoons en schermen niet worden herkend. Ze gebruikt nu ‘{mode}’.",
-  "sound.fixed.off": "‘{card}’ stond uit. Ze gebruikt nu ‘{mode}’.",
   "sound.fixed.undo": "Herstel",
   "sound.moved.title": "Het geluid komt nu uit {name}",
   "sound.moved.body": "Er is niets aangesloten op ‘{name}’.",

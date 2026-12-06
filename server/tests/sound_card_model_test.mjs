@@ -80,19 +80,39 @@ assert.equal(hasModes(idleHdmi), false);
 assert.equal(hasModes({ ...idleHdmi, activeProfile: 'pro-audio' }), true);
 
 // ---- the profile a stuck card gets ----
-assert.equal(bestProfile(builtin('pro-audio')).name, DUPLEX);
+// (review 2026-12-05) leaving "pro-audio": an output-only profile first, even when the one with the microphone has a
+// higher priority (a profile that adds inputs is a microphone LordOS would bring up by itself)
+assert.equal(bestProfile(builtin('pro-audio')).name, 'output:analog-stereo');
 // never one with nothing connected, whatever its priority
-assert.equal(bestProfile({ ...builtin('off'), profiles: [P('off', 0, 0, 0), P('output:hdmi-stereo', 1, 0, 9000, false), P('output:analog-stereo', 1, 0, 10)] }).name, 'output:analog-stereo');
-// a card with no output at all (a USB microphone): its best input
-assert.equal(bestProfile({ ...builtin('off'), profiles: [P('off', 0, 0, 0), P('input:mono-fallback', 0, 1, 1), P('input:analog-stereo', 0, 1, 65)] }).name, 'input:analog-stereo');
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 2, 0, 1), P('output:hdmi-stereo', 1, 0, 9000, false), P('output:analog-stereo', 1, 0, 10)] }).name, 'output:analog-stereo');
+// a profile with more inputs than "pro-audio" exposed only when it is the card's only usable one that plays
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 2, 0, 1), P(DUPLEX, 1, 1, 6565)] }).name, DUPLEX);
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 2, 0, 1), P(DUPLEX, 1, 1, 6565), P('output:analog-surround-51+input:analog-stereo', 1, 1, 100)] }), null);
+// no inputs added when "pro-audio" already had them (its raw input): the duplex profile then goes before nothing
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 2, 1, 1), P(DUPLEX, 1, 1, 6565), P('output:analog-surround-51+input:analog-stereo', 1, 1, 100)] }).name, DUPLEX);
+// a card with no output at all (a USB microphone on "pro-audio"): its best input, no more inputs than it had
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 0, 1, 1), P('input:mono-fallback', 0, 1, 1), P('input:analog-stereo', 0, 1, 65)] }).name, 'input:analog-stereo');
 // nothing but "off" and "pro-audio", or nothing connected: none
-assert.equal(bestProfile({ ...builtin('off'), profiles: [P('off', 0, 0, 0), P('pro-audio', 2, 0, 1)] }), null);
-assert.equal(bestProfile({ ...builtin('off'), profiles: [P('off', 0, 0, 0), P('output:hdmi-stereo', 1, 0, 5900, false)] }), null);
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('off', 0, 0, 0), P('pro-audio', 2, 0, 1)] }), null);
+assert.equal(bestProfile({ ...builtin('pro-audio'), profiles: [P('pro-audio', 2, 0, 1), P('output:hdmi-stereo', 1, 0, 5900, false)] }), null);
+// a card that is not on "pro-audio" has no repair profile
+assert.equal(bestProfile(builtin('off')), null);
 
 // ---- the repair: once per card, never against the person ----
 const none = { modes: {}, fixed: {}, output: '', moved: [] };
-assert.deepEqual(cardRepair(builtin('pro-audio'), none), { card: 46, name: 'alsa_card.pci-0000_00_1f.3', label: 'Built-in Audio', from: 'pro-audio', to: DUPLEX });
-assert.deepEqual(cardRepair(builtin('off'), null).to, DUPLEX);
+assert.deepEqual(cardRepair(builtin('pro-audio'), none), { card: 46, name: 'alsa_card.pci-0000_00_1f.3', label: 'Built-in Audio', from: 'pro-audio', to: 'output:analog-stereo' });
+// (review 2026-12-05) a card that is "off" is the person's or WirePlumber's decision: never turned on, even on an
+// install updated from a version that did not remember repairs (settings.sound.fixed and modes empty)
+assert.equal(cardRepair(builtin('off'), null), null);
+assert.equal(cardRepair(builtin('off'), none), null);
+// a webcam's microphone the person turned off: turning it on would be a new microphone source
+const webcam = { index: 52, name: 'alsa_card.usb-046d_HD_Pro_Webcam_C920-02', description: 'HD Pro Webcam C920', api: 'alsa', bus: 'usb', activeProfile: 'off',
+  profiles: [P('off', 0, 0, 0), P('input:analog-stereo', 0, 1, 65), P('pro-audio', 0, 1, 1)] };
+assert.equal(cardRepair(webcam, none), null);
+// a graphics card's HDMI audio the person turned off, with a display connected that plays: stays off
+const gpuHdmiOff = { index: 48, name: 'alsa_card.pci-0000_03_00.1', description: 'Navi HDMI Audio', api: 'alsa', bus: 'pci', activeProfile: 'off',
+  profiles: [P('off', 0, 0, 0), P('output:hdmi-stereo', 1, 0, 5900, true), P('pro-audio', 1, 0, 1)] };
+assert.equal(cardRepair(gpuHdmiOff, none), null);
 assert.equal(cardRepair(builtin(DUPLEX), none), null);                  // nothing to repair
 assert.equal(cardRepair(headset('off'), none), null);                   // not this model's
 // an HDMI card (a graphics card's) that WirePlumber keeps "off" because no display is connected: left alone
@@ -104,8 +124,8 @@ assert.equal(cardRepair(hdmiCard, none), null);
 let mem = afterModeChoice(none, 'alsa_card.pci-0000_00_1f.3', 'pro-audio');
 assert.equal(cardRepair(builtin('pro-audio'), mem), null);
 assert.equal(cardRepair(builtin('off'), mem), null);
-assert.equal(cardRepair(builtin('off'), afterModeChoice(none, 'alsa_card.pci-0000_00_1f.3', DUPLEX)), null);
-assert.notEqual(cardRepair({ ...builtin('off'), index: 50, name: 'alsa_card.usb-Other' }, mem), null);   // another card is its own
+assert.equal(cardRepair(builtin('pro-audio'), afterModeChoice(none, 'alsa_card.pci-0000_00_1f.3', DUPLEX)), null);
+assert.notEqual(cardRepair({ ...builtin('pro-audio'), index: 50, name: 'alsa_card.usb-Other' }, mem), null);   // another card is its own
 // repaired once: if it is back on "pro-audio" later, somebody put it there
 mem = afterRepair(none, cardRepair(builtin('pro-audio'), none));
 assert.deepEqual(mem.fixed, { 'alsa_card.pci-0000_00_1f.3': 'pro-audio' });
@@ -113,10 +133,10 @@ assert.equal(cardRepair(builtin('pro-audio'), mem), null);
 assert.equal(cardRepair(builtin('off'), mem), null);
 assert.deepEqual(none, { modes: {}, fixed: {}, output: '', moved: [] });           // mem is never changed in place
 // a card named like an object's own members is a name like any other
-assert.notEqual(cardRepair({ ...builtin('off'), name: 'constructor' }, none), null);
-assert.notEqual(cardRepair({ ...builtin('off'), name: 'toString' }, { modes: {}, fixed: {} }), null);
+assert.notEqual(cardRepair({ ...builtin('pro-audio'), name: 'constructor' }, none), null);
+assert.notEqual(cardRepair({ ...builtin('pro-audio'), name: 'toString' }, { modes: {}, fixed: {} }), null);
 // the whole state
-assert.deepEqual(cardRepairs({ connected: true, cards: [builtin('pro-audio'), headset('off'), hdmiCard, builtin(DUPLEX)] }, none).map((r) => r.card), [46]);
+assert.deepEqual(cardRepairs({ connected: true, cards: [builtin('pro-audio'), headset('off'), hdmiCard, builtin(DUPLEX), webcam, gpuHdmiOff] }, none).map((r) => r.card), [46]);
 assert.deepEqual(cardRepairs({ connected: false, cards: [builtin('pro-audio')] }, none), []);
 assert.deepEqual(cardRepairs(null, none), []);
 assert.deepEqual(cardRepairs({ cards: 'x' }, none), []);

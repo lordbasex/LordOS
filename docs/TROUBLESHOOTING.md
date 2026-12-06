@@ -276,8 +276,8 @@ Since 0.8.9.6.4 (in development), **Settings → Sound → Sound cards** shows e
 lets you change it (docs/SOUND.md, "Sound cards and their modes").
 
 - **The card reads "Pro Audio" or "Off".** Choose "Analog stereo + microphone" (speakers and headphone jack) or the
-  HDMI output your display is on. LordOS does this once by itself for a card it finds that way and says so in a
-  notice with Undo (#332).
+  HDMI output your display is on. LordOS does this once by itself for a card it finds on Pro Audio (an output-only
+  mode first) and says so in a notice with Undo (#332); a card that is off stays off until you choose a mode.
 - **Sound goes to the wrong output.** Choose the output under **Output**; with more than one port (Speakers,
   Headphones), choose it in **Port**. On some laptops and Chromebooks the headphone jack always reads as plugged, so
   the card stays on Headphones until Speakers is chosen there (#345).

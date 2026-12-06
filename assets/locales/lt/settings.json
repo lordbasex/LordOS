@@ -406,7 +406,6 @@
   "sound.mode.offHint": "Ši plokštė išjungta: ji neturi nei išvesties, nei mikrofono.",
   "sound.fixed.title": "Pakeistas garso plokštės režimas",
   "sound.fixed.pro": "„{card}“ veikė Pro Audio režimu, kuriuo ausinės ir ekranai neaptinkami. Dabar naudojamas „{mode}“.",
-  "sound.fixed.off": "„{card}“ buvo išjungta. Dabar naudojamas „{mode}“.",
   "sound.fixed.undo": "Anuliuoti",
   "sound.moved.title": "Garsas dabar leidžiamas per {name}",
   "sound.moved.body": "Prie „{name}“ niekas neprijungta.",

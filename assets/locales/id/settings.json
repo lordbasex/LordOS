@@ -394,7 +394,6 @@
   "sound.mode.offHint": "Kartu ini mati: tidak punya keluaran maupun mikrofon.",
   "sound.fixed.title": "Mode kartu suara berubah",
   "sound.fixed.pro": "“{card}” berada dalam mode Pro Audio, yang tidak mendeteksi headphone dan layar. Sekarang memakai “{mode}”.",
-  "sound.fixed.off": "“{card}” mati. Sekarang memakai “{mode}”.",
   "sound.fixed.undo": "Urungkan",
   "sound.moved.title": "Suara sekarang keluar lewat {name}",
   "sound.moved.body": "Tidak ada yang terhubung ke “{name}”.",

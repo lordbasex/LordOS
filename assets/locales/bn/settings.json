@@ -400,7 +400,6 @@
   "sound.mode.offHint": "এই কার্ডটি বন্ধ: এর কোনো আউটপুট বা মাইক্রোফোন নেই।",
   "sound.fixed.title": "সাউন্ড কার্ডের মোড বদলেছে",
   "sound.fixed.pro": "“{card}” Pro Audio মোডে ছিল, যেখানে হেডফোন ও ডিসপ্লে শনাক্ত হয় না। এখন এটি “{mode}” ব্যবহার করছে।",
-  "sound.fixed.off": "“{card}” বন্ধ ছিল। এখন এটি “{mode}” ব্যবহার করছে।",
   "sound.fixed.undo": "পূর্বাবস্থায় ফেরান",
   "sound.moved.title": "শব্দ এখন {name} দিয়ে বাজছে",
   "sound.moved.body": "“{name}”-এ কিছুই সংযুক্ত নেই।",

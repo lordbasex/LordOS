@@ -400,7 +400,6 @@
   "sound.mode.offHint": "This card is off: it has no output and no microphone.",
   "sound.fixed.title": "Sound card mode changed",
   "sound.fixed.pro": "“{card}” was in Pro Audio mode, where headphones and displays are not detected. It now uses “{mode}”.",
-  "sound.fixed.off": "“{card}” was off. It now uses “{mode}”.",
   "sound.fixed.undo": "Undo",
   "sound.moved.title": "Sound now plays through {name}",
   "sound.moved.body": "Nothing is connected to “{name}”.",

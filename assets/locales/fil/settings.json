@@ -400,7 +400,6 @@
   "sound.mode.offHint": "Naka-off ang card na ito: wala itong output at mikropono.",
   "sound.fixed.title": "Nagbago ang mode ng sound card",
   "sound.fixed.pro": "Nasa Pro Audio mode ang “{card}”, kung saan hindi natutukoy ang mga headphone at display. Ginagamit na nito ang “{mode}”.",
-  "sound.fixed.off": "Naka-off ang “{card}”. Ginagamit na nito ang “{mode}”.",
   "sound.fixed.undo": "I-undo",
   "sound.moved.title": "Tumutunog na ngayon ang tunog sa {name}",
   "sound.moved.body": "Walang nakakonekta sa “{name}”.",

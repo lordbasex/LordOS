@@ -400,7 +400,6 @@
   "sound.mode.offHint": "Bu kart kapalı: çıkışı ve mikrofonu yok.",
   "sound.fixed.title": "Ses kartının modu değişti",
   "sound.fixed.pro": "“{card}”, kulaklıkların ve ekranların algılanmadığı Pro Audio modundaydı. Artık “{mode}” kullanıyor.",
-  "sound.fixed.off": "“{card}” kapalıydı. Artık “{mode}” kullanıyor.",
   "sound.fixed.undo": "Geri Al",
   "sound.moved.title": "Ses artık {name} üzerinden çalıyor",
   "sound.moved.body": "“{name}” çıkışına hiçbir şey bağlı değil.",
