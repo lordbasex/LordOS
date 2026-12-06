@@ -2110,6 +2110,33 @@ static void remote_wheel(int steps);
 static void test_pointer(int x, int y) { remote_pointer(x, y); }
 /* a modifier key only (testhooks.c checks the code), as the remote desktop types it: the window drag modifier's test */
 static void test_key(int code, int value) { remote_key(code, value); }
+/* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
+ * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
+ * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
+static int test_displays(int n) {
+    Server *s = remote_server;
+    if (!s || !s->headless || n < 1 || n > 4) return -1;
+    const Out *o = &s->out[0];
+    if (!o->on || o->v.w / n < 320) return -1;
+    WlOutput wo[4];
+    char json[2048];
+    int len = snprintf(json, sizeof json, "{\"mirror\":false,\"displays\":[");
+    for (int i = 0; i < n; i++) {
+        int x0 = o->v.x + o->v.w * i / n, x1 = o->v.x + o->v.w * (i + 1) / n;
+        int px0 = o->v.pw * i / n, px1 = o->v.pw * (i + 1) / n;
+        wo[i] = (WlOutput){ x0, o->v.y, x1 - x0, o->v.h, px1 - px0, o->v.ph, 60000, out_scale(o), o->d.mm_w / n, o->d.mm_h, "", "LordOS display", 0, { 0 } };
+        snprintf(wo[i].name, sizeof wo[i].name, "LORD-%d", i + 1);
+        len += snprintf(json + len, sizeof json - (size_t)len, "%s{\"id\":%d,\"name\":\"LordOS %d\",\"connector\":\"%s\",\"x\":%d,\"y\":%d,\"w\":%d,"
+                        "\"h\":%d,\"pw\":%d,\"ph\":%d,\"scale\":%d,\"main\":%s}", i ? "," : "", i + 1, i + 1, wo[i].name, x0, o->v.y,
+                        x1 - x0, o->v.h, px1 - px0, o->v.ph, out_scale(o), i ? "false" : "true");
+    }
+    snprintf(json + len, sizeof json - (size_t)len, "]}");
+    wl_set_outputs(wo, n, 0);
+    js_set_displays(json);
+    js_screen_resized();
+    full_damage(s);
+    return 0;
+}
 /* "frame W [N]" (testhooks.h): the headless display's picture or one of the capture paths', as a PPM in the runtime folder */
 static int test_frame_write(const char *which, const uint32_t *px, int w, int h, int stride) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -4164,7 +4191,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where };
+                                         test_frame, test_painted, test_where, test_displays };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];

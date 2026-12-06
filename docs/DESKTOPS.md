@@ -165,6 +165,10 @@ the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's m
   every other display keeps showing its home's windows (`setTransientViews`, read by `onDesktop`). They stay mounted,
   unparked, clickable and can take the keyboard. This is the least surprising choice in a global model: the person
   keeps working beside a full-screen video, as with separate spaces per display on macOS.
+  A press on a Linux window's own full screen reaches no node of the shell, so lord-server tells the shell (`pressed`,
+  `wl.c` `fs_pressed`) and the window comes forward; and every `wm.focus` tells lord-server the keyboard's window again,
+  even one already in front (`focusAsked`, `sdk/wayland.js`), so a click into a window on another display always takes
+  the keys from the full-screen one (`tests/fskbd_headless.sh`, three displays).
 - **Bars.** `useFullscreenBars()` names the display a transient desktop in view covers (none in the Overview). There the
   menu bar and Dock (Flow) or taskbar (Classic, Luna: `<FullscreenEdge>`) slide out and come back over the window when
   the pointer rests at their edge (`useEdgeReveal`). The window is drawn in the `fullscreen` layer, under them; the

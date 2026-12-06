@@ -143,6 +143,8 @@ export const activeDesktop = createStore(FIRST_DESKTOP);
 // window brought forward, clicked or opened takes it back. It gives nothing to anyone: it only takes the keys away
 // from the windows.
 export const desktopFocus = createStore(false);
+// Counts wm.focus calls: each one is a window asked for, even one already in front (sdk/wayland.js tells lord-server again).
+export const focusAsked = createStore(0);
 let frontWhenTaken = null;
 export function setDesktopFocus(on) {
   const v = !!on;
@@ -653,6 +655,7 @@ export const wm = {
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    focusAsked.set(focusAsked.get() + 1);
     setDesktopFocus(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));

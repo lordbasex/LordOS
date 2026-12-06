@@ -118,6 +118,10 @@ static void command(int fd, char *line) {
         reply(fd, r, -1);
         return;
     }
+    if (n >= 2 && !strcmp(verb, "displays") && a >= 1 && a <= 4 && host.displays) {
+        reply(fd, host.displays((int)a) ? "err displays (headless only, each at least 320 px wide)" : "ok", -1);
+        return;
+    }
     if (!strcmp(line, "xwl")) {
         int f = host.xwl();
         if (f < 0) { reply(fd, "err xwl (Xwayland is running, or no Wayland)", -1); return; }

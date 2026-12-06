@@ -28,6 +28,9 @@
  *                       The protected windows' test (tests/protected_headless.sh, docs/PRIVACY.md)
  *   where               "ok X Y": where the person's pointer image is drawn (Hands: an agent's input never moves it,
  *                       tests/hands_e2e.py)
+ *   displays N          the headless frame split into N (1 to 4) displays side by side, as N monitors: one wl_output
+ *                       each and lord.screen.displays (one frame is still painted). Full screen on one display and the
+ *                       keyboard on another (tests/fskbd_headless.sh)
  *   painted             "ok N": the pixels of the UI repainted (its damage, summed over every frame) since the last
  *                       time it was asked. A fullscreen window's subsurface repaints its own box, not the window's
  *                       place (tests/fsub_headless.sh, GitHub #232)
@@ -50,6 +53,7 @@ typedef struct {
     int  (*frame)(const char *which, long node);                 /* 0 when the picture was written */
     long long (*painted)(void);                                  /* UI pixels repainted since the last call */
     void (*where)(int *x, int *y);                               /* where the person's pointer image is */
+    int  (*displays)(int n);                                     /* 0 when the frame was split into n displays */
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

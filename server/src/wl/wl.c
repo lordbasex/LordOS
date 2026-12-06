@@ -376,6 +376,18 @@ static int fs_takes_keys(Surf *s) {
     return fsf_take_own(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()), fs_own());
 }
 
+/* A press on the fullscreen window (a button, a tablet's tip): the keys are its own again (fsfocus.h), and the shell is
+ * told so it brings the window forward. Such a press never reaches the UI (wl_pointer answers 2 over it), so without this
+ * the shell still had the window clicked before as the one in front: a click into that window, on another display,
+ * changed nothing there, the shell asked lord-server for nothing, and the fullscreen window kept the keys (Space paused
+ * a full-screen video while the person typed in a terminal on another monitor; maintainer's report on 0.8.10 ws229). */
+static void emit(Surf *s, const char *type, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void fs_pressed(void) {
+    if (!fs_surf) return;
+    if (key_focus != fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf->mapped) emit(fs_surf, "pressed", "{}");
+}
+
 /* cursor of the app with the pointer: 0 LordOS arrow, 1 app image, 2 hidden */
 static Surf *cursor_surf;
 static int cursor_mode;
@@ -6208,7 +6220,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
     for (int i = 0; i < nbuttons; i++)          /* a click on the fullscreen window gives it the keys back (fsfocus.h) */
-        if (down[i] && !held && fs_surf && key_focus != fs_surf && toplevel_of(target) == fs_surf) { wl_set_focus(fs_surf->id); break; }
+        if (down[i] && !held && fs_surf && toplevel_of(target) == fs_surf) { fs_pressed(); break; }
     unsigned t = now_ms();
     struct wl_resource *p;
     if (xw_scaled(target->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
@@ -8188,7 +8200,7 @@ void wl__tool_press(struct wl_resource *surface, float x, float y, int down, uin
     press_x = x;
     press_y = y;
     buttons_held++;
-    if (fs_surf && key_focus != fs_surf && toplevel_of(s) == fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf && toplevel_of(s) == fs_surf) fs_pressed();
 }
 /* The cursor a tablet tool asked for over its app (zwp_tablet_tool_v2.set_cursor): as wl_pointer.set_cursor. */
 int wl__tool_cursor(struct wl_resource *surface, int32_t x, int32_t y) {
