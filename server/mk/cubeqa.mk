@@ -2,8 +2,8 @@
 # official-only gating, a community theme against the real policy, and the GPU harness (frame times per quality
 # level, scripted scenes with screenshots, the snapshot's protected fill) on a surfaceless context: Mesa llvmpipe by
 # default (correctness only), a real GPU only with --hw (tools/cube/bench-real-gpu.sh).
-CUBE_CORE_SRC := $(wildcard src/cube/input.c src/cube/physics.c src/cube/prism.c)
-ifeq ($(words $(CUBE_CORE_SRC)),3)
+CUBE_CORE_SRC := $(wildcard src/cube/input.c src/cube/physics.c src/cube/prism.c src/cube/guard.c)
+ifeq ($(words $(CUBE_CORE_SRC)),4)
 test: build/cube-qa-test
 build/cube-qa-test: tests/cube_qa_test.c $(CUBE_CORE_SRC) $(wildcard src/cube/*.h)
 	@mkdir -p build
