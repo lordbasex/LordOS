@@ -637,6 +637,19 @@
           }
         },
         {
+          "id": "small-screen-room",
+          "q": {
+            "en": "Can windows and the menu bar take less room on a small screen?",
+            "es": "¿Las ventanas y la barra de menús pueden ocupar menos lugar en una pantalla chica?",
+            "pt": "As janelas e a barra de menus podem ocupar menos espaço numa tela pequena?"
+          },
+          "a": {
+            "en": "In development for 0.8.9.6.4 (the latest release is 0.8.9.6.3), yes. In Settings → Appearance → Style settings → Window options, the window buttons have a **Small** size that makes the title bar 24 px high in every official style, and **Title bar height** sets the height in pixels for the style you use. In Flow, \"Hide the menu bar when a window is maximized\" (Settings → Desktop & Dock) gives a maximized window the bar's room; the bar comes back when you rest the pointer at the top edge, and the screen-sharing indicator stays on screen in the corner. Resting on the maximize button also opens a menu to put the window in a half, a corner or a third, or to arrange several windows.",
+            "es": "En desarrollo para la 0.8.9.6.4 (la última versión publicada es la 0.8.9.6.3), sí. En Ajustes → Apariencia → Ajustes del estilo → Opciones de ventana, los botones de ventana tienen un tamaño **Pequeño** que deja la barra de título en 24 px en todos los estilos oficiales, y **Altura de la barra de título** fija la altura en píxeles para el estilo que usás. En Flow, «Ocultar la barra de menús cuando una ventana está maximizada» (Ajustes → Escritorio y Dock) le da a una ventana maximizada el lugar de la barra; la barra vuelve cuando apoyás el puntero en el borde de arriba, y el indicador de pantalla compartida queda a la vista en la esquina. Apoyar el puntero en el botón de maximizar también abre un menú para poner la ventana en una mitad, una esquina o un tercio, o para acomodar varias ventanas.",
+            "pt": "Em desenvolvimento para a 0.8.9.6.4 (a última versão publicada é a 0.8.9.6.3), sim. Em Ajustes → Aparência → Ajustes do estilo → Opções de janela, os botões de janela têm um tamanho **Pequeno** que deixa a barra de título com 24 px em todos os estilos oficiais, e **Altura da barra de título** define a altura em pixels para o estilo que você usa. No Flow, “Ocultar a barra de menus quando uma janela está maximizada” (Ajustes → Mesa e Dock) dá a uma janela maximizada o espaço da barra; a barra volta quando você deixa o ponteiro na borda de cima, e o indicador de compartilhamento de tela fica à vista no canto. Deixar o ponteiro no botão de maximizar também abre um menu para pôr a janela numa metade, num canto ou num terço, ou para organizar várias janelas."
+          }
+        },
+        {
           "id": "always-on-top",
           "q": {
             "en": "Can I keep a window always on top?",
