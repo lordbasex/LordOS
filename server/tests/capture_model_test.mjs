@@ -174,14 +174,20 @@ eq('a web app\'s camera: the camera glyph', glyph({ cameras: ['desktop:lordos-we
   // the flash: FS_PILL_MS, when a capture starts during the full screen or the full screen begins with one running
   const F = '0,0,1280,800';
   eq('flash: 3 s', FS_PILL_MS, 3000);
-  eq('flash: the microphone starts during F11', fsPillFlashes({ kinds: '', fsKey: F }, { kinds: 'mic', fsKey: F }), true);
-  eq('flash: F11 begins with the microphone already on', fsPillFlashes({ kinds: 'mic', fsKey: '' }, { kinds: 'mic', fsKey: F }), true);
-  eq('flash: the camera joins the microphone', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: 'camera,mic', fsKey: F }), true);
-  eq('flash: nothing new (a re-render): none, so scanout comes back', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: 'mic', fsKey: F }), false);
-  eq('flash: a capture stops: none', fsPillFlashes({ kinds: 'camera,mic', fsKey: F }, { kinds: 'mic', fsKey: F }), false);
-  eq('flash: nothing captured: none', fsPillFlashes({ kinds: 'mic', fsKey: F }, { kinds: '', fsKey: F }), false);
-  eq('flash: no full screen: none (the bar shows it)', fsPillFlashes({ kinds: '', fsKey: '' }, { kinds: 'mic', fsKey: '' }), false);
-  eq('flash: capture kinds', [captureKinds([]), captureKinds([{ camera: true, mic: true }]), captureKinds([{ screen: 'screen' }])], ['', 'camera,mic', 'screen']);
+  const A = 'desktop:chromium', B = 'flatpak:us.zoom.Zoom';
+  const K = (...rs) => captureKinds(rs);
+  eq('flash: the microphone starts during F11', fsPillFlashes({ kinds: '', fsKey: F }, { kinds: K({ key: A, mic: true }), fsKey: F }), true);
+  eq('flash: F11 begins with the microphone already on', fsPillFlashes({ kinds: K({ key: A, mic: true }), fsKey: '' }, { kinds: K({ key: A, mic: true }), fsKey: F }), true);
+  eq('flash: the camera joins the microphone', fsPillFlashes({ kinds: K({ key: A, mic: true }), fsKey: F }, { kinds: K({ key: A, mic: true, camera: true }), fsKey: F }), true);
+  eq('flash: a second app starts the microphone while the first has it', fsPillFlashes({ kinds: K({ key: A, mic: true }), fsKey: F }, { kinds: K({ key: A, mic: true }, { key: B, mic: true }), fsKey: F }), true);
+  eq('flash: a cast starts while a screenshot is listed', fsPillFlashes({ kinds: K({ key: A, screen: 'shot' }), fsKey: F }, { kinds: K({ key: A, screen: 'shot' }, { key: B, screen: 'screen' }), fsKey: F }), true);
+  eq('flash: the same app casts after its own screenshot', fsPillFlashes({ kinds: K({ key: A, screen: 'shot' }), fsKey: F }, { kinds: K({ key: A, screen: 'window' }), fsKey: F }), true);
+  eq('flash: the same app reporting again (a re-render): none, so scanout comes back', fsPillFlashes({ kinds: K({ key: A, mic: true }), fsKey: F }, { kinds: K({ key: A, mic: true }), fsKey: F }), false);
+  eq('flash: a capture stops: none', fsPillFlashes({ kinds: K({ key: A, mic: true, camera: true }), fsKey: F }, { kinds: K({ key: A, mic: true }), fsKey: F }), false);
+  eq('flash: nothing captured: none', fsPillFlashes({ kinds: K({ key: A, mic: true }), fsKey: F }, { kinds: '', fsKey: F }), false);
+  eq('flash: no full screen: none (the bar shows it)', fsPillFlashes({ kinds: '', fsKey: '' }, { kinds: K({ key: A, mic: true }), fsKey: '' }), false);
+  eq('flash: capture kinds by app', [K(), K({ key: A, camera: true, mic: true }), K({ key: B, screen: 'color' }, { key: A, screen: 'screen' })],
+    ['', 'desktop:chromium:camera|desktop:chromium:mic', 'desktop:chromium:screen|flatpak:us.zoom.Zoom:color']);
   const list = [
     { id: 'linux#3', args: { fullscreenRect: { x: 0, y: 0, w: 1280, h: 800 } } },
     { id: 'linux#4', minimized: true, args: { fullscreenRect: { x: 1280, y: 0, w: 1920, h: 1080 } } },

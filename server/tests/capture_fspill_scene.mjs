@@ -77,6 +77,17 @@ await wait(FS_PILL_MS + 800);
 await flush();
 check('and gone after 3 s', !pill());
 
+// a second app starts the microphone while Chromium has it (the summary is the same: still a new capture)
+linuxCapture.set([{ ...mic[0], camera: true }, { app: 'flatpak:us.zoom.Zoom', name: 'Zoom', sys: '', exe: '', mic: true, camera: false, screen: false }]);
+await flush();
+check('a second app starts the microphone: the pill flashes', pill());
+await wait(FS_PILL_MS + 800);
+await flush();
+check('gone after 3 s', !pill());
+linuxCapture.set([{ ...mic[0], camera: true }, { app: 'flatpak:us.zoom.Zoom', name: 'Zoom', sys: '', exe: '', mic: true, camera: false, screen: false }]);
+await flush();
+check('the same apps reporting again: no flash', !pill());
+
 // a LordOS window in full screen keeps the steady pill
 windows.set(() => [{ id: 'notes', fullscreen: true, args: {} }]);
 await flush();

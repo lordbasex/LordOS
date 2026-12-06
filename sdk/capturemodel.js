@@ -157,17 +157,23 @@ export function cornerDisplays(displays, { full = false, always = false, under =
   return { pill: list.filter((d) => !fs.includes(d) && (always || under.includes(String(d.id)))), fs };
 }
 
-// What is captured, as one string for a store selector ('camera,mic,screen', '' for nothing)
+// What is captured, as one string for a store selector: one 'app key:kind' per app and kind, joined by '|' ('' for
+// nothing). A screenshot ('shot') and a colour pick ('color') are kinds of their own, apart from a real screen capture
+// ('screen'), so a cast that begins while one of them is listed is new (security review, 2026-12-06)
 export function captureKinds(rows) {
-  const s = captureSummary(rows);
-  return ['camera', 'mic', 'screen'].filter((k) => s[k]).join(',');
+  const out = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const key = String(r?.key ?? r?.app ?? '');
+    if (r?.camera) out.push(`${key}:camera`);
+    if (r?.mic) out.push(`${key}:mic`);
+    if (r?.screen) out.push(`${key}:${r.screen === 'shot' || r.screen === 'color' ? r.screen : 'screen'}`);
+  }
+  return out.sort().join('|');
 }
-// The pill flashes over a Linux full screen (FS_PILL_MS): something captures and, since the last look (prev), a kind of
-// capture started (a microphone after the camera too), or a Linux window went full screen (a new rect in its key)
 export function fsPillFlashes(prev, next) {
   if (!next || !next.kinds || !next.fsKey) return false;
-  const was = new Set((prev?.kinds || '').split(',').filter(Boolean)), rects = new Set((prev?.fsKey || '').split(';').filter(Boolean));
-  return next.kinds.split(',').some((k) => !was.has(k)) || next.fsKey.split(';').some((r) => !rects.has(r));
+  const was = new Set((prev?.kinds || '').split('|').filter(Boolean)), rects = new Set((prev?.fsKey || '').split(';').filter(Boolean));
+  return next.kinds.split('|').some((k) => !was.has(k)) || next.fsKey.split(';').some((r) => !rects.has(r));
 }
 
 // The full-screen rects of the Linux windows shown in their own full screen (sdk/wayland.js sets args.fullscreenRect),
