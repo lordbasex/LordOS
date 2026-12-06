@@ -84,6 +84,8 @@ lord-server takes every key and pointer event while the cube is open; apps get n
 | ← / → | one face (mirrored right to left) |
 | ↑ / ↓ | tilt (±35°) |
 | Enter, Space, a click on the front face | choose that desktop |
+| a click on the water surface (tilt up to see it) | a pinch of food: the fish come to eat |
+| a click on another face's glass | a tap: the fish nearby dart away |
 | 1 – 9 | go to that face and choose it |
 | drag, touchpad swipe | rotate; on release it coasts and settles on a face |
 | wheel, pinch | zoom |
@@ -145,7 +147,7 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | Test | What it proves | Where it runs |
 |---|---|---|
 | `build/cube-test` | matrices, the prism, physics, the state machine, the snapshot budget | `make test` |
-| `build/cube-qa-test` | 200 000 random steps (keys, buttons, motion, wheel, swipes, foreign input, guards, frame times, hostile numbers) with the invariants: input grabbed only while open, Esc closes, foreign input closes and is dropped, any guard closes at the tick, only `select` names another desktop, events name real faces, the state stays finite, quality only steps down, then `slow`; the watchdog; the kill switch's parser | `make test` |
+| `build/cube-qa-test` | 200 000 random steps (and clicks in the tank: the front face chooses, elsewhere water or glass inside the prism) (keys, buttons, motion, wheel, swipes, foreign input, guards, frame times, hostile numbers) with the invariants: input grabbed only while open, Esc closes, foreign input closes and is dropped, any guard closes at the tick, only `select` names another desktop, events name real faces, the state stays finite, quality only steps down, then `slow`; the watchdog; the kill switch's parser | `make test` |
 | `build/cube-snap-test` | which nodes are filled, the mapping to snapshot pixels, fail closed | `make test` |
 | `build/gltf-test`, `build/gltf-fuzz` | the fish reader's refusals and promises under ASan/UBSan | `make test` |
 | `tests/cube_gating_test.mjs` | what a style can reach: at most the seven closed calls, the press checked in C, no guard setters, no pixels, nothing in the broker, app mode or Hands naming the cube, texture readers refusing no-readback | `make test` |
