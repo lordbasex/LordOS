@@ -134,7 +134,7 @@ static FspTable table(uint64_t last, unsigned lsec) {
     return t;
 }
 static void add(FspTable *t, unsigned num, uint64_t s, uint64_t e, int esp) {
-    FspPart p = { num, s, e, esp };
+    FspPart p = { num, s, e, esp, 0 };
     t->p[t->n++] = p;
 }
 
@@ -216,7 +216,10 @@ static void decide(void) {
     FspFacts f = facts();
     FspChoice c;
     T(fsp_decide(&f, &c) == NULL && c.num == 3 && c.esp_num == 1 && c.region.start == 41943040);
+    /* Legacy BIOS is decided by decide_bios() (bios() below), never refused for the firmware alone on x86-64 */
+#if !FSP_CAN_BIOS
     REFUSES(uefi, 0, "install.free.needUefi");
+#endif
     REFUSES(busy, 1, "install.free.busy");
     REFUSES(mbr, FSP_MBR_DOS, "install.free.mbr");
     REFUSES(mbr, FSP_MBR_HYBRID, "install.free.hybridMbr");
@@ -403,7 +406,80 @@ static void small(void) {
     T(fsp_crc32((const uint8_t *)"123456789", 9) == 0xcbf43926u);
 }
 
+/* Legacy BIOS on a GPT disk (scope item 1): one bios_grub partition, made in the region's first MiB when missing. */
+static void bios(void) {
+#if FSP_CAN_BIOS
+    FspChoice c;
+    /* no bios_grub: a 1 MiB one at the start of the region, / after it; no ESP, no efibootmgr needed */
+    { FspFacts f = facts(); f.uefi = 0; f.boot_tool = 0; f.esp_fat = 0; f.esp_read = 0;
+      T(fsp_decide(&f, &c) == NULL && c.bios && c.bios_new && c.num == 3 && c.bios_num == 4);
+      T(c.region.start == 41943040 && c.bios_start == 41943040 && c.bios_end == 41943040 + 2047 && c.root_start == 41943040 + 2048 && c.root_end == c.region.end);
+      T(c.esp_num == 0); }
+    /* a disk without any ESP is fine on BIOS */
+    { qual = table(209715166, 512); add(&qual, 1, 2048, 41943039, 0);
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      T(fsp_decide(&f, &c) == NULL && c.bios_new && c.num == 2 && c.bios_num == 3); }
+    /* one existing bios_grub is reused: nothing new besides / */
+    { qual = table(209715166, 512); add(&qual, 1, 2048, 4095, 0); qual.p[0].bios = 1; add(&qual, 2, 4096, 41943039, 0);
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      T(fsp_decide(&f, &c) == NULL && !c.bios_new && c.bios_num == 1 && c.num == 3 && c.root_start == c.region.start); }
+    /* two, too small, too large */
+    { qual = table(209715166, 512); add(&qual, 1, 2048, 4095, 0); add(&qual, 2, 4096, 6143, 0); qual.p[0].bios = qual.p[1].bios = 1;
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.manyBiosBoot")); }
+    { qual = table(209715166, 512); add(&qual, 1, 34, 1023, 0); qual.p[0].bios = 1;      /* 495 KiB */
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.biosBootSmall")); }
+    { qual = table(209715166, 512); add(&qual, 1, 2048, 2048 + 16 * 2048 - 1, 0); qual.p[0].bios = 1;     /* 16 MiB */
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.biosBootBig")); }
+    { qual = table(209715166, 512); add(&qual, 1, 2048, 2048 + 1024 - 1, 0); qual.p[0].bios = 1;     /* exactly 512 KiB */
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      T(fsp_decide(&f, &c) == NULL); }
+    /* the room has to hold 8 GiB for / plus the new MiB */
+    { qual = table(2048 + 8ull * 2097152 + 2048 - 1 + 33, 512);                     /* free: exactly 8 GiB + 1 MiB */
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      T(fsp_decide(&f, &c) == NULL && c.bios_new && c.root_end - c.root_start + 1 == 8ull * 2097152); }
+    { qual = table(2048 + 8ull * 2097152 - 1 + 33, 512);                            /* exactly 8 GiB: no room for both */
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.noRoom")); }
+    /* MBR and hybrid stay refused on BIOS */
+    { FspFacts f = facts(); f.uefi = 0; f.mbr = FSP_MBR_DOS; const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.mbr")); }
+    { FspFacts f = facts(); f.uefi = 0; f.mbr = FSP_MBR_HYBRID; const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.hybridMbr")); }
+    /* a full table leaves no number for the bios_grub entry */
+    { qual = table(209715166, 512); qual.max_entries = 2; add(&qual, 1, 2048, 41943039, 0);
+      FspFacts f = { .uefi = 0, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &qual };
+      const char *w = fsp_decide(&f, &c); T(w && !strcmp(w, "install.free.tableFull")); }
+#endif
+    /* the raw entries say which one is bios_grub */
+    { static uint8_t ent[4 * FSP_ENTRY_SIZE];
+      memset(ent, 0, sizeof ent);
+      memcpy(ent, fsp_bios_guid, 16); ent[16] = 1; ent[32] = 0x00; ent[33] = 0x08; ent[40] = 0xff; ent[41] = 0x0f;   /* 2048..4095 */
+      FspGpt g = { .first = 34, .last = 200000, .count = 4 };
+      FspTable t;
+      T(fsp_raw_table(&g, 512, 200100, ent, &t) == 0 && t.n == 1 && t.p[0].bios && !t.p[0].esp && t.p[0].start == 2048 && t.p[0].end == 4095);
+      unsigned n; T(fsp_bios_count(&t, &n) == 1 && n == 1); }
+    /* the proof of several new entries */
+    { static uint8_t a[4 * FSP_ENTRY_SIZE], b[4 * FSP_ENTRY_SIZE];
+      static const uint8_t root[16] = { 0xe3, 0xbc, 0x68, 0x4f, 0xcd, 0xe8, 0xb1, 0x4d, 0x96, 0xe7, 0xfb, 0xca, 0xf9, 0x84, 0xb7, 0x09 };
+      memset(a, 0, sizeof a); memset(b, 0, sizeof b);
+      a[0] = b[0] = 0x77; a[16] = b[16] = 9;                                            /* entry 1 stays */
+      uint8_t *e2 = b + FSP_ENTRY_SIZE, *e3 = b + 2 * FSP_ENTRY_SIZE;
+      memcpy(e2, root, 16); e2[16] = 1; e2[32] = 0x00; e2[34] = 0x01; e2[40] = 0xff; e2[42] = 0x02;
+      memcpy(e3, fsp_bios_guid, 16); e3[16] = 2; e3[32] = 0x00; e3[33] = 0x08; e3[40] = 0xff; e3[41] = 0x0f;
+      FspNewEntry n[2] = { { 1, 0x10000, 0x200ff, root }, { 2, 2048, 4095, fsp_bios_guid } };
+      T(fsp_entries_new_only(a, b, 4, n, 2) == 0);
+      T(fsp_entries_new_only(a, b, 4, n, 1) != 0);                                     /* an entry nobody asked for */
+      FspNewEntry wrong[2] = { n[0], { 2, 2048, 4096, fsp_bios_guid } };
+      T(fsp_entries_new_only(a, b, 4, wrong, 2) != 0);
+      FspNewEntry dup[2] = { n[0], n[0] };
+      T(fsp_entries_new_only(a, b, 4, dup, 2) != 0);
+      b[1] = 0x78; T(fsp_entries_new_only(a, b, 4, n, 2) != 0); b[1] = 0;               /* a kept entry changed */
+      e3[16] = 0; T(fsp_entries_new_only(a, b, 4, n, 2) != 0); }                         /* without a GUID of its own */
+}
+
 int main(void) {
+    bios();
     parse_ok();
     parse_hostile();
     verify();

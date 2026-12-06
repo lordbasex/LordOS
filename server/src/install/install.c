@@ -16,7 +16,12 @@
  *                           on x86-64, UEFI only on arm64. Mode "free": see freepart.c: one new ext4
  *                           partition in free space of a GPT disk, grub in EFI/LordOS on its ESP.
  *                           Mode "manual": see manualpart.c: the partitions the person chose on a
- *                           GPT disk (delete, create, which is /, /home, swap and the ESP).
+ *                           GPT disk (delete, create, format or keep; mount points from a closed list:
+ *                           /, /boot, /boot/efi, /home, /var, /var/lib, /var/log, /srv, /opt, swap, and
+ *                           the bios_grub partition). Booted through Legacy BIOS (x86-64), both shared
+ *                           modes use the disk's one bios_grub partition (or make a 1 MiB one), leave the
+ *                           ESP alone and write GRUB i386-pc last, with sector 0 and bios_grub saved and
+ *                           restored on failure (fp_bios_grub; AGENTS.md exception E1).
  *                           Progress: "LOG progress <phase> <done> <total>", phases partition,
  *                           copy, configure, bootloader.
  *   install-account <json>  the OVA image's first boot: same plan without disk, mode and swap. It only
@@ -34,7 +39,12 @@
  * freeStart, freeEnd (the region install-disks reported, which has to still be it), and in mode
  * manual tableTag (install-disks' one, which has to still be it), delete ("2,5"), create
  * ("root:S:E,home:S:E,swap:S:E,esp:S:E", sectors), rootPart, homePart, swapPart, espPart (existing
- * partition numbers), homeFormat, espFormat }. Every field is validated here (root), without
+ * partition numbers), homeFormat, espFormat, and bootPart, varPart, varlibPart, varlogPart, srvPart,
+ * optPart, fs ("root:ext4,var:xfs"), typed ({"sda3":"sda3"} for every existing partition it erases) },
+ * and in every mode boot ("uefi"|"bios", required in free and manual: the live firmware), dryRun (check
+ * everything, write nothing, answer the ordered list of writes) and acks (["W1",…]: exactly the Windows
+ * warnings winprobe.c finds on the disk now). /var/tmp/lordos-install/contract.md has examples. Every
+ * field is validated here (root), without
  * trusting the UI: the disk has to be in the install-disks list, names
  * pass strict expressions, the region has to be in SUPPORTED, the zone in zoneinfo and
  * the layout in xkb. The password never goes into an argv: it's hashed here with crypt(3)
@@ -47,6 +57,23 @@
 #include "freepart.h"
 #include "manualpart.h"
 #include "../users/homedirs.h"
+/* Windows, BitLocker, hibernation and dirty NTFS (agent C's winprobe.c). WINPROBE HOOK: until it is in
+ * the tree, no disk has warnings, so any acknowledgement is refused as not matching. */
+#if defined(__has_include)
+#if __has_include("winprobe.h")
+#include "winprobe.h"
+#define HAVE_WINPROBE 1
+#endif
+#endif
+#ifndef HAVE_WINPROBE
+#define HAVE_WINPROBE 0
+#endif
+#if HAVE_WINPROBE
+/* The one place that decides whether winprobe may use #122's read-only ntfs3 probe mount (E-C1, being
+ * asked): 0 makes hibernation, dirty and the Windows folder unknown, which counts as a warning. */
+#define INSTALL_WP_FLAGS WP_MOUNT
+static WpDisk v_wp;                         /* the disk's warnings as install-run found them (dry run) */
+#endif
 #include "../hw/tabletpower.h"
 #include "../localename.h"
 
@@ -289,6 +316,19 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
         json_str(f, mp.why ? "" : mp.tag);
         fprintf(f, ",\"manualOk\":%s,\"manualWhy\":", mp.why ? "false" : "true");
         json_str(f, mp.why ? mp.why : "");
+        /* the firmware the live system booted with, the disk's bios_grub partition (0 none, -1 several), whether
+         * the free space mode makes one, and the file systems a new partition may get */
+        { unsigned bn = 0;
+          int bc = mp.facts.table_ok ? fsp_bios_count(&mp.fp.table, &bn) : 0;
+          fprintf(f, ",\"firmware\":\"%s\",\"biosPart\":%d,\"biosNeeded\":%s,\"fsAvail\":[\"ext4\"%s%s]",
+                  mp.facts.uefi ? "uefi" : "bios", bc > 1 ? -1 : (int)bn,
+                  !mp.fp.why && mp.fp.choice.bios_new ? "true" : "false",
+                  mp.facts.fs_avail & 1u << MP_FS_XFS ? ",\"xfs\"" : "", mp.facts.fs_avail & 1u << MP_FS_BTRFS ? ",\"btrfs\"" : ""); }
+#if HAVE_WINPROBE
+        static WpDisk wp;
+        winprobe_disk(k->name, INSTALL_WP_FLAGS, &wp);
+        winprobe_json_disk(f, &wp);
+#endif
         fprintf(f, ",\"parts\":[");
         int first = 1;
         for (char *l = out, *next; l && *l; l = next) {
@@ -302,14 +342,17 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
             fprintf(f, ",\"fstype\":"); json_str(f, fs);
             fprintf(f, ",\"label\":"); json_str(f, label);
             fprintf(f, ",\"size\":%llu", strtoull(size, NULL, 10));
+#if HAVE_WINPROBE
+            winprobe_json_part(f, winprobe_find(&wp, name));
+#endif
             /* the table's own entry for it, when the table could be believed */
             for (int q = 0; !mp.why && q < mp.fp.table.n; q++) {
                 char pp[48];
                 fsp_part_path(k->name, mp.fp.table.p[q].num, pp, sizeof pp);
                 if (strcmp(strrchr(pp, '/') + 1, name)) continue;
                 const FspPart *tp = &mp.fp.table.p[q];
-                fprintf(f, ",\"num\":%u,\"start\":%llu,\"end\":%llu,\"esp\":%s,\"fs\":", tp->num,
-                        (unsigned long long)tp->start, (unsigned long long)tp->end, tp->esp ? "true" : "false");
+                fprintf(f, ",\"num\":%u,\"start\":%llu,\"end\":%llu,\"esp\":%s,\"biosboot\":%s,\"fs\":", tp->num,
+                        (unsigned long long)tp->start, (unsigned long long)tp->end, tp->esp ? "true" : "false", tp->bios ? "true" : "false");
                 json_str(f, mp.facts.fstype[tp->num]);
                 if (tp->esp) {
                     char names[8][33];
@@ -348,12 +391,17 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
 
 /* ---- flat JSON of install-run ---- */
 
+#define PLAN_TYPED_MAX 32
 typedef struct { char mode[16], disk[32], user[33], fullname[128], password[257], hostname[64], lang[16], locale[64], timezone[64], kblayout[24], kbvariant[40]; long swap; unsigned long long free_start, free_end;
                  /* the unattended install only (install_set_unattended) */
                  char password_hash[256], ssh_key[1024]; int autologin, has_extra;
                  /* mode manual (manual.c): partitions to delete and create, the roles of existing ones */
-                 char del[MP_LIST_MAX + 1], create[MP_LIST_MAX + 1], table_tag[64];
-                 long root_part, home_part, swap_part, esp_part; int home_format, esp_format; } Plan;
+                 char del[MP_LIST_MAX + 1], create[MP_LIST_MAX + 1], table_tag[64], fs[MP_LIST_MAX + 1];
+                 long part[MP_ROLES]; int home_format, esp_format;
+                 /* every mode: the firmware the wizard saw ("uefi"/"bios"), a dry run, the warnings the person
+                  * acknowledged ("W1,W3", from the JSON array), and the names typed for erased partitions */
+                 char boot[8], acks[32]; int dry_run, nacks;
+                 struct { char part[40], typed[40]; } typed[PLAN_TYPED_MAX]; int ntyped; } Plan;
 
 static int unattended;
 void install_set_unattended(int on) { unattended = on; }
@@ -441,6 +489,48 @@ static int parse_plan(const char *s, Plan *pl) {
         while (isspace((unsigned char)*p)) p++;
         /* the mode decides whether a disk gets erased: it is a string, once, or the plan is refused */
         if (!strcmp(key, "mode") && (*p != '"' || pl->mode[0])) return -1;
+        if (*p == '[') {
+            /* acks: ["W1","W3"], once, at most four distinct W1..W4 */
+            if (strcmp(key, "acks") || pl->nacks || pl->acks[0]) return -1;
+            p++;
+            int any = 0;
+            for (;;) {
+                while (isspace((unsigned char)*p)) p++;
+                if (*p == ']') { p++; break; }
+                if (any) { if (*p++ != ',') return -1; while (isspace((unsigned char)*p)) p++; }
+                char id[8];
+                p = jstring(p, id, sizeof id, &ok);
+                if (!ok || strlen(id) != 2 || id[0] != 'W' || id[1] < '1' || id[1] > '4' || pl->nacks >= 4) return -1;
+                if (strstr(pl->acks, id)) return -1;
+                if (pl->acks[0]) strcat(pl->acks, ",");
+                strcat(pl->acks, id);
+                pl->nacks++;
+                any = 1;
+            }
+            continue;
+        }
+        if (*p == '{') {
+            /* typed: {"sda3":"sda3",...}, once, flat strings only */
+            if (strcmp(key, "typed") || pl->ntyped) return -1;
+            p++;
+            int any = 0;
+            for (;;) {
+                while (isspace((unsigned char)*p)) p++;
+                if (*p == '}') { p++; break; }
+                if (any) { if (*p++ != ',') return -1; while (isspace((unsigned char)*p)) p++; }
+                if (pl->ntyped >= PLAN_TYPED_MAX) return -1;
+                p = jstring(p, pl->typed[pl->ntyped].part, sizeof pl->typed[0].part, &ok);
+                while (isspace((unsigned char)*p)) p++;
+                if (!ok || *p++ != ':') return -1;
+                while (isspace((unsigned char)*p)) p++;
+                p = jstring(p, pl->typed[pl->ntyped].typed, sizeof pl->typed[0].typed, &ok);
+                if (!ok) return -1;
+                for (int i = 0; i < pl->ntyped; i++) if (!strcmp(pl->typed[i].part, pl->typed[pl->ntyped].part)) return -1;
+                pl->ntyped++;
+                any = 1;
+            }
+            continue;
+        }
         if (*p == '"') {
             char val[1100];
             p = jstring(p, val, sizeof val, &ok);
@@ -453,6 +543,7 @@ static int parse_plan(const char *s, Plan *pl) {
                 { "kblayout", pl->kblayout, sizeof pl->kblayout }, { "kbvariant", pl->kbvariant, sizeof pl->kbvariant },
                 { "passwordHash", pl->password_hash, sizeof pl->password_hash }, { "sshKey", pl->ssh_key, sizeof pl->ssh_key },
                 { "delete", pl->del, sizeof pl->del }, { "create", pl->create, sizeof pl->create }, { "tableTag", pl->table_tag, sizeof pl->table_tag },
+                { "fs", pl->fs, sizeof pl->fs }, { "boot", pl->boot, sizeof pl->boot },
             };
             if (!strcmp(key, "passwordHash") || !strcmp(key, "sshKey")) pl->has_extra = 1;
             for (size_t i = 0; i < sizeof f / sizeof *f; i++)
@@ -461,10 +552,11 @@ static int parse_plan(const char *s, Plan *pl) {
             char *end;
             long v = strtol(p, &end, 10);
             if (!strcmp(key, "swap")) pl->swap = v;
-            if (!strcmp(key, "rootPart")) pl->root_part = v;
-            if (!strcmp(key, "homePart")) pl->home_part = v;
-            if (!strcmp(key, "swapPart")) pl->swap_part = v;
-            if (!strcmp(key, "espPart")) pl->esp_part = v;
+            for (int r = 0; r < MP_ROLES; r++) {
+                char k[24];
+                snprintf(k, sizeof k, "%sPart", mp_role_name((MpRole)r));
+                if (!strcmp(key, k)) pl->part[r] = r == MP_BIOS ? -1 : v;     /* bios_grub is found, never named */
+            }
             if (!strcmp(key, "freeStart") || !strcmp(key, "freeEnd")) {
                 char *e2;
                 errno = 0;
@@ -477,6 +569,7 @@ static int parse_plan(const char *s, Plan *pl) {
             if (!strcmp(key, "autologin")) { pl->has_extra = 1; pl->autologin = p[0] == 't'; }
             if (!strcmp(key, "homeFormat")) pl->home_format = p[0] == 't';
             if (!strcmp(key, "espFormat")) pl->esp_format = p[0] == 't';
+            if (!strcmp(key, "dryRun")) pl->dry_run = p[0] == 't';
             p += 4;
         } else if (!strncmp(p, "false", 5)) { if (!strcmp(key, "autologin")) pl->has_extra = 1; p += 5; }
         else return -1;
@@ -549,16 +642,57 @@ static const char *validate_person(Plan *pl) {
 /* The manual fields of the plan as manual.c takes them; -1 if one is malformed. */
 static int manual_plan(const Plan *pl, MpPlan *m) {
     memset(m, 0, sizeof *m);
-    const long parts[MP_ROLES] = { [MP_ROOT] = pl->root_part, [MP_HOME] = pl->home_part, [MP_SWAP] = pl->swap_part, [MP_ESP] = pl->esp_part };
     for (int r = 0; r < MP_ROLES; r++) {
-        if (parts[r] < 0 || parts[r] > FSP_MAX_PARTS) return -1;
-        m->part[r] = (unsigned)parts[r];
+        if (pl->part[r] < 0 || pl->part[r] > FSP_MAX_PARTS) return -1;
+        m->part[r] = (unsigned)pl->part[r];
     }
-    if (mp_parse_delete(pl->del, m) || mp_parse_create(pl->create, m)) return -1;
+    if (mp_parse_delete(pl->del, m) || mp_parse_create(pl->create, m) || mp_parse_fs(pl->fs, m)) return -1;
     m->home_format = pl->home_format;
     m->esp_format = pl->esp_format;
     m->swap_file = pl->swap;
     return 0;
+}
+
+/* What validate() decided, for the dry run and the run itself. */
+static MpPlan v_mpl;
+static MppProbe v_mp;
+static FpProbe v_fp;
+
+/* The person typed the name of every existing partition the plan erases, and nothing else. */
+static const char *typed_check(const Plan *pl, const MpPlan *m) {
+    unsigned er[FSP_MAX_PARTS + MP_ROLES];
+    int n = mp_erased(m, er, (int)(sizeof er / sizeof *er));
+    if (pl->ntyped != n) return "install.typedMismatch";
+    for (int i = 0; i < n; i++) {
+        char path[48];
+        fsp_part_path(pl->disk, er[i], path, sizeof path);
+        const char *name = strrchr(path, '/') + 1;
+        int found = 0;
+        for (int k = 0; k < pl->ntyped; k++)
+            if (!strcmp(pl->typed[k].part, name)) { if (strcmp(pl->typed[k].typed, name)) return "install.typedMismatch"; found = 1; }
+        if (!found) return "install.typedMismatch";
+    }
+    return NULL;
+}
+
+/* The acknowledgements are exactly the warnings this side finds on the disk now. */
+static const char *acks_check(const Plan *pl) {
+#if HAVE_WINPROBE
+    winprobe_disk(pl->disk, INSTALL_WP_FLAGS, &v_wp);
+    return winprobe_acks_check(&v_wp, pl->acks);
+#else
+    return pl->acks[0] ? "install.warningNotAcknowledged" : NULL;      /* WINPROBE HOOK */
+#endif
+}
+
+/* The firmware the wizard planned for is the one the live system booted with: required in the shared
+ * modes, whose boot loader differs (EFI/LordOS + firmware entry, or GRUB i386-pc in bios_grub). */
+static const char *boot_check(const Plan *pl, int uefi) {
+    if (pl->boot[0] && strcmp(pl->boot, "uefi") && strcmp(pl->boot, "bios")) return "install.badPlan";
+    /* lord-autoinstall plans without a person looking: it may leave boot out (the firmware is still this side's) */
+    if (fsp_mode(pl->mode) != 0 && !pl->boot[0] && !unattended) return "install.badPlan";
+    if (pl->boot[0] && (strcmp(pl->boot, "uefi") == 0) != (uefi != 0)) return "install.bootMismatch";
+    return NULL;
 }
 
 static const char *validate(Plan *pl) {
@@ -570,22 +704,22 @@ static const char *validate(Plan *pl) {
     const char *why = validate_person(pl);
     if (why) return why;
     if (pl->swap < 0 || pl->swap > 16384) return "install.badSwap";
+    if ((why = boot_check(pl, fp_booted_uefi()))) return why;
     if (fsp_mode(pl->mode) == 1) {
         /* every rule of the free space mode, from the disk itself (freespace.c) */
-        static FpProbe fp;
-        fp_probe(pl->disk, &fp);
-        if (fp.why) return fp.why;
-        if (!pl->free_start || pl->free_start != fp.choice.region.start || pl->free_end != fp.choice.region.end) return "install.free.diskChanged";
+        fp_probe(pl->disk, &v_fp);
+        if (v_fp.why) return v_fp.why;
+        if (!pl->free_start || pl->free_start != v_fp.choice.region.start || pl->free_end != v_fp.choice.region.end) return "install.free.diskChanged";
     }
+    if (fsp_mode(pl->mode) != 2 && (pl->ntyped || pl->fs[0] || pl->del[0] || pl->create[0])) return "install.badPlan";
     if (fsp_mode(pl->mode) == 2) {
         /* every rule of manual partitioning, from the disk itself (manual.c) */
-        static MpPlan mpl;
-        static MppProbe mp;
-        if (manual_plan(pl, &mpl)) return "install.badPlan";
-        const char *why2 = mpp_check(pl->disk, pl->table_tag, &mpl, &mp);
+        if (manual_plan(pl, &v_mpl)) return "install.badPlan";
+        const char *why2 = mpp_check(pl->disk, pl->table_tag, &v_mpl, &v_mp);
         if (why2) return why2;
+        if ((why2 = typed_check(pl, &v_mpl))) return why2;
     }
-    return NULL;
+    return acks_check(pl);
 }
 /* ---- install-run steps ---- */
 
@@ -693,7 +827,8 @@ static int target_ids(const char *user, uid_t *uid, gid_t *gid) {
 }
 
 static void umount_target(void) {
-    static const char *const sub[] = { "/sys/firmware/efi/efivars", "/run", "/sys", "/proc", "/dev/pts", "/dev", "/boot/efi", "/home", "", NULL };
+    static const char *const sub[] = { "/sys/firmware/efi/efivars", "/run", "/sys", "/proc", "/dev/pts", "/dev", "/boot/efi", "/home",
+                                       "/opt", "/srv", "/var/log", "/var/lib", "/var", "/boot", "", NULL };
     sync();
     for (int i = 0; sub[i]; i++) {
         char p[PATH_MAX];
@@ -731,8 +866,12 @@ static FpUndo undo;
 static int undo_boot_folder;
 /* Mode manual: the same, from manualpart.c. */
 static MppResult mres;
+/* Legacy BIOS on a shared disk: the first sector and the bios_grub partition as they were just before
+ * GRUB i386-pc (AGENTS.md, exception E1) */
+static FpBoot bootsave;
 
 static void free_abort(void) {
+    if (bootsave.active && fp_boot_restore(&bootsave)) admin_log("install.bios.notRestored", NULL);
     if (undo_boot_folder) {                     /* EFI/LordOS didn't exist before (freespace.c): it's all ours */
         const char *const a[] = { "/usr/bin/rm", "-rf", "--", TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, NULL };
         run(a);
@@ -853,6 +992,142 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
     return NULL;
 }
 
+/* Roles of manual mode mounted before the copy, in this order (each inside the ones before it). */
+static const MpRole early_mounts[] = { MP_BOOT, MP_VAR, MP_VARLIB, MP_VARLOG, MP_SRV, MP_OPT };
+#define N_EARLY ((int)(sizeof early_mounts / sizeof *early_mounts))
+
+/* ---- dryRun: what install-run would write, in order, from the same decisions ---- */
+
+static int dry_n;
+static void dry_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void dry_line(const char *fmt, ...) {
+    char *buf = NULL;
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vasprintf(&buf, fmt, ap);
+    va_end(ap);
+    if (r < 0) return;
+    admin_say("LOG", "write %s", buf);   /* i18n-ok */
+    free(buf);
+    dry_n++;
+}
+
+static void dry_argv(const char *op, const char *const argv[]) {
+    char *js = NULL;
+    size_t jl = 0;
+    FILE *f = open_memstream(&js, &jl);
+    if (!f) return;
+    fprintf(f, "{\"op\":\"%s\",\"argv\":[", op);
+    for (int i = 0; argv[i]; i++) { if (i) fputc(',', f); json_str(f, argv[i]); }
+    fprintf(f, "]}");
+    fclose(f);
+    dry_line("%s", js);
+    free(js);
+}
+
+static void dry_format(const char *dev, const char *fs, const char *role, const char *erases) {
+    dry_line("{\"op\":\"format\",\"dev\":\"%s\",\"fs\":\"%s\",\"role\":\"%s\",\"erases\":\"%s\"}", dev, fs, role, erases);
+}
+
+static void dry_run(const Plan *pl) {
+    char dev[48], root[48] = "", esp[48] = "", bios[48] = "";
+    uint64_t bios_len = 0;
+    const int mode = fsp_mode(pl->mode), uefi = fp_booted_uefi();
+    snprintf(dev, sizeof dev, "/dev/%s", pl->disk);
+    dry_n = 0;
+    if (mode == 0) {
+        const char *const w[] = { "/usr/sbin/wipefs", "-a", dev, NULL };
+        dry_argv("wipe", w);
+        const char *const z[] = { "/usr/sbin/sgdisk", "--zap-all", dev, NULL };
+        dry_argv("table", z);
+        part_path(pl->disk, INSTALL_BIOS ? 2 : 1, esp, sizeof esp);
+        part_path(pl->disk, INSTALL_BIOS ? 3 : 2, root, sizeof root);
+        dry_line("{\"op\":\"table\",\"layout\":\"%s\",\"dev\":\"%s\"}", INSTALL_BIOS ? "biosboot+efi+root" : "efi+root", dev);
+        dry_format(esp, "vfat", "esp", "");
+        dry_format(root, "ext4", "root", "");
+    } else if (mode == 1) {
+        static char buf[512];
+        const char *a[24];
+        if (fp_create_argv(&v_fp.choice, dev, buf, sizeof buf, a) >= 0) dry_argv("table", a);
+        fsp_part_path(pl->disk, v_fp.choice.num, root, sizeof root);
+        dry_format(root, "ext4", "root", "");
+        if (uefi) fsp_part_path(pl->disk, v_fp.choice.esp_num, esp, sizeof esp);
+        else {
+            fsp_part_path(pl->disk, v_fp.choice.bios_num, bios, sizeof bios);
+            uint64_t s0 = v_fp.choice.bios_start, e0 = v_fp.choice.bios_end;
+            if (!v_fp.choice.bios_new)
+                for (int i = 0; i < v_fp.table.n; i++) if (v_fp.table.p[i].num == v_fp.choice.bios_num) { s0 = v_fp.table.p[i].start; e0 = v_fp.table.p[i].end; }
+            bios_len = (e0 - s0 + 1) * v_fp.table.lsec;
+        }
+    } else {
+        const MpPlan *m = &v_mpl;
+        if (mp_changes_table(m)) {
+            static char buf[8192];
+            const char *argv[MP_ARGV_MAX];
+            if (mp_sgdisk_argv(m, "/usr/sbin/sgdisk", dev, fp_root_code, buf, sizeof buf, argv) >= 0) dry_argv("table", argv);
+        }
+        /* what was deleted and may lie under a new partition is named as erased by the first format over it */
+        for (int r = 0; r < MP_ROLES; r++) {
+            if (!m->slot[r].num || !m->slot[r].format) continue;
+            char pp[48], er[48] = "";
+            fsp_part_path(pl->disk, m->slot[r].num, pp, sizeof pp);
+            if (!m->slot[r].is_new) cpy(er, sizeof er, strrchr(pp, '/') + 1);
+            dry_format(pp, r == MP_SWAP ? "swap" : r == MP_ESP ? "vfat" : mp_fs_name(m->fs[r]), mp_role_name((MpRole)r), er);
+        }
+        fsp_part_path(pl->disk, m->slot[MP_ROOT].num, root, sizeof root);
+        if (uefi) fsp_part_path(pl->disk, m->slot[MP_ESP].num, esp, sizeof esp);
+        else {
+            fsp_part_path(pl->disk, m->slot[MP_BIOS].num, bios, sizeof bios);
+            bios_len = (m->slot[MP_BIOS].end - m->slot[MP_BIOS].start + 1) * v_mp.fp.table.lsec;
+        }
+        for (int r = 0; r < MP_ROLES; r++) {
+            if (!m->slot[r].num || r == MP_BIOS) continue;
+            char pp[48];
+            fsp_part_path(pl->disk, m->slot[r].num, pp, sizeof pp);
+            const char *fs = r == MP_SWAP ? "swap" : r == MP_ESP ? "vfat" : m->slot[r].format ? mp_fs_name(m->fs[r]) : v_mp.facts.fstype[m->slot[r].num];
+            if (r == MP_ESP && !uefi) continue;
+            dry_line("{\"op\":\"fstab\",\"mount\":\"%s\",\"dev\":\"%s\",\"fs\":\"%s\"}", mp_role_mount((MpRole)r), pp, fs);
+        }
+    }
+    dry_line("{\"op\":\"copy\",\"dev\":\"%s\"}", root);
+    if (pl->swap > 0) dry_line("{\"op\":\"swapfile\",\"mib\":%ld}", pl->swap);
+    if (mode == 0) {
+        dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"EFI/BOOT\"}", esp);
+#if INSTALL_BIOS
+        dry_line("{\"op\":\"bootcode\",\"dev\":\"%s\",\"offset\":0,\"length\":440}", dev);
+#endif
+    } else if (uefi) {
+        dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"EFI/" FP_BOOT_FOLDER "\"}", esp);
+        dry_line("{\"op\":\"nvram\",\"entry\":\"LordOS\"}");
+    } else {
+        dry_line("{\"op\":\"biosgrub\",\"dev\":\"%s\",\"bytes\":%llu}", bios, (unsigned long long)bios_len);
+        dry_line("{\"op\":\"bootcode\",\"dev\":\"%s\",\"offset\":0,\"length\":440}", dev);
+    }
+    /* not a write: the warnings found on the disk now, which the plan acknowledged */
+    { static const char *const ids[] = { "W1", "W2", "W3", "W4" };
+      unsigned w = 0;
+#if HAVE_WINPROBE
+      w = v_wp.warn;
+#endif
+      char list[32] = "";
+      for (int i = 0; i < 4; i++) if (w & 1u << i) { if (list[0]) strcat(list, ","); strcat(list, "\""); strcat(list, ids[i]); strcat(list, "\""); }
+      admin_say("LOG", "warnings [%s]", list); }   /* i18n-ok */
+    admin_ok("install.dryRun", "count", lerr_int(dry_n), NULL);
+}
+
+/* GRUB i386-pc for the disk, from inside the new system (fp_bios_grub's step). */
+static int grub_bios(const char *dev, void *ctx) {
+    (void)ctx;
+    const char *const a[] = { "/usr/sbin/grub-install", "--target=i386-pc", dev, NULL };
+    return in_target(a);
+}
+
+/* fstab options and pass of / for its file system */
+static void root_opts(const char *fs, const char **opts, int *pass) {
+    if (!strcmp(fs, "ext4")) { *opts = "errors=remount-ro"; *pass = 1; }
+    else { *opts = "defaults"; *pass = 0; }
+}
+
 void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
     Plan pl;
@@ -861,17 +1136,22 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     const char *why = validate(&pl);
     if (why) { explicit_bzero(&pl, sizeof pl); admin_err(why, NULL); return; }
     if (disk_busy(pl.disk)) { admin_err("install.diskBusy", "disk", pl.disk, NULL); explicit_bzero(&pl, sizeof pl); return; }
+    /* nothing is written: the exact list of what would be */
+    if (pl.dry_run) { dry_run(&pl); explicit_bzero(&pl, sizeof pl); return; }
 
     const int beside = fsp_mode(pl.mode) == 1, manual = fsp_mode(pl.mode) == 2;
-    /* both share a disk with other systems: grub in EFI/LordOS with its own firmware entry */
+    /* both share a disk with other systems: on UEFI grub in EFI/LordOS with its own firmware entry; on
+     * Legacy BIOS grub i386-pc in the disk's one bios_grub partition, written last and undone on failure */
     const int shared = beside || manual;
-    char dev[48], esp[48], root[48];
+    const int bios_shared = shared && !fp_booted_uefi();
+    char dev[48], esp[48] = "", root[48], root_fs[16] = "ext4";
     snprintf(dev, sizeof dev, "/dev/%s", pl.disk);
     if (!shared) {
     part_path(pl.disk, INSTALL_BIOS ? 2 : 1, esp, sizeof esp);
     part_path(pl.disk, INSTALL_BIOS ? 3 : 2, root, sizeof root);
     }
     admin_log(beside ? "install.free.installing" : manual ? "install.manual.installing" : "install.installingTo", "dev", dev, NULL);
+    memset(&bootsave, 0, sizeof bootsave);
 
     /* 1. partition. Mode free: one new partition, nothing else (freepart.c). Mode manual: what the
      * person chose, deleted, created and formatted in manualpart.c */
@@ -881,13 +1161,14 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         if (manual_plan(&pl, &mpl)) FAIL("install.badPlan");
         const char *why2 = mpp_apply(pl.disk, pl.table_tag, &mpl, &mres);
         if (why2) FAIL(why2);
-        cpy(esp, sizeof esp, mres.dev[MP_ESP]);
+        cpy(esp, sizeof esp, bios_shared ? "" : mres.dev[MP_ESP]);
         cpy(root, sizeof root, mres.dev[MP_ROOT]);
+        cpy(root_fs, sizeof root_fs, mres.fs[MP_ROOT]);
         progress("partition", 3, 4);
     } else if (beside) {
         const char *why2 = fp_create(pl.disk, pl.free_start, pl.free_end, &undo);
         if (why2) FAIL(why2);
-        cpy(esp, sizeof esp, undo.esp);
+        cpy(esp, sizeof esp, bios_shared ? "" : undo.esp);
         cpy(root, sizeof root, undo.root);
         progress("partition", 3, 4);
     } else {
@@ -916,46 +1197,72 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     mkdir("/run/lordos-install", 0700);
     mkdir(TARGET, 0755);
     umount_target();
-    if (mount(root, TARGET, "ext4", 0, NULL)) FAIL("install.mountFailed", "path", root, "errno", lerr_errno(errno));
+    if (mount(root, TARGET, root_fs, 0, NULL)) FAIL("install.mountFailed", "path", root, "errno", lerr_errno(errno));
+    /* mode manual: /boot, /var, /var/lib, /var/log, /srv and /opt before the copy, so it fills them */
+    for (int i = 0; manual && i < N_EARLY; i++) {
+        MpRole ro = early_mounts[i];
+        if (!mres.dev[ro][0]) continue;
+        char mp[PATH_MAX];
+        snprintf(mp, sizeof mp, TARGET "%s", mp_role_mount(ro));
+        mkdir(mp, 0755);
+        if (mount(mres.dev[ro], mp, mres.fs[ro], 0, NULL)) FAIL("install.mountFailed", "path", mres.dev[ro], "errno", lerr_errno(errno));
+    }
     progress("partition", 4, 4);
 
     /* 2. copy the live system */
     progress("copy", 0, 100);
     if (copy_system()) FAIL("install.copyFailed");
     progress("copy", 100, 100);
-    mkdir(TARGET "/boot/efi", 0755);
-    if (mount(esp, TARGET "/boot/efi", "vfat", 0, "umask=0077")) FAIL("install.mountEfiFailed");
+    if (esp[0]) {
+        mkdir(TARGET "/boot/efi", 0755);
+        if (mount(esp, TARGET "/boot/efi", "vfat", 0, "umask=0077")) FAIL("install.mountEfiFailed");
+    }
     if (bind("/dev") || bind("/proc") || bind("/sys") || bind("/run")) FAIL("install.prepareFailed");
 
     /* 3. configure */
     const int steps = 9;
     int step = 0;
     progress("configure", step, steps);
-    char ru[80], eu[80];
-    if (uuid_of(root, ru, sizeof ru) || uuid_of(esp, eu, sizeof eu)) FAIL("install.uuidFailed");
-    char swapline[160] = "";
-    if (pl.swap > 0) snprintf(swapline, sizeof swapline, "/swapfile none swap sw 0 0\n");
-    /* mode manual: a /home and a swap partition of their own */
-    char homeline[160] = "";
-    if (manual && mres.dev[MP_HOME][0]) {
-        char hu[80];
-        if (uuid_of(mres.dev[MP_HOME], hu, sizeof hu)) FAIL("install.uuidFailed");
-        snprintf(homeline, sizeof homeline, "UUID=%s /home %s defaults 0 %d\n", hu, mres.home_fs, mp_fsck_pass(mres.home_fs));
-    }
-    if (manual && mres.dev[MP_SWAP][0]) {
-        char su[80];
-        if (uuid_of(mres.dev[MP_SWAP], su, sizeof su)) FAIL("install.uuidFailed");
-        snprintf(swapline, sizeof swapline, "UUID=%s none swap sw 0 0\n", su);
-    }
-    /* a shared ESP is never checked or repaired at boot, and its absence doesn't stop this system;
-     * one LordOS formatted is its own, as in an erase install */
-    const int esp_shared = beside || (manual && !mres.esp_formatted);
-    if (writef(TARGET "/etc/fstab", 0644,
-               esp_shared ? "# /etc/fstab — generated by the LordOS installer\n"
-                            "UUID=%s / ext4 errors=remount-ro 0 1\nUUID=%s /boot/efi vfat umask=0077,nofail 0 0\n%s%s"
-                          : "# /etc/fstab — generated by the LordOS installer\n"
-                            "UUID=%s / ext4 errors=remount-ro 0 1\nUUID=%s /boot/efi vfat umask=0077 0 1\n%s%s", ru, eu, homeline, swapline))
-        FAIL("sys.writeFailed", "path", "/etc/fstab");
+    char ru[80], eu[80] = "";
+    if (uuid_of(root, ru, sizeof ru) || (esp[0] && uuid_of(esp, eu, sizeof eu))) FAIL("install.uuidFailed");
+    /* fstab, one line per mount point, by UUID */
+    { char *ft = NULL;
+      size_t fl = 0;
+      FILE *f = open_memstream(&ft, &fl);
+      if (!f) FAIL("sys.writeFailed", "path", "/etc/fstab");
+      const char *ro; int rp;
+      root_opts(root_fs, &ro, &rp);
+      fprintf(f, "# /etc/fstab — generated by the LordOS installer\nUUID=%s / %s %s 0 %d\n", ru, root_fs, ro, rp);
+      /* a shared ESP is never checked or repaired at boot, and its absence doesn't stop this system;
+       * one LordOS formatted is its own, as in an erase install. On Legacy BIOS it isn't mounted at all */
+      if (esp[0]) {
+          const int esp_shared = beside || (manual && !mres.esp_formatted);
+          fprintf(f, esp_shared ? "UUID=%s /boot/efi vfat umask=0077,nofail 0 0\n" : "UUID=%s /boot/efi vfat umask=0077 0 1\n", eu);
+      }
+      int bad = 0;
+      for (int i = 0; manual && i < N_EARLY; i++) {
+          MpRole ro2 = early_mounts[i];
+          char u2[80];
+          if (!mres.dev[ro2][0]) continue;
+          if (uuid_of(mres.dev[ro2], u2, sizeof u2)) { bad = 1; break; }
+          fprintf(f, "UUID=%s %s %s defaults 0 %d\n", u2, mp_role_mount(ro2), mres.fs[ro2], mp_fsck_pass(mres.fs[ro2]));
+      }
+      /* mode manual: a /home and a swap partition of their own */
+      if (!bad && manual && mres.dev[MP_HOME][0]) {
+          char hu[80];
+          if (uuid_of(mres.dev[MP_HOME], hu, sizeof hu)) bad = 1;
+          else fprintf(f, "UUID=%s /home %s defaults 0 %d\n", hu, mres.home_fs, mp_fsck_pass(mres.home_fs));
+      }
+      if (!bad && manual && mres.dev[MP_SWAP][0]) {
+          char su[80];
+          if (uuid_of(mres.dev[MP_SWAP], su, sizeof su)) bad = 1;
+          else fprintf(f, "UUID=%s none swap sw 0 0\n", su);
+      } else if (!bad && pl.swap > 0) fprintf(f, "/swapfile none swap sw 0 0\n");
+      fclose(f);
+      if (bad) { free(ft); FAIL("install.uuidFailed"); }
+      int w = write_file(TARGET "/etc/fstab", ft, 0644);
+      free(ft);
+      if (w) FAIL("sys.writeFailed", "path", "/etc/fstab"); }
     progress("configure", ++step, steps);
 
     /* drop the live-only bits: live-boot, the test user and its passwordless sudo */
@@ -1013,8 +1320,29 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     progress("configure", steps, steps);
 
     /* 4. boot: grub for UEFI (removable path, works on any firmware) and, on x86-64, for BIOS.
-     * Mode free: its own folder and its own firmware entry; never the removable path, which may be
-     * another system's, and never the disk's first sectors */
+     * Shared modes on UEFI: their own folder and their own firmware entry; never the removable path,
+     * which may be another system's. Shared modes on Legacy BIOS: grub i386-pc into the disk's one
+     * bios_grub partition and the boot code of its first sector, as the very last step, saved before
+     * and put back on failure (AGENTS.md, exception E1) */
+    if (bios_shared) {
+        const int boot_steps = 2;
+        progress("bootloader", 0, boot_steps);
+        { const char *const a[] = { "/usr/sbin/grub-mkconfig", "-o", "/boot/grub/grub.cfg", NULL };
+          if (in_target(a)) FAIL("install.grubConfigFailed"); }
+        progress("bootloader", 1, boot_steps);
+        uint64_t boff = manual ? mres.bios_off : undo.bios_off, blen = manual ? mres.bios_len : undo.bios_len;
+        const char *bw = fp_bios_grub(pl.disk, boff, blen, "/run/lordos-install", grub_bios, NULL, &bootsave);
+        if (bw) FAIL(bw);
+        progress("bootloader", 2, boot_steps);
+        fp_boot_commit(&bootsave);
+        fp_commit(&undo);
+        fp_commit(&mres.undo);
+        mres.kept_new_table = 0;
+        umount_target();
+        explicit_bzero(&pl, sizeof pl);
+        admin_ok("install.done", "dev", dev, NULL);
+        return;
+    }
     const int boot_steps = shared ? 3 : INSTALL_BIOS ? 3 : 2;
     int boot_step = 0;
     progress("bootloader", 0, boot_steps);
@@ -1035,7 +1363,7 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     }
     progress("bootloader", ++boot_step, boot_steps);
 #if INSTALL_BIOS
-    if (!shared) {          /* never the first sectors of a disk other systems use */
+    if (!shared) {          /* an erased disk is LordOS's alone: its first sectors too */
     { const char *const a[] = { "/usr/sbin/grub-install", "--target=i386-pc", dev, NULL };
       if (in_target(a)) FAIL("install.grubBiosFailed"); }
     progress("bootloader", ++boot_step, boot_steps);

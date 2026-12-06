@@ -14,11 +14,20 @@
 #define MP_SWAP_MAX      (64ull << 30)
 #define MP_ESP_NEW_MIN   (100ull << 20)  /* a new EFI partition */
 #define MP_ESP_FMT_MIN   (64ull << 20)   /* an existing one that gets formatted */
+#define MP_BOOT_MIN      (512ull << 20)
+#define MP_VAR_MIN       (2ull << 30)    /* /var and /var/lib */
+#define MP_SMALL_MIN     (512ull << 20)  /* /var/log, /srv, /opt */
 #define MP_LIST_MAX      1024            /* the plan's text fields */
 
-typedef enum { MP_ROOT, MP_HOME, MP_SWAP, MP_ESP, MP_ROLES } MpRole;
+/* The closed list of what a partition can be (docs: /var/tmp contract, AGENTS.md install entry). The
+ * first four keep their old numbers. MP_BIOS is the bios_grub partition GRUB i386-pc needs on a GPT
+ * disk booted through Legacy BIOS: it has no mount point and never gets a file system. */
+typedef enum { MP_ROOT, MP_HOME, MP_SWAP, MP_ESP, MP_BOOT, MP_VAR, MP_VARLIB, MP_VARLOG, MP_SRV, MP_OPT, MP_BIOS, MP_ROLES } MpRole;
 
-/* Where one role goes. num 0: the role is not used (only home and swap may be left out). */
+/* File systems a new one may get. ext4 always; xfs and btrfs only when their mkfs is on the live system. */
+typedef enum { MP_FS_EXT4, MP_FS_XFS, MP_FS_BTRFS, MP_FS_COUNT } MpFs;
+
+/* Where one role goes. num 0: the role is not used (only root, and the ESP on UEFI or bios on BIOS, are required). */
 typedef struct {
     unsigned num;
     int is_new;                 /* a partition this plan creates */
@@ -31,15 +40,18 @@ typedef struct {
     int ndel;
     struct { MpRole role; uint64_t start, end; unsigned num; } add[MP_ROLES];
     int nadd;
-    unsigned part[MP_ROLES];    /* existing partitions chosen for a role, 0 = none */
+    unsigned part[MP_ROLES];    /* existing partitions chosen for a role, 0 = none (never for MP_BIOS: found on the disk) */
     int home_format, esp_format;
     long swap_file;             /* MiB of /swapfile */
+    MpFs fs[MP_ROLES];          /* the file system a formatted role gets (MP_FS_EXT4 unless "fs" says otherwise) */
+    unsigned fs_named;          /* bit r: "fs" named role r */
     MpSlot slot[MP_ROLES];      /* filled by mp_decide */
 } MpPlan;
 
 /* What the disk says. Everything defaults to "no". fstype[n] is blkid's TYPE of partition n. */
 typedef struct {
-    int uefi, boot_tool, busy;
+    int uefi, boot_tool, busy;  /* uefi 0: the live system booted through Legacy BIOS */
+    unsigned fs_avail;          /* bit MpFs: its mkfs exists (MP_FS_EXT4 is always taken as there) */
     FspMbr mbr;
     int table_ok;
     const FspTable *table;
@@ -49,9 +61,20 @@ typedef struct {
     uint64_t esp_free;
 } MpFacts;
 
-/* "root", "home", "swap" or "esp"; -1 for anything else. */
+/* "root", "home", "swap", "esp", "boot", "var", "varlib", "varlog", "srv", "opt" or "bios"; -1 for anything else. */
 int mp_role(const char *s);
 const char *mp_role_name(MpRole r);
+/* "/", "/home", "swap", "/boot/efi", "/boot", "/var", "/var/lib", "/var/log", "/srv", "/opt", "" (bios). */
+const char *mp_role_mount(MpRole r);
+/* The role holds a file system mounted somewhere (not swap, not bios). */
+int mp_role_mounted(MpRole r);
+/* "ext4", "xfs", "btrfs". */
+const char *mp_fs_name(MpFs f);
+/* "root:ext4,home:xfs": the file system of roles that get a new one. 0, or -1 if malformed. */
+int mp_parse_fs(const char *s, MpPlan *pl);
+/* Existing partitions the plan erases (deleted, or given a new file system or swap), after mp_decide.
+ * Returns how many were written to out (at most max). */
+int mp_erased(const MpPlan *pl, unsigned *out, int max);
 
 /* "2,5": partitions to delete. 0, or -1 for anything but distinct numbers 1..128 joined by commas. */
 int mp_parse_delete(const char *s, MpPlan *pl);
