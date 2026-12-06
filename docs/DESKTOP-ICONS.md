@@ -1,11 +1,17 @@
 # Icons and files on the desktop
 
-**Status: built, in development (not in a release yet; the latest release is 0.8.9.6-beta).** This was the design
-study for the roadmap item "Icons and files on the desktop" (`docs/ROADMAP.md`, maintainer, 2026-11-24): the files and
+**Status: built, in development for the next release (not in a release yet; GitHub #307).** This was the design study
+for the roadmap item "Icons and files on the desktop" (`docs/ROADMAP.md`, maintainer, 2026-11-24): the files and
 folders of the XDG Desktop folder, plus optional places and app launchers, shown as icons on the desktop of every
-desktop style (Lord Flow, Lord Classic, Lord Workspaces, Lord Celeste), and handled the way Files handles them. The
-maintainer approved the recommended decisions D1–D13 (section 10). Section 12 says what was built, where it differs
-from this design, and what is still to do; the rest keeps the design as approved, updated where the code differs.
+desktop style (Flow, Classic, Workspaces and Luna), and handled the way Files handles them. The maintainer approved
+the recommended decisions D1–D13 (section 10), and on 2026-12-06 asked that the feature be optional with a clear switch
+in Settings → Desktop & Dock (section 12). Section 12 says what was built, where it differs from this design, and what
+is still to do; the rest keeps the design as approved, updated where the code differs.
+
+**Note.** This study was written while Celeste was one of LordOS's themes and before Luna existed. Since 0.8.9.6.3
+Celeste is a community theme outside this tree: the rows that name Celeste below are design history. Luna got the
+icons with Classic's defaults (section 12). Theme names lost their "Lord" prefix in 0.8.9.6.2; older names below mean
+the same styles.
 
 How to read it:
 
@@ -627,4 +633,25 @@ built from the theme's tokens:
   (Q1); `docs/THEMES-GUIDE.md`; the site's feature pages; the performance scene.
 - **Known looks:** a long name without spaces wraps mid-word at medium size; an Arabic file name with a Latin
   extension takes its direction from its first strong character; light names over a very bright wallpaper are hard to
-  read (a stronger `labelShadow` would help); in Lord Classic a selected icon shows two highlights (icon and label).
+  read (a stronger `labelShadow` would help); in Classic a selected icon shows two highlights (icon and label).
+
+### 12.1 Brought onto the release line (2026-12-06)
+
+- **Merged** onto `feat/mail-ribbon` (about 900 commits later) as `feat/desktop-icons-08964`. `lord.fs.watch` had come
+  in 0.8.9.6.2 already (cherry-picked for Notes); the rest came in with the merge. Files' clipboard, copy jobs, free
+  names and rubber band were lifted into the SDK while Files kept changing: the 255-byte free names (#102), the
+  extension-keeping rename selection, the conflict dialog's planner (#263, now `sdk/fileconflicts.js`) and the Hands
+  transfer events now live in `sdk/fileops.js` / `sdk/filenames.js`, and `apps/files/{ops,names,conflicts}.js`
+  re-export them. The desktop's rename field selects the name up to its extension, as Files does.
+- **The switch.** Settings → Desktop & Dock → Desktop Icons starts with "Show icons on the desktop" (per desktop style;
+  off, `<DesktopIcons />` draws nothing, and nothing is listed or watched). The section shows in Flow and Classic and
+  in any style that lists the new `"desktopIcons"` name in theme.json's `"supports"` (`sdk/thememeta.js`,
+  `tools/themec`); the four official styles list it. A community style doesn't get the section: the theme facade
+  (`sdk/themeapi.js`) has no `<DesktopIcons />`, so the switch would do nothing there.
+- **Defaults (D1) kept:** on in Flow (with the disks) and Classic (Home and Trash), off in Workspaces. **Luna**, which the
+  design left open, takes Classic's (on, Home and Trash) and its own look (`themes/luna/deskicons.js`).
+- **Celeste's parts dropped** (`hoverObstacles`, its scene), as Celeste left LordOS.
+- **Theme sources** changed in `themes/{default,classic,workspaces,luna}/`, so they go through LordOS-themes-official
+  first (`themes/README.md`): a local commit there, then `tools/themes-sync.mjs --from` pins it here.
+- **New scene:** `desk_icons_switch_scene` turns the icons off and on again from Settings in every official style.
+

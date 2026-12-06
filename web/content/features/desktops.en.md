@@ -71,6 +71,10 @@ Since 0.8.9.6.2, the desktops dropped "Lord" from their names: Lord Flow, Lord C
 
 The official desktops (Flow, Classic, Workspaces and Luna) are now developed in their own repository, **LordOS-themes-official** (LordOS-themes until 28 November 2026), like the wallpapers: one folder per desktop with its source, screenshots, a README, its license and where it came from, and a catalog with the SHA-256 of every file. LordOS builds from a checked copy of one pinned version of it, so building LordOS still needs no network, and every file must match the catalog before it's copied in. To make your own, start with [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
+## Icons on the desktop (in development)
+
+In development for the next release (the latest release is 0.8.9.6.3; GitHub #307). The files and folders of your Desktop folder show as icons on the desktop of every style, and you handle them as in Files: select, drag a rubber band, rename with Enter or F2, open, copy and paste, move to the Trash, and drag them to and from Files, LordOS apps and Linux apps. Home, the Trash, your disks and network places can join them, each with its own switch. It is optional: **Settings → Desktop & Dock → Desktop Icons → Show icons on the desktop** turns them on or off for the style you use. They start on in Flow, Classic and Luna and off in Workspaces. Nothing in the Desktop folder ever runs: a program or a script left there is only shown in Files, and a shortcut left by another system only opens the installed app with the same name.
+
 ## Switching
 
 Go to **Settings → Appearance → Desktop style** and pick another one. The change happens right away, without logging out: your open windows come back, each on its own desktop, and your settings stay.

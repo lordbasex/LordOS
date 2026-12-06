@@ -1109,14 +1109,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   failed about one run in two.
 
 ### Added
-- **Icons and files on the desktop, in every desktop style** (in development; `docs/DESKTOP-ICONS.md`, decisions
-  D1–D13). The files and folders of the XDG Desktop folder (`~/Desktop`, `~/Escritorio` in Spanish), and, each behind
+- **Icons and files on the desktop, in every desktop style, with a switch to turn them off** (#307; in development;
+  `docs/DESKTOP-ICONS.md`, decisions D1–D13). The files and folders of the XDG Desktop folder (`~/Desktop`, `~/Escritorio` in Spanish), and, each behind
   its own switch, Home, the Trash, the mounted disks and the connected network places, are icons on the desktop of
-  Lord Flow, Lord Classic, Lord Workspaces and Lord Celeste, handled the way Files handles them. Settings → Desktop &
-  Dock → Desktop Icons has the switch (per desktop style), the places, the size, the arrangement and order, previews,
-  which displays and the launchers added. `theme.json` gains `"desktopIcons": { "default", "places" }`: on with the
-  disks in Lord Flow, on with Home and Trash in Lord Classic, off in Lord Workspaces and Lord Celeste (no migration:
-  the new `settings.desktopIcons` key reads as these defaults).
+  Flow, Classic, Workspaces and Luna, handled the way Files handles them. They are optional: Settings → Desktop & Dock
+  → Desktop Icons starts with the switch "Show icons on the desktop" (per desktop style; off, nothing is drawn, watched
+  or listed), then the places, the size, the arrangement and order, previews, which displays and the launchers added.
+  `theme.json` gains `"desktopIcons": { "default", "places" }`: on with the disks in Flow, on with Home and Trash in
+  Classic and Luna, off in Workspaces (no migration: the new `settings.desktopIcons` key reads as these defaults, and
+  the person's choice is kept per style). A style shows the section when it draws the icons: `"desktopIcons"` is a new
+  name of theme.json's `"supports"` (`sdk/thememeta.js`, `lord-themec`), listed by the four official styles; a
+  community style doesn't get the section, as the theme facade has no `<DesktopIcons />` yet.
   - **The model** (`sdk/deskiconsmodel.js`, pure; `server/tests/desk_icons_model_test.mjs`, 205 checks): a grid per
     display keyed by its connector, column-major from the start edge and mirrored in right to left, cells kept
     logically; four sizes (32/48/64/96 px icons in 76×76, 92×96, 108×116 and 140×152 cells); widgets and each theme's
@@ -1136,32 +1139,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `/` shows nothing either. Resolving again is ordered: when the folder is removed and made again in a row, a stale
     answer from the workers can no longer leave the desktop empty, and a replaced `~/.config` is watched again. It is
     created only on the first drop, paste or New Folder. No new root action, helper, library or exception.
-  - **Following the folder: `lord.fs.watch` / `lord.fs.unwatch`** (new, read-only; decision D13). `lord.fs.watch(folder,
-    fn)` returns an id and calls `fn({ changed: true, overflow, gone })` at most once every 150 ms per watch (the first
-    change after a quiet time at once, the rest coalesced), with no file names: the caller lists the folder again with
-    `listAsync`. `overflow`: the kernel's queue overflowed, or the folder itself was deleted, moved or unmounted; `gone`:
-    the watch no longer sees the folder (its kernel watch is dropped, so a moved folder isn't followed). One inotify fd
-    in lord-server's poll loop (`server/src/fswatch.c`), one non-recursive watch per folder (`IN_ONLYDIR |
-    IN_DONT_FOLLOW | IN_EXCL_UNLINK`), shared by two watches of one folder. The folder is resolved like a read (never
-    `/proc`, `/sys`, `/dev`, `/run`), must be a folder (`fs.notFolder`), and is refused on a cloud, network or other
-    FUSE mount, from the mount table and the file system's magic number (`fs.watchRemote`); a folder swapped between
-    the check and the watch is refused. At most 16 per session (`fs.tooManyWatches`); every watch ends with the theme's
-    context. Isolated apps don't get it (no broker operation; `sys.unsupported`). `sdk/fs.js` gains `watch(path, fn)`
-    and `useWatch(path, fn)`. The desktop (`sdk/deskicons.js`) watches the Desktop folder, the folder that holds it
+  - **Following the folder** with the read-only `lord.fs.watch` that came in 0.8.9.6.2-beta for this work (one inotify
+    fd in lord-server's loop, coalesced to one call per 150 ms with no file names, at most 16 per session, refused on
+    cloud and network mounts and to isolated apps). The desktop (`sdk/deskicons.js`) watches the Desktop folder, the folder that holds it
     (so a Desktop folder made, removed or replaced from outside is found) and `~/.config` (`user-dirs.dirs`), and lists
     it off the interface's thread (`lord.fs.listAsync`). There is no polling: the only timer left (2 s) is for a
     Desktop folder on a network or cloud share, which inotify can't follow.
   - **Interaction** (`sdk/deskicons.jsx`, `<DesktopIcons />`; its API for theme authors is at the top of the file):
-    Files' selection rules, rubber band, arrows and type-ahead; Enter, F2 and the slow second click rename; double
+    Files' selection rules, rubber band, arrows and type-ahead; Enter, F2 and the slow second click rename (the name
+    selected up to its extension, as in Files); double
     click, ❖↓ or ❖O open (`sdk/sysopen.js`; launchers through `launchDockItem`); the empty-space and item menus (New
     Folder, Paste, Sort By, Keep Arranged, Clean Up, Icon Size, Show in Files, Change Wallpaper…, Desktop Settings…)
     merged with each theme's own; copy, cut and paste on Files' clipboard; Delete to the Trash. A new `desktopFocus`
     state (`sdk/windows.js`) lets the desktop hold the keyboard: no window is focused and no Linux app gets keys
-    meanwhile; any window brought forward takes it back. Show Desktop in Lord Flow, Lord Classic and Lord Celeste gives
-    the desktop the keyboard.
-    Files' clipboard, copy jobs, free names and the rubber band's rules moved into the SDK (`sdk/fileops.js`,
-    `sdk/clipfiles.js`, `sdk/jobqueue.js`, `sdk/filenames.js`, `sdk/marquee.js`) so Files and the desktop share one
-    copy; Files behaves as before.
+    meanwhile; any window brought forward takes it back. Show Desktop in Flow, Classic and Luna gives the desktop the
+    keyboard.
+    Files' clipboard, copy jobs (with the conflict planner of #263 and the Hands transfer events), free names and the
+    rubber band's rules moved into the SDK (`sdk/fileops.js`, `sdk/fileconflicts.js`, `sdk/clipfiles.js`,
+    `sdk/jobqueue.js`, `sdk/filenames.js`, `sdk/marquee.js`) so Files and the desktop share one copy; Files behaves as
+    before (its old modules re-export them).
   - **Drag and drop** (GitHub #188; `deskDropAction` and its helpers in the model). Icons dragged onto a folder icon,
     Home or a disk move in (⌥ copies; a disk or network place copies); onto the Trash place or any `dropTrash` node
     (the Dock's or the taskbar's Trash) they go to the Trash; onto a cell, arranged by hand, they stay there, on another
@@ -1173,27 +1169,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     folder; `lord.fs.copy` takes a source outside the home only when it is a regular file, so a link from there is
     refused.
   - **Per desktop style**, only placement and look:
-    - **Lord Flow**: the work area below the menu bar, always leaving the Dock's side free (also when the Dock hides);
+    - **Flow**: the work area below the menu bar, always leaving the Dock's side free (also when the Dock hides);
       white names with a soft shadow and an accent pill under a selected name.
-    - **Lord Classic**: each display's work area above its taskbar; white labels with a shadow and a light square
+    - **Classic**: each display's work area above its taskbar; white labels with a shadow and a light square
       highlight (`themes/classic/deskicons.js`); Meta+D and the taskbar's Show desktop strip give the desktop the keyboard; Show in App Launcher opens the start
       menu.
-    - **Lord Workspaces**: the work area inside the Context Spine and the top band; the empty-activity card is an
+    - **Workspaces**: the work area inside the Context Spine and the top band; the empty-activity card is an
       obstacle and gives way only when the icons fill the grid (decision D10; `themes/workspaces/model/deskicons.js`,
       the new read-only `deskIconsShown` store in the SDK).
-    - **Lord Celeste**: inside the frame, clear of the hover edges while those are on (`hoverObstacles` in
-      `themes/celeste/model.js`); a drag never opens a drawer; Show in App Launcher opens the launcher drawer on that
-      app.
-  - **Strings**: every new string in all 35 languages (3 new error codes among them).
-  - **Tests**: `build/fswatch-test` (108 checks: create, delete, renames within, into and out of the folder,
-    attributes, a 200-file burst as one call, the 150 ms coalescing and the poll timeout, non-recursive, a real queue
-    overflow, a folder deleted or moved and replaced by a link, the 16-watch limit, shared watches, `/proc`, a file, a
-    link to a file, FUSE and CIFS mounts), a broker case, `fs_watch_sdk_test.mjs`, `desk_icons_model_test.mjs`, the new
+    - **Luna**: each display's work area above its taskbar; white names with a dark shadow, a selected name on a solid
+      accent box (`themes/luna/deskicons.js`); Meta+D gives the desktop the keyboard; Show in App Launcher opens the
+      start menu. Its defaults follow Classic's (the design left them to be decided).
+  - **Strings**: the 63 new strings (26 in Settings, 37 in the shell) in all 35 languages.
+  - **Tests**: `desk_icons_model_test.mjs`, the new
     `desk_icons_watch_test.mjs` (the folder, its parent and `~/.config` watched, no timer, a share on a timer), and
-    headless scenes: `desk_icons_scene`, `desk_icons_all_scene` (every theme, English and Arabic: drawn, no icon on a
+    headless scenes: `desk_icons_scene`, `desk_icons_switch_scene` (Settings' switch off and on again in every official
+    style, English, Spanish and Arabic: the setting per style, the desktop following it, the folder untouched),
+    `desk_icons_all_scene` (every official style, English and Arabic: drawn, no icon on a
     widget or another icon, inside the work area, F2 rename on disk, a folder opens in Files and a note in an app, a
     `.desktop` never runs), `desk_icons_flow_scene`, `classic_deskicons_scene`, `ws_desk_icons_scene`,
-    `desk_icons_celeste_scene` and `desk_dnd_scene` (26 checks, with lord-server's real copy: a message kept outside
+    and `desk_dnd_scene` (26 checks, with lord-server's real copy: a message kept outside
     the home is saved on the desktop as `.eml`, #188). Not yet checked on the VM or on several real monitors.
 
 - **The assistant and mascot are now called Alma** (issue #312; the maintainer's decision of 2026-12-02): the name

@@ -965,11 +965,6 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   `lordos-issue` (`--toolkits --last`) and in `tools/wl-conformance.mjs`. Left: Qt 5 and Qt 6 end to end, the X11
   rows inside a real LordOS session (dev VM screenshot), creating the 9 `toolkit:*` labels on GitHub, and turning on
   the snapshot's `toolkits` field once no supported release reads it with the old 5-field check.
-- [ ] **Desktop icons in every theme** (approved by the maintainer on 2026-11-25; design `docs/drafts/DESKTOP-ICONS.md`,
-  being built on branch `feat/desktop-icons`). The Desktop folder's files, optional places and app launchers on the
-  desktop of Flow, Classic, Workspaces and Luna, with Files' selection, rename, menus and Trash, drag and drop with
-  Files and Linux apps (a Thunderbird message dropped on the desktop is saved as `.eml`: the last case of #188), and the
-  read-only `lord.fs.watch`. No new exception.
 - [ ] **Remote desktop (5673): improvements 2 to 5** (`docs/drafts/REMOTE-5673-OPTIMIZATION.md`; improvement 1, VA-API on the
   compositor's GPU, one frame in flight, rate and colour, ships in 0.8.9.6.1):
   2. RTP `playout-delay` (min 0, max 0) so Chrome and Edge hold no frames: 15–60 ms less click-to-pixel.
@@ -1000,14 +995,15 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   screenshot (a notification and the Settings page) and on a Raspberry Pi. Later: the network trigger (per-process
   connections), packaged programs checked against dpkg's checksums, cancelling a model download (needs a root-side
   cancel for `pkg-install`), the engine on the GPU, the "Live statistics" board.
-- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; built, in development after 0.8.9.6;
-  `docs/DESKTOP-ICONS.md`, decisions D1–D13 approved). The files and folders of the Desktop folder, and Home, the Trash,
+- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; #307; built, in development for the next release,
+  with an on/off switch in Settings → Desktop & Dock per style, on by default in Flow, Classic and Luna, off in
+  Workspaces; `docs/DESKTOP-ICONS.md`, decisions D1–D13 approved). The files and folders of the Desktop folder, and Home, the Trash,
   the disks and network places behind their own switches, are icons on each display in all four desktop styles,
   through one SDK piece (`sdk/deskicons.jsx`, `sdk/deskiconsmodel.js`): per-display cells keyed by connector, grid
   snap, right to left, Files' selection rules, rubber band, the context menus, renaming by Enter, F2 or the slow second
   click, drag and drop to and from Files, LordOS apps and Linux apps, and widgets and each theme's own bars kept clear.
-  A `.desktop` file never runs; JS never writes one. New read-only `lord.fs.watch`/`unwatch` and `lord.fs.stat`'s
-  `protected` flag. Left for later (`docs/DESKTOP-ICONS.md` §12): the check on VM 127 with real Thunderbird and
+  A `.desktop` file never runs; JS never writes one. It follows the folder with the read-only `lord.fs.watch` (0.8.9.6.2)
+  and `protected` in `lord.fs.stat` and `statAsync`. Left for later (`docs/DESKTOP-ICONS.md` §12): the check on VM 127 with real Thunderbird and
   Chromium drags and on several monitors, "Add to Desktop" from each theme's app launcher, undo and Quick Preview on
   the desktop, and Files watching its open folders.
 - [ ] **iCloud: choose what to sync** ([#241](https://github.com/lordbasex/LordOS/issues/241); on the roadmap, not

@@ -71,6 +71,10 @@ Desde a 0.8.9.6.2, os desktops tiraram "Lord" dos nomes: Lord Flow, Lord Classic
 
 Os desktops oficiais (Flow, Classic, Workspaces e Luna) agora são desenvolvidos no seu próprio repositório, o **LordOS-themes-official** (LordOS-themes até 28 de novembro de 2026), como os papéis de parede: uma pasta por desktop com o seu código, capturas, um README, a sua licença e a sua procedência, e um catálogo com o SHA-256 de cada arquivo. O LordOS é construído a partir de uma cópia verificada de uma versão fixada, então compilar o LordOS continua sem precisar de rede, e cada arquivo tem de conferir com o catálogo antes de ser copiado. Para fazer o seu, comece pelo [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
+## Ícones na área de trabalho (em desenvolvimento)
+
+Em desenvolvimento para a próxima versão (a última publicada é a 0.8.9.6.3; GitHub #307). Os arquivos e pastas da sua pasta Área de Trabalho aparecem como ícones na área de trabalho de todos os estilos, e você os usa como no Arquivos: selecionar, arrastar um retângulo de seleção, renomear com Enter ou F2, abrir, copiar e colar, mandar para a Lixeira, e arrastá-los de e para o Arquivos, apps do LordOS e apps do Linux. Início, a Lixeira, seus discos e os locais de rede podem se juntar a eles, cada um com sua chave. É opcional: **Ajustes → Mesa e Dock → Ícones da área de trabalho → Mostrar ícones na área de trabalho** os liga ou desliga para o estilo que você usa. Começam ligados no Flow, no Classic e no Luna, e desligados no Workspaces. Nada da pasta Área de Trabalho é executado: um programa ou script deixado ali só aparece no Arquivos, e um atalho deixado por outro sistema só abre o app instalado com o mesmo nome.
+
 ## Como trocar
 
 Vá em **Ajustes → Aparência → Estilo da área de trabalho** e escolha outro. A troca é imediata, sem sair da sessão: suas janelas abertas voltam, cada uma no seu desktop, e seus ajustes ficam.
