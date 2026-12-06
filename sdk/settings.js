@@ -76,7 +76,8 @@ const DEFAULTS = {
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration
   linuxMenuRow: {},           // 0.8.9.6.3, the window menu's "Show LordOS's menu row in this app": { <app key>: true } for the Linux apps
                               // that keep LordOS's row in a theme that declares "windowMenu" (windowmenumodel.js); new key, no migration
-  gtkAppMenus: false,         // (prototype, 0.8.10, off pending approval) GTK apps' menus in Flow's bar from LordOS's curated map (gtkmenus.js); new key, no migration
+  gtkAppMenus: true,          // 0.8.10, Settings → Appearance → Window options "Menus for GNOME apps in the menu bar": GTK apps' menus in
+                              // Flow's bar from LordOS's curated map (gtkmenus.js); migration 11 turns the prototype's saved false on
   windowSnap: true,           // 0.8.8.10 (#182), Settings → Desktop & Dock → Windows: dragging a window to an edge snaps it (snap.js snapAllowed); new key, no migration
   x11Scaling: 'self',         // 0.8.8.8, Settings → Displays → X11 apps: 'self' (they scale themselves, sharp) | 'lordos' (wayland.js)
   appsOff: [],                // 0.8.8.8, Store → Installed → Deactivate: built-in apps turned off (appsoff.js, appsoffmodel.js)
@@ -99,7 +100,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 10;
+export const SETTINGS_SCHEMA = 11;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -158,6 +159,11 @@ const MIGRATIONS = [
   [10, (s) => moveRetiredTheme(s, userThemeInstalled)], // 0.8.9.6.3: Celeste left LordOS (a community theme now): its
                           // users get Flow, everything else kept, and one notification (themesmovedmodel.js,
                           // themeswitch.jsx noticeMovedTheme); not someone who installed the community Celeste already
+  [11, (s) => {           // 0.8.10: GTK apps' menus in Flow's bar became on by default (approved 2026-12-06). The prototype
+    // before it kept gtkAppMenus false, saved with the rest of the settings, and nothing in the UI could change it, so
+    // a saved false is never a choice: it turns on. The switch in Settings → Appearance → Window options is the choice.
+    return s.gtkAppMenus === false ? { ...s, gtkAppMenus: true } : s;
+  }],
 ];
 // a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
 function userThemeInstalled(id) {

@@ -1,8 +1,9 @@
-// gtkmenus.js — (prototype, 0.8.10) a GTK app's menus in a theme's menu bar (Flow), from the curated map in
-// sdk/gtkmenusmodel.js. OFF unless settings.gtkAppMenus is true: activating another app's D-Bus actions waits for the
-// maintainer's approval (AGENTS.md; the proposed wording is in the branch's report). Only a theme whose window menu
-// opens from a menu bar ("menuBar" opener: Flow) gets them; a theme that draws a window's menus inside its frame would
-// add a row to the window, which the Linux window menu (0.8.9.6.3) took away.
+// gtkmenus.js — (0.8.10, approved by the maintainer on 2026-12-06; AGENTS.md "GTK apps' menus in the menu bar") a GTK
+// app's menus in a theme's menu bar (Flow), from the curated map in sdk/gtkmenusmodel.js, while settings.gtkAppMenus is
+// on (the default; Settings → Appearance → Window options). Only a theme whose window menu opens from a menu bar
+// ("menuBar" opener: Flow) gets them; a theme that draws a window's menus inside its frame would add a row to the
+// window, which the Linux window menu (0.8.9.6.3) took away. An AI agent (Hands) may use the rows like the person: its
+// click is in the Hands audit trail, and lord-server sends a row's keys only where the agent's own keys could go.
 //
 //   startGtkMenus()      follows the windows and the setting
 //   gtkMenuGroups(win)   the menus for one window, ready for wm.setMenus (null: none)
@@ -11,9 +12,9 @@ import { settings } from './settings.js';
 import { t, locale } from './i18n.js';
 import { runningTheme } from './runningtheme.js';
 import { surfaceOf } from './wayland.js';
-import { gtkMenusFor, menuLabelKey, itemLabelKey, HINTS } from './gtkmenusmodel.js';
+import { menusForWindow, menuLabelKey, itemLabelKey, HINTS, gtkMenusOn } from './gtkmenusmodel.js';
 
-const on = (s = settings.get()) => s.gtkAppMenus === true;
+const on = () => gtkMenusOn(settings.get());
 const barTheme = () => { const m = runningTheme().windowMenu; return !!(m && m.declared && m.openers.includes('menuBar')); };
 
 // the row's effect; a shortcut goes to the window once the menu has closed and the window has the keyboard again
@@ -26,9 +27,7 @@ function run(id, it) {
 }
 
 export function gtkMenuGroups(win) {
-  const a = win && win.args;
-  if (!a || a.x11 || a.pkg || a.web || !surfaceOf(win.id)) return null;
-  const menus = gtkMenusFor(a.appId);
+  const menus = win && surfaceOf(win.id) ? menusForWindow(win.args) : null;
   if (!menus) return null;
   return menus.map((m) => ({
     label: t(menuLabelKey(m.key)),

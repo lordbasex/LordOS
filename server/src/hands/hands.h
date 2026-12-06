@@ -557,6 +557,7 @@ void hands_qa(int on);
 int  hands_qa_mode(void);
 /* the agent's input is being delivered now (lord.hands.injecting) and how many events it has sent */
 int  hands_injecting(void);
+int  hands_keys_refused(void);           /* an agent's keys would be refused where they go now: HANDS_WHY_*, 0 none */
 /* Fail closed: the agent's input is being delivered, or the agent's input came after the person's last real click or key
  * (motion never counts, time never clears it, nor the agent disconnecting): a security-state change now is the
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */

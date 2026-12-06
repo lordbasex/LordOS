@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Hälften, Viertel, Drittel und Anordnungen mehrerer Fenster im Menü „Fenster“ und im Menü der Titelleiste. Das Ziehen eines Fensters an einen Bildschirmrand hat einen eigenen Schalter.",
   "dock.maxMenu.label": "Kachelmenü auf der Maximieren-Taste",
   "dock.maxMenu.footer": "Den Zeiger auf der Taste ruhen lassen, sie gedrückt halten oder mit der rechten Taste klicken, um eine Anordnung zu wählen. Ein einfacher Klick maximiert weiterhin.",
+  "dock.gtkMenus.label": "Menüs für GNOME-Apps in der Menüleiste",
+  "dock.gtkMenus.footer": "GNOME-Apps ohne eigene Menüs, wie GNOME Web, erhalten Ablage, Bearbeiten, Darstellung und mehr in der Menüleiste.",
   "dock.size": "Größe",
   "dock.small": "Klein",
   "dock.taskbar": "Position der Taskleiste",

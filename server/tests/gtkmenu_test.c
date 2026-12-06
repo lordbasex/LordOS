@@ -1,4 +1,4 @@
-/* gtkmenu_test.c — (prototype) the closed tables behind a GTK app's menus in LordOS's menu bar (src/hw/gtkmenu.h):
+/* gtkmenu_test.c — the closed tables behind a GTK app's menus in LordOS's menu bar (src/hw/gtkmenu.h):
  * GApplication's object path for an app id, the action table per app, the shortcut table. */
 #include "../src/hw/gtkmenu.h"
 
@@ -46,6 +46,12 @@ int main(void) {
     CHECK(!gtkmenu_action_ok("org.gnome.Nautilus", "new-window"));
     CHECK(!gtkmenu_action_ok(NULL, "new-window"));
     CHECK(!gtkmenu_action_ok("org.gnome.Epiphany", NULL));
+    {   /* the string sent is the table's, never the caller's */
+        char mine[] = "new-window";
+        const char *a = gtkmenu_action("org.gnome.Epiphany", mine);
+        CHECK(a && a != mine && !strcmp(a, "new-window"));
+        CHECK(gtkmenu_action("org.gnome.Epiphany", "quit") == NULL);
+    }
     for (size_t i = 0; i < GTKMENU_NACTIONS; i++) {
         char p[256];
         CHECK(gtkmenu_object_path(GTKMENU_ACTIONS[i].app, p, sizeof p) == 0);
@@ -62,6 +68,8 @@ int main(void) {
     }
     CHECK(gtkmenu_key("reload")->code == KEY_R && gtkmenu_key("reload")->mods == GTKMENU_CTRL);
     CHECK(gtkmenu_key("back")->mods == GTKMENU_ALT && gtkmenu_key("back")->letter == 0);
+    CHECK(gtkmenu_key("zoomIn")->code == KEY_KPPLUS && gtkmenu_key("zoomOut")->code == KEY_KPMINUS);   /* every layout */
+    CHECK(gtkmenu_key("zoomIn")->letter == 0 && gtkmenu_key("zoomOut")->letter == 0);
     CHECK(gtkmenu_key("quit") == NULL);                   /* not in the table: Ctrl+Q is the app menu's Quit */
     CHECK(gtkmenu_key("") == NULL && gtkmenu_key(NULL) == NULL);
 

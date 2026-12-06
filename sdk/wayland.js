@@ -167,7 +167,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });
         break;
       }
-      const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)),
+      const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, flatpak: !!d.flatpak, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)),
         // own: the isolated LordOS app lord-server itself started for this client (its broker connection's pid), '' for any
         // other client. Security decisions read this, never pkg, which comes from the app_id the client chose
         own: typeof d.own === 'string' && d.own && getApp(d.own)?.isolated ? d.own : '' };

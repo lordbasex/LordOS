@@ -57,6 +57,7 @@
 #include "../keyboard.h"
 #include "../hw/gtkmenu.h"
 #include "../hw/gtkact.h"
+#include "portal.h"
 #include "../fsops.h"
 #include "../fplent.h"
 #include "../fsasync.h"
@@ -2108,30 +2109,34 @@ static JSValue f_wl_paste(JSContext *c, JSValueConst this_val, int argc, JSValue
     (void)this_val; (void)argc; (void)argv;
     return JS_NewBool(c, wl_send_paste());
 }
-/* (prototype, hw/gtkmenu.h; sdk/gtkmenus.js uses them only while settings.gtkAppMenus is on)
+/* (hw/gtkmenu.h, AGENTS.md "GTK apps' menus in the menu bar"; sdk/gtkmenus.js uses them while settings.gtkAppMenus is on)
  * lord.wayland.appAction(id, action) → bool: one of window id's app's own application actions, by its name in
- * gtkmenu.h's table for that window's app id; lord-server asks the bus that the name's owner is the window's process.
- * lord.wayland.shortcut(id, name) → bool: one of gtkmenu.h's shortcuts, by name, to window id while it has the keys. */
+ * gtkmenu.h's table for that window's app id (lord-server's, never the caller's); lord-server asks the bus that the
+ * name's owner is the window's process (hw/gtkact.c). true: asked, not done.
+ * lord.wayland.shortcut(id, name) → bool: one of gtkmenu.h's shortcuts, by name, to window id while it has the keys.
+ * Neither while the session is locked or away. An AI agent (Hands) may use the rows (maintainer, 2026-12-06): its
+ * click is in the Hands audit trail like any other; the keys of a row its input set off go only where its own keys
+ * could (hands_keys_refused: never into a password field, a protected window or a system prompt). */
 static JSValue f_wl_app_action(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     int32_t id = 0;
-    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1])) return JS_FALSE;
+    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1]) || portal_session_away()) return JS_FALSE;
     const char *action = JS_ToCString(c, argv[1]);
     if (!action) return JS_FALSE;
-    int pid = wl_surface_pid(id);
-    int ok = pid > 0 && gtkact_activate(pid, wl_surface_app_id(id), action) == 0;
+    int ok = gtkact_activate(id, action) == 0;
     JS_FreeCString(c, action);
     return JS_NewBool(c, ok);
 }
 static JSValue f_wl_shortcut(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     int32_t id = 0;
-    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1])) return JS_FALSE;
+    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1]) || portal_session_away()) return JS_FALSE;
     const char *name = JS_ToCString(c, argv[1]);
     if (!name) return JS_FALSE;
     const GtkMenuKey *k = gtkmenu_key(name);
     JS_FreeCString(c, name);
     if (!k) return JS_FALSE;
+    if (hands_origin_refused(js_run_origin()) && hands_keys_refused()) return JS_FALSE;
     int code = k->letter ? kb_code_for(k->letter) : 0;
     return JS_NewBool(c, wl_send_shortcut(id, k->mods, code ? code : k->code));
 }

@@ -103,6 +103,8 @@
   "dock.tiling.footer": "Pusės, ketvirčiai, trečdaliai ir kelių langų išdėstymai meniu „Langas“ ir antraštės juostos meniu. Lango vilkimas prie ekrano krašto turi atskirą jungiklį.",
   "dock.maxMenu.label": "Išdėstymo plytelėmis meniu ant išdidinimo mygtuko",
   "dock.maxMenu.footer": "Norėdami pasirinkti išdėstymą, palaikykite žymiklį ant mygtuko, laikykite jį nuspaustą arba spustelėkite dešiniuoju pelės mygtuku. Paprastas spustelėjimas kaip ir anksčiau išdidina langą.",
+  "dock.gtkMenus.label": "GNOME programų meniu meniu juostoje",
+  "dock.gtkMenus.footer": "GNOME programos be savų meniu, pvz., GNOME Web, meniu juostoje gauna Failas, Taisa, Rodymas ir kitus meniu.",
   "dock.size": "Dydis",
   "dock.small": "Mažas",
   "dock.taskbar": "Užduočių juostos vieta",

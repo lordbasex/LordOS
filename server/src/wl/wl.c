@@ -6476,9 +6476,20 @@ int wl_send_shortcut(int id, unsigned mods, int code) {
     mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
     return 1;
 }
-const char *wl_surface_app_id(int id) {
-    Surf *s = dpy ? find(id) : NULL;
-    return s ? s->app_id : "";
+/* A window a menu row's application action may be for (hw/gtkact.c asks when the row is clicked and again just before
+ * Activate is sent): a mapped Wayland toplevel without a parent, of a client that is not lord-server, Xwayland, a
+ * sandboxed one (Flatpak, a security context), an isolated LordOS app or a protected window, and whose connecting
+ * process is still alive with the same pid (kbi_peer_alive: a client whose process exited, its pid maybe reused by
+ * another, is refused). Its client's pid, its app id copied into app; 0 refused. */
+int wl_gtkmenu_window(int id, char *app, size_t n) {
+    Surf *s = dpy && id > 0 ? find(id) : NULL;
+    if (app && n) app[0] = 0;
+    if (!s || s->role != R_TOPLEVEL || s->parent || !s->mapped || !s->client || s->client == xwl_client || s->xw) return 0;
+    pid_t pid = client_pid(s->client);
+    if (pid <= 0 || pid == getpid() || client_sandboxed(s->client) || brokersrv_app_of_pid((int)pid) || node_protected(s->node)) return 0;
+    if (!kbi_peer_alive(wl_client_get_fd(s->client), (int)pid)) return 0;
+    if (app && n) snprintf(app, n, "%s", s->app_id);
+    return (int)pid;
 }
 
 /* Key latency trace (keylag.h): only keys for a Linux app, never an isolated LordOS app or a

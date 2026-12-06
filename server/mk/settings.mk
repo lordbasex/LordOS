@@ -121,9 +121,15 @@ build/batthist-test: tests/batthist_test.c src/hw/batthist.c src/hw/batthist.h s
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/batthist_test.c src/hw/batthist.c
 	./$@ || (rm -f $@; exit 1)
-# (prototype) the closed tables behind a GTK app's menus in LordOS's menu bar (src/hw/gtkmenu.h): object paths, actions, shortcuts
-test: build/gtkmenu-test
+# the closed tables behind a GTK app's menus in LordOS's menu bar (src/hw/gtkmenu.h): object paths, actions, shortcuts
+test: build/gtkmenu-test build/gtkact-test
 build/gtkmenu-test: tests/gtkmenu_test.c src/hw/gtkmenu.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gtkmenu_test.c
+	./$@ || { rm -f $@; exit 1; }
+# an application action over D-Bus against a fake session bus (src/hw/gtkact.c): owner and pid checks, forged answers,
+# the window gone or its process changed in between, the rate limit
+build/gtkact-test: tests/gtkact_test.c src/hw/gtkact.c src/vault/dbus.c src/hw/gtkact.h src/hw/gtkmenu.h src/vault/dbus.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gtkact_test.c src/hw/gtkact.c src/vault/dbus.c
 	./$@ || { rm -f $@; exit 1; }

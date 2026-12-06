@@ -1,4 +1,4 @@
-// gtkmenusmodel.js — (prototype, 0.8.10; off unless settings.gtkAppMenus, pending the maintainer's approval) the menus
+// gtkmenusmodel.js — (0.8.10, approved 2026-12-06; AGENTS.md "GTK apps' menus in the menu bar") the menus
 // LordOS's menu bar shows for a GTK app that has none to export, as plain data (tested by
 // server/tests/gtk_menus_model_test.mjs; sdk/gtkmenus.js turns it into the bar's menus).
 //
@@ -16,6 +16,14 @@
 //   gtkMenusFor(appId)            the app's menus, checked, or null
 //   menuLabelKey(key) / itemLabelKey(key)   the catalog keys of a menu's title and a row's label (shell.json)
 //   cleanAppMenus(v)              a map checked: rows with an unknown kind, name or label are dropped
+//   gtkMenusTheme(meta)           a theme (theme.json, cleaned) opens its window menu from a menu bar (Flow): only such a
+//                                 theme shows the menus and the switch in Settings → Appearance → Window options
+//   gtkMenusOn(settings)          the switch (settings.gtkAppMenus; on unless false)
+//   menusForWindow(args)          a window's menus from its args: none for X11, isolated, web and notice windows; a
+//                                 Flatpak window keeps only its shortcut rows (lord-server refuses a sandboxed app's
+//                                 D-Bus actions: its bus goes through a proxy, and it could name another app)
+
+import { themeWindowMenu } from './windowmenumodel.js';
 
 export const SHORTCUT_NAMES = ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'find', 'newTab', 'closeTab', 'openLocation',
   'print', 'savePage', 'reload', 'stop', 'zoomIn', 'zoomOut', 'actualSize', 'readerMode', 'viewSource', 'fullScreen', 'back',
@@ -36,7 +44,7 @@ export const itemLabelKey = (key) => SHARED_LABELS[key] || `shell.gtkMenu.${key}
 // the hints are shown as the menu shows LordOS's own (⌃ for Control: the key the app gets, not Flow's ❖)
 export const HINTS = {
   undo: '⌃Z', redo: '⌃⇧Z', cut: '⌃X', copy: '⌃C', paste: '⌃V', selectAll: '⌃A', find: '⌃F', newTab: '⌃T', closeTab: '⌃W',
-  openLocation: '⌃L', print: '⌃P', savePage: '⌃S', reload: '⌃R', stop: 'Esc', zoomIn: '⌃=', zoomOut: '⌃−', actualSize: '⌃0',
+  openLocation: '⌃L', print: '⌃P', savePage: '⌃S', reload: '⌃R', stop: 'Esc', zoomIn: '⌃+', zoomOut: '⌃−', actualSize: '⌃0',
   readerMode: '⌃⌥R', viewSource: '⌃U', fullScreen: 'F11', back: '⌥←', forward: '⌥→', home: '⌥Home', bookmarkPage: '⌃D',
   showBookmarks: '⌃⇧O', newWindow: '⌃N', newPrivateWindow: '⌃⇧N', reopenTab: '⌃⇧T', showHistory: '⌃H', preferences: '⌃,',
   downloads: '⌃⇧Y',
@@ -99,4 +107,22 @@ export function cleanAppMenus(v) {
 const CLEAN = cleanAppMenus(APP_MENUS);
 export function gtkMenusFor(appId) {
   return typeof appId === 'string' && Object.prototype.hasOwnProperty.call(CLEAN, appId) ? CLEAN[appId] : null;
+}
+
+export function gtkMenusTheme(meta) {
+  const m = themeWindowMenu(meta);
+  return !!(m.declared && m.openers.includes('menuBar'));
+}
+export const gtkMenusOn = (s) => !(s && s.gtkAppMenus === false);
+
+export function menusForWindow(a) {
+  if (!a || typeof a !== 'object' || a.x11 || a.pkg || a.web || a.notice || a.own) return null;
+  const menus = gtkMenusFor(a.appId);
+  if (!menus || !a.flatpak) return menus;
+  const out = [];
+  for (const m of menus) {
+    const items = tidy(m.items.filter((it) => it === '-' || !it.action));
+    if (items.length) out.push({ key: m.key, items });
+  }
+  return out.length ? out : null;
 }

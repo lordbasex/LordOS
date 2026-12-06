@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Halvor, fjärdedelar, tredjedelar och arrangemang av flera fönster i menyn Fönster och i namnlistens meny. Att dra ett fönster till en skärmkant har en egen brytare.",
   "dock.maxMenu.label": "Rutmeny på maximeringsknappen",
   "dock.maxMenu.footer": "Håll pekaren över knappen, håll knappen nedtryckt eller högerklicka för att välja en layout. Ett vanligt klick maximerar fortfarande.",
+  "dock.gtkMenus.label": "Menyer för GNOME-appar i menyraden",
+  "dock.gtkMenus.footer": "GNOME-appar utan egna menyer, som GNOME Web, får Arkiv, Redigera, Innehåll och mer i menyraden.",
   "dock.size": "Storlek",
   "dock.small": "Liten",
   "dock.taskbar": "Aktivitetsfältets placering",

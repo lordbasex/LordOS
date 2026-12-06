@@ -1,4 +1,5 @@
-/* gtkmenu.h — (prototype, 0.8.10; off unless settings.gtkAppMenus, pending the maintainer's approval: AGENTS.md) the
+/* gtkmenu.h — (0.8.10, approved by the maintainer on 2026-12-06: AGENTS.md "GTK apps' menus in the menu bar"; while
+ * settings.gtkAppMenus is on, the default in Flow) the
  * closed tables behind a Linux GTK app's menus in LordOS's menu bar (sdk/gtkmenusmodel.js draws them; docs/WAYLAND.md
  * "Menus of GTK apps"). Pure, header-only, tested by build/gtkmenu-test.
  *
@@ -8,11 +9,15 @@
  *
  *   - an application action: org.gtk.Actions.Activate(<name>, [], {}) on the app's own well-known bus name, at its
  *     GApplication object path (gtkmenu_object_path), only when the name's owner is the very process of the window's
- *     Wayland client (GetConnectionUnixProcessID, hw/gtkact.c). The action must be in GTKMENU_ACTIONS for that app id:
- *     never a parameter, never an action of another app, never a name that came from JS unchecked.
+ *     Wayland client (GetConnectionUnixProcessID, hw/gtkact.c), sent to that owner's unique name. The action must be in
+ *     GTKMENU_ACTIONS for that app id: never a parameter, never an action of another app, never a name from JS (the
+ *     table's own string is sent). Never for an Xwayland, sandboxed (Flatpak), isolated LordOS or protected window.
  *   - a keyboard shortcut: one of GTKMENU_KEYS, sent only to the window that has the keyboard (wl.c
  *     wl_send_shortcut), the way Ctrl+V of the emoji panel (wl_send_paste) and Flow's ❖ → Ctrl already reach a Linux
- *     app. The letter is looked up in the active layout first (keyboard.c kb_code_for), so Ctrl+R stays "R" on AZERTY. */
+ *     app. The letter is looked up in the active layout first (keyboard.c kb_code_for), so Ctrl+R stays "R" on AZERTY;
+ *     zoom uses the keypad's + and − (KP_Add, KP_Subtract), which every layout has and NumLock doesn't change. When an
+ *     AI agent's input set the row off (Hands), the keys go only where its own keys could (js_sys.c: no password field,
+ *     no protected window, no system prompt). Nothing while the session is locked or away. */
 #ifndef LORD_HW_GTKMENU_H
 #define LORD_HW_GTKMENU_H
 
@@ -35,7 +40,7 @@ static const GtkMenuKey GTKMENU_KEYS[] = {
     { "closeTab", GTKMENU_CTRL, KEY_W, 'w' },         { "openLocation", GTKMENU_CTRL, KEY_L, 'l' },
     { "print", GTKMENU_CTRL, KEY_P, 'p' },            { "savePage", GTKMENU_CTRL, KEY_S, 's' },
     { "reload", GTKMENU_CTRL, KEY_R, 'r' },           { "stop", 0, KEY_ESC, 0 },
-    { "zoomIn", GTKMENU_CTRL, KEY_EQUAL, '=' },       { "zoomOut", GTKMENU_CTRL, KEY_MINUS, '-' },
+    { "zoomIn", GTKMENU_CTRL, KEY_KPPLUS, 0 },        { "zoomOut", GTKMENU_CTRL, KEY_KPMINUS, 0 },
     { "actualSize", GTKMENU_CTRL, KEY_0, '0' },       { "readerMode", GTKMENU_CTRL | GTKMENU_ALT, KEY_R, 'r' },
     { "viewSource", GTKMENU_CTRL, KEY_U, 'u' },       { "fullScreen", 0, KEY_F11, 0 },
     { "back", GTKMENU_ALT, KEY_LEFT, 0 },             { "forward", GTKMENU_ALT, KEY_RIGHT, 0 },
@@ -61,12 +66,14 @@ static const GtkMenuAction GTKMENU_ACTIONS[] = {
 };
 #define GTKMENU_NACTIONS (sizeof GTKMENU_ACTIONS / sizeof GTKMENU_ACTIONS[0])
 
-static inline int gtkmenu_action_ok(const char *app, const char *action) {
-    if (!app || !action) return 0;
+/* the table's own name of action for app, or NULL: what is sent is always the table's string, never the caller's */
+static inline const char *gtkmenu_action(const char *app, const char *action) {
+    if (!app || !action) return NULL;
     for (size_t i = 0; i < GTKMENU_NACTIONS; i++)
-        if (!strcmp(GTKMENU_ACTIONS[i].app, app) && !strcmp(GTKMENU_ACTIONS[i].action, action)) return 1;
-    return 0;
+        if (!strcmp(GTKMENU_ACTIONS[i].app, app) && !strcmp(GTKMENU_ACTIONS[i].action, action)) return GTKMENU_ACTIONS[i].action;
+    return NULL;
 }
+static inline int gtkmenu_action_ok(const char *app, const char *action) { return gtkmenu_action(app, action) != NULL; }
 
 /* The object path GApplication exports for an app id: "/" + the id with '.' → '/' and '-' → '_'
  * (g_application_id_to_object_path). Only ids made of [A-Za-z0-9._-], at least two elements, none empty; 0 on success. */

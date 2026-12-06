@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Felek, negyedek, harmadok és több ablak elrendezései az Ablak menüben és a címsor menüjében. Az ablak képernyőszélre húzásának saját kapcsolója van.",
   "dock.maxMenu.label": "Csempézési menü a teljes méret gombon",
   "dock.maxMenu.footer": "Elrendezés választásához tartsa a mutatót a gombon, tartsa lenyomva a gombot, vagy kattintson rá jobb gombbal. Az egyszerű kattintás továbbra is teljes méretre vált.",
+  "dock.gtkMenus.label": "GNOME-alkalmazások menüi a menüsorban",
+  "dock.gtkMenus.footer": "A saját menü nélküli GNOME-alkalmazások, például a GNOME Web, Fájl, Szerkesztés, Nézet és további menüket kapnak a menüsorban.",
   "dock.size": "Méret",
   "dock.small": "Kicsi",
   "dock.taskbar": "Tálca helyzete",

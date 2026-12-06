@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Halves, quarters, thirds and arrangements of several windows in the Window menu and in the title bar's menu. Dragging a window to an edge of the screen is a separate switch.",
   "dock.maxMenu.label": "Tiling menu on the maximize button",
   "dock.maxMenu.footer": "Rest the pointer on the button, hold it down or right-click it to choose a layout. A plain click still maximizes.",
+  "dock.gtkMenus.label": "Menus for GNOME apps in the menu bar",
+  "dock.gtkMenus.footer": "GNOME apps without menus of their own, like GNOME Web, get File, Edit, View and more in the menu bar.",
   "dock.size": "Size",
   "dock.small": "Small",
   "dock.taskbar": "Taskbar position",

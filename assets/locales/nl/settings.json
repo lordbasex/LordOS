@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Helften, kwarten, derden en indelingen van meerdere vensters in het menu Venster en in het menu van de titelbalk. Een venster naar een schermrand slepen heeft een eigen schakelaar.",
   "dock.maxMenu.label": "Tegelmenu op de maximaliseerknop",
   "dock.maxMenu.footer": "Laat de aanwijzer op de knop rusten, houd de knop ingedrukt of klik er met de rechtermuisknop op om een indeling te kiezen. Een gewone klik maximaliseert nog steeds.",
+  "dock.gtkMenus.label": "Menu's voor GNOME-apps in de menubalk",
+  "dock.gtkMenus.footer": "GNOME-apps zonder eigen menu's, zoals GNOME Web, krijgen Archief, Wijzig, Weergave en meer in de menubalk.",
   "dock.size": "Grootte",
   "dock.small": "Klein",
   "dock.taskbar": "Positie van de taakbalk",

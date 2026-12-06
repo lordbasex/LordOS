@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Pencere menüsünde ve başlık çubuğu menüsünde yarımlar, çeyrekler, üçte birler ve birden çok pencerenin düzenleri. Bir pencereyi ekranın kenarına sürüklemenin ayrı bir anahtarı vardır.",
   "dock.maxMenu.label": "Ekranı kapla düğmesinde döşeme menüsü",
   "dock.maxMenu.footer": "Bir yerleşim seçmek için imleci düğmenin üzerinde bekletin, düğmeyi basılı tutun veya sağ tıklayın. Normal tıklama yine pencereyi büyütür.",
+  "dock.gtkMenus.label": "Menü çubuğunda GNOME uygulamalarının menüleri",
+  "dock.gtkMenus.footer": "GNOME Web gibi kendi menüsü olmayan GNOME uygulamaları, menü çubuğunda Dosya, Düzen, Görüntü ve daha fazlasını alır.",
   "dock.size": "Boyut",
   "dock.small": "Küçük",
   "dock.taskbar": "Görev çubuğu konumu",

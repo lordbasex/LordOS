@@ -1,4 +1,4 @@
-// gtk_menus_model_test.mjs — (prototype) a GTK app's menus in LordOS's menu bar (sdk/gtkmenusmodel.js): the curated
+// gtk_menus_model_test.mjs — a GTK app's menus in LordOS's menu bar (sdk/gtkmenusmodel.js): the curated
 // map is clean, every action and shortcut it names is in lord-server's closed tables (server/src/hw/gtkmenu.h), every
 // label is in every language's catalog, and the checker drops what doesn't fit. Run: node tests/gtk_menus_model_test.mjs
 import { readFileSync, readdirSync } from 'node:fs';
@@ -32,6 +32,39 @@ const c = M.cleanAppMenus(dirty);
 check('the checker keeps only good rows, tidied', JSON.stringify(c) === JSON.stringify({ 'org.gnome.Epiphany': [{ key: 'file',
   items: [{ key: 'a', action: 'new-window' }, '-', { key: 'e', shortcut: 'copy' }] }] }));
 check('the checker refuses junk', JSON.stringify(M.cleanAppMenus(null)) === '{}' && JSON.stringify(M.cleanAppMenus([])) === '{}');
+
+// the switch: on by default (0.8.10), off only when the person turns it off
+check('on by default', M.gtkMenusOn({}) === true && M.gtkMenusOn(null) === true && M.gtkMenusOn({ gtkAppMenus: true }) === true);
+check('off when turned off', M.gtkMenusOn({ gtkAppMenus: false }) === false);
+const settingsSrc = readFileSync(path.join(repo, 'sdk/settings.js'), 'utf8');
+check('settings.js: the default is on', /\n\s*gtkAppMenus: true,/.test(settingsSrc));
+
+// only a theme whose window menu opens from a menu bar (Flow) shows them, by its theme.json
+const themeJson = (id) => JSON.parse(readFileSync(path.join(repo, 'themes', id, 'theme.json'), 'utf8'));
+check('Flow shows them', M.gtkMenusTheme(themeJson('default')) === true);
+for (const id of ['classic', 'luna', 'workspaces']) check(`${id} doesn't`, M.gtkMenusTheme(themeJson(id)) === false);
+check('a theme that says nothing doesn\'t', M.gtkMenusTheme({}) === false && M.gtkMenusTheme(null) === false);
+check('menuBar without "windowMenu" in supports doesn\'t', M.gtkMenusTheme({ supports: [], windowMenu: { opener: ['menuBar'] } }) === false);
+
+// which windows get them
+const web = { appId: 'org.gnome.Epiphany' };
+check('GNOME Web\'s window', JSON.stringify(M.menusForWindow(web)) === JSON.stringify(ephy));
+for (const k of ['x11', 'pkg', 'web', 'notice']) check(`not a ${k} window`, M.menusForWindow({ ...web, [k]: true }) === null);
+check('not an isolated app\'s own window', M.menusForWindow({ ...web, own: 'files' }) === null);
+check('no args, none', M.menusForWindow(null) === null && M.menusForWindow({}) === null);
+const fp = M.menusForWindow({ ...web, flatpak: true });
+const fpRows = fp.flatMap((m) => m.items);
+check('a Flatpak window keeps only shortcut rows', fpRows.length > 0 && fpRows.every((x) => x === '-' || (x.shortcut && !x.action)));
+check('a Flatpak window: separators tidy', fp.every((m) => m.items[0] !== '-' && m.items[m.items.length - 1] !== '-' &&
+  m.items.every((x, i) => !(x === '-' && m.items[i + 1] === '-'))));
+check('a Flatpak window keeps Edit whole', JSON.stringify(fp.find((m) => m.key === 'edit').items.filter((x) => x !== '-').map((x) => x.key)) ===
+  JSON.stringify(['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'find']));
+
+// the switch's label in every catalog
+for (const l of readdirSync(path.join(repo, 'assets/locales'))) {
+  const cat = JSON.parse(readFileSync(path.join(repo, 'assets/locales', l, 'settings.json'), 'utf8'));
+  check(`${l}: the switch's label and hint`, typeof cat['dock.gtkMenus.label'] === 'string' && typeof cat['dock.gtkMenus.footer'] === 'string');
+}
 
 // labels in every catalog
 const langs = readdirSync(path.join(repo, 'assets/locales'));

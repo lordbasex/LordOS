@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Moitiés, quarts, tiers et dispositions de plusieurs fenêtres dans le menu Fenêtre et dans le menu de la barre de titre. Faire glisser une fenêtre vers un bord de l’écran a son propre interrupteur.",
   "dock.maxMenu.label": "Menu de mosaïque sur le bouton d’agrandissement",
   "dock.maxMenu.footer": "Laissez le pointeur sur le bouton, maintenez-le enfoncé ou faites un clic droit pour choisir une disposition. Un simple clic agrandit toujours la fenêtre.",
+  "dock.gtkMenus.label": "Menus des apps GNOME dans la barre des menus",
+  "dock.gtkMenus.footer": "Les apps GNOME sans menus propres, comme GNOME Web, ont Fichier, Édition, Présentation et plus dans la barre des menus.",
   "dock.size": "Taille",
   "dock.small": "Petit",
   "dock.taskbar": "Position de la barre des tâches",

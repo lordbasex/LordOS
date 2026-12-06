@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Mitades, cuartos, tercios y disposiciones de varias ventanas en el menú Ventana y en el menú de la barra de título. Arrastrar una ventana a un borde de la pantalla tiene su propio interruptor.",
   "dock.maxMenu.label": "Menú de mosaico en el botón de maximizar",
   "dock.maxMenu.footer": "Deja el puntero sobre el botón, mantenlo pulsado o haz clic derecho para elegir una disposición. Un clic normal sigue maximizando.",
+  "dock.gtkMenus.label": "Menús de las apps de GNOME en la barra de menús",
+  "dock.gtkMenus.footer": "Las apps de GNOME sin menús propios, como GNOME Web, tienen Archivo, Edición, Ver y más en la barra de menús.",
   "dock.size": "Tamaño",
   "dock.small": "Chico",
   "dock.taskbar": "Posición de la barra de tareas",

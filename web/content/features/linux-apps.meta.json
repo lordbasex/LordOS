@@ -67,6 +67,14 @@
         "es": "El diálogo de archivos del sistema (0.8.8). Las apps de Linux sin diálogo propio reciben este mismo a través del portal de selección de archivos.",
         "pt": "O diálogo de arquivos do sistema (0.8.8). Os apps Linux sem diálogo próprio recebem este mesmo pelo portal de seleção de arquivos."
       }
+    },
+    {
+      "file": "docs/gtk-app-menus.png",
+      "caption": {
+        "en": "GNOME Web with File, Edit, View, History and Bookmarks in Flow's menu bar (in development for 0.8.10).",
+        "es": "GNOME Web con Archivo, Edición, Ver, Historial y Marcadores en la barra de menús de Flow (en desarrollo para la 0.8.10).",
+        "pt": "O GNOME Web com Arquivo, Editar, Visualizar, Histórico e Favoritos na barra de menus do Flow (em desenvolvimento para a 0.8.10)."
+      }
     }
   ],
   "diagrams": [

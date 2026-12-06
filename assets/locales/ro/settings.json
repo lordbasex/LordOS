@@ -103,6 +103,8 @@
   "dock.tiling.footer": "Jumătăți, sferturi, treimi și aranjamente ale mai multor ferestre în meniul Fereastră și în meniul barei de titlu. Tragerea unei ferestre la o margine a ecranului are propriul comutator.",
   "dock.maxMenu.label": "Meniu de mozaic pe butonul de maximizare",
   "dock.maxMenu.footer": "Ține cursorul pe buton, ține-l apăsat sau dă clic dreapta pentru a alege o aranjare. Un clic simplu maximizează în continuare.",
+  "dock.gtkMenus.label": "Meniuri pentru aplicațiile GNOME în bara de meniu",
+  "dock.gtkMenus.footer": "Aplicațiile GNOME fără meniuri proprii, precum GNOME Web, primesc Fișier, Editare, Vizualizare și altele în bara de meniu.",
   "dock.size": "Dimensiune",
   "dock.small": "Mic",
   "dock.taskbar": "Poziția barei de activități",

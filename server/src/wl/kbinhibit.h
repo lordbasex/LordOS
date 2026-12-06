@@ -30,6 +30,8 @@ int kbi_identity(int procfd, char *out, size_t n);
  * kernel without it, by pid (SO_PEERCRED's, which the caller passes), as soon as the client connects. -1 if gone,
  * or if the pidfd and the pid disagree. */
 int kbi_peer_proc(int sock, int pid);
+/* (gtkmenu.h) the socket's peer process (SO_PEERPIDFD) is alive and is still pid: 1, else 0 (also without SO_PEERPIDFD). */
+int kbi_peer_alive(int sock, int pid);
 /* .flatpak-info's text (a key file) → the name= of its [Application] group, if it is a valid app id. 1, or 0. */
 /* A client that connected through a security context (wp_security_context_v1, secctx.c): its identity is the app id
  * the sandbox engine gave the context, a checked one, since only a client outside any sandbox may create a context.

@@ -28,7 +28,8 @@ in JavaScript ("secret fields") across LordOS, and the camera and the microphone
 and Hands gets levels, events and an audit trail in Logs. **Mail**: the new window, compose ribbon, labels, rules,
 signing and encryption, calendars, contacts and tasks of the big providers' accounts, and Alma in Mail. **The desktop
 cube**'s engine and SDK are in, off and inert until a style asks for them (the Cube style publishes after 0.8.10), and
-every PNG is checked chunk by chunk before stb_image decodes it. Also: a Wi-Fi card ifupdown configured can be
+every PNG is checked chunk by chunk before stb_image decodes it. Also: GNOME apps' menus (GNOME Web's File, Edit,
+View, History and Bookmarks) in Flow's menu bar, a Wi-Fi card ifupdown configured can be
 handed over to LordOS (#350), sound fixes (#332, Bay Trail and Cherry Trail firmware #345), NVIDIA's firmware on the
 amd64 ISO, CJK fonts recommended, Whisper's dictation models as packages, and fixes proposed by @ffabiomc (#340, #342;
 his pull request #3 to the official themes made Flow's bar and Dock solid with Transparency off).
@@ -222,28 +223,52 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `build/portal-gs-test` (the file written, switched with the look, a person's own kept) and
     `tests/csd_lights_test.mjs` (the place agrees with the sheet and Flow's lights).
 
-- **Menus for GNOME apps in Flow's menu bar: a prototype, off and waiting for approval** (in development; branch
-  `feat/gtk-app-menus`, not for 0.8.10 until the maintainer approves the new AGENTS.md entry). With GNOME Web focused,
-  Flow's bar showed only "Web" and "Window": GTK 4 header-bar apps export no menu bar (no `org.gtk.Menus` menubar), and
-  GNOME Web's window actions (reload, find, bookmark) are never on its bus; only its application actions are
-  (`/org/gnome/Epiphany`, `org.gtk.Actions`). With `settings.gtkAppMenus` (false, nothing turns it on yet) and a theme
-  whose window menu opens from a menu bar (Flow), a curated map per app id (`sdk/gtkmenusmodel.js`) adds File, Edit,
-  View, History and Bookmarks for GNOME Web (`sdk/gtkmenus.js`, through `wm.setMenus`). A row either activates one of
-  the app's own application actions (New Window, New Private Window, Reopen Closed Tab, Show All History, Downloads,
-  Preferences, Clear Browsing Data, Import and Export Bookmarks) or sends one named shortcut (Ctrl+T, Ctrl+R, Ctrl+F,
-  Alt+Left, F11 and the rest) to that window while it has the keyboard. Both lists are closed in C
-  (`server/src/hw/gtkmenu.h`); JS passes a window id and a name. lord-server's new session-bus client
-  (`server/src/hw/gtkact.c`, our own D-Bus code, connected on first use) asks the bus for the app id's owner and that
-  owner's pid, and sends `org.gtk.Actions.Activate` to the unique name only when the pid is the window's own Wayland
-  client: a window that claims GNOME Web's app id gets nothing done (checked: an impostor GTK 4 window with
-  `org.gnome.Epiphany` as its id; its New Window row is refused and logged). The shortcut is sent like the emoji
-  panel's Ctrl+V (`wl_send_shortcut` next to `wl_send_paste`), never to an isolated LordOS app or a protected window,
-  with its letter found in the active layout (`kb_code_for`). 30 new labels in all 35 languages (`shell.gtkMenu.*`;
-  Edit's rows reuse `shell.edit.*`). Checked in an isolated headless session with Debian's GNOME Web 48.5: the bar
-  reads Web File Edit View History Bookmarks Window; File → New Tab opened a tab, History → Show All History opened
-  GNOME Web's history dialog over D-Bus. Tests: `build/gtkmenu-test` (object paths, the tables) and
-  `tests/gtk_menus_model_test.mjs` (the JS map is inside the C tables, every label in every language, the checker).
-  The proposed AGENTS.md wording is in the release notes folder (`agents_wording-gtk-menus.md`).
+- **Menus for GNOME apps in Flow's menu bar** (in development for 0.8.10-beta; approved by the maintainer on
+  2026-12-06, AGENTS.md "GTK apps' menus in the menu bar"). With GNOME Web focused, Flow's bar showed only "Web" and
+  "Window": GTK 4 header-bar apps export no menu bar (no `org.gtk.Menus` menubar), and GNOME Web's window actions
+  (reload, find, bookmark) are never on its bus; only its application actions are (`/org/gnome/Epiphany`,
+  `org.gtk.Actions`). Now a curated map per app id (`sdk/gtkmenusmodel.js`) adds File, Edit, View, History and Bookmarks
+  for GNOME Web (`sdk/gtkmenus.js`, through `wm.setMenus`) in a style whose window menu opens from a menu bar (Flow).
+  **On by default**, with a switch in Settings → Appearance → Window options, "Menus for GNOME apps in the menu bar"
+  (shown only for such a style; all 35 languages); settings migration 11 turns on the prototype's saved `false`, which
+  no switch could set. A row either activates one of the app's own application actions (New Window, New Private
+  Window, Reopen Closed Tab, Show All History, Downloads, Preferences, Clear Browsing Data, Import and Export
+  Bookmarks) or sends one named shortcut (Ctrl+T, Ctrl+R, Ctrl+F, Alt+Left, F11 and the rest) to that window while it
+  has the keyboard. Both lists are closed in C (`server/src/hw/gtkmenu.h`); JS passes a window id and a name, never a
+  key, a bus name, a path or a parameter.
+  - **Actions**: lord-server's new session-bus client (`server/src/hw/gtkact.c`, our own D-Bus code, connected on first
+    use) takes the window's pid and app id itself (`wl_gtkmenu_window`), asks the bus for the app id's owner and that
+    owner's pid, looks at the window again, and sends `org.gtk.Actions.Activate` to the owner's **unique** name only
+    when the pid is the window's own Wayland client: a window that claims GNOME Web's app id gets nothing done.
+  - **Security review before the merge** (2026-12-06), each fix with a test: the window is checked again just before
+    `Activate` (still there, same pid, same app id, its connecting process still alive by `SO_PEERPIDFD`, so a pid
+    reused while the bus answered is not it: `kbi_peer_alive`); never for an Xwayland window, a sandboxed client
+    (Flatpak, a security context), an isolated LordOS app or a protected window (a Flatpak window keeps only the
+    shortcut rows: its bus goes through xdg-dbus-proxy); an answer whose sender isn't the bus is ignored instead of
+    ending the call (the bus's own answer still decides); the action sent is the table's own string, never the
+    caller's; at most 4 started a second besides 8 in flight; a session bus that can't be reached isn't tried again
+    for 10 s (the handshake blocks the compositor, now for at most 1 s); nothing while the session is locked or away
+    (`portal_session_away`); zoom sends the keypad's + and −, which every layout has (Ctrl+= is a dead key on a German
+    keyboard).
+  - **Hands**: an AI agent may use the rows like the person (the maintainer's choice); its click is in the Hands audit
+    trail like any other, and the keys of a row its input set off go only where its own keys could
+    (`hands_keys_refused`: never into a password field, a protected window or a system prompt).
+  - The shortcut is sent like the emoji panel's Ctrl+V (`wl_send_shortcut` next to `wl_send_paste`), never to an
+    isolated LordOS app or a protected window, the person's held modifiers given back after it, with its letter found
+    in the active layout (`kb_code_for`). 30 labels in all 35 languages (`shell.gtkMenu.*`; Edit's rows reuse
+    `shell.edit.*`).
+  - Tests: `build/gtkmenu-test` (object paths, the tables, the table's string sent), the new `build/gtkact-test`
+    (against a fake session bus: the whole path to the unique name, another owner, forged answers, the window gone or
+    its process changed in between, no owner, a wrong signature, the rate limit; 47 checks),
+    `tests/gtk_menus_model_test.mjs` (the JS map inside the C tables, the default and the switch, which styles show
+    them, Flatpak windows, every label in every language; 98 checks) and migration 11 in
+    `tests/keyboard_default_test.mjs`. Checked after the review in an isolated headless session (this tree's
+    lord-server, Flow, its own session bus, a Latin American keyboard) with Debian's GNOME Web 48.5: a settings file of
+    the prototype (schema 10, `gtkAppMenus: false`) came up with the menus on; File → New Tab opened a tab, View → Zoom
+    In (keypad +) zoomed twice, History → Show All History opened GNOME Web's history dialog over D-Bus; an impostor
+    GTK 4 window with `org.gnome.Epiphany` as its id got Web's menus but its New Window opened nothing ("gtkact:
+    org.gnome.Epiphany is owned by another process than the window's; not activated", after `GetNameOwner` and
+    `GetConnectionUnixProcessID` on the bus); the switch off leaves Web's bar with Web and Window only.
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
   aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the

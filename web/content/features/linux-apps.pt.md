@@ -44,10 +44,13 @@ O JavaScript do LordOS não consegue escrever arquivos `.desktop`, então a inte
 - **Senhas:** o Secret Service padrão é servido pelo chaveiro do LordOS, então os navegadores podem guardar seus segredos ali sem outro daemon de chaveiro.
 - **Forçar saída** (desde a 0.8.5): no Flow, Forçar saída… no menu da coroa lista os apps abertos e encerra o escolhido sem perguntar a ele. Para um app Linux encerra só o processo desse app; um app X11 recebe um pedido para fechar.
 - **Apps padrão sem escolher** (desde a 0.8.6): se você não escolheu um app para um tipo de arquivo, o arquivo abre com o padrão do sistema ou com o primeiro app instalado que declara o seu tipo, mostrado como "Automático" em Ajustes → Apps padrão. Os apps que você escolheu continuam como estão.
+- **Menus para os apps do GNOME** (em desenvolvimento para a 0.8.10): o GNOME Web e outros apps do GNOME guardam seus comandos numa barra de cabeçalho e não têm barra de menus própria, então no Flow a barra de menus agora dá a eles Arquivo, Editar, Visualizar, Histórico e Favoritos. Cada item executa um dos comandos do próprio app ou aperta o atalho dele por você. O `lord-server` verifica por D-Bus que o comando vai mesmo para o app dono da janela, então uma janela que finge ser o GNOME Web não consegue nada. Ligado por padrão; desliga em Configurações → Aparência → Opções de janela → Menus dos apps do GNOME na barra de menus.
 
 [[shot:2]]
 
 [[shot:3]]
+
+[[shot:6]]
 
 ## Novo na 0.8.8.8
 

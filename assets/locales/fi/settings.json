@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Puolikkaat, neljännekset, kolmannekset ja usean ikkunan asettelut Ikkuna-valikossa ja otsikkopalkin valikossa. Ikkunan vetämisellä näytön reunaan on oma kytkimensä.",
   "dock.maxMenu.label": "Ruudutusvalikko suurennuspainikkeessa",
   "dock.maxMenu.footer": "Pidä osoitinta painikkeen päällä, pidä painiketta pohjassa tai napsauta sitä hiiren oikealla valitaksesi asettelun. Tavallinen napsautus suurentaa ikkunan kuten ennenkin.",
+  "dock.gtkMenus.label": "GNOME-sovellusten valikot valikkopalkissa",
+  "dock.gtkMenus.footer": "GNOME-sovellukset, joilla ei ole omia valikoita, kuten GNOME Web, saavat valikkopalkkiin Tiedosto-, Muokkaa-, Näytä- ja muita valikoita.",
   "dock.size": "Koko",
   "dock.small": "Pieni",
   "dock.taskbar": "Tehtäväpalkin sijainti",
