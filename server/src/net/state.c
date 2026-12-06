@@ -100,8 +100,12 @@ int net_proc_holds(const char *comm, const char *cmdline, size_t len, long uid, 
 /* The candidates in /proc, read once for every interface asked about within a quarter of a second (the shell asks
  * for all of them on every refresh). */
 #define PROC_TTL_MS 250
+/* Only root's processes take a place in the table (any account can name a process wpa_supplicant and start many); if
+ * root's own still don't fit, every interface is taken as held (overflow): failing closed, never starting a second
+ * supplicant beside one that wasn't recorded. */
 typedef struct { int pid; long uid; char comm[20]; char args[1024]; size_t len; } ProcSeen;
-static struct { char root[PATH_MAX]; long ms; int n, valid; ProcSeen v[24]; } proc_cache;
+#define PROC_SEEN_MAX 64
+static struct { char root[PATH_MAX]; long ms; int n, valid, overflow; ProcSeen v[PROC_SEEN_MAX]; } proc_cache;
 
 static long now_ms(void) {
     struct timespec t;
@@ -125,6 +129,7 @@ static void proc_scan(const char *root) {
     long t = now_ms();
     if (proc_cache.valid && !strcmp(proc_cache.root, root) && t - proc_cache.ms < PROC_TTL_MS) return;
     proc_cache.n = 0;
+    proc_cache.overflow = 0;
     proc_cache.valid = 1;
     proc_cache.ms = t;
     snprintf(proc_cache.root, sizeof proc_cache.root, "%s", root);
@@ -132,7 +137,7 @@ static void proc_scan(const char *root) {
     snprintf(dir, sizeof dir, "%s/proc", root);
     DIR *d = opendir(dir);
     struct dirent *e;
-    while (d && (e = readdir(d)) && proc_cache.n < (int)(sizeof proc_cache.v / sizeof proc_cache.v[0])) {
+    while (d && (e = readdir(d))) {
         char *end;
         long pid = strtol(e->d_name, &end, 10);
         if (*end || pid <= 0) continue;
@@ -141,15 +146,20 @@ static void proc_scan(const char *root) {
         if (!read_small(p, comm, sizeof comm)) continue;
         comm[strcspn(comm, "\n")] = 0;
         if (strcmp(comm, "wpa_supplicant") && strcmp(comm, "dhclient") && strcmp(comm, "dhcpcd")) continue;
-        ProcSeen *s = &proc_cache.v[proc_cache.n];
+        /* root's only: real and effective uid 0 ("Uid:\t<real>\t<effective>\t…") */
         char st[2048];
         snprintf(p, sizeof p, "%s/%ld/status", dir, pid);
         const char *u = read_small(p, st, sizeof st) ? strstr(st, "\nUid:") : NULL;
         if (!u) continue;
-        s->uid = strtol(u + 5, NULL, 10);
+        char *q;
+        long ruid = strtol(u + 5, &q, 10), euid = strtol(q, NULL, 10);
+        if (ruid != 0 || euid != 0) continue;
+        if (proc_cache.n == PROC_SEEN_MAX) { proc_cache.overflow = 1; break; }
+        ProcSeen *s = &proc_cache.v[proc_cache.n];
         snprintf(p, sizeof p, "%s/%ld/cmdline", dir, pid);
         s->len = read_small(p, s->args, sizeof s->args);
         if (!s->len) continue;
+        s->uid = 0;
         s->pid = (int)pid;
         snprintf(s->comm, sizeof s->comm, "%s", comm);
         proc_cache.n++;
@@ -171,6 +181,7 @@ int net_foreign_pids(const char *root, const char *ifname, int kind, int *pids, 
 
 static int foreign_kind(const char *root, const char *ifname) {
     proc_scan(root);
+    if (proc_cache.overflow) return NET_MGR_WPA;           /* more of root's than the table holds: held (fail closed) */
     int best = NET_MGR_NONE;
     for (int i = 0; i < proc_cache.n; i++) {
         ProcSeen *s = &proc_cache.v[i];

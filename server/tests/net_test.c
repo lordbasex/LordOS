@@ -379,6 +379,37 @@ static int test_managers(void) {
     MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n", 0644));
     MG(!strcmp(net_manager_name(NET_MGR_WPA), "wpa_supplicant") && !strcmp(net_manager_word(NET_MGR_WPA), "wpa_supplicant") &&
        !strcmp(net_manager_word(NET_MGR_DHCLIENT), "dhclient") && !strcmp(net_manager_word(NET_MGR_DHCPCD), "dhcpcd"));
+    /* a user can't hide root's holder by starting many processes called wpa_supplicant naming the card (security
+     * review): they take no place; with root's one among them the card is still held, without it it is free */
+    for (int k = 2000; k < 2300; k++) {
+        char rel[64];
+        snprintf(rel, sizeof rel, "/proc/%d/comm", k);
+        MG(!mg_write(root, rel, "wpa_supplicant\n", 0644));
+        snprintf(rel, sizeof rel, "/proc/%d/status", k);
+        MG(!mg_write(root, rel, "Name:\twpa_supplicant\nUid:\t1000\t1000\t1000\t1000\n", 0644));
+        snprintf(pp, sizeof pp, "%s/proc/%d/cmdline", root, k);
+        if ((cf = fopen(pp, "w"))) { fwrite(wpa_ifup, 1, sizeof wpa_ifup, cf); fclose(cf); }
+    }
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_WPA);
+    MG(net_foreign_pids(root, w, 0, pids, 4) == 1 && pids[0] == 812);       /* only root's is one to stop */
+    /* a process whose effective uid is a user's isn't root's either */
+    MG(!mg_write(root, "/proc/812/status", "Name:\twpa_supplicant\nUid:\t0\t1000\t0\t0\n", 0644));
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE && net_foreign_pids(root, w, 0, pids, 4) == 0);
+    /* more of root's than the table holds (each for another card): every interface counts as held, failing closed */
+    for (int k = 3000; k < 3070; k++) {
+        char rel[64];
+        snprintf(rel, sizeof rel, "/proc/%d/comm", k);
+        MG(!mg_write(root, rel, "dhclient\n", 0644));
+        snprintf(rel, sizeof rel, "/proc/%d/status", k);
+        MG(!mg_write(root, rel, "Name:\tdhclient\nUid:\t0\t0\t0\t0\n", 0644));
+        snprintf(pp, sizeof pp, "%s/proc/%d/cmdline", root, k);
+        static const char dh9[] = "/sbin/dhclient\0veth9";
+        if ((cf = fopen(pp, "w"))) { fwrite(dh9, 1, sizeof dh9, cf); fclose(cf); }
+    }
+    net_proc_forget();
+    MG(net_system_manager_at(root, 3, w) != NET_MGR_NONE && net_system_manager_at(root, 2, "enp1s0") != NET_MGR_NONE);
     snprintf(cmd, sizeof cmd, "rm -rf '%s/proc'", root);
     if (system(cmd)) bad++;
     net_proc_forget();

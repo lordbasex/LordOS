@@ -2500,8 +2500,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   between "Connected", "No address" and "Cable unplugged". Now: lord-netd and the shell also know an ifupdown interface
   by ifupdown's own record (`/run/network/ifstate.<if>`, world-readable), read files pulled in with `source` (Debian's
   default `source /etc/network/interfaces.d/*`) besides `source-directory`, and count a wpa_supplicant, dhclient or
-  dhcpcd of root's running for that interface as its holder (`net_proc_holds`: never a user's process, never LordOS's
-  own; the shell's state says `manager: wpa_supplicant|dhclient|dhcpcd`), so `apply_config` never starts a second
+  dhcpcd of root's running for that interface as its holder (`net_proc_holds`: only root's, real and effective uid
+  0, so a user's processes named like that take no place in the scan's table, and if root's ever outnumber it every
+  interface counts as held; never LordOS's own; the shell's state says `manager: wpa_supplicant|dhclient|dhcpcd`), so `apply_config` never starts a second
   supplicant or DHCP client beside it (it checks again itself). `net-manage` takes an interface from ifupdown (widened
   with the maintainer's approval on 2026-12-06; `server/src/net/ifdtake.c`): it first checks every file can be edited
   (nothing is touched otherwise: a line continuation, or a `mapping`/`rename` naming it, answers `net.heldIfupdown`
@@ -2953,7 +2954,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   files and folders writable by others refused with nothing written; ifupdown's state record read and cleared.
   `net-test prochold`: which processes hold an interface (ifup's and a unit's wpa_supplicant, dhclient, dhcpcd's title;
   not LordOS's own, not NetworkManager's D-Bus one, not a user's, not another card's). `net-test managers` grew the
-  installer's layouts, an unreadable file with ifupdown's state record, and a wpa_supplicant under a fixture `/proc`.
+  installer's layouts, an unreadable file with ifupdown's state record, a wpa_supplicant under a fixture `/proc`, 300
+  user-owned fakes that change nothing, an effective uid that isn't root's, and a full table that fails closed.
   `netmodel_test.mjs` and `wifi_model_test.mjs`: the new managers' names and texts, the held radio's view. New scene
   `settings_wifi_held_scene` (the Wi-Fi tab held by ifupdown, then handed over; en and es shots).
 
