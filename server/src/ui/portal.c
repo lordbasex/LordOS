@@ -55,6 +55,7 @@
 static DConn conn;
 static int up;
 static int only_web;                        /* another program serves the portal: only org.lordos.WebApps1 here */
+static int fm_up;                           /* org.freedesktop.FileManager1 is ours ("Show in folder", fm_call) */
 
 /* valores actuales */
 static int dark = 1;
@@ -489,7 +490,8 @@ void portal_file_chosen(int id, const char *const *paths, int n) {
 enum { O_URI = PORTAL_URI, O_FILE = PORTAL_FILE, O_FOLDER = PORTAL_FOLDER, O_REVEAL = PORTAL_REVEAL };
 static const char *const open_kinds[] = { "uri", "file", "folder", "reveal" };
 /* seen: the local file as it was when the app asked, checked again before the shell opens it (portal_open_still) */
-typedef struct { int id, kind, shown; uint32_t serial; char sender[256], handle[400]; char *target; PortalSeen seen; } Open;
+/* fm: asked through org.freedesktop.FileManager1, which has no Request object: nothing is answered when it is done */
+typedef struct { int id, kind, shown, fm; uint32_t serial; char sender[256], handle[400]; char *target; PortalSeen seen; } Open;
 static Open opens[MAX_OPENS];
 static int nopens, open_seq;
 
@@ -508,8 +510,9 @@ static int hexval(char c) {
     return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
 }
 
-/* file:///path or file://localhost/path, %XX decoded (a NUL is refused) */
-static int file_uri_kind(const char *uri, char *real, PortalSeen *seen) {
+/* file:///path or file://localhost/path, %XX decoded (a NUL is refused); kind O_FILE (a file or a folder to open)
+ * or O_REVEAL (anything lord.fs may show, to select in Files) */
+static int file_uri_kind(const char *uri, int kind, char *real, PortalSeen *seen) {
     const char *p = uri + 7;
     if (!strncasecmp(p, "localhost/", 10)) p += 9;
     if (*p != '/') return -1;
@@ -524,7 +527,7 @@ static int file_uri_kind(const char *uri, char *real, PortalSeen *seen) {
         p += 2;
     }
     name[o] = 0;
-    return portal_file_kind(name, O_FILE, real, seen);
+    return portal_file_kind(name, kind, real, seen);
 }
 
 /* a{sv} options: only handle_token is read (writable, ask and activation_token are not needed here) */
@@ -554,12 +557,19 @@ static void comm_of(unsigned pid, char *comm, size_t n) {
     comm[strcspn(comm, "\n")] = 0;
 }
 
+static int fm_sandboxed(unsigned pid, const char *who);
+
 static void open_show(Open *o, unsigned pid) {
     int fp = wl_focus_pid();
     char who[128] = "", front_app[128] = "", comm[32] = "";
     int front = pid && fp > 0 && (int)pid == fp;
     if (pid && appid_of_pid(pid, who, sizeof who) != 0) who[0] = 0;
     if (!front && who[0] && fp > 0 && appid_of_pid((unsigned)fp, front_app, sizeof front_app) == 0) front = !strcmp(who, front_app);
+    if (o->fm && fm_sandboxed(pid, who)) {        /* nothing reaches the shell; the call was answered already */
+        fprintf(stderr, "portal: FileManager1 from a sandboxed or unknown caller (%s): not shown\n", who[0] ? who : "?");
+        open_drop((int)(o - opens), 0);
+        return;
+    }
     comm_of(pid, comm, sizeof comm);
     HBuf j = { 0 };
     hb_printf(&j, "{\"id\":%d,\"kind\":\"%s\",\"front\":%s,\"target\":", o->id, open_kinds[o->kind], front ? "true" : "false");
@@ -570,9 +580,11 @@ static void open_show(Open *o, unsigned pid) {
     char *json = hb_take(&j);
     o->shown = 1;
     if (json) hw_emit("portal-open", json);
-    else { respond(o->sender, o->handle, 2); open_drop((int)(o - opens), 0); }
+    else { if (!o->fm) respond(o->sender, o->handle, 2); open_drop((int)(o - opens), 0); }
     free(json);
 }
+
+static void open_add(const DMsg *m, int kind, const char *target, const PortalSeen *seen, const char *token);
 
 static void open_call(const DMsg *m, int by_fd, int reveal) {
     if (!m->sig || strcmp(m->sig, by_fd ? "sha{sv}" : "ssa{sv}") || !m->sender) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments"); return; }
@@ -594,26 +606,33 @@ static void open_call(const DMsg *m, int by_fd, int reveal) {
         int ok = !r.err && n > 0 && n <= URI_MAX;
         for (uint32_t i = 0; ok && i < n; i++) ok = (unsigned char)uri[i] > 0x20 && uri[i] != 0x7f;
         if (!ok) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "uri"); return; }
-        if (!strncasecmp(uri, "file://", 7)) kind = file_uri_kind(uri, real, &seen);
+        if (!strncasecmp(uri, "file://", 7)) kind = file_uri_kind(uri, O_FILE, real, &seen);
         else if (portal_web_host(uri, host, sizeof host)) { dbus_error(&conn, m, "org.freedesktop.portal.Error.NotAllowed", "not a web address apps may open"); return; }
         else target = uri;
     }
     const char *token = opt_token(&r);
     if (r.err) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "options"); return; }
     if (kind < 0) { dbus_error(&conn, m, "org.freedesktop.portal.Error.NotAllowed", "not a file apps may open"); return; }
+    open_add(m, kind, target, &seen, token);
+}
+
+/* A checked request becomes one the shell hears of once the bus says who asked. token NULL: asked through
+ * FileManager1, answered now with nothing (no Request object, no Response later). */
+static void open_add(const DMsg *m, int kind, const char *target, const PortalSeen *seen, const char *token) {
     Open *o = &opens[nopens];
     memset(o, 0, sizeof *o);
     o->id = ++open_seq;
     o->kind = kind;
-    o->seen = seen;
+    o->seen = *seen;
+    o->fm = !token;
     snprintf(o->sender, sizeof o->sender, "%s", m->sender);
-    request_path(m->sender, token, o->id, o->handle, sizeof o->handle);
+    if (token) request_path(m->sender, token, o->id, o->handle, sizeof o->handle);
     if (!(o->target = strdup(target))) { dbus_error(&conn, m, "org.freedesktop.portal.Error.Failed", "memory"); return; }
     nopens++;
     DBuf b;
     dw_init(&b);
-    dw_str(&b, o->handle);
-    dbus_reply(&conn, m, "o", &b);
+    if (token) dw_str(&b, o->handle);
+    dbus_reply(&conn, m, token ? "o" : NULL, token ? &b : NULL);
     dw_free(&b);
     /* who asked: the bus answers from the socket's credentials, never the app */
     dw_init(&b);
@@ -635,10 +654,87 @@ int portal_open_still(int id) {
 void portal_open_done(int id, int code) {
     for (int i = 0; i < nopens; i++)
         if (opens[i].id == id && opens[i].shown) {
-            respond(opens[i].sender, opens[i].handle, code == 0 ? 0 : code == 1 ? 1 : 2);
+            if (!opens[i].fm) respond(opens[i].sender, opens[i].handle, code == 0 ? 0 : code == 1 ? 1 : 2);
             open_drop(i, 0);
             return;
         }
+}
+
+/* ---- org.freedesktop.FileManager1 ----
+ * "Show in folder" from Linux apps that are not in a sandbox: Chromium, Firefox, Electron apps and GTK 4's
+ * GtkFileLauncher call ShowItems on the session bus (GNOME's Files serves it there), and without an owner they
+ * fall back to nothing or to an app LordOS doesn't have. Here it is OpenURI's OpenDirectory under another name:
+ * the same checks (portal_file_kind: inside the home folder or the user's disks, not a protected folder), the same
+ * shell code (hw event "portal-open": Files on the folder with the item selected, or Files in the folder), and the
+ * same rule that an app in the background makes the person confirm it (open_show). Only the first URI is used
+ * (a request is one Files window), only file:// URIs; ShowFolders on a file shows the file instead of opening it,
+ * so nothing here ever opens a file with an app. ShowItemProperties shows the item, as LordOS has no other
+ * properties window to open from here. The method answers at once with nothing, and the same for a path that is
+ * missing or not allowed (no existence oracle: such a request just never reaches the shell); an app that leaves the
+ * bus takes its request with it, as an OpenURI one. Only for apps outside a sandbox: a Flatpak caller (or any whose
+ * pid the bus can't give) is never shown anything (fm_sandboxed); it has OpenURI.OpenDirectory with an fd. */
+#define FM_NAME  "org.freedesktop.FileManager1"
+#define FM_PATH  "/org/freedesktop/FileManager1"
+#define FM_IFACE "org.freedesktop.FileManager1"
+#define FM_URIS  64                         /* more URIs than this in one call is no person's selection */
+
+static const char fm_xml[] =
+    "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\"\n"
+    " \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n"
+    "<node>\n"
+    " <interface name=\"org.freedesktop.FileManager1\">\n"
+    "  <method name=\"ShowFolders\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    "  <method name=\"ShowItems\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    "  <method name=\"ShowItemProperties\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    " </interface>\n"
+    "</node>\n";
+
+/* folders: ShowFolders (a folder opens in Files, a file is shown in its folder); else the item is shown */
+static void fm_call(const DMsg *m, int folders) {
+    if (!m->sig || strcmp(m->sig, "ass") || !m->sender) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments"); return; }
+    if (nopens >= MAX_OPENS) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.LimitsExceeded", "too many requests"); return; }
+    DRd r;
+    dr_init(&r, m);
+    size_t end = dr_arr(&r, 4);
+    const char *first = NULL;
+    uint32_t n = 0, count = 0;
+    while (!r.err && dr_more(&r, end)) {
+        uint32_t l = 0;
+        const char *u = dr_str(&r, &l);
+        if (!first && !r.err) { first = u; n = l; }
+        count++;
+    }
+    dr_str(&r, NULL);                       /* the startup id: the window that opens is the shell's */
+    int ok = !r.err && first && count <= FM_URIS && n > 7 && n <= URI_MAX && !strncasecmp(first, "file://", 7);
+    for (uint32_t i = 0; ok && i < n; i++) ok = (unsigned char)first[i] > 0x20 && first[i] != 0x7f;
+    /* the URI's form alone (never what is on disk) decides InvalidArgs: no host but localhost, every %XX two hex
+     * digits and never %00 */
+    const char *p = ok ? first + 7 : "";
+    if (!strncasecmp(p, "localhost/", 10)) p += 9;
+    ok = ok && *p == '/';
+    for (const char *q = p; ok && *q; q++)
+        if (*q == '%') { ok = hexval(q[1]) >= 0 && hexval(q[2]) >= 0 && (q[1] != '0' || q[2] != '0'); q += ok ? 2 : 0; }
+    if (!ok) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "one or more file:// URIs"); return; }
+    char real[PATH_MAX] = "";
+    PortalSeen seen = { 0 };
+    int kind = folders ? file_uri_kind(first, O_FILE, real, &seen) : -1;
+    if (kind != O_FOLDER) kind = file_uri_kind(first, O_REVEAL, real, &seen);
+    /* No existence oracle: a well-formed request is answered the same whether the path is there, allowed or not;
+     * one that isn't simply never reaches the shell. */
+    if (kind < 0) { dbus_reply(&conn, m, NULL, NULL); return; }
+    open_add(m, kind, real, &seen, NULL);
+}
+
+/* A FileManager1 caller in a sandbox (a Flatpak app with the name allowed through its bus proxy): its paths are not
+ * the host's, and showing host files on its word would let it point the person at, or probe, folders outside its
+ * sandbox. It has OpenURI.OpenDirectory with an fd instead. Its root-owned app-lordos-fp-<id>.scope says so, and so
+ * does a /.flatpak-info in its root (an app started some other way). An unknown caller is refused as well. */
+static int fm_sandboxed(unsigned pid, const char *who) {
+    if (!pid) return 1;
+    if (!strncmp(who, "flatpak:", 8)) return 1;
+    char f[64];
+    snprintf(f, sizeof f, "/proc/%u/root/.flatpak-info", pid);
+    return access(f, F_OK) == 0;
 }
 
 /* ---- org.freedesktop.portal.Inhibit and org.freedesktop.ScreenSaver ----
@@ -2360,6 +2456,20 @@ static void handle(const DMsg *m) {
         return;
     }
     if (only_web) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+    /* FileManager1: only on its own path and name */
+    if (m->path && !strcmp(m->path, FM_PATH)) {
+        if (!fm_up || !m->dest || strcmp(m->dest, FM_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+        if (!strcmp(mem, "Introspect")) {
+            DBuf b;
+            dw_init(&b);
+            dw_str(&b, fm_xml);
+            dbus_reply(&conn, m, "s", &b);
+            dw_free(&b);
+        } else if (!strcmp(iface, FM_IFACE) && !strcmp(mem, "ShowFolders")) fm_call(m, 1);
+        else if (!strcmp(iface, FM_IFACE) && (!strcmp(mem, "ShowItems") || !strcmp(mem, "ShowItemProperties"))) fm_call(m, 0);
+        else dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownMethod", "unknown method");
+        return;
+    }
     if (!strcmp(mem, "Introspect")) {
         DBuf b;
         dw_init(&b);
@@ -2464,6 +2574,7 @@ int portal_start(void) {
         only_web = 1;                       /* web apps still ask their questions here */
     }
     int ss = !only_web && own_name(SS_NAME);
+    fm_up = !only_web && own_name(FM_NAME);
     gs_load();
     /* the connections that leave the bus: their holds and requests go with them */
     DBuf b;
@@ -2478,8 +2589,9 @@ int portal_start(void) {
     webask_attach(&conn);                   /* lord-server's own calls to web apps (Show) */
     webalive_attach(&conn);                 /* and their Ping: a lord-web that stopped answering is started again */
     if (!only_web)
-        fprintf(stderr, "portal: Settings, FileChooser, OpenURI, Inhibit, GlobalShortcuts, ScreenCast, Screenshot and Notification on the session bus%s\n",
-                ss ? ", and " SS_NAME : " (" SS_NAME " is another program's)");
+        fprintf(stderr, "portal: Settings, FileChooser, OpenURI, Inhibit, GlobalShortcuts, ScreenCast, Screenshot and Notification on the session bus%s%s\n",
+                ss ? ", and " SS_NAME : " (" SS_NAME " is another program's)", fm_up ? ", and " FM_NAME : "");
+    if (!only_web && !fm_up) fprintf(stderr, "portal: %s is another program's: Show in folder goes there\n", FM_NAME);
     if (!web) fprintf(stderr, "portal: %s is another program's: web apps can't ask for permissions\n", WEBASK_NAME);
     if (!writing) fprintf(stderr, "portal: %s is another program's: the alma command can't write here\n", ALMA_BUS_NAME);
     if (!hands) fprintf(stderr, "portal: %s is another program's: no agent can use this desktop (Hands)\n", HANDS_BUS_NAME);

@@ -291,6 +291,7 @@
     "lord-say": "LordOS's voice: reads text aloud with the voice chosen in Settings.",
     "lord-screencast": "LordOS's screen recorder: records the screen to a video file.",
     "lord-sftp": "The Terminal's file transfer helper, in a sandbox: copies files over an SSH connection.",
+    "lord-open": "Opens a file or a folder from a Linux app in LordOS's own apps: asks the desktop, which opens it the way Files would.",
     "lord-sql": "Databases' helper, in a sandbox: talks to the database servers.",
     "lord-stream": "LordOS's streaming helper, in a sandbox: plays internet radio and video streams.",
     "lord-studio": "LordOS Studio's camera helper: blurs or replaces the background and improves the camera's picture.",

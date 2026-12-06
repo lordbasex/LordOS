@@ -252,6 +252,8 @@ EOF
     else skip "portal-gs-test" "dbus-run-session"; fi
     if have dbus-run-session; then run "portal-cast-test (ScreenCast restore token, Screenshot, FileChooser lending)" dbus-run-session -- build/portal-cast-test
     else skip "portal-cast-test" "dbus-run-session"; fi
+    if have dbus-run-session; then run "portal-open-test (OpenURI.OpenFile, FileManager1 and lord-open over a private bus)" dbus-run-session -- build/portal-open-test
+    else skip "portal-open-test" "dbus-run-session"; fi
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test

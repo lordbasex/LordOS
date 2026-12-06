@@ -23,6 +23,7 @@ import { events as calendarEvents } from './calendar.js';
 import { books as addressBooks, contacts } from './contacts.js';
 import { runsCode } from './runscode.js';
 import { guidePageUrl } from './mailguidemodel.js';
+import { isArchive } from './archive.js';
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
@@ -71,6 +72,9 @@ export function openFileWithApps(path, name, opts = {}) {
     const native = nativeOf(def);
     if (native && getApp(native)) return wm.open(native, { new: true, args: { path } });
     if (def && lord.apps.launchWith(def.replace(/\.desktop$/, ''), path)) return true;
+    // an archive no app is chosen for: Files browses it, as a double click there does (a Linux app's "open the
+    // download" comes here through lord-open and the portal)
+    if (!def && isArchive(fs.basename(path)) && getApp('files')) return wm.open('files', { new: true, args: { path, nonce: Date.now() } });
     if (lord.apps.launchWith('', path)) return true;
   } catch (e) { /* no default app */ }
   if (opts.reveal === false) return false;
