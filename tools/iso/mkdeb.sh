@@ -149,7 +149,7 @@ done
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" alma-agent-body writing-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
  lord-media-hwfall aquarium-render lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
- vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
+ vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 fskbd-x11 "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
            grep -vE 'test|check|bench$|cli$|fuzz|harness|dump|demo|probe|fake|scene|walk|e2e|-client$|\.o$' | sort -u); do
@@ -680,6 +680,12 @@ MEDIADEPS=""
 if [ -x "$L/bin/lord-media" ]; then MEDIADEPS=", libavcodec61, libavformat61, libavutil59, libswscale8, libswresample5, libva2, libva-drm2"; fi
 # the remote desktop is WebRTC only (docs/REMOTE.md, "Video (WebRTC)"): lord-sessiond always links libsrtp2 and usrsctp
 RTCDEPS=", libsrtp2-1, libusrsctp2"
+# file(1) (0.8.10, ws231 QA): xdg-open, which Chromium and most Linux apps run to open a download, finds a file's type
+# with file or mimetype when XDG_CURRENT_DESKTOP=LordOS (xdg-utils' "generic" desktop) and, without either, hands every
+# file to a web browser instead of lordos-mimeapps.list and lord-open. With libmagic1t64 and libmagic-mgc it is about
+# 0.5 MB to download and 10.5 MB installed (the compiled magic database); C, no interpreter (mimetype would bring Perl).
+# A Depends: opening a download must not depend on a Recommends. The ISO and the Raspberry Pi image list it too
+OPENDEPS=", file"
 # the CPU's microcode updates on amd64 (non-free-firmware): a Recommends since 0.8.9.6.1 (a Depends from 0.8.8.6). The
 # ISO and Raspberry Pi images enable non-free-firmware, so APT and the Store's update install them there as before; a
 # Debian system installed with install.sh whose sources leave that component out still installs and updates lordos,
@@ -724,7 +730,7 @@ Version: $VERSION
 Architecture: ${DEB_ARCH:-$(dpkg --print-architecture)}
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
+Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$OPENDEPS$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
 Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION), lordos-machines (<< $VERSION), lordos-databases (<< $VERSION)
 Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, pipewire-alsa, wireplumber, alsa-ucm-conf, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS$DISKRECS
 Section: x11

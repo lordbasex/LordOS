@@ -88,12 +88,15 @@ now += 120;
 facade.switchDesktop(list[2]);
 await flush();
 check('after a press: the cube opened for the switch', calls.filter((c) => c[0] === 'open').map((c) => [c[1], c[2]]), [['switch', '']]);
-check('no snapshot before the switch happens', calls.some((c) => c[0] === 'snapshot'), false);
+// the desktop being left is kept right before the cube opens (the press is fresh, the screen still shows it): after
+// the turn the press can be too old and the display shows the cube (cube VM QA, 2026-12-06)
+check('the desktop being left is kept right before the cube opens', calls.map((c) => c[0]).filter((c) => c === 'snapshot' || c === 'open').slice(0, 2), ['snapshot', 'open']);
+check('that snapshot is of the desktop being left', calls.find((c) => c[0] === 'snapshot')?.[1], `d${list[1]}`);
 check('while it turns, the desktop is still the old one', sdk.activeDesktop.get(), list[1]);
 engineCloses('select', String(list[2]), 2);
 await flush();
 check('the engine\'s select switched the desktop', sdk.activeDesktop.get(), list[2]);
-check('the snapshot of the desktop left was asked after the switch', calls.filter((c) => c[0] === 'snapshot').length, 1);
+check('after the switch the desktop left is asked once more (refused by the engine when the press is too old)', calls.filter((c) => c[0] === 'snapshot').length, 2);
 
 // 3. free rotation: openCube without a press is refused; with one it opens once
 calls.length = 0;
@@ -101,7 +104,9 @@ now += 5000;
 check('openCube with no press: refused', facade.openCube(), false);
 press();
 now += 50;
+calls.length = 0;
 check('openCube right after a press: opens', facade.openCube(), true);
+check('openCube keeps the desktop it opens from before it opens', calls.map((c) => c[0]).filter((c) => c === 'snapshot' || c === 'open'), ['snapshot', 'open']);
 check('cubeState says open', facade.cubeState.get().open, true);
 engineCloses('esc', String(list[2]), 2);
 await flush();
@@ -111,7 +116,7 @@ check('the same press never opens twice', facade.openCube(), false);
 press();
 now += ACTIVATION_MS + 1;
 check('a press older than a second does not open', facade.openCube(), false);
-check('the engine saw exactly these opens', calls.filter((c) => c[0] === 'open').map((c) => c[2]), ['refused', '', 'refused', 'refused']);
+check('the engine saw exactly these opens', calls.filter((c) => c[0] === 'open').map((c) => c[2]), ['', 'refused', 'refused']);
 
 // 4. an agent's input closes it (engine's 'agent'): the desktop stays
 press();

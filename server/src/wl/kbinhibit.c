@@ -202,6 +202,18 @@ static int pid_of_pidfd(int fd) {
     return pid > 0 ? pid : -1;
 }
 
+/* (gtkmenu.h) the process at the other end of a Unix socket, by the kernel's pidfd of it (SO_PEERPIDFD), is still
+ * alive and still has pid: a client whose connecting process exited (its pid maybe another process's by now) is not
+ * it. 0 without SO_PEERPIDFD (fail closed). */
+int kbi_peer_alive(int sock, int pid) {
+    int pidfd = -1;
+    socklen_t len = sizeof pidfd;
+    if (sock < 0 || pid <= 0 || getsockopt(sock, SOL_SOCKET, SO_PEERPIDFD, &pidfd, &len) != 0 || len != sizeof pidfd || pidfd < 0) return 0;
+    int ok = pid_of_pidfd(pidfd) == pid && syscall(SYS_pidfd_send_signal, pidfd, 0, NULL, 0) == 0;
+    close(pidfd);
+    return ok;
+}
+
 int kbi_peer_proc(int sock, int pid) {
     int pidfd = -1;
     socklen_t len = sizeof pidfd;

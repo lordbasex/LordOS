@@ -89,6 +89,9 @@ typedef struct {
     int settled;                /* its newest frame is the one the last damage walk describes (no pending damage, no
                                  * frame prepared and not yet shown, not a direct scanout) */
     int upright;                /* not rotated or mirrored */
+    int cube_frame;             /* its newest frame is the cube's own (the cube open, or closed before a desktop frame
+                                 * was shown on it): a picture of the cube, whose live face is drawn smaller and turned
+                                 * where no box of the tree lies, so its protected pixels would not be filled */
 } CubeSnapDisplay;
 
 typedef struct {

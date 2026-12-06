@@ -378,6 +378,18 @@ static int fs_takes_keys(Surf *s) {
     return fsf_take_own(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()), fs_own());
 }
 
+/* A press on the fullscreen window (a button, a tablet's tip): the keys are its own again (fsfocus.h), and the shell is
+ * told so it brings the window forward. Such a press never reaches the UI (wl_pointer answers 2 over it), so without this
+ * the shell still had the window clicked before as the one in front: a click into that window, on another display,
+ * changed nothing there, the shell asked lord-server for nothing, and the fullscreen window kept the keys (Space paused
+ * a full-screen video while the person typed in a terminal on another monitor; maintainer's report on 0.8.10 ws229). */
+static void emit(Surf *s, const char *type, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void fs_pressed(void) {
+    if (!fs_surf) return;
+    if (key_focus != fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf->mapped) emit(fs_surf, "pressed", "{}");
+}
+
 /* cursor of the app with the pointer: 0 LordOS arrow, 1 app image, 2 hidden */
 static Surf *cursor_surf;
 static int cursor_mode;
@@ -6272,7 +6284,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
     for (int i = 0; i < nbuttons; i++)          /* a click on the fullscreen window gives it the keys back (fsfocus.h) */
-        if (down[i] && !held && fs_surf && key_focus != fs_surf && toplevel_of(target) == fs_surf) { wl_set_focus(fs_surf->id); break; }
+        if (down[i] && !held && fs_surf && toplevel_of(target) == fs_surf) { fs_pressed(); break; }
     unsigned t = now_ms();
     struct wl_resource *p;
     if (xw_scaled(target->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
@@ -6490,6 +6502,43 @@ int wl_send_paste(void) {
 static int focus_is_lord_app(void);
 static int node_protected(int node);
 static Surf *toplevel_of(Surf *s);
+
+/* A menu row's shortcut (hw/gtkmenu.h): like wl_send_paste, only to window id and only while it has the keyboard,
+ * never to an isolated LordOS app or a protected window. The person's own modifiers are taken out for the key and given
+ * back after it, so a held Shift doesn't turn Ctrl+W into Ctrl+Shift+W. */
+int wl_send_shortcut(int id, unsigned mods, int code) {
+    if (!dpy || !key_focus || code <= 0 || code >= 256) return 0;
+    Surf *top = toplevel_of(key_focus);
+    if (!top || top->id != id || focus_is_lord_app() || node_protected(top->node)) return 0;
+    unsigned t = now_ms();
+    uint32_t d, l, lk, g;
+    kb_mods(&d, &l, &lk, &g);
+    uint32_t held = mods & ((1u << 0) | (1u << 2) | (1u << 3));
+    struct wl_resource *kb;
+    FOR_CLIENT(&keyboards, key_focus->client, kb) {
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), held, l, lk, g);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, (uint32_t)code, WL_KEYBOARD_KEY_STATE_PRESSED);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t + 1, (uint32_t)code, WL_KEYBOARD_KEY_STATE_RELEASED);
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
+    }
+    mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
+    return 1;
+}
+/* A window a menu row's application action may be for (hw/gtkact.c asks when the row is clicked and again just before
+ * Activate is sent): a mapped Wayland toplevel without a parent, of a client that is not lord-server, Xwayland, a
+ * sandboxed one (Flatpak, a security context), an isolated LordOS app or a protected window, and whose connecting
+ * process is still alive with the same pid (kbi_peer_alive: a client whose process exited, its pid maybe reused by
+ * another, is refused). Its client's pid, its app id copied into app; 0 refused. */
+int wl_gtkmenu_window(int id, char *app, size_t n) {
+    Surf *s = dpy && id > 0 ? find(id) : NULL;
+    if (app && n) app[0] = 0;
+    if (!s || s->role != R_TOPLEVEL || s->parent || !s->mapped || !s->client || s->client == xwl_client || s->xw) return 0;
+    pid_t pid = client_pid(s->client);
+    if (pid <= 0 || pid == getpid() || client_sandboxed(s->client) || brokersrv_app_of_pid((int)pid) || node_protected(s->node)) return 0;
+    if (!kbi_peer_alive(wl_client_get_fd(s->client), (int)pid)) return 0;
+    if (app && n) snprintf(app, n, "%s", s->app_id);
+    return (int)pid;
+}
 
 /* Key latency trace (keylag.h): only keys for a Linux app, never an isolated LordOS app or a
  * protected window. */
@@ -8252,7 +8301,7 @@ void wl__tool_press(struct wl_resource *surface, float x, float y, int down, uin
     press_x = x;
     press_y = y;
     buttons_held++;
-    if (fs_surf && key_focus != fs_surf && toplevel_of(s) == fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf && toplevel_of(s) == fs_surf) fs_pressed();
 }
 /* The cursor a tablet tool asked for over its app (zwp_tablet_tool_v2.set_cursor): as wl_pointer.set_cursor. */
 int wl__tool_cursor(struct wl_resource *surface, int32_t x, int32_t y) {

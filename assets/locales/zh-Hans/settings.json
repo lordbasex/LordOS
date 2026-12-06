@@ -93,6 +93,8 @@
   "dock.tiling.footer": "“窗口”菜单和标题栏菜单中的二分之一、四分之一、三分之一以及多个窗口的排列。将窗口拖到屏幕边缘有单独的开关。",
   "dock.maxMenu.label": "最大化按钮上的平铺菜单",
   "dock.maxMenu.footer": "将指针停在按钮上、按住按钮或右键点按它即可选择布局。普通点按仍会最大化窗口。",
+  "dock.gtkMenus.label": "在菜单栏中显示 GNOME 应用的菜单",
+  "dock.gtkMenus.footer": "没有自己菜单的 GNOME 应用（如 GNOME Web）会在菜单栏中获得“文件”“编辑”“显示”等菜单。",
   "dock.size": "大小",
   "dock.small": "小",
   "dock.taskbar": "任务栏位置",

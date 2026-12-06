@@ -978,6 +978,58 @@ Tested in VM 118 with Chromium 155, Firefox ESR 153, Mousepad (GTK 3) and GNOME 
 (GTK 4, libadwaita); the 0.8.4 frame changes on VM 119 (`VM-SETUP.md`, step 38) with Chromium 155,
 Firefox ESR 153, GTK Demo (GTK 4) and foot, both themes, light and dark.
 
+## Menus of GTK apps in the menu bar (0.8.10, in development; approved by the maintainer on 2026-12-06)
+
+![GNOME Web's menus in Flow's bar](gtk-app-menus.png)
+
+A GNOME app keeps its commands in its header bar and a ☰ popover. What it exports on the session bus, checked with
+GNOME Web 48.5 (Debian's `epiphany-browser`) in an isolated session:
+
+| Object | Interface | What is there |
+|---|---|---|
+| `/org/gnome/Epiphany` | `org.gtk.Actions` | the application's actions: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `show-downloads`, `preferences`, `clear-data-view`, `import-bookmarks`, `export-bookmarks`, `import-passwords`, `export-passwords`, `firefox-sync-dialog`, `shortcuts`, `help`, `about`, `quit`, `launch-app` (s), `webextension-*` |
+| `/org/gnome/Epiphany/window/1` | `org.gtk.Actions` | nothing (`List` is empty): the window's actions (`win.reload`, `win.find`, `win.bookmark-page`, `toolbar.navigation-back`, …) are in widget action groups, which GApplication never exports |
+| — | `org.gtk.Menus` | not exported (no menubar or app menu) |
+
+So no menu can be read from the app. With `settings.gtkAppMenus` on (the default; Settings → Appearance → Window
+options → "Menus for GNOME apps in the menu bar", shown only for a style whose window menu opens from a menu bar), a
+theme whose window menu opens from a menu bar (Flow) shows a curated map (`sdk/gtkmenusmodel.js`, only
+`org.gnome.Epiphany` so far): File, Edit, View, History and Bookmarks between the app's name and Window. A row is either
+one of the app's application actions or one named shortcut; both lists are closed in `server/src/hw/gtkmenu.h`, and JS
+passes only a window id and a name (AGENTS.md "GTK apps' menus in the menu bar"):
+
+- **Action rows** (`lord.wayland.appAction(surface, name)`): lord-server's `hw/gtkact.c` (its own session-bus
+  connection, opened on first use) takes the window's pid and app id itself (`wl_gtkmenu_window`: a mapped Wayland
+  toplevel, never Xwayland, a sandboxed client, an isolated LordOS app or a protected window, and its connecting
+  process still alive with that pid, by `SO_PEERPIDFD`), asks the bus `GetNameOwner(<app id>)` and
+  `GetConnectionUnixProcessID(<owner>)`, looks at the window again, and sends `org.gtk.Actions.Activate(<name>, [], {})`
+  to that **unique** name (a unique name is never given to another connection, so an owner change in between can't
+  redirect it) only if the pid is the window's Wayland client. Only answers whose sender is the bus count; at most 8
+  questions in flight, 4 started a second, 2 s each; a bus that can't be reached isn't tried again for 10 s. A window
+  that sets another app's id gets nothing (tested with an impostor GTK 4 window: "gtkact: org.gnome.Epiphany is owned
+  by another process than the window's; not activated"). A Flatpak app's window gets only the shortcut rows: its bus
+  goes through xdg-dbus-proxy (the pids never match) and lord-server refuses a sandboxed client's actions anyway.
+- **Shortcut rows** (`lord.wayland.shortcut(surface, name)`): the shell gives the window the keyboard back, then
+  lord-server sends that one key with only Shift, Control or Alt (`wl_send_shortcut`, the same kind of event as
+  `wl_send_paste`), only while that window has the keyboard, never to an isolated LordOS app or a protected window;
+  the person's held modifiers are given back after it. The letter is the key that types it in the active layout
+  (`keyboard.c` `kb_code_for`), so Ctrl+R is "R" on AZERTY; zoom uses the keypad's + and −, which every layout has.
+- **Hands**: an AI agent may click the rows (maintainer, 2026-12-06); the click is in the Hands audit trail like any
+  other, and the keys of a row an agent's input set off go only where its own keys could (`hands_keys_refused`: never
+  into a password field, a protected window or a system prompt).
+- **Never while the session is locked or away** (`portal_session_away`).
+- **What it doesn't do**: no `gtk_shell1` (GTK 4 would then tell the compositor its bus name and window path through
+  `set_dbus_properties`; useful for apps whose bus name isn't their app id or for `--private-instance`, about 3–4 hours,
+  and the pid check would still be needed since the client says it), no `org.gtk.Menus` or `com.canonical.dbusmenu`
+  reading, no parameters, no activation token (a new window gets the focus the usual way).
+
+Tested: `build/gtkmenu-test` (the tables), `build/gtkact-test` (against a fake bus: the whole path, another owner, forged
+answers, the window gone or its process changed in between, no owner, a wrong signature, the rate limit),
+`tests/gtk_menus_model_test.mjs` (the map inside the C tables, the switch, Flatpak windows, every label in every
+language), and in an isolated headless session (this tree's lord-server, its own bus, GNOME Web 48.5): File → New Tab
+opened a tab (shortcut row), History → Show All History opened GNOME Web's history dialog (action row), the impostor's
+New Window did nothing.
+
 ## X11 apps (Xwayland)
 
 Apps that only speak X11 (xterm, Java/Swing, many games and older tools) open through **Xwayland**
@@ -1286,16 +1338,34 @@ is registered as handling this file" because LordOS's apps had no such entry. Tw
   (`lordos-photos.desktop`). `lord-open` sends each local file to `org.freedesktop.portal.OpenURI.OpenFile` as an `O_PATH`
   fd and waits for the `Response`: the same request a Flatpak app makes, with the same checks, and it runs in the
   calling app's scope, so the app in front opens the file at once and one in the background makes the person confirm.
+  An app that left its launcher's scope (Chromium's browser process moves into the user's service manager) is matched
+  by descent instead (`portal_started_by_front`): only when the caller is `lord-open` itself (`/proc/<pid>/exe` is the
+  installed file by device and inode, read while a pidfd holds the process; a copy or a process calling itself
+  "lord-open" never matches), has no app scope of its own (an app with one is judged by it), is in no sandbox
+  (`/.flatpak-info`), and the process with the keyboard is its parent or grandparent… at most 4 steps up through this
+  user's processes (lord-open ← xdg-open's shell ← the app); never when the one in front is lord-server or an ancestor
+  of it, since every app is lord-server's child.
   lord-server never reads `lordos-mimeapps.list` and skips NoDisplay entries, so its own default-app lookup can't loop.
+  `xdg-open` treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds a file's type with `file` or
+  `mimetype`; without either it handed every file to a web browser (ws231 QA), so the `lordos` package Depends on
+  `file` (with libmagic, about 10.5 MB installed) and `lordos-mimeapps.list` also names the types `file` reports
+  (`application/gzip`, `text/x-c`, `text/x-script.python`).
 - **`org.freedesktop.FileManager1`** (`ShowItems`, `ShowFolders`, `ShowItemProperties`; `fm_call` in
   `server/src/ui/portal.c`): "Show in folder" from Chromium, Firefox, Electron apps and GTK 4. The first `file://` URI
-  goes to the shell as an OpenURI `reveal` (Files on its folder, the item selected) or, for `ShowFolders` on a folder,
+  goes to the shell as an OpenURI `reveal` (Files on its folder, the item selected and scrolled into sight:
+  `args.select`, `apps/files/reveal.js`) or, for `ShowFolders` on a folder,
   `folder`; the same checks and the same front-or-ask rule; no Response (the interface has none). Only for apps outside a
   sandbox: a Flatpak caller (its fp scope or a `/.flatpak-info` in its root) or an unknown pid is never shown anything
   (it has `OpenURI.OpenDirectory` with an fd). A well-formed request is answered the same whether its path exists, is
   allowed or not (no existence oracle); only a malformed URI is `InvalidArgs`.
 
-Test: `build/portal-open-test` (under `dbus-run-session`, `tests/run_suites.sh`).
+Where the shell sends the file is `openFileWithApps` (`sdk/sysopen.js`) with `defaultOpenerId` (`sdk/defaults.js`): a
+type with no chosen or declared app falls back to its category by family only for `text/`, `image/`, `audio/` and
+`video/`; an `application/` type (an archive, an office document) is never the PDF viewer's, so an archive browses in
+Files and anything else is shown in its folder.
+
+Tests: `build/portal-open-test` (under `dbus-run-session`, `tests/run_suites.sh`), `tests/defaults_opener_test.mjs`,
+`tests/files_model_test.mjs` (`reveal.js`).
 
 ## Notifications of Linux apps (0.8.8.8)
 
@@ -2004,7 +2074,9 @@ Xwayland runs, so xwayland-shell-v1 is spoken under the very rule that keeps it 
 plug|unplug` gives `drmlease.c` a fake card (a desktop display and a non-desktop "LordOS test headset", memfds for
 `drm_fd` and every `lease_fd`, no ioctl) while the rest is real: `drmlcore.c`'s rules, the `vr` permission, the
 theme's prompt; `painted` answers how many pixels of the UI were repainted since it was last asked (a fullscreen window's
-subsurface repaints its own box, `tests/fsub_headless.sh`, GitHub #232). None of it reaches a device, a card or another session.
+subsurface repaints its own box, `tests/fsub_headless.sh`, GitHub #232); `displays N` splits the headless frame into N
+displays side by side, one `wl_output` each and `lord.screen.displays`, still one frame painted (a full-screen window on
+one display and the keyboard on another, `tests/fskbd_headless.sh`). None of it reaches a device, a card or another session.
 
 **What it reads.** The protocol XML files: the ones the build names in `server/Makefile` and `server/mk/*.mk` first, then
 copies vendored in the repository, then `/usr/share/wayland`, `/usr/share/wayland-protocols` and

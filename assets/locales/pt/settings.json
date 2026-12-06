@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Metades, quartos, terços e disposições de várias janelas no menu Janela e no menu da barra de título. Arrastar uma janela até uma borda da tela tem a sua própria chave.",
   "dock.maxMenu.label": "Menu lado a lado no botão de maximizar",
   "dock.maxMenu.footer": "Deixe o ponteiro sobre o botão, mantenha-o pressionado ou clique com o botão direito para escolher uma disposição. Um clique normal continua maximizando.",
+  "dock.gtkMenus.label": "Menus dos apps do GNOME na barra de menus",
+  "dock.gtkMenus.footer": "Os apps do GNOME sem menus próprios, como o GNOME Web, ganham Arquivo, Editar, Visualizar e mais na barra de menus.",
   "dock.size": "Tamanho",
   "dock.small": "Pequeno",
   "dock.taskbar": "Posição da barra de tarefas",

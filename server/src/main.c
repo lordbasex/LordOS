@@ -2110,6 +2110,33 @@ static void remote_wheel(int steps);
 static void test_pointer(int x, int y) { remote_pointer(x, y); }
 /* a modifier key only (testhooks.c checks the code), as the remote desktop types it: the window drag modifier's test */
 static void test_key(int code, int value) { remote_key(code, value); }
+/* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
+ * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
+ * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
+static int test_displays(int n) {
+    Server *s = remote_server;
+    if (!s || !s->headless || n < 1 || n > 4) return -1;
+    const Out *o = &s->out[0];
+    if (!o->on || o->v.w / n < 320) return -1;
+    WlOutput wo[4];
+    char json[2048];
+    int len = snprintf(json, sizeof json, "{\"mirror\":false,\"displays\":[");
+    for (int i = 0; i < n; i++) {
+        int x0 = o->v.x + o->v.w * i / n, x1 = o->v.x + o->v.w * (i + 1) / n;
+        int px0 = o->v.pw * i / n, px1 = o->v.pw * (i + 1) / n;
+        wo[i] = (WlOutput){ x0, o->v.y, x1 - x0, o->v.h, px1 - px0, o->v.ph, 60000, out_scale(o), o->d.mm_w / n, o->d.mm_h, "", "LordOS display", 0, { 0 } };
+        snprintf(wo[i].name, sizeof wo[i].name, "LORD-%d", i + 1);
+        len += snprintf(json + len, sizeof json - (size_t)len, "%s{\"id\":%d,\"name\":\"LordOS %d\",\"connector\":\"%s\",\"x\":%d,\"y\":%d,\"w\":%d,"
+                        "\"h\":%d,\"pw\":%d,\"ph\":%d,\"scale\":%d,\"main\":%s}", i ? "," : "", i + 1, i + 1, wo[i].name, x0, o->v.y,
+                        x1 - x0, o->v.h, px1 - px0, o->v.ph, out_scale(o), i ? "false" : "true");
+    }
+    snprintf(json + len, sizeof json - (size_t)len, "]}");
+    wl_set_outputs(wo, n, 0);
+    js_set_displays(json);
+    js_screen_resized();
+    full_damage(s);
+    return 0;
+}
 /* "frame W [N]" (testhooks.h): the headless display's picture or one of the capture paths', as a PPM in the runtime folder */
 static int test_frame_write(const char *which, const uint32_t *px, int w, int h, int stride) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -2527,6 +2554,9 @@ static int gpu_start(Server *s) {
 /* ---- the cube's snapshots and guards (cube/snap.h, cube/guard.h; docs/CUBE.md; AGENTS.md "The cube") ----
  * What lord-server knows, told to the cube's guards, and each display's newest frame for its snapshots. */
 static Server *cube_server;
+/* each display's newest frame was drawn by the cube (cube_frame): set when the cube draws it, cleared when a desktop
+ * frame is shown there again. A snapshot is never taken of such a frame (cube/snap.h cube_frame). */
+static unsigned char cube_newest[OUT_MAX];
 static int cube_gpu(void) { return gpu_active(); }
 static int cube_software(void) {
     if (!gpu_active()) return 0;
@@ -2561,6 +2591,7 @@ static int cube_display(int i, CubeSnapDisplay *d) {
      * against newer boxes, no GPU drag rectangle stale in it */
     d->settled = box_empty(o->pend) && !o->full && !o->prep && !o->gdragtaken && !o->gdrag_on && !o->wl_new;
     d->upright = !(o->d.rot & 3) && !display_current()->mirror;
+    d->cube_frame = cube_core_is_open() || cube_newest[i];
     return 1;
 }
 static int cube_compose(int out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned argb) {
@@ -3138,6 +3169,8 @@ static void out_present(Server *s, Out *o, int i, Rect r, const Out *feed, LbPha
         if (!scanned && !cubed) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
         int res = cubed ? cube_frame(s, o, i, up, nup) : scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
         int failed = res == -1, unshown = res == -2;
+        if (cubed && res == 0) cube_newest[i] = 1;          /* the screen shows the cube: no snapshot of it */
+        else if (!cubed && !failed && !unshown) cube_newest[i] = 0;   /* a desktop frame again (composed or scanned out) */
         if (o->gdragtaken && gdragdrawn) paint_gdrag_done();    /* the textures have what paint.c had */
         if (ph) {
             /* a frame scanned out straight has no times of its own (gpu_frame_times keeps the last
@@ -4192,7 +4225,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where };
+                                         test_frame, test_painted, test_where, test_displays };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];

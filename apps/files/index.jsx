@@ -35,6 +35,7 @@ import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWid
 import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, useWidth, ZoomControl } from '../../sdk/fileparts.jsx';
 import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
+import { revealedPath } from './reveal.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
@@ -412,6 +413,23 @@ export default function Files() {
 
   // other apps open a folder: wm.open('files', { args: { path } })
   useEffect(() => { const l = argLoc(args); if (l && args?.nonce && saved) navigate(l); if (args?.nonce && saved && argView(args)) patchTab({ view: argView(args) }); }, [args?.nonce]);
+  // "Show in folder" (reveal.js; sdk/sysopen.js revealPath, a Linux app's FileManager1.ShowItems, the desktop's "Show in
+  // Files"): the item args.select names is selected, and scrolled into sight, once its folder lists it
+  const revealAsk = useRef(null);
+  const [revealed, setRevealed] = useState(null);         // { path, at }: the icon and list views scroll it into sight
+  useEffect(() => {
+    const l = argLoc(args);
+    const path = l && l.type === 'dir' ? revealedPath(l.path, args?.select) : null;
+    revealAsk.current = path ? { dir: l.path, path } : null;
+  }, [args?.nonce]);
+  useEffect(() => {
+    const want = revealAsk.current;
+    if (!want || loc.type !== 'dir' || curDir !== want.dir || !flat.some((x) => x.path === want.path)) return;
+    revealAsk.current = null;
+    setSelected(new Set([want.path]));
+    anchor.current = want.path;
+    setRevealed({ path: want.path, at: Date.now() });
+  }, [flat, curDir, loc.type]);
   // the Dock's Trash menu (sdk/dock.js trashMenu, #303): Put Back All asks here, Trash Settings opens Files' settings
   useEffect(() => {
     if (!args?.nonce || askedNonces.has(args.nonce) || (args.ask !== 'restoreAll' && args.sheet !== 'trashSettings')) return;
@@ -1134,6 +1152,7 @@ export default function Files() {
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
   const viewCtx = {
     scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? tr('files.loading') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,

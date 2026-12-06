@@ -128,6 +128,10 @@ function applyProps(inst, prev, next) {
   // 'auto' only inside a person-only surface
   const hf = (v) => (v === 'auto' ? 'auto' : !!v);
   if (hf(prev.handsFinal) !== hf(next.handsFinal)) lord.setProp(inst.id, 'handsFinal', hf(next.handsFinal));
+  // cubeTrigger: the shell's own control that opens the desktop cube (its pager, its cube button): a primary press of
+  // the person's on it lets lord.cube.open follow (server/src/cube/trigger.h; lord-server checks the press, the node's
+  // size and that it isn't inside an app). Without this the prop never reached lord-server and only the keys opened it.
+  if (!!prev.cubeTrigger !== !!next.cubeTrigger) lord.setProp(inst.id, 'cubeTrigger', !!next.cubeTrigger);
   // <Image pixels={{ width, height, data }} />: RGBA canvas (a new object for each frame)
   if (prev.pixels !== next.pixels && next.pixels) lord.setProp(inst.id, 'pixels', next.pixels);
 }

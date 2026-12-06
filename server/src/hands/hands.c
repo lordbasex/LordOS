@@ -1206,6 +1206,10 @@ int hands_on(void) { return S.on; }
 int hands_qa_mode(void) { return S.qa; }
 static double now(void) { return S.h && S.h->now ? S.h->now() : 0; }
 int hands_injecting(void) { return S.injecting; }
+/* where an agent's keys would go now is refused (HandsHost.keys_place: a system prompt, a protected window, a password
+ * field, an isolated app's person-only place): its HANDS_WHY_*, 0 none. For keys the shell sends for a row the agent's
+ * input set off (js_sys.c lord.wayland.shortcut) */
+int hands_keys_refused(void) { return S.h && S.h->keys_place ? S.h->keys_place() : 0; }
 
 /* A Hands client is granted and connected (the banner shows) */
 int hands_active(void) {

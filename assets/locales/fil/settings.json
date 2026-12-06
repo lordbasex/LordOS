@@ -98,6 +98,8 @@
   "dock.tiling.footer": "Mga kalahati, ikaapat, ikatlo at pagkakaayos ng ilang window sa menu na Window at sa menu ng title bar. May sariling switch ang pag-drag ng window sa gilid ng screen.",
   "dock.maxMenu.label": "Menu ng tiling sa button na i-maximize",
   "dock.maxMenu.footer": "Ipatong ang pointer sa button, pindutin ito nang matagal o i-right-click ito para pumili ng layout. Ang karaniwang click ay nagma-maximize pa rin.",
+  "dock.gtkMenus.label": "Mga menu para sa mga GNOME app sa menu bar",
+  "dock.gtkMenus.footer": "Ang mga GNOME app na walang sariling menu, tulad ng GNOME Web, ay may File, Edit, View at iba pa sa menu bar.",
   "dock.size": "Laki",
   "dock.small": "Maliit",
   "dock.taskbar": "Posisyon ng taskbar",

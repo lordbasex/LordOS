@@ -28,23 +28,26 @@ in JavaScript ("secret fields") across LordOS, and the camera and the microphone
 and Hands gets levels, events and an audit trail in Logs. **Mail**: the new window, compose ribbon, labels, rules,
 signing and encryption, calendars, contacts and tasks of the big providers' accounts, and Alma in Mail. **The desktop
 cube**'s engine and SDK are in, off and inert until a style asks for them (the Cube style publishes after 0.8.10), and
-every PNG is checked chunk by chunk before stb_image decodes it. Also: a Wi-Fi card ifupdown configured can be
+every PNG is checked chunk by chunk before stb_image decodes it. Also: GNOME apps' menus (GNOME Web's File, Edit,
+View, History and Bookmarks) in Flow's menu bar, a Wi-Fi card ifupdown configured can be
 handed over to LordOS (#350), sound fixes (#332, Bay Trail and Cherry Trail firmware #345), NVIDIA's firmware on the
 amd64 ISO, CJK fonts recommended, Whisper's dictation models as packages, and fixes proposed by @ffabiomc (#340, #342;
 his pull request #3 to the official themes made Flow's bar and Dock solid with Transparency off).
 
 ### Security
 
-- **Security: "Show in folder" (`org.freedesktop.FileManager1`) holds its caller to a pidfd** (in development for
+- **Security: "Show in folder" and "open with LordOS" hold their caller to the bus's pidfd** (in development for
   0.8.10-beta; review of the GTK work). lord-server decided whether a caller is sandboxed (its root-owned Flatpak scope,
-  a `/.flatpak-info` in its root) through the pid the bus named, so a caller that exited right after asking could have
-  its pid taken by another process before the check. FileManager1 callers are now asked of the bus with
-  `GetConnectionCredentials`: its `ProcessFD` must be a pidfd of that same pid (the kernel's `/proc/self/fdinfo`), and
-  it must still name it after every check made through the pid (scope, root, name); otherwise the request never reaches
-  the shell. A bus that gives no pidfd is refused as an unknown caller (dbus-daemon 1.16 and dbus-broker give one).
-  OpenURI keeps its pid check (it only decides whether the person is asked first). `server/src/ui/portal.c`
-  (`portal_pidfd_is`); `portal-open-test`: a live process's pidfd, another pid, no fd, a file that isn't a pidfd and a
-  reaped process, plus ShowItems through the bus's pidfd.
+  a `/.flatpak-info` in its root), which app it is and whether it is `lord-open` started by the app in front through the
+  pid the bus named, so a caller that exited right after asking could have its pid taken by another process before the
+  checks. Every OpenURI and FileManager1 caller is now asked of the bus with `GetConnectionCredentials`: its
+  `ProcessFD` must be a pidfd of that same pid (the kernel's `/proc/self/fdinfo`, one helper, `portal_pidfd_is`), and
+  must still name it after every check made through the pid (scope, root, name, `lord-open`'s file and parents, which
+  `portal_started_by_front` now reads under the bus's pidfd instead of one it opened itself after the fact). Otherwise
+  a FileManager1 request never reaches the shell, and an OpenURI one is not in front (the person is asked) and shows no
+  app name. A bus that gives no pidfd counts as such a caller (dbus-daemon 1.16 and dbus-broker give one).
+  `server/src/ui/portal.c`; `portal-open-test`: a live process's pidfd, another pid, no fd, a file that isn't a pidfd
+  and a reaped process, ShowItems through the bus's pidfd, and the descent rule given real pidfds.
 - **Security: `lord-open` takes the portal's answer only from the portal** (in development for 0.8.10-beta). Any
   program on the session bus can send a signal straight to another connection, whatever its match rules, so a forged
   `Response` "opened" could have ended `lord-open` with success before the person or the shell answered. `lord-open`
@@ -54,7 +57,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 - **Security: Files shows a file's name the way the desktop does, without the characters that reorder it** (QA of
   ws229 on test VM 128). A file named `invoice` + U+202E (RIGHT-TO-LEFT OVERRIDE) + `fdp.exe` showed in Files as
   "invoiceexe.pdf" (with the EXE badge), while the desktop's icons (#307) already showed it as it is. Files' views
-  (icons, list, columns, gallery), Get Info and Quick Preview now take the name through the desktop's rule
+  (icons, list, columns, gallery), Get Info and the quick preview now take the name through the desktop's rule
   (`sdk/deskiconsmodel.js` `displayName`, via the new `shownFileName` in `apps/files/names.js`): bidi controls
   (U+202A–U+202E, U+2066–U+2069) and zero-width marks are dropped, control characters show as U+FFFD, and "show
   extensions" off still hides the extension (never a folder's or an app's). Renaming, copying, opening and drag and
@@ -255,6 +258,52 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     file and a 2 MB one left as they were, which the first version replaced) and `tests/csd_lights_test.mjs` (the
     place agrees with the sheet and Flow's lights; none over a person's own sheet, the flat one or a modal window).
 
+- **Menus for GNOME apps in Flow's menu bar** (in development for 0.8.10-beta; approved by the maintainer on
+  2026-12-06, AGENTS.md "GTK apps' menus in the menu bar"). With GNOME Web focused, Flow's bar showed only "Web" and
+  "Window": GTK 4 header-bar apps export no menu bar (no `org.gtk.Menus` menubar), and GNOME Web's window actions
+  (reload, find, bookmark) are never on its bus; only its application actions are (`/org/gnome/Epiphany`,
+  `org.gtk.Actions`). Now a curated map per app id (`sdk/gtkmenusmodel.js`) adds File, Edit, View, History and Bookmarks
+  for GNOME Web (`sdk/gtkmenus.js`, through `wm.setMenus`) in a style whose window menu opens from a menu bar (Flow).
+  **On by default**, with a switch in Settings → Appearance → Window options, "Menus for GNOME apps in the menu bar"
+  (shown only for such a style; all 35 languages); settings migration 11 turns on the prototype's saved `false`, which
+  no switch could set. A row either activates one of the app's own application actions (New Window, New Private
+  Window, Reopen Closed Tab, Show All History, Downloads, Preferences, Clear Browsing Data, Import and Export
+  Bookmarks) or sends one named shortcut (Ctrl+T, Ctrl+R, Ctrl+F, Alt+Left, F11 and the rest) to that window while it
+  has the keyboard. Both lists are closed in C (`server/src/hw/gtkmenu.h`); JS passes a window id and a name, never a
+  key, a bus name, a path or a parameter.
+  - **Actions**: lord-server's new session-bus client (`server/src/hw/gtkact.c`, our own D-Bus code, connected on first
+    use) takes the window's pid and app id itself (`wl_gtkmenu_window`), asks the bus for the app id's owner and that
+    owner's pid, looks at the window again, and sends `org.gtk.Actions.Activate` to the owner's **unique** name only
+    when the pid is the window's own Wayland client: a window that claims GNOME Web's app id gets nothing done.
+  - **Security review before the merge** (2026-12-06), each fix with a test: the window is checked again just before
+    `Activate` (still there, same pid, same app id, its connecting process still alive by `SO_PEERPIDFD`, so a pid
+    reused while the bus answered is not it: `kbi_peer_alive`); never for an Xwayland window, a sandboxed client
+    (Flatpak, a security context), an isolated LordOS app or a protected window (a Flatpak window keeps only the
+    shortcut rows: its bus goes through xdg-dbus-proxy); an answer whose sender isn't the bus is ignored instead of
+    ending the call (the bus's own answer still decides); the action sent is the table's own string, never the
+    caller's; at most 4 started a second besides 8 in flight; a session bus that can't be reached isn't tried again
+    for 10 s (the handshake blocks the compositor, now for at most 1 s); nothing while the session is locked or away
+    (`portal_session_away`); zoom sends the keypad's + and −, which every layout has (Ctrl+= is a dead key on a German
+    keyboard).
+  - **Hands**: an AI agent may use the rows like the person (the maintainer's choice); its click is in the Hands audit
+    trail like any other, and the keys of a row its input set off go only where its own keys could
+    (`hands_keys_refused`: never into a password field, a protected window or a system prompt).
+  - The shortcut is sent like the emoji panel's Ctrl+V (`wl_send_shortcut` next to `wl_send_paste`), never to an
+    isolated LordOS app or a protected window, the person's held modifiers given back after it, with its letter found
+    in the active layout (`kb_code_for`). 30 labels in all 35 languages (`shell.gtkMenu.*`; Edit's rows reuse
+    `shell.edit.*`).
+  - Tests: `build/gtkmenu-test` (object paths, the tables, the table's string sent), the new `build/gtkact-test`
+    (against a fake session bus: the whole path to the unique name, another owner, forged answers, the window gone or
+    its process changed in between, no owner, a wrong signature, the rate limit; 47 checks),
+    `tests/gtk_menus_model_test.mjs` (the JS map inside the C tables, the default and the switch, which styles show
+    them, Flatpak windows, every label in every language; 98 checks) and migration 11 in
+    `tests/keyboard_default_test.mjs`. Checked after the review in an isolated headless session (this tree's
+    lord-server, Flow, its own session bus, a Latin American keyboard) with Debian's GNOME Web 48.5: a settings file of
+    the prototype (schema 10, `gtkAppMenus: false`) came up with the menus on; File → New Tab opened a tab, View → Zoom
+    In (keypad +) zoomed twice, History → Show All History opened GNOME Web's history dialog over D-Bus; an impostor
+    GTK 4 window with `org.gnome.Epiphany` as its id got Web's menus but its New Window opened nothing ("gtkact:
+    org.gnome.Epiphany is owned by another process than the window's; not activated", after `GetNameOwner` and
+    `GetConnectionUnixProcessID` on the bus); the switch off leaves Web's bar with Web and Window only.
 - **The desktop cube's engine and SDK, off and inert** (in development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md),
   AGENTS.md "The desktop cube"). lord-server can draw the desktops as the faces of a glass prism on the GPU, with an
   aquarium inside, as the switch effect or a free view (`src/cube/`: input and guards, view, snapshots, physics, the
@@ -269,6 +318,24 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   transient faces (`sdk/windows.js` `transientDesktops`). Tests: the cube's C suites (input, physics, gate, guard,
   snapshots, render on llvmpipe, glTF and model-blob fuzzers, `lordmodel-test`), `cube-model-test`,
   `cube-flat-model-test`, `cube-community-scene`.
+  - **The desktop left with ❖⌃← / → keeps its face** (`sdk/cube.js` `cubeSwitch`; cube QA on the live ISO,
+    2026-12-06). The snapshot of the desktop being left was asked only after the turn, when the person's press could
+    be older than lord-server's window for it (`CUBE_PRESS_MS`, 1.5 s: the first open of a session loads the fish and
+    compiles the shaders) and the display had just drawn the cube: every desktop left with the switch shortcut kept a
+    miniature. It is now kept right before the cube opens, while the press is fresh and the screen still shows it;
+    the guards are unchanged. Test: `cube-community-scene` (the snapshot comes before the open).
+  - **A face is never a picture of the cube itself** (`src/cube/snap.h` `cube_frame`, `src/main.c`; cube QA on the
+    live ISO, 2026-12-06). A snapshot draws the display's newest frame, and right after the cube closed that frame was
+    still the cube's: faces showed the cube inside the cube, and the protected boxes, placed where the tree has them,
+    did not cover the smaller, turned live face, so a protected window's pixels could be kept unfilled (only ever shown
+    on the person's own cube; still against the rule). lord-server now keeps nothing of a display whose newest frame
+    the cube drew, until a desktop frame is shown there again, and free rotation keeps the desktop it opens from right
+    before it opens. Tests: `cube-snap-test` (a cube frame keeps nothing, on that display only), `cube-community-scene`.
+  - **A click on the shell's pager or cube button opens the cube** (`runtime/index.js`; cube QA on the live ISO,
+    2026-12-06). The React runtime dropped the `cubeTrigger` prop, so lord-server never saw a node marked as the cube's
+    trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
+    (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
+    marks its pager squares. Test: `cube-trigger-scene`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
@@ -2321,6 +2388,52 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     OpenFile with an fd still works, the interface only at its own name, an app in the background asked, a request gone with its app, and `lord-open` run as
     GLib runs it: opened, cancelled, refused, a folder, non-local URIs), and a GLib check in a clean XDG tree
     (`query_default_handler` names `lordos-files.desktop` for a `.tar.gz` and a folder, `xdg-mime` and `xdg-open` agree).
+- **Chromium's downloads open in LordOS's apps, without a question, and "Show in folder" selects the file** (in
+  development for 0.8.10-beta; ws231 QA with Chromium 156 on PROXMOX2 VM 146). Four follow-ups to "Linux apps open files
+  in LordOS's own apps":
+  - **Downloads opened in Firefox ESR or GNOME Web instead of Photos or the Editor.** Chromium (like most Linux apps)
+    opens a download with `xdg-open`, which treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds the
+    file's type with `file` or `mimetype`. Neither was installed, so `xdg-mime query filetype` answered nothing and
+    `xdg-open` handed every file to a web browser, never reading `lordos-mimeapps.list` or reaching `lord-open`. The
+    `lordos` package now **Depends on `file`** (Debian's `file` 1:5.46-5 with `libmagic1t64` and `libmagic-mgc`: about
+    0.5 MB to download, 10.5 MB installed, almost all of it the compiled magic database; C, no interpreter, where
+    `mimetype` would bring Perl), and the ISO (`tools/iso/build.sh`) and the Raspberry Pi image
+    (`tools/rpi/build-img.sh`) list it too. An install or an update gets it with the package (a new Depends, no
+    migration). `lordos-mimeapps.list` also names the types `file` reports for the Editor's files (`text/x-c`,
+    `text/x-script.python`; `application/gzip` and the others were already there). With `file` installed, a PNG opened
+    in Photos and a TXT in the Editor through `lord-open` (QA, screenshots 30 and 31).
+  - **Every download asked "lord-open wants to open a file · It isn't the app you're using" with Chromium in front.**
+    The front-or-ask rule (`open_show`, `server/src/ui/portal.c`) compared the asking process with the one holding the
+    keyboard by pid, then by launcher scope. Chromium's browser process moves itself out of its scope into the user's
+    service manager, and `lord-open` is its grandchild (through `xdg-open`), so neither matched. Now `lord-open` started
+    by the process with the keyboard counts as that app (`portal_started_by_front`): a process is created as its
+    parent's child and no other app can put one under the app in front. Narrowed after a security review: only for
+    `lord-open` itself (its `/proc/<pid>/exe` is the installed file by device and inode, read while the bus's pidfd of the
+    caller still names it, so a copy or a program that names itself "lord-open" never passes), only for a caller in no app scope (an
+    app with its own scope is judged by it, so a different app is never the front one by descent), never in a sandbox
+    (`/.flatpak-info`), at most 4 steps up through this user's processes (`/proc/<pid>/status`), and never when the
+    process in front is lord-server or one of its ancestors (every app is lord-server's child). An app in the
+    background still makes the person confirm.
+  - **`sample.tar.gz` opened in the PDF viewer ("Not a valid PDF").** `defaultOpenerId` (`sdk/defaults.js`) fell back
+    to a category by the type's top level, and the first category whose type starts with `application/` was PDF's, so
+    every archive, office document or unknown file with no app chosen went to the PDF viewer, also from Files' double
+    click. Only `text/`, `image/`, `audio/` and `video/` are families now (`familyCategory`); an `application/` type
+    goes by its exact type, the person's or the system's choice or an app that declares it, so an archive browses in
+    Files (`sdk/sysopen.js`) and anything else is shown in its folder.
+  - **"Show in folder" opened Files on the folder with nothing selected.** `revealPath` (`sdk/sysopen.js`) passed the
+    item as `args.select`, which Files never read. Files now selects that item once its folder lists it and scrolls it
+    into sight in the icon and list views (`apps/files/reveal.js`, `marqueeview.jsx`); the same fixes the desktop's
+    "Show in Files" and Mail's attachments shown in Files.
+  - Tests: `build/portal-open-test` 63 checks (was 48): `lord-open` run through a shell as `xdg-open` runs it, the
+    grandchild of the app with the keyboard (in front, nobody asked), of a program in the background (asked), with
+    lord-server itself in front (asked); started by the front app but in another app's scope (asked) or a Flatpak
+    app's (asked); a copy of `lord-open` elsewhere, with the same name, started by the front app (asked); FileManager1
+    from a process that isn't the front app's child (asked); the rule refuses no pid, the same pid, lord-server's own
+    children and its ancestors. The new
+    `tests/defaults_opener_test.mjs` (46 checks: every category by exact type and by family, `application/` types with
+    no app, a declared app, the person's and the system's choice, and where `openFileWithApps` sends a `.tar.gz`, a
+    `.zip`, a PDF, a PNG, a TXT, audio, video, an `.odt` and an unknown file); 19 of them fail on the old
+    `defaults.js`. `tests/files_model_test.mjs`: `revealedPath` and `revealOffset`.
 - **An error in the shell no longer leaves every display black until a reset** (in development for 0.8.10-beta).
   On 2026-12-06 at 16:23, while an agent tested GNOME Web with Hands (a right-click on a page's picture), all three
   displays went black and the maintainer had to reset the computer. The logs show what happened: shell.log has
@@ -2345,6 +2458,61 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   line), the new `build/console-fmt-test` (the prelude's console and `describeThrown` in QuickJS, with a native that
   returns an exception without throwing), and in a headless session of this tree with a component that throws
   `undefined` 15 s after login: before, black screen with the loop running; now the desktop is back 50 ms later.
+- **A click into a window on another display takes the keys from a Linux app in full screen** (in development for
+  0.8.10-beta; the maintainer's report on ws229, three monitors). YouTube played full screen in a browser on one
+  monitor; after a click on the video, a click into a terminal on another monitor left the keys with the browser, and
+  Space paused the video. A press on a full-screen Linux window gives it the keys in lord-server (`wl.c`), but never
+  reaches the shell: `wl_pointer` answers 2 over it, so the theme's tree, where only the desktop is under the window,
+  doesn't see it. The shell still had the terminal as the window in front, a click into it changed nothing there, and
+  `sdk/wayland.js` sends the keyboard's window only when its choice changes, so lord-server was never asked to move
+  the keys back. Two changes, either of which alone fixes the report:
+  - lord-server tells the shell about such a press (`fs_pressed`: a button or a tablet's tip on the full-screen window;
+    a new `pressed` event), and the shell brings the window forward, as a click on any window does (`sdk/wayland.js`).
+  - Every `wm.focus` (a click on a window, a request that brings one forward) tells lord-server the keyboard's window
+    again, even one already in front, once per call (`sdk/windows.js` `focusAsked`): lord-server may have moved the keys
+    by itself meanwhile (a press on the full-screen window, the full screen taking them back from a window hidden under
+    it), and the remembered choice kept the click from ever reaching it.
+  - The rules of `src/wl/fsfocus.h` (who has the keys on which display) are unchanged; with one display the full-screen
+    window still has them.
+  - Tests: `tests/fskbd_headless.sh` with the new `build/fskbd-client` (in `make test` through `tests/run_suites.sh`):
+    a headless `lord-server-test` split into three displays by the new test hook `displays N`
+    (`src/testhooks.h`), a Wayland "video" full screen on the first, a "term" window on the second and the Calculator
+    on the third; clicks and Space through the hooks, checked as the app sees them (`wl_keyboard` enter, leave, key),
+    twice, the second time with the click on the video away from where its window was (23 checks), then the same with
+    two X11 windows under Xwayland, `build/fskbd-x11` (14 checks: an X11 Chromium beside an xterm). Before the fix both
+    failed at the second click into "term" (Space went to the video); with it, all pass. `fullscreen_linux_scene.mjs`
+    gains 5 checks (the `pressed` event, a click into a window already in front still reaching lord-server, once).
+- **Monitor's charts no longer stall the desktop** (in development for 0.8.10-beta). On the maintainer's machine (ws226,
+  a 20-thread i9-10900) the stall detector logged `stall: 50–75 ms js __lordTick [window monitor; react made 0, changed
+  ~245]` 1,500 to 3,000 times an hour for 16 hours (20,578 lines; average 78 ms), and the same lines go on at
+  656bc2ceb. Through the theme's source map (`LORD_SOURCEMAP=1`, `tools/stall-where.mjs`) every one of them is in
+  `apps/monitor/draw.js` `drawArea`, called from `Chart.jsx`: the Monitor draws each chart again in JavaScript on
+  every tick, one per core plus the total on the CPU tab (21 charts there), and QuickJS runs the per-pixel loops
+  (the gradient fill, the curve's interpolation, a blended soft edge per column) at about 100 ns a pixel write.
+  - `drawArea` now draws the same pixels with far fewer operations: between two samples the curve's y changes by a
+    constant per column (no division or Math call per pixel); the fill goes by whole rows with the native
+    `TypedArray.fill` from a cut row down (the median of the samples for the first series, the lowest point for a
+    series drawn over another; each column only writes the few pixels between the curve and the cut); the colours
+    (gradient, line, soft edges) are worked out once per colour and height, and a soft edge is looked up when the
+    pixel under it is empty or the series' own fill; a single-series chart draws its line in the fill's pass. The
+    old version stays as `drawAreaRef`, and the new `tests/monitor_draw_test.mjs` (in `make test`) checks that both
+    give identical pixels for 40 charts (noisy, flat, clipped, few samples, two crossing series, several sizes).
+  - The Monitor stops redrawing while its window is out of sight (minimized, on another desktop or wholly under an
+    opaque window): `useMonitor` takes `paused` (sampling and the history go on; the latest samples show as soon
+    as the window is seen again), and the Monitor's charts, network traffic and footer pass it from the new
+    `apps/monitor/sight.js` (`useWindowsOutOfSight` on its own window).
+  - Measured: the charts alone in QuickJS (the engine's own build, thread CPU time, best of 7) went from 16.7 to
+    8.9 ms a tick on a 20-thread CPU tab (21 charts), 10.0 to 5.1 ms on the Overview and 15.3 to 2.5 ms on the Memory
+    tab. In a headless lord-server on a CI runner (8 threads, 1,500 extra processes), main-thread JavaScript per
+    1.5 s step with the Monitor minimized went from 50.7 to 24.4 ms (CPU tab), 55.5 to 20.4 ms (Overview) and
+    195.4 to 22.9 ms (Memory tab, 17 stall lines to 3); in front, the Memory tab from 220 to 161 ms (average stall
+    110 to 72 ms).
+  - The process list is not asked for while the Monitor is out of sight (`procs` off in `useMonitor`): its grouping
+    for the rolling statistics (`Processes.jsx`, `procgroupmodel.js` `buildGroups`) ran every second with the window
+    minimized on the Memory or Processes tab. `procgroupmodel.js` keeps each path's base name (the split and regex
+    per process were most of those stall lines with a few thousand processes).
+  - `server/tests/perf/driver.js` has a new plan, `monitorCharts` (`tests/perf_headless.sh default monitorCharts`):
+    the CPU, Overview and Memory tabs each in front, behind Settings and minimized.
 
 - **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`

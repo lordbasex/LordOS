@@ -103,6 +103,8 @@
   "dock.tiling.footer": "Połowy, ćwiartki, tercje i układy kilku okien w menu Okno i w menu paska tytułu. Przeciąganie okna do krawędzi ekranu ma osobny przełącznik.",
   "dock.maxMenu.label": "Menu kafelkowania na przycisku maksymalizacji",
   "dock.maxMenu.footer": "Zatrzymaj wskaźnik na przycisku, przytrzymaj go lub kliknij prawym przyciskiem, aby wybrać układ. Zwykłe kliknięcie nadal maksymalizuje okno.",
+  "dock.gtkMenus.label": "Menu aplikacji GNOME na pasku menu",
+  "dock.gtkMenus.footer": "Aplikacje GNOME bez własnych menu, takie jak GNOME Web, dostają na pasku menu Plik, Edycja, Widok i inne.",
   "dock.size": "Rozmiar",
   "dock.small": "Mały",
   "dock.taskbar": "Położenie paska zadań",

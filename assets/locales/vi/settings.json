@@ -93,6 +93,8 @@
   "dock.tiling.footer": "Nửa, một phần tư, một phần ba và cách sắp xếp nhiều cửa sổ trong menu Cửa sổ và trong menu của thanh tiêu đề. Kéo cửa sổ tới cạnh màn hình có công tắc riêng.",
   "dock.maxMenu.label": "Menu xếp lớp trên nút phóng to",
   "dock.maxMenu.footer": "Để con trỏ trên nút, nhấn giữ hoặc nhấp chuột phải vào nút để chọn bố cục. Nhấp thường vẫn phóng to cửa sổ.",
+  "dock.gtkMenus.label": "Menu cho ứng dụng GNOME trên thanh menu",
+  "dock.gtkMenus.footer": "Các ứng dụng GNOME không có menu riêng, như GNOME Web, có Tệp, Sửa, Xem và nhiều hơn trên thanh menu.",
   "dock.size": "Kích thước",
   "dock.small": "Nhỏ",
   "dock.taskbar": "Vị trí thanh tác vụ",

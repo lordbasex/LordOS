@@ -490,8 +490,8 @@ void portal_file_chosen(int id, const char *const *paths, int n) {
 enum { O_URI = PORTAL_URI, O_FILE = PORTAL_FILE, O_FOLDER = PORTAL_FOLDER, O_REVEAL = PORTAL_REVEAL };
 static const char *const open_kinds[] = { "uri", "file", "folder", "reveal" };
 /* seen: the local file as it was when the app asked, checked again before the shell opens it (portal_open_still) */
-/* fm: asked through org.freedesktop.FileManager1, which has no Request object: nothing is answered when it is done;
- * its caller is asked of the bus with GetConnectionCredentials (ProcessFD), the others with GetConnectionUnixProcessID */
+/* fm: asked through org.freedesktop.FileManager1, which has no Request object: nothing is answered when it is done.
+ * Every caller is asked of the bus with GetConnectionCredentials (ProcessID and ProcessFD) */
 typedef struct { int id, kind, shown, fm; uint32_t serial; char sender[256], handle[400]; char *target; PortalSeen seen; } Open;
 static Open opens[MAX_OPENS];
 static int nopens, open_seq;
@@ -594,10 +594,76 @@ static void open_creds(const DMsg *m, uint32_t *pid, int *pidfd) {
     if (r.err) { *pid = 0; *pidfd = -1; }
 }
 
-/* pidfd: a FileManager1 caller's, from the bus (ProcessFD); -1 for the other requests. A FileManager1 caller is only
- * shown when the bus gave a pidfd of the process it named, and that process is still the same one after every check
- * made through its pid (its scope, its root): a caller that exited and whose pid was taken by another process in the
- * meantime is refused. A bus that gives no pidfd: refused, as an unknown caller. */
+/* A process's parent and owner from /proc/<pid>/status: 0 ok */
+static int proc_parent(unsigned pid, unsigned *ppid, unsigned *uid) {
+    char path[48], line[256];
+    snprintf(path, sizeof path, "/proc/%u/status", pid);
+    FILE *f = fopen(path, "re");
+    if (!f) return -1;
+    int got = 0;
+    while (got != 3 && fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "PPid:", 5)) { *ppid = (unsigned)strtoul(line + 5, NULL, 10); got |= 1; }
+        else if (!strncmp(line, "Uid:", 4)) { *uid = (unsigned)strtoul(line + 4, NULL, 10); got |= 2; }
+    }
+    fclose(f);
+    return got == 3 ? 0 : -1;
+}
+
+/* Whether anc is pid's parent, grandparent… (at most max steps), every step a process of this user. */
+static int proc_descends(unsigned pid, unsigned anc, int max) {
+    for (int depth = 0; depth < max && pid > 1; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(pid, &pp, &uid) || uid != (unsigned)getuid()) return 0;
+        if (pp == anc) return 1;
+        if (pp <= 1 || pp == pid || pp == (unsigned)getpid()) return 0;
+        pid = pp;
+    }
+    return 0;
+}
+
+/* The one program the descent rule trusts (tests point it at their own build). */
+const char *portal_lord_open_path = "/usr/lib/lordos/bin/lord-open";
+
+/* pid runs lord-open: the kernel's /proc/<pid>/exe is the same file (device and inode) as the installed one, read
+ * while the bus's pidfd of the caller (ProcessFD) still names that pid before and after (portal_pidfd_is), so a pid
+ * reused meanwhile is caught; no pidfd, no match. A copy elsewhere, another program or a comm set to "lord-open"
+ * never matches. */
+static int runs_lord_open(unsigned pid, int pidfd) {
+    if (!portal_pidfd_is(pidfd, pid)) return 0;
+    char exe[48];
+    struct stat a, b;
+    snprintf(exe, sizeof exe, "/proc/%u/exe", pid);
+    int same = !stat(exe, &a) && !stat(portal_lord_open_path, &b) && S_ISREG(a.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+    return same && portal_pidfd_is(pidfd, pid);
+}
+
+/* lord-open started by the app with the keyboard (ws231 QA): Chromium opens a download with xdg-open, which runs
+ * lord-open, and Chromium's browser process has moved out of its launcher scope into the user's own service manager
+ * (sec/appid.h), so neither the pid nor the scope matches. A process is created as its parent's child and no other app
+ * can put one under the app in front. Only for lord-open itself (runs_lord_open), with no app scope of its own (an app
+ * with a scope is judged by it: a different app is never the front one by descent), outside any sandbox
+ * (/.flatpak-info), at most 4 steps up (lord-open ← xdg-open's shell ← the app), and never when the focused pid is
+ * lord-server or one of its ancestors: every app is lord-server's child. who: the caller's app (appid_of_pid), "" none; pidfd: the bus's of pid (ProcessFD). */
+int portal_started_by_front(unsigned pid, int pidfd, int fp, const char *who) {
+    if (!pid || fp <= 1 || (unsigned)fp == pid || fp == (int)getpid() || (who && who[0])) return 0;
+    char f[64];
+    snprintf(f, sizeof f, "/proc/%u/root/.flatpak-info", pid);
+    if (access(f, F_OK) == 0) return 0;
+    for (unsigned me = (unsigned)getpid(), depth = 0; me > 1 && depth < 64; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(me, &pp, &uid)) break;
+        if (pp == (unsigned)fp) return 0;
+        if (pp == me) break;
+        me = pp;
+    }
+    return runs_lord_open(pid, pidfd) && proc_descends(pid, (unsigned)fp, 4) && portal_pidfd_is(pidfd, pid);
+}
+
+/* pidfd: the caller's, from the bus (GetConnectionCredentials' ProcessFD), -1 when it gave none. Every check made through
+ * the pid (its scope, its root, lord-open's file and parents) is held to it: the process must still be the one the bus
+ * named afterwards (portal_pidfd_is), so a caller that exited and whose pid was taken meanwhile is never trusted. A
+ * FileManager1 caller without that is refused (as an unknown caller); an OpenURI one is not in front (the person is
+ * asked). */
 static void open_show(Open *o, unsigned pid, int pidfd) {
     if (o->fm && !portal_pidfd_is(pidfd, pid)) pid = 0;
     int fp = wl_focus_pid();
@@ -605,16 +671,22 @@ static void open_show(Open *o, unsigned pid, int pidfd) {
     int front = pid && fp > 0 && (int)pid == fp;
     if (pid && appid_of_pid(pid, who, sizeof who) != 0) who[0] = 0;
     if (!front && who[0] && fp > 0 && appid_of_pid((unsigned)fp, front_app, sizeof front_app) == 0) front = !strcmp(who, front_app);
+    if (!front) front = portal_started_by_front(pid, pidfd, fp, who);
     if (o->fm && fm_sandboxed(pid, who)) {        /* nothing reaches the shell; the call was answered already */
         fprintf(stderr, "portal: FileManager1 from a sandboxed or unknown caller (%s): not shown\n", who[0] ? who : "?");
         open_drop((int)(o - opens), 0);
         return;
     }
     comm_of(pid, comm, sizeof comm);
-    if (o->fm && !portal_pidfd_is(pidfd, pid)) {   /* it left while being checked: its pid may be another's now */
-        fprintf(stderr, "portal: FileManager1 caller left while being checked: not shown\n");
-        open_drop((int)(o - opens), 0);
-        return;
+    if (!portal_pidfd_is(pidfd, pid)) {            /* gone while being checked, or no pidfd: its pid may be another's */
+        if (o->fm) {
+            fprintf(stderr, "portal: FileManager1 caller left while being checked: not shown\n");
+            open_drop((int)(o - opens), 0);
+            return;
+        }
+        front = 0;
+        who[0] = 0;
+        comm[0] = 0;
     }
     HBuf j = { 0 };
     hb_printf(&j, "{\"id\":%d,\"kind\":\"%s\",\"front\":%s,\"target\":", o->id, open_kinds[o->kind], front ? "true" : "false");
@@ -679,11 +751,11 @@ static void open_add(const DMsg *m, int kind, const char *target, const PortalSe
     if (token) dw_str(&b, o->handle);
     dbus_reply(&conn, m, token ? "o" : NULL, token ? &b : NULL);
     dw_free(&b);
-    /* who asked: the bus answers from the socket's credentials, never the app (a FileManager1 caller with its pidfd) */
+    /* who asked: the bus answers from the socket's credentials (its pid and a pidfd of it), never the app */
     dw_init(&b);
     dw_str(&b, m->sender);
     DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus",
-               .member = o->fm ? "GetConnectionCredentials" : "GetConnectionUnixProcessID", .dest = "org.freedesktop.DBus", .sig = "s" };
+               .member = "GetConnectionCredentials", .dest = "org.freedesktop.DBus", .sig = "s" };
     o->serial = dbus_send(&conn, &h, &b);
     dw_free(&b);
     if (!o->serial) open_show(o, 0, -1);    /* unknown: treated as an app in the background (FileManager1: refused) */
@@ -1896,6 +1968,8 @@ void portal_cast_away(int away) {
     if (away) csm_token_drop(&csm, NULL);
 }
 
+int portal_session_away(void) { return cast_away; }
+
 void portal_cast_tokens_drop(void) { csm_token_drop(&csm, NULL); }
 
 void portal_cast_stop(int id) {
@@ -2387,8 +2461,7 @@ static void on_reply(const DMsg *m) {
         if (opens[i].shown || opens[i].serial != m->reply_serial) continue;
         uint32_t pid = 0;
         int pidfd = -1;
-        if (opens[i].fm) open_creds(m, &pid, &pidfd);
-        else if (m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u")) { DRd r; dr_init(&r, m); pid = dr_u32(&r); if (r.err) pid = 0; }
+        open_creds(m, &pid, &pidfd);
         open_show(&opens[i], pid, pidfd);   /* pidfd is the message's: closed with it */
         return;
     }

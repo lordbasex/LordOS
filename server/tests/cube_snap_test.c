@@ -195,6 +195,7 @@ static void test_map(void) {
 
 static struct {
     int gpu, software, capture, prompt, agent, display_ok, greeter, busy, settled, compose_fail, gen, open;
+    int cube_frame[2];                  /* that display's newest frame is the cube's (cube/snap.h) */
     int composed, last_nfill, closed_why;
     Rect last_fill[CUBE_PROTECT_MAX];
 } F;
@@ -214,6 +215,7 @@ static int f_display(int i, CubeSnapDisplay *d) {
     d->v = (CubeSnapView){ (float)(i * 1920), 0, 1, 0, 0, 1920, 1080 };
     d->settled = F.settled;
     d->upright = 1;
+    d->cube_frame = F.cube_frame[i];
     return 1;
 }
 static int texes_alive;
@@ -238,6 +240,7 @@ static int f_open(void) { return F.open; }
 static void good_env(void) {
     F.gpu = 1; F.software = 0; F.capture = 0; F.prompt = 0; F.agent = 0; F.display_ok = 1; F.greeter = 0; F.busy = 0;
     F.settled = 1; F.compose_fail = 0; F.gen = 1;
+    F.cube_frame[0] = F.cube_frame[1] = 0;
 }
 
 static void test_take(void) {
@@ -283,6 +286,17 @@ static void test_take(void) {
     good_env();
     F.settled = 0;
     CHECK(take("d3") == 0 && cube_snap_tex(0, "d3") == NULL);
+    /* the newest frame is the cube's own (open, or closed before a desktop frame was shown): never kept, on that display
+     * only. Its live face is drawn smaller and turned, where no box of the tree lies: a protected window's pixels in
+     * it would be kept unfilled (cube VM QA, 2026-12-06: faces showed the cube inside the cube) */
+    good_env();
+    F.cube_frame[0] = F.cube_frame[1] = 1;
+    before = F.composed;
+    CHECK(take("d6") == 0 && cube_snap_tex(0, "d6") == NULL && cube_snap_tex(1, "d6") == NULL && F.composed == before);
+    good_env();
+    F.cube_frame[0] = 1;
+    CHECK(take("d6") == 1 && cube_snap_tex(0, "d6") == NULL && cube_snap_tex(1, "d6") != NULL && F.composed == before + 1);
+    cube_snap_forget("d6", f_free);
     /* a failed draw: nothing kept, its texture freed */
     good_env();
     F.compose_fail = 1;

@@ -10,6 +10,8 @@
 //   Tiling menu on the maximize button   (0.8.10) on by default (sdk/maximizemenu.jsx), next to the tiling switch
 //   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
 //   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
+//   Menus for GNOME apps in the menu bar   (0.8.10) on by default, only for a style whose window menu opens from a menu
+//                       bar (Flow: sdk/gtkmenusmodel.js gtkMenusTheme), GTK apps' menus from LordOS's map (sdk/gtkmenus.js)
 // (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",
 // Appearance.jsx's Windows tab); ❖ + drag is lord-server's and works in every style.
 // (0.8.9.6.3) Window buttons Left / Right, for the style whose page this is (`theme`, a gallery entry), remembered per
@@ -19,7 +21,7 @@
 import {
   View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, Stepper, Button, spacing, direction, themeSupports,
   WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling, maximizeMenuOn,
-  titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, themeTitleBar, runningTheme,
+  titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, themeTitleBar, runningTheme, gtkMenusOn,
   WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch,
 } from '@lordos/sdk';
 import { Section, SettingRow } from './ui.jsx';
@@ -125,7 +127,7 @@ export function WindowSideRow({ theme, hint }) {
   );
 }
 
-export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, theme = null }) {
+export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, gtkMenus: showGtkMenus = false, theme = null }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const size = windowButtonSizePref(s);
@@ -156,6 +158,11 @@ export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, 
       {showTiling ? (
         <SettingRow label={tr('settings.dock.maxMenu.label')} hint={tr('settings.dock.maxMenu.footer')}>
           <Toggle small on={maximizeMenuOn(s)} onChange={(windowMaximizeMenu) => set({ windowMaximizeMenu })} />
+        </SettingRow>
+      ) : null}
+      {showGtkMenus ? (
+        <SettingRow label={tr('settings.dock.gtkMenus.label')} hint={tr('settings.dock.gtkMenus.footer')}>
+          <Toggle small on={gtkMenusOn(s)} onChange={(gtkAppMenus) => set({ gtkAppMenus })} />
         </SettingRow>
       ) : null}
     </Section>

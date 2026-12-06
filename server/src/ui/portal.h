@@ -18,6 +18,12 @@ void portal_open_done(int id, int code);
 /* Right before the shell opens what request id named (lord.portal.still): 1 when a local file is still the
  * one checked when the app asked (or it is a web address), 0 otherwise. */
 int  portal_open_still(int id);
+/* An OpenURI or FileManager1 caller (pid) counts as the app in front (fp, wl_focus_pid) when it is lord-open (the same
+ * file as portal_lord_open_path), in no app scope (who "" from appid_of_pid) and no sandbox, and fp is its parent or
+ * grandparent… (at most 4 steps, this user's processes), never lord-server or one of its ancestors; all of it read
+ * while pidfd (the bus's ProcessFD of pid) still names pid (portal_pidfd_is), and never without one. 1 or 0. */
+int  portal_started_by_front(unsigned pid, int pidfd, int fp, const char *who);
+extern const char *portal_lord_open_path;
 /* An app holds idle or sleep off (Inhibit portal, ScreenSaver.Inhibit): counts as wl_idle_inhibited. */
 int  portal_inhibited(void);
 /* A key before anything else gets it (js_key): 1 when it is an app's global shortcut and went to that app
@@ -56,6 +62,7 @@ void portal_cast_tokens_drop(void);
 /* The session is locked, switched away from or off the display (1; every restore token revoked, none honoured until it
  * is back), or the person is at it again (0) (remote/mirror.c). */
 void portal_cast_away(int away);
+int  portal_session_away(void);     /* the session is locked, switched away or not on the display (portal_cast_away) */
 /* Screenshot and PickColor (org.freedesktop.portal.Screenshot; approved by the maintainer 2026-11-22), through the same
  * chooser and indicator as ScreenCast. From the shell: the person's pick for request id (src NULL: Cancel), with area
  * (x, y, w, h in logical px, or NULL for the whole source) and the file to write in the home folder (a new one); the
@@ -76,8 +83,8 @@ void portal_note_action(uint32_t nid, const char *key);
  * 256 bytes; 1 when it is one (used by the parser; exported for build/portal-cast-test) */
 int portal_note_target_ok(const char *s, size_t n);
 /* 1 when pidfd is a pidfd of the live (or not yet reaped) process pid, from the kernel (/proc/self/fdinfo's "Pid:"):
- * a FileManager1 caller is checked by its pid and then held to this, so a pid reused meanwhile is refused (exported
- * for build/portal-open-test) */
+ * every OpenURI and FileManager1 caller is checked by its pid and then held to this, so a pid reused meanwhile is never
+ * trusted (exported for build/portal-open-test) */
 int portal_pidfd_is(int pidfd, unsigned pid);
 /* From JS (lord.portal.set): mode, accent (0..1), GNOME accent name, GTK button order and the look of the style's
  * window buttons ("round" or "flat", gtktheme.h; anything else or NULL is round). */

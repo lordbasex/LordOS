@@ -298,6 +298,7 @@ EOF
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
     if have node; then run "window-corners-test (sdk/cornermodel.js, a frame's corners)" node tests/window_corners_test.mjs; fi
     if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
+    if have node; then run "gtk-menus-model-test (sdk/gtkmenusmodel.js, GTK apps' menus in the menu bar)" node tests/gtk_menus_model_test.mjs; fi
     if have node; then run "launcher-grid-model-test (sdk/launchergridmodel.js, terminal programs off the launcher)" node tests/launcher_grid_model_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-app-model-test (sdk/handsappmodel.js, an isolated app's tree for Hands)" node tests/hands_app_model_test.mjs; fi
@@ -458,6 +459,13 @@ EOF
         0) ok "moddrag (tests/moddrag_client.c, moddrag_x11.c, headless lord-server-test: off, move, resize, lock, shortcuts)" ;;
         77) skip "moddrag" "build/lord-server-test and the default theme (make, npm run build)" ;;
         *) bad "moddrag (tests/moddrag_client.c, moddrag_x11.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
+    # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
+    sh tests/fskbd_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays: full screen and the keyboard)" ;;
+        77) skip "fskbd" "build/lord-server-test, build/fskbd-client and the default theme (make, npm run build)" ;;
+        *) bad "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays)"; cat "$T/out" ;;
     esac
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
@@ -1149,6 +1157,9 @@ EOF
     # (0.8.8.6) Monitor → Memory: the processes grouped by app (apps/monitor/memtop.js)
     if have node; then run "monitor-memtop-test (apps/monitor/memtop.js)" node tests/monitor_memtop_test.mjs
     else skip "monitor-memtop-test" "node"; fi
+    # (0.8.10) Monitor's charts: the QuickJS-friendly drawArea draws the same pixels as the per-pixel one (apps/monitor/draw.js)
+    if have node; then run "monitor-draw-test (apps/monitor/draw.js)" node tests/monitor_draw_test.mjs
+    else skip "monitor-draw-test" "node"; fi
     # (0.8.9.6) Monitor → Processes: Grouped, the steady list, who started it and the origin badges (apps/monitor/procgroupmodel.js)
     if have node; then run "monitor-procgroup-test (apps/monitor/procgroupmodel.js, seal.js)" node tests/monitor_procgroup_test.mjs
     else skip "monitor-procgroup-test" "node"; fi
@@ -1214,6 +1225,8 @@ EOF
     if have node && [ -d ../node_modules/esbuild ]; then run "notes-store-test (apps/notes/store.js, links.js)" node tests/notes_store_test.mjs
     else skip "notes-store-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "sysopen-untrusted-test (sdk/runscode.js: attachments that would run never reach a Linux app)" node tests/sysopen_untrusted_test.mjs; else skip "sysopen-untrusted-test" node; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "defaults-opener-test (sdk/defaults.js, sysopen.js: an archive or other application/ type is never the PDF viewer's)" node tests/defaults_opener_test.mjs
+    else skip "defaults-opener-test" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8, #117) Notes: Edit and Format menus and the editor's right-click menu send the editor's own keys
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-editor-scene (apps/notes/NoteEditor.jsx, editmenu.js)" node tests/textfield_menu_test.mjs notes_editor_scene.mjs
@@ -1577,6 +1590,7 @@ EOF
     # the person's press (the stub keeps gate.c's rule), select switches, Esc and an agent leave the desktop as it was
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "cube-community-scene (sdk/cube.js through the community facade, lord.cube stub with the gate)" node tests/workspaces_test.mjs cube_community_scene.mjs default
+        run "cube-trigger-scene (runtime/index.js: <View cubeTrigger> reaches lord.setProp)" node tests/workspaces_test.mjs cube_trigger_scene.mjs default
     else skip "cube-community-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
     # during the session, back (sdk/optionalapps.js)

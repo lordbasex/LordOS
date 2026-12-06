@@ -110,6 +110,17 @@ export function candidatesFor(id, linuxApps = []) {
   return out;
 }
 
+// The families a type's top level names one kind of content in; any other top level ("application/", "x-scheme-handler/",
+// "message/", "inode/") goes by the exact type only.
+const CONTENT_FAMILIES = ['text', 'image', 'audio', 'video'];
+
+// The category a type belongs to by its family alone (text/x-foo → text), or undefined.
+export function familyCategory(mime) {
+  const top = String(mime || '').split('/')[0];
+  if (!CONTENT_FAMILIES.includes(top) || !String(mime).includes('/')) return undefined;
+  return DEFAULT_CATEGORIES.find((x) => x.mimes[0] && x.family !== false && x.mimes[0].split('/')[0] === top);
+}
+
 export function defaultOpenerId(mime) {
   if (!api() || !mime) return null;
   // the user's choice or the system's default, if that app is installed
@@ -118,9 +129,9 @@ export function defaultOpenerId(mime) {
   const off = appsOff();
   if (r && r.source !== 'declared' && usableDefault(r.id, off)) return r.id;
   // the category that lists the type itself first (text/calendar is Calendar's, not the text editor's), then the
-  // family's (text/x-foo goes to the editor)
-  const c = DEFAULT_CATEGORIES.find((x) => x.mimes.includes(mime))
-    || DEFAULT_CATEGORIES.find((x) => x.mimes[0] && x.family !== false && mime.startsWith(`${x.mimes[0].split('/')[0]}/`) && x.id !== 'browser' && x.id !== 'mail');
+  // family's (text/x-foo goes to the editor). Only the families that mean one kind of content (text, image, audio,
+  // video) count: "application/" is every kind of file, so an archive or a program was taken for a PDF (ws231 QA)
+  const c = DEFAULT_CATEGORIES.find((x) => x.mimes.includes(mime)) || familyCategory(mime);
   const d = c ? defaultFor(c.id) : null;
   // then the category's (LordOS's own app), then the first installed app that declares the type
   return d || (r ? usableDefault(r.id, off) : null);

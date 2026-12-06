@@ -44,9 +44,155 @@ export function blend(cv, i, r, g, b, a) {
   d[o + 3] = oa * 255;
 }
 
-// Gráfico de área: series [{ values, color }] de hasta `capacity` muestras, alineadas a la
-// derecha (la más nueva al borde). Relleno degradado (0.32 → 0.02, como TangoOS) y línea.
+// A series' colours for a chart `h` px high, worked out once: the fill's gradient per row, the line and its soft edges
+// (over an empty pixel, and per row over the fill: 0 until a row needs it). Kept per colour and height (a few).
+const toneCache = new Map();
+function tones(color, h) {
+  const key = `${color}|${h}`;
+  let t = toneCache.get(key);
+  if (t) return t;
+  if (toneCache.size > 64) toneCache.clear();
+  const [r, g, b] = parseColor(color);
+  const grad = new Uint32Array(h);
+  for (let y = 0; y < h; y++) grad[y] = pack(r, g, b, 0.32 - 0.3 * (y / h));
+  const one = canvas(1, 1);
+  const over = (a) => { one.px[0] = 0; blend(one, 0, r, g, b, a); return one.px[0]; };
+  t = { grad, solid: pack(r, g, b, 1), above0: over(0.45), below0: over(0.3), aboveG: new Uint32Array(h), belowG: new Uint32Array(h) };
+  toneCache.set(key, t);
+  return t;
+}
+
+// Area chart: series [{ values, color }] of up to `capacity` samples, aligned to the right (the newest at the edge).
+// A gradient fill (0.32 → 0.02, as in TangoOS) and a line.
+//
+// (0.8.10) Written for QuickJS, where every JavaScript operation is interpreted (a pixel write is about 100 ns): the
+// Monitor draws every chart again on every tick, 21 of them on the CPU tab of a 20-thread machine, and the per-pixel
+// version (drawAreaRef below, kept for the test that checks both draw the same pixels) held the main thread
+// 50–75 ms a tick (the stall detector's "window monitor" lines). The same picture with far fewer operations:
+// - between two samples the curve is straight, so its y changes by a constant per column (no division, floor or
+//   Math call per pixel; a segment that leaves 0..top is still clamped pixel by pixel);
+// - the fill goes by whole rows with TypedArray.fill (native) from a cut row down: for the first series the median
+//   of its samples (above the cut a column is filled down to it, under it the pixels above the curve are cleared
+//   again), for a series drawn over another its lowest point (what is under it must stay; a column found lower after
+//   all draws the chart again with the reference);
+// - the colours (gradient, line, soft edges) are worked out once per colour and height (tones), and a soft edge is
+//   looked up when the pixel under it is empty or the series' own fill, blended only otherwise;
+// - a chart with one series draws its line in the same pass as its fill.
 export function drawArea(cv, series, top, capacity) {
+  const { width: w, height: h, px } = cv;
+  px.fill(0);
+  if (!(top > 0) || h < 3) return drawAreaRef(cv, series, top, capacity);
+  const step = (w - 1) / (capacity - 1);
+  const span = h - 3, base = h - 1, k = span / top;
+  const drawn = series.filter((s) => s.values.length >= 2 && Math.ceil((capacity - s.values.length) * step) < w);
+  const single = drawn.length === 1;
+  const one = canvas(1, 1), later = [];
+  let redo = false;
+  drawn.forEach((s, si) => {
+    if (redo) return;
+    const vs = s.values, n = vs.length, off = capacity - n;
+    const [r, g, b] = parseColor(s.color);
+    const tone = tones(s.color, h), { grad, solid, above0, below0, aboveG, belowG } = tone;
+    const over = (bg, a) => { one.px[0] = bg; blend(one, 0, r, g, b, a); return one.px[0]; };
+    const col = new Float32Array(w), start = new Int32Array(w);
+    const x0 = Math.ceil(off * step);
+    // the cut row, from the samples sorted natively
+    const sorted = Float64Array.from(vs).sort();
+    let cv0 = si === 0 ? sorted[n >> 1] : sorted[0];
+    cv0 = cv0 < top ? (cv0 > 0 ? cv0 : 0) : top;
+    let cut = Math.ceil(base - cv0 * k + (si === 0 ? 0 : 0.001));
+    cut = cut < 0 ? 0 : cut > h ? h : cut;
+    for (let y = cut; y < h; y++) px.fill(grad[y], y * w + x0, y * w + w);
+    // the curve: col[x] (float32, as the reference keeps it) and start[x], its first filled row (its ceil), each
+    // column's fill above or below the cut and, for a single series, its line
+    let pc = -1, pf = -1;                       // the column before's ceil and floor (none yet)
+    for (let x = x0; x < w;) {
+      const fi = x / step - off;
+      let i = Math.floor(fi);
+      if (i < 0) i = 0;                         // float rounding at the first column
+      let va, vb, xe;
+      if (i + 1 >= n) {                         // past the last sample (rounding at the right edge): flat
+        va = vb = vs[n - 1];
+        xe = w;
+      } else {
+        va = vs[i]; vb = vs[i + 1];
+        xe = Math.ceil((i + 1 + off) * step);   // the segment's columns: up to the first whose fi reaches i + 1
+        if (xe <= x) xe = x + 1;
+        if (xe > w) xe = w;
+      }
+      const straight = va >= 0 && va <= top && vb >= 0 && vb <= top;
+      const dy = -((vb - va) * k) / step;
+      let yv = base - (va + (vb - va) * ((x / step - off) - i)) * k;
+      for (; x < xe; x++) {
+        if (straight) { col[x] = yv; yv += dy; } else {
+          const f = (x / step - off) - i;
+          let v = va * (1 - f) + vb * f;
+          v = v < top ? (v > 0 ? v : 0) : top;
+          col[x] = base - v * k;
+        }
+        const fy = col[x];
+        let c = fy | 0;
+        if (c < fy) c++;
+        start[x] = c;
+        if (c < cut) for (let y = c, j = c * w + x; y < cut; y++, j += w) px[j] = grad[y];
+        else if (c > cut) { if (si) redo = true; for (let j = cut * w + x, e = c * w + x; j < e; j += w) px[j] = 0; }
+        if (!single) continue;
+        // the line, 1.6 px: a vertical run from the column before's y to this one's, a soft edge above and below
+        const f = c > fy ? c - 1 : c;
+        if (pc < 0) { pc = c; pf = f; }
+        let lo = f < pf ? f : pf, hi = c > pc ? c : pc;
+        pc = c; pf = f;
+        if (lo < 0) lo = 0;
+        if (hi > base) hi = base;
+        for (let j = lo * w + x, e = hi * w + x; j <= e; j += w) px[j] = solid;
+        if (lo > 0) {
+          const y = lo - 1, j = y * w + x, q = px[j];
+          if (q === 0) px[j] = above0;
+          else if (q === grad[y]) px[j] = aboveG[y] || (aboveG[y] = over(q, 0.45));
+          else blend(cv, j, r, g, b, 0.45);
+        }
+        if (hi < base) {
+          const y = hi + 1, j = y * w + x, q = px[j];
+          if (q === 0) px[j] = below0;
+          else if (q === grad[y]) px[j] = belowG[y] || (belowG[y] = over(q, 0.3));
+          else blend(cv, j, r, g, b, 0.3);
+        }
+      }
+    }
+    later.push({ col, start, tone, over, r, g, b, x0 });
+  });
+  if (redo) return drawAreaRef(cv, series, top, capacity);
+  if (single) return cv;
+  // more than one series: the lines after every fill, as the reference draws them
+  for (const { col, start, tone, over, r, g, b, x0 } of later) {
+    const { solid, grad, above0, below0, aboveG, belowG } = tone;
+    let pc = start[x0], pf = pc > col[x0] ? pc - 1 : pc;
+    for (let x = x0; x < w; x++) {
+      const c = start[x], f = c > col[x] ? c - 1 : c;
+      let lo = f < pf ? f : pf, hi = c > pc ? c : pc;
+      pc = c; pf = f;
+      if (lo < 0) lo = 0;
+      if (hi > base) hi = base;
+      for (let j = lo * w + x, e = hi * w + x; j <= e; j += w) px[j] = solid;
+      if (lo > 0) {
+        const y = lo - 1, j = y * w + x, q = px[j];
+        if (q === 0) px[j] = above0;
+        else if (q === grad[y]) px[j] = aboveG[y] || (aboveG[y] = over(q, 0.45));
+        else blend(cv, j, r, g, b, 0.45);
+      }
+      if (hi < base) {
+        const y = hi + 1, j = y * w + x, q = px[j];
+        if (q === 0) px[j] = below0;
+        else if (q === grad[y]) px[j] = belowG[y] || (belowG[y] = over(q, 0.3));
+        else blend(cv, j, r, g, b, 0.3);
+      }
+    }
+  }
+  return cv;
+}
+
+// The per-pixel version drawArea replaced (0.8.10): the reference the model test compares it with.
+export function drawAreaRef(cv, series, top, capacity) {
   const { width: w, height: h, px } = cv;
   px.fill(0);
   const step = (w - 1) / (capacity - 1);
@@ -62,7 +208,6 @@ export function drawArea(cv, series, top, capacity) {
     }
     return col;
   });
-  // rellenos (la serie de adelante tapa a la de atrás)
   series.forEach((s, k) => {
     const [r, g, b] = parseColor(s.color), col = ys[k];
     const grad = new Uint32Array(h);
@@ -73,7 +218,6 @@ export function drawArea(cv, series, top, capacity) {
       for (let y = Math.ceil(y0); y < h; y++) px[y * w + x] = grad[y];
     }
   });
-  // líneas de 1,6 px: tramo vertical entre columnas vecinas, más un borde suave
   series.forEach((s, k) => {
     const [r, g, b] = parseColor(s.color), col = ys[k], solid = pack(r, g, b, 1);
     let prev = -1;
