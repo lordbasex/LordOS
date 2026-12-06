@@ -218,6 +218,24 @@ entries here only once merged and checked; until then nothing in this file, the 
     one with another system's loaders, BitLocker and a hibernated NTFS), which checks byte for byte that the partitions kept are
     unchanged.
 
+- **Disks: resize partitions, the root side** (in development for 0.8.10-beta, phase 1; the app's queue and dialog come with it).
+  Two new closed actions, `disk-resize-probe` (read-only: minimum, maximum, the reason it can't, a table tag) and
+  `disk-resize` (apply or dry run), for GPT disks: ext2/3/4 and NTFS shrink and grow, single-device btrfs shrinks and
+  grows and xfs grows (the kernel does both). An administrator only, on every disk. Never the system disk, a reserved entry or anything mounted; BitLocker is
+  always refused, a hibernated, Fast Startup or dirty NTFS too, with what to do; on battery below 50 % nothing is
+  written. Shrink does the file system first, grow the table first. The table is saved before every write, from the bytes just read, in
+  sgdisk's backup format (the app gets the file to keep; no program runs as root) and changed by LordOS's own GPT editor, one entry's end in both copies, proven
+  byte for byte or put back; the kernel learns the size with `BLKPG_RESIZE_PARTITION`. Every command, its output and
+  exit code go to the app's log. [docs/SYSTEM.md](docs/SYSTEM.md) "Resize".
+  - **The file-system tools run contained**: `ntfsresize`, `resize2fs` and `e2fsck`, and now also `disk-label`'s
+    `e2label`, `ntfslabel`, `fatlabel` and `exfatlabel` (which ran as root before), run as nobody with group `disk`, no
+    capabilities, Landlock writing only that one partition and a seccomp allowlist (`sandbox_exec_fs_tool()`); the
+    partition is handed over as a descriptor.
+  - **ntfs-3g on the live ISO** for `ntfsresize`. Making and renaming NTFS still need the Store's Disk Formats item:
+    `disk-format` and `disk-label` now check its marker, not the program.
+  - Tests: `build/resize-test` (the decisions and the GPT editor on hostile tables: every one-byte change is caught),
+    `tests/resize_loop.sh` on a VM (every file system, every refusal, simulated power cuts, what a contained tool can't
+    do).
 - **Disks: the app's side of resizing** (in development for 0.8.10-beta; `apps/disks/resizemodel.js`; the root side is
   described in its own entry and in docs/SYSTEM.md "Resize"). **Resize…** on a partition opens a dialog with its
   size now, its data, the smallest and the largest size, and a field in GB or MB; it says what will happen ("It shrinks

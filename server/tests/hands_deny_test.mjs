@@ -294,5 +294,21 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Cloud and Web apps: the colour pickers final', /onClick=\{\(\) => pick\(c\)\} handsFinal/.test(rd('apps/settings/Cloud.jsx')) && /onClick=\{\(\) => onPick\(id\)\} handsFinal/.test(rd('apps/settings/WebApps.jsx')));
 }
 
+{
+  // (0.8.9.6.4) Disks' resize: Disks is lendable, so an agent may look at a lent window, but nothing that writes a
+  // partition table or a file system is an agent's: Apply (the pending list's and the one after the dry run) is a final
+  // button, the confirmation is destructive and person-only, and lord-server refuses disk-resize / disk-resize-probe
+  // (every disk-* action) from an agent's input: hands.c's closed admin list has none of them
+  const rz = readFileSync(`${root}apps/disks/resize.jsx`, 'utf8');
+  const okList = (/static const char \*const ADMIN_OK\[\] = \{([^}]*)\}/.exec(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) || [])[1] || '';
+  yes('the agents\' admin list is found', /"wallpaper-get"/.test(okList));
+  yes('no disk action is on the agents\' admin list', !/"disk-/.test(okList));
+  yes('Disks: Apply in the pending list is final', /<Button small primary final label=\{tr\('disks\.queue\.apply'\)\}/.test(rz));
+  yes('Disks: Apply after the dry run is final', /<Button primary final destructive label=\{tr\('disks\.apply\.go'\)\}/.test(rz));
+  yes('Disks: the resize confirmation is destructive, handsDeny and final', /<ConfirmDialog destructive handsDeny final /.test(rz));
+  yes('Disks: the real run happens only from the confirmation', /onOk=\{run\}/.test(rz) && (rz.match(/resizeArg\(op, false\)/g) || []).length === 1);
+  yes('Disks stays lendable and person-only', appDeny('disks') === 'person' && LENDABLE_APPS.includes('disks'));
+}
+
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

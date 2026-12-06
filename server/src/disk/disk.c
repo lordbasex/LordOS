@@ -471,7 +471,9 @@ char *disk_tools_json(void) {
     if (!out) return NULL;
     snprintf(out, 160, "{\"fat32\":%d,\"exfat\":%d,\"ext4\":%d,\"ntfs\":%d,\"smartctl\":%d}",
              !access("/usr/sbin/mkfs.fat", X_OK), !access("/usr/sbin/mkfs.exfat", X_OK),
-             !access("/usr/sbin/mkfs.ext4", X_OK), !access("/usr/sbin/mkfs.ntfs", X_OK),
+             !access("/usr/sbin/mkfs.ext4", X_OK),
+             /* ntfs-3g is on the live system for ntfsresize: making NTFS is still the Disk Formats item's */
+             !access("/usr/sbin/mkfs.ntfs", X_OK) && !access(DISK_FORMATS_MARK, F_OK),
              !access("/usr/sbin/smartctl", X_OK));
     return out;
 }

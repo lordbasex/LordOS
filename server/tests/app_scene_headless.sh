@@ -74,6 +74,9 @@
 # fullscreen_desktops_headless_scene (0.8.9.6.4: full screen in its own desktop: the Text Editor's own desktop, the bars away and
 # back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
 # default, classic and luna, and with workspaces, which keeps full screen in place).
+# disks_resize_scene (0.8.10: Disks' resize over a made-up helper answering disk-resize-probe and disk-resize: free space
+# where it is, the Resize dialog, the pending list with Undo, the dry run, the confirmation, the run's log, the report and
+# the table backup in the home folder, the refusals with what to do; SCENE_SIZE=1440x1000, run it in es and ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
