@@ -480,6 +480,17 @@ entries here only once merged and checked; until then nothing in this file, the 
   - Community themes draw their own buttons and don't get the panel (the theme API is unchanged).
   - Tests: `server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` (four themes).
   - New texts in all 35 languages.
+  - **Flow's green light shows a tiling glyph instead of a +** (the maintainer's request, 2026-12-06;
+    `themes/default/components/Window.jsx`, `TileGlyph`). Since the green light opens the whole tiling menu, its hover
+    glyph is now a small rounded square cut along its diagonal, top left to bottom right, into two right triangles,
+    in the same dark green as the other glyphs (our own shape, drawn with the same primitives as the × and −: a
+    square and a thin bar in the light's colour over its diagonal). It shows exactly when the × and − do (the pointer
+    on the group), scales with Button size (Small to Extra large) and the display's scale, and keeps its orientation
+    in right-to-left languages, where the lights sit at the end of the bar. The close and minimize glyphs, the
+    inactive grey lights, the click and the button's accessible name are unchanged; Classic, Workspaces and Luna keep
+    their own buttons, and Linux apps' GTK buttons are not changed. Tests: `tests/window_buttons_scene.mjs` (the
+    glyph at each size, no + left), `tests/flow_green_glyph_scene/` (headless screenshots at each size, at rest and
+    on hover, dark, light and Arabic).
 
 - **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
