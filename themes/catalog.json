@@ -93,8 +93,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 19031,
-     "sha256": "049a259f05880ba32be30d063d3bdb2dfa55aa7438149bae2281e4618ced04c0"
+     "size": 21199,
+     "sha256": "4cf5991bc2d23f7198c7eecd4cb524b68e91d2b8ebbc40b560209df2c5e6f2a1"
     },
     {
      "path": "minimize.js",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 569,
-     "sha256": "c8e066f4c817ba5050e3ddec1cc20beaee4d852f590d0de98a5bcb593fbfbc24"
+     "size": 644,
+     "sha256": "3a9f42f8a52770f6da28d80815f0f2e9574684d561fa5f52f563c6715c443ad7"
     },
     {
      "path": "tokens.js",
@@ -253,13 +253,18 @@
     },
     {
      "path": "components/Taskbar.jsx",
-     "size": 21399,
-     "sha256": "25f67a588ec6736c2dd033702e0dedbb5e521956f89107421c4e4d814f8c0499"
+     "size": 21421,
+     "sha256": "4a8c5c0dfad2b4480c75297a2cb2efaeab63cb9c69585dd61f0b0cf96befe654"
     },
     {
      "path": "components/Window.jsx",
      "size": 18739,
      "sha256": "63bf7f5da38e481e13194bb95d48e8da373251b2fbd5057976efdf0ae1c1f284"
+    },
+    {
+     "path": "deskicons.js",
+     "size": 3255,
+     "sha256": "f670079291474894e6ac0a036face368a530e0284bed9a02f4fb41c46416f2fa"
     },
     {
      "path": "glyphs.jsx",
@@ -268,8 +273,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17075,
-     "sha256": "e0a0eaefcfc219f53f392d445f926ba7cbef0128d23316f813c6093bc269d06b"
+     "size": 17149,
+     "sha256": "822191d9bd3893ac6afd3e5ef4a787217a5940542310e0c8264312c5bc8cfbfb"
     },
     {
      "path": "placement.js",
@@ -283,8 +288,8 @@
     },
     {
      "path": "theme.json",
-     "size": 602,
-     "sha256": "504bfb3ae5f420879626397ce3a934704a0b224e509c3718c01d0b079d82ec8f"
+     "size": 684,
+     "sha256": "07ee1826ac165fe1a80e086977dca1feda788e2d50badf477de34d44115de3f2"
     },
     {
      "path": "tokens.js",
@@ -438,8 +443,8 @@
     },
     {
      "path": "components/GroupFrame.jsx",
-     "size": 25294,
-     "sha256": "6818ac1064f8d22f33a39742ce9b30ac9fb864cab5115ef10791563ac55d14ff"
+     "size": 26899,
+     "sha256": "f5f2716aae02b19322f96f594786b3c7dddf81bc38e97322a16d4404115edc7c"
     },
     {
      "path": "components/Search.jsx",
@@ -488,8 +493,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 31408,
-     "sha256": "7732028bd1ccc76efa38a0d917eca0a060ec63cf081ef34c936061db502626f2"
+     "size": 32487,
+     "sha256": "ee35cb7655cd8a444ef13a3e96f456d563e49d79b6f88169f1928a64175471b8"
     },
     {
      "path": "magnet.js",
@@ -500,6 +505,11 @@
      "path": "model/activities.js",
      "size": 11665,
      "sha256": "616901dbf13b90ba6048233b88b9ba26629cb7ca07e1cf145e75a51dd8da3e49"
+    },
+    {
+     "path": "model/deskicons.js",
+     "size": 3061,
+     "sha256": "b2aea3d332cd7c863a1a760c2746a3f316b9582f81317d7fda410e7724a204e6"
     },
     {
      "path": "model/geometry.js",
@@ -533,13 +543,13 @@
     },
     {
      "path": "state.js",
-     "size": 9319,
-     "sha256": "9e00dbd22e829e409c98cd881e306c4a08e6b2e9662e39ff8626a496ce90bfc6"
+     "size": 9820,
+     "sha256": "877963e518916965dbde5ecfe9a4764f268e6235fec8a2f82fa4a671fac0e9f7"
     },
     {
      "path": "theme.json",
-     "size": 1499,
-     "sha256": "ffda074628821c5b0c8177dbbdd8794f51f4f591f71ca1d6aa0c12ecdbd5bfaa"
+     "size": 1553,
+     "sha256": "3572d4345653ddcaedde0fed96448d45fac1026319f2289f5acb63ed1db46c45"
     },
     {
      "path": "tiler.js",
@@ -697,14 +707,19 @@
      "sha256": "15224e19a5048a960479e3a917837050d7c8e56abe986b44193a06da22b8d092"
     },
     {
+     "path": "deskicons.js",
+     "size": 2928,
+     "sha256": "e05dc3106210770d092fb880672e93380a1b1c073d2eadf7229bf12536e20998"
+    },
+    {
      "path": "glyphs.jsx",
      "size": 10836,
      "sha256": "8bdd070c0f018693079980eab26e432b7bc3b9d2728a01cfb1fb16cfd5577266"
     },
     {
      "path": "index.jsx",
-     "size": 10048,
-     "sha256": "4719a6b8b5196279b8b800bcb1bbcd1c562186a9e0621d1079f7a9455c64a16f"
+     "size": 10398,
+     "sha256": "1342f1f821281dec8973dfbe7734634568fd2c5b20ceca5a2f241e68caaf22bb"
     },
     {
      "path": "skins/apps.jsx",
@@ -743,8 +758,8 @@
     },
     {
      "path": "theme.json",
-     "size": 669,
-     "sha256": "e651b6a9ad042e17becb3975d00cad1ecb3de3272bdae687ccac75c0ff0c39d9"
+     "size": 751,
+     "sha256": "b4c32a85ed14065cbc48c37f4deaae21be6ac33885a8a14da000c977e5139691"
     },
     {
      "path": "tokens.js",

@@ -6,9 +6,10 @@
   "organization": "IPERFEX",
   "license": "MIT",
   "mode": "light",
-  "supports": ["accent", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "windowMenu"],
+  "supports": ["accent", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "windowMenu", "desktopIcons"],
   "windowMenu": { "opener": ["icon", "titlebarRightClick", "altSpace"], "linuxMenuRow": false },
   "windowButtonsDefault": "right",
   "wallpaper": { "id": "abstract-07-paper-hills" },
-  "sketch": { "taskbar": true, "frame": true }
+  "sketch": { "taskbar": true, "frame": true },
+  "desktopIcons": {"default": true, "places": ["home", "trash"]}
 }

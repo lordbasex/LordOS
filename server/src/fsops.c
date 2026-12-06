@@ -860,6 +860,13 @@ int fsops_mount_type_in(const char *mounts, const char *real, char *ty_out, size
 
 int fsops_remote_type(const char *ty) { return ty && remote_type(ty); }
 
+/* lord.fs.stat's and statAsync's `protected` (r: fsops_resolve_stat's answer for target): it is, or lies in, a folder
+ * lord.fs never writes, the links on its way followed (a Desktop folder that is a link to ~/.config/autostart) */
+int fsops_stat_protected(int r, const char *target) {
+    char real[PATH_MAX];
+    return r == -2 || fsops_protected(target) || (realpath(target, real) && fsops_protected(real));
+}
+
 int fsops_remote_path(const char *real) {
     char ty[64];
     return !fsops_mount_type_in("/proc/self/mounts", real, ty, sizeof ty) && remote_type(ty);

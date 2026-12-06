@@ -1,22 +1,23 @@
-# Icons and files on the desktop (design study)
+# Icons and files on the desktop
 
-**Status: draft, design only.** Nothing here is built. It designs the roadmap item "Icons and files on the desktop"
-(`docs/ROADMAP.md`, maintainer, 2026-11-24) for the release after 0.8.9.6.1: the files and folders of the XDG Desktop
-folder, plus optional places and app launchers, shown as icons on the desktop of every desktop style (Flow,
-Classic, Workspaces, Luna), and handled the way Files handles them.
+**Status: built, in development for the next release (not in a release yet; GitHub #307).** This was the design study
+for the roadmap item "Icons and files on the desktop" (`docs/ROADMAP.md`, maintainer, 2026-11-24): the files and
+folders of the XDG Desktop folder, plus optional places and app launchers, shown as icons on the desktop of every
+desktop style (Flow, Classic, Workspaces and Luna), and handled the way Files handles them. The maintainer approved
+the recommended decisions D1–D13 (section 10), and on 2026-12-06 asked that the feature be optional with a clear switch
+in Settings → Desktop & Dock (section 12). Section 12 says what was built, where it differs from this design, and what
+is still to do; the rest keeps the design as approved, updated where the code differs.
 
-**Note (2026-11-28).** This draft was written while Celeste was one of LordOS's themes. Since 0.8.9.6.3 it is a
-community theme (LordOS-themes-community), outside this tree: the rows and phases that name Celeste below are kept as
-design history and don't apply to LordOS; a community theme would get desktop icons only through what the theme facade
-(`sdk/themeapi.js`) gives it, a separate decision. Luna's defaults and look are still to be decided (as Classic's, by
-default).
+**Note.** This study was written while Celeste was one of LordOS's themes and before Luna existed. Since 0.8.9.6.3
+Celeste is a community theme outside this tree: the rows that name Celeste below are design history. Luna got the
+icons with Classic's defaults (section 12). Theme names lost their "Lord" prefix in 0.8.9.6.2; older names below mean
+the same styles.
 
 How to read it:
 
-- **Read** means checked in the code or documents of `test/integration-08961` at `0a59963ab` on 2026-11-25, with the place
-  given. It says what the code says, not that anyone ran it.
-- **Proposed** is this study's design. **Decision** marks a choice left to the maintainer (all of them are listed in
-  section 10, each with a recommendation).
+- **Read** means checked in the code or documents of `test/integration-08961` at `0a59963ab` on 2026-11-25, before the
+  work started, with the place given.
+- **Proposed** was this study's design; where it was built differently, the text says **Built:**.
 - Paths are relative to the repository root.
 
 ## 0. Summary
@@ -50,8 +51,7 @@ How to read it:
 - **Security.** No new exception, no new root action, no new helper, no new library, and nothing new on the
   `fsops_protected` deny list if the layout stays in `settings.json` (decision D6). The one new native API,
   `lord.fs.watch`, only observes a folder `lord.fs` may already read, is refused through the broker, and runs no code.
-- **Effort.** About 25 to 34 developer days in eight phases (section 9), the first two of which (lifting Files' pieces
-  into the SDK, `lord.fs.watch`) are useful to Files on their own.
+- **Phases.** Section 9 lists the eight phases and which were built.
 
 ## 1. What exists today
 
@@ -222,7 +222,7 @@ and last icon; ⇧ extends.
 
 Enter or F2, or the slow second click on the selected icon's **name** (`slowClick()` from `sdk/slowclick.js`, with
 `focused` meaning "the desktop has the keyboard" and `sole` and `canRename` from the model). The field is Files' `Name`
-field (lifted to `sdk/filename.jsx`) laid over the label, `selectAll` without the extension, Tab and Enter commit, Esc
+field (proposed for `sdk/filename.jsx`; **built:** the desktop's own field in `sdk/deskicons.jsx`, with `sdk/filenames.js`'s rules) laid over the label, `selectAll` without the extension, Tab and Enter commit, Esc
 cancels; the new name goes through `lord.fs.rename` (`RENAME_NOREPLACE`) and Files' name checks (`apps/files/names.js`:
 `/`, NUL, 255 bytes). Never for places or launchers (a launcher's name is the app's). The icon keeps its grid cell
 under the new name.
@@ -254,7 +254,7 @@ it, as Files does. For a launcher: Open, Remove from Desktop, Show in App Launch
 
 ### 3.6 Copy, cut, paste
 
-The desktop uses Files' file clipboard (moved to `sdk/fileclip.js`): Copy and Cut put the paths there and on the
+The desktop uses Files' file clipboard (moved to `sdk/clipfiles.js` and `sdk/fileops.js`): Copy and Cut put the paths there and on the
 session clipboard as `text/uri-list` and `x-special/gnome-copied-files`, so a cut on the desktop pasted in Files
 moves, and the other way. Paste into the Desktop folder uses `transfer` (never overwrites, free names: «notas 2.txt»).
 Pasting files copied in a Linux file manager asks first, exactly as Files does.
@@ -275,7 +275,7 @@ All of it uses the existing protocols; nothing in C changes.
 | A Linux app (Thunderbird `.eml` in `/tmp/dnd_file/`, Chromium's download bar, a GTK file chooser, an X11 app through XDND) → desktop | at the **release** over the desktop, `wayland.takeDrop((paths) => transfer(paths, dir, false))`, `dir` being the folder icon under the pointer or the Desktop folder | copy (sources outside the home are allowed by `fsops_resolve_copy_source`: regular files only) |
 | App launcher / start menu → desktop | `beginDockDrag` with `source: 'launcher'`, the desktop as a dock target | add a launcher |
 
-The ghost is Files' `DragGhost` (lifted to `sdk/filedragview.jsx`), drawn in the `drag` layer so it follows the pointer
+The ghost is Files' `DragGhost` (proposed for `sdk/filedragview.jsx`; **built:** the desktop's own `Ghost` in `sdk/deskicons.jsx`), drawn in the `drag` layer so it follows the pointer
 over windows. Only the folder or cell under the pointer redraws while dragging (Files' `dnd.target` store, #218).
 Drops never overwrite; a name clash takes a free name, as Files does today.
 
@@ -402,20 +402,33 @@ Everything runs on lord-server's main thread with the compositor (`docs/THEMES-G
 
 - The folder is listed with `lord.fs.listAsync` (a worker thread; `sdk/fs.js`), never `lord.fs.list` on the UI
   thread: the Desktop folder may be on a slow disk, a Cloud mount or a share.
-- **`lord.fs.watch(path, fn)` (new, read-only; phase 1)**. Proposed contract:
+- **`lord.fs.watch(path, fn)` (new, read-only; phase 1; built in `server/src/fswatch.c`)**. The contract:
   - `path` is resolved like a read (`fsops_resolve_readable`: `realpath`, `fsops_readable`; never `/proc`, `/sys`,
-    `/dev`, `/run`) and must be a folder; a FUSE or network mount is refused (inotify doesn't see remote changes;
-    the caller falls back to listing again on focus and every 10 s while shown).
+    `/dev`, `/run`) and must be a folder (`fs.notFolder`); a FUSE or network mount is refused (`fs.watchRemote`, from
+    the mount table and the file system's magic number: inotify doesn't see remote changes). **Built:** for such a
+    Desktop folder the desktop lists the folder again every 2 s while shown (`POLL_MS` in `sdk/deskicons.js`); that is
+    the only timer. A folder swapped for another between the check and the watch is refused.
   - One inotify fd in lord-server's poll loop; `inotify_add_watch(fd, real, IN_CREATE | IN_DELETE | IN_MOVED_FROM |
     IN_MOVED_TO | IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR | IN_DONT_FOLLOW |
     IN_EXCL_UNLINK)`, non-recursive.
   - At most 16 watches per session (the desktop needs two: the Desktop folder and `~/.config` for `user-dirs.dirs`;
     Files gets the rest for its open folders, which closes its pending item). The 17th throws `fs.tooManyWatches`.
-  - Events are **coalesced**: JS gets one call `fn({ overflow })` at most every 150 ms per watch, with no file names in
-    it, and lists the folder again (asynchronously). `IN_Q_OVERFLOW`, `IN_DELETE_SELF` and `IN_MOVE_SELF` say so, so the
-    desktop resolves the Desktop folder again.
-  - Not available through the broker (isolated apps): refused in `brokersrv.c`, like the other calls they don't need.
+  - Events are **coalesced**: JS gets one call `fn({ changed: true, overflow, gone })` at most every 150 ms per watch
+    (the first change after a quiet time at once, the rest merged), with no file names in it, and lists the folder
+    again (asynchronously). `overflow` covers `IN_Q_OVERFLOW` (every watch is told) and the folder itself deleted,
+    moved or unmounted; `gone` says the watch no longer sees the folder (its kernel watch is dropped, so a moved folder
+    isn't followed; the slot stays until `unwatch`). The desktop then resolves the Desktop folder again. Two watches of
+    one folder share one kernel watch.
+  - Not available through the broker (isolated apps): the broker has no operation for it, and an isolated app's
+    `lord.fs.watch` throws `sys.unsupported`.
   - Returns an id; `lord.fs.unwatch(id)`; every watch ends with the theme context (a theme switch).
+  - **Built:** the desktop uses three watches: the Desktop folder, the folder that holds it (normally the home, so a
+    Desktop folder made, removed, renamed or replaced by a link from outside is found without a timer) and
+    `~/.config` (`user-dirs.dirs`). `sdk/fs.js` has `watch(path, fn)` (returns a stop function) and
+    `useWatch(path, fn)`. Files doesn't use it yet.
+- **`lord.fs.stat`'s `protected` flag (built):** true when the path is, or lies in, a folder `lord.fs` never writes
+  (`fsops_protected`), checked on the path as given and with links followed. `fsops_protected_resolved` was not used,
+  because it also flags `$HOME` itself (the home contains protected folders).
 - Between two listings the model diffs by name: kept names keep their icon (and node: React keys are the names), new
   ones are placed, gone ones leave a free cell. The desktop's own operations update the model at once, without waiting
   for the watch (as `fsVersion`/`bump` does for Files today).
@@ -506,12 +519,18 @@ nothing to anyone.
 - **C**: `build/fswatch-test` (new, in `make -C server test`): create, delete, rename within and out of the folder,
   overflow, the watch limit, refusal of `/proc`, of a file, of a FUSE mount, a watched folder that is removed or
   replaced by a link, coalescing; `build/fsops-test` unchanged. A broker case that `fs.watch` is refused.
-- **Headless scenes per theme** (`tests/desk_icons_scene.mjs` through `tests/app_scene_headless.sh` with each of
-  `default`, `classic`, `workspaces`, `celeste`, in light and dark, in English and Arabic): icons drawn from a
-  temporary Desktop folder; select, ⇧ range, rubber band; slow-click and F2 rename; a file dragged from a Files window
-  onto the desktop and back; a folder icon taking a drop; a widget added over icons; two displays; the "N more" tile;
-  context menus. `tests/theme_cost_scene.mjs` measures a window dragged over 200 icons (damage only, no React render
-  per frame) before and after.
+- **Headless scenes** (`server/tests/app_scene_headless.sh SCENE OUT theme language mode`; built):
+  - `desk_icons_all_scene`, run with each of `default`, `classic`, `workspaces`, `celeste` in English and Arabic: the
+    Desktop folder drawn (an Arabic name too), no icon on a widget at the start corner or on another icon, every icon
+    inside the theme's work area and from the start edge, F2 renames on disk, a double click opens a folder in Files
+    and a note in an app, and a `.desktop` file in the folder never runs.
+  - `desk_icons_scene` (select, type-ahead, arrows, F2, New Folder, Delete, rubber band, the "+N" tile, the focus
+    hand-back, Settings), `desk_icons_flow_scene` (menu bar, Dock also hidden, the merged menu, Show Desktop),
+    `classic_deskicons_scene` (taskbar, Meta+D, Classic's menu), `ws_desk_icons_scene` (the empty-activity card as an
+    obstacle and giving way, D10), `desk_icons_celeste_scene` (the frame and the hover edges) and `desk_dnd_scene`
+    (every drag and drop flow, a Linux app's `.eml` from outside the home, #188).
+  - **Built:** `desk_icons_watch_test.mjs` (node) checks the runtime's watches against a stubbed `lord.fs`. Not built:
+    two displays in a scene, and `tests/theme_cost_scene.mjs` measuring a window dragged over 200 icons.
 - **End to end on VM 127** (`tools/vm/e2e/`), with screenshots, as #188 was checked: a Thunderbird message dropped on
   the desktop (Wayland and X11), a Chromium download dragged from the download bar, a file from the desktop into a GTK
   file chooser's drop zone and into Chromium; Ubuntu-style `.desktop` files copied into `~/Escritorio`; the maintainer's
@@ -536,50 +555,42 @@ nothing to anyone.
 
 | Piece | Where | Notes |
 |---|---|---|
-| Model: grid, flow, obstacles, modes, positions, displays, keys, `.desktop` matching, name cleaning | `sdk/deskiconsmodel.js` | pure, no React, no `lord.*` |
-| Runtime store: the folder, the listing, the watch, the places, the launchers, saving | `sdk/deskicons.js` | `startDesktopIcons()` once per theme, like `startDeskWidgets()` |
-| Component `<DesktopIcons display? obstacles? style? />` and `desktopMenuItems({ x, y, display })` | `sdk/deskicons.jsx` | one per theme, between wallpaper and widgets |
-| Lifted from Files | `sdk/fileclip.js` (clipboard, Linux paste), `sdk/fileops.js` (`transfer`, job queue, free names, tags), `sdk/marquee.js` + view, `sdk/filedragview.jsx` (stores and ghost), `sdk/filename.jsx` (label and rename field), `sdk/fileundo.js`; later `sdk/quicklook.jsx` | Files imports them back; one behaviour |
-| `lord.fs.watch` / `unwatch` | `server/src/ui/js_sys.c`, a small `server/src/fswatch.c` | read-only |
+| Model: grid, flow, obstacles, modes, positions, displays, keys, `.desktop` matching, name cleaning, drop actions | `sdk/deskiconsmodel.js` | pure, no React, no `lord.*` |
+| Runtime store: the folder, the listing, the watches, the places, the launchers, saving | `sdk/deskicons.js` | held while any `<DesktopIcons />` is mounted (`holdDeskFolder`) |
+| Component `<DesktopIcons display? area? obstacles? look? menuItems? onChangeWallpaper? onDesktopSettings? onShowInLauncher? onDrop? />` and `desktopIconsMenuItems({ x, y, display })` | `sdk/deskicons.jsx` | one per display in each theme, between wallpaper and widgets; the API is at the top of the file |
+| Lifted from Files | `sdk/clipfiles.js` (clipboard), `sdk/fileops.js` (transfers), `sdk/jobqueue.js` (copy jobs), `sdk/filenames.js` (free names), `sdk/marquee.js` (rubber band rules) | Files imports them back; one behaviour. Not lifted: the drag ghost, the rename field, undo, Quick Preview |
+| `lord.fs.watch` / `unwatch`, `lord.fs.stat`'s `protected` | `server/src/ui/js_sys.c`, `server/src/fswatch.c` | read-only |
 | Focus: `desktopFocus` | `sdk/windows.js`, `sdk/desktopmodel.js` | the four themes share it |
-| Settings page | Settings → Desktop & Dock → **Desktop icons** (`apps/settings`) | the switch for the current theme, size, arrange/sort, previews, which displays, which places |
+| Settings page | Settings → Desktop & Dock → **Desktop Icons** (`apps/settings/DesktopIcons.jsx`) | the switch for the current theme, places, size, arrange/sort, previews, which displays, the launchers added |
 
 Per theme, only styling and placement, through a `look` prop (label color and shadow, selection fill, corner radius)
 built from the theme's tokens:
 
-| | Flow | Classic | Workspaces | Celeste |
+| | Lord Flow | Lord Classic | Lord Workspaces | Lord Celeste |
 |---|---|---|---|---|
 | Default | on | on | off | off |
 | Default places | drives | Home, Trash | none | none |
-| Look | macOS-like: white labels with shadow, accent pill when selected | Windows-like: translucent square highlight over icon and label | the widgets' TangoOS tokens; labels on the Crystal surface's text color | the scheme's colours, rounded pill |
+| Look | macOS-like: white labels with shadow, accent pill when selected (`flowIconLook`) | Windows-like: light square highlight (`themes/classic/deskicons.js`) | the widgets' TangoOS tokens; labels on the Crystal surface's text color | the scheme's colours, rounded pill |
 | Obstacles beyond widgets | — | — | empty-activity card | hover edges |
 | Desktop menu | merged with Flow's (Change Wallpaper, Add Widget…) | merged with Classic's (Personalize, Display Settings…) | merged with its own | merged with its own |
 
-## 9. Phases and effort
+## 9. Phases
 
-Days are one developer's working days, including tests, the VM check with screenshots and the CLAUDE.md updates
-(CHANGELOG, paper, site, `docs/FILES.md`, `docs/THEMES-GUIDE.md`, a new `docs/DESKTOP-ICONS.md` that replaces this
-draft) for that phase.
-
-| Phase | What | Size | Days |
-|---|---|---|---|
-| 0 | Lift Files' clipboard, `transfer`/job queue/free names/tags, marquee, drag stores and ghost, name label and rename field into the SDK; Files uses them. No behaviour change. | M | 3–4 |
-| 1 | `lord.fs.watch`/`unwatch` in C with `build/fswatch-test` and the broker refusal, `lord.fs.stat`'s `protected` flag; Files watches its open folders (closes `FILES.md`'s pending item) | M | 2–3 |
-| 2 | `sdk/deskiconsmodel.js` and its node test (grid, flow, RTL, obstacles, modes, displays, keys, matching, names) | M | 3 |
-| 3 | `sdk/deskicons.js(x)`, desktop keyboard focus, selection, rubber band, rename (slow click, F2, Enter), open, context menus, copy/paste, Trash; wired into **Flow and Classic**; Settings → Desktop icons; strings in every UI language | L | 5–7 |
-| 4 | Drag and drop: within the desktop, desktop ↔ Files, to the Trash, to LordOS apps, to Linux apps, **from Linux apps** (`takeDrop`); VM 127 with Thunderbird and Chromium, Wayland and X11 | M | 3–4 |
-| 5 | Places (Home, Trash, drives, network) and launchers (Add to Desktop, drag from the launcher/start menu), `.desktop` matching | M | 3 |
-| 6 | **Workspaces and Celeste** (obstacles, looks, activities), several displays and mixed DPI on the maintainer's three monitors, `theme.json` `desktopIcons` | M | 2–3 |
-| 7 | Undo shared with Files (`sdk/fileundo.js`); Quick Preview lifted to the SDK for Space on the desktop | M | 3 |
-| 8 | Release work: paper and site (features page, FAQ), screenshots in the four themes, Claude Security, the performance scene before/after | S–M | 1–2 |
-| | **Total** | | **25–34** |
-
-Phases 0–4 and 6 make a complete feature; 5 and 7 can follow in a later release if time is short. Phases 0 and 1 are
-worth shipping on their own (Files gets folder watching).
+| Phase | What | State |
+|---|---|---|
+| 0 | Lift Files' clipboard, transfers, copy jobs, free names and the rubber band's rules into the SDK; Files uses them, no behaviour change | built (the drag ghost and the rename field stay per user) |
+| 1 | `lord.fs.watch`/`unwatch` in C with `build/fswatch-test` and the broker refusal, `lord.fs.stat`'s `protected` flag | built; Files doesn't watch its open folders yet |
+| 2 | `sdk/deskiconsmodel.js` and its node test | built |
+| 3 | `sdk/deskicons.js(x)`, desktop keyboard focus, selection, rubber band, rename, open, menus, copy/paste, Trash; Flow and Classic; Settings → Desktop Icons; strings in every UI language | built |
+| 4 | Drag and drop within the desktop, desktop ↔ Files, to the Trash, to LordOS apps, to and from Linux apps | built and tested headless; VM 127 with Thunderbird and Chromium not done |
+| 5 | Places and launchers, `.desktop` matching | places, launcher ids and matching built; no "Add to Desktop" entry in the app launchers or start menu yet (`addToDesktop` is in the SDK) |
+| 6 | Workspaces and Celeste (obstacles, looks), `theme.json` `desktopIcons` | built; several displays and mixed DPI not checked on real monitors |
+| 7 | Undo shared with Files, Quick Preview in the SDK | not built |
+| 8 | Release work: paper, site, screenshots, Claude Security, the performance scene | changelog, paper (in development) and this document done; the rest at release |
 
 ## 10. Decisions for the maintainer
 
-| # | Decision | Recommendation |
+| # | Decision | Recommendation (all approved by the maintainer) |
 |---|---|---|
 | D1 | Default per theme, and whether existing users see icons after the update | On in Flow and Classic, off in Workspaces and Celeste; existing users get the same defaults (no migration), since nothing showed before and most Desktop folders are empty; a "What's new" line points to the switch |
 | D2 | Which places show by default | Flow: drives; Classic: Home and Trash; Workspaces and Celeste: none |
@@ -606,3 +617,41 @@ worth shipping on their own (Files gets folder watching).
   path (`args.info`). Small, but it is a change to Files' window arguments.
 - **Q4.** Touch: drags are not supported by the compositor for touch (`docs/WAYLAND.md`); on a touch screen the
   desktop would offer tap to select, double tap to open and long press for the menu only. Out of scope unless asked.
+
+## 12. What was built
+
+- **Branches**, merged into `feat/desktop-icons`: `feat/di-watch` (C: `lord.fs.watch`, `protected`), `feat/di-core`
+  (phases 0, 2, 3: the lift, the model, the runtime, the component, focus, Settings), `feat/di-flow`, `feat/di-classic`,
+  `feat/di-workspaces` (with the read-only `deskIconsShown` store for D10), `feat/di-celeste` (`hoverObstacles`) and
+  `feat/di-dnd` (phase 4).
+- **No polling.** The runtime first listed the folder every 2 s where `lord.fs.watch` was missing. The theme bundles
+  ship in the same package as lord-server, so there is no older server; the folder's parent is watched instead, and
+  the timer is kept only for a Desktop folder on a share that `lord.fs.watch` refuses.
+- **Still to do:** a check on VM 127 with real Thunderbird and Chromium drags (Wayland and X11) and with Ubuntu-style
+  `.desktop` files; the maintainer's three monitors; "Add to Desktop" in each theme's app launcher; undo and Quick
+  Preview (phase 7); Files watching its open folders; a folder icon lighting up while a Files or Linux drag is over it
+  (Q1); `docs/THEMES-GUIDE.md`; the site's feature pages; the performance scene.
+- **Known looks:** a long name without spaces wraps mid-word at medium size; an Arabic file name with a Latin
+  extension takes its direction from its first strong character; light names over a very bright wallpaper are hard to
+  read (a stronger `labelShadow` would help); in Classic a selected icon shows two highlights (icon and label).
+
+### 12.1 Brought onto the release line (2026-12-06)
+
+- **Merged** onto `feat/mail-ribbon` (about 900 commits later) as `feat/desktop-icons-08964`. `lord.fs.watch` had come
+  in 0.8.9.6.2 already (cherry-picked for Notes); the rest came in with the merge. Files' clipboard, copy jobs, free
+  names and rubber band were lifted into the SDK while Files kept changing: the 255-byte free names (#102), the
+  extension-keeping rename selection, the conflict dialog's planner (#263, now `sdk/fileconflicts.js`) and the Hands
+  transfer events now live in `sdk/fileops.js` / `sdk/filenames.js`, and `apps/files/{ops,names,conflicts}.js`
+  re-export them. The desktop's rename field selects the name up to its extension, as Files does.
+- **The switch.** Settings → Desktop & Dock → Desktop Icons starts with "Show icons on the desktop" (per desktop style;
+  off, `<DesktopIcons />` draws nothing, and nothing is listed or watched). The section shows in Flow and Classic and
+  in any style that lists the new `"desktopIcons"` name in theme.json's `"supports"` (`sdk/thememeta.js`,
+  `tools/themec`); the four official styles list it. A community style doesn't get the section: the theme facade
+  (`sdk/themeapi.js`) has no `<DesktopIcons />`, so the switch would do nothing there.
+- **Defaults (D1) kept:** on in Flow (with the disks) and Classic (Home and Trash), off in Workspaces. **Luna**, which the
+  design left open, takes Classic's (on, Home and Trash) and its own look (`themes/luna/deskicons.js`).
+- **Celeste's parts dropped** (`hoverObstacles`, its scene), as Celeste left LordOS.
+- **Theme sources** changed in `themes/{default,classic,workspaces,luna}/`, so they go through LordOS-themes-official
+  first (`themes/README.md`): a local commit there, then `tools/themes-sync.mjs --from` pins it here.
+- **New scene:** `desk_icons_switch_scene` turns the icons off and on again from Settings in every official style.
+

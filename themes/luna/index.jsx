@@ -6,6 +6,7 @@
 //   components/Window.jsx  glossy blue title bars with rounded tops, a menu strip for the apps that have menus
 //   components/Taskbar.jsx the green start button, quick launch, a button per window, the tray and the clock
 //   skins/files.jsx        Files as that era's explorer: toolbar, address bar with Go, the task pane, icons or details
+//   deskicons.js           the desktop icons' look and this desktop's own items of their menu (#307)
 //
 // Quick settings and menus are Classic's own components with this theme's tokens; the start menu is its own. The style pack
 // below gives the icons, white pointers with a black outline, a sound scheme of plain notes and an installed font
@@ -13,9 +14,9 @@
 import {
   startShell, settings, View, Image, Layer, addListener, ThemeProvider, useTrackedSettings, useWindows, useStore, configureWindows, getApp, wm, t as tr,
   DesktopWidgets, PowerDialog, findWallpaper, wallpaperIdFor, wallpaperSrc, setBannerPlacement, useShortcuts, AppSwitcher, openSwitcher, switcherKeys,
-  switcherGrabs, switcherHold, toggleShowDesktop, spotlight, launchApp, screen, screenDisplays, mainDisplay, hasBar, menuBarEveryDisplay, barDisplays,
+  switcherGrabs, switcherHold, spotlight, launchApp, screen, screenDisplays, mainDisplay, hasBar, menuBarEveryDisplay, barDisplays,
   pointerDisplay, titleBarPx, registerStylePack, registerAppSkins, useThemeFont, LevelHud,
-  windowFrameKey,
+  windowFrameKey, DesktopIcons,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { memo, useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -32,6 +33,7 @@ import { terminalSkin } from './skins/terminal.jsx';
 import { editorSkin } from './skins/editor.jsx';
 import { storeSkin } from './skins/store.jsx';
 import { appSkins } from './skins/apps.jsx';
+import { deskLook, deskMenuItems, showDesktop } from './deskicons.js';
 
 // ---- the style pack and the app skins (before startShell) ----
 registerStylePack({
@@ -79,7 +81,7 @@ const Sky = memo(function Sky({ d, dark }) {
 const table = (ui) => [
   { id: 'start', keys: [], show: ['❖'], run: () => {}, label: 'shell.shortcuts.startMenu', group: 'system' },
   { id: 'searchRun', keys: ['Meta+R'], run: () => spotlight.open(), label: 'shell.shortcuts.search', group: 'system' },
-  { id: 'showDesktop', keys: ['Meta+D'], run: toggleShowDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
+  { id: 'showDesktop', keys: ['Meta+D'], run: showDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
   { id: 'files', keys: ['Meta+E'], run: () => launchApp('files'), label: 'shell.shortcuts.files', group: 'system' },
   { id: 'settings', keys: ['Meta+I'], run: () => launchApp('settings'), label: 'shell.shortcuts.settings', group: 'system' },
   { id: 'switchApps', keys: switcherKeys('alt'), run: (e) => openSwitcher(switcherHold(e), e.shift), label: 'shell.shortcuts.switchApps', group: 'windows' },
@@ -112,6 +114,12 @@ function App() {
           ? <Image key={d.id} src={wallpaperSrc(findWallpaper(t.wallpapers, wallpaperIdFor(s, d)), d.w * (d.scale || 100) / 100, d.h * (d.scale || 100) / 100)}
             onContextMenu={(e) => setDesk({ x: e.x, y: e.y })} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
           : <View key={d.id} onContextMenu={(e) => setDesk({ x: e.x, y: e.y })} style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h }}><Sky d={{ ...d, x: 0, y: 0 }} dark={dark} /></View>))}
+        {/* the icons of the Desktop folder (sdk/deskicons.jsx): in each display's work area, so never under the taskbar;
+            the desktop widgets are obstacles by themselves. Their menu is this desktop's menu while they are on. */}
+        {all.map((d) => (
+          <DesktopIcons key={'icons:' + d.id + ':' + d.x} display={d} look={deskLook} menuItems={deskMenuItems}
+            onShowInLauncher={() => { const b = bars.find((x) => x.id === d.id) || here(); setPanel({ name: 'start', display: b.id }); }} />
+        ))}
         <DesktopWidgets layer="below" />
         {mounted.map((w) => (
           <Fragment key={w.id}>
@@ -134,11 +142,7 @@ function App() {
           </Layer>
         )}
         {desk && (
-          <Menu t={t} x={desk.x} y={desk.y} onClose={() => setDesk(null)} items={[
-            { label: tr('shell.classic.personalize'), onClick: () => wm.open('settings', { args: { section: 'appearance' } }) },
-            { label: tr('shell.desktop.wallpaper'), onClick: () => wm.open('settings', { args: { section: 'wallpaper' } }) },
-            { label: tr('shell.classic.displaySettings'), onClick: () => wm.open('settings', { args: { section: 'displays' } }) },
-          ]} />
+          <Menu t={t} x={desk.x} y={desk.y} onClose={() => setDesk(null)} items={deskMenuItems({ x: desk.x, y: desk.y, wallpaper: true })} />
         )}
         <Layer name="modal"><PowerDialog /></Layer>
         <AppSwitcher />

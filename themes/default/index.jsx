@@ -13,6 +13,7 @@ import {
   snapPreview, titleBarPx,
   guestAppsMode,
   windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
+  DesktopIcons, setDesktopFocus, deskIconsPrefs,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -50,6 +51,30 @@ const areaFn = (d) => { const s = settings.get(); return workAreaFor(dockPrefs(s
 // gives a maximized window while hidden. The work area above doesn't change with it: the SDK adds the strip to a
 // maximized window's frame alone and decides which bars are hidden (sdk/windows.js maxAreaOf, useHiddenBars).
 const barStrip = (d) => { const s = settings.get(); return barHideMode(s) !== 'never' && hasBar(d, menuBarEveryDisplay(s), screen.mirror) ? { edge: 'top', size: MENU_H } : null; };
+// Where the desktop icons go (sdk/deskicons.jsx): the work area, but the Dock's side is always left out, even when the
+// Dock hides (always, or only under windows), so an icon is never under the Dock on an empty desktop.
+const iconAreaFor = (p, d, every) => workAreaFor({ ...p, dockAutohide: false }, d, every);
+
+// The desktop icons' look in Lord Flow: white names with a soft shadow over the wallpaper, a dark rounded box behind a
+// selected icon and its name on an accent pill, as Finder's desktop does; the rubber band takes the accent.
+const rgba = (hex, a) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return `rgba(10,132,255,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const flowIconLook = (t) => ({
+  label: '#ffffff', labelShadow: '0 1px 2px rgba(0,0,0,0.8)', labelSel: '#ffffff', selFill: t.accent, selRadius: 4,
+  iconSel: 'rgba(0,0,0,0.28)', iconRadius: 6, hover: 'rgba(255,255,255,0.08)', dropFill: 'rgba(255,255,255,0.28)',
+  bandFill: rgba(t.accent, 0.16), bandBorder: rgba(t.accent, 0.85), tileFill: t.dockBg, tileText: t.menuText, font: 12,
+});
+
+// Show Desktop (❖F11): with the windows out of the way, the desktop's icons take the keyboard (sdk/windows.js
+// desktopFocus); bringing them back gives it to the front window again.
+const showDesktop = () => {
+  toggleShowDesktop();
+  if (!wm.focused() && deskIconsPrefs().on) setDesktopFocus(true);
+};
 
 // chrome: borders (1 + 1) and title bar (40 + 1 separator) of Window.jsx's frame, the bar at the size Settings → Appearance →
 // Window options asks (titleBarPx)
@@ -111,7 +136,7 @@ const cycleWindows = (e) => cycleAppWindows(e.shift);
 
 const flowTable = (toggleLauncher) => [
   { id: 'launcher', keys: ['F4', 'Meta+F4'], show: ['❖', 'F4'], run: toggleLauncher, label: 'shell.shortcuts.launcher', group: 'system' },
-  { id: 'showDesktop', keys: ['Meta+F11'], run: toggleShowDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
+  { id: 'showDesktop', keys: ['Meta+F11'], run: showDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
   { id: 'dockAutohide', keys: ['Meta+Alt+D'], run: toggleDockAutohide, label: 'shell.shortcuts.dockAutohide', group: 'system' },
   { id: 'switchApps', keys: switcherKeys('meta'), run: switchApps, label: 'shell.shortcuts.switchApps', group: 'windows' },
   { id: 'cycleWindows', keys: ['Meta+`', 'Meta+Shift+`'], run: cycleWindows, label: 'shell.shortcuts.cycleWindows', group: 'windows' },
@@ -199,6 +224,17 @@ function App() {
     const e = byId.get(m.entry), w = e.windows.find((x) => x.id === m.win);
     return { ...m, Icon: e.Icon, name: cleanWindowLabel(windowMenuTitle(w)) || e.name };
   });
+  // The desktop's own menu items (a right click on the wallpaper). With the desktop icons on, the same items go into
+  // their menu, after the icons' own and before Desktop Settings… (sdk/deskicons.jsx, decision D5).
+  const desktopMenu = ({ x, y }) => [
+    { label: tr('shell.desktop.wallpaper'), onClick: () => { const d = displayAt(x, y); setControl({ area: hasBar(d, every, screen.mirror) ? d : main, at: null }); } },
+    { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(x, y) || main, x, y }) },
+    { label: tr('shell.desktop.openLaunchpad'), onClick: () => setLaunchpad(true) },
+    { label: tr('shell.desktops.overview'), onClick: () => toggleOverview() },
+    '-',
+    { label: tr('shell.menu.settings'), onClick: () => wm.open('settings') },
+    { label: tr('shell.menu.about'), onClick: () => wm.open('about') },
+  ];
 
   return (
     <ThemeProvider tokens={t}>
@@ -208,6 +244,12 @@ function App() {
             style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
         ))}
         {!ga && all.map((d) => <MotionWallpaper key={d.id + ':' + d.x} display={d} />)}
+        {/* the files of the Desktop folder, the places and the apps added to the desktop (sdk/deskicons.jsx): above the
+            wallpaper and under the widgets, which they flow around; nothing is drawn when they are off for Lord Flow */}
+        {!ga && all.map((d) => (
+          <DesktopIcons key={d.id + ':' + (d.connector || '')} display={d} area={iconAreaFor(dp, d, every)} look={flowIconLook}
+            menuItems={desktopMenu} onChangeWallpaper={null} onShowInLauncher={() => setLaunchpad(true)} />
+        ))}
         {!ga && <DesktopWidgets layer="below" />}
         <WidgetDropTarget />
         <OverviewBackdrop />
@@ -256,17 +298,7 @@ function App() {
         <LevelHud />
         {ccArea && <Layer name="popover"><ControlCenter t={t} top={MENU_H} area={ccArea} at={control.at} onClose={() => setControl(null)} /></Layer>}
         {clockArea && <Layer name="popover"><NotificationCenter t={t} top={MENU_H} area={clockArea} at={clockPanel.at} onClose={() => setClockPanel(null)} /></Layer>}
-        {context && (
-          <Menu x={context.x} y={context.y} onClose={() => setContext(null)} items={[
-            { label: tr('shell.desktop.wallpaper'), onClick: () => { const d = displayAt(context.x, context.y); setControl({ area: hasBar(d, every, screen.mirror) ? d : main, at: null }); } },
-            { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(context.x, context.y) || main, x: context.x, y: context.y }) },
-            { label: tr('shell.desktop.openLaunchpad'), onClick: () => setLaunchpad(true) },
-            { label: tr('shell.desktops.overview'), onClick: () => toggleOverview() },
-            '-',
-            { label: tr('shell.menu.settings'), onClick: () => wm.open('settings') },
-            { label: tr('shell.menu.about'), onClick: () => wm.open('about') },
-          ]} />
-        )}
+        {context && <Menu x={context.x} y={context.y} onClose={() => setContext(null)} items={desktopMenu(context)} />}
         {launchpad && <Layer name="overlay"><Launchpad t={t} apps={launcherApps} onOpen={launchApp} onClose={() => setLaunchpad(false)} area={main} /></Layer>}
       </View>
     </ThemeProvider>

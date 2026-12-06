@@ -8,7 +8,7 @@
 // with their layout as a suggestion: one click opens them, nothing opens by itself (sdk/displayapps.js).
 import {
   View, Text, Layer, addListener, useStore, windows, wm, desktopList, desktopName, displayFor, launchApp, useLauncherApps, deskWidgetsShown, widgetDisplayKey, t as tr,
-  useQuickApps, useDisplaySuggestion, quietDisplayApps, browserProfiles, refreshBrowserProfiles, isProfileBrowser, profileChoice, settings,
+  useQuickApps, useDisplaySuggestion, quietDisplayApps, browserProfiles, refreshBrowserProfiles, isProfileBrowser, profileChoice, settings, deskIconsShown,
 } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from '../../classic/components/Menu.jsx';
@@ -20,7 +20,8 @@ import { FocusRing } from './BarButton.jsx';
 import { WindowsTray, AppIcon, listed, trayOrder, trayNodes } from './AppWindows.jsx';
 export { trayNodes };
 import { setCardItems } from '../barfocus.js';
-import { noteLaunch, groupHidden, activities, offered, markOffered, activityOf } from '../state.js';
+import { noteLaunch, groupHidden, activities, offered, markOffered, activityOf, setCardRect } from '../state.js';
+import { cardObstacle, cardYield } from '../model/deskicons.js';
 
 const alpha = (hex, a) => `${hex}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
 
@@ -249,7 +250,17 @@ export const GroupFrame = memo(function GroupFrame({ t, plan, d, dkey, dname, de
   }, [empty, desk]);
   // a window on this display of this activity: the suggestion is no longer offered here this session
   useEffect(() => { if (!bare) markOffered(desk, dkey); }, [bare, desk, dkey]);
-  const cardShown = !!showEmpty && empty;
+  // the desktop's icons here (sdk/deskicons.jsx): the card is an obstacle they flow round, and gives them its room only
+  // when they fill the grid (decision D10, model/deskicons.js)
+  const icons = useStore(deskIconsShown, (s) => s[String(d.id)] || null);
+  const [yieldAt, setYieldAt] = useState(null);
+  const cardUp = !!showEmpty && empty && yieldAt == null;
+  useEffect(() => {
+    const next = cardYield(yieldAt, { shown: cardUp, count: icons ? icons.count : 0, more: icons ? icons.more : 0 });
+    if (next !== yieldAt) setYieldAt(next);
+  }, [icons?.count, icons?.more, cardUp]);
+  const cardRef = useRef(null);
+  const cardShown = cardUp;
   const showUsual = cardShown && ready && !wasOffered && !!sug && sug.apps.length > 0;
   const fid = `card:${dkey}`;
   const launchHere = (a, e) => { if (e) noteLaunch(e.x, e.y); launchOn(d, a.id); };
@@ -272,6 +283,23 @@ export const GroupFrame = memo(function GroupFrame({ t, plan, d, dkey, dname, de
     return () => setCardItems(dkey, []);
   });
   const pins = meta.pins.map((k) => apps.find((a) => a.id === k)).filter(Boolean);
+  // the card's box for the icons, measured once laid out (again a little later: the suggestion and the quick launch
+  // can change its height after the first frame); none while the card is hidden
+  useEffect(() => {
+    if (!cardShown) { setCardRect(d.id, null); return undefined; }
+    const waits = [0, 60, 250, 900];
+    let i = 0, timer = 0;
+    const measure = () => {
+      let box = null;
+      try { box = cardRef.current ? lord.getLayout(cardRef.current.id) : null; } catch (e) { box = null; }
+      const r = cardObstacle(box, area);
+      if (r) setCardRect(d.id, r);
+      if (++i < waits.length) timer = setTimeout(measure, waits[i]);
+    };
+    timer = setTimeout(measure, waits[0]);
+    return () => clearTimeout(timer);
+  }, [cardShown, showUsual, quick.length, pins.length, area.x, area.y, area.w, area.h]);
+  useEffect(() => () => setCardRect(d.id, null), [d.id]);
   const openPicker = () => {
     const n = layoutBtn.current;
     const [x, y, w, h] = n ? lord.getLayout(n.id) : [hd.x + hd.w - 300, hd.y + 30, 0, 0];
@@ -334,8 +362,8 @@ export const GroupFrame = memo(function GroupFrame({ t, plan, d, dkey, dname, de
       {/* kept mounted and only shown or hidden: an activity switch then changes one style here, not a whole card */}
       {showEmpty ? (
         <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height: area.h, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none',
-          display: empty ? 'flex' : 'none' }}>
-          <Surface t={t} radius={18} still style={{ alignItems: 'center', gap: 10, width: Math.min(560, area.w - 48), paddingHorizontal: 24, paddingVertical: 20 }}>
+          display: cardShown ? 'flex' : 'none' }}>
+          <Surface ref={cardRef} t={t} radius={18} still style={{ alignItems: 'center', gap: 10, width: Math.min(560, area.w - 48), paddingHorizontal: 24, paddingVertical: 20 }}>
             {showUsual ? <UsualApps t={t} sug={sug} fid={fid} onOpen={openTheUsual} onLater={later} onNever={never} /> : null}
             <Text style={{ fontSize: 15, fontWeight: 600, color: t.frameText, textAlign: 'center' }}>{tr('shell.ws.empty.title')}</Text>
             <Text style={{ fontSize: 12.5, color: t.textDim, textAlign: 'center' }}>{tr('shell.ws.empty.body')}</Text>

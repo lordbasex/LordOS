@@ -176,7 +176,7 @@ import { refreshPackages, forgetGonePackaged, packageList as packageListOf } fro
 export {
   windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, maxAreaOf, barStripOf, hiddenBarIds, useHiddenBars, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
   registerBuiltinApp, isSystemApp, snapPreview, snapRect, snapZoneAt, isWindowLocked, moveGrab, SNAP_DWELL_MS, locksChanged, snapEnabled, SNAP_ZONES, useWindowHidden, windowsOutOfSight, useWindowsOutOfSight, activeDesktop, desktopList, desktopNames, renameDesktop, moveDesktop,
-  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey,
+  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey, desktopFocus, setDesktopFocus,
 } from './windows.js';
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
@@ -238,6 +238,19 @@ export { sortDrop, dropCount } from './filedrop.js';
 export { menuStep } from './focusmodel.js';
 export { agentRefused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
+// Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
+export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,
+  jobErrors as fileJobErrors, cancelJob as cancelFileJob, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles } from './fileops.js';
+export { pasteFrom, offerable, pasteAsk } from './clipfiles.js';
+export { freeNameOf, nameBytes, NAME_MAX, renameSelection } from './filenames.js';
+export { conflictChoices, planTransfer } from './fileconflicts.js';
+export { createJobQueue } from './jobqueue.js';
+// the icons on the desktop (files of the Desktop folder, places, app launchers): one component for every theme
+// (sdk/deskicons.jsx, its API for theme authors is at the top), the runtime (sdk/deskicons.js) and the model
+// (sdk/deskiconsmodel.js)
+export { DesktopIcons, desktopIconsMenuItems, deskDropTarget, dropOnDesktop, deskIconDrag, deskSelection, deskIconsShown } from './deskicons.jsx';
+export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFolder, useDeskFolder, resolveDeskFolder, addToDesktop, removeFromDesktop, launcherIdOfApp } from './deskicons.js';
+export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';
 // One stacking order for the desktop: <Layer name>, <Overlay anchor> (docs/LAYERS.md)
 export { LAYERS, Layer, Overlay, WindowSheet, Portal, useWindowSheetArea, shellLayers } from './layers.js';

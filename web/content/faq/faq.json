@@ -689,6 +689,19 @@
           }
         },
         {
+          "id": "desktop-icons",
+          "q": {
+            "en": "Can I put files and icons on the desktop?",
+            "es": "¿Puedo poner archivos e íconos en el escritorio?",
+            "pt": "Posso colocar arquivos e ícones na área de trabalho?"
+          },
+          "a": {
+            "en": "Yes, in the version in development (the latest release is 0.8.9.6.3). The files and folders of your Desktop folder show as icons in Flow, Classic, Workspaces and Luna, handled as in Files, and Home, the Trash, disks and network places can join them. It is optional: Settings → Desktop & Dock → Desktop Icons → Show icons on the desktop turns them on or off for each desktop style (on by default in Flow, Classic and Luna, off in Workspaces). Nothing in the Desktop folder ever runs by itself.",
+            "es": "Sí, en la versión en desarrollo (la última publicada es la 0.8.9.6.3). Los archivos y carpetas de tu carpeta Escritorio aparecen como íconos en Flow, Classic, Workspaces y Luna, y se manejan como en Archivos; Inicio, la Papelera, los discos y los lugares de red pueden sumarse. Es opcional: Ajustes → Escritorio y Dock → Íconos del escritorio → Mostrar íconos en el escritorio los enciende o apaga para cada estilo (encendidos por defecto en Flow, Classic y Luna, apagados en Workspaces). Nada de la carpeta Escritorio se ejecuta solo.",
+            "pt": "Sim, na versão em desenvolvimento (a última publicada é a 0.8.9.6.3). Os arquivos e pastas da sua pasta Área de Trabalho aparecem como ícones no Flow, no Classic, no Workspaces e no Luna, e são usados como no Arquivos; Início, a Lixeira, os discos e os locais de rede podem se juntar a eles. É opcional: Ajustes → Mesa e Dock → Ícones da área de trabalho → Mostrar ícones na área de trabalho os liga ou desliga para cada estilo (ligados por padrão no Flow, no Classic e no Luna, desligados no Workspaces). Nada da pasta Área de Trabalho é executado sozinho."
+          }
+        },
+        {
           "id": "linux-apps",
           "q": {
             "en": "Can I run regular Linux apps?",

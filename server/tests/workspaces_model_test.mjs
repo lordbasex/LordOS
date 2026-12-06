@@ -156,14 +156,14 @@ eq('theme.json arrows', cm.desktopArrows, true);
 eq('theme.json apps per display (sdk/displayapps.js)', cm.displayApps, true);
 eq('theme.json under 4 KB', readFileSync(new URL('../../themes/workspaces/theme.json', import.meta.url)).length < 4096, true);
 eq('bundled themes declare their author, supports, window menu and button side (0.8.9.6.3)', ['default', 'classic'].map((id) => cleanThemeMeta(JSON.parse(readFileSync(new URL(`../../themes/${id}/theme.json`, import.meta.url))))),
-  [{ sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: 'lumo-celestial', wallpaperDefault: 'lumo-celestial', wallpaperSlideshow: false, defaultMode: '', community: false, author: 'Federico Pereira', email: 'fpereira@iperfex.com', organization: 'IPERFEX', license: 'MIT', version: '', minLordOS: '', supports: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu'], windowMenu: { opener: ['titlebarRightClick', 'altSpace', 'menuBar'], linuxMenuRow: false }, windowButtonsDefault: 'left' },
-    { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: 'royal-waves', wallpaperDefault: 'royal-waves', wallpaperSlideshow: false, defaultMode: '', community: false, author: 'Federico Pereira', email: 'fpereira@iperfex.com', organization: 'IPERFEX', license: 'MIT', version: '', minLordOS: '', supports: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu'], windowMenu: { opener: ['icon', 'titlebarRightClick', 'altSpace'], linuxMenuRow: false }, windowButtonsDefault: 'right' }]);
+  [{ sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: 'lumo-celestial', wallpaperDefault: 'lumo-celestial', wallpaperSlideshow: false, defaultMode: '', community: false, author: 'Federico Pereira', email: 'fpereira@iperfex.com', organization: 'IPERFEX', license: 'MIT', version: '', minLordOS: '', supports: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons'], windowMenu: { opener: ['titlebarRightClick', 'altSpace', 'menuBar'], linuxMenuRow: false }, windowButtonsDefault: 'left', desktopIcons: { default: true, places: ['drives'] } },
+    { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: 'royal-waves', wallpaperDefault: 'royal-waves', wallpaperSlideshow: false, defaultMode: '', community: false, author: 'Federico Pereira', email: 'fpereira@iperfex.com', organization: 'IPERFEX', license: 'MIT', version: '', minLordOS: '', supports: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons'], windowMenu: { opener: ['icon', 'titlebarRightClick', 'altSpace'], linuxMenuRow: false }, windowButtonsDefault: 'right', desktopIcons: { default: true, places: ['home', 'trash'] } }]);
 eq('junk meta', cleanThemeMeta({ sketch: 'x', options: [{ key: '__proto__', label: 'shell.x' }, { key: 'a', label: 'evil', toggle: true }, { key: 'b', label: 'shell.b', choices: [['x', 'shell.x']] }], desktopArrows: 1 }),
-  { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: null, wallpaperDefault: null, wallpaperSlideshow: false, defaultMode: '', community: false, author: '', email: '', organization: '', license: '', version: '', minLordOS: '', supports: null, windowMenu: null, windowButtonsDefault: '' });
+  { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: null, wallpaperDefault: null, wallpaperSlideshow: false, defaultMode: '', community: false, author: '', email: '', organization: '', license: '', version: '', minLordOS: '', supports: null, windowMenu: null, windowButtonsDefault: '', desktopIcons: null });
 eq('theme.json wallpaper', [cm.wallpaperId, cm.wallpaperDefault, cm.wallpaperSlideshow], ['cyberpunk-panorama', 'cyberpunk-panorama', true]);
 eq('tokens name the same default wallpaper', [makeTheme({ mode: 'dark' }).defaultWallpaper, makeTheme({ mode: 'light', contrast: true }).defaultWallpaper], [cm.wallpaperDefault, cm.wallpaperDefault]);
 eq('the default wallpaper is in the collection', JSON.parse(readFileSync(new URL('../../assets/wallpapers/index.json', import.meta.url))).some((e) => e.id === cm.wallpaperDefault), true);
-eq('junk wallpaper', cleanThemeMeta({ wallpaper: { default: '../x', slideshow: 'yes' } }), { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: null, wallpaperDefault: null, wallpaperSlideshow: false, defaultMode: '', community: false, author: '', email: '', organization: '', license: '', version: '', minLordOS: '', supports: null, windowMenu: null, windowButtonsDefault: '' });
+eq('junk wallpaper', cleanThemeMeta({ wallpaper: { default: '../x', slideshow: 'yes' } }), { sketch: null, options: [], desktopArrows: false, displayApps: false, wallpaperId: null, wallpaperDefault: null, wallpaperSlideshow: false, defaultMode: '', community: false, author: '', email: '', organization: '', license: '', version: '', minLordOS: '', supports: null, windowMenu: null, windowButtonsDefault: '', desktopIcons: null });
 const surfaceOpt = cm.options[0];
 eq('option default', themeOptionValue({}, 'workspaces', surfaceOpt), 'crystal');
 eq('option stored', themeOptionValue({ themeOptions: { workspaces: { surface: 'opaque' } } }, 'workspaces', surfaceOpt), 'opaque');
@@ -423,6 +423,32 @@ eq('contrast option: read from the theme options', wsPrefs({ themeOptions: { wor
   yes('band: compact once the cluster leaves less than it needs', T.stripCompact(T.stripRoom(need + 300 + T.BAND_GAP - 10, 300), four));
   yes('band: full when it just fits', !T.stripCompact(T.stripRoom(need + 300 + T.BAND_GAP + 2, 300), four));
   yes('band: longer names need more', T.stripWidth({ ...four, names: [160, 160, 160, 160] }, false) > need);
+}
+
+// ---- the desktop's icons (model/deskicons.js): the empty-activity card as an obstacle, decision D10, the look ----
+{
+  const K = await import('../../themes/workspaces/model/deskicons.js');
+  const area = { x: 100, y: 100, w: 1600, h: 900 };
+  eq('card: the measured box grows by the pad', K.cardObstacle([600, 400, 560, 200], area), { x: 600 - K.CARD_PAD, y: 400 - K.CARD_PAD, w: 560 + 2 * K.CARD_PAD, h: 200 + 2 * K.CARD_PAD });
+  eq('card: hidden (no size) is no obstacle', K.cardObstacle([0, 0, 0, 0], area), null);
+  eq('card: not measured yet', K.cardObstacle([], area), null);
+  eq('card: junk', K.cardObstacle('x', area), null);
+  eq('card: outside the area', K.cardObstacle([2000, 400, 100, 100], area), null);
+  eq('D10: the card stays while the icons fit', K.cardYield(null, { shown: true, count: 12, more: 0 }), null);
+  eq('D10: it gives way when they overflow', K.cardYield(null, { shown: true, count: 80, more: 6 }), 80);
+  eq('D10: not shown, nothing to give', K.cardYield(null, { shown: false, count: 80, more: 6 }), null);
+  eq('D10: away while they are still that many (they fit now)', K.cardYield(80, { shown: false, count: 80, more: 0 }), 80);
+  eq('D10: away while they grow', K.cardYield(80, { shown: false, count: 95, more: 0 }), 80);
+  eq('D10: back with fewer', K.cardYield(80, { shown: false, count: 79, more: 0 }), null);
+  eq('D10: no icons at all', K.cardYield(null, { shown: true }), null);
+  for (const mode of ['dark', 'light']) {
+    const L = K.deskLook(makeTheme({ mode, accent: 'violeta' }));
+    eq(`look ${mode}: white labels over the wallpaper`, L.label, '#FFFFFF');
+    eq(`look ${mode}: selection on the accent`, L.selFill, makeTheme({ mode, accent: 'violeta' }).accent);
+    yes(`look ${mode}: band fill is the accent, see-through`, /^#[0-9A-Fa-f]{8}$/.test(L.bandFill));
+  }
+  const hc = K.deskLook(makeTheme({ mode: 'dark', contrast: true }));
+  eq('look high contrast: the 7:1 accent', hc.selFill, makeTheme({ mode: 'dark', contrast: true }).accent);
 }
 
 console.log(process.exitCode ? 'workspaces-model-test: FAILED' : `workspaces-model-test: ${ok} ok`);

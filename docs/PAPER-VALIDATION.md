@@ -431,6 +431,18 @@ window buttons' Small size, title bar height and tiling menu were added to this 
 | 3.3 | Title bar height per style, from 20 px (25 at Large, 30 at Extra large) to twice the style's bar, held to the range at each read; the chrome and the frame read the same height | Test (`tests/window_buttons_scene.mjs`; `sdk/windowbuttons.js` `titleBarRange`) | Holds in the tests |
 | 3.3 | The tiling menu on the maximize button (rest, long press or right click) offers the Window menu's own actions; a plain click does what it did; on by default, switchable; not in community themes | Test (`server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` four themes) | Holds in the tests |
 
+## In development for the next release: icons and files on the desktop (#307); the paper's edition of 2026-12-06
+
+The paper (§4.4 "Themes" list, the bullet after Workspaces' bar) labels it "in development for the next release" and keeps 0.8.9.6.3 Beta as the latest
+release. Its old wording (four styles including Celeste, "a new `lord.fs.watch`") was replaced: `lord.fs.watch` shipped in 0.8.9.6.2 and Celeste left.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 4.4 | The Desktop folder's files and folders, and optionally Home, the Trash, disks and network places, are icons in Flow, Classic, Workspaces and Luna, handled as Files handles them | Test (`tests/desk_icons_model_test.mjs`, 205; `tests/desk_icons_watch_test.mjs`); headless (`desk_icons_all_scene` in the four styles, en and ar; `desk_icons_scene`, `desk_icons_flow_scene`, `classic_deskicons_scene`, `ws_desk_icons_scene`, `desk_dnd_scene`) | Holds headless; **Untested** on the VM and on several real monitors |
+| 4.4 | They are optional: Settings → Desktop & Dock → Desktop Icons → "Show icons on the desktop", per style; off, nothing is drawn, listed or watched; on by default in Flow, Classic and Luna, off in Workspaces | Headless (`desk_icons_switch_scene` in the four styles, en, es and ar: the default, off and on again from the switch, stored per style, the folder untouched); `theme_supports_test.mjs` (every official style lists `desktopIcons`) | Holds headless; **Untested** in a real session |
+| 4.4, 6 | Nothing in the Desktop folder runs; a `.desktop` file only opens the installed app with the same id, its contents never read; a Desktop folder pointing into a protected folder shows nothing | Test (`desk_icons_model_test.mjs`; `desk_icons_all_scene` checks a hostile `.desktop` never runs; `build/fsasync-test` for `protected` in `statAsync`); review (`/var/tmp/lordos-desk-icons/review.md`, 2026-12-06) | Holds in tests and headless |
+| 4.4 | No new root action, helper or library | Review of the diff (no change to `admin.c`, the Makefile's helpers or AGENTS.md) | Holds |
+
 ## 0.8.9.6.3 (released 2026-11-30; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.3 Beta as the latest release (an update of 0.8.9.6.2, package only) and turns "in

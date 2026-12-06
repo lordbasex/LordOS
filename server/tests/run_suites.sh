@@ -227,6 +227,7 @@ EOF
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fswatch-test" build/fswatch-test
     if have node; then run "fs-watch-sdk-test (sdk/fs.js watch)" node tests/fs_watch_sdk_test.mjs; fi
+    if have node; then run "desk-icons-watch-test (sdk/deskicons.js follows the Desktop folder)" node tests/desk_icons_watch_test.mjs; fi
     run "sign-test" build/sign-test
     # migration 008: a tablet's power-button defaults (packaging/migrations, issue #131)
     run "migration 008 tablet-power" sh tests/migration_tablet_power_test.sh
@@ -1018,6 +1019,10 @@ EOF
     # the slow second click that renames in place: double click, too late, drag, moved pointer, modifiers, selection, focus (sdk/slowclick.js)
     if have node; then run "slowclick-test (sdk/slowclick.js)" node tests/slowclick_test.mjs
     else skip "slowclick-test" "node"; fi
+    # the desktop icons' model: grid, flow in LTR and RTL, obstacles, arrangements, overflow tile, displays, keys,
+    # .desktop matching, safe names, XDG_DESKTOP_DIR and the folder's rules, launchers and caps (sdk/deskiconsmodel.js)
+    if have node; then run "desk-icons-model-test (sdk/deskiconsmodel.js)" node tests/desk_icons_model_test.mjs
+    else skip "desk-icons-model-test" "node"; fi
     # color tags and comments: the last tag and an emptied comment are removed (apps/files/tags.js, GitHub #181)
     if have node; then run "files-tags-test (apps/files/tags.js)" node tests/files_tags_test.mjs
     else skip "files-tags-test" "node"; fi

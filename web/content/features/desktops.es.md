@@ -71,6 +71,10 @@ Desde la 0.8.9.6.2, los escritorios sacaron "Lord" de sus nombres: Lord Flow, Lo
 
 Los escritorios oficiales (Flow, Classic, Workspaces y Luna) ahora se desarrollan en su propio repositorio, **LordOS-themes-official** (LordOS-themes hasta el 28 de noviembre de 2026), como los fondos de pantalla: una carpeta por escritorio con su código, capturas, un README, su licencia y su procedencia, y un catálogo con el SHA-256 de cada archivo. LordOS se construye desde una copia verificada de una versión fijada, así que compilar LordOS sigue sin necesitar red, y cada archivo tiene que coincidir con el catálogo antes de copiarse. Para hacer el tuyo, empezá con [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
+## Íconos en el escritorio (en desarrollo)
+
+En desarrollo para la próxima versión (la última publicada es la 0.8.9.6.3; GitHub #307). Los archivos y carpetas de tu carpeta Escritorio aparecen como íconos en el escritorio de todos los estilos, y los manejás como en Archivos: seleccionar, arrastrar un rectángulo de selección, renombrar con Enter o F2, abrir, copiar y pegar, mandar a la Papelera, y arrastrarlos hacia y desde Archivos, apps de LordOS y apps de Linux. Inicio, la Papelera, tus discos y los lugares de red pueden sumarse, cada uno con su interruptor. Es opcional: **Ajustes → Escritorio y Dock → Íconos del escritorio → Mostrar íconos en el escritorio** los enciende o apaga para el estilo que usás. Empiezan encendidos en Flow, Classic y Luna, y apagados en Workspaces. Nada de la carpeta Escritorio se ejecuta nunca: un programa o un script que quede ahí solo se muestra en Archivos, y un acceso directo dejado por otro sistema solo abre la app instalada con el mismo nombre.
+
 ## Cómo cambiar
 
 Andá a **Ajustes → Apariencia → Estilo del escritorio** y elegí otro. El cambio es inmediato, sin cerrar sesión: tus ventanas abiertas vuelven, cada una en su escritorio, y tus ajustes se quedan.

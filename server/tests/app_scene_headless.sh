@@ -62,6 +62,13 @@
 # LANG=es_AR and no region chosen, French added moves LANG and the region to fr_FR and Spanish first again brings es_AR
 # back, nothing saved; a region picked with Change… stays; Settings stays on Language & Region after each change; needs
 # fr_FR, es_AR and es_MX generated; run it in es at SCENE_SIZE=1600x1700).
+# desk_icons_scene (#307: the desktop's icons, sdk/deskicons.jsx, mounted through a widget type when the theme
+# doesn't draw them), desk_icons_flow_scene (Flow's icons round widgets, the menu bar and the Dock), classic_deskicons_scene
+# (Classic's icons; run it with classic), ws_desk_icons_scene (the icons in Workspaces round its empty-activity card and a
+# widget; run it with workspaces), desk_dnd_scene (their drag and drop: the grid, folders, Trash, Files, LordOS and Linux
+# apps, a Linux app's .eml), desk_icons_all_scene (the same icon checks in every official theme: drawn, clear of a widget,
+# F2 rename, opening) and desk_icons_switch_scene (Settings → Desktop & Dock → Desktop icons' switch: on, off and on again
+# in every official theme, the icons following it; run it in es and ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
