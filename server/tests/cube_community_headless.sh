@@ -5,6 +5,7 @@
 #              call throws; the SDK facade has none of the cube's names; LordOS's switchDesktop, with
 #              settings.desktopEffect = 'cube' and two desktops, still switches (lord.cube reached tainted is refused
 #              and the SDK falls back to the slide) and never throws into the theme
+#   inert      LordOS's default style (no "cube" in its supports) with the cube effect chosen: no cube line in the log
 # Exit 77 when something it needs is missing, 1 on a failure. `make -C server test-full` runs it (mk/cubeqa.mk).
 cd "$(dirname "$0")/.." || exit 1
 ROOT=$(cd .. && pwd)
@@ -45,4 +46,20 @@ hasnt "cubeprobe: the theme was not taken off" "taken off\|the theme failed"
 REC=$(cat "$S/home/.local/share/lordos/themes/cubeprobe/install.json" 2>/dev/null)
 if printf '%s' "$REC" | grep -q '"cube"'; then echo "FAIL cubeprobe: install record keeps \"cube\": $REC"; R=1; else echo "ok   cubeprobe: \"cube\" not in its install record"; fi
 [ $R = 0 ] || { echo "--- log tail"; printf '%s\n' "$L" | tail -40; }
+
+# inert: LordOS's own default style (it does not list "cube") with the cube effect chosen and two desktops switches with
+# the slide; the engine never opens, never keeps a snapshot, never logs a cube line
+S=$D/inert
+mkdir -p "$S/home/.config/lordos"
+chmod 700 "$S"
+printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "desktopCount": 2, "desktopEffect": "cube"}\n' >"$S/home/.config/lordos/settings.json"
+env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
+    XDG_RUNTIME_DIR="$S" HOME="$S/home" LORD_GPU=0 LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
+    ./build/lord-server --headless 1024x768 --theme "$ROOT/themes/default/theme.bundle.js" --timeout 20 >"$S/server.log" 2>&1 &
+P=$!
+wait $P
+P=
+L=$(cat "$S/server.log" "$S/home/.cache/lordos/"*.log 2>/dev/null)
+hasnt "inert: the default style never reaches the cube" "^cube: \|aquarium: \|lord.cube"
+[ $R = 0 ] || { echo "--- log tail"; printf '%s\n' "$L" | tail -20; }
 exit $R
