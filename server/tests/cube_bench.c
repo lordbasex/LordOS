@@ -199,7 +199,9 @@ static int snap_faces(int n) {
         char id[16];
         snprintf(id, sizeof id, "d%d", i + 1);
         make_desktop(i, disp_w, disp_h, NULL, 0);
-        kept += cube_snap_take(id) == 1;
+        int ok = cube_snap_take(id) == 1;
+        kept += ok;
+        CHECK(ok && cube_snap_tex(0, id) != NULL, "snapshot of %s kept (composes %d)", id, composes);
     }
     return kept;
 }
@@ -441,6 +443,8 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     out_px = malloc((size_t)W * H * 4);
     cube_core_init(on_emit, on_closed);
+    cube_guard_host(&GUARDS);
+    tree_root = node(NULL, 0, 0, (float)W, (float)H);     /* a desktop with nothing guarded (secure builds its own) */
     cube_guard_host(&GUARDS);
     cube_snap_host(&HOST);
     if (aquarium_register) aquarium_register();
