@@ -67,6 +67,7 @@ const DEFAULTS = {
                               // none until the person adds one; new key, no migration
   windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'small' (0.8.9.6.4) | 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration (an older LordOS reads 'small' as 'normal')
   titleBarHeightByTheme: {},  // 0.8.9.6.4, Style settings → Windows → Title bar height: px by theme id, none = the size's default (windowbuttons.js titleBarHeight); new key, no migration
+  windowMaximizeMenu: true,   // 0.8.9.6.4, Style settings → Windows: the tiling menu on the maximize button (sdk/maximizemenu.jsx); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration
   linuxMenuRow: {},           // 0.8.9.6.3, the window menu's "Show LordOS's menu row in this app": { <app key>: true } for the Linux apps

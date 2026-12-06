@@ -96,6 +96,8 @@
   "dock.drag.footer": "Maintenez la touche et faites glisser n’importe où dans une fenêtre pour la déplacer, ou faites glisser avec le bouton droit pour la redimensionner depuis le coin le plus proche. Cela fonctionne dans les apps LordOS et les apps Linux, sauf lorsqu’un jeu retient le pointeur, qu’une app retient les raccourcis clavier ou qu’une fenêtre est en plein écran. Certains logiciels de dessin et de 3D ainsi que les terminaux utilisent Alt avec un clic pour leurs propres outils.",
   "dock.tiling.label": "Afficher les options de mosaïque dans le menu de fenêtre",
   "dock.tiling.footer": "Moitiés, quarts, tiers et dispositions de plusieurs fenêtres dans le menu Fenêtre et dans le menu de la barre de titre. Faire glisser une fenêtre vers un bord de l’écran a son propre interrupteur.",
+  "dock.maxMenu.label": "Menu de mosaïque sur le bouton d’agrandissement",
+  "dock.maxMenu.footer": "Laissez le pointeur sur le bouton, maintenez-le enfoncé ou faites un clic droit pour choisir une disposition. Un simple clic agrandit toujours la fenêtre.",
   "dock.size": "Taille",
   "dock.small": "Petit",
   "dock.taskbar": "Position de la barre des tâches",

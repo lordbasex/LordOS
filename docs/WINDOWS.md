@@ -623,7 +623,41 @@ maximized window, the window menu's anchor all go through `windowChrome()`), and
 `.bar` in its frame: `px(n)` of the theme's own bar height is the bar's height now, so a theme written before
 0.8.9.6.4 follows Small and Title bar height with no change. Browsers with their tabs in the title bar draw their own
 bar (client-side decorations): its height is the browser's, not ours.
-`server/tests/moddrag_model_test.mjs` (the size table, the ranges).
+`server/tests/moddrag_model_test.mjs` (the size table, the ranges), `tests/window_buttons_scene.mjs` (each official
+theme) and `tests/window_buttons_headless_scene` (screenshots).
+
+### The tiling menu on the maximize button (0.8.9.6.4: `windowMaximizeMenu`)
+
+Resting the pointer on a title bar's maximize button for about half a second, holding it down as long, or a right
+click on it opens a small panel under the button (`sdk/maximizemenu.jsx`, the same in every official theme; what it
+offers is `sdk/maximizemenumodel.js`): **Move & Resize** (the halves, the four corners, the thirds) and **Fill &
+Arrange** (Fill, and the arrangements of two or four windows, greyed until there are enough windows) as small pictures
+of the screen, then **Full Screen** and, for a maximized or snapped window, **Return to Previous Size**. The actions
+are the Window menu's own (`wm.snap`'s zones, `wm.arrange`'s layouts through `arrangeWith`); nothing new is tiled.
+
+- A plain click on the button is the theme's own and unchanged, with the panel open too (the click closes it). Only
+  the release of a long press is not a click.
+- It never opens while a window is moved or resized or a mouse button is held, nor for a locked, picture-in-picture or
+  full screen window. It closes when the pointer leaves the button and the panel, on Escape, on a press elsewhere, and
+  when the window moves.
+- It goes under the button on the button's side of the display (`maximizeMenuPlace`), so it follows Button side and
+  right-to-left languages; the pictures are always left to right, as the screen is.
+- Opened with a right click or a long press it takes the keyboard like a menu (arrows, Home, End, Enter, Escape);
+  opened by resting the pointer it doesn't. From the keyboard alone the same choices are in the window menu
+  (Alt+Space → Tiling ›). It appears at once, with no animation, so Reduce motion has nothing to turn off.
+- Each entry is a `menuitem` with the Window menu's own name (Hands reads them); the button keeps its name, and what
+  watches the pointer over it has no role of its own.
+- **Full Screen** is offered for a LordOS app's window only (`wm.setFullscreen(id, true, { shell: true })`): resting
+  the pointer on the top edge of the display then shows **Exit Full Screen**, besides Esc. A Linux app goes full
+  screen by itself (the shell has no way to ask it), so its menu has no such row, and Alt + click on the button does
+  nothing special for the same reason.
+- Classic's own snap layouts and Workspaces' layout flyout no longer open by resting on the button: Classic's stay in
+  the window menu of an app that draws its own bar, Workspaces' is the panel's last row and in its window menu.
+- A Linux app that draws its own title bar draws its own button: nothing changes there.
+- **Tiling menu on the maximize button** (Style settings → Windows, next to the tiling switch) turns it off; then the
+  button's tree is exactly what it was.
+
+`server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs`.
 
 ### Show tiling options in the window menu (`windowMenuTiling`)
 

@@ -91,6 +91,8 @@
   "dock.drag.footer": "Tahan kekunci dan seret dari mana-mana bahagian tetingkap untuk mengalihkannya, atau seret dengan butang kanan untuk mengubah saiznya dari sudut terdekat. Ia berfungsi dalam apl LordOS dan apl Linux, kecuali apabila permainan memegang penuding, apl memegang pintasan papan kekunci atau tetingkap dalam skrin penuh. Sesetengah program lukisan dan 3D serta terminal menggunakan Alt dengan klik untuk alat mereka sendiri.",
   "dock.tiling.label": "Tunjukkan pilihan jubin dalam menu tetingkap",
   "dock.tiling.footer": "Separuh, suku, pertiga dan susunan beberapa tetingkap dalam menu Tetingkap dan dalam menu bar tajuk. Menyeret tetingkap ke tepi skrin mempunyai suisnya sendiri.",
+  "dock.maxMenu.label": "Menu jubin pada butang maksimumkan",
+  "dock.maxMenu.footer": "Biarkan penuding pada butang, tekan dan tahan, atau klik kanan untuk memilih susun atur. Klik biasa masih memaksimumkan tetingkap.",
   "dock.size": "Saiz",
   "dock.small": "Kecil",
   "dock.taskbar": "Kedudukan bar tugas",

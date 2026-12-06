@@ -96,6 +96,8 @@
   "dock.drag.footer": "Halte die Taste gedrückt und ziehe an einer beliebigen Stelle eines Fensters, um es zu bewegen, oder ziehe mit der rechten Maustaste, um seine Größe an der nächstgelegenen Ecke zu ändern. Das funktioniert in LordOS-Apps und Linux-Apps, außer wenn ein Spiel den Zeiger festhält, eine App die Tastenkürzel festhält oder ein Fenster im Vollbild ist. Manche Zeichen- und 3D-Programme sowie Terminals nutzen Alt mit einem Klick für eigene Werkzeuge.",
   "dock.tiling.label": "Kacheloptionen im Fenstermenü zeigen",
   "dock.tiling.footer": "Hälften, Viertel, Drittel und Anordnungen mehrerer Fenster im Menü „Fenster“ und im Menü der Titelleiste. Das Ziehen eines Fensters an einen Bildschirmrand hat einen eigenen Schalter.",
+  "dock.maxMenu.label": "Kachelmenü auf der Maximieren-Taste",
+  "dock.maxMenu.footer": "Den Zeiger auf der Taste ruhen lassen, sie gedrückt halten oder mit der rechten Taste klicken, um eine Anordnung zu wählen. Ein einfacher Klick maximiert weiterhin.",
   "dock.size": "Größe",
   "dock.small": "Klein",
   "dock.taskbar": "Position der Taskleiste",

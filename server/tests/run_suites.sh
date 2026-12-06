@@ -363,6 +363,7 @@ EOF
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
+    if have node; then run "maximize-menu-model-test (sdk/maximizemenumodel.js: the tiling menu on the maximize button, 0.8.9.6.4)" node tests/maximize_menu_model_test.mjs; fi
     if have node; then run "themes-moved-test (sdk/themesmovedmodel.js: Celeste left LordOS in 0.8.9.6.3)" node tests/themes_moved_test.mjs; fi
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
@@ -1528,6 +1529,12 @@ EOF
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.4) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces luna; do
+            run "window-buttons-scene-$th (sdk/windowbuttons.js, sdk/windowshell.jsx, sdk/maximizemenu.jsx over themes/$th)" node tests/workspaces_test.mjs window_buttons_scene.mjs "$th"
+        done
+    else skip "window-buttons-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.8, #111) how many app buttons fit on a Classic taskbar, and how big
     if have node; then run "classic-taskbarfit-test (themes/classic/taskbarfit.js)" node tests/classic_taskbarfit_test.mjs; fi
     # (0.8.8.6) the Terminal's key mappings: iTerm2's keypad, "\n", settings migration 2

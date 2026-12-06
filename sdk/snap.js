@@ -4,6 +4,11 @@
 export const SNAP_ZONES = ['left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'max',
   'left-third', 'center-third', 'right-third', 'left-two-thirds', 'right-two-thirds'];
 
+// The zones of an arrangement of several windows (wm.arrange), the first window's first: two windows side by side or one
+// over the other, or up to four in quarters.
+export const ARRANGE_ZONES = { 'left-right': ['left', 'right'], 'right-left': ['right', 'left'], 'top-bottom': ['top', 'bottom'], 'bottom-top': ['bottom', 'top'],
+  quarters: ['top-left', 'top-right', 'bottom-left', 'bottom-right'] };
+
 // The rectangle of a zone inside a work area `a` ({ x, y, w, h }). Halves and quarters round to
 // whole pixels and share the middle line, so two snapped windows never overlap or leave a gap.
 export function snapRect(zone, a) {

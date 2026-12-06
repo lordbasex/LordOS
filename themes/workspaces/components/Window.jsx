@@ -19,10 +19,10 @@ import {
   View, Text, addListener, wm, AppHost, windowTitle, windowAccent, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems, alwaysOnTopItem,
   solidOver, useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, desktopList, desktopName, activeDesktop, useStore, SeamCover, t as tr,
   buttonSizeScale, windowMenuTiling, settings, systemMenuItems, openWindowMenu, useLinuxMenuRow, ownMenusWindow, linuxMenuKey, direction,
- windowButtonName } from '@lordos/sdk';
+ windowButtonName, MaximizeHover } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MinimizeGlyph, MaximizeGlyph, RestoreGlyph, CloseGlyph, LockGlyph, ActivityIcon } from '../glyphs.jsx';
-import { flyout, FLYOUT_DELAY } from './SnapTargets.jsx';
+import { flyout } from './SnapTargets.jsx';
 import { Menu } from '../../classic/components/Menu.jsx';
 import { setFloating, isFloating } from '../tiler.js';
 import { tween, EASE } from '../motion.js';
@@ -85,18 +85,20 @@ function AppMenuStrip({ t, win, focused, transparent }) {
 }
 
 // size: Settings → Appearance → Window options → Window buttons: the button (its hit area) and its glyph grow with the bar
-// max: the most the button may measure (the bar less its margins, Title bar height)
-function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y, max = 1000 }) {
+// max: the most the button may measure (the bar less its margins, Title bar height); more: over the glyph (the maximize
+// button's MaximizeHover: the SDK's tiling menu, 0.8.9.6.4)
+function FrameButton({ t, focused, onClick, danger, children, label, onHover, size = 'normal', a11y, max = 1000, more }) {
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
   const k = buttonSizeScale(size), b = Math.min(Math.round(BTN * k), max);
   const glyph = children(hover && danger ? '#ffffff' : t.text);
   return (
-    <View {...a11y} ref={ref} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} title={onHover ? undefined : label}
+    <View {...a11y} ref={ref} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} title={onHover || more ? undefined : label}
       onMouseEnter={() => { setHover(true); onHover?.(true, ref.current); }} onMouseLeave={() => { setHover(false); onHover?.(false, ref.current); }}
       style={{ width: b, height: b, borderRadius: b / 2, alignItems: 'center', justifyContent: 'center', opacity: focused || hover ? 1 : 0.6,
         backgroundColor: hover ? (danger ? t.closeHover : t.hover) : 'transparent' }}>
       {k === 1 ? glyph : <View style={{ transform: `scale(${k})`, pointerEvents: 'none' }}>{glyph}</View>}
+      {more}
     </View>
   );
 }
@@ -196,17 +198,10 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
     return () => { offMove(); offUp(); };
   }, [win.id, win.w, geo.y, bar]);
 
-  // resting on the maximize button opens the layout flyout under it (SnapTargets.jsx), as in other systems' snap layouts
-  const flyTimer = useRef(0);
-  const maxHover = (on, node) => {
-    clearTimeout(flyTimer.current);
-    if (!on || locked) return;
-    flyTimer.current = setTimeout(() => {
-      if (!node) return;
-      try { const [x, y, w, h] = lord.getLayout(node.id); flyout.set({ id: win.id, x: x + w, y: y + h + 4 }); } catch (e) { /* gone */ }
-    }, FLYOUT_DELAY);
-  };
-  useEffect(() => () => clearTimeout(flyTimer.current), []);
+  // resting on the maximize button opens the SDK's tiling menu (0.8.9.6.4, MaximizeHover), with this theme's own layout
+  // flyout (SnapTargets.jsx) as its last row; before it, resting there opened the flyout itself
+  const maxMenuExtra = windowMenuTiling(settings.get())
+    ? [{ label: tr('shell.ws.snapfly.open'), onClick: () => flyout.set({ id: win.id, x: atStart ? geo.x + 40 : geo.x + geo.w - 40, y: geo.y + bar + 4, at: 'point' }) }] : [];
   const shadow = focused ? t.shadow : t.shadowSoft;
   // the window menu (w.windowMenu): the SDK's system menu with Workspaces' own rows, its activities in place of desktops
   const wmenu = win.windowMenu;
@@ -254,7 +249,7 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
     if (k === 'close') return <FrameButton key={k} t={t} focused={focused} size={size} max={btn} danger label={tr('shell.classic.close')} a11y={windowButtonName('close', win)} onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} size={11} />}</FrameButton>;
     if (k === 'minimize') return <FrameButton key={k} t={t} focused={focused} size={size} max={btn} label={tr('shell.classic.minimize')} a11y={windowButtonName('minimize', win)} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>;
     return (
-      <FrameButton key={k} t={t} focused={focused} size={size} max={btn} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} a11y={windowButtonName('maximize', win)} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }} onHover={maxHover}>
+      <FrameButton key={k} t={t} focused={focused} size={size} max={btn} more={<MaximizeHover win={win} extra={maxMenuExtra} />} label={tr(win.maximized ? 'shell.classic.restore' : 'shell.classic.maximize')} a11y={windowButtonName('maximize', win)} onClick={() => { flyout.set(null); wm.toggleMaximize(win.id); }}>
         {(c) => (win.maximized ? <RestoreGlyph color={c} /> : <MaximizeGlyph color={c} />)}
       </FrameButton>
     );

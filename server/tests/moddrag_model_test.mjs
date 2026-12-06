@@ -1,7 +1,7 @@
 // Moving and resizing a window from anywhere in it with a modifier (sdk/moddragmodel.js, GitHub #219), and the title
 // bar's size and the Window menu's tiling switch (sdk/windowbuttons.js, #151). node server/tests/moddrag_model_test.mjs
 import { DRAG_MODIFIERS, dragModifierPref, nearestCorner, modGrabAction, dragOutAt, DRAG_OUT } from '../../sdk/moddragmodel.js';
-import { WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling, titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, titleFontSize, fitInBar, SMALL_BAR, BAR_MIN } from '../../sdk/windowbuttons.js';
+import { WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling, maximizeMenuOn, titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, titleFontSize, fitInBar, SMALL_BAR, BAR_MIN } from '../../sdk/windowbuttons.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -97,6 +97,7 @@ eq('the patch: Default removes it', titleBarHeightPatch({ titleBarHeightByTheme:
 eq('the title\'s font: one notch down at Small only', WINDOW_BUTTON_SIZES.map((s) => titleFontSize(13, s)), [12, 13, 13, 13]);
 eq('a button\'s box held inside the bar', [fitInBar(28, 36), fitInBar(28, 24), fitInBar(24, 20), fitInBar(21, 20, 4), fitInBar(5, 3)], [28, 22, 18, 16, 1]);
 eq('an older LordOS reads Small as Normal (no migration)', windowButtonSizePref({ windowButtonSize: 'tiny' }), 'normal');
+eq('the maximize button\'s menu: on unless turned off', [maximizeMenuOn({}), maximizeMenuOn(null), maximizeMenuOn({ windowMaximizeMenu: false }), maximizeMenuOn({ windowMaximizeMenu: true })], [true, true, false, true]);
 
 // the Window menu's tiling layouts
 eq('tiling: on by default', windowMenuTiling({}), true);

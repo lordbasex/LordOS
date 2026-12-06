@@ -9,7 +9,7 @@
 // (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
 // window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
 // systemMenuItems, flavor 'mac').
-import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu, windowButtonName } from '@lordos/sdk';
+import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu, windowButtonName, MaximizeHover } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -37,7 +37,7 @@ function LightGlyph({ l, px }) {
 }
 
 // The three lights in `order` (useWindowButtons); hovering the group shows every glyph. px: the title bar's size.
-// (0.8.9.6.4) At the
+// (0.8.9.6.4) Resting on the green one opens the SDK's tiling menu (MaximizeHover); a plain click is unchanged. At the
 // Small size (`hit`: the bar's height) each light sits in a box as tall as the bar and half the gap wider on each side,
 // which is what takes the click: the circle is 11 px, its target 18 px by the bar.
 function Lights({ win, t, focused, order, style, px, hit = 0 }) {
@@ -54,6 +54,7 @@ function Lights({ win, t, focused, order, style, px, hit = 0 }) {
             <View key={key} {...windowButtonName(key, win)} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
               style={{ width: size + gap, height: hit, alignItems: 'center', justifyContent: 'center' }}>
               <View style={circle(l, { pointerEvents: 'none' })}>{hover && <LightGlyph l={l} px={px} />}</View>
+              {key === 'maximize' ? <MaximizeHover win={win} /> : null}
             </View>
           );
         })}
@@ -69,6 +70,7 @@ function Lights({ win, t, focused, order, style, px, hit = 0 }) {
           <View key={key} {...windowButtonName(key, win)} onMouseDown={(e) => e.stopPropagation()} onClick={() => l.act(win.id)}
             style={circle(l)}>
             {hover && <LightGlyph l={l} px={px} />}
+            {key === 'maximize' ? <MaximizeHover win={win} /> : null}
           </View>
         );
       })}

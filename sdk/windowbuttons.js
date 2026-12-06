@@ -130,3 +130,6 @@ export const fitInBar = (px, bar, inset = 2) => Math.max(1, Math.min(px, bar - i
 // On unless the person turned them off: Move & Resize (halves, quarters, thirds, arrangements, previous size) in the
 // Window menu, and each theme's own snap items in its title bar's menu. Dragging to the edges is a separate switch.
 export const windowMenuTiling = (s) => !(s && s.windowMenuTiling === false);
+// (0.8.9.6.4) The tiling menu on the maximize button (resting the pointer on it, a long press, a right click:
+// sdk/maximizemenu.jsx), on unless the person turned it off (settings.windowMaximizeMenu; new key, no migration).
+export const maximizeMenuOn = (s) => !(s && s.windowMaximizeMenu === false);

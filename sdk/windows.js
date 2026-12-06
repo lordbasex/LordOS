@@ -10,7 +10,7 @@ import { createStore, useStore } from './store.js';
 import { appName, t } from './i18n.js';
 import { webAppOfWindow } from './webapps.js';
 import { webWindowTitles, profileHex } from './webappsmodel.js';
-import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed } from './snap.js';
+import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed, ARRANGE_ZONES } from './snap.js';
 import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js';
 import { settings } from './settings.js';
 import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
@@ -501,8 +501,7 @@ export const wm = {
   // Several windows at once on the display of the first: 'left-right', 'right-left', 'top-bottom',
   // 'bottom-top' (two windows) or 'quarters' (up to four).
   arrange(ids, layout) {
-    const zones = { 'left-right': ['left', 'right'], 'right-left': ['right', 'left'], 'top-bottom': ['top', 'bottom'], 'bottom-top': ['bottom', 'top'],
-      quarters: ['top-left', 'top-right', 'bottom-left', 'bottom-right'] }[layout];
+    const zones = ARRANGE_ZONES[layout];
     const first = windows.get().find((x) => x.id === ids[0]);
     if (!zones || !first) return;
     const d = displayFor(first);
@@ -580,8 +579,10 @@ export const wm = {
   // { capture: true }: Screenshots' area selection, a still of the screen. It goes in the capture layer,
   // above every other one (sheets, menus, prompts, Live Speech), and Esc is the selection's own.
   // Going full screen brings the window to the front: the keyboard is the front window's (wm.hasKeyboard, AppHost).
-  setFullscreen: (id, on = true, { capture = false } = {}) => windows.set((ws) => {
-    const next = ws.map((w) => (w.id === id ? { ...w, fullscreen: !!on, capture: !!(on && capture), minimized: false } : w));
+  // { shell: true } (0.8.9.6.4): the person asked from the maximize button's menu, for an app that has no way out of
+  // its own: the SDK shows "Exit Full Screen" at the top edge of the display (FloatingWindows), besides Esc.
+  setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => windows.set((ws) => {
+    const next = ws.map((w) => (w.id === id ? { ...w, fullscreen: !!on, capture: !!(on && capture), shellFull: !!(on && shell), minimized: false } : w));
     return on && next.some((w) => w.id === id) ? raiseUnlessTop(next, id) : next;
   }),
   // Always on top (docs/WINDOWS.md, "Always on top"; the rules are desktopmodel.js stackOrder): layer 'above' keeps the

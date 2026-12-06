@@ -96,6 +96,8 @@
   "dock.drag.footer": "Mantené la tecla y arrastrá desde cualquier parte de una ventana para moverla, o arrastrá con el botón derecho para cambiarle el tamaño desde la esquina más cercana. Funciona en las apps de LordOS y en las de Linux, salvo cuando un juego retiene el puntero, una app retiene los atajos de teclado o una ventana está en pantalla completa. Algunos programas de dibujo y 3D y las terminales usan Alt con un clic para sus propias herramientas.",
   "dock.tiling.label": "Mostrar las opciones de mosaico en el menú de ventana",
   "dock.tiling.footer": "Mitades, cuartos, tercios y disposiciones de varias ventanas en el menú Ventana y en el menú de la barra de título. Arrastrar una ventana a un borde de la pantalla tiene su propio interruptor.",
+  "dock.maxMenu.label": "Menú de mosaico en el botón de maximizar",
+  "dock.maxMenu.footer": "Deja el puntero sobre el botón, mantenlo pulsado o haz clic derecho para elegir una disposición. Un clic normal sigue maximizando.",
   "dock.size": "Tamaño",
   "dock.small": "Chico",
   "dock.taskbar": "Posición de la barra de tareas",

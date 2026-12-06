@@ -91,6 +91,8 @@
   "dock.drag.footer": "Giữ phím và kéo từ bất kỳ đâu trong cửa sổ để di chuyển nó, hoặc kéo bằng nút phải để đổi kích thước từ góc gần nhất. Tính năng này hoạt động trong ứng dụng LordOS và ứng dụng Linux, trừ khi một trò chơi đang giữ con trỏ, một ứng dụng đang giữ phím tắt hoặc một cửa sổ đang ở chế độ toàn màn hình. Một số chương trình vẽ, 3D và cửa sổ dòng lệnh dùng Alt kèm cú nhấp cho công cụ riêng của chúng.",
   "dock.tiling.label": "Hiện tùy chọn xếp lớp trong menu cửa sổ",
   "dock.tiling.footer": "Nửa, một phần tư, một phần ba và cách sắp xếp nhiều cửa sổ trong menu Cửa sổ và trong menu của thanh tiêu đề. Kéo cửa sổ tới cạnh màn hình có công tắc riêng.",
+  "dock.maxMenu.label": "Menu xếp lớp trên nút phóng to",
+  "dock.maxMenu.footer": "Để con trỏ trên nút, nhấn giữ hoặc nhấp chuột phải vào nút để chọn bố cục. Nhấp thường vẫn phóng to cửa sổ.",
   "dock.size": "Kích thước",
   "dock.small": "Nhỏ",
   "dock.taskbar": "Vị trí thanh tác vụ",

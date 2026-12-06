@@ -7,6 +7,7 @@
 //   Title bar height    (0.8.9.6.4) − and + in pixels for the style in use, with Default: the button size picks the
 //                       buttons and the bar's default height, this row sets the height alone, inside the range of that
 //                       size (sdk/windowbuttons.js titleBarRange), remembered per style (settings.titleBarHeightByTheme)
+//   Tiling menu on the maximize button   (0.8.9.6.4) on by default (sdk/maximizemenu.jsx), next to the tiling switch
 //   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
 //   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
 // (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",
@@ -17,7 +18,7 @@
 // the same row for the style in use (WindowSideRow).
 import {
   View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, Stepper, Button, spacing, direction, themeSupports,
-  WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling,
+  WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling, maximizeMenuOn,
   titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, themeTitleBar, runningTheme,
   WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch,
 } from '@lordos/sdk';
@@ -150,6 +151,11 @@ export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, 
       {showTiling ? (
         <SettingRow label={tr('settings.dock.tiling.label')} hint={tr('settings.dock.tiling.footer')}>
           <Toggle small on={windowMenuTiling(s)} onChange={(windowMenuTiling) => set({ windowMenuTiling })} />
+        </SettingRow>
+      ) : null}
+      {showTiling ? (
+        <SettingRow label={tr('settings.dock.maxMenu.label')} hint={tr('settings.dock.maxMenu.footer')}>
+          <Toggle small on={maximizeMenuOn(s)} onChange={(windowMaximizeMenu) => set({ windowMaximizeMenu })} />
         </SettingRow>
       ) : null}
     </Section>

@@ -101,6 +101,8 @@
   "dock.drag.footer": "Laikykite klavišą ir vilkite bet kurią lango vietą, kad jį perkeltumėte, arba vilkite dešiniuoju mygtuku, kad pakeistumėte jo dydį nuo artimiausio kampo. Tai veikia LordOS ir Linux programose, išskyrus atvejus, kai žaidimas laiko žymeklį, programa laiko sparčiuosius klavišus arba langas rodomas visame ekrane. Kai kurios piešimo ir 3D programos bei terminalai naudoja Alt su spustelėjimu savo įrankiams.",
   "dock.tiling.label": "Rodyti išdėstymo plytelėmis parinktis lango meniu",
   "dock.tiling.footer": "Pusės, ketvirčiai, trečdaliai ir kelių langų išdėstymai meniu „Langas“ ir antraštės juostos meniu. Lango vilkimas prie ekrano krašto turi atskirą jungiklį.",
+  "dock.maxMenu.label": "Išdėstymo plytelėmis meniu ant išdidinimo mygtuko",
+  "dock.maxMenu.footer": "Norėdami pasirinkti išdėstymą, palaikykite žymiklį ant mygtuko, laikykite jį nuspaustą arba spustelėkite dešiniuoju pelės mygtuku. Paprastas spustelėjimas kaip ir anksčiau išdidina langą.",
   "dock.size": "Dydis",
   "dock.small": "Mažas",
   "dock.taskbar": "Užduočių juostos vieta",

@@ -42,6 +42,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     read the same height, so work areas, snapping, maximized frames, a Linux window's content size and the on-screen
     keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
     that follows Button size follows this too, with no change.
+- **The tiling menu on the maximize button** (in development, for 0.8.9.6.4; `sdk/maximizemenu.jsx`,
+  `sdk/maximizemenumodel.js`, the official themes' `Window.jsx`; docs/WINDOWS.md).
+  - **Resting the pointer on the maximize button for about half a second, a long press or a right click** opens a
+    small panel under the button, in Flow, Classic, Workspaces and Luna alike: **Move & Resize** (the halves, the four
+    corners, the thirds) and **Fill & Arrange** (Fill, and the arrangements of two or four windows) as small pictures
+    of the screen, then **Full Screen** and, for a maximized or snapped window, **Return to Previous Size**. They are
+    the Window menu's own actions (`wm.snap`, `wm.arrange`); no new tiling.
+  - **A plain click does exactly what it did** in each theme, also with the panel open. The panel follows the
+    buttons' side and right-to-left languages, never opens while a window is dragged or a mouse button is held, and
+    closes when the pointer leaves, on Escape or on a press elsewhere. A right click or a long press gives it the
+    keyboard (arrows, Enter, Escape); from the keyboard alone the same choices are in the window menu (Alt+Space →
+    Tiling). It appears with no animation.
+  - **Full Screen** is for LordOS apps' windows: the top edge of the display then shows **Exit Full Screen** (Esc
+    works too). A Linux app goes full screen by itself, so its menu has no such row, and Alt + click on the button
+    was left out for that reason: full screen from the shell doesn't exist for every kind of window.
+  - **Classic and Workspaces**: their own layout flyouts no longer open by resting on the button (two panels would
+    open at once). Classic's snap layouts stay in the window menu of an app with its own bar; Workspaces' layouts are
+    the panel's last row and in its window menu.
+  - **Settings → Appearance → Style settings → Window options → "Tiling menu on the maximize button"**, on by default
+    (`settings.windowMaximizeMenu`, a new key, no migration), next to the tiling switch.
+  - **Hands.** The button keeps its name; the panel is a menu whose entries have the Window menu's names; an agent's
+    plain click on Maximize does what it always did.
+  - Community themes draw their own buttons and don't get the panel (the theme API is unchanged).
+  - Tests: `server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs` (four themes).
+  - New texts in all 35 languages.
 
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,

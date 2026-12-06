@@ -101,6 +101,8 @@
   "dock.drag.footer": "Przytrzymaj klawisz i przeciągnij w dowolnym miejscu okna, aby je przesunąć, albo przeciągnij prawym przyciskiem, aby zmienić jego rozmiar od najbliższego rogu. Działa w aplikacjach LordOS i aplikacjach Linuksa, z wyjątkiem sytuacji, gdy gra przechwytuje wskaźnik, aplikacja przechwytuje skróty klawiszowe lub okno jest na pełnym ekranie. Niektóre programy do rysowania i 3D oraz terminale używają Alt z kliknięciem do własnych narzędzi.",
   "dock.tiling.label": "Pokazuj opcje kafelkowania w menu okna",
   "dock.tiling.footer": "Połowy, ćwiartki, tercje i układy kilku okien w menu Okno i w menu paska tytułu. Przeciąganie okna do krawędzi ekranu ma osobny przełącznik.",
+  "dock.maxMenu.label": "Menu kafelkowania na przycisku maksymalizacji",
+  "dock.maxMenu.footer": "Zatrzymaj wskaźnik na przycisku, przytrzymaj go lub kliknij prawym przyciskiem, aby wybrać układ. Zwykłe kliknięcie nadal maksymalizuje okno.",
   "dock.size": "Rozmiar",
   "dock.small": "Mały",
   "dock.taskbar": "Położenie paska zadań",

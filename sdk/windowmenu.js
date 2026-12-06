@@ -41,12 +41,18 @@ function displayName(d, i) {
   return screen.displays.length > 1 ? t('shell.window.displayN', { n: i + 1, name: d.name || '' }).trim() : d.name;
 }
 
+// The other visible windows of window `id`'s desktop, the most recent first: what an arrangement takes besides it.
+export const tilingOthers = (id) => stack().filter((w) => w.id !== id).reverse();
+// One of wm.arrange's layouts with window `id` first and the others after it (the Window menu's Arrange rows and the
+// maximize button's menu, sdk/maximizemenu.jsx).
+export const arrangeWith = (id, layout) => wm.arrange([id, ...tilingOthers(id).map((w) => w.id)], layout);
+
 export function moveResizeItems(id) {
   const header = (k) => ({ label: t(`shell.window.section.${k}`), disabled: true });
   const z = (zone, k) => ({ label: t(`shell.window.zone.${k || zone}`), onClick: () => wm.snap(id, zone) });
-  const others = stack().filter((w) => w.id !== id).reverse();      // the most recent first
+  const others = tilingOthers(id);
   const two = others.length >= 1, four = others.length >= 2;
-  const arrange = (layout) => () => wm.arrange([id, ...others.map((w) => w.id)], layout);
+  const arrange = (layout) => () => arrangeWith(id, layout);
   const w = wm.get(id);
   return [
     header('halves'), z('left'), z('right'), z('top'), z('bottom'),

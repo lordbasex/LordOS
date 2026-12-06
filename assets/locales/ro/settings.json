@@ -101,6 +101,8 @@
   "dock.drag.footer": "Ține apăsată tasta și trage de oriunde dintr-o fereastră pentru a o muta, sau trage cu butonul drept pentru a o redimensiona din colțul cel mai apropiat. Funcționează în aplicațiile LordOS și în aplicațiile Linux, cu excepția situațiilor în care un joc reține cursorul, o aplicație reține scurtăturile de tastatură sau o fereastră este pe tot ecranul. Unele programe de desen și 3D și terminalele folosesc Alt cu un clic pentru propriile instrumente.",
   "dock.tiling.label": "Arată opțiunile de mozaic în meniul ferestrei",
   "dock.tiling.footer": "Jumătăți, sferturi, treimi și aranjamente ale mai multor ferestre în meniul Fereastră și în meniul barei de titlu. Tragerea unei ferestre la o margine a ecranului are propriul comutator.",
+  "dock.maxMenu.label": "Meniu de mozaic pe butonul de maximizare",
+  "dock.maxMenu.footer": "Ține cursorul pe buton, ține-l apăsat sau dă clic dreapta pentru a alege o aranjare. Un clic simplu maximizează în continuare.",
   "dock.size": "Dimensiune",
   "dock.small": "Mic",
   "dock.taskbar": "Poziția barei de activități",

@@ -1542,6 +1542,26 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
   );
 });
 
+// (0.8.9.6.4) A window the person put full screen from the maximize button's menu (wm.setFullscreen's `shell`): the
+// app may have no way out of its own, and Esc is a text field's while one has the keyboard. Resting the pointer on the
+// top edge of the display shows "Exit Full Screen", centred; it hides when the pointer leaves that band.
+function ExitFullScreen({ id }) {
+  const [show, setShow] = useState(false);
+  const label = tr('shell.window.exitFullScreen');
+  return (
+    <View onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: show ? 44 : 3, alignItems: 'center' }}>
+      {show ? (
+        <View accessibilityRole="button" accessibilityLabel={label} onMouseDown={(e) => e.stopPropagation()} onClick={() => wm.setFullscreen(id, false)}
+          style={{ marginTop: 8, height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(30,30,34,0.92)',
+            border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 6px 18px rgba(0,0,0,0.45)' }}>
+          <Text style={{ fontSize: 12.5, fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap' }}>{label}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 // Fullscreen and picture-in-picture windows (wm.setFullscreen / wm.setPip): above the
 // theme, without its frame. startShell places them; the theme doesn't have to do anything.
 // Fullscreen belongs to its desktop: on a hidden one it stays mounted and display: none, so the app
@@ -1596,6 +1616,7 @@ export function FloatingWindows() {
         <View key={w.id} keepFocus={w.capture || undefined} onMouseDownCapture={() => { if (wm.focused() !== w.id) wm.focus(w.id); }}
           style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: here ? 'flex' : 'none' }}>
           <AppHost id={w.id} focused={here} />
+          {w.shellFull && !w.capture ? <ExitFullScreen id={w.id} /> : null}
         </View>
         );
         return w.capture ? <Layer key={w.id} name="capture">{win}</Layer> : win;
