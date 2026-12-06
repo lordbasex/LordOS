@@ -755,7 +755,7 @@ static void remote_settle(Server *s) {
 
 static void remote_pointer(int fx, int fy) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;  /* the cube closes, the event is dropped (docs/CUBE.md) */
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the event is dropped (docs/CUBE.md) */
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     double lx, ly;                          /* frame pixels of the feed → logical */
@@ -780,7 +780,7 @@ static void remote_pointer(int fx, int fy) {
 
 static void remote_button(int button, int down) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     if (down) hands_person_press();
@@ -836,7 +836,7 @@ static int secfield_usable(void) { return secfield_local_keyboard && !mirror_vie
 
 static void remote_key(int code, int value) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     if (value == 1) hands_person_press();
     if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
@@ -1134,7 +1134,7 @@ static void hands_size(int *w, int *h) { *w = remote_server->W; *h = remote_serv
 static int hands_pointer_locked(void) { return ptrlock_active() || wl_pointer_locked(); }
 static void hands_move(double x, double y) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;  /* an agent never acts on the cube: it closes, the event is dropped */
+    if (cube_guard_input(CUBE_IN_AGENT)) return;  /* an agent never acts on the cube: it closes, the event is dropped */
     if (!hands_borrowed) { hands_borrowed = 1; hands_px = s->cx; hands_py = s->cy; }    /* the person's, kept */
     int ix = (int)lround(x), iy = (int)lround(y);
     if (ix != s->cx || iy != s->cy) {
@@ -1151,14 +1151,14 @@ static void hands_move(double x, double y) {
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
     brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
     brokersrv_hands_touch();
     if (dy) { s->wheel += dy; remote_settle(s); }
     if (dx) { tp_route_wheel120(0, dx * 120); tp_route_wheel_flush(); }
@@ -1166,7 +1166,7 @@ static void hands_wheel(int dx, int dy) {
 /* one key, as the remote desktop types it: the modifiers' state follows (remote_key) */
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
-    if (cube_core_foreign_input()) return;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
     if (prompt_blocks_injected(value)) return;
     brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
@@ -1660,7 +1660,6 @@ static void display_attach(const int *fds, int n, int flags) {
     if (fstat(o0->kms.fd, &st) == 0) wl_set_drm_device(st.st_rdev);
     display_attached();                 /* Night Light, idle timers, the list in Settings; queues a resync */
     logindlock_shown();                 /* unlocked: logind's LockedHint goes back to false (hw/logindlock.c) */
-    cube_guard_locked(0);               /* the cube may open again (guard.h) */
     remote_typed = 0;
     keyboards_check(s);
     display_take_resync();
@@ -2575,7 +2574,7 @@ static int cube_frame(Server *s, Out *o, int i, const Rect *up, int nup) {
 static int cube_pointer(Server *s) {
     if (!cube_core_is_open()) return 0;
     for (int k = 0; k < s->nbuttons; k++)
-        if (s->buttons[k].agent) { s->nbuttons = 0; s->wheel = 0; s->moved = 0; cube_core_foreign_input(); return 1; }
+        if (s->buttons[k].agent) { s->nbuttons = 0; s->wheel = 0; s->moved = 0; cube_guard_input(CUBE_IN_AGENT); return 1; }
     int oi = out_at_pointer(s);
     Out *o = oi >= 0 ? &s->out[oi] : main_out(s);
     if (oi < 0) oi = (int)(o - s->out);
@@ -2620,38 +2619,11 @@ static void cube_opened(void) {
     cube_last_frame = 0;
     if (remote_server) full_damage(remote_server);
 }
-static int cube_outputs(CubeOutView *v, int max) {
-    Server *s = remote_server;
-    int n = 0;
-    for (int i = 0; s && i < OUT_MAX && n < max; i++) {
-        const Out *o = &s->out[i];
-        if (!o->on || o->gpu < 0) continue;
-        v[n++] = (CubeOutView){ o->gpu, o->v.pw, o->v.ph, (float)o->v.x, (float)o->v.y, (float)o->v.k, (float)o->v.dx, (float)o->v.dy };
-    }
-    return gpu_active() ? n : 0;
-}
-static int cube_compose(int gpu, GpuTex *dst, const Rect *fill, int nfill) {
-    Server *s = remote_server;
-    for (int i = 0; s && i < OUT_MAX; i++) {
-        Out *o = &s->out[i];
-        if (!o->on || o->gpu != gpu) continue;
-        gpu_server = s;
-        gpu_out = o;
-        view_of(o, i);
-        int r = gpu_compose_to(dst, gpu, cube_layer, fill, nfill, PAINT_PROTECT_FILL);
-        view_reset();
-        gpu_out = NULL;
-        return r;
-    }
-    return -1;
-}
-static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_lost(); }
+static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
 static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
-static const CubeSnapHost cube_snap_host_impl = { cube_outputs, cube_compose };
 static void cube_start(void) {
     cube_core_init(js_cube_event, cube_on_closed);
     js_cube_host(&cube_js_host);
-    cube_snap_host(&cube_snap_host_impl);
     gpu_set_cube_lost(cube_gpu_lost);
 }
 
@@ -3626,7 +3598,7 @@ static int switch_theme(const char *current) {
     fprintf(stderr, "lord-server: cambiando a tema %s\n", path);
     share_shell_gone();                 /* the indicator goes with the old shell */
     cube_core_close(CUBE_C_API);        /* the cube and every snapshot go with it (docs/CUBE.md) */
-    cube_snap_forget("*");
+    cube_snap_free_all();
     cast_end_all();                     /* and with it what Linux apps were shown (the ScreenCast portal) */
     js_shutdown();
     bgsave_flush(NULL);                 /* the new theme reads settings.json and the clipboard's stores (bgsave.c) */

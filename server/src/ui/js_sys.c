@@ -19,7 +19,6 @@
 #include "../hw/sleeplock.h"
 #include "../hw/logindlock.h"
 #include "js_sys.h"
-#include "../cube/guard.h"
 #include "../cube/input.h"
 #include "../cube/snap.h"
 #include "js_theme.h"
@@ -3177,9 +3176,8 @@ static JSValue f_session_lock(JSContext *c, JSValueConst this_val, int argc, JSV
     mirror_session(j);
     sleeplock_lock_sent();              /* before sleep: logind waits until the monitor is taken (#36) */
     logindlock_lock_sent(display_on_monitor());   /* logind's LockedHint (loginctl shows it) */
-    cube_guard_locked(1);               /* the cube closes and forgets every snapshot (docs/CUBE.md) */
-    cube_core_close(CUBE_C_LOCK);
-    cube_snap_forget("*");
+    cube_core_close(CUBE_C_LOCK);       /* the cube closes and forgets every snapshot (docs/CUBE.md) */
+    cube_snap_free_all();
     return JS_NewBool(c, mirror_clients() > 0);
 }
 

@@ -293,7 +293,7 @@ void cube_view_draw(void *ctx, int out, int W, int H) {
     }
     for (int i = 0; i < st->n; i++) {
         if (tex[i]) continue;
-        tex[i] = out >= 0 ? cube_snap_face(out, st->faces[i].id) : NULL;
+        tex[i] = out >= 0 ? (GpuTex *)cube_snap_tex(out, st->faces[i].id) : NULL;
         if (!tex[i] || !gpu_tex_noread_is(tex[i])) tex[i] = miniature(v, i, &st->faces[i], W, H);
     }
 

@@ -33,7 +33,10 @@ enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -
 const char *cube_why_word(int why);
 const char *cube_close_word(int c);
 
-/* What lord-server says of itself each tick: filled by cube_guard_env() (guard.h, agent S). */
+/* What lord-server says of itself each tick: filled by cube_guard_env() (guard.h, agent S, which may define the same
+ * struct: both are guarded by LORD_CUBE_ENV_DEFINED and must stay field for field the same). */
+#ifndef LORD_CUBE_ENV_DEFINED
+#define LORD_CUBE_ENV_DEFINED
 typedef struct {
     int killed;         /* LORD_CUBE=0 or lordos.cube=0 on the kernel command line */
     int gpu;            /* a display composes on the GPU */
@@ -44,6 +47,7 @@ typedef struct {
     int agent;          /* an AI agent's input is being delivered now (hands_injecting) */
     int display_ok;     /* the display layout is one the cube draws (no rotated or mirrored display) */
 } CubeEnv;
+#endif
 
 typedef struct { float x, y, w, h; } CubeRect;
 typedef struct {

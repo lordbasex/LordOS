@@ -18,6 +18,7 @@
 #include "../cube/guard.h"
 #include "../cube/input.h"
 #include "../cube/snap.h"
+#include "../gpu/gpu.h"
 #include "../hands/hands.h"
 
 #include <math.h>
@@ -26,6 +27,7 @@
 #include <time.h>
 
 static JsCubeHost host;
+static void snap_free(void *t) { gpu_tex_free(t); }
 static double mono_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -224,7 +226,8 @@ static JSValue f_forget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     (void)t;
     if (argc < 1 || !JS_IsString(argv[0])) return JS_UNDEFINED;
     const char *id = JS_ToCString(c, argv[0]);
-    if (id && (!strcmp(id, "*") || cube_id_ok(id))) cube_snap_forget(id);
+    if (id && !strcmp(id, "*")) cube_snap_free_all();
+    else if (id && cube_id_ok(id)) cube_snap_forget(id, snap_free);
     if (id) JS_FreeCString(c, id);
     return JS_UNDEFINED;
 }
