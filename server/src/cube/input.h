@@ -1,0 +1,116 @@
+/* input.h — the cube's state machine and input (docs/CUBE.md), with no GL and no lord-server state: guard.c (agent S)
+ * gives it the environment (CubeEnv) each tick, main.c the person's input, js_cube.c opens and closes it, view.c draws
+ * what it says.
+ * build/cube-test drives it alone.
+ *
+ * Security (AGENTS.md, "The cube"): while open it takes every key and pointer event (the caller hands them here and
+ * nowhere else); Esc always closes; an AI agent's or the remote desktop's input closes it (cube_core_foreign_input);
+ * a system prompt, the lock, a capture starting, the GPU going away or a display change close it at the next tick;
+ * it does not open while any of those holds; 60 s without input close it; LORD_CUBE=0 / lordos.cube=0 keep it off;
+ * frames slower than 1.2 x the refresh step the quality down and, at the lowest, turn it off for the session. */
+#ifndef LORD_CUBE_INPUT_H
+#define LORD_CUBE_INPUT_H
+
+#include <stdint.h>
+#include "physics.h"
+#include "prism.h"
+
+/* why it can't open now (lord.cube.available().why) */
+enum { CUBE_WHY_OK, CUBE_WHY_OFF, CUBE_WHY_CPU, CUBE_WHY_SOFTWARE, CUBE_WHY_CAPTURE, CUBE_WHY_SLOW, CUBE_WHY_DISPLAY,
+       CUBE_WHY_PROMPT, CUBE_WHY_LOCKED, CUBE_WHY_AGENT, CUBE_WHY_N };
+/* why it closed (__lordCube('closed').why) */
+enum { CUBE_C_SELECT, CUBE_C_ESC, CUBE_C_API, CUBE_C_AGENT, CUBE_C_PROMPT, CUBE_C_LOCK, CUBE_C_CAPTURE, CUBE_C_SLOW,
+       CUBE_C_GPU, CUBE_C_DISPLAY, CUBE_C_WATCHDOG, CUBE_C_OFF, CUBE_C_N };
+enum { CUBE_M_ROTATE, CUBE_M_SWITCH };
+enum { CUBE_Q_LOW, CUBE_Q_MEDIUM, CUBE_Q_HIGH, CUBE_Q_AUTO };
+enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -3 };
+
+#define CUBE_MINI_MAX 32
+#define CUBE_ID_MAX 64
+#define CUBE_WATCHDOG_MS 60000.0
+#define CUBE_SLOW_WINDOW 30
+
+const char *cube_why_word(int why);
+const char *cube_close_word(int c);
+
+/* What lord-server says of itself each tick: filled by cube_guard_env() (guard.h, agent S). */
+typedef struct {
+    int killed;         /* LORD_CUBE=0 or lordos.cube=0 on the kernel command line */
+    int gpu;            /* a display composes on the GPU */
+    int software;       /* that GPU is a software renderer (LORD_GPU=1 with llvmpipe) */
+    int capture;        /* a capture runs: recording, remote desktop viewer, screen share, cast, ScreenCast */
+    int prompt;         /* a system prompt or Screenshots' selection shows (paint_safety_prompt) */
+    int locked;         /* the lock screen or the greeter */
+    int agent;          /* an AI agent's input is being delivered now (hands_injecting) */
+    int display_ok;     /* the display layout is one the cube draws (no rotated or mirrored display) */
+} CubeEnv;
+
+typedef struct { float x, y, w, h; } CubeRect;
+typedef struct {
+    char id[CUBE_ID_MAX + 1];
+    int has_mini;
+    int nframes;
+    CubeRect frames[CUBE_MINI_MAX];     /* fractions of the display, 0..1 */
+    uint32_t accent;                    /* 0xRRGGBB */
+} CubeFace;
+
+typedef struct {
+    int mode, n, current, to, rtl;
+    CubeFace faces[CUBE_FACES_MAX];
+} CubeOpenReq;
+
+typedef struct {
+    int quality;        /* CUBE_Q_*, AUTO by default */
+    float glass;        /* 0.5..1 */
+    int fish;           /* 0..60 */
+    int reduce;         /* reduced motion */
+} CubeConfig;
+
+/* What gpu/cube.c reads to draw (cube_core) */
+typedef struct {
+    int open, mode, n, current, rtl, front;
+    CubeFace faces[CUBE_FACES_MAX];
+    CubePrism pr;
+    CubePhys ph;
+    CubeConfig cfg;
+    int quality;                        /* the level drawn now (CUBE_Q_LOW..HIGH) */
+    double opened_ms, last_ms, time_s;  /* time_s: seconds since it opened */
+    float dt;
+    float aspect;                       /* the prism's display aspect */
+} CubeState;
+
+typedef void (*CubeEmit)(const char *type, const char *json);
+typedef void (*CubeClosed)(int why);
+
+/* emit: the __lordCube events (js_cube.c); closed: after every close (main.c: full repaint, input back) */
+void cube_core_init(CubeEmit emit, CubeClosed closed);
+void cube_core_lowend(int lowend);         /* start AUTO at medium (an iGPU, a Pi) */
+int  cube_id_ok(const char *id);           /* a desktop id: 1..64 of [A-Za-z0-9._:-] */
+const CubeState *cube_core(void);
+int  cube_core_is_open(void);
+int  cube_core_available(const CubeEnv *e);                    /* CUBE_WHY_* */
+/* aspect: the main display's w/h (the prism's shape) */
+int  cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double now_ms);
+void cube_core_close(int why);                                  /* no-op when closed */
+int  cube_core_config(const CubeConfig *c);                     /* clamps; 0 */
+/* each frame or loop pass: guards, the watchdog, physics, the face events, switch mode's end. 1 while open. */
+int  cube_core_tick(const CubeEnv *e, double now_ms);
+/* the time between two shown frames of the cube and the display's refresh period (ms): steps quality down */
+void cube_core_frame_time(double interval_ms, double period_ms);
+void cube_core_turn_off(void);                                  /* a GL error: off for the session, closes */
+
+/* Input while open; each returns 1 when it took the event (always, while open), 0 when closed. */
+int  cube_core_key(int code, int value, double now_ms);
+/* x, y: the pointer on the display w x h where the cube is drawn (physical px) */
+int  cube_core_button(int button, int down, float x, float y, int w, int h, double now_ms);
+int  cube_core_motion(float dx, float dy, int w, int h, double now_ms);
+int  cube_core_wheel(float steps, double now_ms);
+/* a touchpad swipe (phase: 0 begin, 1 update, 2 end); dx in px of a w-px-wide display */
+int  cube_core_swipe(int phase, float dx, float dy, int w, int h, double now_ms);
+/* an AI agent's or the remote desktop's input: closes it (CUBE_C_AGENT); 1 when it was open (the event is dropped) */
+int  cube_core_foreign_input(void);
+
+/* The camera for a display of aspect `aspect`: view, projection, view*projection, eye */
+void cube_core_camera(float aspect, float view[16], float proj[16], float vp[16], float eye[3]);
+
+#endif

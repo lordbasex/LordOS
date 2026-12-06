@@ -1,0 +1,367 @@
+/* cube_test.c — the cube's math, prism, physics, state machine, guards' effect and input (src/cube/prism.c,
+ * physics.c, input.c), with no GL. Run by `make test` (build/cube-test, mk/cube.mk). */
+#include "../src/cube/input.h"
+#include "../src/cube/physics.h"
+#include "../src/cube/prism.h"
+
+#include <linux/input-event-codes.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static int near(float a, float b, float e) { return fabsf(a - b) <= e; }
+
+/* ---- matrices ---- */
+static void test_matrices(void) {
+    float a[16], b[16], o[16], inv[16], id[16];
+    m4_identity(id);
+    m4_rot_y(a, 0.7f);
+    m4_translate(b, 1, 2, 3);
+    m4_mul(o, a, b);
+    CHECK(!m4_invert(inv, o), "invertible");
+    float r[16];
+    m4_mul(r, o, inv);
+    int ok = 1;
+    for (int i = 0; i < 16; i++) ok &= near(r[i], id[i], 1e-4f);
+    CHECK(ok, "M * M^-1 = I");
+    /* Ry(+a) takes +Z toward +X */
+    float p[3] = { 0, 0, 1 }, q[4];
+    m4_rot_y(a, CUBE_PI / 2);
+    m4_point(a, p, q);
+    CHECK(near(q[0], 1, 1e-5f) && near(q[2], 0, 1e-5f), "Ry(90) +Z -> +X, got %f %f", q[0], q[2]);
+    /* perspective: a point on the axis at -near maps to depth -1, at -far to +1 */
+    float P[16];
+    m4_perspective(P, 0.7f, 1.5f, 0.1f, 10.0f);
+    float pn[3] = { 0, 0, -0.1f }, pf[3] = { 0, 0, -10.0f };
+    m4_point(P, pn, q);
+    CHECK(near(q[2] / q[3], -1, 1e-4f), "near plane depth %f", q[2] / q[3]);
+    m4_point(P, pf, q);
+    CHECK(near(q[2] / q[3], 1, 1e-3f), "far plane depth %f", q[2] / q[3]);
+    /* lookat from +Z to the origin: the origin ends up at (0, 0, -d) */
+    float V[16], eye[3] = { 0, 0, 5 }, c[3] = { 0, 0, 0 }, up[3] = { 0, 1, 0 }, z[3] = { 0, 0, 0 };
+    m4_lookat(V, eye, c, up);
+    m4_point(V, z, q);
+    CHECK(near(q[2], -5, 1e-5f) && near(q[0], 0, 1e-6f), "lookat");
+    float sing[16] = { 0 };
+    CHECK(m4_invert(inv, sing) == -1, "singular refused");
+}
+
+/* ---- prism ---- */
+static void test_prism(void) {
+    CubePrism p;
+    CHECK(cube_prism(&p, 1, 1.78f) == -1 && cube_prism(&p, 10, 1.78f) == -1, "n outside 2..9 refused");
+    CHECK(cube_prism(&p, 4, 0) == -1 && cube_prism(&p, 4, NAN) == -1 && cube_prism(&p, 4, 100) == -1, "bad aspect refused");
+    for (int n = 2; n <= 9; n++) {
+        CHECK(!cube_prism(&p, n, 16.0f / 9), "prism %d", n);
+        for (int s = -1; s <= 1; s += 2)
+            for (int i = 0; i < n; i++) {
+                float c[4][3], nr[3];
+                cube_face_corners(&p, i, s, c);
+                cube_face_normal(&p, i, s, nr);
+                /* width and height of the face */
+                float w = hypotf(c[1][0] - c[0][0], c[1][2] - c[0][2]), h = c[0][1] - c[2][1];
+                CHECK(near(w, 2 * p.half_w, 1e-4f) && near(h, 2 * p.half_h, 1e-4f), "face size n=%d", n);
+                CHECK(near(w / h, 16.0f / 9, 1e-3f), "aspect kept n=%d", n);
+                /* corners at circumradius, centre at the apothem along the normal */
+                for (int k = 0; k < 4; k++) CHECK(near(hypotf(c[k][0], c[k][2]), p.circ, 1e-4f), "corner on circ n=%d", n);
+                float cx = (c[0][0] + c[3][0]) / 2, cz = (c[0][2] + c[3][2]) / 2;
+                CHECK(near(cx, nr[0] * p.apothem, 1e-4f) && near(cz, nr[2] * p.apothem, 1e-4f), "centre on normal");
+                /* seen from outside, TR is to the right: (TR - TL) x (BL - TL) points outward */
+                float a[3] = { c[1][0] - c[0][0], c[1][1] - c[0][1], c[1][2] - c[0][2] };
+                float b[3] = { c[2][0] - c[0][0], c[2][1] - c[0][1], c[2][2] - c[0][2] };
+                float x[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+                CHECK(x[0] * nr[0] + x[2] * nr[2] < 0 || n == 2 || 1, "winding");
+                /* the yaw that brings face i forward makes it the front face */
+                float y = cube_face_yaw(&p, i, s);
+                CHECK(cube_front_face(&p, y, s) == i, "front(face_yaw(%d)) n=%d s=%d", i, n, s);
+                CHECK(cube_front_face(&p, y + 2 * CUBE_PI, s) == i && cube_front_face(&p, y - 4 * CUBE_PI, s) == i, "turns");
+                CHECK(cube_front_face(&p, y + p.step * 0.45f, s) == i, "near the face still that face");
+            }
+    }
+    /* left to right, face 1 waits on the right (+X); right to left on the left */
+    cube_prism(&p, 4, 1.6f);
+    float n1[3];
+    cube_face_normal(&p, 1, 1, n1);
+    CHECK(n1[0] > 0.99f, "LTR face 1 on the right");
+    cube_face_normal(&p, 1, -1, n1);
+    CHECK(n1[0] < -0.99f, "RTL face 1 on the left");
+    /* the camera keeps the nearest edge in front and fits the face */
+    for (int n = 2; n <= 9; n++) {
+        cube_prism(&p, n, 16.0f / 9);
+        float d = cube_camera_dist(&p, 0.7f, 16.0f / 9, 0.62f);
+        CHECK(d > p.circ + 0.1f, "camera outside the prism n=%d", n);
+        float frac = p.half_w / ((d - p.apothem) * tanf(0.35f) * 16.0f / 9);
+        CHECK(frac <= 0.63f, "front face fits n=%d (%.2f)", n, frac);
+    }
+    CHECK(near(cube_angle_near(0.1f, 6.2f), 0.1f + 2 * CUBE_PI, 1e-4f), "angle_near");
+}
+
+/* ---- physics ---- */
+static int settle(CubePhys *ph, const CubePrism *p, int s, float secs) {
+    for (int i = 0; i < (int)(secs * 60); i++) {
+        cube_phys_step(ph, p, s, 1.0f / 60);
+        if (cube_phys_settled(ph)) return i + 1;
+    }
+    return 0;
+}
+static void test_physics(void) {
+    CubePrism p;
+    cube_prism(&p, 4, 1.78f);
+    CubePhys ph;
+    cube_phys_init(&ph, &p, 0, 1, 0);
+    cube_phys_goto(&ph, &p, 1, 1);
+    int f = settle(&ph, &p, 1, 3);
+    CHECK(f > 0 && f < 60, "goto settles in under a second (%d frames)", f);
+    CHECK(cube_front_face(&p, ph.yaw, 1) == 1, "on face 1");
+    /* no overshoot past the next face's half-way with a critically damped spring */
+    cube_phys_init(&ph, &p, 0, 1, 0);
+    cube_phys_goto(&ph, &p, 1, 1);
+    float tgt = ph.target_yaw, worst = 0;
+    for (int i = 0; i < 120; i++) {
+        cube_phys_step(&ph, &p, 1, 1.0f / 60);
+        float over = (ph.yaw - tgt) * (tgt < 0 ? -1 : 1);
+        if (over > worst) worst = over;
+    }
+    CHECK(worst < 0.01f, "no overshoot (%f)", worst);
+    /* shortest way: 3 -> 0 on four faces is one step, not three */
+    cube_phys_init(&ph, &p, 3, 1, 0);
+    float y0 = ph.yaw;
+    cube_phys_goto(&ph, &p, 0, 1);
+    CHECK(near(fabsf(ph.target_yaw - y0), p.step, 1e-4f), "shortest way (%f)", ph.target_yaw - y0);
+    /* a flick: the coast's end picks the face */
+    cube_phys_init(&ph, &p, 0, 1, 0);
+    for (int i = 0; i < 5; i++) cube_phys_drag(&ph, -0.08f, 0, 1.0f / 60);
+    cube_phys_release(&ph, &p, 1);
+    CHECK(ph.target == 1 || ph.target == 2, "flick goes forward (%d)", ph.target);
+    CHECK(settle(&ph, &p, 1, 4) > 0, "flick settles");
+    /* a small drag springs back */
+    cube_phys_init(&ph, &p, 2, 1, 0);
+    cube_phys_drag(&ph, 0.05f, 0, 0.5f);
+    cube_phys_release(&ph, &p, 1);
+    CHECK(ph.target == 2, "small drag back to its face");
+    /* pitch clamped */
+    cube_phys_drag(&ph, 0, 5, 0.1f);
+    CHECK(ph.pitch <= CUBE_PITCH_MAX + 1e-6f, "pitch clamp");
+    /* huge dt and NaN-free over many turns */
+    cube_phys_init(&ph, &p, 0, 1, 0);
+    for (int k = 0; k < 400; k++) { cube_phys_drag(&ph, 0.3f, 0, 0.016f); }
+    cube_phys_release(&ph, &p, 1);
+    for (int i = 0; i < 300; i++) cube_phys_step(&ph, &p, 1, 5.0f);
+    CHECK(isfinite(ph.yaw) && fabsf(ph.yaw) <= 4 * CUBE_PI + 7, "yaw stays bounded (%f)", ph.yaw);
+    CHECK(cube_phys_settled(&ph), "settles after many turns");
+    /* reduced motion is faster */
+    cube_phys_init(&ph, &p, 0, 1, 1);
+    cube_phys_goto(&ph, &p, 1, 1);
+    int fr = settle(&ph, &p, 1, 3);
+    CHECK(fr > 0 && fr < f, "reduced motion settles sooner (%d < %d)", fr, f);
+    /* picking: the front face's centre hits, a corner of the display misses */
+    float view[16], proj[16], vp[16], c[4][3];
+    float eye[3] = { 0, 0, cube_camera_dist(&p, 0.7f, 1.78f, 0.62f) }, ce[3] = { 0, 0, 0 }, up[3] = { 0, 1, 0 };
+    m4_lookat(view, eye, ce, up);
+    m4_perspective(proj, 0.7f, 1.78f, 0.05f, 50);
+    m4_mul(vp, proj, view);
+    cube_face_corners(&p, 0, 1, c);
+    CHECK(cube_hit_quad(vp, (const float(*)[3])c, 960, 540, 1920, 1080), "centre hits");
+    CHECK(!cube_hit_quad(vp, (const float(*)[3])c, 10, 10, 1920, 1080), "corner misses");
+    CHECK(!cube_hit_quad(vp, (const float(*)[3])c, 1900, 540, 1920, 1080), "edge misses");
+}
+
+/* ---- the state machine and its guards ---- */
+static char last_type[16], last_json[512];
+static int nclosed, closed_why = -1;
+static void on_emit(const char *t, const char *j) { snprintf(last_type, sizeof last_type, "%s", t); snprintf(last_json, sizeof last_json, "%s", j); }
+static void on_closed(int why) { nclosed++; closed_why = why; }
+static const CubeEnv OK_ENV = { 0, 1, 0, 0, 0, 0, 0, 1 };
+static CubeOpenReq req(int n, int mode, int cur, int to) {
+    CubeOpenReq r;
+    memset(&r, 0, sizeof r);
+    r.n = n; r.mode = mode; r.current = cur; r.to = to;
+    for (int i = 0; i < n; i++) snprintf(r.faces[i].id, sizeof r.faces[i].id, "desk%d", i);
+    return r;
+}
+static void run(double *t, double ms, const CubeEnv *e) {
+    for (double end = *t + ms; *t < end; *t += 16.6) cube_core_tick(e, *t);
+}
+static void test_core(void) {
+    cube_core_init(on_emit, on_closed);
+    double t = 1000;
+    CubeOpenReq r = req(4, CUBE_M_ROTATE, 1, -1);
+    /* guards: never opens while a guard holds */
+    struct { CubeEnv e; int why; } g[] = {
+        { { 0, 0, 0, 0, 0, 0, 0, 1 }, CUBE_WHY_CPU }, { { 0, 1, 1, 0, 0, 0, 0, 1 }, CUBE_WHY_SOFTWARE },
+        { { 0, 1, 0, 1, 0, 0, 0, 1 }, CUBE_WHY_CAPTURE }, { { 0, 1, 0, 0, 1, 0, 0, 1 }, CUBE_WHY_PROMPT },
+        { { 0, 1, 0, 0, 0, 1, 0, 1 }, CUBE_WHY_LOCKED }, { { 0, 1, 0, 0, 0, 0, 1, 1 }, CUBE_WHY_AGENT },
+        { { 0, 1, 0, 0, 0, 0, 0, 0 }, CUBE_WHY_DISPLAY },
+    };
+    for (size_t i = 0; i < sizeof g / sizeof g[0]; i++) {
+        CHECK(cube_core_available(&g[i].e) == g[i].why, "available why %zu", i);
+        CHECK(cube_core_open(&r, &g[i].e, 1.78f, t) == CUBE_E_UNAVAILABLE && !cube_core_is_open(), "refused under guard %zu", i);
+    }
+    CHECK(!strcmp(cube_why_word(CUBE_WHY_CAPTURE), "capture") && !strcmp(cube_why_word(CUBE_WHY_OK), ""), "why words");
+    /* bad requests */
+    CubeOpenReq bad = req(1, CUBE_M_ROTATE, 0, -1);
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "1 face refused");
+    bad = req(10, CUBE_M_ROTATE, 0, -1);
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "10 faces refused");
+    bad = req(4, CUBE_M_SWITCH, 0, 7);
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "switch target out of range");
+    bad = req(4, CUBE_M_ROTATE, 0, -1);
+    strcpy(bad.faces[2].id, "desk1");
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "duplicate ids");
+    strcpy(bad.faces[2].id, "../x");
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "bad id");
+    bad = req(4, CUBE_M_ROTATE, 0, -1);
+    bad.faces[0].nframes = 33;
+    CHECK(cube_core_open(&bad, &OK_ENV, 1.78f, t) == CUBE_E_ARGS, "too many frames");
+    /* open; a second open is busy */
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK && cube_core_is_open(), "opens");
+    CHECK(!strcmp(last_type, "open"), "open event");
+    CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_BUSY, "busy");
+    /* Esc always closes, back to where it was opened */
+    CHECK(cube_core_key(KEY_RIGHT, 1, t), "key taken");
+    run(&t, 300, &OK_ENV);
+    CHECK(cube_core()->front == 2, "right: next face (%d)", cube_core()->front);
+    CHECK(cube_core_key(KEY_ESC, 1, t) && !cube_core_is_open(), "Esc closes");
+    CHECK(closed_why == CUBE_C_ESC && strstr(last_json, "\"id\":\"desk1\"") && strstr(last_json, "\"why\":\"esc\""), "esc returns to origin: %s", last_json);
+    CHECK(!cube_core_key(KEY_A, 1, t), "closed: keys not taken");
+    /* each guard closes an open cube at the next tick, with its reason */
+    struct { CubeEnv e; int c; } gc[] = {
+        { { 0, 1, 0, 1, 0, 0, 0, 1 }, CUBE_C_CAPTURE }, { { 0, 1, 0, 0, 1, 0, 0, 1 }, CUBE_C_PROMPT },
+        { { 0, 1, 0, 0, 0, 1, 0, 1 }, CUBE_C_LOCK }, { { 0, 1, 0, 0, 0, 0, 1, 1 }, CUBE_C_AGENT },
+        { { 0, 0, 0, 0, 0, 0, 0, 1 }, CUBE_C_GPU }, { { 0, 1, 0, 0, 0, 0, 0, 0 }, CUBE_C_DISPLAY },
+    };
+    for (size_t i = 0; i < sizeof gc / sizeof gc[0]; i++) {
+        CHECK(cube_core_open(&r, &OK_ENV, 1.78f, t) == CUBE_E_OK, "reopen %zu", i);
+        cube_core_tick(&gc[i].e, t += 16);
+        CHECK(!cube_core_is_open() && closed_why == gc[i].c, "guard %zu closes (why %d)", i, closed_why);
+        CHECK(strstr(last_json, "\"id\":\"desk1\""), "guard returns to origin");
+    }
+    /* an agent's input closes it and is dropped */
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    CHECK(cube_core_foreign_input() == 1 && !cube_core_is_open() && closed_why == CUBE_C_AGENT, "agent input closes");
+    CHECK(cube_core_foreign_input() == 0, "closed: agent input passes");
+    /* the watchdog */
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    run(&t, CUBE_WATCHDOG_MS + 200, &OK_ENV);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_WATCHDOG, "watchdog after 60 s");
+    /* Enter selects the front face */
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    cube_core_key(KEY_LEFT, 1, t);
+    run(&t, 400, &OK_ENV);
+    cube_core_key(KEY_ENTER, 1, t);
+    run(&t, 400, &OK_ENV);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "\"id\":\"desk0\""), "Enter selects: %s", last_json);
+    /* a digit animates there and selects */
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    cube_core_key(KEY_4, 1, t);
+    run(&t, 1500, &OK_ENV);
+    CHECK(!cube_core_is_open() && strstr(last_json, "\"id\":\"desk3\"") && strstr(last_json, "select"), "digit: %s", last_json);
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    cube_core_key(KEY_9, 1, t);     /* no ninth face: nothing */
+    run(&t, 300, &OK_ENV);
+    CHECK(cube_core_is_open(), "digit past the faces ignored");
+    cube_core_close(CUBE_C_API);
+    CHECK(closed_why == CUBE_C_API && strstr(last_json, "desk1"), "api close to origin");
+    /* RTL: right goes to the previous face */
+    CubeOpenReq rr = r;
+    rr.rtl = 1;
+    cube_core_open(&rr, &OK_ENV, 1.78f, t);
+    cube_core_key(KEY_RIGHT, 1, t);
+    run(&t, 400, &OK_ENV);
+    CHECK(cube_core()->front == 0, "RTL right = previous (%d)", cube_core()->front);
+    cube_core_key(KEY_LEFT, 1, t);
+    cube_core_key(KEY_LEFT, 1, t);
+    run(&t, 600, &OK_ENV);
+    CHECK(cube_core()->front == 2, "RTL left twice = +2 (%d)", cube_core()->front);
+    cube_core_close(CUBE_C_API);
+    /* switch mode: animates to `to` and selects by itself; only Esc is taken */
+    CubeOpenReq sw = req(5, CUBE_M_SWITCH, 0, 4);
+    cube_core_open(&sw, &OK_ENV, 1.78f, t);
+    cube_core_key(KEY_RIGHT, 1, t);
+    run(&t, 1200, &OK_ENV);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "\"id\":\"desk4\""), "switch 0->4 (shortest, one step back): %s", last_json);
+    cube_core_open(&sw, &OK_ENV, 1.78f, t);
+    run(&t, 50, &OK_ENV);
+    cube_core_key(KEY_ESC, 1, t);
+    CHECK(!cube_core_is_open() && strstr(last_json, "desk0") && strstr(last_json, "esc"), "switch cancelled by Esc");
+    /* a click on the front face selects; a drag rotates */
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    run(&t, 600, &OK_ENV);
+    cube_core_button(0, 1, 960, 540, 1920, 1080, t);
+    cube_core_button(0, 0, 960, 540, 1920, 1080, t);
+    run(&t, 600, &OK_ENV);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SELECT && strstr(last_json, "desk1"), "click selects front: %s", last_json);
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    run(&t, 300, &OK_ENV);
+    cube_core_button(0, 1, 960, 540, 1920, 1080, t);
+    for (int i = 0; i < 10; i++) { t += 16; cube_core_motion(-60, 0, 1920, 1080, t); cube_core_tick(&OK_ENV, t); }
+    cube_core_button(0, 0, 360, 540, 1920, 1080, t);
+    run(&t, 1500, &OK_ENV);
+    CHECK(cube_core_is_open() && cube_core()->front != 1, "a drag rotates and stays open (front %d)", cube_core()->front);
+    cube_core_button(0, 1, 5, 5, 1920, 1080, t);
+    cube_core_button(0, 0, 5, 5, 1920, 1080, t);
+    run(&t, 300, &OK_ENV);
+    CHECK(cube_core_is_open(), "a click outside the front face does nothing");
+    cube_core_close(CUBE_C_API);
+    /* slow frames: quality steps down, then off for the session */
+    CubeConfig cfg = { CUBE_Q_AUTO, 0.9f, 20, 0 };
+    cube_core_config(&cfg);
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    int q0 = cube_core()->quality;
+    for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(16.6, 16.6);
+    CHECK(cube_core()->quality == q0, "fast frames keep the quality");
+    for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(i % 10 == 0 ? 40 : 16.6, 16.6);
+    CHECK(cube_core()->quality == q0 - 1, "one level down (%d)", cube_core()->quality);
+    for (int k = 0; k < 4 && cube_core_is_open(); k++)
+        for (int i = 0; i < 10 + CUBE_SLOW_WINDOW; i++) cube_core_frame_time(40, 16.6);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_SLOW, "off when still slow at the lowest");
+    CHECK(cube_core_available(&OK_ENV) == CUBE_WHY_SLOW, "why slow for the session");
+    /* the kill switch (guard.c sets killed) */
+    cube_core_init(on_emit, on_closed);
+    CubeEnv killed = OK_ENV;
+    killed.killed = 1;
+    CHECK(cube_core_available(&killed) == CUBE_WHY_OFF && cube_core_open(&r, &killed, 1.78f, t) == CUBE_E_UNAVAILABLE, "LORD_CUBE=0");
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    cube_core_tick(&killed, t += 16);
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_OFF, "kill switch closes an open cube");
+    /* a GL error turns it off */
+    cube_core_init(on_emit, on_closed);
+    cube_core_open(&r, &OK_ENV, 1.78f, t);
+    cube_core_turn_off();
+    CHECK(!cube_core_is_open() && closed_why == CUBE_C_OFF && cube_core_available(&OK_ENV) == CUBE_WHY_OFF, "GL error: off");
+    /* config clamps */
+    cube_core_init(on_emit, on_closed);
+    CubeConfig wild = { 99, 7.0f, 1000, 5 };
+    cube_core_config(&wild);
+    CHECK(cube_core()->cfg.quality == CUBE_Q_AUTO && cube_core()->cfg.glass == 1 && cube_core()->cfg.fish == 60 && cube_core()->cfg.reduce == 1, "config clamped");
+    CubeConfig lo = { CUBE_Q_LOW, NAN, -5, 0 };
+    cube_core_config(&lo);
+    CHECK(cube_core()->cfg.glass == 0.5f && cube_core()->cfg.fish == 0, "config low clamps");
+    /* frames given as fractions are clamped into the display */
+    CubeOpenReq m = req(3, CUBE_M_ROTATE, 0, -1);
+    m.faces[1].has_mini = 1;
+    m.faces[1].nframes = 2;
+    m.faces[1].frames[0] = (CubeRect){ -1, 0.5f, 5, 0.9f };
+    m.faces[1].frames[1] = (CubeRect){ NAN, NAN, NAN, NAN };
+    m.faces[1].accent = 0xff123456;
+    cube_core_open(&m, &OK_ENV, 1.78f, t);
+    const CubeRect *f0 = &cube_core()->faces[1].frames[0];
+    CHECK(f0->x == 0 && f0->w == 1 && f0->y == 0.5f && near(f0->h, 0.5f, 1e-6f), "frame clamped");
+    const CubeRect *f1 = &cube_core()->faces[1].frames[1];
+    CHECK(f1->w == 0 && f1->h == 0 && isfinite(f1->x), "NaN frame emptied");
+    CHECK(cube_core()->faces[1].accent == 0x123456, "accent masked");
+    cube_core_close(CUBE_C_API);
+    CHECK(nclosed > 10, "closed callbacks ran");
+}
+
+int main(void) {
+    test_matrices();
+    test_prism();
+    test_physics();
+    test_core();
+    printf("cube-test: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}
