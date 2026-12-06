@@ -3009,6 +3009,41 @@ static void test_wrap_min_width(void) {
           "maxWidth cards: the third at x %g y %g, %g wide, the row %g high (want one line inside 320, 20 high)", k[2]->x, k[2]->y, k[2]->w, row->h);
 }
 
+/* (Test from ffabiomc's #340.) A wrapping row whose first child grows with a minWidth (flex: 1, minWidth 260: Settings → Appearance's style
+ * search, its filters and "Install from a File…"): the lines are broken with each child's size within its min and
+ * max, as CSS's hypothetical main size. Counted at its basis (0), the field kept the button on its line, which ran
+ * past the row's edge and was cut off; and the row has to measure the lines layout makes, or the second line
+ * draws over what follows. */
+static void test_wrap_min_width_search(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 600);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row");
+    ss(row, "flexWrap", "wrap");
+    sn(row, "gap", 12);
+    Node *field = view(row);
+    sn(field, "flexGrow", 1); sn(field, "flexShrink", 1); sn(field, "flexBasis", 0);      /* flex: 1 */
+    sn(field, "minWidth", 260); sn(field, "height", 28);
+    Node *filters = view(row);
+    sn(filters, "width", 270); sn(filters, "height", 24);
+    Node *button = view(row);
+    sn(button, "width", 130); sn(button, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 20);
+    layout_root(root, 600, 400);
+    /* 260 + 12 + 270 = 542 fit in 600; with the button (+ 12 + 130) they don't: it starts the second line */
+    CHECK(fabsf(button->ax - row->ax) < 0.5f && button->ay >= row->ay + 28 - 0.5f,
+          "the button stayed on the first line (x %g, y %g)", button->ax - row->ax, button->ay - row->ay);
+    CHECK(button->ax + button->w <= row->ax + row->w + 0.5f, "the button runs past the row (%g > %g)",
+          button->ax + button->w, row->ax + row->w);
+    CHECK(field->w >= 260 - 0.5f, "the field is %g wide, under its minWidth 260", field->w);
+    CHECK(fabsf(row->h - (28 + 12 + 28)) < 0.5f, "the row measures %g high, want two lines (68)", row->h);
+    CHECK(next->ay >= button->ay + button->h - 0.5f, "the next item (y %g) overlaps the second line (ends at %g)",
+          next->ay, button->ay + button->h);
+}
+
 /* GPU path: a Linux window in a scaled node goes through the raster like the rest of the subtree, with
  * wl.c told the transform and asked to open the hole before the blend. It used to refuse the raster,
  * and the whole window was painted at full size: past the screen's edge in the Overview (Pi 5, 0.8.7). */
@@ -5309,6 +5344,7 @@ int main(int argc, char **argv) {
     test_wrap_in_max_width();
     test_wrap_grow_height();
     test_wrap_min_width();
+    test_wrap_min_width_search();
     test_overlay_scrollbar();
     test_transform_restyle();
     test_image_cache();

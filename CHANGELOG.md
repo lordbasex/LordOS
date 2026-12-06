@@ -2598,6 +2598,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     room for its 120 px and pushed the last button past the bar's padding (3 px in French in a 480 px window; the
     engine test shows 120 px with wider buttons). Lines are now broken on the basis within the child's `minWidth`
     and `maxWidth`, as CSS does: what doesn't fit goes to a second line (the bar is 96 px high there).
+  - Tests: `test_wrap_min_width_search` in `build/engine-test` (Settings → Appearance's search field, filters and
+    "Install from a File…" in a 600 px wrapping row). Test from ffabiomc's #340.
   - **What else moves**: a growing child whose `minWidth` doesn't fit beside what precedes it now goes to the next
     line and takes it whole, instead of overflowing. Compared before and after on 143 screenshots of 16 existing
     scenes (Settings' Appearance, Region, Wallpaper, AI, Hands and Flatpak pages, About, Notes, Mail, Menus, Files,
@@ -2658,6 +2660,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     a right-to-left language, no locale file, a partial language, a pick LordOS no longer ships, the reported
     sequence), and the headless login screen with a made-up lord-sessiond (`tests/greeter_scene`, with the next
     entry's fix): English saved, the computer in Portuguese.
+  - The same fix was proposed by ffabiomc in #342.
 
 - **Hardware reports made on 0.8.9.6.1 or later are accepted** (found on 2026-12-04 while recording #343; no issue of
   its own). LordOS's version has five parts since 0.8.9.6.1, and three places took three or four: the report's schema
