@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh desk_icons_all_scene: the same checks of the
-// desktop icons (sdk/deskicons.jsx) in every theme that draws them (default, classic, workspaces, celeste), in a left to
-// right and a right to left language. The icons are turned on (Lord Workspaces and Lord Celeste have them off by
+// desktop icons (sdk/deskicons.jsx) in every theme that draws them (default, classic, workspaces, luna), in a left to
+// right and a right to left language. The icons are turned on (Workspaces has them off by
 // default); a widget sits at the start corner, where the first icons would go. Checks: the Desktop folder is drawn
 // (an Arabic name too), no icon overlaps the widget or another icon, every icon is inside the theme's work area, F2
 // renames on disk, a double click on a folder opens it in Files and on a note opens it in an app, and a .desktop file
@@ -87,14 +87,15 @@
     step('the icons start at the start edge', rtl ? area.x + area.w - startX < 420 : startX - area.x < 420, `${startX}`);
     await shot('icons and a widget');
 
-    // F2 renames: the field starts with the whole name selected, so typing replaces it
+    // F2 renames: the field starts with the name up to its extension selected (sdk/filenames.js renameSelection, as
+    // Files), so typing "memo" makes memo.txt
     await click(textId('notes.txt'));
     step('a click selects', sel().join() === 'notes.txt', sel().join());
     key(60, 'F2');
     await sleep(600);
     step('F2 opens the rename field', sdk.hasTextFocus());
     await shot('renaming');
-    for (const ch of 'memo.txt') { globalThis.__lordKey(30, 1, ch, ch, ch, 0); await sleep(8); globalThis.__lordKey(30, 0, ch, '', '', 0); await sleep(8); }
+    for (const ch of 'memo') { globalThis.__lordKey(30, 1, ch, ch, ch, 0); await sleep(8); globalThis.__lordKey(30, 0, ch, '', '', 0); await sleep(8); }
     await sleep(200);
     key(28, 'Enter');
     await sleep(1800);

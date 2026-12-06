@@ -82,11 +82,11 @@ const rules = (r, level) => r.findings.filter((f) => f.level === level && f.rule
 
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
-  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu'],
-  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu'],
-  workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu'],
+  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons'],
+  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons'],
+  workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
-  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu'],
+  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
 };
 const SIDE = { default: 'left', classic: 'right', workspaces: 'right', luna: 'right' };
 for (const [id, side] of Object.entries(SIDE)) {

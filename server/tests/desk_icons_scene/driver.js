@@ -68,14 +68,15 @@
     await sleep(300);
     step('an arrow moves the selection', sel().length === 1 && sel()[0] !== 'Photos', sel().join());
 
-    // F2 renames: the field starts with the whole name selected, so typing replaces it
+    // F2 renames: the field starts with the name up to its extension selected (sdk/filenames.js renameSelection, as
+    // Files), so typing "memo" makes memo.txt
     await click(textId('notes.txt'));
     step('the note is selected before F2', sel().join() === 'notes.txt', sel().join());
     key(60, 'F2');
     await sleep(600);
     step('F2 opens the rename field', sdk.hasTextFocus());
     // one key at a time, as a person types: the field's value comes back through React between two keys
-    for (const ch of 'memo.txt') { globalThis.__lordKey(30, 1, ch, ch, ch, 0); await sleep(8); globalThis.__lordKey(30, 0, ch, '', '', 0); await sleep(8); }
+    for (const ch of 'memo') { globalThis.__lordKey(30, 1, ch, ch, ch, 0); await sleep(8); globalThis.__lordKey(30, 0, ch, '', '', 0); await sleep(8); }
     await sleep(200);
     key(28, 'Enter');
     await sleep(1800);

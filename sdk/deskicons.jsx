@@ -77,6 +77,7 @@ import { useTrash, openTrash, emptyTrash, launchDockItem } from './dock.js';
 import { dockId } from './dockmodel.js';
 import { slowClick } from './slowclick.js';
 import { rectOf as bandRectOf, hitPaths, modeOf, combine, sameSet, DRAG_MIN, frameGate } from './marquee.js';
+import { renameSelection } from './filenames.js';
 import { copyFiles, cutFiles, canPaste, pastePlan, paste, transfer, fileClipboard, fsVersion, freeName } from './fileops.js';
 import { pasteAsk } from './clipfiles.js';
 import { notify } from './notify.js';
@@ -923,7 +924,7 @@ const DeskIcon = memo(function DeskIcon({ it, x, y, w, h, icon, font, L, selecte
       </View>
       {renaming != null ? (
         <View onMouseDown={(ev) => ev.stopPropagation()} style={{ marginTop: 3, width: Math.max(w + 24, 120), height: 22 }}>
-          <TextInput autoFocus selectAll value={renaming} onChange={onRenameChange} onSubmit={onRenameCommit} onCancel={onRenameCancel}
+          <TextInput autoFocus selectAll select={renameSelection(renaming, !!it.dir)} value={renaming} onChange={onRenameChange} onSubmit={onRenameCommit} onCancel={onRenameCancel}
             onKeyDown={(k) => { if (k.key !== 'Tab' || k.ctrl || k.alt || k.meta) return false; onRenameCommit(); return true; }}
             style={{ height: 22, paddingHorizontal: 4 }} size={font} />
         </View>
