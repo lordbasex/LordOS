@@ -15,7 +15,7 @@ import {
   rows as manualRows, review as manualReview, planFields, typedAll, BIOS_GRUB,
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
-import { diskCollector, dryCollector } from './diskmodel.js';
+import { diskCollector, dryCollector, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
 import { Warnings } from './warnings.jsx';
@@ -195,6 +195,8 @@ const partBytes = (d, p) => (p.start != null && d.lsec ? (p.end - p.start + 1) *
 // "sda3 · 93 GB · ext4 · Zorin OS 17"
 const partText = (d, p, tr) => [...new Set([p.name, formatBytes(partBytes(d, p)), fsName(p.fs || p.fstype), p.label, osOf(p, tr)].filter(Boolean))].join(' · ');
 // a validation problem: the root side's own code (errors.json) or the editor's sentence (installer.check.*)
+// a refused mode's reason; "in use" names the partition and what holds it when install-disks says (#333)
+const whyText = (d, why, tr) => { const b = busyReason(d, why); return b ? tr(b.key, b.vars) : errorText(why); };
 const checkText = (e, tr) => (e.code.startsWith('install.') ? errorText(e.code)
   : tr(`installer.${e.code}`, { ...e.vars, ...(e.vars.min != null ? { min: formatBytes(e.vars.min) } : {}), ...(e.vars.mount ? { mount: mountName(e.vars.mount, tr) } : {}) }));
 
@@ -215,7 +217,7 @@ export function manualChanges(d, m, tr) {
 // size there and comes back. Refresh reads the disks again (a changed table starts a new plan: what was planned
 // may no longer fit). The installer stays person-only; Disks is its own window.
 let reloadDisks = () => {};
-function RoomHelp({ textKey }) {
+function RoomHelp({ textKey, disk }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const app = appName(getApp('disks'));
@@ -224,7 +226,7 @@ function RoomHelp({ textKey }) {
     <View style={{ gap: 6 }}>
       <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{text}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button small label={tr('installer.adv.openDisks', { app })} onClick={() => wm.open('disks')} />
+        <Button small label={tr('installer.adv.openDisks', { app })} onClick={() => wm.open('disks', disk ? { args: { disk, nonce: Date.now() } } : undefined)} />
         <Button small label={tr('installer.adv.refresh')} onClick={() => reloadDisks()} />
       </View>
     </View>
@@ -288,11 +290,11 @@ function DiskStep() {
       {/* the warnings sheet, one "I have read this" switch each (person-only), before Next */}
       {s.disk && <Warnings disk={s.disk} acks={syncAcks(s.acks, s.disk)} onChange={(acks) => set({ acks, dry: null })} />}
       {s.disk && !mbr && !s.disk.freeOk && s.disk.freeWhy && s.disk.ptable !== 'none' && (
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: errorText(s.disk.freeWhy) })}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: whyText(s.disk, s.disk.freeWhy, tr) })}</Text>
       )}
-      {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && <RoomHelp textKey="installer.disk.makeRoom" />}
+      {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && <RoomHelp textKey="installer.disk.makeRoom" disk={s.disk.name} />}
       {s.disk && !mbr && !s.disk.manualOk && s.disk.manualWhy && s.disk.ptable !== 'none' && (
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.manual.none', { why: errorText(s.disk.manualWhy) })}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.manual.none', { why: whyText(s.disk, s.disk.manualWhy, tr) })}</Text>
       )}
       {s.disk && (s.disk.freeOk || s.disk.manualOk) && (
         <Field label={tr('installer.disk.modeLabel')}>
@@ -634,7 +636,7 @@ function ManualPanel() {
         ))}
       </View>
       {fsChoices(d, '/').length < 2 && <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.adv.ext4Only')}</Text>}
-      <RoomHelp textKey="installer.adv.noResize" />
+      <RoomHelp textKey="installer.adv.noResize" disk={d.name} />
       {r.at.swap ? <Text style={{ fontSize: 12, color: t.textDim }}>{tr('installer.manual.swapByPart')}</Text> : <SwapField />}
       <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text }}>{tr('installer.manual.changes')}</Text>
       {anything ? changes.map((c, i) => <Text key={i} style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{`${i + 1}. ${c}`}</Text>)

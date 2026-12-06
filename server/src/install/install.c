@@ -316,6 +316,14 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
         json_str(f, mp.why ? "" : mp.tag);
         fprintf(f, ",\"manualOk\":%s,\"manualWhy\":", mp.why ? "false" : "true");
         json_str(f, mp.why ? mp.why : "");
+        /* what holds the disk, when something does (#333: the person needs the partition and what holds it) */
+        { FpBusy bz;
+          if (fp_busy_what(k->name, &bz)) {
+              fprintf(f, ",\"busy\":{\"part\":"); json_str(f, bz.part);
+              fprintf(f, ",\"how\":"); json_str(f, bz.how);
+              fprintf(f, ",\"at\":"); json_str(f, bz.at);
+              fputc('}', f);
+          } }
         /* the firmware the live system booted with, the disk's bios_grub partition (0 none, -1 several), whether
          * the free space mode makes one, and the file systems a new partition may get */
         { unsigned bn = 0;

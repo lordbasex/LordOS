@@ -99,6 +99,12 @@ int  fp_snapshot(const char *disk, FpSnap *s);
 int  fp_same_snapshot(const FpSnap *a, const FpSnap *b);
 /* Something on the disk is mounted, swapped or held. */
 int  fp_in_use(const char *disk);
+/* What makes fp_in_use() say yes, for the person (#333: "something is in use" named nothing): the first
+ * partition (or the disk itself) that is mounted, swapped or held, and how: how = "mount" (at = the mount
+ * point), "swap", or "holder" (at = the holder: a device-mapper name such as "ventoy", else the kernel name).
+ * Returns 0 when nothing holds the disk. */
+typedef struct { char part[40], how[8], at[256]; } FpBusy;
+int  fp_busy_what(const char *disk, FpBusy *b);
 /* Mounts an EFI partition read-only to measure it (esp_fat, esp_read, esp_free, esp_has_ours). */
 void fp_look_at_esp(const char *esp, FspFacts *f);
 int  fp_settle(void);

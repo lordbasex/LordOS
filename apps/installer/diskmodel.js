@@ -55,3 +55,15 @@ export function dryCollector() {
     result: () => ({ writes, unreadable }),
   };
 }
+
+// install-disks names what holds a busy disk (#333): busy = { part, how: 'mount'|'swap'|'holder', at }. For the free
+// and manual reasons "install.free.busy"/"install.manual.busy", the key and variables of a sentence that names the
+// partition and the holder; null for any other reason, or a busy field of an unknown shape (the generic text stays).
+const BUSY_KEYS = { mount: 'installer.disk.busyMount', swap: 'installer.disk.busySwap', holder: 'installer.disk.busyHolder' };
+export function busyReason(d, why) {
+  if (why !== 'install.free.busy' && why !== 'install.manual.busy') return null;
+  const b = d && d.busy;
+  if (!b || typeof b !== 'object' || !isStr(b.part) || !b.part || !isStr(b.how) || !isStr(b.at)) return null;
+  const key = Object.prototype.hasOwnProperty.call(BUSY_KEYS, b.how) ? BUSY_KEYS[b.how] : null;
+  return key ? { key, vars: { part: b.part, at: b.at } } : null;
+}

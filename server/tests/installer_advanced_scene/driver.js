@@ -263,6 +263,8 @@
     await sleep(2500);
     const dw = (sdk.windows.get() || []).find((x) => x.app === 'disks');
     step('Open Disks opens the Disks window', !!dw);
+    // on the disk being installed to, never on the first removable one (the live USB): Disks selects args.disk
+    step('Open Disks selects the chosen disk (nvme0n1)', !!dw && dw.args?.disk === 'nvme0n1', dw ? `args ${JSON.stringify(dw.args)}` : 'no Disks window');
     await shot('open-disks');
     if (dw) { sdk.wm.close(dw.id); await sleep(800); }
     const before = P.inst.diskCalls || 0;
