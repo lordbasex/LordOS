@@ -28,6 +28,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     on the box that takes the click).
   - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
     Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
+- **Title bar height** (in development, for 0.8.9.6.4; the same page; `sdk/windowbuttons.js` `titleBarRange`,
+  `titleBarHeight`, `titleBarHeightPref`, `titleBarHeightPatch`).
+  - **A − / + row in pixels with Default**, for the style in use, to fit a laptop's screen exactly. The button size
+    picks the buttons and the bar's default height; this row sets the height alone, and reads "Default (40 px)" until
+    it is changed. Remembered per style (`settings.titleBarHeightByTheme`, a new key, no migration). The − / + is the
+    SDK's Stepper, a spinbutton named "Title bar height" that also takes a value.
+  - **The range follows the button size**: from 20 px at Small and Normal (25 at Large, 30 at Extra large) up to twice
+    the style's own bar (Flow 80, Classic 68, Workspaces 72, Luna 60 px). What is saved is held to the range each time
+    it is read, so a bigger button size raises a bar that would be too low for it, and going back gives the saved
+    height again. The themes keep their buttons' boxes inside the bar.
+  - **One number for everyone**: the theme's chrome (`titleBarPx(TITLE_H)`) and its frame (`useWindowButtons().px`)
+    read the same height, so work areas, snapping, maximized frames, a Linux window's content size and the on-screen
+    keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
+    that follows Button size follows this too, with no change.
 
 - **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,

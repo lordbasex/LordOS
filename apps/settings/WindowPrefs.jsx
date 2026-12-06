@@ -4,6 +4,11 @@
 //   Window buttons      Small (0.8.9.6.4: a slim bar, the buttons almost touching its edges) / Normal (the default, each
 //                       theme's own size) / Large / Extra large: the title bar, its buttons, their glyphs and their hit
 //                       areas (sdk/windowbuttons.js), with a preview of the four sizes side by side and their heights
+//   Title bar height    (0.8.9.6.4) − and + in pixels for the style in use, with Default: the button size picks the
+//                       buttons and the bar's default height, this row sets the height alone, inside the range of that
+//                       size (sdk/windowbuttons.js titleBarRange), remembered per style (settings.titleBarHeightByTheme)
+//   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
+//   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
 // (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",
 // Appearance.jsx's Windows tab); ❖ + drag is lord-server's and works in every style.
 // (0.8.9.6.3) Window buttons Left / Right, for the style whose page this is (`theme`, a gallery entry), remembered per
@@ -11,9 +16,9 @@
 // "supports" lists windowButtonSide; its default is theme.json "windowButtonsDefault". Desktop & Dock → Title bars shows
 // the same row for the style in use (WindowSideRow).
 import {
-  View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, spacing, direction, themeSupports,
+  View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, Stepper, Button, spacing, direction, themeSupports,
   WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling,
-  titleBarDefault, titleBarHeight, titleBarHeightPref, themeTitleBar, runningTheme,
+  titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, themeTitleBar, runningTheme,
   WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch,
 } from '@lordos/sdk';
 import { Section, SettingRow } from './ui.jsx';
@@ -56,6 +61,24 @@ function ButtonsPreview({ size, side = 'left', own = null, saved = null }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingVertical: spacing.m, direction: 'ltr' }}>
       {WINDOW_BUTTON_SIZES.map(one)}
     </View>
+  );
+}
+
+// Title bar height, for the style in use: − and + in pixels inside the button size's range, and Default.
+function TitleBarHeightRow({ theme, size, own }) {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const saved = titleBarHeightPref(s, theme.id);
+  const r = titleBarRange(own, size), h = titleBarHeight(own, size, saved);
+  return (
+    <SettingRow label={tr('settings.dock.windows.height')} hint={tr('settings.dock.windows.heightHint', { min: r.min, max: r.max })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Stepper value={h} min={r.min} max={r.max} step={1} width={124} label={tr('settings.dock.windows.height')}
+          format={(v) => (saved == null ? tr('settings.dock.windows.heightDefault', { n: v }) : tr('settings.dock.windows.heightPx', { n: v }))}
+          onChange={(v) => set(titleBarHeightPatch(s, theme.id, v))} />
+        <Button small disabled={saved == null} label={tr('settings.dock.windows.heightReset')} onClick={() => set(titleBarHeightPatch(s, theme.id, null))} />
+      </View>
+    </SettingRow>
   );
 }
 
@@ -117,6 +140,7 @@ export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, 
             options={WINDOW_BUTTON_SIZES.map((v) => [v, tr(`settings.dock.windows.sizes.${v}`)])} />
         </SettingRow>
       ) : null}
+      {showSize && own ? <TitleBarHeightRow theme={theme} size={size} own={own} /> : null}
       {showSize ? <ButtonsPreview size={size} side={side || 'left'} own={own} saved={own ? titleBarHeightPref(s, theme.id) : null} />
         : side ? <SidePreview side={side} /> : null}
       <SettingRow label={tr('settings.dock.drag.label')}>

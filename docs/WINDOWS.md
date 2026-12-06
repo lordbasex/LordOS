@@ -549,7 +549,7 @@ Three personal choices about every window, the same in all four themes because t
 #219). Each default is how LordOS always behaved, so nothing changes for anyone who doesn't choose them. They are saved
 per user in `settings.json` (new keys with defaults, no migration) and apply at once to the open windows.
 
-### Window buttons: Normal, Large, Extra large (`windowButtonSize`)
+### Window buttons: Small, Normal, Large, Extra large (`windowButtonSize`)
 
 `sdk/windowbuttons.js` (`windowButtonSizePref`, `buttonSizeScale`: 1, 1.25, 1.5; `scaledBar`) and `useWindowButtons()`
 (`sdk/windowshell.jsx`), which now also returns `size` and `px(n)`. Every theme's `Window.jsx` draws its title bar's
@@ -592,6 +592,38 @@ resizes it from the corner nearest the pointer, in LordOS's windows and in Linux
   Workspaces' tiler keeps its own rules for a tiled window.
 - Alt is offered, not proposed: some drawing and 3D programs and terminals use Alt with a click for their own tools.
   With ❖ chosen, Alt + click stays the app's, and Ctrl + click still opens the Terminal's links.
+
+### Small, and Title bar height (0.8.9.6.4: `windowButtonSize: "small"`, `titleBarHeightByTheme`)
+
+**Small** is a fourth, first choice of Window buttons: Small, Normal, Large, Extra large. The buttons, their glyphs and
+gaps scale by 0.85 (`buttonSizeScale`), and the bar gets slim rather than scaled: `titleBarDefault(own, 'small')` is
+24 px in every official theme (`SMALL_BAR`, never taller than the theme's own bar), so the buttons almost touch its
+edges, and the title's font steps down one notch (`titleFontSize`, `useWindowButtons().font`). What takes the click
+stays comfortable while what is drawn shrinks:
+
+| Theme | Bar (Normal → Small) | Drawn at Small | Clickable box at Small | Title font |
+|---|---|---|---|---|
+| Flow | 40 → 24 px | 11 px lights, 7 px apart | 18 × 24 px each (the bar's height, half the gap on each side; at Normal it is the 13 px circle) | 13 → 12 |
+| Classic | 34 → 24 px | glyphs at 0.85 | 37 × 24 px (as tall as the bar) | 12 → 11 |
+| Workspaces | 36 → 24 px | 22 px round buttons | 22 × 22 px | 12.5 → 11.5 |
+| Luna | 30 → 24 px | 18 px squares | 20 × 24 px (the bar's height) | 13 → 12 |
+
+**Title bar height** (Style settings → Windows, for the style in use) sets the bar's height alone, in pixels, per style
+(`settings.titleBarHeightByTheme[<theme id>]`; nothing saved is Default). The button size picks the buttons and the
+default height; this row overrides the height only. Its range follows the button size (`titleBarRange(own, size)`):
+the minimum is 20 px at Small and Normal (a 12 px title's line, and a pointer target as tall as the bar), 25 px at
+Large and 30 px at Extra large; the maximum is twice the theme's own bar (Flow 80, Classic 68, Workspaces 72, Luna
+60 px). What is saved is held to the range each time it is read (`titleBarHeight`), so changing the button size never
+leaves a bar its buttons don't fit in, and going back gives the saved height again. Each theme holds its buttons'
+boxes inside the bar (`useWindowButtons().fit`).
+
+Every consumer reads one number: `titleBarPx(TITLE_H)` in each theme's `configureWindows` chrome (the window manager,
+work areas, snapping, maximized frames, Linux windows' content size, the on-screen keyboard's lift, ❖ + drag out of a
+maximized window, the window menu's anchor all go through `windowChrome()`), and `useWindowButtons().px(TITLE_H)` /
+`.bar` in its frame: `px(n)` of the theme's own bar height is the bar's height now, so a theme written before
+0.8.9.6.4 follows Small and Title bar height with no change. Browsers with their tabs in the title bar draw their own
+bar (client-side decorations): its height is the browser's, not ours.
+`server/tests/moddrag_model_test.mjs` (the size table, the ranges).
 
 ### Show tiling options in the window menu (`windowMenuTiling`)
 

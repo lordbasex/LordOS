@@ -155,7 +155,7 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   Workspaces' `theme.json` uses the first three.
 - (0.8.9.6.3) `"supports"`: which of LordOS's own appearance settings the theme follows. A style's General and Windows
   tabs (Settings → Appearance → Style settings) and Desktop & Dock show only these, so a switch never sits there doing
-  nothing (Meridian's title bar has one height: "Window buttons: Normal / Large / Extra large" isn't offered for it).
+  nothing (Meridian's title bar has one height: "Window buttons: Small / Normal / Large / Extra large" isn't offered for it).
   `cleanThemeMeta` keeps the known names in this order and drops the rest (`themeSupports`, `sdk/thememeta.js`;
   `server/tests/theme_supports_test.mjs`); lord-themec refuses anything but a list of names and warns about a name it
   doesn't know (a theme made for a newer LordOS still installs). List only what the code does:
@@ -164,7 +164,7 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   |---|---|---|
   | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
   | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
-  | `windowButtonSize` | Window buttons Normal / Large / Extra large (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)` |
+  | `windowButtonSize` | Window buttons Small / Normal / Large / Extra large and Title bar height (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)`. Since 0.8.9.6.4 `px(TITLE_H)` (the same number the chrome gives `titleBarPx`) is the bar's height now: 24 px at Small, or what Title bar height says, down to 20 px. Keep each button's box inside the bar (`useWindowButtons().fit(n)`; a button drawn as tall as the bar uses the bar's height) and use `font(n)` for the title, one notch smaller at Small |
   | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
   | `windowMenuTiling` | Show tiling options in the window menu (Windows) | its window menu is `windowMenuItems(id)` |
   | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
