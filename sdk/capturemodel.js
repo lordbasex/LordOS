@@ -151,7 +151,13 @@ export function captureGlyph(rows) {
 // at the top edge, so the window goes straight to the card the rest of the time (direct scanout; maintainer's decision,
 // 2026-12-06). A display without a height (the fallback of one display) counts as reaching down without end.
 export const FS_PILL_MS = 3000;
-export function cornerDisplays(displays, { full = false, always = false, under = [], fsRects = [] } = {}) {
+// barShown (0.8.9.6.4, maintainer's decision 2026-12-06): ids of the displays whose bar is wholly in view and draws its
+// own capture indicator (sdk/capturestatus.jsx setBarInView: Flow's menu bar brought back at the top edge over a Linux
+// full screen). The full-screen pill steps aside there (aside: those of fs; it stays mounted, so the moment the bar says
+// it is going the pill is drawn again in the same pass), so one indicator shows; when the bar goes, the 3 s and top-edge
+// rule applies again. Never both hidden: a bar that doesn't say so (Classic's, Luna's), and every bar of a community
+// theme (always), leave the pill where it is.
+export function cornerDisplays(displays, { full = false, always = false, under = [], fsRects = [], barShown = [] } = {}) {
   const list = Array.isArray(displays) ? displays : [];
   if (full) return { pill: list, fs: [] };
   const meets = (r, d) => {
@@ -159,7 +165,9 @@ export function cornerDisplays(displays, { full = false, always = false, under =
     return r && r.w > 0 && r.h > 0 && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y;
   };
   const fs = list.filter((d) => fsRects.some((r) => meets(r, d)));
-  return { pill: list.filter((d) => !fs.includes(d) && (always || under.includes(String(d.id)))), fs };
+  const shown = always ? [] : (Array.isArray(barShown) ? barShown : []).map(String);
+  return { pill: list.filter((d) => !fs.includes(d) && (always || under.includes(String(d.id)))), fs,
+    aside: fs.filter((d) => shown.includes(String(d.id))) };
 }
 
 // What is captured, as one string for a store selector: JSON of [app key, kind, producers, rank] per app and kind
