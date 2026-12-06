@@ -94,8 +94,10 @@ export function Spinner({ size = 14, color, thickness }) {
 // final (Hands, docs/HANDS.md "Preparing a window"): the button does the final step (Restore, Delete, Connect…), which an
 // AI agent never presses, even in a window the person lent it: true always, false never; by default a primary or
 // destructive button is final inside a person-only surface or a lent window ('auto'), any other one not.
+// accessibilityLabel: the button's name for a screen reader and for Hands' UI tree when it only shows a glyph (↑, ↓);
+// a button with a label is named by it.
 export const finalOf = (final, auto) => (final === true ? true : final === false ? undefined : auto ? 'auto' : undefined);
-export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny, final }) {
+export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny, final, accessibilityLabel }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const [run, running] = usePending((...a) => onClick?.(...a));
@@ -111,6 +113,7 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
   return (
     <View onClick={press} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!waiting }} handsDeny={handsDeny || undefined}
+      accessibilityLabel={accessibilityLabel || undefined}
       handsFinal={finalOf(final, primary || destructive)} focusable={focusable && !disabled}
       style={[{ height: small ? 22 : 28, paddingHorizontal: small ? 10 : 14, borderRadius: small ? t.controlRadiusSmall : t.controlRadius, flexDirection: 'row', gap: 6,
         justifyContent: 'center', alignItems: 'center', backgroundColor: bg, ...border, ...rich,

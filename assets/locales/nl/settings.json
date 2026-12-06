@@ -706,7 +706,6 @@
   "lang.primary": "Primair",
   "lang.preferredHint": "De eerste taal wordt gebruikt door LordOS en zijn apps (het inlogscherm houdt zijn eigen taal, daar gekozen). Is een tekst niet vertaald, dan worden de volgende op volgorde gebruikt.",
   "lang.add": "Voeg een taal toe",
-  "lang.remove": "Verwijder de taal",
   "lang.up": "Omhoog",
   "lang.down": "Omlaag",
   "lang.search": "Zoek talen",
@@ -714,6 +713,24 @@
   "lang.notYet": "NOG NIET VERTAALD",
   "lang.notYetHint": "LordOS is nog niet vertaald in {name}. Je kunt de datum- en getalnotaties al gebruiken via 'Regio' hieronder, en de taal aanvragen op github.com/lordbasex/LordOS/issues.",
   "lang.none": "Geen taal gevonden.",
+  "lang.count": {
+    "one": "LordOS is er in {count} taal",
+    "other": "LordOS is er in {count} talen"
+  },
+  "lang.second": "Tweede",
+  "lang.third": "Derde",
+  "lang.addButton": "Taal toevoegen…",
+  "lang.removeButton": "Verwijderen",
+  "lang.makePrimary": "Als primair gebruiken",
+  "lang.inList": "al in de lijst",
+  "lang.missing.title": "Staat je taal er niet bij?",
+  "lang.missing.text": "Bekijk eerst de volledige lijst. Als de taal echt ontbreekt, kun je die aanvragen.",
+  "lang.missing.all": {
+    "one": "Bekijk de {count} taal",
+    "other": "Bekijk alle {count} talen"
+  },
+  "lang.missing.ask": "Een taal aanvragen",
+  "lang.missing.noBrowser": "Er is geen webbrowser om de pagina te openen. Het adres is lordos.org/language.",
   "ai.backend": "Verwerk met",
   "ai.backend.auto": "Automatisch",
   "ai.backend.cpu": "Processor",

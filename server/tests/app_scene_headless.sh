@@ -54,6 +54,10 @@
 # settings_appearance_narrow_scene (0.8.9.6.4, #328: Settings → Appearance with its page 760, 880 and 1000 px wide: the
 # panel's buttons end inside it and the search row starts under it; then the bar under the page in a narrow window;
 # SCENE_SIZE=1600x1000, run it in fr too).
+# settings_language_scene (0.8.9.6.4: Settings → Language & Region → Preferred languages: the count in the header, the
+# rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
+# removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
+# the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

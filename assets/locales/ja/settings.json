@@ -699,7 +699,6 @@
   "lang.primary": "主言語",
   "lang.preferredHint": "最初の言語が LordOS とそのアプリで使われます（ログイン画面はそこで選んだ言語を使います）。翻訳されていないテキストには、次の言語が順に使われます。",
   "lang.add": "言語を追加",
-  "lang.remove": "言語を削除",
   "lang.up": "上へ移動",
   "lang.down": "下へ移動",
   "lang.search": "言語を検索",
@@ -707,6 +706,22 @@
   "lang.notYet": "未翻訳",
   "lang.notYetHint": "LordOS はまだ{name}に翻訳されていません。下の「地域」で日付や数値のフォーマットはすでに使えます。また、github.com/lordbasex/LordOS/issues でこの言語をリクエストできます。",
   "lang.none": "一致する言語はありません。",
+  "lang.count": {
+    "other": "LordOS は {count} 言語に対応"
+  },
+  "lang.second": "第2言語",
+  "lang.third": "第3言語",
+  "lang.addButton": "言語を追加…",
+  "lang.removeButton": "削除",
+  "lang.makePrimary": "主言語にする",
+  "lang.inList": "リストに追加済み",
+  "lang.missing.title": "お使いの言語が見つかりませんか？",
+  "lang.missing.text": "まず全言語のリストをご覧ください。本当にない場合は、リクエストできます。",
+  "lang.missing.all": {
+    "other": "全 {count} 言語を見る"
+  },
+  "lang.missing.ask": "言語をリクエスト",
+  "lang.missing.noBrowser": "ページを開くWebブラウザがありません。アドレスは lordos.org/language です。",
   "ai.backend": "処理に使うもの",
   "ai.backend.auto": "自動",
   "ai.backend.cpu": "プロセッサ",
