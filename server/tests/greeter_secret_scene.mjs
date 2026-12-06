@@ -124,7 +124,7 @@ await flush();
 check('within a second the field is an ordinary one, and what was typed natively is gone', sec.fields.size === 0 && sec.keys === 0 && !shown(dots(3)));
 for (const ch of 'clave') await key(ch, ch);
 check('the keys are the screen\'s own now, with no press of the mouse: five dots', shown(dots(5)) && !leaked());
-const n0 = calls.login.length;
+let n0 = calls.login.length;
 await key('Enter');
 {
   const m = logins()[0];
@@ -137,6 +137,26 @@ for (const ch of 'ab') await key(ch, ch);
 check('…and it is typed again', shown(dots(2)));
 await key('Escape');
 
+// ======== back to a secret field (the remote viewer left; the same as the on-screen keyboard closing) ========
+// (VM test of sf2) the secret field mounted with the keys, then usePassword closed its field for the new kind without a
+// notice: the keys stayed with a closed field and the login screen took no key, no Enter and no click
+sec.usable = true;
+await wait(1200);
+await flush();
+check('a secret field again, with the keys, no press of the mouse', sec.keys > 0 && sec.fields.has(sec.keys) && sec.fields.size === 1, `keys ${sec.keys} fields ${sec.fields.size}`);
+await type('cl');
+check('…and it is typed into: two dots', shown(dots(2)), `keys ${sec.keys}`);
+await word('submit');
+{
+  const c = calls.login[calls.login.length - 1];
+  check('…and Enter sends the handle', calls.login.length === n0 + 1 && !!c && c.pass === 'cl' && c.arg === 'number', JSON.stringify(c));
+}
+await notice({ t: 'fail', wait: 0 });
+await wait(30);
+sec.usable = false;
+await wait(1200);
+await flush();
+
 // ======== a keyboard of this computer again, but lord-server has no field to give ========
 sec.usable = true;
 sec.none = true;
@@ -145,6 +165,7 @@ await flush();
 check('no field to be had: the field is an ordinary one, with the keys', sec.fields.size === 0 && sec.keys === 0);
 for (const ch of 'clave') await key(ch, ch);
 check('the password can be typed all the same', shown(dots(5)), `fields ${sec.fields.size}`);
+n0 = calls.login.length;
 const sentBefore = logins().length;
 await key('Enter');
 check('…and sent as text', logins().length === sentBefore + 1 && logins()[sentBefore].pass === 'clave' && calls.login.length === n0);

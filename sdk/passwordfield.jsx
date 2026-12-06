@@ -140,7 +140,10 @@ export function usePassword({ plain = false } = {}) {
   // the kind changed under it (someone connected to the remote desktop, the keyboard was unplugged): what was typed is
   // wiped, and the field starts empty as the other kind
   const was = useRef(k);
-  useEffect(() => { if (was.current !== k) { was.current = k; const f = ref.current; if (f.handle) closeSecret(f.handle); f.handle = 0; f.chars = 0; f.text = ''; bump((n) => n + 1); } }, [k]);
+  // closeSecret drops the field's listener, so no 'closed' notice comes back: a secret field that already took the keys
+  // for this kind (it mounted first, with autoFocus or the focus it had) is given a fresh field through rekey, or the
+  // keys would stay with a closed one (VM test of sf2: the login screen took no key after the on-screen keyboard closed)
+  useEffect(() => { if (was.current !== k) { was.current = k; const f = ref.current; if (f.handle) closeSecret(f.handle); f.handle = 0; f.chars = 0; f.text = ''; if (f.rekey) f.rekey(); bump((n) => n + 1); } }, [k]);
   useEffect(() => () => { const f = ref.current; if (f.handle) closeSecret(f.handle); f.handle = 0; }, []);
   return ref.current;
 }
