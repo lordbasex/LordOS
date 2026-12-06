@@ -180,6 +180,24 @@ static int writef(const char *path, mode_t mode, const char *fmt, ...) {
     return r;
 }
 
+/* "/dev/mapper/NAME" whose node is missing: "/dev/dm-N" when a device-mapper device has that name. */
+static int dm_by_name(const char *dev, char *out, size_t n) {
+    if (strncmp(dev, "/dev/mapper/", 12) || !dev[12] || strchr(dev + 12, '/')) return 0;
+    DIR *d = opendir("/sys/block");
+    struct dirent *e;
+    int found = 0;
+    while (d && !found && (e = readdir(d))) {
+        if (strncmp(e->d_name, "dm-", 3) || strlen(e->d_name) > 16) continue;
+        char p[64], name[160] = "";
+        snprintf(p, sizeof p, "/sys/block/%s/dm/name", e->d_name);
+        FILE *f = fopen(p, "r");
+        if (f && fgets(name, sizeof name, f)) { name[strcspn(name, "\n")] = 0; if (!strcmp(name, dev + 12)) { snprintf(out, n, "/dev/%s", e->d_name); found = 1; } }
+        if (f) fclose(f);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
 /* Disk (sda, nvme0n1…) holding the live medium, or "". */
 static void live_disk(char *out, size_t n) {
     out[0] = 0;
@@ -188,7 +206,9 @@ static void live_disk(char *out, size_t n) {
     while (f && fgets(line, sizeof line, f)) {
         if (sscanf(line, "%255s %255s", dev, mnt) == 2 && !strcmp(mnt, LIVE_MEDIUM)) {
             char real[PATH_MAX], sys[PATH_MAX], rs[PATH_MAX];
-            if (!realpath(dev, real)) break;
+            /* Ventoy mounts the medium from /dev/mapper/ventoy, a node made in its initramfs that the running system
+             * doesn't have: the dm device is found by its name in /sys/block/dm-N/dm/name instead (#333) */
+            if (!realpath(dev, real) && !dm_by_name(dev, real, sizeof real)) break;
             const char *b = strrchr(real, '/') ? strrchr(real, '/') + 1 : real;
             /* booted through a device-mapper layer (Ventoy maps its USB partition as /dev/mapper/ventoy): the
              * medium is the disk under it, so that disk is left out like any live medium (#333) */
