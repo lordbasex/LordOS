@@ -56,7 +56,11 @@ smaller ones) and are freed on lock, logout, user switch, style change, GPU loss
 
 The interior is one scene registered with the engine (`cube_scene_set`). Fish are Quaternius' "Animated Cute Fish
 Pack" (CC0), converted offline to GLB and read by LordOS's own minimal glTF reader (`src/cube/gltf.c`) **only from
-signed official assets** (`codesig_load`). Their motion is ours: schooling per species, avoiding the glass, the floor
+signed official assets** (`codesig_load`). The 52 models (35 fish, 17 props, ≈ 6.4 MB, ≈ 0.85 MB compressed) ship
+inside the Cube style, `themes/cube/assets/aquarium/*.glb` in the `lordos-themes` package, listed with their size and
+SHA-256 in `code-manifest.d/lordos-themes.json` (tools/code-manifest.mjs lists only that folder and only `.glb`), with
+`CREDITS.md` and `LICENSE` next to them: our converted files are CC0 1.0 like the pack, credited to Quaternius. Without
+the package, or with a model refused, the scene draws procedural stand-in fish. Their motion is ours: schooling per species, avoiding the glass, the floor
 and the surface, banking, a tail beat from speed, feeding. The rest (sand, rocks, plants, bubbles, caustics, light
 rays, fog) is procedural.
 

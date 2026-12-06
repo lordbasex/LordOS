@@ -7,6 +7,7 @@
 #   tools/cube/bench-real-gpu.sh [OUTDIR]          (default /var/tmp/lordos-cube-bench/<host>-<date>)
 #   RENDER=/dev/dri/renderD129 SIZES="1920x1080 3840x2160" FACES="4 6" FRAMES=600 tools/cube/bench-real-gpu.sh
 #
+#   HW=0 runs the same on Mesa's llvmpipe (to check the script itself; its times mean nothing)
 # Needs a built tree (make -C server build/cube-bench). Reads: GL renderer, CPU, kernel; nothing personal.
 set -eu
 cd "$(dirname "$0")/../../server"
@@ -19,6 +20,8 @@ FACES=${FACES:-"4"}
 FRAMES=${FRAMES:-600}
 FISH=${FISH:-34}
 R=${RENDER:+--render $RENDER}
+HWF=--hw
+[ "${HW:-1}" = 0 ] && HWF=
 {
     echo "date: $(date -Is)"
     echo "kernel: $(uname -r)"
@@ -29,13 +32,13 @@ for s in $SIZES; do
     for f in $FACES; do
         echo "== $s, $f faces"
         # shellcheck disable=SC2086
-        build/cube-bench perf --hw $R --size "$s" --faces "$f" --frames "$FRAMES" --fish "$FISH" --csv "$OUT/frames.csv" | tee -a "$OUT/perf.txt"
+        build/cube-bench perf $HWF $R --size "$s" --faces "$f" --frames "$FRAMES" --fish "$FISH" --csv "$OUT/frames.csv" | tee -a "$OUT/perf.txt"
     done
 done
 # stills at the first size: what the measured scene looked like
 W=${SIZES%% *}
 sed "s/^size .*/size ${W%x*} ${W#*x}/" tests/cube_scenes/smoke.txt >"$OUT/scene.txt"
 # shellcheck disable=SC2086
-build/cube-bench scene --hw $R "$OUT/scene.txt" "$OUT/shots" | tee -a "$OUT/perf.txt"
+build/cube-bench scene $HWF $R "$OUT/scene.txt" "$OUT/shots" | tee -a "$OUT/perf.txt"
 echo "load after: $(cut -d' ' -f1-3 /proc/loadavg)" >>"$OUT/system.txt"
 echo "results in $OUT (frames.csv: one row per size, faces and quality; p95 above the refresh period means the cube steps down)"
