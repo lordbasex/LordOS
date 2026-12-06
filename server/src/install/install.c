@@ -1224,6 +1224,8 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         if (!mres.dev[ro][0]) continue;
         char mp[PATH_MAX];
         snprintf(mp, sizeof mp, TARGET "%s", mp_role_mount(ro));
+        /* every level: /var/log and /var/lib on a new root whose /var doesn't exist yet (the copy comes after) */
+        for (char *s = mp + strlen(TARGET) + 1; *s; s++) if (*s == '/') { *s = 0; mkdir(mp, 0755); *s = '/'; }
         mkdir(mp, 0755);
         if (mount(mres.dev[ro], mp, mres.fs[ro], 0, NULL)) FAIL("install.mountFailed", "path", mres.dev[ro], "errno", lerr_errno(errno));
     }
