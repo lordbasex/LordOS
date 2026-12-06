@@ -5,8 +5,8 @@
 //   1. js_theme.c's community policy reaches at most lord.cube's seven closed calls (no catch-all, no other cube name)
 //   2. js_cube.c registers exactly available/open/close/state/snapshot/forget/config; none returns pixels; none sets a
 //      guard, the kill switch, the snapshot store or the budget; open is refused to an AI agent's call; the person's
-//      press is checked in C (input.c: CUBE_E_ACTIVATION, the rate limit), never trusted from JS; config can only
-//      lower the quality the engine draws
+//      press is checked in C (gate.c: cube_gate_open before cube_core_open, the rate limits), never trusted from JS;
+//      only main.c notes a press
 //   3. the facade (sdk/themeapi.js) never calls lord.cube itself (it reaches it only through the SDK's own code)
 //   4. "cube" look-alikes in theme.json "supports" are dropped
 //   5. nothing an isolated app or an agent reaches names the cube: the broker (src/sec), app mode (src/app), Hands
@@ -59,16 +59,17 @@ else {
   check('js_cube.c: refuses an AI agent\'s call', /js_run_origin\(\)\s*==\s*HANDS_ORIGIN_AGENT/.test(code) && /hands_injecting\(\)/.test(code));
   check('js_cube.c: takes no path, URL, shader or pixels', !/(\bfopen|(?<![.\w])open\s*\(|\bopenat|glShaderSource|JS_GetArrayBuffer|JS_NewArrayBuffer|\bcurl|https?:)/.test(code));
   check('js_cube.c: nothing reads pixels back', !/gpu_tex_read|glReadPixels|gpu_snap_test_read|cube_snap_tex/.test(code));
-  check('js_cube.c: never sets a guard, the kill switch, the store or the budget',
-    !/cube_guard_(host|closer|reset_kill|session|person_press)|cube_snap_(host|config)|cube_core_(init|turn_off|activation|frame_time|lowend)/.test(code),
-    (code.match(/cube_guard_(host|closer|reset_kill|session|person_press)|cube_snap_(host|config)|cube_core_(init|turn_off|activation|frame_time|lowend)/g) || []).join(' '));
-  const input = strip(read('server/src/cube/input.c') || '');
-  check('input.c: open checks the person\'s press in C', /CUBE_E_ACTIVATION/.test(input) && /CUBE_E_RATE/.test(input));
+  const SETTERS = /cube_guard_(host|closer|reset_kill|session|person_press)|cube_snap_(host|config)|cube_core_(init|turn_off|activation|frame_time|lowend)|cube_gate_(activation|reset|foreign)/g;
+  check('js_cube.c: never sets a guard, the kill switch, the store, the budget or a press',
+    !SETTERS.test(code), (code.match(SETTERS) || []).join(' '));
+  check('js_cube.c: open goes through the gate (the person\'s press, the rate) before the state machine',
+    /cube_gate_open\(/.test(code) && code.indexOf('cube_gate_open(') < code.indexOf('cube_core_open('));
+  check('js_cube.c: snapshot goes through the gate\'s rate', /cube_gate_snapshot\(/.test(code));
   const main = strip(read('server/src/main.c') || '');
-  const acts = [...main.matchAll(/cube_core_activation\(/g)].length;
+  const acts = [...main.matchAll(/cube_gate_activation\(|cube_core_activation\(/g)].length;
   check('main.c notes the press (on_input)', acts >= 1, `${acts}`);
-  const brokered = ['src/sec', 'src/app', 'src/hands', 'src/remote'].some((d) => /cube_core_activation\(|cube_guard_person_press\(/.test(scanText(src(`server/${d}`))));
-  check('no injected path notes a press (broker, app mode, Hands, remote)', !brokered);
+  const brokered = ['src/sec', 'src/app', 'src/hands', 'src/remote', 'src/ui'].some((d) => /cube_gate_activation\(|cube_core_activation\(|cube_guard_person_press\(/.test(strip(scanText(src(`server/${d}`)))));
+  check('no injected path or JS native notes a press (broker, app mode, Hands, remote, ui/js*)', !brokered);
 }
 
 // ---- 3. the facade ----
