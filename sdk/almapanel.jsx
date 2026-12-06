@@ -7,6 +7,8 @@
 // waits on a card that says what lord-server itself would act on (status().alma.card: the window, the control by its
 // name, the text whole) and, apart, Alma's stated reason as its own words. Only the person's press on Approve goes on
 // (lord.hands.almaApprove, made in that press); Skip drops it. Stop is Hands' own Stop.
+// (2026-12-04) An order that lacks a detail only the person knows ends with Alma's question (end 'asked'): shown as a
+// question, the field focused for the answer; what is sent then is the answer ("Reply"), or a new order ("New order").
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, screen, addListener } from '@lordos/runtime';
 import { useStore } from './store.js';
@@ -16,7 +18,7 @@ import { TextInput } from './components.jsx';
 import { handsStatus, HandsPausedBox } from './hands.jsx';
 import { pausedNotice } from './handsmodel.js';
 import { ALMA_TOOLS, ALMA_ORDER_MAX, cardView, stepLabel } from './almahandsmodel.js';
-import { almaHands, startAlmaOrder, answerAlmaCard, stopAlma, closeAlmaPanel, almaHandsModel, almaModelSmall } from './almahands.js';
+import { almaHands, startAlmaOrder, answerAlmaCard, stopAlma, closeAlmaPanel, almaHandsModel, almaModelSmall, forgetAlmaQuestion } from './almahands.js';
 
 const W = 400, VIOLET = '#bf5af2', BG = '#241b2e', DIM = 'rgba(255,255,255,0.7)';
 let at = null;                          // where the person dragged it (this session)
@@ -94,6 +96,8 @@ function endText(e, lines = []) {
   if (e.end === 'done' && e.say === 'did') return t('hands.alma.end.did', { list: lines.filter((l) => l.state === 'ok' && isWrite(l.tool)).map(stepWhat).join('; ') });
   if (e.end === 'done' && e.say === 'only-opened') { const x = getApp(e.opened); return t('hands.alma.end.onlyOpened', { app: cut((x && appName(x)) || e.opened || '', 40) }); }
   if (e.end === 'done' && e.say === 'none') return t('hands.alma.end.none');
+  // Alma's question, in its own words: the order's end (asked), or after a second question in a row, or after acts
+  if (e.end === 'asked' || (e.end === 'done' && (e.say === 'missing' || e.say === 'did-ask'))) return e.answer || '';
   if (e.end === 'done') return e.answer || t('hands.alma.state.ok');
   if (e.end === 'stopped') return t('hands.alma.end.stopped');
   if (e.end === 'step-limit') return t('hands.alma.end.limit', { max: e.steps });
@@ -142,6 +146,9 @@ export function AlmaPanel() {
   // the card is drawn from lord-server's own status, field by field: the loop's copy only says that one is being asked
   const live = s.card ? cardView(alma.card) : null;
   const card = live && live.id === s.card.id ? live : null;
+  // the order ended with Alma's question and the next thing sent is the answer to it
+  const reply = !s.running && s.reply && !!s.end && s.end.end === 'asked';
+  const asks = !!s.end && (s.end.end === 'asked' || (s.end.end === 'done' && (s.end.say === 'missing' || s.end.say === 'did-ask')));
   const noModel = !s.running && !almaHandsModel();
   // the installed model is below what this mode needs: said before the person watches it fail
   const small = !s.running && !noModel ? almaModelSmall() : null;
@@ -168,7 +175,11 @@ export function AlmaPanel() {
     // Alma's proposals were dropped and nothing ran: said before its last words, which a small model fills with "Done."
     s.end.end === 'done' && !s.end.acts && s.end.dropped ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.nothing')) : null,
     s.end.end === 'done' && s.end.answer && !s.end.say ? h(Line, { color: DIM, size: 11 }, t('hands.alma.end.answer')) : null,
-    h(Line, { color: s.end.end === 'done' && s.end.say !== 'only-opened' && s.end.say !== 'none' ? '#ffffff' : '#ff9f0a' }, cut(endText(s.end, lines), 1000))) : null,
+    // a second question in a row: said as what is still missing; a question after acts: what was done, then the question
+    s.end.end === 'done' && s.end.say === 'missing' ? h(Line, { color: '#ff9f0a' }, t('hands.alma.end.missing')) : null,
+    s.end.end === 'done' && s.end.say === 'did-ask' ? h(Line, null, endText({ ...s.end, say: 'did' }, lines)) : null,
+    asks ? h(Line, { color: VIOLET, size: 11, bold: true }, t('hands.alma.end.asks')) : null,
+    h(Line, { color: asks || (s.end.end === 'done' && s.end.say !== 'only-opened' && s.end.say !== 'none') ? '#ffffff' : '#ff9f0a', size: asks ? 13 : 12, bold: asks }, cut(endText(s.end, lines), 1000))) : null,
   s.running ? h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end' } }, h(Btn, { label: t('hands.banner.stop'), onClick: stopAlma }))
     : h(View, { style: { gap: 6 } },
       !s.order ? h(Line, { color: DIM, size: 11 }, t('hands.alma.intro')) : null,
@@ -178,6 +189,9 @@ export function AlmaPanel() {
       small && small.better ? h(Line, { color: '#ff9f0a', size: 11 }, t(small.have ? 'hands.alma.smallModelUse' : 'hands.alma.smallModelInstall', { model: small.better })) : null,
       h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
         h(View, { style: { flex: 1 } },
-          h(TextInput, { value: text, onChange: (v) => setText(String(v).slice(0, ALMA_ORDER_MAX)), placeholder: t('hands.alma.placeholder'), onSubmit: send, autoFocus: !s.order && !held, spellCheck: false, writing: false })),
-        h(Btn, { primary: true, label: t(s.order ? 'hands.alma.new' : 'hands.alma.send'), onClick: send, disabled: held || noModel || !text.trim() }))));
+          h(TextInput, { value: text, onChange: (v) => setText(String(v).slice(0, ALMA_ORDER_MAX)), placeholder: t(reply ? 'hands.alma.answer' : 'hands.alma.placeholder'), onSubmit: send,
+            autoFocus: (!s.order || reply) && !held, spellCheck: false, writing: false })),
+        // (after a question: what is sent is the answer; "New order" drops the question and takes a fresh order)
+        reply ? h(Btn, { label: t('hands.alma.new'), onClick: forgetAlmaQuestion }) : null,
+        h(Btn, { primary: true, label: t(reply ? 'hands.alma.reply' : s.order ? 'hands.alma.new' : 'hands.alma.send'), onClick: send, disabled: held || noModel || !text.trim() }))));
 }

@@ -69,47 +69,62 @@
           "timer of minutes",
           "minutes from now",
           "alarm in minutes",
-          "wake me in minutes"
+          "wake me in minutes",
+          "set timer",
+          "start timer"
         ],
         "es": [
           "temporizador de minutos",
           "minutos a partir de ahora",
           "alarma para minutos",
           "alarma dentro de minutos",
-          "avisame en minutos"
+          "avisame en minutos",
+          "poner temporizador",
+          "iniciar temporizador"
         ],
         "pt": [
           "temporizador de minutos",
           "daqui a minutos",
           "alarme em minutos",
-          "me avisa em minutos"
+          "me avisa em minutos",
+          "colocar temporizador",
+          "iniciar temporizador"
         ]
-      }
+      },
+      "needs": "number"
     },
     {
       "id": "new-alarm",
       "risk": "write",
-      "how": "An alarm needs its time in the order. With no time: answer done and ask at what time. For a time from now use the timer. Else: open_app clock; click the tab \"{t:clock.tab.alarms}\"; click \"{t:clock.alarm.add}\"; set_value the spinbutton \"{t:clock.timer.h}\" to the hour asked and the spinbutton \"{t:clock.timer.m}\" to the minutes asked. Then done: the person saves it.",
+      "how": "An alarm needs its time in the order. For a time from now use the timer. With a time: open_app clock; click the tab \"{t:clock.tab.alarms}\"; click \"{t:clock.alarm.add}\"; set_value the spinbutton \"{t:clock.timer.h}\" to the hour asked and the spinbutton \"{t:clock.timer.m}\" to the minutes asked. Then done: the person saves it.",
       "say": {
         "en": [
           "new alarm",
           "add an alarm",
           "set an alarm",
-          "alarm for"
+          "alarm for",
+          "need alarm",
+          "want alarm"
         ],
         "es": [
           "nueva alarma",
           "agregar una alarma",
           "poner una alarma",
-          "alarma para las"
+          "alarma para las",
+          "quiero alarma",
+          "necesito alarma"
         ],
         "pt": [
           "novo alarme",
           "adicionar um alarme",
           "criar um alarme",
-          "alarme para as"
+          "alarme para as",
+          "colocar alarme",
+          "quero alarme",
+          "preciso alarme"
         ]
-      }
+      },
+      "needs": "number"
     }
   ]
 }

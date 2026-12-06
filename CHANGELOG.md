@@ -136,6 +136,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
     entering again, a LordOS full screen).
 
+- **Alma asks for the detail an order lacks instead of guessing it or saying "Done."** (in development; approved by
+  the maintainer on 2026-12-04 after his own test, "poné una alarma" with no time; `server/src/llm/agent.c`,
+  `server/src/hands/hands.c` `hands_alma_asked`, `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
+  `sdk/almaskills.js`, docs/HANDS.md "An order that lacks a detail"). No tool word and no native were added.
+  - **What you see.** "Set an alarm": Alma presses nothing and the panel shows **Alma asks: "At what time?"**, in the
+    order's language, with its field ready. What you send next is your answer (**Reply**) and Alma goes on with the
+    order and the answer; **New order** drops the question. A question is answered once: if Alma asks again, the
+    panel says a detail is still missing.
+  - **How.** The model's `done` has a second shape, `{"tool":"done","ask":"<a question>"}` (one clean line, at most
+    200 characters, never beside an answer). The fixed text names it, with one rule and one example, and asks for the
+    check after the newest message; all of that, and the shape in the schema, only for an order LordOS has a note for
+    (an app's declared skill), where Alma may act, and before any click, text or value ran. An order with no note
+    gets, word for word, the request it got before.
+  - **What the loop adds.** A skill may declare that it needs a number (`"needs": "number"`: the Clock's alarm and
+    timer): asked for by an order with none, its note is that the detail is missing. A text the order does not hold
+    ("write it in a note" → "Hello world") is not typed: dropped once and the model told to ask. A question about an
+    order that holds a number ("in 15 minutes") is dropped once.
+  - **The answer is the person's order.** It is served as the order that lacked the detail with the answer after it
+    ("poné una alarma a las 7"), a new order opened by your own press. Alma's question, which is the model's text,
+    goes only beside the first look, fenced as data, never into the order.
+  - **The audit trail** records such an end: Alma's `connect` record with `asked` and the order's number, nothing of
+    the question. lord-server reads that one thing from the model job's answer itself (`llm_agent_asks`, strict).
+  - **Measured** (Qwen3 1.7B and 4B, before and after; docs/HANDS.md). Orders that lack a detail (12): 0 → 7 and
+    0 → 6. The three sets of clear orders: 28 → 28, 18 → 18 and 23 → 25 of 28, 24 and 39 with the 1.7B; 27 → 28,
+    23 → 23 and 30 → 30 with the 4B. Answers to a question (9): 4 → 4 and 3 → 5. An alarm or a timer with no time is
+    asked about by both models in Spanish, English and Portuguese; a missing text is still mostly not asked for;
+    5 and 4 clear orders of 88 got a question they did not need. The request for an order with a note is 116 tokens
+    longer (916 → 1,032), the largest request 2,672 of 3,584.
+  - **Texts** in the 35 languages (`hands.alma.end.asks`, `.end.missing`, `.answer`, `.reply`, `.ex.ask`).
+  - **Tests.** `build/llm-engine-test`, `build/hands-test`, `tests/alma_hands_model_test.mjs`,
+    `tests/hands_banner_scene.mjs`, `tests/hands_e2e.py` 19 (the made-up model asks), `tests/alma_eval.mjs`
+    `--detail` and `--answers`.
+
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's

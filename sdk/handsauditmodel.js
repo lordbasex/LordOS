@@ -341,7 +341,7 @@ export const FIELD_NOTES = {
   seq: 'grows by one per record over the whole trail; a gap is a record that is missing (cleared, rotated out or deleted)',
   t: 'milliseconds since 1970-01-01 UTC', ts: 'the same as ISO 8601 UTC',
   session: 'one run of lord-server', conn: 'the agent\'s connection within the session',
-  kind: 'call: an agent\'s call; connect: a connection let in; person: the person\'s own doing; admin: a catalog action; trail: a change to the trail itself',
+  kind: 'call: an agent\'s call; connect: a connection let in (Alma: `order`, an order taken; `asked`, that order ended with Alma\'s question for a detail it lacked); person: the person\'s own doing; admin: a catalog action; trail: a change to the trail itself',
   agent: 'claude | alma | other | person (what lord-server verified, not the name)', agent_name: 'the name the connection reported',
   level: 'the level in force: readonly | safe | approve | full', call: 'the Hands call', action: 'its action (a click\'s kind, a scroll\'s direction…)',
   risk: 'read | write | danger, with what it landed on', mode: 'human | machine',

@@ -31,5 +31,9 @@ void js_hands_audit_ready(void);
 
 /* Alma as a Hands client: the model job of the order being served is queued or running (HandsHost.alma_busy) */
 int  js_hands_alma_busy(void);
+/* (2026-12-04) the result of a model job as lord.sentinela.take hands it on (json: {"ok":true,…,"content":"…"}, not
+ * consumed here). When it is the job of Alma's order and its answer is exactly `done` with a question (llm_agent_asks),
+ * the order's end is recorded in the audit trail (hands_alma_asked). Nothing of the answer is kept or executed. */
+void js_hands_alma_took(int id, const char *json);
 
 #endif

@@ -33,6 +33,7 @@ const alma0 = { use: true, level: 'approve', order: false, steps: 0, max: 12, st
 let st = { hold: false, on: true, idle: false, qa: false, allow: [], clients: [client], events: 0, motion: 'human', cursor: 'none', turn: null, grant: null, approve: null,
   persist: { on: true, lockable: true, levels: { other: 'approve', claude: 'approve', alma: 'approve' }, almaUse: true, pending: null }, alma: { ...alma0 } };
 let stops = 0, unholds = 0, serves = 0, asks = 0, refuseUnhold = false, askAnswer = { ok: true, id: 7 };
+let lastOrder = '';                    // the order's text as lord.hands.almaAsk got it
 let models = [{ id: 'qwen' }], takeAnswer = { ok: true, content: JSON.stringify({ tool: 'done', answer: 'All done.' }) };
 const tell = async (patch) => { st = { ...st, ...patch }; sdk.handsStatus.set(st); await flush(); };
 lord.hands = {
@@ -40,7 +41,7 @@ lord.hands = {
   stop: () => { stops++; st = { ...st, hold: true, clients: st.clients.map((c) => ({ ...c, state: 'stopped' })) }; globalThis.__lordHandsEvent(JSON.stringify({ t: 'stopped', why: 'stop' })); },
   unhold: () => { if (refuseUnhold) { const e = new Error('refused'); e.code = 'hands.refused'; throw e; } unholds++; st = { ...st, hold: false, clients: [] }; return true; },
   resume: () => true, grant: () => 0, revoke() {}, renew: () => true, hideCursor: () => true, turnPicture: () => null,
-  almaAsk: () => { asks++; return askAnswer; }, almaStep: () => ({ ok: false, kind: 'failed', word: 'failed' }), almaApprove: () => true,
+  almaAsk: (m, o) => { asks++; lastOrder = o; return askAnswer; }, almaStep: () => ({ ok: false, kind: 'failed', word: 'failed' }), almaApprove: () => true,
 };
 lord.sentinela = { available: () => true, models: () => models, take: () => takeAnswer };
 lord.sound = { play: () => true };
@@ -223,6 +224,33 @@ check('Alma: a model job that failed is the model\'s', tx.includes('hands.alma.e
 takeAnswer = { ok: true, content: 'Sure, I will do that.' };
 tx = await order('seven');
 check('Alma: answers that are no step say that', tx.includes('hands.alma.end.error') && !tx.includes('hands.alma.end.model'), JSON.stringify(tx));
+// (2026-12-04) an order that lacks a detail ends with Alma's question: shown as a question, the field for the answer,
+// and what is sent then is served as that order with the answer after it
+takeAnswer = { ok: true, content: JSON.stringify({ tool: 'done', ask: 'At what time?' }) };
+tx = await order('set an alarm');
+check('Alma asks: the question is shown as Alma\'s question, not as an answer or a failure', tx.includes('hands.alma.end.asks') && tx.includes('At what time?') && !tx.includes('hands.alma.end.answer') && !tx.includes('hands.alma.end.model'), JSON.stringify(tx));
+check('Alma asks: the field is for the answer and has the keys', field().props.placeholder === 'hands.alma.answer' || JSON.stringify(textOf(panel())).includes('hands.alma.answer'), JSON.stringify(Object.keys(field().props)));
+await typeIn('at seven');
+check('Alma asks: Reply, and New order beside it', !!button('hands.alma.reply', panel()) && !!button('hands.alma.new', panel()) && !button('hands.alma.send', panel()));
+takeAnswer = { ok: true, content: JSON.stringify({ tool: 'done', ask: 'In the morning?' }) };
+await press(button('hands.alma.reply', panel()));
+await sleep(400);
+await flush();
+tx = textOf(panel());
+check('Alma asks: the answer is served as the order that lacked the detail with the answer after it', lastOrder === 'set an alarm at seven', lastOrder);
+check('Alma asks: the panel shows what the person typed', tx.includes('at seven') && !tx.includes('set an alarm at seven'), JSON.stringify(tx));
+check('Alma asks: a second question in a row is said as what is still missing, and is no question to answer', tx.includes('hands.alma.end.missing') && tx.includes('In the morning?') && !button('hands.alma.reply', panel()), JSON.stringify(tx));
+tx = await order('set an alarm');
+check('Alma asks: asked again for a new order', tx.includes('hands.alma.end.asks') && lastOrder === 'set an alarm', `${lastOrder} ${JSON.stringify(tx)}`);
+await typeIn('open notes');
+await press(button('hands.alma.new', panel()));
+await flush();
+check('Alma asks: New order drops the question (Reply is gone, what was typed stays)', !button('hands.alma.reply', panel()) && !!sendBtn(), JSON.stringify(textOf(panel())));
+takeAnswer = { ok: true, content: JSON.stringify({ tool: 'done', answer: 'All done.' }) };
+await press(sendBtn());
+await sleep(400);
+await flush();
+check('Alma asks: and the next text is an order of its own', lastOrder === 'open notes', lastOrder);
 // no model installed: said before anything is asked
 models = [];
 const asks0 = asks;

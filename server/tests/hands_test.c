@@ -3664,6 +3664,16 @@ static void alma_client(void) {
     hands_tick();
     clock_ms += 1000;
 
+    /* (2026-12-04) the order ended with Alma's question for a detail it lacks (hands_alma_asked: lord-server read it from
+     * the model job's own answer): one record of Alma's, a closed word and the order's number, nothing of the question */
+    rec_all[0] = audit_all[0] = 0;
+    hands_alma_asked();
+    CHECK(strstr(rec_all, "\"type\":\"connect\"") && strstr(rec_all, "\"agent\":\"alma\",\"agent_name\":\"Alma\",\"level\":\"approve\",\"what\":\"asked\"") && strstr(rec_all, "order=") &&
+          !strstr(rec_all, "\"input\"") && strstr(audit_all, "alma order asked"), "the trail: the order's end as asked: %s", rec_all);
+    rec_all[0] = 0;
+    hands_alma_asked();
+    CHECK(!rec_all[0], "once for an order");
+
     /* ---- a write step: looked at, never run, until the person's press ---- */
     buttons = moves = 0;
     rec_all[0] = 0;
@@ -3788,6 +3798,26 @@ static void alma_client(void) {
         free(j);
     }
     CHECK(hands_alma_step(&look, &id, &why) == HANDS_E_DENIED, "and no step runs without an order");
+    {
+        /* (2026-12-04) the asked end is an order's, and only of one in which nothing was pressed, typed or set */
+        rec_all[0] = 0;
+        hands_alma_asked();
+        CHECK(!rec_all[0], "with no order served, no asked end is recorded");
+        hands_person_press();
+        CHECK(hands_alma_order("another order", 13, &why) == HANDS_OK, "a new order");
+        CHECK(!strcmp(alma_do(&click), "approval"), "its click is asked");
+        card = alma_num("\"card\":", "\"id\":");
+        hands_person_press();
+        CHECK(hands_alma_approve(card, 1) == 0 && !strcmp(alma_do(&click), ""), "and runs on the person's press");
+        rec_all[0] = 0;
+        hands_alma_asked();
+        CHECK(!strstr(rec_all, "\"what\":\"asked\""), "after a click of the order ran, a question is no asked end: %s", rec_all);
+        hands_person_press();
+        CHECK(hands_alma_order("a third order", 13, &why) == HANDS_OK, "the next order");
+        hands_alma_asked();
+        CHECK(strstr(rec_all, "\"what\":\"asked\""), "starts clean: its question is recorded");
+        for (int i = 0; i < 12; i++) { clock_ms += 500; hands_tick(); }
+    }
 
     /* ---- Stop: ended like any agent, and held like the token ---- */
     hands_person_press();

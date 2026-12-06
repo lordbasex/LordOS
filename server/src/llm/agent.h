@@ -25,8 +25,10 @@
 #define LLM_AGENT_GUIDE       12        /* lines of the apps' own notes given with the job */
 #define LLM_AGENT_GUIDE_LINE  400       /* bytes of one (a line names controls in the desktop's language) */
 #define LLM_AGENT_REFS        160       /* refs of the kept results the answer may name */
-#define LLM_AGENT_EX          4         /* the examples' sentences, in the desktop's language */
+#define LLM_AGENT_EX          5         /* the examples' sentences, in the desktop's language */
 #define LLM_AGENT_EX_LINE     200       /* bytes of one */
+#define LLM_AGENT_ASK_CHARS   200       /* characters of a question the model ends an order with (the schema's maxLength) */
+#define LLM_AGENT_ASK_BYTES   800
 
 /* one earlier exchange: what the model answered (said), and what came of it: a tool's result (data, fenced here) or one
  * closed line (got: "refused: <word>", "invalid: <word>", "refused: the person said no"). Exactly one of data and got. */
@@ -43,8 +45,8 @@ typedef struct { const char *said, *got, *data; } LlmTurn;
  * list it had just been given.
  * look: the order is a question (the shell's reading of it): no acting tool is named or offered for this job, whatever
  * Alma's level. It can only lower what the level allows.
- * ex: the four sentences the fixed text's examples hold (the reason of an act, the answer when done, when no app has
- * that name, when it cannot be done) in the desktop's language, from LordOS's own translations; each one clean line
+ * ex: the five sentences the fixed text's examples hold (the reason of an act, the answer when done, when no app has
+ * that name, when it cannot be done, the question for a detail the order lacks) in the desktop's language, from LordOS's own translations; each one clean line
  * with no quote, backslash, brace or angle bracket; NULL: English. A small model writes its reasons in the language
  * its examples are in. */
 typedef struct { const char *id, *name; } LlmAgentApp;
@@ -58,6 +60,12 @@ int llm_agent_got_ok(const char *got);
  * `readonly`) */
 const char *llm_agent_system(int acts);
 const char *llm_agent_schema(int acts);
+/* (2026-12-04) `done` has two shapes: {"tool":"done","answer":…} and, where the acting tools are offered and nothing was
+ * pressed, typed or set in the exchanges kept, {"tool":"done","ask":"<a question>"}: the order lacks a detail only the
+ * person can know and Alma asks for it instead of guessing. 1 when `answer` (the model's whole answer) is exactly that
+ * second shape: an object of those two members, the question one clean line of 1 to LLM_AGENT_ASK_CHARS characters with no space at its ends and no control,
+ * direction or format character (the shape sdk/almahandsmodel.js parseStep takes). */
+int llm_agent_asks(const char *answer);
 /* the whole request for the engine (malloc'd), or NULL when the order or a turn is not what it must be. nonce: 8 to 32
  * characters of [0-9a-f] */
 char *llm_agent_body(const char *order, const LlmTurn *turns, int nturns, int acts, const char *nonce, const LlmAgentCtx *ctx);
