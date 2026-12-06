@@ -27,12 +27,17 @@ static struct {
     float slow_ms[CUBE_SLOW_WINDOW];
     int nslow, warm;
     int closing;
-    double activation;          /* the person's last press (0: none or used) */
+    double activation;          /* the person's last cube shortcut or trigger press (0: none or used) */
+    int act_kind;
     double opens[CUBE_RATE_N];  /* the last opens' times (the rate limit) */
     int nopen;
 } C;
 
-void cube_core_activation(double now) { C.activation = now > 0 ? now : 1; }
+void cube_core_activation(double now, int kind) {
+    if (kind != CUBE_ACT_ROTATE && kind != CUBE_ACT_SWITCH) return;
+    C.activation = now > 0 ? now : 1;
+    C.act_kind = kind;
+}
 
 void cube_core_init(CubeEmit emit, CubeClosed closed) {
     memset(&S, 0, sizeof S);
@@ -99,7 +104,8 @@ int cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double 
     }
     if (cube_core_available(e) != CUBE_WHY_OK) return CUBE_E_UNAVAILABLE;
     /* the person's own fresh press, once: never something JavaScript can say */
-    int fresh = C.activation > 0 && now >= C.activation && now - C.activation <= CUBE_ACTIVATION_MS;
+    int fresh = C.activation > 0 && now >= C.activation && now - C.activation <= CUBE_ACTIVATION_MS &&
+                (C.act_kind == CUBE_ACT_ROTATE || r->mode == CUBE_M_SWITCH);   /* ❖⌃←/→ opens only a switch */
     C.activation = 0;
     if (!fresh) return CUBE_E_ACTIVATION;
     int recent = 0;

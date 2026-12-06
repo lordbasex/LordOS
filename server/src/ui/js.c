@@ -702,6 +702,10 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
             n = arg_node(c, argv[0]);
         }
         if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "cubeTrigger")) {
+        /* the shell's own control that opens the cube (cube/trigger.h): a community theme can set it only on its own
+         * nodes (js_theme.c, setProp) */
+        n->cube_trigger = JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "surface") && n->type == NODE_SURFACE) {
         int32_t id = 0;                     /* window of a Wayland app (wl/wl.c) */
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);
