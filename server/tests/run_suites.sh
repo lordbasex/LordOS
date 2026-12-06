@@ -371,6 +371,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
+    if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.9.6.4)" node tests/disks_resize_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
     if have node; then run "greeter-inbox-test (themes/greeter/inbox.js, #172)" node tests/greeter_inbox_test.mjs; fi
     if have node; then run "greeter-language-test (themes/greeter/language.js: the login screen follows the computer's language, #341)" node tests/greeter_language_test.mjs; fi
