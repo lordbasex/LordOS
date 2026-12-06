@@ -1577,6 +1577,7 @@ EOF
     # the person's press (the stub keeps gate.c's rule), select switches, Esc and an agent leave the desktop as it was
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "cube-community-scene (sdk/cube.js through the community facade, lord.cube stub with the gate)" node tests/workspaces_test.mjs cube_community_scene.mjs default
+        run "cube-trigger-scene (runtime/index.js: <View cubeTrigger> reaches lord.setProp)" node tests/workspaces_test.mjs cube_trigger_scene.mjs default
     else skip "cube-community-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
     # during the session, back (sdk/optionalapps.js)

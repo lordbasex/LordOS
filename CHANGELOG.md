@@ -249,6 +249,11 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     on the person's own cube; still against the rule). lord-server now keeps nothing of a display whose newest frame
     the cube drew, until a desktop frame is shown there again, and free rotation keeps the desktop it opens from right
     before it opens. Tests: `cube-snap-test` (a cube frame keeps nothing, on that display only), `cube-community-scene`.
+  - **A click on the shell's pager or cube button opens the cube** (`runtime/index.js`; cube QA on the live ISO,
+    2026-12-06). The React runtime dropped the `cubeTrigger` prop, so lord-server never saw a node marked as the cube's
+    trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
+    (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
+    marks its pager squares. Test: `cube-trigger-scene`.
 - **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
