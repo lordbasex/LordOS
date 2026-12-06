@@ -98,7 +98,6 @@ int main(int argc, char **argv) {
     }
     CubeConfig cfg = { CUBE_Q_HIGH, 1.0f, 0, 0 };
     cube_core_config(&cfg);
-    cube_core_activation(1, CUBE_ACT_ROTATE);
     CHECK(cube_core_open(&r, &env, (float)W / H, 2) == CUBE_E_OK, "opens");
     for (double t = 2; t < 1500; t += 16) cube_core_tick(&env, t);   /* settled and zoomed in */
 

@@ -130,6 +130,7 @@
 #include "cube/guard.h"
 #include "cube/input.h"
 #include "cube/snap.h"
+#include "cube/gate.h"
 #include "cube/trigger.h"
 #include "wl/keygrab.h"
 #include "cube/view.h"
@@ -606,7 +607,7 @@ static int cube_pointer(Server *s);
 static void cube_trigger_press(Server *s) {
     if (cube_core_is_open() || !ui.root) return;
     Node *t = hit_test(ui.root, (float)s->cx, (float)s->cy);
-    if (t && cube_node_trigger(t)) cube_core_activation(now_ms(), CUBE_ACT_ROTATE);
+    if (t && cube_node_trigger(t)) cube_gate_activation(CUBE_ACT_ROTATE, now_ms());
 }
 static void dispatch_pointer(Server *s) {
     s->motion_pending = 0;
@@ -1911,7 +1912,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (ev->value == 1 && ev->code < BTN_MISC) {
             int kind = cube_shortcut_kind(ev->code, s->meta, s->ctrl, s->alt, s->shift);
             unsigned mods = (s->meta ? KG_META : 0) | (s->ctrl ? KG_CTRL : 0) | (s->shift ? KG_SHIFT : 0);
-            if (kind && !wl_key_to_inhibitor(ev->code, 0, mods)) cube_core_activation(now_ms(), kind);
+            if (kind && !wl_key_to_inhibitor(ev->code, 0, mods)) cube_gate_activation(kind, now_ms());
         }
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
@@ -3615,6 +3616,7 @@ static int switch_theme(const char *current) {
     share_shell_gone();                 /* the indicator goes with the old shell */
     cube_core_close(CUBE_C_API);        /* the cube and every snapshot go with it (docs/CUBE.md) */
     cube_snap_free_all();
+    cube_gate_reset();
     cast_end_all();                     /* and with it what Linux apps were shown (the ScreenCast portal) */
     js_shutdown();
     bgsave_flush(NULL);                 /* the new theme reads settings.json and the clipboard's stores (bgsave.c) */

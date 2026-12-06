@@ -1,5 +1,5 @@
 /* trigger.h — which of the person's presses may open the cube (docs/CUBE.md "Opening"; security review 2026-12-06).
- * Only these become an activation (cube_core_activation), and lord.cube.open needs a fresh, unused one:
+ * Only these become an activation (cube_gate_activation, gate.h), and lord.cube.open needs a fresh, unused one:
  *   - the cube's own shortcuts, matched in C before any JavaScript sees the key: ❖⇧↑ (free rotation) and ❖⌃← / ❖⌃→
  *     (a one-face switch), and not when a Linux app's keyboard-shortcuts inhibitor takes the key;
  *   - a primary press, from this computer's mouse or touchpad, on a node the shell marked cubeTrigger (its pager, its
@@ -10,7 +10,7 @@
 #define LORD_CUBE_TRIGGER_H
 
 #include <linux/input-event-codes.h>
-#include "input.h"
+#include "gate.h"
 #include "../ui/ui.h"
 
 /* the activation a key press with these modifiers is: CUBE_ACT_ROTATE, CUBE_ACT_SWITCH or 0 */

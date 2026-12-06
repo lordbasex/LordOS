@@ -23,18 +23,13 @@ enum { CUBE_C_SELECT, CUBE_C_ESC, CUBE_C_API, CUBE_C_AGENT, CUBE_C_PROMPT, CUBE_
        CUBE_C_GPU, CUBE_C_DISPLAY, CUBE_C_WATCHDOG, CUBE_C_OFF, CUBE_C_N };
 enum { CUBE_M_ROTATE, CUBE_M_SWITCH };
 enum { CUBE_Q_LOW, CUBE_Q_MEDIUM, CUBE_Q_HIGH, CUBE_Q_AUTO };
-enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -3, CUBE_E_ACTIVATION = -4, CUBE_E_RATE = -5 };
+enum { CUBE_E_OK = 0, CUBE_E_ARGS = -1, CUBE_E_BUSY = -2, CUBE_E_UNAVAILABLE = -3 };
 
 #define CUBE_MINI_MAX 32
 #define CUBE_ID_MAX 64
 #define CUBE_WATCHDOG_MS 60000.0
 #define CUBE_SLOW_WINDOW 30
-/* Opening needs the person's own fresh cube shortcut or trigger press (cube_core_activation; trigger.h): one open per activation, within this many ms. And no more than CUBE_RATE_N opens per CUBE_RATE_MS, at least
- * CUBE_RATE_GAP_MS apart (a theme can't flash the cube). */
-#define CUBE_ACTIVATION_MS 1000.0
-#define CUBE_RATE_GAP_MS 400.0
-#define CUBE_RATE_N 12
-#define CUBE_RATE_MS 60000.0
+
 
 const char *cube_why_word(int why);
 const char *cube_close_word(int c);
@@ -99,12 +94,8 @@ int  cube_id_ok(const char *id);           /* a desktop id: 1..64 of [A-Za-z0-9.
 const CubeState *cube_core(void);
 int  cube_core_is_open(void);
 int  cube_core_available(const CubeEnv *e);                    /* CUBE_WHY_* */
-/* the person pressed the cube's shortcut or a cube trigger on this computer (trigger.h; main.c on_input / tp_button) */
-enum { CUBE_ACT_ROTATE = 1, CUBE_ACT_SWITCH = 2 };
-void cube_core_activation(double now_ms, int kind);     /* kind: what it may open (trigger.h decides) */
-/* aspect: the main display's w/h (the prism's shape). Needs an unused activation of the last CUBE_ACTIVATION_MS
- * (rotate mode: a ROTATE one; switch mode: either)
- * (consumed by any attempt that gets that far) and the rate limit; CUBE_E_ACTIVATION / CUBE_E_RATE otherwise. */
+/* aspect: the main display's w/h (the prism's shape). The person's activation and the rate limit are gate.c's,
+ * asked by js_cube.c before this. */
 int  cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double now_ms);
 void cube_core_close(int why);                                  /* no-op when closed */
 /* clamps; 0. A quality asked while open never raises the level drawn: the steps down and the "slow" off are the

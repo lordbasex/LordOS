@@ -1,21 +1,23 @@
 /* js_cube.c — lord.cube (docs/CUBE.md; contract /var/tmp/lordos-cube/api.md section 2).
  *
  *   lord.cube.available()          { ok, why }        why: '' | off cpu software capture slow display prompt locked agent
- *   lord.cube.open(opts)           '' | 'bad-args' | 'busy' | 'unavailable:<why>' | 'refused'
+ *   lord.cube.open(opts)           '' | 'bad-args' | 'busy' | 'unavailable:<why>' | 'refused' | 'no-activation' | 'rate'
  *   lord.cube.close()              true if it was open (closes back to the desktop it was opened from)
  *   lord.cube.state()              { open, mode, face, faces, quality, why }
  *   lord.cube.snapshot(id)         true when a snapshot of what each GPU display shows now was kept for desktop id
  *   lord.cube.forget(id)           its snapshots freed ('*': all)
- *   lord.cube.config(o)            '' | 'bad-args'   { quality: auto|low|medium|high, glass: 0.5..1, fish: 0..60, reduceMotion }
+ *   lord.cube.config(o)            '' | 'bad-args' | 'refused' (a community theme's code on the stack)   { quality: auto|low|medium|high, glass: 0.5..1, fish: 0..60, reduceMotion }
  *   events: __lordCube(type, data) 'open' | 'face' | 'closed' (js.c js_cube_event)
  *
  * Closed values only: ids of [A-Za-z0-9._:-]{1,64}, at most 9 faces and 32 frames a face, numbers clamped. No call
  * takes pixels, shaders, meshes, paths or URLs, and none returns a snapshot or any other pixel. Official and community
  * themes alike (maintainer, 2026-12-06): the engine's guards are the protection. open needs the person's own fresh
- * press, checked in C (cube_core_activation) and rate-limited; anything an AI agent's input started is refused; an
+ * press, checked in C (gate.h, cube_gate_open) and rate-limited; anything an AI agent's input started is refused; an
  * isolated app has no lord.cube. No call changes a guard, the kill switch or the quality steps. */
 #include "js_cube.h"
 #include "js.h"
+#include "js_theme.h"
+#include "../cube/gate.h"
 #include "../cube/guard.h"
 #include "../cube/input.h"
 #include "../cube/snap.h"
@@ -175,6 +177,9 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     if (refused(c)) return JS_NewString(c, "refused");
     CubeOpenReq r;
     if (argc < 1 || parse_open(c, argv[0], &r)) return JS_NewString(c, "bad-args");
+    /* the person's own cube shortcut or trigger press, once, and the rate limit (gate.h), before anything else opens */
+    int g = cube_gate_open(mono_ms(), r.mode == CUBE_M_SWITCH);
+    if (g != CUBE_GATE_OK) return JS_NewString(c, cube_gate_word(g));
     CubeEnv e;
     cube_guard_env(&e);
     float aspect = host.aspect ? host.aspect() : 0;
@@ -182,8 +187,6 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     int rc = cube_core_open(&r, &e, aspect > 0 ? aspect : 1.78f, mono_ms());
     if (rc == CUBE_E_BUSY) return JS_NewString(c, "busy");
     if (rc == CUBE_E_ARGS) return JS_NewString(c, "bad-args");
-    if (rc == CUBE_E_ACTIVATION) return JS_NewString(c, "no-activation");
-    if (rc == CUBE_E_RATE) return JS_NewString(c, "rate");
     if (rc == CUBE_E_UNAVAILABLE) {
         char w[48];
         snprintf(w, sizeof w, "unavailable:%s", cube_why_word(cube_core_available(&e)));
@@ -220,7 +223,7 @@ static JSValue f_snapshot(JSContext *c, JSValueConst t, int argc, JSValueConst *
     (void)t;
     if (argc < 1 || !JS_IsString(argv[0])) return JS_FALSE;
     const char *id = JS_ToCString(c, argv[0]);
-    int ok = id && cube_id_ok(id) && cube_snap_take(id);
+    int ok = id && cube_id_ok(id) && cube_gate_snapshot(mono_ms()) == CUBE_GATE_OK && cube_snap_take(id);
     if (id) JS_FreeCString(c, id);
     return JS_NewBool(c, ok);
 }
@@ -237,6 +240,8 @@ static JSValue f_forget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 static JSValue f_config(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    /* the person's settings, pushed by LordOS's own SDK: never a community theme's code (its realm on the stack) */
+    if (jst_on_stack(c)) return JS_NewString(c, "refused");
     if (argc < 1 || !JS_IsObject(argv[0])) return JS_NewString(c, "bad-args");
     CubeConfig cfg = cube_core()->cfg;
     char q[16];
