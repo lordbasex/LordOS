@@ -106,6 +106,28 @@ static size_t utf8_seq(const unsigned char *p, size_t n, uint32_t *cp) {
     return k;
 }
 
+/* a code point a file name must not hold: the invisible and format ones (bidi controls, which turn "gpj.exe" into
+ * what looks like "exe.jpg", zero widths, the soft hyphen, tags), the line and paragraph separators and the
+ * noncharacters */
+static int name_hidden_cp(uint32_t c) {
+    return c == 0xAD || c == 0x61C || c == 0x180E || (c >= 0x200B && c <= 0x200F) || (c >= 0x2028 && c <= 0x202E) ||
+           (c >= 0x2060 && c <= 0x206F) || c == 0xFEFF || (c >= 0xFFF9 && c <= 0xFFFB) || (c >= 0xFDD0 && c <= 0xFDEF) ||
+           (c & 0xFFFE) == 0xFFFE || (c >= 0xE0000 && c <= 0xE007F);
+}
+
+/* 1 if the name (before its first dot) is a device name Windows reserves (CON, PRN, AUX, NUL, COM1..9, LPT1..9, any
+ * case): such a file can't be copied to a USB stick or a shared folder later */
+static int reserved_name(const char *n) {
+    static const char *const dev[] = { "con", "prn", "aux", "nul", NULL };
+    size_t l = strcspn(n, ".");
+    char s[5];
+    if (l < 3 || l > 4) return 0;
+    for (size_t i = 0; i < l; i++) s[i] = (char)(n[i] >= 'A' && n[i] <= 'Z' ? n[i] + 32 : n[i]);
+    s[l] = 0;
+    if (l == 3) { for (int i = 0; dev[i]; i++) if (!strcmp(s, dev[i])) return 1; return 0; }
+    return (!strncmp(s, "com", 3) || !strncmp(s, "lpt", 3)) && s[3] >= '1' && s[3] <= '9';
+}
+
 int dndg_data_name(const char *mime, char *out, size_t n) {
     size_t pl = strlen(DATA_PREFIX), o = 0;
     if (!mime || !out || n < 2 || strncmp(mime, DATA_PREFIX, pl)) return -1;
@@ -119,14 +141,16 @@ int dndg_data_name(const char *mime, char *out, size_t n) {
     }
     if (p[1]) return -1;                    /* nothing after the closing quote */
     out[o] = 0;
-    if (!o || out[0] == '.' || strchr(out, '/')) return -1;
+    /* not hidden (nor "." or ".."), no folder, no space or dot at either end ("photo.png " passes for photo.png;
+     * Windows' file systems drop them) */
+    if (!o || out[0] == '.' || out[0] == ' ' || out[o - 1] == '.' || out[o - 1] == ' ' || strchr(out, '/')) return -1;
     for (size_t i = 0; i < o;) {
         uint32_t c;
         size_t k = utf8_seq((const unsigned char *)out + i, o - i, &c);
-        if (!k || c < 0x20 || c == 0x7F || (c >= 0x80 && c < 0xA0)) return -1;
+        if (!k || c < 0x20 || c == 0x7F || (c >= 0x80 && c < 0xA0) || name_hidden_cp(c)) return -1;
         i += k;
     }
-    return 0;
+    return reserved_name(out) ? -1 : 0;
 }
 
 int dndg_kinds(const char *const *mimes, int n) {

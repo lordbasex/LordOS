@@ -39,7 +39,9 @@ int dndg_kinds(const char *const *mimes, int n);
  * with *mime one of mimes, or 0 */
 int dndg_pick(const char *const *mimes, int n, int want, const char **mime);
 /* the file name in application/octet-stream;name="…" (Chromium's quoting: \\ and \"), checked: 1..DNDG_NAME_MAX bytes of
- * valid UTF-8, no '/', no control character, not hidden (no leading '.'); 0 and out filled, or -1 */
+ * valid UTF-8, no '/', no control character (C0, DEL, C1), no bidi, zero-width or other invisible format character, no
+ * line separator or noncharacter, not hidden (no leading '.', so neither "." nor ".."), no space or dot at either end,
+ * not a device name Windows reserves (CON, NUL, COM1…); 0 and out filled, or -1 */
 int dndg_data_name(const char *mime, char *out, size_t n);
 /* a dropped text of type mime as UTF-8 for LordOS (malloc'd, NUL-ended, *outlen its length), or NULL if nothing is
  * left: text/x-moz-url is UTF-16 "URL\nTitle" (the URL kept), a text/uri-list its URIs one a line (comments left out);

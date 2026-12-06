@@ -33,6 +33,12 @@ function openLink(wid, sid, url) {
   toast(wid, T('terminal.toast.linkCopied', { url: url.length > 60 ? `${url.slice(0, 57)}…` : url }));
 }
 
+// a drop is never typed into a program asking for a password (sudo, ssh, gpg): what an app dragged is not a password the
+// person gave, and Terminal's password capture would take it for one (tcapture.c). An upload over ssh still runs.
+function dropAsked(sid) {
+  try { return !!term.asking(sid); } catch (e) { return true; }
+}
+
 export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu }) {
   const ref = useRef(null);
   const dragging = useRef(false);
@@ -114,8 +120,8 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
   const badge = m.badge;
   const transparent = (p.transparency || 0) > 0;
   return (
-    <View onFilesOver={onFilesOver} onFilesDrop={(paths, how) => { setOver(null); focusPane(wid, sid); if (!how?.alt && dropUpload(wid, sid, paths)) return; term.paste(sid, pathsText(paths)); }}
-      onTextDrop={(text) => { focusPane(wid, sid); term.paste(sid, text); }}
+    <View onFilesOver={onFilesOver} onFilesDrop={(paths, how) => { setOver(null); focusPane(wid, sid); if (!how?.alt && dropUpload(wid, sid, paths)) return; if (!dropAsked(sid)) term.paste(sid, pathsText(paths)); }}
+      onTextDrop={(text) => { focusPane(wid, sid); if (!dropAsked(sid)) term.paste(sid, text); }}
       style={{ flex: 1, overflow: 'hidden', backdropFilter: transparent && p.blur ? 'blur(14px)' : undefined }}>
       <Terminal ref={(inst) => { ref.current = inst; if (inst) paneNodes.set(sid, inst); else paneNodes.delete(sid); }}
         session={sid} onMouseDown={onMouseDown}
