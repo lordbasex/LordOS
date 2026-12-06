@@ -222,5 +222,12 @@
   "fs.ext4": "standaard: robuust, bij elke start gecontroleerd",
   "fs.xfs": "snel met grote bestanden; kan groeien maar nooit krimpen",
   "fs.btrfs": "snapshots en controlesommen; geen subvolumes in deze versie",
-  "adv.fsLabel": "Bestandssysteem"
+  "adv.fsLabel": "Bestandssysteem",
+  "adv.resize": "Grootte wijzigen",
+  "adv.apply": "Toepassen",
+  "adv.sizeUpTo": "Tot {max}: ze groeit in de vrije ruimte direct erna.",
+  "adv.noResize": "Om de grootte van een bestaande partitie te wijzigen, open je {app}, verklein of vergroot je ze daar en kom je terug om op {refresh} te drukken.",
+  "disk.makeRoom": "Om ruimte te maken, verklein je een partitie in {app} en kom je terug om op {refresh} te drukken.",
+  "adv.openDisks": "{app} openen",
+  "adv.refresh": "Vernieuwen"
 }

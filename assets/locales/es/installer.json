@@ -222,5 +222,12 @@
   "fs.ext4": "el predeterminado: robusto, se revisa en cada arranque",
   "fs.xfs": "rápido con archivos grandes; puede crecer pero nunca achicarse",
   "fs.btrfs": "instantáneas y sumas de verificación; sin subvolúmenes en esta versión",
-  "adv.fsLabel": "Sistema de archivos"
+  "adv.fsLabel": "Sistema de archivos",
+  "adv.resize": "Cambiar tamaño",
+  "adv.apply": "Aplicar",
+  "adv.sizeUpTo": "Hasta {max}: crece hacia el espacio libre que tiene justo después.",
+  "adv.noResize": "Para cambiar el tamaño de una partición existente, abrí {app}, achicala o agrandala ahí y después volvé y presioná {refresh}.",
+  "disk.makeRoom": "Para hacer lugar, achicá una partición en {app} y después volvé y presioná {refresh}.",
+  "adv.openDisks": "Abrir {app}",
+  "adv.refresh": "Actualizar"
 }

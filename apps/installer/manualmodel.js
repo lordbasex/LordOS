@@ -96,6 +96,24 @@ export function editAdded(disk, m, i, mount, fs) {
   return { parts: m.parts, adds: m.adds.map((x, k) => (k === i ? next.adds[0] : x)) };
 }
 
+// Change a new partition's size in place (0.8.9.6.4): it keeps its start and grows into the free space right after
+// it, or shrinks and leaves free space there; never past its next neighbour. `mib` whole MiB; anything else, or a
+// size it can't take, leaves the plan as it was.
+export function maxMibOf(disk, m, i) {
+  const a = m.adds[i];
+  if (!a) return 0;
+  const al = align(disk);
+  const after = freeGaps(disk, m).find((g) => g.start === a.end + 1);
+  return Math.floor(((after ? after.end : a.end) - a.start + 1) / al);
+}
+export function resizeAdded(disk, m, i, mib) {
+  const a = m.adds[i];
+  const n = Math.round(Number(mib));
+  if (!a || !Number.isFinite(n) || n < 1 || n > maxMibOf(disk, m, i)) return m;
+  const end = a.start + n * align(disk) - 1;
+  return { parts: m.parts, adds: m.adds.map((x, k) => (k === i ? { ...x, end } : x)) };
+}
+
 export const removeAdded = (m, i) => ({ parts: m.parts, adds: m.adds.filter((_, k) => k !== i) });
 
 // Unpartitioned space once the deletions and the new partitions are counted: aligned to 1 MiB,

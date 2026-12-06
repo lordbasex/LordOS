@@ -11,7 +11,7 @@ import {
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import {
-  emptyManual, mountsFor, mountsForNew, canKeep, setPart, addPartition, editAdded, removeAdded, placeIn, parseSize, fsChoices, fixedFs, firmwareOf,
+  emptyManual, mountsFor, mountsForNew, canKeep, setPart, addPartition, editAdded, removeAdded, resizeAdded, maxMibOf, placeIn, parseSize, fsChoices, fixedFs, firmwareOf,
   rows as manualRows, review as manualReview, planFields, typedAll, BIOS_GRUB,
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
@@ -211,6 +211,26 @@ export function manualChanges(d, m, tr) {
   });
 }
 
+// Making room with Disks (maintainer, 2026-12-05): Disks runs on the live system too; the person changes a partition's
+// size there and comes back. Refresh reads the disks again (a changed table starts a new plan: what was planned
+// may no longer fit). The installer stays person-only; Disks is its own window.
+let reloadDisks = () => {};
+function RoomHelp({ textKey }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const app = appName(getApp('disks'));
+  const text = tr(textKey, { app, refresh: tr('installer.adv.refresh') });
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{text}</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button small label={tr('installer.adv.openDisks', { app })} onClick={() => wm.open('disks')} />
+        <Button small label={tr('installer.adv.refresh')} onClick={() => reloadDisks()} />
+      </View>
+    </View>
+  );
+}
+
 function DiskStep() {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -240,6 +260,7 @@ function DiskStep() {
       }, (e) => { setErr(e.message); setDisks([]); });
   };
   useEffect(load, []);
+  reloadDisks = load;
   const content = (d) => (d.parts.length ? d.parts.map((p) => partText(d, p, tr)).join('  ·  ') : tr('installer.disk.empty'));
   const bios = s.disk && firmwareOf(s.disk) === 'bios' && !!s.disk.firmware;
   const mbr = s.disk && (s.disk.ptable === 'dos' || s.disk.ptable === 'hybrid');
@@ -269,6 +290,7 @@ function DiskStep() {
       {s.disk && !mbr && !s.disk.freeOk && s.disk.freeWhy && s.disk.ptable !== 'none' && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: errorText(s.disk.freeWhy) })}</Text>
       )}
+      {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && <RoomHelp textKey="installer.disk.makeRoom" />}
       {s.disk && !mbr && !s.disk.manualOk && s.disk.manualWhy && s.disk.ptable !== 'none' && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.manual.none', { why: errorText(s.disk.manualWhy) })}</Text>
       )}
@@ -393,6 +415,7 @@ function FsPick({ d, mount, value, onChange, hint }) {
 function ManualRow({ d, row, m }) {
   const t = useTheme();
   const { t: tr } = useLocale();
+  const [sizing, setSizing] = useState(false);
   const line = { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12 };
   const bios = firmwareOf(d) === 'bios';
   const change = (next) => set({ manual: next, confirmManual: false, tpl: wiz.get().tpl ? 'edited' : '' });
@@ -431,7 +454,8 @@ function ManualRow({ d, row, m }) {
   if (row.kind === 'new') {
     const a = row.a;
     return (
-      <View style={[line, { backgroundColor: t.mode === 'dark' ? 'rgba(48,209,88,0.10)' : 'rgba(48,209,88,0.08)' }]}>
+      <View style={{ backgroundColor: t.mode === 'dark' ? 'rgba(48,209,88,0.10)' : 'rgba(48,209,88,0.08)' }}>
+      <View style={line}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>
             {[tr('installer.manual.new'), formatBytes(row.bytes), mountName(a.mount, tr), fsName(a.fs)].filter(Boolean).join(' · ')}</Text>
@@ -441,11 +465,44 @@ function ManualRow({ d, row, m }) {
           label: mountName(mt, tr), detail: tr(`installer.mount.desc.${MOUNT_KEY[mt]}`), checked: mt === a.mount,
           onClick: () => change(editAdded(d, wiz.get().manual, row.index, mt, a.fs)),
         }))} />
+        {a.mount !== BIOS_GRUB && <Button small label={tr('installer.adv.resize')} onClick={() => setSizing(!sizing)} />}
         <Button small label={tr('installer.manual.remove')} onClick={() => change(removeAdded(wiz.get().manual, row.index))} />
+      </View>
+      {sizing && <SizeEdit d={d} m={m} index={row.index} bytes={row.bytes} onDone={(next) => { if (next) change(next); setSizing(false); }} />}
       </View>
     );
   }
   return <FreeRow d={d} row={row} m={m} change={change} />;
+}
+
+// A new partition's size, changed in place: typed or with the slider, up to the free space right after it.
+function SizeEdit({ d, m, index, bytes, onDone }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const max = maxMibOf(d, m, index);
+  const [size, setSize] = useState(String(Math.round(bytes / MIB_B / 102.4) / 10));
+  const [bad, setBad] = useState(false);
+  const mib = parseSize(size);
+  const apply = () => {
+    const next = resizeAdded(d, m, index, mib);
+    if (next === m && Math.round(mib) !== Math.round(bytes / MIB_B)) { setBad(true); return; }
+    onDone(next);
+  };
+  return (
+    <View style={{ gap: 6, paddingHorizontal: 12, paddingBottom: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <Text style={{ fontSize: 12, color: t.text }}>{tr('installer.manual.size')}</Text>
+        <TextInput value={size} onChange={(v) => { setSize(v); setBad(false); }} style={{ width: 110 }} />
+        <Slider width={200} min={1} max={Math.max(1, max)} step={1} value={Number.isFinite(mib) && mib > 0 ? Math.min(mib, max) : max}
+          accessibilityLabel={tr('installer.manual.size')}
+          onChange={(v) => { const n = Math.round(v); setSize(n >= 1024 ? String(Math.round(n / 102.4) / 10) : `${n} MiB`); setBad(false); }} />
+        <Button small primary label={tr('installer.adv.apply')} onClick={apply} />
+        <Button small label={tr('installer.manual.cancel')} onClick={() => onDone(null)} />
+      </View>
+      <Text style={{ fontSize: 11, color: bad ? '#ff9f0a' : t.textDim, lineHeight: 1.35 }}>
+        {bad ? tr('installer.adv.sizeBad', { max: formatBytes(max * MIB_B) }) : tr('installer.adv.sizeUpTo', { max: formatBytes(max * MIB_B) })}</Text>
+    </View>
+  );
 }
 
 // Free space: a new partition in it, with an exact size (typed, or with the slider) and any mount point of the list.
@@ -577,6 +634,7 @@ function ManualPanel() {
         ))}
       </View>
       {fsChoices(d, '/').length < 2 && <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.adv.ext4Only')}</Text>}
+      <RoomHelp textKey="installer.adv.noResize" />
       {r.at.swap ? <Text style={{ fontSize: 12, color: t.textDim }}>{tr('installer.manual.swapByPart')}</Text> : <SwapField />}
       <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text }}>{tr('installer.manual.changes')}</Text>
       {anything ? changes.map((c, i) => <Text key={i} style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{`${i + 1}. ${c}`}</Text>)
@@ -817,7 +875,9 @@ function startInstall() {
     const m = /^progress (\w+) (\d+) (\d+)$/.exec(line);
     if (m) set({ progress: { phase: m[1], done: Number(m[2]), total: Number(m[3]) } });
     else wiz.set((st) => ({ ...st, log: [...st.log, line].slice(-30) }));
-  }).then(() => set({ done: true }), (e) => set({ error: e.message }));
+  // quiet: the request carries the password, so sdk/admin.js keeps neither it nor the plan in adminBusy (the system's
+  // "in progress" state); this window shows the progress itself from the lines above
+  }, { quiet: true }).then(() => set({ done: true }), (e) => set({ error: e.message }));
 }
 
 // The manual plan has no problems left, was confirmed, and every erased partition's name was typed.

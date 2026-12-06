@@ -222,5 +222,12 @@
   "fs.ext4": "oletus: kestävä, tarkistetaan joka käynnistyksessä",
   "fs.xfs": "nopea suurilla tiedostoilla; voi kasvaa mutta ei koskaan pienentyä",
   "fs.btrfs": "tilannevedokset ja tarkistussummat; ei alitaltioita tässä versiossa",
-  "adv.fsLabel": "Tiedostojärjestelmä"
+  "adv.fsLabel": "Tiedostojärjestelmä",
+  "adv.resize": "Muuta kokoa",
+  "adv.apply": "Käytä",
+  "adv.sizeUpTo": "Enintään {max}: se kasvaa heti perässä olevaan vapaaseen tilaan.",
+  "adv.noResize": "Muuttaaksesi olemassa olevan osion kokoa avaa {app}, pienennä tai suurenna osio siellä ja palaa sitten tänne ja paina {refresh}.",
+  "disk.makeRoom": "Tehdäksesi tilaa pienennä osiota sovelluksessa {app} ja palaa sitten tänne ja paina {refresh}.",
+  "adv.openDisks": "Avaa {app}",
+  "adv.refresh": "Päivitä"
 }

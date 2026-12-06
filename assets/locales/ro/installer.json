@@ -222,5 +222,12 @@
   "fs.ext4": "implicit: robust, verificat la fiecare pornire",
   "fs.xfs": "rapid cu fișiere mari; poate crește, dar nu se poate micșora",
   "fs.btrfs": "instantanee și sume de control; fără subvolume în această versiune",
-  "adv.fsLabel": "Sistem de fișiere"
+  "adv.fsLabel": "Sistem de fișiere",
+  "adv.resize": "Schimbă dimensiunea",
+  "adv.apply": "Aplică",
+  "adv.sizeUpTo": "Până la {max}: crește în spațiul liber de imediat după ea.",
+  "adv.noResize": "Pentru a schimba dimensiunea unei partiții existente, deschide {app}, micșoreaz-o sau mărește-o acolo, apoi revino și apasă {refresh}.",
+  "disk.makeRoom": "Pentru a face loc, micșorează o partiție în {app}, apoi revino și apasă {refresh}.",
+  "adv.openDisks": "Deschide {app}",
+  "adv.refresh": "Reîmprospătează"
 }

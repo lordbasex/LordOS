@@ -222,5 +222,12 @@
   "fs.ext4": "varsayılan: sağlam, her açılışta denetlenir",
   "fs.xfs": "büyük dosyalarda hızlı; büyüyebilir ama asla küçülemez",
   "fs.btrfs": "anlık görüntüler ve sağlama toplamları; bu sürümde alt birim yok",
-  "adv.fsLabel": "Dosya sistemi"
+  "adv.fsLabel": "Dosya sistemi",
+  "adv.resize": "Boyutu değiştir",
+  "adv.apply": "Uygula",
+  "adv.sizeUpTo": "En fazla {max}: hemen ardındaki boş alana doğru büyür.",
+  "adv.noResize": "Var olan bir bölümün boyutunu değiştirmek için {app} uygulamasını açın, orada küçültün ya da büyütün, sonra geri gelip {refresh} düğmesine basın.",
+  "disk.makeRoom": "Yer açmak için {app} uygulamasında bir bölümü küçültün, sonra geri gelip {refresh} düğmesine basın.",
+  "adv.openDisks": "{app} uygulamasını aç",
+  "adv.refresh": "Yenile"
 }

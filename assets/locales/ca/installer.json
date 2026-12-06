@@ -222,5 +222,12 @@
   "fs.ext4": "el predeterminat: robust, es revisa a cada arrencada",
   "fs.xfs": "ràpid amb fitxers grans; pot créixer però mai encongir-se",
   "fs.btrfs": "instantànies i sumes de verificació; sense subvolums en aquesta versió",
-  "adv.fsLabel": "Sistema de fitxers"
+  "adv.fsLabel": "Sistema de fitxers",
+  "adv.resize": "Canvia la mida",
+  "adv.apply": "Aplica",
+  "adv.sizeUpTo": "Fins a {max}: creix cap a l’espai lliure que té just després.",
+  "adv.noResize": "Per canviar la mida d’una partició existent, obre {app}, redueix-la o amplia-la allà, i després torna i prem {refresh}.",
+  "disk.makeRoom": "Per fer lloc, redueix una partició a {app} i després torna i prem {refresh}.",
+  "adv.openDisks": "Obre {app}",
+  "adv.refresh": "Actualitza"
 }

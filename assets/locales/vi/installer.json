@@ -222,5 +222,12 @@
   "fs.ext4": "mặc định: bền vững, được kiểm tra mỗi lần khởi động",
   "fs.xfs": "nhanh với tệp lớn; có thể mở rộng nhưng không thể thu nhỏ",
   "fs.btrfs": "ảnh chụp nhanh và tổng kiểm; không có subvolume trong phiên bản này",
-  "adv.fsLabel": "Hệ thống tệp"
+  "adv.fsLabel": "Hệ thống tệp",
+  "adv.resize": "Đổi kích thước",
+  "adv.apply": "Áp dụng",
+  "adv.sizeUpTo": "Tối đa {max}: mở rộng vào vùng trống ngay sau nó.",
+  "adv.noResize": "Để đổi kích thước một phân vùng có sẵn, hãy mở {app}, thu nhỏ hoặc mở rộng nó ở đó, rồi quay lại và nhấn {refresh}.",
+  "disk.makeRoom": "Để tạo chỗ trống, hãy thu nhỏ một phân vùng trong {app}, rồi quay lại và nhấn {refresh}.",
+  "adv.openDisks": "Mở {app}",
+  "adv.refresh": "Làm mới"
 }

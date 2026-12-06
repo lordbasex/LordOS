@@ -222,5 +222,12 @@
   "fs.ext4": "the default: sturdy, checked at every start",
   "fs.xfs": "fast with large files; it can grow but never shrink",
   "fs.btrfs": "snapshots and checksums; no subvolumes in this version",
-  "adv.fsLabel": "File system"
+  "adv.fsLabel": "File system",
+  "adv.resize": "Change size",
+  "adv.apply": "Apply",
+  "adv.sizeUpTo": "Up to {max}: it grows into the free space right after it.",
+  "adv.noResize": "To change the size of an existing partition, open {app}, shrink or grow it there, then come back and press {refresh}.",
+  "disk.makeRoom": "To make room, shrink a partition in {app}, then come back and press {refresh}.",
+  "adv.openDisks": "Open {app}",
+  "adv.refresh": "Refresh"
 }

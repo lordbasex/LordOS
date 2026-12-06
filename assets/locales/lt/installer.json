@@ -222,5 +222,12 @@
   "fs.ext4": "numatytoji: patikima, tikrinama kiekvieno paleidimo metu",
   "fs.xfs": "greita su dideliais failais; gali didėti, bet niekada nesumažėti",
   "fs.btrfs": "momentinės kopijos ir kontrolinės sumos; šioje versijoje be potomių",
-  "adv.fsLabel": "Failų sistema"
+  "adv.fsLabel": "Failų sistema",
+  "adv.resize": "Keisti dydį",
+  "adv.apply": "Taikyti",
+  "adv.sizeUpTo": "Iki {max}: skaidinys plečiasi į laisvą vietą iškart po jo.",
+  "adv.noResize": "Norėdami pakeisti esamo skaidinio dydį, atverkite {app}, ten jį sumažinkite arba padidinkite, tada grįžkite ir paspauskite „{refresh}“.",
+  "disk.makeRoom": "Norėdami atlaisvinti vietos, sumažinkite skaidinį {app}, tada grįžkite ir paspauskite „{refresh}“.",
+  "adv.openDisks": "Atverti {app}",
+  "adv.refresh": "Atnaujinti"
 }
