@@ -436,6 +436,17 @@ static void activation(void) {
     cube_gate_reset();
     CHECK(cube_gate_open(t + 10, 0) == CUBE_GATE_NO_ACTIVATION, "I13 reset (lock, logout, theme) throws it away");
     CHECK(cube_gate_open(NAN, 0) != CUBE_GATE_OK && cube_gate_open(INFINITY, 1) != CUBE_GATE_OK, "I13 NaN/inf now never opens");
+    cube_gate_activation(CUBE_ACT_ROTATE, NAN);
+    CHECK(!cube_gate_pending(t + 1), "I13 a press at a NaN time is no press");
+    /* a refusal by the rate spends the press too (from tests/cube_gate_test.c, agent M's, folded in here) */
+    cube_gate_reset();
+    cube_gate_activation(CUBE_ACT_ROTATE, t += 100000);
+    CHECK(cube_gate_open(t, 0) == CUBE_GATE_OK, "I13 first open");
+    cube_gate_activation(CUBE_ACT_ROTATE, t + 100);
+    CHECK(cube_gate_open(t + 100, 0) == CUBE_GATE_RATE, "I13 an open 100 ms later is too soon");
+    CHECK(cube_gate_open(t + CUBE_OPEN_GAP_MS + 1, 0) == CUBE_GATE_NO_ACTIVATION, "I13 and the rate refusal spent the press");
+    CHECK(!*cube_gate_word(CUBE_GATE_OK) && !strcmp(cube_gate_word(CUBE_GATE_NO_ACTIVATION), "no-activation") &&
+          !strcmp(cube_gate_word(CUBE_GATE_RATE), "rate"), "I13 the gate's words");
     /* the open rate: a press every 100 ms (the person typing the shortcut) and an open on each, two minutes */
     cube_gate_reset();
     int opened = 0, rate = 0;
