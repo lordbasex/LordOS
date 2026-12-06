@@ -16,17 +16,24 @@ import { Menu } from './Menu.jsx';
 export const TITLE_H = 40;   // at the normal size (px(TITLE_H) is the bar now)
 const DRAG_START = 6;      // px the pointer moves before a maximized window is dragged out
 const LIGHT = 13;          // a traffic light's diameter
-// bars: the glyph shown on hover, as [length, angle] bars crossing the light's center
+// bars: the glyph shown on hover, as [length, angle] bars crossing the light's center; tile: the green one's glyph
+// instead (TileGlyph)
 const LIGHTS = {
   close: { color: '#ff5f57', bars: [[8, 45], [8, -45]], act: (id) => wm.close(id) },
   minimize: { color: '#febc2e', bars: [[7, 0]], act: (id) => wm.minimize(id) },
-  maximize: { color: '#28c840', bars: [[7, 0], [7, 90]], act: (id) => wm.toggleMaximize(id) },
+  maximize: { color: '#28c840', tile: true, act: (id) => wm.toggleMaximize(id) },
 };
+// (0.8.10) The green light's glyph: it opens the whole tiling menu (MaximizeHover), so it shows a tiling mark instead of
+// a +: a rounded square cut along its diagonal, top left to bottom right, into two right triangles. Our own shape, made
+// of the same primitives as the bars: the square in the glyph color and, over its diagonal, a thin bar in the light's
+// own color (the light is always in its color while the glyph shows). Never mirrored: the light is drawn left to right.
+const TILE = 7, TILE_R = 1.5, TILE_GAP = 1.25;
 
-// The ×, − and + drawn as bars centered on the light (issue #69: text glyphs sat off-center by their
+// The × and − drawn as bars centered on the light (issue #69: text glyphs sat off-center by their
 // font metrics). Solid colors, so where two bars cross the color does not darken twice.
 function LightGlyph({ l, px }) {
   const color = solidOver('rgba(0,0,0,0.6)', l.color), w = px(1.5), size = px(LIGHT);
+  if (l.tile) return <TileGlyph color={color} light={l.color} size={size} px={px} />;
   return l.bars.map(([n, deg], i) => {
     const len = px(n);
     return (
@@ -34,6 +41,16 @@ function LightGlyph({ l, px }) {
       backgroundColor: color, pointerEvents: 'none', transform: deg ? `rotate(${deg}deg)` : undefined }} />
     );
   });
+}
+
+function TileGlyph({ color, light, size, px }) {
+  const side = px(TILE), gap = px(TILE_GAP), cut = Math.ceil(side * Math.SQRT2) + 2, at = (size - side) / 2;
+  return [
+    <View key="sq" style={{ position: 'absolute', left: at, top: at, width: side, height: side, borderRadius: px(TILE_R),
+      backgroundColor: color, pointerEvents: 'none' }} />,
+    <View key="cut" style={{ position: 'absolute', left: (size - cut) / 2, top: (size - gap) / 2, width: cut, height: gap,
+      backgroundColor: light, pointerEvents: 'none', transform: 'rotate(45deg)' }} />,
+  ];
 }
 
 // The three lights in `order` (useWindowButtons); hovering the group shows every glyph. px: the title bar's size.

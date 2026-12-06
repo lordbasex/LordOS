@@ -66,6 +66,33 @@ for (const size of sdk.WINDOW_BUTTON_SIZES) {
   check(`${size}: three named buttons`, b.length, 3);
   check(`${size}: every button's box fits in the bar`, b.every((n) => st(n).height <= DEF[size] && st(n).width > 0), true);
 }
+// (0.8.10) Flow: hovering the lights shows the green one's tiling glyph (a rounded square cut along its diagonal, top left
+// to bottom right) instead of a +, at every size; the close and minimize glyphs are as they were
+if (theme === 'default') {
+  const desc = (n) => { const out = []; const walk = (c) => { for (; c; c = c.next) { if (c.props) out.push(c); walk(c.first); } }; walk(n?.first); return out; };
+  const group = () => under(a).find((n) => typeof n.props.onMouseEnter === 'function' && st(n).flexDirection === 'row' && desc(n).some(isButton));
+  for (const size of sdk.WINDOW_BUTTON_SIZES) {
+    sdk.settings.set({ windowButtonSize: size });
+    await flush();
+    const g = group();
+    check(`${size}: no glyph before the pointer is on the lights`, desc(buttons(a)[2]).filter((n) => st(n).position === 'absolute' && st(n).backgroundColor).length, 0);
+    g.props.onMouseEnter();
+    await flush();
+    const [close, minimize, maximize] = buttons(a);
+    const shapes = (n) => desc(n).filter((c) => st(c).position === 'absolute' && st(c).backgroundColor);
+    const side = sdk.scaledBar(7, size), gap = sdk.scaledBar(1.25, size);
+    const sq = shapes(maximize).find((c) => st(c).width === side && st(c).height === side && st(c).borderRadius > 0 && !st(c).transform);
+    const cut = shapes(maximize).find((c) => st(c).transform === 'rotate(45deg)' && st(c).height === gap);
+    check(`${size}: the green light shows a square cut top left to bottom right`, [!!sq, !!cut, shapes(maximize).length], [true, true, 2]);
+    check(`${size}: ...the cut in the light's own color, the square in the glyph color, both centered`,
+      [st(cut).backgroundColor, st(sq).backgroundColor === sdk.solidOver('rgba(0,0,0,0.6)', '#28c840'), st(sq).left === st(sq).top, st(cut).left + st(cut).width / 2 === st(sq).left + side / 2],
+      ['#28c840', true, true, true]);
+    check(`${size}: ...and no + (no upright bar)`, shapes(maximize).some((c) => st(c).transform === 'rotate(90deg)'), false);
+    check(`${size}: close keeps its x and minimize its bar`, [shapes(close).map((c) => st(c).transform), shapes(minimize).length], [['rotate(45deg)', 'rotate(-45deg)'], 1]);
+    group().props.onMouseLeave();
+    await flush();
+  }
+}
 sdk.settings.set({ windowButtonSize: 'small' });
 await flush();
 check('Small: the buttons\' boxes (what takes the click)', buttons(a).map((n) => [st(n).width, st(n).height]), [M.small, M.small, M.small]);
