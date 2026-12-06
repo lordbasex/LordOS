@@ -114,7 +114,8 @@ else {
     let i = gpuC.indexOf('{', m.index), depth = 0, j = i;
     for (; j < gpuC.length; j++) { if (gpuC[j] === '{') depth++; else if (gpuC[j] === '}' && --depth === 0) break; }
     const body = gpuC.slice(i, j + 1);
-    if (body.split('\n').length > 3) bodies.push([m[1], body]);
+    const stub = body.replace(/\(void\)\s*\w+;/g, '').replace(/[{}\s]/g, '') === 'return-1;';      /* the CPU build's */
+    if (!stub) bodies.push([m[1], body]);
   }
   check('gpu.c: texture readers found', bodies.length >= 4, `${bodies.length}`);
   // a reader may refuse through its shared core (frost_core): look one call deep
