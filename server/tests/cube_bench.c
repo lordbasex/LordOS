@@ -31,6 +31,8 @@
 #include "../src/cube/guard.h"
 #include "../src/ui/ui.h"
 
+#include <GLES2/gl2.h>
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
@@ -205,6 +207,30 @@ static int draw_frame(void) {
     return gpu_offscreen_draw(W, H, view_out0, &frame, out_px);
 }
 static void empty_draw(void *ctx, int out, int w, int h) { (void)ctx; (void)out; (void)w; (void)h; }
+/* a measured frame: the cube drawn into a render target kept for the whole run (no allocation, no read-back), then
+ * glFinish: the time is the CPU work plus the GPU's, as one shown frame costs */
+static GLuint perf_fbo, perf_tex;
+static int timed_frame(void) {
+    if (!perf_fbo) {
+        glGenTextures(1, &perf_tex);
+        glBindTexture(GL_TEXTURE_2D, perf_tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glGenFramebuffers(1, &perf_fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, perf_fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, perf_tex, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return -1;
+    }
+    sim_t += 1000.0 / 60;
+    cube_core_tick(&ENV_OK, sim_t);
+    glBindFramebuffer(GL_FRAMEBUFFER, perf_fbo);
+    glViewport(0, 0, W, H);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    view_out0(&frame, -1, W, H);
+    glFinish();
+    return glGetError() == GL_NO_ERROR ? 0 : -1;
+}
 
 static CubeOpenReq request(int n, int mode, int current, int to, int rtl) {
     CubeOpenReq r;
@@ -254,7 +280,7 @@ static double pct(double *v, int n, double p) { int i = (int)(p * (n - 1) + 0.5)
 
 static int perf(int faces, const char *qualities, int nframes, int fish, const char *csv) {
     FILE *cf = csv ? fopen(csv, "a") : NULL;
-    if (cf && ftell(cf) == 0) fprintf(cf, "renderer,w,h,faces,fish,quality,frames,p50_ms,p95_ms,p99_ms,max_ms,readback_ms,fps_p95\n");
+    if (cf && ftell(cf) == 0) fprintf(cf, "renderer,w,h,faces,fish,quality,frames,p50_ms,p95_ms,p99_ms,max_ms,readback_ms_not_subtracted,fps_p95\n");
     disp_w = W; disp_h = H;
     printf("cube-bench perf: %dx%d, %d faces, %d fish, %d frames each\n", W, H, faces, fish, nframes);
     printf("  snapshots kept: %d of %d\n", snap_faces(faces), faces - 1);
@@ -281,17 +307,16 @@ static int perf(int faces, const char *qualities, int nframes, int fish, const c
             else if (i % 80 == 40) cube_core_button(0, 0, W / 2.0f, H / 2.0f, W, H, sim_t);
             if (i % 80 == 79) cube_core_button(0, 1, W / 2.0f, H / 2.0f, W, H, sim_t);
             double t0 = now_ms();
-            if (draw_frame()) { fprintf(stderr, "cube-bench: draw failed at frame %d\n", i); free(ft); return 1; }
-            ft[i] = now_ms() - t0 - readback;
-            if (ft[i] < 0) ft[i] = 0;
+            if (timed_frame()) { fprintf(stderr, "cube-bench: draw failed at frame %d\n", i); free(ft); return 1; }
+            ft[i] = now_ms() - t0;
             if (!cube_core_is_open()) { fprintf(stderr, "cube-bench: the cube closed itself at frame %d (%s)\n", i, ev_json); break; }
         }
         int got = 0;
-        while (got < nframes && ft[got] > 0) got++;
+        while (got < nframes && ft[got] >= 0) got++;
         qsort(ft, got, sizeof ft[0], cmp_d);
         double p50 = pct(ft, got, 0.5), p95 = pct(ft, got, 0.95), p99 = pct(ft, got, 0.99), mx = got ? ft[got - 1] : 0;
-        printf("  %-6s p50 %7.2f ms  p95 %7.2f ms  p99 %7.2f ms  max %7.2f ms  (read-back %.2f ms taken out)  -> %5.1f fps at p95, quality now %d\n",
-               q, p50, p95, p99, mx, readback, p95 > 0 ? 1000 / p95 : 0, cube_core()->quality);
+        printf("  %-6s p50 %7.2f ms  p95 %7.2f ms  p99 %7.2f ms  max %7.2f ms  (drawn and finished, no read-back)  -> %5.1f fps at p95, quality now %d\n",
+               q, p50, p95, p99, mx, p95 > 0 ? 1000 / p95 : 0, cube_core()->quality);
         if (cf) fprintf(cf, "\"%s\",%d,%d,%d,%d,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f\n", gpu_renderer(), W, H, faces, fish, q, got, p50, p95, p99, mx, readback, p95 > 0 ? 1000 / p95 : 0);
         free(ft);
         cube_core_close(CUBE_C_API);
