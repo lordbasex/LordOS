@@ -2,7 +2,19 @@
  * includes install.c for the static parse_plan; the helper is stubbed, nothing here runs a program. */
 #include "install/install.c"
 
-void admin_say(const char *kind, const char *fmt, ...) { (void)kind; (void)fmt; }
+#include <stdarg.h>
+/* every line an action says, for the dry run's golden lists */
+static char said[16384];
+void admin_say(const char *kind, const char *fmt, ...) {
+    size_t l = strlen(said);
+    if (l + 600 > sizeof said) return;
+    l += (size_t)snprintf(said + l, sizeof said - l, "%s ", kind);
+    va_list ap;
+    va_start(ap, fmt);
+    l += (size_t)vsnprintf(said + l, sizeof said - l, fmt, ap);
+    va_end(ap);
+    snprintf(said + l, sizeof said - l, "\n");
+}
 int admin_run(const char *const argv[]) { (void)argv; return 1; }
 int admin_run_capture(const char *const argv[], char *out, size_t cap) { (void)argv; (void)cap; out[0] = 0; return 1; }
 
@@ -117,6 +129,10 @@ int main(void) {
     T(parse_plan("{\"mode\":\"manual\"}", &p) == 0 && !strcmp(boot_check(&p, 1), "install.badPlan"));
     T(parse_plan("{\"mode\":\"free\"}", &p) == 0 && !strcmp(boot_check(&p, 0), "install.badPlan"));
     T(parse_plan("{\"mode\":\"erase\"}", &p) == 0 && boot_check(&p, 0) == NULL);
+    install_set_unattended(1);
+    T(parse_plan("{\"mode\":\"free\"}", &p) == 0 && boot_check(&p, 0) == NULL);           /* lord-autoinstall may leave it out */
+    T(parse_plan("{\"mode\":\"free\",\"boot\":\"uefi\"}", &p) == 0 && !strcmp(boot_check(&p, 0), "install.bootMismatch"));
+    install_set_unattended(0);
     T(parse_plan("{\"mode\":\"manual\",\"boot\":\"bios\"}", &p) == 0 && boot_check(&p, 0) == NULL && !strcmp(boot_check(&p, 1), "install.bootMismatch"));
     T(parse_plan("{\"mode\":\"free\",\"boot\":\"uefi\"}", &p) == 0 && boot_check(&p, 1) == NULL && !strcmp(boot_check(&p, 0), "install.bootMismatch"));
     T(parse_plan("{\"mode\":\"erase\",\"boot\":\"uefi\"}", &p) == 0 && !strcmp(boot_check(&p, 0), "install.bootMismatch"));
@@ -150,6 +166,96 @@ int main(void) {
     T(parse_plan("{\"disk\":\"sda\",\"acks\":[\"W1\"]}", &p) == 0 && !strcmp(acks_check(&p), "install.warningNotAcknowledged"));
     T(parse_plan("{\"disk\":\"sda\",\"acks\":[]}", &p) == 0 && acks_check(&p) == NULL);
 #endif
+
+    /* ---- dryRun: the exact ordered write list, from the same decisions ---- */
+    { static FspTable t;
+      static Plan dp;
+      memset(&t, 0, sizeof t);
+      t.lsec = 512; t.max_entries = 128; t.total = 128ull * 2097152; t.first = 34; t.last = t.total - 34;
+      /* contract example D on BIOS: 1 bios_grub, 2 ESP, 3 old Linux (deleted), 4 old swap (reused), 5 /home kept */
+      const uint64_t M = 2048, G = 2097152;
+      t.p[0] = (FspPart){ 1, M, 2 * M - 1, 0, 1 };
+      t.p[1] = (FspPart){ 2, 2 * M, 515 * M - 1, 1, 0 };
+      t.p[2] = (FspPart){ 3, 515 * M, 515 * M + 40 * G - 1, 0, 0 };
+      t.p[3] = (FspPart){ 4, 515 * M + 40 * G, 515 * M + 44 * G - 1, 0, 0 };
+      t.p[4] = (FspPart){ 5, 515 * M + 44 * G, 515 * M + 56 * G - 1, 0, 0 };
+      t.n = 5;
+      memset(&v_mp, 0, sizeof v_mp);
+      v_mp.fp.table = t;
+      MpFacts *f = &v_mp.facts;
+      f->uefi = 0; f->mbr = FSP_MBR_PROTECTIVE; f->table_ok = 1; f->table = &v_mp.fp.table; f->fs_avail = 1;
+      strcpy(f->fstype[5], "ext4");
+      memset(&v_mpl, 0, sizeof v_mpl);
+      char cr[300];
+      snprintf(cr, sizeof cr, "root:%llu:%llu,boot:%llu:%llu", (unsigned long long)(515 * M), (unsigned long long)(515 * M + 20 * G - 1),
+               (unsigned long long)(515 * M + 20 * G), (unsigned long long)(515 * M + 20 * G + 512 * M - 1));
+      T(mp_parse_delete("3", &v_mpl) == 0 && mp_parse_create(cr, &v_mpl) == 0 && mp_parse_fs("", &v_mpl) == 0);
+      v_mpl.part[MP_SWAP] = 4; v_mpl.part[MP_HOME] = 5;
+      T(mp_decide(f, &v_mpl) == NULL);
+      memset(&dp, 0, sizeof dp);
+      strcpy(dp.mode, "manual"); strcpy(dp.disk, "sda"); dp.swap = 0;
+      fp_test_uefi = -1;
+      said[0] = 0;
+      dry_run(&dp);
+      static const char *const want_bios =
+        "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"-d\",\"3\",\"-n\",\"6:1054720:42997759\",\"-t\",\"6:8304\",\"-c\",\"6:LordOS\","
+            "\"-n\",\"7:42997760:44046335\",\"-t\",\"7:8300\",\"-c\",\"7:boot\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda4\",\"fs\":\"swap\",\"role\":\"swap\",\"erases\":\"sda4\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda7\",\"fs\":\"ext4\",\"role\":\"boot\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"/\",\"dev\":\"/dev/sda6\",\"fs\":\"ext4\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"/home\",\"dev\":\"/dev/sda5\",\"fs\":\"ext4\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"swap\",\"dev\":\"/dev/sda4\",\"fs\":\"swap\"}\n"
+        "LOG write {\"op\":\"fstab\",\"mount\":\"/boot\",\"dev\":\"/dev/sda7\",\"fs\":\"ext4\"}\n"
+        "LOG write {\"op\":\"copy\",\"dev\":\"/dev/sda6\"}\n"
+        "LOG write {\"op\":\"biosgrub\",\"dev\":\"/dev/sda1\",\"bytes\":1048576}\n"
+        "LOG write {\"op\":\"bootcode\",\"dev\":\"/dev/sda\",\"offset\":0,\"length\":440}\n";
+      T(!strncmp(said, want_bios, strlen(want_bios)));
+      if (strncmp(said, want_bios, strlen(want_bios))) printf("dry run said:\n%s", said);
+      T(strstr(said, "OK install.dryRun count=11") != NULL);
+      T(!strstr(said, "efi") && !strstr(said, "nvram"));             /* nothing of the ESP on BIOS */
+      /* the same plan's typed names: sda3 (deleted) and sda4 (mkswap), not the kept /home */
+      T(parse_plan("{\"disk\":\"sda\",\"typed\":{\"sda3\":\"sda3\",\"sda4\":\"sda4\"}}", &p) == 0 && typed_check(&p, &v_mpl) == NULL);
+
+      /* UEFI: the ESP kept, grub in EFI/LordOS and a firmware entry, no boot code */
+      t.p[0] = (FspPart){ 1, M, 101 * M - 1, 1, 0 }; t.n = 1;
+      memset(&v_mp, 0, sizeof v_mp);
+      v_mp.fp.table = t;
+      f->uefi = 1; f->boot_tool = 1; f->mbr = FSP_MBR_PROTECTIVE; f->table_ok = 1; f->table = &v_mp.fp.table; f->fs_avail = 1;
+      f->esp_fat = f->esp_read = 1; f->esp_free = 64ull << 20;
+      memset(&v_mpl, 0, sizeof v_mpl);
+      snprintf(cr, sizeof cr, "root:%llu:%llu,varlog:%llu:%llu", (unsigned long long)(101 * M), (unsigned long long)(101 * M + 30 * G - 1),
+               (unsigned long long)(101 * M + 30 * G), (unsigned long long)(101 * M + 34 * G - 1));
+      T(mp_parse_create(cr, &v_mpl) == 0);
+      v_mpl.part[MP_ESP] = 1;
+      T(mp_decide(f, &v_mpl) == NULL);
+      dp.swap = 2048;
+      fp_test_uefi = 1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "\"-n\",\"2:206848:63121407\",\"-t\",\"2:8304\"") && strstr(said, "\"-n\",\"3:63121408:71510015\",\"-t\",\"3:8300\",\"-c\",\"3:varlog\""));
+      T(strstr(said, "{\"op\":\"fstab\",\"mount\":\"/boot/efi\",\"dev\":\"/dev/sda1\",\"fs\":\"vfat\"}") != NULL);
+      T(strstr(said, "{\"op\":\"swapfile\",\"mib\":2048}") != NULL);
+      T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\nLOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
+      T(!strstr(said, "bootcode") && !strstr(said, "biosgrub"));
+      T(!strstr(said, "\"op\":\"format\",\"dev\":\"/dev/sda1\""));    /* the kept ESP is never formatted */
+
+      /* free space on BIOS without a bios_grub partition: both entries in one sgdisk call */
+      memset(&v_fp, 0, sizeof v_fp);
+      v_fp.table = t; v_fp.table.n = 0;
+      v_fp.facts.uefi = 0; v_fp.facts.mbr = FSP_MBR_PROTECTIVE; v_fp.facts.table_ok = 1; v_fp.facts.table = &v_fp.table;
+      T(fsp_decide(&v_fp.facts, &v_fp.choice) == NULL && v_fp.choice.bios_new);
+      memset(&dp, 0, sizeof dp);
+      strcpy(dp.mode, "free"); strcpy(dp.disk, "nvme0n1");
+      fp_test_uefi = -1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"-n\",\"1:4096:268433407\",\"-t\",\"1:8304\",\"-c\",\"1:LordOS\","
+                     "\"-n\",\"2:2048:4095\",\"-t\",\"2:ef02\",\"-c\",\"2:biosboot\",\"/dev/nvme0n1\"]}") != NULL);
+      T(strstr(said, "{\"op\":\"biosgrub\",\"dev\":\"/dev/nvme0n1p2\",\"bytes\":1048576}") != NULL);
+      T(strstr(said, "{\"op\":\"format\",\"dev\":\"/dev/nvme0n1p1\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}") != NULL);
+      if (!strstr(said, "1:4096:")) printf("dry run said:\n%s", said);
+      fp_test_uefi = 0; }
 
     /* regions (#53): SUPPORTED lists some UTF-8 regions without the codeset ("en_IN UTF-8"); the
      * wizard always sends it, before any modifier (sdk/localename.js localeOf) */

@@ -68,6 +68,12 @@
 #ifndef HAVE_WINPROBE
 #define HAVE_WINPROBE 0
 #endif
+#if HAVE_WINPROBE
+/* The one place that decides whether winprobe may use #122's read-only ntfs3 probe mount (E-C1, being
+ * asked): 0 makes hibernation, dirty and the Windows folder unknown, which counts as a warning. */
+#define INSTALL_WP_FLAGS WP_MOUNT
+static WpDisk v_wp;                         /* the disk's warnings as install-run found them (dry run) */
+#endif
 #include "../hw/tabletpower.h"
 #include "../localename.h"
 
@@ -320,7 +326,7 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
                   mp.facts.fs_avail & 1u << MP_FS_XFS ? ",\"xfs\"" : "", mp.facts.fs_avail & 1u << MP_FS_BTRFS ? ",\"btrfs\"" : ""); }
 #if HAVE_WINPROBE
         static WpDisk wp;
-        winprobe_disk(k->name, WP_MOUNT, &wp);
+        winprobe_disk(k->name, INSTALL_WP_FLAGS, &wp);
         winprobe_json_disk(f, &wp);
 #endif
         fprintf(f, ",\"parts\":[");
@@ -672,9 +678,8 @@ static const char *typed_check(const Plan *pl, const MpPlan *m) {
 /* The acknowledgements are exactly the warnings this side finds on the disk now. */
 static const char *acks_check(const Plan *pl) {
 #if HAVE_WINPROBE
-    static WpDisk wp;
-    winprobe_disk(pl->disk, WP_MOUNT, &wp);
-    return winprobe_acks_check(&wp, pl->acks);
+    winprobe_disk(pl->disk, INSTALL_WP_FLAGS, &v_wp);
+    return winprobe_acks_check(&v_wp, pl->acks);
 #else
     return pl->acks[0] ? "install.warningNotAcknowledged" : NULL;      /* WINPROBE HOOK */
 #endif
@@ -684,7 +689,8 @@ static const char *acks_check(const Plan *pl) {
  * modes, whose boot loader differs (EFI/LordOS + firmware entry, or GRUB i386-pc in bios_grub). */
 static const char *boot_check(const Plan *pl, int uefi) {
     if (pl->boot[0] && strcmp(pl->boot, "uefi") && strcmp(pl->boot, "bios")) return "install.badPlan";
-    if (fsp_mode(pl->mode) != 0 && !pl->boot[0]) return "install.badPlan";
+    /* lord-autoinstall plans without a person looking: it may leave boot out (the firmware is still this side's) */
+    if (fsp_mode(pl->mode) != 0 && !pl->boot[0] && !unattended) return "install.badPlan";
     if (pl->boot[0] && (strcmp(pl->boot, "uefi") == 0) != (uefi != 0)) return "install.bootMismatch";
     return NULL;
 }
@@ -1097,6 +1103,15 @@ static void dry_run(const Plan *pl) {
         dry_line("{\"op\":\"biosgrub\",\"dev\":\"%s\",\"bytes\":%llu}", bios, (unsigned long long)bios_len);
         dry_line("{\"op\":\"bootcode\",\"dev\":\"%s\",\"offset\":0,\"length\":440}", dev);
     }
+    /* not a write: the warnings found on the disk now, which the plan acknowledged */
+    { static const char *const ids[] = { "W1", "W2", "W3", "W4" };
+      unsigned w = 0;
+#if HAVE_WINPROBE
+      w = v_wp.warn;
+#endif
+      char list[32] = "";
+      for (int i = 0; i < 4; i++) if (w & 1u << i) { if (list[0]) strcat(list, ","); strcat(list, "\""); strcat(list, ids[i]); strcat(list, "\""); }
+      admin_say("LOG", "warnings [%s]", list); }   /* i18n-ok */
     admin_ok("install.dryRun", "count", lerr_int(dry_n), NULL);
 }
 

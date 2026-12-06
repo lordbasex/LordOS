@@ -105,6 +105,8 @@ SRC += src/ui/js_vmcli.c src/vm/vmcli.c
 SRC += src/gpu/dmaread.c
 SRC += src/remote/greeterscale.c
 SRC += src/wl/wlcolor.c src/wl/colorconv.c
+# the installer's Windows warnings (src/install/winprobe.c): before OBJ is computed, or lord-server misses it
+SRC += src/install/winprobe.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
 # ext-background-effect, one file each
 SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
@@ -366,7 +368,6 @@ INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freep
 WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
 INSTALL_DISK_SRC += $(WINPROBE_SRC)
 INSTALL_DISK_HDR += src/install/winprobe.h src/disk/disk.h
-SRC += src/install/winprobe.c
 test: build/winprobe-test
 build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.h src/disk/disk.h
 	@mkdir -p build
@@ -374,7 +375,7 @@ build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.
 	./$@ || { rm -f $@; exit 1; }
 build/install-plan-test: tests/install_plan_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
 # Legacy BIOS on a shared disk (AGENTS.md, exception E1): sector 0 and bios_grub saved, checked, restored and proven, on an image file
 test: build/biosboot-test
 build/biosboot-test: tests/biosboot_test.c src/install/freepart.c src/install/freespace.c src/install/freepart.h src/install/freespace.h
