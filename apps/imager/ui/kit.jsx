@@ -6,7 +6,7 @@
 // Keyboard: Tab / Shift+Tab move a focus ring through every Press and Field of the visible step,
 // Enter or Space activates, Escape goes back (docs/IMAGER.md, "Accessibility"). The desktop app
 // uses the browser's own focus instead (platform.domFocus) and gets real screen-reader labels.
-import { View, Text, ScrollView, TextInput, Alma, useTheme, useKeyboard, typeScale, spacing, createStore, useStore } from '@lordos/sdk';
+import { View, Text, ScrollView, TextInput, PasswordField, Alma, useTheme, useKeyboard, typeScale, spacing, createStore, useStore } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { platform } from '../platform.js';
 
@@ -68,7 +68,8 @@ export function Press({ id, label, role = 'button', onClick, disabled, selected,
 }
 
 // A labelled text field (with its error or hint underneath)
-export function Field({ id, label, value, onChange, placeholder, secure, secret, error, hint, width, suffix, onSubmit, mono }) {
+// field: a usePassword holder (a secret field where LordOS has one: the text is never here; docs/TEXT-INPUT-SECRET.md)
+export function Field({ id, label, value, onChange, placeholder, secure, secret, error, hint, width, suffix, onSubmit, mono, field }) {
   const t = useTheme();
   const fid = useId(id);
   const f = useFocused(fid);
@@ -79,8 +80,8 @@ export function Field({ id, label, value, onChange, placeholder, secure, secret,
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
         <View style={{ width: width || undefined, flex: width ? 0 : 1, borderRadius: t.controlRadius + 2,
           boxShadow: f && !platform.domFocus ? `0 0 0 2px ${t.accent}` : 'none' }}>
-          <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} secret={secret} eye={false}
-            onSubmit={onSubmit} style={mono ? { fontFamily: 'monospace' } : undefined} {...platform.a11y({ label: label || placeholder, role: 'textbox', invalid: !!error })} />
+          {field ? <PasswordField key={f ? `f${f}` : 'n'} autoFocus={!!f} field={field} placeholder={placeholder} onSubmit={onSubmit} /> : <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} secret={secret} eye={false}
+            onSubmit={onSubmit} style={mono ? { fontFamily: 'monospace' } : undefined} {...platform.a11y({ label: label || placeholder, role: 'textbox', invalid: !!error })} />}
         </View>
         {suffix ? <Text style={{ fontSize: typeScale.body, color: t.textDim }}>{suffix}</Text> : null}
       </View>

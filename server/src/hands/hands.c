@@ -429,10 +429,15 @@ int hands_native_guard(const char *name) {
          * with their password on the login screen; forgetting a change that waits (hands.confirmCancel) is never refused */
         "hands.confirm", "hands.confirmPassword",
         /* a secret field (secret/secfield.h) takes the keyboard for itself: opening one is the person's own doing */
-        "secret.open", "secret.paste",
+        "secret.open", "secret.paste", "secret.fill", "secret.keep", "secret.store", "secret.keepSave", "secret.keepSaved",
         /* the handle variants of requests that were already the person's only (admin.request, vault.request): the
          * password comes from a secret field instead of a string (docs/TEXT-INPUT-SECRET.md) */
         "users.setPassword", "users.create", "vault.unlockLogin",
+        /* (stage 1) more of them: the login screen's sign-in, root's password (admin-rescue, ssh-root*), the TURN password,
+         * the installer's account, a machine's recovery key, sudo's password in Terminal's Files mode */
+        "greeter.login", "users.rescue", "sshroot.", "remote.setIce", "install.start", "vm.keyEnterSecret", "sftp.openRoot",
+        /* (stage 3) the network's requests and a share's mount, built in C: admin.request's own, by another name */
+        "net.wifiConnect", "net.vpnSave", "net.vpnCredentials", "lan.mount",
         /* (step 3) taking the hold off after a Stop ("Turn back on"): the person's only, or Stop would be the agent's to undo */
         "hands.unhold",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since

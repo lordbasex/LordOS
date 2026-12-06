@@ -2,10 +2,13 @@
 // FIDO2 security key, password + key file, recovery key) and showing the recovery key to print
 // or save. A centered column (360 px; 440 px for the forms with more choices), the padlock, a
 // 22 px title, a neutral method switch and one primary button (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, requestPermission, print, fs, t } from '@lordos/sdk';
+// The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
+// (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
+// lord-vault from the fields; this code holds a count and a handle.
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, requestPermission, print, fs, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { app, req, refreshStatus, errorText, APP_ID, toast, appMode } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, APP_ID, toast, appMode } from './api.js';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 
@@ -77,9 +80,7 @@ export function UnlockView() {
   const has = (type) => slots.some((s) => s.type === type);
   const first = has('password') ? 'password' : has('passkey') ? 'passkey' : has('keyfile') ? 'keyfile' : has('fido') ? 'fido' : 'recovery';
   const [method, setMethod] = useState(first);
-  const [pw, setPw] = useState('');
-  const [rec, setRec] = useState('');
-  const [pin, setPin] = useState('');
+  const pw = usePassword(PLAIN), rec = usePassword(PLAIN), pin = usePassword(PLAIN);
   const [keyfile, setKeyfile] = useState('');
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState('');
@@ -91,25 +92,26 @@ export function UnlockView() {
     app.set((s) => ({ ...s, touch: false }));
     try {
       const args = { method };
+      const native = pw.native, fields = {};      // native: the fields' handles, for the session to read; else their text
       let files;
-      if (method === 'password' || method === 'passkey') args.password = pw;
-      if (method === 'recovery') args.recovery = rec;
       if (method === 'keyfile' || method === 'passkey') {
-        if (!keyfile) { setBusy(false); setErr(t('passwords.unlock.needKeyfile')); return; }
+        if (!keyfile) { setBusy(false); setErr(t('passwords.unlock.needKeyfile')); return; }     // (nothing typed is used yet)
         files = fileReq([keyfile, 'r']);
       }
+      if (method === 'password' || method === 'passkey') { if (native) fields.password = pw.take(); else args.password = pw.text; }
+      if (method === 'recovery') { if (native) fields.recovery = rec.take(); else args.recovery = rec.text; }
       if (method === 'fido') {
         const ok = await requestPermission(APP_ID, 'usb');
         if (!ok) throw Object.assign(new Error('denied'), { code: 'fido-denied' });
         const a = lord.vault.fidoAttach(APP_ID);
         if (!a.ok) throw Object.assign(new Error(a.error), { code: a.error });
-        if (pin) args.pin = pin;
+        if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
       }
-      const r = await req('unlock', args, files);
+      const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.unlock', fields, args, files) : await req('unlock', args, files);
       setMs(r.ms ?? null);
-      setPw(''); setRec(''); setPin('');
+      pw.clear(); rec.clear(); pin.clear();
       await refreshStatus();
-    } catch (e) { setErr(errorText(e.code)); }
+    } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); }
     if (keyfile && typeof keyfile !== 'string') setKeyfile('');     // an fd is used up: pick it again
     setBusy(false);
     app.set((s) => ({ ...s, touch: false }));
@@ -125,7 +127,7 @@ export function UnlockView() {
       <Head pic={<Padlock size={64} />} title={t('passwords.unlock.title')} sub={t('passwords.unlock.subtitle')} />
       {opts.length > 1 && <View style={{ alignItems: 'center' }}><Segmented appearance="neutral" options={opts} value={method} onChange={(m) => { setMethod(m); setErr(''); }} /></View>}
       {(method === 'password' || method === 'passkey') && (
-        <TextInput value={pw} onChange={setPw} secure autoFocus placeholder={t('passwords.unlock.password')} onSubmit={go} />
+        <PasswordField field={pw} autoFocus placeholder={t('passwords.unlock.password')} onSubmit={go} />
       )}
       {(method === 'keyfile' || method === 'passkey') && (
         <FileRow file={keyfile} empty={t('passwords.unlock.noKeyfile')} button={t('passwords.unlock.chooseKeyfile')} onPick={() => setPicking(true)} />
@@ -136,11 +138,12 @@ export function UnlockView() {
             <Glyph kind="key" size={16} color={th.accent} />
             <Text style={{ flex: 1, fontSize: 12, color: th.text, lineHeight: 17 }}>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insert')}</Text>
           </View>
-          <TextInput value={pin} onChange={setPin} secure placeholder={t('passwords.fido.pinOptional')} onSubmit={go} />
+          <PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} onSubmit={go} />
         </View>
       )}
       {method === 'recovery' && (
-        <TextInput value={rec} onChange={setRec} placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
+        // the recovery key opens the vault like its password: hidden as it is typed (it was in sight before 0.8.9.6.4)
+        <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
       )}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
       <Button primary label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.unlock.working')) : t('passwords.unlock.button')} onClick={go} />
@@ -156,46 +159,49 @@ export function CreateView() {
   const th = useTheme();
   const st = useStore(app);
   const [method, setMethod] = useState('password');
-  const [pw, setPw] = useState('');
-  const [pw2, setPw2] = useState('');
+  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), pin = usePassword(PLAIN);
   const [score, setScore] = useState(null);
   const [keyPath, setKeyPath] = useState('');
   const [picking, setPicking] = useState(false);
-  const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState(null);
+  // how strong it is: lord-vault's estimate. For a secret field the session asks it from the field and only the
+  // numbers come here (pw.strength()); for an ordinary one the text goes in the request, as before
   useEffect(() => {
-    if (!pw) { setScore(null); return; }
+    if (!pw.filled) { setScore(null); return undefined; }
+    if (pw.native) { setScore(pw.strength()); return undefined; }
     let live = true;
-    req('strength', { password: pw }).then((r) => live && setScore(r)).catch(() => {});
+    req('strength', { password: pw.text }).then((r) => live && setScore(r)).catch(() => {});
     return () => { live = false; };
-  }, [pw]);
+  }, [pw.chars, pw.text, pw.native]);
   if (recovery) return <RecoveryView code={recovery} onDone={() => { setRecovery(null); refreshStatus(); }} />;
   const needPw = method === 'password' || method === 'passkey';
   const needKey = method === 'keyfile' || method === 'passkey';
   const go = async () => {
     setErr('');
-    if (needPw && pw.length < 8) { setErr(t('passwords.create.short')); return; }
-    if (needPw && pw !== pw2) { setErr(t('passwords.create.mismatch')); return; }
+    if (needPw && pw.chars < 8) { setErr(t('passwords.create.short')); return; }
+    if (needPw && !samePasswords(pw, pw2)) { setErr(t('passwords.create.mismatch')); return; }
     if (needKey && !keyPath) { setErr(t('passwords.create.needKeyPath')); return; }
     setBusy(true);
     try {
       const args = { method };
+      const native = pw.native, fields = {};
       let files;
-      if (needPw) args.password = pw;
+      // the repeat goes with the password: the session compares them again, where the text is
+      if (needPw) { if (native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
       if (needKey) { args.newkey = true; files = fileReq([keyPath, 'w']); }
       if (method === 'fido') {
         const ok = await requestPermission(APP_ID, 'usb');
         if (!ok) throw Object.assign(new Error('denied'), { code: 'fido-denied' });
         const a = lord.vault.fidoAttach(APP_ID);
         if (!a.ok) throw Object.assign(new Error(a.error), { code: a.error });
-        if (pin) args.pin = pin;
+        if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
       }
-      const r = await req('create', args, files);
-      setPw(''); setPw2('');
+      const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.create', fields, args, files) : await req('create', args, files);
+      pw.clear(); pw2.clear(); pin.clear();
       setRecovery(r.recovery);
-    } catch (e) { setErr(errorText(e.code)); }
+    } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); }
     setBusy(false);
   };
   return (
@@ -211,8 +217,8 @@ export function CreateView() {
       </View>
       {needPw && (
         <View style={{ gap: 8 }}>
-          <TextInput value={pw} onChange={setPw} secure autoFocus placeholder={t('passwords.create.password')} />
-          <TextInput value={pw2} onChange={setPw2} secure placeholder={t('passwords.create.repeat')} onSubmit={go} />
+          <PasswordField field={pw} autoFocus placeholder={t('passwords.create.password')} />
+          <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={go} />
           {score && <StrengthBar score={score.score} bits={score.bits} />}
         </View>
       )}
@@ -222,7 +228,7 @@ export function CreateView() {
       {method === 'fido' && (
         <View style={{ gap: 8 }}>
           <Hint>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insertCreate')}</Hint>
-          <TextInput value={pin} onChange={setPin} secure placeholder={t('passwords.fido.pinOptional')} />
+          <PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} />
         </View>
       )}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}

@@ -6,7 +6,7 @@
 import {
   View, Text, TextInput, Button, useTheme, useAppWindow, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
   formatNumber, direction, t as tr, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, SearchField, EmptyState, useFilesDrop, FilesDropHint,
-  useSidebar, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand,
+  useSidebar, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, PasswordField, usePassword, dropKept,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageCache } from './cache.js';
@@ -95,7 +95,15 @@ export default function PdfViewer() {
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [needPass, setNeedPass] = useState(false);
-  const [password, setPassword] = useState('');
+  // the document's password: its text (an ordinary field) or a source, { k }: typed into a secret field and kept in
+  // lord-server for this file, so that Reopen needs no second typing (docs/TEXT-INPUT-SECRET.md). Dropped with the
+  // document, and when it was wrong.
+  const [password, setPasswordState] = useState('');
+  const kept = useRef(0);
+  const setPassword = (v) => { const tk = v && typeof v === 'object' ? v.k : 0; if (kept.current && kept.current !== tk) dropKept(kept.current); kept.current = tk; setPasswordState(v); };
+  useEffect(() => () => { if (kept.current) dropKept(kept.current); kept.current = 0; }, []);
+  const lastPath = useRef(null);       // (Reopen closes and opens the same file: its password stays; another file's never does)
+  useEffect(() => { if (path && lastPath.current && path !== lastPath.current) setPassword(''); if (path) lastPath.current = path; }, [path]);
   const [rev, setRev] = useState(0);                  // something arrived from lord-doc: redraw
   const [zoom, setZoom] = useState(saved?.zoom || 'width');   // number | 'width' | 'page'
   const [rot, setRot] = useState(0);
@@ -163,7 +171,8 @@ export default function PdfViewer() {
       }
     }).catch((e) => {
       if (!alive) return;
-      if (e.code === 'password') { setNeedPass(true); setError(password ? tr('pdf.wrongPassword') : null); }
+      if (e.code === 'password') { setNeedPass(true); setError(password ? tr('pdf.wrongPassword') : null); if (kept.current) { dropKept(kept.current); kept.current = 0; } }
+      else if (password && typeof password === 'object' && (e.code === 'keyring.notFound' || e.code === 'hands.refused' || e.code === 'sys.badArgument')) { setNeedPass(true); setError(null); }      // the kept one is gone: asked again
       else setError(e.code === 'invalid' ? tr('pdf.invalid') : tr('pdf.openError', { error: e.message }));
     });
     wm.setTitle(wid, fs.basename(path));
@@ -558,7 +567,8 @@ export default function PdfViewer() {
     if (editField.f.type === 'text') {
       fieldEditor = (
         <View style={{ position: 'absolute', left: l, top: tp, width: Math.max(60, v.width) }}>
-          <TextInput autoFocus value={editField.value} onChange={(x) => setEditField((f) => ({ ...f, value: x }))} onSubmit={() => commitField(editField.value)}
+          {/* a field the document marks as a password is typed hidden (out of captures and an AI agent's tree) */}
+          <TextInput autoFocus secure={!!editField.f.password} value={editField.value} onChange={(x) => setEditField((f) => ({ ...f, value: x }))} onSubmit={() => commitField(editField.value)}
             onCancel={() => setEditField(null)} size={Math.max(10, Math.min(18, v.height * 0.6))} style={{ height: Math.max(22, v.height) }} />
         </View>
       );
@@ -661,7 +671,7 @@ export default function PdfViewer() {
           {needPass && (
             <View style={{ position: 'absolute', left: view.w / 2 - 160, top: view.h / 2 - 70, width: 320, padding: 20, gap: 12, borderRadius: 12, backgroundColor: th.windowBg, boxShadow: '0 12px 30px rgba(0,0,0,0.4)' }}>
               <Text style={{ fontSize: 15, fontWeight: 600, color: th.text }}>{tr('pdf.passwordTitle')}</Text>
-              <PassField onSubmit={(p) => setPassword(p)} />
+              <PassField path={path} onSubmit={(p) => setPassword(p)} />
               {error ? <Text style={{ fontSize: 11, color: '#ff453a' }}>{error}</Text> : null}
             </View>
           )}
@@ -701,9 +711,16 @@ export default function PdfViewer() {
   );
 }
 
-function PassField({ onSubmit }) {
-  const [v, setV] = useState('');
-  return <TextInput autoFocus secure value={v} onChange={setV} onSubmit={() => onSubmit(v)} placeholder={tr('pdf.password')} />;
+// The document's password: a secret field when it can be. Enter keeps it in lord-server for this file and gives the
+// viewer its source; an ordinary field gives its text, as before.
+function PassField({ path, onSubmit }) {
+  const field = usePassword();
+  const go = () => {
+    if (!field.filled) return;
+    if (field.native) { const src = pdf.keepPassword(path, field.take()); if (src) onSubmit(src); return; }
+    const v = field.text; field.clear(); onSubmit(v);
+  };
+  return <PasswordField autoFocus field={field} onSubmit={go} placeholder={tr('pdf.password')} />;
 }
 
 function FindField({ th, query, setQuery, hits, onFind, onNext, focusReq, disabled, width = 180 }) {

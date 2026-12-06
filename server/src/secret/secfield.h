@@ -47,7 +47,8 @@
 #include <stddef.h>
 
 #define SECFIELD_MAX_MS (5 * 60 * 1000)     /* a field left open is wiped and closed after this long */
-#define SECFIELD_MAX 8                      /* fields open at once: a form's (current, new, repeat), another window's, a prompt's */
+#define SECFIELD_MAX 16                     /* fields open at once: a form's (current, new, repeat), another window's, a prompt's, an isolated app's */
+#define SECFIELD_APP_MAX 6                  /* of them, one isolated app's (an owner other than the shell) */
 
 typedef struct {
     /* the shell is told: what is "change" (chars typed now; also Caps Lock changed), "submit" (Enter), "tab" and
@@ -57,6 +58,9 @@ typedef struct {
     double (*now)(void);                    /* ms, monotonic */
     /* the clipboard's text as lord-server holds it (NUL-terminated), or NULL: nothing to paste, or not now. May be NULL. */
     const char *(*paste)(void);
+    /* an isolated app's field (owner: its process, never 0): the same words for that app alone (sec/brokersecret.c
+     * sends them down its broker connection); the shell is told nothing of it. May be NULL: such events are dropped. */
+    void (*owner_event)(int owner, int handle, const char *what, size_t chars);
 } SecFieldHost;
 
 void secfield_init(const SecFieldHost *h);
@@ -80,6 +84,36 @@ int  secfield_caps(void);                   /* Caps Lock as the last key a field
 int  secfield_paste(int handle);
 /* do two open fields hold the same text (a password and its repeat)? 1 yes, 0 no or not two open fields */
 int  secfield_same(int a, int b);
+/* ---- an isolated system app's fields (stage 2, docs/TEXT-INPUT-SECRET.md "Isolated apps") ----
+ * A field belongs to who added it: the shell (owner 0: every function above, which never reach another owner's field)
+ * or an isolated app (owner: its process id, > 0; sec/brokersecret.c). The buffer and the keys are lord-server's all
+ * the same; an owner only names its own handles, and is told only of them. */
+int  secfield_owner(int handle);                        /* 0 the shell's, > 0 that app's, -1 not an open field */
+/* a form's field for `owner` (> 0): its handle, or -1 (SECFIELD_APP_MAX of its own are open, SECFIELD_MAX in all, no page) */
+int  secfield_add_for(int owner);
+/* 1 when `handle` is an open field of `owner` (0: the shell) */
+int  secfield_is(int owner, int handle);
+/* every field of `owner` wiped and closed, nobody told (its connection is gone) */
+void secfield_owner_gone(int owner);
+int  secfield_count_of(int owner);
+/* the functions above for an app's own fields: a handle of the shell's or of another app's is not an open field to it.
+ * -1 for owner <= 0. focus_as(owner, 0) gives the keys back only when a field of that owner has them */
+int  secfield_focus_as(int owner, int handle);
+int  secfield_close_as(int owner, int handle);
+int  secfield_chars_as(int owner, int handle);
+int  secfield_paste_as(int owner, int handle);
+int  secfield_same_as(int owner, int a, int b);
+int  secfield_check_as(int owner, int handle, int (*rule)(const char *text, size_t bytes));
+int  secfield_take_all_as(int owner, const int *handles, int n, void (*use)(const char *const *text, const size_t *bytes, void *ctx), void *ctx);
+/* the owner of the field with the keys (0: the shell's, or no field has them; see secfield_active) */
+int  secfield_active_owner(void);
+/* A field's text put there by lord-server itself (a password read from lord-vault for it: lord.secret.fill), in place
+ * of what it held: one line, no control characters, whole or not at all. Its owner is told "change". 0 set, -1 not an
+ * open field, or text it can't hold (then the field is as it was) */
+int  secfield_set(int handle, const char *text, size_t bytes);
+/* a closed rule's answer about what a field holds now (secret/seccheck.h: a word or a number, never text). Nothing is
+ * consumed: the field stays open with what it holds. -1 not an open field or no rule */
+int  secfield_check(int handle, int (*rule)(const char *text, size_t bytes));
 /* a key of this computer's keyboards, before anything else sees it (main.c on_input): 1 taken (never passed on) */
 int  secfield_key(int code, int value);
 /* the keys held are no longer known (the session left the monitor: they are released where lord-server can't see) */

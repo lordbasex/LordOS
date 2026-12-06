@@ -718,6 +718,135 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one
   QuickJS runtime per extension, data only, LordOS draws), its security analysis and the effort. Nothing is built and
   it is not scheduled: it is decided after a small prototype and the community's proposals.
+- **Secret fields, stage 4: Cloud, Machines' guest passwords, a PDF's password and the Imager** (approved by the
+  maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4"). In development.
+  - **Cloud** (Settings → Cloud): the person's own client secret, every field a provider marks secret, the password
+    rclone asks for, and an encrypted folder's passphrase, its repeat and an existing folder's salt are typed into
+    secret fields. `lord.cloud.beginSignIn`, `add` (`{ secrets: { name: handle } }`), `answer` and `cryptDraft` take
+    the fields' handles; lord-server writes the texts into the request itself, refuses a name the provider does not
+    mark secret, compares the repeat, and the strength line comes from lord-vault's numbers.
+  - **Machines**: an imported disk's root password and the account's password of an install without questions (every
+    kind of guest) are secret fields; `lord.vm.create` takes their handles and keeps only what it kept before (a hash,
+    or the answer file's encoded password).
+  - **PDF**: a protected document's password is a secret field, kept in lord-server for that file
+    (`lord.doc.keepPassword`; the file is named by lord-server from its device and inode) and written into `open`
+    there. Reopen needs no second typing; a wrong password, another file and closing the window drop it.
+  - **Imager**: the card's user password, its repeat and the Wi-Fi password are secret fields on LordOS; Next gives
+    `lord.imager.hashPassword` and `lord.imager.wifiPsk` their handles and only the hash and the key are kept until the
+    write (before, the three texts stayed in memory until then). Its Show button is gone there.
+  - `lord.secret.check(handle, 'bytes')`: how many bytes a field's text is (a number).
+- **A kept password is one target's** (found by the security review of stage 3). A password kept in lord-server for
+  more than one use (Files' shares, Remote Desk, Databases, a stream) is bound to the server, the computer, the
+  favourite or the camera it was typed for, and the native that sends it names that target itself: Databases'
+  password sheet could leave one favourite's password kept and offer it to another. Both of Databases' fields are now
+  wiped when the favourite is done with or another is selected.
+- **Saved passwords read without stalling the desktop.** Mail's kept passwords at login and a camera widget's password
+  are read from lord-vault without lord-server waiting for it (before, each could hold every frame for up to 1.5 s
+  while the keyring's key was being derived).
+- **Fixed**: the VPN sign-in's Cancel left what was typed in its field; Remote Desk never signed in again after a
+  dropped connection (its retry was cancelled by its own cleanup).
+- **Secret fields, stage 3: Wi-Fi, VPN, Files' network, Remote Desk, Databases and streams; saved passwords stay in
+  lord-server** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 3").
+  - **A native's password is a source** (`server/src/ui/js_secsrc.c`): its text as before, a secret field's handle, a
+    kept one (`{ k }`) or the saved one (`{ saved }`, the keyring item's name: lord-server reads it). The forms no
+    longer read a saved password into JavaScript to prefill a field: they list the keyring by name.
+  - **A kept password** (`server/src/secret/seckeep.c`, `lord.secret.keep` / `keepDrop` / `store` / `keepSave`): a
+    password typed once and used more than once (list a server's shares then mount one; sign a remote desktop in
+    again after a drop; keep a database's only after the server took it; offer it to Passwords) lives in a locked page
+    under a token, for the natives of one family, ten minutes or its window's life, wiped with the fields.
+  - **Passwords into a field** (`lord.secret.fill`): the 🔑 button lists titles and user names, and the password
+    picked is read from lord-vault into the field by lord-server.
+  - **Settings → Network**: a Wi-Fi password and a hidden network's (`lord.net.wifiConnect`; the hidden one's length is
+    lord-server's answer, `lord.secret.check` `wifi`), a VPN form's secrets (`lord.net.vpnSave`: each secret's line is
+    a place lord-server completes, byte for byte what the form built) and a VPN's sign-in (`lord.net.vpnCredentials`).
+    The same closed actions of lord-netd, built in C.
+  - **Files → Network** (`lord.lan.listShares` / `mount` / `connect`), **Remote Desk** (`lord.rdesk.open`; a
+    credential's password and its move to another user name are written by lord-server), **Databases**
+    (`lord.sql.open`) and **streams** (the password field is a secret field; `lord.media.stream` is given the address
+    without credentials, the user and the keyring item's name, and lord-server joins them).
+  - **Mail in the session**: lord-maild's question is answered by `lord.mail.authKept` (lord-server reads the kept
+    password); the shell reads no `mail:*` item any more.
+  - In these fields: no eye, no caret movement or selection; a field filled from Passwords shows dots.
+  - Tests: `build/seckeep-test` (37 checks), `build/secuse-test` (219: Wi-Fi 3 and 4 lines, share-mount's six, the
+    VPN fixture shared with `tests/vpn_secret_lines_test.mjs`, the `wifi` rule with wifimodel's lengths, the vault's
+    requests, the stream address), `wifi_model_test`, and the scene `secret_fields_s3_scene` (25 checks).
+- **Secret fields, stage 2: Passwords and Mail** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md
+  "Isolated apps"). The password fields of the two isolated system apps are typed outside JavaScript too. The field
+  is the session's lord-server's (the keys reach it before any app), the app owns a handle, and the one use of a field
+  is a verb of a closed table in lord-server.
+  - **Passwords**: unlocking (the master password, a security key's PIN, the recovery key, which was typed in sight
+    and is now hidden), a new vault (with its strength bar, from numbers only), changing the password, adding a way
+    to unlock, importing a vault or a .kdbx file, and the passphrases of Mail keys' backup and import. Its entries,
+    the generator, reveal and the codes are as they were: showing them is what the app is for.
+  - **Mail**: an account's password when it is added and when it is asked again; the keyring item and lord-maild's
+    sign-in are done by lord-server (`mail.auth`; a provider's app password shown in groups loses its spaces there).
+    Mail no longer reads a password back from the keyring: adding the provider's other account (`addLinked`) and
+    answering lord-maild's "need-auth" are `mail.reauth`, where lord-server reads the kept password and gives it to
+    lord-maild itself.
+  - **`BOP_SECRET`** (system apps only; `server/src/sec/brokersecret.c`): `add`, `focus`, `close`, `chars`, `same`,
+    `paste`, `check`, `caps`, `usable`, `use`. A handle belongs to the connection that added it; no other connection
+    and not the shell can name it (`secfield.c` owners; 6 fields for one app, 16 in all). An app's field has the keys
+    only while one of its windows has the keyboard, and every field of an app is wiped when its connection closes.
+    `paste` takes, and uses up, the one paste the person gave that app's window. `add`, `focus` of a field, `paste`
+    and `use` are refused on an AI agent's input.
+  - **The closed table** (`server/src/secret/secuse_app.c`): `vault.unlock`, `vault.create`, `vault.password-change`,
+    `vault.slot-add`, `vault.import`, `vault.import-vault`, `vault.mailkey-backup`, `vault.mailkey-import` (Passwords),
+    `mail.auth`, `mail.reauth` (Mail): which field becomes which member, and which plain members may go beside them.
+  - **lord-vault `app-req`**: a request lord-server built from Passwords' fields is handled as that app's own (its
+    channel's role and checks) and answered to the app on its own channel. An app channel now has a tag.
+  - **`lord.secret.check(handle, 'strength')`**: lord-vault's estimate of what a field holds, three numbers.
+  - In these fields: no eye, no caret movement or selection, no menu; a failed request empties them.
+  - Tests: `build/brokersecret-test` (the real handler, fields and table: 109 checks), `build/secuse-test` (the table
+    and its builders), `build/secfield-test` (owners), `build/vault-e2e` (app-req against a real lord-vault in a
+    temporary home), `build/brokerkr-e2e` (the keyring item and the kept password), and the scene
+    `app_secret_scene` (Passwords and Mail).
+- **Secret fields, stage 1: the login screen, root's passwords, the installer, a machine's recovery key and sudo in
+  Terminal** (approved by the maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md). More password fields are typed
+  outside JavaScript: lord-server takes this computer's keys into a locked page and the native that needs the password
+  is given the field's handle. Each native builds, in C (`server/src/secret/secuse.c`), the same request JavaScript
+  sent before, for the same destination; nothing new is reachable and no root action accepts more than it did.
+  - **The login screen and the lock screen** (`themes/greeter`): `lord.greeter.login(user, handle)` sends
+    lord-sessiond's `{"t":"login"}` request from the field. The field takes the keys by itself whenever the screen
+    shows, after a wrong password and after lord-server closed it (its five-minute limit), so the mouse is never
+    needed. It is an ordinary password field, sending what it always sent, whenever a secret field can't be typed
+    into: no keyboard of this computer, the on-screen keyboard, someone at the remote desktop (asked again every
+    second), or no field to be had.
+  - **The Store's administrator rescue** (root's password): `lord.users.rescue(handle)` → `admin-rescue`.
+  - **Settings → Sharing**: the administrator's password of every "root over SSH" change, root's new password and its
+    repeat (`lord.sshroot.set`, `.key`, `.password` → `ssh-root`, `ssh-root-key`, `ssh-root-password`), and the TURN
+    password (`lord.remote.setIce` → `remote-ice`; only the `turn_pass` line comes from the field).
+  - **The installer and the first start's account**: `lord.install.start(action, job, password, repeat)` adds the
+    password to the job as its `"password"` member (a job that already has one is refused). The fields are the
+    wizard's, so what is typed on the account's step is still there at Install; a password that is gone by then (the
+    five-minute limit, or a failed attempt that used it) sends the person back to that step instead of sending a job
+    without one. The job with the password as text (an ordinary field) is now sent quietly: it was kept as the action
+    "in progress" until the installation ended.
+  - **A machine's recovery key** (`apps/machines/vmkey.jsx`): `lord.vm.keyEnterSecret`; whether what is typed is a key
+    is lord-server's answer (`lord.secret.check(handle, 'hex64')`), which enables the button as before.
+  - **Terminal's Files mode, sudo's password**: `lord.sftp.openRoot(sid, handle)`.
+  - **`lord.secret.check(handle, rule)`** (new): a closed rule's answer about a field's text (`server/src/secret/
+    seccheck.c`; today `hex64`), a yes or no, never text; the field is not consumed.
+  - All the new natives are refused on an AI agent's input (`hands_native_guard`). In these fields: no eye, no caret
+    movement or selection, and a failed request empties the field (as in the fields converted before).
+  - `PasswordField`: `hold`, `field.check(rule)`; a field that goes away with nothing typed holds nothing in
+    lord-server; when lord-server has no field to give, password fields are ordinary ones for ten minutes instead of
+    fields that can't be typed into.
+  - Tests: `build/secuse-test` (the new builders and the rule), `build/secfield-test` (a check consumes nothing),
+    `build/hands-test` and `tests/hands_deny_test.mjs` (the guard), and four scenes: `greeter_secret_scene`,
+    `secret_fields_s1_scene`, `installer_secret_scene`, `stream_address_scene`.
+- **A network stream's address is asked for in three fields: Address, User, Password** (the Player's "Open address…"
+  and the desktop's video widget; `sdk/streamfields.jsx`, `sdk/streammodel.js`). The password was typed in sight inside
+  `rtsp://user:password@host/…`. An address pasted or typed with credentials is split by itself and the Address field
+  is left without them; a password may hold an `@` or a `:` (the credentials end at the last `@` of the host part, and
+  are percent-decoded), an IPv6 host in brackets and `udp://@group` are left alone. The password is a hidden field. As
+  before it goes to the keyring (Passwords) and never to `settings.json`, and the full address is put together only
+  when the stream is opened, so playback is unchanged. The address shown while it plays, in the saved list, in a
+  list's channels and as the stream's title never carries credentials (`shownAddress`); a channel of an M3U list that
+  carries them plays as it is and is saved split. Nothing changes in how streams are stored: no migration.
+- **Hidden where they were in sight**: a PDF form's field marked as a password is typed hidden (`apps/pdf`); the
+  Secure Boot one-time password in the Store is `protected` (out of captures and an AI agent's tree); in Passwords, a
+  code's seed is typed hidden with the eye to look at it, and a hidden multi-line field (a private key, a seed phrase)
+  is dots while it is typed too, has the eye, and is `protected`.
 - **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
   `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
   tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the

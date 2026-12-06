@@ -22,6 +22,11 @@
  *                                  was unlocked) and hands it to lord-maild; nothing comes back
  */
 #include "js_mail.h"
+#include "../secret/secuse.h"
+#include "../secret/secuse_app.h"
+#include "../secret/secvault.h"
+#include "js_secfield.h"
+#include <stdlib.h>
 #include "js_sys.h"
 #include "js_err.h"
 #include "ui.h"
@@ -173,6 +178,42 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     }
     int id = mail_request(j, len, fds, nfds);
     JS_FreeCString(c, j);
+    return JS_NewInt32(c, id);
+}
+
+/* lord.mail.authKept(acct, user) → an id; then 'ok' | 'locked' | 'missing' (no keyring yet) | 'none' | 'failed': lord-maild is given the password the keyring
+ * keeps for that account (owner "mail", service "mail:<acct>"), read here (secret/secvault.h) and never in JavaScript:
+ * what the desktop did with keyring.get and an "auth" request when lord-maild asked (sdk/mail.js answerNeedAuth), and
+ * what the isolated Mail's "mail.reauth" does (sec/brokersecret.c). It decides nothing and shows nothing. */
+typedef struct { int id; char acct[72]; } AuthKept;
+static void auth_kept_done(int r, const char *text, size_t bytes, void *ctx) {
+    AuthKept *a = ctx;
+    int sent = 0;
+    if (r == SECVAULT_OK) {
+        char j[SECUSE_MAX];
+        int n = sua_mail_auth(j, sizeof j, a->acct, text, bytes);
+        sent = n > 0 && mail_request(j, (size_t)n, NULL, 0) > 0;
+        explicit_bzero(j, sizeof j);
+    }
+    js_secret_async_event(a->id, r == SECVAULT_OK ? (sent ? "ok" : "failed") : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NOKEYRING ? "missing" : r == SECVAULT_NONE ? "none" : "failed", 0);
+    free(a);
+}
+/* It is asked at login, while lord-vault may still be opening the keyring (a key derivation): lord-server does not wait
+ * for the answer (secvault_keyring_async). → an id (> 0; 0: not asked); the word comes as __lordSecretAsync(id, word, 0). */
+static JSValue f_auth_kept(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *acct = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL, *user = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    int id = 0;
+    AuthKept *a = acct && user && acct[0] && strlen(acct) <= 64 && strlen(user) < 256 ? calloc(1, sizeof *a) : NULL;
+    if (a) {
+        char service[96];
+        a->id = js_secret_async_id();
+        snprintf(a->acct, sizeof a->acct, "%s", acct);
+        snprintf(service, sizeof service, "mail:%s", acct);
+        if (secvault_keyring_async("mail", service, user, auth_kept_done, a)) free(a); else id = a->id;
+    }
+    if (acct) JS_FreeCString(c, acct);
+    if (user) JS_FreeCString(c, user);
     return JS_NewInt32(c, id);
 }
 
@@ -422,6 +463,7 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("start", 0, f_start),
     JS_CFUNC_DEF("request", 2, f_request),
+    JS_CFUNC_DEF("authKept", 2, f_auth_kept),
     JS_CFUNC_DEF("poll", 0, f_poll),
     JS_CFUNC_DEF("pending", 0, f_pending),
     JS_CFUNC_DEF("config", 0, f_config),

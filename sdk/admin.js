@@ -59,10 +59,11 @@ export const admin = {
   // A request a native already sent (it returned the id; 0: not sent): the natives that put the request together
   // themselves from a secret field's text, which never is in JavaScript (lord.users.setPassword, docs/TEXT-INPUT-SECRET.md).
   // Its answer arrives like any other. Never shown as "in progress": it carries a password.
-  sent(id, action = '') {
+  // onLog: its LOG and PROGRESS lines, as run's (the installer's job).
+  sent(id, action = '', onLog) {
     return new Promise((resolve, reject) => {
       if (!(id > 0)) { reject(codeError('admin.unavailable')); return; }
-      pending.set(id, { action, arg: '', onLog: undefined, resolve, reject, quiet: true, log: [] });
+      pending.set(id, { action, arg: '', onLog, resolve, reject, quiet: true, log: [] });
     });
   },
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },

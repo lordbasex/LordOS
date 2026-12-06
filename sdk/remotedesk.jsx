@@ -19,7 +19,10 @@ import { FilePicker } from './filepicker.jsx';
 import { settings, useSettings } from './settings.js';
 import { lan } from './lan.js';
 import { AutofillButton, SaveLoginOffer } from './vault.js';
-import { loginHosts, typedSecret } from './loginmodel.js';
+import { loginHosts } from './loginmodel.js';
+import { PasswordField, usePassword } from './passwordfield.jsx';
+import { useLoginSecret } from './loginsecret.js';
+import { storeSecret } from './secretfield.jsx';
 import { certCheck } from './remotecert.js';
 import { t as tr } from './i18n.js';
 import { Button, ScrollView, TextInput, Toggle } from './components.jsx';
@@ -53,21 +56,33 @@ const userLine = (d, creds) => credText(creds.find((c) => c.id === d.cred)) || '
 
 // the password of a device: its credential's, or (a device saved before 0.8.8.4) what was remembered for its old address,
 // which then moves to the credential. { user, domain, password } or null.
+// `password` is a SOURCE for lord.rdesk.open (docs/TEXT-INPUT-SECRET.md): { saved } names the keyring item, which
+// lord-server reads itself; nothing of it is read here.
+const savedSrc = (s) => ({ saved: { service: s.service, account: s.account } });
+const credWhere = (c, name) => ({ owner: 'files', service: lan.service('rdesk', c.id, ''), account: c.user || '-', label: tr('remotedesk.keyring', { name: name || credText(c) || '—' }) });
 async function secretOf(d, cred) {
   if (cred) {
-    const c = await lan.saved('rdesk', cred.id, '');
-    if (c) return { user: cred.user, domain: cred.domain, password: c.password };
+    const c = await lan.savedInfo('rdesk', cred.id, '');
+    if (c) return { user: cred.user, domain: cred.domain, password: savedSrc(c) };
   }
   if (d.legacy) {
-    const old = await lan.saved(d.proto, d.legacy, '');
+    const old = await lan.savedInfo(d.proto, d.legacy, '');
     if (old) {
-      if (cred) lan.remember('rdesk', cred.id, '', cred.user || '-', old.password, tr('remotedesk.keyring', { name: credText(cred) || titleOf(d) })).catch(() => {});
-      return { user: cred ? cred.user : old.user === '-' ? '' : old.user, domain: cred?.domain || '', password: old.password };
+      // moved to the credential by lord-server (one keyring item's secret written as another)
+      if (cred) storeSecret({ from: { owner: 'files', service: old.service, account: old.account } }, credWhere(cred, credText(cred) || titleOf(d)));
+      return { user: cred ? cred.user : old.user === '-' ? '' : old.user, domain: cred?.domain || '', password: savedSrc(old) };
     }
   }
   return null;
 }
-const rememberCred = (c, password) => (password ? lan.remember('rdesk', c.id, '', c.user || '-', password, tr('remotedesk.keyring', { name: credText(c) || '—' })).catch(() => {}) : Promise.resolve());
+// password: its text (an ordinary field), a field's handle, or a kept one ({ k }); a saved one is kept already
+const rememberCred = (c, password, host) => {
+  if (!password) return Promise.resolve();
+  if (typeof password === 'string') return lan.remember('rdesk', c.id, '', c.user || '-', password, tr('remotedesk.keyring', { name: credText(c) || '—' })).catch(() => {});
+  if (typeof password === 'number') storeSecret(password, credWhere(c));
+  else if (password.k) storeSecret({ k: password.k, tag: 'rdesk', target: host }, credWhere(c));      // (kept for that computer)
+  return Promise.resolve();
+};
 const forgetCred = (c) => lan.forget('rdesk', c.id, '', c.user || '-');
 
 // ---- small drawings ----
@@ -197,7 +212,7 @@ function CredentialSheet({ cred, hosts, onCancel, onSave }) {
   const t = useTheme();
   const [user, setUser] = useState(cred ? credText({ user: cred.user, domain: '' }) : '');
   const [domain, setDomain] = useState(cred?.domain || '');
-  const [password, setPassword] = useState('');
+  const password = usePassword();           // a secret field when it can be: lord-server writes it to the keyring
   const [label, setLabel] = useState(cred?.label || '');
   const split = splitUser(user, domain);
   const bad = !split.user || !userOk(split.user) || !domainOk(split.domain);
@@ -205,18 +220,22 @@ function CredentialSheet({ cred, hosts, onCancel, onSave }) {
     if (bad) return;
     const c = { id: cred?.id || newId('c'), user: split.user, domain: split.domain, ...(label.trim() ? { label: label.trim().slice(0, 60) } : null) };
     putDesks((r) => ({ creds: cred ? r.creds.map((x) => (x.id === c.id ? c : x)) : [...r.creds, c].slice(-MAX_CREDS) }));
-    if (cred && cred.user !== c.user && !password) {      // the keyring keeps it under the user name: move it
-      const old = await lan.saved('rdesk', c.id, '');
-      if (old) { await forgetCred(cred); await rememberCred(c, old.password); }
-    } else if (password) { if (cred) await forgetCred(cred); await rememberCred(c, password); }
+    if (cred && cred.user !== c.user && !password.filled) {      // the keyring keeps it under the user name: moved by lord-server
+      const old = await lan.savedInfo('rdesk', c.id, '');
+      if (old && storeSecret({ from: { owner: 'files', service: old.service, account: old.account } }, credWhere(c))) await forgetCred(cred);
+    } else if (password.filled) {
+      if (cred) await forgetCred(cred);
+      await rememberCred(c, password.native ? password.take() : password.text);
+      password.clear();
+    }
     onSave(c);
   };
   return h(Sheet, { width: 440 },
     h(Title, null, tr(cred ? 'remotedesk.credEdit' : 'remotedesk.credAddTitle')),
     h(Row, { label: tr('remotedesk.user') }, h(TextInput, { value: user, onChange: setUser, placeholder: tr('remotedesk.userHint'), autoFocus: true, onSubmit: save })),
     h(Row, { label: tr('remotedesk.password') }, h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
-      h(View, { style: { flex: 1, minWidth: 0 } }, h(TextInput, { value: password, onChange: setPassword, secure: true, placeholder: cred ? tr('remotedesk.passwordKeep') : '', onSubmit: save })),
-      h(AutofillButton, { app: 'remote-desk', hosts: loginHosts(hosts || []), onFill: ({ username, password: pw }) => { if (username && !user) setUser(username); setPassword(pw || ''); } }))),
+      h(View, { style: { flex: 1, minWidth: 0 } }, h(PasswordField, { field: password, placeholder: cred ? tr('remotedesk.passwordKeep') : '', onSubmit: save })),
+      h(AutofillButton, { app: 'remote-desk', hosts: loginHosts(hosts || []), field: password, onFill: ({ username, password: pw, filled }) => { if (username && !user) setUser(username); if (!filled) password.setText(pw || ''); } }))),
     h(Row, { label: tr('remotedesk.domain'), top: true }, h(View, { style: { gap: 4 } },
       h(TextInput, { value: user.includes('\\') ? split.domain : domain, onChange: setDomain, placeholder: tr('remotedesk.domainHint') }),
       h(Note, null, tr('remotedesk.domainWhy')))),
@@ -597,8 +616,13 @@ function SessionWindow({ winId, devId, focused }) {
   // "Save to Passwords?" once the computer accepted a password typed in the sign-in: kept in memory only, until answered
   const [saveOffer, setSaveOffer] = useWindowState('remote.saveOffer', null);
   const [editing, setEditing] = useState(false);
-  const secret = useRef(null);              // the password of this session, in memory while it lasts (a reconnection)
+  // the session's sign-in: who, and the SOURCE of the password (the saved one, or one typed and kept in lord-server
+  // for as long as this window lives: a reconnection signs in with it again). The text is never here.
+  const secret = useRef(null);
+  const typed = useLoginSecret('rdesk', { forever: true });
   const started = useRef(false);
+  const again = useRef(0);                  // the retry after a dropped connection
+  useEffect(() => () => clearTimeout(again.current), []);
   const name = d ? titleOf(d) : '';
   useEffect(() => { if (name) wm.setTitle(winId, name); }, [name]);
   const live = st?.state === 'connected' && !!id;
@@ -621,7 +645,7 @@ function SessionWindow({ winId, devId, focused }) {
   }, [winId, id, live, full, d?.proto]);
   useEffect(() => () => { if (id && !windows.get().some((w) => w.id === winId)) lord.rdesk.close(id); }, [id]);
   const stop = () => { if (id) lord.rdesk.close(id); setId(0); setSt(null); setEntered(false); wm.setFullscreen(winId, false); };
-  const close = () => { stop(); secret.current = null; setSaveOffer(null); wm.close(winId); };
+  const close = () => { clearTimeout(again.current); stop(); secret.current = null; typed.done(); setSaveOffer(null); wm.close(winId); };
   const start = (sec) => {
     setError('');
     setPrompt(null);
@@ -630,8 +654,11 @@ function SessionWindow({ winId, devId, focused }) {
       const l = root.current ? lord.getLayout(root.current.id) : [0, 0, 1280, 800];
       w = Math.round(l[2]) & ~1; ht = Math.round(l[3] - 36) & ~1;
     }
-    const n = lord.rdesk.open(d.proto, d.host, Number(d.port) || 0, sec.user || '', sec.domain || '', sec.password || '', Math.max(w, 640), Math.max(ht, 480),
-      (d.folders || []).map((x) => [x.name, x.path, !!x.ro]), { admin: !!d.admin, scale: d.scale || 100, sound: SOUNDS.includes(d.sound) ? d.sound : 'here', depth: DEPTHS.includes(d.depth) ? d.depth : 32 });
+    let n = 0;
+    try {
+      n = lord.rdesk.open(d.proto, d.host, Number(d.port) || 0, sec.user || '', sec.domain || '', sec.password || '', Math.max(w, 640), Math.max(ht, 480),
+        (d.folders || []).map((x) => [x.name, x.path, !!x.ro]), { admin: !!d.admin, scale: d.scale || 100, sound: SOUNDS.includes(d.sound) ? d.sound : 'here', depth: DEPTHS.includes(d.depth) ? d.depth : 32 });
+    } catch (e) { setPrompt({ note: '' }); return; }      // the password's source could not be read (a locked keyring, a kept one gone): asked for
     if (!n) { setError(tr('remotedesk.err.failed')); return; }
     secret.current = sec;
     setId(n);
@@ -659,7 +686,7 @@ function SessionWindow({ winId, devId, focused }) {
           setRetry(0);
           putDevice(d.id, { last: Date.now() });
           const sec = secret.current;
-          if (sec?.saveTo && sec.password) { rememberCred(sec.saveTo, sec.password); secret.current = { ...sec, saveTo: null }; }
+          if (sec?.saveTo && sec.password) { rememberCred(sec.saveTo, sec.password, d.host); secret.current = { ...sec, saveTo: null }; }
           if (sec?.offer) { setSaveOffer(sec.offer); secret.current = { ...secret.current, offer: null }; }
           if (d.full) wm.setFullscreen(winId, true);
           if (desksOf(settings.get()).pictures !== false) {
@@ -675,7 +702,9 @@ function SessionWindow({ winId, devId, focused }) {
         if (p.state === 'dropped' && d.reconnect && retry < RETRIES && secret.current) {
           setRetry(retry + 1);
           const sec = secret.current;
-          timers.push(setTimeout(() => start(sec), 2000));
+          // (its own timer: this effect's cleanup runs as soon as stop() clears the session's id, and took the retry with it)
+          clearTimeout(again.current);
+          again.current = setTimeout(() => start(sec), 2000);
           return;
         }
         if (p.state === 'denied') { setPrompt({ note: tr('remotedesk.err.denied') }); return; }
@@ -705,7 +734,7 @@ function SessionWindow({ winId, devId, focused }) {
         h(Button, { label: tr('remotedesk.close'), onClick: close }),
         h(Button, { label: tr('remotedesk.editDevice'), onClick: () => setEditing(true) }),
         h(Button, { primary: true, label: tr('remotedesk.tryAgain'), onClick: () => { setError(''); begin(); } }))) : null,
-    prompt && !error ? h(SignIn, { d, cred, note: prompt.note, onCancel: close, onGo: start }) : null,
+    prompt && !error ? h(SignIn, { d, cred, note: prompt.note, sec: typed, onCancel: close, onGo: start }) : null,
     id && !error && !prompt ? h(Sheet, { width: 440 },
       h(Title, null, retry ? tr('remotedesk.reconnecting', { n: retry, max: RETRIES }) : tr('remotedesk.connectingTo', { name })),
       cert ? h(Text, { style: { fontSize: 13, color: cert.kind === 'changed' ? RED : t.text, lineHeight: 1.4, textAlign: 'start' } },
@@ -717,13 +746,12 @@ function SessionWindow({ winId, devId, focused }) {
 }
 
 // What a connection needs and doesn't have: the password of its credential, or (ask when required) a user name too.
-function SignIn({ d, cred, note, onCancel, onGo }) {
+// sec: the window's useLoginSecret (the password typed here outlives this sheet: it signs in again after a drop)
+function SignIn({ d, cred, note, sec, onCancel, onGo }) {
   const t = useTheme();
   const rdp = d.proto === 'rdp';
   const [user, setUser] = useState(cred ? credText(cred) : '');
-  const [password, setPassword] = useState('');
   const [keep, setKeep] = useState(true);
-  const filled = useRef('');                // the password as Passwords filled it: no "Save to Passwords?" for that one
   const split = splitUser(user, cred?.domain || '');
   const bad = rdp && (!split.user || !userOk(split.user) || !domainOk(split.domain));
   const go = async () => {
@@ -738,7 +766,8 @@ function SignIn({ d, cred, note, onCancel, onGo }) {
     // the password goes to the keyring once the computer accepted it (SessionWindow), never a wrong one; so does the
     // offer to save it in Passwords, for one the person typed
     const who = rdp ? (c ? { user: c.user, domain: c.domain } : split) : { user: '', domain: '' };
-    const offer = typedSecret(password, filled.current) ? { kind: d.proto, host: d.host, port: d.port, user: credText(who), password } : null;
+    const password = sec.source(d.host);    // its text (an ordinary field) or { k }: kept in lord-server, for this computer
+    const offer = sec.offer({ kind: d.proto, host: d.host, port: d.port, user: credText(who) });
     onGo({ user: who.user, domain: who.domain, password, saveTo: keep ? c : null, offer });
   };
   return h(Sheet, { width: 420 },
@@ -747,17 +776,13 @@ function SignIn({ d, cred, note, onCancel, onGo }) {
     rdp ? h(Row, { label: tr('remotedesk.user') }, cred ? h(Text, { style: { fontSize: 13, color: t.text, textAlign: 'start' } }, credText(cred))
       : h(TextInput, { value: user, onChange: setUser, placeholder: tr('remotedesk.userHint'), autoFocus: true, onSubmit: go })) : null,
     h(Row, { label: tr('remotedesk.password') }, h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
-      h(View, { style: { flex: 1, minWidth: 0 } }, h(TextInput, { value: password, onChange: setPassword, secure: true, autoFocus: !rdp || !!cred, onSubmit: go })),
-      h(AutofillButton, { app: 'remote-desk', hosts: loginHosts(d.host), onFill: ({ username, password: pw }) => {
-        if (rdp && !cred && username) setUser(username);
-        setPassword(pw || '');
-        filled.current = pw || '';
-      } }))),
+      h(View, { style: { flex: 1, minWidth: 0 } }, h(PasswordField, { field: sec.field, autoFocus: !rdp || !!cred, onSubmit: go })),
+      h(AutofillButton, { app: 'remote-desk', hosts: loginHosts(d.host), field: sec.field, onFill: sec.onFill((username) => { if (rdp && !cred) setUser(username); }) }))),
     !rdp ? h(Note, null, tr('remotedesk.vncPwHint')) : null,
     h(Check, { on: keep, onChange: setKeep, label: tr(cred ? 'remotedesk.rememberPw' : 'remotedesk.saveCred') }),
     h(Buttons, null,
       h(Button, { label: tr('remotedesk.cancel'), onClick: onCancel }),
-      h(Button, { primary: true, label: tr('remotedesk.connect'), disabled: bad || (rdp && !password), onClick: go })));
+      h(Button, { primary: true, label: tr('remotedesk.connect'), disabled: bad || (rdp && !sec.field.filled), onClick: go })));
 }
 
 // ---- settings window ----

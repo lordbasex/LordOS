@@ -17,6 +17,7 @@
 #include "json.h"
 #include "../vault/vclient.h"
 #include "../term/termfill.h"
+#include "../secret/secvault.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,9 @@ typedef struct {
     char op;                         /* 'g' get, 's' set, 'd' delete, 'l' list */
     char owner[64], item[40];
     char service[KR_FIELD_MAX + 1], account[KR_FIELD_MAX + 1];
+    /* "mail.reauth" (brokerkr_reauth): the item read is not answered to the app; its password goes to lord-maild for
+     * the account `auth`, and with `to` is kept for that account too */
+    char auth[72], to[72], to_user[KR_FIELD_MAX + 1], to_label[KR_FIELD_MAX + 1];
 } KrReq;
 
 static KrReq rq[KR_MAX];
@@ -171,10 +175,81 @@ void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *pa
     if (sent) { reply_code(r, BST_ERROR, "vault.unavailable"); finish(r); }
 }
 
+int brokerkr_put(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *label, const char *secret, int answer) {
+    KrReq *r = NULL;
+    for (int i = 0; i < KR_MAX && !r; i++) if (rq[i].st == ST_FREE) r = &rq[i];
+    if (!r || !acct || !user || !label || !secret || strlen(acct) > 64 || strlen(user) > KR_FIELD_MAX || strlen(label) > KR_FIELD_MAX) return -1;
+    *r = (KrReq){ .st = ST_REQ, .conn = conn, .fd = fd, .reqid = reqid, .op = 's', .dead = !answer };
+    snprintf(r->owner, sizeof r->owner, "mail");
+    snprintf(r->service, sizeof r->service, "mail:%s", acct);
+    snprintf(r->account, sizeof r->account, "%s", user);
+    if (send_vault(r, "kr-set", label, secret, NULL)) { finish(r); return -1; }
+    return 0;
+}
+
+int brokerkr_reauth(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *to, const char *to_user, const char *to_label) {
+    KrReq *r = NULL;
+    for (int i = 0; i < KR_MAX && !r; i++) if (rq[i].st == ST_FREE) r = &rq[i];
+    if (!r || !acct || !user || strlen(acct) > 64 || strlen(user) > KR_FIELD_MAX || (to && (strlen(to) > 64 || !to_user || strlen(to_user) > KR_FIELD_MAX))) return -1;
+    *r = (KrReq){ .st = ST_REQ, .conn = conn, .fd = fd, .reqid = reqid, .op = 'g' };
+    snprintf(r->owner, sizeof r->owner, "mail");
+    snprintf(r->service, sizeof r->service, "mail:%s", acct);
+    snprintf(r->account, sizeof r->account, "%s", user);
+    snprintf(r->auth, sizeof r->auth, "%s", acct);
+    if (to) { snprintf(r->to, sizeof r->to, "%s", to); snprintf(r->to_user, sizeof r->to_user, "%s", to_user); snprintf(r->to_label, sizeof r->to_label, "%s", to_label ? to_label : ""); }
+    if (send_vault(r, "kr-get", NULL, NULL, NULL)) { finish(r); return -1; }
+    return 0;
+}
+
+/* The "secret" of a kr-get answer, unescaped into out (cap bytes with its NUL): its length, or -1 (none, or it does not
+ * fit). Read by hand: nothing of it is left in a parser's memory */
+static int kr_secret(const char *rep, size_t len, char *out, size_t cap) {
+    static const char key[] = "\"secret\":\"";
+    const char *p = NULL;
+    for (size_t i = 0; i + sizeof key - 1 <= len; i++) if (!memcmp(rep + i, key, sizeof key - 1)) { p = rep + i + sizeof key - 1; break; }
+    if (!p) return -1;
+    size_t o = 0;
+    for (const char *end = rep + len; p < end && *p != '"'; p++) {
+        unsigned ch = (unsigned char)*p;
+        if (ch == '\\') {
+            if (++p >= end) return -1;
+            if (*p == 'u') {
+                if (end - p < 5) return -1;
+                char hx[5] = { p[1], p[2], p[3], p[4], 0 };
+                char *e;
+                ch = (unsigned)strtoul(hx, &e, 16);
+                if (*e || ch >= 0x80 || !ch) return -1;          /* lord-vault escapes only control characters this way */
+                p += 4;
+            } else ch = *p == 'n' ? '\n' : *p == 't' ? '\t' : *p == 'r' ? '\r' : *p == 'b' ? '\b' : *p == 'f' ? '\f' : (unsigned char)*p;
+        }
+        if (o + 1 >= cap) return -1;
+        out[o++] = (char)ch;
+    }
+    out[o] = 0;
+    return (int)o;
+}
+
+/* "mail.reauth": the item was read. Its password goes to lord-maild, and is kept for the other account when one was
+ * named; the app is told only that it was done */
+static void reauth_done(KrReq *r, const char *rep, size_t len) {
+    char pass[1024];
+    int n = kr_secret(rep, len, pass, sizeof pass);
+    int ok = n > 0;
+    if (ok && r->to[0]) {
+        ok = !brokermail_auth(r->conn, r->fd, r->to, pass, (size_t)n);
+        brokerkr_put(r->conn, r->fd, 0, r->to, r->to_user, r->to_label, pass, 0);
+    } else if (ok) ok = !brokermail_auth(r->conn, r->fd, r->auth, pass, (size_t)n);
+    explicit_bzero(pass, sizeof pass);
+    if (ok) brokersrv_reply(r->fd, r->reqid, BST_OK, "{\"ok\":true}", 11, -1);
+    else reply_code(r, BST_ERROR, n > 0 ? "keyring.failed" : "keyring.notFound");
+    finish(r);
+}
+
 /* lord-vault answered request r: `rep` is its JSON ({"ok":true,…} | {"error":…}) */
 static void on_reply(KrReq *r, char *rep, size_t len) {
     if (r->dead) { finish(r); return; }
     if (!strncmp(rep, "{\"ok\":true", 10)) {
+        if (r->auth[0]) { reauth_done(r, rep, len); return; }
         if (r->st == ST_SHARE) {                           /* shared: ask again, now it can see it */
             r->st = ST_RETRY;
             if (send_vault(r, "kr-get", NULL, NULL, NULL)) { reply_code(r, BST_ERROR, "vault.unavailable"); finish(r); }
@@ -221,7 +296,9 @@ void brokerkr_tick(void) {
         int mine = 0;
         for (int i = 0; i < KR_MAX; i++)
             if ((rq[i].st == ST_REQ || rq[i].st == ST_SHARE || rq[i].st == ST_RETRY) && rq[i].vid == (int)id) { on_reply(&rq[i], rep, len); mine = 1; break; }
-        if (!mine) termfill_reply(id, rep, len);           /* Passwords in the Terminal (term/termfill.c) */
+        /* not the broker's: a keyring read lord-server did not wait for (secret/secvault.h), or Passwords in the Terminal
+         * (term/termfill.c) */
+        if (!mine && !secvault_reply(id, rep, len)) termfill_reply(id, rep, len);
         explicit_bzero(rep, len);
         free(rep);
     }

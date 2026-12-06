@@ -791,6 +791,15 @@ static KindInfo *kind_info(const char *kind) {
     return NULL;
 }
 
+static int secret_name(const KindInfo *ki, const char *key);
+int cloud_field_secret(const char *kind, const char *name) {
+    if (!kind || !name || !name[0]) return 0;
+    pthread_mutex_lock(&cl_mu);
+    int r = secret_name(kind_info(kind), name);
+    pthread_mutex_unlock(&cl_mu);
+    return r;
+}
+
 static int secret_name(const KindInfo *ki, const char *key) {
     if (!strcmp(key, "token") || !strcmp(key, "client_secret")) return 1;
     if (!ki || !ki->secrets_all) return !strcmp(key, "pass") || !strcmp(key, "password") || !strcmp(key, "key");

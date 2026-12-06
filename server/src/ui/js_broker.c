@@ -4,6 +4,7 @@
  * (fs, portapapeles, permisos, dispositivos) va por el broker a lord-server, que verifica el
  * permiso de cada llamada. Así la API del SDK para quien escribe la app no cambia. */
 #include "js_broker.h"
+#include "js_brokersecret.h"
 #include "../sec/broker.h"
 #include "../sec/perms.h"
 #include "../sec/json.h"
@@ -161,6 +162,7 @@ static void dispatch_event(const char *buf, size_t n) {
     }
     if (!strcmp(kind, "cam")) { js_brokercam_event(json, jl); return; }     /* camera frames (js_brokercam.c) */
     if (!strcmp(kind, "mail")) { js_brokermail_chunk(json, jl); return; }  /* lord-maild replies (js_brokermail.c) */
+    if (!strcmp(kind, "secret")) { js_brokersecret_event(json, jl); return; }   /* a secret field of this app (js_brokersecret.c) */
     if (!strcmp(kind, "keyboard")) { apply_keyboard(json, jl); return; }
     if (!strcmp(kind, "state")) {                    /* resincronizar: teclado acá, el resto a JS */
         JDoc d;

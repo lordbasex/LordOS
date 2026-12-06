@@ -3,8 +3,10 @@
 // A key never comes to JS: lord-server makes it, keeps it in the session keyring (Passwords shows it as "Machines: <name>",
 // its recovery key) and hands it to lord-vm itself. The app only asks for it (lord.vm.keyState(…, true)) before a start, a
 // copy or an export, and when the keyring is locked shows the system's own unlock prompt. The one place a key is typed is
-// the recovery key of a machine brought from another computer: a window of its own, protected whole (never captured).
-import { View, Text, TextInput, Toggle, Segmented, FilePicker, wm, useAppWindow, t as tr } from '@lordos/sdk';
+// the recovery key of a machine brought from another computer: a window of its own, protected whole (never captured),
+// and into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): then lord-server says whether
+// what is typed is a key (lord.secret.check 'hex64') and keeps it itself; it never is in JavaScript.
+import { View, Text, PasswordField, usePassword, Toggle, Segmented, FilePicker, wm, useAppWindow, t as tr } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { usePal, Btn, Sheet } from './ui.jsx';
 import { normalizeRecoveryKey, exportRefusal, exportName, exportTarget, jobProgress, jobError } from './storagemodel.js';
@@ -13,14 +15,16 @@ import { ensureKey, answerRecoveryKey as answer } from './keyflow.js';
 export function RecoveryKeyWindow({ id, name }) {
   const p = usePal();
   const { id: winId } = useAppWindow();
-  const [text, setText] = useState('');
+  const key = usePassword();
   const [bad, setBad] = useState(false);
   useEffect(() => () => answer(id, false), []);
-  const ok = !!normalizeRecoveryKey(text);
+  useEffect(() => { if (key.chars) setBad(false); }, [key.chars]);
+  // 64 hex digits, spaces and dashes aside: asked of lord-server for a secret field, checked here for an ordinary one
+  const ok = key.native ? key.check('hex64') : !!normalizeRecoveryKey(key.text);
   const submit = () => {
     if (!ok) { setBad(true); return; }
-    const kept = lord.vm.keyEnter(id, text, name || 'Machine');
-    setText('');
+    const kept = key.native ? lord.vm.keyEnterSecret(id, key.take(), name || 'Machine') : lord.vm.keyEnter(id, key.text, name || 'Machine');
+    key.clear();
     if (!kept) { setBad(true); return; }
     answer(id, true);
     wm.close(winId, true);
@@ -30,7 +34,7 @@ export function RecoveryKeyWindow({ id, name }) {
     <View handsDeny="never" style={{ flex: 1, padding: 22, gap: 12, backgroundColor: p.bg }}>
       <Text style={{ fontSize: 16, fontWeight: 700, color: p.text, textAlign: 'start' }}>{tr('machines.key.recoveryTitle', { name })}</Text>
       <Text style={{ fontSize: 13, lineHeight: 1.45, color: p.dim, textAlign: 'start' }}>{tr('machines.key.recoveryText', { name })}</Text>
-      <TextInput secure value={text} onChange={(x) => { setText(x); setBad(false); }} onSubmit={submit} placeholder={tr('machines.key.recoveryPlaceholder')} />
+      <PasswordField field={key} onSubmit={submit} placeholder={tr('machines.key.recoveryPlaceholder')} />
       {bad ? <Text style={{ fontSize: 12, color: '#e5483f', textAlign: 'start' }}>{tr('machines.key.recoveryBad')}</Text> : null}
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>

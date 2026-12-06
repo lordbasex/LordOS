@@ -19,6 +19,9 @@
 //                                   hears 'tab' and 'backtab'
 //   focusSecret(handle) → bool      that field takes this computer's keys from now on; 0: none does
 //   sameSecret(a, b) → bool         do two open fields hold the same text? Compared by lord-server; yes or no
+//   checkSecret(handle, rule) → bool  a closed rule's answer about what a field holds (server/src/secret/seccheck.h:
+//                                   'hex64'), asked of lord-server; never the text, and the field stays as it is
+//   secretStrength(handle) → { score, bits, common } | null   lord-vault's estimate of what a field holds: numbers only
 //   pasteSecret(handle) → bool      lord-server adds its own copy of what was copied to the field (never through here)
 //   secretCaps() → bool             Caps Lock as the last key a field took said
 //   secretUsable() → bool           can one be typed into now (a keyboard of this computer, nobody at the remote desktop)?
@@ -26,17 +29,31 @@
 // No selection, copy, cut or drag: there is no text here to act on. Only this computer's keyboards type into it.
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text } from '@lordos/runtime';
+import { secretAnswer } from './secretasync.js';
+export { secretAnswer };
 
 const listeners = new Map();
 globalThis.__lordSecret = (handle, what, chars) => {
   const fn = listeners.get(handle);
   if (fn && typeof what === 'string') fn(what, Number.isFinite(chars) && chars > 0 ? Math.floor(chars) : 0);
 };
-const api = () => (typeof lord !== 'undefined' && lord.secret && typeof lord.secret.open === 'function' ? lord.secret : null);
+// keepSavedSecret(owner, where, tag, target) → Promise<{ word: 'ok' | 'locked' | 'none' | 'failed', token }>: a keyring
+// item's secret kept in lord-server for the natives of `tag` toward `target` ({ k: token }), read without stalling it.
+// null where lord-server has no such native.
+export function keepSavedSecret(owner, where, tag, target) {
+  const s = api();
+  if (!s || typeof s.keepSaved !== 'function') return null;
+  let id = 0;
+  try { id = Number(s.keepSaved(owner, where.service, where.account || '', tag, String(target || ''))) || 0; } catch (e) { id = 0; }
+  return secretAnswer(id);
+}
+// the desktop's lord.secret, or an isolated system app's (the same natives through the broker, without `open`:
+// server/src/ui/js_brokersecret.c)
+const api = () => (typeof lord !== 'undefined' && lord.secret && (typeof lord.secret.open === 'function' || typeof lord.secret.add === 'function') ? lord.secret : null);
 
 export function openSecret(fn) {
   const a = api();
-  if (!a) return 0;
+  if (!a || typeof a.open !== 'function') return 0;
   let handle = 0;
   try { handle = a.open(); } catch (e) { handle = 0; }
   if (!(handle > 0)) return 0;
@@ -70,6 +87,38 @@ export function sameSecret(a1, a2) {
   if (!a || typeof a.same !== 'function' || !(a1 > 0) || !(a2 > 0)) return false;
   try { return a.same(a1, a2) === true; } catch (e) { return false; }
 }
+export function checkSecret(handle, rule) {
+  const a = api();
+  if (!a || typeof a.check !== 'function' || !(handle > 0)) return false;
+  try { return a.check(handle, String(rule)) === true; } catch (e) { return false; }
+}
+// how strong is what a field holds: { score 0…4, bits, common } from lord-vault's estimate (numbers only), or null
+export function secretStrength(handle) {
+  const a = api();
+  if (!a || typeof a.check !== 'function' || !(handle > 0)) return null;
+  try { const r = a.check(handle, 'strength'); return r && typeof r === 'object' && Number.isFinite(r.score) ? { score: r.score, bits: r.bits || 0, common: !!r.common } : null; } catch (e) { return null; }
+}
+// ---- stage 3: lord-vault into a field, and a password kept for more than one use (server/src/secret/seckeep.h) ----
+// fillSecret(handle, source) → 'ok' | 'locked' | 'none' | 'bad': a password read from lord-vault into the field by
+//   lord-server (never through here). source: { owner, service, account } (a keyring item) or { entry } (Passwords)
+// keepSecret(handle, tag, forever, target) → token (> 0) or 0: the field's text kept for the natives of `tag` and for
+//   `target` (the server's address, the favourite's id): a native uses it only toward that target, which it names
+//   itself from where the password is going. The field is spent
+// dropKept(token)                  wiped and gone
+// storeSecret(source, where) → bool: a field's (its handle) or a kept one's ({ k, tag, target }) text written to the keyring;
+//   where: { owner, service, account, label }
+// saveKept(token, tag, target, entry) → 'ok' | 'locked' | 'bad' | 'failed': a kept password saved to Passwords as the password
+//   of `entry` (sdk/loginmodel.js loginEntry with kept: true)
+// wifiSecret(handle, security) → 'ok' | 'short' | 'long' | 'chars' | 'bad'
+const call = (name, bad, ...args) => { const a = api(); if (!a || typeof a[name] !== 'function') return bad; try { return a[name](...args); } catch (e) { return bad; } };
+export const fillSecret = (handle, source) => (handle > 0 ? String(call('fill', 'bad', handle, source)) : 'bad');
+export const keepSecret = (handle, tag, forever, target) => (handle > 0 && target ? Number(call('keep', 0, handle, tag, !!forever, String(target))) || 0 : 0);
+export const dropKept = (token) => { if (token > 0) call('keepDrop', false, token); };
+export const storeSecret = (source, where) => call('store', false, source, where) === true;
+export const saveKept = (token, tag, target, entry) => String(call('keepSave', 'bad', token, tag, String(target || ''), JSON.stringify(entry)));
+// secretBytes(handle) → how many bytes the field's text is (0: empty or unknown)
+export const secretBytes = (handle) => (handle > 0 ? Number(call('check', 0, handle, 'bytes')) || 0 : 0);
+export const wifiSecret = (handle, security) => (handle > 0 ? String(call('check', 'bad', handle, 'wifi', security)) : 'short');
 export function pasteSecret(handle) {
   const a = api();
   if (!a || typeof a.paste !== 'function' || !(handle > 0)) return false;

@@ -151,6 +151,17 @@ function onEvent(d) {
   if (samples.length > 4000 || (samples[0] && samples[0].at < cut)) samples = samples.filter((s) => s.at >= cut);
 }
 
+// open as root with sudo's password typed into a secret field (docs/TEXT-INPUT-SECRET.md): lord-server puts the same
+// open request together from the field's buffer; handle: the field's (pass.take())
+export function requestRoot(sid, handle) {
+  if (!has() || typeof lord.sftp.openRoot !== 'function') return Promise.reject(errOf({ error: 'unavailable' }));
+  let id;
+  try { id = lord.sftp.openRoot(sid, handle); } catch (e) { return Promise.reject(errOf({ error: 'bad' })); }
+  if (id < 0) return Promise.reject(errOf({ error: 'unavailable' }));
+  ensure();
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
 export function request(op, args = {}) {
   if (!has()) return Promise.reject(errOf({ error: 'unavailable' }));
   let id;

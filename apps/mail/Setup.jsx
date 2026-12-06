@@ -2,7 +2,7 @@
 // passwords, manual servers, CalDAV/CardDAV, Microsoft sign-in), the certificate warning, the password prompt, the
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, Checkbox, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, mailSecretOk, stripsSpaces, Segmented, Toggle, Checkbox, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
   isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm, Portal } from '@lordos/sdk';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
@@ -194,7 +194,11 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const [step, setStep] = useState('who');           // who → servers → result
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
+  // the password: a secret field in Mail's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the
+  // session keeps it in the keyring and signs lord-maild in; this code has the field's handle
+  const pw = usePassword({ plain: !mailSecretOk() });
+  // the text, or the field's handle with whether the provider's app password loses its spaces
+  const passOf = (guide) => (pw.native ? { handle: pw.take(), strip: stripsSpaces(guide) } : cleanAppPassword(guide, pw.text));
   const [cfg, setCfg] = useState(null);
   const [cfgFor, setCfgFor] = useState('');            // the address cfg was found for (kept when the form comes back)
   const [manual, setManual] = useState(false);
@@ -251,7 +255,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         const user = dav.user.trim();
         if (!user) { setErr(t('mail.setup.davNoUser')); return; }
         if (pre.userIsEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user)) { setErr(t('mail.setup.badEmail')); return; }
-        if (!pw) { setErr(t('mail.setup.davNoPassword')); return; }
+        if (!pw.filled) { setErr(t('mail.setup.davNoPassword')); return; }
         let url = pre.caldav || dav.url.trim(), carddav = pre.id === 'other' ? dav.carddav.trim() : pre.carddav || '';
         if (pre.id === 'other' && !dav.cal && carddav) url = carddav;        // contacts only, on their own address
         if (!/^https:\/\/[^/\s]+/i.test(url) || (carddav && !/^https:\/\/[^/\s]+/i.test(carddav))) { setErr(t('mail.setup.badUrl')); return; }
@@ -260,7 +264,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         const acct = { kind: 'dav', name: name.trim() || (pre.id === 'other' ? url.replace(/^https:\/\//i, '').split(/[/:]/)[0] : pre.name),
           url, user, cal: !!dav.cal, card: !!dav.card, ...(dav.cal ? { calendars: { mode: 'pick', on: [], known: [] } } : {}) };
         if (carddav && carddav !== url) acct.carddav = carddav;
-        const id = await mailAccounts.add(acct, cleanAppPassword(pre.guide, pw));
+        const id = await mailAccounts.add(acct, passOf(pre.guide));
         setCreated(id);
         setCreatedDav(dav.cal ? id : null);
         setCreatedAll([id]);
@@ -271,18 +275,27 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         kind: 'mail', name: email.trim(), email: email.trim(), fullName: name.trim(), user: cfg.user.trim(),
         imap: cfg.imap, smtp: cfg.smtp, sentSaved: !!cfg.sentSaved, auth: 'password',
       };
-      const pass = cleanAppPassword(cfg.known ? cfg.guide : null, pw);     // Gmail's 16 letters, without the spaces
+      const guide = cfg.known ? cfg.guide : null;                         // Gmail's 16 letters, without the spaces
       // #241: a provider with calendars and contacts too (iCloud) syncs what the person chose: mail, calendars, contacts
       const davOk = (cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth';
       const want = davOk ? { mail: svc.mail, cal: svc.cal && !!cfg.caldav, card: svc.card && !!cfg.carddav } : { mail: true, cal: false, card: false };
       if (!want.mail && !want.cal && !want.card) { setErr(t('mail.setup.servicesNothing')); return; }
       const ids = [];
       let davId = null;
-      if (want.mail) ids.push(await mailAccounts.add(acct, pass));
-      if (want.cal || want.card) {
-        davId = await mailAccounts.add({ kind: 'dav', name: cfg.name, url: want.cal ? cfg.caldav : cfg.carddav, user: cfg.user.trim(), cal: want.cal, card: want.card,
-          ...(want.cal && want.card && cfg.carddav ? { carddav: cfg.carddav } : {}), ...(want.cal ? { calendars: { mode: 'pick', on: [], known: [] } } : {}) }, pass);
-        ids.push(davId);
+      const davAcct = want.cal || want.card ? { kind: 'dav', name: cfg.name, url: want.cal ? cfg.caldav : cfg.carddav, user: cfg.user.trim(), cal: want.cal, card: want.card,
+        ...(want.cal && want.card && cfg.carddav ? { carddav: cfg.carddav } : {}), ...(want.cal ? { calendars: { mode: 'pick', on: [], known: [] } } : {}) } : null;
+      if (pw.native && pw.filled) {
+        // one field, one use: the other account is added first, and the session gives both the password
+        const secret = passOf(guide);
+        if (davAcct && want.mail) davId = await mailAccounts.add(davAcct);
+        if (want.mail) ids.push(await mailAccounts.add(acct, secret, davId));
+        else if (davAcct) davId = await mailAccounts.add(davAcct, secret);
+        if (davId) ids.push(davId);
+      } else {
+        const pass = cleanAppPassword(guide, pw.text);
+        if (want.mail) ids.push(await mailAccounts.add(acct, pass));
+        if (davAcct) { davId = await mailAccounts.add(davAcct, pass); ids.push(davId); }
+        pw.clear();
       }
       setCreated(ids[0]);
       setCreatedDav(want.cal ? davId : null);
@@ -368,7 +381,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
           {kind === 'mail' && typed && !typed.known && microsoftOn() ? (
             <Checkbox checked={msGraph} onChange={setMsGraph} label={t('mail.ms.setupGraph', { name: 'Microsoft' })} />
           ) : null}
-          {!davBlocked && !msFirst && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><TextInput value={pw} onChange={setPw} secure onSubmit={next} /></Field>}
+          {!davBlocked && !msFirst && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><PasswordField field={pw} onSubmit={next} /></Field>}
           {!davBlocked && !msFirst && <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.setup.keyringNote')}</Text>}
         </View>
       )}
@@ -488,7 +501,7 @@ export function CertDialog({ cert, onClose }) {
 
 export function PasswordPrompt({ acct, onClose }) {
   const th = useTheme();
-  const [pw, setPw] = useState('');
+  const pw = usePassword({ plain: !mailSecretOk() });      // a secret field in Mail's own process (see AccountSetup)
   const [busy, setBusy] = useState(false);
   const [notSaved, setNotSaved] = useState(null);     // the keyring did not keep it: say so instead of closing
   const a = mailAccounts.get(acct);
@@ -496,8 +509,12 @@ export function PasswordPrompt({ acct, onClose }) {
     setBusy(true);
     // the account's provider by its address (Gmail: the pasted spaces go away, as when it was added)
     const known = a?.kind === 'mail' ? autoconfig(a.email || '') : null;
-    try { const trouble = await mailAccounts.setPassword(acct, cleanAppPassword(known?.known ? known.guide : null, pw)); if (trouble) { setBusy(false); setNotSaved(trouble); } else onClose(); }
-    catch (e) { setBusy(false); }
+    const guide = known?.known ? known.guide : null;
+    try {
+      const trouble = await mailAccounts.setPassword(acct, pw.native ? { handle: pw.take(), strip: stripsSpaces(guide) } : cleanAppPassword(guide, pw.text));
+      pw.clear();
+      if (trouble) { setBusy(false); setNotSaved(trouble); } else onClose();
+    } catch (e) { setBusy(false); pw.clear(); }
   };
   if (notSaved) {
     return (
@@ -514,7 +531,7 @@ export function PasswordPrompt({ acct, onClose }) {
     <Sheet handsDeny="never">
       <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.password.title')}</Text>
       <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.password.body', { user: a?.user || acct })}</Text>
-      <TextInput value={pw} onChange={setPw} secure autoFocus onSubmit={go} onCancel={onClose} />
+      <PasswordField field={pw} autoFocus onSubmit={go} onCancel={onClose} />
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
         <Button label={t('mail.cancel')} onClick={onClose} />
         <Button primary label={busy ? t('mail.working') : t('mail.password.save')} onClick={go} />

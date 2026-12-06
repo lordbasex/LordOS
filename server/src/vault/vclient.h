@@ -27,7 +27,12 @@ void  vc_session_password(const char *pass);  /* from lord-sessiond: open the se
 int   vc_fido_attach(char *name, size_t n);   /* opens the first FIDO2 key and hands it to lord-vault */
 void  vc_prompt_done(unsigned prompt, int ok);/* result of the Secret Service unlock prompt */
 /* Dedicated channel for the sandboxed Passwords app process: returns the fd of the other end. */
-int   vc_attach_app(void);
+/* tag (may be NULL): the channel's name for vc_app_request, > 0 */
+int   vc_attach_app(unsigned *tag);
+/* A request of the app whose channel is `tag`, put together by lord-server from a secret field (lord-vault's app-req:
+ * handled there as that app's own request, answered to the app under `rid`). ctl: the whole control message, built by
+ * secret/secuse_app.c (NUL-terminated); the files are taken. 0 sent */
+int   vc_app_request(const char *ctl, int *fds, int nfds);
 /* Private requests from lord-server's own C code (the broker's keyring op for .lpk apps,
  * src/sec/brokerkr.c), on the system channel: the reply never reaches the JS queue (vc_poll).
  * vc_request_private returns the id (> 0) or -1; vc_take_private returns the next reply (malloc'd,

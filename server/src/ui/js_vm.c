@@ -24,6 +24,11 @@
 #include "js_vm.h"
 #include "js.h"
 #include "js_secret.h"
+#include "js_secsrc.h"
+#include "js_err.h"
+#include "../secret/secfield.h"
+#include "../hw/pkfield.h"
+#include "../hands/hands.h"
 #include "js_sys.h"
 #include "../media/media_int.h"
 #include "../media/aring.h"
@@ -1037,12 +1042,13 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         JSValue vg = JS_GetPropertyStr(c, o, "guided");
         if (JS_IsBool(vg)) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"guided\":%s", JS_ToBool(c, vg) ? "true" : "false");
         JS_FreeValue(c, vg);
+        /* the password: a source (js_secsrc.h): a secret field's handle, or its text as before */
         JSValue vp = JS_GetPropertyStr(c, o, "password");
-        size_t pwn = 0;
-        char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
         char wp[260] = "";
-        if (pw && pw[0] && (strlen(pw) > 127 || win_password(pw, wp, sizeof wp))) ok = 0;
-        js_secret_free(pw, pwn);
+        if (pwn < 0 || (pwn > 0 && (pwn > 127 || win_password(pw, wp, sizeof wp)))) ok = 0;
+        explicit_bzero(pw, sizeof pw);
         JS_FreeValue(c, vp);
         n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"wpass\":\"%s\"", wp);
         explicit_bzero(wp, sizeof wp);
@@ -1052,10 +1058,10 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
     JS_FreeValue(c, vd);
     /* the password: only its hash leaves here */
     JSValue vp = win ? JS_UNDEFINED : JS_GetPropertyStr(c, o, "password");
-    size_t pwn = 0;
-    char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+    char pw[SECSRC_MAX] = "";
+    int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);       /* a secret field's handle, or its text as before */
     char hash[160] = "";
-    if (pw && pw[0] && strlen(pw) < 256) {
+    if (pwn > 0 && pwn < 256) {
         char salt[64];
         struct crypt_data cd;
         memset(&cd, 0, sizeof cd);
@@ -1063,7 +1069,7 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h);
         explicit_bzero(&cd, sizeof cd);
     }
-    js_secret_free(pw, pwn);
+    explicit_bzero(pw, sizeof pw);
     JS_FreeValue(c, vp);
     if (!win && !hash[0]) ok = 0;
     if (!win) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"hash\":\"%s\"}", hash);
@@ -1129,18 +1135,20 @@ static JSValue f_create(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
      * folder (firstboot.creds, 0600), until the machine's first clean shutdown */
     char hash[160] = "";
     JSValue vp = JS_GetPropertyStr(c, argv[0], "rootPassword");
-    if (ok && JS_IsString(vp)) {
-        size_t pwn = 0;
-        char *pw = js_secret_dup(c, vp, &pwn);
-        if (pw && pw[0]) {
+    {
+        /* a source (js_secsrc.h): a secret field's handle, or its text as before. A field named is spent whatever happens. */
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
+        if (pwn < 0) ok = 0;
+        if (ok && pwn > 0) {
             char salt[64];
             struct crypt_data cd;
             memset(&cd, 0, sizeof cd);
-            const char *h = strlen(pw) < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
+            const char *h = pwn < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
             if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h); else ok = 0;
             explicit_bzero(&cd, sizeof cd);
         }
-        js_secret_free(pw, pwn);
+        explicit_bzero(pw, sizeof pw);
     }
     JS_FreeValue(c, vp);
     /* an unattended install (only from an ISO) */
@@ -6683,6 +6691,33 @@ static JSValue f_key_enter(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewBool(c, ok);
 }
 
+/* keyEnterSecret(id, handle, name) → bool: keyEnter with the recovery key typed into a secret field (secret/secfield.h,
+ * docs/TEXT-INPUT-SECRET.md): the same vmkey_enter, given the field's buffer. The person's doing only; the field is wiped
+ * and closed whatever happens */
+typedef struct { const char *id, *name; int ok; } KeySecret;
+static void key_secret_use(const char *text, size_t bytes, void *ctx) {
+    KeySecret *k = ctx;
+    char typed[PKF_MAX + 1];
+    if (bytes > PKF_MAX || memchr(text, 0, bytes)) return;
+    memcpy(typed, text, bytes);
+    typed[bytes] = 0;
+    k->ok = !vmkey_enter(k->id, typed, k->name);
+    explicit_bzero(typed, sizeof typed);
+}
+static JSValue f_key_enter_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0;
+    if (argc > 1) JS_ToInt32(c, &h, argv[1]);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *id = argc > 0 ? JS_ToCString(c, argv[0]) : NULL, *nm = argc > 2 ? JS_ToCString(c, argv[2]) : NULL;
+    KeySecret k = { id, nm, 0 };
+    if (id && nm && h > 0 && vm_uuid_valid(id) && vm_name_valid(nm)) secfield_take(h, key_secret_use, &k);
+    if (h > 0) secfield_close(h);
+    if (id) JS_FreeCString(c, id);
+    if (nm) JS_FreeCString(c, nm);
+    return JS_NewBool(c, k.ok);
+}
+
 /* ---- Export (6.4): lord-vm --export, and the import of an export ---- */
 
 /* a folder the person may read (and, with write, write) here, as lord.fs allows: its real path inside home or under
@@ -6782,7 +6817,7 @@ static JSValue f_import_export(JSContext *c, JSValueConst t, int argc, JSValueCo
 
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("keyState", 2, f_key_state), JS_CFUNC_DEF("keyNew", 1, f_key_new), JS_CFUNC_DEF("keyCopy", 1, f_key_copy),
-    JS_CFUNC_DEF("keyEnter", 3, f_key_enter), JS_CFUNC_DEF("export", 2, f_export), JS_CFUNC_DEF("exportInfo", 1, f_export_info),
+    JS_CFUNC_DEF("keyEnter", 3, f_key_enter), JS_CFUNC_DEF("keyEnterSecret", 3, f_key_enter_secret), JS_CFUNC_DEF("export", 2, f_export), JS_CFUNC_DEF("exportInfo", 1, f_export_info),
     JS_CFUNC_DEF("importExport", 1, f_import_export),
     JS_CFUNC_DEF("available", 0, f_available), JS_CFUNC_DEF("host", 0, f_host), JS_CFUNC_DEF("list", 0, f_list), JS_CFUNC_DEF("groups", 0, f_groups), JS_CFUNC_DEF("link", 2, f_link), JS_CFUNC_DEF("groupCreate", 1, f_group_create), JS_CFUNC_DEF("groupFresh", 2, f_group_fresh), JS_CFUNC_DEF("groupSet", 2, f_group_set), JS_CFUNC_DEF("create", 1, f_create), JS_CFUNC_DEF("hostDefaults", 0, f_host_defaults), JS_CFUNC_DEF("job", 1, f_job),
     JS_CFUNC_DEF("groupDelete", 1, f_group_delete), JS_CFUNC_DEF("groupRename", 2, f_group_rename), JS_CFUNC_DEF("groupRenamePlan", 2, f_group_rename_plan), JS_CFUNC_DEF("groupRepair", 1, f_group_repair),

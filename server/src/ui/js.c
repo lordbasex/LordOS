@@ -24,7 +24,9 @@
 #include "js_sentinela.h"
 #include "js_hands.h"
 #include "js_secfield.h"
+#include "js_brokersecret.h"
 #include "../secret/secfield.h"
+#include "../secret/seckeep.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -1318,6 +1320,7 @@ static void app_context(const char *app_id) {
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_broker_register(ctx, lord, app_id);         /* fs/clipboard/perms through the broker + appId */
     js_vault_register_app(ctx, lord);              /* Passwords only: its own channel to lord-vault */
+    js_brokersecret_register(ctx, lord);           /* lord.secret through the broker (the session refuses all but the system apps) */
     js_sys_register_app(ctx, lord);                /* lord.text (language, direction) and lord.image */
     js_wasm_register(ctx, g);                      /* WebAssembly for the app's loadWasm */
     JS_SetPropertyStr(ctx, g, "lord", lord);
@@ -1367,7 +1370,7 @@ int js_app_recovery(void) {
 }
 
 void js_shutdown(void) {
-    secfield_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
+    secfield_wipe_all(); seckeep_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
     if (ctx) js_wasm_shutdown(ctx);
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
@@ -1832,6 +1835,16 @@ char *js_hands_app_call(const char *json) {
 
 /* A secret field (secret/secfield.h): "change" with the number of characters, "submit", "cancel", "closed" →
  * __lordSecret(handle, what, chars). Never any text. */
+/* a read of lord-vault that lord-server did not wait for has its answer (lord.secret.keepSaved, lord.mail.authKept):
+ * __lordSecretAsync(id, word, token). A closed word and a number; never text. */
+void js_secret_async_event(int id, const char *word, int token) {
+    if (!ctx || !word) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, word), JS_NewInt32(ctx, token) };
+    JS_FreeValue(ctx, call_global("__lordSecretAsync", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
+}
+
 void js_secfield_event(int handle, const char *what, size_t chars) {
     if (!ctx || !what) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, handle), JS_NewString(ctx, what), JS_NewInt32(ctx, chars > 1024 ? 1024 : (int)chars) };

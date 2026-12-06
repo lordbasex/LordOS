@@ -136,6 +136,10 @@ export const remoteVideo = {
   setTurn: (server, user, pass, transport = 'udp', fp = '') => admin.run('remote-ice',
     [`turn=${server}`, `turn_transport=${transport}`, `turn_fp=${transport === 'tls' ? fp : ''}`, `turn_user=${user}`, ...(pass ? [`turn_pass=${pass}`] : [])].join('\n'),
     undefined, { quiet: true }),
+  // the same request with the password typed into a secret field (docs/TEXT-INPUT-SECRET.md): lord-server adds its line
+  // from the field's buffer; handle: the field's (pass.take())
+  setTurnSecret: (server, user, handle, transport = 'udp', fp = '') => admin.sent(lord.remote.setIce(
+    [`turn=${server}`, `turn_transport=${transport}`, `turn_fp=${transport === 'tls' ? fp : ''}`, `turn_user=${user}`].join('\n'), handle), 'remote-ice'),
   clearTurn: () => admin.run('remote-ice', 'turn='),
 };
 

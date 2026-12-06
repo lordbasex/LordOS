@@ -20,6 +20,8 @@ function initial() {
     image: null,                     // { official, release?, name, size, raw, path?, sums?, sig? }
     drive: null,
     customise: true, cfg, tab: 'general',
+    // passwordHash / psk: already derived (secret fields: at Next, by lord-server from the fields' handles; the text is
+    // never here). problems: what Next found in a secret field ({ password?, wifiPassword? }: an error's key)
     secrets: { password: '', confirm: '', wifiPassword: '' },
     showErrors: false,
     job: null,                       // the write pipeline (see run())
@@ -32,6 +34,9 @@ export const app = createStore(initial());
 export const set = (p) => app.set((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) }));
 export const setCfg = (p) => app.set((s) => ({ ...s, cfg: { ...s.cfg, ...p } }));
 export const setSecrets = (p) => app.set((s) => ({ ...s, secrets: { ...s.secrets, ...p } }));
+// the Customise step's secret fields while it shows ({ password, confirm, wifi }: usePassword holders), and what Next does
+// with them (ui/StepCustomise.jsx deriveTyped)
+export const secretFields = { current: null, derive: null };
 export const setOptions = (p) => { platform.saveOptions(p); app.set((s) => ({ ...s, options: { ...s.options, ...p } })); };
 export function restart({ keepCfg = true } = {}) {
   const s = app.get();
@@ -128,9 +133,9 @@ export async function run() {
     if (custom) {
       setJob({ phase: 'secrets' });
       const sec = app.get().secrets;
-      const passwordHash = s.cfg.user.name ? await platform.hashPassword(sec.password) : null;
+      const passwordHash = s.cfg.user.name ? sec.passwordHash || await platform.hashPassword(sec.password) : null;
       if (s.cfg.user.name && !passwordHash) throw Object.assign(new Error('imager.err.hashFailed'), { code: 'imager.hashFailed' });
-      const psk = s.cfg.wifi.enabled && !s.cfg.wifi.open ? await platform.wifiPsk(s.cfg.wifi.ssid, sec.wifiPassword) : null;
+      const psk = s.cfg.wifi.enabled && !s.cfg.wifi.open ? sec.psk || await platform.wifiPsk(s.cfg.wifi.ssid, sec.wifiPassword) : null;
       if (s.cfg.wifi.enabled && !s.cfg.wifi.open && !psk) throw Object.assign(new Error('imager.err.wifiPassLength'), { code: 'imager.pskFailed' });
       text = firstrun.build(s.cfg, { passwordHash, psk });
       app.set((st) => ({ ...st, secrets: { password: '', confirm: '', wifiPassword: '' } }));
