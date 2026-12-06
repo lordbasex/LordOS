@@ -791,6 +791,7 @@ static void remote_button(int button, int down) {
 
 static void remote_wheel(int steps) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the wheel is dropped (cube/guard.h) */
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     if (ptrlock_wheel(steps, 0)) return;
@@ -2204,7 +2205,10 @@ static void tp_flush(void) {
 static const TpHost tp_host = { tp_move, tp_warp, tp_button, tp_position, tp_flush };
 
 /* escritorio remoto: scroll fino del trackpad del navegador y pellizco (ctrl+rueda) */
-static void remote_scroll(int phase, double dx, double dy) { tp_route_scroll(phase, dx, dy, TPR_FINGER); }
+static void remote_scroll(int phase, double dx, double dy) {
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
+    tp_route_scroll(phase, dx, dy, TPR_FINGER);
+}
 static void remote_pinch(int phase, double scale, double rotation) { tp_route_pinch(phase, 2, 0, 0, scale, rotation); }
 
 /* Layout and damage of the UI (once per frame, logical px). The damage goes to every display; each
