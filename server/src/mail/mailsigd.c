@@ -5,6 +5,7 @@
 #include "maild.h"
 #include "proto.h"
 #include "mailsigp.h"
+#include "keydir.h"
 #include "../doc/wire.h"
 
 #include <dirent.h>
@@ -15,7 +16,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define KEYS_MAX 200                    /* imported public keys */
 #define KEY_MAX (256u << 10)            /* one key block */
 
 /* ---- waiting for lord-server's answer ---- */
@@ -166,12 +166,12 @@ void key_import(uint32_t id, const JVal *args, const int *fds, int nfds) {
     int cert = x && !strncmp(x, chead, sizeof chead - 1) && !strstr(x, "PRIVATE");
     if (!x || strlen(x) > KEY_MAX || (strncmp(x, head, sizeof head - 1) && !cert)) { free(own); reply_err(id, "not-a-key", ""); return; }
     data = x;
-    int n = 0;
+    /* OpenPGP keys and S/MIME certificates together (review 2026-12-05: .pem files were not counted, so unlimited);
+     * no folder yet is no key yet */
     int dfd = fs_open_dir("keys");
-    DIR *d = dfd >= 0 ? fdopendir(dfd) : NULL;
-    for (struct dirent *e; d && (e = readdir(d));) if (strlen(e->d_name) == 20 && !strcmp(e->d_name + 16, ".asc")) n++;
-    if (d) closedir(d); else if (dfd >= 0) close(dfd);
-    if (n >= KEYS_MAX) { free(own); reply_err(id, "too-many", ""); return; }
+    int full = dfd >= 0 && mail_keys_full(dfd);
+    if (dfd >= 0) close(dfd);
+    if (full) { free(own); reply_err(id, "too-many", ""); return; }
     char h[17], rel[40], nrel[40];
     fs_hash(data, h);
     snprintf(rel, sizeof rel, "keys/%s%s", h, cert ? ".pem" : ".asc");
@@ -198,7 +198,8 @@ void key_list(uint32_t id) {
     int dfd = fs_open_dir("keys");
     DIR *d = dfd >= 0 ? fdopendir(dfd) : NULL;
     for (struct dirent *e; d && (e = readdir(d));) {
-        if (strlen(e->d_name) != 20 || (strcmp(e->d_name + 16, ".asc") && strcmp(e->d_name + 16, ".pem"))) continue;
+        int kind = mail_key_file(e->d_name);
+        if (!kind) continue;
         char h[17], nrel[40];
         memcpy(h, e->d_name, 16);
         h[16] = 0;
@@ -210,7 +211,7 @@ void key_list(uint32_t id) {
         if (m) { sscanf(m, "%199[^\n]\n%lld", nm, &added); free(m); }
         if (!first) jb_raw(&b, ",");
         first = 0;
-        jb_printf(&b, "{\"id\":\"%s\",\"kind\":\"%s\",\"name\":", h, strcmp(e->d_name + 16, ".pem") ? "pgp" : "smime");
+        jb_printf(&b, "{\"id\":\"%s\",\"kind\":\"%s\",\"name\":", h, kind == MAIL_KEY_SMIME ? "smime" : "pgp");
         jb_str(&b, nm);
         jb_printf(&b, ",\"added\":%lld}", added * 1000);
     }

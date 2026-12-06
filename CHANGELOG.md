@@ -37,6 +37,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     person's key, off or already on never refused, the shell's run under sticky input still refused),
     `build/timer-order-test` (an async chain the agent started keeps its origin across awaits),
     `tests/hands_deny_test.mjs` (every capture check passes the run's origin).
+  - **Mail: S/MIME certificates count against the 200 imported keys** (`server/src/mail/keydir.c`, used by
+    `mailsigd.c` `key_import` and `key_list`). The limit counted only `keys/*.asc`; certificates kept as `.pem` were
+    unlimited. Both kinds now count together, through one helper that also says which files are keys. Test:
+    `build/mail-test` part `keydir` (200 certificates fill it, an OpenPGP key and a certificate together, names and
+    other files are no keys, an unreadable folder keeps nothing more).
 
 - **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
   unless turned on; from an outside contribution, reworked after its review). On a laptop every row counts: with the
