@@ -2033,5 +2033,11 @@ This step records what the work after 0.8.9.6.3-beta needs (the whole map is in
   (Debian 13: gdisk 1.0.10-2, xfsprogs 6.13.0-2+deb13u1, btrfs-progs 6.14-1, ntfs-3g 1:2022.10.3-5+deb13u3).
   Done on 2026-12-06 on both CI runners (VM 131 `lordos-ci`, VM 136 `lordos-ci2`): the line is in
   `/var/tmp/lordos-ci/provision.sh`, which was run again on each (same versions as above).
+- **CI runners, Machines' display module:** `server/tests/vm_storage_test.sh`'s encrypted Whonix workstation runs with
+  `-display dbus`, which QEMU loads from `qemu-system-modules-opengl` (what `vm-enable` installs on LordOS); without it
+  QEMU exits at once ("Display 'dbus' is not available") and "encrypted workstation" fails.
+  `sudo apt-get install -y --no-install-recommends qemu-system-modules-opengl` (Debian 13: 1:10.0.13+ds-0+deb13u1),
+  done on 2026-12-06 on VM 131 `lordos-ci` and VM 136 `lordos-ci2` and added to `/var/tmp/lordos-ci/provision.sh`;
+  vm-storage then passes on VM 136.
 - **Build:** nothing new. `lord-stt` needs `tools/stt/fetch-whispercpp.sh` and `cmake` (already in the build list);
   `lord-mailsig` and `lord-mailpriv` need `libssl-dev` (already).
