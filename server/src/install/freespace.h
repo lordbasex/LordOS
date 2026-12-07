@@ -53,7 +53,9 @@ typedef struct {
     int busy;                   /* something is mounted, swapped or held on the disk */
     FspMbr mbr;
     int table_ok;               /* raw CRCs, both copies, sgdisk -v, sgdisk -p and the two agree */
+    const char *table_why;      /* when not: which of those failed (an "install.gpt.*" key), NULL if unknown */
     const FspTable *table;      /* only read when table_ok */
+    int fat_not_esp;            /* no EFI partition, but a FAT partition typed otherwise (cfdisk's default "Linux filesystem", #361) */
     int esp_fat;                /* the ESP really is FAT */
     int esp_read;               /* it could be mounted read-only and measured */
     int esp_has_ours;           /* EFI/LordOS already exists on it */
@@ -88,6 +90,12 @@ const char *fsp_mbr_name(FspMbr k);
 /* Does the protective first sector still carry the same boot code and signature? */
 int fsp_mbr_same(const uint8_t *a, const uint8_t *b);
 
+/* The usable area of a new, empty GPT of 128 entries, as `sgdisk -o` writes it (measured, sgdisk 1.0.10): the
+ * entries take 16 KiB at each end, so first = 2 + 16384 / lsec and last = total - 2 - 16384 / lsec (34 and
+ * total - 34 on 512-byte sectors, 6 and total - 6 on 4096). Everything in front of first and after last is
+ * what the new table writes. 0, or -1 for a sector size or a disk that can't hold one. */
+int fsp_new_gpt(unsigned lsec, uint64_t total, uint64_t *first, uint64_t *last);
+
 /* Checks one raw header (backup = 0: at LBA 1; 1: at the disk's end). 0 when it is sound. */
 int fsp_gpt_header(const uint8_t *sec, unsigned lsec, uint64_t total, int backup, FspGpt *g);
 /* The two headers and their entries (count * 128 bytes each) describe the same table. */
@@ -113,6 +121,12 @@ int fsp_bios_count(const FspTable *t, unsigned *num);
 
 /* NULL when the disk qualifies, otherwise the error code to show. */
 const char *fsp_decide(const FspFacts *f, FspChoice *c);
+/* The reason a protective-MBR disk's GPT header or entries are refused, from the raw bytes (#361):
+ * "install.gpt.primaryBad", "install.gpt.notAtEnd", "install.gpt.backupBad" or "install.gpt.copiesDiffer".
+ * ok1/ok2: fsp_gpt_header accepted the main / backup header; hdr1 is the main header's sector (lsec bytes).
+ * A main header that is sound for a disk whose last sector is the one it names, but not this one's: the
+ * disk's size changed after the table was made (an enlarged virtual disk). */
+const char *fsp_gpt_why(const uint8_t *hdr1, unsigned lsec, uint64_t total, int ok1, int ok2);
 
 /* After the write: only entry idx changed, from empty to start..end of `type`; 0 when so. */
 int fsp_entries_changed_only(const uint8_t *before, const uint8_t *after, uint32_t count, uint32_t idx,

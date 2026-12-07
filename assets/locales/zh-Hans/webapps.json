@@ -169,6 +169,8 @@
   "settings.unread": "{count} 条未读",
   "settings.tray": "在菜单栏中显示",
   "settings.trayHint": "时钟旁的图标，带有“打开”和“退出”。在后台运行不需要它。",
+  "settings.discardHidden": "隐藏时释放内存",
+  "settings.discardHiddenHint": "不可见 15 分钟后，应用会停止运行，打开时重新加载。在此期间不会收到消息或通知。",
   "settings.dockTitle": "Dock",
   "settings.badge": "在 Dock 上显示未读数",
   "settings.badgeHint": "网站统计的数字，显示在应用图标上（所有配置文件之和）。",

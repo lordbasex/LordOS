@@ -193,7 +193,16 @@ export function cleanThemeMeta(meta, id = '') {
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
     supports: cleanSupports(m.supports, { community: m.community === true }), windowMenu: cleanWindowMenu(m.windowMenu),
     windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '',
-    desktopIcons: cleanThemeDeskIcons(m.desktopIcons) };
+    desktopIcons: cleanThemeDeskIcons(m.desktopIcons),
+    // (2026-12-06) "background": "aquarium": the style has no wallpaper, the desktop's background is the cube's live
+    // aquarium (sdk/cube.js CubeBackground, docs/CUBE.md "The live background"). Only with "cube" in supports.
+    background: themeBackground(m) };
+}
+// A theme.json's own background instead of a wallpaper: 'aquarium' (the cube's tank, live) or ''.
+export const THEME_BACKGROUNDS = Object.freeze(['aquarium']);
+export function themeBackground(m) {
+  if (!m || typeof m !== 'object' || !THEME_BACKGROUNDS.includes(m.background)) return '';
+  return Array.isArray(m.supports) && m.supports.includes('cube') ? m.background : '';
 }
 
 // (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else

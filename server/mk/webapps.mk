@@ -35,6 +35,14 @@ build/webdock-test: $(WEBDOCK_TEST_SRC) src/ui/webbadge.h src/ui/webicon.h src/w
 	    -o $@ $(WEBDOCK_TEST_SRC) -lm
 	./$@ || { rm -f $@; exit 1; }
 
+# what a web app gives back while its window is out of sight (web/webrest.c; docs/WEBAPPS.md "Out of sight: memory")
+test: build/webrest-test
+build/webrest-test: tests/webrest_test.c src/web/webrest.c src/web/webrest.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+	    -o $@ tests/webrest_test.c src/web/webrest.c
+	./$@ || { rm -f $@; exit 1; }
+
 # when silence means a web app hangs (web/webwatch.c: lord-server's watch of lord-web, lord-web's of its page)
 test: build/webwatch-test
 build/webwatch-test: tests/webwatch_test.c src/web/webwatch.c src/web/webwatch.h

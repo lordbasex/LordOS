@@ -1,4 +1,4 @@
-**Desde la 0.8.0; el modo Avanzado y el cambio de tamaño en Discos, desde la 0.8.10.**
+**Desde la 0.8.0; el modo Avanzado y el cambio de tamaño en Discos, desde la 0.8.10; Avanzado en un disco en blanco y en tablas de cfdisk, fdisk o sfdisk, desde la 0.8.10.1.**
 
 ## En pocas palabras
 
@@ -21,6 +21,12 @@ Avanzado puede empezar de una plantilla que llena la lista para el espacio que e
 - **Servidor**: `/`, swap, `/var/log`, `/home` y `/var/lib` en sus propias particiones.
 
 O empezá con la lista vacía. En los dos casos, después se puede cambiar cada fila: su tamaño, su punto de montaje (de una lista fija: `/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`, `/opt`, swap y arranque BIOS), su sistema de archivos (**ext4**, **XFS** o **Btrfs**, cada uno con una nota de una línea), si una `/home` existente conserva sus archivos. Una plantilla es solo una forma de llenar la lista: lo que se envía es un plan común, y la parte del instalador que corre como root lo revisa como a cualquier otro.
+
+## Un disco en blanco, y tablas de otras herramientas
+
+Desde la 0.8.10.1, un **disco en blanco** (un disco nuevo, o el de una máquina virtual nueva, que aparece como "vacío (sin particiones)") también tiene Avanzado y sus plantillas, no solo Borrar. El instalador parte de una tabla de particiones GPT nueva (nunca MBR) con todo el disco libre, suma la partición EFI en UEFI o la pequeña partición de arranque BIOS en BIOS heredado, y escribe la tabla y las particiones en un solo paso. Antes, el lado root comprueba que el disco de verdad está en blanco, y si algo falla lo deja en blanco otra vez.
+
+También desde la 0.8.10.1 se aceptan los discos particionados con **cfdisk, fdisk o sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes se rechazaban con "la tabla de particiones tiene problemas". En todo lo demás la comprobación es igual de estricta, y cuando una tabla de verdad no está sana el instalador ahora dice qué comprobación falló: el disco no se puede leer, una cabecera está dañada, el disco se agrandó después de particionarlo, etc. Una partición FAT a la que le quedó el tipo "Linux filesystem" (el que cfdisk pone por defecto) se señala como el problema: cambiá su tipo a **EFI System** en tu herramienta de particiones y abrí el instalador de nuevo.
 
 ## Windows en el mismo disco
 

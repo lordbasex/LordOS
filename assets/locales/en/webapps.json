@@ -171,6 +171,8 @@
   "settings.unread": "{count} unread",
   "settings.tray": "Show in the menu bar",
   "settings.trayHint": "Its icon next to the clock, with Open and Quit. Running in the background does not need it.",
+  "settings.discardHidden": "Free memory when hidden",
+  "settings.discardHiddenHint": "After 15 minutes out of sight the app stops, and loads again when you open it. Meanwhile it gets no messages or notifications.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Show unread count on the Dock",
   "settings.badgeHint": "The number the site counts, on the app’s icon (the sum of its profiles).",

@@ -11,7 +11,7 @@ export function runningTheme() {
   if (cached) return cached;
   // windowMenu (sdk/windowmenumodel.js themeWindowMenu): whether the theme opens the SDK's window menu, from where, and
   // whether a Linux app keeps LordOS's menu row; unknown: LordOS's row stays, as before 0.8.9.6.3
-  const none = { id: '', buttonsDefault: '', followsSide: true, windowMenu: themeWindowMenu(null), fullscreenDesktops: false, supports: null, cube: false };
+  const none = { id: '', buttonsDefault: '', followsSide: true, windowMenu: themeWindowMenu(null), fullscreenDesktops: false, supports: null, cube: false, background: '' };
   try {
     const t = typeof lord !== 'undefined' && lord.themes && typeof lord.themes.list === 'function' ? lord.themes.list().find((x) => x.current) : null;
     if (!t) return none;                  // not known yet: asked again next time
@@ -29,7 +29,9 @@ export function runningTheme() {
       supports: Array.isArray(m.supports) ? m.supports : null,
       // the desktop cube (sdk/cube.js): any theme that lists it, community themes too since 2026-12-06 (lord-server's
       // guards decide when it opens: server/src/cube/gate.c, guard.c)
-      cube: Array.isArray(m.supports) && m.supports.includes('cube') };
+      cube: Array.isArray(m.supports) && m.supports.includes('cube'),
+      // its desktop's background instead of a wallpaper (sdk/thememeta.js themeBackground): 'aquarium' or ''
+      background: m.background };
     return cached;
   } catch (e) {
     return none;

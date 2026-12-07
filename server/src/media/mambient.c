@@ -89,7 +89,8 @@ static int64_t meminfo(const char *key) {
     return v;
 }
 
-static void read_memory(int64_t setting_mb) {
+/* the card that renders (monitor/gpustat.c), or NULL */
+static const GpuCard *render_card(void) {
     GpuInfo gi;
     gpu_info(&gi);
     char slot[64] = "";
@@ -104,10 +105,22 @@ static void read_memory(int64_t setting_mb) {
     const GpuCard *g = NULL;
     for (int i = 0; i < n && !g; i++) if (slot[0] && !strcmp(cards[i].slot, slot)) g = &cards[i];
     for (int i = 0; i < n && !g; i++) if (cards[i].render) g = &cards[i];
+    return g;
+}
+
+/* no VRAM of its own, or no PCIe link (an APU, Intel, the Pi's v3d): shared memory */
+static int shared_memory(const GpuCard *g) { return !g || g->vram_total <= 0 || g->link_max_width < 0; }
+int media_gpu_shared_memory(void) {
+    static int known = -1;
+    if (known < 0) known = shared_memory(render_card());
+    return known;
+}
+
+static void read_memory(int64_t setting_mb) {
+    const GpuCard *g = render_card();
     vram_total = g ? g->vram_total : -1;
     vram_used = g ? g->vram_used : -1;
-    /* no VRAM of its own, or no PCIe link (an APU, Intel, the Pi's v3d): shared memory */
-    mem_integrated = !g || g->vram_total <= 0 || g->link_max_width < 0;
+    mem_integrated = shared_memory(g);
     int64_t mt = meminfo("MemTotal"), ma = meminfo("MemAvailable");
     /* the budget leaves out what the caches already hold (it's in vram_used) */
     int64_t used_others = vram_used >= 0 ? vram_used - cache_total : -1;
@@ -536,7 +549,7 @@ int media_ambient_control(MediaSrc *s, const char *cmd, double v) {
 
 /* ---- every pass of the main loop ---- */
 
-static int view_hidden(const Node *n, int unseen) {
+int media_view_hidden(const Node *n, int unseen) {
     if (unseen) return 1;
     float fx, fy, fw, fh;
     if (wl_fullscreen_box(&fx, &fy, &fw, &fh) && n->ax >= fx - 1 && n->ay >= fy - 1 && n->ax + n->w <= fx + fw + 1 && n->ay + n->h <= fy + fh + 1) return 1;
@@ -559,7 +572,7 @@ void media_ambient_tick(int unseen) {
             int any = 0, back = 0;
             for (int v = 0; v < MEDIA_VIEW_NODES; v++) {
                 Node *n = media_src_view_at(s, v);
-                int h = n ? view_hidden(n, unseen) : 1;
+                int h = n ? media_view_hidden(n, unseen) : 1;
                 if (n && !h) any = 1;
                 if (s->view_hidden[v] && !h) back = 1;
                 s->view_hidden[v] = (unsigned char)h;

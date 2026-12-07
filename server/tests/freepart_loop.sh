@@ -137,15 +137,52 @@ fat() { attach; mkfs.vfat -F 32 "${LOOP}p1" >/dev/null; detach; }
 fresh; refuse "blank disk" install.free.noTable
 fresh; printf 'o\nn\np\n1\n\n+100M\nw\n' | fdisk "$IMG" >/dev/null 2>&1; refuse "MBR" install.free.mbr
 gptbase; fat; sgdisk -h 3 "$IMG" >/dev/null; refuse "hybrid MBR" install.free.hybridMbr
-gptbase; fat; dd if=/dev/urandom of="$IMG" bs=1 seek=1100 count=4 conv=notrunc 2>/dev/null; refuse "main table CRC broken" install.free.tableDamaged
-gptbase; fat; dd if=/dev/zero of="$IMG" bs=512 seek=1 count=1 conv=notrunc 2>/dev/null; refuse "main header gone" install.free.tableDamaged
-gptbase; fat; dd if=/dev/zero of="$IMG" bs=512 seek=$((SIZE * 2048 - 1)) count=1 conv=notrunc 2>/dev/null; refuse "backup header gone" install.free.tableDamaged
-gptbase; fat; truncate -s $((SIZE + 100))M "$IMG"; refuse "disk grew, backup not at the end" install.free.tableDamaged
+gptbase; fat; dd if=/dev/urandom of="$IMG" bs=1 seek=1100 count=4 conv=notrunc 2>/dev/null; refuse "main table CRC broken" install.gpt.copiesDiffer
+gptbase; fat; dd if=/dev/zero of="$IMG" bs=512 seek=1 count=1 conv=notrunc 2>/dev/null; refuse "main header gone" install.gpt.primaryBad
+gptbase; fat; dd if=/dev/zero of="$IMG" bs=512 seek=$((SIZE * 2048 - 1)) count=1 conv=notrunc 2>/dev/null; refuse "backup header gone" install.gpt.backupBad
+gptbase; fat; truncate -s $((SIZE + 100))M "$IMG"; refuse "disk grew, backup not at the end" install.gpt.notAtEnd
 fresh; sgdisk -o -n 3:$DATA_S:$DATA_E -t 3:8300 "$IMG" >/dev/null; refuse "no ESP" install.free.noEsp
 gptbase; sgdisk -n 2:$((DATA_E + 1)):+200M -t 2:ef00 "$IMG" >/dev/null; refuse "two ESPs" install.free.manyEsps
 gptbase; attach; mkfs.ext4 -q -F "${LOOP}p1"; detach; refuse "ESP not FAT" install.free.espNotFat
 gptbase; refuse "ESP never formatted" install.free.espNotFat
 gptbase; fat; sgdisk -n 2:$((DATA_E + 1)):+15G -t 2:8300 "$IMG" 2>/dev/null >/dev/null || sgdisk -n 2:$((DATA_E + 1)):+10G -t 2:8300 "$IMG" >/dev/null; refuse "less than 8 GB free" install.free.noRoom
+
+echo "== #361: the one write (sgdisk -n), its proof and its undo on tables util-linux, sgdisk -e and sgdisk -j made"
+# both ends of the disk, wide enough for any of these layouts (entries at 2..33 or 64..95, a gap up to 2048 at the end)
+ends() { local t; t=$(($(stat -c %s "$IMG") / 512)); sectors 0 2048; sectors $((t - 2048)) 2048; }
+hdr() { sgdisk -p "$IMG" | grep -E '^(First usable|Main partition table)'; }
+for lay in sfdisk sgdisk-e sgdisk-j; do
+    fresh
+    case $lay in
+        sfdisk)   printf 'label: gpt\nstart=%d, size=%d, type=U\nstart=%d, size=%d, type=L\n' $ESP_S $((ESP_E - ESP_S + 1)) $DATA_S $((DATA_E - DATA_S + 1)) | sfdisk -q "$IMG" ;;
+        sgdisk-e) truncate -s $((SIZE - 1024))M "$IMG"
+                  printf 'label: gpt\nstart=%d, size=%d, type=U\nstart=%d, size=%d, type=L\n' $ESP_S $((ESP_E - ESP_S + 1)) $DATA_S $((DATA_E - DATA_S + 1)) | sfdisk -q "$IMG"
+                  truncate -s ${SIZE}M "$IMG"; sgdisk -e "$IMG" >/dev/null ;;
+        sgdisk-j) sgdisk -o -j 64 -n 1:$ESP_S:$ESP_E -t 1:ef00 -n 3:$DATA_S:$DATA_E -t 3:8300 "$IMG" >/dev/null ;;
+    esac
+    fat
+    sgdisk -v "$IMG" | grep -q "^No problems found" && ok "$lay: sgdisk -v: no problems ($(sgdisk -v "$IMG" | grep -c '^Warning: There is a gap') gap notes)" || bad "$lay: sgdisk -v"
+    ends >"$W/ul-before"; hdr >"$W/ul-hdr"
+    attach
+    out=$("$CLI" probe "$L" --uefi)
+    case "$out" in *ptable=gpt*esps=1*why=-*) ok "$lay: qualifies" ;; *) bad "$lay: probe: $out" ;; esac
+    for f in 1 2 3; do
+        "$CLI" create "$L" --uefi --fail $f >/dev/null 2>&1
+        sync; detach; ends >"$W/ul-now"
+        cmp -s "$W/ul-before" "$W/ul-now" && ok "$lay: failure $f: every table byte as it was" || bad "$lay: failure $f: table differs"
+        attach
+    done
+    "$CLI" create "$L" --uefi --undo >/dev/null 2>&1
+    sync; detach; ends >"$W/ul-now"
+    cmp -s "$W/ul-before" "$W/ul-now" && ok "$lay: undo: every table byte as it was" || bad "$lay: undo: table differs"
+    attach
+    out=$("$CLI" create "$L" --uefi | tail -1)
+    case "$out" in "create ok "*) ok "$lay: created and proven" ;; *) bad "$lay: create: $out" ;; esac
+    sync; detach
+    hdr | cmp -s - "$W/ul-hdr" && ok "$lay: first usable sector and the main table's place kept" || bad "$lay: header moved: $(hdr | tr '\n' ' ')"
+    sgdisk -v "$IMG" | grep -q "^No problems found" && ok "$lay: sgdisk -v clean after the write" || bad "$lay: sgdisk -v after"
+    want "$lay: one new partition of the root type" 1 "$(sgdisk -p "$IMG" | grep -c ' 8304 ')"
+done
 
 echo "== partitions off their alignment: a note from sgdisk -v, not a damaged table"
 gptbase; fat; sgdisk -d 3 -n 3:$DATA_S:0 -t 3:8300 -c 3:data "$IMG" >/dev/null; refuse "full disk, last partition ends unaligned" install.free.noRoom

@@ -10,6 +10,7 @@
  *                 wpebackend-fdo's own buffers) or webback_platform.c (WPEPlatform, WPE 2.50 and later), one of them
  *                 built (mk/web.mk)
  *   webbus.c      the session bus: notifications, the OpenURI and FileChooser portals, org.lordos.WebApps1.Ask
+ *   webidle.c     "Free memory when hidden": the page's web process ended after 15 min out of sight (webrest.h)
  *   webmain.c     also --inspect: WebKit's remote inspector on 127.0.0.1 for this window only (webinspect.h), behind
  *                 webproxy.c's gate (webguard.h: a one-time address, then a cookie; Host and Origin checked)
  *   webtray.c     the StatusNotifierItem of an app that keeps running in the background (when its "tray" is on)
@@ -76,6 +77,7 @@ typedef struct {
     double note_ms;                     /* when its last notification went out with LordOS's sound, or -1 */
     pid_t server_pid;                   /* the lord-server that started this lord-web (its parent): Edit comes only from it */
     int menu_open;                      /* a context menu is waiting for the person (Menu on lord-server) */
+    int downloads;                      /* downloads under way (webidle.c never discards the page meanwhile) */
     int user_agent;                     /* the WEBREG_UA_* the view has now (the registry's at start, SetUserAgent) */
     int scheme;                         /* the desktop's WEBSCHEME_LIGHT or WEBSCHEME_DARK (LORDOS_WEB_SCHEME, SetColorScheme) */
     char scheme_key[WEBSCHEME_KEY_LEN + 1]; /* webscheme.js's hook on window, random per process ("" none: no script) */
@@ -226,6 +228,13 @@ void web_hang_urgent(Web *w);                            /* the window is shown:
 int  web_hang_take(Web *w);                              /* web-process-terminated: 1 when lord-web ended it (a hang) */
 const char *web_hang_word(void);                         /* Ping's answer: "ok", or "page" while a page ping is late */
 void web_hang_set_limits(WebWatchLimits lim);            /* tests/webhang_check.c: shorter than WEBWATCH_PAGE */
+/* webidle.c: memory given back while the window is out of sight (webrest.h's tiers) */
+void web_idle_init(Web *w);                              /* after the view is made: its audio and capture states */
+void web_idle_visible(Web *w, int visible);              /* webwin.c: WebKit's view became visible or not */
+void web_idle_changed(Web *w);                           /* a download ended: the tiers are looked at again */
+int  web_idle_take(Web *w);                              /* web-process-terminated: 1 when lord-web ended it (discard) */
+int  web_idle_discarded(void);                           /* the page's web process was ended while hidden */
+void web_idle_set_discard_ms(double ms);                 /* tests/webidle_check.c: shorter than WEBREST_DISCARD_MS */
 
 /* webtray.c */
 WebTray *webtray_new(Web *w);

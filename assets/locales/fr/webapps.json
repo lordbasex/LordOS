@@ -171,6 +171,8 @@
   "settings.unread": "{count} non lus",
   "settings.tray": "Afficher dans la barre des menus",
   "settings.trayHint": "Son icône près de l’horloge, avec Ouvrir et Quitter. Rester en arrière-plan n’en a pas besoin.",
+  "settings.discardHidden": "Libérer la mémoire lorsqu'elle est masquée",
+  "settings.discardHiddenHint": "Après 15 minutes hors de vue, l'app s'arrête et se recharge quand vous l'ouvrez. Entre-temps, elle ne reçoit ni messages ni notifications.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Afficher les non lus dans le Dock",
   "settings.badgeHint": "Le nombre que compte le site, sur l’icône de l’app (la somme de ses profils).",

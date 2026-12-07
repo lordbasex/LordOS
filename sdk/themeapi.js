@@ -553,7 +553,7 @@ function themeConfigureWindows(raw = {}) {
 // (cubeSwitch, cubeLeaving, takeCubeSwitched). The rest of the cube is a community theme's too since 2026-12-06: it may
 // list "cube", call openCube/closeCube and read cubeState; lord-server opens the cube only right after the person's own
 // key, click or gesture (server/src/cube/gate.c). server/tests/theme_supports_test.mjs checks no list names one.
-export const PERSON_ONLY_SDK = /^(cubePatch|cubeSwitch|cubeLeaving|takeCubeSwitched)$/;
+export const PERSON_ONLY_SDK = /^(cubePatch|cubeRowsShown|cubeSwitch|cubeLeaving|takeCubeSwitched)$/;
 
 // ---- the allowlist ----
 // Components (wrapped), functions (arguments and results sanitized), and values. Anything not here is not a theme's:
@@ -582,7 +582,7 @@ const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'for
   // the desktop cube (sdk/cube.js; community themes since 2026-12-06): read its state, open and close it. lord-server
   // refuses an open that doesn't follow the person's own input (gate.c) and closes it on Esc, an agent, a prompt, the lock
   // or a capture; a theme never reads a snapshot and never changes the guards, the quality floor or the kill switch
-  'cubeOn', 'cubeSupported', 'cubeAvailable', 'cubeSwitchEffect', 'openCube', 'closeCube', 'cubeState', 'cubeKeys', 'cubeFaces',
+  'cubeOn', 'cubeSupported', 'CubeBackground', 'liveBackgroundOn', 'cubeAvailable', 'cubeSwitchEffect', 'openCube', 'closeCube', 'cubeState', 'cubeKeys', 'cubeFaces',
   'cubeWhyKey', 'cubePrefs', 'CUBE_WHY', 'CUBE_QUALITY', 'DESKTOP_EFFECTS',
   'barLookPrefs', 'barSurface', 'barStrip', 'savedBarOrder', 'barOrder', 'shownStatusIds', 'minimizedSection', 'useDockCovered',
   'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont'];

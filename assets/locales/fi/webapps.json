@@ -171,6 +171,8 @@
   "settings.unread": "{count} lukematonta",
   "settings.tray": "Näytä valikkorivillä",
   "settings.trayHint": "Sen kuvake kellon vieressä, jossa Avaa ja Lopeta. Taustalla toimiminen ei vaadi sitä.",
+  "settings.discardHidden": "Vapauta muistia piilossa",
+  "settings.discardHiddenHint": "Kun sovellus on ollut 15 minuuttia poissa näkyvistä, se pysähtyy ja latautuu uudelleen, kun avaat sen. Sillä välin se ei saa viestejä eikä ilmoituksia.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Näytä lukemattomien määrä Dockissa",
   "settings.badgeHint": "Sivuston laskema luku sovelluksen kuvakkeessa (sen profiilien summa).",

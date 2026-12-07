@@ -214,13 +214,20 @@ export function review(disk, m, swapFile) {
     const grubs = keptGrub.length + (at[BIOS_GRUB] || []).length;
     if (grubs === 0) err('check.noBiosGrub');
     else if (grubs > 1) err('check.manyBiosGrub');
-  } else if (!at['/boot/efi']) err('install.manual.noEsp');
+  } else if (!at['/boot/efi']) {
+    // a FAT partition whose type was left as something else (cfdisk's default "Linux filesystem", #361) can't be it: say so
+    const fat = parts.find((p) => !p.esp && (p.fs || p.fstype) === 'vfat' && choiceOf(m, p.num).act !== 'delete');
+    if (fat) err('check.fatNotEsp', { part: fat.name });
+    else err('install.manual.noEsp');
+  }
   if (at.swap && swapFile > 0) err('install.manual.twoSwaps');
 
   // every write, in the order it happens
   const deleted = parts.filter((p) => choiceOf(m, p.num).act === 'delete');
   const used = parts.filter((p) => choiceOf(m, p.num).act === 'use');
+  // a blank disk (install-disks: manualOk with ptable "none"): the partitions go into a new GPT, written first
   const changes = [
+    ...(disk.ptable === 'none' ? [{ kind: 'newTable', disk: disk.path }] : []),
     ...deleted.map((p) => ({ kind: 'delete', part: p, bytes: bytesOf(disk, p.start, p.end) })),
     ...m.adds.map((a) => ({ kind: 'create', mount: a.mount, fs: a.fs, bytes: bytesOf(disk, a.start, a.end), start: a.start, end: a.end })),
     ...used.filter((p) => m.parts[p.num].format).map((p) => ({ kind: 'format', part: p, mount: m.parts[p.num].mount, fs: m.parts[p.num].fs })),

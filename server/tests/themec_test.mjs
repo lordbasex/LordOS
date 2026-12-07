@@ -157,4 +157,33 @@ ok(`${refused.length} refusals (eval, Function, globalThis, __ names, constructo
   assert.ok(!p.code && p.report.errors > 5, 'the probe fixture is refused by the checks');
   ok(`the probe fixture is refused by the checks (${p.report.errors} errors)`);
 }
+{
+  // (2026-12-06) the desktop cube's models: assets/aquarium/<name>.glb, only with "cube" in "supports" (lordos-theme-kit
+  // scripts/lib/model.mjs; themestore.c checks the same again on lord-themec's answer)
+  const meta = (supports) => JSON.stringify({ name: 'T', description: 'A test.', community: true, author: 'Tests', license: 'MIT', version: '1.0.0', supports });
+  const index = `import { startShell } from '@lordos/sdk';\nstartShell(null);\n`;
+  const build = (models, supports = ['cube']) => C.compile({ id: 'tt', files: [
+    { name: 'theme.json', size: 100, text: meta(supports) }, { name: 'index.jsx', size: index.length, text: index },
+    ...models.map(([name, size]) => ({ name, size })),
+  ] });
+  const good = build([['assets/aquarium/Clownfish.glb', 1000], ['assets/aquarium/Dock_Long_NoRope.glb', 5 * 1024 * 1024]]);
+  assert.equal(good.report.errors, 0, JSON.stringify(good.report.findings));
+  assert.ok(good.keep.includes('assets/aquarium/Clownfish.glb') && good.keep.includes('assets/aquarium/Dock_Long_NoRope.glb'), JSON.stringify(good.keep));
+  ok('a theme that supports the cube installs its models');
+  const refused = (r, what) => {
+    assert.ok(!r.code && r.keep.length === 0 && r.report.findings.some((f) => f.rule === 'files.model' || f.rule === 'files.size' || f.rule === 'files.name' || f.rule === 'files.type'), `${what}: ${JSON.stringify(r.report.findings)}`);
+  };
+  refused(build([['assets/aquarium/Clownfish.glb', 1000]], ['accent']), 'no cube');
+  refused(build([['assets/aquarium/Clownfish.glb', 1000]], []), 'empty supports');
+  for (const name of ['assets/Clownfish.glb', 'assets/aquarium/fish/Clownfish.glb', 'Clownfish.glb', 'assets/aquarium/Clown.fish.glb',
+    'assets/aquarium/Clownfish.GLB', 'assets/aquarium/Clownfish.gltf', `assets/aquarium/${'A'.repeat(65)}.glb`, 'assets/aquarium/../x.glb',
+    'assets/aquarium/x@2.glb', 'screenshots/x.glb', 'locales/x.glb']) refused(build([[name, 1000]]), name);
+  refused(build([['assets/aquarium/Shark.glb', 5 * 1024 * 1024 + 1]]), 'over 5 MB');
+  refused(build(Array.from({ length: 53 }, (_, i) => [`assets/aquarium/M${i}.glb`, 100])), '53 models');
+  refused(build(Array.from({ length: 4 }, (_, i) => [`assets/aquarium/M${i}.glb`, 5 * 1024 * 1024])), 'over 16 MB together');
+  assert.equal(build(Array.from({ length: 52 }, (_, i) => [`assets/aquarium/M${i}.glb`, 100])).report.errors, 0);
+  const long = build([[`assets/aquarium/${'A'.repeat(64)}.glb`, 100]]);
+  assert.equal(long.report.errors, 0, JSON.stringify(long.report.findings));
+  ok('models: no "cube", another folder or name, an extension, over 5 MB, more than 52, over 16 MB together: refused');
+}
 console.log(`themec: ${n} groups ok`);

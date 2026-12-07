@@ -278,7 +278,7 @@ double media_src_blur_due(MediaSrc *s, double now) {
 int media_frost_source(int node, float x0, float y0, float x1, float y1) {
     for (int i = 0; i < MEDIA_MAX_SRC; i++) {
         MediaSrc *s = media_src_at(i);
-        if (!s || s->kind != SK_PLAYER || !s->nv || !s->gtex || !s->gpu_drawn || !s->map_ok || s->map_w <= 0 || s->map_h <= 0) continue;
+        if (!s || !((s->kind == SK_PLAYER && s->nv) || s->live_gl) || !s->gtex || !s->gpu_drawn || !s->map_ok || s->map_w <= 0 || s->map_h <= 0) continue;
         for (int v = 0; v < MEDIA_VIEW_NODES; v++) {
             Node *n = plain_node(s, v);
             if (!n || n->id != node || n->s.radius > 0 || n->crop) continue;

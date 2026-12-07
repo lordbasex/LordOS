@@ -171,6 +171,8 @@
   "settings.unread": "{count} ongelezen",
   "settings.tray": "Toon in de menubalk",
   "settings.trayHint": "Het pictogram naast de klok, met Open en Stop. Voor actief blijven op de achtergrond is het niet nodig.",
+  "settings.discardHidden": "Geheugen vrijmaken als verborgen",
+  "settings.discardHiddenHint": "Na 15 minuten uit beeld stopt de app en laadt opnieuw wanneer je hem opent. Intussen ontvangt hij geen berichten of meldingen.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Toon aantal ongelezen in het Dock",
   "settings.badgeHint": "Het getal dat de site telt, op het pictogram van de app (de som van de profielen).",

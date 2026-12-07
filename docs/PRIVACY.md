@@ -1005,8 +1005,9 @@ Now the subtree stays **root-owned** and the scopes are created by root:
   forked earlier, lowers its own to 0 too). At startup, `cgroup_service_init()` hardens the subtrees left by an
   older `lord-sessiond` (sessions survive a restart).
 - `lord-sessiond` forks a small root child (`server/src/remote/cgsup.c`) that listens on
-  `/run/lordos/cgroup.sock` (`SOCK_SEQPACKET`, mode 0666; `SO_PEERCRED` decides). It serves one
-  request: `enter <scope> <memory.high MB> <memory.max MB> <cpu %>`. It dies with its parent
+  `/run/lordos/cgroup.sock` (`SOCK_SEQPACKET`, mode 0666; `SO_PEERCRED` decides). It serves two
+  requests: `enter <scope> <memory.high MB> <memory.max MB> <cpu %>`, and (in development for the release after
+  0.8.10, approved by the maintainer on 2026-12-06) `reclaim <scope>`, below. It dies with its parent
   (`PR_SET_PDEATHSIG`) and is restarted if it ends.
 - `cgroup_enter()` (used by the Linux app launcher, `sandbox_apply` and `sandbox_apply_helper`)
   asks that socket to place **the calling process itself**, right before `execve` (or before the
@@ -1023,6 +1024,36 @@ Now the subtree stays **root-owned** and the scopes are created by root:
   It creates the scope (root-owned, its control files too), writes the limits, and writes the
   peer's pid into `cgroup.procs`. The peer is blocked waiting for the reply, so its pid can't be
   reused meanwhile.
+- `reclaim <scope>` (`cgroup_place_serve` → `reclaim_serve`, `sec/cgroup.c`; WEBAPPS.md "Out of sight: memory"): the
+  same peer checks (the session's `server` leaf, a binary from lord-server's directory, a person's uid), then:
+  - exactly one word after `reclaim`, a name `cgroup_reclaim_scope_ok` accepts: a web app's
+    `app-lordos-lordos-web-<app>.scope` (the app id as the registry has it), a Linux app's `app-lordos-<id>.scope` or a
+    Flatpak's `app-lordos-fp-<id>.scope`; never the `server` leaf, the supervisor, the machines' slice or a machine's
+    scope, a `.lpk`'s, a helper's (`lordos-*.scope`, `app-lordos-lordos-*` other than a web app's), a path;
+  - a folder that already exists directly in **the peer's own** session folder, opened with `O_NOFOLLOW` (never made:
+    "err no such scope"); another session's scope is out of reach;
+  - only when swap is fast: an active `/dev/zram<N>` swap in `/proc/swaps` whose priority is above every other swap's
+    with at least 80 MB free, or zswap enabled (`err no fast swap` otherwise). LordOS turns such a zram swap on by
+    default since 0.8.10.1 ([SESSIONS.md](SESSIONS.md), "Memory"), so reclaim runs on every install unless the zram is
+    turned off;
+  - the amount is root's: half of the scope's `memory.current`, at most 2 GB, nothing under 32 MB of use ("ok 0"), and
+    without zswap no more than the zram's free room less 64 MB (`cgroup_reclaim_fit`; what didn't fit would go to the
+    disk swap behind it; "err fast swap full");
+  - each scope of a session at most once every 10 minutes, one reclaim of any scope every 20 s ("err too soon"), one
+    write at a time ("err busy").
+
+  The write to the scope's `memory.reclaim` (the kernel's proactive reclaim: cold pages to swap, clean page cache
+  dropped; nothing killed, frozen or limited) runs in a child of the placement process, after the answer, so an app's
+  launch never waits behind it; the child keeps no descriptor but the scope's folder, is reaped with the next request
+  and ended if its write runs past 60 s. For both requests (since this change) the peer is also checked through its
+  pidfd (`SO_PEERPIDFD`): the process whose `/proc` entries were read must still be the one that connected, never a
+  later process that got its pid ("err peer gone"). lord-server asks once (again only after it was in sight) for a web app's or Linux app's
+  scope whose Wayland windows have all been out of sight for 15 minutes, or that has no window left (a web app closed
+  into the background, a tray app), and that neither holds a camera or sound device nor has a sound stream under one
+  of its pids (a WebKit web process's stream holds every web app; a Flatpak's stream carries its own namespace's pid
+  and isn't recognized, so a Flatpak playing out of sight may be reclaimed: only its coldest pages move)
+  (`wl/wlreclaim.c`, `wl/rcplan.c`). Tests: `build/cgreclaim-test` (the rules; as root, the placement code on a
+  throwaway tree with honest and hostile requests) and `build/rcplan-test`.
 
 Result: in the session subtree every `cgroup.procs` (the session's, `server`'s and each scope's)
 and every directory is root's. Moving a process between two cgroups needs write access to the

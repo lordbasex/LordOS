@@ -125,6 +125,8 @@ typedef struct {
     double blur_at;                     /* when the blurred strips were last refreshed (media_src_blur_frame) */
     int blur_pending;                   /* a newer frame than the strips show, waiting for MEDIA_BLUR_MS */
     struct MAmb *amb;                   /* a moving wallpaper's player (play's ambient): its pause, stop and loop cache */
+    int live_gl;                        /* a picture lord-server draws itself on the GPU each frame (the cube's live
+                                         * background, cube/aquabg.c): gtex is its own render target, never no-readback */
     /* player state */
     int64_t pos, dur;
     int playing;
@@ -325,5 +327,10 @@ void media_annotate(uint32_t *px, int w, int h, const MediaOp *ops, int n, int o
 void media_src_need_cpu(MediaSrc *s);
 /* a new frame of a picture drawn by the GPU (gpu_drawn): no UI damage, its node(s) presented again (main.c) */
 void media_src_present(MediaSrc *s);
+/* a view's node shows nothing now: the screen is off (unseen), a full-screen Linux app covers it, or opaque nodes
+ * painted after it do (mambient.c; also the cube's live background, cube/aquabg.c) */
+int  media_view_hidden(const struct Node *n, int unseen);
+/* the GPU that renders has no memory of its own (an iGPU, an APU, a Pi): read once (mambient.c) */
+int  media_gpu_shared_memory(void);
 
 #endif

@@ -4,6 +4,7 @@
 #include "tabletpower.h"
 #include "../sysreport/smbios.h"
 #include "../bench/boottest.h"
+#include "../sec/memguard.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -209,6 +210,27 @@ void hw_act_buttons(const AdminReq *r, const char *arg, size_t len) {
     int code = admin_run(argv);
     if (code) admin_err("hw.logindFailed", "code", lerr_int(code), NULL);
     else admin_say("OK", "%s", a);   /* i18n-ok */
+}
+
+/* ---- the memory pressure guard (sec/memguard.h): only "on" or "off", a fixed file ---- */
+
+void hw_act_memory_guard(const AdminReq *r, const char *arg, size_t len) {
+    (void)r;
+    char a[8];
+    if (arg_copy(arg, len, a, sizeof a) || (strcmp(a, "on") && strcmp(a, "off"))) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!strcmp(a, "off")) {
+        if (unlink(MG_CONF) && errno != ENOENT) { admin_err("sys.writeFailed", "path", MG_CONF, NULL); return; }
+        admin_say("OK", "%s", a);   /* i18n-ok */
+        return;
+    }
+    mkdir("/etc/lordos", 0755);
+    const char *tmp = "/etc/lordos/.memory-guard.tmp";
+    unlink(tmp);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644);
+    int ok = fd >= 0 && write(fd, "on\n", 3) == 3;
+    if (fd >= 0) { ok = fsync(fd) == 0 && ok; fchmod(fd, 0644); close(fd); }
+    if (!ok || rename(tmp, MG_CONF)) { unlink(tmp); admin_err("sys.writeFailed", "path", MG_CONF, NULL); return; }
+    admin_say("OK", "%s", a);   /* i18n-ok */
 }
 
 /* ---- date and time ---- */

@@ -296,8 +296,8 @@ function Sheet({ e, ctx, onClose, onStep }) {
             {blocked ? <Note>{tr('settings.motion.needsGpu')}</Note> : null}
             {ctx.note ? <Note tone="warn">{ctx.note}</Note> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s }}>
-              <Button primary small disabled={blocked || percent != null} label={tr(e.here ? 'settings.wallpaperGallery.useDesktop' : 'settings.wallpaperGallery.downloadUse')}
-                onClick={() => ctx.use(e, 'desktop', q)} />
+              {ctx.aquarium ? null : <Button primary small disabled={blocked || percent != null} label={tr(e.here ? 'settings.wallpaperGallery.useDesktop' : 'settings.wallpaperGallery.downloadUse')}
+                onClick={() => ctx.use(e, 'desktop', q)} />}
               <Button small disabled={blocked || percent != null} label={tr('settings.wallpaperGallery.useLogin')} onClick={() => ctx.use(e, 'login', q)} />
               {only ? <Button small disabled={blocked || percent != null} label={tr('settings.wallpaperGallery.onlyDisplay', { display: only.label })} onClick={() => ctx.use(e, 'display', q)} /> : null}
             </View>
@@ -572,7 +572,10 @@ export function WallpaperGallery() {
   const list = t.wallpapers || [];
   if (!list.length) return <Stack><Note>{tr('settings.noWallpapers')}</Note></Stack>;   // after every hook (React's order)
 
-  const login = target === 'login';
+  // a style whose desktop's background is the cube's live aquarium (theme.json "background": "aquarium") has no desktop
+  // wallpaper: only the login screen's is chosen here, and the page says why
+  const aquarium = themes.info()?.background === 'aquarium';
+  const login = aquarium || target === 'login';
   const canPlay = codecs.length > 0;
   const displays = screenDisplays() || [];
   const scopeDisplay = !login && displays.length > 1 ? displays.find((d) => d.id === scope) || null : null;
@@ -660,8 +663,8 @@ export function WallpaperGallery() {
     } catch (err) { setNote(errorText(err)); }
   };
   const ctx = {
-    tw, current, downloads, busy, canPlay, codecs, index, quality, colName, inUse, note, setNote, login, scopeKey, slideshow, use, remove, loginDefault,
-    onlyDisplay: onlyD ? { display: onlyD, label: displayLabel(onlyD, displays) } : null,
+    tw, current, downloads, busy, canPlay, codecs, index, quality, colName, inUse, note, setNote, login, scopeKey, slideshow, use, remove, loginDefault, aquarium,
+    onlyDisplay: !aquarium && onlyD ? { display: onlyD, label: displayLabel(onlyD, displays) } : null,
     open: (e) => { setNote(''); setSheet(e.id); },
     sheetOpen: !!sheet,
   };
@@ -690,9 +693,11 @@ export function WallpaperGallery() {
             <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{nowEntry ? nowEntry.name : ''}</Text>
             <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{nowSub}</Text>
           </View>
-          <SettingRow label={tr('settings.wallpaperGallery.for')}>
-            <Segmented small value={target} onChange={(v) => { setTarget(v); setNote(''); }} options={[['desktop', tr('settings.wallpaperFor.desktop')], ['login', tr('settings.wallpaperFor.login')]]} />
-          </SettingRow>
+          {aquarium ? <Note>{tr('settings.wallpaper.aquarium')}</Note> : (
+            <SettingRow label={tr('settings.wallpaperGallery.for')}>
+              <Segmented small value={target} onChange={(v) => { setTarget(v); setNote(''); }} options={[['desktop', tr('settings.wallpaperFor.desktop')], ['login', tr('settings.wallpaperFor.login')]]} />
+            </SettingRow>
+          )}
           {!login && displays.length > 1 ? (
             <SettingRow label={tr('settings.wallpaperFor.display')}>
               {displays.length > 2

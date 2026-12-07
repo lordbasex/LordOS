@@ -10,6 +10,11 @@
 void     gpu_set_cube_lost(void (*lost)(void));
 /* *dst made or kept as an RGBA render target of w × h in this context (a stale one remade). NULL without a GPU. */
 GpuTex  *gpu_target(GpuTex **dst, int w, int h);
+/* The live background's picture (cube/view.c cube_view_background, media/cubebg.c): made or kept like gpu_target, and
+ * marked scene-only: gpu_target, gpu_compose_to and the snapshots refuse it, so no desktop is ever drawn into it and it
+ * may be read back (screenshots, frosted glass). NULL for a texture of any other kind (*dst a face, a snapshot…). */
+GpuTex  *gpu_scene_target(GpuTex **dst, int w, int h);
+int      gpu_tex_scene_only_is(const GpuTex *t);       /* scene-only and not no-readback */
 /* From now on gpu_tex_read and gpu_tex_read_rows refuse t (sticky; the cube's faces and snapshots hold other desktops'
  * pixels, docs/CUBE.md "Pixels of other desktops"). No call returns its pixels in any other way. */
 void     gpu_tex_noread(GpuTex *t);
@@ -29,6 +34,9 @@ int      gpu_compose_to(GpuTex *dst, int out, void (*draw_layer)(int layer), con
  * (the caller goes on by CPU as after gpu_frame_ex). */
 int      gpu_frame_custom(int out, const Canvas *scene, const Rect *dmg, int n, void (*draw)(void *ctx, int out, int W, int H),
                           void *ctx);
+/* the GL context made current (on some display's surface) for work between frames: compiling the cube's programs and
+ * uploading its models before it opens (cube/view.c cube_view_prepare). 1 current, 0 no GPU. */
+int      gpu_make_current(void);
 /* tests only (build/cube-render-test): draw() into a W × H target of gpu_init_offscreen's context and read back
  * (refused in any context that has a display, so never in lord-server). */
 int      gpu_offscreen_draw(int W, int H, void (*draw)(void *ctx, int out, int W, int H), void *ctx, uint32_t *px);

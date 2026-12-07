@@ -1,6 +1,6 @@
 // Settings → Desktop & Dock: the desktops (sdk/desktops.js, docs/DESKTOPS.md), the same in every theme.
 import { View, Text, Button, useSettings, Toggle, useStore, desktopList, desktopNames, renameDesktop, setDesktopCount, themes, typeScale, useTheme, trackpad, TRACKPAD_DEFAULTS, TextInput,
-  Segmented, Slider, themeSupports, cubeAvailable, cubeWhyKey, cubePrefs, cubePatch, CUBE_QUALITY } from '@lordos/sdk';
+  Segmented, Slider, themeSupports, cubeAvailable, cubeWhyKey, cubeRowsShown, cubePrefs, cubePatch, CUBE_QUALITY } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Section, SettingRow } from './ui.jsx';
 
@@ -63,7 +63,9 @@ function CubeSection({ tr }) {
         <Segmented small appearance="neutral" value={on ? 'cube' : 'slide'} onChange={(v) => set({ desktopEffect: v === 'cube' ? 'cube' : 'slide' })}
           options={[['slide', tr('settings.dock.cube.slide')], ['cube', tr('settings.dock.cube.cube')]]} />
       </SettingRow>
-      {on ? (
+      {/* without graphics acceleration, with the kill switch or turned off as too slow, the 3D rows would change
+          nothing: only the effect and the footer saying why (the switch folds in 2D or slides) */}
+      {on && cubeRowsShown(av) ? (
         <>
           <SettingRow label={tr('settings.dock.cube.glass')}>
             <Slider value={Math.round(p.glass * 100)} min={50} max={100} width={150} onChange={(v) => set(cubePatch(s, 'glass', Math.round(v) / 100))} />

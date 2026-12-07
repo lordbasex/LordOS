@@ -57,6 +57,8 @@
 #   /usr/lib/lordos/lordos-live-prep      live preparation (grub language, folders)
 #   /usr/lib/systemd/system/lordos.service  lord-sessiond on tty1
 #   /usr/lib/systemd/system/system.slice.d/lordos-memory.conf  MemoryLow= for system.slice (docs/SESSIONS.md, "Memory")
+#   /usr/lib/systemd/zram-generator.conf.d/50-lordos.conf  zram swap by default (systemd-zram-generator, a Depends;
+#                                         docs/SESSIONS.md, "Memory")
 #   /usr/lib/systemd/system/lordos-text-login.service  a login prompt on tty1 in text mode (docs/SESSIONS.md)
 #   /etc/grub.d/11_lordos_text            the boot menu's "LordOS (text mode)" entry
 #   /usr/bin/startlordos                  the desktop from a text console, as startx
@@ -499,6 +501,9 @@ chmod 644 "$PKG/usr/lib/sysctl.d/50-lordos-ptrace.conf"
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos.service "$PKG/usr/lib/systemd/system/lordos.service"
 # the desktop's memory protection: system.slice carries the same memory.low as lordos.service (docs/SESSIONS.md, "Memory")
 install -D -m 644 packaging/systemd/system-slice-lordos-memory.conf "$PKG/usr/lib/systemd/system/system.slice.d/lordos-memory.conf"
+# compressed swap in RAM by default (0.8.10.1, docs/SESSIONS.md "Memory"): Debian's systemd-zram-generator (a Depends,
+# below) reads this drop-in at boot; packaging/migrations/016-0.8.10.1-zram.sh starts it on an installed system
+install -D -m 644 packaging/systemd/zram-generator-lordos.conf "$PKG/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf"
 # text mode (docs/SESSIONS.md, "Text mode"): a login prompt on tty1 when lordos.text=1 or /etc/lordos/text-mode,
 # the boot menu's "LordOS (text mode)" entry, and startlordos to start the desktop from a console (as startx)
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos-text-login.service "$PKG/usr/lib/systemd/system/lordos-text-login.service"
@@ -726,6 +731,11 @@ TOOLKITRECS=", python3-gi, gir1.2-gtk-3.0, gir1.2-gtk-4.0, python3-pyqt5, python
 # of #345, and Skylake/Kaby Lake's dsp_fw_*; Debian's kernel has no SOF for Bay Trail, so without it those cards never
 # appear). Recommends for the same reason as the two above: an install over Debian, or an update of an older image.
 [ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ] && FIRMWARERECS="$FIRMWARERECS, firmware-sof-signed, firmware-intel-sound"
+# zram swap by default (0.8.10.1, approved by the maintainer on 2026-12-07; docs/SESSIONS.md "Memory"): Debian's own
+# systemd-zram-generator (Rust, 0.8 MB, no library beyond libc and libgcc_s), with LordOS's drop-in above. A Depends,
+# not a Recommends: the images install without Recommends, and migration 016 starts the device on an installed system
+# only when the generator is there. Hibernation never uses it (the swap file stays)
+ZRAMDEPS=", systemd-zram-generator"
 SIZE=$(du -sk "$PKG/usr" | awk '{s += $1} END {print s}')
 cat > "$PKG/DEBIAN/control" <<C
 Package: lordos
@@ -733,7 +743,7 @@ Version: $VERSION
 Architecture: ${DEB_ARCH:-$(dpkg --print-architecture)}
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$OPENDEPS$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
+Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$OPENDEPS$ZRAMDEPS$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
 Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION), lordos-machines (<< $VERSION), lordos-databases (<< $VERSION)
 Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, pipewire-alsa, wireplumber, alsa-ucm-conf, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS$DISKRECS
 Section: x11

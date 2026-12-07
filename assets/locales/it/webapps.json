@@ -171,6 +171,8 @@
   "settings.unread": "{count} non letti",
   "settings.tray": "Mostra nella barra dei menu",
   "settings.trayHint": "La sua icona accanto all’orologio, con Apri ed Esci. Per restare in background non serve.",
+  "settings.discardHidden": "Libera memoria quando è nascosta",
+  "settings.discardHiddenHint": "Dopo 15 minuti fuori vista l'app si ferma e si ricarica quando la apri. Nel frattempo non riceve messaggi né notifiche.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Mostra i non letti nel Dock",
   "settings.badgeHint": "Il numero che conta il sito, sull’icona dell’app (la somma dei suoi profili).",

@@ -369,6 +369,32 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## 0.8.10.1 (released 2026-12-07; the paper's edition of that day): web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard, the installer on blank disks and util-linux tables
+
+The paper's edition names 0.8.10.1 Beta as the latest release (the update after 0.8.10, the same day, with new images:
+the amd64 live ISO and OVA first, the arm64 live ISO, the Raspberry Pi 5 image and the arm64 packages following in the
+same release once WPE WebKit `+4.4` for arm64 is built) and turns "in development for 0.8.10.1" into "since 0.8.10.1"
+(§0, §5.6, §6.3, §7.1, §8, §10.1); §10.1's in-development paragraph becomes "In 0.8.10.1", with GitHub #361 added.
+Still in development or awaiting approval, and labelled so: Sentinela and its model packages, the Brain on the GPU, the
+`alma` command in a terminal and `lord-nvgpu` on NVIDIA hardware.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 0, 10.1 | 0.8.10.1 Beta, released on 2026-12-07, is the latest release, with new images (amd64 first, arm64 following in the same release) | `CHANGELOG.md` "0.8.10.1-beta"; `package.json` 0.8.10.1 | To verify at release |
+| 5.1 | Machines' LordOS card names the 0.8.10.1 images (`assets/machines/systems.json`, `v0.8.10.1-beta`) | `server/tests/vm_catalog_test.mjs` | To verify at release (the signed list on lordos.org, RELEASING.md step 9; the arm64 ISO is added to the same release later, and its list signed again) |
+| 5.6 | A disk partitioned with util-linux's cfdisk, fdisk or sfdisk (usable area from sector 2048) is accepted (#361): exactly `sgdisk -v`'s note about that gap and the two other gaps the UEFI specification allows, both headers and entry arrays read byte for byte with their CRCs and matched against `sgdisk -p`; a table that isn't sound is refused with the check that failed named, and a FAT partition left as "Linux filesystem" is named | Test (`build/freespace-test`, `build/manual-test`, `tests/installer_manual_test.mjs`; `tests/manualpart_loop.sh` and `tests/freepart_loop.sh` as root on loop devices); installer harness scenario `u-utillinux-361` on PROXMOX2 VM 130 (UEFI) | Holds in tests and the harness (the harness is run again with the release ISO) |
+| 5.6 | A blank disk gets Advanced and its templates: the root side proves it blank (`fp_blank`), writes a new GPT (never MBR) with the partitions in one sgdisk call, and leaves it blank again on a failure | Test (`build/manual-test`, `tests/manualpart_loop.sh` as root, `tests/installer_templates_test.mjs`); installer harness `u-blank-manual-tpl-home` (UEFI) and `b-blank-manual` (BIOS) | Holds in tests and the harness (the harness is run again with the release ISO) |
+| 6.3 | lord-sessiond's placement child takes `reclaim <scope>` only for a web or Linux app's scope in the caller's own session, only with zram ahead of every other swap (or zswap), never more than the zram has room for | Test (`build/cgreclaim-test`: the rules, 265 cases; as root, honest and hostile requests on a throwaway cgroup tree) | Holds |
+| 7.1 | WebKit `+4.4`: a test page's web process falls 54 % (460 → 211 MB) once after 2 minutes hidden, not while capturing or playing | Test (`server/tests/webrelease_check.c`, the package's test stage, amd64) | Measured once (PROXMOX2 VM 150, 2026-12-07); amd64 published with 0.8.10.1, arm64 being built |
+| 7.1 | Real pages hidden 15 minutes on `+4.4`: 7 to 16 % less in all | Measured (`tools/bench/webmem/`) | Measured once (VM 150) |
+| 7.1 | "Free memory when hidden": 81 to 87 % less, loaded again in 0.9 to 3.6 s | Test (`build/webidle-check off\|on`); the numbers measured | Measured once (development machine) |
+| 7.1 | Reclaim into zram: 59 to 64 % less, about 5:1 in zram, notifications still arriving | Measured (VM 150 through lord-sessiond's own code with a stand-in scope; VM 152 end to end, docs/WEBAPPS.md) | Measured |
+| 7.1 | zram on by default: `/dev/zram0` of `min(ram / 2, 8192)` MB, zstd, priority 100 ahead of the swap file; a migration starts it on an updated system without a restart | Test (`server/tests/migration_zram_test.sh`); checked on PROXMOX2 VM 152 (0.8.10 → the test build, then a restart) | Holds on amd64 (VM); the Raspberry Pi image untested on the board |
+| 6.3 | The memory pressure guard is on by default (migration 017 writes root's `/etc/lordos/memory-guard` once; a later off stays off; Test `migration_memguard_test.sh`), acts only while that file says `on`, and ends only the largest process of the busiest session's Linux, Flatpak or Terminal scopes, through a pidfd with its whole cgroup path checked | Test (`build/memguard-test`: scopes, timing, the victim on a stand-in session, another session's scope of the same name refused); Measured (VM 146: the first test app ended, longest compositor round trip 799 ms, no watchdog, no kernel OOM kill) | Holds; measured once |
+| 8 | The Cube style's desktop background is the live aquarium, in a scene-only texture that no desktop, window or face can be drawn into, and the only cube texture that may be read back | Test (`build/cube-test` the pace and the size rule; `build/cube-bench background` the refusals) | Holds (offscreen, RX 580 and UHD 630); a live session on real hardware and a Raspberry Pi not yet |
+| 8 | The cube is prepared between frames (at most 4 ms every 16 ms), so the first open no longer stops the screen; the signed models are parsed by `lord-model` | Test (`build/aquarium-render`: small steps, then a frame that reads and compiles nothing) | Holds in tests; the VM's 3.4 s first open not re-measured on the integration build |
+| 8 | A community style's own aquarium models are stored as bytes and read only by the sandboxed `lord-model`, within 1 s | Test (`build/aquacomm-test`, `build/themestore-test`, `tests/themec_test.mjs`) | Holds in tests |
+
 ## 0.8.10 (released 2026-12-07; the paper's edition of that day)
 
 The paper's edition names 0.8.10 Beta as the latest release (the release after 0.8.9.6.3, first planned as 0.8.9.6.4,
@@ -383,6 +409,25 @@ recheck on the VM. Native apps from other authors stay planned for 1.0, and the 
 |---|---|---|---|
 | 0, 10.1 | 0.8.10 Beta, released on 2026-12-07, is the latest release, with new images (live ISOs for amd64 and arm64, the OVA and the Raspberry Pi 5 image), reached from 0.8.9.x through the Store and `apt` | `CHANGELOG.md` "0.8.10-beta"; `package.json` 0.8.10 | To verify at release |
 | 5.1 | Machines' LordOS card names the 0.8.10 images (`assets/machines/systems.json`, `v0.8.10-beta`) | `server/tests/vm_catalog_test.mjs` | To verify at release (the signed list on lordos.org, RELEASING.md step 9) |
+
+Rows added by the coverage audit of the 0.8.10 release (the paper's edition of 2026-12-07): work that shipped in 0.8.10,
+was in `CHANGELOG.md` "0.8.10-beta", and was not yet in the paper.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.3, 7.1 | Since 0.8.10: `lord-sessiond` gives the compositor's session leaf and the session folder `memory.low` (RAM/12, 128 to 512 MB; the login screen's leaf RAM/24) and starts each `lord-server` with `oom_score_adj` −800; root puts every other process back to 0 (each one it places, read back, and a sweep of the `lordos.service` tree every second), and a process can't go under 0 again; Linux, Flatpak and Terminal scopes get `memory.max` = RAM less a third (1.5 to 4 GB kept back), never under half the RAM, `memory.high` only with swap | Test (`build/cgmem-test` in `make test`: the limits for RAM from 1 to 4096 GB, the session folder on a stand-in tree, as root the score through fork, posix_spawn, vfork and a shell); `server/src/sec/cgroup.h`; `packaging/systemd/system-slice-lordos-memory.conf` | Holds |
+| 7.1 | Since 0.8.10, on VM 146 (5.7 GB, no swap): GNOME Web with two tabs of a 20000×20000 PNG kept the main loop away 43.5 s before and at most 194 ms after (at least 1.2 GB available, three web processes ended by the app's own limit, the browser still running); a test app taking memory: 5.4 s before, never over 170 ms after | Measured once on VM 146 with a Wayland client's `wl_display.sync` every 50 ms (`CHANGELOG.md` 0.8.10-beta, `docs/SESSIONS.md` "Memory") | Measured |
+| 8 | Since 0.8.10: after the watchdog stopped a JavaScript task, the shell's recovery runs at the next tick, unwinds a cut render or commit, the desktop draws again, and the recovery runs with no more trust than the stopped run | Test (`tests/watchdog_stop_test.mjs`, `tests/watchdog_repaint_headless.sh` in `run_suites.sh`; `build/timer-order-test`, `build/wdog-test`, `build/hands-test`) | Holds |
+| 10.1 | Since 0.8.10: the shell is mounted again after an error nothing caught (`runtime/rootguard.js`) | Test (`tests/root_guard_test.mjs`, `build/console-fmt-test`); the original black screen was not reproduced | Holds |
+| 10.1 | Since 0.8.10: `lord-server` keeps no node for a text the desktop takes out or a render React throws away; 500 cycles of texts in a headless session: 9 nodes before and after (the runtime as it was: 27, then 3,027) | Test (`tests/text_node_leak_test.mjs`, `tests/text_node_leak_headless.sh`) | Holds |
+| 10.1 | Since 0.8.10: the CPU paint pool no longer hangs (300,000 jobs on 8 threads) | Test (`build/par-test` in `make test`, also clean under ThreadSanitizer) | Holds |
+| 10.1 | Since 0.8.10: a window's input region decides which clicks are its own | Test (`tests/hitregion_headless.sh` in `run_suites.sh`) | Holds |
+| 10.1 | Since 0.8.10: Monitor's charts draw the same pixels with far fewer operations and nothing while out of sight; the process list is grouped incrementally | Test (`tests/monitor_draw_test.mjs`, `tests/monitor_tracker_test.mjs`); the stall counts before the change were read on the maintainer's PC | Holds |
+| 10.1 | Since 0.8.10: the first session after an update no longer waits on a cold, busy disk (a cached font catalog built on its own thread) | `server/tests/coldstart_slowdisk.sh` (a throttled loop device; needs root); the stalls were seen on test VM 128 | Partly tested (not in `make test`) |
+| 10.1 | Since 0.8.10: Files shows names without bidi controls; drops from Linux apps refuse a name that hides what it is and never go into a program asking for a password | Test (`files_names_test.mjs`, `build/dndgate-test`) | Holds |
+| 10.1 | Since 0.8.10: the default browser joins a new Dock's defaults; a Dock the person arranged is never rewritten | Test (`dock_model_test.mjs`) | Holds |
+| 3.4 | Since 0.8.10: OpenURI and FileManager1 callers are held to the bus's pidfd for them; `lord-open` takes the `Response` only from the portal's unique name | Test (`portal-open-test`: a live pidfd, another pid, no fd, a non-pidfd file, a reaped process; a forged "opened" sent to every connection) | Holds |
+| Changelog | The paper's release table has a 0.8.10 Beta row | Review | Holds |
 
 ## Work that became 0.8.10 (then "in development after 0.8.9.6.3"): only LordOS's own `.lpk` apps install; the paper's edition of 2026-11-30
 

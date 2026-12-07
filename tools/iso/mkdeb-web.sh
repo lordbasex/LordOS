@@ -17,8 +17,11 @@ STRIP=${STRIP:-strip}
 # built with it (LordOS's backport for Debian 13), the legacy backend Debian 13's 2.48 with libwpe and wpebackend-fdo
 BACKEND=$(cat server/build/gen/web_backend 2>/dev/null || echo legacy)
 if [ "$BACKEND" = platform ]; then
-    # gstreamer1.0-nice: WebRTC's ICE (calls, docs/WEBAPPS.md "Calls"), with LordOS's build that has WebRTC (+3)
-    DEPS="libwpewebkit-2.0-1 (>= 2.54), libegl1, libwayland-client0, libxkbcommon0, libglib2.0-0t64, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-nice, bubblewrap, xdg-dbus-proxy"
+    # gstreamer1.0-nice: WebRTC's ICE (calls, docs/WEBAPPS.md "Calls"), with LordOS's build that has WebRTC (+3).
+    # +4.4 at least (0.8.10.1, docs/WPEWEBKIT.md "Hidden pages' memory"): a hidden web app's web process releases its
+    # memory; it also brings +3 to +4.3 (WebRTC with librice, Document-Isolation-Policy, service-worker notifications, a
+    # call's videos). Only the LordOS repository has it, for amd64 and arm64, with librice0 (published before lordos-web)
+    DEPS="libwpewebkit-2.0-1 (>= 2.54.3-1~lordos13+4.4), libegl1, libwayland-client0, libxkbcommon0, libglib2.0-0t64, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-nice, bubblewrap, xdg-dbus-proxy"
     ENGINE="LordOS's build of Debian's wpewebkit 2.54 for Debian 13 (WPEPlatform on)"
 else
     DEPS="libwpewebkit-2.0-1 (>= 2.48), libwpe-1.0-1 (>= 1.16), libwpebackend-fdo-1.0-1 (>= 1.16), libegl1, libwayland-client0, libwayland-server0, libxkbcommon0, libglib2.0-0t64, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, bubblewrap, xdg-dbus-proxy"

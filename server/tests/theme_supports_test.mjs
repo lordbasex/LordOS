@@ -120,7 +120,7 @@ eq('no official theme of 0.8.10 declares cube (inert without the Cube theme)',
   const jst = fs.readFileSync(path.join(root, 'server/src/ui/js_theme.c'), 'utf8');
   const rules = [...jst.matchAll(/\{ "(cube[^"]*)", 0, (JST_\w+) \}/g)].map((m) => `${m[1]}=${m[2]}`);
   eq('js_theme.c: the facade\'s cube calls allowed, config never', rules,
-    ['cube.available=JST_ALLOW', 'cube.state=JST_ALLOW', 'cube.open=JST_ALLOW', 'cube.close=JST_ALLOW', 'cube.snapshot=JST_ALLOW', 'cube.forget=JST_ALLOW']);
+    ['cube.available=JST_ALLOW', 'cube.state=JST_ALLOW', 'cube.open=JST_ALLOW', 'cube.close=JST_ALLOW', 'cube.snapshot=JST_ALLOW', 'cube.forget=JST_ALLOW', 'cube.background=JST_ALLOW']);
   eq('js_theme.c: no prefix rule "cube." (config stays denied)', /\{ "cube\.", /.test(jst), false);
 }
 
@@ -183,11 +183,11 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
   const { runningTheme } = await import('../../sdk/runningtheme.js');
   const said = { declared: false, openers: ['altSpace'], linuxMenuRow: true };
-  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: ['windowButtonSide'], cube: false });
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: ['windowButtonSide'], cube: false, background: '' });
   globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
-  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false });
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false, background: '' });
   // (0.8.10) full screen in its own desktop: an official theme that declares it; a community one never (no hooks)
   globalThis.lord = { themes: { list: () => [{ id: 'default', current: true, meta: JSON.stringify({ supports: ['menuBar', 'fullscreenDesktops'] }) }] } };
   eq('(0.8.10) an official theme declaring fullscreenDesktops', (await import(`../../sdk/runningtheme.js?fs`)).runningTheme().fullscreenDesktops, true);
@@ -207,7 +207,7 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   eq('(cube) a community theme without it', (await import('../../sdk/runningtheme.js?cubenone')).runningTheme().cube, false);
   globalThis.lord = undefined;
   const none = await import(`../../sdk/runningtheme.js?none`);
-  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false });
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said, fullscreenDesktops: false, supports: null, cube: false, background: '' });
   delete globalThis.lord;
 }
 

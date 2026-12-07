@@ -3,7 +3,7 @@
 // existing partitions (an EFI partition kept, a BIOS boot partition kept, a partition replaced, the whole disk),
 // and that every plan a template makes passes the manual editor's own checks and stays editable.
 import { TEMPLATES, TEMPLATE_MIN, swapFor, sizeTemplate, spaces, gapOf, applyTemplate } from '../../apps/installer/templates.js';
-import { review, setPart, editAdded, freeGaps, MIN } from '../../apps/installer/manualmodel.js';
+import { review, setPart, editAdded, freeGaps, MIN, planFields } from '../../apps/installer/manualmodel.js';
 
 let fails = 0, n = 0;
 const ok = (name, v, info = '') => { n++; if (!v) { fails++; console.log(`FAIL ${name} ${info}`); } };
@@ -157,6 +157,35 @@ const tiny = { ...b333, last: B(515) + 113 * SG + 30 * SG };
 const free30 = spaces(tiny).find((x) => x.kind === 'free');
 eq('30 GiB free: Separate /home refused', applyTemplate(tiny, free30, 'home', 4 * GIB).why.code, 'tpl.tooSmall');
 eq('30 GiB free: Simple fits and is valid', review(tiny, applyTemplate(tiny, free30, 'simple', 4 * GIB).manual, 2048).errors, []);
+
+// ---- a blank disk (0.8.10.1): no table, install-disks gives the new GPT's usable area (first 34, last total-34) ----
+const blankDisk = (bytes, firmware) => {
+  const total = Math.floor(bytes / 512);
+  return { name: 'vdb', path: '/dev/vdb', size: bytes, lsec: 512, first: 34, last: total - 34, ptable: 'none', manualOk: true,
+    tableTag: `blank-512-${total}-00000000`, firmware, fsAvail: ['ext4'], parts: [] };
+};
+for (const fw of ['uefi', 'bios']) {
+  const d40 = blankDisk(40 * GIB, fw);
+  const sp = spaces(d40);
+  eq(`blank 40 GiB ${fw}: one space, the whole disk as free space`, sp.map((x) => [x.kind, x.start]), [['free', S]]);
+  const simple = applyTemplate(d40, sp[0], 'simple', 4 * GIB);
+  ok(`blank 40 GiB ${fw}: Simple fits`, simple.ok, JSON.stringify(simple.why));
+  eq(`blank 40 GiB ${fw}: Simple makes its boot partition first`, simple.manual.adds.map((a) => a.mount), fw === 'uefi' ? ['/boot/efi', '/'] : ['bios_grub', '/']);
+  const rs = review(d40, simple.manual, simple.swapFile);
+  eq(`blank 40 GiB ${fw}: Simple is valid`, rs.errors, []);
+  eq(`blank 40 GiB ${fw}: the new table is the first write, nothing to type`, [rs.changes[0].kind, rs.typed], ['newTable', []]);
+  eq(`blank 40 GiB ${fw}: Separate /home needs 50 GiB`, applyTemplate(d40, sp[0], 'home', 4 * GIB).why.code, 'tpl.tooSmall');
+  const d160 = blankDisk(160 * GIB, fw);
+  for (const id of ['home', 'server']) {
+    const t = applyTemplate(d160, spaces(d160)[0], id, 4 * GIB);
+    ok(`blank 160 GiB ${fw}: ${id} fits`, t.ok, JSON.stringify(t.why));
+    eq(`blank 160 GiB ${fw}: ${id} is valid`, review(d160, t.manual, t.swapFile).errors, []);
+    const f = planFields(d160, t.manual, {});
+    eq(`blank 160 GiB ${fw}: ${id} plan = new partitions only, the blank tag`, [f.tableTag, f.delete, f.typed, Object.keys(f).filter((k) => k.endsWith('Part'))],
+      [d160.tableTag, '', {}, []]);
+    ok(`blank 160 GiB ${fw}: ${id} starts at 1 MiB and ends inside the usable area`, t.manual.adds[0].start === S && t.manual.adds.at(-1).end <= d160.last);
+  }
+}
 
 console.log(fails ? `installer-templates-test: ${fails} of ${n} FAILED` : `installer-templates-test: ok (${n} checks)`);
 process.exit(fails ? 1 : 0);

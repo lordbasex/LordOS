@@ -151,7 +151,7 @@ eq('lordos: the site\'s hash is the signed list\'s', [DL['iso-amd64'].sha256 ===
 eq('lordos: never the OVA or a source list', pickImage(entryOf(CAT, 'lordos', 'amd64'), `${H('a')}  lordos-0.8.9-amd64.ova\n${H('b')}  lordos-live-0.8.9-amd64.sources.tsv\n`), null);
 eq('lordos: the version', [versionIn('lordos-live-0.8.9-amd64.iso', '0.8.9'), versionIn('lordos-live-0.8.9.1-amd64.iso', '0.8.9')], ['0.8.9', '0.8.9.1']);
 eq('lordos: unattended from the live ISO itself', unattendedOf(CAT, 'lordos', 'arm64'), { kind: 'lordos', image: 'lordos', kernel: 'live/vmlinuz', initrd: 'live/initrd.img',
-  append: 'boot=live components loglevel=3 nosplash lordos.auto=1 console=tty1', release: '0.8.10' });
+  append: 'boot=live components loglevel=3 nosplash lordos.auto=1 console=tty1', release: '0.8.10.1' });
 eq('lordos: language', [lordosLang('es'), lordosLang('zh-Hans'), lordosLang(''), lordosLang('x y'), lordosLang(undefined)], ['es', 'zh-Hans', 'en', 'en', 'en']);
 const small = { vcpus: 2, memoryMb: 2048, diskGb: 20, gfx: '2d', network: 'shared' };
 eq('lordos: its least size over a small profile', cardSize(CAT, 'lordos', small, { cpus: 8 }), { vcpus: 4, memoryMb: 4096, diskGb: 32, gfx: '3d', network: 'shared' });

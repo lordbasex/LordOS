@@ -10,7 +10,7 @@ import {
 } from '@lordos/sdk';
 import CATALOG from '../../assets/machines/systems.json';
 import { useEffect, useRef, useState } from 'react';
-import { kvmGate, kvmNotAllowed, installError, startPhase, playStarts, stateView, offers2d, restartsAgain, closesOnStop, offHint, actionsFor, toPicture, guestSize, refreshRate, wheelSteps, budgetPlan, failCause, failActions, pipFrame, actualFrame, infoLines, isolationGaps, usage, CTRL_ALT_DEL, windowTitle, closeChoice, resolutions, agentLines, agentTone, clipNeedsTool, clipTo, clipFrom, clipInUse, clipBlocked, unreadableOf, clipAskEmpty, clipAskRequest, clipAskPush, clipAskCopied, clipAskAnswer, clipAskTick, clipAskShown, thumbSrc, AGENT_CAPS, guestWindows, mountCommand, noSuspend, soundOf, soundDevs, audible, muteToggle, micLive, micAsk, dropBlocker, copyLine, midName, guestFolder, followStuck, appsBlocker, transferState, dropWay, winfspFor, autoTransferSetup, toolsOutdated, runningWindows, runningKey, launcherApps, latchToggle, latchKeyUp, comboSend, familyOf, guestKeys, toolsWant, toolsLine, toolsAutoStep, toolsAutoOn, toolsAutoFailed, TOOLS_TRIES, launchPending, discOffer, discCommands, discCanCopy, scaleFrame, shapeFrame, SCALES, deviceDots, cableOffered, usbRows, usbCamLive, usbMicLive, usbNeedsPerm, toolsSnapOk, APPS_GUEST_LORDOS } from './model.js';
+import { kvmGate, kvmNotAllowed, installError, startPhase, startView, playStarts, stateView, offers2d, restartsAgain, closesOnStop, offHint, actionsFor, toPicture, guestSize, refreshRate, wheelSteps, budgetPlan, failCause, failActions, pipFrame, actualFrame, infoLines, isolationGaps, usage, CTRL_ALT_DEL, windowTitle, closeChoice, resolutions, agentLines, agentTone, clipNeedsTool, clipTo, clipFrom, clipInUse, clipBlocked, unreadableOf, clipAskEmpty, clipAskRequest, clipAskPush, clipAskCopied, clipAskAnswer, clipAskTick, clipAskShown, thumbSrc, AGENT_CAPS, guestWindows, mountCommand, noSuspend, soundOf, soundDevs, audible, muteToggle, micLive, micAsk, dropBlocker, copyLine, midName, guestFolder, followStuck, appsBlocker, transferState, dropWay, winfspFor, autoTransferSetup, toolsOutdated, runningWindows, runningKey, launcherApps, latchToggle, latchKeyUp, comboSend, familyOf, guestKeys, toolsWant, toolsLine, toolsAutoStep, toolsAutoOn, toolsAutoFailed, TOOLS_TRIES, launchPending, discOffer, discCommands, discCanCopy, scaleFrame, shapeFrame, SCALES, deviceDots, cableOffered, usbRows, usbCamLive, usbMicLive, usbNeedsPerm, toolsSnapOk, APPS_GUEST_LORDOS } from './model.js';
 import { useAppsMode, appsMenuItems, guests, guestFocus, CLIP_HOLD_MS, launchGuest } from './appsmode.jsx';
 import { launchAsks, dropLaunchAsk } from './guestlaunch.js';
 import { launchAskStep } from '../../sdk/guestappsmodel.js';
@@ -513,6 +513,9 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const [err, setErr] = useWindowState('vm.err', '');
   // a start on its way: a bridged machine's network is made by the admin helper first (6.5), shown as Starting
   const [starting, setStarting] = useWindowState('vm.starting', false);
+  // a start let go of at one of its questions (Cancel on KVM, the budget or the transfer folder): the window is off, Play
+  // again, until the next begin()
+  const [letGo, setLetGo] = useWindowState('vm.letGo', false);
   // the machine's graphics card (machine.json's gpu): like 3D, it can't be suspended or keep snapshots with its memory
   const [gpu, setGpu] = useWindowState('vm.gpu', () => (has() ? lord.vm.list().find((x) => x.dir === dir)?.gpu || '' : ''));
   const gpuRef = useRef(gpu);
@@ -615,6 +618,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     if (!has()) { setErr(tr('machines.noBackend')); return; }
     const m = lord.vm.list().find((x) => x.dir === dir);
     if (!m) { setErr(tr('machines.win.gone')); return; }
+    setLetGo(false);
     // a description this LordOS can't read (a newer one wrote it, or it's damaged): never started
     if (unreadableOf(m) && !stateView(m.state, m.reason).active) { setName(m.name); setErr(tr(`machines.unreadable.${unreadableOf(m)}Hint`, { name: m.name })); return; }
     setName(m.name); setIso(m.iso || '');
@@ -743,7 +747,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   }, [asked]);
   // a window opened to go back to a snapshot (with memory, the machine off) starts from it
   // (not when the machine was renamed with its folder and this window only follows it there)
-  useEffect(() => { if (!followed && !sid && !st && !err) begin(loadvm ? { loadvm } : undefined); }, []);
+  useEffect(() => { if (!followed && !sid && !st && !err && !letGo) begin(loadvm ? { loadvm } : undefined); }, []);
   const stRef = useRef(st);
   stRef.current = st;
   // the window went away (not a remount): let go of the machine; one this window started is shut down by lord-vm
@@ -919,7 +923,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     : st.notice === 'identity' ? tr(st.noticeCode === 1 ? 'machines.win.identityName' : 'machines.win.identityDone')
     : st.notice === 'share-lost' ? (st.noticeCode === 2 ? tr('machines.win.transferNoMarks') : st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
     : /reconnecting/.test(st.noticeText || '') ? tr('machines.win.netReconnecting') : tr('machines.win.netLost');
-  const v = startPhase(sid, st, starting) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
+  const v = startPhase(sid, st, starting, letGo) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
   const a0 = actionsFor(sid ? st?.state : 'stopped');
   const a = starting && !sid ? { ...a0, start: false } : a0;     // no second Play while the network is being made
   useEffect(() => { wm.setTitle(winId, windowTitle(name || dir, err ? tr('machines.state.crashed') : tr(`machines.state.${v.key}`))); }, [name, v.key, err]);
@@ -1624,17 +1628,20 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
 
   let card = null;
   let failed = null;
-  if (err) card = <Card title={tr('machines.win.problem')} text={err} actions={[<Btn key="r" primary label={tr('machines.win.tryAgain')} onClick={() => { setErr(''); begin(); }} />]} />;
-  else if (kvmAsk) card = <Card title={tr('machines.req.kvmTitle')} text={kvmAsk.msg || tr('machines.req.kvm')} actions={[
-    <Btn key="c" label={tr('machines.cancel')} disabled={kvmAsk.busy} onClick={() => setKvmAsk(null)} />,
+  // the window's face before a session (model.js startView): a question begin() waits on always shows, never under "Starting"
+  const face = startView(sid, st, starting, { err, kvm: kvmAsk, over, xfer: xferAsk, held: letGo });
+  if (face === 'error') card = <Card title={tr('machines.win.problem')} text={err} actions={[<Btn key="r" primary label={tr('machines.win.tryAgain')} onClick={() => { setErr(''); begin(); }} />]} />;
+  else if (face === 'kvm') card = <Card title={tr('machines.req.kvmTitle')} text={kvmAsk.msg || tr('machines.req.kvm')} actions={[
+    <Btn key="c" label={tr('machines.cancel')} disabled={kvmAsk.busy} onClick={() => { setKvmAsk(null); setLetGo(true); }} />,
     <Btn key="a" primary label={kvmAsk.busy ? tr('machines.req.allowing') : tr('machines.req.kvmAllow')} disabled={kvmAsk.busy || !admin.available()} onClick={allowKvm} />]} />;
-  else if (over) card = <Card width={560} title={tr('machines.budget.title', { name: over.m.name })}
+  else if (face === 'budget') card = <Card width={560} title={tr('machines.budget.title', { name: over.m.name })}
     text={over.waiting ? tr('machines.budget.waiting', { name: over.waiting }) : tr('machines.budget.text', { need: over.b.needMb, free: over.b.freeMb })}
-    actions={over.waiting ? [<Btn key="c" label={tr('machines.cancel')} onClick={() => setOver(null)} />] : [
-      <Btn key="c" label={tr('machines.cancel')} onClick={() => setOver(null)} />,
+    actions={over.waiting ? [<Btn key="c" label={tr('machines.cancel')} onClick={() => { setOver(null); setLetGo(true); }} />] : [
+      <Btn key="c" label={tr('machines.cancel')} onClick={() => { setOver(null); setLetGo(true); }} />,
       ...over.plan.suspend.map((x) => <Btn key={x.dir} label={tr('machines.budget.suspend', { name: x.name })} onClick={() => suspendFor(x)} />),
       over.plan.lessMb ? <Btn key="l" primary label={tr('machines.budget.less', { mb: over.plan.lessMb })} onClick={() => startWith(over.plan.lessMb)} /> : null,
     ].filter(Boolean)} />;
+  else if (face === 'xfer') card = null;   // the transfer folder's question (#292), the ChoiceDialog below
   else if (askClose) card = <Card width={560} title={tr('machines.close.title', { name })} text={tr('machines.close.text') + (gpu ? ` ${tr('machines.close.noGpuSuspend')}` : noSuspend(st) ? ` ${tr('machines.close.no3dSuspend')}` : '')}
     extra={<View style={{ gap: 8, marginTop: 4 }}>
       {/* a copy into the machine still going: said here, where the person decides (the copy line itself is hidden under a card) */}
@@ -1649,7 +1656,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   else if (job) card = <Card title={tr(`machines.job.${job.kind}`, { name })} text={job.pct >= 0 ? tr('machines.job.pct', { pct: job.pct }) : tr('machines.job.wait')} />;
   else if (closing === 'suspend') card = <Card title={tr('machines.job.suspend', { name })} text={tr('machines.job.wait')} />;
   else if (closing) card = <Card title={tr('machines.win.shuttingDown', { name })} text={tr('machines.win.shuttingDownHint')} actions={[<Btn key="f" danger label={tr('machines.cmd.poweroff')} onClick={() => cmd('poweroff')} />]} />;
-  else if (startPhase(sid, st, starting) === 'off') {
+  else if (face === 'off') {
     if (v.why) {
       const flog = log || [st.detail, st.lastError, st.stderr].filter(Boolean).join('\n');
       const m0 = has() ? lord.vm.list().find((x) => x.dir === dir) : null;
@@ -1662,7 +1669,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     }
     else if (v.key === 'suspended') card = <OffView picture dir={dir} name={name} title={tr('machines.state.suspended')} hint={tr('machines.win.suspendedHint')} label={tr('machines.cmd.resume')} onPlay={() => begin()} />;
     else card = <OffView dir={dir} name={name} title={tr(`machines.state.${v.key}`)} hint={tr(offHint(st?.reason))} label={tr('machines.start')} onPlay={() => begin()} />;
-  } else if (startPhase(sid, st, starting) === 'starting' || st.state === 'starting' || (st.display !== 'up' && st.display !== 'none' && st.display !== 'lost' && (st.state === 'running' || st.state === 'paused'))) {
+  } else if (face === 'starting' || st.state === 'starting' || (st.display !== 'up' && st.display !== 'none' && st.display !== 'lost' && (st.state === 'running' || st.state === 'paused'))) {
     card = <Card title={tr('machines.win.starting', { name })} text={tr('machines.win.startingHint')} />;
   } else if (st.display === 'lost') {
     card = <Card title={tr('machines.win.lost')} text={tr('machines.win.lostHint')} actions={[<Btn key="d" primary label={tr('machines.win.reconnect')} onClick={() => lord.vm.cmd(sid, 'display')} />]} />;
@@ -1718,10 +1725,10 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       ) : null}
       {card}
       {failed}
-      {xferAsk && !card ? (
+      {face === 'xfer' ? (
         <ChoiceDialog handsDeny="never" title={tr('machines.xferAsk.title', { name: xferAsk.name })} detail={tr('machines.xferAsk.text', { name: xferAsk.name })}
           choices={[{ id: 'read', label: tr('machines.xferAsk.read') }, { id: 'write', label: tr('machines.xferAsk.write'), primary: true }]} dflt="read"
-          onChoose={xferAnswer} onCancel={() => setXferAsk(null)} cancelLabel={tr('machines.cancel')} />
+          onChoose={xferAnswer} onCancel={() => { setXferAsk(null); setLetGo(true); }} cancelLabel={tr('machines.cancel')} />
       ) : null}
       {!card && !failed && !appsActive ? <ClipAskBar ask={askBar} onAnswer={askAnswer} top={(full ? 0 : BAR) + 12} /> : null}
       {!card && !failed && gwBar?.bar ? (
@@ -1738,7 +1745,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
           <View style={{ maxWidth: 560, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, backgroundColor: 'rgba(28,28,33,0.94)' }}>
             <Text style={{ flex: 1, fontSize: 13, lineHeight: 1.4, color: '#f2f2f5', textAlign: 'start' }}>{cdErr ? tr('machines.tb.cdFailed', { why: cdErr }) : usbErr ? tr('machines.usb.failed', { why: tr(`errors.${usbErr}`) }) : noticeText}</Text>
             {cdErr || usbErr ? <Btn label={tr('machines.ok')} onClick={() => { setCdErr(''); setUsbErr(''); }} style={{ height: 28 }} />
-              : ['network-back', 'identity'].includes(st.notice) ? <Btn label={tr('machines.ok')} onClick={() => setNoticeGone(st.noticeSeq)} style={{ height: 28 }} />
+              : ['network-back', 'identity'].includes(st?.notice) ? <Btn label={tr('machines.ok')} onClick={() => setNoticeGone(st.noticeSeq)} style={{ height: 28 }} />
               : <Btn label={tr('machines.cmd.logs')} onClick={() => openLogs(m0)} style={{ height: 28 }} />}
           </View>
         </View>

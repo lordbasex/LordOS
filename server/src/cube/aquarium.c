@@ -14,12 +14,16 @@
 
 #ifndef AQUA_NO_CODESIG
 #include "sec/codesig.h"
+#include "cube/modelhost.h"
+#include "cube/aquacomm.h"
 #endif
 
 #define PI_F 3.14159265f
 #define AQ_SEED 0x0c0ffee5u
 #define LOG(...) fprintf(stderr, "aquarium: " __VA_ARGS__)
 #define GL_ONLY __attribute__((unused))   /* used by the GL path only (a build without GPU has no aquarium) */
+
+GL_ONLY static double now_ms_c(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
 
 /* ---- loading models (no GL) ---- */
 
@@ -41,17 +45,45 @@ static AquaLoadFn loader = NULL;
 void aquarium_set_loader(AquaLoadFn fn) { loader = fn; }
 #endif
 
-static int load_model(const char *name, GltfModel *m) {
+#ifndef AQUA_NO_CODESIG
+/* A community theme that supports the cube may ship its own models (aquacomm.h): each goes through the sandboxed
+ * lord-model only, all of them once, when the first one is asked for. One it doesn't ship, or that lord-model refused,
+ * is LordOS's own signed model below. The read of them all is one blocking pass (aquacomm_prefetch), so it gets less
+ * than the stall watchdog's 2 s (wdog.h WDOG_STALL_MS); what doesn't fit is LordOS's own model. */
+#define AQUA_COMM_BUDGET_MS 1000
+static int community_model(const char *name, GltfModel *m) {
+    if (!aquacomm_active()) return -1;
+    const char *names[AQUACOMM_NAMES_MAX];
+    int n = 0;
+    for (int k = 0; k < aq_fish_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_fish_kinds[k].file;
+    for (int k = 0; k < aq_prop_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_prop_kinds[k].file;
+    aquacomm_prefetch(names, n, AQUA_COMM_BUDGET_MS);
+    return aquacomm_take(name, m);
+}
+#endif
+
+/* a model's bytes, through the signature check (codesig_load); NULL when missing or refused */
+static char *model_bytes(const char *name, size_t *len) {
     char rel[128], why[160];
-    size_t len = 0;
+    *len = 0;
     snprintf(rel, sizeof rel, AQUA_DIR "/%s.glb", name);
-    if (!loader) return -1;
-    char *buf = loader(rel, GLTF_FILE_MAX, &len, why, sizeof why);
-    if (!buf) { LOG("%s: not loaded (%s)\n", rel, why); return -1; }
+    if (!loader) return NULL;
+    char *buf = loader(rel, GLTF_FILE_MAX, len, why, sizeof why);
+    if (!buf) LOG("%s: not loaded (%s)\n", rel, why);
+    return buf;
+}
+static int load_model(const char *name, GltfModel *m) {
+    size_t len = 0;
+    memset(m, 0, sizeof *m);
+#ifndef AQUA_NO_CODESIG
+    if (!community_model(name, m)) return 0;
+#endif
+    char *buf = model_bytes(name, &len);
+    if (!buf) return -1;
     char err[200];
     int rc = gltf_parse_glb((const uint8_t *)buf, len, m, err, sizeof err);
     free(buf);
-    if (rc) { LOG("%s: refused (%s)\n", rel, err); gltf_free(m); return -1; }
+    if (rc) { LOG(AQUA_DIR "/%s.glb: refused (%s)\n", name, err); gltf_free(m); return -1; }
     return 0;
 }
 
@@ -350,10 +382,14 @@ static struct {
     unsigned floor_vbo, floor_ibo, decor_vbo, decor_ibo, ray_vbo, surf_vbo, bub_vbo;
     int floor_ni, decor_ni, surf_n, ray_n;
     unsigned prog[3][6];            /* per quality: sand, static, fish, rays, points, surface */
+    unsigned pvs[3][6], pfs[3][6];  /* compiled shaders waiting for their link (programs made a step at a time) */
+    unsigned char pstage[3][6];     /* 0 nothing, 1 vertex shader compiled, 2 fragment too, 3 linked */
+    unsigned char pready[3], pfail[3];
     double last_time;
     int has_time;
     int warm;                       /* one-off work in this draw (aq_warming) */
     AquaStats st;
+    unsigned comm_gen;              /* aquacomm_generation() the models were loaded for */
 } A;
 
 enum { P_SAND, P_STATIC, P_FISH, P_RAYS, P_POINTS, P_SURF, P_N };
@@ -387,6 +423,45 @@ void aquarium_stats(AquaStats *s) { *s = A.st; }
 
 static float rnd32(uint32_t *r) { uint32_t x = *r ? *r : 1; x ^= x << 13; x ^= x >> 17; x ^= x << 5; *r = x; return (float)(x >> 8) / 16777216.0f; }
 
+/* ---- preparing before the cube opens (scene.h prepare; cube VM QA 2026-12-06: the first open read 52 models and
+ * compiled 21 programs inside one frame, 3.4 s on a VM) ----
+ * Once armed (the first aq_prepare), draw never reads a model: one not ready yet is asked for here and left out of the
+ * frame (a fish species, a prop, the worm) until it is. The bytes still come only through the signature check
+ * (model_bytes: codesig_load); lord-server parses them in the sandboxed helper lord-model, PREP_JOBS at a time, and
+ * reads the answer between frames (modelhost.h: non-blocking, re-validated by modelblob_decode). Without the helper
+ * (a test build, a broken install) the signed bytes are parsed here as before, one model per step. */
+enum { PREP_FISH = 1, PREP_PROP = 2 };
+enum { PI_QUEUED, PI_RUNNING, PI_DONE };
+#define PREP_MAX 112
+#define PREP_JOBS 2
+typedef struct {
+    int what, kind, state;
+#ifndef AQUA_NO_CODESIG
+    LordModelJob job;
+#endif
+} PrepItem;
+static struct {
+    int armed;                      /* aq_prepare ran: draw never reads a model or compiles now */
+    int n, running, fish;
+    int helper;                     /* 1 lord-model, 0 parse here (no helper, or a test build) */
+    int props_changed;              /* a prop became ready: place them again */
+    PrepItem it[PREP_MAX];
+} PR = {
+#ifndef AQUA_NO_CODESIG
+    .helper = 1,
+#endif
+    .fish = -1 };
+
+GL_ONLY static void prep_want(int what, int kind) {
+    for (int i = 0; i < PR.n; i++) if (PR.it[i].what == what && PR.it[i].kind == kind) return;
+    if (PR.n >= PREP_MAX) return;
+    PrepItem *it = &PR.it[PR.n++];
+    memset(it, 0, sizeof *it);
+    it->what = what;
+    it->kind = kind;
+    it->state = PI_QUEUED;
+}
+
 GL_ONLY static void place_props(uint32_t seed) {
     A.nplaced = 0;
     AqTank t; tank_of(&t);
@@ -403,6 +478,7 @@ GL_ONLY static void place_props(uint32_t seed) {
         int k = want[w];
         PropModel *pm = &A.props[k];
         if (!pm->ok) {
+            if (PR.armed) { prep_want(PREP_PROP, k); continue; }     /* placed again when it is ready */
             GltfModel g;
             if (load_model(aq_prop_kinds[k].file, &g)) continue;
             int rc = prop_from_gltf(pm, &g);
@@ -450,11 +526,14 @@ GL_ONLY static void place_props(uint32_t seed) {
     A.st.props = A.nplaced;
 }
 
-GL_ONLY static FishModel *fish_model(int kind) {
+/* fish kind `kind` from its parsed model (g: taken; NULL when missing or refused), or the procedural stand-in */
+GL_ONLY static FishModel *fish_adopt(int kind, GltfModel *g) {
     FishModel *fm = &A.fish[kind];
-    if (fm->ok) return fm;
-    A.warm = 1;                     /* a model read, checked and converted now */
-    if (!load_model(aq_fish_kinds[kind].file, &fm->g)) {
+    memset(fm, 0, sizeof *fm);
+    A.warm = 1;                     /* a model checked and converted now */
+    if (g) {
+        fm->g = *g;
+        memset(g, 0, sizeof *g);
         fm->a_norm = gltf_find_anim(&fm->g, "Swimming_Normal");
         fm->a_fast = gltf_find_anim(&fm->g, "Swimming_Fast");
         fm->a_bite = gltf_find_anim(&fm->g, "Attack");
@@ -475,6 +554,100 @@ GL_ONLY static FishModel *fish_model(int kind) {
     fm->tris = fm->mesh.ni / 3;
     A.st.standins++;
     return fm;
+}
+
+GL_ONLY static FishModel *fish_model(int kind) {
+    FishModel *fm = &A.fish[kind];
+    if (fm->ok) return fm;
+    if (PR.armed) { prep_want(PREP_FISH, kind); return NULL; }     /* not in this frame: aq_prepare brings it */
+    GltfModel g;
+    return fish_adopt(kind, load_model(aq_fish_kinds[kind].file, &g) ? NULL : &g);
+}
+
+/* an item's model arrived (g: taken), or will not (NULL) */
+GL_ONLY static void prep_finish(PrepItem *it, GltfModel *g) {
+    it->state = PI_DONE;
+    if (it->what == PREP_FISH) {
+        if (!A.fish[it->kind].ok) fish_adopt(it->kind, g);
+        else if (g) gltf_free(g);
+        return;
+    }
+    PropModel *pm = &A.props[it->kind];
+    if (g) {
+        if (!pm->ok) prop_from_gltf(pm, g);
+        gltf_free(g);
+    }
+    A.warm = 1;
+    PR.props_changed = 1;
+}
+
+/* models: the helpers' answers read, new ones started, until the deadline. 1 more to come. */
+GL_ONLY static int prep_models(double deadline) {
+    int more = 0;
+#ifndef AQUA_NO_CODESIG
+    for (int i = 0; i < PR.n; i++) {
+        PrepItem *it = &PR.it[i];
+        if (it->state != PI_RUNNING) continue;
+        if (now_ms_c() >= deadline) { more = 1; break; }
+        GltfModel g;
+        char err[160];
+        int r = lordmodel_poll(&it->job, &g, err, sizeof err);
+        if (r == 1) { more = 1; continue; }
+        PR.running--;
+        if (r) LOG("%s.glb: refused (%s)\n", it->what == PREP_FISH ? aq_fish_kinds[it->kind].file : aq_prop_kinds[it->kind].file, err);
+        prep_finish(it, r ? NULL : &g);
+    }
+#endif
+    for (int i = 0; i < PR.n; i++) {
+        PrepItem *it = &PR.it[i];
+        if (it->state != PI_QUEUED) continue;
+        if (now_ms_c() >= deadline || (PR.helper && PR.running >= PREP_JOBS)) { more = 1; break; }
+        const char *name = it->what == PREP_FISH ? aq_fish_kinds[it->kind].file : aq_prop_kinds[it->kind].file;
+#ifndef AQUA_NO_CODESIG
+        if (aquacomm_active()) {
+            /* a community style's own models first, read in one pass with every lord-model slot free */
+            if (aquacomm_pending() && PR.running) { more = 1; break; }
+            GltfModel cg;
+            if (!community_model(name, &cg)) { prep_finish(it, &cg); continue; }
+        }
+#endif
+        size_t len = 0;
+        char *buf = model_bytes(name, &len);       /* the signature check, always */
+        if (!buf) { prep_finish(it, NULL); continue; }
+#ifndef AQUA_NO_CODESIG
+        if (PR.helper) {
+            char err[160];
+            if (!lordmodel_start_mem(&it->job, (const uint8_t *)buf, len, err, sizeof err)) {
+                free(buf);
+                it->state = PI_RUNNING;
+                PR.running++;
+                more = 1;
+                continue;
+            }
+            if (strstr(err, "already running")) { free(buf); more = 1; break; }    /* a community model's turn */
+            LOG("lord-model: %s: the signed models are read here\n", err);
+            PR.helper = 0;
+        }
+#endif
+        GltfModel g;
+        char err[200];
+        int rc = gltf_parse_glb((const uint8_t *)buf, len, &g, err, sizeof err);
+        free(buf);
+        if (rc) { LOG(AQUA_DIR "/%s.glb: refused (%s)\n", name, err); gltf_free(&g); }
+        prep_finish(it, rc ? NULL : &g);
+    }
+    for (int i = 0; i < PR.n && !more; i++) if (PR.it[i].state != PI_DONE) more = 1;
+    return more;
+}
+
+/* what the fish setting will show (every species of the mix; fewer fish use a part of it), the props and the worm */
+GL_ONLY static void prep_list(int fish) {
+    int pick[64];
+    int nf = fish < 0 ? 0 : fish > 60 ? 60 : fish;
+    int n = nf ? aq_species_mix(nf, AQ_SEED, pick, 64) : 0;
+    for (int i = 0; i < n; i++) if (pick[i] >= 0 && pick[i] < aq_fish_nkinds) prep_want(PREP_FISH, pick[i]);
+    static const int props[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15 };   /* lures, rods, the worm, the boat, the pier */
+    for (size_t i = 0; i < sizeof props / sizeof *props; i++) if (props[i] < aq_prop_nkinds) prep_want(PREP_PROP, props[i]);
 }
 
 /* the palette of one fish this frame (3 rows of 4 per joint) */
@@ -688,40 +861,73 @@ static unsigned shader(GLenum type, const char *pre, const char *common, const c
     return s;
 }
 
-static unsigned program(int q, const char *vs, const char *fs, const char *a3, const char *a4) {
-    char pre[128];
+/* the programs, one GL step at a time (a shader compiled, or a program linked), so preparing them between frames
+ * never holds the screen for more than one compile (aq_prepare) */
+static const struct { const char *const *vs, *const *fs; const char *a3, *a4; } PSRC[P_N] = {
+    [P_SAND] = { &VS_STATIC, &FS_SAND, "a_sway", NULL },
+    [P_STATIC] = { &VS_STATIC, &FS_STATIC, "a_sway", NULL },
+    [P_FISH] = { &VS_FISH, &FS_FISH, "a_jnt", "a_wgt" },
+    [P_RAYS] = { &VS_RAYS, &FS_RAYS, "a_par", NULL },
+    [P_POINTS] = { &VS_POINTS, &FS_POINTS, NULL, NULL },
+    [P_SURF] = { &VS_SURF, &FS_SURF, NULL, NULL },
+};
+
+/* one step of program i at quality q: 1 it is ready, 0 a step was done (more to do), -1 it failed */
+static int prog_step(int q, int i) {
+    if (A.pfail[q]) return -1;
+    if (A.pstage[q][i] >= 3) return 1;
     static const int ITERS[3] = { 2, 3, 3 };
+    char pre[128], vpre[160];
     snprintf(pre, sizeof pre, "#define CAUSTIC_ITERS %d\n", ITERS[q]);
-    char vpre[160];
     snprintf(vpre, sizeof vpre, "%sprecision highp float;\n", pre);
-    GLuint v = shader(GL_VERTEX_SHADER, vpre, "", vs);
-    GLuint f = shader(GL_FRAGMENT_SHADER, pre, GLSL_COMMON, fs);
-    if (!v || !f) { if (v) glDeleteShader(v); if (f) glDeleteShader(f); return 0; }
+    A.warm = 1;
+    if (A.pstage[q][i] == 0) {
+        if (!(A.pvs[q][i] = shader(GL_VERTEX_SHADER, vpre, "", *PSRC[i].vs))) { A.pfail[q] = 1; return -1; }
+        A.pstage[q][i] = 1;
+        return 0;
+    }
+    if (A.pstage[q][i] == 1) {
+        if (!(A.pfs[q][i] = shader(GL_FRAGMENT_SHADER, pre, GLSL_COMMON, *PSRC[i].fs))) {
+            glDeleteShader(A.pvs[q][i]); A.pvs[q][i] = 0; A.pfail[q] = 1; return -1;
+        }
+        A.pstage[q][i] = 2;
+        return 0;
+    }
     GLuint p = glCreateProgram();
-    glAttachShader(p, v); glAttachShader(p, f);
+    glAttachShader(p, A.pvs[q][i]); glAttachShader(p, A.pfs[q][i]);
     glBindAttribLocation(p, L_POS, "a_pos");
     glBindAttribLocation(p, L_NRM, "a_nrm");
     glBindAttribLocation(p, L_COL, "a_col");
-    if (a3) glBindAttribLocation(p, L_X1, a3);
-    if (a4) glBindAttribLocation(p, L_X2, a4);
+    if (PSRC[i].a3) glBindAttribLocation(p, L_X1, PSRC[i].a3);
+    if (PSRC[i].a4) glBindAttribLocation(p, L_X2, PSRC[i].a4);
     glLinkProgram(p);
-    glDeleteShader(v); glDeleteShader(f);
+    glDeleteShader(A.pvs[q][i]); glDeleteShader(A.pfs[q][i]);
+    A.pvs[q][i] = A.pfs[q][i] = 0;
     GLint ok = 0;
     glGetProgramiv(p, GL_LINK_STATUS, &ok);
-    if (!ok) { char log[1024]; glGetProgramInfoLog(p, sizeof log, NULL, log); LOG("link: %s\n", log); glDeleteProgram(p); return 0; }
-    return p;
+    if (!ok) { char log[1024]; glGetProgramInfoLog(p, sizeof log, NULL, log); LOG("link: %s\n", log); glDeleteProgram(p); A.pfail[q] = 1; return -1; }
+    A.prog[q][i] = p;
+    A.pstage[q][i] = 3;
+    return 1;
 }
 
+/* one step towards quality q's programs: 1 all ready, 0 a step done, -1 failed */
+static int programs_step(int q) {
+    if (A.pready[q]) return 1;
+    for (int i = 0; i < P_N; i++) {
+        int r = prog_step(q, i);
+        if (r < 0) return -1;
+        if (r == 0) return 0;
+    }
+    A.pready[q] = 1;
+    return 1;
+}
+
+/* every program of quality q now (draw, before aq_prepare ever ran): 0 ready, -1 failed */
 static int programs(int q) {
-    if (A.prog[q][P_FISH]) return 0;
-    A.warm = 1;
-    A.prog[q][P_SAND] = program(q, VS_STATIC, FS_SAND, "a_sway", NULL);
-    A.prog[q][P_STATIC] = program(q, VS_STATIC, FS_STATIC, "a_sway", NULL);
-    A.prog[q][P_FISH] = program(q, VS_FISH, FS_FISH, "a_jnt", "a_wgt");
-    A.prog[q][P_RAYS] = program(q, VS_RAYS, FS_RAYS, "a_par", NULL);
-    A.prog[q][P_POINTS] = program(q, VS_POINTS, FS_POINTS, NULL, NULL);
-    A.prog[q][P_SURF] = program(q, VS_SURF, FS_SURF, NULL, NULL);
-    for (int i = 0; i < P_N; i++) if (!A.prog[q][i]) return -1;
+    int r;
+    while ((r = programs_step(q)) == 0) {}
+    if (r < 0) { LOG("shaders failed: no aquarium\n"); A.gl = 0; return -1; }
     return 0;
 }
 
@@ -830,7 +1036,8 @@ static void build_env(const CubeSceneCtx *c) {
         if (!pm->vbo) upload_mesh(&pm->mesh, &pm->vbo, &pm->ibo);
     }
     /* food: the worm, when the model is there */
-    if (!A.props[11].ok) {
+    if (!A.props[11].ok && PR.armed) prep_want(PREP_PROP, 11);
+    else if (!A.props[11].ok) {
         GltfModel g;
         if (!load_model(aq_prop_kinds[11].file, &g)) { prop_from_gltf(&A.props[11], &g); gltf_free(&g); }
     }
@@ -855,17 +1062,68 @@ static void draw_static(GLuint p, unsigned vbo, unsigned ibo, int ni, const floa
 
 static double now_ms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
 
+#ifndef AQUA_NO_CODESIG
+/* the theme changed (a community theme's models in or out, aquacomm.h): every model is loaded again for the new one */
+static void drop_models(void) {
+    for (int i = 0; i < 64; i++) {
+        FishModel *fm = &A.fish[i];
+        if (fm->vbo) glDeleteBuffers(1, &fm->vbo);
+        if (fm->ibo) glDeleteBuffers(1, &fm->ibo);
+        if (fm->ok) aq_fishmesh_free(&fm->mesh);
+        if (fm->ok == 1) gltf_free(&fm->g);
+        memset(fm, 0, sizeof *fm);
+    }
+    for (int i = 0; i < 32; i++) {
+        PropModel *pm = &A.props[i];
+        if (pm->vbo) glDeleteBuffers(1, &pm->vbo);
+        if (pm->ibo) glDeleteBuffers(1, &pm->ibo);
+        if (pm->ok) aq_mesh_free(&pm->mesh);
+        memset(pm, 0, sizeof *pm);
+    }
+    A.nplaced = 0;
+    A.st.models_loaded = A.st.models_refused = A.st.standins = A.st.props = 0;
+    A.built = 0;
+    /* what aq_prepare had asked for was the old theme's: asked again (prep_list) at its next step */
+    for (int i = 0; i < PR.n; i++) if (PR.it[i].state == PI_RUNNING) lordmodel_cancel(&PR.it[i].job);
+    PR.n = 0; PR.running = 0; PR.fish = -1; PR.props_changed = 0;
+}
+static void comm_check(void) {
+    if (A.comm_gen != aquacomm_generation()) { drop_models(); A.comm_gen = aquacomm_generation(); }
+}
+#endif
+
 static void aq_draw(const CubeSceneCtx *c) {
     double t0 = now_ms();
     int q = c->quality < 0 ? 0 : c->quality > 2 ? 2 : c->quality;
-    if (!A.gl || programs(q)) return;
+    if (!A.gl) return;
+#ifndef AQUA_NO_CODESIG
+    comm_check();
+#endif
+    if (!A.pready[q]) {
+        if (PR.armed) return;               /* aq_prepare is compiling them: no interior until they are ready */
+        if (programs(q)) return;
+    }
     if (!A.built || q != A.quality || c->nfaces != A.nfaces || fabsf(c->apothem - A.apothem) > 1e-4f ||
         fabsf(c->half_h - A.half_h) > 1e-4f || c->fish != A.fish_req)
         build_env(c);
+    if (PR.props_changed && A.built) {      /* props that came after the tank was built: placed now */
+        PR.props_changed = 0;
+        place_props(AQ_SEED);
+        for (int i = 0; i < A.nplaced; i++) {
+            PropModel *pm = &A.props[A.placed[i].prop];
+            if (!pm->vbo) upload_mesh(&pm->mesh, &pm->vbo, &pm->ibo);
+        }
+        if (A.props[11].ok && !A.props[11].vbo) upload_mesh(&A.props[11].mesh, &A.props[11].vbo, &A.props[11].ibo);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    }
     /* physics once per frame time, whatever the number of displays */
     double ts = now_ms();
     if (!c->reduce_motion) {
-        if (A.has_time && c->time > A.last_time) aq_sim_step(&A.sim, (float)(c->time - A.last_time));
+        /* up to a quarter of a second at a time, in the physics' own steps: the live background draws as few as 5
+         * pictures a second when idle (cube/bgpace.h) and its fish must not swim in slow motion */
+        if (A.has_time && c->time > A.last_time)
+            for (double d = fmin(0.25, c->time - A.last_time); d > 1e-6; d -= 0.05) aq_sim_step(&A.sim, (float)fmin(0.05, d));
         A.last_time = c->time; A.has_time = 1;
     }
     A.st.sim_ms = (float)(now_ms() - ts);
@@ -1009,14 +1267,40 @@ static int aq_init(void) {
     glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &vu);
     if (vu < 96 + 16) { LOG("only %d vertex uniform vectors: no aquarium\n", vu); return -1; }
     A.gl = 1;
-    if (programs(CUBE_SQ_MEDIUM)) { LOG("shaders failed: no aquarium\n"); A.gl = 0; return -1; }
+    /* the programs are compiled by aq_prepare between frames, or by the first draw that needs them */
     if (glGetError() != GL_NO_ERROR) { A.gl = 0; return -1; }
     return 0;
+}
+
+/* scene.h prepare: the start quality's programs first, then the others; the models in lord-model meanwhile */
+static int aq_prepare(int quality, int fish, double deadline) {
+    if (!A.gl) return -1;
+#ifndef AQUA_NO_CODESIG
+    comm_check();
+#endif
+    PR.armed = 1;
+    if (PR.fish != fish) { PR.fish = fish; prep_list(fish); }
+    int more = prep_models(deadline);       /* the helpers start first: they parse while the programs compile */
+    int q0 = quality < 0 ? 0 : quality > 2 ? 2 : quality;
+    int order[3] = { q0, q0 == 0 ? 1 : q0 - 1, q0 == 2 ? 0 : q0 == 1 ? 2 : 2 };
+    for (int k = 0; k < 3; k++) {
+        int q = order[k];
+        while (!A.pready[q] && !A.pfail[q]) {
+            if (now_ms_c() >= deadline) return 1;
+            if (programs_step(q) < 0) LOG("shaders failed at quality %d\n", q);
+        }
+    }
+    if (A.pfail[q0]) return -1;
+    if (now_ms_c() < deadline) more = prep_models(deadline);
+    else more = 1;
+    return more;
 }
 
 static void forget_gl(void) {
     A.gl = 0; A.built = 0;
     memset(A.prog, 0, sizeof A.prog);
+    memset(A.pvs, 0, sizeof A.pvs); memset(A.pfs, 0, sizeof A.pfs); memset(A.pstage, 0, sizeof A.pstage);
+    memset(A.pready, 0, sizeof A.pready); memset(A.pfail, 0, sizeof A.pfail);
     A.floor_vbo = A.floor_ibo = A.decor_vbo = A.decor_ibo = A.ray_vbo = A.surf_vbo = A.bub_vbo = 0;
     for (int i = 0; i < 64; i++) A.fish[i].vbo = A.fish[i].ibo = 0;
     for (int i = 0; i < 32; i++) A.props[i].vbo = A.props[i].ibo = 0;
@@ -1030,7 +1314,7 @@ static void aq_close(void) {
 
 /* the draw just done built, compiled, loaded or uploaded something (the cube's guard skips that frame) */
 static int aq_warming(void) { int w = A.warm; A.warm = 0; return w; }
-static const CubeScene SCENE = { "aquarium", aq_init, aq_draw, aq_lost, aq_close, aq_warming };
+static const CubeScene SCENE = { "aquarium", aq_init, aq_draw, aq_lost, aq_close, aq_warming, aq_prepare };
 const CubeScene *aquarium_scene(void) { return &SCENE; }
 void aquarium_register(void) { cube_scene_set(&SCENE); }
 

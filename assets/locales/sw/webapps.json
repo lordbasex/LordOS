@@ -171,6 +171,8 @@
   "settings.unread": "{count} hazijasomwa",
   "settings.tray": "Onyesha kwenye upau wa menyu",
   "settings.trayHint": "Aikoni yake kando ya saa, yenye Fungua na Ondoka. Kufanya kazi chinichini hakuihitaji.",
+  "settings.discardHidden": "Achilia kumbukumbu ikiwa imefichwa",
+  "settings.discardHiddenHint": "Baada ya dakika 15 bila kuonekana, programu husimama na kupakia tena unapoifungua. Wakati huo haipokei ujumbe wala arifa.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Onyesha idadi ya zisizosomwa kwenye Dock",
   "settings.badgeHint": "Namba ambayo tovuti huhesabu, kwenye aikoni ya programu (jumla ya wasifu wake).",

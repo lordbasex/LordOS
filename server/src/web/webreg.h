@@ -76,6 +76,8 @@ typedef struct {
     int  source;                          /* WEBREG_SRC_* */
     int  background;
     int  tray;                            /* "tray": a tray icon with Open and Quit (written only when on) */
+    int  discard_hidden;                  /* "discardHidden": the page's web process ends after 15 min out of sight
+                                           * (webrest.h; written only when on, off by default) */
     int  notify_sound;                    /* WEBREG_SOUND_* (written only when not auto) */
     int  color_scheme;                    /* WEBREG_SCHEME_* (written only when not auto) */
     int  nprofiles;

@@ -115,6 +115,11 @@ eq('bad arch', validateDraft({ ...good, arch: 'riscv64' }, pc).errors.arch, 'arc
   const idx = readSrc(path.join(here_dir(), '../../apps/machines/index.jsx'), 'utf8'), kr = readSrc(path.join(here_dir(), '../../apps/machines/kvmready.js'), 'utf8');
   eq('KVM is allowed once Machines is installed, quietly, once', /whenAppInstalled\('machines', kvmReadyOnce\)/.test(idx) && /if \(asked\) return;/.test(kr) && /if \(!kvmNotAllowed\(lord\.vm\.host\(\)\)\) return;/.test(kr) && /admin\.run\('vm-kvm', '', null, \{ quiet: true \}\)/.test(kr), true);
   eq('the window asks before a start', /kvmGate\(m, lord\.vm\.host\(\)\)/.test(win) && /admin\.run\('vm-kvm', ''\)/.test(win), true);
+  // QA 0.8.10: the transfer folder's question is drawn from startView's face, never only when no card covers the window,
+  // and each question's Cancel leaves the window off (setLetGo), not on an endless "Starting"
+  eq('the window shows the transfer question from its face', /const face = startView\(sid, st, starting, \{ err, kvm: kvmAsk, over, xfer: xferAsk, held: letGo \}\)/.test(win)
+    && /\{face === 'xfer' \? \(\s*<ChoiceDialog handsDeny="never"/.test(win) && !/xferAsk && !card/.test(win), true);
+  eq('a question cancelled leaves the window off', (win.match(/setLetGo\(true\)/g) || []).length, 4);
 }
 eq('request import', createRequest(good), { name: 'Debian 13', arch: 'amd64', vcpus: 2, memoryMb: 1024, diskGb: 20, network: 'shared', import: '/home/a/debian.qcow2' });
 eq('request root password', createRequest({ ...good, rootPassword: 'x' }).rootPassword, 'x');
@@ -663,6 +668,16 @@ eq('install error: empty', M.installError(''), { key: 'other', detail: '' });
   eq('start phase: running', M.startPhase(7, { state: 'starting' }, false), 'session');
   // a session whose first state hasn't come yet is still starting (the window read st.state of null and showed its error)
   eq('start phase: a session before its first state', [M.startPhase(7, null, true), M.startPhase(7, null, false)], ['starting', 'starting']);
+  // a start let go of at one of its questions (Cancel): off, with Play, even with no state yet (it said Starting forever)
+  eq('start phase: held', [M.startPhase(0, null, false, true), M.startPhase(0, off, false, true), M.startPhase(0, null, true, true), M.startPhase(7, null, false, true)], ['off', 'off', 'starting', 'starting']);
+  // QA 0.8.10: a new machine with the transfer folder, started from its window, waited under "Starting «name»…" for the
+  // transfer folder's first question (#292), which only showed with no card; the question comes first now
+  eq('start view: a new window asking about the transfer folder', M.startView(0, null, false, { xfer: { name: 'LordOS 0.8.10' } }), 'xfer');
+  eq('start view: the transfer question over an earlier run', M.startView(0, off, false, { xfer: { name: 'x' } }), 'xfer');
+  eq('start view: the transfer question cancelled', M.startView(0, null, false, { held: true }), 'off');
+  eq('start view: order', [M.startView(0, null, false, { err: 'e', kvm: {}, over: {}, xfer: {} }), M.startView(0, null, false, { kvm: {}, over: {}, xfer: {} }),
+    M.startView(0, null, false, { over: {}, xfer: {} }), M.startView(7, null, false, { xfer: {} })], ['error', 'kvm', 'budget', 'starting']);
+  eq('start view: no question', [M.startView(0, null, false), M.startView(0, null, false, {}), M.startView(0, off, false, {}), M.startView(7, off, false, {})], ['starting', 'starting', 'off', 'session']);
   eq('play starts', [M.playStarts(0, false, false), M.playStarts(0, true, false), M.playStarts(5, false, false), M.playStarts(0, false, 'shutdown')], [true, false, false, false]);
 }
 eq('near rect', [M.nearRect({ x: 0, y: 0, w: 10, h: 10 }, { x: 2, y: -2, w: 11, h: 9 }), M.nearRect({ x: 0, y: 0, w: 10, h: 10 }, { x: 3, y: 0, w: 10, h: 10 }), M.nearRect(null, {})], [true, false, false]);

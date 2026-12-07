@@ -2,7 +2,7 @@
 // Since the maintainer's change of 2026-12-06 community themes may use the cube too: the engine's guards are the
 // protection, so this checks that the surface a theme can reach is exactly that and no more. Checks that do not need a
 // running lord-server; cube_community_headless.sh runs a community theme against the real policy.
-//   1. js_theme.c's community policy reaches at most lord.cube's seven closed calls (no catch-all, no other cube name)
+//   1. js_theme.c's community policy reaches at most lord.cube's eight closed calls (no catch-all, no other cube name)
 //   2. js_cube.c registers exactly available/open/close/state/snapshot/forget/config; none returns pixels; none sets a
 //      guard, the kill switch, the snapshot store or the budget; open is refused to an AI agent's call; the person's
 //      press is checked in C (gate.c: cube_gate_open before cube_core_open, the rate limits), never trusted from JS;
@@ -33,7 +33,7 @@ const scanText = (dir) => {
 };
 const skip = (name) => { skipped++; console.log(`skip ${name}`); };
 
-const CALLS = ['available', 'open', 'close', 'state', 'snapshot', 'forget', 'config'];
+const CALLS = ['available', 'open', 'close', 'state', 'snapshot', 'forget', 'config', 'background'];
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 // ---- 1. the community policy ----
@@ -55,7 +55,7 @@ if (!jsCube) skip('server/src/ui/js_cube.c not present (agent E)');
 else {
   const code = strip(jsCube);
   const reg = [...code.matchAll(/JS_CFUNC_DEF\(\s*"(\w+)"/g)].map((x) => x[1]).sort();
-  check('js_cube.c registers exactly the seven calls', JSON.stringify(reg) === JSON.stringify([...CALLS].sort()), JSON.stringify(reg));
+  check('js_cube.c registers exactly the eight calls', JSON.stringify(reg) === JSON.stringify([...CALLS].sort()), JSON.stringify(reg));
   check('js_cube.c: refuses an AI agent\'s call', /js_run_origin\(\)\s*==\s*HANDS_ORIGIN_AGENT/.test(code) && /hands_injecting\(\)/.test(code));
   check('js_cube.c: takes no path, URL, shader or pixels', !/(\bfopen|(?<![.\w])open\s*\(|\bopenat|glShaderSource|JS_GetArrayBuffer|JS_NewArrayBuffer|\bcurl|https?:)/.test(code));
   check('js_cube.c: nothing reads pixels back', !/gpu_tex_read|glReadPixels|gpu_snap_test_read|cube_snap_tex/.test(code));

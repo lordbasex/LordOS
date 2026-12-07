@@ -175,6 +175,8 @@
   "settings.unread": "Nieprzeczytane: {count}",
   "settings.tray": "Pokazuj na pasku menu",
   "settings.trayHint": "Jej ikona obok zegara, z opcjami Otwórz i Zakończ. Działanie w tle jej nie wymaga.",
+  "settings.discardHidden": "Zwalniaj pamięć, gdy ukryta",
+  "settings.discardHiddenHint": "Po 15 minutach poza widokiem aplikacja się zatrzymuje i wczytuje ponownie, gdy ją otworzysz. W tym czasie nie otrzymuje wiadomości ani powiadomień.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Pokazuj liczbę nieprzeczytanych w Docku",
   "settings.badgeHint": "Liczba podawana przez witrynę, na ikonie aplikacji (suma jej profili).",

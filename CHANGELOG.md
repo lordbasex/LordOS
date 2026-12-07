@@ -10,13 +10,301 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+## [0.8.10.1-beta] - 2026-12-07
+
+The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by
+default; the Cube style with its live aquarium background; community styles' own aquarium models; a memory pressure
+guard, on by default; Machines' window no longer stays on "Starting…"; and the installer's Advanced mode works on a
+blank disk, and on disks partitioned with cfdisk, fdisk or sfdisk (#361).
+Themes pinned to LordOS-themes-official@8f6f6525bb1e (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`,
+and Cube's `minLordOS` 0.8.10.1).
+The paper's edition of 2026-12-07 ("0.8.10.1 Beta"), the Desktops, Web apps and Installing pages and the FAQ describe
+it.
+
+### Added
+
+- **Web apps: "Free memory when hidden"** (docs/WEBAPPS.md "Out of sight:
+  memory"). A new switch per web app in Settings → Web Apps, off by default: after 15 minutes out of sight
+  (minimized, on another desktop, covered, or closed into the background) lord-web ends the page's web process and the
+  page loads again when the window is shown. Never while the page plays audio, captures a camera, microphone or
+  screen, is on another site (a sign-in), downloads or has a menu open. The switch says that the app gets no messages
+  or notifications meanwhile. Measured with lord-web's WebKit settings: 81 to 87 % less memory (WhatsApp Web's sign-in
+  page 512 → 96 MB, YouTube 611 → 90 MB, a heavy messaging-like page 467 → 60 MB), loaded again in 0.9 to 3.6 s.
+  - The rules are `server/src/web/webrest.h` (pure, `build/webrest-test`); `webidle.c` follows them in lord-web, from
+    the same visibility signal the CPU throttling uses (xdg_toplevel `suspended`). The registry key is `discardHidden`
+    (a boolean, written only when on; `webreg.c`), set by `lord.webapps.setDiscardHidden(app, on)`. lord-web reads it
+    again when the window goes out of sight and right before acting, so no restart is needed. A web process ended this
+    way is not a crash: lord-web neither quits nor reloads it while hidden, and its page watch doesn't ping it.
+  - Measured too, and not done: hidden alone gives no memory back in WPE 2.54 (the page keeps its caches, images and
+    compiled code); taking the view out of its window as well only adds a malloc trim (nothing measurable) and keeps a
+    page from starting new media until it is back.
+  - **WPE WebKit `+4.4`: hidden pages release memory** (approved by the maintainer on 2026-12-06;
+    `lordos-hidden-memory-release.patch`, docs/WPEWEBKIT.md "Hidden pages' memory"). A web process none of whose pages
+    has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure
+    (garbage collection, decoded images, caches, compiled code); the page keeps running and notifying and is shown
+    again without a reload. Every web app gets it, no switch. Tested in the package's test stage by
+    `server/tests/webrelease_check.c`: built 2026-12-07 on PROXMOX2, its test page's web process fell 54 % once (460 →
+    211 MB) and not again, not at all while holding the mock microphone or playing a WebAudio tone, and its 115
+    notifications while hidden all arrived. Real pages on the same VM, `+4.3` against `+4.4`, 15 minutes hidden: 7 to 16 %
+    less in all (a heavy messaging-like page 654 → 558 MB, YouTube 682 → 570, Reddit 753 → 641), their first frame
+    when shown again later where caches were dropped (Reddit 170 → 469 ms).
+  - **Reclaim of apps out of sight for 15 minutes, with fast swap** (approved by the maintainer on 2026-12-06):
+    lord-sessiond's placement socket takes a second request, `reclaim <scope>` (`sec/cgroup.c`, docs/PRIVACY.md): a web
+    app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
+    apps or helpers, never a path), only with zram or zswap, half of the scope's memory at most 2 GB, each scope once
+    per 10 minutes and one reclaim per 20 s, written by a child so app launches never wait. lord-server asks once for a
+    scope whose windows have all been out of sight for 15 minutes (or that has none left: closed into the background, a
+    tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
+    streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
+    (`wl/wlreclaim.c`, `wl/rcplan.c`). Only with zram ahead of every other swap (never more than it has room for:
+    `cgroup_reclaim_fit`, so nothing spills to the disk swap file) or zswap; since 0.8.10.1 LordOS turns zram on by
+    default (below), so this runs on every install. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
+    zram holding the pages at about 5:1, notifications still arriving, the first frame when shown as without it. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
+    tree), `build/rcplan-test`.
+  - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
+  - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
+    headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
+
+- **Compressed swap in RAM (zram) on by default** (approved by the maintainer on
+  2026-12-07; docs/SESSIONS.md "Memory"). The `lordos` package now Depends on Debian's own `systemd-zram-generator`
+  (1.2.1, Rust, 0.8 MB, nothing beyond libc and libgcc_s) and ships
+  `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf`: at every boot `/dev/zram0` is a swap of half the RAM, at most
+  8 GB before compression (`min(ram / 2, 8192)`), zstd, priority 100, ahead of the installer's swap file (-2), which
+  stays and takes what doesn't fit. The ISO and the Raspberry Pi image list the package too (they install without
+  Recommends); the Pi, which had no swap at all, gets 2 GB on a 4 GB board and 8 GB on 16 GB. fstab and the swap file
+  are never changed, so hibernation to a disk swap, where someone set it up, keeps working (LordOS doesn't set it up;
+  a zram device is never a hibernation target). Turning it off: a `/dev/null` symlink at
+  `/etc/systemd/zram-generator.conf.d/50-lordos.conf` (Debian's own smaller device remains) or `systemd.zram=0` (none).
+  - Migration `016-0.8.10.1-zram` starts the device once on an updated system, so no restart is needed: never where a
+    zram swap is already active, zram-tools' `zramswap.service` is enabled, `systemd.zram=0` is set or the
+    administrator turned the device off; never fails (`server/tests/migration_zram_test.sh`, 10 cases).
+  - What it changes: every machine now has swap, so Linux apps get the memory.high of 0.8.10 (their pages go to zram
+    first), and the reclaim of apps out of sight (above) runs by default. lord-sessiond counts a zram device only ahead
+    of every other swap and with room (`cgroup_zram_room`), and writes no more to `memory.reclaim` than that room less
+    64 MB (`cgroup_reclaim_fit`, "err fast swap full"), so a reclaim never pushes pages to the disk swap file;
+    `build/cgreclaim-test` has 16 new cases (zram behind or level with a disk swap, full, two devices, the default
+    layout).
+
+- **The Cube style: desktops on a glass prism with a live tropical aquarium**
+  ([docs/CUBE.md](docs/CUBE.md), AGENTS.md "The desktop cube"; the maintainer's order of 2026-12-06: the style and the
+  cube's fixes ship in the version after 0.8.10). The official Cube style (its own shell of three floating glass pills,
+  a reef launcher and glass frames; Quaternius' Animated Cute Fish Pack, CC0 1.0, converted to GLB, in the
+  `lordos-themes` package, verified by codesig) comes from LordOS-themes-official's `integ-08101`; themes pinned to
+  that commit. On top of the engine and SDK in 0.8.10-beta:
+  - **A style may have no wallpaper: its desktop's background is the cube's live aquarium** (`src/media/cubebg.c`,
+    `src/cube/bgpace.c`, `src/cube/view.c` `cube_view_background`, `lord.cube.background` in `src/ui/js_cube.c`,
+    `sdk/cube.js` `CubeBackground`, `sdk/thememeta.js` `themeBackground`; the maintainer's decision of 2026-12-06 for
+    the Cube style). With `"background": "aquarium"` in theme.json (and `"cube"` in `supports`; community styles too,
+    through the same closed call, now on the community policy) the style draws `<CubeBackground display={d} />` on each
+    display: lord-server draws the cube's own tank (the main display's prism, the cube's face count and start quality,
+    so opening the cube finds the same fish) seen from just in front of its glass into a GPU render target per display,
+    and the compositor shows it below the UI like a moving wallpaper — a new picture is a present, never a UI repaint.
+    It holds no desktop, so it is a readable picture (screenshots, frosted glass) — by construction: its texture is
+    scene-only (`gpu_scene_target`), which `gpu_target`, `gpu_compose_to` and the snapshots refuse and no no-readback
+    texture can become, and the read into the CPU's copy also needs the texture's real size to be the copy's (a
+    texture remade at another size is neither shown nor read until the copy matches; security review, 2026-12-06). It pauses while covered
+    (opaque windows, a full-screen app, the screen off), on the lock screen and while the cube shows; never runs with the
+    kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow (the style's
+    still picture of the tank shows instead); at most 24 pictures a second and never faster than the display, 12 on
+    battery (read from `/sys/class/power_supply`) or after a minute without input, 5 after five minutes, one with
+    Reduce motion; half the display's size on a GPU without memory of its own, three quarters otherwise. Measured
+    offscreen at 1080p (`build/cube-bench background --hw`, the maintainer's PC with his OK): RX 580 0.2–0.3 ms a
+    picture, UHD 630 about 2 ms at half size, so under 1 ms a display frame on average at 60 Hz. Settings → Wallpaper
+    says the style has no wallpaper and chooses only the login screen's; Settings → Appearance says "a live aquarium"
+    and shows a still of the same tank (`assets/cube/aquarium-thumb.jpg`, LordOS's own render by
+    `tools/cube-wallpaper.mjs`), in every language. The fish now move by their own clock in steps of at most 50 ms up
+    to a quarter of a second, so a slower picture rate is not slow motion. Tests: `cube-test` (the pace),
+    `cube-bench background` (a picture with content at every quality and scale, readable, none while the cube shows),
+    `theme-wallpaper-test`, `theme-supports-test`, `cube-gating`.
+  - **The first open no longer stops the screen** (`src/cube/view.c` `cube_view_prepare`, `src/cube/aquarium.c`
+    `aq_prepare`, `src/cube/scene.h` `prepare`, `src/main.c`; cube VM QA, 2026-12-06: the first open held lord-server's
+    main loop 3.4 s on a VM — the programs about 0.8 s, the 52 models about 1.4 s — and the watchdog fired). Once a style
+    that supports the cube asks for it (`lord.cube.available`, `config` or `open`; the SDK asks 3 s after the shell
+    starts while Cube is the switch effect), lord-server prepares it between frames: at most 4 ms of work every 16 ms,
+    one shader compile or one program link a step, the start quality's programs first, then the others. The models
+    still come only through the signature check (`codesig_load`), and are now parsed by the sandboxed `lord-model`
+    (two at a time, read without blocking and re-validated by `modelblob_decode`); without the helper the signed bytes
+    are parsed in lord-server as before, one a step. Once preparing has started a frame never reads a model or compiles:
+    what is not ready yet (a species, a prop, the worm, a quality's programs) is left out and comes in a later frame.
+    Nothing is prepared with the kill switch, on the CPU path, with a software renderer or after the cube was turned
+    off as too slow. Test: `aquarium-render` (from a fresh context: small steps, the longest under one compile, then a
+    frame that reads and compiles nothing).
+  - **Each display's miniature shows its own windows** (`sdk/cubemodel.js` `miniFrameOn`, `miniPerDisplay`,
+    `openFaces`; `src/ui/js_cube.c`; `src/cube/input.c` `cube_face_frames`; cube VM QA, 2026-12-06). A desktop never
+    seen this session was drawn from the main display's windows on every display, so a display showed windows that are
+    on another one. `lord.cube.open` now also takes, per face, `mini.displays: [{ connector, frames }]` (at most 4,
+    each connector once, keyed by connector as every per-display option in the SDK); lord-server maps the connector to
+    the display it drives, clamps every number and draws each display's own (the shared frames for a display not
+    listed). Tests: `cube-test` (bounds, duplicates, clamping, the frames each display draws), `cube-model-test`.
+  - **"Turn the cube" in a menu opens the cube** (`src/cube/trigger.h` `cube_key_trigger`, `src/main.c`, `src/ui/js.c`,
+    `runtime/index.js`; cube VM QA, 2026-12-06: the menu row had no node marked as the cube's trigger). A menu row may be
+    marked `cubeTrigger` (a press on it counts) and, while the keyboard's highlight is on it, `cubeTrigger: 'key'`:
+    then the person's Enter, keypad Enter or Space with no modifier counts too, checked in C before any JavaScript, only
+    when no Linux app has the keyboard and exactly one shown, control-sized node outside any app, terminal or video is
+    so marked. Agents, the remote desktop and the test hooks still never open it; the gate's rate limit is unchanged.
+    Test: `cube-test`.
+  - **Settings hides the cube's 3D rows when it can't open this session** (`sdk/cubemodel.js` `cubeRowsShown`,
+    `apps/settings/Desktops.jsx`; cube VM QA, 2026-12-06). On the CPU path, with a software renderer, with the kill
+    switch or after it was turned off as too slow, Glass, Fish, Quality and "Open the cube" are hidden and the footer
+    says why; a passing reason (a capture, a prompt, the lock, an agent at work, the cooldown) keeps them. Test:
+    `cube-model-test`.
+  - **A VM's software renderer is recognized whatever its case** (`src/gpu/swrender.h`; cube VM QA, 2026-12-06).
+    "virgl (LLVMPIPE (…))" was taken for a GPU, so the cube was offered on a VM whose host draws in software. The check
+    is now case-insensitive and finds llvmpipe, softpipe, swrast, SwiftShader or "software" anywhere in the renderer's
+    name (the GPU composition's own choice is unchanged). Test: `cube-test`.
+
+- **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (on by
+  default, the maintainer's decision of 2026-12-07; first approved on 2026-12-06;
+  [docs/SESSIONS.md](docs/SESSIONS.md), "Memory pressure guard"). The memory limits end one runaway app; two large apps
+  together can still fill the RAM under their own limits. On test VM 146 (5.7 GB, no swap) two test apps of 2.7 GB
+  each kept the compositor away for 59.6 s until the kernel's OOM killer ran, and the stall watchdog's stop of the
+  running JavaScript task left the desktop on the same frame until the session restarted.
+  - lord-sessiond's placement child (root) registers a PSI trigger on each session's compositor leaf (half a second of
+    memory stall within two). With less than an eighth of the RAM (at most 512 MB) available, it takes memory from the
+    session using the most (`memory.current`), whoever's compositor stalled, never from a smaller one while that one
+    cools down (10 s per session, noted only when something was ended). There it sends SIGKILL to the largest process
+    (at least 256 MB) of the Linux and Flatpak apps and Terminal, through a pidfd opened first and only if the
+    process's whole cgroup path is still the one it was picked from (security review: a suffix check let a reused pid
+    in another user's scope of the same name be killed). Never lord-server, a LordOS helper, an `.lpk` app or a
+    machine.
+  - On by default: migration `017-0.8.10.1-memory-guard` writes `/etc/lordos/memory-guard` once, on the update and on
+    every new install (ISO, Raspberry Pi image, `install.sh`: the package's postinst runs the migrations). It is
+    recorded as done, so a later update never turns back on a guard the person turned off; anything already at that
+    path is left as it is; it never fails (`server/tests/migration_memguard_test.sh`: through the real runner, a new
+    install, an update, run again, off then a later update, a link, a folder, an existing file, an unwritable root).
+    Settings' switch runs the closed admin action `memory-guard on|off` (administrators), which writes or removes that
+    file; `lord.power.memoryGuard()` reads it. The switch's text says it is on by default, in every language.
+  - lord-sessiond notes each kill in `/run/lordos/memguard/<uid>`; lord-server turns new lines into the hw event
+    `memory-guard`, shown as a notification with the app's name ("An app was closed to free memory"). New strings in
+    every language.
+  - Measured with the guard on: the first app (2760 MB) ended when the compositor stalled, longest compositor round
+    trip 799 ms, no watchdog, no kernel OOM kill. `build/memguard-test` covers the rules, the whole-path check and
+    the session choice.
+
+- **Community styles' own aquarium models, read only by the sandboxed lord-model**
+  ([docs/CUBE.md](docs/CUBE.md#community-models), approved
+  on 2026-12-06). A community style whose `theme.json` `"supports"` lists `"cube"` may ship
+  `assets/aquarium/<name>.glb` (`<name>`: 1 to 64 of `[A-Za-z0-9_-]`). **Installing stores bytes only**: lord-themec
+  keeps only that folder and name, checks the 12-byte glTF 2.0 header (magic, version, the file's length), each file at
+  most 5 MB, at most 52 models, 16 MB together, and `"cube"` in `"supports"` (`files.model`); lord-server checks all of
+  it again on the helper's answer (`themestore.c` `ts_model_name`, `ts_glb_header_ok`, `ts_stream_parse`) and parses
+  nothing. **Reading goes through lord-model only** (new `src/cube/aquacomm.c`): when such a style runs, the first
+  time the cube needs a model, each model it ships is opened under its folder with no link followed at any level (a
+  regular file of at most 5 MB in a folder only the person can write) and handed read-only to `lord-model`, four at a
+  time, all within 1 s (one pass, below the stall watchdog's 2 s; while the cube is being prepared it waits
+  until no signed model is in lord-model and comes before them); the blob that comes back is re-validated as for any community model. A model that is refused,
+  too slow or past the budget is skipped and logged, and the aquarium draws LordOS's own signed model of that kind (or
+  its stand-in); changing style drops the models read for the old one. Tests: `build/aquacomm-test` (41 checks: good
+  models equal to the in-process parse; garbage behind a valid header, a lying JSON, a truncated file, a link, a FIFO,
+  a folder, an oversize sparse file, linked `assets/` and `aquarium/` folders, a style without `"cube"`, a bad id, a
+  themes folder others can write, a hung helper bounded by the budget for all models, generations), new model cases in
+  `build/themestore-test` (names, header, count, size and total caps, links and `..` in the `.zip`, the same refusals on
+  forged helper answers, a good model installed byte for byte, nothing left behind) and in `tests/themec_test.mjs`.
+  lordos-theme-kit's `COMMUNITY_MODELS` turns on with it (kit branch `feat/community-models-on`).
+
+### Changed
+
+- **Web apps' Browser identity checked for the release** (docs/RELEASING.md step 1, 2026-12-07): unchanged.
+  Chrome's stable for Linux is still `158.0.8127.107` (Chrome 159 is only in early stable, on other systems), Edge's
+  stable channel 158 (158.0.4370.61) and Firefox 161 (161.0.1), so `WEBPAGE_CHROME_FULL`, the majors in
+  `server/src/web/webpage.h` and docs/WEBAPPS.md ("Browser identity") stay as in 0.8.10-beta.
+
 ### Fixed
+
+- **Installer: disks partitioned with cfdisk, fdisk or sfdisk are no longer refused as "the partition table has
+  problems"** (#361; `server/src/install/freespace.c` `fsp_verify_clean`, `fsp_gpt_why`,
+  `freepart.c` `fp_probe`, `manual.c` `mp_disk_why`, `apps/installer/manualmodel.js`). In 0.8.10-beta a 100 GB virtio
+  disk prepared with util-linux's cfdisk (GPT: EFI 512M FAT32, swap 2G, two btrfs) showed its partitions in the Disk
+  step, but both **Install beside** and **Choosing the partitions** said the table "has problems, or could not be read
+  with certainty", so only **Erase the disk** was left. The cause: every util-linux table (fdisk, sfdisk, cfdisk) starts
+  the usable area at sector 2048, a valid GPT, and `sgdisk -v` prints a note about that gap ("The util-linux fdisk
+  program often creates disks like this") before "No problems found."; the root side refused any `sgdisk -v` text with
+  a warning in it. It now accepts exactly that note, and the other two gaps the UEFI specification allows (main header
+  to main table, `sgdisk -j`; backup table to backup header, left by `sgdisk -e` on an enlarged disk), numbers aside;
+  everything else is as strict as before (both headers and entry arrays read byte for byte with their CRCs, `sgdisk -p`
+  matching the raw bytes, first and last usable sector included). When a table really isn't sound, the reason now says
+  which check failed instead of the generic one, in every language: the disk can't be read, the main or the backup
+  header is damaged, the disk was enlarged after partitioning (the backup copy isn't at the end; `sgdisk -e`), the two
+  copies differ, `sgdisk -v` found a problem, `sgdisk -p` doesn't match the bytes, partitions overlap
+  (`install.gpt.*`). And a FAT partition whose type was left as cfdisk's default "Linux filesystem" is named as the
+  problem: **Install beside** says the disk's FAT partition isn't of type "EFI System" (`install.free.fatNotEsp`), the
+  Advanced editor says which partition and how to change its type (`installer.check.fatNotEsp`). Tested:
+  `build/freespace-test` (the issue's table as sgdisk printed it, matched against raw headers with first usable 2048,
+  parted's 34 and a moved table; every note reworded or out of place still refused; every reason), `build/manual-test`,
+  `tests/installer_manual_test.mjs`, and `tests/manualpart_loop.sh` as root on loop devices (the issue's layout made
+  with sfdisk, the same libfdisk as cfdisk: offered, and the issue's plan applied with the EFI partition and the kept
+  /home byte-identical; the same with the EFI partition left as Linux filesystem; tables made with fdisk, parted and
+  gdisk; an enlarged disk before and after `sgdisk -e`; a damaged main and backup header), `tests/freepart_loop.sh`
+  (Install beside's one write, its proof, failures 1–3 and undo on sfdisk, `sgdisk -e` and `sgdisk -j` tables, byte
+  for byte), and the installer harness on PROXMOX2 VM 130 (UEFI, scenario `u-utillinux-361`): the disk prepared with
+  sfdisk like the issue's (EFI 512M FAT32, swap 2G, 20G and the rest btrfs), Advanced with the EFI partition as
+  /boot/efi, the third as / (ext4), the btrfs fourth kept as /home and the swap partition reused: installed with the
+  partition table byte-identical and booted to the first-start screen; the released 0.8.10-beta ISO stops on the same
+  disk with `install.manual.tableDamaged`.
+
+- **Machines: a machine with the transfer folder starts from its window again** (`apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a
+  machine that had never run from a window and has the transfer folder on (a new one from the LordOS 0.8.10 card, for
+  one) showed "Starting «name»… The picture appears as soon as the machine shows one." for ever: the state stayed Off,
+  lord-vm never ran and nothing was logged. `begin()` stopped, as designed, at the transfer folder's first question (#292,
+  may this machine write into it?), but that person-only dialog was drawn only when no card covered the window, and a
+  window with no session and no state yet always shows the Starting card (with a state, the Off view), so the question
+  was never seen. The window now decides its face in `startView`: a problem, then each question the start waits on
+  (KVM access, the resource budget, the transfer folder), then Starting or Off, so the transfer question always shows
+  (still `handsDeny`, never answered for the person). Cancel on any of those three questions now leaves the window Off
+  with its ▶ (it fell back to the same endless Starting card when the machine had no state yet). `machines start` with
+  a window goes through the same window and stopped the same way; `machines start --no-window` (startPrep, then lord-vm
+  `--start --detach`) never asks the question (the folder stays read-only until it is answered), which is why it worked.
+  New machines get the transfer folder from the default profile (Productivity). Workaround on 0.8.10-beta:
+  `machines start "<name>" --no-window`, or set "The machine may write in it" to Read only or Read and write in Configure → Sharing (or turn
+  the transfer folder off) before pressing ▶. Regression checks in `server/tests/vm_model_test.mjs` (`startView`, and the window's wiring).
+
+- **Tests: idle-rerender holds the median title change, not the largest** (`server/tests/idle_rerender_headless.sh`,
+  `idle_rerender_scene.mjs`; from `fix/0810-ci` 2da18a824). Under load one title change now and then also renders
+  another component's waiting update in the same flushSync, so the largest count jumps (the 0.8.10.1 integration's CI
+  run: Classic least 59, most 163; earlier CI runs 135 to 332) while the least stays at the real cost; the limit now
+  holds the median and the largest is reported.
+- **manualpart_loop.sh expects the lowest free partition numbers** (`server/tests/manualpart_loop.sh`, root only, not
+  part of `make test`): deleting 3 and creating / then swap gives / number 3 and swap 5, as `manual.c` numbers them;
+  the case still expected 5 and 6 (7 failures, also on 0.8.10's main). 74 passed as root on a CI runner.
+
+- **Installer: Advanced and its templates on a blank disk** (`apps/installer`,
+  `server/src/install/{freepart,freespace,manual,manualpart}.c`; [docs/ISO.md](docs/ISO.md), "Manual partitioning").
+  In 0.8.10 a disk without a partition table (a new disk, or a new virtual machine's 40 GB disk, shown as "empty (no
+  partitions)") offered only **Erase the disk**: `mp_disk_why` refused any disk that wasn't already GPT
+  (`install.manual.noTable`) and the Disk step hid the reason. Now a blank disk gets Advanced with Simple, Separate
+  /home and Server: the editor starts from a new, empty GPT with the whole disk as free space, on UEFI (a new 512 MiB
+  EFI partition) and on Legacy BIOS (a GPT with a new 1 MiB BIOS boot partition, as an erase install makes; never MBR).
+  The root side decides "blank" itself (`fp_blank`): no table in the first sector, no GPT header at either end, no
+  partition the kernel shows, nothing mounted or held, and `blkid -p` finds nothing on the whole disk. Its
+  `tableTag` is `blank-<lsec>-<sectors>-<CRC-32 of the sectors the new table writes>`, checked in the dry run and again
+  right before the write; the plan may only create partitions. `install-run` writes the new GPT and the partitions in
+  its one sgdisk call (`-o` first), proves a sound table with the predicted usable area and only the planned entries,
+  and on a failure removes the table with `sgdisk --zap-all` and checks the disk is blank again. No new action, field
+  or program. The change list starts with "Create a new GPT partition table on /dev/…". A disk without a table that
+  isn't blank (a file system or encryption over the whole disk) stays Erase-only, now with its reason
+  (`install.manual.notBlank`). Install in free space is not offered on a blank disk (the whole disk is free:
+  Erase or Advanced). Two new texts in every UI language. Tests: `build/manual-test` (blank UEFI, BIOS and 4K plans,
+  refusals, the `-o` call, the proof), `tests/manualpart_loop.sh` (real loop devices: offered, refusals write nothing,
+  failures 1 and 2 and a later undo leave the disk blank with the same tag, UEFI, BIOS and 4K installs, a whole-disk
+  file system and a GPT without its first sector are not blank), `tests/installer_templates_test.mjs` (40 and 160 GiB
+  blank disks, both firmwares), and the installer harness on PROXMOX2 (`u-blank-manual-tpl-home`, `b-blank-manual`).
 
 - **The source of the Pi kernel's v4l2loopback module is kept by LordOS too** (`tools/release/rpi-mirror.list`,
   `tools/rpi/kernel/v4l2loopback_0.15.4/`; [docs/SOURCE-OFFER.md](docs/SOURCE-OFFER.md)). The 0.8.10 Pi image's kernel
   (`6.18.57-lordos.4-rpi-2712`) carries `updates/v4l2loopback.ko` (GPL-2.0); its tree, umlaeute/v4l2loopback v0.15.4 at
   commit `0f9ee867`, unmodified, is now a `tarball` line like the kernel's own, so `apt-repo.sh build --rpi` publishes it
   in `pool/rpi/source/v/v4l2loopback/` (GitHub's tarball checked against the tree hash `build-kernel.sh` recorded).
+
+### Documentation
+
+- **What 0.8.10 shipped, checked against the docs** (an audit of the 720 commits, 534 without the merges, between
+  `v0.8.9.6.3-beta` and `v0.8.10-beta`). The changelog's [0.8.10-beta] section gains the cube's last fixes before the release, the
+  installer's in-place resizing of a new partition with Open Disks and Refresh, and Machines' AlmaLinux name. The
+  paper (en, es, pt) gains the 0.8.10 memory protection (§6.3 and §7.1, with VM 146's numbers), the watchdog's
+  recovery (§8), the portal callers held to the bus's pidfd (§3.4), the fixes of the last QA rounds in §10.1's "In 0.8.10" and a 0.8.10 Beta row in its release table,
+  each with a row in `docs/PAPER-VALIDATION.md`. The Passwords page gets a section on secret fields, the FAQ's
+  memory answer says what 0.8.10 already does, and two FAQ answers (Hands' camera and microphone rule, Alma using
+  the computer) no longer say "in development" for what 0.8.10 shipped.
 
 ## [0.8.10-beta] - 2026-12-07
 
@@ -344,6 +632,25 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
     (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
     marks its pager squares. Test: `cube-trigger-scene`.
+  - **The last fixes before the release** (cube QA, 2026-12-06):
+    - **A cube trigger is a control, never a backdrop** (`src/cube/trigger.h`): a press counts only on a node marked
+      `cubeTrigger` that covers at most a quarter of the display's area and half its width and height, and never on
+      the root; a style that marked its whole backdrop made every click on the wallpaper open the cube. Test: new
+      cases in `build/cube-test`.
+    - **The guard reads the session's message exactly** (`src/cube/guard.c`): the `"a"` field (the session leaving
+      the monitor, locking) is read with the shared JSON reader (`sec/json.c`) instead of a substring search, and a
+      message that isn't JSON or has no text `"a"` counts as leaving, so the cube closes (fail closed). Test:
+      `cube-qa-test` I12.
+    - **The remote desktop's wheel and scroll close the cube and are dropped**, as its keys and buttons already were
+      (`src/main.c`): no remote input reaches a turning cube.
+    - **`lord-model` no longer dies when its standard error is a file** (`src/cube/lordmodel.c`): the helper runs
+      with `RLIMIT_FSIZE` 0, so its first line on a regular file (`make test > log`, or lord-server's log in
+      `/var/log/lordos`) killed it with SIGXFSZ; the signal is now ignored, such a write fails with EFBIG and the
+      limit stays. Test: `lordmodel-test`'s sandbox probe writes to a regular file after the lockdown.
+    - **Prisms of five faces and more fit the display** (`src/cube/prism.c`): every vertical edge stays within 95 %
+      of the width at any turn; with six faces in switch mode the prism ran past the left edge. Test: `cube-qa-test`
+      I15, every corner of a 5- to 9-face prism in both modes at every turn (1.337 of the half-width before, 0.950
+      after).
 - **The disk installer's Advanced mode** (`apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
@@ -1171,7 +1478,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   "Lumo" is replaced everywhere it is shown, in every language, in the documents and on the site, and the terminal
   command is `alma`. Kept as they were, so nothing a released version wrote stops working: the command `lumo` (a link to
   the new one), `Lumo` and `lumoSource` in `@lordos/sdk` (aliases), and the ids and files of the built-in wallpapers
-  `lumo-celestial` and `lumo-aurora` with their category id (keep:lumo).
+  `lumo-celestial` and `lumo-aurora` with their category id (keep:lumo). So the assistant's name and the Linux
+  distribution are not confused, Machines names a machine made from an AlmaLinux image "AlmaLinux" (it said "Alma";
+  `apps/machines/model.js`).
   Alma is "she" (the maintainer's decision of 2026-12-02): the texts refer to her in the feminine in the languages
   that mark gender (articles, pronouns, adjectives, participles and verb forms), on the site and in the brand guide.
 
@@ -3440,6 +3749,15 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - A new partition's row in the Advanced editor no longer cuts its title on narrow windows (the controls wrap).
   - The dry run's plan carries no password and install-run doesn't ask one of a dry run (it writes nothing): the
     installer's password stays in its secret field and only the real run takes it (`lord.install.start`).
+  - The install requests (`install-run`, `install-account`, `install-disks`) are sent quiet (`apps/installer/index.jsx`):
+    `sdk/admin.js` keeps neither the plan nor the password in `adminBusy`, and the window shows the progress from the
+    request's own lines.
+  - A new partition's size changes in place in the Advanced editor, typed or with the slider, up to the free space
+    right after it (`apps/installer/manualmodel.js` `resizeAdded`, `maxMibOf`); an existing partition is made smaller
+    or larger in Disks: the editor says "open Disks, shrink or grow it there, then come back and press Refresh" with
+    **Open Disks** and **Refresh** buttons, also on the Disk step when there is no room for "Beside what is there".
+    XFS and Btrfs stay offered for `/boot`. Texts in all 35 languages; `installer_manual_test.mjs` (9 new checks) and
+    the `installer_advanced_scene` (resize, Open Disks, Refresh, in English and Arabic).
 
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.
@@ -21450,7 +21768,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...HEAD
+[0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
 [0.8.9.6.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.1-beta...v0.8.9.6.2-beta

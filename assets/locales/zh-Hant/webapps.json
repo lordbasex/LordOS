@@ -169,6 +169,8 @@
   "settings.unread": "{count} 則未讀",
   "settings.tray": "在選單列中顯示",
   "settings.trayHint": "在時鐘旁顯示它的圖示，含「開啟」和「結束」。在背景執行不需要它。",
+  "settings.discardHidden": "隱藏時釋放記憶體",
+  "settings.discardHiddenHint": "不可見 15 分鐘後，應用程式會停止執行，開啟時重新載入。在此期間不會收到訊息或通知。",
   "settings.dockTitle": "Dock",
   "settings.badge": "在 Dock 上顯示未讀數量",
   "settings.badgeHint": "網站計算的數字，顯示在 App 的圖示上（所有設定檔的總和）。",

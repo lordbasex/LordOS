@@ -61,6 +61,8 @@ static gboolean tick(gpointer d) {
     timer = 0;
     if (w->quitting || !w->view) return G_SOURCE_REMOVE;
     double now = mono_ms();
+    /* a page whose web process webidle.c ended (out of sight, "Free memory when hidden") has nothing to answer */
+    if (web_idle_discarded()) { webwatch_init(&watch, lim_now(), now); schedule(w); return G_SOURCE_REMOVE; }
     switch (webwatch_step(&watch, now)) {
     case WEBWATCH_PING:
         if (!++gen) gen = 1;

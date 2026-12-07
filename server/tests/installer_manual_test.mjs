@@ -45,6 +45,13 @@ let r = review(uefi, m, 0);
 eq('nothing chosen: / and the EFI partition missing', codes(r), ['install.manual.noRoot', 'install.manual.noEsp']);
 eq('nothing chosen: only the EFI boot entry would be written', r.changes.map((c) => c.kind), ['efi']);
 eq('nothing chosen: not destructive', r.destructive, false);
+// #361: the FAT partition cfdisk left as "Linux filesystem" can't be /boot/efi, and the check says why
+const ul = { ...uefi, parts: [{ ...uefi.parts[0], esp: false }, ...uefi.parts.slice(1)] };
+eq('a FAT partition not typed EFI: not offered as /boot/efi', mountsFor(ul, ul.parts[0]).includes('/boot/efi'), false);
+eq('a FAT partition not typed EFI: named in the check', review(ul, setPart(ul, emptyManual(), 4, { act: 'use', mount: '/', format: true }), 0).errors,
+  [{ code: 'check.fatNotEsp', vars: { part: 'sda1' } }]);
+eq('a FAT partition not typed EFI but deleted: the plain reason', codes(review(ul, setPart(ul, setPart(ul, emptyManual(), 1, { act: 'delete' }), 4, { act: 'use', mount: '/', format: true }), 0)),
+  ['install.manual.noEsp']);
 const gaps = freeGaps(uefi, m);
 ok('the free space at the end, aligned', gaps.length === 1 && gaps[0].start === FREE0 && (gaps[0].end + 1) % MIB === 0);
 

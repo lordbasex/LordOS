@@ -1,4 +1,4 @@
-**Since 0.8.0; the Advanced mode and Disks' resizing since 0.8.10.**
+**Since 0.8.0; the Advanced mode and Disks' resizing since 0.8.10; Advanced on a blank disk and on cfdisk, fdisk or sfdisk tables since 0.8.10.1.**
 
 ## The short version
 
@@ -21,6 +21,12 @@ Advanced can start from a template that fills the list for the space you chose (
 - **Server**: `/`, swap, `/var/log`, `/home` and `/var/lib` on their own partitions.
 
 Or start with an empty list. Either way, every row can then be changed: its size, its mount point (from a fixed list: `/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`, `/opt`, swap and BIOS boot), its file system (**ext4**, **XFS** or **Btrfs**, each with a one-line note), whether an existing `/home` keeps its files. A template is only a way of filling the list: what is sent is an ordinary plan, and the part of the installer that runs as root checks it like any other.
+
+## A blank disk, and tables from other tools
+
+Since 0.8.10.1, a **blank disk** (a new disk, or a new virtual machine's, shown as "empty (no partitions)") gets Advanced and its templates too, not only Erase. The installer starts from a new GPT partition table (never MBR) with the whole disk free, adds the EFI partition on UEFI or the small BIOS boot partition on Legacy BIOS, and writes the table and the partitions in one step. The root side checks first that the disk really is blank, and if anything fails it leaves the disk blank again.
+
+Also since 0.8.10.1, disks partitioned with **cfdisk, fdisk or sfdisk** are accepted (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): they were refused as "the partition table has problems". The check is as strict as before for everything else, and when a table really isn't sound the installer now says which check failed: the disk can't be read, a header is damaged, the disk was enlarged after partitioning, and so on. A FAT partition whose type was left as "Linux filesystem" (cfdisk's default) is named as the problem: change its type to **EFI System** in your partitioning tool and open the installer again.
 
 ## Windows on the same disk
 

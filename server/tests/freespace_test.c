@@ -478,6 +478,113 @@ static void bios(void) {
       e3[16] = 0; T(fsp_entries_new_only(a, b, 4, n, 2) != 0); }                         /* without a GUID of its own */
 }
 
+/* #361: tables made by util-linux (fdisk, sfdisk, cfdisk: the first usable sector is 2048, so sgdisk -v
+ * prints a note about the gap after the entries), by parted (first usable 34) and with the main table
+ * moved (sgdisk -j) are valid GPTs; each refusal names its reason. Texts as sgdisk 1.0.10 printed them. */
+#define UL_GAP "\nWarning: There is a gap between the main partition table (ending sector 33)\nand the first usable sector (2048). This is helpful in some exotic configurations,\nbut is unusual. The util-linux fdisk program often creates disks like this.\nUsing 'j' on the experts' menu can adjust this gap.\n"
+#define J_GAP "\nWarning: There is a gap between the main metadata (sector 1) and the main\npartition table (sector 64). This is helpful in some exotic configurations,\nbut is generally ill-advised. Using 'j' on the experts' menu can adjust this\ngap.\n"
+#define UL_CLEAN "\nNo problems found. 2015 free sectors (1007.5 KiB) available in 1\nsegments, the largest of which is 2015 (1007.5 KiB) in size.\n"
+static const char ul_print[] =
+    "Disk /dev/vda: 209715200 sectors, 100.0 GiB\n"
+    "Sector size (logical/physical): 512/512 bytes\n"
+    "Disk identifier (GUID): 0112DD17-769A-4251-A476-935B6FEA7810\n"
+    "Partition table holds up to 128 entries\n"
+    "Main partition table begins at sector 2 and ends at sector 33\n"
+    "First usable sector is 2048, last usable sector is 209715166\n"
+    "Partitions will be aligned on 2048-sector boundaries\n"
+    "Total free space is 2015 sectors (1007.5 KiB)\n\n"
+    "Number  Start (sector)    End (sector)  Size       Code  Name\n"
+    "   1            2048         1050623   512.0 MiB   EF00  \n"
+    "   2         1050624         5244927   2.0 GiB     8200  \n"
+    "   3         5244928        47187967   20.0 GiB    8300  \n"
+    "   4        47187968       209713151   77.5 GiB    8300  \n";
+
+static void utillinux(void) {
+    T(fsp_verify_clean(UL_GAP UL_CLEAN) == 0);
+    T(fsp_verify_clean(J_GAP UL_CLEAN) == 0);
+    T(fsp_verify_clean(UL_GAP END_NOTE UL_CLEAN) == 0);
+    T(fsp_verify_clean(END_NOTE UL_GAP UL_CLEAN) == 0);
+    T(fsp_verify_clean("\nWarning: There is a gap between the main partition table (ending sector 2047)\nand the first usable sector (4096). This is helpful in some exotic configurations,\nbut is unusual. The util-linux fdisk program often creates disks like this.\nUsing 'j' on the experts' menu can adjust this gap.\n" UL_CLEAN) == 0);
+    /* a note proves nothing alone, after the verdict, or reworded */
+    T(fsp_verify_clean(UL_GAP) != 0);
+    T(fsp_verify_clean(UL_CLEAN UL_GAP) != 0);
+    T(fsp_verify_clean(UL_GAP "Identified 1 problems!\n") != 0);
+    T(fsp_verify_clean("\nWarning: There is a gap between the main partition table (ending sector x)\nand the first usable sector (2048). This is helpful in some exotic configurations,\nbut is unusual. The util-linux fdisk program often creates disks like this.\nUsing 'j' on the experts' menu can adjust this gap.\n" UL_CLEAN) != 0);
+    T(fsp_verify_clean("\nWarning: There is a gap between the main partition table (ending sector 33)\nand the first usable sector (2048). This is helpful in some exotic configurations,\nbut is unusual.\n" UL_CLEAN) != 0);
+#define K_GAP "\nWarning: There is a gap between the secondary partition table (ending at sector\n52426784) and the secondary metadata (sector 52428799).\nThis is helpful in some exotic configurations, but is generally ill-advised.\nUsing 'k' on the experts' menu can adjust this gap.\n"
+    T(fsp_verify_clean(K_GAP UL_GAP UL_CLEAN) == 0);                   /* sgdisk -e after the disk was enlarged */
+    T(fsp_verify_clean(K_GAP) != 0);
+    T(fsp_verify_clean("\nWarning: There is a gap between the secondary partition table (ending at sector\n52426784) and the secondary metadata (sector 52428799).\nUsing 'k' on the experts' menu can adjust this gap.\n" UL_CLEAN) != 0);
+    T(fsp_verify_clean("\nWarning: The 0xEE protective partition in the MBR is marked as active. This is\ntechnically a violation of the GPT specification, and can cause some EFIs to\nignore the disk, but it is required to boot from a GPT disk on some BIOS-based\ncomputers. You can clear this flag by creating a fresh protective MBR using\nthe 'n' option on the experts' menu.\n" UL_CLEAN) != 0);
+    T(fsp_verify_clean(UL_GAP "\nCaution: something new\n" UL_CLEAN) != 0);
+
+    /* the issue's disk, as cfdisk/sfdisk wrote it: sgdisk -p and the raw bytes agree */
+    FspTable t, raw;
+    T(fsp_parse_print(ul_print, &t) == 0 && t.first == 2048 && t.last == 209715166 && t.n == 4 && t.p[0].esp && !t.p[2].esp);
+    static uint8_t e[128 * 128], h1[512], h2[512];
+    uint64_t total = 209715200;
+    static const uint64_t span[4][2] = { { 2048, 1050623 }, { 1050624, 5244927 }, { 5244928, 47187967 }, { 47187968, 209713151 } };
+    static const uint8_t esp[16] = { 0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b };
+    static const uint8_t linux_fs[16] = { 0xaf, 0x3d, 0xc6, 0x0f, 0x83, 0x84, 0x72, 0x47, 0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4 };
+    memset(e, 0, sizeof e);
+    for (int i = 0; i < 4; i++) {
+        memcpy(e + i * 128, i ? linux_fs : esp, 16);
+        memset(e + i * 128 + 16, 0x11 * (i + 1), 16);
+        put64(e + i * 128 + 32, span[i][0]);
+        put64(e + i * 128 + 40, span[i][1]);
+    }
+    uint32_t c = fsp_crc32(e, sizeof e);
+    FspGpt g1, g2;
+    mkhdr(h1, 1, total - 1, 2, c);
+    mkhdr(h2, total - 1, 1, total - 33, c);
+    put64(h1 + 40, 2048); put64(h1 + 48, total - 34); reseal(h1);
+    put64(h2 + 40, 2048); put64(h2 + 48, total - 34); reseal(h2);
+    T(fsp_gpt_header(h1, 512, total, 0, &g1) == 0 && fsp_gpt_header(h2, 512, total, 1, &g2) == 0);
+    T(fsp_gpt_pair(&g1, &g2, e, e) == 0);
+    T(fsp_raw_table(&g1, 512, total, e, &raw) == 0 && fsp_tables_agree(&t, &raw));
+    FspRegion r;
+    T(fsp_largest_free(&t, &r) == 0);
+    /* the ESP left as "Linux filesystem" (cfdisk's default type): no EFI partition, said so */
+    FspTable t2 = t;
+    t2.p[0].esp = 0;
+    FspFacts f = { .uefi = 1, .boot_tool = 1, .mbr = FSP_MBR_PROTECTIVE, .table_ok = 1, .table = &t2, .esp_fat = 1, .esp_read = 1, .esp_free = 400ull << 20 };
+    FspChoice ch;
+    T(!strcmp(fsp_decide(&f, &ch), "install.free.noEsp"));
+    f.fat_not_esp = 1;                                          /* and blkid found FAT on a partition: that's the reason */
+    T(!strcmp(fsp_decide(&f, &ch), "install.free.fatNotEsp"));
+    f.fat_not_esp = 0;
+    /* full disk: no free region, but the table is fine */
+    f.table = &t;
+    T(!strcmp(fsp_decide(&f, &ch), "install.free.noRoom"));
+
+    /* parted's layout: first usable 34, a 1 MiB-aligned first partition */
+    mkhdr(h1, 1, total - 1, 2, c);
+    T(fsp_gpt_header(h1, 512, total, 0, &g1) == 0 && g1.first == 34);
+    /* the table moved after the header (sgdisk -j 64): first usable after it */
+    mkhdr(h1, 1, total - 1, 64, c);
+    put64(h1 + 40, 96); reseal(h1);
+    T(fsp_gpt_header(h1, 512, total, 0, &g1) == 0);
+    put64(h1 + 40, 95); reseal(h1);
+    T(fsp_gpt_header(h1, 512, total, 0, &g1) != 0);                /* first usable inside the entries: refused */
+
+    /* the reasons */
+    mkhdr(h1, 1, total - 1, 2, c);
+    T(!strcmp(fsp_gpt_why(h1, 512, total, 1, 1), "install.gpt.copiesDiffer"));
+    T(!strcmp(fsp_gpt_why(h1, 512, total, 1, 0), "install.gpt.backupBad"));
+    T(!strcmp(fsp_gpt_why(h1, 512, total + 2048, 0, 0), "install.gpt.notAtEnd"));     /* the disk was enlarged */
+    T(!strcmp(fsp_gpt_why(h1, 512, total + 2048, 0, 1), "install.gpt.notAtEnd"));
+    { uint8_t z[512]; memcpy(z, h1, 512); z[100] ^= 1; z[30] ^= 1;                    /* CRC no longer matches */
+      T(!strcmp(fsp_gpt_why(z, 512, total + 2048, 0, 0), "install.gpt.primaryBad")); }
+    { uint8_t z[512]; memset(z, 0, 512);
+      T(!strcmp(fsp_gpt_why(z, 512, total, 0, 1), "install.gpt.primaryBad")); }
+    /* a disk shrunk below the table's end */
+    T(!strcmp(fsp_gpt_why(h1, 512, total - 4096, 0, 0), "install.gpt.notAtEnd"));
+    f = (FspFacts){ .uefi = 1, .boot_tool = 1, .mbr = FSP_MBR_PROTECTIVE, .table_why = "install.gpt.toolProblem" };
+    T(!strcmp(fsp_decide(&f, &ch), "install.gpt.toolProblem"));
+    f.table_why = NULL;
+    T(!strcmp(fsp_decide(&f, &ch), "install.free.tableDamaged"));
+}
+
 int main(void) {
     bios();
     parse_ok();
@@ -486,6 +593,7 @@ int main(void) {
     region();
     decide();
     gpt();
+    utillinux();
     mbr();
     small();
     printf("freespace-test: %d checks, %d failed\n", checks, fails);

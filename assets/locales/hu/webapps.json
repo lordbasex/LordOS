@@ -171,6 +171,8 @@
   "settings.unread": "{count} olvasatlan",
   "settings.tray": "Megjelenítés a menüsoron",
   "settings.trayHint": "Az ikonja az óra mellett, Megnyitás és Kilépés paranccsal. A háttérben futáshoz nincs rá szükség.",
+  "settings.discardHidden": "Memória felszabadítása elrejtve",
+  "settings.discardHiddenHint": "15 percnyi rejtett állapot után az app leáll, és megnyitáskor újra betöltődik. Közben nem kap üzeneteket és értesítéseket.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Olvasatlanok számának megjelenítése a Dockban",
   "settings.badgeHint": "A webhely által számolt szám az alkalmazás ikonján (a profiljai összege).",

@@ -88,6 +88,8 @@ int cgroup_oom_zero(pid_t pid);
  * lordos.service tree of the caller (its own cgroup, or the parent of its "supervisor" leaf). */
 int cgroup_oom_sweep_at(int dirfd, const pid_t *keep, int nkeep);
 int cgroup_oom_sweep(const pid_t *keep, int nkeep);
+/* The lordos.service folder of the caller (its own cgroup, or the parent of its "supervisor" leaf). 0 found. */
+int cgroup_service_dir(char *out, size_t n);
 
 /* (docs/VIRTUALIZATION.md 3.7) The machines' parent: every machine's scope (app-lordos-lordos-vm-<id>.scope and a
  * Tor gateway's app-lordos-lordos-vm-tor-<id>.scope) goes into lordos-session-<uid>/lordos-machines.slice, made by
@@ -173,9 +175,63 @@ void cgroup_harden_session(int sessfd);
  * limits come from the RAM now (cgroup_app_mem_limits): on a machine with more, a larger value was dropped (no limit). */
 #define CG_LIMIT_MAX_MB 4194304L
 
-/* lord-sessiond: serve one connection on CGROUP_SOCK ("enter <scope> <memhigh> <memmax> <cpu%>").
- * Only a peer that is in its session's «server» leaf and runs a binary from bindir can be placed,
- * and only itself (SO_PEERCRED pid). Answers "ok" or "err <reason>". 0 if placed. */
+/* lord-sessiond: serve one connection on CGROUP_SOCK: "enter <scope> <memhigh> <memmax> <cpu%>", or
+ * "reclaim <scope>" (below). Only a peer that is in its session's «server» leaf and runs a binary from bindir is
+ * answered; enter places only the peer itself (SO_PEERCRED pid). Answers "ok", "ok <bytes>" (reclaim) or
+ * "err <reason>". 0 if done. */
 int cgroup_place_serve(int cfd, const char *bindir, int insecure);
+
+/* ---- Reclaim of a long-hidden app's scope (approved by the maintainer on 2026-12-06; docs/WEBAPPS.md "Out of sight:
+ * memory", docs/PRIVACY.md) ----
+ * "reclaim <scope>": lord-sessiond writes a bounded amount to that scope's memory.reclaim (the kernel's proactive
+ * reclaim: the scope's coldest pages go to swap, its clean page cache is dropped; nothing is killed, frozen or
+ * limited, and a page touched again comes back from swap). lord-server asks for a web app's or a Linux app's scope
+ * whose windows have all been out of sight for CG_RECLAIM_HIDDEN_S (wl/wlreclaim.c); everything else is checked on
+ * the root side:
+ *   - the name: cgroup_reclaim_scope_ok (a web app's app-lordos-lordos-web-<app>.scope, or a Linux app's or Flatpak's
+ *     app-lordos-<id>.scope; never a .lpk's, a helper's lordos-*.scope or app-lordos-lordos-*.scope, a machine's, the
+ *     server leaf, the supervisor, the machines' slice), an existing folder directly in the peer's own session
+ *     (openat, O_NOFOLLOW, never made);
+ *   - only when swap is fast (cgroup_fast_swap: an active zram swap device ahead of every other swap and with room,
+ *     or zswap enabled), so the pages come back in microseconds, not from a disk; never more than that zram has room
+ *     for (cgroup_reclaim_fit);
+ *   - the amount: cgroup_reclaim_amount (half of the scope's memory.current, at most CG_RECLAIM_MAX, nothing under
+ *     CG_RECLAIM_MIN);
+ *   - how often: cgroup_reclaim_allow (each scope of a session at most once per CG_RECLAIM_SCOPE_GAP_S, and one
+ *     reclaim of any scope per CG_RECLAIM_GAP_S), and one at a time: the write runs in a child of lord-sessiond's
+ *     placement process, so an app's launch ("enter") never waits for it. */
+#define CG_RECLAIM_HIDDEN_S     (15 * 60)
+#define CG_RECLAIM_SCOPE_GAP_S  (10 * 60)
+#define CG_RECLAIM_GAP_S        20
+#define CG_RECLAIM_MAX          (2LL << 30)
+#define CG_RECLAIM_MIN          (16LL << 20)
+#ifndef CG_PROC_SWAPS               /* tests point these at stand-ins */
+#define CG_PROC_SWAPS   "/proc/swaps"
+#endif
+#ifndef CG_ZSWAP_ENABLED
+#define CG_ZSWAP_ENABLED "/sys/module/zswap/parameters/enabled"
+#endif
+int cgroup_reclaim_scope_ok(const char *name);
+/* proc_swaps: /proc/swaps's text; zswap: zswap's "enabled" parameter ("Y"/"N"), either may be NULL.
+ * cgroup_zram_room: the bytes still free on the active zram swaps whose priority is above every other swap's (LordOS
+ * makes one by default since 0.8.10.1, priority 100, ahead of the installer's swap file; docs/SESSIONS.md "Memory").
+ * cgroup_fast_swap: 1 when zswap is on, or that room is at least CG_RECLAIM_MIN + CG_ZRAM_KEEP.
+ * cgroup_reclaim_fit: amount bounded by that room less CG_ZRAM_KEEP (nothing spills to the disk swap behind the
+ * zram), or as it is with zswap on; 0 when under CG_RECLAIM_MIN. */
+#define CG_ZRAM_KEEP    (64LL << 20)
+long long cgroup_zram_room(const char *proc_swaps);
+int cgroup_fast_swap(const char *proc_swaps, const char *zswap);
+long long cgroup_reclaim_fit(long long amount, const char *proc_swaps, const char *zswap);
+long long cgroup_reclaim_amount(long long current);
+#define CG_RECLAIM_SLOTS 64
+typedef struct {
+    struct { unsigned uid; char name[96]; double at; } e[CG_RECLAIM_SLOTS];
+    double last;                    /* the last reclaim of any scope */
+} CgReclaimLimit;
+/* 1 (and noted) when uid's scope name may be reclaimed at now (seconds); 0 when too soon */
+int cgroup_reclaim_allow(CgReclaimLimit *l, unsigned uid, const char *name, double now);
+/* lord-server: ask lord-sessiond to reclaim scope (a name, not a path). 0 asked (bytes: what it will reclaim), -1
+ * refused (why: lord-sessiond's reason) or no lord-sessiond. Waits at most a second for the answer. */
+int cgroup_reclaim_request(const char *scope, long long *bytes, char *why, size_t wn);
 
 #endif

@@ -97,6 +97,26 @@ static int start_quality(void) {
     if (S.cfg.quality != CUBE_Q_AUTO) return S.cfg.quality;
     return C.lowend ? CUBE_Q_MEDIUM : CUBE_Q_HIGH;
 }
+int cube_core_start_quality(void) { return start_quality(); }
+
+static void clamp_frames(CubeRect *fr, int n) {
+    for (int k = 0; k < n; k++) {
+        CubeRect *f = &fr[k];
+        f->x = !(f->x >= 0) ? 0 : f->x > 1 ? 1 : f->x;     /* (NaN too) */
+        f->y = !(f->y >= 0) ? 0 : f->y > 1 ? 1 : f->y;
+        f->w = !(f->w > 0) ? 0 : f->w > 1 - f->x ? 1 - f->x : f->w;
+        f->h = !(f->h > 0) ? 0 : f->h > 1 - f->y ? 1 - f->y : f->h;
+    }
+}
+
+int cube_face_frames(const CubeFace *f, int out, const CubeRect **frames) {
+    *frames = NULL;
+    if (!f || !f->has_mini) return 0;
+    for (int o = 0; out >= 0 && o < f->nouts && o < CUBE_MINI_OUTS; o++)
+        if (f->outs[o].out == out) { *frames = f->outs[o].frames; return f->outs[o].nframes; }
+    *frames = f->frames;
+    return f->nframes;
+}
 
 int cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double now) {
     if (S.open) return CUBE_E_BUSY;
@@ -106,6 +126,13 @@ int cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double 
         return CUBE_E_ARGS;
     for (int i = 0; i < r->n; i++) {
         if (!cube_id_ok(r->faces[i].id) || r->faces[i].nframes < 0 || r->faces[i].nframes > CUBE_MINI_MAX) return CUBE_E_ARGS;
+        const CubeFace *f = &r->faces[i];
+        if (f->nouts < 0 || f->nouts > CUBE_MINI_OUTS) return CUBE_E_ARGS;
+        for (int o = 0; o < f->nouts; o++) {
+            if (f->outs[o].out < 0 || f->outs[o].out >= CUBE_MINI_OUTS || f->outs[o].nframes < 0 || f->outs[o].nframes > CUBE_MINI_MAX)
+                return CUBE_E_ARGS;
+            for (int k = 0; k < o; k++) if (f->outs[k].out == f->outs[o].out) return CUBE_E_ARGS;
+        }
         for (int k = 0; k < i; k++) if (!strcmp(r->faces[k].id, r->faces[i].id)) return CUBE_E_ARGS;
     }
     if (cube_core_available(e) != CUBE_WHY_OK) return CUBE_E_UNAVAILABLE;
@@ -118,15 +145,12 @@ int cube_core_open(const CubeOpenReq *r, const CubeEnv *e, float aspect, double 
     S.current = r->current;
     S.rtl = r->rtl != 0;
     memcpy(S.faces, r->faces, sizeof S.faces);
-    for (int i = 0; i < S.n; i++)               /* the frames clamped into the display */
-        for (int k = 0; k < S.faces[i].nframes; k++) {
-            CubeRect *f = &S.faces[i].frames[k];
-            f->x = !(f->x >= 0) ? 0 : f->x > 1 ? 1 : f->x;     /* (NaN too) */
-            f->y = !(f->y >= 0) ? 0 : f->y > 1 ? 1 : f->y;
-            f->w = !(f->w > 0) ? 0 : f->w > 1 - f->x ? 1 - f->x : f->w;
-            f->h = !(f->h > 0) ? 0 : f->h > 1 - f->y ? 1 - f->y : f->h;
-            S.faces[i].accent &= 0xffffff;
-        }
+    for (int i = 0; i < S.n; i++) {             /* the frames clamped into the display */
+        CubeFace *fc = &S.faces[i];
+        clamp_frames(fc->frames, fc->nframes);
+        for (int o = 0; o < fc->nouts; o++) clamp_frames(fc->outs[o].frames, fc->outs[o].nframes);
+        fc->accent &= 0xffffff;
+    }
     int s = S.rtl ? -1 : 1;
     cube_phys_init(&S.ph, &S.pr, S.current, s, S.cfg.reduce);
     C.select_on_settle = 0;

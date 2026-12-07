@@ -171,6 +171,8 @@
   "settings.unread": "{count} olästa",
   "settings.tray": "Visa i menyraden",
   "settings.trayHint": "Dess ikon bredvid klockan, med Öppna och Avsluta. Det behövs inte för att köra i bakgrunden.",
+  "settings.discardHidden": "Frigör minne när den är dold",
+  "settings.discardHiddenHint": "Efter 15 minuter utom synhåll stannar appen och laddas om när du öppnar den. Under tiden får den inga meddelanden eller aviseringar.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Visa antal olästa i Dock",
   "settings.badgeHint": "Antalet som webbplatsen räknar, på appens ikon (summan av dess profiler).",

@@ -9,6 +9,7 @@
 #include "gtkact.h"
 #include "notifyd.h"
 #include "../sec/pwguard.h"
+#include "../sec/memguard.h"
 #include "../media/mstudio.h"
 #include "camuse.h"
 #include "ppd.h"
@@ -19,9 +20,11 @@
 #include "lid.h"
 #include "uevent.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #include "../fpak.h"
@@ -169,7 +172,41 @@ void hw_dispatch(const struct pollfd *p, int n) {
     fpspawn_dispatch_views();
 }
 
+/* The memory pressure guard's notes for this session (sec/memguard.h): lord-sessiond appends a line to MG_DIR/<uid>
+ * for each app it ended; each new line becomes the hw event "memory-guard" ({ app, proc, mb }), which the theme shows
+ * as a notification. Checked once a second; the file is root's, read only. */
+static void memguard_tick(double now_ms) {
+    static double next;
+    static long long off = -1;
+    if (now_ms < next) return;
+    next = now_ms + 1000;
+    char p[64];
+    snprintf(p, sizeof p, MG_DIR "/%u", (unsigned)getuid());
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || st.st_uid != 0 || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); if (off < 0) off = 0; return; }
+    if (off < 0 || st.st_size < off) off = off < 0 ? st.st_size : 0;     /* at start: only what comes next; started again: all */
+    if (st.st_size == off) { close(fd); return; }
+    char buf[4096];
+    ssize_t n = pread(fd, buf, sizeof buf - 1, off);
+    close(fd);
+    if (n <= 0) return;
+    buf[n] = 0;
+    char *end = strrchr(buf, '\n');
+    if (!end) return;
+    off += end - buf + 1;
+    *end = 0;
+    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n")) {
+        long epoch, mb;
+        char app[96], comm[20], j[256];
+        if (mg_parse_record(line, &epoch, app, sizeof app, comm, sizeof comm, &mb)) continue;
+        snprintf(j, sizeof j, "{\"app\":\"%s\",\"proc\":\"%s\",\"mb\":%ld}", app, comm, mb);
+        hw_emit("memory-guard", j);
+    }
+}
+
 void hw_events(void) {
+    memguard_tick(hw_now_ms());
     if (power_next > 0 && hw_now_ms() >= power_next) power_changed();
     sleeplock_tick(hw_now_ms());
     bt_flush_events();

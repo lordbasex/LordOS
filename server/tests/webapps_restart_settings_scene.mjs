@@ -9,7 +9,7 @@ import * as rt from '@lordos/runtime';
 import { enableShellLayers } from '../../sdk/layers.js';
 import { WebAppsSettings } from '../../apps/settings/WebApps.jsx';
 
-const { texts, parents, removed } = globalThis.__lordTest;
+const { texts, parents, removed, styles } = globalThis.__lordTest;
 const h = React.createElement;
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
@@ -26,6 +26,7 @@ lord.webapps = {
   restart: (app, profile) => { calls.push(['restart', app, profile]); if (fail) throw Object.assign(new Error(fail), { code: fail }); return 'restarted'; },
   quit: (app, profile) => { calls.push(['quit', app, profile]); return true; },
   restartAll: () => { calls.push(['restartAll']); return running.length; },
+  setDiscardHidden: (app, on) => { calls.push(['setDiscardHidden', app, on]); return true; },
 };
 lord.fs = { ...(lord.fs || {}), home: () => '/home/ana', duAsync: () => new Promise(() => {}), read: () => { throw new Error('none'); }, list: () => [] };
 
@@ -68,6 +69,23 @@ await click(parents.get(profileRestart()));
 await clickLast('webapps.restart.ok');
 check('an error is shown', [...texts].some(([id, x]) => /webapps\.noRuntime/.test(String(x)) && inTree(id)));
 fail = null;
+
+// "Free memory when hidden" (docs/WEBAPPS.md "Out of sight: memory"): its own switch, off for an app without the key,
+// and a press reaches lord.webapps.setDiscardHidden(app, true)
+{
+  const label = textNode('webapps.settings.discardHidden');
+  check('"Free memory when hidden" is there with its hint', !!label && shows('webapps.settings.discardHiddenHint'));
+  // the switch in its row: the toggle-sized node under the nearest ancestor that has one
+  const isToggle = (id) => { const st = styles.get(id); return st && st.width === 42 && st.height === 24; };
+  const under = (root) => [...styles.keys()].filter((id) => { for (let n = id; n; n = parents.get(n)) if (n === root) return inTree(id); return false; });
+  let row = label, toggle = null;
+  for (let i = 0; i < 8 && row && !toggle; i++) { row = parents.get(row); toggle = row ? under(row).find(isToggle) : null; }
+  const n = calls.length;
+  if (toggle) await click(toggle);
+  for (let i = 0; i < 50 && calls.length === n; i++) await new Promise((res) => setTimeout(res, 20));   // <Toggle pending> acts a moment later
+  check('its switch calls setDiscardHidden(app, true)', !!toggle && JSON.stringify(calls[n]) === JSON.stringify(['setDiscardHidden', 'whatsapp', true]),
+    JSON.stringify(calls.slice(n)));
+}
 
 // the engine: every running web app, after a question
 const before = calls.length;

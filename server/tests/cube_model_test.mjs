@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const M = await import(path.join(here, '../../sdk/cubemodel.js'));
 const { cubeFaces, faceId, desktopOfFace, openFaces, miniFrame, faceStep, cubeDir, faceAngle, nearestFace, settleFace, rotateStep,
   cubeEffect, cleanAvailable, cubeWhyKey, desktopEffect, cubePrefs, cubeConfig, cubePatch, cubeEventAction,
-  CUBE_MAX_FACES, CUBE_WHY } = M;
+  CUBE_MAX_FACES, CUBE_WHY, miniFrameOn, miniPerDisplay, cubeRowsShown, CUBE_SESSION_OFF } = M;
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -114,6 +114,32 @@ for (const why of ['esc', 'api', 'agent', 'prompt', 'lock', 'capture', 'slow', '
 }
 eq('other events do nothing', [cubeEventAction('open', {}), cubeEventAction('face', { id: 'd2' }), cubeEventAction('closed', null)], [null, null, null]);
 eq('a select with a bad id goes nowhere', cubeEventAction('closed', { why: 'select', id: '../x' }), { switchTo: null });
+
+// ---- per-display miniatures (cube VM QA, 2026-12-06: every display drew the main one's windows) ----
+const dA = { connector: 'DP-1', x: 0, y: 0, w: 1920, h: 1080, main: true };
+const dB = { connector: 'HDMI-A-1', x: 1920, y: 0, w: 1280, h: 1024, main: false };
+eq('a window on its display', miniFrameOn({ x: 192, y: 108, w: 960, h: 540 }, dA), [0.1, 0.1, 0.5, 0.5]);
+eq('a window on another display: none', miniFrameOn({ x: 2000, y: 100, w: 500, h: 400 }, dA), null);
+eq('a window across both: each its part', [miniFrameOn({ x: 1440, y: 0, w: 960, h: 540 }, dA), miniFrameOn({ x: 1440, y: 0, w: 960, h: 540 }, dB)],
+  [[0.75, 0, 0.25, 0.5], [0, 0, 0.375, 0.527]]);
+eq('a broken window: none', [miniFrameOn({ x: NaN, y: 0, w: 1, h: 1 }, dA), miniFrameOn(null, dA), miniFrameOn({ x: 0, y: 0, w: 10, h: 10 }, { w: 0, h: 0 })], [null, null, null]);
+const per = miniPerDisplay([{ x: 100, y: 100, w: 400, h: 300 }, { x: 2100, y: 50, w: 600, h: 500 }], [dA, dB]);
+eq('per display: each its own windows, the main one shared', per,
+  { frames: [[0.052, 0.093, 0.208, 0.278]], displays: { 'DP-1': [[0.052, 0.093, 0.208, 0.278]], 'HDMI-A-1': [[0.141, 0.049, 0.469, 0.488]] } });
+eq('per display: bad connectors and displays dropped', miniPerDisplay([], [{ connector: '../x', x: 0, y: 0, w: 10, h: 10 }, { connector: 'DP-2', w: 0, h: 0 }]),
+  { frames: [], displays: {} });
+const of = openFaces([1, 2, 3], { 2: per, 3: { frames: [], displays: { 'DP-1': [], 'bad name': [[0, 0, 1, 1]] } } });
+eq('openFaces sends each display its frames', of[1], { id: 'd2', mini: { frames: [[0.052, 0.093, 0.208, 0.278]],
+  displays: [{ connector: 'DP-1', frames: [[0.052, 0.093, 0.208, 0.278]] }, { connector: 'HDMI-A-1', frames: [[0.141, 0.049, 0.469, 0.488]] }] } });
+eq('openFaces: a desktop with no window anywhere has no mini; bad connector dropped', [of[0], of[2]], [{ id: 'd1' }, { id: 'd3' }]);
+eq('openFaces: at most 4 displays', openFaces([1], { 1: { frames: [[0, 0, 1, 1]], displays: Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map((c) => [c, [[0, 0, 1, 1]]])) } })[0].mini.displays.length, 4);
+eq('openFaces: the old array form still works', openFaces([1], { 1: [[0.1, 0.1, 2, -1]] })[0], { id: 'd1', mini: { frames: [[0.1, 0.1, 1, 0]] } });
+
+// ---- Settings: the 3D rows only when the cube can open in this session ----
+eq('rows hidden for the session-long reasons', CUBE_SESSION_OFF.map((why) => cubeRowsShown({ ok: false, why })), [false, false, false, false]);
+eq('rows kept for passing reasons and when it can open',
+  [cubeRowsShown({ ok: true, why: '' }), ...['capture', 'prompt', 'locked', 'agent', 'cooldown', 'display'].map((why) => cubeRowsShown({ ok: false, why }))],
+  [true, true, true, true, true, true, true]);
 
 console.log(`cube_model_test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

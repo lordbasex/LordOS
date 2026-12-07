@@ -169,6 +169,8 @@
   "settings.unread": "{count} 件の未読",
   "settings.tray": "メニューバーに表示",
   "settings.trayHint": "時計の横にアイコンを表示し、「開く」と「終了」を使えます。バックグラウンド実行には不要です。",
+  "settings.discardHidden": "非表示のときにメモリを解放",
+  "settings.discardHiddenHint": "表示されないまま15分たつとアプリは停止し、開いたときに再読み込みされます。その間はメッセージも通知も受け取りません。",
   "settings.dockTitle": "Dock",
   "settings.badge": "Dock に未読数を表示",
   "settings.badgeHint": "サイトが数えた件数をアプリのアイコンに表示します（全プロファイルの合計）。",

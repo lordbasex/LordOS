@@ -35,6 +35,12 @@ typedef struct {
     /* may be NULL: 1 when the last draw did one-off work (compiled, built the tank, loaded or uploaded models), so the
      * cube's quality guard doesn't count that frame (input.h cube_core_warming) */
     int  (*warming)(void);
+    /* may be NULL: between frames, before the cube opens (or while it shows, for what is still missing), with the
+     * context current and init done: compile programs and read models a little at a time, starting with `quality`
+     * (CUBE_SQ_*), for `fish` fish, until deadline_ms (monotonic). 1 more to do, 0 done, -1 nothing will come. Once
+     * called, draw never loads or compiles synchronously again: what is not ready yet is left out of the frame and
+     * comes in a later one (cube VM QA, 2026-12-06: the first open stopped the screen for 3.4 s). */
+    int  (*prepare)(int quality, int fish, double deadline_ms);
 } CubeScene;
 
 void cube_scene_set(const CubeScene *s);        /* NULL: no interior */

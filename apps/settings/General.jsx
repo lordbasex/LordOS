@@ -1,16 +1,37 @@
 // Settings → General (machine and software details) and Updates (Debian and LordOS).
 import {
   View, Text, Button, useTheme, useLocale, useSystemInfo, useServerStats, memUsedKB, lordosVersion, screen, formatBytes, formatDuration, formatNumber,
-  admin, wm, LordOSLogo, LordOSWordmark, spacing, typeScale,
+  admin, wm, LordOSLogo, LordOSWordmark, spacing, typeScale, Toggle,
 } from '@lordos/sdk';
 import { useState, version as reactVersion } from 'react';
-import { Stack, Section, ValueRow, Note, Message, Actions } from './ui.jsx';
+import { Stack, Section, ValueRow, Note, Message, Actions, SettingRow } from './ui.jsx';
 
 // Card with "key … value" rows (kept for other pages that list details).
 export function Card({ title, rows }) {
   return (
     <Section title={title}>
       {rows.filter(Boolean).map(([k, v]) => <ValueRow key={k} label={k} value={v} />)}
+    </Section>
+  );
+}
+
+// lord-sessiond's memory pressure guard (server/src/sec/memguard.h): off by default; the closed admin action memory-guard
+// writes /etc/lordos/memory-guard, lord.power.memoryGuard() reads it back.
+function MemoryGuard({ tr }) {
+  const has = typeof lord !== 'undefined' && lord.power && typeof lord.power.memoryGuard === 'function';
+  const [on, setOn] = useState(() => (has ? lord.power.memoryGuard() : false));
+  const [err, setErr] = useState('');
+  if (!has) return null;
+  const isAdmin = admin.available();
+  const set = (v) => {
+    setOn(v);
+    admin.run('memory-guard', v ? 'on' : 'off').then(() => { setOn(lord.power.memoryGuard()); setErr(''); }, (e) => { setOn(lord.power.memoryGuard()); setErr(e.message); });
+  };
+  return (
+    <Section title={tr('settings.general.memory')} footer={err || (isAdmin ? tr('settings.general.memoryGuardHint') : tr('settings.general.memoryGuardNeedAdmin'))}>
+      <SettingRow label={tr('settings.general.memoryGuard')} disabled={!isAdmin}>
+        <Toggle small on={on} onChange={(v) => isAdmin && set(v)} />
+      </SettingRow>
     </Section>
   );
 }
@@ -47,6 +68,7 @@ export function General() {
         [tr('about.engine'), `QuickJS + React ${reactVersion}`],
         [tr('about.ram'), `${formatNumber(st.rssKB / 1024, 1)} MB (JS ${formatNumber(st.jsKB / 1024, 1)} MB)`],
       ]} />
+      <MemoryGuard tr={tr} />
     </Stack>
   );
 }
