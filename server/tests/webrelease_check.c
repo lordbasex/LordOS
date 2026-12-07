@@ -150,6 +150,7 @@ static void finish(void) {
     printf("web process PSS: %lld MB at %d s, %lld MB at %d s (%.0f %% less), %lld MB at %d s (%.0f %% less again)\n",
            pss[0] >> 10, MARK1, pss[1] >> 10, MARK2, drop * 100, pss[2] >> 10, MARK3, later * 100);
     if (quick) want_notes /= 10;
+    if (mode_audio) printf("playing audio: %s\n", audio_seen ? "yes" : "no (no sound output)");
     printf("notifications: %d in all, %d while hidden (at least %d expected)\n", notes_all, notes_hidden, want_notes);
     if (!expect) { printf("(no --expect-release: numbers only)\n"); }
     else if (mode_audio && !audio_seen) { printf("webrelease-check audio: skipped: no audio output\n"); g_main_loop_quit(loop); return; }
