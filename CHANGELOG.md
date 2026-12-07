@@ -2324,10 +2324,13 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `firstDisk`). It selected the first removable drive, and an empty DVD drive (0 bytes) counts as removable. It now
   selects a USB drive or card with something in it, else the first internal disk, never an optical drive or an empty
   one unless nothing else is there. 8 checks in `tests/disks_resize_test.mjs`.
-- **The installer says another system may take the boot order back** (in development for 0.8.10-beta; rc1, every language,
-  `installer.disk.freeBoot`). It promised "LordOS becomes the first entry in the computer's boot order"; on VM 135
-  the other system's boot manager put itself first again at its first start, so the computer went straight to the other system. The text
-  now adds that the other system may do that at its first start and that LordOS is then chosen in the computer's boot menu.
+- **The installer says another system may take the boot order back, and why the clock may be off** (in development for 0.8.10-beta; rc1, every language,
+  `installer.disk.freeBootWindows`). It promised "LordOS becomes the first entry in the computer's boot order"; on VM
+  135 the other system's boot manager put itself first again at its first start, so the computer went straight to it.
+  When the disk holds that system (the installer's own probe, `p.win`), the "Beside what is there" card now adds that
+  it may do that at its first start, that LordOS is then chosen in the computer's boot menu, and that until the network
+  time arrives LordOS's clock may be off by the time zone because that system keeps the hardware clock in local time
+  (the login screen was 3 h off on VM 135). On a disk without it the card is unchanged.
   LordOS still never rewrites the firmware's boot order by itself; docs/ISO.md ("Installing in free space") gives the firmware
   menu and the `bcdedit` way, and a "Start LordOS first" button in Settings is proposed for the maintainer's review (a
   new root action that writes `BootOrder`; not built). After LordOS was put first again from the other system, a second
