@@ -248,8 +248,10 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
     apps or helpers, never a path), only with zram or zswap, half of the scope's memory at most 2 GB, each scope once
     per 10 minutes and one reclaim per 20 s, written by a child so app launches never wait. lord-server asks once for a
-    scope whose windows have all been out of sight for 15 minutes and that neither plays, records nor holds a camera or
-    sound device (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
+    scope whose windows have all been out of sight for 15 minutes (or that has none left: closed into the background, a
+    tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
+    streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
+    (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
     reclaimed. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
     tree), `build/rcplan-test`.
   - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
