@@ -88,8 +88,8 @@ setTimeout(() => {
       spinning = false; on = false;
       const spun = ops() - t1;
       const wins = wm.get ? APPS.filter((a) => wm.get(a)).length : -1;
-      const most = per.length ? Math.max(...per) : 0, least = per.length ? Math.min(...per) : 0;
-      console.log('PROBE idle step=' + step + ' theme=' + themes.current() + ' idle=' + idle + ' spun=' + spun + ' titles=' + titles + ' windows=' + wins + ' most=' + most + ' least=' + least + ' phase=' + PHASE);
+      const most = per.length ? Math.max(...per) : 0, least = per.length ? Math.min(...per) : 0, med = per.length ? [...per].sort((x, y) => x - y)[per.length >> 1] : 0;
+      console.log('PROBE idle step=' + step + ' theme=' + themes.current() + ' idle=' + idle + ' spun=' + spun + ' titles=' + titles + ' windows=' + wins + ' most=' + most + ' least=' + least + ' med=' + med + ' phase=' + PHASE);
       for (const [k, v] of [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8)) console.log('PROBE comp ' + v + ' ' + k);
       if (step + 1 >= ORDER.length) { console.log('PROBE done'); return; }
       lord.fs.write(file(), String(step + 1));
