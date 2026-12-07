@@ -3979,6 +3979,17 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Tests
 
+- **Tests: five suites that failed only on the CI runners** (in development for 0.8.10-beta). On a runner's CPU path
+  the 5.7 MB theme takes 6 to 20 s to evaluate. `theme_switch_headless.sh` gives the live round of the four desktops
+  150 s (was 60; the round took 55 to 100 s and the fifth step was cut off). `testbench_globals_headless.sh` calls the
+  test hooks once the theme has loaded (the main loop that answers them was busy past the hook's 10 s timeout).
+  `vm_idle_headless.sh` counts its grace from the end of the theme's evaluation, so the start's one-shot 5 s refresh
+  (Machines' `available()`) no longer lands in the idle phase; a `lord.vm` call every 3 s still fails it.
+  `idle_rerender_headless.sh` holds the median title change to the limit and reports the largest: now and then one
+  change also renders another component's own update (Settings' General page, About's rows), 130 to 332 nodes once in
+  a phase whose other changes drew 36 to 59. `notes_store_test.mjs` makes the 3 GB attachment a sparse file of the
+  same size in its stub of `lord.fs.copy` (a runner's /tmp is a 2.9 GB tmpfs). The runners also got
+  `qemu-system-modules-opengl` for `vm_storage_test.sh`'s encrypted Whonix workstation (`docs/VM-SETUP.md`).
 - **Tests: idle-rerender counts each title change by itself** (in development for 0.8.10-beta). It took the nodes
   React changed in a 6 s phase with the title spinning, minus a quiet 6 s phase, divided by the title changes: on a
   loaded machine the widgets' ticks and the title changes landed in different numbers, and Classic (124) and Luna (121)
