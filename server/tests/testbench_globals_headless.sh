@@ -31,6 +31,10 @@ done
 [ -n "$sock" ] || { echo "FAIL: lord-server made no Wayland socket"; tail -n 30 "$D/server.log"; exit 1; }
 i=0
 while [ $i -lt 40 ] && [ ! -S "$D/lordos-test-hooks.sock" ]; do sleep 0.25; i=$((i + 1)); done
+# the hooks are answered by lord-server's main loop, which is busy while the theme loads: 6 to 20 s on a CI runner's
+# CPU path (5.7 MB of JavaScript), longer than the hook's 10 s timeout. Wait for the theme first (up to 60 s)
+i=0
+while [ $i -lt 240 ] && ! cat "$D"/home/.cache/lordos/*.log "$D/server.log" 2>/dev/null | grep -q 'js: theme .* loaded in'; do sleep 0.25; i=$((i + 1)); done
 sleep 1
 python3 - "$D" "$sock" <<'EOF'
 import array, json, os, socket, subprocess, sys
