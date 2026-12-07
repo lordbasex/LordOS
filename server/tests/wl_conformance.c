@@ -1245,6 +1245,26 @@ next2:
               "then mapped: %s", cx_errtext(c));
         cx_close(c);
     }
+    {
+        /* set_fullscreen before the initial commit: the initial configure is already full screen, with the display's size */
+        OPEN_OR_SKIP("toplevel.premap_fullscreen");
+        Win w;
+        memset(&w, 0, sizeof w);
+        w.s = wl_compositor_create_surface(c->comp);
+        w.xs = xdg_wm_base_get_xdg_surface(c->wm, w.s);
+        xdg_surface_add_listener(w.xs, &xs_l, &w);
+        w.top = xdg_surface_get_toplevel(w.xs);
+        xdg_toplevel_add_listener(w.top, &top_l, &w);
+        xdg_toplevel_set_title(w.top, "prefs");
+        xdg_toplevel_set_fullscreen(w.top, NULL);
+        wl_surface_commit(w.s);
+        int got = cx_wait(c, &w.configured, 3000) == 1;
+        cx_sync(c);                                 /* the last configure before the commit's answer counts */
+        check(item, "toplevel.premap_fullscreen", got && w.fullscreen && w.cw > 0 && w.ch > 0, "xdg_toplevel.set_fullscreen",
+              "full screen before the first commit: the initial configure is full screen with a size (%s, %dx%d)",
+              !got ? "no configure in 3 s" : w.fullscreen ? "full screen" : "not full screen", w.cw, w.ch);
+        cx_close(c);
+    }
     struct { const char *id, *hint, *what; int kind; } errs[] = {
         { "positioner.invalid_input", "xdg_positioner.error.invalid_input", "set_size(0, 0)", 1 },
         { "surface.unconfigured_buffer", "xdg_surface.error.unconfigured_buffer", "a buffer attached before the first ack_configure", 2 },

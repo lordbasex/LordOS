@@ -4628,7 +4628,9 @@ static void surface_commit_role(Surf *s) {
                 emit_map(s, w, h);
                 s->conf_w = w;
                 s->conf_h = h;
-                /* maximized before the map: the theme frames it so from now on (sdk/wayland.js) */
+                /* maximized before the map: the theme is asked to frame it so, and its state (wl_set_state) sends
+                 * the maximized configure. One configure without the state can come first (focus); presetting
+                 * maximized here made it two (the theme's first sync sent "not maximized" back) */
                 if (s->max_req) { s->max_req = 0; emit(s, "maximize", "{}"); }
             }
         } else if (!s->content && s->mapped) {
