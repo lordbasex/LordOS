@@ -139,7 +139,7 @@
   "general.storageValue": "{free} liberi su {total}",
   "general.memory": "Memoria",
   "general.memoryGuard": "Chiudi un'app quando la memoria finisce",
-  "general.memoryGuardHint": "Quando la scrivania inizia ad aspettare memoria, LordOS termina il processo dell'app che ne usa di più, prima che tutto il computer si blocchi. Disattivato: il sistema aspetta che sia Linux a terminarne uno.",
+  "general.memoryGuardHint": "Quando la scrivania inizia ad aspettare memoria, LordOS termina il processo dell'app che ne usa di più, prima che tutto il computer si blocchi. Disattivato: il sistema aspetta che sia Linux a terminarne uno. Attivo per impostazione predefinita.",
   "general.memoryGuardNeedAdmin": "Solo un amministratore può modificarlo.",
   "memguard.closedTitle": "Un'app è stata chiusa per liberare memoria",
   "memguard.closedBody": "{app} usava {mb} MB quando il computer ha esaurito la memoria. LordOS l'ha chiusa perché la scrivania continui a rispondere.",

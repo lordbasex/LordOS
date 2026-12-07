@@ -134,7 +134,7 @@
   "general.storageValue": "{total} 中有 {free} 可用",
   "general.memory": "記憶體",
   "general.memoryGuard": "記憶體用盡時關閉一個 App",
-  "general.memoryGuardHint": "當桌面開始等待記憶體時，LordOS 會在整台電腦當機之前結束使用最多記憶體的 App 程序。關閉：系統會等到 Linux 自己結束某個程序。",
+  "general.memoryGuardHint": "當桌面開始等待記憶體時，LordOS 會在整台電腦當機之前結束使用最多記憶體的 App 程序。關閉：系統會等到 Linux 自己結束某個程序。預設開啟。",
   "general.memoryGuardNeedAdmin": "只有管理員可以變更此項目。",
   "memguard.closedTitle": "已關閉一個 App 以釋放記憶體",
   "memguard.closedBody": "電腦記憶體用盡時，{app} 正在使用 {mb} MB。LordOS 已將它關閉，讓桌面持續回應。",

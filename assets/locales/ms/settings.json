@@ -134,7 +134,7 @@
   "general.storageValue": "{free} kosong daripada {total}",
   "general.memory": "Memori",
   "general.memoryGuard": "Tutup aplikasi apabila memori habis",
-  "general.memoryGuardHint": "Apabila desktop mula menunggu memori, LordOS menamatkan proses aplikasi yang paling banyak menggunakannya, sebelum seluruh komputer tergantung. Mati: sistem menunggu sehingga Linux sendiri menamatkan satu.",
+  "general.memoryGuardHint": "Apabila desktop mula menunggu memori, LordOS menamatkan proses aplikasi yang paling banyak menggunakannya, sebelum seluruh komputer tergantung. Mati: sistem menunggu sehingga Linux sendiri menamatkan satu. Hidup secara lalai.",
   "general.memoryGuardNeedAdmin": "Hanya pentadbir boleh menukar ini.",
   "memguard.closedTitle": "Satu aplikasi ditutup untuk mengosongkan memori",
   "memguard.closedBody": "{app} menggunakan {mb} MB apabila memori komputer habis. LordOS menutupnya supaya desktop terus bertindak balas.",

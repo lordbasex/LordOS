@@ -144,7 +144,7 @@
   "general.storageValue": "Laisva {free} iš {total}",
   "general.memory": "Atmintis",
   "general.memoryGuard": "Uždaryti programą, kai baigiasi atmintis",
-  "general.memoryGuardHint": "Kai darbalaukis pradeda laukti atminties, LordOS sustabdo daugiausia jos naudojančios programos procesą, kol dar visas kompiuteris neužstrigo. Išjungta: sistema laukia, kol Linux pati sustabdys vieną.",
+  "general.memoryGuardHint": "Kai darbalaukis pradeda laukti atminties, LordOS sustabdo daugiausia jos naudojančios programos procesą, kol dar visas kompiuteris neužstrigo. Išjungta: sistema laukia, kol Linux pati sustabdys vieną. Įjungta pagal numatytuosius nustatymus.",
   "general.memoryGuardNeedAdmin": "Tai pakeisti gali tik administratorius.",
   "memguard.closedTitle": "Programa uždaryta, kad atsilaisvintų atmintis",
   "memguard.closedBody": "{app} naudojo {mb} MB, kai kompiuteriui pritrūko atminties. LordOS ją uždarė, kad darbalaukis ir toliau reaguotų.",

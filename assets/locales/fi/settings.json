@@ -139,7 +139,7 @@
   "general.storageValue": "{free} vapaana / {total}",
   "general.memory": "Muisti",
   "general.memoryGuard": "Sulje sovellus, kun muisti loppuu",
-  "general.memoryGuardHint": "Kun työpöytä alkaa odottaa muistia, LordOS lopettaa eniten muistia käyttävän sovellusprosessin ennen kuin koko tietokone jumiutuu. Pois: järjestelmä odottaa, kunnes Linux lopettaa jonkin itse.",
+  "general.memoryGuardHint": "Kun työpöytä alkaa odottaa muistia, LordOS lopettaa eniten muistia käyttävän sovellusprosessin ennen kuin koko tietokone jumiutuu. Pois: järjestelmä odottaa, kunnes Linux lopettaa jonkin itse. Oletuksena päällä.",
   "general.memoryGuardNeedAdmin": "Vain ylläpitäjä voi muuttaa tätä.",
   "memguard.closedTitle": "Sovellus suljettiin muistin vapauttamiseksi",
   "memguard.closedBody": "{app} käytti {mb} Mt, kun tietokoneen muisti loppui. LordOS sulki sen, jotta työpöytä vastaa edelleen.",

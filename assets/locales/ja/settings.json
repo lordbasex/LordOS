@@ -134,7 +134,7 @@
   "general.storageValue": "{total} 中 {free} 空き",
   "general.memory": "メモリ",
   "general.memoryGuard": "メモリが足りなくなったらアプリを終了する",
-  "general.memoryGuardHint": "デスクトップがメモリを待ち始めると、コンピュータ全体が固まる前に、LordOS が最も多くのメモリを使っているアプリのプロセスを終了します。オフ: Linux 自身がどれかを終了するまでシステムは待ちます。",
+  "general.memoryGuardHint": "デスクトップがメモリを待ち始めると、コンピュータ全体が固まる前に、LordOS が最も多くのメモリを使っているアプリのプロセスを終了します。オフ: Linux 自身がどれかを終了するまでシステムは待ちます。 既定でオンです。",
   "general.memoryGuardNeedAdmin": "これを変更できるのは管理者だけです。",
   "memguard.closedTitle": "メモリを空けるためにアプリを終了しました",
   "memguard.closedBody": "コンピュータのメモリが足りなくなったとき、{app} は {mb} MB を使っていました。デスクトップが応答し続けるよう、LordOS が終了しました。",

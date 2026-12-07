@@ -12,7 +12,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 The 0.8.10.1 pre-release (in development; to be tagged `v0.8.10.1-beta`), on top of 0.8.10-beta: web apps give memory
 back while out of sight and zram is on by default; the Cube style with its live aquarium background; community styles'
-own aquarium models; an off-by-default memory pressure guard; Machines' window no longer stays on "Starting…"; and
+own aquarium models; a memory pressure guard, on by default; Machines' window no longer stays on "Starting…"; and
 the installer's Advanced mode works on a blank disk.
 Themes pinned to LordOS-themes-official@8f6f6525bb1e (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`,
 and Cube's `minLordOS` 0.8.10.1).
@@ -152,7 +152,7 @@ it, labelled "in development for 0.8.10.1".
     name (the GPU composition's own choice is unchanged). Test: `cube-test`.
 
 - **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (in development for
-  0.8.10.1; off by default; approved by the maintainer on 2026-12-06;
+  0.8.10.1; on by default, the maintainer's decision of 2026-12-07; first approved on 2026-12-06;
   [docs/SESSIONS.md](docs/SESSIONS.md), "Memory pressure guard"). The memory limits end one runaway app; two large apps
   together can still fill the RAM under their own limits. On test VM 146 (5.7 GB, no swap) two test apps of 2.7 GB
   each kept the compositor away for 59.6 s until the kernel's OOM killer ran, and the stall watchdog's stop of the
@@ -165,8 +165,13 @@ it, labelled "in development for 0.8.10.1".
     process's whole cgroup path is still the one it was picked from (security review: a suffix check let a reused pid
     in another user's scope of the same name be killed). Never lord-server, a LordOS helper, an `.lpk` app or a
     machine.
-  - On only through the closed admin action `memory-guard on|off` (administrators), which writes or removes
-    `/etc/lordos/memory-guard`; `lord.power.memoryGuard()` reads it for Settings.
+  - On by default: migration `017-0.8.10.1-memory-guard` writes `/etc/lordos/memory-guard` once, on the update and on
+    every new install (ISO, Raspberry Pi image, `install.sh`: the package's postinst runs the migrations). It is
+    recorded as done, so a later update never turns back on a guard the person turned off; anything already at that
+    path is left as it is; it never fails (`server/tests/migration_memguard_test.sh`: through the real runner, a new
+    install, an update, run again, off then a later update, a link, a folder, an existing file, an unwritable root).
+    Settings' switch runs the closed admin action `memory-guard on|off` (administrators), which writes or removes that
+    file; `lord.power.memoryGuard()` reads it. The switch's text says it is on by default, in every language.
   - lord-sessiond notes each kill in `/run/lordos/memguard/<uid>`; lord-server turns new lines into the hw event
     `memory-guard`, shown as a notification with the app's name ("An app was closed to free memory"). New strings in
     every language.

@@ -139,7 +139,7 @@
   "general.storageValue": "{free} lliures de {total}",
   "general.memory": "Memòria",
   "general.memoryGuard": "Tanca una app quan s'acabi la memòria",
-  "general.memoryGuardHint": "Quan l'escriptori comença a esperar memòria, LordOS acaba el procés de l'app que en fa servir més, abans que tot l'ordinador es bloquegi. Desactivat: el sistema espera fins que Linux n'acabi un pel seu compte.",
+  "general.memoryGuardHint": "Quan l'escriptori comença a esperar memòria, LordOS acaba el procés de l'app que en fa servir més, abans que tot l'ordinador es bloquegi. Desactivat: el sistema espera fins que Linux n'acabi un pel seu compte. Activat per defecte.",
   "general.memoryGuardNeedAdmin": "Només un administrador ho pot canviar.",
   "memguard.closedTitle": "S'ha tancat una app per alliberar memòria",
   "memguard.closedBody": "{app} feia servir {mb} MB quan l'ordinador s'ha quedat sense memòria. LordOS l'ha tancada perquè l'escriptori continuï responent.",

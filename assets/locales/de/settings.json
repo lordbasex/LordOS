@@ -139,7 +139,7 @@
   "general.storageValue": "{free} von {total} frei",
   "general.memory": "Arbeitsspeicher",
   "general.memoryGuard": "App schließen, wenn der Speicher ausgeht",
-  "general.memoryGuardHint": "Wenn der Desktop auf Speicher zu warten beginnt, beendet LordOS den App-Prozess mit dem größten Verbrauch, bevor der ganze Computer einfriert. Aus: Das System wartet, bis Linux selbst einen beendet.",
+  "general.memoryGuardHint": "Wenn der Desktop auf Speicher zu warten beginnt, beendet LordOS den App-Prozess mit dem größten Verbrauch, bevor der ganze Computer einfriert. Aus: Das System wartet, bis Linux selbst einen beendet. Standardmäßig an.",
   "general.memoryGuardNeedAdmin": "Nur ein Administrator kann das ändern.",
   "memguard.closedTitle": "Eine App wurde geschlossen, um Speicher freizugeben",
   "memguard.closedBody": "{app} belegte {mb} MB, als dem Computer der Speicher ausging. LordOS hat sie geschlossen, damit der Desktop weiter reagiert.",

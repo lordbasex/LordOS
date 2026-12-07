@@ -277,6 +277,8 @@ EOF
     run "migration 015 grub-gop" sh tests/migration_grub_gop_test.sh
     # (0.8.10.1) zram swap by default: started once on a running system, never fstab or the swap file
     run "migration 016 zram" sh tests/migration_zram_test.sh
+    # (0.8.10.1) the memory pressure guard on by default: written once, a later "off" stays off
+    run "migration 017 memory-guard" sh tests/migration_memguard_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)

@@ -144,7 +144,7 @@
   "general.storageValue": "{free} liber din {total}",
   "general.memory": "Memorie",
   "general.memoryGuard": "Închide o aplicație când se termină memoria",
-  "general.memoryGuardHint": "Când desktopul începe să aștepte după memorie, LordOS oprește procesul aplicației care folosește cea mai multă, înainte să înghețe tot calculatorul. Oprit: sistemul așteaptă până când Linux oprește singur unul.",
+  "general.memoryGuardHint": "Când desktopul începe să aștepte după memorie, LordOS oprește procesul aplicației care folosește cea mai multă, înainte să înghețe tot calculatorul. Oprit: sistemul așteaptă până când Linux oprește singur unul. Pornit implicit.",
   "general.memoryGuardNeedAdmin": "Doar un administrator poate schimba asta.",
   "memguard.closedTitle": "O aplicație a fost închisă pentru a elibera memorie",
   "memguard.closedBody": "{app} folosea {mb} MB când calculatorul a rămas fără memorie. LordOS a închis-o ca desktopul să răspundă în continuare.",

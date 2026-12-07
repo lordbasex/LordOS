@@ -607,7 +607,7 @@ desktop"); none takes a value from a user or an app:
   none. Existing installs get it from migration `016-0.8.10.1-zram` ([UPDATES.md](UPDATES.md), "Migrations"), without
   a restart.
 
-### Memory pressure guard (off by default)
+### Memory pressure guard (on by default since 0.8.10.1)
 
 The limits above end a single runaway app. Several large apps together can still fill the RAM while each stays under
 its own memory.max, and then the compositor waits in reclaim until the kernel's global OOM killer runs. Measured on
@@ -618,10 +618,14 @@ left the desktop showing the same frame until the session was restarted.
 The guard (`server/src/sec/memguard.h`, run by lord-sessiond's placement child, `remote/cgsup.c`) acts on what the
 person sees, the compositor's own memory pressure:
 
-- **Off by default.** Settings → General → Memory → "Close an app when memory runs out" runs the closed admin action
-  `memory-guard on|off` (administrators only), which writes or removes `/etc/lordos/memory-guard` (root, 0644). The
-  guard reads that file each second and does nothing without it (a file of another owner, writable by others or a link
-  counts as off). `lord.power.memoryGuard()` reads it back for Settings.
+- **On by default** (the maintainer's decision of 2026-12-07). Migration `017-0.8.10.1-memory-guard`
+  ([UPDATES.md](UPDATES.md), "Migrations") writes `/etc/lordos/memory-guard` once, on the update to 0.8.10.1 and on
+  every new install (the ISO, the Raspberry Pi image and `install.sh` configure the `lordos` package, whose postinst
+  runs the migrations); it is recorded as done, so it never runs again and a guard someone turned off stays off.
+  Settings → General → Memory → "Close an app when memory runs out" runs the closed admin action `memory-guard on|off`
+  (administrators only), which writes or removes that file (root, 0644). The guard reads it each second and does
+  nothing without it (a file of another owner, writable by others or a link counts as off).
+  `lord.power.memoryGuard()` reads it back for Settings.
 - **The signal.** A PSI trigger on each session's `server` leaf (`memory.pressure`, "some 500000 2000000": the
   compositor waited half a second within two). It acts only when MemAvailable is under an eighth of the RAM (at most
   512 MB).

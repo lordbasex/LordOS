@@ -139,7 +139,7 @@
   "general.storageValue": "{free} free of {total}",
   "general.memory": "Memory",
   "general.memoryGuard": "Close an app when memory runs out",
-  "general.memoryGuardHint": "When the desktop starts waiting for memory, LordOS ends the app process using the most, before the whole computer freezes. Off: the system waits until Linux ends one itself.",
+  "general.memoryGuardHint": "When the desktop starts waiting for memory, LordOS ends the app process using the most, before the whole computer freezes. Off: the system waits until Linux ends one itself. On by default.",
   "general.memoryGuardNeedAdmin": "Only an administrator can change this.",
   "memguard.closedTitle": "An app was closed to free memory",
   "memguard.closedBody": "{app} was using {mb} MB when the computer ran out of memory. LordOS closed it so the desktop keeps responding.",

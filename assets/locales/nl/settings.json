@@ -139,7 +139,7 @@
   "general.storageValue": "{free} vrij van {total}",
   "general.memory": "Geheugen",
   "general.memoryGuard": "Een app sluiten als het geheugen op is",
-  "general.memoryGuardHint": "Als het bureaublad op geheugen begint te wachten, stopt LordOS het app-proces dat het meeste gebruikt, voordat de hele computer vastloopt. Uit: het systeem wacht tot Linux er zelf een stopt.",
+  "general.memoryGuardHint": "Als het bureaublad op geheugen begint te wachten, stopt LordOS het app-proces dat het meeste gebruikt, voordat de hele computer vastloopt. Uit: het systeem wacht tot Linux er zelf een stopt. Standaard aan.",
   "general.memoryGuardNeedAdmin": "Alleen een beheerder kan dit wijzigen.",
   "memguard.closedTitle": "Er is een app gesloten om geheugen vrij te maken",
   "memguard.closedBody": "{app} gebruikte {mb} MB toen de computer geen geheugen meer had. LordOS heeft hem gesloten zodat het bureaublad blijft reageren.",

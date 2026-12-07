@@ -144,7 +144,7 @@
   "general.storageValue": "{free} wolne z {total}",
   "general.memory": "Pamięć",
   "general.memoryGuard": "Zamknij aplikację, gdy zabraknie pamięci",
-  "general.memoryGuardHint": "Gdy pulpit zaczyna czekać na pamięć, LordOS kończy proces aplikacji, która używa jej najwięcej, zanim cały komputer się zawiesi. Wyłączone: system czeka, aż Linux sam zakończy jakiś proces.",
+  "general.memoryGuardHint": "Gdy pulpit zaczyna czekać na pamięć, LordOS kończy proces aplikacji, która używa jej najwięcej, zanim cały komputer się zawiesi. Wyłączone: system czeka, aż Linux sam zakończy jakiś proces. Domyślnie włączone.",
   "general.memoryGuardNeedAdmin": "Tylko administrator może to zmienić.",
   "memguard.closedTitle": "Zamknięto aplikację, aby zwolnić pamięć",
   "memguard.closedBody": "{app} używała {mb} MB, gdy w komputerze zabrakło pamięci. LordOS ją zamknął, aby pulpit nadal reagował.",

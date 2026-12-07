@@ -139,7 +139,7 @@
   "general.storageValue": "{free} ledigt av {total}",
   "general.memory": "Minne",
   "general.memoryGuard": "Stäng en app när minnet tar slut",
-  "general.memoryGuardHint": "När skrivbordet börjar vänta på minne avslutar LordOS den appprocess som använder mest, innan hela datorn fryser. Av: systemet väntar tills Linux själv avslutar en.",
+  "general.memoryGuardHint": "När skrivbordet börjar vänta på minne avslutar LordOS den appprocess som använder mest, innan hela datorn fryser. Av: systemet väntar tills Linux själv avslutar en. På som standard.",
   "general.memoryGuardNeedAdmin": "Bara en administratör kan ändra detta.",
   "memguard.closedTitle": "En app stängdes för att frigöra minne",
   "memguard.closedBody": "{app} använde {mb} MB när datorn fick slut på minne. LordOS stängde den så att skrivbordet fortsätter att svara.",

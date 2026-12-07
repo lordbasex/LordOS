@@ -139,7 +139,7 @@
   "general.storageValue": "{total} həcmindən {free} boşdur",
   "general.memory": "Yaddaş",
   "general.memoryGuard": "Yaddaş bitəndə tətbiqi bağla",
-  "general.memoryGuardHint": "İş masası yaddaş gözləməyə başlayanda LordOS bütün kompüter donmadan əvvəl ən çox yaddaş istifadə edən tətbiq prosesini dayandırır. Söndürülüb: sistem Linux özü birini dayandırana qədər gözləyir.",
+  "general.memoryGuardHint": "İş masası yaddaş gözləməyə başlayanda LordOS bütün kompüter donmadan əvvəl ən çox yaddaş istifadə edən tətbiq prosesini dayandırır. Söndürülüb: sistem Linux özü birini dayandırana qədər gözləyir. Standart olaraq açıqdır.",
   "general.memoryGuardNeedAdmin": "Bunu yalnız administrator dəyişə bilər.",
   "memguard.closedTitle": "Yaddaşı boşaltmaq üçün bir tətbiq bağlandı",
   "memguard.closedBody": "Kompüterin yaddaşı bitəndə {app} {mb} MB istifadə edirdi. LordOS iş masası cavab verməyə davam etsin deyə onu bağladı.",

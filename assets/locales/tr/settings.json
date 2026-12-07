@@ -139,7 +139,7 @@
   "general.storageValue": "{total} alanın {free} kadarı boş",
   "general.memory": "Bellek",
   "general.memoryGuard": "Bellek bittiğinde bir uygulamayı kapat",
-  "general.memoryGuardHint": "Masaüstü bellek beklemeye başladığında LordOS, bilgisayarın tamamı donmadan önce en çok bellek kullanan uygulama işlemini sonlandırır. Kapalı: sistem, Linux'un kendisi birini sonlandırana kadar bekler.",
+  "general.memoryGuardHint": "Masaüstü bellek beklemeye başladığında LordOS, bilgisayarın tamamı donmadan önce en çok bellek kullanan uygulama işlemini sonlandırır. Kapalı: sistem, Linux'un kendisi birini sonlandırana kadar bekler. Varsayılan olarak açık.",
   "general.memoryGuardNeedAdmin": "Bunu yalnızca bir yönetici değiştirebilir.",
   "memguard.closedTitle": "Bellek boşaltmak için bir uygulama kapatıldı",
   "memguard.closedBody": "Bilgisayarın belleği bittiğinde {app} {mb} MB kullanıyordu. LordOS, masaüstü yanıt vermeye devam etsin diye onu kapattı.",
