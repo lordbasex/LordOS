@@ -2330,6 +2330,29 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `Infinity` there). `build/wdog-test`: a second of recovery in the same stall runs under the grace, an endless loop
   after it is stopped again.
 
+- **lord-server no longer keeps a node for every text the desktop takes out by itself** (in development for
+  0.8.10-beta; `runtime/index.js`). React 19 calls the host's `detachDeletedInstance` for host components only, never
+  for text instances. A text deleted inside a deleted element went with it (`lord.destroy` takes the children), but a
+  text taken out by itself from a parent that stays (`{busy && 'Saving…'}`, a count that comes and goes, a list of
+  strings, a portal's text in a layer or a View) was only detached: lord-server kept the node for the whole session,
+  one more each time, and every new node's search for a free id (`node_new`, from the lowest) got longer. Found while
+  fixing the watchdog's repaint bug above. `removeChild` and `removeChildFromContainer` now go through one
+  `removeHost`, which destroys a text instance at once (nothing in React touches it again; it is in the runtime's
+  `removed` set and out of its parent's list until it is gone, so `afterStop` destroys it if the watchdog stops the
+  commit between the two calls). Nothing is destroyed twice: lord-server gives a destroyed node's id to the next one
+  made, so a second `lord.destroy` could take another node; an instance already destroyed (by `afterStop`'s cleanup)
+  is skipped by `removeHost` and by `detachDeletedInstance`. Tests: `tests/text_node_leak_test.mjs` (new, 68 checks):
+  the runtime as the themes bundle it after the real prelude in a `node:vm` context with a `lord` that keeps the node
+  tree, 200 add/remove cycles each of a lone text in a parent that stays, a list of texts, a text and an element in
+  turn, a whole subtree with its texts, a portal's texts in a layer and in a View, Suspense hiding and showing a text
+  and deleted while hidden, plus the `ShellGuard`'s remount after a render error and the watchdog stopping a commit
+  right after a text was taken out: as many nodes alive after as before, all of them on screen, the screen exactly
+  React's tree, no `lord.*` call on a destroyed node, with ids never reused and with lord-server's reuse of the lowest
+  free id; the runtime as it was leaks 400 nodes in the same cycles. `tests/text_node_leak_headless.sh` and
+  `tests/text_node_leak_scene.mjs` (new): a headless `lord-server` runs 500 cycles of texts coming and going, and
+  `lord.stats().nodes`, lord-server's own count, is the same after them (8 and 8; the runtime as it was: 26, then
+  3026). Both run in `tests/run_suites.sh`.
+
 - **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
   [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
   display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI
