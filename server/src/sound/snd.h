@@ -17,6 +17,11 @@ void snd_dispatch(void);
  * "peak" ({"source":n,"level":x}, 25 per second while the meter is on). */
 typedef void (*SndEventFn)(const char *type, const char *json);
 void snd_events(SndEventFn fn);
+/* the apps playing (not corked) or recording now: each stream's pid as the server has it (an app in another pid
+ * namespace, WebKit's sandboxed web process, gives its own namespace's number) and whether its program is a WebKit
+ * web process. For wl/wlreclaim.c. How many were written. */
+typedef struct { unsigned pid; int webkit; } SndBusy;
+int snd_busy(SndBusy *out, int max);
 
 char *snd_state_json(void);             /* malloc; see docs/SOUND.md for the shape */
 

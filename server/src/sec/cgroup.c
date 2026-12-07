@@ -15,6 +15,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -702,6 +703,156 @@ static int exe_trusted(pid_t pid, const char *bindir, int insecure) {
 
 static void reply(int fd, const char *msg) { send(fd, msg, strlen(msg), MSG_NOSIGNAL | MSG_DONTWAIT); }
 
+/* ---- reclaim (cgroup.h) ---- */
+
+int cgroup_reclaim_scope_ok(const char *name) {
+    static const char web[] = "app-lordos-lordos-web-", app[] = "app-lordos-";
+    if (!cgroup_scope_name_ok(name) || strncmp(name, app, sizeof app - 1)) return 0;
+    if (!strncmp(name, web, sizeof web - 1)) {
+        /* a web app's: app-lordos-lordos-web-<app id>.scope, the id as webreg_id_ok has it (a lowercase letter or digit,
+         * then those and '-', at most 40); the probe's is app-lordos-lordos-webprobe.scope, never this */
+        const char *id = name + sizeof web - 1;
+        size_t n = strlen(id) - 6;
+        if (n < 1 || n > 40) return 0;
+        for (size_t i = 0; i < n; i++)
+            if (!((id[i] >= 'a' && id[i] <= 'z') || (id[i] >= '0' && id[i] <= '9') || (i && id[i] == '-'))) return 0;
+        return 1;
+    }
+    char id[96];
+    size_t n = strlen(name) - (sizeof app - 1) - 6;
+    if (n < 1 || n >= sizeof id) return 0;
+    memcpy(id, name + sizeof app - 1, n);
+    id[n] = 0;
+    /* a Linux app's (.desktop) or a Flatpak's (fp-); never a .lpk's, a machine's or one of LordOS's own helpers
+     * (app_scope_reserved: lordos-rclone, lordos-cloud, lordos-rdesk, lpk-…, lordos-vm…, lordos-web…), nor anything
+     * else named lordos-… */
+    if (!strncmp(id, "fp-", 3)) return n > 3;
+    return !app_scope_reserved(id) && strncmp(id, "lordos", 6);
+}
+
+int cgroup_fast_swap(const char *swaps, const char *zswap) {
+    if (zswap && (zswap[0] == 'Y' || zswap[0] == 'y' || zswap[0] == '1')) return 1;
+    if (!swaps) return 0;
+    /* "Filename Type Size Used Priority": a /dev/zram<N> partition with a size */
+    for (const char *l = swaps; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
+        char dev[128], type[32];
+        long long size = 0;
+        if (sscanf(l, "%127s %31s %lld", dev, type, &size) == 3 && !strncmp(dev, "/dev/zram", 9) && dev[9] >= '0' && dev[9] <= '9'
+            && !strcmp(type, "partition") && size > 0) return 1;
+    }
+    return 0;
+}
+
+long long cgroup_reclaim_amount(long long current) {
+    if (current <= 0) return 0;
+    long long a = current / 2;
+    if (a > CG_RECLAIM_MAX) a = CG_RECLAIM_MAX;
+    if (a < CG_RECLAIM_MIN) return 0;
+    return a & ~4095LL;
+}
+
+int cgroup_reclaim_allow(CgReclaimLimit *l, unsigned uid, const char *name, double now) {
+    if (!l || !name) return 0;
+    if (l->last > 0 && now - l->last < CG_RECLAIM_GAP_S && now >= l->last) return 0;
+    int slot = -1, oldest = 0;
+    for (int i = 0; i < CG_RECLAIM_SLOTS; i++) {
+        if (l->e[i].name[0] && l->e[i].uid == uid && !strcmp(l->e[i].name, name)) { slot = i; break; }
+        if (l->e[i].at < l->e[oldest].at) oldest = i;
+    }
+    if (slot >= 0 && now - l->e[slot].at < CG_RECLAIM_SCOPE_GAP_S && now >= l->e[slot].at) return 0;
+    if (slot < 0) slot = oldest;                   /* the slot used longest ago (an empty one has at 0) */
+    l->e[slot].uid = uid;
+    snprintf(l->e[slot].name, sizeof l->e[slot].name, "%s", name);
+    l->e[slot].at = now;
+    l->last = now;
+    return 1;
+}
+
+static int read_small(const char *path, char *buf, size_t n) {
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) { buf[0] = 0; return -1; }
+    ssize_t r = read(fd, buf, n - 1);
+    close(fd);
+    buf[r > 0 ? r : 0] = 0;
+    return r > 0 ? 0 : -1;
+}
+
+static double mono_s(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static CgReclaimLimit reclaim_limit;
+static pid_t reclaim_child = -1;
+
+static int reclaim_serve(int cfd, const char *svc, unsigned uid, const char *name) {
+    char swaps[4096], zs[8];
+    read_small(CG_PROC_SWAPS, swaps, sizeof swaps);
+    read_small(CG_ZSWAP_ENABLED, zs, sizeof zs);
+    if (!cgroup_fast_swap(swaps, zs)) { reply(cfd, "err no fast swap"); return -1; }
+    char sess[PATH_MAX];
+    if ((size_t)snprintf(sess, sizeof sess, "%s/lordos-session-%u", svc, uid) >= sizeof sess) return -1;
+    int sfd = open(sess, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (sfd < 0) { reply(cfd, "err no session subtree"); return -1; }
+    int dfd = openat(sfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);   /* never made here */
+    close(sfd);
+    if (dfd < 0) { reply(cfd, "err no such scope"); return -1; }
+    char cur[64];
+    int cf = openat(dfd, "memory.current", O_RDONLY | O_CLOEXEC);
+    ssize_t r = cf >= 0 ? read(cf, cur, sizeof cur - 1) : -1;
+    if (cf >= 0) close(cf);
+    cur[r > 0 ? r : 0] = 0;
+    long long amount = cgroup_reclaim_amount(r > 0 ? atoll(cur) : 0);
+    if (!amount) { close(dfd); reply(cfd, "ok 0"); return 0; }
+    /* one at a time: the last write still running (its child not reaped yet) means busy */
+    if (reclaim_child > 0) {
+        if (waitpid(reclaim_child, NULL, WNOHANG) == 0) { close(dfd); reply(cfd, "err busy"); return -1; }
+        reclaim_child = -1;
+    }
+    if (faccessat(dfd, "memory.reclaim", W_OK, 0)) { close(dfd); reply(cfd, "err no memory.reclaim"); return -1; }
+    if (!cgroup_reclaim_allow(&reclaim_limit, uid, name, mono_s())) { close(dfd); reply(cfd, "err too soon"); return -1; }
+    pid_t c = fork();
+    if (c < 0) { close(dfd); reply(cfd, "err fork"); return -1; }
+    if (c == 0) {
+        /* the kernel reclaims until done or it can't (EAGAIN): either is fine */
+        char v[32];
+        snprintf(v, sizeof v, "%lld", amount);
+        write_at(dfd, "memory.reclaim", v);
+        _exit(0);
+    }
+    close(dfd);
+    reclaim_child = c;
+    char ok[48];
+    snprintf(ok, sizeof ok, "ok %lld", amount);
+    reply(cfd, ok);
+    fprintf(stderr, "cgroup: reclaim of %lld MB asked for %s (session %u)\n", amount >> 20, name, uid);
+    return 0;
+}
+
+/* lord-server's side */
+int cgroup_reclaim_request(const char *scope, long long *bytes, char *why, size_t wn) {
+    if (bytes) *bytes = 0;
+    if (why && wn) why[0] = 0;
+    if (!cgroup_reclaim_scope_ok(scope)) { if (why) snprintf(why, wn, "not a scope that may be reclaimed"); return -1; }
+    int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", CGROUP_SOCK);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&a, sizeof a)) { if (fd >= 0) close(fd); if (why) snprintf(why, wn, "no lord-sessiond"); return -1; }
+    struct timeval tv = { 1, 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    char req[128], rep[96];
+    int n = snprintf(req, sizeof req, "reclaim %s", scope);
+    ssize_t r = n > 0 && n < (int)sizeof req ? send(fd, req, (size_t)n, MSG_NOSIGNAL) : -1;
+    if (r == n) r = recv(fd, rep, sizeof rep - 1, 0);
+    close(fd);
+    if (r <= 0) { if (why) snprintf(why, wn, "no answer"); return -1; }
+    rep[r] = 0;
+    if (strncmp(rep, "ok", 2)) { if (why) snprintf(why, wn, "%s", !strncmp(rep, "err ", 4) ? rep + 4 : rep); return -1; }
+    if (bytes) *bytes = atoll(rep + 2);
+    return 0;
+}
+
 int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     struct ucred cr;
     socklen_t cl = sizeof cr;
@@ -713,8 +864,12 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     if (r <= 0) return -1;
     req[r] = 0;
     long mh = 0, mm = 0;
-    int cpu = 0;
-    if (sscanf(req, "enter %95s %ld %ld %d", name, &mh, &mm, &cpu) != 4 || !cgroup_scope_name_ok(name)) { reply(cfd, "err request"); return -1; }
+    int cpu = 0, end = 0;
+    int reclaim = !strncmp(req, "reclaim ", 8);
+    if (reclaim) {
+        /* exactly "reclaim <name>": one word, nothing after it */
+        if (sscanf(req, "reclaim %95s%n", name, &end) != 1 || req[end] || !cgroup_reclaim_scope_ok(name)) { reply(cfd, "err request"); return -1; }
+    } else if (sscanf(req, "enter %95s %ld %ld %d", name, &mh, &mm, &cpu) != 4 || !cgroup_scope_name_ok(name)) { reply(cfd, "err request"); return -1; }
     if (cr.uid < 1000 || cr.uid >= 60000) { reply(cfd, "err uid"); return -1; }
     /* The peer must still be in its session's «server» leaf: lord-server itself, or a child it
      * forked right before exec. A process already in an app scope (an app) can never ask. */
@@ -724,6 +879,7 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     if ((size_t)snprintf(want, sizeof want, "%s/lordos-session-%u/server", rel, (unsigned)cr.uid) >= sizeof want) return -1;
     if (proc_cgroup(cr.pid, have, sizeof have) || strcmp(have, want)) { reply(cfd, "err not in the session leaf"); return -1; }
     if (!exe_trusted(cr.pid, bindir, insecure)) { reply(cfd, "err untrusted executable"); return -1; }
+    if (reclaim) return reclaim_serve(cfd, svc, (unsigned)cr.uid, name);
     char sess[PATH_MAX];
     if ((size_t)snprintf(sess, sizeof sess, "%s/lordos-session-%u", svc, (unsigned)cr.uid) >= sizeof sess) return -1;
     int sfd = open(sess, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);

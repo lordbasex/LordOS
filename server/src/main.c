@@ -64,6 +64,7 @@
 #include "ui/js_input.h"
 #include "ui/ui.h"
 #include "wl/wl.h"
+#include "wl/wlreclaim.h"
 #include "wl/outpick.h"
 #include "gpu/gpu.h"
 #include "remote/mirror.h"
@@ -4463,6 +4464,7 @@ int main(int argc, char **argv) {
             if (idd >= 0 && (delay < 0 || idd < delay)) delay = idd;
         }
         display_tick(now_ms());             /* screen off, lock and sleep after N minutes (src/hw) */
+        wlreclaim_tick(now_ms());           /* memory back from apps out of sight for long (wl/wlreclaim.h), once a minute */
         double hwd = display_timeout(now_ms());
         if (hwd >= 0 && (delay < 0 || hwd < delay)) delay = hwd;
         double bwd = hw_timeout(now_ms());  /* the battery's percentage, read again every 30 s (src/hw) */

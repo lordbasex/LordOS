@@ -132,6 +132,7 @@ All in `backport()` of `tools/pkg/wpewebkit-chroot.sh`; a change that stops appl
 | `debian/patches/lordos-document-isolation-policy.patch` (`+4.1`) | A messaging web app makes its page cross-origin isolated with **Document-Isolation-Policy** (DIP), which WebKit doesn't implement, next to COOP `same-origin-allow-popups`: without it the page had no SharedArrayBuffer and offered no calls. A document with DIP `isolate-and-require-corp` (or `-credentialless`), an enforced COEP `require-corp` and COOP `unsafe-none` or `same-origin-allow-popups` gets WebKit's own isolation, as if its COOP were `same-origin`. "Document-Isolation-Policy (since `+4.1`)" below |
 | `debian/patches/lordos-sw-notifications.patch` (`+4.2`) | A service worker's notification (`registration.showNotification`, which messaging and chat web apps use) has no page, so WebKit's GLib port sent it to `org.freedesktop.Notifications` itself and lord-web never saw it: no LordOS sound rule, no `silent`, no window brought forward on a click. It now goes to the `show-notification` signal of a view of the worker's network session whose page has the worker's origin, like a page's notification; with no such view, D-Bus as before. A worker's `clients.focus()` emits the view's `lordos-focus-from-service-worker`. "Service-worker notifications (since `+4.2`)" below |
 | `debian/patches/lordos-mediastream-player-suspend.patch` (`+4.3`) | WebKit's own fix 327013@main (2026-11-17), backported: the GStreamer player is a MediaStream player from the start of its pipeline (`isMediaStreamPlayer()` checks `m_streamPrivate`, set first), so a muted `<video>` of a call isn't suspended before it is laid out (and then never resumed: no frame), and its video sink gets no QoS and max-lateness. "A call's videos (since `+4.3`)" below |
+| `debian/patches/lordos-hidden-memory-release.patch` (`+4.4`) | A web app's window out of sight (minimized, on another desktop, covered) keeps its view in its window, so WebKit's own cleanup of a process whose pages left their window never ran, and macOS's stronger one (`ENABLE_NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER`) is compiled for macOS only: a hidden web app kept every cache, decoded image and compiled function. Now a web process none of whose pages has been visible for 120 s, none playing audio or capturing, releases memory once as under critical pressure. "Hidden pages' memory (since `+4.4`)" below |
 | `debian/control`: `Maintainer: LordOS`, `Uploaders` removed | Bugs in this build come to LordOS, not to Debian. Debian's WebKit team stays credited in the changelog and `debian/copyright` (not as `XSBC-Original-Maintainer`: Debian's lintian doesn't know that field) |
 | `debian/changelog`: entry `<version>~lordos13+<n>` for `trixie`, dated one second after the Debian entry it follows | The backport's version, below Debian's own. A fixed date (later than Debian's, as lintian requires) is the build's `SOURCE_DATE_EPOCH`, so building the same version again gives the same `.debian.tar.xz` |
 
@@ -338,6 +339,31 @@ leaves lord-web's switch out, so only the engine's fix makes it pass. `wpewebkit
 `--bare-engine`. On `+4.2` (2026-11-28, the maintainer's PC): with the switch the three camera cases show 53 to 59
 frames in 3 s; with `--bare-engine` they show 0 (readyState 0). The fourth, the received stream, shows 1 to 5 on `+4.2`
 and `+4.3` alike and is printed as "open", not failed (WEBAPPS.md, "Calls", "A call's videos": still open).
+
+## Hidden pages' memory (since `+4.4`)
+
+Approved by the maintainer on 2026-12-06 ([WEBAPPS.md](WEBAPPS.md), "Out of sight: memory").
+
+**The problem:** a page out of sight in WPE stops painting and throttles its timers, but gives no memory back. WebKit
+frees memory for a hidden page in two places, and neither ran for lord-web: `WebProcess::pageWillLeaveWindow` (a
+`malloc_trim` 10 s after the last page leaves its window: lord-web's view never leaves, as a view out of its window may
+not start new media) and `nonVisibleProcessMemoryCleanupTimerFired`, which macOS alone compiles. WPE 2.54 has no public
+API to ask a web process to release memory: `WebKitMemoryPressureSettings` are fixed when the context is made.
+
+**The patch** (`WebProcess.cpp`, `WebProcess.h`; `PLATFORM(WPE)` only): `WebProcess::pageActivityStateDidChange`, on a
+change of `IsVisible`, starts a one-shot 120 s timer when no page of the process is visible and stops it when one is.
+When it fires, and no page plays audio or captures (`MediaProducerMediaState::IsPlayingAudio`, the microphone, camera
+and display capture masks), it runs what macOS's timer runs: `WebCore::releaseMemory(Critical::Yes, Synchronous::No,
+MaintainBackForwardCache::Yes, MaintainMemoryCache::No)` (a full garbage collection, decoded images, font, glyph and
+layout caches, compiled code), each page's `releaseMemory(Critical::Yes)`, and `releaseSystemMallocMemory()`. Once per
+time out of sight: the timer starts again only after a page was visible. No new API, no new IPC; the page keeps running
+(its network, its notifications) and is shown again without a reload.
+
+**The test:** `server/tests/webrelease_check.c` (`wpewebkit-chroot.sh`'s test, and `tests/run_suites.sh` on an engine
+`+4.4` or later): a page with 40 decoded 1000×1000 pictures and a Notification every 2 s, out of sight for 230 s. Its
+web process's PSS must fall by at least 15 % across the 120 s mark and by no more than 5 % after (one release), its
+notifications go on while hidden, and shown again it paints and answers. The same page holding WebKit's mock microphone,
+or playing a WebAudio tone (skipped without a sound server), must not be released.
 
 ## Service-worker notifications (since `+4.2`)
 

@@ -155,6 +155,14 @@ build/webidle-check: tests/webidle_check.c src/web/webidle.c src/web/webrest.c s
 	$(CC) $(CPPFLAGS) $(WEB_CFLAGS) $(patsubst -I%,-isystem %,$(shell pkg-config --cflags wpe-platform-headless-2.0)) $(CFLAGS) $(WARN) -std=c11 \
 	    -o $@ tests/webidle_check.c src/web/webidle.c src/web/webrest.c $(WEB_LIBS) $(shell pkg-config --libs wpe-platform-headless-2.0) -lm
 test: build/webidle-check
+
+# WebKit's memory release of a web process whose pages are all hidden (lordos-hidden-memory-release.patch, +4.4) on the
+# real engine, headless (tests/webrelease_check.c; run by tests/run_suites.sh only on an engine with the patch, and by
+# tools/pkg/wpewebkit-chroot.sh's test). Not in `test`: each mode takes about 4 minutes
+build/webrelease-check: tests/webrelease_check.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(WEB_CFLAGS) $(patsubst -I%,-isystem %,$(shell pkg-config --cflags wpe-platform-headless-2.0)) $(CFLAGS) $(WARN) -std=c11 \
+	    -o $@ tests/webrelease_check.c $(WEB_LIBS) $(shell pkg-config --libs wpe-platform-headless-2.0)
 endif
 
 # what the context menu takes from WebKit, headless (tests/web_menu_check.c): spelling suggestions with the dictionaries

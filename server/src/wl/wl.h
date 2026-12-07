@@ -36,6 +36,10 @@ void wl_latch(unsigned keys, int immediate);
 double wl_timing_wait(int unseen);
 /* ext-idle-notify (wl/idlenotify.h): each loop with display.c's last activity; ms until the next is due, or -1 */
 double wl_idle_tick(double last_ms, double now_ms);
+/* Wayland toplevels (xdg-shell; X11 windows aren't listed): each one's client pid and whether it is out of sight
+ * (minimized, on a hidden desktop, wholly covered). For wl/wlreclaim.c. How many were written. */
+typedef struct { int pid; int hidden; } WlTopInfo;
+int wl_toplevels(WlTopInfo *out, int max);
 void wl_idle_changed(void);
 #include <stdint.h>
 const uint8_t *wl_window_icon(int id, int *side);   /* xdg-toplevel-icon: a window's own icon, RGBA side × side, or NULL */             /* an "idle" decision changed (lord.perms.set) */
