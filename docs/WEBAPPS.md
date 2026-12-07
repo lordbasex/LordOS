@@ -1239,6 +1239,17 @@ opaque window), and not at all once the window was closed into the background.
   memory (about 5:1), so about 330 MB of the computer's memory came back. Notifications went on after the reclaim (at
   most 8 ms late); shown again, the first frame came after 93 ms (messaging page) and 846 to 926 ms (WhatsApp), as
   without the reclaim, and the pages it touched came back from zram as it used them.
+
+  **End to end on an installed system with zram by default** (2026-12-07, PROXMOX2's VM 152: LordOS 0.8.10 from APT
+  updated to the 0.8.10.1 test package `0.8.10.1~zram1` with `+4.4`, 4 vCPUs, 4 GB, the installer's 2 GB swap file
+  kept): the update's migration 016 turned `/dev/zram0` on without a restart (1.9 GB, zstd, priority 100, the swap file
+  at -2), and it came back after a restart. `tools/bench/webmem/chat.html` (the messaging-like page, served on the
+  loopback) as a web app in the real session; minimized with Super+M at 07:38:36. Its scope: 823 MB, 656 MB after
+  `+4.4`'s release at the 2-minute mark, then 650 to 740 MB as the page grew and collected. At 07:53:40 lord-server's
+  own reclaim (15 minutes) asked lord-sessiond, which answered with 344 MB: the scope fell from 657 to 331 MB (−50 %),
+  180 MB of it went to zram, held in 27 MB (6.3:1), and nothing to the swap file. Shown again from the launcher the
+  page drew at once, without a reload. Log and screenshots: `/var/tmp/lordos-webapp-memory/vm152/` on the development
+  machine.
 - **Tests:** `build/webrest-test` (the rules on a made-up clock), `build/webreg-test` (`discardHidden`: off by default,
   a boolean, written only when on), `build/webidle-check off|on` (the real engine, headless, a 2 s mark: off keeps the
   web process; on ends it, nothing loads while hidden, and shown again the page loads in a new web process and answers).
