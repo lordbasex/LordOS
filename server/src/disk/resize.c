@@ -6,6 +6,7 @@
 #include "disk.h"
 
 #include <ctype.h>
+#include <inttypes.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -192,6 +193,18 @@ int rz_gpt_set_end(FpSnap *s, unsigned idx, uint64_t end) {
     header_crc(s->hdr2);
     s->g1.entries_crc = s->g2.entries_crc = crc;
     return 0;
+}
+
+int rz_table_writes(const FpSnap *s, unsigned idx, uint64_t end, char out[2][RZ_WRITE_LINE]) {
+    if (!s->ok || idx >= s->g1.count || s->g1.count != s->g2.count) return 0;
+    const uint8_t *e1 = s->ent1 + (size_t)idx * FSP_ENTRY_SIZE;
+    uint64_t limit = rz_gpt_limit(s, idx), start = rd64(e1 + 32), from = rd64(e1 + 40);
+    if (!limit || end < start || end > limit) return 0;
+    snprintf(out[0], RZ_WRITE_LINE, "{\"op\":\"gpt\",\"entry\":%u,\"copy\":\"backup\",\"from\":%" PRIu64 ",\"to\":%" PRIu64
+             ",\"entriesLba\":%" PRIu64 ",\"headerLba\":%" PRIu64 "}", idx + 1, from, end, (uint64_t)s->g2.entries_lba, s->total - 1);
+    snprintf(out[1], RZ_WRITE_LINE, "{\"op\":\"gpt\",\"entry\":%u,\"copy\":\"primary\",\"from\":%" PRIu64 ",\"to\":%" PRIu64
+             ",\"entriesLba\":%" PRIu64 ",\"headerLba\":1}", idx + 1, from, end, (uint64_t)s->g1.entries_lba);
+    return 2;
 }
 
 /* Every byte the same but [a,b) and [c,d). */

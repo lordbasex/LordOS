@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS 會使用整個磁碟：所有分割區及其資料都將被清除。此動作無法還原。",
   "disk.eraseTitle": "{disk} 上的所有內容都將被清除",
   "disk.freeBoot": "LordOS 會成為電腦開機順序中的第一項。其他系統的開機項目保持不變。",
+  "disk.freeBootWindows": "{win} 第一次啟動時可能會再次把自己排在第一位；這時請在電腦的開機選單中選擇 LordOS。在 LordOS 從網路取得時間之前，它的時鐘可能會相差一個時區，因為 {win} 以本地時間保存電腦時鐘。",
   "disk.freeKeep": "以下內容保持不變：所有現有分割區及其資料（{parts}）。EFI 分割區 {esp} 也不會被格式化：只會在其中加入一個新的 LordOS 資料夾，其他系統的開機檔案保持原樣。",
   "disk.freeNo": "無法安裝在此磁碟現有內容的旁邊：{why}",
   "disk.freeText": "將在可用空間中建立一個 {size} 的新分割區。即便如此，仍請備份所有重要資料：磁碟隨時都可能故障。",

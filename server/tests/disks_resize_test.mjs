@@ -180,6 +180,7 @@ eq('base64: 2 bytes', [...M.fromBase64('AAE=')], [0, 1]);
 eq('base64: not base64', M.fromBase64('ab$c'), null);
 eq('log: write', M.parseLog('write {"op":"gpt","entry":3,"copy":"primary","field":"endLBA","from":10,"to":5}').w.entry, 3);
 eq('log: a broken write is text', M.parseLog('write {nope}').kind, 'text');
+eq('log: the table write a dry run lists (root side rz_table_writes)', M.parseLog('write {"op":"gpt","entry":3,"copy":"backup","from":265289727,"to":126163967,"entriesLba":268435423,"headerLba":268435455}').w, { op: 'gpt', entry: 3, copy: 'backup', from: 265289727, to: 126163967, entriesLba: 268435423, headerLba: 268435455 });
 eq('log: progress', M.parseLog('progress phase=fs done=5 total=10'), { kind: 'progress', phase: 'fs', done: 5, total: 10 });
 eq('log: anything else', M.parseLog('ntfsresize v2022.10.3'), { kind: 'text', text: 'ntfsresize v2022.10.3' });
 eq('done: JSON', M.parseDone('{"part":"sda3","size":5,"dry":false}'), { part: 'sda3', size: 5, dry: false });
@@ -224,6 +225,25 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   const ph = (v) => [...String(v).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
   const badPh = mine.filter((k) => k in j && ph(j[k]) !== ph(en[k]));
   yes(`${lang}: the same {placeholders}`, !badPh.length, badPh.slice(0, 5));
+}
+
+// the disk selected on open (rc1 dual-boot test: an empty DVD drive came first)
+{
+  const dvd = { name: 'sr0', size: 0, removable: true, transport: 'optical' };
+  const dvd2 = { name: 'sr1', size: 0, removable: true, transport: 'optical' };
+  const sda = { name: 'sda', size: 137438953472, removable: false, transport: 'sata' };
+  const usb = { name: 'sdb', size: 16e9, removable: true, transport: 'usb' };
+  const emptyCard = { name: 'mmcblk0', size: 0, removable: true, transport: 'mmc' };
+  const loop = { name: 'loop0', size: 1e9, removable: false, transport: 'loop' };
+  const disc = { name: 'sr0', size: 1.4e9, removable: true, transport: 'optical' };
+  eq('first disk: the hard disk, not the empty DVD drives', M.firstDisk([dvd, dvd2, sda]).name, 'sda');
+  eq('first disk: a USB stick with media still comes first', M.firstDisk([dvd, sda, usb]).name, 'sdb');
+  eq('first disk: an empty card reader is skipped', M.firstDisk([emptyCard, sda]).name, 'sda');
+  eq('first disk: an internal disk before an image file', M.firstDisk([loop, sda]).name, 'sda');
+  eq('first disk: a disc in the drive is not picked over a disk', M.firstDisk([disc, sda]).name, 'sda');
+  eq('first disk: only an image file', M.firstDisk([dvd, loop]).name, 'loop0');
+  eq('first disk: only empty drives: the first', M.firstDisk([dvd, dvd2]).name, 'sr0');
+  eq('first disk: nothing', M.firstDisk([]), undefined);
 }
 
 console.log(`disks-resize-test: ${pass} passed, ${fail} failed`);

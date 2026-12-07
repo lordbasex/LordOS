@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS gebruikt de hele schijf: alle partities en al hun gegevens worden gewist. Dit kan niet ongedaan worden gemaakt.",
   "disk.eraseTitle": "{disk} wordt helemaal gewist",
   "disk.freeBoot": "LordOS wordt het eerste item in de opstartvolgorde van de computer. De andere systemen houden hun items.",
+  "disk.freeBootWindows": "{win} kan zichzelf bij de eerste start weer bovenaan zetten; kies dan LordOS in het opstartmenu van de computer. Tot LordOS de tijd van het netwerk krijgt, kan de klok er je tijdzone naast zitten, omdat {win} de klok van de computer in lokale tijd bijhoudt.",
   "disk.freeKeep": "Dit blijft onaangeroerd: alle bestaande partities en hun gegevens ({parts}). Ook de EFI-partitie {esp} wordt niet geformatteerd: er komt een nieuwe LordOS-map bij, en de opstartbestanden van andere systemen blijven zoals ze zijn.",
   "disk.freeNo": "Installeren naast wat op deze schijf staat is niet mogelijk: {why}",
   "disk.freeText": "In de vrije ruimte wordt één nieuwe partitie van {size} aangemaakt. Maak toch een kopie van alles wat belangrijk is: een schijf kan altijd kapotgaan.",

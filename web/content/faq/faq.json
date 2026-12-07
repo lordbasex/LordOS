@@ -227,6 +227,19 @@
           }
         },
         {
+          "id": "dual-boot-windows-start",
+          "q": {
+            "en": "Next to Windows, why does the computer go straight to Windows, or show the wrong time?",
+            "es": "Al lado de Windows, ¿por qué la computadora arranca directo en Windows o muestra mal la hora?",
+            "pt": "Ao lado do Windows, por que o computador vai direto para o Windows ou mostra a hora errada?"
+          },
+          "a": {
+            "en": "The installer puts LordOS first in the computer's boot order, but the first time Windows starts afterwards it usually puts itself first again. LordOS never changes the boot order by itself: choose LordOS in the computer's boot menu (the key it shows at power-on, often F12, F11, F8 or Esc), or put it first again from Windows with `bcdedit` (the steps are in [docs/ISO.md](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md), \"Beside Windows\"). The time: Windows keeps the computer's hardware clock in local time and LordOS, like every Linux, in UTC, so each one is off by your time zone until it gets the time from the network. The fix is one setting in Windows (`RealTimeIsUniversal`, same page); LordOS doesn't switch its clock by itself. In development for 0.8.10 (the latest release is 0.8.9.6.3): choosing Windows in LordOS's menu on a virtual machine (Proxmox, Machines) no longer shows a garbled screen.",
+            "es": "El instalador pone LordOS primero en el orden de arranque de la computadora, pero la primera vez que Windows arranca después suele volver a ponerse primero. LordOS nunca cambia el orden de arranque por su cuenta: elegí LordOS en el menú de arranque de la computadora (la tecla que muestra al encender, muchas veces F12, F11, F8 o Esc), o volvé a ponerlo primero desde Windows con `bcdedit` (los pasos están en [docs/ISO.md](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md), \"Beside Windows\"). La hora: Windows guarda el reloj de hardware de la computadora en hora local y LordOS, como todo Linux, en UTC, así que cada uno queda corrido por tu zona horaria hasta que toma la hora de la red. Se arregla con un ajuste en Windows (`RealTimeIsUniversal`, en la misma página); LordOS no cambia su reloj por su cuenta. En desarrollo para la 0.8.10 (la última versión publicada es la 0.8.9.6.3): elegir Windows en el menú de LordOS en una máquina virtual (Proxmox, Máquinas) ya no muestra la pantalla rota.",
+            "pt": "O instalador coloca o LordOS em primeiro na ordem de inicialização do computador, mas na primeira vez que o Windows inicia depois disso ele costuma se colocar em primeiro de novo. O LordOS nunca muda a ordem de inicialização sozinho: escolha o LordOS no menu de inicialização do computador (a tecla que ele mostra ao ligar, muitas vezes F12, F11, F8 ou Esc), ou coloque-o em primeiro de novo pelo Windows com `bcdedit` (os passos estão em [docs/ISO.md](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md), \"Beside Windows\"). A hora: o Windows guarda o relógio de hardware do computador em hora local e o LordOS, como todo Linux, em UTC, então cada um fica adiantado ou atrasado pelo seu fuso horário até pegar a hora da rede. A correção é um ajuste no Windows (`RealTimeIsUniversal`, na mesma página); o LordOS não muda o relógio sozinho. Em desenvolvimento para a 0.8.10 (a última versão publicada é a 0.8.9.6.3): escolher o Windows no menu do LordOS numa máquina virtual (Proxmox, Máquinas) não mostra mais a tela embaralhada."
+          }
+        },
+        {
           "id": "manual-partitioning",
           "q": {
             "en": "Can I choose the partitions myself when installing?",
