@@ -1040,7 +1040,10 @@ Now the subtree stays **root-owned** and the scopes are created by root:
 
   The write to the scope's `memory.reclaim` (the kernel's proactive reclaim: cold pages to swap, clean page cache
   dropped; nothing killed, frozen or limited) runs in a child of the placement process, after the answer, so an app's
-  launch never waits behind it. lord-server asks once (again only after it was in sight) for a web app's or Linux app's
+  launch never waits behind it; the child keeps no descriptor but the scope's folder, is reaped with the next request
+  and ended if its write runs past 60 s. For both requests (since this change) the peer is also checked through its
+  pidfd (`SO_PEERPIDFD`): the process whose `/proc` entries were read must still be the one that connected, never a
+  later process that got its pid ("err peer gone"). lord-server asks once (again only after it was in sight) for a web app's or Linux app's
   scope whose Wayland windows have all been out of sight for 15 minutes, or that has no window left (a web app closed
   into the background, a tray app), and that neither holds a camera or sound device nor has a sound stream under one
   of its pids (a WebKit web process's stream holds every web app; a Flatpak's stream carries its own namespace's pid
