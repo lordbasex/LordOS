@@ -196,6 +196,7 @@
   "check.tooSmall": "{mount} cần ít nhất {min}.",
   "check.keptSystem": "{part} giữ lại tệp nên không thể là {mount}: thư mục hệ thống phải được định dạng. Chỉ /home mới có thể giữ lại tệp.",
   "check.keptFs": "{part} không thể giữ lại tệp khi là {mount}: nó phải là ext4, ext3, ext2, XFS hoặc Btrfs. Hãy định dạng nó, hoặc chọn phân vùng khác.",
+  "check.fatNotEsp": "{part} là FAT nhưng loại của nó không phải “EFI System”, nên không thể là phân vùng EFI. Hãy đổi loại (trong cfdisk: Type → EFI System) rồi tìm lại, hoặc tạo một phân vùng EFI mới.",
   "check.noBiosGrub": "Máy tính này khởi động ở chế độ BIOS, nên ổ đĩa cần một phân vùng BIOS boot: giữ phân vùng hiện có, hoặc tạo mới với điểm gắn kết “BIOS boot”.",
   "check.manyBiosGrub": "Chỉ có thể có một phân vùng BIOS boot: hãy xóa hoặc gỡ các phân vùng còn lại.",
   "check.biosGrubSize": "Phân vùng BIOS boot mới phải có kích thước đúng 1 MB.",

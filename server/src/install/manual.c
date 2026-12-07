@@ -132,13 +132,14 @@ const char *mp_disk_why(const MpFacts *f) {
     if (!f->uefi && !FSP_CAN_BIOS) return "install.manual.needUefi";
     if (f->uefi && !f->boot_tool) return "install.manual.noBootTool";
     if (f->busy) return "install.manual.busy";
+    if (f->table_why && !strcmp(f->table_why, "install.gpt.unreadable")) return f->table_why;
     /* a blank disk: a new GPT, with the whole disk as free space (fp_blank proved there is nothing on it) */
     if (f->blank) return f->mbr == FSP_MBR_NONE && f->table_ok && f->table && f->table->n == 0 ? NULL : "install.manual.tableDamaged";
     if (f->mbr == FSP_MBR_NONE) return "install.manual.notBlank";
     if (f->mbr == FSP_MBR_DOS) return "install.manual.mbr";
     if (f->mbr == FSP_MBR_HYBRID) return "install.manual.hybridMbr";
     if (f->mbr != FSP_MBR_PROTECTIVE) return "install.manual.noTable";
-    if (!f->table_ok || !f->table) return "install.manual.tableDamaged";
+    if (!f->table_ok || !f->table) return f->table_why ? f->table_why : "install.manual.tableDamaged";
     return NULL;
 }
 

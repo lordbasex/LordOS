@@ -231,5 +231,83 @@ want "blank 4K: last = total - 6" $(( SIZE * 256 - 6 )) "$LAST"
 out=$("$CLI" apply "$L" --uefi --tag "$T" --create "esp:256:$((256 + 512 * 256 - 1)),root:$((256 + 512 * 256)):$E4" | tail -1); echo "  $out"
 case "$out" in "apply ok "*) ok "blank 4K: applied" ;; *) bad "blank 4K: $out" ;; esac
 detach
+echo "== #361: tables made by util-linux (sfdisk = cfdisk's libfdisk), fdisk, parted and gdisk; an enlarged disk"
+FREECLI=$PWD/build/freepart-cli
+# the issue's disk, scaled: EFI 512M (FAT32), swap 2G, a 8G btrfs, the rest btrfs (cfdisk: first usable sector 2048)
+ul_disk() {                                     # $1: the EFI partition's type in sfdisk's terms (U: EFI System, L: Linux filesystem)
+    rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"
+    printf 'label: gpt\nsize=512M, type=%s\nsize=2G, type=S\nsize=8G, type=L\ntype=L\n' "$1" | sfdisk -q "$IMG" || bad "sfdisk"
+    attach
+    mkfs.fat -F32 "${LOOP}p1" >/dev/null; mkswap "${LOOP}p2" >/dev/null
+    if command -v mkfs.btrfs >/dev/null; then mkfs.btrfs -q -f "${LOOP}p3" >/dev/null; mkfs.btrfs -q -f "${LOOP}p4" >/dev/null
+    else mkfs.ext4 -q -F "${LOOP}p3"; mkfs.ext4 -q -F "${LOOP}p4"; fi
+    mount "${LOOP}p4" "$MNT"; mkdir -p "$MNT/alice"; head -c 3000000 /dev/urandom >"$MNT/alice/known-file"; umount "$MNT"
+    sync
+}
+ul_disk U
+sgdisk -v "$LOOP" | grep -q "util-linux fdisk program" && ok "util-linux: sgdisk -v prints its gap note" || bad "util-linux: no gap note"
+out=$("$CLI" probe "$L" --uefi | head -1); echo "  $out"
+case "$out" in *"why=- lsec=512 first=2048 "*) ok "util-linux: manual partitioning offered" ;; *) bad "util-linux manual: $out" ;; esac
+"$CLI" probe "$L" --uefi | grep -q '^part 1 2048 1050623 esp=1 bios=0 fs=vfat$' && ok "util-linux: the EFI partition seen" || bad "util-linux: EFI partition"
+out=$("$FREECLI" probe "$L" --uefi); echo "  $out"
+case "$out" in *"why=install.free.noRoom "*) ok "util-linux: beside refused only for room (the disk is full)" ;; *) bad "util-linux free: $out" ;; esac
+# the issue's plan: EFI kept as /boot/efi, 3 formatted as /, 4 kept as /home, swap reused
+T=$(tag); sync; esp_ul=$(sectors 2048 1048576); home_ul=$(dd if="${LOOP}p4" bs=1M count=64 2>/dev/null | sha256sum)
+out=$("$CLI" apply "$L" --uefi --tag "$T" --esp 1 --swap 2 --root 3 --home 4 | tail -1); echo "  $out"
+case "$out" in "apply ok root=${LOOP}p3 home=${LOOP}p4 swap=${LOOP}p2 esp=${LOOP}p1 "*) ok "util-linux: the issue's plan applied" ;; *) bad "util-linux apply: $out" ;; esac
+sync
+want "util-linux: EFI partition bytes unchanged" "$esp_ul" "$(sectors 2048 1048576)"
+want "util-linux: kept /home unchanged" "$home_ul" "$(dd if="${LOOP}p4" bs=1M count=64 2>/dev/null | sha256sum)"
+want "util-linux: / is ext4" ext4 "$(blkid -p -s TYPE -o value "${LOOP}p3")"
+detach
+sgdisk -v "$IMG" | grep -q "No problems found" && ok "util-linux: sgdisk -v still clean" || bad "util-linux: sgdisk -v after"
+
+ul_disk L                                       # cfdisk's default type left on the FAT32 partition
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=- "*) ok "util-linux, EFI left as Linux filesystem: table accepted (the editor names the partition)" ;; *) bad "util-linux L: $out" ;; esac
+out=$("$FREECLI" probe "$L" --uefi)
+case "$out" in *"why=install.free.fatNotEsp "*) ok "util-linux, EFI left as Linux filesystem: beside says the type is wrong" ;; *) bad "util-linux L free: $out" ;; esac
+T=$(tag); out=$("$CLI" apply "$L" --uefi --tag "$T" --esp 1 --root 3 | tail -1)
+case "$out" in "apply install.manual.notEsp "*) ok "util-linux L: it can't be the EFI partition" ;; *) bad "util-linux L apply: $out" ;; esac
+detach
+
+for tool in fdisk parted gdisk; do
+    rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"
+    case $tool in
+        fdisk)  printf 'g\nn\n\n\n+512M\nt\n1\nn\n\n\n+8G\nw\n' | fdisk "$IMG" >/dev/null 2>&1 ;;
+        parted) parted -s "$IMG" mklabel gpt mkpart esp fat32 1MiB 513MiB set 1 esp on mkpart r ext4 513MiB 8705MiB ;;
+        gdisk)  printf 'o\ny\nn\n\n\n+512M\nef00\nn\n\n\n+8G\n8300\nw\ny\n' | gdisk "$IMG" >/dev/null 2>&1 ;;
+    esac
+    attach
+    out=$("$CLI" probe "$L" --uefi | head -1)
+    case "$out" in *"why=- "*) ok "$tool: manual partitioning offered ($(echo "$out" | grep -o 'first=[0-9]*'))" ;; *) bad "$tool: $out" ;; esac
+    "$CLI" probe "$L" --uefi | grep -q '^part 1 2048 1050623 esp=1 ' && ok "$tool: EFI partition typed" || bad "$tool: EFI type"
+    detach
+done
+
+# a virtual disk enlarged after partitioning: the backup copy is no longer at the end
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"
+printf 'label: gpt\nsize=512M, type=U\nsize=4G, type=L\n' | sfdisk -q "$IMG"
+truncate -s $((SIZE + 1024))M "$IMG"; attach
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=install.gpt.notAtEnd "*) ok "enlarged disk: said so" ;; *) bad "enlarged: $out" ;; esac
+detach; sgdisk -e "$IMG" >/dev/null; attach
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=- "*) ok "enlarged disk after sgdisk -e: offered" ;; *) bad "after -e: $out" ;; esac
+detach
+# the backup header damaged; the two copies' entries differ
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"
+printf 'label: gpt\nsize=512M, type=U\nsize=4G, type=L\n' | sfdisk -q "$IMG"
+TS=$(( SIZE * 2048 ))
+printf 'X' | dd of="$IMG" bs=1 seek=$(( (TS - 1) * 512 + 24 )) conv=notrunc 2>/dev/null; attach
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=install.gpt.backupBad "*) ok "damaged backup header: said so" ;; *) bad "backup: $out" ;; esac
+detach
+printf 'label: gpt\nsize=512M, type=U\nsize=4G, type=L\n' | sfdisk -q "$IMG"
+printf 'X' | dd of="$IMG" bs=1 seek=$(( 512 + 16 )) conv=notrunc 2>/dev/null; attach
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=install.gpt.primaryBad "*) ok "damaged main header: said so" ;; *) bad "main: $out" ;; esac
+detach
+
 echo "== $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -199,6 +199,7 @@
   "check.tooSmall": "{mount} needs at least {min}.",
   "check.keptSystem": "{part} keeps its files, so it can’t be {mount}: a system folder has to be formatted. Only /home can keep its files.",
   "check.keptFs": "{part} can’t keep its files as {mount}: it has to be ext4, ext3, ext2, XFS or Btrfs. Format it, or choose another partition.",
+  "check.fatNotEsp": "{part} is FAT, but its type is not “EFI System”, so it can’t be the EFI partition. Change its type (in cfdisk: Type → EFI System) and search again, or create a new EFI partition.",
   "check.noBiosGrub": "This computer started in BIOS mode, so the disk needs a BIOS boot partition: keep the one there is, or create one with the mount point “BIOS boot”.",
   "check.manyBiosGrub": "There can be only one BIOS boot partition: delete or remove the others.",
   "check.biosGrubSize": "A new BIOS boot partition must be exactly 1 MB.",

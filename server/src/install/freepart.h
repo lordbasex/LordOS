@@ -10,6 +10,7 @@
 /* A disk's boot structures, byte for byte. */
 typedef struct {
     int ok;                                     /* both GPT copies read and sound */
+    const char *why;                            /* when not: fsp_gpt_why's key (#361) */
     unsigned lsec;
     uint64_t total;
     uint8_t mbr[512], hdr1[4096], hdr2[4096], ent1[FSP_MAX_PARTS * FSP_ENTRY_SIZE], ent2[FSP_MAX_PARTS * FSP_ENTRY_SIZE];

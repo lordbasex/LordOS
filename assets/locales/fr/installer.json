@@ -199,6 +199,7 @@
   "check.tooSmall": "{mount} nécessite au moins {min}.",
   "check.keptSystem": "{part} conserve ses fichiers, elle ne peut donc pas être {mount} : un dossier système doit être formaté. Seul /home peut conserver ses fichiers.",
   "check.keptFs": "{part} ne peut pas conserver ses fichiers comme {mount} : elle doit être en ext4, ext3, ext2, XFS ou Btrfs. Formatez-la ou choisissez une autre partition.",
+  "check.fatNotEsp": "{part} est en FAT, mais son type n’est pas « EFI System », elle ne peut donc pas être la partition EFI. Changez son type (dans cfdisk : Type → EFI System) et recherchez à nouveau, ou créez une nouvelle partition EFI.",
   "check.noBiosGrub": "Cet ordinateur a démarré en mode BIOS : le disque a donc besoin d’une partition BIOS boot. Conservez celle qui existe ou créez-en une avec le point de montage « BIOS boot ».",
   "check.manyBiosGrub": "Il ne peut y avoir qu’une seule partition BIOS boot : supprimez ou retirez les autres.",
   "check.biosGrubSize": "Une nouvelle partition BIOS boot doit faire exactement 1 Mo.",

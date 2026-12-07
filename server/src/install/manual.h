@@ -55,6 +55,7 @@ typedef struct {
     unsigned fs_avail;          /* bit MpFs: its mkfs exists (MP_FS_EXT4 is always taken as there) */
     FspMbr mbr;
     int table_ok;
+    const char *table_why;      /* when not table_ok: an "install.gpt.*" key saying why, or NULL */
     const FspTable *table;
     int blank;                  /* fp_blank: no table and nothing on the disk; `table` is then the new GPT's empty
                                    usable area (fsp_new_gpt), with no partitions */

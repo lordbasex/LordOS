@@ -196,6 +196,7 @@
   "check.tooSmall": "{mount} 至少需要 {min}。",
   "check.keptSystem": "{part} 保留其中文件，因此不能用作 {mount}：系统文件夹必须格式化。只有 /home 可以保留文件。",
   "check.keptFs": "{part} 不能作为 {mount} 保留文件：它必须是 ext4、ext3、ext2、XFS 或 Btrfs。请将其格式化，或选择其他分区。",
+  "check.fatNotEsp": "{part} 是 FAT，但其类型不是“EFI System”，因此不能作为 EFI 分区。请更改其类型（在 cfdisk 中：Type → EFI System）后重新搜索，或新建一个 EFI 分区。",
   "check.noBiosGrub": "这台电脑以 BIOS 模式启动，因此磁盘需要一个 BIOS boot 分区：保留现有的，或用挂载点“BIOS boot”创建一个。",
   "check.manyBiosGrub": "BIOS boot 分区只能有一个：请删除或移除其他的。",
   "check.biosGrubSize": "新的 BIOS boot 分区必须正好是 1 MB。",

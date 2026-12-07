@@ -200,6 +200,7 @@
   "check.tooSmall": "{mount} reikia bent {min}.",
   "check.keptSystem": "{part} palieka savo failus, todėl negali būti {mount}: sistemos aplankas turi būti suformatuotas. Failus palikti gali tik /home.",
   "check.keptFs": "{part} negali palikti savo failų kaip {mount}: jis turi būti ext4, ext3, ext2, XFS arba Btrfs. Suformatuokite jį arba pasirinkite kitą skaidinį.",
+  "check.fatNotEsp": "{part} yra FAT, bet jo tipas nėra „EFI System“, todėl jis negali būti EFI skaidinys. Pakeiskite tipą (cfdisk: Type → EFI System) ir ieškokite iš naujo arba sukurkite naują EFI skaidinį.",
   "check.noBiosGrub": "Šis kompiuteris paleistas BIOS režimu, todėl diskui reikia BIOS paleidimo skaidinio: palikite esamą arba sukurkite naują su prijungimo tašku „BIOS paleidimas“.",
   "check.manyBiosGrub": "BIOS paleidimo skaidinys gali būti tik vienas: ištrinkite kitus arba juos pašalinkite.",
   "check.biosGrubSize": "Naujas BIOS paleidimo skaidinys turi būti lygiai 1 MB.",

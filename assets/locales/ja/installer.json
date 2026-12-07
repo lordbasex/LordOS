@@ -196,6 +196,7 @@
   "check.tooSmall": "{mount} には {min} 以上必要です。",
   "check.keptSystem": "{part} はファイルを残す設定なので、{mount} にはできません：システムフォルダはフォーマットが必要です。ファイルを残せるのは /home だけです。",
   "check.keptFs": "{part} は {mount} としてファイルを残せません：ext4、ext3、ext2、XFS、Btrfs のいずれかである必要があります。フォーマットするか、別のパーティションを選んでください。",
+  "check.fatNotEsp": "{part} は FAT ですが、種類が「EFI System」ではないため EFI パーティションにできません。種類を変更して（cfdisk では Type → EFI System）もう一度検索するか、新しい EFI パーティションを作成してください。",
   "check.noBiosGrub": "このコンピュータは BIOS モードで起動したため、ディスクに BIOS boot パーティションが必要です。既存のものを残すか、マウントポイント「BIOS boot」で作成してください。",
   "check.manyBiosGrub": "BIOS boot パーティションは 1 つだけです。ほかのものは削除してください。",
   "check.biosGrubSize": "新しい BIOS boot パーティションは、ちょうど 1 MB にする必要があります。",

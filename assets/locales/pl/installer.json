@@ -200,6 +200,7 @@
   "check.tooSmall": "{mount} wymaga co najmniej {min}.",
   "check.keptSystem": "{part} zachowuje pliki, więc nie może być {mount}: folder systemowy musi zostać sformatowany. Tylko /home może zachować swoje pliki.",
   "check.keptFs": "{part} nie może zachować plików jako {mount}: musi mieć system plików ext4, ext3, ext2, XFS lub Btrfs. Sformatuj ją albo wybierz inną partycję.",
+  "check.fatNotEsp": "{part} jest FAT, ale jej typ to nie „EFI System”, więc nie może być partycją EFI. Zmień jej typ (w cfdisk: Type → EFI System) i wyszukaj ponownie albo utwórz nową partycję EFI.",
   "check.noBiosGrub": "Ten komputer uruchomił się w trybie BIOS, więc dysk potrzebuje partycji rozruchowej BIOS: zachowaj istniejącą albo utwórz nową z punktem montowania „rozruch BIOS”.",
   "check.manyBiosGrub": "Może być tylko jedna partycja rozruchowa BIOS: usuń pozostałe.",
   "check.biosGrubSize": "Nowa partycja rozruchowa BIOS musi mieć dokładnie 1 MB.",

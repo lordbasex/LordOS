@@ -200,6 +200,7 @@
   "check.tooSmall": "{mount} are nevoie de cel puțin {min}.",
   "check.keptSystem": "{part} își păstrează fișierele, deci nu poate fi {mount}: un dosar de sistem trebuie formatat. Doar /home își poate păstra fișierele.",
   "check.keptFs": "{part} nu își poate păstra fișierele ca {mount}: trebuie să fie ext4, ext3, ext2, XFS sau Btrfs. Formatați-o sau alegeți altă partiție.",
+  "check.fatNotEsp": "{part} este FAT, dar tipul ei nu este „EFI System”, deci nu poate fi partiția EFI. Schimbați-i tipul (în cfdisk: Type → EFI System) și căutați din nou sau creați o partiție EFI nouă.",
   "check.noBiosGrub": "Acest computer a pornit în modul BIOS, deci discul are nevoie de o partiție BIOS boot: păstrați-o pe cea existentă sau creați una cu punctul de montare „BIOS boot”.",
   "check.manyBiosGrub": "Poate exista o singură partiție BIOS boot: ștergeți sau eliminați celelalte.",
   "check.biosGrubSize": "O partiție BIOS boot nouă trebuie să aibă exact 1 MB.",

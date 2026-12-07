@@ -199,6 +199,7 @@
   "check.tooSmall": "{mount} için en az {min} gerekir.",
   "check.keptSystem": "{part} dosyalarını koruyor, bu yüzden {mount} olamaz: sistem klasörü biçimlendirilmelidir. Yalnızca /home dosyalarını koruyabilir.",
   "check.keptFs": "{part}, {mount} olarak dosyalarını koruyamaz: ext4, ext3, ext2, XFS veya Btrfs olmalıdır. Biçimlendirin ya da başka bir bölüm seçin.",
+  "check.fatNotEsp": "{part} FAT ama türü “EFI System” değil, bu yüzden EFI bölümü olamaz. Türünü değiştirin (cfdisk’te: Type → EFI System) ve yeniden arayın ya da yeni bir EFI bölümü oluşturun.",
   "check.noBiosGrub": "Bu bilgisayar BIOS kipinde açıldı, bu yüzden diskin bir BIOS önyükleme bölümüne ihtiyacı var: mevcut olanı koruyun veya “BIOS önyükleme” bağlama noktasıyla yeni bir tane oluşturun.",
   "check.manyBiosGrub": "Yalnızca bir BIOS önyükleme bölümü olabilir: diğerlerini silin veya kaldırın.",
   "check.biosGrubSize": "Yeni bir BIOS önyükleme bölümü tam 1 MB olmalıdır.",

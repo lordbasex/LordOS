@@ -48,6 +48,7 @@ void mpp_probe(const char *disk, MppProbe *p) {
     f->busy = p->fp.facts.busy;
     f->mbr = p->fp.facts.mbr;
     f->table_ok = p->fp.facts.table_ok;
+    f->table_why = p->fp.facts.table_why;
     f->table = &p->fp.table;
     f->fs_avail = 1u << MP_FS_EXT4;
     if (access("/usr/sbin/mkfs.xfs", X_OK) == 0) f->fs_avail |= 1u << MP_FS_XFS;

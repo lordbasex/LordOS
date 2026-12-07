@@ -196,6 +196,7 @@
   "check.tooSmall": "{mount} memerlukan sekurang-kurangnya {min}.",
   "check.keptSystem": "{part} mengekalkan failnya, jadi ia tidak boleh menjadi {mount}: folder sistem mesti diformat. Hanya /home boleh mengekalkan failnya.",
   "check.keptFs": "{part} tidak boleh mengekalkan failnya sebagai {mount}: ia mesti ext4, ext3, ext2, XFS atau Btrfs. Formatkannya, atau pilih partition lain.",
+  "check.fatNotEsp": "{part} ialah FAT, tetapi jenisnya bukan “EFI System”, jadi ia tidak boleh menjadi partisi EFI. Tukar jenisnya (dalam cfdisk: Type → EFI System) dan cari semula, atau cipta partisi EFI baharu.",
   "check.noBiosGrub": "Komputer ini bermula dalam mod BIOS, jadi cakera memerlukan partition BIOS boot: kekalkan yang sedia ada, atau cipta satu dengan titik lekap “BIOS boot”.",
   "check.manyBiosGrub": "Hanya boleh ada satu partition BIOS boot: padam yang lain.",
   "check.biosGrubSize": "Partition BIOS boot baharu mestilah tepat 1 MB.",

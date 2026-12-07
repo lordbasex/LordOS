@@ -88,6 +88,12 @@ static void disk(void) {
     setup(); facts.mbr = FSP_MBR_NONE; WHY(&facts, &p, "install.manual.notBlank");     /* no table, but not proven blank */
     setup(); facts.table_ok = 0; WHY(&facts, &p, "install.manual.tableDamaged");
     setup(); facts.table = NULL; WHY(&facts, &p, "install.manual.tableDamaged");
+    /* #361: the probe's specific reason is what the person reads */
+    setup(); facts.table_ok = 0; facts.table_why = "install.gpt.toolProblem"; WHY(&facts, &p, "install.gpt.toolProblem");
+    setup(); facts.table_ok = 0; facts.table_why = "install.gpt.notAtEnd"; WHY(&facts, &p, "install.gpt.notAtEnd");
+    setup(); facts.mbr = FSP_MBR_NONE; facts.table_ok = 0; facts.table_why = "install.gpt.unreadable"; WHY(&facts, &p, "install.gpt.unreadable");
+    setup(); facts.busy = 1; facts.table_ok = 0; facts.table_why = "install.gpt.unreadable"; WHY(&facts, &p, "install.manual.busy");
+    setup(); facts.table_why = "install.gpt.toolProblem"; T(mp_disk_why(&facts) == NULL);     /* only read when the table is refused */
     setup(); T(mp_disk_why(&facts) == NULL);
 }
 

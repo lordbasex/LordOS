@@ -353,16 +353,33 @@ when `install-disks` says the disk qualifies:
 |---|---|
 | The live system booted through UEFI, and `efibootmgr` is in the image | `install.free.needUefi`, `install.free.noBootTool` |
 | A GPT with a plain protective MBR: not MBR, not a hybrid MBR, not a blank disk | `install.free.mbr`, `install.free.hybridMbr`, `install.free.noTable` |
-| A sound table (below) | `install.free.tableDamaged` |
-| Exactly one EFI partition, on FAT, with 32 MB free and no `EFI/LordOS` folder yet | `install.free.noEsp`, `manyEsps`, `espNotFat`, `espUnreadable`, `espFull`, `espHasLordOS` |
+| A sound table (below) | `install.gpt.*` (which check failed, below); `install.free.tableDamaged` only when none applies |
+| Exactly one EFI partition, on FAT, with 32 MB free and no `EFI/LordOS` folder yet; a FAT partition whose type is not "EFI System" (cfdisk's default type is "Linux filesystem") is named as such | `install.free.noEsp`, `install.free.fatNotEsp`, `manyEsps`, `espNotFat`, `espUnreadable`, `espFull`, `espHasLordOS` |
 | An unpartitioned region of at least 8 GB (the size an erase install requires of the disk), after aligning it, and a free table slot; an existing empty partition doesn't count, it has to be deleted first | `install.free.noRoom`, `install.free.tableFull` |
 | Nothing mounted, swapped or held (device-mapper, md) on the disk | `install.free.busy` |
 
 A sound table means all of this agrees: both GPT headers and both entry arrays, read directly from
-the disk, with their CRCs; `sgdisk -v` says "No problems found." with no warning but its note that a partition doesn't end on the alignment; `sgdisk -p` has only
-the lines a healthy GPT prints; and the two descriptions match, partition by partition. sgdisk answers
-0 on a corrupt table, so its exit code means nothing here. An MBR disk never reaches sgdisk. Anything
-unknown is a refusal: at worst, erasing is the only option offered.
+the disk, with their CRCs; `sgdisk -v` says "No problems found." with no warning but its notes that a partition doesn't end on the alignment
+and that there is a gap the UEFI specification allows (exactly those texts, numbers aside): between the main entry array and the first usable
+sector (every util-linux table: fdisk, sfdisk and cfdisk start the usable area at sector 2048, #361), between the main header and its entry
+array (`sgdisk -j`), and between the backup entry array and the backup header (`sgdisk -e` on such a disk after it was enlarged); `sgdisk -p`
+has only the lines a healthy GPT prints; and the two descriptions match, partition by partition, the first and last usable sectors included.
+sgdisk answers 0 on a corrupt table, so its exit code means nothing here. An MBR disk never reaches sgdisk. Anything unknown is a refusal: at
+worst, erasing is the only option offered. Tables made by util-linux (first usable 2048), parted, gdisk and sgdisk (first usable 34) are all
+sound (`tests/manualpart_loop.sh`, #361 section).
+
+When the table isn't sound, the reason says which check failed (free space and manual partitioning alike):
+
+| What failed | Reason |
+|---|---|
+| The disk can't be read | `install.gpt.unreadable` |
+| The main GPT header (sector 1): signature, CRC or fields | `install.gpt.primaryBad` |
+| The main header is sound for a disk of another size: the disk was enlarged or shrunk after partitioning (fix: `sgdisk -e`) | `install.gpt.notAtEnd` |
+| The backup header (last sector) | `install.gpt.backupBad` |
+| The two copies or their entry arrays differ, or an array's CRC is wrong | `install.gpt.copiesDiffer` |
+| `sgdisk -v` reports anything but the notes above | `install.gpt.toolProblem` |
+| `sgdisk -p` can't be read, or doesn't match the bytes | `install.gpt.unclear` |
+| Partitions overlap or leave the usable area | `install.gpt.overlap` |
 
 When the disk has no room. The installer doesn't shrink partitions. It says why the choice isn't
 available; make room with the other system's own disk tool, by shrinking or deleting a partition, keep
@@ -466,7 +483,7 @@ What the disk needs (the root side checks each, `mp_disk_why` in `server/src/ins
 | The live system booted through UEFI, and `efibootmgr` is in the image | `install.manual.needUefi`, `install.manual.noBootTool` |
 | A GPT with a plain protective MBR, or a blank disk (below); not MBR, not a hybrid MBR (use **Erase the disk** for those) | `install.manual.mbr`, `hybridMbr` |
 | A disk without a table must be really blank: no file system, encryption or anything else blkid finds on the whole disk | `install.manual.notBlank` |
-| A sound table, read exactly as in "Installing in free space" | `install.manual.tableDamaged` |
+| A sound table, read exactly as in "Installing in free space" | `install.gpt.*` (the same reasons), `install.manual.tableDamaged` only when none applies |
 | Nothing mounted, swapped or held on the disk | `install.manual.busy` |
 
 **A blank disk** (0.8.10.1: a new disk, or a new virtual machine's; the Disk step shows "empty (no partitions)").

@@ -214,7 +214,12 @@ export function review(disk, m, swapFile) {
     const grubs = keptGrub.length + (at[BIOS_GRUB] || []).length;
     if (grubs === 0) err('check.noBiosGrub');
     else if (grubs > 1) err('check.manyBiosGrub');
-  } else if (!at['/boot/efi']) err('install.manual.noEsp');
+  } else if (!at['/boot/efi']) {
+    // a FAT partition whose type was left as something else (cfdisk's default "Linux filesystem", #361) can't be it: say so
+    const fat = parts.find((p) => !p.esp && (p.fs || p.fstype) === 'vfat' && choiceOf(m, p.num).act !== 'delete');
+    if (fat) err('check.fatNotEsp', { part: fat.name });
+    else err('install.manual.noEsp');
+  }
   if (at.swap && swapFile > 0) err('install.manual.twoSwaps');
 
   // every write, in the order it happens

@@ -199,6 +199,7 @@
   "check.tooSmall": "{mount} behöver minst {min}.",
   "check.keptSystem": "{part} behåller sina filer och kan därför inte vara {mount}: en systemmapp måste formateras. Bara /home kan behålla sina filer.",
   "check.keptFs": "{part} kan inte behålla sina filer som {mount}: den måste vara ext4, ext3, ext2, XFS eller Btrfs. Formatera den eller välj en annan partition.",
+  "check.fatNotEsp": "{part} är FAT, men dess typ är inte ”EFI System”, så den kan inte vara EFI-partitionen. Ändra typen (i cfdisk: Type → EFI System) och sök igen, eller skapa en ny EFI-partition.",
   "check.noBiosGrub": "Den här datorn startade i BIOS-läge, så skivan behöver en BIOS boot-partition: behåll den som finns eller skapa en med monteringspunkten ”BIOS boot”.",
   "check.manyBiosGrub": "Det kan bara finnas en BIOS boot-partition: ta bort de andra.",
   "check.biosGrubSize": "En ny BIOS boot-partition måste vara exakt 1 MB.",

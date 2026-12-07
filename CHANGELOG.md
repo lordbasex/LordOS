@@ -13,7 +13,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 The 0.8.10.1 pre-release (in development; to be tagged `v0.8.10.1-beta`), on top of 0.8.10-beta: web apps give memory
 back while out of sight and zram is on by default; the Cube style with its live aquarium background; community styles'
 own aquarium models; a memory pressure guard, on by default; Machines' window no longer stays on "Starting…"; and
-the installer's Advanced mode works on a blank disk.
+the installer's Advanced mode works on a blank disk, and on disks partitioned with cfdisk, fdisk or sfdisk (#361).
 Themes pinned to LordOS-themes-official@8f6f6525bb1e (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`,
 and Cube's `minLordOS` 0.8.10.1).
 The paper's edition of 2026-12-07 ("0.8.10 Beta + 0.8.10.1 in development"), the Desktops page and the FAQ describe
@@ -201,6 +201,31 @@ it, labelled "in development for 0.8.10.1".
   lordos-theme-kit's `COMMUNITY_MODELS` turns on with it (kit branch `feat/community-models-on`).
 
 ### Fixed
+
+- **Installer: disks partitioned with cfdisk, fdisk or sfdisk are no longer refused as "the partition table has
+  problems"** (#361, in development for 0.8.10.1; `server/src/install/freespace.c` `fsp_verify_clean`, `fsp_gpt_why`,
+  `freepart.c` `fp_probe`, `manual.c` `mp_disk_why`, `apps/installer/manualmodel.js`). In 0.8.10-beta a 100 GB virtio
+  disk prepared with util-linux's cfdisk (GPT: EFI 512M FAT32, swap 2G, two btrfs) showed its partitions in the Disk
+  step, but both **Install beside** and **Choosing the partitions** said the table "has problems, or could not be read
+  with certainty", so only **Erase the disk** was left. The cause: every util-linux table (fdisk, sfdisk, cfdisk) starts
+  the usable area at sector 2048, a valid GPT, and `sgdisk -v` prints a note about that gap ("The util-linux fdisk
+  program often creates disks like this") before "No problems found."; the root side refused any `sgdisk -v` text with
+  a warning in it. It now accepts exactly that note, and the other two gaps the UEFI specification allows (main header
+  to main table, `sgdisk -j`; backup table to backup header, left by `sgdisk -e` on an enlarged disk), numbers aside;
+  everything else is as strict as before (both headers and entry arrays read byte for byte with their CRCs, `sgdisk -p`
+  matching the raw bytes, first and last usable sector included). When a table really isn't sound, the reason now says
+  which check failed instead of the generic one, in every language: the disk can't be read, the main or the backup
+  header is damaged, the disk was enlarged after partitioning (the backup copy isn't at the end; `sgdisk -e`), the two
+  copies differ, `sgdisk -v` found a problem, `sgdisk -p` doesn't match the bytes, partitions overlap
+  (`install.gpt.*`). And a FAT partition whose type was left as cfdisk's default "Linux filesystem" is named as the
+  problem: **Install beside** says the disk's FAT partition isn't of type "EFI System" (`install.free.fatNotEsp`), the
+  Advanced editor says which partition and how to change its type (`installer.check.fatNotEsp`). Tested:
+  `build/freespace-test` (the issue's table as sgdisk printed it, matched against raw headers with first usable 2048,
+  parted's 34 and a moved table; every note reworded or out of place still refused; every reason), `build/manual-test`,
+  `tests/installer_manual_test.mjs`, and `tests/manualpart_loop.sh` as root on loop devices (the issue's layout made
+  with sfdisk, the same libfdisk as cfdisk: offered, and the issue's plan applied with the EFI partition and the kept
+  /home byte-identical; the same with the EFI partition left as Linux filesystem; tables made with fdisk, parted and
+  gdisk; an enlarged disk before and after `sgdisk -e`; a damaged main and backup header).
 
 - **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;
   `apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a

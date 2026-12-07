@@ -199,6 +199,7 @@
   "check.tooSmall": "{mount} necessita com a mínim {min}.",
   "check.keptSystem": "{part} conserva els fitxers, així que no pot ser {mount}: una carpeta del sistema s’ha de formatar. Només /home pot conservar-ne els fitxers.",
   "check.keptFs": "{part} no pot conservar els fitxers com a {mount}: ha de ser ext4, ext3, ext2, XFS o Btrfs. Formata-la o tria una altra partició.",
+  "check.fatNotEsp": "{part} és FAT, però el seu tipus no és «EFI System», així que no pot ser la partició EFI. Canvieu-ne el tipus (a cfdisk: Type → EFI System) i torneu a cercar, o creeu una partició EFI nova.",
   "check.noBiosGrub": "Aquest ordinador ha arrencat en mode BIOS, així que el disc necessita una partició BIOS boot: conserva la que hi ha o crea’n una amb el punt de muntatge «BIOS boot».",
   "check.manyBiosGrub": "Només hi pot haver una partició BIOS boot: suprimeix o treu les altres.",
   "check.biosGrubSize": "Una partició BIOS boot nova ha de ser exactament d’1 MB.",

@@ -83,13 +83,16 @@ int fp_snapshot(const char *disk, FpSnap *s) {
     int r = -1;
     if (read_at(fd, s->mbr, sizeof s->mbr, 0)) goto out;
     r = 0;
-    if (read_at(fd, s->hdr1, s->lsec, s->lsec) || fsp_gpt_header(s->hdr1, s->lsec, s->total, 0, &s->g1)) goto out;
-    if (read_at(fd, s->hdr2, s->lsec, (s->total - 1) * s->lsec) || fsp_gpt_header(s->hdr2, s->lsec, s->total, 1, &s->g2)) goto out;
+    int ok1 = !read_at(fd, s->hdr1, s->lsec, s->lsec) && !fsp_gpt_header(s->hdr1, s->lsec, s->total, 0, &s->g1);
+    int ok2 = !read_at(fd, s->hdr2, s->lsec, (s->total - 1) * s->lsec) && !fsp_gpt_header(s->hdr2, s->lsec, s->total, 1, &s->g2);
+    s->why = fsp_gpt_why(s->hdr1, s->lsec, s->total, ok1, ok2);
+    if (!ok1 || !ok2) goto out;
     size_t bytes = (size_t)s->g1.count * FSP_ENTRY_SIZE;
     if (s->g2.count != s->g1.count) goto out;
     if (read_at(fd, s->ent1, bytes, s->g1.entries_lba * s->lsec) || read_at(fd, s->ent2, bytes, s->g2.entries_lba * s->lsec)) goto out;
     if (fsp_gpt_pair(&s->g1, &s->g2, s->ent1, s->ent2)) goto out;
     s->ok = 1;
+    s->why = NULL;
 out:
     close(fd);
     return r;
@@ -265,14 +268,15 @@ void fp_look_at_esp(const char *esp, FspFacts *f) {
     f->esp_read = 1;
 }
 
-static int disk_table(const char *dev, FpProbe *p) {
+/* NULL when sgdisk finds nothing wrong and what it prints is what the bytes say; otherwise which of them failed. */
+static const char *disk_table(const char *dev, FpProbe *p) {
     static char text[TEXT_MAX];
     FspTable raw;
     const char *const verify[] = { SGDISK, "-v", dev, NULL }, *const print[] = { SGDISK, "-p", dev, NULL };
-    if (capture(verify, text, sizeof text) || fsp_verify_clean(text)) return -1;
-    if (capture(print, text, sizeof text) || fsp_parse_print(text, &p->table)) return -1;
-    if (fsp_raw_table(&p->snap.g1, p->snap.lsec, p->snap.total, p->snap.ent1, &raw)) return -1;
-    return fsp_tables_agree(&p->table, &raw) ? 0 : -1;
+    if (capture(verify, text, sizeof text) || fsp_verify_clean(text)) return "install.gpt.toolProblem";
+    if (capture(print, text, sizeof text) || fsp_parse_print(text, &p->table)) return "install.gpt.unclear";
+    if (fsp_raw_table(&p->snap.g1, p->snap.lsec, p->snap.total, p->snap.ent1, &raw)) return "install.gpt.overlap";
+    return fsp_tables_agree(&p->table, &raw) ? NULL : "install.gpt.unclear";
 }
 
 int fp_booted_uefi(void) {
@@ -294,18 +298,28 @@ void fp_probe(const char *disk, FpProbe *p) {
 #endif
     f->busy = fp_in_use(disk);
     f->table = &p->table;
-    if (fp_snapshot(disk, &p->snap)) { p->why = "install.free.tableDamaged"; return; }
+    if (fp_snapshot(disk, &p->snap)) { p->why = f->table_why = "install.gpt.unreadable"; return; }
     f->mbr = fsp_mbr_kind(p->snap.mbr);
     /* sgdisk only ever sees a disk that already looks like a clean GPT */
-    if (f->mbr == FSP_MBR_PROTECTIVE && p->snap.ok && !disk_table(dev, p)) {
+    if (f->mbr == FSP_MBR_PROTECTIVE) f->table_why = p->snap.ok ? disk_table(dev, p) : p->snap.why;
+    if (f->mbr == FSP_MBR_PROTECTIVE && p->snap.ok && !f->table_why) {
         f->table_ok = 1;
         unsigned esp;
-        if (fsp_largest_free(&p->table, &p->region)) f->table_ok = 0;
+        if (fsp_largest_free(&p->table, &p->region)) { f->table_ok = 0; f->table_why = "install.gpt.overlap"; }
         p->esps = fsp_esp_count(&p->table, &esp);
         if (f->table_ok && p->esps == 1 && !f->busy) {
             char path[48];
             fsp_part_path(disk, esp, path, sizeof path);
             fp_look_at_esp(path, f);
+        }
+        /* no EFI partition: is there a FAT one whose type was left as something else? Only to say so */
+        for (int i = 0; f->table_ok && !p->esps && !f->busy && !f->fat_not_esp && i < p->table.n; i++) {
+            char path[48], type[64] = "";
+            fsp_part_path(disk, p->table.p[i].num, path, sizeof path);
+            const char *const argv[] = { "/usr/sbin/blkid", "-p", "-s", "TYPE", "-o", "value", path, NULL };
+            if (admin_run_capture(argv, type, sizeof type)) continue;
+            type[strcspn(type, "\n")] = 0;
+            if (!strcmp(type, "vfat")) f->fat_not_esp = 1;
         }
     }
     p->why = fsp_decide(f, &p->choice);

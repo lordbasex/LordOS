@@ -89,6 +89,17 @@ int fsp_gpt_header(const uint8_t *sec, unsigned lsec, uint64_t total, int backup
     return 0;
 }
 
+const char *fsp_gpt_why(const uint8_t *hdr1, unsigned lsec, uint64_t total, int ok1, int ok2) {
+    if (!ok1) {
+        FspGpt g;
+        uint64_t alt = rd64(hdr1 + 32);
+        if (!memcmp(hdr1, "EFI PART", 8) && alt != total - 1 && alt >= 63 && alt < FSP_MAX_TOTAL
+            && !fsp_gpt_header(hdr1, lsec, alt + 1, 0, &g)) return "install.gpt.notAtEnd";
+        return "install.gpt.primaryBad";
+    }
+    return ok2 ? "install.gpt.copiesDiffer" : "install.gpt.backupBad";
+}
+
 int fsp_gpt_pair(const FspGpt *a, const FspGpt *b, const uint8_t *ea, const uint8_t *eb) {
     if (memcmp(a->guid, b->guid, 16) || a->first != b->first || a->last != b->last) return -1;
     if (a->count != b->count || a->entries_crc != b->entries_crc) return -1;
@@ -248,10 +259,38 @@ static const char *alignment_note(const char *s) {
     return prefixed(r, "result in problems with some disk encryption tools.\n", &r) ? r : NULL;
 }
 
+/* sgdisk -v's notes on a gap the UEFI specification allows: between the main table and the first usable
+ * sector (util-linux's fdisk, sfdisk and cfdisk put the first partition at 2048 and say so in the header,
+ * #361), between the main header and the main table (a table moved with sgdisk -j), and between the backup
+ * table and the backup header (sgdisk -e on such a disk after it was enlarged keeps the gap). Exactly those
+ * texts, the numbers aside; the raw header is still compared with sgdisk -p afterwards. Returns what
+ * follows, or NULL. */
+static const char *gap_note(const char *s) {
+    uint64_t n;
+    const char *r;
+    if (prefixed(s, "Warning: There is a gap between the main partition table (ending sector ", &r)) {
+        if (number(r, &r, &n) || !prefixed(r, ")\nand the first usable sector (", &r) || number(r, &r, &n)) return NULL;
+        if (!prefixed(r, "). This is helpful in some exotic configurations,\nbut is unusual. The util-linux fdisk program often creates disks like this.\n", &r)) return NULL;
+        return prefixed(r, "Using 'j' on the experts' menu can adjust this gap.\n", &r) ? r : NULL;
+    }
+    if (prefixed(s, "Warning: There is a gap between the main metadata (sector 1) and the main\npartition table (sector ", &r)) {
+        if (number(r, &r, &n) || !prefixed(r, "). This is helpful in some exotic configurations,\n", &r)) return NULL;
+        if (!prefixed(r, "but is generally ill-advised. Using 'j' on the experts' menu can adjust this\ngap.\n", &r)) return NULL;
+        return r;
+    }
+    if (prefixed(s, "Warning: There is a gap between the secondary partition table (ending at sector\n", &r)) {
+        if (number(r, &r, &n) || !prefixed(r, ") and the secondary metadata (sector ", &r) || number(r, &r, &n)) return NULL;
+        if (!prefixed(r, ").\nThis is helpful in some exotic configurations, but is generally ill-advised.\n", &r)) return NULL;
+        return prefixed(r, "Using 'k' on the experts' menu can adjust this gap.\n", &r) ? r : NULL;
+    }
+    return NULL;
+}
+
 int fsp_verify_clean(const char *text) {
     for (;;) {
         while (*text == '\n' || *text == ' ') text++;
         const char *after = alignment_note(text);
+        if (!after) after = gap_note(text);
         if (!after) break;
         text = after;
     }
@@ -373,11 +412,11 @@ const char *fsp_decide(const FspFacts *f, FspChoice *c) {
     if (f->mbr == FSP_MBR_DOS) return "install.free.mbr";
     if (f->mbr == FSP_MBR_HYBRID) return "install.free.hybridMbr";
     if (f->mbr != FSP_MBR_PROTECTIVE) return "install.free.noTable";
-    if (!f->table_ok || !f->table) return "install.free.tableDamaged";
+    if (!f->table_ok || !f->table) return f->table_why ? f->table_why : "install.free.tableDamaged";
     const FspTable *t = f->table;
     if (!f->uefi) return decide_bios(t, c);
     int esps = fsp_esp_count(t, &c->esp_num);
-    if (!esps) return "install.free.noEsp";
+    if (!esps) return f->fat_not_esp ? "install.free.fatNotEsp" : "install.free.noEsp";
     if (esps > 1) return "install.free.manyEsps";
     if (!f->esp_fat) return "install.free.espNotFat";
     if (!f->esp_read) return "install.free.espUnreadable";
