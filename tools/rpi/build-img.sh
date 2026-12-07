@@ -194,7 +194,15 @@ is_aarch64() {      # aarch64 ELF (e_machine = 0xb7)
 
 # ---- 1. lord-server and lord-sessiond for arm64, and the package ----
 [ -f themes/greeter/theme.bundle.js ] || { echo "build-img.sh: themes missing (npm run build on the development machine)" >&2; exit 1; }
-if is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond; then
+if [ -n "${PREBUILT_DEBS:-}" ]; then
+    # a release's own packages (lordos, lordos-themes, lordos-hwdata), byte for byte the signed release folder's:
+    # nothing is rebuilt, so the image carries exactly what SHA256SUMS(.sig) covers (check them there first)
+    echo "== lordos packages: prebuilt, from $PREBUILT_DEBS"
+    cp "$PREBUILT_DEBS/lordos_${VERSION}_arm64.deb" "$DEB"
+    THDEB="$OUT/lordos-themes_${VERSION}_all.deb"; cp "$PREBUILT_DEBS/lordos-themes_${VERSION}_all.deb" "$THDEB"
+    HWDEB="$OUT/$(basename "$(ls "$PREBUILT_DEBS"/lordos-hwdata_*_all.deb | sort -V | tail -n 1)")"
+    cp "$PREBUILT_DEBS/$(basename "$HWDEB")" "$HWDEB"
+elif is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond; then
     echo "== lord-server: using server/build (already aarch64)"
     # mkdeb.sh checks the signed system code with lord-server, which can't run here on x86-64
     if [ "$NATIVE" = 0 ] && [ ! -x "${CODE_CHECK_SERVER:-}" ]; then
@@ -260,7 +268,7 @@ fi
 # mkdeb.sh (the same as the ISO's) takes the architecture from DEB_ARCH
 echo "   $(basename "$DEB") ($(du -h "$DEB" | cut -f1))"
 # the tested-hardware snapshot lordos depends on: the same Architecture: all package as the ISO's
-HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
+[ -n "${PREBUILT_DEBS:-}" ] || HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
 echo "   $(basename "$HWDEB")"
 echo "   $(basename "$THDEB")"
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,

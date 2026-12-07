@@ -334,10 +334,14 @@ rpi_src_import() {
 # the pinned upstream trees ("tarball" lines: the LordOS Raspberry Pi kernel's source), into
 # $WORKDIR/rpi-cache/src/<name>/: the tarball from its URL (https only), accepted only with the pinned
 # SHA-256, as <name>_<upstream version>.orig.tar.gz, plus every file of tools/rpi/kernel/<name>_<version>/
-# (the exact .config, the build script of that build, SOURCE). Prints "<folder> <files…>" like rpi_src_import.
+# (the exact .config, the build script of that build, SOURCE). Every revision's files land in the same folder,
+# so their names must differ (since revision 4 they carry the kernel release: SOURCE-<release>,
+# build-kernel-<release>.sh); two revisions naming one file with different contents are refused here.
+# Prints "<folder> <files…>" like rpi_src_import.
 rpi_tar_import() {
     t=$(mktemp -d)
     grep -v '^#' "$RPI_LIST" | awk '$3 == "tarball"' > "$t/list"
+    seen=
     while read -r name ver arch sum url _; do
         [ -n "$name" ] || continue
         case "$name$ver" in *[!A-Za-z0-9.+~:_-]*) rm -rf "$t"; die "rpi-mirror.list: bad line for $name" ;; esac
@@ -345,6 +349,10 @@ rpi_tar_import() {
         case "$url" in https://*) ;; *) rm -rf "$t"; die "rpi-mirror.list: $name: the tarball URL must be https" ;; esac
         extra=$KERNEL_SRC/${name}_$ver
         [ -d "$extra" ] || die "$name $ver: no $extra (the .config and build script of that build)"
+        # its SOURCE (revision 3: SOURCE; later: SOURCE-<release>), exactly one, with the tree's tar_sha256
+        srcf=$(find "$extra" -maxdepth 1 -type f \( -name SOURCE -o -name 'SOURCE-*' \) | sort)
+        [ "$(printf '%s\n' "$srcf" | grep -c .)" = 1 ] || die "$extra: needs exactly one SOURCE or SOURCE-<release> file"
+        grep -Eq '^tar_sha256=[0-9a-f]{64}$' "$srcf" || die "$srcf: no tar_sha256=<sha256> line"
         dir=$WORKDIR/rpi-cache/src/$name
         mkdir -p "$dir"
         tar=${name}_${ver%%-*}.orig.tar.gz
@@ -353,9 +361,9 @@ rpi_tar_import() {
             curl -fsSL -o "$f.part" "$url" || die "cannot download $url"
             [ "$(shasum -a 256 "$f.part" | cut -d' ' -f1)" = "$sum" ] || { rm -f "$f.part"; die "$url: SHA-256 is not the pinned $sum (keep $f from a previous fetch)"; }
             # and, uncompressed, exactly the commit's tree as `git archive` writes it (SOURCE's tar_sha256)
-            tsum=$(sed -n 's/^tar_sha256=//p' "$extra/SOURCE" 2>/dev/null)
-            if [ -n "$tsum" ] && [ "$(gzip -dc "$f.part" | shasum -a 256 | cut -d' ' -f1)" != "$tsum" ]; then
-                rm -f "$f.part"; die "$url: the uncompressed tree is not $extra/SOURCE's tar_sha256"
+            tsum=$(sed -n 's/^tar_sha256=//p' "$srcf")
+            if [ "$(gzip -dc "$f.part" | shasum -a 256 | cut -d' ' -f1)" != "$tsum" ]; then
+                rm -f "$f.part"; die "$url: the uncompressed tree is not $srcf's tar_sha256"
             fi
             mv "$f.part" "$f"
         fi
@@ -364,6 +372,11 @@ rpi_tar_import() {
             b=${x##*/}
             case "$b" in *[!A-Za-z0-9.+~_-]*) die "$extra: unexpected file $b" ;; esac
             [ -f "$x" ] || continue
+            case " $seen " in
+                *" $name/$b "*) cmp -s "$x" "$dir/$b" ||
+                    die "$extra/$b: another revision of $name has a different $b (each revision's files need their own names)" ;;
+            esac
+            seen="$seen $name/$b"
             cp "$x" "$dir/$b"
             files="$files $b"
         done

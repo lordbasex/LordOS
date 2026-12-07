@@ -38,11 +38,18 @@ ffmpeg               8:7.1.5-0+deb13u1+rpt2       source e19eb40b717da1ebdee3ed7
 linux                1:6.18.50-1+rpt1             source-pool 3d49184a38ee5c6dab095ef583c6397e3cb2149ceb102d58f81950969f03b252  GPL-2 (the Raspberry Pi kernel in the 0.8.8 Pi image)
 firmware-nonfree     1:20260519-1~bpo13+1+rpt1    source-pool 0992ac52b89c996788902686eb0a02ba91eee232d706fd57b85d9e2b6169bf70  firmware under each vendor's licence, some GPL-2 (debian/copyright; 0.8.8 Pi image)
 raspi-firmware       1:1.20260915-1               source be84cbd9a4ea1601ed70f6c7e318b1679f7b4b0658a570931cb177b6d091ab9f  boot/* Raspberry Pi/Broadcom binary licence, debian/* GPL-2+ (kernel hook; 0.8.8 Pi image)
+# 0.8.10 Pi image: Raspberry Pi's kernel for the Pi 4 and its firmware moved on; both .dsc read from Raspberry Pi's
+# signed Sources index (InRelease verified, Sources.gz SHA-256 3794e117…) on 2026-12-07.
+linux                1:6.18.65-1+rpt1             source 34b35beecd613e05b5474f9ef33f48f6cd233e86d119d5bcd1aa97de59ab29b8  GPL-2 (the Raspberry Pi kernel in the 0.8.10 Pi image)
+firmware-nonfree     1:20260519-1~bpo13+1+rpt3    source cd90eae82844e1f963119c76f22a3aeec63e49f6677c5a7a2a1da67bbe1db1f4  firmware under each vendor's licence, some GPL-2 (debian/copyright; 0.8.10 Pi image)
 #
 # Architecture "tarball": the LordOS Raspberry Pi kernel (tools/rpi/build-kernel.sh), Raspberry Pi's tree at
 # the commit it was built from, pinned by URL and SHA-256, published with tools/rpi/kernel/<name>_<version>/
 # (the exact .config, the build script, SOURCE) as pool/rpi/source/l/<name>/. One line per kernel revision;
-# revisions built from the same commit share the tarball (same file, same SHA-256).
+# revisions built from the same commit share the tarball (same file, same SHA-256). Every revision's files land
+# in that one folder, so since revision 4 their names carry the kernel release (SOURCE-<release>,
+# build-kernel-<release>.sh); apt-repo.sh refuses two revisions with one name and different contents.
 #
 # package              version            arch    sha256 (of the tarball)                                            url  licence
 linux-lordos-rpi-2712  6.18.57-3+lordos   tarball d56a9ef72764b5a9af7eb77ef9a5d3866a2b6068ec35700b43e1df0eb6a2fdf3  https://codeload.github.com/raspberrypi/linux/tar.gz/234188315037848e5b07d65b85d38edc64095caa  GPL-2.0 (raspberrypi/linux 234188315037, 0.8.4 to 0.8.8 Pi images)
+linux-lordos-rpi-2712  6.18.57-4+lordos   tarball d56a9ef72764b5a9af7eb77ef9a5d3866a2b6068ec35700b43e1df0eb6a2fdf3  https://codeload.github.com/raspberrypi/linux/tar.gz/234188315037848e5b07d65b85d38edc64095caa  GPL-2.0 (raspberrypi/linux 234188315037, with v4l2loopback v0.15.4; 0.8.10 Pi image)
