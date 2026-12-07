@@ -16,6 +16,7 @@
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <signal.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -787,6 +788,25 @@ static double mono_s(void) {
 
 static CgReclaimLimit reclaim_limit;
 static pid_t reclaim_child = -1;
+static double reclaim_started;
+#define RECLAIM_WRITE_MAX_S 60          /* a write still running after this is ended (a kernel that never returns) */
+
+#ifndef SO_PEERPIDFD
+#define SO_PEERPIDFD 77
+#endif
+static int peer_still_there(int cfd) {
+    int pidfd = -1;
+    socklen_t l = sizeof pidfd;
+    if (getsockopt(cfd, SOL_SOCKET, SO_PEERPIDFD, &pidfd, &l) || pidfd < 0) return 1;
+    int alive = syscall(SYS_pidfd_send_signal, pidfd, 0, NULL, 0) == 0;
+    close(pidfd);
+    return alive;
+}
+
+/* the last reclaim's writer, reaped as soon as it ended (called with every request) */
+static void reclaim_reap(void) {
+    if (reclaim_child > 0 && waitpid(reclaim_child, NULL, WNOHANG) == reclaim_child) reclaim_child = -1;
+}
 
 static int reclaim_serve(int cfd, const char *svc, unsigned uid, const char *name) {
     char swaps[4096], zs[8];
@@ -807,16 +827,22 @@ static int reclaim_serve(int cfd, const char *svc, unsigned uid, const char *nam
     cur[r > 0 ? r : 0] = 0;
     long long amount = cgroup_reclaim_amount(r > 0 ? atoll(cur) : 0);
     if (!amount) { close(dfd); reply(cfd, "ok 0"); return 0; }
-    /* one at a time: the last write still running (its child not reaped yet) means busy */
-    if (reclaim_child > 0) {
-        if (waitpid(reclaim_child, NULL, WNOHANG) == 0) { close(dfd); reply(cfd, "err busy"); return -1; }
+    /* one at a time: the last write still running means busy, unless it has run too long */
+    reclaim_reap();
+    if (reclaim_child > 0 && mono_s() - reclaim_started > RECLAIM_WRITE_MAX_S) {
+        kill(reclaim_child, SIGKILL);
+        waitpid(reclaim_child, NULL, 0);
         reclaim_child = -1;
     }
+    if (reclaim_child > 0) { close(dfd); reply(cfd, "err busy"); return -1; }
     if (faccessat(dfd, "memory.reclaim", W_OK, 0)) { close(dfd); reply(cfd, "err no memory.reclaim"); return -1; }
     if (!cgroup_reclaim_allow(&reclaim_limit, uid, name, mono_s())) { close(dfd); reply(cfd, "err too soon"); return -1; }
     pid_t c = fork();
     if (c < 0) { close(dfd); reply(cfd, "err fork"); return -1; }
     if (c == 0) {
+        /* nothing of the placement process's but the scope's folder (not its listening socket, not the client's) */
+        if (dfd > 3) syscall(SYS_close_range, 3, (unsigned)dfd - 1, 0);
+        syscall(SYS_close_range, (unsigned)dfd + 1, ~0u, 0);
         /* the kernel reclaims until done or it can't (EAGAIN): either is fine */
         char v[32];
         snprintf(v, sizeof v, "%lld", amount);
@@ -825,6 +851,7 @@ static int reclaim_serve(int cfd, const char *svc, unsigned uid, const char *nam
     }
     close(dfd);
     reclaim_child = c;
+    reclaim_started = mono_s();
     char ok[48];
     snprintf(ok, sizeof ok, "ok %lld", amount);
     reply(cfd, ok);
@@ -856,6 +883,7 @@ int cgroup_reclaim_request(const char *scope, long long *bytes, char *why, size_
 }
 
 int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
+    reclaim_reap();
     struct ucred cr;
     socklen_t cl = sizeof cr;
     if (getsockopt(cfd, SOL_SOCKET, SO_PEERCRED, &cr, &cl) || cr.pid <= 0) { reply(cfd, "err peer"); return -1; }
@@ -881,6 +909,10 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure) {
     if ((size_t)snprintf(want, sizeof want, "%s/lordos-session-%u/server", rel, (unsigned)cr.uid) >= sizeof want) return -1;
     if (proc_cgroup(cr.pid, have, sizeof have) || strcmp(have, want)) { reply(cfd, "err not in the session leaf"); return -1; }
     if (!exe_trusted(cr.pid, bindir, insecure)) { reply(cfd, "err untrusted executable"); return -1; }
+    /* SO_PEERCRED's pid is the one that connected: the process the checks above read must still be that very one, not
+     * a later one that got its number (the peer may have exited meanwhile). A pidfd from the connection says so (kernel
+     * 6.5 and later; on an older one the pid is trusted as before) */
+    if (!peer_still_there(cfd)) { reply(cfd, "err peer gone"); return -1; }
     if (reclaim) return reclaim_serve(cfd, svc, (unsigned)cr.uid, name);
     char sess[PATH_MAX];
     if ((size_t)snprintf(sess, sizeof sess, "%s/lordos-session-%u", svc, (unsigned)cr.uid) >= sizeof sess) return -1;
