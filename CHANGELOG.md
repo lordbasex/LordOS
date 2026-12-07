@@ -2353,7 +2353,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Security review of the drop (fix/qa-final): a file name that hides what it is is refused too (`dndg_data_name`:
     bidi controls such as U+202E, which turn "gpj.exe" into what looks like "exe.jpg", zero-width and other
     invisible format characters, the soft hyphen, line and paragraph separators, noncharacters, a space or dot at
-    either end, and the device names Windows reserves: CON, PRN, AUX, NUL, COM1–9, LPT1–9), and such a drag gives
+    either end, and the reserved DOS device names: CON, PRN, AUX, NUL, COM1–9, LPT1–9), and such a drag gives
     Files no data. Terminal never pastes a drop (a Linux app's text, or files' paths) into a program asking for a
     password (`lord.term.asking`, now also `term.asking` in the SDK): what an app dragged is not a password the
     person gave, Terminal's password capture would take it for one, and an AI agent's drop lands after its input
