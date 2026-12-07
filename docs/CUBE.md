@@ -203,6 +203,28 @@ frame never reads a model or compiles: what is not ready yet is left out and com
 first open did all of it inside one frame (3.4 s on a VM). Nothing is prepared with the kill switch, on the CPU path,
 with a software renderer (any case: a VM's `virgl (LLVMPIPE …)` is one) or after the cube was turned off as too slow.
 
+### Community models
+
+(In development for 0.8.10.1.) A community style whose `theme.json`
+`"supports"` lists `"cube"` may ship the aquarium's models as `assets/aquarium/<name>.glb` (`<name>`: 1 to 64 letters,
+digits, `_` or `-`; the aquarium reads the names in `aquaspecies.c`).
+
+- **Installing stores bytes only.** lord-themec (sandboxed) keeps only that folder and name, checks the 12-byte header
+  (`glTF`, version 2, the file's length) and its limits: each at most 5 MB (its zip reader's cap), at most 52, 16 MB
+  together, and `"cube"` in `"supports"` (`tools/themec/themec.js` `checkFiles`/`checkModels`). lord-server checks the
+  same again on its answer (`ui/themestore.c` `ts_model_name`, `ts_glb_header_ok`, `ts_stream_parse`) and writes the
+  files like any other (`O_EXCL | O_NOFOLLOW` in a staging folder). Nothing in lord-server parses a model.
+- **Reading goes through `lord-model` only** (`cube/aquacomm.c`). When a community style starts, the aquarium is told
+  its id (`ui/js.c` `run_theme`) and checks its `theme.json` lists `"cube"`. The first time the cube needs a model, every
+  model the style ships is opened under `~/.local/share/lordos/themes/<id>/assets/aquarium/` (the folder the person's,
+  not writable by others; no link followed at any level; a regular file of at most 5 MB) and handed read-only to
+  `lord-model`, at most four at once, all of them within 1 s (one pass, below the stall watchdog's 2 s; while
+  the cube is being prepared it waits until no signed model is in `lord-model`, then reads them before the rest). Its answer is the same re-validated blob as for any
+  community model (`modelhost.c`, `modelblob_decode`).
+- **A bad model is skipped, never fatal.** One that is missing, refused by `lord-model`, too slow or past the 1 s budget
+  is skipped with a line in the log, and the aquarium draws LordOS's own signed model of that kind (or its stand-in). A
+  style change empties what was read; the next opening reads the new style's models.
+
 ### Without a GPU
 
 On the CPU path (`LORD_GPU=0`, no 3D driver, a software renderer, the GPU lost) the 3D cube is not offered. The switch
@@ -223,6 +245,8 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | `build/cube-qa-test` | 200 000 random steps (and clicks in the tank: the front face chooses, elsewhere water or glass inside the prism) (keys, buttons, motion, wheel, swipes, foreign input, guards, frame times, hostile numbers) with the invariants: input grabbed only while open, Esc closes, foreign input closes and is dropped, any guard closes at the tick, only `select` names another desktop, events name real faces, the state stays finite, quality only steps down, then `slow`; the watchdog; the kill switch's parser | `make test` |
 | `build/cube-snap-test` | which nodes are filled, the mapping to snapshot pixels, fail closed | `make test` |
 | `build/gltf-test`, `build/gltf-fuzz` | the fish reader's refusals and promises under ASan/UBSan | `make test` |
+| `build/aquacomm-test` | a community style's models through the real `lord-model`: good ones equal to the in-process parse; garbage behind a valid header, a lying JSON, a truncated file, a link, a FIFO, a folder, an oversize file, linked `assets/` or `aquarium/` folders skipped; no `"cube"`, a bad id, a folder others can write: nothing read; a hung helper costs at most the budget for all | `make test` |
+| `build/themestore-test` (models) | names, header, count, size and total caps, `"cube"`, links and `..` in the `.zip`, refused by lord-themec and again by themestore.c on forged answers; a good model installed byte for byte | `make test` |
 | `tests/cube_gating_test.mjs` | what a style can reach: at most the seven closed calls, the press checked in C, no guard setters, no pixels, nothing in the broker, app mode or Hands naming the cube, texture readers refusing no-readback | `make test` |
 | `tests/cube_community_headless.sh` | a community style (fixture `cubeprobe`) flooding `open` and `snapshot` with no press: nothing opens, nothing is kept; the switch still works with the cube effect chosen | `make test-full` |
 | `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |

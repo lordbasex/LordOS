@@ -15,6 +15,7 @@
 #ifndef AQUA_NO_CODESIG
 #include "sec/codesig.h"
 #include "cube/modelhost.h"
+#include "cube/aquacomm.h"
 #endif
 
 #define PI_F 3.14159265f
@@ -44,6 +45,23 @@ static AquaLoadFn loader = NULL;
 void aquarium_set_loader(AquaLoadFn fn) { loader = fn; }
 #endif
 
+#ifndef AQUA_NO_CODESIG
+/* A community theme that supports the cube may ship its own models (aquacomm.h): each goes through the sandboxed
+ * lord-model only, all of them once, when the first one is asked for. One it doesn't ship, or that lord-model refused,
+ * is LordOS's own signed model below. The read of them all is one blocking pass (aquacomm_prefetch), so it gets less
+ * than the stall watchdog's 2 s (wdog.h WDOG_STALL_MS); what doesn't fit is LordOS's own model. */
+#define AQUA_COMM_BUDGET_MS 1000
+static int community_model(const char *name, GltfModel *m) {
+    if (!aquacomm_active()) return -1;
+    const char *names[AQUACOMM_NAMES_MAX];
+    int n = 0;
+    for (int k = 0; k < aq_fish_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_fish_kinds[k].file;
+    for (int k = 0; k < aq_prop_nkinds && n < AQUACOMM_NAMES_MAX; k++) names[n++] = aq_prop_kinds[k].file;
+    aquacomm_prefetch(names, n, AQUA_COMM_BUDGET_MS);
+    return aquacomm_take(name, m);
+}
+#endif
+
 /* a model's bytes, through the signature check (codesig_load); NULL when missing or refused */
 static char *model_bytes(const char *name, size_t *len) {
     char rel[128], why[160];
@@ -57,6 +75,9 @@ static char *model_bytes(const char *name, size_t *len) {
 static int load_model(const char *name, GltfModel *m) {
     size_t len = 0;
     memset(m, 0, sizeof *m);
+#ifndef AQUA_NO_CODESIG
+    if (!community_model(name, m)) return 0;
+#endif
     char *buf = model_bytes(name, &len);
     if (!buf) return -1;
     char err[200];
@@ -368,6 +389,7 @@ static struct {
     int has_time;
     int warm;                       /* one-off work in this draw (aq_warming) */
     AquaStats st;
+    unsigned comm_gen;              /* aquacomm_generation() the models were loaded for */
 } A;
 
 enum { P_SAND, P_STATIC, P_FISH, P_RAYS, P_POINTS, P_SURF, P_N };
@@ -581,6 +603,14 @@ GL_ONLY static int prep_models(double deadline) {
         if (it->state != PI_QUEUED) continue;
         if (now_ms_c() >= deadline || (PR.helper && PR.running >= PREP_JOBS)) { more = 1; break; }
         const char *name = it->what == PREP_FISH ? aq_fish_kinds[it->kind].file : aq_prop_kinds[it->kind].file;
+#ifndef AQUA_NO_CODESIG
+        if (aquacomm_active()) {
+            /* a community style's own models first, read in one pass with every lord-model slot free */
+            if (aquacomm_pending() && PR.running) { more = 1; break; }
+            GltfModel cg;
+            if (!community_model(name, &cg)) { prep_finish(it, &cg); continue; }
+        }
+#endif
         size_t len = 0;
         char *buf = model_bytes(name, &len);       /* the signature check, always */
         if (!buf) { prep_finish(it, NULL); continue; }
@@ -1032,10 +1062,43 @@ static void draw_static(GLuint p, unsigned vbo, unsigned ibo, int ni, const floa
 
 static double now_ms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
 
+#ifndef AQUA_NO_CODESIG
+/* the theme changed (a community theme's models in or out, aquacomm.h): every model is loaded again for the new one */
+static void drop_models(void) {
+    for (int i = 0; i < 64; i++) {
+        FishModel *fm = &A.fish[i];
+        if (fm->vbo) glDeleteBuffers(1, &fm->vbo);
+        if (fm->ibo) glDeleteBuffers(1, &fm->ibo);
+        if (fm->ok) aq_fishmesh_free(&fm->mesh);
+        if (fm->ok == 1) gltf_free(&fm->g);
+        memset(fm, 0, sizeof *fm);
+    }
+    for (int i = 0; i < 32; i++) {
+        PropModel *pm = &A.props[i];
+        if (pm->vbo) glDeleteBuffers(1, &pm->vbo);
+        if (pm->ibo) glDeleteBuffers(1, &pm->ibo);
+        if (pm->ok) aq_mesh_free(&pm->mesh);
+        memset(pm, 0, sizeof *pm);
+    }
+    A.nplaced = 0;
+    A.st.models_loaded = A.st.models_refused = A.st.standins = A.st.props = 0;
+    A.built = 0;
+    /* what aq_prepare had asked for was the old theme's: asked again (prep_list) at its next step */
+    for (int i = 0; i < PR.n; i++) if (PR.it[i].state == PI_RUNNING) lordmodel_cancel(&PR.it[i].job);
+    PR.n = 0; PR.running = 0; PR.fish = -1; PR.props_changed = 0;
+}
+static void comm_check(void) {
+    if (A.comm_gen != aquacomm_generation()) { drop_models(); A.comm_gen = aquacomm_generation(); }
+}
+#endif
+
 static void aq_draw(const CubeSceneCtx *c) {
     double t0 = now_ms();
     int q = c->quality < 0 ? 0 : c->quality > 2 ? 2 : c->quality;
     if (!A.gl) return;
+#ifndef AQUA_NO_CODESIG
+    comm_check();
+#endif
     if (!A.pready[q]) {
         if (PR.armed) return;               /* aq_prepare is compiling them: no interior until they are ready */
         if (programs(q)) return;
@@ -1212,6 +1275,9 @@ static int aq_init(void) {
 /* scene.h prepare: the start quality's programs first, then the others; the models in lord-model meanwhile */
 static int aq_prepare(int quality, int fish, double deadline) {
     if (!A.gl) return -1;
+#ifndef AQUA_NO_CODESIG
+    comm_check();
+#endif
     PR.armed = 1;
     if (PR.fish != fish) { PR.fish = fish; prep_list(fish); }
     int more = prep_models(deadline);       /* the helpers start first: they parse while the programs compile */

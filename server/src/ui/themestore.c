@@ -54,7 +54,27 @@ static int ends_with(const char *s, const char *suf) {
     return a > b && !strcmp(s + a - b, suf);
 }
 
+int ts_model_name(const char *name) {
+    static const char dir[] = "assets/aquarium/";
+    size_t n = name ? strlen(name) : 0, d = sizeof dir - 1;
+    if (n < d + 1 + 4 || strncmp(name, dir, d) || strcmp(name + n - 4, ".glb")) return 0;
+    size_t stem = n - d - 4;
+    if (stem < 1 || stem > 64) return 0;
+    for (size_t i = d; i < n - 4; i++) {
+        char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return 0;
+    }
+    return 1;
+}
+
+static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+int ts_glb_header_ok(const uint8_t *data, size_t len) {
+    return data && len >= 20 && len <= TS_FILE_MAX && !memcmp(data, "glTF", 4) && le32(data + 4) == 2 && le32(data + 8) == len;
+}
+
 int ts_valid_name(const char *name) {
+    if (ts_model_name(name)) return 1;      /* exact on its own (its stem may be 64 bytes, its segment 68) */
     size_t n = name ? strlen(name) : 0;
     if (!n || n > TS_PATH_MAX || name[0] == '/' || strstr(name, "..") || strstr(name, "//")) return 0;
     int levels = 0;
@@ -69,6 +89,7 @@ int ts_valid_name(const char *name) {
     if (!strcmp(name, "theme.json") || !strcmp(name, "theme.js") || !strcmp(name, "LICENSE") || !strcmp(name, "NOTICE") ||
         !strcmp(name, "THIRD_PARTY.md") || !strcmp(name, "PROVENANCE.md") || !strcmp(name, "README.md")) return 1;
     if (!strncmp(name, "assets/", 7)) {
+        if (ends_with(name, ".glb")) return 0;      /* only ts_model_name's */
         char low[TS_PATH_MAX + 1];
         for (size_t i = 0; i <= n; i++) low[i] = (char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + 32 : name[i]);
         return ends_with(low, ".png") || ends_with(low, ".jpg") || ends_with(low, ".jpeg");
@@ -180,6 +201,19 @@ static int parse_size(const char *s, size_t max, size_t *out) {
     return 0;
 }
 
+/* theme.json's "supports" lists "cube" (the desktop cube: the only reader of a theme's models) */
+int ts_supports_cube(const uint8_t *meta, size_t n) {
+    if (!meta || !n || n > 65536) return 0;
+    JDoc doc;
+    if (json_parse((const char *)meta, n, &doc, NULL, 0)) return 0;
+    int yes = 0;
+    const JVal *s = doc.root && doc.root->type == J_OBJ ? json_get(doc.root, "supports") : NULL;
+    if (s && s->type == J_ARR)
+        for (const JVal *x = s->kid; x && !yes; x = x->next) yes = x->type == J_STR && !strcmp(x->str, "cube");
+    json_free(&doc);
+    return yes;
+}
+
 #define WHY(...) do { if (why && why_n) snprintf(why, why_n, __VA_ARGS__); } while (0)
 
 int ts_stream_parse(const uint8_t *buf, size_t len, char *report, size_t report_n, TsFileFn file, void *ud,
@@ -198,7 +232,9 @@ int ts_stream_parse(const uint8_t *buf, size_t len, char *report, size_t report_
         report[k] = 0;
     }
     pos += n + 1;
-    int files = 0, have_code = 0, have_meta = 0;
+    int files = 0, have_code = 0, have_meta = 0, models = 0;
+    size_t models_total = 0, meta_n = 0;
+    const uint8_t *meta = NULL;
     for (;;) {
         if (read_line(buf, len, &pos, line, sizeof line)) { WHY("truncated"); return -1; }
         if (!strcmp(line, "END")) break;
@@ -214,12 +250,18 @@ int ts_stream_parse(const uint8_t *buf, size_t len, char *report, size_t report_
         total += fl;
         if (++files > TS_FILES_MAX || total > TS_TOTAL_MAX) { WHY("too many files or bytes"); return -1; }
         have_code |= code;
-        have_meta |= !strcmp(name, "theme.json");
+        if (!strcmp(name, "theme.json")) { have_meta = 1; meta = buf + pos; meta_n = fl; }
+        if (ts_model_name(name)) {
+            models_total += fl;
+            if (++models > TS_MODELS_MAX || models_total > TS_MODELS_TOTAL_MAX) { WHY("too many models or model bytes"); return -1; }
+            if (!ts_glb_header_ok(buf + pos, fl)) { WHY("%s is not a binary glTF 2.0", name); return -1; }
+        }
         if (file && file(ud, name, buf + pos, fl)) { WHY("file %s not written", name); return -1; }
         pos += fl;
     }
     if (pos != len) { WHY("trailing bytes"); return -1; }
     if (files && (!have_code || !have_meta)) { WHY("theme.js or theme.json missing"); return -1; }
+    if (models && !ts_supports_cube(meta, meta_n)) { WHY("models without \"cube\" in theme.json's \"supports\""); return -1; }
     return 0;
 }
 

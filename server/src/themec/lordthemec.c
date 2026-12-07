@@ -103,6 +103,13 @@ static int image_ok(const ZipFile *f) {
     static const uint8_t png[8] = { 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
     if (ends_with(f->name, ".png")) return f->size >= 8 && !memcmp(f->data, png, 8);
     if (ends_with(f->name, ".jpg") || ends_with(f->name, ".jpeg")) return f->size >= 3 && f->data[0] == 0xff && f->data[1] == 0xd8 && f->data[2] == 0xff;
+    /* (2026-12-06) the desktop cube's models: a binary glTF 2.0 whose header's length is the file's. Only the 12-byte
+     * header is compared; the model itself is parsed by lord-model alone (cube/lordmodel.c), when the cube draws it */
+    if (ends_with(f->name, ".glb")) {
+        const uint8_t *d = f->data;
+        return f->size >= 20 && !memcmp(d, "glTF", 4) && d[4] == 2 && !d[5] && !d[6] && !d[7] &&
+               ((uint32_t)d[8] | (uint32_t)d[9] << 8 | (uint32_t)d[10] << 16 | (uint32_t)d[11] << 24) == f->size;
+    }
     return 1;
 }
 
@@ -133,7 +140,14 @@ int main(int argc, char **argv) {
     if (zip_read_theme(zbuf, zl, &z, why, sizeof why)) { free(zbuf); return refuse("", "zip", why); }
     free(zbuf);
     for (int i = 0; i < z.n; i++) {
-        if (!image_ok(&z.files[i])) { char w[300]; snprintf(w, sizeof w, "%s is not the image its extension says", z.files[i].name); int r = refuse(z.id, "files.image", w); zip_free(&z); return r; }
+        if (!image_ok(&z.files[i])) {
+            int model = ends_with(z.files[i].name, ".glb");
+            char w[300];
+            snprintf(w, sizeof w, "%s is not the %s its extension says", z.files[i].name, model ? "binary glTF 2.0 model" : "image");
+            int r = refuse(z.id, model ? "files.model" : "files.image", w);
+            zip_free(&z);
+            return r;
+        }
         if (is_text(z.files[i].name) && !utf8_ok(z.files[i].data, z.files[i].size)) { char w[300]; snprintf(w, sizeof w, "%s is not UTF-8 text", z.files[i].name); int r = refuse(z.id, "files.text", w); zip_free(&z); return r; }
     }
 
