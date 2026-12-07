@@ -213,6 +213,15 @@ it, labelled "in development for 0.8.10.1".
   `machines start "<name>" --no-window`, or set "The machine may write in it" to Read only or Read and write in Configure → Sharing (or turn
   the transfer folder off) before pressing ▶. Regression checks in `server/tests/vm_model_test.mjs` (`startView`, and the window's wiring).
 
+- **Tests: idle-rerender holds the median title change, not the largest** (`server/tests/idle_rerender_headless.sh`,
+  `idle_rerender_scene.mjs`; from `fix/0810-ci` 2da18a824). Under load one title change now and then also renders
+  another component's waiting update in the same flushSync, so the largest count jumps (the 0.8.10.1 integration's CI
+  run: Classic least 59, most 163; earlier CI runs 135 to 332) while the least stays at the real cost; the limit now
+  holds the median and the largest is reported.
+- **manualpart_loop.sh expects the lowest free partition numbers** (`server/tests/manualpart_loop.sh`, root only, not
+  part of `make test`): deleting 3 and creating / then swap gives / number 3 and swap 5, as `manual.c` numbers them;
+  the case still expected 5 and 6 (7 failures, also on 0.8.10's main). 74 passed as root on a CI runner.
+
 - **Installer: Advanced and its templates on a blank disk** (in development for 0.8.10.1; `apps/installer`,
   `server/src/install/{freepart,freespace,manual,manualpart}.c`; [docs/ISO.md](docs/ISO.md), "Manual partitioning").
   In 0.8.10 a disk without a partition table (a new disk, or a new virtual machine's 40 GB disk, shown as "empty (no
