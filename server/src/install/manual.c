@@ -132,6 +132,9 @@ const char *mp_disk_why(const MpFacts *f) {
     if (!f->uefi && !FSP_CAN_BIOS) return "install.manual.needUefi";
     if (f->uefi && !f->boot_tool) return "install.manual.noBootTool";
     if (f->busy) return "install.manual.busy";
+    /* a blank disk: a new GPT, with the whole disk as free space (fp_blank proved there is nothing on it) */
+    if (f->blank) return f->mbr == FSP_MBR_NONE && f->table_ok && f->table && f->table->n == 0 ? NULL : "install.manual.tableDamaged";
+    if (f->mbr == FSP_MBR_NONE) return "install.manual.notBlank";
     if (f->mbr == FSP_MBR_DOS) return "install.manual.mbr";
     if (f->mbr == FSP_MBR_HYBRID) return "install.manual.hybridMbr";
     if (f->mbr != FSP_MBR_PROTECTIVE) return "install.manual.noTable";
@@ -166,6 +169,7 @@ static uint64_t role_min(MpRole r) {
 
 const char *mp_decide(const MpFacts *f, MpPlan *pl) {
     memset(pl->slot, 0, sizeof pl->slot);
+    pl->new_table = 0;
     const char *why = mp_disk_why(f);
     if (why) return why;
     const FspTable *t = f->table;
@@ -173,6 +177,9 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl) {
     if (t->n < 0 || t->n > FSP_MAX_PARTS || (t->lsec != 512 && t->lsec != 4096) || t->first > t->last) return "install.manual.tableDamaged";
     if (pl->ndel < 0 || pl->ndel > FSP_MAX_PARTS || pl->nadd < 0 || pl->nadd > MP_ROLES) return "install.badPlan";
     if (pl->part[MP_BIOS]) return "install.badPlan";            /* the bios_grub partition is found here, never named */
+    /* a new table holds only what the plan creates: nothing to delete or reuse (by_num finds nothing either) */
+    if (f->blank && (pl->ndel || t->n)) return "install.manual.noSuchPartition";
+    pl->new_table = f->blank != 0;
 
     for (int i = 0; i < pl->ndel; i++) if (!by_num(t, pl->del[i])) return "install.manual.noSuchPartition";
 
@@ -301,6 +308,7 @@ int mp_sgdisk_argv(const MpPlan *pl, const char *sgdisk, const char *dev, const 
         argv[c++] = buf + used; used += (size_t)w_ + 1; \
     } while (0)
     PUT("%s", sgdisk);
+    if (pl->new_table) { if (pl->ndel) return -1; PUT("-o"); }
     for (int i = 0; i < pl->ndel; i++) { PUT("-d"); PUT("%u", pl->del[i]); }
     for (int i = 0; i < pl->nadd; i++) {
         MpRole r = pl->add[i].role;

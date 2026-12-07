@@ -844,6 +844,7 @@
   "install.manual.mbr": "disk memakai tabel partisi MBR, sedangkan ini memerlukan GPT",
   "install.manual.hybridMbr": "disk memiliki MBR hibrida",
   "install.manual.noTable": "disk tidak memiliki tabel partisi",
+  "install.manual.notBlank": "disk tidak memiliki tabel partisi, tetapi ada sesuatu yang menempati seluruh disk (sistem berkas, enkripsi, atau data lain): hanya Hapus disk yang dapat memakainya",
   "install.manual.tableDamaged": "tabel partisi bermasalah, atau tidak dapat dibaca dengan pasti",
   "install.manual.diskChanged": "Disk berubah sejak ditampilkan. Cari lagi; tidak ada yang diubah",
   "install.manual.noSuchPartition": "Partisi yang dipilih tidak ada di disk",

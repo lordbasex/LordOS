@@ -46,6 +46,7 @@ typedef struct {
     MpFs fs[MP_ROLES];          /* the file system a formatted role gets (MP_FS_EXT4 unless "fs" says otherwise) */
     unsigned fs_named;          /* bit r: "fs" named role r */
     MpSlot slot[MP_ROLES];      /* filled by mp_decide */
+    int new_table;              /* set by mp_decide, never by the plan: the disk is blank and the table is a new GPT */
 } MpPlan;
 
 /* What the disk says. Everything defaults to "no". fstype[n] is blkid's TYPE of partition n. */
@@ -55,6 +56,8 @@ typedef struct {
     FspMbr mbr;
     int table_ok;
     const FspTable *table;
+    int blank;                  /* fp_blank: no table and nothing on the disk; `table` is then the new GPT's empty
+                                   usable area (fsp_new_gpt), with no partitions */
     char fstype[FSP_MAX_PARTS + 1][16];
     /* the existing EFI partition chosen to be kept, looked at read-only */
     int esp_fat, esp_read, esp_has_ours;
@@ -91,10 +94,11 @@ const char *mp_decide(const MpFacts *f, MpPlan *pl);
 /* Does the plan change the table? (no: only existing partitions get formatted) */
 int mp_changes_table(const MpPlan *pl);
 
-/* sgdisk's arguments for every deletion and creation, in one call. root_code is the architecture's
+/* sgdisk's arguments for every deletion and creation, in one call; on a blank disk (new_table) `-o` first,
+ * the new empty GPT the partitions go in. root_code is the architecture's
  * root type ("8304"/"8305"). Pointers into `buf`; argv ends with NULL. Returns the count, -1 if it
  * doesn't fit. */
-#define MP_ARGV_MAX (4 + FSP_MAX_PARTS * 2 + MP_ROLES * 6)
+#define MP_ARGV_MAX (5 + FSP_MAX_PARTS * 2 + MP_ROLES * 6)
 int mp_sgdisk_argv(const MpPlan *pl, const char *sgdisk, const char *dev, const char *root_code,
                    char *buf, size_t n, const char *argv[MP_ARGV_MAX]);
 

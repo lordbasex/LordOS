@@ -16,7 +16,7 @@
  *                           on x86-64, UEFI only on arm64. Mode "free": see freepart.c: one new ext4
  *                           partition in free space of a GPT disk, grub in EFI/LordOS on its ESP.
  *                           Mode "manual": see manualpart.c: the partitions the person chose on a
- *                           GPT disk (delete, create, format or keep; mount points from a closed list:
+ *                           GPT disk, or on a new GPT on a blank disk (fp_blank; tableTag "blank-...") (delete, create, format or keep; mount points from a closed list:
  *                           /, /boot, /boot/efi, /home, /var, /var/lib, /var/log, /srv, /opt, swap, and
  *                           the bios_grub partition). Booted through Legacy BIOS (x86-64), both shared
  *                           modes use the disk's one bios_grub partition (or make a 1 MiB one), leave the

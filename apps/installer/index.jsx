@@ -213,6 +213,7 @@ export function manualChanges(d, m, tr) {
       : tr('installer.ch.create', { size: formatBytes(c.bytes), mount: mountName(c.mount, tr), fs: fsName(c.fs) });
     if (c.kind === 'format') return tr('installer.ch.format', { part: partText(d, c.part, tr), mount: mountName(c.mount, tr), fs: fsName(c.fs) });
     if (c.kind === 'reuse') return tr('installer.ch.reuse', { part: partText(d, c.part, tr), mount: mountName(c.mount, tr) });
+    if (c.kind === 'newTable') return tr('installer.ch.newTable', { disk: d.path });
     if (c.kind === 'bootcode') return tr('installer.ch.bootcode', { disk: d.path });
     return tr('installer.ch.efi');
   });
@@ -298,7 +299,7 @@ function DiskStep() {
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: whyText(s.disk, s.disk.freeWhy, tr) })}</Text>
       )}
       {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && <RoomHelp textKey="installer.disk.makeRoom" disk={s.disk.name} />}
-      {s.disk && !mbr && !s.disk.manualOk && s.disk.manualWhy && s.disk.ptable !== 'none' && (
+      {s.disk && !mbr && !s.disk.manualOk && s.disk.manualWhy && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.manual.none', { why: whyText(s.disk, s.disk.manualWhy, tr) })}</Text>
       )}
       {s.disk && (s.disk.freeOk || s.disk.manualOk) && (

@@ -845,6 +845,7 @@
   "install.manual.mbr": "disken använder en MBR-partitionstabell, och detta kräver GPT",
   "install.manual.hybridMbr": "disken har en hybrid-MBR",
   "install.manual.noTable": "disken har ingen partitionstabell",
+  "install.manual.notBlank": "disken har ingen partitionstabell, men något upptar hela disken (ett filsystem, kryptering eller andra data): bara Radera disken kan använda den",
   "install.manual.tableDamaged": "partitionstabellen har problem eller kunde inte läsas med säkerhet",
   "install.manual.diskChanged": "Disken har ändrats sedan den listades. Sök igen; inget ändrades",
   "install.manual.noSuchPartition": "En vald partition finns inte på disken",

@@ -845,6 +845,7 @@
   "install.manual.mbr": "the disk uses an MBR partition table, and this needs GPT",
   "install.manual.hybridMbr": "the disk has a hybrid MBR",
   "install.manual.noTable": "the disk has no partition table",
+  "install.manual.notBlank": "the disk has no partition table, but something covers the whole disk (a file system, encryption or other data): only Erase the disk can use it",
   "install.manual.tableDamaged": "the partition table has problems, or could not be read with certainty",
   "install.manual.diskChanged": "The disk changed since it was listed. Search again; nothing was changed",
   "install.manual.noSuchPartition": "A chosen partition is not on the disk",

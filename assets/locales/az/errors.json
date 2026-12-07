@@ -845,6 +845,7 @@
   "install.manual.mbr": "disk MBR bölmə cədvəlindən istifadə edir, bunun üçün isə GPT lazımdır",
   "install.manual.hybridMbr": "diskdə hibrid MBR var",
   "install.manual.noTable": "diskdə bölmə cədvəli yoxdur",
+  "install.manual.notBlank": "diskdə bölmə cədvəli yoxdur, amma bütün diski nəsə tutur (fayl sistemi, şifrələmə və ya başqa məlumat): onu yalnız Diski sil istifadə edə bilər",
   "install.manual.tableDamaged": "bölmə cədvəlində problemlər var və ya onu dəqiq oxumaq mümkün olmadı",
   "install.manual.diskChanged": "Disk siyahıya alınandan sonra dəyişib. Yenidən axtarın; heç nə dəyişdirilmədi",
   "install.manual.noSuchPartition": "Seçilmiş bölmə diskdə yoxdur",

@@ -846,6 +846,7 @@
   "install.manual.mbr": "diskas naudoja MBR skaidinių lentelę, o tam reikia GPT",
   "install.manual.hybridMbr": "diske yra hibridinis MBR",
   "install.manual.noTable": "diske nėra skaidinių lentelės",
+  "install.manual.notBlank": "diske nėra skaidinių lentelės, bet kažkas užima visą diską (failų sistema, šifravimas ar kiti duomenys): jį naudoti gali tik Ištrinti diską",
   "install.manual.tableDamaged": "skaidinių lentelėje yra problemų arba jos nepavyko patikimai perskaityti",
   "install.manual.diskChanged": "Diskas pasikeitė nuo tada, kai buvo išvardytas. Ieškokite dar kartą; niekas nepakeista",
   "install.manual.noSuchPartition": "Pasirinkto skaidinio diske nėra",

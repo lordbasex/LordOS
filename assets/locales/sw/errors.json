@@ -845,6 +845,7 @@
   "install.manual.mbr": "diski inatumia jedwali la vigawanyo la MBR, na hili linahitaji GPT",
   "install.manual.hybridMbr": "diski ina MBR mseto",
   "install.manual.noTable": "diski haina jedwali la vigawanyo",
+  "install.manual.notBlank": "diski haina jedwali la vigawanyo, lakini kuna kitu kinachochukua diski nzima (mfumo wa faili, usimbaji fiche au data nyingine): ni Futa diski pekee inayoweza kuitumia",
   "install.manual.tableDamaged": "jedwali la vigawanyo lina matatizo, au halikuweza kusomwa kwa uhakika",
   "install.manual.diskChanged": "Diski imebadilika tangu ilipoorodheshwa. Tafuta tena; hakuna kilichobadilishwa",
   "install.manual.noSuchPartition": "Kigawanyo kilichochaguliwa hakipo kwenye diski",

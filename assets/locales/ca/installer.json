@@ -205,6 +205,7 @@
   "check.espOnBios": "En un ordinador que ha arrencat en mode BIOS la partició EFI es queda com està: no es pot muntar ni formatar.",
   "ch.create": "Crea una partició de {size} per a {mount} i formata-la ({fs})",
   "ch.createBios": "Crea una partició BIOS boot d’1 MB",
+  "ch.newTable": "Crea una taula de particions GPT nova a {disk} (el disc és buit)",
   "ch.format": "Formata {part} com a {mount} ({fs}): es perd tot el que conté",
   "ch.reuse": "Fes servir {part} com a {mount} i conserva’n els fitxers",
   "ch.bootcode": "Escriu GRUB al primer sector de {disk} i a la seva partició BIOS boot (tots dos es desen abans i es restauren si alguna cosa falla)",

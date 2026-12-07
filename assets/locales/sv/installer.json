@@ -205,6 +205,7 @@
   "check.espOnBios": "På en dator som startat i BIOS-läge lämnas EFI-partitionen som den är: den kan inte monteras eller formateras.",
   "ch.create": "Skapa en partition på {size} för {mount} och formatera den ({fs})",
   "ch.createBios": "Skapa en BIOS boot-partition på 1 MB",
+  "ch.newTable": "Skapa en ny GPT-partitionstabell på {disk} (disken är tom)",
   "ch.format": "Formatera {part} som {mount} ({fs}): allt på den går förlorat",
   "ch.reuse": "Använd {part} som {mount} och behåll filerna",
   "ch.bootcode": "Skriv GRUB till första sektorn på {disk} och till dess BIOS boot-partition (båda sparas först och återställs om något misslyckas)",

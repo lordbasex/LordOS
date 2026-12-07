@@ -464,9 +464,36 @@ What the disk needs (the root side checks each, `mp_disk_why` in `server/src/ins
 | Needs | Refused with |
 |---|---|
 | The live system booted through UEFI, and `efibootmgr` is in the image | `install.manual.needUefi`, `install.manual.noBootTool` |
-| A GPT with a plain protective MBR: not MBR, not a hybrid MBR, not a blank disk (use **Erase the disk** for those) | `install.manual.mbr`, `hybridMbr`, `noTable` |
+| A GPT with a plain protective MBR, or a blank disk (below); not MBR, not a hybrid MBR (use **Erase the disk** for those) | `install.manual.mbr`, `hybridMbr` |
+| A disk without a table must be really blank: no file system, encryption or anything else blkid finds on the whole disk | `install.manual.notBlank` |
 | A sound table, read exactly as in "Installing in free space" | `install.manual.tableDamaged` |
 | Nothing mounted, swapped or held on the disk | `install.manual.busy` |
+
+**A blank disk** (0.8.10.1: a new disk, or a new virtual machine's; the Disk step shows "empty (no partitions)").
+Advanced and its templates are offered there too: the editor starts from a new, empty GPT with the whole disk as free
+space, on UEFI and on Legacy BIOS alike (a GPT in both cases, as **Erase the disk** makes: on BIOS the template adds
+the 1 MiB BIOS boot partition, on UEFI a 512 MiB EFI partition). **Install in free space** is not offered on a blank
+disk: it means beside another system, and there the whole disk is free, which is what **Erase the disk** or Advanced
+already do. What the root side requires before it believes a disk is blank (`fp_blank` in
+`server/src/install/freepart.c`), each read again by `install-run`:
+
+- the first sector has no partition table, and neither LBA 1 nor the last sector holds a GPT header (`EFI PART`): a
+  GPT whose first sector was wiped is not blank;
+- the kernel shows no partition of it, and nothing on it is mounted, swapped or held;
+- `blkid -p` finds nothing on the whole disk (no file system, LUKS, LVM, RAID or other partition table).
+
+`install-disks` then reports `ptable: "none"`, `manualOk: true`, the new table's usable area (`lsec`, `first` =
+2 + 16 KiB of entries, 34 on 512-byte sectors and 6 on 4096; `last` = the disk's last sector minus as much) and a
+`tableTag` of its own: `blank-<lsec>-<sectors>-<CRC-32 of every byte the new table will write>` (the first 34 and the
+last 33 sectors on 512-byte sectors). A plan for it holds only new partitions (`delete` and `<role>Part` are refused:
+there is nothing to delete or reuse). `install-run` checks the tag again in its dry run and once more right before the
+write, then writes the table and the partitions in the same single sgdisk call, with `-o` (a new GPT) first; the dry
+run lists that call. Afterwards it proves a sound GPT with a protective first sector, exactly the predicted usable area
+and 128 entries, and every entry empty but the planned ones. If a step fails before the install is done, the table
+goes again with `sgdisk --zap-all` (the same call an erase install starts with) and the disk must be blank again; its
+first and last sectors are then zero rather than what they held before, which on a blank disk was no data. The rest is
+an Advanced install as below (grub in `EFI/LordOS` plus the removable path on the new EFI partition, or GRUB i386-pc
+on BIOS, exception E1).
 
 What each partition can become (the menu on each row):
 

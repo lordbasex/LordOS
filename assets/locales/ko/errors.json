@@ -844,6 +844,7 @@
   "install.manual.mbr": "디스크가 MBR 파티션 테이블을 사용하지만 GPT가 필요합니다",
   "install.manual.hybridMbr": "디스크에 하이브리드 MBR이 있습니다",
   "install.manual.noTable": "디스크에 파티션 테이블이 없습니다",
+  "install.manual.notBlank": "디스크에 파티션 테이블이 없지만 디스크 전체를 무언가가 차지하고 있습니다(파일 시스템, 암호화 또는 기타 데이터). 디스크 지우기로만 사용할 수 있습니다",
   "install.manual.tableDamaged": "파티션 테이블에 문제가 있거나 확실하게 읽을 수 없습니다",
   "install.manual.diskChanged": "목록을 만든 후 디스크가 바뀌었습니다. 다시 찾아보세요. 아무것도 변경하지 않았습니다",
   "install.manual.noSuchPartition": "선택한 파티션이 디스크에 없습니다",

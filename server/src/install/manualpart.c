@@ -53,6 +53,17 @@ void mpp_probe(const char *disk, MppProbe *p) {
     if (access("/usr/sbin/mkfs.xfs", X_OK) == 0) f->fs_avail |= 1u << MP_FS_XFS;
     if (access("/usr/sbin/mkfs.btrfs", X_OK) == 0) f->fs_avail |= 1u << MP_FS_BTRFS;
     if (p->fp.snap.ok) mp_table_tag(&p->fp.snap.g1, p->tag, sizeof p->tag);
+    /* no table and nothing on the disk: the plan goes into a new GPT, the whole disk its free space. The tag
+     * then names the blank disk (its size and every byte the new table will write), never a table */
+    else if (f->mbr == FSP_MBR_NONE && fp_blank(disk, p->tag, sizeof p->tag)) {
+        FspTable *t = &p->fp.table;
+        memset(t, 0, sizeof *t);
+        t->lsec = p->fp.snap.lsec;
+        t->total = p->fp.snap.total;
+        t->max_entries = FSP_MAX_PARTS;
+        if (!fsp_new_gpt(t->lsec, t->total, &t->first, &t->last)) f->blank = f->table_ok = 1;
+        else p->tag[0] = 0;
+    }
     if (f->table_ok && !f->busy)
         for (int i = 0; i < p->fp.table.n; i++) {
             unsigned num = p->fp.table.p[i].num;
@@ -103,6 +114,17 @@ static int proven(const MppResult *r, const char *disk, const MpPlan *pl) {
     return mp_entries_proven(b->ent1, now.ent1, b->g1.count, pl, fp_root_type) == 0;
 }
 
+/* A new table on a blank disk: a sound GPT with a protective first sector, exactly the predicted usable area and
+ * 128 entries, and the entries hold only what the plan created (every other entry empty). */
+static int proven_new(const char *disk, const MpPlan *pl, const FspTable *t) {
+    static FpSnap now;
+    static const uint8_t none[FSP_MAX_PARTS * FSP_ENTRY_SIZE];
+    if (fp_snapshot(disk, &now) || !now.ok || now.lsec != t->lsec || now.total != t->total) return 0;
+    if (fsp_mbr_kind(now.mbr) != FSP_MBR_PROTECTIVE) return 0;
+    if (now.g1.first != t->first || now.g1.last != t->last || now.g1.count != FSP_MAX_PARTS) return 0;
+    return mp_entries_proven(none, now.ent1, now.g1.count, pl, fp_root_type) == 0;
+}
+
 static int run_ok(const char *const argv[]) { return admin_run(argv) == 0; }
 
 /* wipefs, then the role's file system. Labels are fixed words of this file (xfs takes at most 12). */
@@ -148,7 +170,25 @@ const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *
     res->table_changed = mp_changes_table(pl);
     unsigned lsec = p.fp.snap.lsec;
 
-    if (res->table_changed) {
+    if (res->table_changed && pl->new_table) {
+        /* a blank disk: no backup to take (there is no table); the undo makes it blank again (fp_undo) */
+        snprintf(u->dev, sizeof u->dev, "/dev/%s", disk);
+        u->blank = 1;
+        snprintf(u->blank_tag, sizeof u->blank_tag, "%s", p.tag);
+        /* one last time, right before the write: still blank, every byte the table will write as it was */
+        char again_tag[48];
+        if (!fp_blank(disk, again_tag, sizeof again_tag) || strcmp(again_tag, p.tag) || fp_in_use(disk)) return "install.manual.diskChanged";
+        static char buf[8192];
+        const char *argv[MP_ARGV_MAX];
+        if (mp_sgdisk_argv(pl, SGDISK, u->dev, fp_root_code, buf, sizeof buf, argv) < 0) return "install.badPlan";
+        u->active = 1;
+        if (admin_run(argv)) { fp_undo(u); return "install.partitionFailed"; }
+#ifdef FP_TEST
+        if (fp_test_fail == 1) { fp_undo(u); return "install.manual.verifyFailed"; }
+#endif
+        fp_settle();
+        if (!proven_new(disk, pl, &p.fp.table)) { fp_undo(u); return "install.manual.verifyFailed"; }
+    } else if (res->table_changed) {
         snprintf(u->dev, sizeof u->dev, "/dev/%s", disk);
         snprintf(u->backup, sizeof u->backup, RUNDIR "/gpt-%s.backup", disk);
         u->before = p.fp.snap;

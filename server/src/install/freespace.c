@@ -42,6 +42,15 @@ FspMbr fsp_mbr_kind(const uint8_t *s) {
     return other ? FSP_MBR_DOS : FSP_MBR_NONE;
 }
 
+int fsp_new_gpt(unsigned lsec, uint64_t total, uint64_t *first, uint64_t *last) {
+    if (lsec != 512 && lsec != 4096) return -1;
+    uint64_t es = (uint64_t)FSP_MAX_PARTS * FSP_ENTRY_SIZE / lsec;
+    if (total < 64 || total > FSP_MAX_TOTAL || total < 2 * (2 + es) + 1) return -1;
+    *first = 2 + es;
+    *last = total - 2 - es;
+    return 0;
+}
+
 const char *fsp_mbr_name(FspMbr k) {
     return k == FSP_MBR_PROTECTIVE ? "gpt" : k == FSP_MBR_HYBRID ? "hybrid" : k == FSP_MBR_DOS ? "dos" : "none";
 }

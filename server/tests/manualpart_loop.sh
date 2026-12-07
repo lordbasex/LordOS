@@ -180,5 +180,55 @@ case "$out" in "apply ok "*) ok "4K: applied" ;; *) bad "4K: $out" ;; esac
 want "4K: the kernel's start, in 512-byte units" $((S4 * 8)) "$(cat /sys/block/$L/${L}p2/start)"
 want "4K: ext4" ext4 "$(blkid -p -s TYPE -o value "${LOOP}p2")"
 detach
+echo "== a blank disk (0.8.10.1): no table, nothing on it; a new GPT with the whole disk free"
+isblank() { [ "$(blkid -p -o export "$LOOP" 2>/dev/null)" = "" ] && ! ls /sys/block/$L/ | grep -q "^${L}p"; }
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"; attach
+out=$("$CLI" probe "$L" --uefi | head -1); echo "  $out"
+case "$out" in "probe tag=blank-512-"*"why=- lsec=512 first=34 last="*) ok "blank: offered, a blank tag, the new table's usable area" ;; *) bad "blank: $out" ;; esac
+T=$(tag); LAST=$(last); BE=$(( (LAST + 1) / MIB * MIB - 1 ))
+want "blank: last = total - 34" $(( SIZE * MIB - 34 )) "$LAST"
+r "blank: a GPT tag" install.manual.diskChanged --uefi --tag 00112233445566778899aabbccddeeff-00000000 --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$BE"
+r "blank: nothing to reuse" install.manual.noSuchPartition --uefi --tag "$T" --esp 1 --create "root:$((2048 + 512 * MIB)):$BE"
+r "blank: nothing to delete" install.manual.noSuchPartition --uefi --tag "$T" --delete 1 --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$BE"
+r "blank: an ESP is still needed on UEFI" install.manual.noEsp --uefi --tag "$T" --create "root:2048:$BE"
+sync; isblank && [ "$(sectors 0 34)" = "$(dd if=/dev/zero bs=512 count=34 2>/dev/null | sha256sum | cut -d' ' -f1)" ] && ok "blank: the refusals wrote nothing" || bad "blank: a refusal wrote"
+for f in 1 2; do
+    "$CLI" apply "$L" --uefi --tag "$T" --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$BE" --fail $f | tail -1 | sed 's/^/  /'
+    sync; udevadm settle --timeout=5
+    isblank && [ "$("$CLI" probe "$L" --uefi | head -1 | cut -d' ' -f2)" = "tag=$T" ] && ok "blank: failure $f leaves it blank, the same tag" || bad "blank: failure $f: $(blkid -p -o export "$LOOP")"
+done
+"$CLI" apply "$L" --uefi --tag "$T" --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$BE" --undo | tail -1 | sed 's/^/  /'
+sync; udevadm settle --timeout=5; isblank && ok "blank: a later failure (undo) leaves it blank" || bad "blank: undo"
+out=$("$CLI" apply "$L" --uefi --tag "$T" --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$((2048 + 512 * MIB + 10 * GIB - 1)),home:$((2048 + 512 * MIB + 10 * GIB)):$BE" | tail -1); echo "  $out"
+case "$out" in "apply ok root=${LOOP}p2 "*"esp=${LOOP}p1 "*) ok "blank UEFI: applied (EFI 1, / 2, /home 3)" ;; *) bad "blank UEFI: $out" ;; esac
+want "blank UEFI: a GPT" gpt "$(blkid -p -s PTTYPE -o value "$LOOP")"
+want "blank UEFI: /home ext4" ext4 "$(blkid -p -s TYPE -o value "${LOOP}p3")"
+want "blank UEFI: the first usable sector" 34 "$(sgdisk -p "$LOOP" | sed -n 's/^First usable sector is \([0-9]*\),.*/\1/p')"
+out=$("$CLI" apply "$L" --uefi --tag "$T" --create "esp:2048:$((2048 + 512 * MIB - 1)),root:$((2048 + 512 * MIB)):$BE" | tail -1)
+case "$out" in "apply install.manual.diskChanged "*) ok "blank: its tag no longer fits once the table is there" ;; *) bad "blank tag reused: $out" ;; esac
+detach
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"; attach
+out=$("$CLI" probe "$L" --bios | head -1); T=$(tag)
+out=$("$CLI" apply "$L" --bios --tag "$T" --create "bios:2048:4095,root:4096:$BE" | tail -1); echo "  $out"
+case "$out" in "apply ok root=${LOOP}p2 "*) ok "blank BIOS: applied (bios_grub 1, / 2)" ;; *) bad "blank BIOS: $out" ;; esac
+want "blank BIOS: bios_grub type" 21686148-6449-6E6F-744E-656564454649 "$(sgdisk -i 1 "$LOOP" | sed -n 's/Partition GUID code: \([-0-9A-F]*\).*/\1/p')"
+detach
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"; attach
+mkfs.ext4 -q -F "$LOOP"
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=install.manual.notBlank "*) ok "a whole-disk file system is not blank: refused" ;; *) bad "whole-disk ext4: $out" ;; esac
+detach
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"; attach
+sgdisk -o "$LOOP" >/dev/null; dd if=/dev/zero of="$LOOP" bs=512 count=1 conv=notrunc 2>/dev/null; sync
+out=$("$CLI" probe "$L" --uefi | head -1)
+case "$out" in *"why=-"*) bad "a GPT without its first sector was taken as blank: $out" ;; *) ok "a GPT whose first sector was wiped is not blank: ${out#* why=}" ;; esac
+detach
+rm -f "$IMG"; truncate -s ${SIZE}M "$IMG"
+LOOP=$(losetup --find --show -P -b 4096 "$IMG"); L=${LOOP#/dev/}
+T=$(tag); LAST=$(last); E4=$(( (LAST + 1) / 256 * 256 - 1 ))
+want "blank 4K: last = total - 6" $(( SIZE * 256 - 6 )) "$LAST"
+out=$("$CLI" apply "$L" --uefi --tag "$T" --create "esp:256:$((256 + 512 * 256 - 1)),root:$((256 + 512 * 256)):$E4" | tail -1); echo "  $out"
+case "$out" in "apply ok "*) ok "blank 4K: applied" ;; *) bad "blank 4K: $out" ;; esac
+detach
 echo "== $pass passed, $fail failed"
 [ "$fail" = 0 ]

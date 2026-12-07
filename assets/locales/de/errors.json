@@ -845,6 +845,7 @@
   "install.manual.mbr": "der Datenträger verwendet eine MBR-Partitionstabelle, hierfür ist GPT nötig",
   "install.manual.hybridMbr": "der Datenträger hat einen hybriden MBR",
   "install.manual.noTable": "der Datenträger hat keine Partitionstabelle",
+  "install.manual.notBlank": "der Datenträger hat keine Partitionstabelle, aber etwas belegt den ganzen Datenträger (ein Dateisystem, eine Verschlüsselung oder andere Daten): nur „Datenträger löschen“ kann ihn verwenden",
   "install.manual.tableDamaged": "die Partitionstabelle hat Probleme oder konnte nicht sicher gelesen werden",
   "install.manual.diskChanged": "Der Datenträger hat sich seit dem Auflisten geändert. Suche erneut; es wurde nichts geändert",
   "install.manual.noSuchPartition": "Eine gewählte Partition ist nicht auf dem Datenträger",

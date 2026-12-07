@@ -35,6 +35,8 @@ typedef struct {
     int bios, bios_new;                         /* booted through BIOS; the bios_grub partition is one this made */
     uint64_t bios_off, bios_len;                /* that partition, in bytes */
     FpSnap before;
+    int blank;                                  /* the table is a new one on a blank disk (manual mode): undo = blank again */
+    char blank_tag[48];                         /* fp_blank's tag before the write */
 } FpUndo;
 
 /* Legacy BIOS on a shared disk (AGENTS.md, exception E1): what GRUB i386-pc is about to write, saved
@@ -89,6 +91,12 @@ int fp_undo(FpUndo *u);
 
 /* The install finished: nothing is left to undo. */
 void fp_commit(FpUndo *u);
+
+/* A blank disk, for manual partitioning on a new table: no partition table of any kind (first sector without a
+ * table, no "EFI PART" at either end), no partition the kernel shows, nothing mounted or held, and blkid -p finds
+ * nothing on the whole disk. 1 and the tag "blank-<lsec>-<sectors>-<crc32 of every byte the new table will
+ * write>" when so; 0 (tag "") otherwise. Only reads. */
+int  fp_blank(const char *disk, char *tag, size_t n);
 
 /* Shared with manual partitioning (manualpart.c). */
 extern const uint8_t fp_root_type[16];          /* the architecture's Linux root type, on disk */

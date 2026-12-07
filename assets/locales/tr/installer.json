@@ -205,6 +205,7 @@
   "check.espOnBios": "BIOS kipinde açılan bir bilgisayarda EFI bölümü olduğu gibi kalır: bağlanamaz ve biçimlendirilemez.",
   "ch.create": "{mount} için {size} boyutunda bir bölüm oluştur ve biçimlendir ({fs})",
   "ch.createBios": "1 MB’lık bir BIOS önyükleme bölümü oluştur",
+  "ch.newTable": "{disk} üzerinde yeni bir GPT bölüm tablosu oluştur (disk boş)",
   "ch.format": "{part} bölümünü {mount} ({fs}) olarak biçimlendir: üzerindeki her şey kaybolur",
   "ch.reuse": "{part} bölümünü {mount} olarak kullan ve dosyalarını koru",
   "ch.bootcode": "GRUB’u {disk} diskinin ilk sektörüne ve BIOS önyükleme bölümüne yaz (ikisi de önce kaydedilir, bir şey ters giderse geri konur)",

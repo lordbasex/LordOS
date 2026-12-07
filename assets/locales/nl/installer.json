@@ -205,6 +205,7 @@
   "check.espOnBios": "Op een computer die in BIOS-modus is gestart blijft de EFI-partitie zoals ze is: ze kan niet worden gekoppeld of geformatteerd.",
   "ch.create": "Maak een partitie van {size} voor {mount} en formatteer die ({fs})",
   "ch.createBios": "Maak een BIOS boot-partitie van 1 MB",
+  "ch.newTable": "Een nieuwe GPT-partitietabel maken op {disk} (de schijf is leeg)",
   "ch.format": "Formatteer {part} als {mount} ({fs}): alles erop gaat verloren",
   "ch.reuse": "Gebruik {part} als {mount} en behoud de bestanden",
   "ch.bootcode": "Schrijf GRUB naar de eerste sector van {disk} en naar de BIOS boot-partitie (beide eerst bewaard en teruggezet als er iets misgaat)",

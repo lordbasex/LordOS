@@ -845,6 +845,7 @@
   "install.manual.mbr": "gumagamit ang disk ng MBR partition table, at kailangan nito ng GPT",
   "install.manual.hybridMbr": "may hybrid MBR ang disk",
   "install.manual.noTable": "walang partition table ang disk",
+  "install.manual.notBlank": "walang partition table ang disk, pero may sumasakop sa buong disk (isang file system, encryption o ibang data): ang Burahin ang disk lang ang makakagamit dito",
   "install.manual.tableDamaged": "may problema ang partition table, o hindi ito mabasa nang may katiyakan",
   "install.manual.diskChanged": "Nagbago ang disk mula nang ilista ito. Maghanap ulit; walang binago",
   "install.manual.noSuchPartition": "Wala sa disk ang isang napiling partition",

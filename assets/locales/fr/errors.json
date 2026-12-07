@@ -845,6 +845,7 @@
   "install.manual.mbr": "le disque utilise une table de partitions MBR, et ceci nécessite GPT",
   "install.manual.hybridMbr": "le disque a un MBR hybride",
   "install.manual.noTable": "le disque n’a pas de table de partitions",
+  "install.manual.notBlank": "le disque n’a pas de table de partitions, mais quelque chose occupe tout le disque (un système de fichiers, un chiffrement ou d’autres données) : seul Effacer le disque peut l’utiliser",
   "install.manual.tableDamaged": "la table de partitions a des problèmes, ou n’a pas pu être lue avec certitude",
   "install.manual.diskChanged": "Le disque a changé depuis qu’il a été listé. Relancez la recherche ; rien n’a été modifié",
   "install.manual.noSuchPartition": "Une partition choisie n’est pas sur le disque",

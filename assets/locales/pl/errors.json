@@ -846,6 +846,7 @@
   "install.manual.mbr": "dysk używa tablicy partycji MBR, a to wymaga GPT",
   "install.manual.hybridMbr": "dysk ma hybrydowy MBR",
   "install.manual.noTable": "dysk nie ma tablicy partycji",
+  "install.manual.notBlank": "dysk nie ma tablicy partycji, ale coś zajmuje cały dysk (system plików, szyfrowanie lub inne dane): użyć go można tylko przez Wymaż dysk",
   "install.manual.tableDamaged": "tablica partycji ma problemy lub nie udało się jej odczytać z pewnością",
   "install.manual.diskChanged": "Dysk zmienił się od czasu wyświetlenia listy. Wyszukaj ponownie; nic nie zostało zmienione",
   "install.manual.noSuchPartition": "Wybranej partycji nie ma na dysku",

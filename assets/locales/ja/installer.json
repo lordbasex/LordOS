@@ -202,6 +202,7 @@
   "check.espOnBios": "BIOS モードで起動したコンピュータでは、EFI パーティションはそのまま残ります：マウントやフォーマットはできません。",
   "ch.create": "{mount} 用に {size} のパーティションを作成してフォーマット（{fs}）",
   "ch.createBios": "1 MB の BIOS boot パーティションを作成",
+  "ch.newTable": "{disk} に新しい GPT パーティションテーブルを作成（ディスクは空です）",
   "ch.format": "{part} を {mount}（{fs}）としてフォーマット：中身はすべて失われます",
   "ch.reuse": "{part} を {mount} として使用し、ファイルを残す",
   "ch.bootcode": "GRUB を {disk} の最初のセクタとその BIOS boot パーティションに書き込み（どちらも先に保存され、失敗した場合は元に戻されます）",
