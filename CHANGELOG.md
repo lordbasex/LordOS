@@ -10,6 +10,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The source of the Pi kernel's v4l2loopback module is kept by LordOS too** (`tools/release/rpi-mirror.list`,
+  `tools/rpi/kernel/v4l2loopback_0.15.4/`; [docs/SOURCE-OFFER.md](docs/SOURCE-OFFER.md)). The 0.8.10 Pi image's kernel
+  (`6.18.57-lordos.4-rpi-2712`) carries `updates/v4l2loopback.ko` (GPL-2.0); its tree, umlaeute/v4l2loopback v0.15.4 at
+  commit `0f9ee867`, unmodified, is now a `tarball` line like the kernel's own, so `apt-repo.sh build --rpi` publishes it
+  in `pool/rpi/source/v/v4l2loopback/` (GitHub's tarball checked against the tree hash `build-kernel.sh` recorded).
+
 ## [0.8.10-beta] - 2026-12-07
 
 The release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
