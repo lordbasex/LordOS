@@ -262,6 +262,23 @@ want "util-linux: / is ext4" ext4 "$(blkid -p -s TYPE -o value "${LOOP}p3")"
 detach
 sgdisk -v "$IMG" | grep -q "No problems found" && ok "util-linux: sgdisk -v still clean" || bad "util-linux: sgdisk -v after"
 
+# writes on that table: delete 3 and put / back in its place (failure 1 and undo put the table back byte for byte)
+ul_disk U
+ulends() { local t; t=$(($(stat -c %s "$IMG") / 512)); sectors 0 2048; sectors $((t - 2048)) 2048; }
+P3E_UL=$((5244928 + 8 * GIB - 1))
+T=$(tag); sync; ulends >"$W/ul-before"
+"$CLI" apply "$L" --uefi --tag "$T" --esp 1 --swap 2 --home 4 --delete 3 --create "root:5244928:$P3E_UL" --fail 1 >/dev/null 2>&1
+sync; detach; ulends >"$W/ul-now"; attach
+cmp -s "$W/ul-before" "$W/ul-now" && ok "util-linux: delete + create, failure 1: every table byte as it was" || bad "util-linux: failure 1: table differs"
+T=$(tag)
+out=$("$CLI" apply "$L" --uefi --tag "$T" --esp 1 --swap 2 --home 4 --delete 3 --create "root:5244928:$P3E_UL" | tail -1); echo "  $out"
+case "$out" in "apply ok root=${LOOP}p3 "*) ok "util-linux: delete 3, / created in its place, proven" ;; *) bad "util-linux delete+create: $out" ;; esac
+sync; detach
+sgdisk -v "$IMG" | grep -q "^No problems found" && ok "util-linux: sgdisk -v clean after the write" || bad "util-linux: sgdisk -v after the write"
+want "util-linux: first usable sector kept" 2048 "$(sgdisk -p "$IMG" | sed -n 's/First usable sector is \([0-9]*\),.*/\1/p')"
+attach
+detach
+
 ul_disk L                                       # cfdisk's default type left on the FAT32 partition
 out=$("$CLI" probe "$L" --uefi | head -1)
 case "$out" in *"why=- "*) ok "util-linux, EFI left as Linux filesystem: table accepted (the editor names the partition)" ;; *) bad "util-linux L: $out" ;; esac

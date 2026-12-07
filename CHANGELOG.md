@@ -225,7 +225,13 @@ it, labelled "in development for 0.8.10.1".
   `tests/installer_manual_test.mjs`, and `tests/manualpart_loop.sh` as root on loop devices (the issue's layout made
   with sfdisk, the same libfdisk as cfdisk: offered, and the issue's plan applied with the EFI partition and the kept
   /home byte-identical; the same with the EFI partition left as Linux filesystem; tables made with fdisk, parted and
-  gdisk; an enlarged disk before and after `sgdisk -e`; a damaged main and backup header).
+  gdisk; an enlarged disk before and after `sgdisk -e`; a damaged main and backup header), `tests/freepart_loop.sh`
+  (Install beside's one write, its proof, failures 1–3 and undo on sfdisk, `sgdisk -e` and `sgdisk -j` tables, byte
+  for byte), and the installer harness on PROXMOX2 VM 130 (UEFI, scenario `u-utillinux-361`): the disk prepared with
+  sfdisk like the issue's (EFI 512M FAT32, swap 2G, 20G and the rest btrfs), Advanced with the EFI partition as
+  /boot/efi, the third as / (ext4), the btrfs fourth kept as /home and the swap partition reused: installed with the
+  partition table byte-identical and booted to the first-start screen; the released 0.8.10-beta ISO stops on the same
+  disk with `install.manual.tableDamaged`.
 
 - **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;
   `apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a
