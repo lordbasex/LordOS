@@ -2305,7 +2305,13 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   Now `on_interrupt` marks the stop and, at the main loop's next tick, outside any JavaScript, lord-server calls the
   shell's `__lordStopped` (`after_stop`) under a 5 s grace of the watchdog for the same stall (`wdog_js_grace`,
   `WDOG_JS_GRACE_MS`; `LORD_WDOG_GRACE_MS` in tests), then ticks again for the timers the stopped tick didn't reach.
-  The runtime (`afterStop`) resets the event priority and calls `lordAbort`, which every bundle with React now gets at
+  The recovery never runs with more trust than the stopped run had (security review): `on_interrupt` notes the most
+  refused Hands origin of the stopped run (its own, the worst callback of the main loop's call, the agent's while its
+  input is delivered; `server/src/ui/stoporigin.h`) and `__lordStopped` runs as that, and never as the shell's own
+  (at least `HANDS_ORIGIN_OTHER`, refused while the agent owns the input): the work it schedules again may be an
+  agent's, and the timers it sets keep its origin, so a stopped agent-origin task can't come back through the recovery
+  with the shell's trust and reach a person-only native (`hands_origin_refused`). The runtime (`afterStop`) resets the
+  event priority and calls `lordAbort`, which every bundle with React now gets at
   build time (`tools/react-stop-patch.mjs`, an esbuild plugin in `tools/build-theme.mjs`: the theme bundles, the app
   host and the theme host). It does what the skipped `catch` and `finally` blocks would have done: a render cut
   halfway is unwound as React unwinds one that threw, React's context is idle again, the scheduler's flags are reset
@@ -2328,7 +2334,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `lord-server-test` with the watchdog's limits shortened: each stopped, then the clock counts on and the test hooks'
   `painted` shows the screen repainted. `build/timer-order-test`: stopped ticks and frames (the old prelude returns
   `Infinity` there). `build/wdog-test`: a second of recovery in the same stall runs under the grace, an endless loop
-  after it is stopped again.
+  after it is stopped again. `build/timer-order-test` stop origins: an agent's timer stopped by the watchdog, then the
+  recovery and the timer it sets are refused a person-only native (under the old rule both ran). `build/hands-test`: 8
+  checks of the recovery's origin against `hands_origin_refused`.
 
 - **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
   [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the

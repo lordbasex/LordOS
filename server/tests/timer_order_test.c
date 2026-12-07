@@ -13,6 +13,7 @@
  *
  * `build/timer-order-test bench` times a tick with nothing due and 200 timers pending, both ways. */
 #include "ui/js_prelude.h"
+#include "ui/stoporigin.h"
 
 #include "quickjs.h"
 
@@ -382,6 +383,80 @@ static int aborts(void) {
     return bad;
 }
 
+/* ---- the recovery after a stopped task never gains trust (security review of the watchdog fix, 2026-12-06) ----
+ * An agent's click set a timer; the main loop's tick runs it as the agent's (runAs) and the watchdog stops it. js.c notes
+ * the stopped run's origin (stoporigin.h stop_origin_note, from on_interrupt) and runs the shell's __lordStopped as
+ * stop_origin_recovery of it. A person-only native (here `privileged`, refused as hands.c hands_origin_refused does
+ * while the agent owns the input) must be refused in the recovery itself and in the timer the recovery sets, which keeps
+ * its origin. The same stop under the old rule (the recovery as the shell's own) would have let both through. */
+static int noted, agent_owns = 1;           /* the agent's sticky input: an unclassified callback is refused */
+static char refusals[256];
+static int stop_note_handler(JSRuntime *r, void *o) {
+    (void)r; (void)o;
+    if (!stop_now) return 0;
+    stop_now = 0;
+    noted = stop_origin_note(noted, cur_origin, hot, hot_worst, 0);
+    return 1;
+}
+static JSValue f_privileged(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *t = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    int refused = cur_origin >= 2 || (cur_origin == 1 && agent_owns);
+    size_t n = strlen(refusals);
+    snprintf(refusals + n, sizeof refusals - n, "%s%s:%s", n ? " " : "", t ? t : "?", refused ? "refused" : "ran");
+    if (t) JS_FreeCString(c, t);
+    return JS_UNDEFINED;
+}
+static int stop_origins(void) {
+    JSRuntime *rt = JS_NewRuntime();
+    JS_SetInterruptHandler(rt, stop_note_handler, NULL);
+    JSContext *c = JS_NewContext(rt);
+    JSValue g = JS_GetGlobalObject(c), lord = JS_NewObject(c);
+    JS_SetPropertyStr(c, lord, "now", JS_NewCFunction(c, f_now, "now", 0));
+    JS_SetPropertyStr(c, lord, "log", JS_NewCFunction(c, f_log, "log", 1));
+    JS_SetPropertyStr(c, lord, "__origin", JS_NewCFunction(c, f_origin, "__origin", 0));
+    JS_SetPropertyStr(c, lord, "__originSet", JS_NewCFunction(c, f_origin_set, "__originSet", 1));
+    JS_SetPropertyStr(c, g, "stopHere", JS_NewCFunction(c, f_stop, "stopHere", 0));
+    JS_SetPropertyStr(c, g, "privileged", JS_NewCFunction(c, f_privileged, "privileged", 1));
+    JS_SetPropertyStr(c, g, "lord", lord);
+    JS_FreeValue(c, g);
+    clk = 1000;
+    crng = 3;
+    refusals[0] = 0;
+    noted = 0;
+    cur_origin = 0;
+    if (!eval(c, prelude, "<prelude>")) exit(2);
+    /* the shell's recovery hook, as runtime/index.js sets it: it does its work and schedules more */
+    if (!eval(c, "globalThis.__lordStopped = () => { privileged('recovery'); setTimeout(() => privileged('rescheduled'), 0); };", "<shell>")) exit(2);
+    cur_origin = 2;                              /* the agent's click sets a timer that never ends */
+    if (!eval(c, "setTimeout(() => { stopHere(); for (;;) {} }, 1);", "<agent>")) exit(2);
+    clk = 2000;
+    cur_origin = 0; hot = 1; hot_worst = 0;      /* the main loop's tick (js.c call_hot) */
+    JSValue arg = JS_NewFloat64(c, 2000);
+    JSValue r = call(c, "__lordTick", 1, &arg);
+    hot = 0;
+    int bad = 0;
+    if (!JS_IsException(r)) { printf("✗ the agent's timer was not stopped\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    /* js.c after_stop: __lordStopped as stop_origin_recovery(noted) (the shell's own, 0, before the review: both ran) */
+    cur_origin = stop_origin_recovery(noted);
+    JS_FreeValue(c, call(c, "__lordStopped", 0, NULL));
+    drain(rt);
+    cur_origin = 0; hot = 1; hot_worst = 0;      /* the next tick runs the timer the recovery set, as its origin */
+    arg = JS_NewFloat64(c, 2100);
+    clk = 2100;
+    JS_FreeValue(c, call(c, "__lordTick", 1, &arg));
+    hot = 0;
+    drain(rt);
+    if (noted != 2) { printf("✗ the stopped run's origin noted as %d, not the agent's\n", noted); bad++; }
+    if (strcmp(refusals, "recovery:refused rescheduled:refused")) { printf("✗ after an agent's task was stopped: %s\n", refusals); bad++; }
+    JS_FreeContext(c);
+    JS_FreeRuntime(rt);
+    printf("timer-order-test stop origins: %s (%s)\n", bad ? "FAIL" : "ok", refusals);
+    return bad;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "bench")) {
         printf("timer-order-test bench: a tick with 200 timers pending, nothing due: before %.2f us, now %.2f us\n",
@@ -413,5 +488,6 @@ int main(int argc, char **argv) {
            seeds, fires, bytes, fails);
     fails += origins();
     fails += aborts();
+    fails += stop_origins();
     return fails ? 1 : 0;
 }

@@ -776,7 +776,7 @@ build/logclean-test: tests/logclean_test.c src/ui/logclean.c src/ui/logclean.h
 	./$@ || { rm -f $@; exit 1; }
 # tests/timer_order_test.c: the JS timers (src/ui/js_prelude.h) against the prelude they replaced
 test: build/timer-order-test
-build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h $(QJS_OBJ)
+build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h src/ui/stoporigin.h $(QJS_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/timer_order_test.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }

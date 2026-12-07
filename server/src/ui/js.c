@@ -69,6 +69,7 @@
 #include "../media/media.h"
 #include "../sec/codesig.h"
 #include "../wdog.h"
+#include "stoporigin.h"
 #include "ui.h"
 #include "../term/term.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
@@ -933,6 +934,7 @@ static char *load_code(const char *path, size_t *len, int *refused) {
 }
 
 static int stop_pending;                /* the watchdog stopped a task: after_stop runs at the next tick */
+static int stop_origin = HANDS_ORIGIN_SHELL;   /* the most refused origin of the stopped runs (stoporigin.h) */
 
 /* QuickJS asks every 10000 bytecode steps whether to go on (wdog.h): only while the compositor's main loop
  * has stalled does the watchdog answer anything else. 1: the JS stack is logged (an error made here and
@@ -952,7 +954,10 @@ static int on_interrupt(JSRuntime *r, void *opaque) {
     }
     if (w == 2) fprintf(stderr, "lord-server: watchdog: the JavaScript task stopped (its stack follows)\n");
     if (w == 2) jst_note_stop();        /* a community theme then goes back to the one before (main.c community_watch) */
-    if (w == 2) stop_pending = 1;       /* what it left halfway is put back in order at the next tick (after_stop) */
+    if (w == 2) {                       /* what it left halfway is put back in order at the next tick (after_stop), */
+        stop_pending = 1;               /* never with more trust than the stopped run had (stoporigin.h) */
+        stop_origin = stop_origin_note(stop_origin, run_origin, hot_call, hot_worst, hands_delivering());
+    }
     return w == 2;
 }
 
@@ -966,14 +971,18 @@ static int on_interrupt(JSRuntime *r, void *opaque) {
 static void after_stop(void) {
     if (!stop_pending || stall.depth || !ctx) return;
     stop_pending = 0;
+    int origin = stop_origin_recovery(stop_origin);
+    stop_origin = HANDS_ORIGIN_SHELL;
     wdog_js_grace();
     JSValue g = JS_GetGlobalObject(ctx), f = JS_GetPropertyStr(ctx, g, "__lordStopped");
     int has = JS_IsFunction(ctx, f);
     JS_FreeValue(ctx, f);
     JS_FreeValue(ctx, g);
     if (!has) return;
-    fprintf(stderr, "lord-server: watchdog: what the stopped task left halfway is put back in order\n");
-    next_origin = HANDS_ORIGIN_SHELL;   /* the shell's own (call_global) */
+    fprintf(stderr, "lord-server: watchdog: what the stopped task left halfway is put back in order (as %s)\n",
+            origin == HANDS_ORIGIN_AGENT ? "the agent's" : "a callback's");
+    /* never the shell's own: the work it schedules again may be an agent's (stoporigin.h); what it sets keeps it */
+    next_origin = origin;
     JSAtom a = JS_NewAtom(ctx, "__lordStopped");
     JS_FreeValue(ctx, call_global_atom(a, 0, NULL));
     JS_FreeAtom(ctx, a);
@@ -1416,6 +1425,7 @@ void js_shutdown(void) {
     if (ctx && run.open) { run.open = 0; JS_FreeAtom(ctx, run.name); JS_FreeValue(ctx, run.detail); run.detail = JS_UNDEFINED; }
     stall.depth = 0;
     stop_pending = 0;                   /* a stop in the context that goes is no business of the next one */
+    stop_origin = HANDS_ORIGIN_SHELL;
     if (ctx && hot_rt == rt) for (int i = 0; i < HOT_N; i++) JS_FreeAtom(ctx, hot_atom[i]);
     hot_rt = NULL;
     if (jst_realm()) { JSContext *t = jst_realm(); jst_set_realm(NULL); JS_FreeContext(t); }
