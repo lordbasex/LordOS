@@ -139,6 +139,23 @@ In development (the latest release is 0.8.10.1-beta).
   drops the Android clause, PAPER-VALIDATION marks the old row superseded and adds a section "In development after
   0.8.10.1" with six rows. Nothing is claimed to work for users or on real hardware.
 
+### Fixed
+
+- **Wayland: a window maximized before it shows gets its size in the first configure.** xdg-shell has the compositor
+  answer `set_maximized` with a configure, and a request made before the first commit belongs in the initial configure.
+  lord-server ignored `set_maximized` (and `unset_maximized`) until the window was mapped. The first sized configure
+  came only from the theme's first paint of the window frame, so a client that waits for that size before drawing
+  anything got it only if a paint happened. Android's hardware composer (Waydroid's hwcomposer, as LordOS's Android
+  container uses it) maximizes before its first commit and waits; on some boots no paint came and Android never
+  finished starting. Now a window that asks to be maximized before it maps gets the maximized state and the work area
+  of its display (menu bar and Dock left out) in the initial configure. After the initial configure and before the
+  map, `set_maximized` and `unset_maximized` are answered at once. On the map the theme is told to maximize the window,
+  as for a request made later. Windows that never ask, and everything after the map, behave as before.
+  `server/src/wl/wl.c` (`premap_size`, `top_maximize`, `top_unmaximize`, `surface_commit_role`,
+  `send_toplevel_configure`); four new conformance checks in `server/tests/wl_conformance.c`
+  (`toplevel.premap_maximized`, `premap_unmaximized`, `premap_maximized_late`, `premap_maximized_map`), which fail
+  without the fix.
+
 ## [0.8.10.1-beta] - 2026-12-07
 
 The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by

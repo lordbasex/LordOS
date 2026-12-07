@@ -1200,7 +1200,51 @@ next1:
         check(item, "popup.invalid_grab", ok, "xdg_popup.error.invalid_grab", "grab on a popup already mapped: %s", cx_errtext(c));
         cx_close(c);
     }
-next2:;
+next2:
+    {
+        /* set_maximized before the initial commit (Waydroid's hardware composer does this and waits): the initial
+         * configure itself carries the maximized state and a size, without waiting for the shell to draw a frame */
+        OPEN_OR_SKIP("toplevel.premap_maximized");
+        Win w;
+        memset(&w, 0, sizeof w);
+        w.s = wl_compositor_create_surface(c->comp);
+        w.xs = xdg_wm_base_get_xdg_surface(c->wm, w.s);
+        xdg_surface_add_listener(w.xs, &xs_l, &w);
+        w.top = xdg_surface_get_toplevel(w.xs);
+        xdg_toplevel_add_listener(w.top, &top_l, &w);
+        xdg_toplevel_set_title(w.top, "premax");
+        xdg_toplevel_set_app_id(w.top, "org.lordos.wlconformance");
+        xdg_toplevel_set_maximized(w.top);
+        wl_surface_commit(w.s);
+        int got = cx_wait(c, &w.configured, 3000) == 1;
+        check(item, "toplevel.premap_maximized", got && w.maximized && w.cw > 0 && w.ch > 0, "xdg_toplevel.set_maximized",
+              "maximized before the first commit: the initial configure is maximized with a size (%s, %dx%d)",
+              !got ? "no configure in 3 s" : w.maximized ? "maximized" : "not maximized", w.cw, w.ch);
+        /* the same after the initial configure, still before the map: answered at once, and undone the same way */
+        int before = w.top_configs;
+        xdg_surface_ack_configure(w.xs, w.serial);
+        xdg_toplevel_unset_maximized(w.top);
+        double end = now_ms() + 2000;
+        while (now_ms() < end && w.top_configs == before) cx_wait(c, NULL, 50);
+        check(item, "toplevel.premap_unmaximized", w.top_configs > before && !w.maximized && w.cw == 0 && w.ch == 0,
+              "xdg_toplevel.unset_maximized", "unset_maximized before the map: a configure without it, the size the client's (%s, %dx%d)",
+              w.top_configs > before ? (w.maximized ? "still maximized" : "not maximized") : "no configure in 2 s", w.cw, w.ch);
+        before = w.top_configs;
+        xdg_surface_ack_configure(w.xs, w.serial);
+        xdg_toplevel_set_maximized(w.top);
+        end = now_ms() + 2000;
+        while (now_ms() < end && w.top_configs == before) cx_wait(c, NULL, 50);
+        check(item, "toplevel.premap_maximized_late", w.top_configs > before && w.maximized && w.cw > 0 && w.ch > 0,
+              "xdg_toplevel.set_maximized", "set_maximized after the initial configure, before the map: a maximized configure with a size (%dx%d)",
+              w.cw, w.ch);
+        /* mapped with a 1x1 buffer at that size, the way the composer does: still a valid client */
+        xdg_surface_ack_configure(w.xs, w.serial);
+        struct wl_buffer *b = shm_buffer(c, 1, 1, 0xff000000);
+        if (b) { wl_surface_attach(w.s, b, 0, 0); wl_surface_commit(w.s); }
+        check(item, "toplevel.premap_maximized_map", b && cx_sync(c) == 0 && cx_ok(c), "xdg_toplevel.set_maximized",
+              "then mapped: %s", cx_errtext(c));
+        cx_close(c);
+    }
     struct { const char *id, *hint, *what; int kind; } errs[] = {
         { "positioner.invalid_input", "xdg_positioner.error.invalid_input", "set_size(0, 0)", 1 },
         { "surface.unconfigured_buffer", "xdg_surface.error.unconfigured_buffer", "a buffer attached before the first ack_configure", 2 },
