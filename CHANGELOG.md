@@ -12,6 +12,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;
+  `apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a
+  machine that had never run from a window and has the transfer folder on (a new one from the LordOS 0.8.10 card, for
+  one) showed "Starting «name»… The picture appears as soon as the machine shows one." for ever: the state stayed Off,
+  lord-vm never ran and nothing was logged. `begin()` stopped, as designed, at the transfer folder's first question (#292,
+  may this machine write into it?), but that person-only dialog was drawn only when no card covered the window, and a
+  window with no session and no state yet always shows the Starting card (with a state, the Off view), so the question
+  was never seen. The window now decides its face in `startView`: a problem, then each question the start waits on
+  (KVM access, the resource budget, the transfer folder), then Starting or Off, so the transfer question always shows
+  (still `handsDeny`, never answered for the person). Cancel on any of those three questions now leaves the window Off
+  with its ▶ (it fell back to the same endless Starting card when the machine had no state yet). `machines start` with
+  a window goes through the same window and stopped the same way; `machines start --no-window` (startPrep, then lord-vm
+  `--start --detach`) never asks the question (the folder stays read-only until it is answered), which is why it worked.
+  New machines get the transfer folder from the default profile (Productivity). Workaround on 0.8.10-beta:
+  `machines start "<name>" --no-window`, or set "The machine may write in it" to Read only or Read and write in Configure → Sharing (or turn
+  the transfer folder off) before pressing ▶. Regression checks in `server/tests/vm_model_test.mjs` (`startView`, and the window's wiring).
 - **The source of the Pi kernel's v4l2loopback module is kept by LordOS too** (`tools/release/rpi-mirror.list`,
   `tools/rpi/kernel/v4l2loopback_0.15.4/`; [docs/SOURCE-OFFER.md](docs/SOURCE-OFFER.md)). The 0.8.10 Pi image's kernel
   (`6.18.57-lordos.4-rpi-2712`) carries `updates/v4l2loopback.ko` (GPL-2.0); its tree, umlaeute/v4l2loopback v0.15.4 at

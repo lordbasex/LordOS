@@ -1580,11 +1580,25 @@ export function defaultCard(cards, current) {
 // The machine's window around a start (6.5: a bridged machine's network is made by the admin helper first, which takes a
 // few seconds): 'starting' while a start is on its way (even over an earlier run's state, which would say Off), 'off' with
 // no session and a state, 'starting' with neither yet or with a session whose first state hasn't come, else 'session'
-// (the session's own state decides)
-export function startPhase(sid, st, starting) {
+// (the session's own state decides). held: a start that stopped at one of its questions and was let go of there (Cancel):
+// with no session and nothing on its way, the window is off (its Play again), never "Starting" with no state to end it
+export function startPhase(sid, st, starting, held) {
+  if (!sid && !starting && held) return 'off';
   if (!st || (!sid && starting)) return 'starting';
   if (!sid) return 'off';
   return 'session';
+}
+// What the window shows around a start, before the session's own state: a problem, then each question begin() stops at
+// (hardware virtualization, the resource budget, the transfer folder's first question), then startPhase. A question comes
+// before "Starting" and the Off view: QA 0.8.10, the transfer folder's question (#292) waited under "Starting «name»…"
+// on every new machine with the transfer folder, and lord-vm never ran. asks: { err, kvm, over, xfer, held }
+export function startView(sid, st, starting, asks) {
+  const a = asks || {};
+  if (a.err) return 'error';
+  if (a.kvm) return 'kvm';
+  if (a.over) return 'budget';
+  if (a.xfer && !sid) return 'xfer';
+  return startPhase(sid, st, starting, a.held);
 }
 // a Play that reaches the window (its own button, or the library's while the window is open) starts the machine only when
 // the window has no session, no start on its way and isn't closing
