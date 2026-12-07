@@ -2882,6 +2882,31 @@ void paint_safety(Canvas *c, Box clip) {
     paint_gpu_frost = frost;
 }
 
+/* Does the window surface drawn by n take the pointer at (x, y) (layout coordinates)? Set by the compositor (wl.c):
+ * a surface's input region (with its subsurfaces') can be smaller than its box. Android's composer (Waydroid's
+ * multi-window mode) draws each app as a display-sized transparent window whose input region is only that app's task,
+ * and other clients shape their input too: without this check the whole box would take the clicks meant for the
+ * windows under it, while the app itself is never given them (wl.c's surface_at already follows the region). */
+int (*paint_surface_takes)(const Node *n, float x, float y);
+
+/* The surfaces that let this hit through (a few: one per window the point went through), and whether a is one of
+ * their ancestors no bigger than it plus a shadow margin: such a wrapper (the window's frame, its AppHost box) lets
+ * the point through too; a larger one (the desktop, a panel holding the window) is hit as before. */
+#define HIT_PASS_MAX 8
+#define HIT_PASS_MARGIN 64.0f
+static const Node *hit_passed[HIT_PASS_MAX];
+static int nhit_passed;
+static int passes_with(const Node *a) {
+    for (int i = 0; i < nhit_passed; i++) {
+        const Node *s = hit_passed[i];
+        const float m = HIT_PASS_MARGIN;
+        if (a->ax < s->ax - m || a->ay < s->ay - m || a->ax + a->w > s->ax + s->w + m || a->ay + a->h > s->ay + s->h + m)
+            continue;
+        for (const Node *p = s->parent; p; p = p->parent) if (p == a) return 1;
+    }
+    return 0;
+}
+
 static Node *hit(Node *n, float x, float y) {
     if (n->type == NODE_RAW || n->s.display_none || n->s.pointer_none == POINTER_NONE) return NULL;
     float lx = x, ly = y;              /* through the transforms: the box as it is painted */
@@ -2896,11 +2921,21 @@ static Node *hit(Node *n, float x, float y) {
             if (h) return h;
         }
     }
-    return inside && n->s.pointer_none != POINTER_BOX_NONE ? n : NULL;
+    if (!inside || n->s.pointer_none == POINTER_BOX_NONE) return NULL;
+    /* a window surface outside its input region: the point goes on to what lies under it. Not inside a transform (the
+     * Overview's, the app switcher's previews): the box there is not where the surface's own coordinates are. */
+    if (n->type == NODE_SURFACE && !n->has_tf && paint_surface_takes && !paint_surface_takes(n, lx, ly)) {
+        if (nhit_passed < HIT_PASS_MAX) hit_passed[nhit_passed++] = n;
+        return NULL;
+    }
+    return nhit_passed && passes_with(n) ? NULL : n;
 }
 
 Node *hit_test(Node *root, float x, float y) {
-    return root ? hit(root, x, y) : NULL;
+    nhit_passed = 0;
+    Node *h = root ? hit(root, x, y) : NULL;
+    nhit_passed = 0;
+    return h;
 }
 
 /* The desktop at rest: tf_gc counts paints of transformed subtrees, and with nothing animating that count

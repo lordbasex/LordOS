@@ -461,6 +461,14 @@ EOF
         77) skip "moddrag" "build/lord-server-test and the default theme (make, npm run build)" ;;
         *) bad "moddrag (tests/moddrag_client.c, moddrag_x11.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
+    # (0.8.10) a window's input region smaller than its box (Waydroid's display-sized windows, shaped clients): the UI's hit
+    # test lets a click outside the region through to the window under it, inside it stays the window's
+    sh tests/hitregion_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "hitregion (tests/hitregion_client.c, headless lord-server-test: input region, subsurface, window below; own and theme frame)" ;;
+        77) skip "hitregion" "build/lord-server-test, build/hitregion-client and the default theme (make, npm run build)" ;;
+        *) bad "hitregion (tests/hitregion_client.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
     sh tests/fskbd_headless.sh >"$T/out" 2>&1
     case $? in

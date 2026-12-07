@@ -442,6 +442,9 @@ long  paint_gdrag_backlog(int view);
 long  paint_gdrag_feed(int view, long budget, int (*up)(void *ctx, int which, const uint32_t *px, int w, int h, Rect r),
                     void *ctx);
 Node *hit_test(Node *root, float x, float y);
+/* set by the compositor (wl.c): does a window surface take the pointer at a point of its box (its input region);
+ * NULL (tests, an app's process): every surface takes its whole box */
+extern int (*paint_surface_takes)(const Node *n, float x, float y);
 /* Capture mode (media/capture.c): protected nodes are painted as the protected fill (paint_protected_fill) and app
  * windows are copied even when compositing on the GPU. paint_capture paints the whole tree this way. Every picture of
  * the screen that leaves the compositor is painted in this mode or is a copy of one that was (docs/PRIVACY.md

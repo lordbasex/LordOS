@@ -2288,6 +2288,32 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **A window's input region now decides which clicks are its own** (in development for 0.8.10-beta;
+  `server/src/ui/paint.c` `hit()`, `server/src/wl/wl.c` `node_surface_takes`). Before this change, the UI's hit test
+  looked only at node boxes. A Linux window whose surface is larger than its input region therefore took every click
+  inside its box, even outside the region. The app got nothing (pointer delivery, `surface_at`, already follows the
+  region), and the window underneath got nothing either. Waydroid's multi-window mode is the worst case: every Android
+  app is a display-sized transparent toplevel whose input region is only the task's rectangle, so the topmost Android
+  window took the clicks for the whole display. Other shaped clients are affected too, such as the area of a GTK
+  window's shadow past its resize border. The compositor now answers paint.c's `paint_surface_takes` question. A
+  toplevel that set an input region takes the pointer only inside that region or inside one of its subsurfaces (the
+  same `surface_at` test as pointer delivery, in the surface's logical pixels). Anywhere else in its box, the hit test passes
+  through that surface node. It also passes through the node's wrapper ancestors whose box is no more than 64 px larger
+  than the surface's on any side (the window's frame and AppHost box, an SSD title bar). The hit then lands on whatever
+  lies underneath: another window, the wallpaper or a widget. Several things behave as before. A surface without an
+  input region keeps its whole box, as do one with nothing drawn yet, an X11 window (X routes its own input) and the
+  full-screen window (shown above the UI with its safety band). The same holds for a surface node inside a transform
+  (the Overview, the app switcher's previews) and for a node that isn't the window's own. Popups are still checked
+  before the hit test. Everything that uses `hit_test` follows the change: the pointer, cursor shapes, drag-and-drop
+  targets (`tldrag_hit`), Hands' clicks and its isolated-app check, the cube's trigger and touchpad routing. An app
+  process's own hit test (`appclient.c`) is unchanged. The fix began as a patch to the Waydroid bridge prototype and
+  was rewritten for the current `wl.c`. New `tests/hitregion_client.c` and `tests/hitregion_headless.sh` (in `make
+  test`), run against a headless `lord-server-test` with test hooks, both with the window's own frame and with the
+  theme's (xdg-decoration server side). A transparent window over another, first without an input region and then
+  with a small one plus a subsurface, is checked at 9 points: a click inside the region is the window's even with
+  another window underneath, a click on the subsurface is the subsurface's, a click outside the region and off the
+  lower window goes to neither, and a click outside the region over the lower window reaches it. Without the fix, the
+  last check fails.
 - **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
   [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
   display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI
