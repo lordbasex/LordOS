@@ -415,6 +415,7 @@ was in `CHANGELOG.md` "0.8.10-beta", and was not yet in the paper.
 | 10.1 | Since 0.8.10: the first session after an update no longer waits on a cold, busy disk (a cached font catalog built on its own thread) | `server/tests/coldstart_slowdisk.sh` (a throttled loop device; needs root); the stalls were seen on test VM 128 | Partly tested (not in `make test`) |
 | 10.1 | Since 0.8.10: Files shows names without bidi controls; drops from Linux apps refuse a name that hides what it is and never go into a program asking for a password | Test (`files_names_test.mjs`, `build/dndgate-test`) | Holds |
 | 10.1 | Since 0.8.10: the default browser joins a new Dock's defaults; a Dock the person arranged is never rewritten | Test (`dock_model_test.mjs`) | Holds |
+| 3.4 | Since 0.8.10: OpenURI and FileManager1 callers are held to the bus's pidfd for them; `lord-open` takes the `Response` only from the portal's unique name | Test (`portal-open-test`: a live pidfd, another pid, no fd, a non-pidfd file, a reaped process; a forged "opened" sent to every connection) | Holds |
 | Changelog | The paper's release table has a 0.8.10 Beta row | Review | Holds |
 
 ## Work that became 0.8.10 (then "in development after 0.8.9.6.3"): only LordOS's own `.lpk` apps install; the paper's edition of 2026-11-30

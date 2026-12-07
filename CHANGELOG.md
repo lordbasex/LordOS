@@ -258,11 +258,11 @@ it, labelled "in development for 0.8.10.1".
 
 ### Documentation
 
-- **What 0.8.10 shipped, checked against the docs** (an audit of the 534 commits between `v0.8.9.6.3-beta` and
-  `v0.8.10-beta`). The changelog's [0.8.10-beta] section gains the cube's last fixes before the release, the
+- **What 0.8.10 shipped, checked against the docs** (an audit of the 720 commits, 534 without the merges, between
+  `v0.8.9.6.3-beta` and `v0.8.10-beta`). The changelog's [0.8.10-beta] section gains the cube's last fixes before the release, the
   installer's in-place resizing of a new partition with Open Disks and Refresh, and Machines' AlmaLinux name. The
   paper (en, es, pt) gains the 0.8.10 memory protection (§6.3 and §7.1, with VM 146's numbers), the watchdog's
-  recovery (§8), the fixes of the last QA rounds in §10.1's "In 0.8.10" and a 0.8.10 Beta row in its release table,
+  recovery (§8), the portal callers held to the bus's pidfd (§3.4), the fixes of the last QA rounds in §10.1's "In 0.8.10" and a 0.8.10 Beta row in its release table,
   each with a row in `docs/PAPER-VALIDATION.md`. The Passwords page gets a section on secret fields, the FAQ's
   memory answer says what 0.8.10 already does, and two FAQ answers (Hands' camera and microphone rule, Alma using
   the computer) no longer say "in development" for what 0.8.10 shipped.

@@ -68,16 +68,17 @@ Both are exceptions approved in the project's rulebook (`AGENTS.md`), tested on 
 - **Copy anything, and know what became of it.** Titles and notes have a copy button too, a right click on an item copies any field or its 2FA code, and a copied password shows the seconds before it is cleared, with Keep. LordOS tells Passwords only whether its own copy is still on the clipboard, never what the clipboard holds.
 - **Paste works in the isolated apps.** Mail, Calendar, Contacts, Reminders and Passwords can read the clipboard once, within 2 seconds, after a paste you ask for in their window; any other read still needs the permission.
 - **A new icon:** a gold key on graphite.
-- **Since 0.8.8.8, every password field in LordOS has an eye and a Caps Lock warning:** the login and lock screen, Wi-Fi and VPN, the vault and keyring unlock, Users, Mail, Databases, Files and the remote desktop, among others. The eye shows the text, which is hidden again when the field loses focus and on Enter; while the field has focus with Caps Lock on, it says so.
+- **Since 0.8.8.8, every password field in LordOS has an eye and a Caps Lock warning:** the login and lock screen, Wi-Fi and VPN, the vault and keyring unlock, Users, Mail, Databases, Files and the remote desktop, among others. The eye shows the text, which is hidden again when the field loses focus and on Enter; while the field has focus with Caps Lock on, it says so. Since 0.8.10 the secret fields below have no eye.
 
 ## Secret fields (0.8.10)
 
-Since 0.8.10, LordOS's password fields are *secret fields*: what you type goes into a locked page of `lord-server`'s own memory, in C, and never exists in JavaScript, not even in the window's own code. The window only gets a handle and how many characters there are; `lord-server` builds the request the app used to send and hands the password straight to where it goes, so nothing new can be reached with it.
+Since 0.8.10, most of LordOS's password fields are *secret fields*: what you type goes into a locked page of `lord-server`'s own memory, in C, and never exists in JavaScript, not even in the window's own code. The window only gets a handle and how many characters there are; `lord-server` builds the request the app used to send and hands the password straight to where it goes, so nothing new can be reached with it.
 
 - **Where:** the login and lock screen, the installer and the first start's account, Settings → Users and Sharing, the keyring's unlock prompt, Backups' passphrase, `sudo` in the Terminal's Files mode, Wi-Fi, VPN and Files' network sign-ins, Mail and Passwords, Cloud, Remote Desk, Databases, network streams, a protected PDF, a machine's passwords and recovery key, the Imager, and Hands' own password prompt.
 - **A saved password stays out of sight too:** a form lists your keyring entries by name, and `lord-server` reads the one you pick straight into the request, never back into the form.
-- **Paste** works only for the one paste you gave that field, and an AI agent's keys never reach a password field.
-- **Honest limit:** when a secret field can't be typed into (the on-screen keyboard, someone at the remote desktop, no keyboard of this computer), the field falls back to an ordinary password field, which sends what it always sent.
+- **Paste** (Ctrl+V or the menu) is done by `lord-server` from its own copy of what was copied: an app can't pull the clipboard into a field by itself, nothing secret is pasted while an AI agent is connected, and an agent's keys never reach a secret field.
+- **No eye:** showing the text would need it in JavaScript, so a secret field can't show what was typed; the repeat field catches a typo. A few password fields stay ordinary on purpose and keep their eye: a PDF form's own password field, the Passwords editor's fields and a password that came inside a pasted stream address.
+- **Honest limit:** when a secret field can't be typed into (the on-screen keyboard, someone at the remote desktop or a shared screen, no keyboard of this computer), the field falls back to an ordinary password field, which sends what it always sent.
 
 ## The skeptical reader's questions
 
