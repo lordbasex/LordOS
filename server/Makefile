@@ -1243,7 +1243,11 @@ build/fskbd-client: tests/fskbd_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/fskbd_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 build/fskbd-x11: tests/fskbd_x11.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/fskbd_x11.c -lxcb
-test: build/fskbd-client
+# a large transparent window with a small input region over another: clicks outside the region reach the window under it
+# (the UI's hit test follows input regions: src/ui/paint.c hit(), src/wl/wl.c node_surface_takes; tests/hitregion_headless.sh)
+build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+test: build/fskbd-client build/hitregion-client
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
 test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11

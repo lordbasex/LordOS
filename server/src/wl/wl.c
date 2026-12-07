@@ -5540,6 +5540,20 @@ static Surf *surface_at_r(Surf *s, float lx, float ly, float *ox, float *oy) {
     return NULL;
 }
 
+/* paint.c's question (paint_surface_takes) for the UI's hit test: a toplevel that set an input region takes the pointer
+ * only inside it or one of its subsurfaces' (surface_at, the same test pointer delivery makes), so a click outside goes
+ * to what lies under its box. Waydroid's multi-window mode draws every Android app as a display-sized transparent window
+ * with only the task's rectangle as input; a GTK window's shadow outside its resize border is the same. Anything else
+ * keeps its whole box, as before: no region, nothing drawn yet, an X11 window (X routes its own input), the fullscreen
+ * one (presented above the UI, wl_paint), and a node that is not the window's own (a preview: origin() is its node's). */
+static int node_surface_takes(const Node *n, float x, float y) {
+    Surf *s = find(n->term);
+    if (!s || s->xw || s == fs_surf || s->role != R_TOPLEVEL || !s->content || !s->has_input || s->node != n->id) return 1;
+    float ox, oy, lx, ly;
+    if (!origin(s, &ox, &oy)) return 1;
+    return surface_at(s, x - ox, y - oy, &lx, &ly) != NULL;
+}
+
 static uint32_t enter_serial;           /* the serial of the last wl_pointer.enter (pointer-warp, wl_warp.c) */
 static void pointer_enter(Surf *s, float lx, float ly) {
     if (pointer_focus == s) return;
@@ -8154,6 +8168,7 @@ int wl_start(void) {
     wl_list_init(&prim_devices);
     wl_list_init(&inhibitors);
     wl_global_create(dpy, &zwp_primary_selection_device_manager_v1_interface, 1, NULL, bind_pdm);   /* middle-click paste */
+    paint_surface_takes = node_surface_takes;  /* the UI's hit test follows input regions (paint.c) */
     wl_global_create(dpy, &xdg_wm_base_interface, 7, NULL, bind_wm_base);   /* 7: constrained_* states */
     wl_global_create(dpy, &zxdg_decoration_manager_v1_interface, 1, NULL, bind_decm);
     wl_list_init(&exports);
@@ -8216,6 +8231,7 @@ int wl_start(void) {
 
 void wl_stop(void) {
     if (!dpy) return;
+    paint_surface_takes = NULL;
     xwl_stop();
     wl_display_destroy_clients(dpy);
     wl_display_destroy(dpy);
