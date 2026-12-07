@@ -6,7 +6,8 @@
  * lord-model (modelhost.c, the same limits, sandbox and timeout as for any community model), and only the decoded,
  * re-validated blob comes back. A model that is missing, refused by lord-model, too slow, or past the budget is skipped
  * and logged: the aquarium then draws LordOS's own signed model of that kind (or its stand-in). Nothing here crashes on a
- * hostile file: the worst a theme can do is spend AQUACOMM_BUDGET_MS once per theme start, when the cube first opens.
+ * hostile file: the worst a theme can do is spend the budget once per theme start, when the cube first needs a model
+ * (the aquarium passes AQUA_COMM_BUDGET_MS, 1 s, below the stall watchdog; AQUACOMM_BUDGET_MS when a caller gives none).
  *
  * Files are opened under the per-user themes folder (js_theme.c jst_root: owned by this user, not writable by group or
  * others) with O_NOFOLLOW at every level: <id>/assets/aquarium/<name>.glb, a regular file of at most TS_FILE_MAX bytes.
@@ -16,7 +17,7 @@
 
 #include "gltf.h"
 
-#define AQUACOMM_BUDGET_MS 3000         /* every lord-model run of one theme start together, wall clock */
+#define AQUACOMM_BUDGET_MS 3000         /* default: every lord-model run of one theme start together, wall clock */
 #define AQUACOMM_NAMES_MAX 64           /* names the aquarium may ask for (35 fish + 17 props today) */
 
 /* The theme now running: a community theme's id under themes_root (the per-user folder), or NULL / "" for one of

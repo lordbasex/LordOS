@@ -202,6 +202,8 @@ read without blocking (without the helper, the signed bytes are parsed in lord-s
 frame never reads a model or compiles: what is not ready yet is left out and comes in a later frame. Before this the
 first open did all of it inside one frame (3.4 s on a VM). Nothing is prepared with the kill switch, on the CPU path,
 with a software renderer (any case: a VM's `virgl (LLVMPIPE …)` is one) or after the cube was turned off as too slow.
+The one longer step: with a community style that ships its own models, the step that first needs one reads them
+all through `lord-model` in one blocking pass of at most 1 s (Community models, below).
 
 ### Community models
 
