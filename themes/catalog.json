@@ -871,6 +871,425 @@
      "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
     }
    ]
+  },
+  {
+   "id": "cube",
+   "folder": "cube",
+   "name": "Cube",
+   "description": "Floating glass pills, a reef of apps and desktops on a 3D glass cube.",
+   "author": "Federico Pereira",
+   "email": "fpereira@iperfex.com",
+   "organization": "IPERFEX",
+   "license": "MIT",
+   "version": "0.8.10",
+   "minLordOS": "0.8.10",
+   "verified": false,
+   "official": true,
+   "files": [
+    {
+     "path": "assets/aquarium/Anglerfish.glb",
+     "size": 183112,
+     "sha256": "0b637a17f0c6c7d115eb2bbc2d631ead8944068ed50f6f6ac61c16d6d2b0cf6f"
+    },
+    {
+     "path": "assets/aquarium/ArmoredCatfish.glb",
+     "size": 151676,
+     "sha256": "7afac716c86f6e9f4f346eea0d65cf166fb980dafe57a571123a41fd7a67b202"
+    },
+    {
+     "path": "assets/aquarium/Betta.glb",
+     "size": 146012,
+     "sha256": "b74070132e9de86f00b2ce09d3e5dce3bd282a6d52a0def07805cb57e0482352"
+    },
+    {
+     "path": "assets/aquarium/BlackLionFish.glb",
+     "size": 198924,
+     "sha256": "a70501eedf58cf2a14ee56882f3d0d78242fd08d11e4c960c9ac636ef53bf850"
+    },
+    {
+     "path": "assets/aquarium/Blobfish.glb",
+     "size": 147560,
+     "sha256": "f0ac9d36ad98d1b180dd9fb0d9514376549bb9d0460f90a562903bc7b2c884c5"
+    },
+    {
+     "path": "assets/aquarium/BlueGoldfish.glb",
+     "size": 169164,
+     "sha256": "b9cb6591ce237aa79cf22c7ec75b89de5bfd6f16a4b3266d82388bb9b9e08013"
+    },
+    {
+     "path": "assets/aquarium/BlueTang.glb",
+     "size": 147152,
+     "sha256": "a0ecfc230e9f08baf4e06be04cc4bebf74dc424b64149282527d5ee119329840"
+    },
+    {
+     "path": "assets/aquarium/Boat.glb",
+     "size": 12868,
+     "sha256": "efe91f5e9b451f9706d6d9cf5b9b89456b76c8d94aaf6a00dddd3e8a9a6c0f1d"
+    },
+    {
+     "path": "assets/aquarium/ButterflyFish.glb",
+     "size": 151300,
+     "sha256": "4c27c85dbc106fc356a035fd8435e560261beb9103d5c01a0b1175a16f309f54"
+    },
+    {
+     "path": "assets/aquarium/CREDITS.md",
+     "size": 2547,
+     "sha256": "18c2a0a55ef94c411a93b954467982d3cdda1c87ad614e33242f4865cad12eaf"
+    },
+    {
+     "path": "assets/aquarium/CardinalFish.glb",
+     "size": 146624,
+     "sha256": "eae25da5867b84d3ef17855229eef6cda821c80f34d58348b951cf5621ab3a8b"
+    },
+    {
+     "path": "assets/aquarium/Clownfish.glb",
+     "size": 158684,
+     "sha256": "6e4768cdb0b789728133f8201e75340439e3a44174cf4da78429a97fa30092ba"
+    },
+    {
+     "path": "assets/aquarium/CoralGrouper.glb",
+     "size": 164572,
+     "sha256": "c65cbe770991d4bb12ac91c5622515780aaf7dd7402552cb72afaac1406b4a1d"
+    },
+    {
+     "path": "assets/aquarium/Cowfish.glb",
+     "size": 152172,
+     "sha256": "8cc65a42e97ed9671594eb194031ffdb37d864adff4f85f249303a0a853c3ee3"
+    },
+    {
+     "path": "assets/aquarium/Dock_Long.glb",
+     "size": 90180,
+     "sha256": "4bd7875fe50ad8b41f242ef88ddd206617c6a44c60e79eac27c24116cbe6c9fc"
+    },
+    {
+     "path": "assets/aquarium/Dock_Long_NoRope.glb",
+     "size": 78392,
+     "sha256": "e99f99472347f344bef8e8a4b119ce61ce95382a20a57e400a25f78fd9bc1ae2"
+    },
+    {
+     "path": "assets/aquarium/Dock_Stairs.glb",
+     "size": 34076,
+     "sha256": "b9a89518b23eeff40c0ddb40500f2df0f5fd5934bfe6cd24cb49c00d9cd2f4fa"
+    },
+    {
+     "path": "assets/aquarium/Dock_Wide.glb",
+     "size": 90276,
+     "sha256": "91ded93ff3ae40b23b93e90f22a6fa29830de2f950e28b2a578edbae9fb85a70"
+    },
+    {
+     "path": "assets/aquarium/FishingRod_Lvl1.glb",
+     "size": 17556,
+     "sha256": "eb74f66e4876e01fe31f93f2a969c6c064f7d4296ca3ec912e31dda37c01448c"
+    },
+    {
+     "path": "assets/aquarium/FishingRod_Lvl2.glb",
+     "size": 28656,
+     "sha256": "340fec3ce4642359d54b8f2d2fb0e94208f49af9a78e9d0d988aa02134ac61ce"
+    },
+    {
+     "path": "assets/aquarium/FishingRod_Lvl3.glb",
+     "size": 49792,
+     "sha256": "0824e6d5e7b3f90e52e28e49ec1375501e1883e6f11420c5efd1434fc27fc8b5"
+    },
+    {
+     "path": "assets/aquarium/FishingRod_Lvl4.glb",
+     "size": 48000,
+     "sha256": "d21ff4b868a7e20119e46f8b0d7603761822692ed70c13e9ce1f9c0e6b97a204"
+    },
+    {
+     "path": "assets/aquarium/FishingRod_Lvl5.glb",
+     "size": 62888,
+     "sha256": "416be93639ffba1ab2af497dc7cc78d2942a95cd47270ee30901603cf7570297"
+    },
+    {
+     "path": "assets/aquarium/Flatfish.glb",
+     "size": 154592,
+     "sha256": "8dae41348564e08d5bf5a234a805939be6eca388e5ed88a0ebd8146b5fe28801"
+    },
+    {
+     "path": "assets/aquarium/FlowerHorn.glb",
+     "size": 157748,
+     "sha256": "37e684749e20cdf31fac4b5c49b2c6ca9a2676077066fd425bc2df6701ca68c9"
+    },
+    {
+     "path": "assets/aquarium/GoblinShark.glb",
+     "size": 139656,
+     "sha256": "a459823b5b9c52315dbb51eff563359fc24f1f5a4bec0d85b4da50fc7502901f"
+    },
+    {
+     "path": "assets/aquarium/Goldfish.glb",
+     "size": 168056,
+     "sha256": "e759810103d55c1ae5c83ba09398f9e480a4a2585f231f4254f6283ce81cc754"
+    },
+    {
+     "path": "assets/aquarium/Humphead.glb",
+     "size": 145232,
+     "sha256": "96b4565711da04511c8d3472e4c44218edf3e8cfce6e914a2f76f0e7f940b9da"
+    },
+    {
+     "path": "assets/aquarium/Koi.glb",
+     "size": 161464,
+     "sha256": "969dc24ca478b07796db86d2e3aff4804e159c48ca90a32f993772da3efb80dc"
+    },
+    {
+     "path": "assets/aquarium/LICENSE",
+     "size": 787,
+     "sha256": "7b3d9493ba7ba0240662075b0bc4e0b9199dfff7bf18d3ab0dcfa9a648416d82"
+    },
+    {
+     "path": "assets/aquarium/Lionfish.glb",
+     "size": 199324,
+     "sha256": "ba7c8ba0f4f2c5b8342045286bfc26a4eeb017f4e335f2e8e009f52309825a05"
+    },
+    {
+     "path": "assets/aquarium/Lure_1.glb",
+     "size": 48252,
+     "sha256": "002fbd052fbcf3903cc277063edde18f9d6c97fbb6694d73e265a3c1e43ae809"
+    },
+    {
+     "path": "assets/aquarium/Lure_2.glb",
+     "size": 49992,
+     "sha256": "4ab113444fdb26d5ed8d4694dcd4c978d1f6ca012fe245f8d8a7c31cc2745a49"
+    },
+    {
+     "path": "assets/aquarium/Lure_3.glb",
+     "size": 48284,
+     "sha256": "5f44ccada67b5b5323ba0d71bfe0490b737123ec944b1c5e015376e4aa590331"
+    },
+    {
+     "path": "assets/aquarium/Lure_4.glb",
+     "size": 50692,
+     "sha256": "543bb527b209ad62817f55baed0f935b73ecb6ce221e0aa8b86791cb741350e8"
+    },
+    {
+     "path": "assets/aquarium/Lure_5.glb",
+     "size": 49952,
+     "sha256": "e9af3bde34f6e0b8cbf4e361bc4031dbe8165182e6c6584d464413e82aaae7d0"
+    },
+    {
+     "path": "assets/aquarium/Lure_6.glb",
+     "size": 50628,
+     "sha256": "1cd423a147e8182ac1376e3cf68edd9dd84ca01b87bc513d37ee7616e156603a"
+    },
+    {
+     "path": "assets/aquarium/MandarinFish.glb",
+     "size": 178448,
+     "sha256": "13677c16f0b6c7f8acaca97510de1ed375fbaa4ba72706b96814c7efe7137c98"
+    },
+    {
+     "path": "assets/aquarium/MoorishIdol.glb",
+     "size": 152812,
+     "sha256": "cd721e77862385702509ccc2b4f7f1e1e395188c28cfe0ecde246e7447f577bd"
+    },
+    {
+     "path": "assets/aquarium/ParrotFish.glb",
+     "size": 144244,
+     "sha256": "4d8579b7febbca52d46ca02d5f6df0e66c5316af451637de35492df8256fed63"
+    },
+    {
+     "path": "assets/aquarium/Piranha.glb",
+     "size": 173204,
+     "sha256": "ccd853aa80177d15ff3f71d8a147d7e32d36d14b80c90dea1fb206ee009a7773"
+    },
+    {
+     "path": "assets/aquarium/Puffer.glb",
+     "size": 231584,
+     "sha256": "a78378533ff32743315d9d0a347cd11d3e527013a2731056a6d89235d9c4e7dc"
+    },
+    {
+     "path": "assets/aquarium/RedSnapper.glb",
+     "size": 150888,
+     "sha256": "2ae7355e15699863aef1d0f68c8f3d1c6fa8b9bf30ec18bd6b69e157dd911f20"
+    },
+    {
+     "path": "assets/aquarium/RoyalGramma.glb",
+     "size": 147140,
+     "sha256": "3e0e397a676fe6cbd2a1ccf658856300abc6077fc24913d3676e687dc80b118c"
+    },
+    {
+     "path": "assets/aquarium/Shark.glb",
+     "size": 138324,
+     "sha256": "9dbd51a0cec0b60cd50aacf90b893de06d743d2a5f3cac93244ff093d922a939"
+    },
+    {
+     "path": "assets/aquarium/Sunfish.glb",
+     "size": 150612,
+     "sha256": "0668c4b09d179dea54ec6b2db31b0ca40981ff8bab0dce8b26b9405966d9c59c"
+    },
+    {
+     "path": "assets/aquarium/Swordfish.glb",
+     "size": 143852,
+     "sha256": "ae79924bec8fdbbb66e041129a60bbc3ec7afcbf21a3e4821cbc83891eb6423b"
+    },
+    {
+     "path": "assets/aquarium/Tang.glb",
+     "size": 154480,
+     "sha256": "b54923ea1d390292fad0868503bff61428ef51600c4507396930cd1d64124475"
+    },
+    {
+     "path": "assets/aquarium/Tetra.glb",
+     "size": 180432,
+     "sha256": "4a90da5659fb17252572e0f9b02f5c00da23fd2762f784010f183ad6ede523e2"
+    },
+    {
+     "path": "assets/aquarium/Tuna.glb",
+     "size": 176460,
+     "sha256": "f93456609d3bb573e44435cf8649250182d12850028764871cb5793e323d3fb5"
+    },
+    {
+     "path": "assets/aquarium/Turbot.glb",
+     "size": 153164,
+     "sha256": "f99bbd887fedeabe40dc7ea21f5e48a5f78d24193972fe3a2ec57af7dd9c5855"
+    },
+    {
+     "path": "assets/aquarium/Worm.glb",
+     "size": 15776,
+     "sha256": "868b581f1274494fbda9a9c22183934f6e4e4b75fc7613b24131592b5ff062b4"
+    },
+    {
+     "path": "assets/aquarium/YellowTang.glb",
+     "size": 145124,
+     "sha256": "8f3aa9b2aae909e54db9b9eed46a25152504fa6e73797924085b7910695571c4"
+    },
+    {
+     "path": "assets/aquarium/ZebraClownFish.glb",
+     "size": 157592,
+     "sha256": "26e005f5559cd6b5549accf78c269bf5e3a45f0ae34ed9d3164cc040d89c3a4d"
+    },
+    {
+     "path": "assets/wallpapers/CREDITS.md",
+     "size": 1201,
+     "sha256": "d22d6a9e0de307082f4ea298ba36986afe7895de2b99626c7efa596929746655"
+    },
+    {
+     "path": "assets/wallpapers/reef-dusk.jpg",
+     "size": 379581,
+     "sha256": "5fd63edcdf7850e12bca9a1d956f0af683606333b39b998db201d20d48d0470e"
+    },
+    {
+     "path": "assets/wallpapers/reef-dusk@3840x2160.jpg",
+     "size": 1134456,
+     "sha256": "2db676ea73e3404ea51f6654af9007a11ab042ad909326604d66e9bced59cfec"
+    },
+    {
+     "path": "assets/wallpapers/reef-lagoon.jpg",
+     "size": 344984,
+     "sha256": "95fe23f4605cee04a63fda7ddf77669df1144f5aadc378799b7bff117c5cc075"
+    },
+    {
+     "path": "assets/wallpapers/reef-lagoon@3840x2160.jpg",
+     "size": 1060994,
+     "sha256": "71bc7b94a6e3deaef5d58fa70764ce4d836bbacbf71235ab3e3cf5a0d34b9075"
+    },
+    {
+     "path": "assets/wallpapers/thumbs/reef-dusk.jpg",
+     "size": 17750,
+     "sha256": "81e08b64cb7daed712ea95943be57d4246f6afffd6aaa81b7414a309cd697632"
+    },
+    {
+     "path": "assets/wallpapers/thumbs/reef-lagoon.jpg",
+     "size": 15581,
+     "sha256": "00d4a7d7c4df5c717bb6b395c286e6c10f61516bd770bc86b0dea82197b3853d"
+    },
+    {
+     "path": "components/ControlCenter.jsx",
+     "size": 19227,
+     "sha256": "381433238131498059bdaf8a7466d7684db5dfbfaa5b67dcb4a43a075017a8b5"
+    },
+    {
+     "path": "components/Launcher.jsx",
+     "size": 4847,
+     "sha256": "f5f6f78bda1ed341729a6bd965271d7fcbcc693e82922d74228fb2e49eab7e99"
+    },
+    {
+     "path": "components/Menu.jsx",
+     "size": 13498,
+     "sha256": "a150610d6d980816f139e869bc78dfbcee60709eabf840e85a4b58c16c30adf8"
+    },
+    {
+     "path": "components/NotificationCenter.jsx",
+     "size": 9808,
+     "sha256": "e901a069671417b90887e443a42ce855b2a34a803f066c50af2375f5875fc9ab"
+    },
+    {
+     "path": "components/Reef.jsx",
+     "size": 8142,
+     "sha256": "6005a9636188ef9250f990727f0d92cdc58f164de25c9beb623410f173630b0e"
+    },
+    {
+     "path": "components/TideBar.jsx",
+     "size": 18746,
+     "sha256": "6ae1b44d56a6011e657ea1f90659aa3dd0c271af3d12bdb380e9a7f55e3dbfad"
+    },
+    {
+     "path": "components/Window.jsx",
+     "size": 11551,
+     "sha256": "875d202eec04f5a6e2793cef0350353ea98eac171d1b206cb50f4fc0102efbb5"
+    },
+    {
+     "path": "index.jsx",
+     "size": 19144,
+     "sha256": "eb6a792a4f7928a014ac839dde73b94aac1b07b6fef6102640976fa3b8225098"
+    },
+    {
+     "path": "theme.json",
+     "size": 867,
+     "sha256": "67e00694307e551ed97b2c834b1ce966c90f574c1a72c7b6f8cf0da2c14b65fb"
+    },
+    {
+     "path": "tokens.js",
+     "size": 3887,
+     "sha256": "e77d178e40de4671bebb7d2f6cb9c8a0cdf0ef69ea9278b41bc5e3ea481fdcd4"
+    }
+   ],
+   "docs": [
+    {
+     "path": "LICENSE",
+     "size": 1082,
+     "sha256": "cacaa7d9ddccc070415bf3ddb81c2f5931876b35e7aa2e8a02a6db848cb420c4"
+    },
+    {
+     "path": "PROVENANCE.md",
+     "size": 1708,
+     "sha256": "ae6fde11a30acda1a17050b631a87c0b5ed35c7de28b0e08ebc94cd334219fbb"
+    },
+    {
+     "path": "README.md",
+     "size": 2407,
+     "sha256": "2b482d0328bd696fcc99b62ffdddab1163b33f179c1b9b3cb47c40ef453393ad"
+    },
+    {
+     "path": "listing.json",
+     "size": 18213,
+     "sha256": "b3cba111b6e7a513359268b4963921fb285c1cb7c0ed109db6764f1c02d2cd9a"
+    }
+   ],
+   "screenshots": [
+    {
+     "path": "screenshots/arabic.png",
+     "size": 578236,
+     "sha256": "bd80209fa7fd27ed21df6214b94d8c8ce7eff6fc4f90af938d85761d0df14905",
+     "w": 1280,
+     "h": 720,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark.png",
+     "size": 604739,
+     "sha256": "3d85a9fca0b30b8d3267a3440d1f18d6c44478a57e5fed75216d372ad6f3f275",
+     "w": 1280,
+     "h": 720,
+     "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
+    },
+    {
+     "path": "screenshots/light.png",
+     "size": 540554,
+     "sha256": "778230cc122fa6295b2ea94c6c016525bb424c7d971c7ac0d9d12d670af19418",
+     "w": 1280,
+     "h": 720,
+     "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
+    }
+   ]
   }
  ]
 }

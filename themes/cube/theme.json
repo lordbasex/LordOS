@@ -1,0 +1,45 @@
+{
+  "name": "Cube",
+  "description": "Floating glass pills, a reef of apps and desktops on a 3D glass cube.",
+  "author": "Federico Pereira",
+  "email": "fpereira@iperfex.com",
+  "organization": "IPERFEX",
+  "license": "MIT",
+  "supports": [
+    "accent",
+    "transparency",
+    "windowButtonSize",
+    "windowButtonSide",
+    "windowMenuTiling",
+    "snap",
+    "browserTabs",
+    "menuBar",
+    "controlCenter",
+    "windowMenu",
+    "barOpacity",
+    "desktopIcons",
+    "cube",
+    "fullscreenDesktops"
+  ],
+  "background": "aquarium",
+  "windowMenu": {
+    "opener": [
+      "menuBar",
+      "titlebarRightClick",
+      "altSpace"
+    ],
+    "linuxMenuRow": false
+  },
+  "windowButtonsDefault": "right",
+  "sketch": {
+    "pills": true,
+    "dock": true
+  },
+  "mode": "dark",
+  "desktopIcons": {
+    "default": true,
+    "places": [
+      "drives"
+    ]
+  }
+}
