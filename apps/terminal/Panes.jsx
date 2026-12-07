@@ -7,7 +7,7 @@ import { getProfile } from './profiles.js';
 import { SecretBar } from './SecretBar.jsx';
 import { SaveBar } from './SaveBar.jsx';
 import { ClaudeBar } from './ClaudeBar.jsx';
-import { pathsText } from './paths.js';
+import { pathsText, dropLine } from './paths.js';
 import { dropUpload, downloadName, dropTarget } from './dropupload.js';
 import { nameAt } from './lsnames.js';
 
@@ -121,7 +121,7 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
   const transparent = (p.transparency || 0) > 0;
   return (
     <View onFilesOver={onFilesOver} onFilesDrop={(paths, how) => { setOver(null); focusPane(wid, sid); if (!how?.alt && dropUpload(wid, sid, paths)) return; if (!dropAsked(sid)) term.paste(sid, pathsText(paths)); }}
-      onTextDrop={(text) => { focusPane(wid, sid); if (!dropAsked(sid)) term.paste(sid, text); }}
+      onTextDrop={(text) => { focusPane(wid, sid); if (!dropAsked(sid)) term.paste(sid, dropLine(text)); }}
       style={{ flex: 1, overflow: 'hidden', backdropFilter: transparent && p.blur ? 'blur(14px)' : undefined }}>
       <Terminal ref={(inst) => { ref.current = inst; if (inst) paneNodes.set(sid, inst); else paneNodes.delete(sid); }}
         session={sid} onMouseDown={onMouseDown}

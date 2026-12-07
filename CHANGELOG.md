@@ -2357,7 +2357,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     Files no data. Terminal never pastes a drop (a Linux app's text, or files' paths) into a program asking for a
     password (`lord.term.asking`, now also `term.asking` in the SDK): what an app dragged is not a password the
     person gave, Terminal's password capture would take it for one, and an AI agent's drop lands after its input
-    ended, where the "no agent keys at a password prompt" check no longer sees it. `dndgate-test` adds those names,
+    ended, where the "no agent keys at a password prompt" check no longer sees it. Dropped text goes into Terminal as one line
+    (`apps/terminal/paths.js` `dropLine`, as Paste as one line does): on the VM a drag of a 404 page's text into a
+    `read` prompt ran its other lines as commands, since a line end is Enter for a program without bracketed paste. `dndgate-test` adds those names,
     OSC 52 and bracketed-paste markers as ESC and C1 sequences, a NUL inside the text and UTF-16 ESC/CSI.
 
 - **The default browser is in a new Dock** (QA of ws231, row 3). No Linux app was ever among the Dock's defaults, so
