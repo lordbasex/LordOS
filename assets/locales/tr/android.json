@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android durur, uygulamaları ve verileri kalıcı olarak silinir (Çöp Kutusu'na gidemezler) ve Android sistemi bu bilgisayardan kaldırılır. Android klasörünüz Çöp Kutusu'na gider.",
   "settings.cancel": "İptal",
   "settings.removed": "Android kaldırıldı.",
-  "settings.removing": "Android kaldırılıyor…"
+  "settings.removing": "Android kaldırılıyor…",
+  "action.turnOn": "Aç",
+  "action.install": "Yükle",
+  "action.update": "Güncelle",
+  "action.open": "Aç",
+  "action.installing": "Yükleniyor…",
+  "action.removing": "Kaldırılıyor…",
+  "compat.native": "Bu bilgisayarda çalışır",
+  "compat.translation": "ARM çevirisiyle çalışır",
+  "compat.needsTranslation": "ARM çevirisi gerekir",
+  "compat.wontRun": "Bu bilgisayarda çalışmaz",
+  "compat.tooNew": "Daha yeni bir Android gerekir",
+  "compat.tooBig": "İndirmek için çok büyük"
 }

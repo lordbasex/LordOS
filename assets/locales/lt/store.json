@@ -387,5 +387,11 @@
   "native.cat.development": "Programavimas",
   "native.cat.media": "Medija",
   "native.cat.voice": "Balsas",
-  "native.machinesRunning": "Veikia virtuali mašina. Prieš šalindami išjunkite ją programoje Virtualios mašinos: šalinant veikianti mašina niekada nestabdoma."
+  "native.machinesRunning": "Veikia virtuali mašina. Prieš šalindami išjunkite ją programoje Virtualios mašinos: šalinant veikianti mašina niekada nestabdoma.",
+  "android.subtitle": "Laisvos ir patikrintos · kiekviena atsidaro savo lange",
+  "android.bannerTitle": "Jūsų Android programos LordOS viduje",
+  "android.bannerBody": "Be emuliatoriaus: įdiegiamos vienu spustelėjimu ir atsiranda programų paleidiklyje bei Dock",
+  "android.sources": "Šaltiniai: F-Droid ir IzzyOnDroid, patikrinti pagal parašą. Android yra Google LLC prekių ženklas.",
+  "android.empty": "Jūsų paieškos neatitinka jokia Android programa.",
+  "search.in.android": "Ieškoti Android programų"
 }

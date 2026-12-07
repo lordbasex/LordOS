@@ -84,6 +84,11 @@ export * as notifyTones from './notifytones.js';
 export * as webAppsModel from './webappsmodel.js';
 export * as flathubModel from './flathubmodel.js';
 export * as flathub from './flathub.js';           // Flathub's jobs and state (the Store, Settings → Flatpak)
+// Android apps (LordOS-bridge docs/ANDROID.md §3.1, §3.2): the rules, the session's state and the native-format icon
+export * as androidModel from './androidmodel.js';
+export { launcherSections } from './androidmodel.js';
+export { androidState, setAndroidSource, refreshAndroid, relaunchAndroidApp, androidInstall, androidLaunch, androidTurnOn, LOADING_APP as ANDROID_LOADING_APP } from './android.js';
+export { AndroidAppIcon, AndroidBadge, AndroidPlate, androidIcon, ANDROID_GREEN } from './androidicon.js';
 // the folders a Flatpak app may change (docs/FLATPAK.md, "Folders an app may change"): asked by Files, listed in Settings
 export { openWithFlatpak, grantFolder, allowFolderFor, flatpakRunning, FlatpakFolderSheets } from './flatpakfolders.jsx';
 export * as flatpakFoldersModel from './flatpakfoldersmodel.js';

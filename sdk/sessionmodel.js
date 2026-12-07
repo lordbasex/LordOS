@@ -15,7 +15,7 @@ export const RESTORE_DEFAULT = 'always';
 export const MAX_WINDOWS = 12;      // a session never launches more than this
 
 // Never reopened: tools about another window, one-shot helpers and apps of the live system.
-export const NEVER = ['forcequit', 'appabout', 'installer', 'sysprobe', 'screenshots'];
+export const NEVER = ['forcequit', 'appabout', 'installer', 'sysprobe', 'screenshots', 'androidstart'];
 
 // Reopened only when the person says so, even with restore set to Always: apps whose windows hold a live session or
 // private data (a shell, the passwords, another computer's screen, a virtual machine, a database connection, the

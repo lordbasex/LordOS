@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Añadir esta página a marcadores…",
   "gtkMenu.showBookmarks": "Mostrar todos los marcadores",
   "gtkMenu.importBookmarks": "Importar marcadores…",
-  "gtkMenu.exportBookmarks": "Exportar marcadores…"
+  "gtkMenu.exportBookmarks": "Exportar marcadores…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Apps de Android",
+  "android.loading": "Preparando las apps de Android…",
+  "android.loadingHint": "Solo la primera vez después de encender · unos segundos",
+  "android.loadingFailed": "No se pudieron iniciar las apps de Android",
+  "android.loadingFailedHint": "Probá de nuevo en un momento o reiniciá la computadora.",
+  "android.retry": "Reintentar",
+  "android.close": "Cerrar",
+  "category.Android": "Apps de Android"
 }

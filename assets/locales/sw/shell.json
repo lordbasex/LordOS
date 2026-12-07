@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Alamisha ukurasa huu…",
   "gtkMenu.showBookmarks": "Onyesha alamisho zote",
   "gtkMenu.importBookmarks": "Leta alamisho…",
-  "gtkMenu.exportBookmarks": "Hamisha alamisho…"
+  "gtkMenu.exportBookmarks": "Hamisha alamisho…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Programu za Android",
+  "android.loading": "Inaandaa programu za Android…",
+  "android.loadingHint": "Mara ya kwanza tu baada ya kuwasha · sekunde chache",
+  "android.loadingFailed": "Programu za Android hazikuweza kuanza",
+  "android.loadingFailedHint": "Jaribu tena baada ya muda mfupi, au zima na uwashe kompyuta.",
+  "android.retry": "Jaribu Tena",
+  "android.close": "Funga",
+  "category.Android": "Programu za Android"
 }

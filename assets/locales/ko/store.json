@@ -371,5 +371,11 @@
   "native.cat.development": "개발",
   "native.cat.media": "미디어",
   "native.cat.voice": "음성",
-  "native.machinesRunning": "가상 머신이 실행 중입니다. 제거하기 전에 가상 머신에서 종료하십시오. 제거해도 실행 중인 머신은 멈추지 않습니다."
+  "native.machinesRunning": "가상 머신이 실행 중입니다. 제거하기 전에 가상 머신에서 종료하십시오. 제거해도 실행 중인 머신은 멈추지 않습니다.",
+  "android.subtitle": "자유롭고 검증됨 · 각각 자체 창에서 열립니다",
+  "android.bannerTitle": "LordOS 안의 내 Android 앱",
+  "android.bannerBody": "에뮬레이터 없음: 클릭 한 번으로 설치되고 앱 런처와 Dock에 나타납니다",
+  "android.sources": "출처: F-Droid 및 IzzyOnDroid, 서명으로 검증됨. Android는 Google LLC의 상표입니다.",
+  "android.empty": "검색과 일치하는 Android 앱이 없습니다.",
+  "search.in.android": "Android 앱 검색"
 }

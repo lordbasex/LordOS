@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Ajouter cette page aux signets…",
   "gtkMenu.showBookmarks": "Afficher tous les signets",
   "gtkMenu.importBookmarks": "Importer des signets…",
-  "gtkMenu.exportBookmarks": "Exporter les signets…"
+  "gtkMenu.exportBookmarks": "Exporter les signets…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Apps Android",
+  "android.loading": "Préparation des applications Android…",
+  "android.loadingHint": "Seulement la première fois après l'allumage · quelques secondes",
+  "android.loadingFailed": "Les applications Android n'ont pas pu démarrer",
+  "android.loadingFailedHint": "Réessayez dans un instant ou redémarrez l'ordinateur.",
+  "android.retry": "Réessayer",
+  "android.close": "Fermer",
+  "category.Android": "Apps Android"
 }

@@ -1078,5 +1078,15 @@
   "gtkMenu.bookmarkPage": "Додати сторінку в закладки…",
   "gtkMenu.showBookmarks": "Показати всі закладки",
   "gtkMenu.importBookmarks": "Імпортувати закладки…",
-  "gtkMenu.exportBookmarks": "Експортувати закладки…"
+  "gtkMenu.exportBookmarks": "Експортувати закладки…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Застосунки Android",
+  "android.loading": "Підготовка застосунків Android…",
+  "android.loadingHint": "Лише першого разу після ввімкнення · кілька секунд",
+  "android.loadingFailed": "Не вдалося запустити застосунки Android",
+  "android.loadingFailedHint": "Спробуйте ще раз за мить або перезавантажте комп'ютер.",
+  "android.retry": "Спробувати ще раз",
+  "android.close": "Закрити",
+  "category.Android": "Застосунки Android"
 }

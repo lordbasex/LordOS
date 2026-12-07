@@ -36,5 +36,6 @@
   "sysprobe": "Hiekkalaatikkotesti",
   "terminal": "Pääte",
   "databases": "Tietokannat",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android-sovellukset"
 }

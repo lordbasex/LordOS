@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "এই পৃষ্ঠা বুকমার্ক করুন…",
   "gtkMenu.showBookmarks": "সব বুকমার্ক দেখুন",
   "gtkMenu.importBookmarks": "বুকমার্ক আমদানি করুন…",
-  "gtkMenu.exportBookmarks": "বুকমার্ক রপ্তানি করুন…"
+  "gtkMenu.exportBookmarks": "বুকমার্ক রপ্তানি করুন…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android অ্যাপ",
+  "android.loading": "Android অ্যাপ প্রস্তুত করা হচ্ছে…",
+  "android.loadingHint": "চালু করার পর শুধু প্রথমবার · কয়েক সেকেন্ড",
+  "android.loadingFailed": "Android অ্যাপ চালু করা যায়নি",
+  "android.loadingFailedHint": "একটু পরে আবার চেষ্টা করুন, অথবা কম্পিউটার রিস্টার্ট করুন।",
+  "android.retry": "আবার চেষ্টা করুন",
+  "android.close": "বন্ধ করুন",
+  "category.Android": "Android অ্যাপ"
 }

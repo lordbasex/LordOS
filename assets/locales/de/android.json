@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android wird beendet, seine Apps und ihre Daten werden endgültig gelöscht (sie können nicht in den Papierkorb) und das Android-System wird von diesem Computer entfernt. Dein Android-Ordner kommt in den Papierkorb.",
   "settings.cancel": "Abbrechen",
   "settings.removed": "Android wurde entfernt.",
-  "settings.removing": "Android wird entfernt …"
+  "settings.removing": "Android wird entfernt …",
+  "action.turnOn": "Einschalten",
+  "action.install": "Installieren",
+  "action.update": "Aktualisieren",
+  "action.open": "Öffnen",
+  "action.installing": "Wird installiert …",
+  "action.removing": "Wird entfernt …",
+  "compat.native": "Läuft auf diesem Computer",
+  "compat.translation": "Läuft mit ARM-Übersetzung",
+  "compat.needsTranslation": "Braucht ARM-Übersetzung",
+  "compat.wontRun": "Läuft nicht auf diesem Computer",
+  "compat.tooNew": "Braucht ein neueres Android",
+  "compat.tooBig": "Zu groß zum Herunterladen"
 }

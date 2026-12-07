@@ -379,5 +379,11 @@
   "native.cat.development": "Fejlesztés",
   "native.cat.media": "Média",
   "native.cat.voice": "Hang",
-  "native.machinesRunning": "Egy virtuális gép fut. Az eltávolítás előtt állítsa le a(z) Gépek alkalmazásban: az eltávolítás soha nem állít le futó gépet."
+  "native.machinesRunning": "Egy virtuális gép fut. Az eltávolítás előtt állítsa le a(z) Gépek alkalmazásban: az eltávolítás soha nem állít le futó gépet.",
+  "android.subtitle": "Szabadok és ellenőrzöttek · mindegyik a saját ablakában nyílik meg",
+  "android.bannerTitle": "Az Android-alkalmazásai a LordOS-ben",
+  "android.bannerBody": "Emulátor nélkül: egy kattintással települnek, és megjelennek az alkalmazásindítóban és a Dockon",
+  "android.sources": "Források: F-Droid és IzzyOnDroid, aláírásukkal ellenőrizve. Az Android a Google LLC védjegye.",
+  "android.empty": "Egyetlen Android-alkalmazás sem felel meg a keresésnek.",
+  "search.in.android": "Android-alkalmazások keresése"
 }

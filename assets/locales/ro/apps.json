@@ -36,5 +36,6 @@
   "sysprobe": "Test de izolare",
   "terminal": "Terminal",
   "databases": "Baze de date",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Aplicații Android"
 }

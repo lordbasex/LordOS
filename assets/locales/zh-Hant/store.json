@@ -371,5 +371,11 @@
   "native.cat.development": "開發",
   "native.cat.media": "媒體",
   "native.cat.voice": "語音",
-  "native.machinesRunning": "有虛擬機器正在執行。移除前請先在「虛擬機器」中將它關機：移除絕不會停止正在執行的機器。"
+  "native.machinesRunning": "有虛擬機器正在執行。移除前請先在「虛擬機器」中將它關機：移除絕不會停止正在執行的機器。",
+  "android.subtitle": "自由且經過驗證 · 每個 App 都在自己的視窗中開啟",
+  "android.bannerTitle": "你的 Android App，就在 LordOS 裡",
+  "android.bannerBody": "不需模擬器：一鍵安裝，出現在 App 啟動器和 Dock 中",
+  "android.sources": "來源：F-Droid 和 IzzyOnDroid，已透過簽章驗證。Android 是 Google LLC 的商標。",
+  "android.empty": "沒有符合搜尋的 Android App。",
+  "search.in.android": "搜尋 Android App"
 }

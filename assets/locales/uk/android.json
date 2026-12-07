@@ -44,5 +44,17 @@
   "settings.removeAllDetail": "Android зупиниться, його застосунки та їхні дані буде стерто назавжди (їх не можна відправити до Смітника), а систему Android буде вилучено з цього комп'ютера. Ваша тека Android піде до Смітника.",
   "settings.cancel": "Скасувати",
   "settings.removed": "Android вилучено.",
-  "settings.removing": "Вилучення Android…"
+  "settings.removing": "Вилучення Android…",
+  "action.turnOn": "Увімкнути",
+  "action.install": "Встановити",
+  "action.update": "Оновити",
+  "action.open": "Відкрити",
+  "action.installing": "Встановлення…",
+  "action.removing": "Вилучення…",
+  "compat.native": "Працює на цьому комп'ютері",
+  "compat.translation": "Працює з трансляцією ARM",
+  "compat.needsTranslation": "Потрібна трансляція ARM",
+  "compat.wontRun": "Не працюватиме на цьому комп'ютері",
+  "compat.tooNew": "Потрібна новіша версія Android",
+  "compat.tooBig": "Завеликий для завантаження"
 }

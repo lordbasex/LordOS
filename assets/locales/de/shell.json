@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Lesezeichen für diese Seite …",
   "gtkMenu.showBookmarks": "Alle Lesezeichen anzeigen",
   "gtkMenu.importBookmarks": "Lesezeichen importieren …",
-  "gtkMenu.exportBookmarks": "Lesezeichen exportieren …"
+  "gtkMenu.exportBookmarks": "Lesezeichen exportieren …",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android-Apps",
+  "android.loading": "Android-Apps werden vorbereitet…",
+  "android.loadingHint": "Nur beim ersten Mal nach dem Einschalten · ein paar Sekunden",
+  "android.loadingFailed": "Android-Apps konnten nicht starten",
+  "android.loadingFailedHint": "Versuche es gleich noch einmal oder starte den Computer neu.",
+  "android.retry": "Erneut versuchen",
+  "android.close": "Schließen",
+  "category.Android": "Android-Apps"
 }

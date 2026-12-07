@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android si ferma, le sue app e i loro dati vengono cancellati per sempre (non possono andare nel Cestino) e il sistema Android viene rimosso da questo computer. La tua cartella Android va nel Cestino.",
   "settings.cancel": "Annulla",
   "settings.removed": "Android è stato rimosso.",
-  "settings.removing": "Rimozione di Android…"
+  "settings.removing": "Rimozione di Android…",
+  "action.turnOn": "Attiva",
+  "action.install": "Installa",
+  "action.update": "Aggiorna",
+  "action.open": "Apri",
+  "action.installing": "Installazione…",
+  "action.removing": "Rimozione…",
+  "compat.native": "Funziona su questo computer",
+  "compat.translation": "Funziona con la traduzione ARM",
+  "compat.needsTranslation": "Richiede la traduzione ARM",
+  "compat.wontRun": "Non funzionerà su questo computer",
+  "compat.tooNew": "Richiede un Android più recente",
+  "compat.tooBig": "Troppo grande da scaricare"
 }

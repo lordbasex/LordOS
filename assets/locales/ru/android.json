@@ -44,5 +44,17 @@
   "settings.removeAllDetail": "Android остановится, его приложения и их данные будут стёрты навсегда (их нельзя отправить в Корзину), а система Android будет удалена с этого компьютера. Ваша папка Android отправится в Корзину.",
   "settings.cancel": "Отмена",
   "settings.removed": "Android удалён.",
-  "settings.removing": "Удаление Android…"
+  "settings.removing": "Удаление Android…",
+  "action.turnOn": "Включить",
+  "action.install": "Установить",
+  "action.update": "Обновить",
+  "action.open": "Открыть",
+  "action.installing": "Установка…",
+  "action.removing": "Удаление…",
+  "compat.native": "Работает на этом компьютере",
+  "compat.translation": "Работает с трансляцией ARM",
+  "compat.needsTranslation": "Нужна трансляция ARM",
+  "compat.wontRun": "Не будет работать на этом компьютере",
+  "compat.tooNew": "Нужна более новая версия Android",
+  "compat.tooBig": "Слишком большое для загрузки"
 }

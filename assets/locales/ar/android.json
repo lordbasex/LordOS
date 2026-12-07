@@ -47,5 +47,17 @@
   "settings.removeAllDetail": "يتوقف Android وتُحذف تطبيقاته وبياناتها نهائيًا (لا يمكن نقلها إلى سلة المهملات) ويُزال نظام Android من هذا الحاسوب. يُنقل مجلد Android الخاص بك إلى سلة المهملات.",
   "settings.cancel": "إلغاء",
   "settings.removed": "أُزيل Android.",
-  "settings.removing": "جارٍ إزالة Android…"
+  "settings.removing": "جارٍ إزالة Android…",
+  "action.turnOn": "تشغيل",
+  "action.install": "تثبيت",
+  "action.update": "تحديث",
+  "action.open": "فتح",
+  "action.installing": "جارٍ التثبيت…",
+  "action.removing": "جارٍ الإزالة…",
+  "compat.native": "يعمل على هذا الحاسوب",
+  "compat.translation": "يعمل مع ترجمة ARM",
+  "compat.needsTranslation": "يحتاج إلى ترجمة ARM",
+  "compat.wontRun": "لا يعمل على هذا الحاسوب",
+  "compat.tooNew": "يحتاج إلى إصدار أحدث من Android",
+  "compat.tooBig": "أكبر من أن يُنزَّل"
 }

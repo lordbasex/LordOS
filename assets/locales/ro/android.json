@@ -44,5 +44,17 @@
   "settings.removeAllDetail": "Android se oprește, aplicațiile și datele lor se șterg definitiv (nu pot merge la Coș) și sistemul Android este eliminat de pe acest computer. Dosarul tău Android merge la Coș.",
   "settings.cancel": "Anulează",
   "settings.removed": "Android a fost eliminat.",
-  "settings.removing": "Se elimină Android…"
+  "settings.removing": "Se elimină Android…",
+  "action.turnOn": "Activează",
+  "action.install": "Instalează",
+  "action.update": "Actualizează",
+  "action.open": "Deschide",
+  "action.installing": "Se instalează…",
+  "action.removing": "Se elimină…",
+  "compat.native": "Funcționează pe acest computer",
+  "compat.translation": "Funcționează cu traducere ARM",
+  "compat.needsTranslation": "Necesită traducere ARM",
+  "compat.wontRun": "Nu va funcționa pe acest computer",
+  "compat.tooNew": "Necesită un Android mai nou",
+  "compat.tooBig": "Prea mare pentru descărcare"
 }

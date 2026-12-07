@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android 將停止，其 App 及資料將被永久刪除（無法移到垃圾桶），並從這部電腦移除 Android 系統。你的 Android 資料夾會移到垃圾桶。",
   "settings.cancel": "取消",
   "settings.removed": "已移除 Android。",
-  "settings.removing": "正在移除 Android…"
+  "settings.removing": "正在移除 Android…",
+  "action.turnOn": "開啟",
+  "action.install": "安裝",
+  "action.update": "更新",
+  "action.open": "開啟",
+  "action.installing": "正在安裝…",
+  "action.removing": "正在移除…",
+  "compat.native": "可在這部電腦上執行",
+  "compat.translation": "需 ARM 轉譯執行",
+  "compat.needsTranslation": "需要 ARM 轉譯",
+  "compat.wontRun": "無法在這部電腦上執行",
+  "compat.tooNew": "需要更新的 Android",
+  "compat.tooBig": "太大，無法下載"
 }

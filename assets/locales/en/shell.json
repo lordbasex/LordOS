@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Bookmark This Page…",
   "gtkMenu.showBookmarks": "Show All Bookmarks",
   "gtkMenu.importBookmarks": "Import Bookmarks…",
-  "gtkMenu.exportBookmarks": "Export Bookmarks…"
+  "gtkMenu.exportBookmarks": "Export Bookmarks…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android apps",
+  "android.loading": "Preparing Android apps…",
+  "android.loadingHint": "Only the first time after power-on · a few seconds",
+  "android.loadingFailed": "Android apps couldn't start",
+  "android.loadingFailedHint": "Try again in a moment, or restart the computer.",
+  "android.retry": "Try Again",
+  "android.close": "Close",
+  "category.Android": "Android apps"
 }

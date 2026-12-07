@@ -1064,5 +1064,15 @@
   "gtkMenu.bookmarkPage": "このページをブックマーク…",
   "gtkMenu.showBookmarks": "すべてのブックマークを表示",
   "gtkMenu.importBookmarks": "ブックマークを読み込む…",
-  "gtkMenu.exportBookmarks": "ブックマークを書き出す…"
+  "gtkMenu.exportBookmarks": "ブックマークを書き出す…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android アプリ",
+  "android.loading": "Android アプリを準備しています…",
+  "android.loadingHint": "電源を入れた後の初回だけ · 数秒",
+  "android.loadingFailed": "Android アプリを起動できませんでした",
+  "android.loadingFailedHint": "しばらくしてからもう一度試すか、コンピュータを再起動してください。",
+  "android.retry": "再試行",
+  "android.close": "閉じる",
+  "category.Android": "Android アプリ"
 }

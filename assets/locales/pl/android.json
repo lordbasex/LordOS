@@ -44,5 +44,17 @@
   "settings.removeAllDetail": "Android się zatrzyma, jego aplikacje i ich dane zostaną skasowane na zawsze (nie mogą trafić do Kosza), a system Android zostanie usunięty z tego komputera. Twój folder Android trafi do Kosza.",
   "settings.cancel": "Anuluj",
   "settings.removed": "Android został usunięty.",
-  "settings.removing": "Usuwanie Androida…"
+  "settings.removing": "Usuwanie Androida…",
+  "action.turnOn": "Włącz",
+  "action.install": "Zainstaluj",
+  "action.update": "Aktualizuj",
+  "action.open": "Otwórz",
+  "action.installing": "Instalowanie…",
+  "action.removing": "Usuwanie…",
+  "compat.native": "Działa na tym komputerze",
+  "compat.translation": "Działa z tłumaczeniem ARM",
+  "compat.needsTranslation": "Wymaga tłumaczenia ARM",
+  "compat.wontRun": "Nie zadziała na tym komputerze",
+  "compat.tooNew": "Wymaga nowszego Androida",
+  "compat.tooBig": "Za duża do pobrania"
 }

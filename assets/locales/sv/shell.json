@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Lägg till bokmärke för sidan…",
   "gtkMenu.showBookmarks": "Visa alla bokmärken",
   "gtkMenu.importBookmarks": "Importera bokmärken…",
-  "gtkMenu.exportBookmarks": "Exportera bokmärken…"
+  "gtkMenu.exportBookmarks": "Exportera bokmärken…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android-appar",
+  "android.loading": "Förbereder Android-appar…",
+  "android.loadingHint": "Bara första gången efter start · några sekunder",
+  "android.loadingFailed": "Android-apparna kunde inte starta",
+  "android.loadingFailedHint": "Försök igen om en stund, eller starta om datorn.",
+  "android.retry": "Försök igen",
+  "android.close": "Stäng",
+  "category.Android": "Android-appar"
 }

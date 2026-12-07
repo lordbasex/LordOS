@@ -1064,5 +1064,15 @@
   "gtkMenu.bookmarkPage": "Markahi Halaman Ini…",
   "gtkMenu.showBookmarks": "Tampilkan Semua Markah",
   "gtkMenu.importBookmarks": "Impor Markah…",
-  "gtkMenu.exportBookmarks": "Ekspor Markah…"
+  "gtkMenu.exportBookmarks": "Ekspor Markah…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Aplikasi Android",
+  "android.loading": "Menyiapkan aplikasi Android…",
+  "android.loadingHint": "Hanya pertama kali setelah dinyalakan · beberapa detik",
+  "android.loadingFailed": "Aplikasi Android tidak dapat dimulai",
+  "android.loadingFailedHint": "Coba lagi sebentar lagi, atau mulai ulang komputer.",
+  "android.retry": "Coba Lagi",
+  "android.close": "Tutup",
+  "category.Android": "Aplikasi Android"
 }

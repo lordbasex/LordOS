@@ -36,5 +36,6 @@
   "sysprobe": "ทดสอบแซนด์บ็อกซ์",
   "terminal": "เทอร์มินัล",
   "databases": "ฐานข้อมูล",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "แอป Android"
 }

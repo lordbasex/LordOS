@@ -371,5 +371,11 @@
   "native.cat.development": "开发",
   "native.cat.media": "媒体",
   "native.cat.voice": "语音",
-  "native.machinesRunning": "有虚拟机正在运行。移除前请先在“虚拟机”中将其关闭：移除绝不会停止正在运行的虚拟机。"
+  "native.machinesRunning": "有虚拟机正在运行。移除前请先在“虚拟机”中将其关闭：移除绝不会停止正在运行的虚拟机。",
+  "android.subtitle": "自由且经过验证 · 每个应用都在自己的窗口中打开",
+  "android.bannerTitle": "你的 Android 应用，就在 LordOS 里",
+  "android.bannerBody": "无需模拟器：一键安装，出现在应用启动器和 Dock 中",
+  "android.sources": "来源：F-Droid 和 IzzyOnDroid，已通过签名验证。Android 是 Google LLC 的商标。",
+  "android.empty": "没有与搜索匹配的 Android 应用。",
+  "search.in.android": "搜索 Android 应用"
 }

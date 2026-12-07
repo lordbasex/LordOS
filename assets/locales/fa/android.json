@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android متوقف می‌شود، برنامه‌ها و داده‌هایشان برای همیشه پاک می‌شوند (نمی‌توانند به زباله‌دان بروند) و سیستم Android از این رایانه حذف می‌شود. پوشهٔ Android شما به زباله‌دان می‌رود.",
   "settings.cancel": "لغو",
   "settings.removed": "Android حذف شد.",
-  "settings.removing": "در حال حذف Android…"
+  "settings.removing": "در حال حذف Android…",
+  "action.turnOn": "روشن کردن",
+  "action.install": "نصب",
+  "action.update": "به‌روزرسانی",
+  "action.open": "باز کردن",
+  "action.installing": "در حال نصب…",
+  "action.removing": "در حال حذف…",
+  "compat.native": "روی این رایانه اجرا می‌شود",
+  "compat.translation": "با ترجمهٔ ARM اجرا می‌شود",
+  "compat.needsTranslation": "به ترجمهٔ ARM نیاز دارد",
+  "compat.wontRun": "روی این رایانه اجرا نمی‌شود",
+  "compat.tooNew": "به Android جدیدتری نیاز دارد",
+  "compat.tooBig": "برای دانلود خیلی بزرگ است"
 }

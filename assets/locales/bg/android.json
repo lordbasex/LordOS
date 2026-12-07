@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android спира, приложенията и данните им се изтриват завинаги (не могат да отидат в Кошчето) и системата Android се премахва от този компютър. Папката ви Android отива в Кошчето.",
   "settings.cancel": "Отказ",
   "settings.removed": "Android е премахнат.",
-  "settings.removing": "Премахване на Android…"
+  "settings.removing": "Премахване на Android…",
+  "action.turnOn": "Включи",
+  "action.install": "Инсталирай",
+  "action.update": "Актуализирай",
+  "action.open": "Отвори",
+  "action.installing": "Инсталиране…",
+  "action.removing": "Премахване…",
+  "compat.native": "Работи на този компютър",
+  "compat.translation": "Работи с ARM превод",
+  "compat.needsTranslation": "Нужен е ARM превод",
+  "compat.wontRun": "Няма да работи на този компютър",
+  "compat.tooNew": "Нужен е по-нов Android",
+  "compat.tooBig": "Твърде голямо за изтегляне"
 }

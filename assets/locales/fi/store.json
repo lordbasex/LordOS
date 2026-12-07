@@ -379,5 +379,11 @@
   "native.cat.development": "Kehitys",
   "native.cat.media": "Media",
   "native.cat.voice": "Puhe",
-  "native.machinesRunning": "Virtuaalikone on käynnissä. Sammuta se sovelluksessa Koneet ennen poistamista: poistaminen ei koskaan pysäytä käynnissä olevaa konetta."
+  "native.machinesRunning": "Virtuaalikone on käynnissä. Sammuta se sovelluksessa Koneet ennen poistamista: poistaminen ei koskaan pysäytä käynnissä olevaa konetta.",
+  "android.subtitle": "Vapaita ja tarkistettuja · jokainen avautuu omaan ikkunaansa",
+  "android.bannerTitle": "Android-sovelluksesi LordOS:n sisällä",
+  "android.bannerBody": "Ei emulaattoria: ne asentuvat yhdellä napsautuksella ja näkyvät sovellusvalikossa ja Dockissa",
+  "android.sources": "Lähteet: F-Droid ja IzzyOnDroid, tarkistettu allekirjoituksesta. Android on Google LLC:n tavaramerkki.",
+  "android.empty": "Haullasi ei löytynyt Android-sovelluksia.",
+  "search.in.android": "Hae Android-sovelluksia"
 }

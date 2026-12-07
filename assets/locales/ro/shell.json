@@ -1078,5 +1078,15 @@
   "gtkMenu.bookmarkPage": "Marchează această pagină…",
   "gtkMenu.showBookmarks": "Arată toate marcajele",
   "gtkMenu.importBookmarks": "Importă marcaje…",
-  "gtkMenu.exportBookmarks": "Exportă marcaje…"
+  "gtkMenu.exportBookmarks": "Exportă marcaje…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Aplicații Android",
+  "android.loading": "Se pregătesc aplicațiile Android…",
+  "android.loadingHint": "Doar prima dată după pornire · câteva secunde",
+  "android.loadingFailed": "Aplicațiile Android nu au putut porni",
+  "android.loadingFailedHint": "Încearcă din nou peste puțin timp sau repornește computerul.",
+  "android.retry": "Încearcă din nou",
+  "android.close": "Închide",
+  "category.Android": "Aplicații Android"
 }

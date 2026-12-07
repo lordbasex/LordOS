@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "O Android para, os apps e seus dados são apagados de vez (não podem ir para a Lixeira) e o sistema Android é removido deste computador. A sua pasta Android vai para a Lixeira.",
   "settings.cancel": "Cancelar",
   "settings.removed": "O Android foi removido.",
-  "settings.removing": "Removendo o Android…"
+  "settings.removing": "Removendo o Android…",
+  "action.turnOn": "Ativar",
+  "action.install": "Instalar",
+  "action.update": "Atualizar",
+  "action.open": "Abrir",
+  "action.installing": "Instalando…",
+  "action.removing": "Removendo…",
+  "compat.native": "Funciona neste computador",
+  "compat.translation": "Funciona com tradução ARM",
+  "compat.needsTranslation": "Precisa de tradução ARM",
+  "compat.wontRun": "Não funciona neste computador",
+  "compat.tooNew": "Precisa de um Android mais novo",
+  "compat.tooBig": "Grande demais para baixar"
 }

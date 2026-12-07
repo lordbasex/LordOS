@@ -36,5 +36,6 @@
   "sysprobe": "Έλεγχος απομόνωσης",
   "terminal": "Τερματικό",
   "databases": "Βάσεις δεδομένων",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Εφαρμογές Android"
 }

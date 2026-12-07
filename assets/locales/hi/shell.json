@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "इस पेज को बुकमार्क करें…",
   "gtkMenu.showBookmarks": "सभी बुकमार्क दिखाएँ",
   "gtkMenu.importBookmarks": "बुकमार्क आयात करें…",
-  "gtkMenu.exportBookmarks": "बुकमार्क निर्यात करें…"
+  "gtkMenu.exportBookmarks": "बुकमार्क निर्यात करें…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android ऐप",
+  "android.loading": "Android ऐप तैयार किए जा रहे हैं…",
+  "android.loadingHint": "चालू करने के बाद सिर्फ़ पहली बार · कुछ सेकंड",
+  "android.loadingFailed": "Android ऐप शुरू नहीं हो सके",
+  "android.loadingFailedHint": "थोड़ी देर में फिर से प्रयास करें, या कंप्यूटर रीस्टार्ट करें।",
+  "android.retry": "फिर से प्रयास करें",
+  "android.close": "बंद करें",
+  "category.Android": "Android ऐप"
 }

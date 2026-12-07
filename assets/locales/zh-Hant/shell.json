@@ -1064,5 +1064,15 @@
   "gtkMenu.bookmarkPage": "將此頁面加入書籤…",
   "gtkMenu.showBookmarks": "顯示所有書籤",
   "gtkMenu.importBookmarks": "輸入書籤…",
-  "gtkMenu.exportBookmarks": "輸出書籤…"
+  "gtkMenu.exportBookmarks": "輸出書籤…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android 應用程式",
+  "android.loading": "正在準備 Android App…",
+  "android.loadingHint": "僅在開機後第一次 · 幾秒鐘",
+  "android.loadingFailed": "無法啟動 Android App",
+  "android.loadingFailedHint": "請稍後再試，或重新啟動電腦。",
+  "android.retry": "再試一次",
+  "android.close": "關閉",
+  "category.Android": "Android 應用程式"
 }

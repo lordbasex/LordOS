@@ -379,5 +379,11 @@
   "native.cat.development": "Development",
   "native.cat.media": "Media",
   "native.cat.voice": "Voice",
-  "native.machinesRunning": "A virtual machine is running. Shut it down in Machines before removing it: removing never stops a running machine."
+  "native.machinesRunning": "A virtual machine is running. Shut it down in Machines before removing it: removing never stops a running machine.",
+  "android.subtitle": "Free and verified · each one opens in its own window",
+  "android.bannerTitle": "Your Android apps, inside LordOS",
+  "android.bannerBody": "No emulator: they install with one click and show up in the app launcher and the Dock",
+  "android.sources": "Sources: F-Droid and IzzyOnDroid, verified by their signature. Android is a trademark of Google LLC.",
+  "android.empty": "No Android apps match your search.",
+  "search.in.android": "Search Android apps"
 }

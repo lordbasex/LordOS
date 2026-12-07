@@ -379,5 +379,11 @@
   "native.cat.development": "Geliştirme",
   "native.cat.media": "Medya",
   "native.cat.voice": "Ses",
-  "native.machinesRunning": "Bir sanal makine çalışıyor. Kaldırmadan önce Sanal Makineler içinde kapatın: kaldırmak çalışan bir makineyi asla durdurmaz."
+  "native.machinesRunning": "Bir sanal makine çalışıyor. Kaldırmadan önce Sanal Makineler içinde kapatın: kaldırmak çalışan bir makineyi asla durdurmaz.",
+  "android.subtitle": "Özgür ve doğrulanmış · her biri kendi penceresinde açılır",
+  "android.bannerTitle": "Android uygulamalarınız, LordOS'un içinde",
+  "android.bannerBody": "Emülatör yok: tek tıklamayla yüklenir, uygulama başlatıcıda ve Dock'ta görünür",
+  "android.sources": "Kaynaklar: F-Droid ve IzzyOnDroid, imzalarıyla doğrulanmış. Android, Google LLC'nin ticari markasıdır.",
+  "android.empty": "Aramanızla eşleşen Android uygulaması yok.",
+  "search.in.android": "Android uygulamalarında ara"
 }

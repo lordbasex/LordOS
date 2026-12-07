@@ -36,5 +36,6 @@
   "sysprobe": "Smėlio dėžės patikra",
   "terminal": "Terminalas",
   "databases": "Duomenų bazės",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android programos"
 }

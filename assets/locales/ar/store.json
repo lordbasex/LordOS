@@ -411,5 +411,11 @@
   "native.cat.development": "التطوير",
   "native.cat.media": "الوسائط",
   "native.cat.voice": "الصوت",
-  "native.machinesRunning": "يعمل جهاز افتراضي. أوقفه في الأجهزة الافتراضية قبل الإزالة: الإزالة لا توقف أبدًا جهازًا قيد التشغيل."
+  "native.machinesRunning": "يعمل جهاز افتراضي. أوقفه في الأجهزة الافتراضية قبل الإزالة: الإزالة لا توقف أبدًا جهازًا قيد التشغيل.",
+  "android.subtitle": "حرة وموثّقة · يُفتح كل منها في نافذته الخاصة",
+  "android.bannerTitle": "تطبيقات Android الخاصة بك، داخل LordOS",
+  "android.bannerBody": "بلا محاكي: تُثبَّت بنقرة واحدة وتظهر في مشغّل التطبيقات وفي Dock",
+  "android.sources": "المصادر: F-Droid وIzzyOnDroid، موثّقة بتوقيعها. Android علامة تجارية لشركة Google LLC.",
+  "android.empty": "لا توجد تطبيقات Android تطابق بحثك.",
+  "search.in.android": "ابحث في تطبيقات Android"
 }

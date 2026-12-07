@@ -1078,5 +1078,15 @@
   "gtkMenu.bookmarkPage": "Добавить страницу в закладки…",
   "gtkMenu.showBookmarks": "Показать все закладки",
   "gtkMenu.importBookmarks": "Импортировать закладки…",
-  "gtkMenu.exportBookmarks": "Экспортировать закладки…"
+  "gtkMenu.exportBookmarks": "Экспортировать закладки…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Приложения Android",
+  "android.loading": "Подготовка приложений Android…",
+  "android.loadingHint": "Только в первый раз после включения · несколько секунд",
+  "android.loadingFailed": "Не удалось запустить приложения Android",
+  "android.loadingFailedHint": "Повторите попытку чуть позже или перезагрузите компьютер.",
+  "android.retry": "Повторить",
+  "android.close": "Закрыть",
+  "category.Android": "Приложения Android"
 }

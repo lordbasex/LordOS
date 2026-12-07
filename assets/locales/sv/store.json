@@ -379,5 +379,11 @@
   "native.cat.development": "Utveckling",
   "native.cat.media": "Media",
   "native.cat.voice": "Röst",
-  "native.machinesRunning": "En virtuell maskin körs. Stäng av den i Maskiner innan du tar bort appen: borttagning stoppar aldrig en maskin som körs."
+  "native.machinesRunning": "En virtuell maskin körs. Stäng av den i Maskiner innan du tar bort appen: borttagning stoppar aldrig en maskin som körs.",
+  "android.subtitle": "Fria och verifierade · var och en öppnas i sitt eget fönster",
+  "android.bannerTitle": "Dina Android-appar, inne i LordOS",
+  "android.bannerBody": "Ingen emulator: de installeras med ett klick och visas i appstartaren och i Dock",
+  "android.sources": "Källor: F-Droid och IzzyOnDroid, verifierade med sin signatur. Android är ett varumärke som tillhör Google LLC.",
+  "android.empty": "Inga Android-appar matchar sökningen.",
+  "search.in.android": "Sök Android-appar"
 }

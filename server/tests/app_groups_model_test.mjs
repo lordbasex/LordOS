@@ -39,7 +39,10 @@ eq('Linux: only desktop-specific ones → Other', M.launcherGroup({ categories: 
 eq('Flatpak: the same .desktop rules', M.launcherGroup({ id: 'flatpak:org.gimp.GIMP', kind: 'flatpak', categories: 'Graphics;2DGraphics;RasterGraphics;' }), 'Graphics');
 eq('no inherited keys (toString is not a category)', M.launcherGroup({ categories: 'toString;constructor;' }), 'Other');
 eq('nothing at all → Other', M.launcherGroup(null), 'Other');
-eq('every group is known', M.APP_GROUPS.length, 12);
+eq('every group is known', M.APP_GROUPS.length, 13);
+// Android apps (sdk/apps.js marks them `android`): their own group, after the others and before Other
+eq('an Android app is in Android', M.launcherGroup({ android: { pkg: 'org.fdroid.fdroid' }, categories: 'X-LordOS-Android;Game;' }), 'Android');
+eq('Android before Other, after the rest', M.groupApps([{ android: { pkg: 'a.b' } }, { categories: 'Foo;' }, { category: 'Utility' }]).map((g) => g.id), ['Utility', 'Android', 'Other']);
 
 // ---- the groups ----
 const apps = [

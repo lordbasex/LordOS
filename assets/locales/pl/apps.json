@@ -36,5 +36,6 @@
   "sysprobe": "Test piaskownicy",
   "terminal": "Terminal",
   "databases": "Bazy danych",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Aplikacje Android"
 }

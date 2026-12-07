@@ -379,5 +379,11 @@
   "native.cat.development": "Development",
   "native.cat.media": "Media",
   "native.cat.voice": "Boses",
-  "native.machinesRunning": "May tumatakbong virtual machine. I-shut down muna ito sa Mga Makina bago ito alisin: hindi kailanman pinapahinto ng pag-alis ang isang tumatakbong machine."
+  "native.machinesRunning": "May tumatakbong virtual machine. I-shut down muna ito sa Mga Makina bago ito alisin: hindi kailanman pinapahinto ng pag-alis ang isang tumatakbong machine.",
+  "android.subtitle": "Libre at beripikado · bawat isa ay bumubukas sa sarili nitong window",
+  "android.bannerTitle": "Ang iyong mga Android app, sa loob ng LordOS",
+  "android.bannerBody": "Walang emulator: nai-install sa isang click at lumalabas sa app launcher at sa Dock",
+  "android.sources": "Mga pinagmulan: F-Droid at IzzyOnDroid, beripikado sa kanilang lagda. Ang Android ay trademark ng Google LLC.",
+  "android.empty": "Walang Android app na tumutugma sa iyong paghahanap.",
+  "search.in.android": "Maghanap ng mga Android app"
 }

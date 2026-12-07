@@ -379,5 +379,11 @@
   "native.cat.development": "توسعه",
   "native.cat.media": "رسانه",
   "native.cat.voice": "صدا",
-  "native.machinesRunning": "یک ماشین مجازی در حال اجراست. پیش از حذف، آن را در ماشین‌های مجازی خاموش کنید: حذف هرگز ماشین در حال اجرا را متوقف نمی‌کند."
+  "native.machinesRunning": "یک ماشین مجازی در حال اجراست. پیش از حذف، آن را در ماشین‌های مجازی خاموش کنید: حذف هرگز ماشین در حال اجرا را متوقف نمی‌کند.",
+  "android.subtitle": "آزاد و تأییدشده · هر کدام در پنجرهٔ خودش باز می‌شود",
+  "android.bannerTitle": "برنامه‌های Android شما، درون LordOS",
+  "android.bannerBody": "بدون شبیه‌ساز: با یک کلیک نصب می‌شوند و در اجراکنندهٔ برنامه‌ها و Dock نمایش داده می‌شوند",
+  "android.sources": "منابع: F-Droid و IzzyOnDroid، تأییدشده با امضایشان. Android علامت تجاری Google LLC است.",
+  "android.empty": "هیچ برنامهٔ Android با جستجوی شما مطابقت ندارد.",
+  "search.in.android": "جستجوی برنامه‌های Android"
 }

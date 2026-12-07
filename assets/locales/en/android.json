@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android stops, its apps and their data are deleted for good (they can't go to the Trash) and the Android system is removed from this computer. Your Android folder goes to the Trash.",
   "settings.cancel": "Cancel",
   "settings.removed": "Android was removed.",
-  "settings.removing": "Removing Android…"
+  "settings.removing": "Removing Android…",
+  "action.turnOn": "Turn On",
+  "action.install": "Install",
+  "action.update": "Update",
+  "action.open": "Open",
+  "action.installing": "Installing…",
+  "action.removing": "Removing…",
+  "compat.native": "Runs on this computer",
+  "compat.translation": "Runs with ARM translation",
+  "compat.needsTranslation": "Needs ARM translation",
+  "compat.wontRun": "Won't run on this computer",
+  "compat.tooNew": "Needs a newer Android",
+  "compat.tooBig": "Too big to download"
 }

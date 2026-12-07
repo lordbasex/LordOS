@@ -371,5 +371,11 @@
   "native.cat.development": "開発",
   "native.cat.media": "メディア",
   "native.cat.voice": "音声",
-  "native.machinesRunning": "仮想マシンが実行中です。削除する前に「仮想マシン」でシステム終了してください。削除しても実行中のマシンは停止しません。"
+  "native.machinesRunning": "仮想マシンが実行中です。削除する前に「仮想マシン」でシステム終了してください。削除しても実行中のマシンは停止しません。",
+  "android.subtitle": "自由で検証済み · それぞれ専用のウインドウで開きます",
+  "android.bannerTitle": "あなたの Android アプリを LordOS の中で",
+  "android.bannerBody": "エミュレータ不要：ワンクリックでインストールされ、アプリランチャーと Dock に表示されます",
+  "android.sources": "提供元：F-Droid と IzzyOnDroid（署名で検証済み）。Android は Google LLC の商標です。",
+  "android.empty": "検索に一致する Android アプリはありません。",
+  "search.in.android": "Android アプリを検索"
 }

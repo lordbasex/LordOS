@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android pysäytetään, sen sovellukset tietoineen poistetaan pysyvästi (ne eivät voi mennä roskakoriin) ja Android-järjestelmä poistetaan tältä tietokoneelta. Android-kansiosi siirretään roskakoriin.",
   "settings.cancel": "Peruuta",
   "settings.removed": "Android poistettiin.",
-  "settings.removing": "Poistetaan Androidia…"
+  "settings.removing": "Poistetaan Androidia…",
+  "action.turnOn": "Ota käyttöön",
+  "action.install": "Asenna",
+  "action.update": "Päivitä",
+  "action.open": "Avaa",
+  "action.installing": "Asennetaan…",
+  "action.removing": "Poistetaan…",
+  "compat.native": "Toimii tällä tietokoneella",
+  "compat.translation": "Toimii ARM-käännöksellä",
+  "compat.needsTranslation": "Tarvitsee ARM-käännöksen",
+  "compat.wontRun": "Ei toimi tällä tietokoneella",
+  "compat.tooNew": "Tarvitsee uudemman Androidin",
+  "compat.tooBig": "Liian suuri ladattavaksi"
 }

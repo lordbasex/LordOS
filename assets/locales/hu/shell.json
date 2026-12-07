@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Oldal hozzáadása a könyvjelzőkhöz…",
   "gtkMenu.showBookmarks": "Összes könyvjelző",
   "gtkMenu.importBookmarks": "Könyvjelzők importálása…",
-  "gtkMenu.exportBookmarks": "Könyvjelzők exportálása…"
+  "gtkMenu.exportBookmarks": "Könyvjelzők exportálása…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android-appok",
+  "android.loading": "Az Android-alkalmazások előkészítése…",
+  "android.loadingHint": "Csak az első alkalommal bekapcsolás után · néhány másodperc",
+  "android.loadingFailed": "Az Android-alkalmazások nem tudtak elindulni",
+  "android.loadingFailedHint": "Próbálja újra egy kis idő múlva, vagy indítsa újra a számítógépet.",
+  "android.retry": "Újra",
+  "android.close": "Bezárás",
+  "category.Android": "Android-appok"
 }

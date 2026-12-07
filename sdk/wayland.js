@@ -16,7 +16,8 @@ import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfa
 import { desktopOfSurface } from './desktops.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
-import { linuxAppFor, windowLinuxApp, windowPixelIcons } from './apps.js';
+import { linuxAppFor, windowLinuxApp, windowPixelIcons, androidTitle } from './apps.js';
+import { isAndroidAppId } from './androidmodel.js';
 import { shortcutsWho } from './kbinhibitmodel.js';
 import { webOwnerOf } from './webapps.js';
 import { osk } from './osk.js';
@@ -249,7 +250,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       if (d.layer) wm.setLayer(id, layerName(d.layer));
       if (kept?.maximized) wm.toggleMaximize(id);
       // app .lpk aislada: su nombre (del manifest) en vez del id
-      { const pkg = d.appId ? getApp(d.appId) : null; wm.setTitle(id, pkg && (pkg.package || pkg.isolated) && (!d.title || d.title === d.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || args.tagDescription || d.appId || null)); }
+      { const pkg = d.appId ? getApp(d.appId) : null; wm.setTitle(id, isAndroidAppId(d.appId) ? androidTitle(d.appId, d.title) : pkg && (pkg.package || pkg.isolated) && (!d.title || d.title === d.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || args.tagDescription || d.appId || null)); }
       // a built-in isolated app that asks for it (manifest "protected": Passwords) is the protected fill in captures
       if (d.appId && getApp(d.appId)?.isolated && getApp(d.appId)?.protected) wm.setProtected(id, true);
       wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });   // la app decide cuándo cierra
@@ -279,6 +280,8 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // a window taken for a notification popup that names itself is a normal window after all
       if (win.args?.notice && d.title) { wm.setArgs(id, { notice: false }); wm.setPip(id, null); }
       const pkg = win.args?.pkg ? getApp(win.args.appId) : null;
+      // an Android app's window: its own label, never "Waydroid" (apps.js androidTitle)
+      if (isAndroidAppId(win.args?.appId)) { wm.setTitle(id, androidTitle(win.args.appId, d.title)); break; }
       wm.setTitle(id, pkg && (!d.title || d.title === win.args.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || null));
       break;
     }

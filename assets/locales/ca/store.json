@@ -379,5 +379,11 @@
   "native.cat.development": "Desenvolupament",
   "native.cat.media": "Multimèdia",
   "native.cat.voice": "Veu",
-  "native.machinesRunning": "S’està executant una màquina virtual. Apaga-la a Màquines abans de suprimir-la: suprimir no atura mai una màquina en execució."
+  "native.machinesRunning": "S’està executant una màquina virtual. Apaga-la a Màquines abans de suprimir-la: suprimir no atura mai una màquina en execució.",
+  "android.subtitle": "Lliures i verificades · cadascuna s'obre a la seva pròpia finestra",
+  "android.bannerTitle": "Les teves aplicacions d'Android, dins de LordOS",
+  "android.bannerBody": "Sense emulador: s'instal·len amb un clic i apareixen al llançador d'aplicacions i al Dock",
+  "android.sources": "Fonts: F-Droid i IzzyOnDroid, verificades amb la seva signatura. Android és una marca de Google LLC.",
+  "android.empty": "Cap aplicació d'Android coincideix amb la cerca.",
+  "search.in.android": "Cerca aplicacions d'Android"
 }

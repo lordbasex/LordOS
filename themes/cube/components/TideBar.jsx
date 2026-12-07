@@ -11,7 +11,7 @@
 // Right to left the pills keep their places mirrored by the layout (row direction), and the pager's squares follow the
 // desktops' order mirrored, as the strip does.
 import * as SDK from '@lordos/sdk';
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, keyboard, useSettings, direction, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
+import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, keyboard, useSettings, direction, windowAppName, ANDROID_LOADING_APP, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
   statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel,
   desktopList, activeDesktop, desktopName, switchDesktop, toggleOverview, cubeOn, openCube } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
@@ -235,7 +235,7 @@ export function TideBar({ t: t0, focused, onLaunchpad, onControlCenter, controlC
             </View>
           </PillItem>
           <PillItem t={t} active={open?.name === 'app'} anchorRef={refs.app} onClick={() => toggle('app', refs.app)} onEnter={() => slide('app', refs.app)}>
-            <Label t={t} bold dim={dim}>{app ? (app.builtin ? windowAppName(wm.get(focused)) : appName(app)) : 'LordOS'}</Label>
+            <Label t={t} bold dim={dim}>{app ? (app.builtin || app.id === ANDROID_LOADING_APP ? windowAppName(wm.get(focused)) : appName(app)) : 'LordOS'}</Label>
           </PillItem>
           {extra.map((m, i) => {
             const key = `app${i}`;

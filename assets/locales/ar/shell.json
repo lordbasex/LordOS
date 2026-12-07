@@ -1099,5 +1099,15 @@
   "gtkMenu.bookmarkPage": "إضافة هذه الصفحة إلى الإشارات المرجعية…",
   "gtkMenu.showBookmarks": "عرض كل الإشارات المرجعية",
   "gtkMenu.importBookmarks": "استيراد الإشارات المرجعية…",
-  "gtkMenu.exportBookmarks": "تصدير الإشارات المرجعية…"
+  "gtkMenu.exportBookmarks": "تصدير الإشارات المرجعية…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "تطبيقات Android",
+  "android.loading": "جارٍ تجهيز تطبيقات Android…",
+  "android.loadingHint": "في المرة الأولى فقط بعد التشغيل · بضع ثوانٍ",
+  "android.loadingFailed": "تعذّر تشغيل تطبيقات Android",
+  "android.loadingFailedHint": "حاول مجددًا بعد لحظة، أو أعد تشغيل الحاسوب.",
+  "android.retry": "المحاولة مجددًا",
+  "android.close": "إغلاق",
+  "category.Android": "تطبيقات Android"
 }

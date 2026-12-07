@@ -371,5 +371,11 @@
   "native.cat.development": "Pengembangan",
   "native.cat.media": "Media",
   "native.cat.voice": "Suara",
-  "native.machinesRunning": "Sebuah mesin virtual sedang berjalan. Matikan di Mesin Virtual sebelum menghapusnya: menghapus tidak pernah menghentikan mesin yang sedang berjalan."
+  "native.machinesRunning": "Sebuah mesin virtual sedang berjalan. Matikan di Mesin Virtual sebelum menghapusnya: menghapus tidak pernah menghentikan mesin yang sedang berjalan.",
+  "android.subtitle": "Bebas dan terverifikasi · masing-masing terbuka di jendelanya sendiri",
+  "android.bannerTitle": "Aplikasi Android Anda, di dalam LordOS",
+  "android.bannerBody": "Tanpa emulator: terpasang dengan satu klik dan muncul di peluncur aplikasi dan Dock",
+  "android.sources": "Sumber: F-Droid dan IzzyOnDroid, diverifikasi dengan tanda tangannya. Android adalah merek dagang Google LLC.",
+  "android.empty": "Tidak ada aplikasi Android yang cocok dengan pencarian Anda.",
+  "search.in.android": "Cari aplikasi Android"
 }

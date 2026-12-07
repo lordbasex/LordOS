@@ -188,6 +188,52 @@ In development (the latest release is 0.8.10.1-beta).
   (`toplevel.premap_maximized`, `premap_unmaximized`, `premap_maximized_late`, `premap_maximized_map`), which fail
   without the fix, and `toplevel.premap_fullscreen` for full screen asked before the first commit (it already worked).
 
+### Added
+
+- **Android apps as LordOS apps (in development; the LordOS side of LordOS-bridge docs/ANDROID.md §3.1 and §3.2, the
+  mockups the maintainer approved on 2026-12-07).** The latest release is 0.8.10.1-beta. Android itself (the container,
+  `lord-droid`, `lord-droid-wm`) is still in LordOS-bridge and is not shipped. Nothing here adds a native call, an
+  `admin.c` action or a deny-list entry. It reads what is already there: the `waydroid.<package>.desktop` entries
+  `lord-droid-wm` writes (`Categories=X-LordOS-Android`, a PNG icon it checked), which `lord.apps.linux` lists like any
+  Linux app, and the app id `waydroid.<package>` of each Android window.
+  - **Icons** (`sdk/androidicon.js`). Each Android app shows its own picture filling LordOS's squircle: corner 0.225 of
+    the size, the same shadow as the LordOS icon, and a gloss over the top half. A green "A" badge sits in the bottom
+    end corner (0.42 of the size, like the terminal mark) and moves to the left in right-to-left languages. The same
+    icon appears in the app launcher, Search, the Dock and the window's icon. A legacy bitmap can sit on a white plate
+    inside the safe zone. With no picture, the app's initial is shown in the same squircle.
+  - **App launcher.** Flow's launcher lists the person's apps first, then an "Android apps" section, and adds an
+    "Android apps" chip that shows only them. Android apps are left out of the freedesktop chips. Classic's start
+    menu, by category, has an "Android apps" group placed after every other group and before "Other"
+    (`sdk/appgroupsmodel.js`).
+  - **Loading window** (`apps/androidstart`, hidden). Opening an Android app while Android is still starting first
+    shows a LordOS window with the crown, "Preparing Android apps…", a bar that fills from the start side, and "Only
+    the first time after power-on · a few seconds". Android's own boot screen is never shown. The window takes the
+    app's name in its title, the menu bar and the Dock (under the app's own Dock entry). It closes when the app's own
+    window maps. If Android reports a failure, the launch is refused, or 2 minutes pass, it says Android apps couldn't
+    start and offers Close and Try Again. It never waits forever. While the bridge doesn't report the container's
+    state, the window shows only when no Android window is on screen.
+  - **Window names.** An Android window is named after its app's label (its launcher entry), else the title Android
+    gave it, else the package's last part. The whole Android UI is called "Android" and the name is never "Waydroid".
+    Control and bidi-override characters are dropped (`sdk/wayland.js`, `sdk/apps.js` `androidTitle`).
+  - **Store → Android apps** (`apps/store/androidpages.js`). The page from mockup 4: the heading, "Free and verified ·
+    each one opens in its own window", the banner with the crown, and one card per package (F-Droid first, then
+    IzzyOnDroid) with Install, Open or Update. The footer reads "Sources: F-Droid and IzzyOnDroid, verified by their
+    signature. Android is a trademark of Google LLC." The section is listed only when a bridge source is set
+    (`sdk/android.js` `setAndroidSource`). LordOS has no native call for one yet: hooks X7 and X10 of
+    docs/ANDROID.md §6 are still to be reviewed. Until then the sidebar keeps "Android apps · Soon".
+  - **Rules** in `sdk/androidmodel.js`: the package grammar, which entries and windows are Android's, the launcher
+    sections, the icon geometry, window labels, the loading window's states and the bar, and the Store's cards. The
+    Store parts are ported from LordOS-bridge `store/js/androidstoremodel.js`. They are tested in
+    `server/tests/android_model_test.mjs` (in `make test`).
+  - **Screenshots** with made-up apps and original test art, not any app's logo:
+    `tests/app_scene_headless.sh android_ux_scene OUT default es|ar` covers the launcher section and its chip, the
+    Store section, the loading window and its failure, and the Dock. 18 checks pass in es and in ar.
+  - New texts are in every UI language (35): `android.json`, plus keys in `shell`, `apps` and `store`.
+  - Not in this change (lord-server hooks, each for the maintainer's review, from LordOS-bridge
+    `docs/proto/wm-lordos-needs.md`): LordOS's own frame around Android windows (N2), the app id checked against the
+    security context (N4), so for now the shell trusts the `waydroid.` app id for names and icons only, and hidden
+    system apps' entries for window icons (N5).
+
 ## [0.8.10.1-beta] - 2026-12-07
 
 The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by

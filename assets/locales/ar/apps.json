@@ -36,5 +36,6 @@
   "sysprobe": "اختبار العزل",
   "terminal": "الطرفية",
   "databases": "قواعد البيانات",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "تطبيقات Android"
 }

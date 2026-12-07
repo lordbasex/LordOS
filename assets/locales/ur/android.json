@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android بند ہو جاتا ہے، اس کی ایپس اور ان کا ڈیٹا ہمیشہ کے لیے مٹ جاتا ہے (یہ ردی کی ٹوکری میں نہیں جا سکتے) اور Android سسٹم اس کمپیوٹر سے ہٹ جاتا ہے۔ آپ کا Android فولڈر ردی کی ٹوکری میں جاتا ہے۔",
   "settings.cancel": "منسوخ کریں",
   "settings.removed": "Android ہٹا دیا گیا۔",
-  "settings.removing": "Android ہٹایا جا رہا ہے…"
+  "settings.removing": "Android ہٹایا جا رہا ہے…",
+  "action.turnOn": "آن کریں",
+  "action.install": "انسٹال کریں",
+  "action.update": "اپ ڈیٹ کریں",
+  "action.open": "کھولیں",
+  "action.installing": "انسٹال ہو رہا ہے…",
+  "action.removing": "ہٹایا جا رہا ہے…",
+  "compat.native": "اس کمپیوٹر پر چلتی ہے",
+  "compat.translation": "ARM ترجمے کے ساتھ چلتی ہے",
+  "compat.needsTranslation": "ARM ترجمہ درکار ہے",
+  "compat.wontRun": "اس کمپیوٹر پر نہیں چلے گی",
+  "compat.tooNew": "نیا Android درکار ہے",
+  "compat.tooBig": "ڈاؤن لوڈ کے لیے بہت بڑی ہے"
 }

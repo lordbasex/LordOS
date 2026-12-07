@@ -1071,5 +1071,15 @@
   "gtkMenu.bookmarkPage": "Maak bladwijzer voor deze pagina…",
   "gtkMenu.showBookmarks": "Toon alle bladwijzers",
   "gtkMenu.importBookmarks": "Importeer bladwijzers…",
-  "gtkMenu.exportBookmarks": "Exporteer bladwijzers…"
+  "gtkMenu.exportBookmarks": "Exporteer bladwijzers…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.section": "Android-apps",
+  "android.loading": "Android-apps worden voorbereid…",
+  "android.loadingHint": "Alleen de eerste keer na het aanzetten · een paar seconden",
+  "android.loadingFailed": "Android-apps konden niet starten",
+  "android.loadingFailedHint": "Probeer het zo opnieuw of herstart de computer.",
+  "android.retry": "Probeer opnieuw",
+  "android.close": "Sluit",
+  "category.Android": "Android-apps"
 }

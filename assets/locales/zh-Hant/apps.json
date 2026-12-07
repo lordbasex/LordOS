@@ -36,5 +36,6 @@
   "sysprobe": "沙盒測試",
   "terminal": "終端機",
   "databases": "資料庫",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android 應用程式"
 }
