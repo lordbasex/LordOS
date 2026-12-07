@@ -60,7 +60,9 @@ Where the source is, by origin:
   hashes and the build command; for revision 4 (0.8.10's image, the same tree plus the v4l2loopback module),
   `config-6.18.57-lordos.4-rpi-2712`, `build-kernel-6.18.57-lordos.4-rpi-2712.sh` and
   `SOURCE-6.18.57-lordos.4-rpi-2712`, which also names v4l2loopback's tree (`github.com/umlaeute/v4l2loopback`
-  tag v0.15.4, commit `0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4`, unmodified). They come from
+  tag v0.15.4, commit `0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4`, unmodified; LordOS keeps that tree too, as
+  `https://lordos.org/apt/pool/rpi/source/v/v4l2loopback/v4l2loopback_0.15.4.orig.tar.gz`, from
+  `tools/rpi/kernel/v4l2loopback_0.15.4/`). They come from
   `tools/rpi/kernel/linux-lordos-rpi-2712_6.18.57-3+lordos/` (and `…-4+lordos/`) and the
   `tarball` line of `rpi-mirror.list`; `build-kernel.sh` prepares that folder for every new kernel
   (`out/source/`), and the list then points at its `SOURCE`. The earlier revisions (`-1`, `-2`, 0.8.0 to 0.8.3) are

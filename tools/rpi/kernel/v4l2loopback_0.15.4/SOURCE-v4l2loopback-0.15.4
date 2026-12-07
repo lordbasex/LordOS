@@ -1,0 +1,19 @@
+The complete corresponding source of the v4l2loopback module (GPL-2.0) in the LordOS Raspberry Pi 5 kernel package
+linux-image-6.18.57-lordos.4-rpi-2712 6.18.57-4+lordos (updates/v4l2loopback.ko; the 0.8.10 Pi image), built out of tree
+by tools/rpi/build-kernel.sh against that kernel (its build command: linux-lordos-rpi-2712_6.18.57-4+lordos/).
+
+source=https://github.com/umlaeute/v4l2loopback.git
+tag=v0.15.4
+commit=0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4
+version=0.15.4
+tar_sha256=d1d3d3d8a14c60e6c3499de2b8ff8524bf3e9ada1cc1f28bdda9a9b72576e81b
+
+Files (lordos.org/apt/pool/rpi/source/v/v4l2loopback/):
+
+  v4l2loopback_0.15.4.orig.tar.gz
+      umlaeute/v4l2loopback at that commit, unmodified: GitHub's tarball of the commit
+      (https://codeload.github.com/umlaeute/v4l2loopback/tar.gz/0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4),
+      90092 bytes, SHA-256 de8a144146c3322bc1a882ecc60e6eec8a33e5aa4c46e07d8357e21547e1c11d (2026-12-07).
+      Uncompressed it is byte for byte the output of
+          git archive --format=tar --prefix=v4l2loopback-0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4/ 0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4
+      (SHA-256 above, tar_sha256, recorded by build-kernel.sh as v4l2loopback_tar_sha256).
