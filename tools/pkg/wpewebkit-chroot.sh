@@ -508,6 +508,119 @@ Last-Update: 2026-11-28
  #endif
 PATCH
     echo lordos-mediastream-player-suspend.patch >> debian/patches/series
+    # 6. (+4.4) a web process none of whose pages has been visible for 120 s, and none plays audio or captures,
+    #    releases memory once as under critical pressure, as macOS does for a view out of its window: a web app's
+    #    window minimized, on another desktop or covered keeps its view in its window, so WebKit's own non-visible
+    #    cleanup never ran there (docs/WEBAPPS.md "Out of sight: memory"; approved by the maintainer on 2026-12-06)
+    cat > debian/patches/lordos-hidden-memory-release.patch <<'PATCH'
+Description: [WPE] Release memory in a web process none of whose pages has been visible for two minutes
+ An embedder that keeps its view in its window while out of sight (a web app's window minimized, on another desktop
+ or wholly covered: the view is unmapped, so not visible, but keeps its toplevel) never gets pageWillLeaveWindow(),
+ and ENABLE_NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER is macOS only anyway, so such a process kept every cache,
+ decoded image and compiled function until real memory pressure. When the last visible page of the process becomes
+ hidden, start a one-shot 120 s timer (stopped when a page becomes visible again); when it fires and no page plays
+ audio or captures, release memory as the macOS non-visible timer does: WebCore::releaseMemory(Critical::Yes) (a full
+ garbage collection, decoded images, font, glyph and layout caches, compiled code), each page's releaseMemory, and
+ the malloc's unused memory. Nothing is unloaded: the page keeps running, its network and notifications go on, and it
+ is shown again without a reload.
+Author: LordOS <lord.basex@gmail.com>
+Forwarded: no
+Last-Update: 2026-12-06
+
+--- a/Source/WebKit/WebProcess/WebProcess.cpp
++++ b/Source/WebKit/WebProcess/WebProcess.cpp
+@@ -294,6 +294,13 @@
+ static const Seconds nonVisibleProcessMemoryCleanupDelay { 120_s };
+ #endif
+ 
++#if PLATFORM(WPE)
++// LordOS: an embedder's view out of sight (a web app's window minimized, on another desktop or covered) stays in its
++// window, so pageWillLeaveWindow() never runs for it; its process releases memory as under critical pressure once no
++// page of it has been visible for this long. Long enough that switching windows back and forth costs nothing.
++static const Seconds hiddenProcessMemoryCleanupDelay { 120_s };
++#endif
++
+ namespace WebKit {
+ using namespace WebCore;
+ 
+@@ -371,6 +378,9 @@
+ #if ENABLE(NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER)
+     , m_nonVisibleProcessMemoryCleanupTimer(*this, &WebProcess::nonVisibleProcessMemoryCleanupTimerFired)
+ #endif
++#if PLATFORM(WPE)
++    , m_hiddenProcessMemoryCleanupTimer(*this, &WebProcess::hiddenProcessMemoryCleanupTimerFired)
++#endif
+ {
+     // Initialize our platform strategies.
+     WebPlatformStrategies::initialize();
+@@ -1791,6 +1801,12 @@
+ #if OS(LINUX)
+         HighPriorityThreads::singleton().setEnabled(hasVisibleWebPage());
+ #endif
++#if PLATFORM(WPE)
++        if (hasVisibleWebPage())
++            m_hiddenProcessMemoryCleanupTimer.stop();
++        else if (!m_hiddenProcessMemoryCleanupTimer.isActive())
++            m_hiddenProcessMemoryCleanupTimer.startOneShot(hiddenProcessMemoryCleanupDelay);
++#endif
+     }
+ }
+ 
+@@ -2037,6 +2053,29 @@
+ }
+ #endif
+ 
++#if PLATFORM(WPE)
++void WebProcess::hiddenProcessMemoryCleanupTimerFired()
++{
++    if (hasVisibleWebPage())
++        return;
++
++    // Not while a page plays audio or captures (a call, music, a voice note): the collection and the compiled code
++    // thrown away would cost it a glitch, and it isn't idle.
++    constexpr auto busy = WebCore::MediaProducer::MicrophoneCaptureMask | WebCore::MediaProducer::VideoCaptureMask | WebCore::MediaProducer::DisplayCaptureMask;
++    for (auto& page : m_pageMap.values()) {
++        RefPtr corePage = page->corePage();
++        if (corePage && (corePage->mediaState().contains(WebCore::MediaProducerMediaState::IsPlayingAudio) || corePage->mediaState().containsAny(busy)))
++            return;
++    }
++
++    WEBPROCESS_RELEASE_LOG(ProcessSuspension, "hiddenProcessMemoryCleanupTimerFired: releasing memory");
++    WebCore::releaseMemory(Critical::Yes, Synchronous::No, MaintainBackForwardCache::Yes, MaintainMemoryCache::No);
++    for (auto& page : m_pageMap.values())
++        page->releaseMemory(Critical::Yes);
++    releaseSystemMallocMemory();
++}
++#endif
++
+ void WebProcess::registerStorageAreaMap(StorageAreaMap& storageAreaMap)
+ {
+     auto identifier = storageAreaMap.identifier();
+--- a/Source/WebKit/WebProcess/WebProcess.h
++++ b/Source/WebKit/WebProcess/WebProcess.h
+@@ -360,6 +360,9 @@
+ #if ENABLE(NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER)
+     void nonVisibleProcessMemoryCleanupTimerFired();
+ #endif
++#if PLATFORM(WPE)
++    void hiddenProcessMemoryCleanupTimerFired();
++#endif
+ 
+     void registerStorageAreaMap(StorageAreaMap&);
+     void unregisterStorageAreaMap(StorageAreaMap&);
+@@ -879,6 +882,10 @@
+ #if ENABLE(NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER)
+     WebCore::Timer m_nonVisibleProcessMemoryCleanupTimer;
+ #endif
++#if PLATFORM(WPE)
++    // LordOS (lordos-hidden-memory-release.patch): no page of this process has been visible for a while.
++    WebCore::Timer m_hiddenProcessMemoryCleanupTimer;
++#endif
+ 
+     bool m_suppressMemoryPressureHandler { false };
+     bool m_loggedProcessLimitWarningMemoryStatistics { false };
+PATCH
+    echo lordos-hidden-memory-release.patch >> debian/patches/series
     #    The DRM backend's own API (WPEDisplayDRM, WPEScreenDRM, WPEToplevelDRM, WPEViewDRM: wpe_display_drm_* and the
     #    _get_type of the others) isn't in the library then, so it leaves Debian's symbols file too; WPEPlatform's core
     #    DRM device API (wpe_drm_device_*, used for dmabuf) stays
@@ -534,6 +647,7 @@ PATCH
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-document-isolation-policy.patch: Document-Isolation-Policy with COEP require-corp gives WebKit's cross-origin isolation (COOP same-origin + COEP)."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-sw-notifications.patch: a service worker's notifications go to a web view's show-notification (same network session and origin), D-Bus otherwise; clients.focus() emits lordos-focus-from-service-worker."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-mediastream-player-suspend.patch (WebKit 327013@main): a MediaStream player is one while its pipeline is created, so a muted <video> of a call is never suspended and its video sink has no QoS."
+    DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-hidden-memory-release.patch: a web process none of whose pages has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "Maintainer: LordOS (the packaging is the Debian WebKit Maintainers')."
     sed -i "0,/^ -- /s/^\( -- .*>  \).*$/\1$debdate/" debian/changelog
     [ "$(dpkg-parsechangelog -S Date)" = "$debdate" ] || die "could not date the changelog entry"
@@ -703,6 +817,20 @@ lordweb_check() {
             > "$out/webcalls.txt" 2>&1 || { cat "$out/webcalls.txt"; die "webcalls_check failed"; }
         cat "$out/webcalls.txt" >> "$out/report.txt"
         echo "WebRTC: webcalls_check passes (identity, SharedArrayBuffer, Document-Isolation-Policy, service-worker notifications, loopback call)" | tee -a "$out/report.txt"
+        # (+4.4) lordos-hidden-memory-release.patch: a page hidden for 2 minutes is released once (its PSS falls across
+        # the mark, not again after), its notifications go on and shown again it paints and answers; a page that
+        # captures (WebKit's mock microphone) or plays audio is not released (audio: skipped without a sound server)
+        {
+            runuser -u tester -- make -C /build/src/server LORD_WEB_BACKEND=platform build/webrelease-check > "$out/webrelease-build.log" 2>&1 ||
+                { tail -n 30 "$out/webrelease-build.log"; die "webrelease-check does not build"; }
+            ! grep -E 'warning:' "$out/webrelease-build.log" || die "webrelease-check builds with warnings"
+            for m in plain capture audio; do
+                (cd /build/src/server && runuser -u tester -- env HOME=/home/tester XDG_RUNTIME_DIR=/tmp timeout 600 build/webrelease-check $m --expect-release) \
+                    > "$out/webrelease-$m.txt" 2>&1 || { cat "$out/webrelease-$m.txt"; die "webrelease-check $m failed"; }
+                grep -v '^\*\*\|^$\|WARNING' "$out/webrelease-$m.txt" >> "$out/report.txt"
+            done
+            echo "hidden memory release: webrelease-check passes (plain, capture, audio)" | tee -a "$out/report.txt"
+        }
     fi
 }
 

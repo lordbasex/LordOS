@@ -1134,6 +1134,126 @@ Studio): passes; before the fix the same page listed no camera.
   memory pressure change made no measurable difference there (29 to 62 ms), so the ~hundreds of ms seen in a real
   messaging app are not explained by it yet.
 
+### Out of sight: memory (in development for 0.8.10.1)
+
+What a web app gives back while its window is out of sight, by how long (`server/src/web/webrest.h`, the rules;
+`webidle.c`, lord-web following them). The signal is the one the CPU throttling above uses: WebKit's view is visible
+only while the window is mapped, configured and not `suspended` (minimized, on a hidden desktop, wholly covered by an
+opaque window), and not at all once the window was closed into the background.
+
+- **Hidden** (at once, every app): WebKit stops painting, its `requestAnimationFrame` and CSS animations, runs the
+  page's timers at most once a second, and 10 s later its compositor lets go of the frame buffers it no longer uses
+  (`AcceleratedSurface::visibilityDidChange`). The page's JavaScript, its network (a chat's WebSocket) and its
+  notifications go on; shown again it paints at once, never reloaded. What memory WebKit itself gives back there is
+  only its malloc's unused memory, and only for a view that also left its window, which lord-web's never does (a view
+  out of its window may not start new media: `Page::setCanStartMedia(false)`, so a message sound made after leaving
+  would wait for the window to come back; measured, leaving gained nothing measurable, see below).
+- **"Free memory when hidden"** (Settings → Web Apps → the app, off by default; the registry's `discardHidden`,
+  `lord.webapps.setDiscardHidden(app, on)`): after 15 minutes out of sight, and never while the page plays audio,
+  captures a camera, microphone or screen, is on another site (a sign-in), downloads or has a menu open, lord-web ends
+  the page's web process (`webkit_web_view_terminate_web_process`; `web-process-terminated` then says it was lord-web's,
+  `web_idle_take`, so lord-web neither quits nor reloads). All of the web process's memory goes back; the page no longer
+  runs, so **no messages or notifications arrive** until it is opened again, which the switch's description says.
+  Shown again, the app's page loads again in a new web process (`web_reload`: the address it was on). lord-web reads
+  the switch again when the window goes out of sight (at most once a minute) and right before acting, so turning it on
+  or off needs no restart. The page watch (`webhang.c`) doesn't ping a discarded page. Log lines: `lord-web: out of
+  sight N min: the page's web process ended to give its memory back ("Free memory when hidden"); it loads again when
+  shown`, `lord-web: shown again after N min out of sight: the page loads again`.
+- **WebKit's release, 2 minutes out of sight** (WPE WebKit `+4.4`, `lordos-hidden-memory-release.patch`; approved by
+  the maintainer on 2026-12-06; [WPEWEBKIT.md](WPEWEBKIT.md), "Hidden pages' memory"): once no page of a web process has
+  been visible for 120 s, and none plays audio or captures, the web process releases memory once as under critical
+  pressure (a full garbage collection, decoded images, caches, compiled code, malloc's unused memory). The page keeps
+  running: its WebSocket, its notifications; shown again it paints at once. lord-web needs nothing for it: the signal is
+  the view's visibility. WPE 2.54 has no public API that asks a web process to release memory
+  (`WebKitMemoryPressureSettings` are fixed when the context is made), hence the patch.
+- **Reclaim, 15 minutes out of sight, with fast swap** (approved by the maintainer on 2026-12-06; `wl/wlreclaim.c`,
+  `wl/rcplan.c`, `reclaim <scope>` on lord-sessiond's cgroup socket, [PRIVACY.md](PRIVACY.md)): once a minute
+  lord-server puts each Wayland window to its app scope; a web app's or Linux app's scope whose windows have all been
+  out of sight for 15 minutes (or that has none left: a web app closed into the background, a tray app), with no sound
+  stream playing or recording under one of its pids (a WebKit web process's stream holds every web app; a Flatpak's
+  carries its own namespace's pid and isn't recognized) and none of whose processes holds a camera or a sound device,
+  is asked back once: lord-sessiond writes half of its memory to `memory.reclaim` (at most
+  2 GB; the kernel moves its coldest pages to swap and drops clean page cache; nothing is stopped). Only when swap is
+  fast, an active zram device ahead of every other swap with room left, or zswap, checked by lord-server and again by
+  root, which never writes more than that zram still has room for: from a disk, the pages a window needs when shown
+  would come back slowly. Since 0.8.10.1 LordOS turns a zram swap on by default ([SESSIONS.md](SESSIONS.md),
+  "Memory"), so this runs without a switch; with the zram turned off and no zswap it does nothing.
+- **Measured** 2026-12-06 on the development machine (Debian 13, WPE WebKit 2.54.3 `+4.2`, WPEPlatform's headless
+  display, 1600×1000, lord-web's WebKit settings; `tools/bench/webmem/` (`wmbench.c`, `run.sh`), a small program that drives
+  one page through these states and sums the PSS of its processes: the UI process, the web process, the network process). Three real pages, none
+  signed in (WhatsApp Web's sign-in page, YouTube's home page, Reddit's home page), and a local messaging-like page
+  (1500 contacts and 3000 messages with drawn pictures, ~400,000 live objects, a WebSocket that sends a message every
+  20 s and shows it as a Notification). MB of PSS, all processes:
+
+  | page | visible (after 90 s) | hidden 1 min | hidden 5 min | hidden 15 min | with the patch's release (stand-in), hidden 15 min | "Free memory when hidden" |
+  |---|---|---|---|---|---|---|
+  | messaging page | 376 | 378 | 383 | 376 | 319 (−15 %) | 60 (−87 %) |
+  | WhatsApp Web (sign-in page) | 517 | 520 | 537 | 610 | 466 (−24 %) | 96 (−81 %) |
+  | YouTube | 584 | 500 | 492 | 495 | 413 (−17 %) | 90 (−85 %) |
+  | Reddit | 524 | 541 | 491 | 513 | 347 (−32 %) | — |
+
+  Hidden alone gives nothing back (the page keeps every cache, image and compiled function; YouTube's drop is its own
+  garbage collection). Leaving the window as well (a second run of the same pages, out of its window 30 s after hiding) gave back no more than
+  the spread between runs of the same page (it only trims malloc).
+  The patch's release was stood in for by a context whose memory pressure limit is 1 MB, so the web process released
+  as under critical pressure every 10 s: 15 to 32 % less than hidden alone (the patch, once built, gave 7 to 16 % on real pages: below; the
+  percentages compare the same moment). The discard column is a separate run, 90 s after hiding (the switch's 15
+  minutes shortened); it leaves lord-web's UI process (~35 MB) and the network process (23 to 60 MB): 81 to 87 % less
+  than the same page hidden. WhatsApp's sign-in page grew while hidden (517 → 610 MB in 15 minutes). So without discarding,
+  WebKit's own release can't reach half on these pages (most of what they hold is live); the ≥ 50 % only comes with the
+  switch, or with swap through the `reclaim` request.
+
+  Notifications while hidden: every message of the local page's WebSocket became a Notification 1 to 6 ms after it was
+  sent, visible, hidden, and out of the window alike (159 in all, 135 of them out of sight). Shown again: the first
+  frame 54 to 313 ms after mapping with twelve pages shown at the same moment (20 ms for one alone), the page as it was. After a discard: the page loaded again in 0.9 s (WhatsApp's sign-in page), 2.1 s (YouTube) and 3.6 s
+  (the local page, which builds 4500 rows and 450 pictures in script); the messages sent while it was discarded never
+  reached it (the server doesn't keep them; a real messaging service sends them when the page connects again).
+- **Measured again** 2026-12-07 on PROXMOX2's VM 150 (Debian 13, 12 vCPUs at 1.8 GHz, 4 GB, no GPU, its disk swap off),
+  the same `tools/bench/webmem/wmbench` and pages, two at a time, first on WPE WebKit `+4.3` and then, on the same VM, on
+  `+4.4` (`lordos-hidden-memory-release.patch`). MB of PSS, all of a page's processes (WebKit's UI, web and network
+  processes); "shown" is the first frame after mapping:
+
+  | page | engine | visible (1 min) | hidden 1 min | hidden 5 min | hidden 15 min | shown again |
+  |---|---|---|---|---|---|---|
+  | messaging page | `+4.3` | 602 | 617 | 688 | 654 | 81 ms |
+  | | `+4.4` | 608 | 605 | 558 | 558 (−15 %) | 80 ms |
+  | WhatsApp Web (sign-in page) | `+4.3` | 768 | 754 | 772 | 769 | 677 ms |
+  | | `+4.4` | 767 | 740 | 689 | 718 (−7 %) | 950 ms |
+  | YouTube | `+4.3` | 722 | 684 | 682 | 682 | (no frame reported) |
+  | | `+4.4` | 731 | 684 | 569 | 570 (−16 %) | (no frame reported) |
+  | Reddit | `+4.3` | 775 | 755 | 752 | 753 | 170 ms |
+  | | `+4.4` | 759 | 742 | 640 | 641 (−15 %) | 469 ms |
+
+  Each cell is one run (the messaging page alone swings by about ±35 MB with its garbage). On these real pages the
+  totals at 5 and 15 minutes are 7 to 16 % lower than on `+4.3` (the page itself still holds most of what it had: live
+  objects, the DOM); in one reclaim run below WhatsApp's page was still at 799 MB 3 minutes after hiding, so on a busy
+  page the release may give back less or be covered by what the page grows. The engine's own test page (40 decoded pictures) loses 54 % of its
+  web process. Pages whose caches were dropped take longer to show their first frame again (Reddit 170 → 469 ms,
+  WhatsApp 677 → 950 ms): the price of the release. The messaging page's WebSocket notifications arrived while hidden
+  on both engines alike (46 each, at most 31 ms after they were sent).
+
+  **With reclaim** (`+4.4`, a 3 GB zram swap with zstd on the same VM): the page in a stand-in web app scope, lord-sessiond's
+  own placement code (`cgroup_place_serve`, run by `cgslice-test serve` on a throwaway cgroup tree) asked for
+  `reclaim` 3.5 minutes after hiding (lord-server waits 15). Messaging page 616 → 255 MB (−59 %), 253 MB of it in zram;
+  WhatsApp 777 → 282 MB (−64 %); a second WhatsApp run 765 → 364 MB, with zram holding the 323 MB it took in 66 MB of
+  memory (about 5:1), so about 330 MB of the computer's memory came back. Notifications went on after the reclaim (at
+  most 8 ms late); shown again, the first frame came after 93 ms (messaging page) and 846 to 926 ms (WhatsApp), as
+  without the reclaim, and the pages it touched came back from zram as it used them.
+
+  **End to end on an installed system with zram by default** (2026-12-07, PROXMOX2's VM 152: LordOS 0.8.10 from APT
+  updated to the 0.8.10.1 test package `0.8.10.1~zram1` with `+4.4`, 4 vCPUs, 4 GB, the installer's 2 GB swap file
+  kept): the update's migration 016 turned `/dev/zram0` on without a restart (1.9 GB, zstd, priority 100, the swap file
+  at -2), and it came back after a restart. `tools/bench/webmem/chat.html` (the messaging-like page, served on the
+  loopback) as a web app in the real session; minimized with Super+M at 07:38:36. Its scope: 823 MB, 656 MB after
+  `+4.4`'s release at the 2-minute mark, then 650 to 740 MB as the page grew and collected. At 07:53:40 lord-server's
+  own reclaim (15 minutes) asked lord-sessiond, which answered with 344 MB: the scope fell from 657 to 331 MB (−50 %),
+  180 MB of it went to zram, held in 27 MB (6.3:1), and nothing to the swap file. Shown again from the launcher the
+  page drew at once, without a reload. Log and screenshots: `/var/tmp/lordos-webapp-memory/vm152/` on the development
+  machine.
+- **Tests:** `build/webrest-test` (the rules on a made-up clock), `build/webreg-test` (`discardHidden`: off by default,
+  a boolean, written only when on), `build/webidle-check off|on` (the real engine, headless, a 2 s mark: off keeps the
+  web process; on ends it, nothing loads while hidden, and shown again the page loads in a new web process and answers).
+
 ## The desktop's side: icons, unread counts, sounds and profiles
 
 ### More registry keys (all optional; `webreg.c`, `tests/webreg_test.c`)
@@ -1141,6 +1261,9 @@ Studio): passes; before the fix the same page listed no camera.
 - `tray` (boolean, `false` when missing, written only when `true`): the app's tray icon (StatusNotifierItem, Open and
   Quit). Settings → Web Apps → "Show in the menu bar", `lord.webapps.setTray(app, on)`. Background mode
   (`background`, "Keep running when closed") stays its own switch.
+- `discardHidden` (boolean, `false` when missing, written only when `true`; in development): "Free memory when
+  hidden", the page's web process ended after 15 minutes out of sight and loaded again when shown ("Out of sight:
+  memory" above). `lord.webapps.setDiscardHidden(app, on)`; Settings → Web Apps → the app.
 - `notifySound` (`"auto"` when missing, written only when it isn't): `"auto"` LordOS's sound only when the page plays
   none of its own (lord-web learns it and then sends the `suppress-sound` hint), `"app"` the page's sound only,
   `"system"` always LordOS's, `"none"` no sound from LordOS. `lord.webapps.setNotifySound(app, value)`; Settings → Web

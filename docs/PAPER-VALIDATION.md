@@ -369,6 +369,17 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development for 0.8.10.1: web apps' memory out of sight and zram by default (the paper's edition of 2026-12-07)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.3 | lord-sessiond's placement child takes `reclaim <scope>` only for a web or Linux app's scope in the caller's own session, only with zram ahead of every other swap (or zswap), never more than the zram has room for | Test (`build/cgreclaim-test`: the rules, 265 cases; as root, honest and hostile requests on a throwaway cgroup tree) | Holds (in development) |
+| 7.1 | WebKit `+4.4`: a test page's web process falls 54 % (460 → 211 MB) once after 2 minutes hidden, not while capturing or playing | Test (`server/tests/webrelease_check.c`, the package's test stage, amd64) | Measured once (PROXMOX2 VM 150, 2026-12-07); arm64 not built yet |
+| 7.1 | Real pages hidden 15 minutes on `+4.4`: 7 to 16 % less in all | Measured (`tools/bench/webmem/`) | Measured once (VM 150) |
+| 7.1 | "Free memory when hidden": 81 to 87 % less, loaded again in 0.9 to 3.6 s | Test (`build/webidle-check off\|on`); the numbers measured | Measured once (development machine) |
+| 7.1 | Reclaim into zram: 59 to 64 % less, about 5:1 in zram, notifications still arriving | Measured (VM 150 through lord-sessiond's own code with a stand-in scope; VM 152 end to end, docs/WEBAPPS.md) | Measured |
+| 7.1 | zram on by default: `/dev/zram0` of `min(ram / 2, 8192)` MB, zstd, priority 100 ahead of the swap file; a migration starts it on an updated system without a restart | Test (`server/tests/migration_zram_test.sh`); checked on PROXMOX2 VM 152 (0.8.10 → the test build, then a restart) | Holds on amd64 (VM); the Raspberry Pi image untested on the board |
+
 ## 0.8.10 (released 2026-12-07; the paper's edition of that day)
 
 The paper's edition names 0.8.10 Beta as the latest release (the release after 0.8.9.6.3, first planned as 0.8.9.6.4,

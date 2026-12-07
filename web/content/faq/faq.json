@@ -175,6 +175,19 @@
           }
         },
         {
+          "id": "zram-swap",
+          "q": {
+            "en": "Does LordOS use swap?",
+            "es": "¿LordOS usa swap?",
+            "pt": "O LordOS usa swap?"
+          },
+          "a": {
+            "en": "Yes. The installer makes a swap file on the disk, and from 0.8.10.1 (in development) LordOS also turns on compressed swap in RAM (zram) by default, through Debian's own `systemd-zram-generator`: half of your memory, at most 8 GB before compression, used before the disk's swap file. It takes RAM only for what is in it, compressed, and lets LordOS move the memory of apps you haven't looked at for 15 minutes out of the way without slowing the computer down with disk reads. The Raspberry Pi 5 gets it too. To turn it off, see [docs/SESSIONS.md](https://github.com/lordbasex/LordOS/blob/main/docs/SESSIONS.md) (\"Memory\").",
+            "es": "Sí. El instalador crea un archivo de swap en el disco, y desde la 0.8.10.1 (en desarrollo) LordOS además enciende por defecto swap comprimido en RAM (zram), con el `systemd-zram-generator` del propio Debian: la mitad de tu memoria, como mucho 8 GB antes de comprimir, usado antes que el archivo de swap del disco. Ocupa RAM solo por lo que tiene adentro, comprimido, y le permite a LordOS correr la memoria de las apps que no miraste en 15 minutos sin frenar la computadora con lecturas del disco. La Raspberry Pi 5 también lo tiene. Para apagarlo, mirá [docs/SESSIONS.md](https://github.com/lordbasex/LordOS/blob/main/docs/SESSIONS.md) (\"Memory\").",
+            "pt": "Sim. O instalador cria um arquivo de swap no disco, e a partir da 0.8.10.1 (em desenvolvimento) o LordOS também liga por padrão swap comprimido na RAM (zram), com o `systemd-zram-generator` do próprio Debian: metade da sua memória, no máximo 8 GB antes de comprimir, usado antes do arquivo de swap do disco. Ocupa RAM só pelo que tem dentro, comprimido, e permite ao LordOS tirar do caminho a memória dos apps que você não olhou em 15 minutos sem deixar o computador lento com leituras do disco. O Raspberry Pi 5 também o recebe. Para desligá-lo, veja [docs/SESSIONS.md](https://github.com/lordbasex/LordOS/blob/main/docs/SESSIONS.md) (\"Memory\")."
+          }
+        },
+        {
           "id": "uefi-bios",
           "q": {
             "en": "Does it boot with UEFI or legacy BIOS?",

@@ -138,6 +138,11 @@ static void test_file(void) {
     CHECK(parses_with("\"background\": true,", "\"background\": true, \"tray\": 1,") < 0, "tray is a boolean");
     CHECK(parses_with("\"background\": true,", "\"background\": true, \"tray\": \"yes\",") < 0, "tray is not text");
     CHECK(parses_with("\"background\": true,", "\"background\": true, \"tray\": true, \"tray\": true,") < 0, "tray twice");
+    /* "discardHidden" (docs/WEBAPPS.md, "Out of sight: memory"): optional, off when missing, a boolean */
+    CHECK(!a.discard_hidden, "discardHidden off by default");
+    CHECK(parses_with("\"background\": true,", "\"background\": true, \"discardHidden\": true,") == 0, "discardHidden true");
+    CHECK(parses_with("\"background\": true,", "\"background\": true, \"discardHidden\": 1,") < 0, "discardHidden is a boolean");
+    CHECK(parses_with("\"background\": true,", "\"background\": true, \"discardHidden\": \"yes\",") < 0, "discardHidden is not text");
     CHECK(parses_with("\"background\": true,", "\"background\": true, \"notifySound\": \"app\",") == 0 &&
           parses_with("\"background\": true,", "\"background\": true, \"notifySound\": \"system\",") == 0 &&
           parses_with("\"background\": true,", "\"background\": true, \"notifySound\": \"none\",") == 0 &&
@@ -181,6 +186,14 @@ static void test_file(void) {
         t.notify_sound = 7;
         CHECK(!webreg_write(&t, o2, sizeof o2), "a bad notifySound is never written");
         CHECK(!strstr(out, "tray") && !strstr(out, "notifySound"), "neither is written when off and auto");
+        t.notify_sound = WEBREG_SOUND_NONE;
+        t.discard_hidden = 1;
+        n2 = webreg_write(&t, o2, sizeof o2);
+        CHECK(n2 > 0 && strstr(o2, "\"discardHidden\": true") && !webreg_parse(o2, n2, &u, NULL, 0) && u.discard_hidden,
+              "discardHidden written and read back:\n%s", o2);
+        CHECK(!strstr(out, "discardHidden"), "discardHidden is not written when off");
+        t.discard_hidden = 2;
+        CHECK(!webreg_write(&t, o2, sizeof o2), "a discardHidden that isn't a boolean is never written");
     }
     CHECK(parses_with("\"name\": \"Chat\"", "\"name\": \"\"") < 0, "an empty name");
     CHECK(parses_with("\"profiles\": [ { \"id\": \"personal\", \"name\": \"Personal\" }, { \"id\": \"work\", \"name\": \"Work\" } ]", "\"profiles\": []") < 0, "no profiles");

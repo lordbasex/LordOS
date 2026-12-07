@@ -171,6 +171,8 @@
   "settings.unread": "{count} não lidas",
   "settings.tray": "Mostrar na barra de menus",
   "settings.trayHint": "O ícone ao lado do relógio, com Abrir e Sair. Para continuar em segundo plano não é preciso.",
+  "settings.discardHidden": "Liberar memória quando oculto",
+  "settings.discardHiddenHint": "Após 15 minutos fora de vista o app para e carrega de novo quando você o abre. Enquanto isso não recebe mensagens nem notificações.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Mostrar não lidas no Dock",
   "settings.badgeHint": "O número que o site conta, no ícone do app (a soma dos perfis).",

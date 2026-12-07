@@ -640,6 +640,20 @@ void snd_dispatch(void) {
     if (flush_out()) disconnect("write error");
 }
 
+int snd_busy(SndBusy *out, int max) {
+    int n = 0;
+    const StreamList *ls[2] = { &S.inputs, &S.outputs };
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < ls[k]->n && n < max; i++) {
+            const Stream *s = &ls[k]->s[i];
+            if (s->corked) continue;
+            out[n].pid = s->pid;
+            out[n].webkit = strstr(s->binary, "WebProcess") != NULL;
+            n++;
+        }
+    return n;
+}
+
 void snd_events(SndEventFn fn) {
     if (S.fd >= 0 && S.out_len && flush_out()) disconnect("write error");
     if (S.dirty && S.info_pending <= 0) {

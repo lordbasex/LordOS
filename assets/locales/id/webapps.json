@@ -169,6 +169,8 @@
   "settings.unread": "{count} belum dibaca",
   "settings.tray": "Tampilkan di bilah menu",
   "settings.trayHint": "Ikonnya di samping jam, dengan Buka dan Keluar. Berjalan di latar belakang tidak memerlukannya.",
+  "settings.discardHidden": "Kosongkan memori saat tersembunyi",
+  "settings.discardHiddenHint": "Setelah 15 menit tidak terlihat, aplikasi berhenti dan dimuat ulang saat Anda membukanya. Selama itu aplikasi tidak menerima pesan atau notifikasi.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Tampilkan jumlah belum dibaca di Dock",
   "settings.badgeHint": "Angka yang dihitung situs, di ikon aplikasi (jumlah dari semua profilnya).",

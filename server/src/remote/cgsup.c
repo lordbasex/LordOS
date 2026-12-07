@@ -2,7 +2,8 @@
  *
  * A small root child of lord-sessiond listens on /run/lordos/cgroup.sock. lord-server (and the
  * children it forks right before exec: Linux apps, .lpk apps, lord-media, lord-doc…) ask it to be
- * placed into their app scope. The scopes and their cgroup.procs are root-owned, so a process of
+ * placed into their app scope ("enter"); lord-server also asks it to reclaim memory of a long-hidden app's scope
+ * ("reclaim", sec/cgroup.h, approved 2026-12-06), which it does in a child of its own. The scopes and their cgroup.procs are root-owned, so a process of
  * the user can never move itself out of its scope. The child runs serially with short timeouts
  * and dies with its parent (PR_SET_PDEATHSIG): a lord-sessiond restart starts a fresh one.
  *

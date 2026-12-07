@@ -181,6 +181,9 @@ function AppDetails({ entry }) {
         <SettingRow label={tr('webapps.settings.tray')} hint={tr('webapps.settings.trayHint')}>
           <Toggle pending on={!!entry.tray} onChange={(on) => call('setTray', entry.id, on)} />
         </SettingRow>
+        <SettingRow label={tr('webapps.settings.discardHidden')} hint={tr('webapps.settings.discardHiddenHint')}>
+          <Toggle pending on={!!entry.discardHidden} onChange={(on) => call('setDiscardHidden', entry.id, on)} />
+        </SettingRow>
       </Section>
       <Section footer={tr('webapps.appearance.footer')}>
         <SettingRow label={tr('webapps.appearance.title')} hint={tr(`webapps.appearance.${scheme}Hint`)}>

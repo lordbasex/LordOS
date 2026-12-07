@@ -17,6 +17,12 @@ void snd_dispatch(void);
  * "peak" ({"source":n,"level":x}, 25 per second while the meter is on). */
 typedef void (*SndEventFn)(const char *type, const char *json);
 void snd_events(SndEventFn fn);
+/* the apps playing (not corked) or recording now: each stream's application.process.id, as the app itself said it
+ * (an app in another pid namespace, WebKit's sandboxed web process or a Flatpak, gives its own namespace's number;
+ * pipewire.sec.pid is no help: through pipewire-pulse it is pipewire-pulse's own pid), and whether its program is a
+ * WebKit web process. For wl/wlreclaim.c. How many were written. */
+typedef struct { unsigned pid; int webkit; } SndBusy;
+int snd_busy(SndBusy *out, int max);
 
 char *snd_state_json(void);             /* malloc; see docs/SOUND.md for the shape */
 

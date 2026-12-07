@@ -78,7 +78,7 @@ PKGS_BASE="initramfs-tools systemd-sysv udev kmod dbus dbus-user-session sudo lo
 # and mounting NTFS stays the kernel's ntfs3. Also a Recommends of the lordos package (tools/iso/mkdeb.sh DISKRECS)
 # command-line tools, the same in the ISO and the Raspberry Pi image (also Recommends of the lordos package)
 . "$ROOT/tools/iso/packages-tools.sh"
-PKGS_LORDOS="libwayland-server0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec
+PKGS_LORDOS="systemd-zram-generator libwayland-server0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec
  alsa-ucm-conf wpasupplicant openvpn fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libthai-data
  skkdic rime-data-pinyin-simp fonts-dejavu-core xwayland
  cups avahi-daemon libnss-mdns power-profiles-daemon shared-mime-info file gsettings-desktop-schemas

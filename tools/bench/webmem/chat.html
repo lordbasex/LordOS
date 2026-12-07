@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Chat bench</title>
+<style>
+body{margin:0;font:14px sans-serif;display:flex;height:100vh}
+#side{width:320px;overflow:auto;border-right:1px solid #ccc}
+#main{flex:1;overflow:auto;background:#efeae2}
+.c{display:flex;gap:8px;padding:6px;border-bottom:1px solid #eee}
+.c img{width:48px;height:48px;border-radius:50%}
+.m{margin:4px 12px;padding:6px 10px;background:#fff;border-radius:8px;max-width:60%;box-shadow:0 1px 1px #0002}
+.m img{display:block;width:240px;height:160px}
+#typing{width:12px;height:12px;border-radius:50%;background:#25d366;animation:p 1s infinite}
+@keyframes p{50%{transform:scale(1.8);opacity:.3}}
+</style></head>
+<body><div id="side"></div><div id="main"><div id="typing"></div></div>
+<script>
+// A messaging-app-like load: 1500 contacts with drawn avatars, 3000 messages (one in ten with a drawn photo),
+// ~120 MB of live JS objects, a little garbage every second, a CSS animation, a WebSocket and Notifications.
+const side = document.getElementById('side'), main = document.getElementById('main');
+function draw(w, h, seed) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 12; i++) { g.fillStyle = `hsl(${(seed * 37 + i * 29) % 360},70%,${30 + i * 4}%)`; g.fillRect((i * 13 + seed) % w, (i * 7) % h, w / 2, h / 3); }
+  g.fillStyle = '#fff'; g.font = `${h / 3}px sans-serif`; g.fillText(String(seed % 100), w / 4, h / 2);
+  return c.toDataURL('image/png');
+}
+const live = [];
+for (let i = 0; i < 1500; i++) {
+  const d = document.createElement('div'); d.className = 'c';
+  const im = document.createElement('img'); im.src = draw(96, 96, i); d.appendChild(im);
+  const t = document.createElement('div'); t.textContent = `Contact ${i} — last message preview text ${'lorem '.repeat(i % 7)}`; d.appendChild(t);
+  side.appendChild(d);
+}
+for (let i = 0; i < 3000; i++) {
+  const m = document.createElement('div'); m.className = 'm';
+  m.textContent = `Message ${i}: ${'some chat text '.repeat(1 + (i % 9))}`;
+  if (i % 10 === 0) { const im = document.createElement('img'); im.src = draw(480, 320, i); m.appendChild(im); }
+  main.appendChild(m);
+}
+for (let i = 0; i < 400000; i++) live.push({ id: i, name: 'n' + i, tags: [i, i + 1, i + 2], text: 'x'.repeat(16) + i });
+window.__live = live;
+setInterval(() => { const junk = []; for (let i = 0; i < 10000; i++) junk.push({ i, s: "s" + i }); window.__junk = junk.length; }, 200);
+main.scrollTop = main.scrollHeight;
+Notification.requestPermission();
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const m = document.createElement('div'); m.className = 'm'; m.textContent = `Live ${d.n}`; main.appendChild(m);
+    try { new Notification('Bench', { body: `n=${d.n} t=${d.t}`, tag: 'b' + d.n }); } catch (x) {}
+  };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+connect();
+document.title = 'Chat bench ready';
+</script></body></html>

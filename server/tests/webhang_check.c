@@ -15,6 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* webidle.c is not linked here: no page of this check is ever discarded */
+int web_idle_discarded(void) { return 0; }
+
 static GMainLoop *loop;
 static Web web;
 static int ok, terminated, ours, mode_urgent, hung_seen;

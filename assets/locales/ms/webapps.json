@@ -169,6 +169,8 @@
   "settings.unread": "{count} belum dibaca",
   "settings.tray": "Tunjukkan dalam bar menu",
   "settings.trayHint": "Ikonnya di sebelah jam, dengan Buka dan Keluar. Berjalan di latar belakang tidak memerlukannya.",
+  "settings.discardHidden": "Kosongkan memori apabila tersembunyi",
+  "settings.discardHiddenHint": "Selepas 15 minit tidak kelihatan, apl berhenti dan dimuat semula apabila anda membukanya. Sementara itu ia tidak menerima mesej atau pemberitahuan.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Tunjukkan bilangan belum dibaca pada Dock",
   "settings.badgeHint": "Nombor yang dikira oleh laman, pada ikon apl (jumlah semua profilnya).",

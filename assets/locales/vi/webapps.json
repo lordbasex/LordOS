@@ -169,6 +169,8 @@
   "settings.unread": "{count} chưa đọc",
   "settings.tray": "Hiện trên thanh menu",
   "settings.trayHint": "Biểu tượng của nó cạnh đồng hồ, với Mở và Thoát. Chạy nền không cần đến nó.",
+  "settings.discardHidden": "Giải phóng bộ nhớ khi bị ẩn",
+  "settings.discardHiddenHint": "Sau 15 phút không hiển thị, ứng dụng dừng lại và tải lại khi bạn mở. Trong thời gian đó nó không nhận tin nhắn hay thông báo.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Hiện số chưa đọc trên Dock",
   "settings.badgeHint": "Con số trang web đếm, trên biểu tượng của ứng dụng (tổng của các hồ sơ).",

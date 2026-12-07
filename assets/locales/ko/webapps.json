@@ -169,6 +169,8 @@
   "settings.unread": "읽지 않음 {count}개",
   "settings.tray": "메뉴 막대에 보기",
   "settings.trayHint": "시계 옆에 열기와 종료가 있는 아이콘을 둡니다. 백그라운드 실행에는 필요하지 않습니다.",
+  "settings.discardHidden": "숨겨져 있을 때 메모리 확보",
+  "settings.discardHiddenHint": "15분 동안 보이지 않으면 앱이 멈추고, 열 때 다시 로드됩니다. 그동안에는 메시지나 알림을 받지 않습니다.",
   "settings.dockTitle": "Dock",
   "settings.badge": "Dock에 읽지 않은 개수 보기",
   "settings.badgeHint": "사이트가 세는 숫자를 앱 아이콘에 표시합니다(모든 프로필의 합계).",

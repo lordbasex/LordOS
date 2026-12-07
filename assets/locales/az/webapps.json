@@ -171,6 +171,8 @@
   "settings.unread": "{count} oxunmamış",
   "settings.tray": "Menyu sətrində göstər",
   "settings.trayHint": "Saatın yanında Aç və Çıx ilə ikonu. Arxa planda işləmək üçün bu lazım deyil.",
+  "settings.discardHidden": "Gizlədildikdə yaddaşı boşalt",
+  "settings.discardHiddenHint": "15 dəqiqə görünməz qaldıqdan sonra tətbiq dayanır və açdığınız zaman yenidən yüklənir. Bu müddətdə mesaj və bildiriş almır.",
   "settings.dockTitle": "Dok",
   "settings.badge": "Dokda oxunmamışların sayını göstər",
   "settings.badgeHint": "Saytın saydığı rəqəm, tətbiqin ikonunda (profillərinin cəmi).",

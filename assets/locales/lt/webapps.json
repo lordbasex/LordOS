@@ -173,6 +173,8 @@
   "settings.unread": "Neperskaityta: {count}",
   "settings.tray": "Rodyti meniu juostoje",
   "settings.trayHint": "Jos piktograma prie laikrodžio su Atidaryti ir Išeiti. Veikti fone jos nereikia.",
+  "settings.discardHidden": "Atlaisvinti atmintį, kai paslėpta",
+  "settings.discardHiddenHint": "Po 15 minučių nematomoje būsenoje programa sustoja ir įkeliama iš naujo, kai ją atidarote. Tuo metu ji negauna žinučių ir pranešimų.",
   "settings.dockTitle": "Dokas",
   "settings.badge": "Rodyti neperskaitytus Doke",
   "settings.badgeHint": "Svetainės skaičiuojamas skaičius ant programos piktogramos (visų profilių suma).",

@@ -275,6 +275,8 @@ EOF
     run "migration 014 grub-meta" sh tests/migration_grub_meta_test.sh
     # (0.8.10) GRUB through the firmware's GOP on UEFI systems beside another one (rc1 dual-boot test: Windows chainloaded on a garbled screen)
     run "migration 015 grub-gop" sh tests/migration_grub_gop_test.sh
+    # (0.8.10.1) zram swap by default: started once on a running system, never fstab or the swap file
+    run "migration 016 zram" sh tests/migration_zram_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -1719,6 +1721,14 @@ EOF
     if [ -x build/webhang-check ] && have bwrap && have xdg-dbus-proxy; then
         for m in fine hang urgent; do run "webhang-check $m (a page that stops answering gets a new web process)" build/webhang-check $m; done
     else skip "webhang-check" "WPEPlatform (build/webhang-check), bubblewrap and xdg-dbus-proxy"; fi
+    if [ -x build/webidle-check ] && have bwrap && have xdg-dbus-proxy; then
+        for m in off on; do run "webidle-check $m (Free memory when hidden: the page's web process ended out of sight, loaded again when shown)" build/webidle-check $m; done
+    else skip "webidle-check" "WPEPlatform (build/webidle-check), bubblewrap and xdg-dbus-proxy"; fi
+    # (+4.4) WebKit's release of a web process whose pages are all hidden: only on an engine that has the patch (about
+    # 12 minutes; make build/webrelease-check first)
+    if [ -x build/webrelease-check ] && have bwrap && dpkg --compare-versions "$(dpkg-query -W -f '${Version}' libwpewebkit-2.0-1 2>/dev/null)" ge '2.54.3-1~lordos13+4.4' 2>/dev/null; then
+        for m in plain capture audio; do run "webrelease-check $m (a hidden page's web process released once, not while capturing or playing)" build/webrelease-check $m --expect-release; done
+    else skip "webrelease-check" "build/webrelease-check, bubblewrap and WPE WebKit 2.54.3 +4.4 or later"; fi
     # (0.8.8.6) Claude Code in the Terminal's footer: the status line bridge and the footer's model
     run "claude-bridge-test (lord-claude-status)" sh tests/claude_bridge_test.sh
     if have node; then run "terminal-claude-test (apps/terminal/claude.js)" node tests/terminal_claude_test.mjs

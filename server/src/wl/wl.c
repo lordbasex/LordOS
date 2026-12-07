@@ -7041,6 +7041,21 @@ int wl_idle_answer(const char *app, int allow) {
 
 /* Every pass of the main loop: last = lord-server's last activity (display.c, idle inhibitors included). Sends what is
  * due; the ms until the next one, or -1. */
+int wl_toplevels(WlTopInfo *out, int max) {
+    int n = 0;
+    for (int i = 0; i < MAX_SURF && n < max; i++) {
+        Surf *s = surfs[i];
+        if (!s || !s->top || !s->xdg || s->xw) continue;
+        pid_t pid = 0;
+        wl_client_get_credentials(wl_resource_get_client(s->top), &pid, NULL, NULL);
+        if (pid <= 1) continue;
+        out[n].pid = (int)pid;
+        out[n].hidden = s->xmin || s->parked || s->covered;
+        n++;
+    }
+    return n;
+}
+
 double wl_idle_tick(double last, double now) {
     if (!dpy) return -1;
     double wait = -1;
