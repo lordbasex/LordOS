@@ -44,18 +44,20 @@ static const char prelude[] =
     "  timers.delete(id); if (t.at <= minAt) stale = true; };\n"
     "const lowest = () => { let m = Infinity; for (const t of timers.values()) if (t.at < m) m = t.at; minAt = m; stale = false; };\n"
     "g.queueMicrotask = fn => { Promise.resolve().then(fn); };\n"
-    "let frames = new Map(), frameId = 1;\n"
+    "let frames = new Map(), frameId = 1, left = null;\n"
     "g.requestAnimationFrame = fn => { const id = frameId++; frames.set(id, { fn, o: originOf() }); return id; };\n"
-    "g.cancelAnimationFrame = id => { frames.delete(id); };\n"
+    "g.cancelAnimationFrame = id => { frames.delete(id); if (left !== null) left.delete(id); };\n"
     "g.__lordTick = now => {\n"
     "  if (stale) lowest();\n"
     "  if (now >= minAt) {\n"
-    /* minAt leaves out the due ones from here on: each is fired (a repeating one comes back with
-     * its new deadline) or cleared before the loop ends */
-    "    const due = []; let m = Infinity;\n"
-    "    for (const t of timers.values()) if (t.at <= now) due.push(t); else if (t.at < m) m = t.at;\n"
-    "    minAt = m;\n"
+    /* minAt is worked out again once they ran (stale): a task the watchdog stops in one of them (QuickJS's
+     * uncatchable "interrupted", js.c on_interrupt) skips every catch and the rest of this function, and the due
+     * ones after it must still be due at the next tick. A minAt taken before they ran left them out: after a stall
+     * every timer is due, and the next ticks returned Infinity and never ran one again (2026-12-06, frozen clock) */
+    "    const due = [];\n"
+    "    for (const t of timers.values()) if (t.at <= now) due.push(t);\n"
     "    due.sort((a, b) => a.at - b.at || a.id - b.id);\n"
+    "    stale = true;\n"
     "    for (const t of due) {\n"
     "      if (!timers.has(t.id)) continue;\n"
     "      if (t.repeat) { t.at = now + Math.max(t.ms, 1); if (t.at < minAt) minAt = t.at; } else timers.delete(t.id);\n"
@@ -66,9 +68,14 @@ static const char prelude[] =
     "  if (stale) lowest();\n"
     "  const n = lord.now(); return timers.size ? Math.max(0, minAt - n) : -1;\n"
     "};\n"
-    "g.__lordWantsFrame = () => frames.size > 0;\n"
-    "g.__lordFrame = now => { const f = frames; frames = new Map();\n"
-    "  for (const x of f.values()) { runAs(x.o); try { x.fn(now); } catch (e) { console.error('raf:', e); } } };\n"
+    /* left: the frame callbacks of a run the watchdog stopped that never had their turn (each one leaves the batch as
+     * it starts): they go first in the next frame, which is asked for */
+    "g.__lordWantsFrame = () => frames.size > 0 || (left !== null && left.size > 0);\n"
+    "g.__lordFrame = now => { let f = frames; frames = new Map();\n"
+    "  if (left !== null) { for (const [id, x] of f) left.set(id, x); f = left; }\n"
+    "  left = f;\n"
+    "  for (const [id, x] of f) { f.delete(id); runAs(x.o); try { x.fn(now); } catch (e) { console.error('raf:', e); } }\n"
+    "  left = null; };\n"
     "})();\n";
 
 #endif

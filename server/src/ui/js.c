@@ -74,6 +74,7 @@
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 
 #include <libgen.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -931,6 +932,8 @@ static char *load_code(const char *path, size_t *len, int *refused) {
     return src;
 }
 
+static int stop_pending;                /* the watchdog stopped a task: after_stop runs at the next tick */
+
 /* QuickJS asks every 10000 bytecode steps whether to go on (wdog.h): only while the compositor's main loop
  * has stalled does the watchdog answer anything else. 1: the JS stack is logged (an error made here and
  * dropped, an exception in flight left alone) and the task goes on; 2: the task is stopped with an
@@ -949,7 +952,33 @@ static int on_interrupt(JSRuntime *r, void *opaque) {
     }
     if (w == 2) fprintf(stderr, "lord-server: watchdog: the JavaScript task stopped (its stack follows)\n");
     if (w == 2) jst_note_stop();        /* a community theme then goes back to the one before (main.c community_watch) */
+    if (w == 2) stop_pending = 1;       /* what it left halfway is put back in order at the next tick (after_stop) */
     return w == 2;
+}
+
+/* The watchdog stopped a task (on_interrupt). QuickJS's "interrupted" can't be caught, so no catch and no finally of the
+ * stopped code ran, and what it was in the middle of stayed halfway: React's scheduler kept "a task is running" and never
+ * ran another, so the shell answered input but drew nothing new until the session restarted (2026-12-06, a memory
+ * stall of the VM: the clock stood still). At the main loop's next tick, outside any JavaScript, the shell puts it back
+ * in order (runtime/index.js __lordStopped: the scheduler and React reset, the desktop mounted again when a commit was
+ * cut), with the watchdog's grace for it (wdog_js_grace). A context without the hook (the recovery screen) has only the
+ * prelude's timers and frames, which a stop never leaves stuck (js_prelude.h). */
+static void after_stop(void) {
+    if (!stop_pending || stall.depth || !ctx) return;
+    stop_pending = 0;
+    wdog_js_grace();
+    JSValue g = JS_GetGlobalObject(ctx), f = JS_GetPropertyStr(ctx, g, "__lordStopped");
+    int has = JS_IsFunction(ctx, f);
+    JS_FreeValue(ctx, f);
+    JS_FreeValue(ctx, g);
+    if (!has) return;
+    fprintf(stderr, "lord-server: watchdog: what the stopped task left halfway is put back in order\n");
+    next_origin = HANDS_ORIGIN_SHELL;   /* the shell's own (call_global) */
+    JSAtom a = JS_NewAtom(ctx, "__lordStopped");
+    JS_FreeValue(ctx, call_global_atom(a, 0, NULL));
+    JS_FreeAtom(ctx, a);
+    next_origin = -1;
+    drain_jobs();
 }
 
 /* (memory report) what the session's QuickJS runtime holds, in KB: JS_ComputeMemoryUsage walks every object, a few ms */
@@ -1386,6 +1415,7 @@ void js_shutdown(void) {
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
     if (ctx && run.open) { run.open = 0; JS_FreeAtom(ctx, run.name); JS_FreeValue(ctx, run.detail); run.detail = JS_UNDEFINED; }
     stall.depth = 0;
+    stop_pending = 0;                   /* a stop in the context that goes is no business of the next one */
     if (ctx && hot_rt == rt) for (int i = 0; i < HOT_N; i++) JS_FreeAtom(ctx, hot_atom[i]);
     hot_rt = NULL;
     if (jst_realm()) { JSContext *t = jst_realm(); jst_set_realm(NULL); JS_FreeContext(t); }
@@ -1398,12 +1428,20 @@ void js_shutdown(void) {
 
 double js_tick(double now) {
     if (!ctx) return -1;                    /* no JavaScript (js_shutdown, a failed theme switch): nothing to run */
+    after_stop();                           /* a task stopped since the last tick (an input's, a frame's) */
     JSValue arg = JS_NewFloat64(ctx, now);
     JSValue r = call_hot(HOT_TICK, 1, &arg);
     double next = -1;
     JS_ToFloat64(ctx, &next, r);
     JS_FreeValue(ctx, r);
     drain_jobs();
+    if (stop_pending) {                     /* stopped in this tick: the timers it didn't reach are due, tick again */
+        after_stop();
+        return 0;
+    }
+    /* never NaN (a tick that threw) or Infinity: (int)ceil() of either is undefined, and on x86 a poll() without end */
+    if (!isfinite(next)) next = -1;
+    else if (next > 86400000.0) next = 86400000.0;
     return next;
 }
 

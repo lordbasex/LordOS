@@ -306,6 +306,82 @@ static int origins(void) {
     return bad;
 }
 
+/* ---- a task the watchdog stops (2026-12-06, a frozen clock after a stall) ----
+ * The watchdog stops a task with QuickJS's uncatchable "interrupted" (js.c on_interrupt): no catch runs and the rest of
+ * __lordTick or __lordFrame is skipped. After a stall every timer is due at once; a tick stopped in the first one used
+ * to leave minAt at Infinity, so every later tick returned Infinity (no wait at all in C) and no timer ran again. The
+ * timers the stopped tick didn't reach must run at the next one, and frame callbacks the stopped frame didn't reach at
+ * the next frame, which is asked for. */
+static int stop_now;
+static int stop_handler(JSRuntime *r, void *o) { (void)r; (void)o; int s = stop_now; stop_now = 0; return s; }
+static JSValue f_stop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)c; (void)this_val; (void)argc; (void)argv;
+    stop_now = 1;
+    return JS_UNDEFINED;
+}
+static int aborts(void) {
+    JSRuntime *rt = JS_NewRuntime();
+    JS_SetInterruptHandler(rt, stop_handler, NULL);
+    JSContext *c = JS_NewContext(rt);
+    JSValue g = JS_GetGlobalObject(c), lord = JS_NewObject(c);
+    JS_SetPropertyStr(c, lord, "now", JS_NewCFunction(c, f_now, "now", 0));
+    JS_SetPropertyStr(c, lord, "log", JS_NewCFunction(c, f_log, "log", 1));
+    JS_SetPropertyStr(c, g, "stopHere", JS_NewCFunction(c, f_stop, "stopHere", 0));
+    JS_SetPropertyStr(c, g, "seen", JS_NewCFunction(c, f_seen, "seen", 1));
+    JS_SetPropertyStr(c, g, "lord", lord);
+    JS_FreeValue(c, g);
+    seen[0] = 0;
+    cur_origin = 1;                              /* no origins here: every callback reads 1 */
+    clk = 1000;
+    crng = 7;
+    if (!eval(c, prelude, "<prelude>")) exit(2);
+    /* a clock, and two timers due with it after a long stall: the first one never ends */
+    if (!eval(c, "setTimeout(() => { seen('spin'); stopHere(); for (;;) {} }, 1);"
+                 "setTimeout(() => seen('after'), 2);"
+                 "setInterval(() => seen('clock'), 3);", "<stall>")) exit(2);
+    int bad = 0;
+    clk = 20000;                                     /* the stall: 19 s later, all three are due */
+    JSValue arg = JS_NewFloat64(c, 20000);
+    JSValue r = call(c, "__lordTick", 1, &arg);
+    if (!JS_IsException(r)) { printf("✗ the stopped tick returned normally\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    double next = -2;
+    for (int i = 0; i < 3; i++) {                    /* the main loop's next ticks */
+        arg = JS_NewFloat64(c, 20010 + 10.0 * i);
+        r = call(c, "__lordTick", 1, &arg);
+        if (JS_IsException(r)) { printf("✗ tick %d threw\n", i); bad++; JS_FreeValue(c, JS_GetException(c)); }
+        else JS_ToFloat64(c, &next, r);
+        JS_FreeValue(c, r);
+        drain(rt);
+    }
+    if (strcmp(seen, "spin=1 after=1 clock=1 clock=1 clock=1")) { printf("✗ after a stopped tick: %s\n", seen); bad++; }
+    if (!(next >= 0 && next < 1000)) { printf("✗ the tick's wait after a stop is %g, not the clock's\n", next); bad++; }
+    /* frames: the first callback never ends, the second must run in the next frame (and a frame is asked for) */
+    seen[0] = 0;
+    if (!eval(c, "requestAnimationFrame(() => { seen('f1'); stopHere(); for (;;) {} });"
+                 "requestAnimationFrame(() => seen('f2'));"
+                 "const gone = requestAnimationFrame(() => seen('f3')); globalThis.__cancelLater = () => cancelAnimationFrame(gone);",
+              "<frames>")) exit(2);
+    arg = JS_NewFloat64(c, 30000);
+    r = call(c, "__lordFrame", 1, &arg);
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    JS_FreeValue(c, call(c, "__cancelLater", 0, NULL));
+    r = call(c, "__lordWantsFrame", 0, NULL);
+    if (!JS_ToBool(c, r)) { printf("✗ no frame asked for after a stopped one\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, call(c, "__lordFrame", 1, &arg));
+    r = call(c, "__lordWantsFrame", 0, NULL);
+    if (JS_ToBool(c, r)) { printf("✗ a frame still asked for after all ran\n"); bad++; }
+    JS_FreeValue(c, r);
+    if (strcmp(seen, "f1=1 f2=1")) { printf("✗ frames after a stopped one: %s (f2 once, f3 cancelled)\n", seen); bad++; }
+    JS_FreeContext(c);
+    JS_FreeRuntime(rt);
+    printf("timer-order-test stops: %s\n", bad ? "FAIL" : "ok (timers and frames the stopped run didn't reach run next)");
+    return bad;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "bench")) {
         printf("timer-order-test bench: a tick with 200 timers pending, nothing due: before %.2f us, now %.2f us\n",
@@ -336,5 +412,6 @@ int main(int argc, char **argv) {
     printf("timer-order-test: %u random scripts, %ld callbacks run, %ld bytes of trace compared, %d differ\n",
            seeds, fires, bytes, fails);
     fails += origins();
+    fails += aborts();
     return fails ? 1 : 0;
 }

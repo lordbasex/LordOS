@@ -2288,6 +2288,48 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **The desktop draws again after the watchdog stopped a JavaScript task** (in development for 0.8.10-beta;
+  `server/src/ui/js.c`, `server/src/ui/js_prelude.h`, `server/src/wdog.c`, `runtime/index.js`,
+  `tools/react-stop-patch.mjs`). On VM 146 a memory stall kept the main loop away for more than 10 s, the watchdog
+  stopped the JavaScript task that was running, the loop answered again, and the shell never repainted until the
+  session restarted: the clock stood still. QuickJS's "interrupted" error can't be caught, so no `catch` and no
+  `finally` of the stopped code ran, and what it was in the middle of stayed halfway:
+  - **React's scheduler** kept `isMessageLoopRunning` and `isPerformingWork` set and never ran another task, so no
+    update was ever rendered again; React itself kept its `executionContext` ("rendering" or "committing"), and a
+    commit cut halfway left the screen half-changed.
+  - **The prelude's timers**: a tick stopped in a callback had already taken the due timers out of `minAt`. After a
+    stall every timer is due at once, so `minAt` stayed at `Infinity`, every later tick returned `Infinity` (in C
+    `(int)ceil(Infinity)`, a `poll()` without end) and no timer ran again. Frame callbacks after the stopped one were
+    dropped.
+
+  Now `on_interrupt` marks the stop and, at the main loop's next tick, outside any JavaScript, lord-server calls the
+  shell's `__lordStopped` (`after_stop`) under a 5 s grace of the watchdog for the same stall (`wdog_js_grace`,
+  `WDOG_JS_GRACE_MS`; `LORD_WDOG_GRACE_MS` in tests), then ticks again for the timers the stopped tick didn't reach.
+  The runtime (`afterStop`) resets the event priority and calls `lordAbort`, which every bundle with React now gets at
+  build time (`tools/react-stop-patch.mjs`, an esbuild plugin in `tools/build-theme.mjs`: the theme bundles, the app
+  host and the theme host). It does what the skipped `catch` and `finally` blocks would have done: a render cut
+  halfway is unwound as React unwinds one that threw, React's context is idle again, the scheduler's flags are reset
+  (its own `unstable_lordReset`) and the root is scheduled again. A render or a task outside React's work then goes
+  on from what is on screen; a cut commit (mutations, layout or passive effects) unmounts the tree, takes off the
+  screen whatever the cut commit put there and React never knew, and mounts the shell again, as `ShellGuard` does
+  after a render error (windows, settings and the rest live in stores outside React). The host nodes a cut render made
+  and never placed, and those a cut commit took off the screen before their deletion's passive phase, are destroyed.
+  The patch reads only names of
+  the React versions in `package-lock.json`; if an update renames one, the build fails instead of shipping a bundle
+  without `lordAbort`. The prelude now works out `minAt` after the due timers ran (a stopped tick leaves them due for
+  the next one) and keeps the frame callbacks a stopped frame didn't reach for the next frame, which is asked for;
+  `cancelAnimationFrame` also cancels one waiting in that batch. `js_tick` never returns `NaN` or `Infinity` (a tick
+  that threw used to give `NaN`, which C turned into a wait without end).
+  Tests: `tests/watchdog_stop_test.mjs` (new, 35 checks): the runtime as the theme bundles it after the real prelude in
+  a `node:vm` context whose time limit ends a task as QuickJS's interrupt does (no `finally` runs), a task that never
+  ends in a timer, a render, the commit's mutations, a layout effect and a passive effect: the clock goes on, the
+  screen shows what React committed and holds exactly React's tree, with no node left alive off screen; React as
+  shipped stays stuck in the four React cases, as on VM 146. `tests/watchdog_repaint_headless.sh` (new): the same five against a headless
+  `lord-server-test` with the watchdog's limits shortened: each stopped, then the clock counts on and the test hooks'
+  `painted` shows the screen repainted. `build/timer-order-test`: stopped ticks and frames (the old prelude returns
+  `Infinity` there). `build/wdog-test`: a second of recovery in the same stall runs under the grace, an endless loop
+  after it is stopped again.
+
 - **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
   [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
   display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI

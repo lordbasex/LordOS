@@ -54,6 +54,8 @@ export const unregister = (inst) => instances.delete(inst.id);
 // keys are discrete, movement and wheel are continuous; everything else gets the default.
 let priority = DefaultEventPriority;
 export const currentPriority = () => priority;
+// a handler the watchdog stopped skipped run()'s finally (runtime/index.js afterStop)
+export const resetPriority = () => { priority = DefaultEventPriority; };
 
 export function addListener(type, fn) {
   listeners[type].add(fn);

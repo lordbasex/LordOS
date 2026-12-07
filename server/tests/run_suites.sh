@@ -294,6 +294,7 @@ EOF
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
     if have node; then run "root-guard-test (runtime: an error in the shell mounts it again, never a black desktop)" node tests/root_guard_test.mjs; fi
+    if have node; then run "watchdog-stop-test (runtime: React goes on after the watchdog stopped a task, nothing half-applied)" node tests/watchdog_stop_test.mjs; fi
     if have node; then run "store-subscribers-test (sdk/store.js: one failing subscriber skips none)" node tests/store_subscribers_test.mjs; fi
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
@@ -576,6 +577,14 @@ EOF
         0) ok "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)" ;;
         77) skip "theme-switch-fails" "build/lord-server (make)" ;;
         *) bad "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # a task the watchdog stopped in a timer, a render, a commit's mutations, a layout and a passive effect: the shell
+    # draws on (2026-12-06, the clock frozen after a memory stall)
+    sh tests/watchdog_repaint_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "watchdog-repaint (tests/watchdog_repaint_headless.sh, headless lord-server-test)" ;;
+        77) skip "watchdog-repaint" "build/lord-server-test, python3 and node with esbuild (make build/lord-server-test, npm install)" ;;
+        *) bad "watchdog-repaint (tests/watchdog_repaint_headless.sh, headless lord-server-test)"; cat "$T/out" ;;
     esac
     # (0.8.9.6.3) lordos-themes installed, missing, refused, not installed, built for another lordos: Flow always starts
     sh tests/themes_split_headless.sh >"$T/out" 2>&1
