@@ -22,6 +22,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
@@ -67,7 +68,9 @@ static void oom_sweep(const char *server_exe, const char *self_exe) {
 #define MG_MAX 8
 static struct { unsigned uid; int fd; } mg_trig[MG_MAX];
 static int mg_n, mg_locked;
-static double mg_last_kill;
+/* the last kill in each session (by uid), for its own cooldown */
+#define MG_KILLS 16
+static struct { unsigned uid; double at; } mg_kills[MG_KILLS];
 
 static double mono_s(void) {
     struct timespec ts;
@@ -108,22 +111,80 @@ static void mg_refresh(void) {
     if (d) closedir(d);
 }
 
-/* the compositor of session uid waited on memory: end the largest Linux app process of that session, if it is time */
-static void mg_fired(unsigned uid) {
+static double mg_last_kill_of(unsigned uid) {
+    for (int i = 0; i < MG_KILLS; i++) if (mg_kills[i].uid == uid && mg_kills[i].at > 0) return mg_kills[i].at;
+    return 0;
+}
+
+static void mg_note_kill(unsigned uid, double now) {
+    int slot = 0;
+    for (int i = 0; i < MG_KILLS; i++) {
+        if (mg_kills[i].uid == uid) { slot = i; break; }
+        if (mg_kills[i].at < mg_kills[slot].at) slot = i;      /* else the oldest */
+    }
+    mg_kills[slot].uid = uid;
+    mg_kills[slot].at = now;
+}
+
+static long long read_ll(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    char b[32];
+    ssize_t n = fd >= 0 ? read(fd, b, sizeof b - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (n <= 0) return -1;
+    b[n] = 0;
+    return strtoll(b, NULL, 10);
+}
+
+/* The compositor of session stalled_uid waited on memory: take the memory back from the session that uses the most
+ * (memory.current), which may be another user's, never from a smaller one; its largest Linux app process. */
+static void mg_fired(unsigned stalled_uid) {
     long avail = -1, total = 0;
     double now = mono_s();
-    if (mg_meminfo(&avail, &total) || !mg_should_act(now, mg_last_kill, avail, total)) return;
-    char svc[PATH_MAX], p[PATH_MAX + 32];
+    if (mg_meminfo(&avail, &total) || !mg_should_act(now, 0, avail, total)) return;
+    char svc[PATH_MAX];
     if (cgroup_service_dir(svc, sizeof svc)) return;
+    unsigned uids[MG_MAX * 2];
+    long long cur[MG_MAX * 2];
+    double last[MG_MAX * 2];
+    int n = 0;
+    DIR *d = opendir(svc);
+    struct dirent *e;
+    while (d && (e = readdir(d)) && n < MG_MAX * 2) {
+        unsigned u;
+        char tail, p[PATH_MAX + 64];
+        if (sscanf(e->d_name, "lordos-session-%u%c", &u, &tail) != 1) continue;
+        snprintf(p, sizeof p, "%s/lordos-session-%u/memory.current", svc, u);
+        uids[n] = u;
+        cur[n] = read_ll(p);
+        last[n] = mg_last_kill_of(u);
+        n++;
+    }
+    if (d) closedir(d);
+    int k = mg_pick_session(cur, last, n, now);
+    if (k < 0) return;                          /* the largest session is still in its cooldown: wait */
+    unsigned uid = uids[k];
+    char p[PATH_MAX + 32];
     snprintf(p, sizeof p, "%s/lordos-session-%u", svc, uid);
+    const char *rel = p + strlen("/sys/fs/cgroup");
+    if (strncmp(p, "/sys/fs/cgroup/", 15)) return;
     int sfd = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     MgVictim v;
-    int found = sfd >= 0 && !mg_pick(sfd, &v);
+    int found = sfd >= 0 && !mg_pick(sfd, rel, &v);
     if (sfd >= 0) close(sfd);
-    if (!found) { sd_log("memory guard: session %u's compositor waits on memory (%ld MB available), no app to end", uid, avail / 1024); mg_last_kill = now; return; }
+    if (!found) {
+        /* no kill time noted: nothing was ended (the trigger fires again at most once per window; logged at most every 30 s) */
+        static double said;
+        if (now - said < 30) return;
+        said = now;
+        sd_log("memory guard: session %u's compositor waits on memory (%ld MB available); session %u uses the most, no app of it to end",
+               stalled_uid, avail / 1024, uid);
+        return;
+    }
     if (mg_kill(&v)) return;
-    mg_last_kill = now;
-    sd_log("memory guard: session %u's compositor waited on memory (%ld MB available): ended %s (pid %d, %s, %ld MB)", uid, avail / 1024, v.comm, (int)v.pid, v.app, v.rss_mb);
+    mg_note_kill(uid, now);
+    sd_log("memory guard: session %u's compositor waited on memory (%ld MB available): ended %s (pid %d, %s, %ld MB) of session %u, which used the most",
+           stalled_uid, avail / 1024, v.comm, (int)v.pid, v.app, v.rss_mb, uid);
     mg_record(MG_DIR, uid, &v, (long)time(NULL));
 }
 

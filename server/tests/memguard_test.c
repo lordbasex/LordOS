@@ -1,6 +1,7 @@
 /* memguard_test.c — the memory pressure guard's rules (sec/memguard.h): which scopes it may touch, when it acts, the
- * victim it picks on a stand-in session folder (children of this test with real resident memory), that it refuses a
- * process not in the scope it was picked from, the notes lord-server reads back, and the switch file (as root).
+ * victim it picks on a stand-in session folder (children of this test with real resident memory), that the kill
+ * compares the whole cgroup path through a pidfd (another session's scope of the same name refused), the session it
+ * takes memory from (the largest, each with its own cooldown), the notes lord-server reads back, and the switch file (as root).
  *   make -C server build/memguard-test */
 #include "../src/sec/memguard.h"
 
@@ -88,7 +89,9 @@ int main(void) {
     put_procs("server", a2, 1);
     int sfd = open(root, O_RDONLY | O_DIRECTORY);
     MgVictim v;
-    CHECK(!mg_pick(sfd, &v), "a victim");
+    const char *rel = "/system.slice/lordos.service/lordos-session-1000";
+    CHECK(!mg_pick(sfd, rel, &v), "a victim");
+    CHECK(!strcmp(v.cgpath, "0::/system.slice/lordos.service/lordos-session-1000/app-lordos-org.example.Big.scope"), "cgpath: %s", v.cgpath);
     CHECK(v.pid == big && !strcmp(v.scope, "app-lordos-org.example.Big.scope") && !strcmp(v.app, "org.example.Big") && v.rss_mb >= 300,
           "victim pid %d (want %d) scope %s app %s %ld MB", (int)v.pid, (int)big, v.scope, v.app, v.rss_mb);
     /* the test's children are not in that cgroup: the kill is refused (a pid that no longer is the one picked) */
@@ -96,10 +99,63 @@ int main(void) {
     /* only small ones: nothing */
     put_procs("app-lordos-org.example.Big.scope", &small, 1);
     put_procs("lordos-net-terminal.scope", &small, 1);
-    CHECK(mg_pick(sfd, &v) == -1, "under MG_MIN_RSS_MB: no victim (got %d, %ld MB)", (int)v.pid, v.rss_mb);
+    CHECK(mg_pick(sfd, rel, &v) == -1, "under MG_MIN_RSS_MB: no victim (got %d, %ld MB)", (int)v.pid, v.rss_mb);
     close(sfd);
     pid_t all[] = { small, big, bigger_lpk, mid };
     for (int i = 0; i < 4; i++) { kill(all[i], SIGKILL); waitpid(all[i], NULL, 0); }
+
+    /* the kill checks the whole cgroup path through a pidfd: a stand-in /proc gives the child's cgroup */
+    {
+        int rr;
+        pid_t victim = hog(1, &rr);
+        CHECK(read(rr, &b, 1) == 1, "victim ready");
+        char fake[200], cgf[260];
+        snprintf(fake, sizeof fake, "%s/proc", root);
+        mkdir(fake, 0755);
+        snprintf(cgf, sizeof cgf, "%s/%d", fake, (int)victim);
+        mkdir(cgf, 0755);
+        snprintf(cgf, sizeof cgf, "%s/%d/cgroup", fake, (int)victim);
+        MgVictim k = { .pid = victim, .rss_mb = 300 };
+        snprintf(k.scope, sizeof k.scope, "app-lordos-org.example.Big.scope");
+        snprintf(k.cgpath, sizeof k.cgpath, "0::/system.slice/lordos.service/lordos-session-1000/app-lordos-org.example.Big.scope");
+        /* the same scope name in another user's session: refused */
+        FILE *cf = fopen(cgf, "w");
+        if (cf) { fputs("0::/system.slice/lordos.service/lordos-session-1001/app-lordos-org.example.Big.scope\n", cf); fclose(cf); }
+        CHECK(mg_kill_at(fake, &k) == -1 && kill(victim, 0) == 0, "another session's scope of the same name must not be killed");
+        /* a path that only ends the same way: refused */
+        cf = fopen(cgf, "w");
+        if (cf) { fputs("0::/user.slice/x/lordos-session-1000/app-lordos-org.example.Big.scope\n", cf); fclose(cf); }
+        CHECK(mg_kill_at(fake, &k) == -1 && kill(victim, 0) == 0, "a path that only ends the same must not be killed");
+        /* a victim whose own record does not end in its scope: refused before anything */
+        MgVictim bad = k;
+        snprintf(bad.cgpath, sizeof bad.cgpath, "0::/system.slice/lordos.service/lordos-session-1000/server");
+        CHECK(mg_kill_at(fake, &bad) == -1, "a cgpath outside the scope");
+        /* exactly the picked path: killed */
+        cf = fopen(cgf, "w");
+        if (cf) { fprintf(cf, "%s\n", k.cgpath); fclose(cf); }
+        CHECK(mg_kill_at(fake, &k) == 0, "the picked process in its own scope is killed");
+        int st = 0;
+        waitpid(victim, &st, 0);
+        CHECK(WIFSIGNALED(st) && WTERMSIG(st) == SIGKILL, "it died of SIGKILL (%d)", st);
+        /* gone now: the pidfd can't be opened, nothing is signalled */
+        CHECK(mg_kill_at(fake, &k) == -1, "a pid that is gone");
+    }
+
+    /* which session gives the memory back: the one using the most, never a smaller one instead */
+    {
+        long long cur[3] = { 1500LL << 20, 3800LL << 20, 200LL << 20 };
+        double last[3] = { 0, 0, 0 };
+        CHECK(mg_pick_session(cur, last, 3, 100) == 1, "the largest session, whoever stalled");
+        last[1] = 95;
+        CHECK(mg_pick_session(cur, last, 3, 100) == -1, "the largest is cooling down: nothing, not the next one");
+        last[1] = 80;
+        CHECK(mg_pick_session(cur, last, 3, 100) == 1, "after its cooldown: it again");
+        last[0] = 99;
+        CHECK(mg_pick_session(cur, last, 3, 100) == 1, "another session's cooldown is its own");
+        long long none[2] = { -1, 0 };
+        double z[2] = { 0, 0 };
+        CHECK(mg_pick_session(none, z, 2, 100) == -1 && mg_pick_session(cur, last, 0, 100) == -1, "nothing readable: none");
+    }
 
     /* the notes, as lord-server reads them */
     MgVictim w = { .pid = 4242, .rss_mb = 3100 };

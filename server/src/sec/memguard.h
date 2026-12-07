@@ -36,16 +36,27 @@ int mg_scope_candidate(const char *name);
 /* The app the scope is: the desktop id ("org.gnome.Epiphany"), "fp-<flatpak id>" or "terminal". "" if none. */
 void mg_scope_app(const char *name, char *out, size_t n);
 
-/* 1 if the guard acts now: MemAvailable under an eighth of the RAM (or 512 MB, the smaller), and the last kill
- * MG_COOLDOWN_S or longer ago (last_kill 0: never) */
+/* 1 if the guard acts now: MemAvailable under an eighth of the RAM (or 512 MB, the smaller), and the last kill in the
+ * session it would take from MG_COOLDOWN_S or longer ago (last_kill 0: never) */
 int mg_should_act(double now, double last_kill, long avail_kb, long total_kb);
 
-typedef struct { pid_t pid; long rss_mb; char scope[96], app[96], comm[20]; } MgVictim;
+/* cgpath: the victim's whole cgroup as /proc/<pid>/cgroup prints it, "0::<sessrel>/<scope>" */
+typedef struct { pid_t pid; long rss_mb; char scope[96], app[96], comm[20], cgpath[512]; } MgVictim;
 /* The largest process of the candidate scopes under the session folder sessfd (resident memory), if it has at least
- * MG_MIN_RSS_MB. 0 found; -1 none. */
-int mg_pick(int sessfd, MgVictim *v);
-/* SIGKILL through a pidfd, after checking the process is still in that scope. 0 sent. */
+ * MG_MIN_RSS_MB. sessrel: that folder relative to /sys/fs/cgroup ("/system.slice/lordos.service/lordos-session-1000"),
+ * for cgpath. 0 found; -1 none. */
+int mg_pick(int sessfd, const char *sessrel, MgVictim *v);
+/* SIGKILL through a pidfd: the pidfd is opened first, then the process's whole cgroup must still be exactly v->cgpath
+ * (the session and the scope it was picked from: a reused pid elsewhere, another user's scope of the same name, is
+ * refused), and the signal goes to that pidfd only. 0 sent. */
 int mg_kill(const MgVictim *v);
+int mg_kill_at(const char *proc, const MgVictim *v);   /* the same with /proc elsewhere (tests) */
+
+/* Which session to take memory from when a compositor stalls: the one using the most (memory.current of its folder),
+ * whoever's compositor stalled, so another user's hog never costs this user an app. A session still in its own
+ * cooldown (MG_COOLDOWN_S since a kill there) is not passed over for a smaller one: then nothing is done. Index into
+ * the arrays, or -1 (none, or the largest is cooling down). */
+int mg_pick_session(const long long *current, const double *last_kill, int n, double now);
 /* Appends "<epoch> <pid> <app> <comm> <rss MB>\n" to MG_DIR/<uid> (dir: the folder, normally MG_DIR). 0 written. */
 int mg_record(const char *dir, unsigned uid, const MgVictim *v, long epoch);
 /* One record line back (lord-server); 0 if it is one. */

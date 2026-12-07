@@ -97,7 +97,7 @@ static void comm_of(pid_t pid, char *out, size_t n) {
     if (!out[0]) snprintf(out, n, "?");
 }
 
-int mg_pick(int sessfd, MgVictim *v) {
+int mg_pick(int sessfd, const char *sessrel, MgVictim *v) {
     memset(v, 0, sizeof *v);
     int d = sessfd >= 0 ? dup(sessfd) : -1;
     DIR *dir = d >= 0 ? fdopendir(d) : NULL;
@@ -125,18 +125,21 @@ int mg_pick(int sessfd, MgVictim *v) {
     }
     closedir(dir);
     if (!v->pid || v->rss_mb < MG_MIN_RSS_MB) { v->pid = 0; return -1; }
+    if (!sessrel || (size_t)snprintf(v->cgpath, sizeof v->cgpath, "0::%s/%s", sessrel, v->scope) >= sizeof v->cgpath) { v->pid = 0; return -1; }
     mg_scope_app(v->scope, v->app, sizeof v->app);
     comm_of(v->pid, v->comm, sizeof v->comm);
     return 0;
 }
 
-int mg_kill(const MgVictim *v) {
-    if (!v || v->pid <= 1 || !mg_scope_candidate(v->scope)) return -1;
+int mg_kill_at(const char *proc, const MgVictim *v) {
+    if (!v || v->pid <= 1 || !mg_scope_candidate(v->scope) || strncmp(v->cgpath, "0::/", 4)) return -1;
+    size_t cpl = strlen(v->cgpath), sl = strlen(v->scope);
+    if (cpl <= sl + 1 || v->cgpath[cpl - sl - 1] != '/' || strcmp(v->cgpath + cpl - sl, v->scope)) return -1;
+    /* the pidfd first: from here on it is this very process, whatever happens to the number */
     int pfd = (int)syscall(SYS_pidfd_open, v->pid, 0);
     if (pfd < 0) return -1;
-    /* the pidfd holds this very process: it is still the one in the scope (not a reused pid) */
-    char p[48], cg[512];
-    snprintf(p, sizeof p, "/proc/%d/cgroup", (int)v->pid);
+    char p[96], cg[600];
+    snprintf(p, sizeof p, "%s/%d/cgroup", proc, (int)v->pid);
     int fd = open(p, O_RDONLY | O_CLOEXEC);
     ssize_t n = fd >= 0 ? read(fd, cg, sizeof cg - 1) : -1;
     if (fd >= 0) close(fd);
@@ -145,12 +148,23 @@ int mg_kill(const MgVictim *v) {
         cg[n] = 0;
         char *nl = strchr(cg, '\n');
         if (nl) *nl = 0;
-        size_t cl = strlen(cg), sl = strlen(v->scope);
-        ok = !strncmp(cg, "0::", 3) && cl > sl + 1 && cg[cl - sl - 1] == '/' && !strcmp(cg + cl - sl, v->scope);
+        ok = !strcmp(cg, v->cgpath);                 /* the whole path: that session's own scope, nothing else */
     }
-    int r = ok ? (int)syscall(SYS_pidfd_send_signal, pfd, SIGKILL, NULL, 0) : -1;
+    /* still alive as the process the pidfd holds? (a pid reused after the read would not be this pidfd's) */
+    int r = ok ? (int)syscall(SYS_pidfd_send_signal, pfd, 0, NULL, 0) : -1;
+    if (!r) r = (int)syscall(SYS_pidfd_send_signal, pfd, SIGKILL, NULL, 0);
     close(pfd);
     return r ? -1 : 0;
+}
+
+int mg_kill(const MgVictim *v) { return mg_kill_at("/proc", v); }
+
+int mg_pick_session(const long long *current, const double *last_kill, int n, double now) {
+    int best = -1;
+    for (int i = 0; i < n; i++) if (current[i] > 0 && (best < 0 || current[i] > current[best])) best = i;
+    if (best < 0) return -1;
+    if (last_kill[best] > 0 && now - last_kill[best] < MG_COOLDOWN_S) return -1;
+    return best;
 }
 
 int mg_record(const char *dir, unsigned uid, const MgVictim *v, long epoch) {

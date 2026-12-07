@@ -604,13 +604,18 @@ person sees, the compositor's own memory pressure:
   counts as off). `lord.power.memoryGuard()` reads it back for Settings.
 - **The signal.** A PSI trigger on each session's `server` leaf (`memory.pressure`, "some 500000 2000000": the
   compositor waited half a second within two). It acts only when MemAvailable is under an eighth of the RAM (at most
-  512 MB) and nothing was ended in the last 10 s.
+  512 MB).
+- **Whose memory.** The session that uses the most (`memory.current` of each `lordos-session-<uid>` folder), whoever's
+  compositor stalled: another user's hog never costs this user an app (`mg_pick_session`). Each session has its own
+  10 s cooldown after a kill there; while the largest session is cooling down nothing is done (a smaller session is
+  never taken instead), and a pass that finds no app to end records no kill time.
 - **The victim.** The process with the most resident memory, at least 256 MB, in that session's Linux and Flatpak app
   scopes (`app-lordos-<id>.scope`, `app-lordos-fp-<id>.scope`) and the Terminal's (`lordos-net-terminal.scope`), as
   the kernel would choose but before the freeze: GNOME Web's web process, not the browser. Never lord-server, a
   LordOS helper, an `.lpk` app (`app-lordos-lpk-`), LordOS's own scopes (`app-lordos-lordos-`, `app-lordos-media`) or
-  a machine. `SIGKILL` goes through a pidfd, after checking the process is still in that scope. Nothing from a user, an
-  app or a request picks it.
+  a machine. The kill opens a pidfd first, then requires the process's whole cgroup (`0::/…/lordos-session-<uid>/<scope>`)
+  to be exactly the one it was picked from, and sends `SIGKILL` to that pidfd only: a reused pid, or another user's
+  scope of the same name, is refused (`mg_kill`). Nothing from a user, an app or a request picks it.
 - **Telling the person.** lord-sessiond appends `<epoch> <pid> <app> <process> <MB>` to `/run/lordos/memguard/<uid>`
   (root, 0644); the session's lord-server reads new lines once a second (root-owned regular file only) and sends the
   hw event `memory-guard`, which the theme shows as a notification with the app's own name ("An app was closed to free
@@ -620,7 +625,8 @@ person sees, the compositor's own memory pressure:
 Measured on VM 146 with the same two test apps and the guard on: the guard ended the first one (2760 MB) when the
 compositor stalled, the longest compositor round trip was **799 ms**, no watchdog, no kernel OOM kill, and the
 notification named the app. `build/memguard-test` covers the scopes it may touch, when it acts, the victim on a
-stand-in session, the refusal of a process outside its scope, the notes and the switch file.
+stand-in session, the whole-path check (another session's scope of the same name refused, the picked one killed),
+the session choice with its cooldowns, the notes and the switch file.
 
 Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the CHANGELOG entry).
 
