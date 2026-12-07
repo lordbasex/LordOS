@@ -70,6 +70,15 @@ Las dos son excepciones aprobadas en el reglamento del proyecto (`AGENTS.md`), p
 - **Un ícono nuevo:** una llave dorada sobre grafito.
 - **Desde la 0.8.8.8, cada campo de contraseña de LordOS tiene un ojo y un aviso de Bloq Mayús:** la pantalla de inicio y de bloqueo, Wi-Fi y VPN, el desbloqueo de la bóveda y del llavero, Usuarios, Mail, Bases de datos, Archivos y el escritorio remoto, entre otros. El ojo muestra el texto, que se vuelve a ocultar cuando el campo pierde el foco y con Enter; si el campo tiene el foco con Bloq Mayús activado, te avisa.
 
+## Campos secretos (0.8.10)
+
+Desde la 0.8.10, los campos de contraseña de LordOS son *campos secretos*: lo que escribís va a una página bloqueada de la memoria propia de `lord-server`, en C, y nunca existe en JavaScript, ni siquiera en el código de la propia ventana. La ventana solo recibe un identificador y cuántos caracteres hay; `lord-server` arma el pedido que antes enviaba la app y entrega la contraseña directo a donde va, así que con ella no se puede llegar a nada nuevo.
+
+- **Dónde:** la pantalla de inicio de sesión y de bloqueo, el instalador y la cuenta del primer inicio, Ajustes → Usuarios y Compartir, el aviso para desbloquear el llavero, la frase de Copias de seguridad, `sudo` en el modo Archivos de la Terminal, los inicios de sesión de Wi-Fi, VPN y la red de Archivos, Correo y Contraseñas, Nube, Remote Desk, Bases de datos, las transmisiones de red, un PDF protegido, las contraseñas y la clave de recuperación de una máquina, el Imager y el propio aviso de contraseña de Manos.
+- **Una contraseña guardada también queda fuera de la vista:** un formulario lista las entradas de tu llavero por nombre, y `lord-server` lee la que elegís directo al pedido, nunca de vuelta al formulario.
+- **Pegar** funciona solo para el pegado que le diste a ese campo, y las teclas de un agente de IA nunca llegan a un campo de contraseña.
+- **Límite honesto:** cuando no se puede escribir en un campo secreto (el teclado en pantalla, alguien en el escritorio remoto, ningún teclado de esta computadora), el campo vuelve a ser un campo de contraseña común, que envía lo que siempre envió.
+
 ## Las preguntas del lector escéptico
 
 **¿Quién puede leer el llavero de la sesión?** Dentro de LordOS, cada app solo sus propios ítems, salvo que compartas uno. Por el Secret Service, la regla de acceso es la de freedesktop: cualquier app de Linux de tu sesión que llegue al bus de la sesión puede leer la colección desbloqueada, como con otros llaveros de escritorio. Las apps `.lpk` aisladas no llegan al bus.

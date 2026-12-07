@@ -70,6 +70,15 @@ As duas são exceções aprovadas no regulamento do projeto (`AGENTS.md`), testa
 - **Um ícone novo:** uma chave dourada sobre grafite.
 - **Desde a 0.8.8.8, todo campo de senha do LordOS tem um olho e um aviso de Caps Lock:** a tela de login e de bloqueio, Wi-Fi e VPN, o desbloqueio do cofre e do chaveiro, Usuários, E-mail, Bancos de dados, Arquivos e a área de trabalho remota, entre outros. O olho mostra o texto, que volta a ficar oculto quando o campo perde o foco e com Enter; se o campo tem o foco com o Caps Lock ligado, ele avisa.
 
+## Campos secretos (0.8.10)
+
+Desde a 0.8.10, os campos de senha do LordOS são *campos secretos*: o que você digita vai para uma página bloqueada da memória do próprio `lord-server`, em C, e nunca existe em JavaScript, nem mesmo no código da própria janela. A janela só recebe um identificador e quantos caracteres há; o `lord-server` monta o pedido que o app enviava antes e entrega a senha direto aonde ela vai, então com ela não se alcança nada novo.
+
+- **Onde:** a tela de login e de bloqueio, o instalador e a conta do primeiro início, Ajustes → Usuários e Compartilhamento, o aviso para desbloquear o chaveiro, a frase do Backups, o `sudo` no modo Arquivos do Terminal, os logins de Wi-Fi, VPN e da rede do Arquivos, E-mail e Senhas, Nuvem, Remote Desk, Bancos de dados, as transmissões de rede, um PDF protegido, as senhas e a chave de recuperação de uma máquina, o Imager e o próprio aviso de senha do Mãos.
+- **Uma senha guardada também fica fora da vista:** um formulário lista as entradas do seu chaveiro pelo nome, e o `lord-server` lê a que você escolhe direto para o pedido, nunca de volta para o formulário.
+- **Colar** funciona só para a colagem que você deu àquele campo, e as teclas de um agente de IA nunca chegam a um campo de senha.
+- **Limite honesto:** quando não dá para digitar num campo secreto (o teclado na tela, alguém na área de trabalho remota, nenhum teclado deste computador), o campo volta a ser um campo de senha comum, que envia o que sempre enviou.
+
 ## As perguntas do leitor cético
 
 **Quem pode ler o chaveiro da sessão?** Dentro do LordOS, cada app só os próprios itens, a menos que você compartilhe algum. Pelo Secret Service, a regra de acesso é a do freedesktop: qualquer app Linux da sua sessão que alcance o barramento da sessão pode ler a coleção desbloqueada, como acontece com outros chaveiros de desktop. Os apps `.lpk` isolados não alcançam o barramento.

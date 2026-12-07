@@ -256,6 +256,17 @@ it, labelled "in development for 0.8.10.1".
   commit `0f9ee867`, unmodified, is now a `tarball` line like the kernel's own, so `apt-repo.sh build --rpi` publishes it
   in `pool/rpi/source/v/v4l2loopback/` (GitHub's tarball checked against the tree hash `build-kernel.sh` recorded).
 
+### Documentation
+
+- **What 0.8.10 shipped, checked against the docs** (an audit of the 534 commits between `v0.8.9.6.3-beta` and
+  `v0.8.10-beta`). The changelog's [0.8.10-beta] section gains the cube's last fixes before the release, the
+  installer's in-place resizing of a new partition with Open Disks and Refresh, and Machines' AlmaLinux name. The
+  paper (en, es, pt) gains the 0.8.10 memory protection (§6.3 and §7.1, with VM 146's numbers), the watchdog's
+  recovery (§8), the fixes of the last QA rounds in §10.1's "In 0.8.10" and a 0.8.10 Beta row in its release table,
+  each with a row in `docs/PAPER-VALIDATION.md`. The Passwords page gets a section on secret fields, the FAQ's
+  memory answer says what 0.8.10 already does, and two FAQ answers (Hands' camera and microphone rule, Alma using
+  the computer) no longer say "in development" for what 0.8.10 shipped.
+
 ## [0.8.10-beta] - 2026-12-07
 
 The release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
@@ -582,6 +593,25 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
     (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
     marks its pager squares. Test: `cube-trigger-scene`.
+  - **The last fixes before the release** (cube QA, 2026-12-06):
+    - **A cube trigger is a control, never a backdrop** (`src/cube/trigger.h`): a press counts only on a node marked
+      `cubeTrigger` that covers at most a quarter of the display's area and half its width and height, and never on
+      the root; a style that marked its whole backdrop made every click on the wallpaper open the cube. Test: new
+      cases in `build/cube-test`.
+    - **The guard reads the session's message exactly** (`src/cube/guard.c`): the `"a"` field (the session leaving
+      the monitor, locking) is read with the shared JSON reader (`sec/json.c`) instead of a substring search, and a
+      message that isn't JSON or has no text `"a"` counts as leaving, so the cube closes (fail closed). Test:
+      `cube-qa-test` I12.
+    - **The remote desktop's wheel and scroll close the cube and are dropped**, as its keys and buttons already were
+      (`src/main.c`): no remote input reaches a turning cube.
+    - **`lord-model` no longer dies when its standard error is a file** (`src/cube/lordmodel.c`): the helper runs
+      with `RLIMIT_FSIZE` 0, so its first line on a regular file (`make test > log`, or lord-server's log in
+      `/var/log/lordos`) killed it with SIGXFSZ; the signal is now ignored, such a write fails with EFBIG and the
+      limit stays. Test: `lordmodel-test`'s sandbox probe writes to a regular file after the lockdown.
+    - **Prisms of five faces and more fit the display** (`src/cube/prism.c`): every vertical edge stays within 95 %
+      of the width at any turn; with six faces in switch mode the prism ran past the left edge. Test: `cube-qa-test`
+      I15, every corner of a 5- to 9-face prism in both modes at every turn (1.337 of the half-width before, 0.950
+      after).
 - **The disk installer's Advanced mode** (`apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
@@ -1409,7 +1439,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   "Lumo" is replaced everywhere it is shown, in every language, in the documents and on the site, and the terminal
   command is `alma`. Kept as they were, so nothing a released version wrote stops working: the command `lumo` (a link to
   the new one), `Lumo` and `lumoSource` in `@lordos/sdk` (aliases), and the ids and files of the built-in wallpapers
-  `lumo-celestial` and `lumo-aurora` with their category id (keep:lumo).
+  `lumo-celestial` and `lumo-aurora` with their category id (keep:lumo). So the assistant's name and the Linux
+  distribution are not confused, Machines names a machine made from an AlmaLinux image "AlmaLinux" (it said "Alma";
+  `apps/machines/model.js`).
   Alma is "she" (the maintainer's decision of 2026-12-02): the texts refer to her in the feminine in the languages
   that mark gender (articles, pronouns, adjectives, participles and verb forms), on the site and in the brand guide.
 
@@ -3678,6 +3710,15 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - A new partition's row in the Advanced editor no longer cuts its title on narrow windows (the controls wrap).
   - The dry run's plan carries no password and install-run doesn't ask one of a dry run (it writes nothing): the
     installer's password stays in its secret field and only the real run takes it (`lord.install.start`).
+  - The install requests (`install-run`, `install-account`, `install-disks`) are sent quiet (`apps/installer/index.jsx`):
+    `sdk/admin.js` keeps neither the plan nor the password in `adminBusy`, and the window shows the progress from the
+    request's own lines.
+  - A new partition's size changes in place in the Advanced editor, typed or with the slider, up to the free space
+    right after it (`apps/installer/manualmodel.js` `resizeAdded`, `maxMibOf`); an existing partition is made smaller
+    or larger in Disks: the editor says "open Disks, shrink or grow it there, then come back and press Refresh" with
+    **Open Disks** and **Refresh** buttons, also on the Disk step when there is no room for "Beside what is there".
+    XFS and Btrfs stay offered for `/boot`. Texts in all 35 languages; `installer_manual_test.mjs` (9 new checks) and
+    the `installer_advanced_scene` (resize, Open Disks, Refresh, in English and Arabic).
 
 - **Settings → Appearance: the panel's buttons are no longer half hidden at page widths of 760 to 1000 px** (GitHub
   #328), fixed in the layout engine (`server/src/ui/layout.c`), so every wrapping row with a growing child gets it.

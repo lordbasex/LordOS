@@ -399,6 +399,24 @@ recheck on the VM. Native apps from other authors stay planned for 1.0, and the 
 | 0, 10.1 | 0.8.10 Beta, released on 2026-12-07, is the latest release, with new images (live ISOs for amd64 and arm64, the OVA and the Raspberry Pi 5 image), reached from 0.8.9.x through the Store and `apt` | `CHANGELOG.md` "0.8.10-beta"; `package.json` 0.8.10 | To verify at release |
 | 5.1 | Machines' LordOS card names the 0.8.10 images (`assets/machines/systems.json`, `v0.8.10-beta`) | `server/tests/vm_catalog_test.mjs` | To verify at release (the signed list on lordos.org, RELEASING.md step 9) |
 
+Rows added by the coverage audit of the 0.8.10 release (the paper's edition of 2026-12-07): work that shipped in 0.8.10,
+was in `CHANGELOG.md` "0.8.10-beta", and was not yet in the paper.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.3, 7.1 | Since 0.8.10: `lord-sessiond` gives the compositor's session leaf and the session folder `memory.low` (RAM/12, 128 to 512 MB; the login screen's leaf RAM/24) and starts each `lord-server` with `oom_score_adj` −800; root puts every other process back to 0 (each one it places, read back, and a sweep of the `lordos.service` tree every second), and a process can't go under 0 again; Linux, Flatpak and Terminal scopes get `memory.max` = RAM less a third (1.5 to 4 GB kept back), never under half the RAM, `memory.high` only with swap | Test (`build/cgmem-test` in `make test`: the limits for RAM from 1 to 4096 GB, the session folder on a stand-in tree, as root the score through fork, posix_spawn, vfork and a shell); `server/src/sec/cgroup.h`; `packaging/systemd/system-slice-lordos-memory.conf` | Holds |
+| 7.1 | Since 0.8.10, on VM 146 (5.7 GB, no swap): GNOME Web with two tabs of a 20000×20000 PNG kept the main loop away 43.5 s before and at most 194 ms after (at least 1.2 GB available, three web processes ended by the app's own limit, the browser still running); a test app taking memory: 5.4 s before, never over 170 ms after | Measured once on VM 146 with a Wayland client's `wl_display.sync` every 50 ms (`CHANGELOG.md` 0.8.10-beta, `docs/SESSIONS.md` "Memory") | Measured |
+| 8 | Since 0.8.10: after the watchdog stopped a JavaScript task, the shell's recovery runs at the next tick, unwinds a cut render or commit, the desktop draws again, and the recovery runs with no more trust than the stopped run | Test (`tests/watchdog_stop_test.mjs`, `tests/watchdog_repaint_headless.sh` in `run_suites.sh`; `build/timer-order-test`, `build/wdog-test`, `build/hands-test`) | Holds |
+| 10.1 | Since 0.8.10: the shell is mounted again after an error nothing caught (`runtime/rootguard.js`) | Test (`tests/root_guard_test.mjs`, `build/console-fmt-test`); the original black screen was not reproduced | Holds |
+| 10.1 | Since 0.8.10: `lord-server` keeps no node for a text the desktop takes out or a render React throws away; 500 cycles of texts in a headless session: 9 nodes before and after (the runtime as it was: 27, then 3,027) | Test (`tests/text_node_leak_test.mjs`, `tests/text_node_leak_headless.sh`) | Holds |
+| 10.1 | Since 0.8.10: the CPU paint pool no longer hangs (300,000 jobs on 8 threads) | Test (`build/par-test` in `make test`, also clean under ThreadSanitizer) | Holds |
+| 10.1 | Since 0.8.10: a window's input region decides which clicks are its own | Test (`tests/hitregion_headless.sh` in `run_suites.sh`) | Holds |
+| 10.1 | Since 0.8.10: Monitor's charts draw the same pixels with far fewer operations and nothing while out of sight; the process list is grouped incrementally | Test (`tests/monitor_draw_test.mjs`, `tests/monitor_tracker_test.mjs`); the stall counts before the change were read on the maintainer's PC | Holds |
+| 10.1 | Since 0.8.10: the first session after an update no longer waits on a cold, busy disk (a cached font catalog built on its own thread) | `server/tests/coldstart_slowdisk.sh` (a throttled loop device; needs root); the stalls were seen on test VM 128 | Partly tested (not in `make test`) |
+| 10.1 | Since 0.8.10: Files shows names without bidi controls; drops from Linux apps refuse a name that hides what it is and never go into a program asking for a password | Test (`files_names_test.mjs`, `build/dndgate-test`) | Holds |
+| 10.1 | Since 0.8.10: the default browser joins a new Dock's defaults; a Dock the person arranged is never rewritten | Test (`dock_model_test.mjs`) | Holds |
+| Changelog | The paper's release table has a 0.8.10 Beta row | Review | Holds |
+
 ## Work that became 0.8.10 (then "in development after 0.8.9.6.3"): only LordOS's own `.lpk` apps install; the paper's edition of 2026-11-30
 
 The maintainer decided on 2026-11-30 that, for now, LordOS doesn't install native apps from other authors; it is
