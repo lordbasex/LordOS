@@ -105,7 +105,7 @@ Status: ✅ done and tested in the VM · 🟡 partial · ⏳ pending · — does
 |---|---|---|
 | Tabs (new, close, move, ❖1…❖9, activity, bell, color, editable title) | ✅ | |
 | Split panes (right/down), resize by dragging, navigate, maximize pane, equalize, move to tab | ✅ | |
-| Duplicate Connection / Duplicate Tab, also into a split pane | ✅ | in development (0.8.10): an ssh tab's copy rides its connection; see "Duplicate Connection" |
+| Duplicate Connection / Duplicate Tab, also into a split pane | ✅ | since 0.8.10: an ssh tab's copy rides its connection; see "Duplicate Connection" |
 | Dim inactive panes | ✅ | |
 | Multiple windows | ✅ | the SDK's window manager |
 | Dropdown window (hotkey window) | ✅ | F12 or ❖\` |
@@ -485,7 +485,7 @@ Design approved by the maintainer on 2026-11-09 (mockups: the Terminal design ca
   automatic port, and that session's next connections use one too (apps/terminal/fwdports.js,
   tests/terminal_fwdports_test.mjs; tests/sftpc_test.c asks for the same port twice).
 
-## Duplicate Connection (0.8.10, in development)
+## Duplicate Connection (0.8.10)
 
 A tab's right click (and Shell → Duplicate Connection, ❖⇧T) opens a copy of it **next to it**:
 
@@ -563,14 +563,14 @@ copy into a split pane, a local copy in the same directory, and "new sign-in" fo
     Terminal tab it would run as the Terminal (`lordos-net-terminal.scope`) with neither its rules nor its sandbox.
   - Tested by `build/apps-term-test` (listing, Exec → argv → quoted line, tokens with a fake clock) and
     `tests/terminal_profilefields_test.mjs` (`programExit`).
-  - (0.8.10, in development) They are no longer in the launcher's grid by default, nor are other terminal
+  - (0.8.10) They are no longer in the launcher's grid by default, nor are other terminal
     emulators (Categories with `TerminalEmulator`, or a known desktop id: foot, footclient, foot-server, xterm,
     uxterm, debian-xterm, …): LordOS has its own Terminal. Settings → Desktop & Dock → App launcher → "Show terminal
     programs in the launcher" (`launcherTerminalApps`, off) brings them back. Hidden, they still launch as above (the
     Dock, Open with) and the system search still finds them; the filter is `sdk/launchergridmodel.js`, used by every
     style's grid through `useLauncherApps({ grid: true })` (tests: `tests/launcher_grid_model_test.mjs`, the headless
     `launcher_terminal_scene`).
-- (0.8.10, in development) **Duplicate Connection** (`lord.term.create({ duplicate: sid })`, see "Duplicate
+- (0.8.10) **Duplicate Connection** (`lord.term.create({ duplicate: sid })`, see "Duplicate
   Connection") takes only a session id from JS: the same login shell starts, and lord-server types an `ssh` line built
   in C from that session's own foreground ssh (`/proc`, a root-owned `ssh` executable) and its own master, every word
   checked against a closed set of characters. `lord.term.dupTarget(sid)` only reads. No new program is run by

@@ -867,7 +867,7 @@ values). Without the helper there is no `"nv"` and nothing changes. Not tested o
 
 **Screenshots** with made-up data: `server/tests/gpu_headless.sh OUT [theme] [language] [WxH] [dark|light]` (the scene
 in `tests/gpu_scene/`).
-### NVIDIA (in development)
+### NVIDIA (0.8.9.6)
 
 NVIDIA's proprietary driver has no fdinfo usage stats, no hwmon and no `gpu_busy_percent`, so the cards above show
 almost nothing for it. Its numbers come from NVIDIA's NVML, through a sandboxed helper (approved by the maintainer

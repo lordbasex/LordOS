@@ -13,6 +13,7 @@
  *
  * `build/timer-order-test bench` times a tick with nothing due and 200 timers pending, both ways. */
 #include "ui/js_prelude.h"
+#include "ui/stoporigin.h"
 
 #include "quickjs.h"
 
@@ -306,6 +307,156 @@ static int origins(void) {
     return bad;
 }
 
+/* ---- a task the watchdog stops (2026-12-06, a frozen clock after a stall) ----
+ * The watchdog stops a task with QuickJS's uncatchable "interrupted" (js.c on_interrupt): no catch runs and the rest of
+ * __lordTick or __lordFrame is skipped. After a stall every timer is due at once; a tick stopped in the first one used
+ * to leave minAt at Infinity, so every later tick returned Infinity (no wait at all in C) and no timer ran again. The
+ * timers the stopped tick didn't reach must run at the next one, and frame callbacks the stopped frame didn't reach at
+ * the next frame, which is asked for. */
+static int stop_now;
+static int stop_handler(JSRuntime *r, void *o) { (void)r; (void)o; int s = stop_now; stop_now = 0; return s; }
+static JSValue f_stop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)c; (void)this_val; (void)argc; (void)argv;
+    stop_now = 1;
+    return JS_UNDEFINED;
+}
+static int aborts(void) {
+    JSRuntime *rt = JS_NewRuntime();
+    JS_SetInterruptHandler(rt, stop_handler, NULL);
+    JSContext *c = JS_NewContext(rt);
+    JSValue g = JS_GetGlobalObject(c), lord = JS_NewObject(c);
+    JS_SetPropertyStr(c, lord, "now", JS_NewCFunction(c, f_now, "now", 0));
+    JS_SetPropertyStr(c, lord, "log", JS_NewCFunction(c, f_log, "log", 1));
+    JS_SetPropertyStr(c, g, "stopHere", JS_NewCFunction(c, f_stop, "stopHere", 0));
+    JS_SetPropertyStr(c, g, "seen", JS_NewCFunction(c, f_seen, "seen", 1));
+    JS_SetPropertyStr(c, g, "lord", lord);
+    JS_FreeValue(c, g);
+    seen[0] = 0;
+    cur_origin = 1;                              /* no origins here: every callback reads 1 */
+    clk = 1000;
+    crng = 7;
+    if (!eval(c, prelude, "<prelude>")) exit(2);
+    /* a clock, and two timers due with it after a long stall: the first one never ends */
+    if (!eval(c, "setTimeout(() => { seen('spin'); stopHere(); for (;;) {} }, 1);"
+                 "setTimeout(() => seen('after'), 2);"
+                 "setInterval(() => seen('clock'), 3);", "<stall>")) exit(2);
+    int bad = 0;
+    clk = 20000;                                     /* the stall: 19 s later, all three are due */
+    JSValue arg = JS_NewFloat64(c, 20000);
+    JSValue r = call(c, "__lordTick", 1, &arg);
+    if (!JS_IsException(r)) { printf("✗ the stopped tick returned normally\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    double next = -2;
+    for (int i = 0; i < 3; i++) {                    /* the main loop's next ticks */
+        arg = JS_NewFloat64(c, 20010 + 10.0 * i);
+        r = call(c, "__lordTick", 1, &arg);
+        if (JS_IsException(r)) { printf("✗ tick %d threw\n", i); bad++; JS_FreeValue(c, JS_GetException(c)); }
+        else JS_ToFloat64(c, &next, r);
+        JS_FreeValue(c, r);
+        drain(rt);
+    }
+    if (strcmp(seen, "spin=1 after=1 clock=1 clock=1 clock=1")) { printf("✗ after a stopped tick: %s\n", seen); bad++; }
+    if (!(next >= 0 && next < 1000)) { printf("✗ the tick's wait after a stop is %g, not the clock's\n", next); bad++; }
+    /* frames: the first callback never ends, the second must run in the next frame (and a frame is asked for) */
+    seen[0] = 0;
+    if (!eval(c, "requestAnimationFrame(() => { seen('f1'); stopHere(); for (;;) {} });"
+                 "requestAnimationFrame(() => seen('f2'));"
+                 "const gone = requestAnimationFrame(() => seen('f3')); globalThis.__cancelLater = () => cancelAnimationFrame(gone);",
+              "<frames>")) exit(2);
+    arg = JS_NewFloat64(c, 30000);
+    r = call(c, "__lordFrame", 1, &arg);
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    JS_FreeValue(c, call(c, "__cancelLater", 0, NULL));
+    r = call(c, "__lordWantsFrame", 0, NULL);
+    if (!JS_ToBool(c, r)) { printf("✗ no frame asked for after a stopped one\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, call(c, "__lordFrame", 1, &arg));
+    r = call(c, "__lordWantsFrame", 0, NULL);
+    if (JS_ToBool(c, r)) { printf("✗ a frame still asked for after all ran\n"); bad++; }
+    JS_FreeValue(c, r);
+    if (strcmp(seen, "f1=1 f2=1")) { printf("✗ frames after a stopped one: %s (f2 once, f3 cancelled)\n", seen); bad++; }
+    JS_FreeContext(c);
+    JS_FreeRuntime(rt);
+    printf("timer-order-test stops: %s\n", bad ? "FAIL" : "ok (timers and frames the stopped run didn't reach run next)");
+    return bad;
+}
+
+/* ---- the recovery after a stopped task never gains trust (security review of the watchdog fix, 2026-12-06) ----
+ * An agent's click set a timer; the main loop's tick runs it as the agent's (runAs) and the watchdog stops it. js.c notes
+ * the stopped run's origin (stoporigin.h stop_origin_note, from on_interrupt) and runs the shell's __lordStopped as
+ * stop_origin_recovery of it. A person-only native (here `privileged`, refused as hands.c hands_origin_refused does
+ * while the agent owns the input) must be refused in the recovery itself and in the timer the recovery sets, which keeps
+ * its origin. The same stop under the old rule (the recovery as the shell's own) would have let both through. */
+static int noted, agent_owns = 1;           /* the agent's sticky input: an unclassified callback is refused */
+static char refusals[256];
+static int stop_note_handler(JSRuntime *r, void *o) {
+    (void)r; (void)o;
+    if (!stop_now) return 0;
+    stop_now = 0;
+    noted = stop_origin_note(noted, cur_origin, hot, hot_worst, 0);
+    return 1;
+}
+static JSValue f_privileged(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *t = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    int refused = cur_origin >= 2 || (cur_origin == 1 && agent_owns);
+    size_t n = strlen(refusals);
+    snprintf(refusals + n, sizeof refusals - n, "%s%s:%s", n ? " " : "", t ? t : "?", refused ? "refused" : "ran");
+    if (t) JS_FreeCString(c, t);
+    return JS_UNDEFINED;
+}
+static int stop_origins(void) {
+    JSRuntime *rt = JS_NewRuntime();
+    JS_SetInterruptHandler(rt, stop_note_handler, NULL);
+    JSContext *c = JS_NewContext(rt);
+    JSValue g = JS_GetGlobalObject(c), lord = JS_NewObject(c);
+    JS_SetPropertyStr(c, lord, "now", JS_NewCFunction(c, f_now, "now", 0));
+    JS_SetPropertyStr(c, lord, "log", JS_NewCFunction(c, f_log, "log", 1));
+    JS_SetPropertyStr(c, lord, "__origin", JS_NewCFunction(c, f_origin, "__origin", 0));
+    JS_SetPropertyStr(c, lord, "__originSet", JS_NewCFunction(c, f_origin_set, "__originSet", 1));
+    JS_SetPropertyStr(c, g, "stopHere", JS_NewCFunction(c, f_stop, "stopHere", 0));
+    JS_SetPropertyStr(c, g, "privileged", JS_NewCFunction(c, f_privileged, "privileged", 1));
+    JS_SetPropertyStr(c, g, "lord", lord);
+    JS_FreeValue(c, g);
+    clk = 1000;
+    crng = 3;
+    refusals[0] = 0;
+    noted = 0;
+    cur_origin = 0;
+    if (!eval(c, prelude, "<prelude>")) exit(2);
+    /* the shell's recovery hook, as runtime/index.js sets it: it does its work and schedules more */
+    if (!eval(c, "globalThis.__lordStopped = () => { privileged('recovery'); setTimeout(() => privileged('rescheduled'), 0); };", "<shell>")) exit(2);
+    cur_origin = 2;                              /* the agent's click sets a timer that never ends */
+    if (!eval(c, "setTimeout(() => { stopHere(); for (;;) {} }, 1);", "<agent>")) exit(2);
+    clk = 2000;
+    cur_origin = 0; hot = 1; hot_worst = 0;      /* the main loop's tick (js.c call_hot) */
+    JSValue arg = JS_NewFloat64(c, 2000);
+    JSValue r = call(c, "__lordTick", 1, &arg);
+    hot = 0;
+    int bad = 0;
+    if (!JS_IsException(r)) { printf("✗ the agent's timer was not stopped\n"); bad++; }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, JS_GetException(c));
+    /* js.c after_stop: __lordStopped as stop_origin_recovery(noted) (the shell's own, 0, before the review: both ran) */
+    cur_origin = stop_origin_recovery(noted);
+    JS_FreeValue(c, call(c, "__lordStopped", 0, NULL));
+    drain(rt);
+    cur_origin = 0; hot = 1; hot_worst = 0;      /* the next tick runs the timer the recovery set, as its origin */
+    arg = JS_NewFloat64(c, 2100);
+    clk = 2100;
+    JS_FreeValue(c, call(c, "__lordTick", 1, &arg));
+    hot = 0;
+    drain(rt);
+    if (noted != 2) { printf("✗ the stopped run's origin noted as %d, not the agent's\n", noted); bad++; }
+    if (strcmp(refusals, "recovery:refused rescheduled:refused")) { printf("✗ after an agent's task was stopped: %s\n", refusals); bad++; }
+    JS_FreeContext(c);
+    JS_FreeRuntime(rt);
+    printf("timer-order-test stop origins: %s (%s)\n", bad ? "FAIL" : "ok", refusals);
+    return bad;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "bench")) {
         printf("timer-order-test bench: a tick with 200 timers pending, nothing due: before %.2f us, now %.2f us\n",
@@ -336,5 +487,7 @@ int main(int argc, char **argv) {
     printf("timer-order-test: %u random scripts, %ld callbacks run, %ld bytes of trace compared, %d differ\n",
            seeds, fires, bytes, fails);
     fails += origins();
+    fails += aborts();
+    fails += stop_origins();
     return fails ? 1 : 0;
 }

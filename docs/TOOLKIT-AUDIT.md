@@ -346,7 +346,7 @@ ASan and UBSan. It covers:
 The harnesses have their own checks (`tools/toolkit-audit/x11_test.py` against Xvfb, fast and in show mode). The report side is tested by
 `server/tests/hwreport_test.mjs` and `build/hwsnap-test` (docs/HARDWARE-REPORT.md).
 
-## The ws170 QA: `size` on five rows and `fullscreen` on `x11-xwayland` (in development, 2026-11-27)
+## The ws170 QA: `size` on five rows and `fullscreen` on `x11-xwayland` (0.8.9.6.2, 2026-11-27)
 
 On the maintainer's three-display desktop `size` failed every time on `qt6-wayland` and `qt6-xcb` (600x421), on
 `gtk3-x11` (600x406, after 600 ms) and, with `--show`, on `qt5-wayland` and `qt5-xcb`; `x11-xwayland` failed
@@ -377,7 +377,7 @@ context, GTK 4.10's `gtk_widget_get_color`), failing when it differs from a dark
 portal: `gtk4-wayland` and `gtk4-x11` fail `theme` with the installed theme (no `gtk-4.0`) and pass with this tree's
 (`XDG_DATA_DIRS`); GTK 3 passes both ways.
 
-## The 0.8.9.6.2 QA: 98.5 % and 98.3 % on the maintainer's desktop (in development, 2026-11-27)
+## The 0.8.9.6.2 QA: 98.5 % and 98.3 % on the maintainer's desktop (2026-11-27)
 
 Two runs on the maintainer's live session (three 1080p displays, RX 580 and an Intel iGPU, ws169): `qt6-wayland`
 93.6 % in both (`combo`: "the popup did not map in 1 s"), and once each `gtk3-x11` 91.6 % (`size`) and `qt5-wayland`
@@ -400,9 +400,9 @@ Two runs on the maintainer's live session (three 1080p displays, RX 580 and an I
   with the popup's grab, and whether `qt5-wayland`'s "closed at once" is the same. Run
   `lordos-testbench --toolkits --only qt6-wayland,qt5-wayland,gtk3-x11` a few times there and read the details.
 
-## Measured: every combination at 100 % (in development, 2026-11-26)
+## Measured: every combination at 100 % (0.8.9.6.2, 2026-11-26)
 
-The latest release is 0.8.9.6.1; this is in development (`fix/toolkit-100`).
+This shipped in 0.8.9.6.2.
 
 **Before**, on the maintainer's own desktop (Debian 13, RX 580, lord-server 0.8.9.6.1+ws158, its live session), two
 runs a few minutes apart:
@@ -463,10 +463,10 @@ Still to see on a real session: the maintainer's desktop once the `lordos` packa
 Recommends is installed, the Qt rows with the real `qgnomeplatform` packages (headless they came from a scratch folder),
 and a GPU session's timing (headless ran on the CPU path).
 
-## Measured (in development, 2026-11-25)
+## Measured (0.8.9.6.2, 2026-11-25)
 
 Two real runs of `lordos-testbench --toolkits` from `feat/ta-report`, with this tree's harnesses
-(`LORDOS_TOOLKIT_AUDIT_DIR`). The latest release is 0.8.9.6.1; this is in development.
+(`LORDOS_TOOLKIT_AUDIT_DIR`). This shipped in 0.8.9.6.2.
 
 | Combination | Maintainer's PC (headless test server) | VM 127 (installed LordOS, its own session) |
 |---|---|---|
@@ -500,7 +500,7 @@ Two real runs of `lordos-testbench --toolkits` from `feat/ta-report`, with this 
   - Earlier runs also failed `x11-xwayland fullscreen` 2 times in 12 (a compositor bug, below) and `gtk3-x11
     clipboard` once (CopyQ, installed on that VM, took the clipboard).
 
-**Compositor and shell bugs these runs found** (the first two fixed in development, `fix/ta-bugs`; see below):
+**Compositor and shell bugs these runs found** (the first two fixed in 0.8.9.6.2; see below):
 
 - **An X11 window that asks for fullscreen before its first frame stays at its own size.** The window manager
   writes `_NET_WM_STATE_FULLSCREEN` but the window is never resized. `enter_fullscreen()` (server/src/wl/wl.c:3887)

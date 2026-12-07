@@ -1,0 +1,30 @@
+{
+  "app": "org.gnome.Epiphany",
+  "version": "epiphany-browser 48.5-0+deb13u1 (Debian 13)",
+  "source": "org.gtk.Actions.DescribeAll at /org/gnome/Epiphany, read on the test VM on 2026-12-06: name → [enabled, parameter type]",
+  "actions": {
+    "about": [true, ""],
+    "clear-data-view": [true, ""],
+    "export-bookmarks": [true, ""],
+    "export-passwords": [true, ""],
+    "firefox-sync-dialog": [true, ""],
+    "help": [true, ""],
+    "history": [true, ""],
+    "import-bookmarks": [true, ""],
+    "import-passwords": [true, ""],
+    "launch-app": [true, "s"],
+    "new-incognito": [true, ""],
+    "new-window": [true, ""],
+    "preferences": [true, ""],
+    "quit": [true, ""],
+    "reopen-closed-tab": [false, ""],
+    "shortcuts": [true, ""],
+    "show-downloads": [true, ""],
+    "webextension-context-menu": [true, "(sss)"],
+    "webextension-notification": [true, "(ssi)"]
+  },
+  "notificationOnly": {
+    "show-downloads": "src/ephy-shell.c show_downloads() withdraws open_notification_id without checking it: NULL with no download notification, GLib's assertion, and ephy_debug_set_fatal_criticals() turns it into a trap (QA ws231, B2)",
+    "webextension-notification": "a WebExtension notification's button; takes (ssi)"
+  }
+}

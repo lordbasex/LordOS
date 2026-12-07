@@ -2,7 +2,7 @@
 
 Design for [#265](https://github.com/lordbasex/LordOS/issues/265): optional client-side ("zero-knowledge") encryption for
 LordOS Cloud with rclone's `crypt` backend. **Status: phase 1 approved by the maintainer on 2026-11-28, with every recommended
-answer of section 9, and built (in development for 0.8.9.6.3).** What was built, and where it differs from this design, is
+answer of section 9, and built (shipped in 0.8.9.6.3).** What was built, and where it differs from this design, is
 docs/CLOUD.md section 20; the differences are listed at the end of this document. It builds on [docs/CLOUD.md](../CLOUD.md) and keeps every rule of that document
 (the closed rc table, `--config ""`, secrets only in the keyring) and of AGENTS.md.
 

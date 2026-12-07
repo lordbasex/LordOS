@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS verwendet den ganzen Datenträger: Alle Partitionen und alle Daten werden gelöscht. Das kann nicht rückgängig gemacht werden.",
   "disk.eraseTitle": "{disk} wird vollständig gelöscht",
   "disk.freeBoot": "LordOS wird zum ersten Eintrag in der Startreihenfolge des Computers. Die anderen Systeme behalten ihre Einträge.",
+  "disk.freeBootWindows": "{win} kann sich beim ersten Start wieder an die erste Stelle setzen; wähle dann LordOS im Startmenü des Computers. Bis LordOS die Zeit aus dem Netz holt, kann seine Uhr um deine Zeitzone abweichen, weil {win} die Uhr des Computers in Ortszeit führt.",
   "disk.freeKeep": "Unverändert bleiben: alle vorhandenen Partitionen und ihre Daten ({parts}). Auch die EFI-Partition {esp} wird nicht formatiert: Es wird ein neuer LordOS-Ordner hinzugefügt, und die Startdateien anderer Systeme bleiben, wie sie sind.",
   "disk.freeNo": "Die Installation neben dem vorhandenen Inhalt dieses Datenträgers ist nicht möglich: {why}",
   "disk.freeText": "Im freien Speicher wird eine neue Partition mit {size} erstellt. Sichere trotzdem alles Wichtige: Ein Datenträger kann immer ausfallen.",

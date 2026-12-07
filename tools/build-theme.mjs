@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeManifest } from './code-manifest.mjs';
+import { reactStopPlugin } from './react-stop-patch.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -60,7 +61,7 @@ async function buildTheme(name) {
       '@lordos/runtime': path.join(root, 'runtime', 'index.js'),
       '@lordos/sdk': path.join(root, 'sdk', 'index.js'),
     },
-    plugins: [appsPlugin],
+    plugins: [appsPlugin, reactStopPlugin],   // React goes on after a task the watchdog stopped (react-stop-patch.mjs)
     define: { 'process.env.NODE_ENV': '"production"' },
     metafile: true,
     logLevel: 'warning',
@@ -83,6 +84,7 @@ async function buildAppHost() {
     outfile: path.join(root, 'assets', 'app-host.bundle.js'),
     bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
+    plugins: [reactStopPlugin],
     define: { 'process.env.NODE_ENV': '"production"' }, metafile: true, logLevel: 'warning',
   });
   const bytes = Object.values(result.metafile.outputs)[0].bytes;
@@ -112,7 +114,7 @@ async function buildThemeHost() {
     bundle: true, format: 'iife', target: 'es2020', minify: !process.env.LORD_NOMINIFY, jsx: 'automatic',
     banner: { js: '"use strict";' },
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
-    plugins: [appsPlugin, madePlugin],
+    plugins: [appsPlugin, madePlugin, reactStopPlugin],
     define: { 'process.env.NODE_ENV': '"production"' }, metafile: true, logLevel: 'warning',
   });
   const bytes = Object.values(result.metafile.outputs).find((o) => o.bytes).bytes;

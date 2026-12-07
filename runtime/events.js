@@ -48,12 +48,15 @@ export function wrapTick() {
   wrapped.__lordWrapped = true;
   globalThis.__lordTick = wrapped;
 }
-export const unregister = (inst) => instances.delete(inst.id);
+// only this instance's own entry: an id lord-server has given to a newer node since is that node's
+export const unregister = (inst) => { if (instances.get(inst.id) === inst) instances.delete(inst.id); };
 
 // React priority for the event in progress (queried by resolveUpdatePriority): clicks and
 // keys are discrete, movement and wheel are continuous; everything else gets the default.
 let priority = DefaultEventPriority;
 export const currentPriority = () => priority;
+// a handler the watchdog stopped skipped run()'s finally (runtime/index.js afterStop)
+export const resetPriority = () => { priority = DefaultEventPriority; };
 
 export function addListener(type, fn) {
   listeners[type].add(fn);

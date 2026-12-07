@@ -10,6 +10,8 @@
 //   queue: add(q, op) undo(q) clear() apply(disk, q)   the pending list and the layout it leads to
 //   parseLog(line)               a LOG line of disk-resize → { kind: 'cmd'|'exit'|'write'|'backup'|'progress'|'text', ... }
 //   report(entries, meta)        the command log as a text file to save in the home folder
+//   firstDisk(list)              the disk Disks selects on open: a USB drive with something in it, else the first internal
+//                                disk; never an empty drive (a DVD drive without a disc)
 //
 // Nothing here touches a disk: the root side (disk-resize-probe, disk-resize) validates every number again and decides.
 
@@ -284,4 +286,14 @@ export function fromBase64(b64) {
   let bits = 0, acc = 0, j = 0;
   for (const ch of s) { acc = (acc << 6) | A.indexOf(ch); bits += 6; if (bits >= 8) { bits -= 8; out[j++] = (acc >> bits) & 255; } }
   return out;
+}
+
+// The disk selected when Disks opens (rc1 dual-boot test: an empty DVD drive was selected, size 0, before the hard disk).
+// A removable drive with media first (a USB stick to write an image to), then the first internal disk that isn't an
+// image file or an optical drive, then anything with a size, then the first in the list.
+export function firstDisk(list) {
+  const ds = Array.isArray(list) ? list : [];
+  const real = (d) => d && Number(d.size) > 0 && d.transport !== 'optical';
+  return ds.find((d) => real(d) && d.removable) || ds.find((d) => real(d) && d.transport !== 'loop') ||
+    ds.find((d) => d && Number(d.size) > 0) || ds[0];
 }

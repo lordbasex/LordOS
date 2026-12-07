@@ -442,6 +442,19 @@ static int restore_table(int fd, const Probe *p, const FpSnap *before) {
     return ok ? 0 : -1;
 }
 
+/* What set_table writes and asks the kernel, as LOG lines: the two table copies ("write {...}", from s, the bytes the
+ * decision was made on) and the BLKPG call. The dry run says them too, so its list is every write (rc1 dual-boot test).
+ * 0, or -1 when the new end can't go into this table. */
+static int say_table(const Probe *p, const FpSnap *s, uint64_t want) {
+    char w[2][RZ_WRITE_LINE];
+    if (!s->lsec || (p->f.start + want) % s->lsec) return -1;
+    if (rz_table_writes(s, p->num - 1, (p->f.start + want) / s->lsec - 1, w) != 2) return -1;
+    admin_say("LOG", "write %s", w[0]);   /* i18n-ok: JSON for the app */
+    admin_say("LOG", "write %s", w[1]);   /* i18n-ok: JSON for the app */
+    admin_say("LOG", "cmd ioctl BLKPG_RESIZE_PARTITION %s start=%" PRIu64 " length=%" PRIu64, p->t.name, p->f.start, want);   /* i18n-ok: what the kernel is asked, for the log */
+    return 0;
+}
+
 /* The new end into the table, proven; then the kernel. NULL or the error code (the table is then back as it was,
  * unless the code is disk.resize.restoreFailed). */
 static const char *set_table(const Probe *p, uint64_t want) {
@@ -452,7 +465,7 @@ static const char *set_table(const Probe *p, uint64_t want) {
     edited = again;
     unsigned idx = p->num - 1;
     uint64_t end = (p->f.start + want) / again.lsec - 1;
-    if ((p->f.start + want) % again.lsec || rz_gpt_set_end(&edited, idx, end)) return "disk.resize.tableWriteFailed";
+    if ((p->f.start + want) % again.lsec || rz_gpt_set_end(&edited, idx, end) || say_table(p, &again, want)) return "disk.resize.tableWriteFailed";
     char disk[48];
     snprintf(disk, sizeof disk, "/dev/%s", p->t.disk);
     int fd = open(disk, O_RDWR | O_CLOEXEC);
@@ -663,6 +676,7 @@ void disk_act_resize(const AdminReq *r, const char *arg, size_t len) {
 
     if (shrink) {
         if (fs_resize(p, want, dry)) { disk_admin_job_end(p->t.disk); return; }
+        if (dry && say_table(p, &p->snap, want)) { disk_admin_job_end(p->t.disk); admin_err("disk.resize.tableWriteFailed", NULL); return; }
         if (!dry) {
             /* nothing may have claimed it while the tool ran */
             int fd = open(p->t.dev, O_RDONLY | O_EXCL | O_NONBLOCK | O_CLOEXEC);
@@ -678,6 +692,7 @@ void disk_act_resize(const AdminReq *r, const char *arg, size_t len) {
             }
         }
     } else {
+        if (dry && say_table(p, &p->snap, want)) { disk_admin_job_end(p->t.disk); admin_err("disk.resize.tableWriteFailed", NULL); return; }
         if (!dry) {
             const char *e = set_table(p, want);
             if (e) {

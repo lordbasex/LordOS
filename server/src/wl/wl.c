@@ -5540,6 +5540,20 @@ static Surf *surface_at_r(Surf *s, float lx, float ly, float *ox, float *oy) {
     return NULL;
 }
 
+/* paint.c's question (paint_surface_takes) for the UI's hit test: a toplevel that set an input region takes the pointer
+ * only inside it or one of its subsurfaces' (surface_at, the same test pointer delivery makes), so a click outside goes
+ * to what lies under its box. Waydroid's multi-window mode draws every Android app as a display-sized transparent window
+ * with only the task's rectangle as input; a GTK window's shadow outside its resize border is the same. Anything else
+ * keeps its whole box, as before: no region, nothing drawn yet, an X11 window (X routes its own input), the fullscreen
+ * one (presented above the UI, wl_paint), and a node that is not the window's own (a preview: origin() is its node's). */
+static int node_surface_takes(const Node *n, float x, float y) {
+    Surf *s = find(n->term);
+    if (!s || s->xw || s == fs_surf || s->role != R_TOPLEVEL || !s->content || !s->has_input || s->node != n->id) return 1;
+    float ox, oy, lx, ly;
+    if (!origin(s, &ox, &oy)) return 1;
+    return surface_at(s, x - ox, y - oy, &lx, &ly) != NULL;
+}
+
 static uint32_t enter_serial;           /* the serial of the last wl_pointer.enter (pointer-warp, wl_warp.c) */
 static void pointer_enter(Surf *s, float lx, float ly) {
     if (pointer_focus == s) return;
@@ -5694,7 +5708,21 @@ static struct {
     size_t len, cap;
     int npaths;
     int x;                              /* the source is an X app's drag (xwm reads it) */
+    int want, kind;                     /* what the taker takes (DNDG_*), and the kind asked for (dndg_pick) */
+    char mime[256];                     /* the type asked for */
+    char *text, *data;                  /* once read: the text (DNDG_TEXT), or one file's bytes (DNDG_DATA) */
+    size_t text_len, data_len;
+    char name[DNDG_NAME_MAX + 1];       /* that file's name (dndg_data_name) */
+    int done;                           /* what was read: DNDG_FILES, DNDG_TEXT or DNDG_DATA (0 nothing) */
 } in_drop = { .fd = -1 };
+
+/* the types of the drag that may give LordOS something: its Source's, or the X app's (xsrc_mimes) */
+static int drag_mimes(const Source *src, int x, const char **m) {
+    int n = 0;
+    if (src) for (int i = 0; i < src->nmimes && n < MAX_MIMES; i++) m[n++] = src->mimes[i];
+    else if (x) for (int i = 0; i < nxsrc && n < MAX_MIMES; i++) m[n++] = xsrc_mimes[i];
+    return n;
+}
 
 /* The drag icon, if one is shown, and where (under the pointer, moved by its attach and offset). */
 static Surf *dnd_icon_at(float *x, float *y) {
@@ -5890,22 +5918,26 @@ static void dnd_x_enter(Surf *t) {
     drag.xtarget = 1;
 }
 
-/* An app's drag that carries files and may copy them: LordOS itself takes it (Files, dnd_take_files). */
-static int dnd_files_in(void) {
+/* An app's drag that may copy what it carries: LordOS itself may take it (dnd_take_files): files (Files, the desktop,
+ * an app's onFilesDrop), a link or text (an app's onTextDrop: Terminal), one file's bytes (Files: a browser's image).
+ * The type told to the source: the one a taker of everything would read (dndg_pick). */
+static const char *dnd_lord_type(void) {
+    const char *m[MAX_MIMES], *t = NULL;
     if (drag.xsrc) {                    /* an X app's: only once xwm said its files may reach LordOS */
-        for (int i = 0; !drag.contained && i < nxsrc; i++) if (!strcmp(xsrc_mimes[i], "text/uri-list")) return 1;
-        return 0;
+        if (drag.contained) return NULL;
+    } else {
+        if (!drag.src || drag.contained || !(dnd_source_actions() & DND_COPY)) return NULL;
+        if (tldrag_following()) return NULL;   /* a tab torn off is a window, not something for LordOS (tldrag.c) */
     }
-    if (!drag.src || drag.contained || !(dnd_source_actions() & DND_COPY)) return 0;
-    if (tldrag_following()) return 0;   /* a tab torn off is a window, not files for LordOS (tldrag.c) */
-    for (int i = 0; i < drag.src->nmimes; i++) if (!strcmp(drag.src->mimes[i], "text/uri-list")) return 1;
-    return 0;
+    int n = drag_mimes(drag.src, drag.xsrc, m);
+    return dndg_pick(m, n, DNDG_FILES | DNDG_DATA | DNDG_TEXT, &t) ? t : NULL;
 }
 static void dnd_over_lord(void) {
-    if (drag.over_lord || !dnd_files_in()) return;
+    const char *t;
+    if (drag.over_lord || !(t = dnd_lord_type())) return;
     drag.over_lord = 1;
     if (drag.xsrc) { xwm_xdrag_status(1, DND_COPY); return; }
-    wl_data_source_send_target(drag.src->res, "text/uri-list");
+    wl_data_source_send_target(drag.src->res, t);
     if (wl_resource_get_version(drag.src->res) >= 3) wl_data_source_send_action(drag.src->res, DND_COPY);
 }
 
@@ -5962,10 +5994,11 @@ static void dnd_cancel(void) {
     dnd_end();
 }
 
-/* The app's files dropped on LordOS: Files claims the drop while the UI handles that release (wl_drop_claim);
- * only then is its list asked for and read (at most URIL_DRAG_MAX_BYTES, from the event loop, within DNDG_READ_MS),
- * and the local paths go to JS ("filesdrop" on window 0). A drop not claimed at its release, a list that takes
- * too long or has no local path, is cancelled to its source. */
+/* The app's drop on LordOS: a taker claims it while the UI handles that release (wl_drop_claim, saying what it takes);
+ * only then is the type picked for it asked for and read (at most URIL_DRAG_MAX_BYTES of a file list, DNDG_TEXT_MAX of
+ * text, DNDG_DATA_MAX of one file's bytes, from the event loop, within DNDG_READ_MS), and what it gave goes to JS
+ * ("filesdrop" on window 0, { kind }). A drop not claimed at its release, or that takes too long or gives nothing
+ * (a file list without one local path, for a taker of files only), is cancelled to its source. */
 static void in_drop_close(void) {
     if (in_drop.ev) wl_event_source_remove(in_drop.ev);
     if (in_drop.timer) wl_event_source_remove(in_drop.timer);
@@ -5975,6 +6008,17 @@ static void in_drop_close(void) {
     in_drop.fd = -1;
     in_drop.buf = NULL;
     in_drop.len = in_drop.cap = 0;
+}
+/* what an earlier drop gave and JS didn't take */
+static void in_drop_forget(void) {
+    free(in_drop.paths);
+    free(in_drop.text);
+    free(in_drop.data);
+    in_drop.paths = in_drop.text = in_drop.data = NULL;
+    in_drop.npaths = 0;
+    in_drop.text_len = in_drop.data_len = 0;
+    in_drop.name[0] = 0;
+    in_drop.done = 0;
 }
 /* the drop ends without files: its source (if it lives) is told cancelled */
 static void in_drop_cancel(void) {
@@ -5992,11 +6036,20 @@ static int dnd_contained(struct wl_client *c) {
 static int in_drop_ready(int fd, uint32_t mask, void *data) {
     (void)mask; (void)data;
     int full = 0;
+    size_t max = in_drop.kind == DNDG_DATA ? DNDG_DATA_MAX : in_drop.kind == DNDG_TEXT ? DNDG_TEXT_MAX : URIL_DRAG_MAX_BYTES;
     for (;;) {
-        if (in_drop.len + 4096 > in_drop.cap) {
+        if (in_drop.len == in_drop.cap) {
+            if (in_drop.cap >= max) {       /* more than that is refused whole: a list's last line may be cut short */
+                char probe;
+                ssize_t more = read(fd, &probe, 1);
+                if (more < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
+                if (more > 0) full = 1;
+                break;
+            }
             size_t cap = in_drop.cap ? in_drop.cap * 2 : 8192;
-            char *nb = cap <= URIL_DRAG_MAX_BYTES ? realloc(in_drop.buf, cap) : NULL;
-            if (!nb) { full = 1; break; }   /* a longer list is refused whole: its last line may be cut short */
+            if (cap > max) cap = max;
+            char *nb = realloc(in_drop.buf, cap);
+            if (!nb) { full = 1; break; }
             in_drop.buf = nb;
             in_drop.cap = cap;
         }
@@ -6005,22 +6058,43 @@ static int in_drop_ready(int fd, uint32_t mask, void *data) {
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
         break;                              /* end (or error): done */
     }
-    /* the same reader as a file list on the clipboard (urilist.c): only this machine's files, good paths */
-    free(in_drop.paths);
-    size_t plen = 0;
-    int cut = 0, count = 0;
-    in_drop.paths = in_drop.len && !full ? uril_parse(in_drop.buf, in_drop.len, 0, &cut, &plen, &count) : NULL;
-    in_drop.npaths = in_drop.paths && count <= URIL_MAX_PATHS ? count : 0;
-    int ok = in_drop.gate.claimed && in_drop.npaths > 0;
-    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: dropped files read: %zu bytes, %d paths%s\n", in_drop.len, in_drop.npaths, full ? " (too long)" : "");
+    in_drop_forget();
+    int ok = 0;
+    if (in_drop.gate.claimed && in_drop.len && !full) {
+        if (in_drop.kind == DNDG_FILES) {
+            /* the same reader as a file list on the clipboard (urilist.c): only this machine's files, good paths */
+            size_t plen = 0;
+            int cut = 0, count = 0;
+            in_drop.paths = uril_parse(in_drop.buf, in_drop.len, 0, &cut, &plen, &count);
+            in_drop.npaths = in_drop.paths && count <= URIL_MAX_PATHS ? count : 0;
+            if (in_drop.npaths > 0) ok = DNDG_FILES;
+            else if (in_drop.want & DNDG_TEXT) {    /* links, not files: as text, for a taker of text */
+                in_drop.text = dndg_text("text/uri-list", in_drop.buf, in_drop.len, &in_drop.text_len);
+                if (in_drop.text) ok = DNDG_TEXT;
+            }
+        } else if (in_drop.kind == DNDG_TEXT) {
+            in_drop.text = dndg_text(in_drop.mime, in_drop.buf, in_drop.len, &in_drop.text_len);
+            if (in_drop.text) ok = DNDG_TEXT;
+        } else if (in_drop.kind == DNDG_DATA && !dndg_data_name(in_drop.mime, in_drop.name, sizeof in_drop.name)) {
+            in_drop.data = in_drop.buf;     /* the bytes as they are: Files writes them under that name */
+            in_drop.data_len = in_drop.len;
+            in_drop.buf = NULL;
+            ok = DNDG_DATA;
+        }
+    }
+    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop read: %zu bytes of %s, %s%s\n", in_drop.len, in_drop.mime,
+                                         ok == DNDG_FILES ? "files" : ok == DNDG_TEXT ? "text" : ok == DNDG_DATA ? "a file's data" : "nothing",
+                                         full ? " (too long)" : "");
     if (in_drop.src && ok && wl_resource_get_version(in_drop.src->res) >= 3) wl_data_source_send_dnd_finished(in_drop.src->res);
     else if (in_drop.src && !ok) wl_data_source_send_cancelled(in_drop.src->res);
     in_drop.src = NULL;
-    if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(ok, DND_COPY); }
+    if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(ok != 0, DND_COPY); }
     in_drop_close();
     dndg_reset(&in_drop.gate);
-    if (ok) emit_id(0, "filesdrop", "{}");
-    else { free(in_drop.paths); in_drop.paths = NULL; in_drop.npaths = 0; }
+    if (ok) {
+        in_drop.done = ok;
+        emit_id(0, "filesdrop", ok == DNDG_FILES ? "{\"kind\":\"files\"}" : ok == DNDG_TEXT ? "{\"kind\":\"text\"}" : "{\"kind\":\"data\"}");
+    } else in_drop_forget();
     return 0;
 }
 static int in_drop_timeout(void *data) {
@@ -6036,11 +6110,18 @@ static void dnd_take_files(void) {
     in_drop.src = src;
     dndg_drop(&in_drop.gate);
 }
-int wl_drop_claim(void) {
+int wl_drop_claim(int want) {
     Source *src = in_drop.src;
-    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop claimed by Files: %s%s\n", src ? "a Wayland app's" : in_drop.x ? "an X app's" : "none",
-                                         in_drop.gate.pending && in_drop.gate.claimable ? "" : " (not claimable)");
-    if ((!src && !in_drop.x) || (src && dnd_contained(wl_resource_get_client(src->res))) || !dndg_claim(&in_drop.gate)) return 0;
+    const char *m[MAX_MIMES], *mime = NULL;
+    int n = drag_mimes(src, in_drop.x, m);
+    int kind = (src || in_drop.x) ? dndg_pick(m, n, want & (DNDG_FILES | DNDG_TEXT | DNDG_DATA), &mime) : 0;
+    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop claimed (takes %d): %s, kind %d%s\n", want, src ? "a Wayland app's" : in_drop.x ? "an X app's" : "none",
+                                         kind, in_drop.gate.pending && in_drop.gate.claimable ? "" : " (not claimable)");
+    /* nothing this taker takes: the drop stays claimable for another one at the same release */
+    if (!kind || (src && dnd_contained(wl_resource_get_client(src->res))) || !dndg_claim(&in_drop.gate)) return 0;
+    in_drop.want = want;
+    in_drop.kind = kind;
+    snprintf(in_drop.mime, sizeof in_drop.mime, "%s", mime);
     int p[2];
     if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) { in_drop_cancel(); return 0; }
     in_drop.fd = p[0];
@@ -6051,24 +6132,34 @@ int wl_drop_claim(void) {
         in_drop_cancel();
         return 0;
     }
-    if (in_drop.x) { xwm_xdrag_receive("text/uri-list", p[1]); return 1; }     /* read from the X app */
-    wl_data_source_send_send(src->res, "text/uri-list", p[1]);
+    if (in_drop.x) { xwm_xdrag_receive(in_drop.mime, p[1]); return kind; }   /* read from the X app */
+    wl_data_source_send_send(src->res, in_drop.mime, p[1]);
     close(p[1]);
     if (wl_resource_get_version(src->res) >= 3) wl_data_source_send_dnd_drop_performed(src->res);
-    return 1;
+    return kind;
 }
 void wl_drop_release_done(void) {
     if (dpy && dndg_release_done(&in_drop.gate)) in_drop_cancel();    /* nobody took it at its release */
 }
 const char *wl_drop_paths(int *n) {
-    *n = in_drop.paths ? in_drop.npaths : 0;
+    *n = in_drop.done == DNDG_FILES && in_drop.paths ? in_drop.npaths : 0;
     return *n ? in_drop.paths : NULL;
 }
-void wl_drop_clear(void) {
-    free(in_drop.paths);
-    in_drop.paths = NULL;
-    in_drop.npaths = 0;
+const char *wl_drop_text(size_t *len) {
+    *len = in_drop.done == DNDG_TEXT && in_drop.text ? in_drop.text_len : 0;
+    return *len ? in_drop.text : NULL;
 }
+char *wl_drop_take_data(size_t *len, char *name, size_t n) {
+    *len = 0;
+    if (in_drop.done != DNDG_DATA || !in_drop.data) return NULL;
+    char *d = in_drop.data;
+    *len = in_drop.data_len;
+    snprintf(name, n, "%s", in_drop.name);
+    in_drop.data = NULL;
+    in_drop.data_len = 0;
+    return d;
+}
+void wl_drop_clear(void) { in_drop_forget(); }
 
 static void dnd_drop(void) {
     if (drag.xtarget) {                 /* an X window: XdndDrop if its last status took it */
@@ -6152,7 +6243,7 @@ static void xdrag_pointer(float x, float y, Node *hit) {
 static void xdrag_release(void) {
     if (getenv("LORD_WL_DEBUG"))
         fprintf(stderr, "wayland: X drag released: %s%s%s%s\n", drag.on && drag.xsrc ? "running" : "not running",
-                drag.focus ? ", over a Linux window" : "", drag.over_lord ? ", over LordOS with files" : "",
+                drag.focus ? ", over a Linux window" : "", drag.over_lord ? ", over LordOS with something for it" : "",
                 drag.contained ? ", files kept from LordOS" : "");
     xwm_xdrag_out(0);
     if (!drag.on || !drag.xsrc || drag.focus || !drag.over_lord) return;
@@ -8092,6 +8183,7 @@ int wl_start(void) {
     wl_list_init(&prim_devices);
     wl_list_init(&inhibitors);
     wl_global_create(dpy, &zwp_primary_selection_device_manager_v1_interface, 1, NULL, bind_pdm);   /* middle-click paste */
+    paint_surface_takes = node_surface_takes;  /* the UI's hit test follows input regions (paint.c) */
     wl_global_create(dpy, &xdg_wm_base_interface, 7, NULL, bind_wm_base);   /* 7: constrained_* states */
     wl_global_create(dpy, &zxdg_decoration_manager_v1_interface, 1, NULL, bind_decm);
     wl_list_init(&exports);
@@ -8154,6 +8246,7 @@ int wl_start(void) {
 
 void wl_stop(void) {
     if (!dpy) return;
+    paint_surface_takes = NULL;
     xwl_stop();
     wl_display_destroy_clients(dpy);
     wl_display_destroy(dpy);

@@ -22,7 +22,7 @@
 // and decide what a click on its Dock item does while it has windows (Machines: its library when only machines are open):
 //   registerDockActivate('machines', (entry) => true when it handled the click, false for the usual)
 import { createElement as h } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { addListener } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
@@ -42,9 +42,10 @@ import { restoredIds } from './sessionrestore.jsx';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
 import { trashMenuItems } from './trashmenumodel.js';
+import { defaultOpenerId } from './defaults.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
-  LAUNCHER, LOCKED, FIRST, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
+  LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
   DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX,
 } from './dockmodel.js';
 
@@ -196,13 +197,21 @@ export function dockIdOfWindow(w) {
 // opts.launcher: { Icon } draws the app launcher as a Dock item (without it, the theme has its own
 // button and the launcher item is left out).
 export function useDockEntries(defaults = [], opts = {}) {
-  const typedDefaults = [FIRST, ...defaults.map((d) => dockIdOf(d)).filter(Boolean)].filter((x, i, a) => a.indexOf(x) === i);
-  if (!typedDefaults.includes(LAUNCHER)) typedDefaults.splice(1, 0, LAUNCHER);
-  themeDefaults = typedDefaults;
   const s = useStore(settings);
   const badges = useStore(webBadges);
   const { windows: wins, focused } = useWindows();
   const apps = useLauncherApps();
+  // the browser links open in (sysopen.js) joins the defaults; looked up again only when the installed apps change.
+  // A Dock the person arranged keeps its own list (fromSettings: settings.dockPinned)
+  const fresh = s.dockPinned == null;
+  const browser = useMemo(() => {
+    if (!fresh) return null;
+    try { return defaultOpenerId('x-scheme-handler/https'); } catch (e) { return null; }
+  }, [apps, fresh]);
+  let typedDefaults = [FIRST, ...defaults.map((d) => dockIdOf(d)).filter(Boolean)].filter((x, i, a) => a.indexOf(x) === i);
+  if (!typedDefaults.includes(LAUNCHER)) typedDefaults.splice(1, 0, LAUNCHER);
+  typedDefaults = withDefaultBrowser(typedDefaults, browser);
+  themeDefaults = typedDefaults;
   const byId = new Map(apps.map((a) => [a.id, a]));
   const appFor = (id) => {
     const p = parseDockId(id);

@@ -24,6 +24,8 @@ if [ -n "${RCLONE_DEB:-}" ]; then
     [ -f "$RCLONE_DEB" ] || { echo "build-arm64.sh: RCLONE_DEB $RCLONE_DEB not found" >&2; exit 1; }
     cp "$RCLONE_DEB" "$WORK/iso/out/"
 fi
+# and it must not reach the chroot (the env below inherits this environment): build.sh would take the host path
+unset RCLONE_DEB
 
 # the new namespace's mounts go away with this process, and none reaches the host's /dev or /run
 exec unshare --mount --propagation private sh -eu -c '

@@ -9,7 +9,8 @@
  *
  *   - an application action: org.gtk.Actions.Activate(<name>, [], {}) on the app's own well-known bus name, at its
  *     GApplication object path (gtkmenu_object_path), only when the name's owner is the very process of the window's
- *     Wayland client (GetConnectionUnixProcessID, hw/gtkact.c), sent to that owner's unique name. The action must be in
+ *     Wayland client (GetConnectionUnixProcessID, hw/gtkact.c) and its Describe says enabled with no parameter type,
+ *     sent to that owner's unique name. The action must be in
  *     GTKMENU_ACTIONS for that app id: never a parameter, never an action of another app, never a name from JS (the
  *     table's own string is sent). Never for an Xwayland, sandboxed (Flatpak), isolated LordOS or protected window.
  *   - a keyboard shortcut: one of GTKMENU_KEYS, sent only to the window that has the keyboard (wl.c
@@ -46,6 +47,7 @@ static const GtkMenuKey GTKMENU_KEYS[] = {
     { "back", GTKMENU_ALT, KEY_LEFT, 0 },             { "forward", GTKMENU_ALT, KEY_RIGHT, 0 },
     { "home", GTKMENU_ALT, KEY_HOME, 0 },             { "bookmarkPage", GTKMENU_CTRL, KEY_D, 'd' },
     { "showBookmarks", GTKMENU_CTRL | GTKMENU_SHIFT, KEY_O, 'o' },
+    { "showDownloads", GTKMENU_CTRL | GTKMENU_SHIFT, KEY_Y, 'y' },
 };
 #define GTKMENU_NKEYS (sizeof GTKMENU_KEYS / sizeof GTKMENU_KEYS[0])
 
@@ -55,14 +57,17 @@ static inline const GtkMenuKey *gtkmenu_key(const char *name) {
     return NULL;
 }
 
-/* app id → the application actions its menus may activate (GApplication's "app." prefix left out) */
+/* app id → the application actions its menus may activate (GApplication's "app." prefix left out). Each one is checked
+ * against the app's own description (org.gtk.Actions.DescribeAll; tests/data/gtkmenu/) and must take no parameter;
+ * lord-server asks Describe again before every Activate (hw/gtkact.c). Never an action that only a notification's
+ * button may run: GNOME Web's "show-downloads" withdraws a notification that isn't there (a NULL id, GLib's
+ * assertion, and GNOME Web makes criticals fatal), so Downloads is its own Ctrl+Shift+Y (showDownloads) instead. */
 typedef struct { const char *app; const char *action; } GtkMenuAction;
 static const GtkMenuAction GTKMENU_ACTIONS[] = {
     { "org.gnome.Epiphany", "new-window" },       { "org.gnome.Epiphany", "new-incognito" },
     { "org.gnome.Epiphany", "reopen-closed-tab" }, { "org.gnome.Epiphany", "history" },
-    { "org.gnome.Epiphany", "show-downloads" },   { "org.gnome.Epiphany", "preferences" },
-    { "org.gnome.Epiphany", "clear-data-view" },  { "org.gnome.Epiphany", "import-bookmarks" },
-    { "org.gnome.Epiphany", "export-bookmarks" },
+    { "org.gnome.Epiphany", "preferences" },      { "org.gnome.Epiphany", "clear-data-view" },
+    { "org.gnome.Epiphany", "import-bookmarks" }, { "org.gnome.Epiphany", "export-bookmarks" },
 };
 #define GTKMENU_NACTIONS (sizeof GTKMENU_ACTIONS / sizeof GTKMENU_ACTIONS[0])
 

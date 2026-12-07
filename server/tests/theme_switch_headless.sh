@@ -134,15 +134,16 @@ if ! command -v node >/dev/null 2>&1 || [ ! -x build/wlperf-client ] || ! node t
     exit $R
 fi
 printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "en", "theme": "default"}\n' >"$S/home/.config/lordos/settings.json"
-run_server "$S" "$S/themes/default/theme.bundle.js" 60
+# 150 s: on the CPU path of a CI runner (nested KVM) each of the five desktops takes 6 to 20 s to load (5.7 MB of
+# JavaScript) plus the scene's 5 s with the apps back, so the round takes 55 to 100 s
+run_server "$S" "$S/themes/default/theme.bundle.js" 150
 i=0
 while [ $i -lt 40 ] && [ ! -S "$S/wayland-0" ]; do sleep 0.25; i=$((i + 1)); done
-# as long as the session (60 s): the round takes over 45 s on a loaded machine, and a client that ended on its own
-# (exit 0) is not one the switches dropped
-XDG_RUNTIME_DIR="$S" WAYLAND_DISPLAY=wayland-0 ./build/wlperf-client frames 58 >"$S/client.log" 2>&1 &
+# as long as the session (150 s), and a client that ended on its own (exit 0) is not one the switches dropped
+XDG_RUNTIME_DIR="$S" WAYLAND_DISPLAY=wayland-0 ./build/wlperf-client frames 148 >"$S/client.log" 2>&1 &
 C=$!
 i=0
-while [ $i -lt 120 ] && ! grep -q "SCENE 4 " "$S/home/.cache/lordos/shell.log" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+while [ $i -lt 290 ] && ! grep -q "SCENE 4 " "$S/home/.cache/lordos/shell.log" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
 sleep 1
 L=$(logs "$S")
 R3=0

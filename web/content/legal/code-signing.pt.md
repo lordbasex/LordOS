@@ -38,7 +38,7 @@ A Loja e a janela de instalação mostram um destes níveis de confiança:
 | **Assinado por <nome>** | assinado com uma chave que o LordOS não conhece |
 | **Sem assinatura** | não tem assinatura |
 
-**Por enquanto só o nível LordOS pode ser instalado** (desde a 0.8.10, em desenvolvimento). O `lord-server` recusa, no seu próprio código em C, qualquer `.lpk` que não esteja assinado com a chave do LordOS, então nenhum app ou script consegue contornar isso, e a Loja mostra o nível com a mensagem "Ainda não é possível instalar apps de outros autores. Isso está previsto para o LordOS 1.0." Os outros níveis continuam aparecendo para os apps instalados antes, que continuam funcionando e podem ser removidos. **Instalar apps de outros autores está previsto para o LordOS 1.0.**
+**Por enquanto só o nível LordOS pode ser instalado** (desde a 0.8.10). O `lord-server` recusa, no seu próprio código em C, qualquer `.lpk` que não esteja assinado com a chave do LordOS, então nenhum app ou script consegue contornar isso, e a Loja mostra o nível com a mensagem "Ainda não é possível instalar apps de outros autores. Isso está previsto para o LordOS 1.0." Os outros níveis continuam aparecendo para os apps instalados antes, que continuam funcionando e podem ser removidos. **Instalar apps de outros autores está previsto para o LordOS 1.0.**
 
 Outras regras protegem você depois da instalação:
 

@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS använder hela skivan: alla partitioner och all data raderas. Det kan inte ångras.",
   "disk.eraseTitle": "Hela {disk} raderas",
   "disk.freeBoot": "LordOS blir första posten i datorns startordning. De andra systemen behåller sina poster.",
+  "disk.freeBootWindows": "{win} kan lägga sig först igen första gången det startar; välj då LordOS i datorns startmeny. Tills LordOS får tiden från nätverket kan klockan gå fel med din tidszon, eftersom {win} håller datorns klocka i lokal tid.",
   "disk.freeKeep": "Det här lämnas orört: alla befintliga partitioner och deras data ({parts}). EFI-partitionen {esp} formateras inte heller: en ny LordOS-mapp läggs till på den, och andra systems startfiler förblir som de är.",
   "disk.freeNo": "Det går inte att installera bredvid det som finns på den här skivan: {why}",
   "disk.freeText": "En ny partition på {size} skapas i ledigt utrymme. Säkerhetskopiera ändå allt viktigt: en skiva kan alltid gå sönder.",

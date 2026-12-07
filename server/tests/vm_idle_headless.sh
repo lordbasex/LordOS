@@ -57,7 +57,10 @@ printf '{"schema": 9, "desktopChosen": true, "language": "en", "guestLauncherKep
 cat >"$D/theme.js" <<EOF
 (() => {
   const STARTUP_MS = $STARTUP_S * 1000;
-  const t0 = Date.now();
+  // the grace counts from the end of the theme's evaluation (a timer runs only after it): on a CI runner's CPU path
+  // the 5.7 MB bundle takes 6 to 20 s to evaluate, and the start's one-shot timers (sdk/index.js, 5 s) came after a
+  // grace counted from here
+  let t0 = Infinity;
   const all = {}, idle = {};
   const callerOf = () => {
     const at = String(new Error().stack || '').split('\n').filter((l) => l.includes(' at ')).slice(2);
@@ -84,16 +87,19 @@ cat >"$D/theme.js" <<EOF
   wrap('vm', globalThis.lord && lord.vm);
   wrap('vmcli', globalThis.lord && lord.vmcli);
   const dump = (tag, c) => { for (const [k, e] of Object.entries(c).sort((x, y) => y[1].n - x[1].n)) console.log(\`VMIDLE \${tag} \${e.n} calls, \${(e.ms / e.n).toFixed(3)} ms mean, \${e.max.toFixed(2)} ms max: \${k}\`); };
-  setTimeout(() => { dump('all', all); dump('idle', idle); console.log('VMIDLE done'); }, STARTUP_MS + $IDLE_S * 1000);
+  setTimeout(() => {
+    t0 = Date.now();
+    setTimeout(() => { dump('all', all); dump('idle', idle); console.log('VMIDLE done'); }, STARTUP_MS + $IDLE_S * 1000);
+  }, 0);
 })();
 EOF
 cat "$THEME" >>"$D/theme.js"
 env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
     XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LANG=C.UTF-8 \
-    "$SERVER" --headless 1280x800 --theme "$D/theme.js" --timeout $((STARTUP_S + IDLE_S + 60)) >"$D/out.log" 2>&1 &
+    "$SERVER" --headless 1280x800 --theme "$D/theme.js" --timeout $((STARTUP_S + IDLE_S + 80)) >"$D/out.log" 2>&1 &
 P=$!
 LOGS="$D/out.log $D/home/.cache/lordos/shell.log $D/home/.cache/lordos/compositor.log"
-for k in $(seq 1 $(((STARTUP_S + IDLE_S + 40) * 10))); do grep -aqs 'VMIDLE done' $LOGS && break; kill -0 $P 2>/dev/null || break; sleep 0.1; done
+for k in $(seq 1 $(((STARTUP_S + IDLE_S + 60) * 10))); do grep -aqs 'VMIDLE done' $LOGS && break; kill -0 $P 2>/dev/null || break; sleep 0.1; done
 grep -aqs 'VMIDLE done' $LOGS || { echo "FAIL: the scene did not finish"; tail -20 $LOGS 2>/dev/null; exit 1; }
 grep -ah 'VMIDLE \(all\|idle\)' $LOGS | sed 's/.*VMIDLE /  /' | sort -u
 [ -n "$MEASURE" ] && { grep -ah 'stall: .*call vm\.' $LOGS | sed 's/^/  /' | head -5; exit 0; }

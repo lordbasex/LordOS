@@ -343,6 +343,12 @@ build/rcplan-test: tests/rcplan_test.c src/wl/rcplan.c src/wl/rcplan.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/rcplan_test.c src/wl/rcplan.c
 	./$@ || { rm -f $@; exit 1; }
+# the desktop's memory protection (src/sec/cgroup.h, docs/SESSIONS.md "Memory"): app limits, memory.low, OOM score
+test: build/cgmem-test
+build/cgmem-test: tests/cgmem_test.c src/sec/cgroup.c src/sec/cgroup.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgmem_test.c src/sec/cgroup.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 test: build/cgroup-restart-test
 build/cgroup-restart-test: tests/cgroup_restart_test.c src/sec/cgroup.c src/sec/cgroup.h
 	@mkdir -p build
@@ -784,7 +790,7 @@ build/logclean-test: tests/logclean_test.c src/ui/logclean.c src/ui/logclean.h
 	./$@ || { rm -f $@; exit 1; }
 # tests/timer_order_test.c: the JS timers (src/ui/js_prelude.h) against the prelude they replaced
 test: build/timer-order-test
-build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h $(QJS_OBJ)
+build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h src/ui/stoporigin.h $(QJS_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/timer_order_test.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
@@ -1251,7 +1257,11 @@ build/fskbd-client: tests/fskbd_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/fskbd_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 build/fskbd-x11: tests/fskbd_x11.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/fskbd_x11.c -lxcb
-test: build/fskbd-client
+# a large transparent window with a small input region over another: clicks outside the region reach the window under it
+# (the UI's hit test follows input regions: src/ui/paint.c hit(), src/wl/wl.c node_surface_takes; tests/hitregion_headless.sh)
+build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+test: build/fskbd-client build/hitregion-client
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
 test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11

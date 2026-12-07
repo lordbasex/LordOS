@@ -5,7 +5,7 @@ import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from 'react-rec
 import { Component, createContext, createElement, useEffect, useState } from 'react';
 import { retryDelay, nextFailures, describeThrown, shortStack } from './rootguard.js';
 import { flatten, normalize, applyStyle } from './style.js';
-import { register, unregister, ops, wrapTick, currentPriority, addListener, setKeyFilter, setKeyFocus, setModGrab, instanceOf } from './events.js';
+import { register, unregister, ops, wrapTick, currentPriority, resetPriority, addListener, setKeyFilter, setKeyFocus, setModGrab, instanceOf } from './events.js';
 
 export { addListener, setKeyFilter, setKeyFocus, setModGrab, instanceOf };
 export { setLayout, getLayout, layouts, modifiers, capsLock } from './keymap.js';
@@ -176,6 +176,46 @@ export function setHostGuard(fn) { if (!hostGuard) hostGuard = fn; }
 let rootError = null;
 export function setRootErrorHandler(fn) { if (!rootError) rootError = fn; }
 
+// The host nodes made since the last commit: those a render React threw away never got a place (resetAfterCommit and
+// afterStop, below). And those taken off the screen whose deletion's passive phase (detachDeletedInstance) hasn't run
+// yet: a commit stopped before it never destroys them.
+const fresh = new Set(), removed = new Set();
+export const hostCounts = { unplaced: 0 };
+
+// A render React threw away leaves the nodes it made behind: a transition cut by a more urgent update and started
+// again, a render that suspended and is retried, one that threw and is done again, one the watchdog stopped. React
+// keeps one render in progress per root and commits only a finished one, and every node of a commit is in place once
+// its mutations are done (put in a parent as it was made, appendInitialChild, or by the commit itself). So after a
+// commit's mutations, a node made since the last one that hangs from nothing was made by a render React threw away and
+// will never touch again. Those under it (appended as they were made) go with it: lord.destroy takes the children,
+// and each is marked deleted and taken off the event registry. Nothing placed, nor already deleted, is touched.
+function dropUnplaced() {
+  for (const inst of fresh) {
+    if (inst.host || inst.deleted) continue;
+    const forget = (n) => { for (let c = n.first; c; c = c.next) forget(c); unregister(n); n.deleted = true; fresh.delete(n); };
+    forget(inst);
+    hostCounts.unplaced++;
+    lord.destroy(inst.id);
+  }
+  fresh.clear();
+}
+
+// React takes a node out of its parent only when its fiber is deleted (moves are appendChild or insertBefore of a
+// node in place), and only the top host nodes of what is deleted: those under them go with them (lord.destroy takes
+// the children). A host node is destroyed at its deletion's passive phase (detachDeletedInstance). A text instance never
+// is: React 19 calls detachDeletedInstance for host components only, so a text taken out by itself from a parent that
+// stays ({busy && 'Saving…'}, a count, a portal's text) was left detached in lord-server for good, one node more each
+// time. It goes here, at once: nothing in React touches it again. In removed (and out of its parent's list) until it is
+// gone, so that afterStop destroys it if the watchdog stops the commit between these calls. One already destroyed
+// (afterStop's own cleanup, before React's unmount reaches it) is left alone: its id may be another node's by now.
+function removeHost(parent, child) {
+  if (child.deleted) { unlink(child); return; }
+  removed.add(child);
+  unlink(child);
+  lord.removeChild(parent.id, child.id);
+  if (child.type === 'raw') { child.deleted = true; lord.destroy(child.id); removed.delete(child); }
+}
+
 // react-reconciler 0.34 host interface (React 19), mutation mode like React Native.
 const host = {
   rendererPackageName: '@lordos/runtime',
@@ -198,6 +238,7 @@ const host = {
     const inst = { id: lord.createNode(type), type, props, style: {}, parent: null, ...treeLinks() };
     if (hostGuard && props.lordThemeOwned === THEME_OWNED) lord.themeOwn(inst.id);
     register(inst);
+    fresh.add(inst);
     ops.created++;
     ops.last = inst;
     applyProps(inst, {}, props);
@@ -205,6 +246,7 @@ const host = {
   },
   createTextInstance(text) {
     const inst = { id: lord.createNode('raw'), type: 'raw', props: {}, style: {}, parent: null, text, ...treeLinks() };
+    fresh.add(inst);
     lord.setText(inst.id, text);
     return inst;
   },
@@ -213,10 +255,11 @@ const host = {
   appendChildToContainer(container, child) { lord.appendChild(container.id, child.id); attach(container, child); link(container, child); layerCount(container, 1); },
   insertBefore(parent, child, before) { lord.insertBefore(parent.id, child.id, before.id); attach(parent, child); link(parent, child, before); },
   insertInContainerBefore(container, child, before) { lord.insertBefore(container.id, child.id, before.id); attach(container, child); link(container, child, before); layerCount(container, 1); },
-  removeChild(parent, child) { lord.removeChild(parent.id, child.id); unlink(child); },
-  removeChildFromContainer(container, child) { lord.removeChild(container.id, child.id); unlink(child); layerCount(container, -1); },
-  // the focus ring is a child of the node's own: lord.destroy takes it with the node
-  detachDeletedInstance(inst) { unregister(inst); inst.deleted = true; inst.ring = 0; lord.destroy(inst.id); },
+  removeChild(parent, child) { removeHost(parent, child); },
+  removeChildFromContainer(container, child) { removeHost(container, child); layerCount(container, -1); },
+  // the focus ring is a child of the node's own: lord.destroy takes it with the node. One already destroyed (afterStop)
+  // is left alone: lord-server gives a destroyed node's id to the next one made, so a second lord.destroy could take it
+  detachDeletedInstance(inst) { removed.delete(inst); if (inst.deleted) return; unregister(inst); inst.deleted = true; inst.ring = 0; lord.destroy(inst.id); },
   clearContainer() {},
 
   finalizeInitialChildren: () => false,
@@ -234,7 +277,7 @@ const host = {
   getChildHostContext: (ctx) => ctx,
   getPublicInstance: (inst) => inst,
   prepareForCommit: () => null,
-  resetAfterCommit() { layersCommitted(); for (const fn of commitWatchers) fn(); },
+  resetAfterCommit() { dropUnplaced(); layersCommitted(); for (const fn of commitWatchers) fn(); },
   preparePortalMount() {},
   setCurrentUpdatePriority(p) { updatePriority = p; },
   getCurrentUpdatePriority: () => updatePriority,
@@ -418,6 +461,55 @@ class ShellGuard extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
+// ---- after the watchdog stopped a task (server/src/ui/js.c after_stop, server/src/wdog.h) ----
+// QuickJS's "interrupted" can't be caught: no catch and no finally of what was stopped ran. React's scheduler kept "a
+// task is running" and never ran another, so the desktop drew nothing new until the session restarted (2026-12-06: a
+// memory stall of the VM, the clock stood still). lord-server calls this at the main loop's next tick. React and its
+// scheduler are put back in order (tools/react-stop-patch.mjs lordAbort, which the theme bundles get): a render cut
+// halfway is done again from what is on screen; a commit cut halfway may have left the screen half-changed, so the
+// shell is unmounted and mounted again (as ShellGuard does after a render error: the windows, settings and the rest
+// live in stores outside React), and what the cut commit had put on screen and React never knew goes with it.
+let shellRoot = null, shellElement = null;
+export const stopRecoveries = { render: 0, commit: 0, idle: 0 };
+function clearHostContainer(c) {
+  for (let ch = c.first; ch; ) {
+    const next = ch.next;
+    lord.removeChild(c.id, ch.id);
+    if (!ch.deleted) { unregister(ch); ch.deleted = true; lord.destroy(ch.id); }
+    ch.host = ch.prev = ch.next = null;
+    ch = next;
+  }
+  c.first = c.last = null;
+  if (c.layer) c.count = 0;
+}
+function afterStop() {
+  resetPriority();
+  updatePriority = NoEventPriority;
+  if (!shellRoot) return;
+  if (typeof reconciler.lordAbort !== 'function') {
+    console.error('react: a task was stopped and this bundle has no lordAbort (tools/react-stop-patch.mjs): React may stay stuck');
+    return;
+  }
+  let phase;
+  try { phase = reconciler.lordAbort([shellRoot]); } catch (e) { phase = 'commit'; console.error(`react: lordAbort: ${describeThrown(e)}`); }
+  stopRecoveries[phase] = (stopRecoveries[phase] || 0) + 1;
+  // the nodes the cut render made that never got a place: React has forgotten them (lord.destroy takes their children)
+  dropUnplaced();
+  if (phase !== 'commit') {
+    console.error(`react: the watchdog stopped a task (${phase === 'render' ? 'in a render' : 'outside React\'s work'}): React goes on`);
+    return;
+  }
+  console.error('react: the watchdog stopped a task in a commit: the shell is mounted again');
+  try { reconciler.updateContainerSync(null, shellRoot, null, null); reconciler.flushSyncWork(); } catch (e) { console.error(`react: unmounting the cut tree: ${describeThrown(e)}`); }
+  try { reconciler.flushPassiveEffects(); } catch (e) { console.error(`react: the cut tree's effects: ${describeThrown(e)}`); }
+  for (const inst of removed) if (!inst.host && !inst.deleted) { unregister(inst); inst.deleted = true; lord.destroy(inst.id); }
+  removed.clear();
+  if (rootContainer) clearHostContainer(rootContainer);
+  for (const c of layerNodes.values()) clearHostContainer(c);
+  layersCommitted();
+  reconciler.updateContainer(shellElement, shellRoot, null, null);
+}
+
 export function render(element) {
   wrapTick();
   const rootId = lord.createNode('view');
@@ -436,7 +528,10 @@ export function render(element) {
   // React 19: uncaught errors, errors caught by a boundary, and recoverable ones, separately
   const root = reconciler.createContainer(container, ConcurrentRoot, null, false, null, 'lord',
     report('error'), report('capturado'), report('recuperable'), null);
-  reconciler.updateContainer(createElement(ShellGuard, null, element), root, null, null);
+  shellRoot = root;
+  shellElement = createElement(ShellGuard, null, element);
+  globalThis.__lordStopped = afterStop;
+  reconciler.updateContainer(shellElement, root, null, null);
   return root;
 }
 

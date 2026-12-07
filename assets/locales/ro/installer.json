@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS folosește întregul disc: toate partițiile și toate datele de pe el se șterg. Acest lucru nu poate fi anulat.",
   "disk.eraseTitle": "Tot conținutul de pe {disk} va fi șters",
   "disk.freeBoot": "LordOS devine prima intrare în ordinea de pornire a computerului. Celelalte sisteme își păstrează intrările.",
+  "disk.freeBootWindows": "{win} se poate pune din nou primul la prima pornire; atunci alege LordOS din meniul de pornire al computerului. Până când LordOS ia ora din rețea, ceasul lui poate fi decalat cu fusul tău orar, pentru că {win} ține ceasul computerului în ora locală.",
   "disk.freeKeep": "Acestea rămân neatinse: toate partițiile existente și datele lor ({parts}). Nici partiția EFI {esp} nu este formatată: i se adaugă un nou dosar LordOS, iar fișierele de pornire ale altor sisteme rămân cum sunt.",
   "disk.freeNo": "Nu se poate instala alături de ce există pe acest disc: {why}",
   "disk.freeText": "Se creează o partiție nouă de {size} în spațiul liber. Păstrați totuși o copie a tot ce este important: un disc se poate defecta oricând.",

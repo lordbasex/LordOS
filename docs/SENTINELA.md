@@ -177,7 +177,7 @@ and local only; the machine rules run in the same 10-second tick as the process 
 left out of the process rules' CPU and memory checks (the machine rules judge them against the machine's own usual), and
 only when their scope is in the session's root-owned subtree (`lordos.service/lordos-session-<uid>/`, or its
 `lordos-machines.slice`): a scope named `app-lordos-lordos-vm-*` under the person's own systemd (`systemd-run --user`) is
-nobody's (`monitor/mon.c` `mon_scope_parse`; in development since the global security pass of 2026-11-24, before which a
+nobody's (`monitor/mon.c` `mon_scope_parse`; since 0.8.9.6, after the global security pass of 2026-11-24, before which a
 program could escape those checks by naming its scope so).
 
 **What it reads**, every 10 s, read-only:
@@ -213,7 +213,7 @@ program could escape those checks by naming its scope so).
 
 Never the guest's screen, files, clipboard, logs' text or any address.
 
-**Fixed (found 2026-11-24 by `server/tests/sentinela_vm_live.sh`, a live machine on screen; in development):** lord-vm
+**Fixed (found 2026-11-24 by `server/tests/sentinela_vm_live.sh`, a live machine on screen; since 0.8.9.6):** lord-vm
 calls `PR_SET_DUMPABLE 0` since QEMU's namespaces (2026-11-23), and reading `/proc/<pid>/exe` is a ptrace-mode check a
 non-dumpable process refuses to the person's own programs, lord-server included: nothing was ever verified and Sentinela
 showed vmSandbox ("proof that its engine is the machine's own") for every running machine. Decided the same day: the pidfds
@@ -254,7 +254,7 @@ check, the live answer from a stand-in lord-vm on a socket, a silent and a half 
 (synthetic machine stats for every rule, an unverified engine, the baselines, the summary's bounds and
 injection, the action mapping), and the machine parts of `sentinela_notify_scene.mjs` and `sentinela_settings_scene.mjs`.
 
-## Investigate (0.8.9.6, in development)
+## Investigate (0.8.9.6)
 
 Approved by the maintainer on 2026-11-24. In Monitor → Processes → Get Info, a program LordOS can't describe (see
 docs/MONITOR.md, "Descriptions") shows **Unknown** and, with Sentinela on and a local model installed, **Investigate with
@@ -307,7 +307,7 @@ is on: the text is fenced the same way (`translateInput`), the schema is one `te
 answer is read strictly (`parseTranslation`, markers refused), and the result is kept per language and source in
 `~/.cache/lordos/descriptions/<lang>.json` (shown as "Translated by Alma on this computer").
 
-## Blocklist (0.8.9.6, in development)
+## Blocklist (0.8.9.6)
 
 Approved by the maintainer on 2026-11-24. **Blocklist** (after an investigation) puts the program on the person's
 blocklist and ends it now; from then on it is ended whenever it starts in their account, whether Sentinela is on or

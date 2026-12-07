@@ -1,0 +1,48 @@
+The complete corresponding source of the LordOS Raspberry Pi 5 kernel package
+linux-image-6.18.57-lordos.4-rpi-2712 6.18.57-4+lordos (source package linux-lordos-rpi-2712), GPL-2.0.
+Revision 4 is the kernel of the LordOS Raspberry Pi image since 0.8.10 (lordos-0.8.10-rpi5-arm64.img.xz): revision
+3's kernel plus the v4l2loopback module (updates/v4l2loopback.ko) for LordOS Studio's camera.
+
+source=https://github.com/raspberrypi/linux.git
+branch=rpi-6.18.y
+commit=234188315037848e5b07d65b85d38edc64095caa
+version=6.18.57
+tar_sha256=688210f7f8e4dc182404aee8717edf522b223292368477fa09e2b1fcf28a17e5
+v4l2loopback_source=https://github.com/umlaeute/v4l2loopback.git
+v4l2loopback_ref=v0.15.4
+v4l2loopback_commit=0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4
+v4l2loopback_tar_sha256=d1d3d3d8a14c60e6c3499de2b8ff8524bf3e9ada1cc1f28bdda9a9b72576e81b
+
+Files (lordos.org/apt/pool/rpi/source/l/linux-lordos-rpi-2712/):
+
+  linux-lordos-rpi-2712_6.18.57.orig.tar.gz
+      Raspberry Pi's kernel tree at that commit, unmodified, the same file as revision 3's: GitHub's tarball of the
+      commit (https://codeload.github.com/raspberrypi/linux/tar.gz/234188315037848e5b07d65b85d38edc64095caa),
+      257630958 bytes, SHA-256 d56a9ef72764b5a9af7eb77ef9a5d3866a2b6068ec35700b43e1df0eb6a2fdf3 (checked again on
+      2026-12-07). Uncompressed it is byte for byte the output of
+          git archive --format=tar --prefix=linux-234188315037848e5b07d65b85d38edc64095caa/ 234188315037848e5b07d65b85d38edc64095caa
+      (SHA-256 688210f7f8e4dc182404aee8717edf522b223292368477fa09e2b1fcf28a17e5, checked with git 2.47.3).
+  config-6.18.57-lordos.4-rpi-2712
+      The complete .config of the build, /boot/config-6.18.57-lordos.4-rpi-2712 in the image and in the
+      package (SHA-256 c1df8c27b4ebaf131d5df7856efc4e7b1f190e9181eaa9ddd83be2ac4ef53ba6).
+  build-kernel-6.18.57-lordos.4-rpi-2712.sh
+      The script that configured and built it, as it ran (it wrote itself and SOURCE here as build-kernel.sh and
+      SOURCE; they were renamed so that every revision's files can sit in one pool folder). It is
+      tools/rpi/build-kernel.sh of LordOS at tag v0.8.10-beta except for comments, those two names and one
+      default: in this copy V4L2LOOPBACK_REF still defaults to v0.15.0, which does not build against 6.18
+      (setup_timer), so the build named v0.15.4, the tag's default. It starts from Raspberry
+      Pi's bcm2712_defconfig, enables Landlock, Yama, the BPF LSM, BTF and sock_diag SOCK_DESTROY, builds the Debian
+      package with the kernel's own `make bindeb-pkg`, then builds v4l2loopback out of tree against it, adds it
+      under updates/ and runs depmod on the package's modules. No patch is applied to either tree.
+
+v4l2loopback (GPL-2.0) is umlaeute/v4l2loopback at tag v0.15.4, commit 0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4;
+`git archive --format=tar --prefix=v4l2loopback-0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4/ <commit>` of it has the
+SHA-256 above (v4l2loopback_tar_sha256), unmodified.
+
+How it was built (2026-12-07, cross-compiled on Debian 13 amd64, aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0):
+
+  RPI_KERNEL_REF=234188315037848e5b07d65b85d38edc64095caa V4L2LOOPBACK_REF=v0.15.4 \
+      tools/rpi/build-kernel.sh <work folder> 2712
+
+(LORDOS_KREV defaults to 4.) The script adds overlays/README (from the same tree) to the package, which
+`make dtbs_install` leaves out.

@@ -200,7 +200,7 @@ Every place with text has **Speech** (`sdk/voice.js`, `speechMenu`):
   menu strip), as its own menus aren't the desktop's (`useMenusWithSpeech`). Since 0.8.9.6.3, in a theme that declares
   `windowMenu` (every official one), Speech is in the Linux app's window menu instead and LordOS adds no row of its own
   (docs/WINDOWS.md, "The window menu"); the menu's "Show LordOS's menu row in this app" brings the Edit menu back. It reads the app's **primary selection**.
-- **A web app** (`lord-web`, in development) is such a Linux app: it makes the page's selection the primary selection
+- **A web app** (`lord-web`, since 0.8.9.6.2) is such a Linux app: it makes the page's selection the primary selection
   (never a password field's), so Edit → Speech, ❖Esc and its right-click menu's Speech ▸ read it the same way
   (`docs/WEBAPPS.md`, "Editing"). With nothing selected there is nothing to read: the page's whole text is not read.
 - **❖Esc** reads what the window in front has selected; pressed again while reading, it stops (`sdk/shortcuts.js`).
@@ -355,7 +355,7 @@ is installed).
 
 Not yet tested: the Raspberry Pi (aarch64: ggml's CPU variants and the Pi 5's Vulkan driver).
 
-## Dictation (speech to text, 0.8.10, in development)
+## Dictation (speech to text, 0.8.10)
 
 Approved by the maintainer on 2026-11-30: the microphone for dictation, **lord-stt** (Whisper through whisper.cpp in a
 sandboxed helper), and reading aloud for the isolated system apps over the broker. Mail's compose window is the first

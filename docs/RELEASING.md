@@ -254,7 +254,10 @@ it contains and where each source is, under the written offer in [SOURCE-OFFER.m
    kernel". LordOS keeps each kernel's source itself (`image-sources.sh` warns when it doesn't):
    `build-kernel.sh` leaves `out/source/linux-lordos-rpi-<flavour>_<version>/` (the exact `.config`, the script,
    `SOURCE` with the tree's `tar_sha256`); commit it as `tools/rpi/kernel/linux-lordos-rpi-<flavour>_<version>/`
-   and add the `tarball` line, with the SHA-256 of GitHub's tarball of the commit after checking it is that tree:
+   and add the `tarball` line, with the SHA-256 of GitHub's tarball of the commit after checking it is that tree.
+   Every revision's files are published in one pool folder, so since revision 4 (0.8.10) their names carry the
+   kernel release (`SOURCE-<release>`, `build-kernel-<release>.sh`, `config-<release>`); `apt-repo.sh` refuses
+   two revisions that name one file with different contents. Revision 3 keeps its `SOURCE` and `build-kernel.sh`.
 
    ```sh
    curl -fsSL -o tree.tar.gz https://codeload.github.com/raspberrypi/linux/tar.gz/<commit>

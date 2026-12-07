@@ -995,7 +995,7 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   screenshot (a notification and the Settings page) and on a Raspberry Pi. Later: the network trigger (per-process
   connections), packaged programs checked against dpkg's checksums, cancelling a model download (needs a root-side
   cancel for `pkg-install`), the engine on the GPU, the "Live statistics" board.
-- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; #307; built, in development for the next release,
+- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; #307; built, shipped in 0.8.10,
   with an on/off switch in Settings → Desktop & Dock per style, on by default in Flow, Classic and Luna, off in
   Workspaces; `docs/DESKTOP-ICONS.md`, decisions D1–D13 approved). The files and folders of the Desktop folder, and Home, the Trash,
   the disks and network places behind their own switches, are icons on each display in all four desktop styles,

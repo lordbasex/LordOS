@@ -12,7 +12,7 @@
 #define BUS_PATH   "/org/freedesktop/DBus"
 #define ACT_IFACE  "org.gtk.Actions"
 
-enum { Q_OWNER = 1, Q_PID };
+enum { Q_OWNER = 1, Q_PID, Q_DESC };
 typedef struct {
     uint32_t serial;                    /* the question waiting for the bus's answer; 0: a free slot */
     int kind, id, pid;
@@ -35,11 +35,12 @@ int gtkact_fd(void) { return up ? conn.fd : -1; }
 int gtkact_wants_write(void) { return up && dbus_pending_out(&conn); }
 int gtkact_last_result(void) { return last_result; }
 
-static int ask_bus(Pending *p, const char *member, const char *arg, int kind) {
+static int ask(Pending *p, const char *dest, const char *path, const char *iface, const char *member, const char *arg,
+               int kind) {
     DBuf b;
     dw_init(&b);
     dw_str(&b, arg);
-    DHdr h = { .type = DBUS_CALL, .path = BUS_PATH, .iface = BUS, .member = member, .dest = BUS, .sig = "s" };
+    DHdr h = { .type = DBUS_CALL, .path = path, .iface = iface, .member = member, .dest = dest, .sig = "s" };
     uint32_t s = dbus_send(&conn, &h, &b);
     dw_free(&b);
     if (!s) { p->serial = 0; return -1; }
@@ -47,6 +48,37 @@ static int ask_bus(Pending *p, const char *member, const char *arg, int kind) {
     p->kind = kind;
     p->since = mono_ms();
     return 0;
+}
+static int ask_bus(Pending *p, const char *member, const char *arg, int kind) {
+    return ask(p, BUS, BUS_PATH, BUS, member, arg, kind);
+}
+
+/* the window again, now: still there, still that process (alive, same pid) and still that app id */
+static int same_window(const Pending *p) {
+    char app[128];
+    if (wl_gtkmenu_window(p->id, app, sizeof app) == p->pid && !strcmp(app, p->app)) return 1;
+    last_result = GTKACT_R_WINDOW_GONE;
+    fprintf(stderr, "gtkact: the window of %s changed or went away; not activated\n", p->app);
+    return 0;
+}
+
+/* Describe's answer (bgav: enabled, parameter type, state): only an enabled action that takes no parameter is
+ * activated. An action that wants one would get none (GLib's assertion; GNOME Web makes criticals fatal). */
+static int describe_ok(const DMsg *m, const Pending *p) {
+    if (!m->sig || strcmp(m->sig, "(bgav)")) { last_result = GTKACT_R_BAD_REPLY; return 0; }
+    DRd r;
+    dr_init(&r, m);
+    dr_struct(&r);
+    int enabled = dr_bool(&r);
+    const char *ptype = dr_sig(&r);
+    if (r.err || !ptype) { last_result = GTKACT_R_BAD_REPLY; return 0; }
+    if (ptype[0]) {
+        last_result = GTKACT_R_NEEDS_PARAM;
+        fprintf(stderr, "gtkact: %s's action %s takes a parameter (%.16s); not activated\n", p->app, p->action, ptype);
+        return 0;
+    }
+    if (!enabled) { last_result = GTKACT_R_DISABLED; return 0; }
+    return 1;
 }
 
 /* Activate(s action_name, av parameter, a{sv} platform_data): no parameter, no platform data */
@@ -95,10 +127,11 @@ static void on_reply(const DMsg *m) {
     Pending *p = NULL;
     for (int i = 0; i < GTKACT_MAX_PENDING && !p; i++) if (pending[i].serial && pending[i].serial == m->reply_serial) p = &pending[i];
     if (!p) return;                                      /* forgotten (timed out) or never ours */
-    /* only the bus answers its own questions: anything else with our serial is not an answer (the slot waits on) */
-    if (!m->sender || strcmp(m->sender, BUS)) return;
+    /* only the one asked answers: the bus its own questions, the app's unique name its Describe (the bus stamps every
+     * sender, so no other client can pass for either); anything else with our serial is not an answer (the slot waits on) */
+    if (!m->sender || strcmp(m->sender, p->kind == Q_DESC ? p->owner : BUS)) return;
     p->serial = 0;
-    if (m->type != DBUS_RETURN) {                        /* NameHasNoOwner, or the pid can't be told */
+    if (m->type != DBUS_RETURN) {                        /* NameHasNoOwner, the pid can't be told, no such action */
         last_result = p->kind == Q_OWNER ? GTKACT_R_NO_OWNER : GTKACT_R_BAD_REPLY;
         return;
     }
@@ -117,14 +150,13 @@ static void on_reply(const DMsg *m) {
             fprintf(stderr, "gtkact: %s is owned by another process than the window's; not activated\n", p->app);
             return;
         }
-        /* the window again, now: still there, still that process (alive, same pid) and still that app id */
-        char app[128];
-        if (wl_gtkmenu_window(p->id, app, sizeof app) != p->pid || strcmp(app, p->app)) {
-            last_result = GTKACT_R_WINDOW_GONE;
-            fprintf(stderr, "gtkact: the window of %s changed or went away; not activated\n", p->app);
-            return;
-        }
-        activate(p);
+        if (!same_window(p)) return;
+        /* the app's own description of the action: what it takes is the app's (and its version's), not the table's */
+        char path[256];
+        if (gtkmenu_object_path(p->app, path, sizeof path) || ask(p, p->owner, path, ACT_IFACE, "Describe", p->action, Q_DESC))
+            last_result = GTKACT_R_BAD_REPLY;
+    } else if (p->kind == Q_DESC) {
+        if (describe_ok(m, p) && same_window(p)) activate(p);
     }
 }
 

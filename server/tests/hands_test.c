@@ -19,6 +19,7 @@
 #include "hands/handsgrant.h"
 #include "hands/handsev.h"
 #include "hands/mcp.h"
+#include "ui/stoporigin.h"
 #include "sec/broker.h"
 #include "sec/json.h"
 #include "ui/handsbus.h"
@@ -437,6 +438,26 @@ static void policy(void) {
     CHECK(!hands_origin_refused(HANDS_ORIGIN_SHELL), "sticky: the shell's own refresh (an admin query) is not refused");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "sticky: a timer the agent's click set is refused");
     CHECK(hands_origin_refused(HANDS_ORIGIN_OTHER), "sticky: an unknown callback (an fs or admin answer) is refused");
+    /* (security review of the watchdog recovery, 2026-12-06) a task the watchdog stopped: the shell's recovery
+     * (ui/js.c after_stop, __lordStopped) schedules again what was queued, and never with more trust than the stopped
+     * run had (ui/stoporigin.h). An agent-origin timer stopped inside the main loop's tick, a promise job of an agent's
+     * run (hot_worst), the agent's delivered input, and a shell run stopped while the agent owns the input: the
+     * recovery and everything it sets off are refused a person-only native */
+    {
+        int t = stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_AGENT, 1, HANDS_ORIGIN_AGENT, 0);
+        CHECK(t == HANDS_ORIGIN_AGENT && hands_origin_refused(stop_origin_recovery(t)),
+              "watchdog stop: an agent-origin timer's recovery runs as the agent's, refused");
+        t = stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_OTHER, 1, HANDS_ORIGIN_AGENT, 0);
+        CHECK(hands_origin_refused(stop_origin_recovery(t)), "watchdog stop: in a tick where an agent's callback ran, refused");
+        t = stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_SHELL, 0, HANDS_ORIGIN_SHELL, 1);
+        CHECK(t == HANDS_ORIGIN_AGENT, "watchdog stop: during the agent's delivered input, the agent's");
+        t = stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_SHELL, 1, HANDS_ORIGIN_SHELL, 0);
+        CHECK(stop_origin_recovery(t) != HANDS_ORIGIN_SHELL && hands_origin_refused(stop_origin_recovery(t)),
+              "watchdog stop: even a shell run's recovery is never the shell's own: refused while the agent owns the input");
+        t = stop_origin_note(HANDS_ORIGIN_AGENT, HANDS_ORIGIN_SHELL, 1, HANDS_ORIGIN_SHELL, 0);
+        CHECK(t == HANDS_ORIGIN_AGENT, "watchdog stop: an agent's stop not yet recovered is not lowered by a shell stop after it");
+        CHECK(stop_origin_note(HANDS_ORIGIN_SHELL, 7, 0, 0, 0) == HANDS_ORIGIN_AGENT, "watchdog stop: an unknown origin counts as the agent's");
+    }
     /* (review 2026-12-05) the capture rule fails closed: under the agent's sticky input even the shell's own run does not
      * turn a microphone or a camera on, unlike the named list */
     CHECK(hands_capture_on_refused(0, 1, HANDS_ORIGIN_SHELL) && hands_capture_on_refused(0, 1, HANDS_ORIGIN_AGENT),
@@ -448,6 +469,10 @@ static void policy(void) {
     CHECK(!hands_capture_on_refused(0, 1, HANDS_ORIGIN_OTHER) && !hands_capture_on_refused(1, 0, HANDS_ORIGIN_OTHER), "capture: the person's own click turns it on, and off");
     CHECK(!hands_capture_on_refused(hands_capture_same(1, "alsa_input.usb-a", "alsa_input.usb-b"), 1, HANDS_ORIGIN_OTHER), "capture: and chooses another microphone");
     CHECK(!hands_origin_refused(HANDS_ORIGIN_OTHER) && !hands_origin_refused(HANDS_ORIGIN_SHELL), "the person's again: callbacks and the shell's runs go");
+    CHECK(!hands_origin_refused(stop_origin_recovery(stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_SHELL, 1, HANDS_ORIGIN_SHELL, 0))),
+          "watchdog stop: the person's again: a shell run's recovery goes");
+    CHECK(hands_origin_refused(stop_origin_recovery(stop_origin_note(HANDS_ORIGIN_SHELL, HANDS_ORIGIN_AGENT, 1, HANDS_ORIGIN_AGENT, 0))),
+          "watchdog stop: an agent-origin task's recovery stays refused after the person's click");
     CHECK(hands_origin_refused(HANDS_ORIGIN_AGENT), "a timer the agent's click set stays the agent's after the person's click");
     /* (review 2026-12-05) an agent-origin chain (its click started a timer or a promise that awaits) asks for a capture
      * after the person pressed a key meanwhile: still the agent's, refused like the named list (hands_origin_refused) */

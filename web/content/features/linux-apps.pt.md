@@ -44,15 +44,15 @@ O JavaScript do LordOS não consegue escrever arquivos `.desktop`, então a inte
 - **Senhas:** o Secret Service padrão é servido pelo chaveiro do LordOS, então os navegadores podem guardar seus segredos ali sem outro daemon de chaveiro.
 - **Forçar saída** (desde a 0.8.5): no Flow, Forçar saída… no menu da coroa lista os apps abertos e encerra o escolhido sem perguntar a ele. Para um app Linux encerra só o processo desse app; um app X11 recebe um pedido para fechar.
 - **Apps padrão sem escolher** (desde a 0.8.6): se você não escolheu um app para um tipo de arquivo, o arquivo abre com o padrão do sistema ou com o primeiro app instalado que declara o seu tipo, mostrado como "Automático" em Ajustes → Apps padrão. Os apps que você escolheu continuam como estão.
-- **Menus para os apps do GNOME** (em desenvolvimento para a 0.8.10): o GNOME Web e outros apps do GNOME guardam seus comandos numa barra de cabeçalho e não têm barra de menus própria, então no Flow a barra de menus agora dá a eles Arquivo, Editar, Visualizar, Histórico e Favoritos. Cada item executa um dos comandos do próprio app ou aperta o atalho dele por você. O `lord-server` verifica por D-Bus que o comando vai mesmo para o app dono da janela, então uma janela que finge ser o GNOME Web não consegue nada. Ligado por padrão; desliga em Configurações → Aparência → Opções de janela → Menus dos apps do GNOME na barra de menus.
+- **Menus para os apps do GNOME** (desde a 0.8.10): o GNOME Web e outros apps do GNOME guardam seus comandos numa barra de cabeçalho e não têm barra de menus própria, então no Flow a barra de menus agora dá a eles Arquivo, Editar, Visualizar, Histórico e Favoritos. Cada item executa um dos comandos do próprio app ou aperta o atalho dele por você. O `lord-server` verifica por D-Bus que o comando vai mesmo para o app dono da janela, então uma janela que finge ser o GNOME Web não consegue nada. Ligado por padrão; desliga em Configurações → Aparência → Opções de janela → Menus dos apps do GNOME na barra de menus.
 
 [[shot:2]]
 
 [[shot:3]]
 
-## Em desenvolvimento para a 0.8.10
+## Novo na 0.8.10
 
-Ainda não publicado; a última versão é a 0.8.9.6.3-beta.
+Lançado na 0.8.10 Beta, em 7 de dezembro de 2026.
 
 - **Os botões do LordOS nos apps GTK 4 e libadwaita.** Os apps libadwaita como GNOME Web, Calculadora e Arquivos ignoram o tema GTK e desenhavam os botões redondos cinza do Adwaita. O LordOS agora mantém a folha de estilo pessoal do GTK 4 (`~/.config/gtk-4.0/gtk.css`) apontando para os botões de janela do seu estilo, os semáforos do Flow ou os planos, então todo app GTK 4 instalado pelo Debian os mostra. É só uma folha de estilo: nada roda dentro do app. Se você já tem seu próprio `gtk.css`, o LordOS não mexe nele, e o mesmo se for um link para seus dotfiles, ilegível ou muito grande.
 - **Botões reais do Flow sobre as janelas libadwaita.** No Flow, a janela principal de um app libadwaita recebe os semáforos do próprio Flow desenhados exatamente por cima dos do app, então se comportam como os de qualquer janela do LordOS: os símbolos ao passar o ponteiro e o menu de lado a lado da luz verde. Diálogos, janelas de tamanho fixo e em tela cheia, apps Flatpak, idiomas da direita para a esquerda e um `gtk.css` próprio mantêm os botões do app.
@@ -76,7 +76,7 @@ Lançada em 12 de novembro de 2026.
 - **Apps que tomam os atalhos.** Uma máquina virtual, uma área de trabalho remota ou um jogo podem tomar ❖, ⌥Tab e o resto enquanto estão na frente, depois que você permite uma vez; ❖Esc sempre os devolve. O aviso nomeia o app pelo que o LordOS verificou que ele é, não pelo que ele diz ser.
 - **Atalhos globais.** O apertar para falar de um app de chamadas ou os atalhos de um gravador funcionam enquanto outro app está na frente. Você escolhe as teclas na folha do LordOS, e as muda ou esquece em Ajustes → Teclado.
 - **Apps X11.** Participam de arrastar e soltar, e ficam nítidos em telas HiDPI porque se escalam sozinhos (Ajustes → Telas traz de volta o modo antigo, borrado).
-- **Apps de terminal.** Programas como o htop abrem numa aba do Terminal. Em desenvolvimento depois da 0.8.9.6.3 (a última versão), eles e outros terminais como XTerm e Foot ficam ocultos na grade do lançador de apps, porque o LordOS tem o próprio Terminal; ligue Ajustes → Mesa e Dock → Lançador de apps → "Mostrar programas de terminal no lançador" para vê-los ali. Ocultos, ainda abrem pelo Dock e a busca os encontra.
+- **Apps de terminal.** Programas como o htop abrem numa aba do Terminal. Desde a 0.8.10, eles e outros terminais como XTerm e Foot ficam ocultos na grade do lançador de apps, porque o LordOS tem o próprio Terminal; ligue Ajustes → Mesa e Dock → Lançador de apps → "Mostrar programas de terminal no lançador" para vê-los ali. Ocultos, ainda abrem pelo Dock e a busca os encontra.
 - **Remover qualquer app Linux.** Loja → Instalados oferece Remover para cada app que veio de um pacote do Debian, incluindo um `.deb` instalado a partir de um arquivo, pela mesma folha do plano. Pacotes que o Debian marca como essenciais, protegidos ou obrigatórios nunca são removidos, nem nada quando o plano removeria o próprio LordOS. A seção Apps Linux (Debian) também tem o próprio **Instalados**, no topo da segunda coluna, só com esses apps (desde a 0.8.9.6).
 - **Apps de GNU/Linux (Debian), com Ajustes próprios** (desde a 0.8.9.6). A segunda coluna da seção é Instalados, Ajustes (quando as listas de pacotes foram conferidas, Procurar atualizações e a busca automática) e as categorias; o ícone ↻ ao lado da busca traz as listas de pacotes, e a busca ("Buscar apps GNU/Linux") olha só os pacotes do Debian. Ao lado, **Apps LordOS** é a loja própria do LordOS: LordOS Studio Camera, Formatos de disco, o LordOS Web Runtime e as Vozes do LordOS para começar, cada um instalado do jeito de sempre, com os apps `.lpk` no seu Instalados.
 - **Apps X11 como administrador.** Um app X11 iniciado com direitos de administrador, como o GParted pelo pedido de permissão dele, agora abre no desktop (verificado na nossa máquina de testes). O acesso ao X11 agora precisa de uma chave por sessão que o LordOS dá aos apps que ele inicia; apps Linux restritos e apps isolados nunca a recebem, e um programa seu iniciado de outro jeito sem a chave é recusado.
@@ -122,14 +122,14 @@ Ausente de propósito: qualquer protocolo que permita a um app capturar a tela o
 - **Apps de terminal** com arquivo `.desktop` não aparecem no lançador de apps até a 0.8.8.7; inicie-os pelo Terminal. Desde a 0.8.8.8 eles abrem numa aba do Terminal.
 - **Os apps GTK 3 mantêm o próprio destaque azul;** a leitura do esquema de cores pelo portal no Qt 6 não foi testada.
 - **Apps Electron na 0.8.8.8** podem fechar ao abrir ([#150](https://github.com/lordbasex/LordOS/issues/150)); abra-os pelo Terminal com `env -u GTK_IM_MODULE <app>`. Está corrigido na 0.8.8.9, que também faz os botões voltar e avançar do mouse funcionarem nos apps Linux.
-- **Os apps Flatpak feitos com libadwaita mantêm os botões do Adwaita** (em desenvolvimento para a 0.8.10): leem sua própria pasta de configuração, não a folha de estilo do LordOS. Um app GTK 4 que já está aberto pega uma mudança de estilo na próxima vez que abrir.
+- **Os apps Flatpak feitos com libadwaita mantêm os botões do Adwaita** (0.8.10): leem sua própria pasta de configuração, não a folha de estilo do LordOS. Um app GTK 4 que já está aberto pega uma mudança de estilo na próxima vez que abrir.
 
 ## Leia o código
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): o compositor Wayland e seus protocolos
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): o lançador de `.desktop`
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): o portal de configurações para GTK e libadwaita, e o portal FileChooser
-- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) e [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): abrir arquivos a partir de apps Linux, e os semáforos do Flow sobre as janelas libadwaita (em desenvolvimento)
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) e [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): abrir arquivos a partir de apps Linux, e os semáforos do Flow sobre as janelas libadwaita (desde a 0.8.10)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): as janelas Linux no gerenciador de janelas
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): o motor de pacotes Debian
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): a Loja

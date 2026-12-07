@@ -500,7 +500,7 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
-  system-wide search results from `searchEverything` (Classic's start menu). Since 0.8.10 (in development), the
+  system-wide search results from `searchEverything` (Classic's start menu). Since 0.8.10, the
   grid of all apps, its categories and its own filter box use `useLauncherApps({ grid: true })`: the same list without
   terminal programs (`Terminal=true` entries such as htop and mc, other terminal emulators such as XTerm and Foot;
   `sdk/launchergridmodel.js`) unless the person turns on Settings → Desktop & Dock → App launcher → "Show terminal

@@ -1,9 +1,11 @@
 /* gtkact_test.c — a GTK app's application action from LordOS's menu bar (src/hw/gtkact.c) against a fake session bus,
  * so the cases a real bus never produces can be forced (the test is the bus; gtkact runs in a child that takes
  * commands on a pipe, with lord-server's window lookup, wl_gtkmenu_window, replaced by a table):
- *   - the whole path: GetNameOwner(app id), GetConnectionUnixProcessID(<the unique name it answered>), then
- *     org.gtk.Actions.Activate("new-window", [], {}) to that unique name (never the well-known one), at the app's
- *     GApplication path, with no reply asked;
+ *   - the whole path: GetNameOwner(app id), GetConnectionUnixProcessID(<the unique name it answered>),
+ *     org.gtk.Actions.Describe("new-window") to that unique name, then org.gtk.Actions.Activate("new-window", [], {})
+ *     to that unique name (never the well-known one), at the app's GApplication path, with no reply asked;
+ *   - Describe says the action takes a parameter, or is disabled, or answers an error: nothing activated; a Describe
+ *     answer from anyone but the app's unique name is no answer;
  *   - the owner is another process: nothing activated;
  *   - an answer whose sender is not org.freedesktop.DBus is no answer (the bus's own one, later, decides);
  *   - the window went away, or its process changed, between the click and the bus's last answer: nothing;
@@ -160,6 +162,50 @@ static void answer_error(uint32_t q, const char *name) {
     dw_free(&b);
 }
 
+/* waits for a Describe to the app; its serial, where it went and the action named */
+static uint32_t describe_q(char *dest, char *action) {
+    DMsg m;
+    while (next(&m, 1500)) {
+        uint32_t s = 0;
+        if (m.type == DBUS_CALL && m.member && !strcmp(m.member, "Describe")) {
+            check(m.iface && !strcmp(m.iface, "org.gtk.Actions"), "Describe on org.gtk.Actions");
+            check(m.path && !strcmp(m.path, "/org/gnome/Epiphany"), "Describe at the app's GApplication path");
+            check(m.sig && !strcmp(m.sig, "s") && !(m.flags & DBUS_NO_REPLY), "Describe(s), a reply asked");
+            DRd r;
+            dr_init(&r, &m);
+            const char *a = dr_str(&r, NULL);
+            snprintf(action, 64, "%s", a ? a : "");
+            snprintf(dest, 64, "%s", m.dest ? m.dest : "");
+            s = m.serial;
+        }
+        dbus_msg_free(&m);
+        if (s) return s;
+    }
+    return 0;
+}
+/* Describe's answer: (bgav) enabled, parameter type, no state */
+static void answer_desc(uint32_t q, int enabled, const char *ptype, const char *sender) {
+    DBuf b;
+    dw_init(&b);
+    dw_struct(&b);
+    dw_bool(&b, enabled);
+    dw_sig(&b, ptype);
+    size_t m = dw_arr_begin(&b, 1);
+    dw_arr_end(&b, m);
+    DHdr h = { .type = DBUS_RETURN, .reply_serial = q, .dest = ":1.1", .sig = "(bgav)", .sender = sender };
+    bus_send(&h, &b);
+    dw_free(&b);
+}
+static void answer_app_error(uint32_t q, const char *sender) {
+    DBuf b;
+    dw_init(&b);
+    dw_str(&b, "no such action");
+    DHdr h = { .type = DBUS_ERROR, .reply_serial = q, .dest = ":1.1", .error = "org.freedesktop.DBus.Error.InvalidArgs",
+               .sig = "s", .sender = sender };
+    bus_send(&h, &b);
+    dw_free(&b);
+}
+
 /* an Activate within ms: 1 with what it carried; checks its shape */
 static int activated(int ms, char *dest, char *action) {
     DMsg m;
@@ -263,6 +309,9 @@ int main(void) {
     q = question("GetConnectionUnixProcessID", arg, sizeof arg);
     check(q && !strcmp(arg, ":1.5"), "1: the pid of the unique name the bus answered");
     answer_u(q, WIN_PID, "org.freedesktop.DBus");
+    q = describe_q(dest, action);
+    check(q && !strcmp(dest, ":1.5") && !strcmp(action, "new-window"), "1: Describe(the table's action) to the unique name");
+    answer_desc(q, 1, "", ":1.5");
     check(activated(1500, dest, action), "1: Activate sent");
     check(!strcmp(dest, ":1.5"), "1: to the unique name, never the well-known one");
     check(!strcmp(action, "new-window"), "1: the table's action");
@@ -288,12 +337,18 @@ int main(void) {
     answer_u(q, WIN_PID, ":1.9");                        /* a forged pid */
     check(quiet(300), "3: a forged pid activates nothing");
     answer_u(q, WIN_PID, "org.freedesktop.DBus");
+    q = describe_q(dest, action);
+    check(q && !strcmp(action, "preferences"), "3: Describe asked");
+    answer_desc(q, 1, "", "org.freedesktop.DBus");       /* the bus is not the app: no answer to Describe */
+    answer_desc(q, 1, "", ":1.9");                       /* nor another client */
+    check(quiet(300), "3: a Describe answer from anyone but the app activates nothing");
+    answer_desc(q, 1, "", ":1.5");
     check(activated(1500, dest, action) && !strcmp(dest, ":1.5") && !strcmp(action, "preferences"), "3: the bus's pid: activated");
 
     sleep(1);                                            /* a new second for the rate limit */
 
     /* 4. the window goes away before the bus's last answer */
-    check(act(2, "show-downloads") == 0, "4: asked");
+    check(act(2, "clear-data-view") == 0, "4: asked");
     q = question("GetNameOwner", NULL, 0);
     answer_s(q, ":1.5", "org.freedesktop.DBus");
     q = question("GetConnectionUnixProcessID", NULL, 0);
@@ -317,6 +372,25 @@ int main(void) {
     answer_error(q, "org.freedesktop.DBus.Error.NameHasNoOwner");
     check(quiet(300), "6: no owner: nothing");
     check(result() == GTKACT_R_NO_OWNER, "6: result no owner");
+
+    sleep(1);
+
+    /* 8. Describe: an action that takes a parameter, a disabled one, an error: nothing activated (window 1's pid
+     *    changed in 5, so window 1 is answered with that pid) */
+    const char *ans8[3] = { "s", "", "!" };
+    for (int i = 0; i < 3; i++) {
+        check(act(1, "import-bookmarks") == 0, "8: asked");
+        q = question("GetNameOwner", NULL, 0);
+        answer_s(q, ":1.5", "org.freedesktop.DBus");
+        q = question("GetConnectionUnixProcessID", NULL, 0);
+        answer_u(q, WIN_PID + 1, "org.freedesktop.DBus");
+        q = describe_q(dest, action);
+        check(q != 0, "8: Describe asked");
+        if (ans8[i][0] == '!') answer_app_error(q, ":1.5");
+        else answer_desc(q, i == 1 ? 0 : 1, ans8[i], ":1.5");
+        check(quiet(300), i == 0 ? "8: a parameter wanted: nothing activated" : i == 1 ? "8: disabled: nothing" : "8: error: nothing");
+        check(result() == (i == 0 ? GTKACT_R_NEEDS_PARAM : i == 1 ? GTKACT_R_DISABLED : GTKACT_R_BAD_REPLY), "8: result");
+    }
 
     sleep(1);
 

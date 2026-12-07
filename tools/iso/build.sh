@@ -305,6 +305,9 @@ loadfont /boot/grub/themes/lordos/inter-regular-14.pf2
 loadfont /boot/grub/themes/lordos/inter-regular-16.pf2
 loadfont /boot/grub/themes/lordos/inter-semibold-16.pf2
 set theme=/boot/grub/themes/lordos/theme.txt
+# while an entry loads (the kernel and initrd from the stick or DVD take seconds), GRUB's terminal shows: with the
+# theme's backdrop as its background it looks like the menu without its entries, not a black box over them (rc1)
+background_image /boot/grub/themes/lordos/background.png
 menuentry "LordOS $VERSION · live" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=en
     initrd /live/initrd.img

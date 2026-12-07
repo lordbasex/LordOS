@@ -10,7 +10,9 @@ closed `admin.c` actions, with arguments validated on the root side and programs
 The LordOS disk utility, like GNOME Disks.
 
 - **On the left:** disks grouped into Internal, External (USB and cards) and Images (`loop`
-  devices backed by a file), each with its partitions. A dot marks the mounted ones.
+  devices backed by a file), each with its partitions. A dot marks the mounted ones. On open, a USB drive with
+  something in it is selected, else the first internal disk; never an empty drive such as a DVD drive without a disc
+  (`firstDisk`, `apps/disks/resizemodel.js`; 0.8.10, rc1 dual-boot test).
 - **On the right:**
   - a usage bar: the disk's partitions to scale, or used and free space of a mounted partition;
   - the actions;
@@ -221,8 +223,13 @@ queue (agent U's `apps/disks/resizemodel.js`) and sends one `disk-resize` per qu
 - **Power:** on battery below 50 % `disk-resize` refuses (`disk.resize.battery`); a dry run is still allowed.
   `disk-cancel` stops only between phases, never in the middle of a tool or of the table write.
 - **The log:** `LOG progress phase=check|backup|fs|table|kernel|grow|verify|done`, `LOG cmd <argv>`, `LOG out <line>`,
-  `LOG exit <n>`, and status codes (`disk.resize.writingTable`, `…tableRestored`). The app saves them as a report.
-- **Dry run** (`dry`): every check, then `ntfsresize --no-action` / `e2fsck -f -n` + `resize2fs -P`; nothing written.
+  `LOG exit <n>`, `LOG write {"op":"gpt","entry","copy":"backup"|"primary","from","to","entriesLba","headerLba"}` (each
+  table copy, backup first: `rz_table_writes`), `LOG cmd ioctl BLKPG_RESIZE_PARTITION <part> start= length=`, and status
+  codes (`disk.resize.writingTable`, `…tableRestored`). The app saves them as a report.
+- **Dry run** (`dry`): every check, then `ntfsresize --no-action` / `e2fsck -f -n` + `resize2fs -P`, and the table write
+  and the kernel call it would make, as the run's own `write` and `cmd` lines (0.8.10: the rc1 dual-boot test found the
+  dry run's list, which the app calls "every command it would run and every write it would make", without the table
+  write); nothing written.
 - **Packages:** `ntfs-3g` is on the live ISO (and the installed system) for `ntfsresize`. Making and renaming NTFS
   still need the Store's Disk Formats item: `disk-format`, `disk-label` and `lord.disks.tools()` check its marker
   (`/usr/lib/lordos/disk-formats.enabled`), not the program. No `fatresize` yet (FAT resize is phase 2).
@@ -564,7 +571,7 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
   not wait for the user to type it.
 
-### The item in the menu bar (in development, after 0.8.9.6.3)
+### The item in the menu bar (since 0.8.10)
 
 Backups → Settings → Schedule → **Show in the menu bar** (or Settings → Desktop & Dock → Menu Bar → Backups; the key is
 `settings.menuBar.backup`, **off by default**, so no migration) shows a Backups item by the clock

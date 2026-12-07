@@ -14,9 +14,9 @@ run in one sandboxed helper process, **`lord-maild`**.
 | Local cache (Maildir-like) and offline index; 10,000-message folder opens from the cache | **done** (list of 10,000: ~20 ms per window, see Measurements) |
 | Conversations (References / In-Reply-To / subject), unified inbox, flags, 6 color categories | **done** |
 | HTML mail rendered by our own sanitizer into native views; remote images blocked; tracking pixels removed; deceptive links flagged | **done** (sanitizer fuzzed; `mail-test` 47,395 checks) |
-| Scam warnings (fixed rules in `lord-maild`: brand names, SPF/DKIM/DMARC from the person's provider, lookalike and mixed-alphabet domains, Reply-To, deceptive links, risky attachments, urgency with a request, first message), the verified badge, blocked senders; tracking parameters removed from links and redirectors unwrapped (Mail roadmap stage 3) | **done** headless (in development; `mail-test` scam part, `mail-safety-model-test`); not tried with a real account |
+| Scam warnings (fixed rules in `lord-maild`: brand names, SPF/DKIM/DMARC from the person's provider, lookalike and mixed-alphabet domains, Reply-To, deceptive links, risky attachments, urgency with a request, first message), the verified badge, blocked senders; tracking parameters removed from links and redirectors unwrapped (Mail roadmap stage 3) | **done** headless (since 0.8.10; `mail-test` scam part, `mail-safety-model-test`); not tried with a real account |
 | Attachments (open with the app Files would use, save to Downloads), inline `cid:` and `data:` images | **done** |
-| Compose: rich text edited in place (no marks; HTML + plain text, inline pictures), markdown, plain text; several signatures per account; templates; autocorrect; drafts on the server; Undo send; schedule send with a time zone and the Scheduled folder; follow-ups (Mail roadmap stage 2) | **done** headless (in development); not tried with a real account |
+| Compose: rich text edited in place (no marks; HTML + plain text, inline pictures), markdown, plain text; several signatures per account; templates; autocorrect; drafts on the server; Undo send; schedule send with a time zone and the Scheduled folder; follow-ups (Mail roadmap stage 2) | **done** headless (since 0.8.10); not tried with a real account |
 | Invitations (.ics in mail): Accept / Maybe / Decline, event added to Calendar, iTIP REPLY sent to the organizer | **done** (REPLY delivered to the organizer's mailbox) |
 | Calendar: day / week / month, several calendars with colors, local and CalDAV, recurrence, alarms | **done** |
 | Calendars & Contacts accounts from Calendar and Contacts (*Add Account…*): any CalDAV/CardDAV server, an iCloud preset (app-specific password), contacts on their own address, conflicts that keep your version (0.8.8.4, [#32](https://github.com/lordbasex/LordOS/issues/32)) | **done**, tested against Radicale 3.5 (VM 116); the iCloud preset not tried with a real account |
@@ -68,7 +68,7 @@ run in one sandboxed helper process, **`lord-maild`**.
   SMTP `host:port`, each DAV URL's `host:port`, and — for CalDAV/CardDAV discovery redirects inside
   the same provider (for example `pNN-caldav.icloud.com`) — other hosts of the same domain on port 443.
   So a malicious message that takes over `lord-maild` still cannot talk to anything else.
-- **RDAP servers** (in development, off by default): while Settings → Privacy & Security → *Look up how old link
+- **RDAP servers** (since 0.8.10, off by default): while Settings → Privacy & Security → *Look up how old link
   domains are* is on, the registries' RDAP servers of IANA's built-in bootstrap, on port 443 and public addresses only
   (see "Domain age"). A taken-over `lord-maild` could then reach those few hundred registry hosts and nothing else.
 - **Remote images** are the only other endpoints, and only after the user presses *Load Images*
@@ -79,7 +79,7 @@ run in one sandboxed helper process, **`lord-maild`**.
   to (no DNS rebinding). Redirects (at most 3) go through the same check; each image is capped at
   5 MB and 20 s. Tested by `build/mailc-test`.
 - **OpenSSL** is linked only by `lord-maild`, `lord-sessiond` and, since 0.8.5, `lord-fetch` (the blocklist
-  downloader) and `lord-tls` (the package engine's HTTPS) and, since 0.8.8.7, `lord-sql` (Databases), and (in development)
+  downloader) and `lord-tls` (the package engine's HTTPS) and, since 0.8.8.7, `lord-sql` (Databases), and (since 0.8.10)
   `lord-mailsig` (libcrypto: received S/MIME signatures); see `ARCHITECTURE.md`.
   `lord-server` never links it.
 - **The compositor never waits**: requests are asynchronous (`lord.mail.poll()`), and inside
@@ -129,7 +129,7 @@ other certificate still fails.
 
 ### Layout
 
-*In development (Mail roadmap stage 1, [MAIL-ROADMAP.md](MAIL-ROADMAP.md)):* the layout and the behaviour of a classic
+*Since 0.8.10 (Mail roadmap stage 1, [MAIL-ROADMAP.md](MAIL-ROADMAP.md)):* the layout and the behaviour of a classic
 desktop client, with LordOS's own look (`apps/mail/Main.jsx`). The window buttons are the theme's; under them:
 
 - **The title band**, in the color of the account in view (the theme's accent otherwise), with the search field in the
@@ -296,7 +296,7 @@ end closes the connection. A folder the server refuses is marked `failed` and th
 With `LORD_MAIL_DEBUG=1` lord-maild logs each command it sends (a login's arguments left out) and why a folder was
 not synced ("… not synced").
 
-#### Changes shown at once (0.8.10, in development)
+#### Changes shown at once (0.8.10)
 
 Reported by the maintainer on 0.8.9.6.4~ws203: deleting a message took seconds, and nothing moved
 until the server had answered. Three things made it so, and each is gone.
@@ -520,7 +520,7 @@ is read on the paper's color), text does not flow around floated pictures, web f
   the queue (16 MB) arrives as `too-big` ("This message is too large to show here") and never
   spoils the other events.
 
-### Scam warnings (Mail roadmap stage 3, in development)
+### Scam warnings (Mail roadmap stage 3, since 0.8.10)
 
 `lord-maild` judges every message it opens with fixed rules (`server/src/mail/scam.c`, pure C, no network, no new
 library; the lists are data in `server/src/mail/safety/`, compiled into `safety_data.h` by `tools/gen-mail-safety.mjs`).
@@ -591,7 +591,7 @@ at a time) and opens the message again. Nothing is looked up while a message ope
 - **Cache.** `rdap/cache` in Mail's cache folder: at most 5,000 domains, an answer kept 7 days, a failure or an answer
   without a date 1 day; the oldest check goes first when it is full.
 
-### Signing and encrypting (in development, Mail roadmap stage 3)
+### Signing and encrypting (since 0.8.10, Mail roadmap stage 3)
 
 Mail signs, encrypts and decrypts OpenPGP (PGP/MIME, RFC 3156) and S/MIME (RFC 8551) mail with keys kept in **Passwords →
 System → Mail keys**; the design, approved on 2026-11-30, is `MAIL-SIGN-ENCRYPT.md`.
@@ -614,7 +614,7 @@ System → Mail keys**; the design, approved on 2026-11-30, is `MAIL-SIGN-ENCRYP
   encrypted backup and revoke in Passwords. Other people's OpenPGP keys and S/MIME certificates are imported in Settings →
   Security; Compose shows a lock on each recipient with a usable one.
 
-### Signatures (in development, Mail roadmap stage 3)
+### Signatures (since 0.8.10, Mail roadmap stage 3)
 
 A received message signed with OpenPGP (PGP/MIME `multipart/signed`, RFC 3156, or a clearsigned text) or S/MIME
 (`multipart/signed` with `application/pkcs7-signature`, or opaque `application/pkcs7-mime; smime-type=signed-data`,
@@ -685,7 +685,7 @@ window's frame, its title bar and the menu bar are drawn by the desktop's theme 
 
 ### Compose
 
-*Rich text, signatures, templates, Undo send, schedule send and follow-ups: in development (Mail roadmap stage 2,
+*Rich text, signatures, templates, Undo send, schedule send and follow-ups: since 0.8.10 (Mail roadmap stage 2,
 [MAIL-ROADMAP.md](MAIL-ROADMAP.md)).*
 
 **From** is one pop-up with each account's color, label and address. To/Cc/Bcc fields with chips and autocomplete
@@ -757,7 +757,7 @@ caret; Save as Template keeps the message without its signature.
 start, and the spell checker's one close suggestion for a misspelled word (one edit away, two for long words, or only
 accents; never the first letter); Backspace right after puts the word back (`autocorrect.js`). Each paragraph's language
 is guessed among the dictionaries in use (its script, or its most common words) and shown in the status line; Mail asks
-before sending when misspelled words remain (on by default). Since 0.8.10 (in development) the isolated Mail has
+before sending when misspelled words remain (on by default). Since 0.8.10 the isolated Mail has
 `lord.spell` and `lord.writing` through the broker (`BOP_SPELL`, `BOP_WRITING`; `server/src/sec/brokerspell.c`,
 `server/src/ui/js_brokerspell.c`): the same spell checker and model as the desktop's fields, the languages and the model
 staying the shell's, each app taking only its own jobs, the person's dictionary never changed on an AI agent's input.
@@ -907,9 +907,9 @@ shaped like the provider's, and the same code ran end to end against Radicale (b
 the provider moved them to a format that is no longer on CalDAV, so only events and contacts come
 from there.
 
-### Choosing what an account syncs ([#241](https://github.com/lordbasex/LordOS/issues/241), in development)
+### Choosing what an account syncs ([#241](https://github.com/lordbasex/LordOS/issues/241), since 0.8.10)
 
-*In development, after 0.8.9.6.3-beta.* A provider that keeps mail, calendars and contacts behind one app-specific
+*Since 0.8.10.* A provider that keeps mail, calendars and contacts behind one app-specific
 password (the iCloud preset) is two entries of the accounts file, a mail account and a calendars-and-contacts account,
 and the person decides what each brings:
 
@@ -1101,7 +1101,7 @@ client (Google Cloud Console → APIs & Services → Credentials, "Desktop app",
 "restricted" scope with a yearly security assessment); the same pieces would serve it with its own constants in
 `oauth.h`.
 
-### Microsoft accounts in full (Mail roadmap stage 5, in development)
+### Microsoft accounts in full (Mail roadmap stage 5, since 0.8.10)
 
 Approved by the maintainer on 2026-11-30: lord-maild may reach `graph.microsoft.com:443`, bound to the account's own
 Microsoft sign-in. A Microsoft sign-in mail account turns it on with **Settings → Microsoft Accounts → Sync with
@@ -1162,7 +1162,7 @@ test against a real Microsoft account (everything was tested with recorded answe
 
 ## Alma in Mail
 
-*In development (Mail roadmap stage 4, branch `feat/mail-stage4`).* Alma is LordOS's local model: every request goes to
+*Since 0.8.10 (Mail roadmap stage 4).* Alma is LordOS's local model: every request goes to
 it on this computer through `llm/writing.c`'s fixed actions (in the isolated Mail, over the broker's `BOP_WRITING`, the
 spell/writing broker for system apps), and nothing leaves the computer. With the model or Writing turned off (Settings →
 AI) none of what follows shows; Focused / Other, the scam warnings and the command panel's rules keep working.
@@ -1233,7 +1233,7 @@ real model and mailbox. Tests: `tests/mail_alma_model_test.mjs`, `tests/mail_alm
 (`focus_decide`), `tests/llm_engine_test.c` (the Mail actions, an injected order kept inside the fence),
 `tests/mail_alma_scene` (screenshots, run in es).
 
-## Rules, inbox care and voice (Mail roadmap stage 6, in development)
+## Rules, inbox care and voice (Mail roadmap stage 6, since 0.8.10)
 
 Approved by the maintainer on 2026-11-30, with two security exceptions: one-click unsubscribe (a POST to a list's
 server) and the microphone for dictation.
@@ -1313,7 +1313,7 @@ stays in Mail's own list.
   Mail gets the text, never the audio; an AI agent can't start it (handsDeny, and lord-server refuses it).
 ## Beyond the classic client
 
-Mail roadmap stage 7 (in development, branch `feat/mail-stage7`).
+Mail roadmap stage 7 (since 0.8.10).
 
 ### Import and export
 
@@ -1630,7 +1630,7 @@ only, with synthetic mail under `.example` and nothing relayed anywhere:
 - New calendars and address books are created locally (no `MKCALENDAR`/`MKCOL` on the server).
 - The rich text editor draws italic in a tint (the engine has no italic face); the sent HTML is real `<i>`. Its mouse x is
   left to right, as the Markdown editor's.
-- Received OpenPGP and S/MIME signatures are checked (in development, "Signatures"), but an opaque S/MIME message's content is not shown yet (its signature is checked; the content stays an attachment); signing and encrypting the mail you send is designed only (`MAIL-SIGN-ENCRYPT.md`), and encrypted mail is not decrypted; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
+- Received OpenPGP and S/MIME signatures are checked (since 0.8.10, "Signatures"), but an opaque S/MIME message's content is not shown yet (its signature is checked; the content stays an attachment); signing and encrypting the mail you send is designed only (`MAIL-SIGN-ENCRYPT.md`), and encrypted mail is not decrypted; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
   sieve/filters; no full-text search on the server (the local index covers what is cached).
 - Charsets: the 8-bit families, UTF-16/32; CJK multibyte charsets (GB2312, Shift_JIS, EUC-KR,
   Big5, ISO-2022-JP) are shown as replacement characters unless they are valid UTF-8.

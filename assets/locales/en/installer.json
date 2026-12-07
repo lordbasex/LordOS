@@ -10,6 +10,7 @@
   "disk.eraseText": "LordOS uses the whole disk: every partition and all its data are erased. This cannot be undone.",
   "disk.eraseTitle": "All of {disk} will be erased",
   "disk.freeBoot": "LordOS becomes the first entry in the computer’s boot order. The other systems keep their entries.",
+  "disk.freeBootWindows": "{win} may put itself first again the first time it starts; then choose LordOS in the computer’s boot menu. Until LordOS gets the time from the network, its clock may be off by your time zone, because {win} keeps the computer’s clock in local time.",
   "disk.freeKeep": "These stay untouched: every existing partition and its data ({parts}). The EFI partition {esp} is not formatted either: a new LordOS folder is added to it, and the boot files of other systems stay as they are.",
   "disk.freeNo": "Installing beside what is on this disk is not possible: {why}",
   "disk.freeText": "One new partition of {size} is created in free space. Keep a copy of anything important anyway: a disk can always fail.",

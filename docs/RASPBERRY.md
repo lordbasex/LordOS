@@ -181,10 +181,14 @@ BPF LSM and no BTF (`/sys/kernel/btf/vmlinux`), which `lord-netperm` needs for "
 Linux apps (its per-cgroup LSM program on `socket_create`, `FIREWALL.md`); without them
 `npverify-test` fails 35/36. The tests stay as they are: the fix is the kernel.
 
-**Revision 4 (its build script shipped in 0.8.9.5; the kernel is not built yet):** the same kernel plus the `v4l2loopback` module for LordOS Studio's
-camera (E-S3 in AGENTS.md, `CAMERA-STUDIO-PLAN.md` 11.2). `build-kernel.sh` builds `umlaeute/v4l2loopback` v0.15.0
-out of tree against each flavour, adds `updates/v4l2loopback.ko` to the image package and records its commit and
-tarball hash in `SOURCE` (it is GPL-2.0 corresponding source too). The Store's `lordos-studio-camera` package then only
+**Revision 4 (its build script shipped in 0.8.9.5; built on 2026-12-07, `6.18.57-lordos.4-rpi-2712`, the kernel of the
+0.8.10 image):** the same kernel plus the `v4l2loopback` module for LordOS Studio's
+camera (E-S3 in AGENTS.md, `CAMERA-STUDIO-PLAN.md` 11.2). `build-kernel.sh` builds `umlaeute/v4l2loopback` v0.15.4
+(v0.15.0, Debian 13's version, doesn't build against 6.18: `setup_timer` is gone)
+out of tree against each flavour, adds `updates/v4l2loopback.ko` to the image package, runs `depmod` on the package's
+modules again (without that `modprobe v4l2loopback` finds nothing on the board) and records its commit and
+tarball hash in `SOURCE` (it is GPL-2.0 corresponding source too). The 0.8.10 image was checked offline (the module
+and its `modules.dep` line are in the package); the module hasn't been loaded on a board yet. The Store's `lordos-studio-camera` package then only
 adds its options and loads it; on the Pi it needs no DKMS, compiler or headers.
 
 `tools/rpi/build-kernel.sh` builds it from **Raspberry Pi's own source and defconfig**, changing only
@@ -195,7 +199,7 @@ what LordOS needs:
 sudo apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev \
   libdw-dev dwarves cpio kmod rsync dpkg-dev debhelper git
 tools/rpi/build-kernel.sh /var/tmp/lordos-kernel all     # 2712 (Pi 5), v8 (Pi 4), or all
-# → /var/tmp/lordos-kernel/out/linux-image-6.18.57-lordos.3-rpi-2712_6.18.57-3+lordos_arm64.deb, …
+# → /var/tmp/lordos-kernel/out/linux-image-6.18.57-lordos.4-rpi-2712_6.18.57-4+lordos_arm64.deb, …
 
 # or cross-compiled on an x86-64 Debian 13 (VM 116: 4 vCPU, 4 GB RAM; 67 min for 2712), the same
 # packages plus the cross compiler and the arm64 libc headers (for the headers package's tools)
@@ -214,7 +218,8 @@ than 10 GB free on its SD card.
 - **Source:** `github.com/raspberrypi/linux`, branch `rpi-6.18.y` (`RPI_KERNEL_BRANCH`;
   `RPI_KERNEL_REF=<commit>` pins one). The first build (2026-10-18) used commit `234188315037`,
   kernel **6.18.57**; the archive shipped 6.18.50 at the time. The 0.8.1 rebuild (`-2+lordos`, BPF
-  LSM and BTF) and the 0.8.4 one (`-3+lordos`, sock_diag `SOCK_DESTROY`) use the same commit.
+  LSM and BTF), the 0.8.4 one (`-3+lordos`, sock_diag `SOCK_DESTROY`) and the 0.8.10 one (`-4+lordos`,
+  v4l2loopback) use the same commit.
   `out/SOURCE` records it. LordOS publishes each kernel's corresponding source itself (the tree at the commit,
   the exact `.config`, this script) in `lordos.org/apt/pool/rpi/source/l/linux-lordos-rpi-<flavour>/`, from
   `out/source/` and `tools/rpi/kernel/` ([SOURCE-OFFER.md](SOURCE-OFFER.md), [RELEASING.md](RELEASING.md),

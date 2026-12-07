@@ -279,7 +279,7 @@ own page: Disk Formats, licenses first) and `settings` (installed from Settings:
 hardware suggestion in For this computer, and Disk Formats stays in Commercial; hardware drivers (NVIDIA and the rest)
 stay in For this computer only, and `lordos-rclone` and `lordos-hwdata` aren't offered (every install has them), nor `lordos-themes` (it comes with `lordos` as a recommendation). Since 0.8.9.6.3 the first two cards are Machines (`lordos-machines`) and Databases (`lordos-databases`), the optional apps (below). Its
 Installed lists the installed items (View, Open) and the installed `.lpk` apps (trust, Restore, Share, Remove, Open),
-a list hidden while there are none. Since 0.8.10 (in development) `.lpk` files in the home folder are no longer
+a list hidden while there are none. Since 0.8.10 `.lpk` files in the home folder are no longer
 listed, and only LordOS-signed `.lpk` packages install (from Files; [NATIVE-APPS.md](NATIVE-APPS.md)): apps from other
 authors are planned for 1.0. Store → Installed lists the items too, under
 the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native: '<id>' }`.
@@ -423,7 +423,7 @@ Discover, the first install and an app's page".
 - **Disk Formats** (0.8.7, `lordos-disk-formats`, `tools/iso/mkdeb-diskformats.sh`) is one item in the Commercial group,
   from the LordOS repository: it depends on `ntfs-3g`, `exfatprogs` and `dosfstools`, and on amd64 suggests `apfs-dkms`,
   offered as a switch on its page. Those drivers are free software ([FILES.md](FILES.md), "Disks' file systems").
-  Since 0.8.10 (in development) `ntfs-3g` is also on the images and a Recommends of `lordos`, for Disks' NTFS resize
+  Since 0.8.10 `ntfs-3g` is also on the images and a Recommends of `lordos`, for Disks' NTFS resize
   only; the item stays what turns on making and renaming NTFS (its marker, `/usr/lib/lordos/disk-formats.enabled`).
 - **The featured banner** comes from the LordOS repository (`apt/featured/featured.json` and
   `banner.png`, published under `main/featured/` and listed in the signed InRelease). The engine takes
@@ -764,7 +764,7 @@ sudo build/pkg-test run pkg-install "cowsay sl"
 - **Incremental index diffs** (`Packages.diff`). Today the whole index is downloaded when it
   changes.
 
-## What 0.8.10 needs from Debian (in development)
+## What 0.8.10 needs from Debian
 
 The package audit for 0.8.10-beta (2026-12-06) followed every program, library and data file the work after
 0.8.9.6.3-beta uses to the Debian 13 package that ships it, and to where that package comes from on each kind of system:

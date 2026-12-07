@@ -863,11 +863,21 @@ export default function Files() {
         return;
       }
       if (!p) {
-        // a Linux app's files released over a folder of this window: copied there once lord-server has read them
+        // a Linux app's files released over a folder of this window: copied there once lord-server has read them; a
+        // browser's image (one file's bytes and its name, checked in C: dndgate.c) is saved there under a free name
         const into = dropOf(e.target);
         let mine = false;
         for (let n = e.target; n && !mine; n = n.parent) mine = n === root.current;
-        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)));
+        if (mine && into && into !== 'fav:' && into !== 'trash:') {
+          wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)), { data: ({ name, data }) => {
+            let path;
+            try {
+              const known = knownNames(into);
+              path = `${into}/${freeName(into, name, known ? new Set(known) : undefined)}`;
+            } catch (err) { report(err); return; }
+            fs.writeAsync(path, data).then(() => { if (fs.isRemote(into)) rdirs.refresh(into); bump(); setSelected(new Set([path])); }, report);
+          } });
+        }
         return;
       }
       if (!p.moved) return;

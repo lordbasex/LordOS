@@ -5,7 +5,7 @@ LordOS desktop, on the machine you have, at native speed where the hardware allo
 This is the design, and it follows the Virtual machines item in [ROADMAP.md](ROADMAP.md). Phases 0 to 2, most of Phase 3 and part
 of Phase 4 are built and released (latest release 0.8.9.6.3-beta); see the "Status checklist" below, audited against the code.
 
-**An optional app since 0.8.9.6.3 (in development).** Machines' programs and data (lord-vm, lord-vmdisplay, lord-vmunpack,
+**An optional app since 0.8.9.6.3.** Machines' programs and data (lord-vm, lord-vmdisplay, lord-vmunpack,
 lord-pgpv, the `machines` command, the guest tools discs, the GVT-g ROM, `assets/machines`) are the `lordos-machines`
 package (`tools/iso/mkdeb-machines.sh`), at the same paths and under the same rules as before. A new system doesn't have
 it: Store → LordOS apps installs it, and a system updated from 0.8.9.6.2 keeps it (`lordos` recommends it). Without it

@@ -228,9 +228,14 @@ int  wl_drag_files_taken(void);
  * caller, and only then); wl_drop_release_done, right after the release went to JS, cancels a drop nobody
  * claimed. Once its list is read (within DNDG_READ_MS), the "filesdrop" event (window 0) says the local paths
  * are ready: wl_drop_paths gives them (n paths, each ended by its NUL), wl_drop_clear forgets them. */
-int  wl_drop_claim(void);
+int  wl_drop_claim(int want);           /* want: DNDG_* (dndgate.h) it takes; the kind asked for, 0 if not taken */
 void wl_drop_release_done(void);
 const char *wl_drop_paths(int *n);
+/* (0.8.10, QA ws231) a drop of text (a link from a browser) or of one file's bytes (a browser's image), once read:
+ * wl_drop_text the text (UTF-8, control characters left out: dndg_text); wl_drop_take_data the bytes (malloc'd, the
+ * caller frees them) and their checked file name (dndg_data_name), given once. */
+const char *wl_drop_text(size_t *len);
+char *wl_drop_take_data(size_t *len, char *name, size_t n);
 void wl_drop_clear(void);
 
 /* xdg-foreign-v2: the window an app exported with that handle (a portal's "wayland:<handle>" parent),

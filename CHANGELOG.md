@@ -10,7 +10,52 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-In development for **0.8.10-beta**, the release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
+### Added
+
+- **Web apps: "Free memory when hidden"** (in development for 0.8.10.1; docs/WEBAPPS.md "Out of sight:
+  memory"). A new switch per web app in Settings → Web Apps, off by default: after 15 minutes out of sight
+  (minimized, on another desktop, covered, or closed into the background) lord-web ends the page's web process and the
+  page loads again when the window is shown. Never while the page plays audio, captures a camera, microphone or
+  screen, is on another site (a sign-in), downloads or has a menu open. The switch says that the app gets no messages
+  or notifications meanwhile. Measured with lord-web's WebKit settings: 81 to 87 % less memory (WhatsApp Web's sign-in
+  page 512 → 96 MB, YouTube 611 → 90 MB, a heavy messaging-like page 467 → 60 MB), loaded again in 0.9 to 3.6 s.
+  - The rules are `server/src/web/webrest.h` (pure, `build/webrest-test`); `webidle.c` follows them in lord-web, from
+    the same visibility signal the CPU throttling uses (xdg_toplevel `suspended`). The registry key is `discardHidden`
+    (a boolean, written only when on; `webreg.c`), set by `lord.webapps.setDiscardHidden(app, on)`. lord-web reads it
+    again when the window goes out of sight and right before acting, so no restart is needed. A web process ended this
+    way is not a crash: lord-web neither quits nor reloads it while hidden, and its page watch doesn't ping it.
+  - Measured too, and not done: hidden alone gives no memory back in WPE 2.54 (the page keeps its caches, images and
+    compiled code); taking the view out of its window as well only adds a malloc trim (nothing measurable) and keeps a
+    page from starting new media until it is back.
+  - **WPE WebKit `+4.4`: hidden pages release memory** (approved by the maintainer on 2026-12-06;
+    `lordos-hidden-memory-release.patch`, docs/WPEWEBKIT.md "Hidden pages' memory"). A web process none of whose pages
+    has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure
+    (garbage collection, decoded images, caches, compiled code); the page keeps running and notifying and is shown
+    again without a reload. Every web app gets it, no switch. Tested in the package's test stage by
+    `server/tests/webrelease_check.c`: built 2026-12-07 on PROXMOX2, its test page's web process fell 54 % once (460 →
+    211 MB) and not again, not at all while holding the mock microphone or playing a WebAudio tone, and its 115
+    notifications while hidden all arrived. Real pages on the same VM, `+4.3` against `+4.4`, 15 minutes hidden: 7 to 16 %
+    less in all (a heavy messaging-like page 654 → 558 MB, YouTube 682 → 570, Reddit 753 → 641), their first frame
+    when shown again later where caches were dropped (Reddit 170 → 469 ms).
+  - **Reclaim of apps out of sight for 15 minutes, with fast swap** (approved by the maintainer on 2026-12-06):
+    lord-sessiond's placement socket takes a second request, `reclaim <scope>` (`sec/cgroup.c`, docs/PRIVACY.md): a web
+    app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
+    apps or helpers, never a path), only with zram or zswap, half of the scope's memory at most 2 GB, each scope once
+    per 10 minutes and one reclaim per 20 s, written by a child so app launches never wait. lord-server asks once for a
+    scope whose windows have all been out of sight for 15 minutes (or that has none left: closed into the background, a
+    tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
+    streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
+    (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
+    reclaimed. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
+    zram holding the pages at about 5:1, notifications still arriving, the first frame when shown as without it. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
+    tree), `build/rcplan-test`.
+  - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
+  - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
+    headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
+
+## [0.8.10-beta] - 2026-12-07
+
+The release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
 images. **Installing**: the disk installer gets an Advanced mode, Legacy BIOS beside other systems on a GPT disk, its
 largest free space or partitions of the person's choosing, templates and a manual editor where every partition can be
 changed, ext4, XFS and Btrfs, warnings about another system's BitLocker, hibernation and a disk needing a check, a dry run that
@@ -36,8 +81,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Security
 
-- **Security: "Show in folder" and "open with LordOS" hold their caller to the bus's pidfd** (in development for
-  0.8.10-beta; review of the GTK work). lord-server decided whether a caller is sandboxed (its root-owned Flatpak scope,
+- **Security: "Show in folder" and "open with LordOS" hold their caller to the bus's pidfd** (review of the GTK work). lord-server decided whether a caller is sandboxed (its root-owned Flatpak scope,
   a `/.flatpak-info` in its root), which app it is and whether it is `lord-open` started by the app in front through the
   pid the bus named, so a caller that exited right after asking could have its pid taken by another process before the
   checks. Every OpenURI and FileManager1 caller is now asked of the bus with `GetConnectionCredentials`: its
@@ -48,7 +92,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   app name. A bus that gives no pidfd counts as such a caller (dbus-daemon 1.16 and dbus-broker give one).
   `server/src/ui/portal.c`; `portal-open-test`: a live process's pidfd, another pid, no fd, a file that isn't a pidfd
   and a reaped process, ShowItems through the bus's pidfd, and the descent rule given real pidfds.
-- **Security: `lord-open` takes the portal's answer only from the portal** (in development for 0.8.10-beta). Any
+- **Security: `lord-open` takes the portal's answer only from the portal**. Any
   program on the session bus can send a signal straight to another connection, whatever its match rules, so a forged
   `Response` "opened" could have ended `lord-open` with success before the person or the shell answered. `lord-open`
   now asks the bus which unique name owns `org.freedesktop.portal.Desktop` (`GetNameOwner`), sends `OpenFile` to that
@@ -62,7 +106,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   (U+202A–U+202E, U+2066–U+2069) and zero-width marks are dropped, control characters show as U+FFFD, and "show
   extensions" off still hides the extension (never a folder's or an app's). Renaming, copying, opening and drag and
   drop keep using the real name. Tests: 11 cases in `files-names-test`.
-- **Security: every PNG is checked chunk by chunk before stb_image decodes it** (in development for 0.8.10-beta). The
+- **Security: every PNG is checked chunk by chunk before stb_image decodes it**. The
   Cube's glTF fuzzer found that a PNG whose first IDAT chunk is empty makes the vendored stb_image call
   `memcpy(NULL, src, 0)` in `stbi__getn`: undefined behaviour (no byte is read or written, but the compiler may
   assume the pointer is valid). The same bytes reached stb through the terminal's inline images (OSC 1337), theme and
@@ -78,7 +122,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   in `wallpaper-image-test`, and two `vt-dump` cases (an inline PNG is placed, the same PNG with an empty first IDAT
   is not; `vt-dump` now prints how many images the screen holds). The cube's glTF reader uses the same header
   (`pngcheck_chunks` in `src/cube/gltf.c`).
-- **Pre-release review fixes (2026-12-05)** (in development for 0.8.10-beta).
+- **Pre-release review fixes (2026-12-05)**.
   - **A sound card that is off stays off** (`sdk/soundcardmodel.js` `cardRepair`, `bestProfile`; issue #332's
     repair). The one-time repair at the session's start also turned on cards that were `off`, among them a webcam's
     microphone (a new microphone source) and a graphics card's HDMI audio the person had turned off; and since
@@ -125,8 +169,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `build/mail-test` part `keydir` (200 certificates fill it, an OpenPGP key and a certificate together, names and
     other files are no keys, an unreadable folder keeps nothing more).
 
-- **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (in
-  development; found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
+- **Security: Hands' banner, system prompts and the capture pill over a Linux app's own full screen** (found on a test machine with Chromium's F11 and `pw-record`). A Linux window in its own full screen was
   presented over every layer, so the green capture pill was hidden while the microphone was really in use, and so were
   Hands' banner, its "Your turn" card and "Hands is paused" notice, and the permission and password prompts.
   [docs/LAYERS.md](docs/LAYERS.md) "The safety band over a Linux app's own full screen".
@@ -150,7 +193,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `capture_fspill_scene.mjs` (16 checks: the 3 s flash, gone after it, the top edge, a second kind, a second app, leaving and
     entering again, a LordOS full screen).
 
-- **The camera and the microphone are never an AI agent's** (in development; the maintainer's decision of 2026-12-04,
+- **The camera and the microphone are never an AI agent's** (the maintainer's decision of 2026-12-04,
   after the skills work found that an agent could open the Camera and press its shutter; `sdk/handsdeny.js`
   `CAPTURE_APPS`, `server/src/hands/hands.c` `hands_native_guard`, `server/src/sec/capgate.h`, docs/HANDS.md "The camera
   and the microphone" and "QA mode").
@@ -222,48 +265,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Added
 
-- **Web apps: "Free memory when hidden"** (in development for the release after 0.8.10; docs/WEBAPPS.md "Out of sight:
-  memory"). A new switch per web app in Settings → Web Apps, off by default: after 15 minutes out of sight
-  (minimized, on another desktop, covered, or closed into the background) lord-web ends the page's web process and the
-  page loads again when the window is shown. Never while the page plays audio, captures a camera, microphone or
-  screen, is on another site (a sign-in), downloads or has a menu open. The switch says that the app gets no messages
-  or notifications meanwhile. Measured with lord-web's WebKit settings: 81 to 87 % less memory (WhatsApp Web's sign-in
-  page 512 → 96 MB, YouTube 611 → 90 MB, a heavy messaging-like page 467 → 60 MB), loaded again in 0.9 to 3.6 s.
-  - The rules are `server/src/web/webrest.h` (pure, `build/webrest-test`); `webidle.c` follows them in lord-web, from
-    the same visibility signal the CPU throttling uses (xdg_toplevel `suspended`). The registry key is `discardHidden`
-    (a boolean, written only when on; `webreg.c`), set by `lord.webapps.setDiscardHidden(app, on)`. lord-web reads it
-    again when the window goes out of sight and right before acting, so no restart is needed. A web process ended this
-    way is not a crash: lord-web neither quits nor reloads it while hidden, and its page watch doesn't ping it.
-  - Measured too, and not done: hidden alone gives no memory back in WPE 2.54 (the page keeps its caches, images and
-    compiled code); taking the view out of its window as well only adds a malloc trim (nothing measurable) and keeps a
-    page from starting new media until it is back.
-  - **WPE WebKit `+4.4`: hidden pages release memory** (approved by the maintainer on 2026-12-06;
-    `lordos-hidden-memory-release.patch`, docs/WPEWEBKIT.md "Hidden pages' memory"). A web process none of whose pages
-    has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure
-    (garbage collection, decoded images, caches, compiled code); the page keeps running and notifying and is shown
-    again without a reload. Every web app gets it, no switch. Tested in the package's test stage by
-    `server/tests/webrelease_check.c`: built 2026-12-07 on PROXMOX2, its test page's web process fell 54 % once (460 →
-    211 MB) and not again, not at all while holding the mock microphone or playing a WebAudio tone, and its 115
-    notifications while hidden all arrived. Real pages on the same VM, `+4.3` against `+4.4`, 15 minutes hidden: 7 to 16 %
-    less in all (a heavy messaging-like page 654 → 558 MB, YouTube 682 → 570, Reddit 753 → 641), their first frame
-    when shown again later where caches were dropped (Reddit 170 → 469 ms).
-  - **Reclaim of apps out of sight for 15 minutes, with fast swap** (approved by the maintainer on 2026-12-06):
-    lord-sessiond's placement socket takes a second request, `reclaim <scope>` (`sec/cgroup.c`, docs/PRIVACY.md): a web
-    app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
-    apps or helpers, never a path), only with zram or zswap, half of the scope's memory at most 2 GB, each scope once
-    per 10 minutes and one reclaim per 20 s, written by a child so app launches never wait. lord-server asks once for a
-    scope whose windows have all been out of sight for 15 minutes (or that has none left: closed into the background, a
-    tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
-    streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
-    (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
-    reclaimed. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
-    zram holding the pages at about 5:1, notifications still arriving, the first frame when shown as without it. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
-    tree), `build/rcplan-test`.
-  - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
-  - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
-    headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
-
-- **LordOS's traffic lights on GTK 4 and libadwaita apps** (in development for 0.8.10-beta; GNOME Web, the new
+- **LordOS's traffic lights on GTK 4 and libadwaita apps** (GNOME Web, the new
   default browser, first). libadwaita apps draw their own bar and ignore the GTK theme, so they kept Adwaita's grey
   round ×, – and □ next to LordOS's own windows. Now:
   - **Every GTK 4 app installed from Debian, libadwaita or not, gets LordOS's buttons** through GTK 4's user style sheet: lord-server keeps
@@ -299,7 +301,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     file and a 2 MB one left as they were, which the first version replaced) and `tests/csd_lights_test.mjs` (the
     place agrees with the sheet and Flow's lights; none over a person's own sheet, the flat one or a modal window).
 
-- **Menus for GNOME apps in Flow's menu bar** (in development for 0.8.10-beta; approved by the maintainer on
+- **Menus for GNOME apps in Flow's menu bar** (approved by the maintainer on
   2026-12-06, AGENTS.md "GTK apps' menus in the menu bar"). With GNOME Web focused, Flow's bar showed only "Web" and
   "Window": GTK 4 header-bar apps export no menu bar (no `org.gtk.Menus` menubar), and GNOME Web's window actions
   (reload, find, bookmark) are never on its bus; only its application actions are (`/org/gnome/Epiphany`,
@@ -377,7 +379,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     trigger and only the keys could open it. It now reaches `lord.setProp(node, 'cubeTrigger', …)` like `handsDeny`
     (lord-server still checks the person's press, the node's size and that it isn't inside an app). The Cube style
     marks its pager squares. Test: `cube-trigger-scene`.
-- **The disk installer's Advanced mode** (in development for 0.8.10-beta; `apps/installer/` `manualmodel.js`,
+- **The disk installer's Advanced mode** (`apps/installer/` `manualmodel.js`,
   `templates.js`, `warningsmodel.js`; `server/src/install/` `manual.c`, `freepart.c`, `winprobe.c`; docs/ISO.md,
   docs/UNATTENDED.md "Mode manual"). The Disk step offers three ways: **Erase the disk**, **Beside what is there** (the
   disk's largest free space) and **Advanced**, where the person chooses partitions.
@@ -415,7 +417,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     one with another system's loaders, BitLocker and a hibernated NTFS), which checks byte for byte that the partitions kept are
     unchanged.
 
-- **Disks: resize partitions, the root side** (in development for 0.8.10-beta, phase 1; the app's queue and dialog come with it).
+- **Disks: resize partitions, the root side** (phase 1; the app's queue and dialog come with it).
   Two new closed actions, `disk-resize-probe` (read-only: minimum, maximum, the reason it can't, a table tag) and
   `disk-resize` (apply or dry run), for GPT disks: ext2/3/4 and NTFS shrink and grow, single-device btrfs shrinks and
   grows and xfs grows (the kernel does both). An administrator only, on every disk. Never the system disk, a reserved entry or anything mounted; BitLocker is
@@ -433,7 +435,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Tests: `build/resize-test` (the decisions and the GPT editor on hostile tables: every one-byte change is caught),
     `tests/resize_loop.sh` on a VM (every file system, every refusal, simulated power cuts, what a contained tool can't
     do).
-- **Disks: the app's side of resizing** (in development for 0.8.10-beta; `apps/disks/resizemodel.js`; the root side is
+- **Disks: the app's side of resizing** (`apps/disks/resizemodel.js`; the root side is
   described in its own entry and in docs/SYSTEM.md "Resize"). **Resize…** on a partition opens a dialog with its
   size now, its data, the smallest and the largest size, and a field in GB or MB; it says what will happen ("It shrinks
   from … to …, and … becomes free space right after it") or why it can't (with what to do in the other system for BitLocker,
@@ -443,8 +445,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   After an NTFS change the dialog asks to run `chkdsk C: /f` in the system that owns it before resizing it again. Texts in all 35
   languages.
 
-- **Language lists: a search field everywhere, with the English name beside each language** (in development for
-  0.8.10-beta). The login screen's language list (35 languages) had no search. It now opens with a search field on top
+- **Language lists: a search field everywhere, with the English name beside each language**. The login screen's language list (35 languages) had no search. It now opens with a search field on top
   that has the keys: typing filters as you type, and a language is found by its own name, its English name, its name
   in the language shown and its code, without regard to case or accents and in any script ("rus", "Russian", "Русский"
   and "ru" all find Русский; "espanol", "عرب", "日本", "한국" work too). ↑ ↓ move through the results (round the list),
@@ -472,7 +473,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `greeter_scene` and `settings_language_scene` drivers check the search, the labels, Escape and the highlight
     after the wheel.
 
-- **Full screen in its own desktop** (in development; Settings → Desktop & Dock → Desktops → "Full screen in
+- **Full screen in its own desktop** (Settings → Desktop & Dock → Desktops → "Full screen in
   its own desktop", on by default in Flow, Classic and Luna; Workspaces keeps full screen in place, its activities own
   the desktops). A LordOS window put in full screen gets a desktop of its own, right after the one it came from and
   named after its app; it is in the Overview's strip, and the desktop keys (❖⌃← ❖⌃→, ⌃← ⌃→ when turned on) and the
@@ -519,7 +520,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     for phase C `fullscreen_linux_scene.mjs` (34), `engine-test` and `fsfocus-test` cases, and the headless scene
     `fullscreen_linux_headless_scene` with a real Wayland client in Flow, Classic and Luna.
 
-- **Alma asks for the detail an order lacks instead of guessing it or saying "Done."** (in development; approved by
+- **Alma asks for the detail an order lacks instead of guessing it or saying "Done."** (approved by
   the maintainer on 2026-12-04 after his own test, "poné una alarma" with no time; `server/src/llm/agent.c`,
   `server/src/hands/hands.c` `hands_alma_asked`, `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
   `sdk/almaskills.js`, docs/HANDS.md "An order that lacks a detail"). No tool word and no native were added.
@@ -552,7 +553,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `tests/hands_banner_scene.mjs`, `tests/hands_e2e.py` 19 (the made-up model asks), `tests/alma_eval.mjs`
     `--detail` and `--answers`.
 
-- **Flow: hide the menu bar when a window is maximized** (in development; Settings → Desktop & Dock → Menu Bar, off
+- **Flow: hide the menu bar when a window is maximized** (Settings → Desktop & Dock → Menu Bar, off
   unless turned on; the idea and first patches came from ioticos, reworked after review). On a laptop every row counts: with the
   switch on, a display with a maximized window in view hides its menu bar and that window really takes the bar's
   28 px, a LordOS app and a Linux app (Wayland or X11) alike; the bar comes back over the window when the pointer rests
@@ -589,7 +590,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     every moment, Hands' surfaces, panels, a drag and a click at the edge, touch, the Overview, a see-through bar, the
     Dock on a side, a Linux window).
 
-- **Window buttons: Small, and a slimmer title bar** (in development, for 0.8.10-beta; Settings → Appearance → Style
+- **Window buttons: Small, and a slimmer title bar** (Settings → Appearance → Style
   settings → Window options; `sdk/windowbuttons.js`, `sdk/windowshell.jsx`, `apps/settings/WindowPrefs.jsx`, every official
   theme's `Window.jsx`; docs/WINDOWS.md "Small, and Title bar height").
   - **Button size is now Small, Normal, Large, Extra large.** Small draws the buttons at 0.85 and makes the bar slim
@@ -608,7 +609,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Tests: `server/tests/moddrag_model_test.mjs` (the size table), `tests/window_buttons_scene.mjs` in Flow, Classic,
     Workspaces and Luna, `tests/window_buttons_headless_scene` (screenshots in a headless lord-server).
 
-- **Title bar height** (in development, for 0.8.10-beta; the same page; `sdk/windowbuttons.js` `titleBarRange`,
+- **Title bar height** (the same page; `sdk/windowbuttons.js` `titleBarRange`,
   `titleBarHeight`, `titleBarHeightPref`, `titleBarHeightPatch`).
   - **A − / + row in pixels with Default**, for the style in use, to fit a laptop's screen exactly. The button size
     picks the buttons and the bar's default height; this row sets the height alone, and reads "Default (40 px)" until
@@ -623,7 +624,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     keyboard's lift follow it. `px(n)` of the theme's own bar height is now the bar's height, so a community theme
     that follows Button size follows this too, with no change.
 
-- **The tiling menu on the maximize button** (in development, for 0.8.10-beta; `sdk/maximizemenu.jsx`,
+- **The tiling menu on the maximize button** (`sdk/maximizemenu.jsx`,
   `sdk/maximizemenumodel.js`, the official themes' `Window.jsx`; docs/WINDOWS.md).
   - **Resting the pointer on the maximize button for about half a second, a long press or a right click** opens a
     small panel under the button, in Flow, Classic, Workspaces and Luna alike: **Move & Resize** (the halves, the four
@@ -660,7 +661,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     glyph at each size, no + left), `tests/flow_green_glyph_scene/` (headless screenshots at each size, at rest and
     on hover, dark, light and Arabic).
 
-- **Every native app tells Alma what it can do, and Alma says what it did** (in development; the maintainer's order
+- **Every native app tells Alma what it can do, and Alma says what it did** (the maintainer's order
   and his own test of Alma on ws224, 2026-12-04; `apps/*/manifest.json` `"skills"`, `sdk/almaskills.js`,
   `sdk/almahandsmodel.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, docs/HANDS.md "App skills", "What the loop does for
   a small model" and "The evaluation").
@@ -729,7 +730,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     every language; no phrase is shared; naming an app asks for no skill; the endings, the title bar's buttons, the
     order before), `tests/hands_skills_model_test.mjs` (the Markdown, the export names).
 
-- **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (in development; the
+- **Settings → Artificial intelligence → Hands → Skills shows the skills the apps declare** (the
   mockup was approved by the maintainer on 2026-12-04; `apps/settings/HandsSkills.jsx`, `handspagemodel.js`,
   `sdk/almaskills.js`, docs/HANDS.md "The Skills pages"). The two Skills pages were a placeholder, written before any
   app declared a skill. Six system apps declared them then (Notes, Calculator, Clock, Settings, Calendar, Files); the entry above brings it to 23.
@@ -763,7 +764,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `tests/hands_deny_test.mjs` (119), `tests/alma_hands_model_test.mjs` (709), `tests/settings_hands_scene` (the
     Skills pages on a private headless desktop, with a real export into its own home).
 
-- **Alma can now carry out simple orders with the small local model, and it is measured** (in development; found with
+- **Alma can now carry out simple orders with the small local model, and it is measured** (found with
   the maintainer on his desktop on 2026-12-04, build ws221; docs/HANDS.md "What the loop does for a small model", "App
   skills", "The evaluation"; `sdk/almahandsmodel.js`, `sdk/almaskills.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`,
   `server/src/llm/agent.c`, `server/src/ui/js_hands.c`, `server/src/hands/hands.c`). The first run of "Alma as a Hands
@@ -831,7 +832,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     the test hooks): "open notes" was proposed, approved on its card and done; "what is open" was answered.
 
 - **Secret fields, stage 4: Cloud, Machines' guest passwords, a PDF's password and the Imager** (approved by the
-  maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4"). In development.
+  maintainer on 2026-12-03; docs/TEXT-INPUT-SECRET.md "Stage 4").
   - **Cloud** (Settings → Cloud): the person's own client secret, every field a provider marks secret, the password
     rclone asks for, and an encrypted folder's passphrase, its repeat and an existing folder's salt are typed into
     secret fields. `lord.cloud.beginSignIn`, `add` (`{ secrets: { name: handle } }`), `answer` and `cryptDraft` take
@@ -960,7 +961,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   list's channels and as the stream's title never carries credentials (`shownAddress`); a channel of an M3U list that
   carries them plays as it is and is saved split. Nothing changes in how streams are stored: no migration.
 
-- **Alma uses the computer through Hands, asking before every act** (in development; approved by the maintainer on
+- **Alma uses the computer through Hands, asking before every act** (approved by the maintainer on
   2026-12-03, point by point; docs/HANDS.md "Alma as a client"). Tested with a made-up model only: no real model has
   driven it yet.
   - **The person's side.** Settings → Artificial intelligence → Hands → **"Let Alma use this computer"**, off by
@@ -1119,7 +1120,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     reach the natives, never a string; the ordinary-field path sends what it sent before), `hands_deny_test.mjs` 100
     (the closed list of `lord.secret`, the person-only natives), `password_field_test.mjs` 46.
 
-- **Icons and files on the desktop, in every desktop style, with a switch to turn them off** (#307; in development;
+- **Icons and files on the desktop, in every desktop style, with a switch to turn them off** (#307;
   `docs/DESKTOP-ICONS.md`, decisions D1–D13). The files and folders of the XDG Desktop folder (`~/Desktop`, `~/Escritorio` in Spanish), and, each behind
   its own switch, Home, the Trash, the mounted disks and the connected network places, are icons on the desktop of
   Flow, Classic, Workspaces and Luna, handled the way Files handles them. They are optional: Settings → Desktop & Dock
@@ -1213,7 +1214,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   System Intelligence"; ALMA, *Asistente Local de Memoria y Automatización*.
   Both are also at the top of Settings → Artificial intelligence, under Alma's name, the tagline in all 35 languages
   (`settings.aiStore.alma.tagline`, `.acronym`).
-- **Settings → Keyboard → App shortcuts** (GitHub #310; docs/SHORTCUTS.md "App shortcuts"). In development.
+- **Settings → Keyboard → App shortcuts** (GitHub #310; docs/SHORTCUTS.md "App shortcuts").
   A key combination of your own that opens an installed app, or brings its window to the front when it is already
   open (a switch per shortcut, on by default). Optional: there are none until you add one.
   - **You pick an app, you never type a command.** The picker is the launcher's own list: LordOS apps, packaged apps,
@@ -1234,7 +1235,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   offers Remove from Sidebar, and Files → Settings → Sidebar has its own switch for it, set apart from the
   Locations. Shown by default.
 - **Menu bar and Dock: three options people asked for, all off or unchanged by default** (GitHub #313, #311, #314;
-  Settings → Desktop & Dock). In development. Nothing changes for anyone who doesn't touch them.
+  Settings → Desktop & Dock). Nothing changes for anyone who doesn't touch them.
   - **Bar opacity** (#313; Flow, and any style that lists `barOpacity`): a slider from 100 % (the style's own look, the
     default) down to 0 %, where the bar has no fill and no blur. "Usual look when a window reaches the bar" puts the
     style's bar back while a window is maximized or touches it; "Bar text" (Automatic, Light, Dark) is for a wallpaper
@@ -1262,7 +1263,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Strings in all 35 languages; `theme.json` "supports" gains `barOpacity` and `dockMinimized` (docs/THEMES-GUIDE.md).
 
 - **Hands: apps tell the events bus what happened, Mail first** (step 5 of the maintainer's Hands plan of 2026-12-01;
-  docs/HANDS.md "App events"). In development.
+  docs/HANDS.md "App events").
   - **A closed vocabulary per app**, kept in lord-server (`server/src/hands/handsapp.c`): an event is a kind and a detail
     of numbers and closed words. No sender, subject, address, file or folder name, server text or typed text fits, and
     nothing can be said of a person-only surface. An account is its place in the list, a folder is its role.
@@ -1284,7 +1285,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `mail-hands-events-test` (114, each event also checked against lord-server's table), and scenario 17 of
     `hands_e2e.py` reads Files' `folder-loaded` through the agent's `events`.
 - **Hands stays on until you turn it off, with your password** (step 3 of the maintainer's Hands plan of 2026-12-01;
-  docs/HANDS.md "Staying on"). In development.
+  docs/HANDS.md "Staying on").
   - **Persistent**: the switch in Settings → AI → Hands now outlives a logout, a restart and a power off. Turning it on,
     changing a level and turning it off are confirmed with the login password in LordOS's own prompt (system band, black
     in captures, out of every agent's reach), which says exactly what is being confirmed. A change not confirmed in five
@@ -1329,7 +1330,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - New strings in the 35 languages. Tests: `hands-test` `persistent_grant()`, `verify-limit-test`, `hands_model_test.mjs`,
     `hands_deny_test.mjs`, `fsops-test`.
 - **Hands: events, so an agent learns what happened without a screenshot** (step 4 of the maintainer's Hands plan of
-  2026-12-01; docs/HANDS.md "Events"). In development.
+  2026-12-01; docs/HANDS.md "Events").
   - **A new tool, `events(after, wait, max)`** (bus method `Events`, risk `read`, offered at every level): a window
     opened, closed, got the focus, was minimized or restored; a dialog or a sheet opened or closed in a window; a system
     prompt is showing or gone; a notification arrived (its app only); and Hands' own: an agent connected or left, Stop, a
@@ -1345,7 +1346,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     lines of it (`person hands …`), and Settings → Artificial intelligence → Hands shows it as rows (local time, who,
     what, refusals in red) with a filter by agent. No call gives the log to an agent.
 - **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
-  2026-12-01; docs/HANDS.md "Levels"). In development.
+  2026-12-01; docs/HANDS.md "Levels").
   - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where
     an input lands: a terminal (keys, text, a paste), a control marked final, a person-only surface, a catalog admin
     action. A call without a declared risk fails the build, and Hands refuses to serve.
@@ -1388,7 +1389,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - New strings in the 35 languages. Tests: `hands-test` `levels()`, the JS model tests, scenario 16 of `hands_e2e.py`.
 
 - **Hands reads and uses LordOS's isolated apps as it does the native ones** (step 1 of the maintainer's Hands plan of
-  2026-12-01; docs/HANDS.md "Isolated apps"). In development. Mail, Calendar, Contacts and the other apps that run in
+  2026-12-01; docs/HANDS.md "Isolated apps"). Mail, Calendar, Contacts and the other apps that run in
   their own process were one picture to an agent: it had to work from screenshots and coordinates. Now `read_window`
   and `find` return their controls with roles, names, values, states, boxes and refs, under the window's `app` line,
   and a click, a scroll or `set_value` by ref works on them.
@@ -1408,7 +1409,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Not covered: lending a person-only surface inside an isolated app, third-party `.lpk` apps, Linux and Flatpak apps.
 - **Mail's own HTML engine reads the message's style sheets and lays out what the big senders build** (maintainer's
   decision of 2026-12-01: keep our engine and no web engine for bodies, learning from WebKit's behaviour and the HTML
-  and CSS rules; docs/MAIL.md "The message's own style sheets" and "What the HTML engine supports"). In development.
+  and CSS rules; docs/MAIL.md "The message's own style sheets" and "What the HTML engine supports").
   - **`<style>` sheets, a closed subset** (`server/src/mail/html.c`). Before, a `<style>` element was dropped whole, so
     a newsletter that keeps its look in the head lost it, Word's `p.MsoNormal{margin:0}` left double-spaced paragraphs,
     and a `.mobile-only{display:none}` block showed twice. Now the sanitizer reads the sheets: a tag, `.class`, `#id`,
@@ -1444,7 +1445,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   inside General, where it was hard to find.
 - **Mail: the compose ribbon, with everything a mail editor is expected to have** (maintainer's request on 2026-12-01
   after trying build ws196: "the bar has the basics; it lacks tables and a lot of things people use"; docs/MAIL.md
-  "The compose ribbon"). In development.
+  "The compose ribbon").
   - **Two layouts, chosen with "Change layout":** the Single-line bar (one row, the most used commands, the rest
     behind "More commands") and the Classic ribbon (tabs: Message, Insert, Format text, Draw, Options). The choice is
     kept per user. Every command
@@ -1483,7 +1484,6 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 - **Mail: the rail of icons stays at the side in the Mail view** (maintainer's request: "as in Calendar"). Mail,
   Calendar, Contacts, Tasks and "…" are a 52 px column in every view; the folder pane sits beside it.
 - **Mail: pin, flag, labels, and Alma labelling new mail** (maintainer's requests on 2026-12-01; docs/MAIL.md "Labels").
-  In development.
   - **The message menu** (right click, the row's "…" and the reading pane) is one list everywhere
     (`labelsmodel.js` `messageMenu`): Reply, Reply All, Forward, Archive, Move, Move to Focused / Other, Flag, Labels,
     Pin, Snooze and the rest. Under the pointer a row shows quick buttons for flag, pin, archive and
@@ -1555,7 +1555,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     compose window, Discard asks once more. Attachments and pictures are not kept in a copy; the offer says so.
   - **❖S and ❖⏎ work while the body has the keys** (they only worked with no text field focused).
   - Tests: `mail-draft-model-test` (26 checks), `mail-draft-scene` (25 checks), the recovery entries in `mail-test`.
-- **Microsoft accounts in full in Mail, in development (Mail roadmap stage 5; docs/MAIL.md "Microsoft accounts in full",
+- **Microsoft accounts in full in Mail (Mail roadmap stage 5; docs/MAIL.md "Microsoft accounts in full",
   approved by the maintainer on 2026-11-30: `graph.microsoft.com:443` for lord-maild, bound to the account's sign-in).**
   A Microsoft sign-in account (Outlook.com or Microsoft 365) can turn on **Settings → Microsoft Accounts → Sync with
   Microsoft**, or the new checkbox when it is added; a new sign-in in the browser asks the person to consent to Graph too
@@ -1590,7 +1590,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `graphgate.h`, `server/mk/msgraph.mk`, `apps/mail/MsSettings.jsx`, `apps/mail/msmodel.js`; tests
     `build/graph-test` (converters, links, rules, replies, scheduled send, a fuzz loop; ASan in `make mail-asan`),
     cases in `build/mailc-test` and `build/brokermail-test`, and `tests/mail_ms_model_test.mjs`.
-- **Dictation with Whisper, in development (approved by the maintainer on 2026-11-30; docs/VOICE.md "Dictation").**
+- **Dictation with Whisper (approved by the maintainer on 2026-11-30; docs/VOICE.md "Dictation").**
   - **Mail's Dictate** (compose window, next to the subject; `apps/mail/Dictate.jsx`): asks for Mail's microphone
     permission with the system's prompt, listens until Stop or two minutes, and writes what was said at the caret in the
     interface's language, with a space and a capital letter where a sentence needs them (`sdk/dictatemodel.js`
@@ -1627,7 +1627,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `stt_test.sh` (whisper.cpp's sample heard through the real helper with a model, every refusal, the sandbox of a
     running lord-stt). Not tested yet with a microphone in a real Mail session.
 
-- **Rules, inbox care and voice in Mail, in development (Mail roadmap stage 6; approved by the maintainer on 2026-11-30,
+- **Rules, inbox care and voice in Mail (Mail roadmap stage 6; approved by the maintainer on 2026-11-30,
   docs/MAIL.md "Rules, inbox care and voice").**
   - **Rules** (Settings → Rules): conditions (From, To or Cc, Subject, Text, Anywhere, attachments, mailing list; contains,
     is, domain, doesn't contain), exceptions, all/any, and actions (move, Trash, Junk, mark read, flag, label, stop). lord-maild
@@ -1653,7 +1653,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Tests: `build/mail-test` (rules, automatic replies, List-Unsubscribe parsing and fuzzing), `build/brokermail-test` (the
     unsubscribe grant and its refusal on an agent's input), `tests/mail_rules_model_test.mjs` (rules, rules in words, the new
     commands, focus mode). Strings in all 35 languages.
-- **Mail beyond the classic client, in development (Mail roadmap stage 7; `docs/MAIL.md` "Beyond the classic client").**
+- **Mail beyond the classic client (Mail roadmap stage 7; `docs/MAIL.md` "Beyond the classic client").**
   - **Import and export:** mbox files, single `.eml` files (also a Maildir folder's messages) and `.pst` mailbox files
     (the Unicode format, unencrypted or with its default "compressible" encoding) go into any folder of an account. A new sandboxed
     helper, `lord-mailimport` (no network, no files, no exec; `server/src/mail/mailimport.c`, `mailimpp.c`), reads the file and
@@ -1692,7 +1692,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     new cases in `build/brokermail-test`, and meeting prep's text in `mail-tools-model-test`.
   - Not done: phone alerts (declined); ANSI and 4K PST files and PST "cyclic" encryption are refused with a clear error.
 
-- **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
+- **Signing and encrypting mail (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
   Mail signs, encrypts and decrypts with OpenPGP (RFC 9580 v4, PGP/MIME RFC 3156) and S/MIME (RFC 8551), with the keys kept
   in **Passwords → System → Mail keys**:
   - **`lord-mailpriv`**, a new sandboxed helper (`sandbox_apply_helper`, 128 MB, no network, files, exec, clone or sockets),
@@ -1718,7 +1718,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     S2K with AES-256, as GnuPG imports it; S/MIME: PKCS #12 with AES-256 and PBKDF2), Revoke, Import Mail Key, an expiry
     warning 30 days ahead.
 
-- **Alma in Mail** (Mail roadmap stage 4, in development, for 0.8.10-beta; docs/MAIL.md "Alma in Mail"). Everything
+- **Alma in Mail** (Mail roadmap stage 4; docs/MAIL.md "Alma in Mail"). Everything
   runs on the local model through writing.c's fixed actions (the broker in the isolated Mail); with the model or Writing
   off none of it shows, and the fixed rules (Focused / Other, scam warnings, commands) keep working.
   - **Seven new closed writing actions** (`server/src/llm/writing.c`): `summary`, `inbox` and `ask` (answered in the
@@ -1748,8 +1748,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - **Meeting prep:** an invitation's Prepare shows the latest mail with its people and how many carry attachments.
   - Strings in all 35 languages; `tests/mail_alma_model_test.mjs`, `tests/mail_alma_command_test.mjs`,
     `mail-test` (`focus_decide`), `mail_list_model_test.mjs` and the `mail_alma_scene` screenshots.
-- **Mail: scam warnings, a verified badge and trackers removed from links** (Mail roadmap stage 3, in development, for
-  0.8.10-beta; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
+- **Mail: scam warnings, a verified badge and trackers removed from links** (Mail roadmap stage 3; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
   helper, admin action, syscall, library or network destination.
   - **Fixed rules in `lord-maild`** (`server/src/mail/scam.c`, pure C, run on every message opened): a display name that
     names a brand while the address isn't on its domains (the brand list is data, `server/src/mail/safety/brands.txt`;
@@ -1800,7 +1799,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     bootstrap, dates and answers, and fuzz passes, also under ASan/UBSan), `mailc-test` (RDAP hosts),
     `mailsig-test`, `mail-safety-model-test`, `mail-safety-data-test`. Strings in all 35 languages.
 - **Mail, Calendar and Contacts: choose what an account syncs, and which calendars**
-  ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.10-beta). No new security exception:
+  ([#241](https://github.com/lordbasex/LordOS/issues/241)). No new security exception:
   no new broker verb, helper, admin action or network destination.
   - **Mail, Calendars and Contacts apart.** Adding an account at a provider that keeps mail, calendars and contacts behind
     one app-specific password shows three switches instead of "also add its calendars and contacts": turn off Mail and
@@ -1834,7 +1833,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - **Hands:** which services and calendars an account syncs is the person's own: `cal`, `card` and `calendars` are not
     display fields, so lord-server's broker refuses an agent's change to them (`sec/brokermail.c`, unchanged), and the
     sheets stay `handsDeny`.
-- **Mail: writing and sending, stage 2 of the Mail roadmap, in development** (`docs/MAIL-ROADMAP.md`; `docs/MAIL.md`
+- **Mail: writing and sending, stage 2 of the Mail roadmap** (`docs/MAIL-ROADMAP.md`; `docs/MAIL.md`
   "Compose"). For 0.8.10-beta. No new security exception: no new broker verb, helper, admin action or network
   destination; lord-maild stays in its sandbox.
   - **Rich text with no marks** (`apps/mail/richdoc.js`, `RichEditor.jsx`, `FormatBar.jsx`): bold, italic, underline,
@@ -1893,7 +1892,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     `brokermail-test` 77, `mailc-test` 102, `mailnet-test` 144, `mail_richdoc_test` (66), `mail_autocorrect_test` (40),
     `mail_sig_model_test` (64), `mail_prefs_model_test`, the node scene `mail_compose_scene` (31 checks) and the headless
     scene `mail_compose_scene` (8 screenshots). Not yet tried with a real account.
-- **Mail: the new window, stage 1 of the Mail roadmap, in development** (plan approved by the maintainer on
+- **Mail: the new window, stage 1 of the Mail roadmap** (plan approved by the maintainer on
   2026-11-29, `docs/MAIL-ROADMAP.md`; `docs/MAIL.md` "Layout" and the sections after it). The layout and behaviour of a
   classic desktop mail client with LordOS's own look, theme-aware in every desktop, dark and light, and right to left:
   - **A title band** in the color of the account in view (the theme's accent otherwise) with the search field in the
@@ -2008,14 +2007,20 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Changed
 
-- **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)** (in development for 0.8.10-beta).
+- **Web apps' Browser identity follows the current browsers** (docs/RELEASING.md step 1, 2026-12-07):
+  `WEBPAGE_CHROME_FULL` is `158.0.8127.107` (Chrome's stable update for Linux of 2026-12-01; the major stays 158), so
+  the Client Hints and `navigator.userAgentData` send that whole version. Edge stays at 158 (its stable channel is
+  158.0.4370.61) and Firefox at 161 (161.0.1). `build/webua-test` and docs/WEBAPPS.md ("Browser identity") quote the
+  new number.
+
+- **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)**.
   The local theme commits since 0.8.9.6.3 (desktop icons, full screen in its own desktop, window buttons, menus) are
   rebased onto the repository's main, which took pull request #3 by @ffabiomc (Flow's menu bar and Dock solid with
   Transparency off) and its follow-up (the light Dock's border with Transparency off). Flow's solid bar and Dock now use #3's shades
   (`themes/default/tokens.js`: menuBg #1c1c21 / #f6f6f8, dockBg #2a2a30 / #f2f2f5 instead of #1c1c22 / #f4f4f7 and
   #2c2c34 / #eeeef2); `server/tests/flow_tokens_test.mjs` unchanged and passing.
 
-- **Settings → Language & Region: the languages LordOS has are easy to find** (in development; approved by the
+- **Settings → Language & Region: the languages LordOS has are easy to find** (approved by the
   maintainer from a mockup, "option A". Five GitHub requests in three days asked for languages LordOS already ships:
   French, Russian twice, Japanese and Korean. The list was managed by two unlabeled `+` / `−` icons and two arrows, and
   nothing said how many languages there are; `apps/settings/index.jsx`, `apps/settings/langmodel.js`).
@@ -2044,7 +2049,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     from 1000 to 540 px; run in es, en, ar, fr and de).
   - Docs: docs/LANGUAGES.md "Preferred languages".
 
-- **Alma acting on the computer: Qwen3 4B is the recommended model** (in development; the maintainer's decision of
+- **Alma acting on the computer: Qwen3 4B is the recommended model** (the maintainer's decision of
   2026-12-04; `sdk/llmcatalog.js`, `sdk/almahands.js`, `sdk/almapanel.jsx`, `apps/settings/HandsPage.jsx`,
   `apps/settings/AI.jsx`, docs/HANDS.md "The evaluation").
   - **The catalog.** `qwen3-4b` carries `hands: 'recommended'`; `qwen3-1.7b` stays `hands: 'limited'`, the light
@@ -2294,12 +2299,12 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PACKAGES.md](docs/PACKAGES.md),
   [docs/PRIVACY.md](docs/PRIVACY.md), [docs/IMMUTABLE.md](docs/IMMUTABLE.md), [docs/README.md](docs/README.md), and
   [docs/ROADMAP.md](docs/ROADMAP.md), which gets the item under "Before 1.0".
-- **XFS and Btrfs tools on the images** (in development; `tools/iso/build.sh` `PKGS_INSTALLER`, approved by the
+- **XFS and Btrfs tools on the images** (`tools/iso/build.sh` `PKGS_INSTALLER`, approved by the
   maintainer on 2026-12-05). Both ISOs now carry `xfsprogs` and `btrfs-progs` (Debian's `main`), so the disk
   installer's advanced mount points can format XFS and Btrfs, and an installed system, a copy of the image, can check
   and repair them. Before, only ext4 and FAT tools were on the images; the kernel already had both drivers.
   `tests/iso_firmware_test.mjs` checks the list.
-- **Packages: what 0.8.10 needs from Debian, on every kind of system** (in development for 0.8.10-beta). An audit of
+- **Packages: what 0.8.10 needs from Debian, on every kind of system**. An audit of
   the work after 0.8.9.6.3-beta followed every program, library and data file it uses to its Debian 13 package
   (`docs/PACKAGES.md`, "What 0.8.10 needs from Debian"). The Raspberry Pi image carries `ntfs-3g` (`PKGS_BASE`) for
   Disks' NTFS resize (`ntfsresize`); the `lordos` package recommends `ntfs-3g` and `e2fsprogs` (`DISKRECS`), so an
@@ -2311,7 +2316,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `docs/VM-SETUP.md` lists what the new disk tests need. `server/tests/iso_firmware_test.mjs`: 5 new checks (the
   Recommends, the Pi image, lord-stt's runtime). No migration: the new Recommends come with the update.
 - **GRUB updates reach the boot loader on installed systems; NVIDIA firmware on the amd64 ISO; CJK fonts recommended**
-  (in development for 0.8.10-beta; approved by the maintainer 2026-12-06). An installed LordOS had GRUB's binaries
+  (approved by the maintainer 2026-12-06). An installed LordOS had GRUB's binaries
   for both firmwares but neither `grub-pc` nor `grub-efi-amd64`, so a Debian security update of GRUB never reached the
   boot loader on the disk. The installer now installs exactly one of them for the firmware it installed with, from
   copies the ISO keeps in `/usr/lib/lordos/installer/grub` (with `ucf`), with debconf answers that keep its choices:
@@ -2329,8 +2334,166 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
-- **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
-  [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
+- **The desktop draws again after the watchdog stopped a JavaScript task** (`server/src/ui/js.c`, `server/src/ui/js_prelude.h`, `server/src/wdog.c`, `runtime/index.js`,
+  `tools/react-stop-patch.mjs`). On VM 146 a memory stall kept the main loop away for more than 10 s, the watchdog
+  stopped the JavaScript task that was running, the loop answered again, and the shell never repainted until the
+  session restarted: the clock stood still. QuickJS's "interrupted" error can't be caught, so no `catch` and no
+  `finally` of the stopped code ran, and what it was in the middle of stayed halfway:
+  - **React's scheduler** kept `isMessageLoopRunning` and `isPerformingWork` set and never ran another task, so no
+    update was ever rendered again; React itself kept its `executionContext` ("rendering" or "committing"), and a
+    commit cut halfway left the screen half-changed.
+  - **The prelude's timers**: a tick stopped in a callback had already taken the due timers out of `minAt`. After a
+    stall every timer is due at once, so `minAt` stayed at `Infinity`, every later tick returned `Infinity` (in C
+    `(int)ceil(Infinity)`, a `poll()` without end) and no timer ran again. Frame callbacks after the stopped one were
+    dropped.
+
+  Now `on_interrupt` marks the stop and, at the main loop's next tick, outside any JavaScript, lord-server calls the
+  shell's `__lordStopped` (`after_stop`) under a 5 s grace of the watchdog for the same stall (`wdog_js_grace`,
+  `WDOG_JS_GRACE_MS`; `LORD_WDOG_GRACE_MS` in tests), then ticks again for the timers the stopped tick didn't reach.
+  The recovery never runs with more trust than the stopped run had (security review): `on_interrupt` notes the most
+  refused Hands origin of the stopped run (its own, the worst callback of the main loop's call, the agent's while its
+  input is delivered; `server/src/ui/stoporigin.h`) and `__lordStopped` runs as that, and never as the shell's own
+  (at least `HANDS_ORIGIN_OTHER`, refused while the agent owns the input): the work it schedules again may be an
+  agent's, and the timers it sets keep its origin, so a stopped agent-origin task can't come back through the recovery
+  with the shell's trust and reach a person-only native (`hands_origin_refused`). The runtime (`afterStop`) resets the
+  event priority and calls `lordAbort`, which every bundle with React now gets at
+  build time (`tools/react-stop-patch.mjs`, an esbuild plugin in `tools/build-theme.mjs`: the theme bundles, the app
+  host and the theme host). It does what the skipped `catch` and `finally` blocks would have done: a render cut
+  halfway is unwound as React unwinds one that threw, React's context is idle again, the scheduler's flags are reset
+  (its own `unstable_lordReset`) and the root is scheduled again. A render or a task outside React's work then goes
+  on from what is on screen; a cut commit (mutations, layout or passive effects) unmounts the tree, takes off the
+  screen whatever the cut commit put there and React never knew, and mounts the shell again, as `ShellGuard` does
+  after a render error (windows, settings and the rest live in stores outside React). The host nodes a cut render made
+  and never placed, and those a cut commit took off the screen before their deletion's passive phase, are destroyed.
+  The patch reads only names of
+  the React versions in `package-lock.json`; if an update renames one, the build fails instead of shipping a bundle
+  without `lordAbort`. The prelude now works out `minAt` after the due timers ran (a stopped tick leaves them due for
+  the next one) and keeps the frame callbacks a stopped frame didn't reach for the next frame, which is asked for;
+  `cancelAnimationFrame` also cancels one waiting in that batch. `js_tick` never returns `NaN` or `Infinity` (a tick
+  that threw used to give `NaN`, which C turned into a wait without end).
+  Tests: `tests/watchdog_stop_test.mjs` (new, 35 checks): the runtime as the theme bundles it after the real prelude in
+  a `node:vm` context whose time limit ends a task as QuickJS's interrupt does (no `finally` runs), a task that never
+  ends in a timer, a render, the commit's mutations, a layout effect and a passive effect: the clock goes on, the
+  screen shows what React committed and holds exactly React's tree, with no node left alive off screen; React as
+  shipped stays stuck in the four React cases, as on VM 146. `tests/watchdog_repaint_headless.sh` (new): the same five against a headless
+  `lord-server-test` with the watchdog's limits shortened: each stopped, then the clock counts on and the test hooks'
+  `painted` shows the screen repainted. `build/timer-order-test`: stopped ticks and frames (the old prelude returns
+  `Infinity` there). `build/wdog-test`: a second of recovery in the same stall runs under the grace, an endless loop
+  after it is stopped again. `build/timer-order-test` stop origins: an agent's timer stopped by the watchdog, then the
+  recovery and the timer it sets are refused a person-only native (under the old rule both ran). `build/hands-test`: 8
+  checks of the recovery's origin against `hands_origin_refused`.
+
+- **lord-server no longer keeps a node for every text the desktop takes out by itself** (`runtime/index.js`). React 19 calls the host's `detachDeletedInstance` for host components only, never
+  for text instances. A text deleted inside a deleted element went with it (`lord.destroy` takes the children), but a
+  text taken out by itself from a parent that stays (`{busy && 'Saving…'}`, a count that comes and goes, a list of
+  strings, a portal's text in a layer or a View) was only detached: lord-server kept the node for the whole session,
+  one more each time, and every new node's search for a free id (`node_new`, from the lowest) got longer. Found while
+  fixing the watchdog's repaint bug above. `removeChild` and `removeChildFromContainer` now go through one
+  `removeHost`, which destroys a text instance at once (nothing in React touches it again; it is in the runtime's
+  `removed` set and out of its parent's list until it is gone, so `afterStop` destroys it if the watchdog stops the
+  commit between the two calls). Nothing is destroyed twice: lord-server gives a destroyed node's id to the next one
+  made, so a second `lord.destroy` could take another node; an instance already destroyed (by `afterStop`'s cleanup)
+  is skipped by `removeHost` and by `detachDeletedInstance`. Tests: `tests/text_node_leak_test.mjs` (new, 68 checks):
+  the runtime as the themes bundle it after the real prelude in a `node:vm` context with a `lord` that keeps the node
+  tree, 200 add/remove cycles each of a lone text in a parent that stays, a list of texts, a text and an element in
+  turn, a whole subtree with its texts, a portal's texts in a layer and in a View, Suspense hiding and showing a text
+  and deleted while hidden, plus the `ShellGuard`'s remount after a render error and the watchdog stopping a commit
+  right after a text was taken out: as many nodes alive after as before, all of them on screen, the screen exactly
+  React's tree, no `lord.*` call on a destroyed node, with ids never reused and with lord-server's reuse of the lowest
+  free id; the runtime as it was leaks 400 nodes in the same cycles. `tests/text_node_leak_headless.sh` and
+  `tests/text_node_leak_scene.mjs` (new): a headless `lord-server` runs 500 cycles of texts coming and going, and
+  `lord.stats().nodes`, lord-server's own count, is the same after them (9 and 9; the runtime as it was: 27, then
+  3027). Both run in `tests/run_suites.sh`.
+
+- **lord-server no longer keeps the nodes of renders React throws away** (`runtime/index.js`, `runtime/events.js`). React makes a render's nodes as it goes and puts them in place at the
+  commit. When it throws a render away (a transition cut by a click and started again, a transition that suspends and
+  is retried when its data comes, a render that threw and is done again), the nodes it had made were forgotten at the
+  next commit and stayed in lord-server for the whole session; only the watchdog's recovery destroyed them. React keeps
+  one render in progress per root and commits only a finished one, and every node of a commit is in place once its
+  mutations are done, so at `resetAfterCommit` the runtime now destroys every node made since the last commit that
+  hangs from nothing (`dropUnplaced`, also used by `afterStop`). Those under it go with it in one `lord.destroy`, and
+  each is marked deleted and taken off the event registry; nothing placed or already deleted is touched. The event
+  registry's `unregister` now removes only the instance's own entry, never a newer node's that got the same id.
+  Tests: `tests/text_node_leak_test.mjs` (now 92 checks) adds a transition of 10 ms rows cut by a click at React's
+  discrete priority and done again, and a transition that suspends and is retried, 60 cycles each, both with and
+  without id reuse: as many nodes after as before, the screen exactly React's tree, no call on a destroyed node, and
+  the thrown-away renders' nodes counted (`hostCounts.unplaced`); the runtime without the fix leaks 600 and 240 nodes
+  in the same cycles. `tests/text_node_leak_headless.sh` adds 100 transitions cut by a click in a headless
+  `lord-server`: `lord.stats().nodes` stays at 9, and the 100 nodes of the thrown-away renders were destroyed.
+
+- **A window's input region now decides which clicks are its own** (`server/src/ui/paint.c` `hit()`, `server/src/wl/wl.c` `node_surface_takes`). Before this change, the UI's hit test
+  looked only at node boxes. A Linux window whose surface is larger than its input region therefore took every click
+  inside its box, even outside the region. The app got nothing (pointer delivery, `surface_at`, already follows the
+  region), and the window underneath got nothing either. Waydroid's multi-window mode is the worst case: every Android
+  app is a display-sized transparent toplevel whose input region is only the task's rectangle, so the topmost Android
+  window took the clicks for the whole display. Other shaped clients are affected too, such as the area of a GTK
+  window's shadow past its resize border. The compositor now answers paint.c's `paint_surface_takes` question. A
+  toplevel that set an input region takes the pointer only inside that region or inside one of its subsurfaces (the
+  same `surface_at` test as pointer delivery, in the surface's logical pixels). Anywhere else in its box, the hit test passes
+  through that surface node. It also passes through the node's wrapper ancestors whose box is no more than 64 px larger
+  than the surface's on any side (the window's frame and AppHost box, an SSD title bar). The hit then lands on whatever
+  lies underneath: another window, the wallpaper or a widget. Several things behave as before. A surface without an
+  input region keeps its whole box, as do one with nothing drawn yet, an X11 window (X routes its own input) and the
+  full-screen window (shown above the UI with its safety band). The same holds for a surface node inside a transform
+  (the Overview, the app switcher's previews) and for a node that isn't the window's own. Popups are still checked
+  before the hit test. Everything that uses `hit_test` follows the change: the pointer, cursor shapes, drag-and-drop
+  targets (`tldrag_hit`), Hands' clicks and its isolated-app check, the cube's trigger and touchpad routing. An app
+  process's own hit test (`appclient.c`) is unchanged. The fix began as a patch to the Waydroid bridge prototype and
+  was rewritten for the current `wl.c`. New `tests/hitregion_client.c` and `tests/hitregion_headless.sh` (in `make
+  test`), run against a headless `lord-server-test` with test hooks, both with the window's own frame and with the
+  theme's (xdg-decoration server side). A transparent window over another, first without an input region and then
+  with a small one plus a subsurface, is checked at 9 points: a click inside the region is the window's even with
+  another window underneath, a click on the subsurface is the subsurface's, a click outside the region and off the
+  lower window goes to neither, and a click outside the region over the lower window reaches it. Without the fix, the
+  last check fails.
+- **Beside another system on UEFI, that system chosen in LordOS's boot menu no longer starts on a garbled screen** (rc1 dual-boot test on PROXMOX2 VM 135: another system with Secure Boot and a TPM, LordOS installed in
+  free space). The installer wrote `GRUB_GFXMODE=auto` with GRUB's `all_video`, which also loads GRUB's own `bochs` and
+  `cirrus` drivers; on QEMU's standard display (Proxmox, LordOS Machines) the bochs driver took over (GRUB's
+  `videoinfo`: "EFI GOP driver: a video driver is active") and set 800x600 behind the firmware's back, so the other system's boot
+  Manager, chainloaded from the menu, drew for the firmware's 1280x800 into an 800x600 screen: green stripes, then
+  grey noise (started directly from the firmware it was fine). On UEFI beside another system the installer now also
+  writes `GRUB_VIDEO_BACKEND=efi_gop` (`server/src/install/install.c`): GRUB draws through the firmware's GOP only and
+  keeps the firmware's mode. On VM 135: the menu at 1280x800, the other system to its lock screen twice, LordOS's splash
+  straight at 1280x800 (it used to switch from 800x600) and the desktop; the initrd loads in the same time either way
+  (about 22 s vs 24 s for its 133 MB, measured both ways on the same VM). Real hardware never matches the bochs or
+  cirrus driver; Legacy BIOS and a disk LordOS has alone are unchanged. **Migration 015**
+  (`packaging/migrations/015-0.8.10-grub-gop.sh`, root, idempotent, never fails the package) adds the line on systems
+  installed before, only when `/etc/default/grub` is the installer's with os-prober on, the system started with UEFI and
+  `/boot/grub` has `efi_gop.mod`, then runs `update-grub` and puts the file back if that fails; run on VM 135 by the
+  installed rc1 system, it wrote the line, regenerated `grub.cfg` (`load_video` = `insmod efi_gop`, the other system's entry kept)
+  and the fix above was seen after it. `tests/migration_grub_gop_test.sh` (9 checks, in `make test`).
+- **The boot menu: no black rectangle over the entries while an entry loads** (rc1).
+  GRUB shows its terminal while it loads the chosen entry, and the theme drew it as a box with 10 % margins, black
+  inside, over the menu: on the ISO, a big black rectangle over the entries for the seconds the DVD or stick takes.
+  The theme's terminal now fills the screen (`tools/iso/grub/lordos/theme.txt`), and the ISO's `grub.cfg` sets
+  `background_image` to the theme's backdrop (`tools/iso/build.sh`), which shows through the terminal's black: the ISO
+  now shows the backdrop without the entries while it loads, an installed system a plain text screen ("Loading Linux
+  …"). Seen on VM 135 with the rc1 ISO's GRUB (backdrop behind the terminal) and the installed one (full-screen
+  terminal, with and without the backdrop). The command line and the entry editor use the whole screen too.
+- **Disks: the dry run lists the partition-table write too** (rc1). The Apply dialog
+  says the dry run shows "every command it would run and every write it would make", but `disk-resize … dry` printed
+  only the file-system tool's command: the table write was missing. It now prints, in the dry run and in the real run,
+  one `write` line per table copy, backup first (entry, last sector before → after, where that copy's entries and
+  header are; `rz_table_writes`, `server/src/disk/resize.c`), and the kernel call (`ioctl BLKPG_RESIZE_PARTITION`
+  with the start and the new length). The app already shows `write` lines ("GPT entry 3 (backup table): last sector
+  … → …"). `build/resize-test` 146 checks (11 more), `tests/disks_resize_test.mjs` 338.
+- **Disks no longer opens on an empty DVD drive** (rc1, `apps/disks/resizemodel.js`
+  `firstDisk`). It selected the first removable drive, and an empty DVD drive (0 bytes) counts as removable. It now
+  selects a USB drive or card with something in it, else the first internal disk, never an optical drive or an empty
+  one unless nothing else is there. 8 checks in `tests/disks_resize_test.mjs`.
+- **The installer says another system may take the boot order back, and why the clock may be off** (rc1, every language,
+  `installer.disk.freeBootWindows`). It promised "LordOS becomes the first entry in the computer's boot order"; on VM
+  135 the other system's boot manager put itself first again at its first start, so the computer went straight to it.
+  When the disk holds that system (the installer's own probe, `p.win`), the "Beside what is there" card now adds that
+  it may do that at its first start, that LordOS is then chosen in the computer's boot menu, and that until the network
+  time arrives LordOS's clock may be off by the time zone because that system keeps the hardware clock in local time
+  (the login screen was 3 h off on VM 135). On a disk without it the card is unchanged.
+  LordOS still never rewrites the firmware's boot order by itself; docs/ISO.md ("Installing in free space") gives the firmware
+  menu and the `bcdedit` way, and a "Start LordOS first" button in Settings is proposed for the maintainer's review (a
+  new root action that writes `BootOrder`; not built). After LordOS was put first again from the other system, a second
+  start from LordOS's menu left it first.
+
+- **System Information: a tablet's built-in DSI panel is no longer a display "limit"** ([#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
   display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI
   or DPI panel never has one: the kernel takes its single mode from the firmware (Intel's VBT, a device tree). So every
   Cherry Trail or Bay Trail tablet with a DSI panel, and a Raspberry Pi's DSI or DPI display, was reported with a display
@@ -2339,14 +2502,13 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   output without one still does. The report's file keeps what 0.8.9 computed, so the catalogue marks #351's display row
   fixed in 0.8.10 (`web/content/hardware/reports/index.json` `fixedIn`). `tests/sysinfo_model_test.mjs`: 4 checks more
   (85).
-- **Flow's lights over a libadwaita window (GNOME Web): the 8 px between them drag the window** (in development for
-  0.8.10-beta). The row Flow puts over the app's header bar took the pointer in its gaps too, so a press between two
+- **Flow's lights over a libadwaita window (GNOME Web): the 8 px between them drag the window**. The row Flow puts over the app's header bar took the pointer in its gaps too, so a press between two
   lights did nothing. Only the circles take it now (`pointerEvents: 'box-none'` on the row and its box): a press in a
   gap reaches the app's header bar, which moves the window as anywhere else on it. The glyphs stay while the pointer
   crosses a gap (the hover waits 120 ms for the next light). `themes/default/components/Window.jsx` (`passGaps`);
   `csd-lights-test` checks the overlay. Themes pinned to LordOS-themes-official@ca120609e34c (Flow's green-light glyph,
   its lights over libadwaita windows and this, and Classic's glyphs below, ported there as signed-off commits).
-- **A window's title changing draws less of the desktop again** (in development for 0.8.10-beta). A terminal's
+- **A window's title changing draws less of the desktop again**. A terminal's
   spinning title (Claude Code's "◐ ◓ ◑ ◒", four times a second) re-rendered every style's desktop icons, the bar's
   status items, the LordOS logo and the signal glyph, and in Classic every taskbar glyph and the clock, although none
   of them changed. `<DesktopIcons />` is memoized with its callbacks called through the newest props
@@ -2354,6 +2516,100 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   draw through a memo (still plain functions for the community-theme facade), and Classic's search, Task View, bell
   and Trash glyphs and tray clock are memoized. Nodes drawn again per title change: Flow 60 → 51, Classic 115 → 58,
   Luna 116 → 82, Workspaces 38 → 36.
+- **GNOME Web no longer crashes from Flow's View → Downloads** (QA of ws231 on test
+  VM 146, blocker B2, 2 of 2 times). The row activated GNOME Web's `app.show-downloads`, an action only its "download
+  finished" notification's button is meant to run: it withdraws that notification's id without checking it, with no
+  notification the id is NULL, GLib's `g_application_withdraw_notification: assertion 'id != NULL'` fires, and GNOME Web
+  makes criticals fatal (`ephy_debug_set_fatal_criticals`), so it trapped. Ctrl+Shift+Y inside the app was fine.
+  - The row is now GNOME Web's own Ctrl+Shift+Y (a new named shortcut, `showDownloads`, in `server/src/hw/gtkmenu.h`
+    and `sdk/gtkmenusmodel.js`); `show-downloads` left `GTKMENU_ACTIONS`.
+  - Every other row was checked against GNOME Web 48.5's own description of its actions (`org.gtk.Actions.DescribeAll`
+    on the VM) and its source: `new-window`, `new-incognito`, `reopen-closed-tab`, `history`, `preferences`,
+    `clear-data-view`, `import-bookmarks` and `export-bookmarks` take no parameter and run with no notification.
+  - lord-server now asks the app `org.gtk.Actions.Describe(<action>)` before every `Activate` (`server/src/hw/gtkact.c`)
+    and activates only an enabled action whose parameter type is empty, so a later version that adds a parameter
+    can't be crashed either; only the answer of the app's own unique name counts, and the window is checked again
+    after it.
+  - Tests: `build/gtkact-test` (Describe asked of the unique name, a forged answer from the bus or another client
+    ignored, a parameter, a disabled action or an error: nothing activated; 77 checks), `build/gtkmenu-test`, and
+    `gtk_menus_model_test.mjs` now checks every action row against GNOME Web's recorded DescribeAll
+    (`server/tests/data/gtkmenu/org.gnome.Epiphany.json`) and refuses one that takes a parameter or belongs to a
+    notification.
+
+- **A link or an image dragged from a browser drops into Terminal and Files** (QA of
+  ws231, row 18). Dragging from Chromium into Files or Terminal dropped nothing (Files → Chromium worked): a drop on
+  LordOS took only a `text/uri-list` of this machine's files, and Chromium offers a link as `text/x-moz-url` and text,
+  and a page's image as `application/octet-stream;name="<file>"` with its bytes.
+  - lord-server now tells the source it takes a drag that carries files, text or one file's bytes, and the taker says
+    what it takes when it claims the drop (`lord.wayland.takeDrop(takes)`, `wl_drop_claim(want)`); lord-server picks
+    the type to read (`server/src/wl/dndgate.c` `dndg_pick`: files, then data, then text). Text is UTF-8 with every
+    control character but tab and newline left out (`dndg_text`: no escape sequence reaches a terminal; the URL of a
+    `text/x-moz-url`, the URIs of a `text/uri-list` that names no local file); a file's name is checked
+    (`dndg_data_name`: no `/`, no leading dot, no control character, valid UTF-8, at most 255 bytes) and its bytes are
+    at most 32 MB (lord.fs.write's limit). Drags of isolated LordOS apps and sandboxed apps still give LordOS nothing.
+  - **Terminal** pastes a dropped link or text (new `onTextDrop` prop, taken by `sdk/wayland.js` for any LordOS view
+    that has it; a view with `onFilesDrop` now takes a Linux app's files too). **Files** saves a dropped image into the
+    folder under the pointer with a free name. X apps' drags take the same path through xwm.
+  - Tests: `build/dndgate-test` (Chromium's link and image types, picking per taker, file names with quotes, `..`,
+    `/`, a leading dot, escapes, invalid UTF-8 and 256 bytes; text with escape sequences, C1 controls, UTF-16
+    `text/x-moz-url` and commented URI lists).
+  - Security review of the drop (fix/qa-final): a file name that hides what it is is refused too (`dndg_data_name`:
+    bidi controls such as U+202E, which turn "gpj.exe" into what looks like "exe.jpg", zero-width and other
+    invisible format characters, the soft hyphen, line and paragraph separators, noncharacters, a space or dot at
+    either end, and the reserved DOS device names: CON, PRN, AUX, NUL, COM1–9, LPT1–9), and such a drag gives
+    Files no data. Terminal never pastes a drop (a Linux app's text, or files' paths) into a program asking for a
+    password (`lord.term.asking`, now also `term.asking` in the SDK): what an app dragged is not a password the
+    person gave, Terminal's password capture would take it for one, and an AI agent's drop lands after its input
+    ended, where the "no agent keys at a password prompt" check no longer sees it. Dropped text goes into Terminal as one line
+    (`apps/terminal/paths.js` `dropLine`, as Paste as one line does): on the VM a drag of a 404 page's text into a
+    `read` prompt ran its other lines as commands, since a line end is Enter for a program without bracketed paste. `dndgate-test` adds those names,
+    OSC 52 and bracketed-paste markers as ESC and C1 sequences, a NUL inside the text and UTF-16 ESC/CSI.
+
+- **The default browser is in a new Dock** (QA of ws231, row 3). No Linux app was ever among the Dock's defaults, so
+  Chromium, the default browser, was in no one's Dock on a fresh install or an upgrade. The browser that opens links
+  (`defaultOpenerId('x-scheme-handler/https')`, as `sdk/sysopen.js`) now joins the theme's defaults right after the app
+  launcher (`sdk/dockmodel.js` `withDefaultBrowser`). Only the defaults: a Dock the person arranged
+  (`settings.dockPinned`) is never rewritten, and Reset puts it back. Tests: `dock_model_test.mjs`.
+
+- **A Linux app that runs out of memory no longer freezes the desktop: the compositor's memory is protected and the app
+  is ended inside its own limit** ([docs/SESSIONS.md](docs/SESSIONS.md), "Memory"). QA
+  of 0.8.10 on test VM 146 (5.7 GB, no swap): GNOME Web opening a 20000x20000 PNG grew its web process to 4.3 GB, the
+  whole system went into reclaim and lord-server's main loop waited 16.9 s in page faults until the kernel's global
+  OOM killer ended the web process. Linux apps had no memory limit and nothing protected the compositor.
+  - lord-sessiond gives each session's compositor leaf and the session folder memory.low (RAM/12, 128 to 512 MB) and
+    its own `supervisor` leaf, where the login and lock screen runs, RAM/24 (64 to 256 MB); it writes them again after
+    a restart (#140 turns the memory controller off for a moment). `lordos.service` gets `MemoryLow=12.5%` and the
+    package adds `system.slice.d/lordos-memory.conf` with the same, since the kernel honours memory.low only as far as
+    every parent carries it. Nothing is set aside: those pages are only reclaimed last.
+  - lord-sessiond starts each lord-server (session and login screen) with `oom_score_adj` -800. Root's write also sets
+    the process's floor, and both are inherited by everything lord-server starts by any path (fork, posix_spawn,
+    vfork, clone), so root lifts them: lord-sessiond writes 0 for every process it places in a scope and reads it
+    back before answering (a failure refuses the placement), and its placement child sweeps the whole
+    `lordos.service` tree after each request and every second, putting back to 0 every negative score besides the
+    lord-server pids it started (security review of this change: a child not placed in a scope could put itself back
+    to -800, and lord-server's `pthread_atfork` reset, now gone, missed posix_spawn and vfork). Checked on the VM:
+    lord-server -800, every other process of the session 0, and `echo -800 > /proc/$$/oom_score_adj` refused in a
+    Terminal.
+  - Linux and Flatpak apps' scopes and the Terminal's get memory.max = RAM less a third (1.5 to 4 GB kept back), never
+    under half the RAM (3.8 GB on 5.7 GB, 11.4 GB on 16 GB); memory.high a tenth under it only on a machine with swap.
+    Without swap memory.high only throttled the app: GNOME Web sat frozen for more than 8 minutes between the two, a
+    test app for over 5. lord-sessiond's largest accepted limit went from 64 GB to 4 TB, so a large machine's limit is
+    not dropped.
+  - Measured on VM 146 with a Wayland client asking lord-server for `wl_display.sync` every 50 ms (the longest round
+    trip is how long the main loop was away), before and after:
+    - GNOME Web, two tabs of the 20000x20000 PNG. **Before**: the main loop away 43.5 s (stall watchdog: 5.7 s, then
+      38.1 s), the kernel's global OOM killer took the web process. **After**: the longest round trip 194 ms, no
+      watchdog, at least 1.2 GB always available; the app's own limit ended three web processes
+      (`CONSTRAINT_MEMCG`), the browser itself kept running.
+    - A test app taking memory until it is killed (64 MB steps, then 4 MB every 100 ms under 900 MB available).
+      **Before**: 5.4 s away (watchdog 3.0 s and 4.4 s), global OOM. **After**: ended by its own limit about 20 s after
+      launch, nothing over 170 ms while memory was tight (the 0.4 to 0.5 s round trips were the launcher opening, as
+      before).
+  - `build/cgmem-test` (in `make -C server test`): the limits and memory.low for RAM sizes from 1 to 4096 GB, the
+    session folder on a stand-in tree, and (as root) the OOM score through fork, posix_spawn, vfork + exec and a shell
+    on a pseudo-terminal: each child can put itself back to -800 before root's sweep and is refused anything under 0
+    after it, while the kept compositor stays at -800. Not done: a pressure (PSI) killer in lord-sessiond, as systemd-oomd, which would be new root behaviour.
+
 - **The desktop cube keeps up on a live desktop, and one slow burst no longer turns it off for the session** (in
   development for 0.8.10-beta; [docs/CUBE.md](docs/CUBE.md)). On the maintainer's machine (RX 580, three 1080p
   displays, the Cube style from the `lordos-themes` 0.8.10~ws229+t1 test package) the cube drew once, then its quality
@@ -2377,8 +2633,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   pass, UI upload, swap and flip, the rest: mean and slowest of the window). Not yet seen on the live display: a build
   with this fix on the maintainer's three monitors. Tests: `cube-test` (cooldown, strikes, warm-up, phases),
   `cube-qa-test` (I8 now allows `cooldown`), `cube_model_test`.
-- **The first session after an update no longer freezes on a slow or busy disk** (in development for 0.8.10-beta;
-  QA of 0.8.10~ws229 on test VM 128, with the Proxmox host at load ~30). The first start after the upgrade sat 17 s in
+- **The first session after an update no longer freezes on a slow or busy disk** (QA of 0.8.10~ws229 on test VM 128, with the Proxmox host at load ~30). The first start after the upgrade sat 17 s in
   uninterruptible disk waits on lord-server's main thread (`stall: 4988.0 ms call portal.set`, `stall: 9707.5 ms layout
   tree`, the watchdog stopping the JavaScript twice), and logging out of the old session froze 2 s on
   `call settings.save`. Reproduced headless on a cold, throttled disk (`server/tests/coldstart_slowdisk.sh`, new: a fresh ext4 image on a loop device, mounted
@@ -2413,7 +2668,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `server/tests/session_model_test.mjs` (the log out's save is queued). No migration: the cache is made by the first
   session.
 
-- **One size scale in Settings, in every language** (in development for 0.8.10-beta; QA of 0.8.10~ws229). Spanish
+- **One size scale in Settings, in every language** (QA of 0.8.10~ws229). Spanish
   called the window buttons' sizes "Pequeño … Muy grande" and the desktop icons' "Chico … Extra grande". Every size
   list (the Dock's, the window switcher's, the window buttons', the widgets', the desktop icons', the pointer's) now
   uses one word per step, as English does (Small, Medium, Large, Extra large): Spanish "Pequeño, Mediano, Grande, Extra
@@ -2423,7 +2678,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   Swedish "Mellan" for Medium. Where a language agrees the adjective with the noun (French, Italian, Catalan, Romanian,
   Greek, Swahili), the agreement is kept. Locale files only.
 
-- **GTK 3 and GTK 4 apps show their icons** (in development for 0.8.10-beta). GNOME Web (Epiphany 48, GTK 4 and
+- **GTK 3 and GTK 4 apps show their icons**. GNOME Web (Epiphany 48, GTK 4 and
   libadwaita) drew the missing-image placeholder for every icon in its header bar (new tab, the site icon, tab
   overview, the main menu) on the maintainer's machine, while the launcher showed its app icon (LordOS draws that one
   itself). Adwaita's symbolic icons are SVG only, and GTK loads them through gdk-pixbuf's SVG loader,
@@ -2438,8 +2693,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `server/tests/toolkit_pkgs_test.mjs` checks the three lists carry it. Before the update: `sudo apt install
   librsvg2-common` and reopen the app.
 
-- **Linux apps open files and folders in LordOS's own apps, and "Show in folder" opens Files** (in development for
-  0.8.10-beta; seen with GNOME Web 48.5 on 0.8.10~ws229). Clicking a finished download (or its folder button) in GNOME
+- **Linux apps open files and folders in LordOS's own apps, and "Show in folder" opens Files** (seen with GNOME Web 48.5 on 0.8.10~ws229). Clicking a finished download (or its folder button) in GNOME
   Web did nothing, and the app's log said "No available application to open …/linux-7.4-rc5.tar.gz: No application is
   registered as handling this file". The cause, reproduced with GLib 2.84 in a clean XDG tree: a Linux app outside
   Flatpak never asks the desktop to open a file. GLib (`g_file_query_default_handler`,
@@ -2484,8 +2738,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     OpenFile with an fd still works, the interface only at its own name, an app in the background asked, a request gone with its app, and `lord-open` run as
     GLib runs it: opened, cancelled, refused, a folder, non-local URIs), and a GLib check in a clean XDG tree
     (`query_default_handler` names `lordos-files.desktop` for a `.tar.gz` and a folder, `xdg-mime` and `xdg-open` agree).
-- **Chromium's downloads open in LordOS's apps, without a question, and "Show in folder" selects the file** (in
-  development for 0.8.10-beta; ws231 QA with Chromium 156 on PROXMOX2 VM 146). Four follow-ups to "Linux apps open files
+- **Chromium's downloads open in LordOS's apps, without a question, and "Show in folder" selects the file** (ws231 QA with Chromium 156 on PROXMOX2 VM 146). Four follow-ups to "Linux apps open files
   in LordOS's own apps":
   - **Downloads opened in Firefox ESR or GNOME Web instead of Photos or the Editor.** Chromium (like most Linux apps)
     opens a download with `xdg-open`, which treats `XDG_CURRENT_DESKTOP=LordOS` as a "generic" desktop and finds the
@@ -2530,7 +2783,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     no app, a declared app, the person's and the system's choice, and where `openFileWithApps` sends a `.tar.gz`, a
     `.zip`, a PDF, a PNG, a TXT, audio, video, an `.odt` and an unknown file); 19 of them fail on the old
     `defaults.js`. `tests/files_model_test.mjs`: `revealedPath` and `revealOffset`.
-- **An error in the shell no longer leaves every display black until a reset** (in development for 0.8.10-beta).
+- **An error in the shell no longer leaves every display black until a reset**.
   On 2026-12-06 at 16:23, while an agent tested GNOME Web with Hands (a right-click on a page's picture), all three
   displays went black and the maintainer had to reset the computer. The logs show what happened: shell.log has
   `react (error): ` with nothing after it at 16:23:33.158, the next frame's stall line is React unmounting the whole
@@ -2554,8 +2807,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   line), the new `build/console-fmt-test` (the prelude's console and `describeThrown` in QuickJS, with a native that
   returns an exception without throwing), and in a headless session of this tree with a component that throws
   `undefined` 15 s after login: before, black screen with the loop running; now the desktop is back 50 ms later.
-- **A click into a window on another display takes the keys from a Linux app in full screen** (in development for
-  0.8.10-beta; the maintainer's report on ws229, three monitors). YouTube played full screen in a browser on one
+- **A click into a window on another display takes the keys from a Linux app in full screen** (the maintainer's report on ws229, three monitors). YouTube played full screen in a browser on one
   monitor; after a click on the video, a click into a terminal on another monitor left the keys with the browser, and
   Space paused the video. A press on a full-screen Linux window gives it the keys in lord-server (`wl.c`), but never
   reaches the shell: `wl_pointer` answers 2 over it, so the theme's tree, where only the desktop is under the window,
@@ -2578,7 +2830,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     two X11 windows under Xwayland, `build/fskbd-x11` (14 checks: an X11 Chromium beside an xterm). Before the fix both
     failed at the second click into "term" (Space went to the video); with it, all pass. `fullscreen_linux_scene.mjs`
     gains 5 checks (the `pressed` event, a click into a window already in front still reaching lord-server, once).
-- **Monitor's charts no longer stall the desktop** (in development for 0.8.10-beta). On the maintainer's machine (ws226,
+- **Monitor's charts no longer stall the desktop**. On the maintainer's machine (ws226,
   a 20-thread i9-10900) the stall detector logged `stall: 50–75 ms js __lordTick [window monitor; react made 0, changed
   ~245]` 1,500 to 3,000 times an hour for 16 hours (20,578 lines; average 78 ms), and the same lines go on at
   656bc2ceb. Through the theme's source map (`LORD_SOURCEMAP=1`, `tools/stall-where.mjs`) every one of them is in
@@ -2610,9 +2862,9 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - `server/tests/perf/driver.js` has a new plan, `monitorCharts` (`tests/perf_headless.sh default monitorCharts`):
     the CPU, Overview and Memory tabs each in front, behind Settings and minimized.
 
-- **Monitor's Memory and Processes tabs do less work each second** (in development for 0.8.10-beta). With a few
+- **Monitor's Memory and Processes tabs do less work each second**. With a few
   thousand processes, the Memory and Processes tabs in front still logged about 16 stall lines in 15 seconds at about
-  72 ms each, in `apps/monitor/procgroupmodel.js`: the process list (once a second) was grouped from scratch twice, for
+  72 ms each, in `apps/monitor/procgroupmodel.js`: the process list (once a second) was regrouped in full twice, for
   the rolling statistics and again for the table, and the flat table sorted every process and worked out every
   process's origin to show 150 rows.
   - `procgroupmodel.js` has a `groupTracker`, kept from one list to the next. Each process (PID and start time) keeps
@@ -2645,7 +2897,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - `server/tests/perf/driver.js` has a new plan, `monitorLists`: Memory, Processes (flat and grouped) in front, and
     the CPU tab at the top and scrolled to its end.
 
-- **The desktop no longer freezes for good in the CPU paint pool** (in development for 0.8.10-beta). On 2026-12-06 a
+- **The desktop no longer freezes for good in the CPU paint pool**. On 2026-12-06 a
   session froze: the watchdog's stack showed the main thread in `pthread_cond_wait` inside `par_rows`
   (`server/src/par.c`), called from `canvas_rrect` while painting a frame, with the pool's threads idle. Each job reset
   a bare piece counter, and a worker still looping on the job before could take a piece of the new one before the
@@ -2657,8 +2909,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   failed it within a few hundred jobs (a row done twice) and hung within a few thousand; the new one passes, also
   under ThreadSanitizer, which reported data races on the old one.
 
-- **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)** (in development
-  for 0.8.10-beta). The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
+- **Settings → Keyboard names the layout switch in words, and in the layouts section too (#348)**. The input methods' hint said "❖⌥Space switches between layouts and methods", and ⌥Space was read
   as Alt+Space, which opens the window menu. The hint now names both real keys, "Super+Alt+Space or Ctrl+Alt+Space",
   taken from the `nextKeyboard` entry of `BASE` in `sdk/shortcuts.js` through the new `comboWords(combo)` and
   `shortcutWords(id)` (Meta is written Super, Space in the person's language), so it can't drift from the shortcut.
@@ -2669,7 +2920,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `server/tests/shortcuts_list_scene.mjs` (both themes): the words from `BASE`, a combination with Shift and Esc,
   and every language's two hints carrying `{a}` and `{b}` with no ⌥ or ❖ left.
 
-- **Settings: three fixes from the QA run on build vm228** (in development).
+- **Settings: three fixes from the QA run on build vm228**.
   - **The region follows the first language until the person picks one.** With no region chosen, adding a language
     (which goes first) moved the region and `LANG` in `~/.config/locale.conf` to that language's (it_IT) and saved it
     as if the person had chosen it, so after Spanish was made primary again and Italian removed the region stayed
@@ -2694,7 +2945,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - New headless scene `settings_region_follow_scene` checks all three (it fails on the previous code: one card per
     row at four widths, fr_FR saved, the Appearance page back after the change).
 
-- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (in development; issue
+- **No sound: a card left on "Pro Audio" or off can be seen, changed, and is put right once** (issue
   #332; `server/src/sound/sndcard.c`, `sdk/soundcardmodel.js`, `sdk/soundrepair.js`, `sdk/soundcards.js`,
   `apps/settings/Sound.jsx`, docs/SOUND.md "Sound cards and their modes").
   - **Cause.** LordOS never sets `pro-audio`, but its sound client kept only the Bluetooth cards (`upsert_card`
@@ -2722,7 +2973,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     state, with a real headset or on the reporter's computer.
 
 - **A screen that stayed dark after turning itself off: a page flip stuck while the displays were off is recovered
-  after the wake** (in development; issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
+  after the wake** (issue #329; `server/src/kms.c` `kms_flip_watch`, `server/src/main.c`). The loop's
   watch over page flips marked a flip that never completed as handled before checking whether the displays were off,
   where it must not recover (a modeset would light them). After the wake that flip was still pending and nothing
   dropped it, so no frame was ever drawn again: a dark or frozen screen with the system alive. Now such a flip is
@@ -2733,7 +2984,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   not fixed by this. `lordos-issue` now reports how the computer sleeps, NVIDIA's sleep units and the previous
   boot's last kernel lines; docs/TROUBLESHOOTING.md has the checks.
 
-- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (in development; issues #345,
+- **Sound on Bay Trail and Cherry Trail computers: the firmware is on the images** (issues #345,
   #137; `tools/iso/build.sh`, `tools/iso/mkdeb.sh`). Debian 13's kernel drives these sound DSPs only with the SST
   firmware of `firmware-intel-sound` (it has no Sound Open Firmware for Bay Trail), and the ISO carried only
   `firmware-sof-signed`. Both ISOs now carry `firmware-intel-sound` (Debian's non-free-firmware, 4 MB) and the
@@ -2744,7 +2995,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   `lordos-issue` now lists the sound packages and what WirePlumber saved, and docs/TROUBLESHOOTING.md has a "No
   sound" section. `tests/iso_firmware_test.mjs` checks the lists.
 
-- **Mail: what the QA of ws226 found** (in development; the release checklist, items 12.6, 9.5, 5.4 and seven findings
+- **Mail: what the QA of ws226 found** (the release checklist, items 12.6, 9.5, 5.4 and seven findings
   beside them; a made-up IMAP and SMTP server for the real `lord-maild`, `server/tests/mail_fixture/`, docs/MAIL.md
   "Testing on this computer, without a mail server").
   - **The first mail after "Screen new senders" or a blocked sender is turned on is sorted with Mail closed.** lord-maild
@@ -2787,8 +3038,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     server also appears while Mail is open (read again every few seconds), not only at its next start; the identity
     box next to From is as wide as its longest name (up to 420 px); `build/maild-cli` reaches servers again.
 
-- **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (in
-  development; a QA pass with `lordos-mcp` at level `full` on build ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
+- **Hands QA on ws226: an app's own editor is a text area an agent can set, and every control says its name** (a QA pass with `lordos-mcp` at level `full` on build ws226; `sdk/handsmodel.js`, `sdk/hands.jsx`,
   `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/fileparts.jsx`, `apps/notes`, `apps/editor`, `apps/mail`,
   `apps/files`, `apps/clock`, docs/HANDS.md "read_window", "Events" and "App events").
   - **Notes' editor, the Text Editor, Mail's message and the query editor of Databases read as a `textarea`** (F3,
@@ -2851,7 +3101,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     (the card's time, a late press, the connection kept, every refusal's sentence), scenarios 22, 23 and 24 of
     `tests/hands_e2e.py`.
 
-- **Hands: seven findings of the QA pass on the real desktop** (in development; build ws224, an agent at level
+- **Hands: seven findings of the QA pass on the real desktop** (build ws224, an agent at level
   `full` through `lordos-mcp`; docs/HANDS.md).
   - **A window read by its id is that window only.** `read_window` and `find` with a `window_id` came with the menu
     bar's titles and the status items of every display when the window was the one in front (about 40 of 60 lines on
@@ -2901,7 +3151,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   both are told only after lord-maild's answer, and a later sync that changes the count is told again (docs/HANDS.md
   says so now).
 
-- **Secret fields: what their test on a virtual machine found** (in development for 0.8.10-beta; stages 1 to 4 below
+- **Secret fields: what their test on a virtual machine found** (stages 1 to 4 below
   were installed on a LordOS VM and tried by hand, 49 rows passed).
   - **The login screen took no key after the on-screen keyboard closed** (blocking, fixed): when every password field
     changed kind (the on-screen keyboard closed, a keyboard came, the remote viewer left), `usePassword` closed the
@@ -3170,7 +3420,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   failed about one run in two.
 
 - **Settings → Network → Wi-Fi: a Wi-Fi card ifupdown configures can be handed over to LordOS from the Wi-Fi tab, and
-  until then LordOS shows what it is really doing and never fights it** (GitHub #350; in development for 0.8.10-beta).
+  until then LordOS shows what it is really doing and never fights it** (GitHub #350).
   On Debian 13 with LordOS added by `install.sh`, the Debian installer had configured the card through ifupdown
   (`/etc/network/interfaces` with `wpa-ssid`/`wpa-psk`, so ifup ran its own wpa_supplicant and DHCP client). Four
   things went wrong. (1) The Wi-Fi tab said "managed by the system, hand it over to LordOS" (the scan's refusal) but had
@@ -3200,7 +3450,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   the network and type its password once (the password is not copied out of `/etc/network/interfaces`). The card's own
   tab offers the same button with a text that says what happens to ifupdown's lines (`ifupdownHolds`, `procHolds`; the
   `ifHeldBy` refusal is gone). New texts in all 35 languages.
-- **Advanced install (in development for 0.8.10-beta), found by the installer harness on the integrated test images:**
+- **Advanced install, found by the installer harness on the integrated test images:**
   - Legacy BIOS beside other systems: `grub-mkconfig` ran before anything had made `/boot/grub` (GRUB i386-pc is
     the very last step there), so every free-space and manual install on BIOS failed with
     `install.grubConfigFailed`. It rolled back cleanly; now `/boot/grub` is made first.
@@ -3631,6 +3881,38 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 - **Raspberry Pi image build: `libsystemd-dev` in the build packages** (`tools/rpi/build-img.sh`): without it `make`
   leaves `lord-vmdisplay` out (it links libsystemd for logind, `server/mk/vm.mk`), and `mkdeb-machines.sh` then
   refuses to build the arm64 `lordos-machines` there.
+- **The Raspberry Pi 5 image carries the LordOS kernel's revision 4, `6.18.57-lordos.4-rpi-2712`, with
+  v4l2loopback** (built 2026-12-07; [docs/RASPBERRY.md](docs/RASPBERRY.md), "The LordOS kernel"). The build script
+  had shipped in 0.8.9.5, but that kernel had never been built. Building it found three problems, all fixed:
+  - **v4l2loopback v0.15.4** (`tools/rpi/build-kernel.sh`, `V4L2LOOPBACK_REF`): v0.15.0, the version Debian 13
+    ships, doesn't build against 6.18 (`setup_timer` is gone). v0.15.4 is the new default, at commit `0f9ee867`,
+    unmodified.
+  - **`depmod` on the package** (`build-kernel.sh`): the module was added to the package after the kernel's own
+    `modules.dep` was written, so `modprobe v4l2loopback` on the board would have found nothing. The script now runs
+    `depmod` on the package's modules, refuses a package whose `modules.dep` lacks the module, and writes the
+    package's `md5sums` again. The image was checked offline (module and `modules.dep` line present); the module
+    hasn't been loaded on a board yet.
+  - **The image takes the release's own packages** (`tools/rpi/build-img.sh`, `PREBUILT_DEBS=<folder>`): the 0.8.10
+    image carries byte for byte the signed release folder's `lordos`, `lordos-themes` and `lordos-hwdata` instead of
+    building them again.
+- **The kernel's GPL source, revision 4** (`tools/rpi/kernel/linux-lordos-rpi-2712_6.18.57-4+lordos/`, a `tarball`
+  line in `tools/release/rpi-mirror.list`; [docs/SOURCE-OFFER.md](docs/SOURCE-OFFER.md)): the exact `.config`, the
+  script as it ran, and `SOURCE` with the build command and v4l2loopback's commit and tree hash. Raspberry Pi's tree
+  is the same commit and the same tarball as revision 3. Every revision's files go into one pool folder, and
+  revision 4's `SOURCE` and `build-kernel.sh` would have replaced revision 3's: `apt-repo.sh build --rpi` refused
+  that ("already published with different contents"). Since revision 4 the names carry the kernel release
+  (`SOURCE-<release>`, `build-kernel-<release>.sh`; `build-kernel.sh` writes them so), and `apt-repo.sh` refuses two
+  revisions that name one file with different contents, and a folder without exactly one `SOURCE` with a
+  `tar_sha256` (that check used to be skipped silently). Revision 3's files keep their names.
+- **The Pi image's other GPL sources are pinned again** (`tools/release/rpi-mirror.list`): Raspberry Pi's kernel
+  for the Pi 4 (`linux 1:6.18.65-1+rpt1`) and `firmware-nonfree 1:20260519-1~bpo13+1+rpt3` changed since 0.8.8.
+  Both are now `source` lines, read from Raspberry Pi's signed Sources index, and are published next to the mirrored
+  packages.
+- **`tools/iso/build-arm64.sh` no longer passes `RCLONE_DEB` into the build chroot**: the host path was copied into
+  the work folder, but the chroot's `env` inherited it too, and `build.sh` then looked for the host path.
+- **`third_party/audiocpp` is no longer in the repository**: a symbolic link into one developer's worktree had been
+  committed by mistake, because `.gitignore`'s `third_party/audiocpp/` matched only a folder.
+  `tools/tts/fetch-audiocpp.sh` clones audio.cpp there as before.
 - **docs/RELEASING.md: `tools/upscale/fetch-ncnn.sh` before `make -C server RELEASE=1`** on each build VM: without its
   pinned ncnn `lord-upscale` is not built and `mkdeb.sh` refuses the package.
 - **✨ AI Writing: Correct got its whole task** (`server/src/llm/writing.c`). The fixed task was copied into a 256-byte
@@ -3653,6 +3935,14 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Documentation
+
+- **Beside another system** (`docs/ISO.md`, under "Installing in free space"; FAQ "Next to the other system, why does the computer go
+  straight to the other system, or show the wrong time?", en/es/pt): the GRUB video fix, the boot order (the firmware's boot menu,
+  or `bcdedit /set {fwbootmgr} displayorder {…} /addfirst` from the other system), and the clock: the other system may keep the hardware clock
+  in local time, LordOS in UTC and never switches it by itself (the login screen was 3 h off on VM 135 before the
+  network time came); the fix is `RealTimeIsUniversal` on that system's side. VM 135's snapshot `win-hibernated` (its
+  `hiberfil.sys` header was zeros) was replaced by `win-hibernated2`, a real `shutdown /h` whose `hiberfil.sys` starts
+  with `HIBR`, for the installer's W3 test. docs/SYSTEM.md: the dry run's table lines and Disks' first selection.
 
 - **Hardware report #351: a Hampoo D2D3_Vi8A1 (Cherry Trail tablet) joins the catalogue** (`docs/HARDWARE-REPORT.md`,
   updated 2026-12-06). On 0.8.9-beta, installed on its eMMC: Intel Atom x5-Z8300, Cherry Trail graphics (`8086:22b0`,
@@ -3754,7 +4044,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Tests
 
-- **Tests: idle-rerender counts each title change by itself** (in development for 0.8.10-beta). It took the nodes
+- **Tests: idle-rerender counts each title change by itself**. It took the nodes
   React changed in a 6 s phase with the title spinning, minus a quiet 6 s phase, divided by the title changes: on a
   loaded machine the widgets' ticks and the title changes landed in different numbers, and Classic (124) and Luna (121)
   went over the limit of 120 that they kept idle (111, 116). Each title change is now rendered and committed
@@ -3762,7 +4052,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   same idle and under load (Classic 58 every time, on a run at load 16); the limit is 100, and a change that draws
   nothing fails as not measured. `server/tests/idle_rerender_scene.mjs`, `idle_rerender_headless.sh`;
   `desk-icons-model` +12 checks for `sameDeskProps`.
-- **Tests: robust on slower and loaded machines (the Proxmox build runners)** (in development for 0.8.10-beta). The
+- **Tests: robust on slower and loaded machines (the Proxmox build runners)**. The
   wall-clock limits in the C tests were set on the i9 development machine and failed on the runners' Xeon Silver 4108
   (the mail sanitizer's 300,000-element case: 2.0 s here, 8.4 s there, limit 4 s). The new
   `server/tests/timescale.h` gives one factor, `test_time_scale()`: `LORD_TEST_TIME_SCALE` when set, else a 5-run
@@ -21195,7 +21485,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...HEAD
+[0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
 [0.8.9.6.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.1-beta...v0.8.9.6.2-beta
 [0.8.9.6.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6-beta...v0.8.9.6.1-beta

@@ -399,7 +399,7 @@ Voice Recorder (a private desktop still uses the real camera and microphone), no
 
 ## Levels
 
-Step 2 of the maintainer's Hands plan (approved 2026-12-01). In development. Every Hands call declares a **risk**, and
+Step 2 of the maintainer's Hands plan (approved 2026-12-01). Since 0.8.10. Every Hands call declares a **risk**, and
 the person gives each kind of agent a **level**, a ceiling on risk. lord-server decides both; nothing an agent sends
 can raise either.
 
@@ -1344,7 +1344,7 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 
 ### Isolated apps
 
-An isolated system app is another process: lord-server sees its window as one picture. Since 0.8.10 (in development)
+An isolated system app is another process: lord-server sees its window as one picture. Since 0.8.10
 its own engine answers for it, so `read_window`, `find` and every action by ref work in Mail and the others as they do
 in Notes.
 
@@ -1567,7 +1567,7 @@ app's id as their `src`, which the reader checks against the agent's allowlist.
 
 ## Alma as a client
 
-In development (unreleased). Alma, the built-in assistant, uses the desktop through Hands: it looks at the windows by
+Since 0.8.10. Alma, the built-in assistant, uses the desktop through Hands: it looks at the windows by
 itself and asks the person before every click, every text it types, every value it sets and every app it opens. The
 maintainer approved the connection on 2026-12-03, point by point (AGENTS.md "Alma as a Hands client"); this section is
 what is built. A real model drove it for the first time on 2026-12-04 (Qwen3 1.7B, the model the Store recommends):
@@ -2092,7 +2092,7 @@ it is not shown at all with the 4B in use (`sdk/llmcatalog.js` `llmHandsSmall`, 
 
 ### An order that lacks a detail
 
-In development (unreleased); approved by the maintainer on 2026-12-04, after his own test: "poné una alarma", with no
+Since 0.8.10; approved by the maintainer on 2026-12-04, after his own test: "poné una alarma", with no
 time. The small model opened the Clock and ended "Listo."; the larger one set an hour of its own and ran out of steps.
 Now Alma **asks**: it ends the order with a question in the order's language ("¿A qué hora?"), having pressed
 nothing; the person answers ("a las 7") and Alma goes on. No tool word was added and no native.

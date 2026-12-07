@@ -254,7 +254,7 @@ passed through the pipeline first (`stcam.c` → `stfx.c`).
 On the GPU path (`GPU.md`) the node is painted into the UI texture, and only the region that
 changed is uploaded.
 
-**NV12 and zero-copy (in development, [MOVING-WALLPAPERS.md](MOVING-WALLPAPERS.md)):** while the GPU composes, a
+**NV12 and zero-copy (since 0.8.9.6.2, [MOVING-WALLPAPERS.md](MOVING-WALLPAPERS.md)):** while the GPU composes, a
 moving wallpaper's player (`play()` with `ambient`) asks lord-media for NV12 instead of BGRA (`MM_FORMAT`, `MF_NV12`: the decoder's 4:2:0 planes in the
 same sealed memfd ring, 1.5 bytes a pixel, no RGB conversion in lord-media, never larger than the video), and then for the VA-API surface
 itself as dmabufs (`MM_DMAFRAME`, checked by `mp_dma_check` and the
