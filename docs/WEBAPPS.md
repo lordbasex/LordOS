@@ -1223,8 +1223,10 @@ opaque window), and not at all once the window was closed into the background.
   | Reddit | `+4.3` | 775 | 755 | 752 | 753 | 170 ms |
   | | `+4.4` | 759 | 742 | 640 | 641 (−15 %) | 469 ms |
 
-  The release comes once, at the 2-minute mark, and gives 7 to 16 % of a real page's total back (the page itself still
-  holds most of what it had: live objects, the DOM). The engine's own test page (40 decoded pictures) loses 54 % of its
+  Each cell is one run (the messaging page alone swings by about ±35 MB with its garbage). On these real pages the
+  totals at 5 and 15 minutes are 7 to 16 % lower than on `+4.3` (the page itself still holds most of what it had: live
+  objects, the DOM); in one reclaim run below WhatsApp's page was still at 799 MB 3 minutes after hiding, so on a busy
+  page the release may give back less or be covered by what the page grows. The engine's own test page (40 decoded pictures) loses 54 % of its
   web process. Pages whose caches were dropped take longer to show their first frame again (Reddit 170 → 469 ms,
   WhatsApp 677 → 950 ms): the price of the release. The messaging page's WebSocket notifications arrived while hidden
   on both engines alike (46 each, at most 31 ms after they were sent).
