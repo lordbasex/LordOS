@@ -882,7 +882,7 @@
    "organization": "IPERFEX",
    "license": "MIT",
    "version": "0.8.10",
-   "minLordOS": "0.8.10",
+   "minLordOS": "0.8.10.1",
    "verified": false,
    "official": true,
    "files": [

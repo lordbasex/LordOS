@@ -14,7 +14,8 @@ The 0.8.10.1 pre-release (in development; to be tagged `v0.8.10.1-beta`), on top
 back while out of sight and zram is on by default; the Cube style with its live aquarium background; community styles'
 own aquarium models; an off-by-default memory pressure guard; Machines' window no longer stays on "Starting…"; and
 the installer's Advanced mode works on a blank disk.
-Themes pinned to LordOS-themes-official@5f8ac212a9f8 (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`).
+Themes pinned to LordOS-themes-official@8f6f6525bb1e (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`,
+and Cube's `minLordOS` 0.8.10.1).
 The paper's edition of 2026-12-07 ("0.8.10 Beta + 0.8.10.1 in development"), the Desktops page and the FAQ describe
 it, labelled "in development for 0.8.10.1".
 

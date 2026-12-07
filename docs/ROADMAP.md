@@ -1174,6 +1174,13 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
 
 ## Before 1.0
 
+- [ ] **Cube: read a community style's own aquarium models without blocking** (follow-up to 0.8.10.1; the maintainer
+  kept the 1 s budget for 0.8.10.1 on 2026-12-07). Today `aquacomm_prefetch` (`server/src/cube/aquacomm.c`) reads them
+  all through `lord-model` in one blocking pass of at most 1 s (`aquarium.c` `AQUA_COMM_BUDGET_MS`, below the 2 s stall
+  watchdog), inside a preparation step that is otherwise at most 4 ms; on slow hardware a full pack can be partly
+  skipped for LordOS's own models. Make it a set of `lordmodel_start`/`lordmodel_poll` jobs polled between frames like
+  the signed models in `prep_models`, and give it back the full 3 s budget in wall-clock time.
+
 - [ ] **Installing native apps (`.lpk`) from other authors** (maintainer's decision, 2026-11-30: not for now, taken up
   again for 1.0). Since 0.8.10 `lord-server` installs only LordOS-signed packages (`sig_install_allowed` in
   `server/src/sec/sign.c`, `lpk.notLordOS`; `NATIVE-APPS.md`, `SIGNING.md`), and Store → LordOS apps no longer lists

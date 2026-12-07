@@ -127,6 +127,12 @@ program that `lord-server` starts on demand for X11 apps (`WAYLAND.md`, "X11 app
 The X window manager inside `lord-server` speaks the X11 protocol itself (`server/src/wl/xwm.c`,
 `x11wire.c`): no libxcb or libX11. Without the package, X11 apps simply don't open.
 
+**systemd-zram-generator** (Debian's package, 1.2.1; 0.8.10.1, approved by the maintainer on 2026-12-07) is a
+packaging `Depends` of `lordos`, not linked by anything: systemd runs it at boot to make `/dev/zram0`, sized by
+LordOS's drop-in `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf` (`packaging/systemd/zram-generator-lordos.conf`;
+`SESSIONS.md`, "Memory"). It is a small Rust program that needs only libc and libgcc_s. LordOS's own code only reads
+`/proc/swaps` (`sec/cgroup.c`, the reclaim's room) and migration 016 starts the device once on an updated system.
+
 React (`react`, `react-reconciler`) is a dependency **of the theme**, not of the system: it is bundled
 with esbuild inside the theme's `.js`. Since 0.7.0 it is React 19.3.1 with `react-reconciler` 0.34
 (the default theme weighs 367 KB with all the apps; React 18 was ~40 KB less). Node.js is only
