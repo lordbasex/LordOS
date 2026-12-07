@@ -263,6 +263,36 @@ int main(int argc, char **argv) {
         make_ctx(&c, 4, 320, 180, 0.3f, 0.2f, 3.6f, 6, 1); frame(&t, &c, 1);
         target_free(&t);
     }
+    /* prepared between frames (scene.h prepare; cube VM QA 2026-12-06: the first open took 3.4 s): from a fresh context,
+     * small steps until done, none much longer than one compile; then the first frame compiles and reads nothing */
+    if (scene->prepare) {
+        scene->lost();
+        CHECK(scene->init() == 0, "init for preparing");
+        double worst = 0, total = 0;
+        int steps = 0, r = 1;
+        while (r > 0 && steps < 5000) {
+            double t0 = now();
+            r = scene->prepare(CUBE_SQ_HIGH, 34, t0 * 1e3 + 2.0);
+            double ms = (now() - t0) * 1e3;
+            total += ms; steps++;
+            if (ms > worst) worst = ms;
+        }
+        printf("prepare: %d steps, %.1f ms in all, the longest %.1f ms (%s)\n", steps, total, worst, rshort);
+        CHECK(r == 0, "prepared (%d)", r);
+        CHECK(worst < 60, "no step much longer than one compile (%.1f ms)", worst);
+        Target t; target(&t, 640, 360);
+        CubeSceneCtx c;
+        make_ctx(&c, 4, 640, 360, 0.3f, 0.2f, 3.6f, 7, CUBE_SQ_HIGH);
+        frame(&t, &c, 1);                       /* builds the tank (not prepared: it depends on the face count) */
+        if (scene->warming) scene->warming();
+        make_ctx(&c, 4, 640, 360, 0.35f, 0.2f, 3.6f, 7.1, CUBE_SQ_HIGH);
+        frame(&t, &c, 1);                       /* every fish's model and program was ready: nothing read or compiled */
+        CHECK(!scene->warming || !scene->warming(), "after preparing, a frame reads and compiles nothing");
+        double content = 0;
+        save(&t, NULL, &content);
+        CHECK(content > 0.12, "prepared: the picture has content (%.2f)", content);
+        target_free(&t);
+    }
     printf(fails ? "aquarium-render: %d FAILED\n" : "aquarium-render: ok\n", fails);
     return fails != 0;
 }

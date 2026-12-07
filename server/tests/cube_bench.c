@@ -335,6 +335,99 @@ static int perf(int faces, const char *qualities, int nframes, int fish, const c
     return 0;
 }
 
+/* ---- background: the live aquarium behind the desktop (cube/view.h cube_view_background, media/cubebg.c) ---- *
+ * Prepared first as lord-server does (cube_view_prepare in small steps), then each picture drawn and finished (glFinish)
+ * at the display's size W x H for each quality and picture scale; checks: a picture with content, nothing compiled or
+ * read once prepared, never while the cube shows. */
+static int bg_nonblack(uint32_t p) { return (p & 0xffffff) > 0x030303; }
+static int background(const char *qualities, int nframes, int fish, const char *csv) {
+    FILE *cf = csv ? fopen(csv, "a") : NULL;
+    if (cf && ftell(cf) == 0) fprintf(cf, "renderer,w,h,fish,quality,scale,frames,p50_ms,p95_ms,max_ms\n");
+    CubeConfig cfg = { CUBE_Q_HIGH, 0.85f, fish, 0 };
+    cube_core_config(&cfg);
+    int steps = 0;
+    double worst = 0;
+    for (int more = 1; more && steps < 5000; steps++) {
+        double t0 = now_ms();
+        more = cube_view_prepare(t0 + 2.0);
+        if (now_ms() - t0 > worst) worst = now_ms() - t0;
+    }
+    printf("cube-bench background: %dx%d, %d fish; prepared in %d steps, the longest %.1f ms\n", W, H, fish, steps, worst);
+    GpuTex *tex = NULL;
+    CubeBgParams p = { .main_aspect = (float)W / H, .nfaces = 4, .quality = 2, .fish = fish, .scale = 1, .time_s = 100, .dt = 1 / 30.0f };
+    /* never while the cube shows (it draws the whole screen then) */
+    CubeOpenReq r = request(4, CUBE_M_ROTATE, 0, -1, 0);
+    if (!cube_core_open(&r, &ENV_OK, (float)W / H, sim_t)) {
+        CHECK(cube_view_background(-1, &tex, W, H, &p) == -1, "no background picture while the cube shows");
+        cube_core_close(CUBE_C_API);
+        cube_view_closed();
+    }
+    char list[64];
+    snprintf(list, sizeof list, "%s", qualities);
+    static const float SCALES[] = { 0.5f, 0.75f, 1.0f };
+    for (char *q = strtok(list, ","); q; q = strtok(NULL, ",")) {
+        int ql = !strcmp(q, "low") ? 0 : !strcmp(q, "medium") ? 1 : !strcmp(q, "high") ? 2 : -1;
+        if (ql < 0) { fprintf(stderr, "cube-bench: quality %s?\n", q); return 2; }
+        for (size_t k = 0; k < sizeof SCALES / sizeof *SCALES; k++) {
+            p.quality = ql;
+            p.scale = SCALES[k];
+            for (int i = 0; i < 5; i++) { p.time_s += 1 / 30.0; cube_view_background(-1, &tex, W, H, &p); }   /* the tank built */
+            glFinish();
+            double *ft = malloc(sizeof(double) * nframes);
+            int got = 0;
+            for (int i = 0; i < nframes; i++) {
+                p.time_s += 1 / 30.0;
+                double t0 = now_ms();
+                if (cube_view_background(-1, &tex, W, H, &p)) break;
+                glFinish();
+                ft[got++] = now_ms() - t0;
+            }
+            CHECK(got == nframes, "%s x%.2f: every picture drawn (%d of %d)", q, SCALES[k], got, nframes);
+            int tw = gpu_tex_width(tex), th = gpu_tex_height(tex);
+            uint32_t *px = malloc((size_t)tw * th * 4);
+            long lit = 0;
+            if (px && !gpu_tex_read(tex, px, tw, th)) lit = count_px(px, tw * th, bg_nonblack);
+            CHECK(tw > 0 && lit > (long)tw * th / 2, "%s x%.2f: a picture with content (%ld of %d px)", q, SCALES[k], lit, tw * th);
+            CHECK(!gpu_tex_noread_is(tex), "the background is an ordinary picture (frosted glass, screenshots), never no-readback");
+            if (!strcmp(q, "high") && k == 2 && px) {
+                char path[64];
+                snprintf(path, sizeof path, "build/cube-background-%dx%d.ppm", tw, th);
+                write_ppm(path, px, tw, th);
+            }
+            free(px);
+            qsort(ft, got, sizeof ft[0], cmp_d);
+            double p50 = pct(ft, got, 0.5), p95 = pct(ft, got, 0.95), mx = got ? ft[got - 1] : 0;
+            printf("  %-6s picture %4dx%-4d (x%.2f)  p50 %6.2f ms  p95 %6.2f ms  max %6.2f ms\n", q, tw, th, SCALES[k], p50, p95, mx);
+            if (cf) fprintf(cf, "\"%s\",%d,%d,%d,%s,%.2f,%d,%.3f,%.3f,%.3f\n", gpu_renderer(), W, H, fish, q, SCALES[k], got, p50, p95, mx);
+            free(ft);
+        }
+    }
+    /* the picture is scene-only (gpuext.h): readable, and nothing that holds a desktop can be made of it or into it */
+    CHECK(gpu_tex_scene_only_is(tex), "the background's texture is scene-only");
+    CHECK(gpu_target(&tex, 64, 64) == NULL && gpu_tex_scene_only_is(tex), "gpu_target refuses it (never a face or a live target)");
+    CHECK(gpu_compose_to(tex, 0, NULL, NULL, 0, 0) == -1, "no display is composed into it");
+    {
+        GpuTex *probe = tex;
+        CHECK(gpu_snap_compose_tex(tex, &probe, 64, 64, NULL, 0, 0) == -1 && probe == tex, "no snapshot is drawn into it");
+        GpuTex *face = NULL;
+        CHECK(gpu_target(&face, 64, 64) != NULL, "a face target");
+        gpu_tex_noread(face);
+        GpuTex *f2 = face;
+        CHECK(gpu_scene_target(&f2, 64, 64) == NULL && f2 == face && gpu_tex_noread_is(face), "a no-readback face never becomes a scene picture");
+        gpu_tex_free(face);
+    }
+    /* a size change remakes the texture: its real size follows, the old one is never assumed */
+    int w0 = gpu_tex_width(tex);
+    p.scale = 0.5f;
+    CHECK(!cube_view_background(-1, &tex, W / 2, H / 2, &p) && gpu_tex_width(tex) != w0 && gpu_tex_width(tex) == W / 4,
+          "the picture remade at another size (%d → %d)", w0, gpu_tex_width(tex));
+    CHECK(cube_view_background(-1, &tex, 0, 0, &p) == -1 && gpu_tex_width(tex) == W / 4, "a refused draw leaves the texture's size as it is");
+    gpu_tex_free(tex);
+    cube_view_background_free();
+    if (cf) fclose(cf);
+    return 0;
+}
+
 /* ---- live: N displays, the live face and the UI's upload as main.c does them ---- */
 
 static void busy_ms(double ms) { double t0 = now_ms(); while (now_ms() - t0 < ms) {} }
@@ -606,9 +699,10 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "perf")) rc = perf(faces, qual, nframes, fish, csv);
     else if (!strcmp(mode, "scene") && ai + 1 < argc) rc = scene(argv[ai], argv[ai + 1]);
     else if (!strcmp(mode, "secure")) rc = secure();
+    else if (!strcmp(mode, "background")) rc = background(qual, nframes, fish, csv);
     else if (!strcmp(mode, "live")) rc = live(outs, faces, strchr(qual, ',') ? "high" : qual, nframes, fish,
                                               damage < 0 ? 0 : damage > 1 ? 1 : damage, paint < 0 ? 0 : paint > 500 ? 500 : paint);
-    else { fprintf(stderr, "usage: cube-bench perf|live|scene SCRIPT OUTDIR|secure [options] (see the top of tests/cube_bench.c)\n"); return 2; }
+    else { fprintf(stderr, "usage: cube-bench perf|live|background|scene SCRIPT OUTDIR|secure [options] (see the top of tests/cube_bench.c)\n"); return 2; }
     printf("cube-bench %s: %d checks, %d failed\n", mode, checks, fails);
     return rc ? rc : fails ? 1 : 0;
 }

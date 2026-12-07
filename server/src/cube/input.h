@@ -57,13 +57,25 @@ typedef struct {
 #endif
 
 typedef struct { float x, y, w, h; } CubeRect;
+/* One display's own miniature of a face (sdk/cube.js: the desktop's windows that are on that display, as fractions of
+ * it; keyed by connector in JavaScript, by output index here: js_cube.c resolves it) */
+#define CUBE_MINI_OUTS 4                /* = OUT_MAX (outputs.h; view.c checks) */
+typedef struct {
+    int out;                            /* the display's index in lord-server, 0..CUBE_MINI_OUTS-1 */
+    int nframes;
+    CubeRect frames[CUBE_MINI_MAX];
+} CubeMiniOut;
 typedef struct {
     char id[CUBE_ID_MAX + 1];
     int has_mini;
     int nframes;
-    CubeRect frames[CUBE_MINI_MAX];     /* fractions of the display, 0..1 */
+    CubeRect frames[CUBE_MINI_MAX];     /* fractions of the display, 0..1: any display without its own below */
     uint32_t accent;                    /* 0xRRGGBB */
+    int nouts;
+    CubeMiniOut outs[CUBE_MINI_OUTS];   /* per display (each out at most once) */
 } CubeFace;
+/* the frames display `out` draws for face f's miniature: its own when the SDK sent them, else the shared ones */
+int cube_face_frames(const CubeFace *f, int out, const CubeRect **frames);
 
 typedef struct {
     int mode, n, current, to, rtl;
@@ -106,6 +118,7 @@ void cube_core_on_click(CubeClick fn);
 /* (tests) the click a display point (x, y) of a w x h display would be: CUBE_CLICK_*, 0 for nothing or the front face */
 int  cube_core_click_kind(float x, float y, int w, int h, float o[3], float d[3], float p[3]);
 void cube_core_lowend(int lowend);         /* start AUTO at medium (an iGPU, a Pi) */
+int  cube_core_start_quality(void);        /* the level the next open starts at (CUBE_Q_LOW..HIGH): what to prepare first */
 int  cube_id_ok(const char *id);           /* a desktop id: 1..64 of [A-Za-z0-9._:-] */
 const CubeState *cube_core(void);
 int  cube_core_is_open(void);

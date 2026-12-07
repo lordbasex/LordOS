@@ -89,6 +89,7 @@ static void set_screen_displays(JSValue screen);
 
 #include "js_cube.h"
 #include "../cube/input.h"
+#include "../cube/trigger.h"
 #include "js_prelude.h"         /* the polyfills: console, timers, animation frames */
 
 static double now_ms(void) {
@@ -707,7 +708,14 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
     } else if (n && key && !strcmp(key, "cubeTrigger")) {
         /* the shell's own control that opens the cube (cube/trigger.h): a community theme can set it only on its own
          * nodes (js_theme.c, setProp) */
-        n->cube_trigger = JS_ToBool(c, argv[2]) ? 1 : 0;
+        int key = 0;
+        if (JS_IsString(argv[2])) {         /* 'key': the keyboard's highlighted menu row (Enter or Space chooses it) */
+            const char *v = JS_ToCString(c, argv[2]);
+            key = v && !strcmp(v, "key");
+            if (v) JS_FreeCString(c, v);
+            n = arg_node(c, argv[0]);       /* (the string's conversion may have run code: look the node up again) */
+        }
+        if (n) n->cube_trigger = key ? CUBE_TRIGGER_KEY : JS_ToBool(c, argv[2]) ? CUBE_TRIGGER_PRESS : 0;
     } else if (n && key && !strcmp(key, "surface") && n->type == NODE_SURFACE) {
         int32_t id = 0;                     /* window of a Wayland app (wl/wl.c) */
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);

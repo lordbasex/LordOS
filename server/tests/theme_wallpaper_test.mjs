@@ -90,5 +90,14 @@ for (const [id, pic] of Object.entries(want)) {
   eq(`themes/${id}: LordOS has it`, W.themeWallpaperRef(m.wallpaperId) !== null, true);
 }
 
+// (2026-12-06) "background": "aquarium": no wallpaper, the cube's live tank (sdk/thememeta.js themeBackground); only with
+// "cube" in supports, and only that value
+eq('background: aquarium with cube', cleanThemeMeta({ background: 'aquarium', supports: ['cube'] }).background, 'aquarium');
+eq('background: community theme too', cleanThemeMeta({ background: 'aquarium', supports: ['cube'], community: true }).background, 'aquarium');
+eq('background: without cube, nothing', cleanThemeMeta({ background: 'aquarium', supports: ['accent'] }).background, '');
+eq('background: without supports, nothing', cleanThemeMeta({ background: 'aquarium' }).background, '');
+eq('background: another value, nothing', [cleanThemeMeta({ background: 'video', supports: ['cube'] }).background,
+  cleanThemeMeta({ background: { kind: 'aquarium' }, supports: ['cube'] }).background, cleanThemeMeta({}).background], ['', '', '']);
+
 console.log(bad ? `theme-wallpaper-test: ${bad} of ${n} failed` : `theme-wallpaper-test: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

@@ -29,7 +29,7 @@ lord.cube.open (the SDK; any style that supports the cube; only right after the 
 |---|---|
 | The desktop shown now | live: this display's composition (app windows and video live, no cursor) drawn into a texture every frame; its UI part (shell, native apps) as it was when the cube opened (below) |
 | A desktop seen this session | its **snapshot**: the last frame before you left it, kept on the GPU (`lord.cube.snapshot`, below) |
-| A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient |
+| A desktop never seen this session | an Overview-style **miniature**: its windows' frames as rounded glass shapes over a dark gradient, each display its own (the windows that display shows, keyed by connector) |
 
 A snapshot shows the desktop **as you left it**. Video and terminals on other desktops do not move on their faces.
 
@@ -110,8 +110,10 @@ after 60 s without input.
 
 Main realm only (isolated apps have no `lord.cube`); official and community styles alike; `open` refused to anything
 an AI agent's input started. **The cube opens only right after the person's own press, checked in C:** its shortcuts
-(❖⇧↑ free rotation, ❖⌃←/→ a switch, matched before any JavaScript) or a primary press on a node the style marked
-`cubeTrigger` (never inside an app, a terminal or a video); one open per press within 1 s, a switch shortcut opens only
+(❖⇧↑ free rotation, ❖⌃←/→ a switch, matched before any JavaScript), a primary press on a node the style marked
+`cubeTrigger` (never inside an app, a terminal or a video), or Enter, keypad Enter or Space with no modifier while
+exactly one shown node is marked `cubeTrigger: 'key'` and no Linux app has the keyboard (a menu's highlighted "Turn
+the cube" row); one open per press within 1 s, a switch shortcut opens only
 a switch, at most 12 opens a minute, 400 ms apart (`open` then returns `no-activation` or `rate`). Snapshots are kept
 only right after such a press too. No call sets a guard, the kill switch or the budget. Nothing takes pixels, shaders, meshes, paths
 or URLs.
@@ -119,12 +121,13 @@ or URLs.
 | Call | Returns |
 |---|---|
 | `lord.cube.available()` | `{ ok, why }`; `why` ∈ `off`, `cpu`, `software`, `capture`, `slow`, `cooldown`, `display`, `prompt`, `locked`, `agent` |
-| `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini? }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
+| `lord.cube.open({ mode: 'rotate'\|'switch', faces: [{ id, mini?: { frames, displays?: [{ connector, frames }] } }], current, to, dir })` | `''` or `bad-args`, `busy`, `unavailable:<why>`, `refused` |
 | `lord.cube.close()` | `true` if it was open |
 | `lord.cube.state()` | `{ open, mode, face, faces, quality, why }` |
 | `lord.cube.snapshot(id)` | `true` when kept on at least one display |
 | `lord.cube.forget(id \| '*')` | — |
 | `lord.cube.config({ quality, glass, fish, reduceMotion })` | `''` or `bad-args` (numbers are clamped) |
+| `lord.cube.background({ connector, faces? })` / `(null)` | the media id of that display's live background, `0` none (above) |
 
 Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why: 'select'` means "switch to `id`".
 
@@ -135,12 +138,70 @@ Events: `__lordCube('open' | 'face' | 'closed', data)`. Only `closed` with `why:
   (Reduce motion).
 - `sdk/cube.js`: the bridge to `lord.cube`, the snapshot before each switch, the Settings rows.
 - Settings → Desktop & Dock → Desktops: **Switch effect** (Slide / Cube), the cube's glass, fish and quality. The rows
-  show only for a style whose `supports` lists `cube`; otherwise they explain why (`available().why`), in every
-  language.
+  show only for a style whose `supports` lists `cube`; the glass, fish, quality and "Open the cube" rows hide while the
+  cube can't open this session (`off`, `cpu`, `software`, `slow`), and the footer explains why (`available().why`),
+  in every language.
 - `"cube"` is a `supports` name any style may list, community styles included (the maintainer's decision of
   2026-12-06): the engine's guards, not the style's origin, are the protection. A community style may ship its own
   models; they are parsed only by the sandboxed helper `lord-model` (an fd in, a validated compact blob out), never
   inside lord-server.
+
+### The live background
+
+A style may have no wallpaper: with `"background": "aquarium"` in its theme.json (and `"cube"` in `supports`; official
+and community styles alike) the desktop's background **is** the cube's tank, live, behind the windows — you are in
+front of its glass watching the fish, and ❖⇧↑ or ❖⌃← / → turns the cube to see its other faces. The Cube style is
+made this way (the maintainer's decision of 2026-12-06).
+
+- The style draws `<CubeBackground display={d} />` (the SDK) over its still picture of the tank on each display. It asks
+  `lord.cube.background({ connector, faces })` for that display and gets a media id, which it shows as a
+  `<MediaView>`; 0 (no GPU composition, the kill switch) leaves the still picture. `lord.cube.background(null)` closes
+  them; a style change closes them too.
+- lord-server owns the picture (`src/media/cubebg.c`): a GPU render target per display that `src/cube/view.c`
+  `cube_view_background` draws the tank into — the same tank the cube holds (the main display's prism, the cube's face
+  count and start quality), seen from just in front of face 0 — and that the compositor shows below the UI like a
+  moving wallpaper: a new picture is a present of the displays that show it, never a UI repaint.
+- **Read-back only of the aquarium, by construction.** Its texture is made by `gpu_scene_target` and marked
+  scene-only (`src/gpu/gpuext.h`): `gpu_target`, `gpu_compose_to` and the snapshots refuse a scene-only texture, a
+  no-readback texture (a face, a snapshot, the live face) can never become one, and `gpu_tex_noread` clears the mark.
+  So nothing that holds a desktop, a window or a face is ever drawn into it, and only then may it be read back
+  (screenshots, a recording, frosted glass on the CPU). The read into the CPU's copy (`cubebg.c` `cpu_read`) also
+  requires the texture to be scene-only and its real size to be the copy's (`bgpace_read_ok`); a texture remade at
+  another size, by a draw that worked or one that failed, is not shown or read until its copy matches. Tests:
+  `cube-test` (the size rule), `cube-bench background` (the refusals, a size change, a refused draw).
+- Its pace (`src/cube/bgpace.c`, tested by `cube-test`): nothing while no view of it shows (opaque windows over it, a
+  full-screen app, the screen off), on the lock screen or the greeter, or while the cube itself shows; nothing for the
+  session with the kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow;
+  at most 24 pictures a second and never faster than the display; 12 on battery (a system battery, no charger:
+  `hw/power.c`) or after a minute without input; 5 after five minutes; Reduce motion: one picture, then still.
+- The picture is half the display's size on a GPU without memory of its own (an iGPU, an APU, a Pi), three quarters
+  otherwise; the compositor scales it up.
+- Settings → Wallpaper says the style has no wallpaper and chooses only the login screen's; Settings → Appearance shows
+  "a live aquarium" for it, with a still of the same tank (`assets/cube/aquarium-thumb.jpg`, rendered by
+  `tools/cube-wallpaper.mjs`). Without a GPU the style's own still picture of the tank is the background.
+
+Measured with `build/cube-bench background --hw` (offscreen on each render node of the maintainer's PC, with his OK;
+1920×1080 display, 34 fish asked, the pack's models, each picture drawn and finished, 300 pictures; p50 / p95):
+
+| GPU | Quality | Picture ½ (960×540) | ¾ (1440×810) | whole (1920×1080) |
+|---|---|---|---|---|
+| Radeon RX 580 | low / medium / high | 0.16 / 0.19 / 0.20 ms (p95 ≤ 0.25) | 0.18 / 0.23 / 0.25 ms | 0.24 / 0.29 / 0.31 ms |
+| Intel UHD 630 | low / medium / high | 1.37 / 1.15 / 2.17 ms (p95 1.5 / 2.8 / 3.0) | 2.43 / 4.10 / 3.00 ms | 1.95 / 4.88 / 3.11 ms |
+
+At 24 pictures a second on a 60 Hz display that is, on average per display frame, about 0.1 ms on the RX 580 (¾) and
+0.9 ms on the UHD 630 (½, high): under the 1 ms budget. On llvmpipe (correctness only) a picture takes 7–30 ms.
+**Not yet proven:** a live session (page flips, the compositor's own load around it), a Raspberry Pi.
+
+### Ready before it opens
+
+The cube's programs, the aquarium's programs for every quality and the models are prepared between frames from the
+moment a style that supports the cube asks for it (`lord.cube.available`, `config` or `open`; the SDK asks a few
+seconds after the shell starts while Cube is the switch effect): at most 4 ms of work every 16 ms, one shader compile
+or link a step. The models come through `codesig_load` and are parsed by the sandboxed `lord-model`, two at a time,
+read without blocking (without the helper, the signed bytes are parsed in lord-server, one a step). From then on a
+frame never reads a model or compiles: what is not ready yet is left out and comes in a later frame. Before this the
+first open did all of it inside one frame (3.4 s on a VM). Nothing is prepared with the kill switch, on the CPU path,
+with a software renderer (any case: a VM's `virgl (LLVMPIPE …)` is one) or after the cube was turned off as too slow.
 
 ### Without a GPU
 
@@ -167,6 +228,7 @@ session (`available()` says `off`) and every switch uses the slide or the squeez
 | `build/cube-bench secure` | on a GPU context: a snapshot's protected pixels never reach the face (a magenta "secret" under each guarded box, counted on the drawn cube: 0), a control with nothing guarded shows them (the detector works), the texture refuses read-back, guards keep it closed, free-all leaves nothing | `make test-full` (llvmpipe) |
 | `build/cube-bench scene` | a scripted scene (`tests/cube_scenes/*.txt`) with expectations and PPM stills | `make test-full` (llvmpipe) |
 | `build/cube-bench perf` | frame times per quality level while rotating | by hand |
+| `build/cube-bench background` | the live background: prepared in small steps, a picture with content at every quality and scale, readable (never no-readback), none while the cube shows; times per picture | by hand (`--hw` with the maintainer's OK) |
 | `build/cube-bench live` | the frame every display draws while the cube shows (N displays, 3 by default): UI upload, live face, prism and aquarium, each finished and timed apart, warm-up apart, the intervals fed to the quality guard; `--ui-damage` and `--paint-ms` stand for the UI painted every frame (before 0.8.10~ws230) | by hand |
 
 `cube-bench` runs on a surfaceless context of a render node and never touches a display. By default it forces Mesa's
@@ -224,7 +286,8 @@ around them).
 | Path | What |
 |---|---|
 | `server/src/cube/input.c`, `physics.c`, `prism.c` | state machine, input, rotation physics, math (no GL) |
-| `server/src/cube/view.c` | the GL pass |
+| `server/src/cube/view.c` | the GL pass (and the live background's picture) |
+| `server/src/media/cubebg.c`, `server/src/cube/bgpace.c` | the live background: its media sources, visibility and pace |
 | `server/src/cube/snap.c`, `guard.c` | snapshots with the protected fill and their budget; the guards and the kill switch |
 | `server/src/cube/aquarium*.c`, `gltf.c` | the interior and the fish reader |
 | `server/src/gpu/gpuext.h` | render targets, no-readback, compose-to-texture, custom frames |

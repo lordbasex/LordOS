@@ -6,10 +6,12 @@
  *   lord.cube.state()              { open, mode, face, faces, quality, why }
  *   lord.cube.snapshot(id)         true when a snapshot of what each GPU display shows now was kept for desktop id
  *   lord.cube.forget(id)           its snapshots freed ('*': all)
+ *   lord.cube.background(o)        media id of a display's live background (the aquarium; media/cubebg.h), 0 none
  *   lord.cube.config(o)            '' | 'bad-args' | 'refused' (a community theme's code on the stack)   { quality: auto|low|medium|high, glass: 0.5..1, fish: 0..60, reduceMotion }
  *   events: __lordCube(type, data) 'open' | 'face' | 'closed' (js.c js_cube_event)
  *
- * Closed values only: ids of [A-Za-z0-9._:-]{1,64}, at most 9 faces and 32 frames a face, numbers clamped. No call
+ * Closed values only: ids of [A-Za-z0-9._:-]{1,64}, at most 9 faces and 32 frames a face (and a display), at most 4
+ * displays' own miniatures a face named by connector, numbers clamped. No call
  * takes pixels, shaders, meshes, paths or URLs, and none returns a snapshot or any other pixel. Official and community
  * themes alike (maintainer, 2026-12-06): the engine's guards are the protection. open needs the person's own fresh
  * press, checked in C (gate.h, cube_gate_open) and rate-limited; anything an AI agent's input started is refused; an
@@ -100,7 +102,62 @@ static int parse_hex(const char *s, uint32_t *rgb) {
     return 0;
 }
 
-/* one face: { id, mini?: { frames: [[x,y,w,h]...], accent?: '#rrggbb' } } */
+/* [[x,y,w,h]...] (at most CUBE_MINI_MAX, finite numbers; clamped later by cube_core_open); absent: none */
+static int parse_frames(JSContext *c, JSValueConst fr, CubeRect *out, int *nout) {
+    *nout = 0;
+    int n = JS_IsUndefined(fr) ? 0 : array_len(c, fr, CUBE_MINI_MAX), r = n < 0 ? -1 : 0;
+    for (int i = 0; r == 0 && i < n; i++) {
+        JSValue q = JS_GetPropertyUint32(c, fr, (uint32_t)i);
+        double v[4];
+        if (array_len(c, q, 4) != 4) r = -1;
+        for (int k = 0; r == 0 && k < 4; k++) {
+            JSValue e = JS_GetPropertyUint32(c, q, (uint32_t)k);
+            if (!JS_IsNumber(e) || JS_ToFloat64(c, &v[k], e) || !isfinite(v[k])) r = -1;
+            JS_FreeValue(c, e);
+        }
+        if (r == 0) out[(*nout)++] = (CubeRect){ (float)v[0], (float)v[1], (float)v[2], (float)v[3] };
+        JS_FreeValue(c, q);
+    }
+    return r;
+}
+
+/* a display's connector name as lord.screen.displays gives it ("DP-1", "HDMI-A-1", "LORD-1") */
+static int connector_ok(const char *s) {
+    size_t n = strlen(s);
+    if (n < 1 || n > 31) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (!((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '-' || s[i] == '_' || s[i] == '.'))
+            return 0;
+    return 1;
+}
+
+/* mini.displays: [{ connector, frames }] at most CUBE_MINI_OUTS, each connector once; one lord-server doesn't drive now
+ * is skipped (the display went away), a malformed entry refuses the open */
+static int parse_displays(JSContext *c, JSValueConst ds, CubeFace *out) {
+    if (JS_IsUndefined(ds)) return 0;
+    int n = array_len(c, ds, CUBE_MINI_OUTS), r = n < 0 ? -1 : 0;
+    char seen[CUBE_MINI_OUTS][32];
+    for (int i = 0; r == 0 && i < n; i++) {
+        JSValue d = JS_GetPropertyUint32(c, ds, (uint32_t)i);
+        char conn[32];
+        if (!JS_IsObject(d) || get_str(c, d, "connector", conn, sizeof conn) != 0 || !connector_ok(conn)) r = -1;
+        for (int k = 0; r == 0 && k < i; k++) if (!strcmp(seen[k], conn)) r = -1;
+        if (r == 0) {
+            snprintf(seen[i], sizeof seen[i], "%s", conn);
+            CubeMiniOut mo;
+            memset(&mo, 0, sizeof mo);
+            JSValue fr = JS_GetPropertyStr(c, d, "frames");
+            r = parse_frames(c, fr, mo.frames, &mo.nframes);
+            JS_FreeValue(c, fr);
+            mo.out = host.out_of ? host.out_of(conn) : -1;
+            if (r == 0 && mo.out >= 0 && mo.out < CUBE_MINI_OUTS && out->nouts < CUBE_MINI_OUTS) out->outs[out->nouts++] = mo;
+        }
+        JS_FreeValue(c, d);
+    }
+    return r;
+}
+
+/* one face: { id, mini?: { frames: [[x,y,w,h]...], displays?: [{ connector, frames }], accent?: '#rrggbb' } } */
 static int parse_face(JSContext *c, JSValueConst f, CubeFace *out) {
     memset(out, 0, sizeof *out);
     if (!JS_IsObject(f) || get_str(c, f, "id", out->id, sizeof out->id) != 0 || !cube_id_ok(out->id)) return -1;
@@ -112,21 +169,11 @@ static int parse_face(JSContext *c, JSValueConst f, CubeFace *out) {
         int a = get_str(c, m, "accent", acc, sizeof acc);
         if (a < 0 || (a == 0 && parse_hex(acc, &out->accent))) r = -1;
         JSValue fr = JS_GetPropertyStr(c, m, "frames");
-        int n = JS_IsUndefined(fr) ? 0 : array_len(c, fr, CUBE_MINI_MAX);
-        if (n < 0) r = -1;
-        for (int i = 0; r == 0 && i < n; i++) {
-            JSValue q = JS_GetPropertyUint32(c, fr, (uint32_t)i);
-            double v[4];
-            if (array_len(c, q, 4) != 4) r = -1;
-            for (int k = 0; r == 0 && k < 4; k++) {
-                JSValue e = JS_GetPropertyUint32(c, q, (uint32_t)k);
-                if (!JS_IsNumber(e) || JS_ToFloat64(c, &v[k], e) || !isfinite(v[k])) r = -1;
-                JS_FreeValue(c, e);
-            }
-            if (r == 0) out->frames[out->nframes++] = (CubeRect){ (float)v[0], (float)v[1], (float)v[2], (float)v[3] };
-            JS_FreeValue(c, q);
-        }
+        if (r == 0 && parse_frames(c, fr, out->frames, &out->nframes)) r = -1;
         JS_FreeValue(c, fr);
+        JSValue ds = JS_GetPropertyStr(c, m, "displays");
+        if (r == 0 && parse_displays(c, ds, out)) r = -1;
+        JS_FreeValue(c, ds);
     } else if (!JS_IsUndefined(m)) r = -1;
     JS_FreeValue(c, m);
     return r;
@@ -161,8 +208,15 @@ static int parse_open(JSContext *c, JSValueConst o, CubeOpenReq *r) {
     return 0;
 }
 
+/* The SDK asks only while the running style supports the cube and the person chose it (sdk/cube.js cubeOn): the cube
+ * may open soon, so lord-server compiles its programs and reads its models between frames from now on, and the first
+ * open doesn't stop the screen for seconds (cube VM QA, 2026-12-06: 3.4 s, the watchdog fired). Nothing else follows
+ * from it: no pixel, no guard, no open. */
+static void warm(void) { if (host.warm) host.warm(); }
+
 static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
+    warm();
     CubeEnv e;
     cube_guard_env(&e);
     int why = cube_core_available(&e);
@@ -176,6 +230,7 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     (void)t;
     if (refused(c)) return JS_NewString(c, "refused");
     CubeOpenReq r;
+    warm();
     if (argc < 1 || parse_open(c, argv[0], &r)) return JS_NewString(c, "bad-args");
     /* the person's own cube shortcut or trigger press, once, and the rate limit (gate.h), before anything else opens */
     int g = cube_gate_open(mono_ms(), r.mode == CUBE_M_SWITCH);
@@ -194,6 +249,23 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     }
     if (host.opened) host.opened();
     return JS_NewString(c, "");
+}
+
+/* lord.cube.background({ connector, faces? }) → the media id of that display's live background (draw it with
+ * a <MediaView media={id}>), 0 when there is none (no GPU composition: the style shows its still picture);
+ * lord.cube.background(null) closes them all. The aquarium only: nothing here takes pixels, shaders or paths, and the
+ * picture holds no desktop. */
+static JSValue f_background(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (!host.background) return JS_NewInt32(c, 0);
+    if (argc < 1 || JS_IsNull(argv[0]) || JS_IsUndefined(argv[0])) { host.background(0, NULL, 0); return JS_NewInt32(c, 0); }
+    if (!JS_IsObject(argv[0])) return JS_NewInt32(c, 0);
+    char conn[32];
+    int faces = 4;
+    if (get_str(c, argv[0], "connector", conn, sizeof conn) != 0 || !connector_ok(conn)) return JS_NewInt32(c, 0);
+    if (get_int(c, argv[0], "faces", 1, CUBE_FACES_MAX, &faces) < 0) return JS_NewInt32(c, 0);
+    warm();                                 /* its programs and models: prepared between frames */
+    return JS_NewInt32(c, host.background(1, conn, faces));
 }
 
 static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -240,6 +312,7 @@ static JSValue f_forget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 static JSValue f_config(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    warm();
     /* the person's settings, pushed by LordOS's own SDK: never a community theme's code (its realm on the stack) */
     if (jst_on_stack(c)) return JS_NewString(c, "refused");
     if (argc < 1 || !JS_IsObject(argv[0])) return JS_NewString(c, "bad-args");
@@ -277,6 +350,7 @@ static const JSCFunctionListEntry cube_funcs[] = {
     JS_CFUNC_DEF("snapshot", 1, f_snapshot),
     JS_CFUNC_DEF("forget", 1, f_forget),
     JS_CFUNC_DEF("config", 1, f_config),
+    JS_CFUNC_DEF("background", 1, f_background),
 };
 
 void js_cube_register(JSContext *c, JSValue lord) {

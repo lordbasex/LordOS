@@ -74,6 +74,74 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `build/cgreclaim-test` has 16 new cases (zram behind or level with a disk swap, full, two devices, the default
     layout).
 
+- **The Cube style: desktops on a glass prism with a live tropical aquarium** (in development for 0.8.10.1;
+  [docs/CUBE.md](docs/CUBE.md), AGENTS.md "The desktop cube"; the maintainer's order of 2026-12-06: the style and the
+  cube's fixes ship in the version after 0.8.10). The official Cube style (its own shell of three floating glass pills,
+  a reef launcher and glass frames; Quaternius' Animated Cute Fish Pack, CC0 1.0, converted to GLB, in the
+  `lordos-themes` package, verified by codesig) comes from LordOS-themes-official's `integ-08101`; themes pinned to
+  that commit. On top of the engine and SDK in 0.8.10-beta:
+  - **A style may have no wallpaper: its desktop's background is the cube's live aquarium** (`src/media/cubebg.c`,
+    `src/cube/bgpace.c`, `src/cube/view.c` `cube_view_background`, `lord.cube.background` in `src/ui/js_cube.c`,
+    `sdk/cube.js` `CubeBackground`, `sdk/thememeta.js` `themeBackground`; the maintainer's decision of 2026-12-06 for
+    the Cube style). With `"background": "aquarium"` in theme.json (and `"cube"` in `supports`; community styles too,
+    through the same closed call, now on the community policy) the style draws `<CubeBackground display={d} />` on each
+    display: lord-server draws the cube's own tank (the main display's prism, the cube's face count and start quality,
+    so opening the cube finds the same fish) seen from just in front of its glass into a GPU render target per display,
+    and the compositor shows it below the UI like a moving wallpaper — a new picture is a present, never a UI repaint.
+    It holds no desktop, so it is a readable picture (screenshots, frosted glass) — by construction: its texture is
+    scene-only (`gpu_scene_target`), which `gpu_target`, `gpu_compose_to` and the snapshots refuse and no no-readback
+    texture can become, and the read into the CPU's copy also needs the texture's real size to be the copy's (a
+    texture remade at another size is neither shown nor read until the copy matches; security review, 2026-12-06). It pauses while covered
+    (opaque windows, a full-screen app, the screen off), on the lock screen and while the cube shows; never runs with the
+    kill switch, on the CPU path, with a software renderer or once the cube was turned off as too slow (the style's
+    still picture of the tank shows instead); at most 24 pictures a second and never faster than the display, 12 on
+    battery (read from `/sys/class/power_supply`) or after a minute without input, 5 after five minutes, one with
+    Reduce motion; half the display's size on a GPU without memory of its own, three quarters otherwise. Measured
+    offscreen at 1080p (`build/cube-bench background --hw`, the maintainer's PC with his OK): RX 580 0.2–0.3 ms a
+    picture, UHD 630 about 2 ms at half size, so under 1 ms a display frame on average at 60 Hz. Settings → Wallpaper
+    says the style has no wallpaper and chooses only the login screen's; Settings → Appearance says "a live aquarium"
+    and shows a still of the same tank (`assets/cube/aquarium-thumb.jpg`, LordOS's own render by
+    `tools/cube-wallpaper.mjs`), in every language. The fish now move by their own clock in steps of at most 50 ms up
+    to a quarter of a second, so a slower picture rate is not slow motion. Tests: `cube-test` (the pace),
+    `cube-bench background` (a picture with content at every quality and scale, readable, none while the cube shows),
+    `theme-wallpaper-test`, `theme-supports-test`, `cube-gating`.
+  - **The first open no longer stops the screen** (`src/cube/view.c` `cube_view_prepare`, `src/cube/aquarium.c`
+    `aq_prepare`, `src/cube/scene.h` `prepare`, `src/main.c`; cube VM QA, 2026-12-06: the first open held lord-server's
+    main loop 3.4 s on a VM — the programs about 0.8 s, the 52 models about 1.4 s — and the watchdog fired). Once a style
+    that supports the cube asks for it (`lord.cube.available`, `config` or `open`; the SDK asks 3 s after the shell
+    starts while Cube is the switch effect), lord-server prepares it between frames: at most 4 ms of work every 16 ms,
+    one shader compile or one program link a step, the start quality's programs first, then the others. The models
+    still come only through the signature check (`codesig_load`), and are now parsed by the sandboxed `lord-model`
+    (two at a time, read without blocking and re-validated by `modelblob_decode`); without the helper the signed bytes
+    are parsed in lord-server as before, one a step. Once preparing has started a frame never reads a model or compiles:
+    what is not ready yet (a species, a prop, the worm, a quality's programs) is left out and comes in a later frame.
+    Nothing is prepared with the kill switch, on the CPU path, with a software renderer or after the cube was turned
+    off as too slow. Test: `aquarium-render` (from a fresh context: small steps, the longest under one compile, then a
+    frame that reads and compiles nothing).
+  - **Each display's miniature shows its own windows** (`sdk/cubemodel.js` `miniFrameOn`, `miniPerDisplay`,
+    `openFaces`; `src/ui/js_cube.c`; `src/cube/input.c` `cube_face_frames`; cube VM QA, 2026-12-06). A desktop never
+    seen this session was drawn from the main display's windows on every display, so a display showed windows that are
+    on another one. `lord.cube.open` now also takes, per face, `mini.displays: [{ connector, frames }]` (at most 4,
+    each connector once, keyed by connector as every per-display option in the SDK); lord-server maps the connector to
+    the display it drives, clamps every number and draws each display's own (the shared frames for a display not
+    listed). Tests: `cube-test` (bounds, duplicates, clamping, the frames each display draws), `cube-model-test`.
+  - **"Turn the cube" in a menu opens the cube** (`src/cube/trigger.h` `cube_key_trigger`, `src/main.c`, `src/ui/js.c`,
+    `runtime/index.js`; cube VM QA, 2026-12-06: the menu row had no node marked as the cube's trigger). A menu row may be
+    marked `cubeTrigger` (a press on it counts) and, while the keyboard's highlight is on it, `cubeTrigger: 'key'`:
+    then the person's Enter, keypad Enter or Space with no modifier counts too, checked in C before any JavaScript, only
+    when no Linux app has the keyboard and exactly one shown, control-sized node outside any app, terminal or video is
+    so marked. Agents, the remote desktop and the test hooks still never open it; the gate's rate limit is unchanged.
+    Test: `cube-test`.
+  - **Settings hides the cube's 3D rows when it can't open this session** (`sdk/cubemodel.js` `cubeRowsShown`,
+    `apps/settings/Desktops.jsx`; cube VM QA, 2026-12-06). On the CPU path, with a software renderer, with the kill
+    switch or after it was turned off as too slow, Glass, Fish, Quality and "Open the cube" are hidden and the footer
+    says why; a passing reason (a capture, a prompt, the lock, an agent at work, the cooldown) keeps them. Test:
+    `cube-model-test`.
+  - **A VM's software renderer is recognized whatever its case** (`src/gpu/swrender.h`; cube VM QA, 2026-12-06).
+    "virgl (LLVMPIPE (…))" was taken for a GPU, so the cube was offered on a VM whose host draws in software. The check
+    is now case-insensitive and finds llvmpipe, softpipe, swrast, SwiftShader or "software" anywhere in the renderer's
+    name (the GPU composition's own choice is unchanged). Test: `cube-test`.
+
 ### Fixed
 
 - **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;

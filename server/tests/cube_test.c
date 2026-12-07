@@ -5,6 +5,8 @@
 #include "../src/cube/prism.h"
 #include "../src/cube/gate.h"
 #include "../src/cube/trigger.h"
+#include "../src/gpu/swrender.h"
+#include "../src/cube/bgpace.h"
 
 #include <linux/input-event-codes.h>
 #include <math.h>
@@ -234,6 +236,38 @@ static void test_core(void) {
     bad = req(4, CUBE_M_ROTATE, 0, -1);
     bad.faces[0].nframes = 33;
     CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "too many frames");
+    /* each display's own miniature (cube VM QA, 2026-12-06): bounded, each display once, its numbers clamped */
+    bad = req(4, CUBE_M_ROTATE, 0, -1);
+    bad.faces[1].nouts = CUBE_MINI_OUTS + 1;
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "too many displays");
+    bad.faces[1].nouts = 2;
+    bad.faces[1].outs[0].out = 1; bad.faces[1].outs[1].out = 1;
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "a display twice");
+    bad.faces[1].outs[1].out = CUBE_MINI_OUTS;
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "a display index out of range");
+    bad.faces[1].outs[1].out = -1;
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "a negative display index");
+    bad.faces[1].outs[1].out = 2;
+    bad.faces[1].outs[1].nframes = CUBE_MINI_MAX + 1;
+    CHECK(open_at(&bad, &OK_ENV, &t) == CUBE_E_ARGS, "too many frames on a display");
+    {
+        CubeOpenReq pd = req(4, CUBE_M_ROTATE, 0, -1);
+        CubeFace *f = &pd.faces[2];
+        f->has_mini = 1;
+        f->nframes = 1; f->frames[0] = (CubeRect){ 0.1f, 0.1f, 0.3f, 0.3f };
+        f->nouts = 2;
+        f->outs[0].out = 1; f->outs[0].nframes = 0;                         /* that display shows none of its windows */
+        f->outs[1].out = 2; f->outs[1].nframes = 1; f->outs[1].frames[0] = (CubeRect){ NAN, 0.5f, 9.0f, 0.2f };
+        CHECK(open_at(&pd, &OK_ENV, &t) == CUBE_E_OK, "per-display miniatures accepted");
+        const CubeFace *g = &cube_core()->faces[2];
+        const CubeRect *fr;
+        CHECK(cube_face_frames(g, 0, &fr) == 1 && fr == g->frames, "a display without its own: the shared frames");
+        CHECK(cube_face_frames(g, -1, &fr) == 1 && fr == g->frames, "no display (offscreen): the shared frames");
+        CHECK(cube_face_frames(g, 1, &fr) == 0, "a display that shows none of them: empty, not the main one's");
+        CHECK(cube_face_frames(g, 2, &fr) == 1 && fr[0].x == 0 && fr[0].w == 1, "its own frames, clamped (NaN, too wide)");
+        CHECK(cube_face_frames(&cube_core()->faces[0], 2, &fr) == 0, "a face without a miniature: nothing");
+        cube_core_close(CUBE_C_API);
+    }
     /* open; a second open is busy */
     CHECK(open_at(&r, &OK_ENV, &t) == CUBE_E_OK && cube_core_is_open(), "opens");
     CHECK(!strcmp(last_type, "open"), "open event");
@@ -509,6 +543,59 @@ static void test_core(void) {
     CHECK(!cube_node_trigger(&square), "the root marked: no");
     root.cube_trigger = 0;
     pager.cube_trigger = 1;
+    /* a menu's "Turn the cube" chosen with the keys (cube VM QA, 2026-12-06): Enter, keypad Enter or Space with no
+     * modifier, only while exactly one shown node is marked 'key', and that node passes the press rules */
+    CHECK(cube_choice_key(KEY_ENTER, 0, 0, 0) && cube_choice_key(KEY_KPENTER, 0, 0, 0) && cube_choice_key(KEY_SPACE, 0, 0, 0),
+          "Enter, keypad Enter and Space choose");
+    CHECK(!cube_choice_key(KEY_ENTER, 1, 0, 0) && !cube_choice_key(KEY_ENTER, 0, 1, 0) && !cube_choice_key(KEY_SPACE, 0, 0, 1) &&
+          !cube_choice_key(KEY_A, 0, 0, 0) && !cube_choice_key(KEY_TAB, 0, 0, 0), "with a modifier, or another key: no");
+    {
+        Node mroot, menu, rowa, rowb, text;
+        memset(&mroot, 0, sizeof mroot); memset(&menu, 0, sizeof menu); memset(&rowa, 0, sizeof rowa);
+        memset(&rowb, 0, sizeof rowb); memset(&text, 0, sizeof text);
+        Node *all[] = { &mroot, &menu, &rowa, &rowb, &text };
+        for (int i = 0; i < 5; i++) all[i]->s.opacity = 1;
+        mroot.first = mroot.last = &menu; menu.parent = &mroot;
+        menu.first = &rowa; menu.last = &rowb; rowa.next = &rowb; rowb.prev = &rowa;
+        rowa.parent = rowb.parent = &menu;
+        rowa.first = rowa.last = &text; text.parent = &rowa;
+        mroot.prev_box = (Box){ 0, 0, 1920, 1080 };
+        menu.prev_box = (Box){ 20, 40, 280, 400 };
+        rowa.prev_box = (Box){ 25, 45, 275, 69 };
+        rowb.prev_box = (Box){ 25, 69, 275, 93 };
+        text.prev_box = (Box){ 40, 48, 200, 66 };
+        CHECK(!cube_key_trigger(&mroot, 1000), "no row marked: no");
+        rowa.cube_trigger = CUBE_TRIGGER_PRESS;
+        CHECK(!cube_key_trigger(&mroot, 1000) && cube_node_trigger(&text), "marked for a press only: a click counts, a key doesn't");
+        rowa.cube_trigger = CUBE_TRIGGER_KEY;
+        CHECK(cube_key_trigger(&mroot, 1000) && cube_node_trigger(&text), "the highlighted row marked 'key': both count");
+        CHECK(!cube_key_trigger(&mroot, 3), "past the walk's bound: no");
+        rowb.cube_trigger = CUBE_TRIGGER_KEY;
+        CHECK(!cube_key_trigger(&mroot, 1000), "two rows marked 'key': none");
+        rowb.cube_trigger = 0;
+        menu.s.display_none = 1;
+        CHECK(!cube_key_trigger(&mroot, 1000), "a hidden menu: no");
+        menu.s.display_none = 0;
+        menu.s.opacity = 0;
+        CHECK(!cube_key_trigger(&mroot, 1000), "a transparent menu: no");
+        menu.s.opacity = 1;
+        menu.prev_box = rowa.prev_box = (Box){ 0, 0, 1920, 1080 };
+        CHECK(!cube_key_trigger(&mroot, 1000), "a marked row the size of the screen: no");
+        rowa.prev_box = (Box){ 25, 45, 275, 69 };
+        menu.type = NODE_SURFACE;
+        CHECK(!cube_key_trigger(&mroot, 1000), "inside an app's surface: no");
+        menu.type = 0;
+        mroot.cube_trigger = CUBE_TRIGGER_KEY;
+        rowa.cube_trigger = 0;
+        CHECK(!cube_key_trigger(&mroot, 1000), "the root marked 'key': no");
+    }
+    /* a software renderer, whatever its case and wherever in the string (a VM's virgl over the host's llvmpipe) */
+    CHECK(gpu_renderer_software("llvmpipe (LLVM 19.1.7, 256 bits)") && gpu_renderer_software("virgl (LLVMPIPE (LLVM 19.1.7, 256 bits))") &&
+          gpu_renderer_software("SoftPipe") && gpu_renderer_software("Mesa swrast") && gpu_renderer_software("Software Rasterizer") &&
+          gpu_renderer_software("Google SwiftShader") && gpu_renderer_software(NULL), "software renderers found in any case");
+    CHECK(!gpu_renderer_software("AMD Radeon RX 580 Series (radeonsi, polaris10, LLVM 19.1.7, DRM 3.61)") &&
+          !gpu_renderer_software("Mesa Intel(R) UHD Graphics 630 (CFL GT2)") && !gpu_renderer_software("virgl (AMD Radeon RX 580)") &&
+          !gpu_renderer_software("V3D 7.1") && !gpu_renderer_software(""), "hardware renderers are not");
     cube_gate_activation(CUBE_ACT_ROTATE, t + 1000);
     CHECK(js_open(&r, t + 1100) == CUBE_E_OK, "reopen for the quality check");
     /* a theme can only lower the quality drawn, never raise it past the steps down */
@@ -543,11 +630,56 @@ static void test_core(void) {
     CHECK(nclosed > 10, "closed callbacks ran");
 }
 
+/* the live background's pace (bgpace.h) */
+static void test_bgpace(void) {
+    BgPaceEnv e = { .wanted = 1, .visible = 1, .refresh_hz = 60 };
+    CHECK(bgpace_rate(&e) == BGPACE_FPS, "seen, in use: %d a second", BGPACE_FPS);
+    BgPaceEnv x = e; x.wanted = 0;
+    CHECK(bgpace_rate(&x) == 0, "a style without it: nothing");
+    x = e; x.off = 1;
+    CHECK(bgpace_rate(&x) == 0, "the cube off for the session: nothing");
+    x = e; x.cube_open = 1;
+    CHECK(bgpace_rate(&x) == 0, "while the cube shows: nothing");
+    x = e; x.locked = 1;
+    CHECK(bgpace_rate(&x) == 0, "locked: nothing");
+    x = e; x.visible = 0;
+    CHECK(bgpace_rate(&x) == 0, "covered: nothing");
+    x = e; x.battery = 1;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_SLOW, "on battery: slower");
+    x = e; x.idle_ms = BGPACE_IDLE_MS;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_SLOW, "idle: slower");
+    x.idle_ms = BGPACE_DEEP_IDLE_MS + 1;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS_IDLE, "long idle: slowest");
+    x = e; x.refresh_hz = 24;
+    CHECK(bgpace_rate(&x) == 24, "never faster than the display");
+    x.refresh_hz = NAN; x.idle_ms = NAN;
+    CHECK(bgpace_rate(&x) == BGPACE_FPS, "NaN refresh and idle: the defaults");
+    double next = 0;
+    CHECK(bgpace_due(&e, 1000, -1, 0, &next), "the first picture at once");
+    CHECK(!bgpace_due(&e, 1010, 1000, 0, &next) && fabs(next - (1000 + 1000.0 / BGPACE_FPS)) < 1e-6, "then one a period (%.1f)", next);
+    CHECK(bgpace_due(&e, 1000 + 1000.0 / BGPACE_FPS, 1000, 0, &next), "due after the period");
+    CHECK(bgpace_due(&e, 500, 1000, 0, &next), "a clock that went back: due");
+    x = e; x.reduce_motion = 1;
+    CHECK(bgpace_due(&x, 2000, -1, 0, &next) && !bgpace_due(&x, 9000, 2000, 1, &next) && next < 0, "Reduce motion: one picture, then still");
+    x = e; x.visible = 0;
+    CHECK(!bgpace_due(&x, 5000, 1000, 0, &next) && next < 0, "covered: never due, nothing to wait for");
+    CHECK(!bgpace_due(&e, NAN, 1000, 0, &next) && !bgpace_rate(NULL), "NaN time, no environment: nothing");
+    /* the read-back into the CPU's copy only when the texture's real size is the copy's (security review 2026-12-06: a
+     * texture remade at another size, by a failed or a successful draw, must never be read into the old copy) */
+    CHECK(bgpace_read_ok(960, 540, 960, 540, 960, 540, 1), "same sizes, its own copy: read");
+    CHECK(!bgpace_read_ok(1440, 810, 960, 540, 960, 540, 1), "the texture grew (remade): no");
+    CHECK(!bgpace_read_ok(960, 540, 960, 540, 1440, 810, 1), "the source says another size: no");
+    CHECK(!bgpace_read_ok(960, 540, 480, 270, 960, 540, 1), "the copy is smaller: no");
+    CHECK(!bgpace_read_ok(960, 540, 960, 540, 960, 540, 0), "not its own copy: no");
+    CHECK(!bgpace_read_ok(0, 0, 0, 0, 0, 0, 1) && !bgpace_read_ok(9000, 10, 9000, 10, 9000, 10, 1), "empty or huge: no");
+}
+
 int main(void) {
     test_matrices();
     test_prism();
     test_physics();
     test_core();
+    test_bgpace();
     printf("cube-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
