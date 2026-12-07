@@ -12,11 +12,13 @@
 // the nodes alive must be exactly those on screen, as many as before the cycles, the screen exactly the tree React has,
 // and no lord.* call may have reached a node already destroyed. The cases: a lone text in a parent that stays, a list of
 // texts, text and an element in turn, a whole subtree with its texts, a portal's text into a layer and into a View,
-// Suspense hiding and showing a text (and a hidden one deleted), the ShellGuard's remount after a render error, and the
-// watchdog stopping a commit right after a text was taken out. Twice: with ids never reused (a call on a destroyed
-// node is seen) and with lord-server's own reuse of the lowest free id. And the runtime without the fix must show the
-// leak, so the test shows the bug it guards against. Run by tests/run_suites.sh. LEAK_ONLY=<case> runs one case,
-// LEAK_DEBUG=1 prints what the runtime logs.
+// Suspense hiding and showing a text (and a hidden one deleted), the ShellGuard's remount after a render error, the
+// watchdog stopping a commit right after a text was taken out, and the nodes of renders React throws away (a transition
+// cut by a click and done again, a transition that suspends and is retried when its data comes: runtime/index.js
+// dropUnplaced), which must be destroyed at the next commit, and nothing placed with them. Twice: with ids never
+// reused (a call on a destroyed node is seen) and with lord-server's own reuse of the lowest free id. And the runtime
+// without each fix must show its leak, so the test shows the bugs it guards against. Run by tests/run_suites.sh.
+// LEAK_ONLY=<case> runs one case, LEAK_DEBUG=1 prints what the runtime logs.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -64,6 +66,8 @@ const mock = (reuse) => `(() => {
     setRoot: (id) => { rootId = id; },
   };
   globalThis.__setClock = (t) => { clock = t; };
+  // a render that takes this long (React's scheduler yields after 5 ms of lord.now())
+  globalThis.__advance = (ms) => { clock += ms; };
   globalThis.__screen = () => { const out = []; const walk = (id) => { const n = nodes.get(id); out.push(n.id + ':' + n.type + ':' + n.text); n.kids.forEach(walk); }; if (nodes.has(rootId)) walk(rootId); return out; };
   globalThis.__nodes = () => nodes.size;
 })();`;
@@ -84,9 +88,14 @@ function Holder() {
   React.useLayoutEffect(() => { if (ref.current) again(1); }, []);
   return h(rt.View, { ref }, S.on && ref.current ? rt.createPortal('in a view ' + S.n, ref.current) : null);
 }
+// a row whose render takes 10 ms: a transition over several yields to the scheduler after each, and an update that
+// comes meanwhile cuts it (React throws the render in progress away and starts it again after the update)
+function Row({ k, big }) { __advance(10); return h(rt.View, null, 'row ', k, ' ', big); }
 function Scene() {
   const [, set] = React.useState(0);
+  const [big, setBig] = React.useState(0);
   globalThis.__bump = () => set((x) => x + 1);
+  globalThis.__startBig = (v) => React.startTransition(() => setBig(v));
   const { mode, on, n } = S;
   let kids;
   if (mode === 'lone') kids = h(rt.View, null, on ? 'busy' : null, h(rt.View, null), on ? n : null);
@@ -97,6 +106,10 @@ function Scene() {
   else if (mode === 'view-portal') kids = h(Holder);
   else if (mode === 'suspense') kids = h(rt.View, null, on ? h(React.Suspense, { fallback: 'wait' }, 'before ', h(Slow), h(rt.View, null, 'inside')) : null);
   else if (mode === 'guard') kids = h(rt.View, null, 'top', h(Boom), on ? 'more' : null);
+  else if (mode === 'transition') kids = h(rt.View, null, big ? Array.from({ length: 6 }, (_, k) => h(Row, { key: k, k, big })) : null, h(rt.Text, null, 'urgent ', n));
+  // in a transition, a boundary already showing its content keeps it while the new content suspends: the render is
+  // put aside and done again when the data comes, with new nodes (the new row is keyed by big)
+  else if (mode === 'retry') kids = h(React.Suspense, { fallback: 'wait' }, h(rt.View, null, 'shown'), big ? h(rt.View, { key: big }, 'fresh ', big) : null, big ? h(Slow) : null);
   return h(rt.View, null, kids, 'stays');
 }
 globalThis.__react = () => {
@@ -106,27 +119,38 @@ globalThis.__react = () => {
   return out;
 };
 globalThis.__recoveries = () => JSON.stringify(rt.stopRecoveries);
+globalThis.__unplaced = () => rt.hostCounts.unplaced;
+// an urgent update, as a click makes it (lord-server's __lordEvent, at React's discrete priority): one at the default
+// priority never cuts a transition (React lets it finish)
+rt.addListener('pointerlock', () => { if (globalThis.__urgent) { globalThis.__urgent = false; __bump(); } });
+globalThis.__click = () => { globalThis.__urgent = true; __lordEvent('lockend', 0, 0, 0, 0); };
 rt.render(h(Scene));
 `;
 
-// the runtime as it was: a text React takes out alone is only detached
-const unfixed = {
+// the runtime as it was: a text React takes out alone is only detached ('text'); the nodes of a render React threw
+// away are forgotten at the next commit ('unplaced')
+const UNDO = {
+  text: ["if (child.type === 'raw') { child.deleted = true; lord.destroy(child.id); removed.delete(child); }", "if (child.type === 'raw') removed.delete(child);"],
+  unplaced: ['resetAfterCommit() { dropUnplaced();', 'resetAfterCommit() { fresh.clear();'],
+};
+const unfixed = (what) => ({
   name: 'unfixed-runtime',
   setup(b) {
     b.onLoad({ filter: /runtime[\\/]index\.js$/ }, (a) => {
       const s = fs.readFileSync(a.path, 'utf8');
-      const fix = "if (child.type === 'raw') { child.deleted = true; lord.destroy(child.id); removed.delete(child); }";
-      if (!s.includes(fix)) throw new Error('text_node_leak_test: the fix in runtime/index.js removeHost changed, update the test');
-      return { contents: s.replace(fix, "if (child.type === 'raw') removed.delete(child);"), loader: 'js', resolveDir: path.dirname(a.path) };
+      const [fix, old] = UNDO[what];
+      if (!s.includes(fix)) throw new Error(`text_node_leak_test: the fix in runtime/index.js changed (${what}), update the test`);
+      return { contents: s.replace(fix, old), loader: 'js', resolveDir: path.dirname(a.path) };
     });
   },
-};
-async function bundle(fixed) {
+});
+async function bundle(undo) {
+  const fixed = !undo;
   const r = await esbuild.build({
     stdin: { contents: SCENE, resolveDir: here, loader: 'js' }, bundle: true, write: false, format: 'iife',
     platform: 'browser', target: 'es2020', nodePaths, logLevel: 'error',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js') }, define: { 'process.env.NODE_ENV': '"production"' },
-    plugins: fixed ? [P.reactStopPlugin] : [P.reactStopPlugin, unfixed],
+    plugins: fixed ? [P.reactStopPlugin] : [P.reactStopPlugin, unfixed(undo)],
   });
   return r.outputFiles[0].text;
 }
@@ -145,7 +169,7 @@ function session(code, reuse) {
     }
   };
   const step = (dt) => {
-    clock += dt;
+    clock = Math.max(clock, vm.runInContext('lord.now()', ctx)) + dt;
     vm.runInContext(`__setClock(${clock})`, ctx);
     if (pending) { pending = false; call('typeof __lordStopped === "function" && __lordStopped()'); }
     for (let i = 0; i < 64; i++) { const d = call(`__lordTick(${clock})`); if (pending) continue; if (d !== 0) break; }
@@ -179,6 +203,14 @@ const CASES = {
     // the wait grows with each failure in a row (runtime/rootguard.js: 50 ms, 1 s, 5 s, then 30 s)
     cycle: (s) => { s.set('__s.on = true'); s.get('__s.boom = true; __bump()'); s.run(20); s.get('__s.boom = false'); s.run(31000); s.set('__s.on = false'); },
   },
+  transition: {
+    what: 'a transition cut by a more urgent update and done again', cycles: 60,
+    cycle: (s, i) => { s.get(`__startBig(${i + 1})`); s.run(60); s.get(`__s.n = ${i}; __click()`); s.run(400); s.get('__startBig(0)'); s.run(400); },
+  },
+  retry: {
+    what: 'a transition that suspends and is done again when the data comes', cycles: 60,
+    cycle: (s, i) => { s.get(`__suspend(true); __startBig(${i + 1})`); s.run(200); s.get('__suspend(false)'); s.run(400); s.get('__startBig(0)'); s.run(200); },
+  },
   watchdog: {
     what: 'the watchdog stopping a commit right after a text was taken out', cycles: 20, mode: 'lone',
     cycle: (s, i) => { s.set(`__s.on = true; __s.n = ${i}`); s.get('__arm = "remove-text"'); s.set('__s.on = false'); s.run(200); },
@@ -186,7 +218,7 @@ const CASES = {
 };
 const plain = (s, i) => { s.set(`__s.on = true; __s.n = ${i}`); s.set('__s.on = false'); };
 
-const fixedCode = await bundle(true), unfixedCode = await bundle(false);
+const fixedCode = await bundle(null);
 for (const reuse of [false, true]) {
   if (process.env.LEAK_ONLY && reuse) continue;
   const tag = reuse ? ' (ids reused)' : '';
@@ -208,20 +240,28 @@ for (const reuse of [false, true]) {
     check(screen === react, `${name}${tag}: the screen holds exactly React's tree\n    screen ${screen}\n    react  ${react}`);
     if (!reuse) check(dead.length === 0, `${name}: no lord.* call on a destroyed node (${dead.slice(0, 4).join(', ') || 'none'})`);
     if (name === 'watchdog') check(s.stops() === cycles + 1 && /"commit":[1-9]/.test(s.get('__recoveries()')), `watchdog${tag}: every cycle was stopped in a commit (${s.stops()} stops, ${s.get('__recoveries()')})`);
+    if (name === 'transition' || name === 'retry') {
+      const dropped = s.get('__unplaced()'), shownBig = s.get('__screen()').some((l) => /:row |:fresh /.test(l));
+      check(dropped >= cycles, `${name}${tag}: React threw renders away (${dropped} nodes of them destroyed) and nothing of them is left`);
+      check(!shownBig, `${name}${tag}: what the cycles showed went with them`);
+    }
     if (name === 'guard') check(s.get('__screen()').some((l) => l.endsWith(':top')), `guard${tag}: the shell is back after each error`);
   }
 }
 
-// the control: the runtime without the fix leaks a node per text taken out alone
-{
-  const s = session(unfixedCode, false);
+// the controls: the runtime without each fix leaks in the same cycles
+for (const [name, undo, least] of [['lone', 'text', 2 * CYCLES], ['transition', 'unplaced', 60], ['retry', 'unplaced', 60]]) {
+  if (process.env.LEAK_ONLY && name !== process.env.LEAK_ONLY) continue;
+  const c = CASES[name];
+  const s = session(await bundle(undo), false);
   s.run(200);
-  s.set('__s.mode = "lone"');
-  plain(s, 0);
+  s.set(`__s.mode = ${JSON.stringify(name)}`);
+  (c.cycle || plain)(s, 0);
   const before = s.get('__nodes()');
-  for (let i = 1; i <= CYCLES; i++) plain(s, i);
+  for (let i = 1; i <= (c.cycles || CYCLES); i++) (c.cycle || plain)(s, i);
+  s.run(500);
   const after = s.get('__nodes()');
-  check(after >= before + 2 * CYCLES, `lone (the runtime as it was): ${before} nodes before, ${after} after, the leak this guards against`);
+  check(after >= before + least, `${name} (the runtime as it was): ${before} nodes before, ${after} after, the leak this guards against`);
 }
 
 console.log(`text-node-leak: ${bad ? `${bad} failures` : 'all passed'}`);

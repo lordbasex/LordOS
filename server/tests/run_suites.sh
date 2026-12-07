@@ -620,7 +620,7 @@ EOF
     # a text React takes out by itself goes from lord-server too: its live node count stays the same over 500 cycles
     sh tests/text_node_leak_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "text-node-leak (tests/text_node_leak_headless.sh, headless lord-server, lord.stats().nodes over 500 cycles)" ;;
+        0) ok "text-node-leak (tests/text_node_leak_headless.sh, headless lord-server, lord.stats().nodes over 500 text cycles and 100 cut transitions)" ;;
         77) skip "text-node-leak" "build/lord-server, node and esbuild (make, npm install)" ;;
         *) bad "text-node-leak (tests/text_node_leak_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
