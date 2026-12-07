@@ -37,6 +37,7 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 | Layer | zIndex | What goes there |
 |---|---|---|
 | base | 0 | the theme's own tree: wallpaper, desktop widgets, windows (in tree order: kept below, normal, always on top; `WINDOWS.md`, "Always on top") |
+| `fullscreen` | 5 | (0.8.10) a window full screen in its own desktop (docs/DESKTOPS.md): over the windows, under the Dock and the bars, which come back over it at their edge |
 | `dock` | 10 | the Dock; the Classic taskbar |
 | `menubar` | 20 | the top menu bar |
 | `floating` | 30 | fullscreen and picture-in-picture windows |
@@ -53,6 +54,45 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 Inside one layer, what opened last is on top. The lock screen and the login screen are another
 session (`lord-sessiond`, see `SESSIONS.md`), above all of this. Menus of Wayland apps
 (`xdg_popup`) are painted by the compositor above everything (`wl_paint_popups`).
+
+### The safety band over a Linux app's own full screen
+
+A Linux window in its own full screen (Chromium's F11, a video player) is presented by the compositor over the whole
+scene (`wl.c` `wl_paint_fullscreen`, the GPU's layer 1, or straight to the card). Until 0.8.10 that copy was the last
+thing drawn, so the privacy pill, Hands' banner and a system prompt were under it. Now every layer at `notification`
+(95) and above, the **safety band** (`server/src/ui/ui.h` `PAINT_SAFETY_Z`: notification, Hands' agent cursor at 99.5,
+`system`, `agent`, `input`, `capture`), is painted again over the full-screen window and its menus, on the display it
+covers (`paint.c` `paint_safety`; on the GPU path into a transparent picture of the band's box alone, uploaded and drawn
+last). Direct scanout of the full-screen window is used only while the band draws nothing there (`wl_try_scanout`):
+the pill, a banner or a prompt compose the frame, and when they go the window is scanned out again. Only what draws
+counts (a fill, a border, a shadow, a blur, text, an image), so the band's empty layers and full-screen wrappers never
+stop scanout. Over that window the band also keeps its input: a click on a node of the band (Stop, a prompt's buttons)
+is LordOS's, not the app's (`on_fs_hit`), a node that takes no clicks (the pill) leaves them to the app, and while a
+`system` prompt or the `capture` selection shows, the full-screen window never takes the keys back (`fs_takes_keys`):
+a password typed into the prompt never reaches the app. A LordOS window in full screen is in `floating` (30), below the
+band, as before.
+
+**Full screen in its own desktop** (0.8.10, phase C; docs/DESKTOPS.md): while a Linux window's full screen has a desktop
+of its own (`lord.wayland.fullscreenDesktop`, wl.c `wl_set_fs_desktop`), the band starts at the Dock's layer instead
+(`ui.h` `PAINT_BAR_Z`, 10; `paint_safety_from`): the menu bar, Dock and taskbars the theme brings back at their edge,
+their menus, search and the launcher are painted over the window and are the shell's to click. The base tree and layer 5
+stay under it, everything from 95 up is in it either way, and a hidden bar draws nothing there, so scanout is as above.
+The keys a LordOS surface takes there stay with it (`fsfocus.h` `fsf_take_own`). Parked (its desktop not in view, the
+Overview) or minimized, such a window keeps its full screen and is only not presented (`fs_put_away`). While the bar is wholly
+in view there with its own capture indicator (`setBarInView`), the corner pill steps aside (`cornerDisplays` `barShown`,
+kept mounted), so one indicator shows; a bar that doesn't say so keeps it. Tests: `engine-test`
+`test_fullscreen_safety`, `fsfocus-test`, `fullscreen_linux_scene.mjs`, `fullscreen_linux_headless_scene`.
+
+**The capture pill over a Linux full screen** (maintainer's decision, 2026-12-06): it is not kept there, so the window
+keeps going straight to the card. The SDK draws it on the display the window covers for 3 s (`FS_PILL_MS`) when a
+capture starts during the full screen (any new app-and-kind pair: a second app's microphone, the camera after the microphone, a cast while a screenshot is listed) or when the full screen begins with
+a capture running, and while the person rests the pointer at that display's top edge (`useEdgeReveal`, as a hidden bar
+comes back: 400 ms on the edge, gone 500 ms after leaving the top 40 px); leaving the full screen brings the bar and its
+pill back. In between nothing of it is in the tree, the band draws nothing and scanout resumes (`sdk/capturemodel.js`
+`cornerDisplays`, `fsPillFlashes`; `sdk/capturestatus.jsx` `FsPill`). A LordOS window in full screen, a hidden bar and a
+community theme keep the steady corner pill elsewhere. Hands' banner and turn card, notification banners and the system
+prompts are unchanged: always drawn over the window. Tests: `engine-test` `test_fullscreen_safety`,
+`capture_model_test.mjs`, `capture_fspill_scene.mjs`.
 
 ## Using it
 
@@ -89,7 +129,7 @@ import { Layer, Overlay, LAYERS } from '@lordos/sdk';
   ([PRIVACY.md](PRIVACY.md#system-prompts-take-the-keyboard-082)). `popover` (the clipboard and emoji panels, which
   paste into the app in front; desktop widgets) keeps the app's keyboard, except for a shell menu (the menu bar's, the
   Dock's, a right-click's: the themes' `Menu.jsx`), which holds it while it shows (`holdKeyboard()` in
-  `@lordos/runtime`, in development): its keys, Escape included, are the menu's and never reach the app or a machine's
+  `@lordos/runtime`, since 0.8.9.6): its keys, Escape included, are the menu's and never reach the app or a machine's
   guest behind it (`server/tests/vm_keys_scene.mjs`).
 - **A window's sheets (0.8.9.6.2).** A dialog over one app window (Settings' file dialogs, a model's or a wallpaper's
   details, its confirmations) is a `<WindowSheet>` (`sdk/layers.js`): drawn in the window's own overlay host (the node
@@ -98,6 +138,11 @@ import { Layer, Overlay, LAYERS } from '@lordos/sdk';
   every window, and while it shows anything no Linux app gets the keys (above), so Settings → AI's model sheet stayed
   over Thunderbird and the launcher (QA, BUG-D; `server/tests/window_sheet_scene.mjs` also checks that no app under
   `apps/` uses it). `children` may be a function of the sheet's area `{ x: 0, y: 0, w, h }` (`useWindowSheetArea()`).
+- **A sheet over one pane of a window.** `<Portal host={view}>` (`sdk/layers.js`) draws its children inside another
+  View of the same window: Mail's Settings window gives its pages a host of the size of the whole pane, so a page's
+  sheet (New Rule, a signature with Alma) dims the pane and stands over it whatever the height of the page it was
+  opened from (`apps/mail/Setup.jsx` `Sheet`, `SheetHostContext`). The host's ancestors still decide what holds there
+  (`handsDeny`, `protected`).
 - **A modal layer inside a window (0.8.8.7).** A `<Layer name="modal">` still rendered inside an app's window is drawn
   in a box of the layer's size registered as that window's (`wm.addSheet`, `wm.sheetNodes`). Screenshots' window
   capture paints those boxes over the window (`media.screenshot`'s `also`, `paint_capture_until`), so a window with

@@ -24,6 +24,7 @@ static atomic_int on, expecting, stalls, js_stopped;
 static pid_t loop_tid;
 static int where_sig;
 static uint64_t stall_ns = (uint64_t)WDOG_STALL_MS * 1000000ull, js_ns = (uint64_t)WDOG_JS_STOP_MS * 1000000ull;
+static uint64_t grace_until, grace_ns = (uint64_t)WDOG_JS_GRACE_MS * 1000000ull;   /* main thread only (wdog_js_grace) */
 
 static uint64_t mono(void) {
     struct timespec t;
@@ -212,6 +213,7 @@ void wdog_start(void) {
     if (off && !strcmp(off, "0")) return;
     stall_ns = env_ms("LORD_WDOG_STALL_MS", stall_ns);
     js_ns = env_ms("LORD_WDOG_JS_MS", js_ns);
+    grace_ns = env_ms("LORD_WDOG_GRACE_MS", grace_ns);
     if (js_ns < stall_ns) js_ns = stall_ns;
     loop_tid = (pid_t)syscall(SYS_gettid);
     void *f[2];
@@ -249,6 +251,8 @@ void wdog_expect(int yes) {
     atomic_fetch_sub(&expecting, 1);
 }
 
+void wdog_js_grace(void) { grace_until = mono() + grace_ns; }
+
 int wdog_js_slow(int req) {
     static uint64_t first;                       /* main thread only */
     if (req == 1) {
@@ -256,6 +260,7 @@ int wdog_js_slow(int req) {
         return atomic_compare_exchange_strong(&wdog_js_req, &one, 0) ? 1 : 0;
     }
     uint64_t now = mono();
+    if (now < grace_until) { first = 0; return 0; }
     if (!first || now - first > 4000000000ull) first = now;     /* a new request (4 s: from an earlier stall) */
     if (now - first < (uint64_t)WDOG_JS_OWN_MS * 1000000ull) return 0;
     first = 0;

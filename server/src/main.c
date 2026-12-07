@@ -37,10 +37,13 @@
 #include "ui/js_cloud.h"
 #include "fsasync.h"
 #include "bgsave.h"
+#include "startwarm.h"
+#include "ui/fonts.h"
 #include "fswatch.h"
 #include "sound/snd.h"
 #include "ui/wave.h"
 #include "sec/json.h"
+#include "sec/capgate.h"
 #include "keyboard.h"
 #include "ui/js_sys.h"
 #include "canvas.h"
@@ -117,8 +120,25 @@
 #include "hands/hands.h"
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
+#include "hands/handslog.h"
+#include "hands/handsaudit.h"
+#include "hands/handsgrant.h"
+#include "secret/secfield.h"
+#include "secret/seckeep.h"
+#include "ui/js_secfield.h"
+#include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
+#include "cube/guard.h"
+#include "cube/input.h"
+#include "cube/snap.h"
+#include "cube/gate.h"
+#include "cube/trigger.h"
+#include "wl/keygrab.h"
+#include "cube/view.h"
+#include "cube/aquarium.h"
+#include "gpu/gpuext.h"
+#include "ui/js_cube.h"
 
 #include <ctype.h>
 #include <libgen.h>
@@ -340,7 +360,20 @@ static void prep_undo_all(Server *s) { for (int i = 0; i < OUT_MAX; i++) prep_un
 
 /* the watchdog's full modesets for a display whose page flip never completed, since one last completed (main loop) */
 #define FLIP_RECOVER_MAX 3
+#define FLIP_STUCK_NS 2000000000ull         /* a page flip pending this long is stuck */
+#define FLIP_WAKE_GRACE_NS 300000000ull     /* and one from before the displays went off, this long after they are on again */
 static int flip_recover[OUT_MAX];
+static KmsFlipWatch flip_watch[OUT_MAX];    /* kms_flip_watch's memory of each display's flip (kms.h) */
+/* When the displays were last turned on again after being off (CLOCK_MONOTONIC ns; 0: never off). Seen from the loop:
+ * the wake itself comes from an input event (display_wake). */
+static uint64_t displays_lit_ns(void) {
+    static int was_off;
+    static uint64_t at;
+    int off = display_is_off();
+    if (was_off && !off) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); at = (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+    was_off = off;
+    return at;
+}
 
 static int any_flip_pending(const Server *s) {
     for (int i = 0; i < OUT_MAX; i++) if (s->out[i].on && s->out[i].kms.flip_pending) return 1;
@@ -541,6 +574,12 @@ static int drop_privileges(const char *user) {
 }
 
 static void update_cursor(Server *s);
+
+/* fonts.c's catalog cache, written on bgsave's worker (never on this thread) */
+static void fonts_cache_save(const char *path, const char *text, size_t len) {
+    char tmp[700];
+    if ((size_t)snprintf(tmp, sizeof tmp, "%s.tmp", path) < sizeof tmp) bgsave_put(path, tmp, text, len, BGS_PRIVATE);
+}
 static int gpu_start(Server *s);
 
 /* Forma del cursor del nodo bajo el puntero: la del primero hacia arriba que tenga `cursor`. */
@@ -572,8 +611,16 @@ static int drag_mod_really_held(Server *s) {
 }
 /* shake the pointer to find it (shake.h): every motion, from any device, feeds it */
 static Shake pointer_shake;
+static int cube_pointer(Server *s);
+/* this computer's primary press where the pointer is: on a cube trigger it is an activation (cube/trigger.h) */
+static void cube_trigger_press(Server *s) {
+    if (cube_core_is_open() || !ui.root) return;
+    Node *t = hit_test(ui.root, (float)s->cx, (float)s->cy);
+    if (t && cube_node_trigger(t)) cube_gate_activation(CUBE_ACT_ROTATE, now_ms());
+}
 static void dispatch_pointer(Server *s) {
     s->motion_pending = 0;
+    if (cube_pointer(s)) return;            /* the cube holds the pointer: nothing reaches JS or an app */
     {
         static int px, py, seen;
         if (s->moved && cursor_shake() && seen) shake_motion(&pointer_shake, now_ms(), s->cx - px, s->cy - py);
@@ -726,6 +773,7 @@ static void remote_settle(Server *s) {
 
 static void remote_pointer(int fx, int fy) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the event is dropped (docs/CUBE.md) */
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     double lx, ly;                          /* frame pixels of the feed → logical */
@@ -750,6 +798,7 @@ static void remote_pointer(int fx, int fy) {
 
 static void remote_button(int button, int down) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     if (down) hands_person_press();
@@ -760,6 +809,7 @@ static void remote_button(int button, int down) {
 
 static void remote_wheel(int steps) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the wheel is dropped (cube/guard.h) */
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
     if (ptrlock_wheel(steps, 0)) return;
@@ -770,21 +820,45 @@ static void remote_wheel(int steps) {
 /* Is there a keyboard to type on (the on-screen keyboard's Automatic mode)? A viewer who typed on the
  * remote desktop has one too, until the session is back on the monitor. */
 static int remote_typed;
+static int secfield_local_keyboard;     /* a keyboard of this computer to type a secret field with (secfield_usable) */
 static void keyboards_check(Server *s) {
     static int last = -1;
     int now = input_has_keyboard(&s->input) || remote_typed;
     int local = 0;                                         /* volume buttons alone are not a way to answer it */
     for (int i = 0; i < s->input.count; i++) if (!s->input.dev[i].syskeys) local = 1;
     pkagent_set_local(local);                              /* whether a PS/2 keyboard is real is unknown until it types */
+    secfield_local_keyboard = local;
     js_input_set_keyboard(now);
     if (now != last) { last = now; js_keyboards_event(now); }
 }
 
+/* keys and text that don't come from this computer's keyboards (a remote viewer, the screen-sharing API, the test
+ * hooks, an AI agent) are dropped while a prompt types natively: the authentication agent's (hw/pkagent.c) or a secret
+ * field (secret/secfield.h) */
+static int prompt_blocks_injected(int value) { return pkagent_blocks_injected(value) || secfield_blocks_injected(value); }
+/* the secret field tells the shell what happened, never what was typed */
+static void secfield_event(int handle, const char *what, size_t chars) { js_secfield_event(handle, what, chars); }
+static double secfield_now(void) { return now_ms(); }
+/* paste into a secret field: lord-server's own copy of the clipboard's text, never through the shell */
+static const char *secfield_paste_text(void) {
+    /* as lord.clipboard.get answers the shell (js.c HANDS_G_CLIP): a secret on the clipboard is nobody's to paste while
+     * an AI agent is connected */
+    if (hands_active() && term_clipboard_sensitive()) return NULL;
+    const char *t = term_clipboard();
+    return t && t[0] ? t : NULL;
+}
+static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text, brokersecret_event };
+/* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
+ * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
+ * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
+static int secfield_usable(void) { return secfield_local_keyboard && !mirror_viewers() && !share_holder(); }
+
 static void remote_key(int code, int value) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     if (value == 1) hands_person_press();
-    if (pkagent_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
+    if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
     if (value == 1 && code >= KEY_Q && code <= KEY_M && !remote_typed) { remote_typed = 1; keyboards_check(s); }
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
@@ -926,6 +1000,7 @@ static int share_key_of(const char *label, int *code, int *level) {
 }
 static void share_text_pump(void) {
     if (!share_text_len) return;
+    if (cube_guard_input(CUBE_IN_SHARE)) { share_no_taps(); return; }   /* the cube closes, the text is dropped */
     if (share_surface_up() || share_key_protected()) { share_no_taps(); return; }
     if (js_text_input_app()) {
         /* a Linux app's field with text input: all of it as one input method's commit, after what is still queued */
@@ -934,7 +1009,7 @@ static void share_text_pump(void) {
         memcpy(t, share_text_buf + share_text_off, n);
         t[n] = 0;
         js_input_flush();
-        if (!pkagent_blocks_injected(1)) js_commit_text(t);
+        if (!prompt_blocks_injected(1)) js_commit_text(t);
         share_text_len = share_text_off = 0;
         return;
     }
@@ -955,7 +1030,7 @@ static void share_text_pump(void) {
                 share_key_of(dead, &dcode, &dlv) && share_key_of(base, &code, &lv)) {
                 if (osk_room() < 2) full = 1;   /* both or neither: a dead key alone would change the next letter */
                 else { osk_push(dcode, dlv); osk_push(code, lv); }
-            } else if (!pkagent_blocks_injected(1)) {
+            } else if (!prompt_blocks_injected(1)) {
                 /* no key types it: what came before goes first, then this as an input method's text */
                 js_input_flush();
                 js_commit_text(want);
@@ -981,29 +1056,35 @@ static int share_restricted(const char *id) { return restrict_blocks(id, FW_R_NO
  * agent (hands_grant, marked by hands.c for the lent window's agent's calls only; docs/HANDS.md "Preparing a window");
  * any other handsDeny never */
 static int hands_node_place(const Node *n) {
-    if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
-    int soft = 0;
+    if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
+    /* (step 2 of the Hands plan) the connection whose call runs now is at `full`: a person-only surface (handsDeny true or
+     * 'person') is its to reach without a lent window. handsDeny 'never' (3: Settings → AI → Hands, the Passwords app, the
+     * permission sheets), a protected node and the system band are out at every level. */
+    int soft = 0, open = hands_open_now();
     for (const Node *a = n; a; a = a->parent) {
         if (a->protect) return HANDS_WHY_PROTECTED;
+        if (a->hands_deny == 3) return HANDS_WHY_NEVER;
         if (a->hands_deny == 2) soft = 1;
-        else if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        else if (a->hands_deny && !open) return HANDS_WHY_DENIED_NODE;
         if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
         if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
     }
-    return soft ? HANDS_WHY_DENIED_NODE : 0;
+    return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
 }
 /* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
  * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
 static int hands_node_flags(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
-    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0;
+    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0, person = 0;
     for (const Node *a = n; a; a = a->parent) {
         if (a->hands_final == 1) fin = 1;
         else if (a->hands_final) aut = 1;
         if (a->hands_deny == 2) soft = 1;
+        if (a->hands_deny == 1 || a->hands_deny == 2) person = 1;
         if (a->hands_grant) { root = 1; if (soft) lent = 1; }
     }
-    return ((fin || (aut && (soft || root))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0);
+    /* HANDS_NF_PERSON: inside a person-only surface (reached at `full`, or lent): the action's risk is danger */
+    return ((fin || (aut && (soft || root || person))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0) | (person ? HANDS_NF_PERSON : 0);
 }
 /* the lent window's roots for the call now (hands.c grant_apply): the marks before are taken off first; by id and serial,
  * so a node freed and its id reused is never marked */
@@ -1026,12 +1107,13 @@ static void hands_grant_mark(const int *ids, int n) {
 static int hands_place(double x, double y, int *node) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     *node = t ? t->id : 0;
-    if (!t) return pkagent_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
+    if (!t) return prompt_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
     int w = hands_node_place(t);
     if (w) return w;
     /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
     int iso = wl_hands_isolated_point((float)x, (float)y, t);
-    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso < 0 ? HANDS_WHY_SETTLING : 0;
+    /* (at `full` the app's person-only boxes don't count: wl.c tells brokerhands; its never boxes answer 3) */
+    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso == 3 ? HANDS_WHY_NEVER : iso < 0 ? HANDS_WHY_SETTLING : 0;
 }
 static int hands_node_place_id(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
@@ -1057,14 +1139,14 @@ static int hands_prompt_up(void) {
     return 0;
 }
 static int hands_keys_place(void) {
-    if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;
+    if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;
     if (hands_prompt_up()) return HANDS_WHY_SYSTEM;
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
         /* an isolated app: a handsDeny surface open in it, a protected node (a password field may hold the keys) */
         int iso = wl_hands_isolated_keys();
-        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : HANDS_WHY_SETTLING;
+        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : iso == 3 ? HANDS_WHY_NEVER : HANDS_WHY_SETTLING;
     }
     return 0;
 }
@@ -1072,6 +1154,7 @@ static void hands_size(int *w, int *h) { *w = remote_server->W; *h = remote_serv
 static int hands_pointer_locked(void) { return ptrlock_active() || wl_pointer_locked(); }
 static void hands_move(double x, double y) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;  /* an agent never acts on the cube: it closes, the event is dropped */
     if (!hands_borrowed) { hands_borrowed = 1; hands_px = s->cx; hands_py = s->cy; }    /* the person's, kept */
     int ix = (int)lround(x), iy = (int)lround(y);
     if (ix != s->cx || iy != s->cy) {
@@ -1088,12 +1171,14 @@ static void hands_move(double x, double y) {
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
     brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
     Server *s = remote_server;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
     brokersrv_hands_touch();
     if (dy) { s->wheel += dy; remote_settle(s); }
     if (dx) { tp_route_wheel120(0, dx * 120); tp_route_wheel_flush(); }
@@ -1101,7 +1186,8 @@ static void hands_wheel(int dx, int dy) {
 /* one key, as the remote desktop types it: the modifiers' state follows (remote_key) */
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
-    if (pkagent_blocks_injected(value)) return;
+    if (cube_guard_input(CUBE_IN_AGENT)) return;
+    if (prompt_blocks_injected(value)) return;
     brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
@@ -1142,6 +1228,7 @@ static int hands_key(const HandsChord *c) {
  * as share_text_pump does, all at once; a Linux app's field with text input gets it as one input method's commit */
 static int hands_type(const char *t, size_t n) {
     if (!n) return 0;
+    if (cube_guard_input(CUBE_IN_AGENT)) return 0;  /* an agent's text never reaches what is under the cube: it closes */
     brokersrv_hands_touch();                /* an input method's commit too: isolated apps say their boxes again */
     if (js_text_input_app()) {
         char *z = strndup(t, n);
@@ -1187,7 +1274,9 @@ static uint8_t *hands_capture(int kind, uint32_t display, int node, double x, do
                               const int *black, int nblack, const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     MediaSrc *m = NULL;
     double lx = 0, ly = 0, lw = remote_server->W, lh = remote_server->H;
-    if (hands_mark_nodes(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
+    /* isolated apps say their handsDeny and protected boxes again (wl.c paints them black in this capture) */
+    wl_hands_capture_prepare();
+    if ((hands_open_now() ? hands_mark_nodes_open : hands_mark_nodes)(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
         fprintf(stderr, "lord-server: Hands: a screenshot refused: not everything it must hide could be hidden\n");
         return NULL;
     }
@@ -1247,11 +1336,55 @@ static int hands_pointer_at(double *x, double *y) {
     *y = hands_borrowed ? hands_py : s->cy;
     return 1;
 }
+static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
+/* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
+/* (2026-12-03) the audit trail (hands/handsaudit.h) took the place of actions.log's lines: one record per call, in the
+ * same folder. The old file is no longer written; what it holds stays readable (lord.hands.log, "older entries") */
+static void hands_record(int cls, const char *body) {
+    js_hands_audit_ready();
+    handsaudit_append(cls == HANDS_RC_READ ? HANDSAUDIT_READS : cls == HANDS_RC_CONTROL ? HANDSAUDIT_CONTROL : HANDSAUDIT_ACTS, body);
+}
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
-    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic,
+    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
+    NULL, hands_record, js_hands_alma_busy,
 };
+
+/* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
+static int hands_qa_flag_on;
+/* a change can be confirmed here: there is a root helper to ask whether the password is right (admin.c user-verify),
+ * and the account wasn't found to have none */
+static int grant_lockable(void) { return !hands_qa_flag_on && !js_sys_greeter() && admin_fd() >= 0 && !js_hands_no_password(); }
+/* the grant as loaded or as just confirmed: its ceilings are the only ones hands.c gets on a person's desktop; turned
+ * off, Hands stops serving at once. The shell turns serving on (it holds the allowlist) when it sees the grant on. */
+static void grant_apply(const HandsGrant *g, int changed) {
+    /* the grant and the token live in the action log's folder: closed to lord.fs by its real path too, from the first
+     * load on and again once a confirmed change has made the folder (handslog.h, fsops_protect_hands) */
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
+    if (hands_qa_flag_on) return;
+    /* where nothing can be confirmed the grant isn't in force: the session's own Hands, every ceiling `approve` */
+    int in_force = grant_lockable();
+    /* "Let Alma use this computer" (hands.h "Alma"): only a grant in force and on lets Alma in */
+    hands_alma_use(in_force && g->on && g->alma, handsgrant_applied());
+    hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
+                 in_force ? g->level[HANDS_K_ALMA] : HANDS_L_APPROVE);
+    static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
+    if (changed && !g->on && in_force && hands_on()) hands_serve(0, NULL, 0);
+    /* turned on with the password (off → on): whatever was stopped before is over. A level changed while it was on
+     * lifts nothing: a Stop or the panic key stays until the person turns Hands back on */
+    if (changed && g->on && was_on == 0) hands_unhold();
+    was_on = g->on;
+    /* is there a password to confirm with at all? Asked once, at the first load, without burning an attempt */
+    if (!changed) js_hands_probe_password();
+    if (changed) js_hands_event(g->on ? "{\"t\":\"grant\",\"on\":true}" : "{\"t\":\"grant\",\"on\":false}");
+}
+static const HandsGrantHost grant_host_impl = { fsops_home, grant_lockable, grant_apply, hands_now };
+/* lord-sessiond verified this session's password on the login screen (remote/mirror.c RP_KEYRING, uid 0 only) */
+static void remote_verified(void) {
+    hands_hold_unlocked();                  /* the person is back with their password: a stop that was only the lock is over */
+}
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }
 static void remote_notice(const char *json) { js_remote_notice(json); }
@@ -1514,6 +1647,9 @@ static void display_attach(const int *fds, int n, int flags) {
     int card = dup(fds[0]);             /* kms_attach closes its fd when it fails */
     int keep = (flags & RP_DISPLAY_KEEP) != 0;
     uevent_set_card(uevent_card_of_fd(fds[0]));     /* only this card's drm uevents are display hotplugs (a parked one's too) */
+    /* back on the screen (the start, another VT or session left, the computer woke up): whatever was plugged in or out
+     * meanwhile sent its uevent to nobody or none at all, so the connectors are probed again, once */
+    kms_request_probe();
     if (kms_attach(&o0->kms, fds[0], keep)) {
         o0->kms.fd = -1;
         if (card >= 0 && n <= PARK_MAX) {
@@ -1545,6 +1681,7 @@ static void display_attach(const int *fds, int n, int flags) {
     if (fstat(o0->kms.fd, &st) == 0) wl_set_drm_device(st.st_rdev);
     display_attached();                 /* Night Light, idle timers, the list in Settings; queues a resync */
     logindlock_shown();                 /* unlocked: logind's LockedHint goes back to false (hw/logindlock.c) */
+    cube_guard_session_back();          /* the cube may be offered again */
     remote_typed = 0;
     keyboards_check(s);
     display_take_resync();
@@ -1588,6 +1725,7 @@ static void display_detach(void) {
     tab_emul = 0;                               /* a pen pressing as a mouse: let go with its device */
     kb_reset_state();                           /* a key held now (the ❖ of ❖L) is released where we can't see it */
     s->ctrl = s->alt = s->shift = s->meta = 0;  /* Ctrl and Alt of Ctrl+Alt+F2 are released on the text console */
+    secfield_keys_reset();                      /* and a secret field's own note of them (secret/secfield.h) */
     ptrlock_end(PTRLOCK_END_INPUT);             /* a pointer lock goes with the input (pointerlock.h) */
     for (int i = OUT_MAX - 1; i >= 0; i--) {        /* the second displays first: out[0] owns the fd */
         Out *o = &s->out[i];
@@ -1672,12 +1810,13 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         display_input(now_ms());
         hands_person_input();               /* the person's own input wins: an agent waits (hands.h) */
         if (ev->type == EV_KEY && ev->value == 1) hands_person_press();   /* a real click or key: theirs again (not motion) */
+        if (ev->type == EV_KEY && ev->value == 1) cube_guard_person_press(now_ms());   /* a snapshot may follow (cube/guard.h) */
         /* their pointer, back where they left it (after hands_person_input: an agent's drag let go where it was) */
         if (ev->type != EV_KEY || ev->code >= BTN_MISC) hands_reclaim(s);
     }
     if (s->debug && ev->type != EV_SYN)
         fprintf(stderr, "ev %s type=%u code=%u value=%d\n", d->name, ev->type, ev->code, ev->value);
-    if (d->tab) { tablet_input(s, d, ev); return; }     /* a graphics tablet's pen or pad (tablet.c) */
+    if (d->tab) { if (!cube_core_is_open()) tablet_input(s, d, ev); return; }   /* (the cube ignores pens) */     /* a graphics tablet's pen or pad (tablet.c) */
     if (d->tp) {                        /* touchpad o pantalla táctil: driver propio (tp/tp.c) */
         tp_event(d->tp, ev);
         if (ev->type != EV_SYN || ev->code != SYN_REPORT) return;
@@ -1698,6 +1837,10 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* ruedas: la de alta resolución y la horizontal van como scroll fino (tp/tp_route.c, value120);
          * los pasos enteros de siempre, solo si el mouse no tiene la de alta resolución */
         /* a pointer lock with a wheel sink: whole steps straight to it (pointerlock.h) */
+        if (cube_core_is_open()) {          /* the cube's zoom; nothing else gets the wheel */
+            if (ev->code == REL_WHEEL) s->wheel += ev->value;
+            break;
+        }
         if (ptrlock_wants_wheel()) {
             if (ev->code == REL_WHEEL) ptrlock_wheel(tp_config()->mouse_natural ? -ev->value : ev->value, 0);
             if (ev->code == REL_HWHEEL) ptrlock_wheel(0, ev->value);
@@ -1776,16 +1919,27 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (ev->value == 1 && s->ctrl && s->alt && !s->shift && input_vt_key(ev->code)) { vt_request(input_vt_key(ev->code)); break; }
         /* a pointer lock (Machines' "Capture mouse") ends with ❖Esc or Ctrl+Alt, before any app sees the key (pointerlock.h) */
         if (ev->code < BTN_MISC && ptrlock_key(ev->code, ev->value, s->meta, s->ctrl, s->alt)) break;
+        /* the cube holds the keyboard while it shows: Esc always closes it (cube/input.c); no app or JS gets a key */
+        /* (releases still pass: a modifier held when it opened must not stay down in the app that had it) */
+        if ((ev->code < BTN_MISC || ev->code >= KEY_OK) && ev->value != 0 && cube_core_key(ev->code, ev->value, now_ms())) break;
+        /* the cube's shortcuts, matched here before any JavaScript (cube/trigger.h): lord.cube.open may follow */
+        if (ev->value == 1 && ev->code < BTN_MISC) {
+            int kind = cube_shortcut_kind(ev->code, s->meta, s->ctrl, s->alt, s->shift);
+            unsigned mods = (s->meta ? KG_META : 0) | (s->ctrl ? KG_CTRL : 0) | (s->shift ? KG_SHIFT : 0);
+            if (kind && !wl_key_to_inhibitor(ev->code, 0, mods)) cube_gate_activation(kind, now_ms());
+        }
         /* Buttons in the DOM's numbering: 0 left, 1 middle, 2 right, 3 back, 4 forward (inputkind.h, issue #159) */
         int button = input_dom_button(ev->code);
         /* Settings → Mouse & Trackpad, primary button on the right: a mouse's (not a touchpad's) */
         if ((button == 0 || button == 2) && !d->tp && d->fd >= 0 && tp_config()->mouse_left_handed) button = 2 - button;
         /* a pointer lock with a button sink takes them straight, with no hit test (pointerlock.h) */
         if (button >= 0 && ev->value != 2 && ptrlock_button(button, ev->value == 1)) break;
+        if (button == 0 && ev->value == 1) cube_trigger_press(s);    /* a press on the shell's cube trigger */
         if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
             s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
         else if (ev->code < BTN_MISC) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
+            if (secfield_key(ev->code, ev->value)) break;  /* a secret field: its text never reaches JavaScript (secret/secfield.h) */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
             js_key(ev->code, ev->value);
             if (keylag_enabled) keylag_handled();
@@ -1799,6 +1953,8 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             s->rdx = s->rdy = 0;
             s->cx = s->lx; s->cy = s->ly;
             s->moved = 0;
+        } else if (s->moved && cube_core_is_open()) {
+            s->rdx = s->rdy = 0;            /* the cube: no app gets relative motion */
         } else if (s->moved) {
             /* juegos: movimiento relativo crudo; con el puntero bloqueado el cursor no se mueve */
             wl_pointer_relative(s->rdx, s->rdy);
@@ -1962,6 +2118,33 @@ static void remote_wheel(int steps);
 static void test_pointer(int x, int y) { remote_pointer(x, y); }
 /* a modifier key only (testhooks.c checks the code), as the remote desktop types it: the window drag modifier's test */
 static void test_key(int code, int value) { remote_key(code, value); }
+/* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
+ * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
+ * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
+static int test_displays(int n) {
+    Server *s = remote_server;
+    if (!s || !s->headless || n < 1 || n > 4) return -1;
+    const Out *o = &s->out[0];
+    if (!o->on || o->v.w / n < 320) return -1;
+    WlOutput wo[4];
+    char json[2048];
+    int len = snprintf(json, sizeof json, "{\"mirror\":false,\"displays\":[");
+    for (int i = 0; i < n; i++) {
+        int x0 = o->v.x + o->v.w * i / n, x1 = o->v.x + o->v.w * (i + 1) / n;
+        int px0 = o->v.pw * i / n, px1 = o->v.pw * (i + 1) / n;
+        wo[i] = (WlOutput){ x0, o->v.y, x1 - x0, o->v.h, px1 - px0, o->v.ph, 60000, out_scale(o), o->d.mm_w / n, o->d.mm_h, "", "LordOS display", 0, { 0 } };
+        snprintf(wo[i].name, sizeof wo[i].name, "LORD-%d", i + 1);
+        len += snprintf(json + len, sizeof json - (size_t)len, "%s{\"id\":%d,\"name\":\"LordOS %d\",\"connector\":\"%s\",\"x\":%d,\"y\":%d,\"w\":%d,"
+                        "\"h\":%d,\"pw\":%d,\"ph\":%d,\"scale\":%d,\"main\":%s}", i ? "," : "", i + 1, i + 1, wo[i].name, x0, o->v.y,
+                        x1 - x0, o->v.h, px1 - px0, o->v.ph, out_scale(o), i ? "false" : "true");
+    }
+    snprintf(json + len, sizeof json - (size_t)len, "]}");
+    wl_set_outputs(wo, n, 0);
+    js_set_displays(json);
+    js_screen_resized();
+    full_damage(s);
+    return 0;
+}
 /* "frame W [N]" (testhooks.h): the headless display's picture or one of the capture paths', as a PPM in the runtime folder */
 static int test_frame_write(const char *which, const uint32_t *px, int w, int h, int stride) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -2057,6 +2240,7 @@ static void tp_warp(double x, double y) {
 }
 static void tp_button(int button, int down) {
     Server *s = remote_server;
+    if (down && button == 0) cube_trigger_press(s);     /* a touchpad's own tap or click (not the remote desktop's) */
     if (ptrlock_button(button, down)) return;
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
@@ -2077,8 +2261,14 @@ static void tp_flush(void) {
 static const TpHost tp_host = { tp_move, tp_warp, tp_button, tp_position, tp_flush };
 
 /* escritorio remoto: scroll fino del trackpad del navegador y pellizco (ctrl+rueda) */
-static void remote_scroll(int phase, double dx, double dy) { tp_route_scroll(phase, dx, dy, TPR_FINGER); }
-static void remote_pinch(int phase, double scale, double rotation) { tp_route_pinch(phase, 2, 0, 0, scale, rotation); }
+static void remote_scroll(int phase, double dx, double dy) {
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;
+    tp_route_scroll(phase, dx, dy, TPR_FINGER);
+}
+static void remote_pinch(int phase, double scale, double rotation) {
+    if (cube_guard_input(CUBE_IN_REMOTE)) return;  /* the cube closes, the pinch is dropped */
+    tp_route_pinch(phase, 2, 0, 0, scale, rotation);
+}
 
 /* Layout and damage of the UI (once per frame, logical px). The damage goes to every display; each
  * one paints it when its flip is not pending (paint_out), at its own scale. */
@@ -2369,6 +2559,78 @@ static int gpu_start(Server *s) {
     return 0;
 }
 
+/* ---- the cube's snapshots and guards (cube/snap.h, cube/guard.h; docs/CUBE.md; AGENTS.md "The cube") ----
+ * What lord-server knows, told to the cube's guards, and each display's newest frame for its snapshots. */
+static Server *cube_server;
+/* each display's newest frame was drawn by the cube (cube_frame): set when the cube draws it, cleared when a desktop
+ * frame is shown there again. A snapshot is never taken of such a frame (cube/snap.h cube_frame). */
+static unsigned char cube_newest[OUT_MAX];
+static int cube_gpu(void) { return gpu_active(); }
+static int cube_software(void) {
+    if (!gpu_active()) return 0;
+    const char *r = gpu_renderer();
+    return !r || strstr(r, "llvmpipe") || strstr(r, "softpipe") || strstr(r, "swrast") || strstr(r, "Software");
+}
+/* any picture of the screen leaving the compositor: recording, a remote desktop viewer, the screen-sharing API, a
+ * cast (ScreenCast portal, a window shared) */
+static int cube_capture(void) { return media_needs_cpu() || mirror_watchers() > 0 || share_watching() || cast_running(); }
+static int cube_prompt(void) { return paint_safety_prompt() || prompt_blocks_injected(1); }
+static int cube_agent(void) { return hands_injecting(); }
+static int cube_greeter(void) { return cube_server ? cube_server->greeter || cube_server->headless : 1; }
+static int cube_display_ok(void) {
+    const Server *s = cube_server;
+    if (!s || !gpu_active() || display_current()->mirror || !out_count(s)) return 0;
+    for (int i = 0; i < OUT_MAX; i++)
+        if (s->out[i].on && (s->out[i].gpu < 0 || (s->out[i].d.rot & 3))) return 0;
+    return 1;
+}
+static const CubeGuardHost cube_guard_host_impl = { cube_gpu, cube_software, cube_capture, cube_prompt, cube_agent,
+                                                    cube_display_ok, cube_greeter };
+
+static const Node *cube_root(void) { return ui.root; }
+static int cube_layer1_busy(void) { return wl_gpu_layer1_busy(); }
+static int cube_display(int i, CubeSnapDisplay *d) {
+    const Server *s = cube_server;
+    if (!s || i < 0 || i >= OUT_MAX || !s->out[i].on) return 0;
+    const Out *o = &s->out[i];
+    d->gpu_out = gpu_active() ? o->gpu : -1;
+    d->v = (CubeSnapView){ (float)o->v.x, (float)o->v.y, (float)o->v.k, (float)o->v.dx, (float)o->v.dy, o->v.pw, o->v.ph };
+    /* the newest frame on it is the one the last damage walk describes: nothing left to paint on it, no frame prepared
+     * against newer boxes, no GPU drag rectangle stale in it */
+    d->settled = box_empty(o->pend) && !o->full && !o->prep && !o->gdragtaken && !o->gdrag_on && !o->wl_new;
+    d->upright = !(o->d.rot & 3) && !display_current()->mirror;
+    d->cube_frame = cube_core_is_open() || cube_newest[i];
+    return 1;
+}
+static int cube_compose(int out, void **dst, int w, int h, const Rect *fill, int nfill, unsigned argb) {
+    GpuTex *t = *dst;
+    int r = gpu_snap_compose(out, &t, w, h, fill, nfill, argb);
+    *dst = t;
+    return r;
+}
+static void cube_free_tex(void *t) { gpu_tex_free(t); }
+static int cube_is_pi(void) {
+    char m[128] = "";
+    FILE *f = fopen("/proc/device-tree/model", "re");
+    if (f) { if (!fgets(m, sizeof m, f)) m[0] = 0; fclose(f); }
+    return strstr(m, "Raspberry Pi") != NULL;
+}
+/* a guard closes the cube now (cube/guard.h CUBE_GUARD_* → the state machine's words) */
+static void cube_guard_close(int why) {
+    static const int map[] = { [CUBE_GUARD_LOCK] = CUBE_C_LOCK, [CUBE_GUARD_CAPTURE] = CUBE_C_CAPTURE,
+                               [CUBE_GUARD_AGENT] = CUBE_C_AGENT, [CUBE_GUARD_PROMPT] = CUBE_C_PROMPT,
+                               [CUBE_GUARD_GPU] = CUBE_C_GPU };
+    cube_core_close(why >= 0 && why < (int)(sizeof map / sizeof *map) ? map[why] : CUBE_C_API);
+}
+static void cube_init(Server *s) {
+    cube_server = s;
+    cube_guard_host(&cube_guard_host_impl);
+    cube_guard_closer(cube_guard_close, cube_core_is_open);
+    CubeSnapHost h = { cube_root, media_id_protected, cube_layer1_busy, cube_display, cube_compose, cube_free_tex,
+                       gpu_generation, now_ms, cube_is_pi() };
+    cube_snap_host(&h);
+}
+
 static Server *gpu_server;
 static Out *gpu_out;                    /* the display gpu_frame is drawing */
 static void gpu_layer(int layer) {
@@ -2381,6 +2643,156 @@ static void gpu_layer(int layer) {
         gpu_draw(s->cursor_tex, (float)(x - s->cursor_hx), (float)(y - s->cursor_hy), (float)s->cursor_tex_w,
                  (float)s->cursor_tex_h, 0, 0, (float)s->cursor_tex_w, (float)s->cursor_tex_h, (Rect){ 0, 0, o->v.pw, o->v.ph }, 1);
     }
+}
+
+/* ---- the cube (src/cube, docs/CUBE.md) ----
+ * While it is open every GPU display's frame is drawn by cube/view.c through gpu_frame_custom, the pointer and the keys
+ * go to cube/input.c only, and an agent's or the remote desktop's input closes it (hands_*, remote_*). */
+static void cube_layer(int layer) { wl_gpu_draw_layer(layer); }     /* the windows, never the cursor */
+static void cube_cursor(void) {
+    Server *s = gpu_server;
+    Out *o = gpu_out;
+    if (!s || !o || s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex) return;
+    int x, y;
+    pointer_phys(s, o, &x, &y);
+    gpu_draw(s->cursor_tex, (float)(x - s->cursor_hx), (float)(y - s->cursor_hy), (float)s->cursor_tex_w,
+             (float)s->cursor_tex_h, 0, 0, (float)s->cursor_tex_w, (float)s->cursor_tex_h, (Rect){ 0, 0, o->v.pw, o->v.ph }, 1);
+}
+static void cube_draw(void *ctx, int out, int W, int H) {
+    cube_view_draw(ctx, out, W, H);
+    cube_cursor();                          /* over the cube, so a click can choose the front face */
+}
+/* the safety band painted alone, per display, while the cube shows (freed when it closes) */
+static uint32_t *cube_band_px[OUT_MAX];
+static GpuTex *cube_band_tex[OUT_MAX];
+static double cube_last_frame;
+static int cube_px, cube_py, cube_pout = -1;   /* the pointer where the cube last saw it (that display's physical px) */
+static double out_period_ms(const Out *o);
+/* where the time between two of the main display's cube frames went (cube/input.h CubeFramePhases): summed here,
+ * handed to the quality guard with each interval and logged when it steps down */
+static CubeFramePhases cube_ph;
+/* a display's first cube frame sends the whole UI texture once (what was painted before the cube opened is in the
+ * scene; nothing is painted again for it) */
+static unsigned char cube_fresh[OUT_MAX];
+/* While the cube shows on a GPU display, the UI's damage is not painted there: the person sees the prism, the live face
+ * is drawn from the UI texture as it was when the cube opened (Linux windows and video in it stay live, they are GPU
+ * layers) and the damage waits in o->pend. Painting it every frame cost the cube 50 to 150 ms a frame on a three-display
+ * desktop with blurred glass (it was the whole difference between 0.4 ms offscreen and 150 ms live). When the cube
+ * closes everything is painted again (cube_on_closed). */
+static int cube_holds_paint(const Out *o) { return cube_core_is_open() && o->gpu >= 0 && gpu_active() && !mirror_watchers(); }
+
+static int cube_frame(Server *s, Out *o, int i, const Rect *up, int nup) {
+    CubeFrame f = { cube_layer, NULL, 0, 0, 0, 0 };
+    Box b;
+    int W = o->v.pw, H = o->v.ph;
+    if (paint_safety_box(&b) && W > 0 && H > 0) {
+        Rect r = { (int)floor((b.x0 - o->v.x) * o->v.k + o->v.dx), (int)floor((b.y0 - o->v.y) * o->v.k + o->v.dy),
+                   (int)ceil((b.x1 - o->v.x) * o->v.k + o->v.dx), (int)ceil((b.y1 - o->v.y) * o->v.k + o->v.dy) };
+        if (r.x0 < 0) r.x0 = 0;
+        if (r.y0 < 0) r.y0 = 0;
+        if (r.x1 > W) r.x1 = W;
+        if (r.y1 > H) r.y1 = H;
+        if (r.x1 > r.x0 && r.y1 > r.y0) {
+            if (!cube_band_px[i]) cube_band_px[i] = calloc((size_t)W * H, 4);
+            if (cube_band_px[i]) {
+                for (int y = r.y0; y < r.y1; y++) memset(cube_band_px[i] + (size_t)y * W + r.x0, 0, (size_t)(r.x1 - r.x0) * 4);
+                Canvas c;
+                canvas_init(&c, cube_band_px[i], W, H, W);
+                canvas_set_clip(&c, r);
+                paint_safety(&c, b);
+                cube_band_tex[i] = gpu_tex_pixels_rect(cube_band_tex[i], cube_band_px[i], W, H, 0, r);
+                if (cube_band_tex[i]) {
+                    f.band = cube_band_tex[i];
+                    f.band_x = (float)r.x0;
+                    f.band_y = (float)r.y0;
+                    f.band_w = (float)(r.x1 - r.x0);
+                    f.band_h = (float)(r.y1 - r.y0);
+                }
+            }
+        }
+    }
+    if (o == main_out(s)) {                 /* the quality steps follow the main display's frame times */
+        double t = now_ms();
+        if (cube_last_frame > 0) cube_core_frame_phases(t - cube_last_frame, out_period_ms(o), &cube_ph);
+        cube_last_frame = t;
+        cube_ph = (CubeFramePhases){ 0 };
+    }
+    Rect all = { 0, 0, o->scene.w, o->scene.h };
+    if (i >= 0 && i < OUT_MAX && cube_fresh[i]) { up = &all; nup = 1; cube_fresh[i] = 0; }
+    int r = gpu_frame_custom(o->gpu, &o->scene, up, nup, cube_draw, &f);
+    GpuFrameTimes ft = { 0 };
+    gpu_frame_times(o->gpu, &ft);
+    cube_ph.cube += (float)cube_view_last_ms();
+    cube_ph.upload += (float)ft.up_ms;
+    cube_ph.swap += (float)(ft.swap_ms + ft.submit_ms);
+    cube_ph.outs++;
+    return r;
+}
+
+static int cube_pointer(Server *s) {
+    if (!cube_core_is_open()) return 0;
+    for (int k = 0; k < s->nbuttons; k++)
+        if (s->buttons[k].agent) { s->nbuttons = 0; s->wheel = 0; s->moved = 0; cube_guard_input(CUBE_IN_AGENT); return 1; }
+    int oi = out_at_pointer(s);
+    Out *o = oi >= 0 ? &s->out[oi] : main_out(s);
+    if (oi < 0) oi = (int)(o - s->out);
+    int x, y;
+    pointer_phys(s, o, &x, &y);
+    double t = now_ms();
+    if (cube_pout == oi && (x != cube_px || y != cube_py)) cube_core_motion((float)(x - cube_px), (float)(y - cube_py), o->v.pw, o->v.ph, t);
+    cube_px = x;
+    cube_py = y;
+    cube_pout = oi;
+    for (int k = 0; k < s->nbuttons && cube_core_is_open(); k++)
+        cube_core_button(s->buttons[k].button, s->buttons[k].down, (float)x, (float)y, o->v.pw, o->v.ph, t);
+    if (s->wheel) cube_core_wheel((float)s->wheel, t);
+    s->nbuttons = 0;
+    s->wheel = 0;
+    s->moved = 0;
+    return 1;
+}
+
+static void cube_on_closed(int why) {
+    (void)why;
+    for (int i = 0; i < OUT_MAX; i++) {
+        free(cube_band_px[i]);
+        cube_band_px[i] = NULL;
+        gpu_tex_free(cube_band_tex[i]);
+        cube_band_tex[i] = NULL;
+    }
+    cube_view_closed();
+    cube_last_frame = 0;
+    cube_pout = -1;
+    if (remote_server) full_damage(remote_server);      /* back to the normal path with one whole frame */
+}
+static float cube_aspect(void) {
+    Server *s = remote_server;
+    Out *o = s ? main_out(s) : NULL;
+    if (!s || !gpu_active() || !o || o->gpu < 0 || o->v.ph <= 0) return 0;
+    cube_core_lowend(gpu_lowend());
+    return (float)o->v.pw / (float)o->v.ph;
+}
+static void cube_opened(void) {
+    cube_pout = -1;
+    cube_last_frame = 0;
+    cube_ph = (CubeFramePhases){ 0 };
+    memset(cube_fresh, 1, sizeof cube_fresh);   /* (no repaint: cube_holds_paint) */
+}
+static void cube_gpu_lost(void) { cube_view_lost(); cube_snap_free_all(); }   /* inside gpu_shutdown, context current */
+static const JsCubeHost cube_js_host = { cube_aspect, cube_opened };
+/* the person's click in the tank that is not on the front face (cube/input.c: only this computer's own pointer gets
+ * there; an agent's, the remote desktop's or a test hook's input closed the cube first): food on the water, a tap on
+ * the glass */
+static void cube_click(int kind, const float o[3], const float d[3], const float p[3]) {
+    if (kind == CUBE_CLICK_WATER) aquarium_feed_ray(o, d);
+    else if (kind == CUBE_CLICK_GLASS) aquarium_tap(p);
+}
+static void cube_start(void) {
+    cube_core_init(js_cube_event, cube_on_closed);
+    cube_core_on_click(cube_click);
+    aquarium_register();                        /* the interior (cube/aquarium.c; nothing runs until the cube opens) */
+    js_cube_host(&cube_js_host);
+    gpu_set_cube_lost(cube_gpu_lost);
 }
 
 static uint64_t mono_ns(void) {
@@ -2412,6 +2824,7 @@ static void render(Server *s) {
     call_piped = 0;
     int shown = render_frame(s);                /* 0: it only prepared the next frame (the frame pipeline) */
     double t1 = now_ms();
+    if (cube_core_is_open()) cube_ph.paint += (float)ui.paint_ms;
     uint64_t r1 = phases ? mono_ns() : 0;
     /* LordBench's compositor measurement (bench/lbframes.c); a prepared frame's goes at its submission */
     if (shown && !call_piped) lbf_frame(t1 - t0);
@@ -2610,6 +3023,7 @@ static void present_memory(Server *s, Out *o, int index, int feed, Rect drawn) {
 /* Does this display have something to show? (damage, a moved cursor on it, a fullscreen app) */
 static int out_needs(const Server *s, const Out *o) {
     if (!o->on) return 0;
+    if (o->gpu >= 0 && gpu_active() && cube_core_is_open()) return 1;     /* the cube animates every refresh */
     if (o->full || !box_empty(o->pend) || o->wl_new) return 1;
     if (!o->cdirty) return 0;
     if (o->cur_on) return 1;
@@ -2756,10 +3170,15 @@ static void out_present(Server *s, Out *o, int i, Rect r, const Out *feed, LbPha
             again.ref = NULL;
             gdrag = &again;
         }
-        int scanned = !readback && out_count(s) == 1 && wl_try_scanout(s->hw_cursor || s->cursor_mode == 2);
-        if (!scanned) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
-        int res = scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
+        /* the cube open: this display's frame is the cube's (never while the frame is read back for a viewer: a
+         * capture closes the cube first, cube/guard.h) */
+        int cubed = cube_core_is_open() && !readback && !o->gdragtaken;
+        int scanned = !cubed && !readback && out_count(s) == 1 && wl_try_scanout(s->hw_cursor || s->cursor_mode == 2);
+        if (!scanned && !cubed) gpu_scissor_quiet(o->gpu, wl_gpu_layers_empty() && (s->hw_cursor || s->cursor_mode == 2 || !s->cursor_tex));
+        int res = cubed ? cube_frame(s, o, i, up, nup) : scanned ? 0 : gpu_frame_ex(o->gpu, &o->scene, up, nup, gdrag, &gdragdrawn, gpu_layer);
         int failed = res == -1, unshown = res == -2;
+        if (cubed && res == 0) cube_newest[i] = 1;          /* the screen shows the cube: no snapshot of it */
+        else if (!cubed && !failed && !unshown) cube_newest[i] = 0;   /* a desktop frame again (composed or scanned out) */
         if (o->gdragtaken && gdragdrawn) paint_gdrag_done();    /* the textures have what paint.c had */
         if (ph) {
             /* a frame scanned out straight has no times of its own (gpu_frame_times keeps the last
@@ -2950,7 +3369,9 @@ static int render_frame(Server *s) {
             o->prep_js = 0;
         }
     paint_views_set(s);
+    double pu0 = now_ms();
     paint_ui(s);
+    if (cube_core_is_open()) cube_ph.layout += (float)(now_ms() - pu0);
     s->last_render = now_ms();
     cursor_mark(s);
     /* (not while every display waits for its flip: stopping the GPU sets the dumb buffer with a modeset, and a
@@ -2969,7 +3390,9 @@ static int render_frame(Server *s) {
             /* a fullscreen app's new frame (render runs when something wants a frame) goes to every display */
             if (!o->on || o->kms.flip_pending || done[i] || !(out_needs(s, o) || wl_fullscreen_active())) continue;
             prep_undo(o);                       /* (an attempt that painted nothing during the flip) */
-            Rect r = out_paint(s, o, i, feed);
+            Rect r = { 0, 0, 0, 0 };
+            if (cube_holds_paint(o)) { o->npainted = 0; o->pgdrag = o->pgdragwhy = o->pgdragsub = -1; }
+            else r = out_paint(s, o, i, feed);
             out_present(s, o, i, r, feed, o == mo ? &fph : NULL);
             done[i] = 1;
             if (o == mo) {
@@ -2983,7 +3406,7 @@ static int render_frame(Server *s) {
          * tried once per flip even without (a JS frame callback may bring it) */
         for (int i = 0; i < OUT_MAX; i++) {
             Out *o = &s->out[i];
-            if (!o->on) continue;
+            if (!o->on || cube_holds_paint(o)) continue;
             int work = prep_only || o->full || !box_empty(o->pend);
             /* (not with GPU drag's catch-up still queued by a frame built here: it runs after render_frame, and must
              * never run between a frame's paint and its upload) */
@@ -3121,6 +3544,7 @@ static void chosen_theme(const char *asked, char *out, size_t n) {
  * to the recovery screen. `used` gets the bundle that is running. 0 if something is on screen. */
 static int start_theme(const char *theme, int greeter, char *used, size_t n) {
     snprintf(used, n, "%s", theme);
+    cube_snap_free_all();               /* a theme change: no snapshot of the old shell is kept */
     int r = js_init(theme);
     if (r == 0) return 0;
     char cid[32];
@@ -3349,6 +3773,9 @@ static int switch_theme(const char *current) {
     ui.theme_request[0] = 0;
     fprintf(stderr, "lord-server: cambiando a tema %s\n", path);
     share_shell_gone();                 /* the indicator goes with the old shell */
+    cube_core_close(CUBE_C_API);        /* the cube and every snapshot go with it (docs/CUBE.md) */
+    cube_snap_free_all();
+    cube_gate_reset();
     cast_end_all();                     /* and with it what Linux apps were shown (the ScreenCast portal) */
     js_shutdown();
     bgsave_flush(NULL);                 /* the new theme reads settings.json and the clipboard's stores (bgsave.c) */
@@ -3640,6 +4067,14 @@ int main(int argc, char **argv) {
     /* a test's session (--timeout, the test hooks) never drives LordOS Studio's loopback: /dev/video50 is the whole
      * computer's, and the person's own session may be feeding it to a video call */
     if (timeout_ms > 0) mstudio_hub_off();
+    /* a QA desktop (--hands-qa: a private desktop only an agent uses) gets no camera and no microphone (maintainer,
+     * 2026-12-04; sec/capgate.h): closed here, before anything looks for a device, and never opened again. What it
+     * starts is not pointed at the person's sound server either */
+    if (hands_qa_flag) {
+        capgate_close();
+        mstudio_hub_off();
+        unsetenv("PULSE_SERVER"); unsetenv("PULSE_RUNTIME_PATH"); unsetenv("PIPEWIRE_REMOTE"); unsetenv("PIPEWIRE_RUNTIME_DIR");
+    }
 #ifdef LORD_TEST_HOOKS
     if (test_hooks) mstudio_hub_off();
 #endif
@@ -3732,6 +4167,31 @@ int main(int argc, char **argv) {
      * Here, before this server starts any process or thread: it takes the real-time priority
      * lord-sessiond allows and lowers that limit to 0, so nothing started later inherits it. */
     par_init(0);
+    /* what the session's first seconds read (locales, .desktop files and icons, the font catalog, GTK themes), read
+     * first on threads of their own while the theme is checked and compiled (startwarm.h; QA 0.8.10~ws229: 17 s of
+     * the main thread in disk waits on a cold, busy disk). After par_init: no thread before it. */
+    if (ok && !s.greeter && getenv("HOME") && strlen(getenv("HOME")) < 512) {
+        /* the font catalog's cache (fonts.c): a session start stat()s the font files instead of reading them */
+        char p[600];
+        snprintf(p, sizeof p, "%s/.cache", getenv("HOME"));
+        mkdir(p, 0700);
+        snprintf(p, sizeof p, "%s/.cache/lordos", getenv("HOME"));
+        mkdir(p, 0700);
+        snprintf(p, sizeof p, "%s/.cache/lordos/fonts.cache", getenv("HOME"));
+        fonts_set_cache(p, fonts_cache_save);
+    }
+    if (ok) {
+        static StartWarm warm;
+        const char *h = getenv("HOME"), *l = getenv("LANG");
+        if (h && strlen(h) < sizeof warm.home) snprintf(warm.home, sizeof warm.home, "%s", h);
+        char a[PATH_MAX + 8];
+        snprintf(a, sizeof a, "%s/..", fonts);
+        if (!realpath(a, warm.assets)) warm.assets[0] = 0;
+        snprintf(warm.fonts, sizeof warm.fonts, "%s", fonts);   /* as fonts.c has it: the cache's folders are compared as written */
+        if (l) snprintf(warm.lang, sizeof warm.lang, "%.*s", (int)strcspn(l, "_.@"), l);
+        warm.greeter = s.greeter;
+        startwarm_start(&warm);
+    }
     /* GPU (Mesa) after dropping root: if there is no usable one, the CPU path goes on */
     /* Settings' hardware pages: displays, uevents, Bluetooth, power profiles (src/hw) */
     kms_set_picker(display_pick);
@@ -3767,13 +4227,29 @@ int main(int argc, char **argv) {
     netrec_init(ok && !s.greeter && session_user != NULL);   /* the Monitor's traffic history (monitor/netrec.c) */
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
+    secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
+    seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
+    js_secfield_set_usable(secfield_usable);
+    brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
+    cube_start();                           /* the cube (cube/, docs/CUBE.md): closed, inert without a theme that opens it */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
+    cube_init(&s);                          /* the cube's guards and snapshots: inert until an official theme asks */
+    hands_qa_flag_on = hands_qa_flag;
+    handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */
+    if (hands_qa_flag) {
+        /* the private QA desktop only (tests/hands_e2e.py): its level for every client, whether `approve` asks there
+         * and how long it waits. Never read on a person's desktop. */
+        const char *ql = getenv("LORD_HANDS_QA_LEVEL"), *qa = getenv("LORD_HANDS_QA_APPROVE"), *qw = getenv("LORD_HANDS_QA_APPROVE_MS");
+        hands_qa_level(ql ? hands_level_of(ql) : 0, qa && !strcmp(qa, "ask"), qw ? atoi(qw) : 0);
+    }
+    /* the private QA desktop only: "Let Alma use this computer" there (tests/hands_e2e.py 19); off unless asked for */
+    if (hands_qa_flag) { const char *qm = getenv("LORD_HANDS_QA_ALMA"); hands_alma_use(qm && !strcmp(qm, "1"), 0); }
     if (hands_qa_flag) { hands_qa(1); js_sys_set_demo_identity(1); fprintf(stderr, "lord-server: Hands QA desktop: an agent may use this private session (docs/HANDS.md)\n"); }
     tp_route_init(&tp_host);
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */
     static const MirrorInput mirror_in = { remote_pointer, remote_button, remote_wheel, remote_key, remote_clip, remote_clients,
                                            remote_refresh, remote_resize, remote_greeter, display_attach, display_detach,
-                                           remote_scroll, remote_pinch, remote_input_add, remote_notice };
+                                           remote_scroll, remote_pinch, remote_input_add, remote_notice, remote_verified };
     if (ok && mirror_start(s.W, s.H, &mirror_in)) fprintf(stderr, "lord-server: no remote desktop (socket)\n");
     /* never for the login screen: that session has no share socket at all */
     static const ShareHost share_host = { remote_pointer, remote_button, remote_wheel, remote_scroll, remote_key, remote_clip, remote_resize, share_activity,
@@ -3782,7 +4258,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where };
+                                         test_frame, test_painted, test_where, test_displays };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];
@@ -3958,8 +4434,13 @@ int main(int argc, char **argv) {
         tp_tick(now);                       /* touchpad: tocar, arrastrar, inercia (tp/tp.c) */
         {   /* Hands' human mode: a glide, a drag, a scroll's steps, typing; the agent cursor's ripple and fade (handscur.h) */
             hands_tick();
+            secfield_tick();                /* a secret field left open is wiped at its time limit */
+            seckeep_tick();                 /* and a kept password at its own (secret/seckeep.h) */
+            { double sd = secfield_timeout(); if (sd >= 0 && (delay < 0 || sd < delay)) delay = sd; }
             handscur_keep(hands_acting());
             handscur_tick(now_ms());
+            handsaudit_tick();              /* the audit trail's buffered looks are written within a second */
+            { double ad = handsaudit_timeout(); if (ad >= 0 && (delay < 0 || ad < delay)) delay = ad; }
             double hd = hands_timeout(), cd = handscur_timeout(now_ms());
             if (hd >= 0 && (delay < 0 || hd < delay)) delay = hd;
             if (cd >= 0 && (delay < 0 || cd < delay)) delay = cd;
@@ -4000,6 +4481,8 @@ int main(int argc, char **argv) {
         double shd = share_timeout();
         if (shd >= 0 && (delay < 0 || shd < delay)) delay = shd;
         mirror_tick();                      /* remote desktop video: lossless tiles once still, the encoder */
+        cube_guard_tick();                  /* the cube closes before a capture, a prompt, the lock or an agent sees a frame */
+        cube_snap_poll();                   /* a new GPU context: the old snapshots' memory freed */
         double mrd = mirror_timeout();
         if (mrd >= 0 && (delay < 0 || mrd < delay)) delay = mrd;
         media_reap();                       /* a stopped lord-media: not left a zombie */
@@ -4057,6 +4540,11 @@ int main(int argc, char **argv) {
             static unsigned mcur;
             if (media_cursor_serial() != mcur) { mcur = media_cursor_serial(); if (s.over_media) s.cursor_dirty = 1; }
         }
+        if (cube_core_is_open()) {          /* the cube's guards, watchdog and physics (cube/input.c) */
+            CubeEnv ce;
+            cube_guard_env(&ce);
+            cube_core_tick(&ce, now_ms());
+        }
         int ahead = !unseen && can_prepare(&s);
         int wants = !unseen && (ui.dirty || s.cursor_dirty || js_wants_frame() || wl_wants_frame() || media_wants_frame() || media_present_pending() ||
                                 outs_have_work(&s) || prep_ready(&s) || ahead);
@@ -4100,6 +4588,18 @@ int main(int argc, char **argv) {
         if (ui.theme_request[0] && (wait < 0 || wait > 16)) wait = 16;     /* a theme switch waits for its overlay's frames */
         /* a modeset after a dropped flip, still on its thread (kms.h): its answer is looked for every 50 ms */
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
+        /* a page flip that is taking long: the watch below looks again when it may drop it (kms_flip_watch), also
+         * right after a wake with nothing else to wake the loop (issue #329) */
+        if (!s.headless) {
+            int dark = display_is_off();
+            uint64_t lit = displays_lit_ns(), nowns = mono_ns();
+            for (int i = 0; i < OUT_MAX; i++) {
+                uint64_t due = kms_flip_watch_due(&flip_watch[i], &s.out[i].kms, s.out[i].on, dark, lit, FLIP_STUCK_NS, FLIP_WAKE_GRACE_NS);
+                if (!due) continue;
+                int left = due > nowns ? (int)((due - nowns) / 1000000ull) + 1 : 0;
+                if (wait < 0 || wait > left) wait = left;
+            }
+        }
         if (timeout_ms > 0) {
             double left = start + timeout_ms - now_ms();
             if (left <= 0) { end_why = "the end of --timeout"; break; }
@@ -4137,6 +4637,8 @@ int main(int argc, char **argv) {
         if (fabase >= 0) pfd[n++] = (struct pollfd){ fsasync_fd(), POLLIN, 0 };
         int fwbase = fswatch_fd() >= 0 ? n : -1;                 /* lord.fs.watch's inotify (fswatch.c) */
         if (fwbase >= 0) pfd[n++] = (struct pollfd){ fswatch_fd(), POLLIN, 0 };
+        int fobase = fonts_bg_fd() >= 0 ? n : -1;                 /* the first font catalog, built off this thread (fonts.c) */
+        if (fobase >= 0) pfd[n++] = (struct pollfd){ fonts_bg_fd(), POLLIN, 0 };
         int imbase = image_async_fd() >= 0 ? n : -1;              /* thumbnails decoded off this thread (ui/image.c) */
         if (imbase >= 0) pfd[n++] = (struct pollfd){ image_async_fd(), POLLIN, 0 };
         int sbase = snd_fd() >= 0 ? n : -1;
@@ -4238,29 +4740,27 @@ int main(int argc, char **argv) {
          * (QA 0.8.9.6.2, BUG-B: virtio-gpu after an s2idle suspend never completed it, and the greeter never
          * showed) recovered: the flip is taken as done and the next frame, painted whole, is a full modeset
          * (kms_flip_abandon). At most FLIP_RECOVER_MAX times until one of its flips completes again, and never
-         * while the displays are off (a modeset would light them). */
+         * while the displays are off (a modeset would light them): a flip that sticks then is dropped once they
+         * are on again (kms_flip_watch, issue #329: it used to be marked as handled while they were off, and
+         * after the wake no frame was drawn again). */
         if (!s.headless) {
-            static uint64_t flip_told[OUT_MAX];
-            int recovered = 0;
+            int recovered = 0, dark = display_is_off();
+            uint64_t lit = displays_lit_ns();
             for (int i = 0; i < OUT_MAX; i++) {
                 Kms *k = &s.out[i].kms;
                 if (k->recover) { kms_recover_poll(k); if (!k->recover) recovered = 1; }   /* its modeset answered */
-                if (!s.out[i].on || !k->flip_pending) { flip_told[i] = 0; continue; }
-                if (flip_told[i] != k->flip_submit_ns && kms_flip_stuck(k, loop_wake, 2000000000ull)) {
-                    flip_told[i] = k->flip_submit_ns;
-                    fprintf(stderr, "lord-server: watchdog: %s: its page flip has not completed for %.1f s\n",
-                            s.out[i].d.connector, (loop_wake - k->flip_submit_ns) / 1e9);
-                    if (display_is_off()) continue;
-                    if (flip_recover[i] >= FLIP_RECOVER_MAX) {
-                        if (flip_recover[i]++ == FLIP_RECOVER_MAX)
-                            fprintf(stderr, "lord-server: watchdog: %s: still no page flip after %d full modesets: left as it is\n",
-                                    s.out[i].d.connector, FLIP_RECOVER_MAX);
-                        continue;
-                    }
-                    flip_recover[i]++;
+                uint64_t queued = k->flip_submit_ns;
+                int r = kms_flip_watch(&flip_watch[i], k, s.out[i].on, dark, loop_wake, lit, FLIP_STUCK_NS, FLIP_WAKE_GRACE_NS,
+                                       &flip_recover[i], FLIP_RECOVER_MAX);
+                if (r & KMS_FW_SAY)
+                    fprintf(stderr, "lord-server: watchdog: %s: its page flip has not completed for %.1f s%s\n",
+                            s.out[i].d.connector, (loop_wake - queued) / 1e9, dark ? " (the displays are off: left until they are on again)" : "");
+                if (r & KMS_FW_GIVEUP)
+                    fprintf(stderr, "lord-server: watchdog: %s: still no page flip after %d full modesets: left as it is\n",
+                            s.out[i].d.connector, FLIP_RECOVER_MAX);
+                if (r & KMS_FW_RECOVER) {
                     fprintf(stderr, "lord-server: watchdog: %s: the flip is dropped and the next frame is a full modeset (%d of %d)\n",
                             s.out[i].d.connector, flip_recover[i], FLIP_RECOVER_MAX);
-                    kms_flip_abandon(k);
                     recovered = 1;
                 }
             }
@@ -4298,6 +4798,14 @@ int main(int argc, char **argv) {
         if (fwbase >= 0 && pfd[fwbase].revents) fswatch_read(now_ms());
         js_fswatch_dispatch(now_ms());                  /* the watches whose coalesced call is due */
         if (imbase >= 0 && pfd[imbase].revents) image_async_dispatch();
+        if (fobase >= 0 && pfd[fobase].revents && fonts_bg_dispatch()) {
+            /* text was laid out before the catalog was there (a character Inter lacks drew as a missing glyph): every
+             * text measured and painted again with its real font */
+            text_layout_flush();
+            for (int k = 0; k < ui.cap; k++) if (ui.nodes[k]) node_invalidate(ui.nodes[k]);
+            ui.dirty = 1;
+            fprintf(stderr, "lord-server: the font catalog is ready: text laid out again with its fonts\n");
+        }
         if (lgbase >= 0 && pfd[lgbase].revents) logs_dispatch(js_logs_event);
         if (lbibase >= 0 && pfd[lbibase].revents) lbi_drain();  /* taken once per frame by grab_script_tick */
 #ifdef LORD_TEST_HOOKS

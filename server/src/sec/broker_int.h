@@ -29,6 +29,26 @@ void brokerkr_conn_closed(int conn);
 void brokerkr_tick(void);
 int  brokerkr_pollfd(void);                                    /* lord-vault replies waiting, or -1 */
 
+/* A keyring item of Mail's put by lord-server itself (sec/brokersecret.c "mail.auth": the password comes from a secret
+ * field): the same kr-set BOP_KEYRING's "set" sends, owner "mail", service "mail:<acct>". answer 1: lord-vault's answer
+ * is the reply to reqid (as BOP_KEYRING's); 0: nobody is told. 0 sent (and, with answer, the reply will come) */
+int  brokerkr_put(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *label, const char *secret, int answer);
+/* "mail.reauth": the password kept for Mail's account `acct` read here and given to lord-maild (and, with to, kept for
+ * the account `to` too: the provider's other account), never to the app. The reply to reqid: {"ok":true} or a keyring
+ * error code. 0 started */
+int  brokerkr_reauth(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *to, const char *to_user, const char *to_label);
+/* lord-maild's "auth" for Mail's account, with a password lord-server holds (never one the app sent). 0 sent */
+int  brokermail_auth(int conn, int fd, const char *acct, const char *pass, size_t pass_n);
+
+/* The one paste the person gave `app` (the compositor saw Ctrl+V or Shift+Insert reach its window, or the clipboard
+ * panel pasted into it: brokersrv_paste_gesture), used up: 1 once, within its 2 seconds; 0 otherwise */
+int  brokersrv_paste_take(const char *app);
+
+/* ---- brokersecret.c: secret fields for the isolated system apps (BOP_SECRET) ---- */
+/* fds: received with the request; the handler closes or passes on every one of them. */
+void brokersecret_handle(int conn, int fd, uint32_t reqid, const char *app, int pid, unsigned vault_tag, char *payload, uint32_t len, int *fds, int nfds);
+void brokersecret_conn_closed(int conn, int pid);
+
 /* Is broker connection `conn` a system package? */
 int  brokersrv_conn_system(int conn);
 /* Hands: an AI agent's input owns the input now (hands_agent_owns_input; the request it set off is refused when it
@@ -50,6 +70,16 @@ void brokermail_conn_closed(int conn);
 void brokermail_tick(void);
 int  brokermail_pollfd(void);                                  /* lord-maild replies waiting, or -1 */
 int  brokermail_wants_write(int conn);                         /* output queued for that app */
+
+/* ---- brokerspell.c: the spell checker and ✨ AI Writing for the isolated system apps (BOP_SPELL, BOP_WRITING) ---- */
+#define BS_SPELL_JOBS 16            /* a connection's spell jobs not taken yet */
+#define BS_WRITE_JOBS 4             /* its writing jobs (writebus.h WRITEBUS_JOBS) */
+void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len);
+void brokerspell_conn_closed(int conn);
+
+/* ---- brokervoice.c: reading aloud and dictation for the isolated system apps (BOP_VOICE) ---- */
+void brokervoice_handle(int conn, int fd, uint32_t reqid, char *payload, uint32_t len);
+void brokervoice_conn_closed(int conn);
 
 /* ---- brokercam.c: the camera of isolated apps ---- */
 void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uint32_t len);

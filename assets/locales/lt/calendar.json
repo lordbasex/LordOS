@@ -88,5 +88,6 @@
   "untitled": "Naujas įvykis",
   "view.day": "Diena",
   "view.month": "Mėnuo",
-  "view.week": "Savaitė"
+  "view.week": "Savaitė",
+  "acctLabel": "{name} – Kalendorius"
 }

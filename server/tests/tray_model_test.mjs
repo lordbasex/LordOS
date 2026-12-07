@@ -1,7 +1,7 @@
 // The tray icons of Linux apps without a screen (sdk/traymodel.js): which show, the letter without an icon, a dbusmenu
 // layout as the SDK's menu, where the menu opens, a late menu opening nothing, and the menu opening only on the
 // display that was clicked. node server/tests/tray_model_test.mjs
-import { trayShown, trayInitial, trayHeader, trayMenu, trayMenuAt, trayMenuWanted, TRAY_MENU_WAIT, trayAsk, trayMenuShow, trayMenuHere, trayMenuUpdate } from '../../sdk/traymodel.js';
+import { trayName, trayNames, trayShown, trayInitial, trayHeader, trayMenu, trayMenuAt, trayMenuWanted, TRAY_MENU_WAIT, trayAsk, trayMenuShow, trayMenuHere, trayMenuUpdate } from '../../sdk/traymodel.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -94,5 +94,14 @@ eq('update: same display', trayMenuHere(upd, 3, 0), null);
 eq('update: a closed menu stays closed', trayMenuUpdate({}, 3, rebuilt), {});
 eq('update: another item untouched', trayMenuUpdate(open3, 4, rebuilt), open3);
 eq('update: bad items', trayMenuHere(trayMenuUpdate(open3, 3, 'x'), 3, 2), []);
+
+// (ws216 QA) a name for Settings' "Order of the items": the title, else the tooltip's first line; never the numeric id
+eq('name: the title', trayName({ id: 1, title: 'WhatsApp', tooltip: '3 unread' }), 'WhatsApp');
+eq('name: the tooltip\'s first line without a title', trayName({ id: 1, title: '', tooltip: 'Dropbox\nUp to date' }), 'Dropbox');
+eq('name: one clean line, cut', [trayName({ title: '  a\u202e\tb  ' }), Array.from(trayName({ title: 'x'.repeat(200) })).length], ['a b', 60]);
+eq('name: none', [trayName({ id: 1 }), trayName(null)], ['', '']);
+eq('names: by title, the unnamed ones "App icon", numbered from the second', trayNames(['1', '2', '3', '4'], { 1: { id: 1, title: 'w' }, 2: { id: 2 }, 3: { id: 3, tooltip: 'Sync' } }, 'App icon'),
+  { 1: 'w', 2: 'App icon', 3: 'Sync', 4: 'App icon 2' });
+eq('names: never the bare id', Object.values(trayNames(['1'], {}, 'App icon')), ['App icon']);
 
 console.log(`tray-model-test: ${ok} ok`);

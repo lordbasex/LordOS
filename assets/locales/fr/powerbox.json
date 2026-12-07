@@ -6,5 +6,9 @@
   "cancel": "Annuler",
   "up": "Dossier parent",
   "name": "Nom",
-  "folder": "Dossier"
+  "folder": "Dossier",
+  "pick.title": "{app} a cherché « {query} » dans vos fichiers",
+  "pick.body": "Cochez ce que {app} peut lire. Il ne reçoit que les noms et extraits cochés ici, rien du reste.",
+  "pick.none": "Rien n’a été trouvé. {app} n’apprend rien de plus.",
+  "pick.share": "Partager la sélection ({count})"
 }

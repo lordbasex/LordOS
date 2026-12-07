@@ -62,6 +62,37 @@ enum BrokerOp {
     BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1) or
                          * protected (k 2), sent before the frame that shows them (app/appclient.c). It only takes an
                          * AI agent's input away from the app's own window (Hands, brokerhands.c): never a power */
+    BOP_SPELL,          /* (system apps only, 0.8.10) the spell checker the desktop's fields use (spell/spellsvc.h):
+                         * payload "state" | "installed" | "defaults\0locale" | "words" | "check\0[words JSON]" → job id |
+                         * "suggest\0word" → job id | "take\0id" (the connection's own jobs only) | "add\0word" |
+                         * "remove\0word" (refused on an AI agent's input). Never the languages: the shell sets them.
+                         * See sec/brokerspell.c, docs/SPELLING.md */
+    BOP_WRITING,        /* (system apps only, 0.8.10) ✨ AI Writing (llm/writing.c's fixed actions, the shell's switch and
+                         * model, ui/writebus.h writebus_model_now): payload "status" | "start\0action\0target\0text" →
+                         * job id | "peek\0id" | "take\0id" | "cancel\0id" (the connection's own jobs only). Never a model
+                         * or a prompt of the app's. See sec/brokerspell.c, docs/AI.md */
+    BOP_VOICE,          /* (system apps only, 0.8.10) reading aloud and dictation (sec/brokervoice.c): payload "available" |
+                         * "speak\0lang\0text" | "stop" | "pause\0[01]" | "replay" | "state" | "levels" (the connection's own
+                         * reading only) | "dictate-start\0lang" (the microphone permission, no AI agent on the input) |
+                         * "dictate-stop" | "dictate-cancel" | "dictate-state" | "dictate-take" (its own dictation only). The app
+                         * gets text, never audio. See docs/VOICE.md */
+    BOP_HANDS_TREE,     /* (system apps only, 0.8.10) payload "<seq> <json>": the app's answer to the session's "hands-ask" event
+                         * of that seq (sec/brokerhands.c brokerhands_reply, at most BH_REPLY_MAX bytes): its own windows' UI
+                         * tree as lines an AI agent may read (never a handsDeny subtree, a protected node's content or a
+                         * password's value: sdk/handsappmodel.js), where one of its refs is now, or the result of setting a
+                         * field's value. It only describes the app's own window: never a power. See docs/HANDS.md */
+    BOP_HANDS_EVENT,    /* (system apps only, 0.8.10) payload "kind" or "kind key=value,key=value": something that happened in
+                         * the app, for Hands' events bus (hands/handsapp.h). The source is the connection's verified id, never
+                         * the app's to say; the kind and each key and value must be in that app's closed table in lord-server
+                         * (numbers and closed words only: no text, name or address fits); rate-limited per app; dropped
+                         * before it is looked at while Hands isn't recording. → "on" recorded, "off" not recording. It only
+                         * adds a line an AI agent may read: never a power. See docs/HANDS.md "App events" */
+    BOP_SECRET,         /* (system apps only, 0.8.10) secret fields: password fields whose text never is in the app (secret/
+                         * secfield.h; approved by the maintainer on 2026-12-03). The field lives in the session's lord-server;
+                         * the app owns a handle. payload "add" | "focus\0h" | "close\0h" | "chars\0h" | "same\0a\0b" |
+                         * "paste\0h" | "check\0h\0rule" | "caps" | "usable" | "use\0verb\0fields\0rid\0json" (+ files): the one
+                         * use of the fields named, through the CLOSED table of secret/secuse_app.c. Events come back as
+                         * "secret" {h, what, chars, caps}. See sec/brokersecret.c, docs/TEXT-INPUT-SECRET.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -92,7 +123,7 @@ void brokersrv_resolve(uint32_t reqid, int allow);
 int  brokersrv_count(void);
 /* The app on broker fd `fd` was spawned with a channel to lord-vault (system Passwords app): it may
  * use BOP_VAULT_FIDO. */
-void brokersrv_set_vault(int fd);
+void brokersrv_set_vault(int fd, unsigned tag);
 /* The app on broker fd `fd` is a system package (assets/sysapps, verified by app_package_dir): it
  * keeps the keyring owner and lord-maild access it had in-process. */
 void brokersrv_set_system(int fd);
@@ -113,6 +144,13 @@ const char *brokersrv_app_of_pid(int pid);
 /* The compositor delivered a paste (Ctrl+V, Shift+Insert, the clipboard panel) to isolated app `app`'s window: it
  * may read the clipboard once, right away (brokerclip.h, bclip_paste_gesture). */
 void brokersrv_paste_gesture(const char *app);
+/* The compositor's keyboard went to the window of process `pid` (0: to no app): an isolated app's secret field has the
+ * keys only while one of its windows has the keyboard (sec/brokersecret.c). */
+void brokersecret_wl_focus(int pid);
+/* a secret field of the isolated app in process `owner` (secret/secfield.h owner_event): told to that app alone */
+void brokersecret_event(int owner, int handle, const char *what, size_t chars);
+/* can a secret field be typed into now? (main.c secfield_usable) */
+void brokersecret_set_usable(int (*fn)(void));
 /* Hands: 1 when an isolated app's request op is refused (the keyring, the FIDO key, a secret to the clipboard on an AI
  * agent's input; the clipboard's secret while an agent is connected). Pure, for tests (tests/hands_test.c). */
 int  brokersrv_hands_refuses(int op, int agent_owns, int active, int sensitive);
@@ -129,15 +167,39 @@ int  brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w);
  * of the app's windows a box belongs to (its Wayland toplevel and the app's window key aren't tied), so every window's
  * boxes count (fail closed: a sheet open in one window keeps the same area of the others) */
 int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
+/* the agent looked at is at Hands level `full` (hands_open_now): kind 1 boxes open for point, keys and rects; kind 3
+ * (never) is then told as 3, else as 1. Set before each use (wl.c). */
+void brokerhands_open(int open);
 /* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
  * node shows in one (a password field may hold the keys), 0 else */
 int  brokerhands_keys(const BrokerHandsWin *wins, int max);
+/* An agent's screenshot (hands_capture): the boxes to paint black in one of the app's windows. Every window's boxes (as
+ * brokerhands_point: which window a box is in isn't known), moved to where this window is drawn (ox, oy: the desktop point
+ * of its window coordinate 0,0) and cut to what of the window shows (cx, cy, cw, ch, desktop points); a box with nothing
+ * left inside is dropped. → how many were written to out[][4] = { x, y, w, h }, or -1 when they don't all fit in outmax
+ * (the caller then paints the whole window black: fail closed). */
+int  brokerhands_rects(const BrokerHandsWin *wins, int max, double ox, double oy, double cx, double cy, double cw, double ch,
+                       float out[][4], int outmax);
 /* "ack N": the app has taken every input sent before sync N and said its boxes (1); "busy N": it couldn't get idle (input
  * or work still pending), its boxes may be stale (2: not settled, refused); 0 neither; -1 malformed */
 int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
+/* Hands reads an isolated system app's own tree (BOP_HANDS_TREE, docs/HANDS.md "Isolated apps"). The session asks with a
+ * "hands-ask" event {"seq":N,…}; the app answers "<N> <json object>". Pure, for tests (tests/hands_test.c):
+ * 0 and *seq, *json, *jlen (inside p) when the payload is "<1..999999> {…}" of at most BH_REPLY_MAX bytes, valid UTF-8
+ * with no NUL and no control character; -1 otherwise (nothing taken) */
+#define BH_REPLY_MAX (256 * 1024)
+#define BH_ASK_MAX   (8 * 1024)      /* the session's question (a set_value's text is at most HANDS_VALUE_MAX) */
+#define BH_ASK_MS    600             /* how long the session waits for the answer */
+int  brokerhands_reply(const char *p, size_t len, uint32_t *seq, const char **json, size_t *jlen);
+/* Asks the isolated SYSTEM app whose process is `pid` (never a third-party one): `ask` is a JSON object's inside
+ * ("\"op\":\"tree\",…", at most BH_ASK_MAX bytes) sent as {"seq":N,<ask>}; waits at most timeout_ms for its answer.
+ * → the answer's JSON text (malloc'd), or NULL (no such app, not a system app, no answer in time, a malformed one) */
+char *brokersrv_hands_ask(int pid, const char *ask, int timeout_ms);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
 int  brokersrv_hands_point(int pid, double x, double y);
 int  brokersrv_hands_keys(int pid);
+/* brokerhands_rects over the boxes of the isolated app whose process is `pid` (0 boxes when it is no isolated app) */
+int  brokersrv_hands_rects(int pid, double ox, double oy, double cx, double cy, double cw, double ch, float out[][4], int outmax);
 /* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
 void brokersrv_hands_touch(void);
 /* before a gated action into the app of `pid`: when it has had agent input since its last ack, a sync event is sent (the

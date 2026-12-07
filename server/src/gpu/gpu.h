@@ -49,6 +49,9 @@ GpuTex *gpu_tex_pixels(GpuTex *t, const uint32_t *px, int w, int h, int opaque);
 /* Only the rect r of px changed: uploaded alone into the live texture of the same size (else all of px, as above). */
 GpuTex *gpu_tex_pixels_rect(GpuTex *t, const uint32_t *px, int w, int h, int opaque, Rect r);
 GpuTex *gpu_tex_dmabuf(const GpuDmabuf *d);
+/* Drawn opaque (its 4th byte is never alpha) or not; a dmabuf's import decides it from its fourcc, which a machine's
+ * scanout (an A format whose 4th byte means nothing, vm/vmpixel.h) overrides */
+void    gpu_tex_set_opaque(GpuTex *t, int opaque);
 void    gpu_tex_free(GpuTex *t);
 int     gpu_tex_width(const GpuTex *t);       /* 0 for NULL */
 
@@ -182,6 +185,9 @@ void gpu_draw(GpuTex *t, float dx, float dy, float dw, float dh,
 /* The same with each corner's texture point given (texture pixels: top-left, top-right, bottom-left, bottom-right as x, y
  * pairs): a turned or flipped buffer (wl_surface.set_buffer_transform) drawn upright. */
 void gpu_draw_uv(GpuTex *t, float dx, float dy, float dw, float dh, const float uv[8], Rect clip, float opacity);
+/* clip (physical px of the display being drawn) filled with one premultiplied ARGB color, replacing what is there: a
+ * machine's picture with no texture at that moment keeps an opaque place (vm/vmpixel.h, GitHub #305) */
+void gpu_fill(Rect clip, uint32_t argb);
 
 /* Frosted glass over a GPU picture (docs/MOVING-WALLPAPERS.md, "The frosted surfaces over the video"): what of t lies under
  * the box (bx, by, bw × bh, a rounded rectangle of radius rad; physical px of the output being drawn), blurred as
@@ -212,5 +218,21 @@ int  gpu_scanout_tear(const GpuDmabuf *d, void (*done)(void *), void *data, int 
 int  gpu_flip_torn(void);
 /* Can it be shown directly? (output size, format and primary plane modifier) */
 int  gpu_can_scanout(const GpuDmabuf *d, int w, int h);
+
+/* The cube's snapshots (cube/snap.h, docs/CUBE.md "Snapshots"; AGENTS.md "The cube"). gpu_snap_compose draws GPU output
+ * out's newest composed frame (its own GBM buffer, never a direct scanout) into *dst (w x h, made or reused; only a
+ * snapshot's own texture; rows bottom-up as gpu_compose_to's), then clears each rect of fill (the snapshot's pixels,
+ * top row first) to argb, and tags it no-readback before any pixel enters it. 0 ok; -1 nothing kept (*dst freed and NULL if it was drawn half way).
+ * gpu_snap_compose_tex: the same from any texture (tests). A no-readback texture is refused by gpu_tex_read,
+ * gpu_tex_read_rows, gpu_frost_image and gpu_draw_frosted, and a frame that drew it (gpu_draw, gpu_tex_bind) is never
+ * read back for the remote desktop (gpu_read_next) nor by LORD_GPU_VERIFY. */
+int  gpu_snap_compose(int out, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb);
+int  gpu_snap_compose_tex(const GpuTex *src, GpuTex **dst, int w, int h, const Rect *fill, int nfill, uint32_t argb);
+/* For a pass with its own program (the cube's prism): binds t on texture unit `unit` (0..7), marking the frame when t is
+ * no-readback. 1 an external (samplerExternalOES) texture, 0 a sampler2D one, -1 not drawable (stale, NULL). */
+int  gpu_tex_bind(const GpuTex *t, int unit);
+#ifdef LORD_GPU_SNAP_TEST
+int  gpu_snap_test_read(const GpuTex *t, uint32_t *px);     /* tests only, never in lord-server */
+#endif
 
 #endif

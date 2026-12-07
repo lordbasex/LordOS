@@ -142,6 +142,55 @@ alone, `lord-server` used 0 CPU ticks in 10 s with three desktops and windows op
   arrives (`setLinuxPlacement`).
 - A theme switch keeps the desktops, the desktop in view and each window's place, Linux windows included.
 
+## Full screen in its own desktop
+
+(0.8.10) With Settings → Desktop & Dock → Desktops → "Full screen in its own desktop" on (the default) in a theme
+that declares `fullscreenDesktops` (Flow, Classic, Luna), a LordOS window going full screen (`wm.setFullscreen`, from
+the app, the Window menu's Enter Full Screen, ❖⌃F or the maximize button's menu) gets a **transient desktop**:
+
+- It goes right after the desktop the window was on (its *home*), is named after the window's app, comes into view and
+  holds that window only. Its id is negative (`sdk/desktopmodel.js` `isTransient`), so it never meets a kept id.
+- `desktopList` holds the kept desktops only; `desktopStrip` is the order on screen (each transient desktop after its
+  home, `stripOrder`). Everything that counts or names desktops by position reads `desktopList`: Settings' count and
+  names, `settings.desktopCount` and `desktopNames`, session restore (`indexOfDesktop`, `activeIndex`: a transient
+  desktop is saved as its home's position), a theme switch (`desktopsForThemeSwitch`), `desktopAt`, Move to Desktop and
+  Workspaces' activities. The switching keys, the swipe, the brief indicator and the Overview's strip read
+  `desktopStrip`.
+- It is removed when its window leaves full screen, closes, is minimized, goes picture-in-picture or is sent to another
+  desktop (a subscriber of the window list, `sdk/windows.js`); the window goes back to its home with the frame it kept.
+  Closing its home moves it along with the home's windows (`rehome`). ❖⌃F4 (Classic) on it leaves full screen.
+- A window opened while it is in view opens on its home, which comes into view unless the window is already in view on
+  another display; `wm.moveToDesktop` to it sends to its home.
+- **Other displays.** Desktops are global, so while a transient desktop is in view only its window's display shows it;
+  every other display keeps showing its home's windows (`setTransientViews`, read by `onDesktop`). They stay mounted,
+  unparked, clickable and can take the keyboard. This is the least surprising choice in a global model: the person
+  keeps working beside a full-screen video, as with separate spaces per display on macOS.
+  A press on a Linux window's own full screen reaches no node of the shell, so lord-server tells the shell (`pressed`,
+  `wl.c` `fs_pressed`) and the window comes forward; and every `wm.focus` tells lord-server the keyboard's window again,
+  even one already in front (`focusAsked`, `sdk/wayland.js`), so a click into a window on another display always takes
+  the keys from the full-screen one (`tests/fskbd_headless.sh`, three displays).
+- **Bars.** `useFullscreenBars()` names the display a transient desktop in view covers (none in the Overview). There the
+  menu bar and Dock (Flow) or taskbar (Classic, Luna: `<FullscreenEdge>`) slide out and come back over the window when
+  the pointer rests at their edge (`useEdgeReveal`). The window is drawn in the `fullscreen` layer, under them; the
+  capture indicator's pill (`notification`), Hands' banner (`agent`) and system prompts stay above.
+- In the Overview its card is black with the app's icon and name; it can't be renamed or dragged, and its × or its menu's
+  Exit Full Screen leave full screen. Windows can't be dropped on it.
+- **Linux and Xwayland apps** (phase C). When lord-server shows a Linux window full screen (the app's own request: F11,
+  a video; its "fullscreen" event, `sdk/wayland.js`), the window gets a transient desktop the same way
+  (`linuxFullscreenDesktop`, a record with `linux: true`). Its full screen stays lord-server's: the record only moves
+  the window and tells lord-server (`lord.wayland.fullscreenDesktop(id, true)`) to draw the shell's bars, Dock, menus,
+  search and launcher over it from the Dock's layer up and to leave the keys a LordOS surface takes there (docs/LAYERS.md
+  "The safety band over a Linux app's own full screen"). Switching away parks the window as any window on a hidden
+  desktop, but its full screen is kept: lord-server only stops presenting it (wl.c `fs_put_away`), the app never hears
+  of a full screen it didn't ask to leave (Chromium's F11 lost count when it did), and the shell hears "unfullscreen"
+  with `away`, so the desktop stays (`args.fsAway`); back on it, it is presented again. The Overview parks it too while it shows. A plain
+  "unfullscreen" (the app left full screen) removes the desktop; the Overview card's × asks lord-server to end its full
+  screen (`lord.wayland.exitFullscreen`). The window and the record enter and leave in an order that never parks the
+  window on the way, which would take its full screen away and give it back. The capture pill keeps fs-pill's rule (3 s
+  when a capture starts or the full screen begins, and at the top edge).
+- Off (the setting, Workspaces, a community theme, a capture, an isolated app's window): full screen stays in place, a
+  LordOS window in the `floating` layer above the bars and a Linux window over the whole scene, as before.
+
 ## Checked
 
 `server/tests/desktop_model_test.mjs` and `build/keygrab-test`. On VM 116, an isolated headless session driven

@@ -29,7 +29,8 @@ typedef struct {
     int autolock_s;            /* 0 = never (the session keyring) */
 } Vault;
 
-typedef struct { int fd, role; VwRx rx; } Chan;
+/* tag: an app channel's name for lord-server's control channel (attach's "tag", > 0; 0: none): the channel an app-req is for */
+typedef struct { int fd, role; VwRx rx; unsigned tag; } Chan;
 
 extern Vault vaults[V_COUNT];
 extern int vault_dirfd;
@@ -57,5 +58,12 @@ int  keyring_bus_wants_out(void);
 void keyring_bus_dispatch(void);
 void keyring_lock_changed(void);
 void keyring_prompt_result(unsigned prompt, int ok);
+
+/* Mail's keys (mailkeys.c, docs/MAIL-SIGN-ENCRYPT.md) */
+int  mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);   /* 1 if it handled op */
+void mailkeys_done(const Vj *j, VMsg *m);             /* lord-server's VW_CTL "mailpriv-done" */
+int  system_event_fds(const char *json, const int *fds, int nfds);
+Chan *vault_chan_by_fd(int fd);
+uint8_t *vault_read_fd(int fd, size_t max, size_t *len);   /* a regular file or memfd, into the secrets arena */
 
 #endif

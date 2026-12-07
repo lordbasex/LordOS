@@ -1,13 +1,13 @@
 # System Information, LordBench and hardware reports
 
-**Status: built and released** (first a design proposal). **Built and released in 0.8.5-beta (2026-10-27; see "Work plan for 0.8.5" below): the collector, `lordos-sysreport report|fetch`, the System Information app (Overview, Hardware, Compatibility, Checks, Report), the Sandbox Probe and the shared measurement library `server/src/bench`. LordBench's first part was released in 0.8.6-beta (2026-10-30): the `lord-bench` helper, its CPU, memory, GPU, storage and sustained workloads, the interface (layout, paint, shaping) and video workloads, the desktop-impact mode (the compositor's frames, their phases and pointer-to-screen latency under load), the boot test, the guards, `lordos-sysreport bench` and System Information's Performance tab are built, with two of the three reference machines (VM 116 and the Raspberry Pi 5 16 GB; see "Built so far" under 0.8.6); the modest x86 PC reference is not, and moved to 0.8.7 with hardware video decoding (2026-10-29). Community reports were released in 0.8.7-beta (2026-11-01; see "Built so far" under 0.8.7: the report format, Share on GitHub, the issue form and its workflow, the catalogue and its signed snapshot in the Compatibility panel); a `checks` subcommand of `lordos-sysreport` is not built.** What has been reported so far (32 physical machines, 14 of them with a report's data and five with a graphics card report only, and 4 virtual machines), compared by GPU, CPU, kind and version, is in `HARDWARE-REPORT.md`; the catalogue and the signed snapshot hold only the accepted ones (so far #42). It plans three releases and a later stage:
+**Status: built and released** (first a design proposal). **Built and released in 0.8.5-beta (2026-10-27; see "Work plan for 0.8.5" below): the collector, `lordos-sysreport report|fetch`, the System Information app (Overview, Hardware, Compatibility, Checks, Report), the Sandbox Probe and the shared measurement library `server/src/bench`. LordBench's first part was released in 0.8.6-beta (2026-10-30): the `lord-bench` helper, its CPU, memory, GPU, storage and sustained workloads, the interface (layout, paint, shaping) and video workloads, the desktop-impact mode (the compositor's frames, their phases and pointer-to-screen latency under load), the boot test, the guards, `lordos-sysreport bench` and System Information's Performance tab are built, with two of the three reference machines (VM 116 and the Raspberry Pi 5 16 GB; see "Built so far" under 0.8.6); the modest x86 PC reference is not, and moved to 0.8.7 with hardware video decoding (2026-10-29). Community reports were released in 0.8.7-beta (2026-11-01; see "Built so far" under 0.8.7: the report format, Share on GitHub, the issue form and its workflow, the catalogue and its signed snapshot in the Compatibility panel); a `checks` subcommand of `lordos-sysreport` is not built.** What has been reported so far (36 physical machines, 16 of them with a report's data and seven with a graphics card report only, and 4 virtual machines), compared by GPU, CPU, kind and version, is in `HARDWARE-REPORT.md`; the catalogue and the signed snapshot hold only the accepted ones (so far #42). It plans three releases and a later stage:
 
 | Release | What |
 |---|---|
 | **0.8.5 — System Information** | Every piece of hardware detected, what LordOS uses (above all the GPU), the services, the paper's claims checked on this machine, JSON/Markdown reports. |
 | **0.8.6 — LordBench** | Measurements of CPU, memory, GPU, the compositor, video and storage under recorded, reproducible conditions, with versioned results. |
 | **0.8.7 — Community hardware reports** | Publishing reports as GitHub issues, validating them, and a tested-hardware catalogue on lordos.org that the app also reads. Also LordBench's x86 PC reference and hardware video decoding, moved from 0.8.6 (2026-10-29), and GPU drag for the whole drag and the rest of the desktop under load on the Pi 5 (fewer pixels per frame, what slows V3D), moved on 2026-10-30. |
-| **Later — Lumo and AutoTune** | `ROADMAP.md`, "Lumo, the local assistant": explains a report and tunes settings from what the machine measured. |
+| **Later — Alma and AutoTune** | `ROADMAP.md`, "Alma, the local assistant": explains a report and tunes settings from what the machine measured. |
 
 Each claim of the paper, how it is checked today and what is still missing: `PAPER-VALIDATION.md`.
 
@@ -26,7 +26,7 @@ server/src/bench/            LordBench workloads (library)
         │
         ├── lord-server: lord.sysinfo (js_hw.c) → apps/sysinfo        (the app)
         ├── lordos-sysreport  report | fetch | bench [--quick|--full] [--json]  (CLI, runs as the user)
-        └── tests (fake sysfs trees, fixtures) and, later, Lumo's tools
+        └── tests (fake sysfs trees, fixtures) and, later, Alma's tools
 ```
 
 - **`lordos-sysreport`** is an ordinary user command in `/usr/bin` that the user or a test script

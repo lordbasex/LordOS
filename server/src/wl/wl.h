@@ -53,6 +53,12 @@ void wl_pointer_grab(int nbuttons, const int *down, const int *button);
 int  wl_key(int code, int value, const KeyInfo *k);
 void wl_keymap_changed(void);
 int  wl_send_paste(void);               /* synthetic Ctrl+V to the Linux app with the keyboard */
+/* (gtkmenu.h) one shortcut of a menu row, sent only to window id when it has the keyboard: mods are core
+ * modifiers (bit 0 Shift, 2 Ctrl, 3 Alt), code an evdev key. 1 sent. */
+int  wl_send_shortcut(int id, unsigned mods, int code);
+/* (gtkmenu.h) window id may get a menu row's application action: its client's pid with its app id in app, 0 if not
+ * (no such mapped toplevel; Xwayland, sandboxed, an isolated LordOS app, protected, or its process gone) */
+int  wl_gtkmenu_window(int id, char *app, size_t n);
 int  wl_has_key_focus(void);            /* does a Linux app have the keyboard? */
 #ifdef LORD_TEST_HOOKS
 int  wl_test_xwl(void);                /* build/lord-server-test only: a connection taken as Xwayland's (testhooks.h) */
@@ -62,6 +68,8 @@ int  wl_test_xwl(void);                /* build/lord-server-test only: a connect
 int  wl_text_caret(float *x, float *y, float *w, float *h);
 int  wl_focus_protected(void);
 int  wl_hands_isolated_point(float x, float y, struct Node *hit);   /* Hands: an isolated app's handsDeny (1) or protected (2) box there, -1 not settled */
+void wl_hands_capture_prepare(void); /* Hands: before an agent's capture: every isolated app with a window says its boxes again (one that doesn't: its windows black) */
+char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy);   /* Hands: an isolated system app's answer about the window that node shows (malloc'd JSON), NULL none */
 int  wl_hands_isolated_keys(void);    /* Hands: the isolated app with the keyboard shows a handsDeny (1) or protected (2) node, -1 not settled */          /* is that app's window a protected one? */
 int  wl_textinput_secret(void);         /* its focused field said it is a password, a PIN or hidden text (text-input-v3) */
 const char *wl_focus_app(void);         /* the isolated app with the keyboard, or NULL */
@@ -85,6 +93,8 @@ void wl_close(int id);                  /* asks the app to close the window */
 void wl_close_all(int ms);              /* every app asked to close, then waits for them: at most ms */
 const char *wl_kill(int id);            /* Force Quit: SIGKILL to its client (same user only); NULL or an error code */
 void wl_set_state(int id, int maximized, int fullscreen);
+void wl_set_fs_desktop(int id, int on);   /* its fullscreen has a desktop of its own: the shell's bars are drawn over it */
+void wl_exit_fullscreen(int id);          /* LordOS takes it out of fullscreen (the person asked) */
 void wl_set_tiled(int id, int edges);   /* snapped: its edges against the work area (1 left, 2 right, 4 top, 8 bottom) */
 void wl_set_work_areas(const int (*rects)[4], int n);   /* each display's work area (x, y, w, h): configure_bounds */
 void wl_set_fixed(int id, int fixed);     /* locked by the theme: no maximize or minimize offered or done */
@@ -133,6 +143,7 @@ void wl_paint_popups(Canvas *c);
 
 /* Presentation (main.c). */
 int  wl_gpu_layers_empty(void);             /* no app window, fullscreen or menu to draw (the buffer-age scissor) */
+int  wl_gpu_layer1_busy(void);              /* a fullscreen surface, menu, popup or drag icon is drawn over the desktop */
 void wl_gpu_draw_layer(int layer);          /* 0 = windows (below the UI), 1 = menus and fullscreen */
 void wl_paint_fullscreen(Canvas *out);      /* CPU path: the fullscreen window over the frame */
 int  wl_fullscreen_active(void);
@@ -213,9 +224,14 @@ int  wl_drag_files_taken(void);
  * caller, and only then); wl_drop_release_done, right after the release went to JS, cancels a drop nobody
  * claimed. Once its list is read (within DNDG_READ_MS), the "filesdrop" event (window 0) says the local paths
  * are ready: wl_drop_paths gives them (n paths, each ended by its NUL), wl_drop_clear forgets them. */
-int  wl_drop_claim(void);
+int  wl_drop_claim(int want);           /* want: DNDG_* (dndgate.h) it takes; the kind asked for, 0 if not taken */
 void wl_drop_release_done(void);
 const char *wl_drop_paths(int *n);
+/* (0.8.10, QA ws231) a drop of text (a link from a browser) or of one file's bytes (a browser's image), once read:
+ * wl_drop_text the text (UTF-8, control characters left out: dndg_text); wl_drop_take_data the bytes (malloc'd, the
+ * caller frees them) and their checked file name (dndg_data_name), given once. */
+const char *wl_drop_text(size_t *len);
+char *wl_drop_take_data(size_t *len, char *name, size_t n);
 void wl_drop_clear(void);
 
 /* xdg-foreign-v2: the window an app exported with that handle (a portal's "wayland:<handle>" parent),

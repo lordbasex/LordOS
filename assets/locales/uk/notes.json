@@ -69,5 +69,6 @@
   "color.green": "Зелений",
   "color.blue": "Синій",
   "color.purple": "Фіолетовий",
-  "color.gray": "Сірий"
+  "color.gray": "Сірий",
+  "textArea": "Текст нотатки"
 }

@@ -89,7 +89,8 @@ check('the history keeps the last 50', big.back.length === 50 && big.back[0] ===
 // each native app with a history of its own listens (Files' folders, the Store's app page, Mail's one-pane reading,
 // Settings' sections, Help's articles)
 const { readFileSync } = await import('node:fs');
-const src = (app) => readFileSync(path.join(root, 'apps', app, 'index.jsx'), 'utf8');
+// Mail's window lives in Main.jsx since Mail stage 1
+const src = (app) => readFileSync(path.join(root, 'apps', app, app === 'mail' ? 'Main.jsx' : 'index.jsx'), 'utf8');
 check('Files walks its folder history', /useNavigateButtons\(\(d\) => goHistory\(d === 'back' \? -1 : 1\)\)/.test(src('files')));
 check('the Store leaves and reopens an app\'s page', /useNavigateButtons\(/.test(src('store')) && /setApp\(null\)/.test(src('store')));
 check('Mail goes back to the list in one pane', /useNavigateButtons\(\(d\) => \{ if \(single\) setOpened/.test(src('mail')));

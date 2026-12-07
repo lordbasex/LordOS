@@ -9,10 +9,10 @@
 //   src      where it comes from: 'kernel' | 'lordos' | 'program' (sdk/programdesc.json, English) | 'app' (a LordOS app's
 //            manifest) | 'desktop' (a .desktop Comment, localized) | 'flatpak' (its exported entry's Comment, localized)
 //            | 'web' | 'man' (its manual page's NAME, a translated page first) | 'unit' (a systemd unit's Description=)
-//            | 'pkg' (the installed package's description, Debian's translation when apt has it) | 'lumo' (translated
+//            | 'pkg' (the installed package's description, Debian's translation when apt has it) | 'alma' (translated
 //            by Sentinela's local model, kept in ~/.cache/lordos/descriptions/<lang>.json);
 //   pkg, pkgText: the package that owns the program and its one line, when the main text is another one's;
-//   english  the text is English while the interface isn't (offer "Translate with Lumo").
+//   english  the text is English while the interface isn't (offer "Translate with Alma").
 // pending: lord-server's worker thread is still reading (lord.monitor.describe; ask again a moment later). Nothing is
 // run, nothing goes to the network: dpkg's database, apt's translation lists, manual pages, units and .desktop entries.
 import { createDescriber } from './describemodel.js';
@@ -40,4 +40,4 @@ const d = createDescriber({
     fs.writeAsync(`${CACHE_DIR}/${lang}.json`, text).catch(() => { /* kept in memory */ });
   },
 });
-export const { describeProgram, describeApp, saveLumoTranslation } = d;
+export const { describeProgram, describeApp, saveAlmaTranslation } = d;

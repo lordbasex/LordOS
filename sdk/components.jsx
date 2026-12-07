@@ -3,8 +3,8 @@
 import { View, Text, addListener, displayFor, onCommit, onScreenChange, capsLock } from '@lordos/runtime';
 import { Component, createContext, memo, use, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme, stateBorder, bevelStyle } from './theme.js';
-import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf } from './windows.js';
-import { onDesktop } from './desktopmodel.js';
+import { getApp, windows, openedAt, wm, activeDesktop, onActiveDesktop, appContentNodes, appRegistry, workAreaOf, transientDesktops, overviewShowing } from './windows.js';
+import { onDesktop, escapeLeavesFullScreen } from './desktopmodel.js';
 import { useStore } from './store.js';
 import { textDirection, direction, t as tr } from './i18n.js';
 import { SCROLLBAR, scrollbarMode, thumbGeometry, offsetForThumb, nearEdge, hitThumb, barShown, barOpacity, hideTime, barWidth } from './scrollbar.js';
@@ -94,8 +94,10 @@ export function Spinner({ size = 14, color, thickness }) {
 // final (Hands, docs/HANDS.md "Preparing a window"): the button does the final step (Restore, Delete, Connect…), which an
 // AI agent never presses, even in a window the person lent it: true always, false never; by default a primary or
 // destructive button is final inside a person-only surface or a lent window ('auto'), any other one not.
+// accessibilityLabel: the button's name for a screen reader and for Hands' UI tree when it only shows a glyph (↑, ↓);
+// a button with a label is named by it.
 export const finalOf = (final, auto) => (final === true ? true : final === false ? undefined : auto ? 'auto' : undefined);
-export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny, final }) {
+export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny, final, accessibilityLabel }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const [run, running] = usePending((...a) => onClick?.(...a));
@@ -111,6 +113,7 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
   return (
     <View onClick={press} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!waiting }} handsDeny={handsDeny || undefined}
+      accessibilityLabel={accessibilityLabel || undefined}
       handsFinal={finalOf(final, primary || destructive)} focusable={focusable && !disabled}
       style={[{ height: small ? 22 : 28, paddingHorizontal: small ? 10 : 14, borderRadius: small ? t.controlRadiusSmall : t.controlRadius, flexDirection: 'row', gap: 6,
         justifyContent: 'center', alignItems: 'center', backgroundColor: bg, ...border, ...rich,
@@ -132,8 +135,13 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
 const PENDING_HOLD_MS = 1500;
 // final: an immediate-effect switch is the final step inside a person-only surface or a lent window by default ('auto');
 // false for a switch that is only a field of a form with its own Save, true everywhere (Hands, docs/HANDS.md)
-export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError, final }) {
+// accessibilityLabel: the switch's name for a screen reader and for Hands' UI tree; inside a <FormRow> it is the row's
+// label by itself (RowLabelContext), so a form's switches can be told apart. handsDeny: the person's own switch, never
+// an AI agent's (docs/HANDS.md), as on Button.
+export const RowLabelContext = createContext('');
+export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError, final, accessibilityLabel, handsDeny }) {
   const t = useTheme();
+  const rowLabel = useContext(RowLabelContext);
   const [want, setWant] = useState(null);
   const [run, running] = usePending(async (v) => { try { await onChange(v); return { ok: true }; } catch (e) { return { ok: false, e }; } });
   useEffect(() => {
@@ -157,8 +165,9 @@ export function Toggle({ on, onChange, small, focusable = true, busy = false, pe
   };
   const w = small ? 36 : 42, h = small ? 20 : 24, k = h - 4;
   return (
-    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)}
-      handsSetValue={(v) => { const want = /^(1|true|on|yes)$/i.test(String(v)); if (want !== !!on) flip(); }}
+    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityLabel={accessibilityLabel || rowLabel || undefined}
+      accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)} handsDeny={handsDeny || undefined}
+      handsSetValue={(v) => { const want = /^(1|true|on|yes|checked)$/i.test(String(v)); if (want === !!shown) return true; if (waiting) return false; flip(); return true; }}
       style={{ width: w, height: h, borderRadius: h / 2, direction: 'ltr',
       backgroundColor: shown ? t.accent : t.control, opacity: waiting ? 0.7 : 1 }}>
       <View style={{ position: 'absolute', top: 2, left: shown ? w - k - 2 : 2, width: k, height: k, borderRadius: k / 2,
@@ -432,7 +441,8 @@ export function ScrollView({ style, contentStyle, children, scrollRef, gutter, r
         <ScrollReveal.Provider value={reveal}>{children}</ScrollReveal.Provider>
       </View>
       {geom && (
-        <View onMouseDown={(e) => {
+        // the scroll bar is not a control for Hands or a screen reader (role "none"): they scroll the view itself
+        <View accessibilityRole="none" onMouseDown={(e) => {
           if (!outer.current) return;
           e.stopPropagation();
           st.current.grab = along(e.x, e.y, lord.getLayout(outer.current.id)) - geom.top;
@@ -468,7 +478,10 @@ const setFocus = (tok) => {
   noteTextField('input', tok !== null ? () => carets.get(tok)?.() || null : null);
 };
 
-addListener('pointerdown', () => { if (!focusedNow) setFocus(null); focusedNow = false; });
+// (a press inside a surface marked keepTextFocus leaves the keys where they are: the Approve button of Alma's card,
+// sdk/almapanel.jsx, must not take them from the field Alma is about to type into)
+const keepsTextFocus = (n) => { for (let p = n, i = 0; p && i < 256; p = p.parent || p.host, i++) if (p.props && p.props.keepTextFocus) return true; return false; };
+addListener('pointerdown', (e) => { if (!focusedNow && !(e && keepsTextFocus(e.target))) setFocus(null); focusedNow = false; });
 addListener('keydown', (e) => { if (focused && handlers.has(focused)) handlers.get(focused)(e); });
 
 export const hasTextFocus = () => focused !== null;
@@ -499,11 +512,32 @@ export function takeTextFocus(token, handler, onChange) {
   focusedNow = true;
   setFocus(token);
 }
+// A press inside a custom field that already has the keys: it keeps them. Without this the press counted as a click
+// elsewhere (the listener above) and the field lost the keys on every second press: placing the caret and then
+// dragging a selection left Backspace, Delete and typing with nowhere to go (Mail's body, 0.8.9.6.4~ws196).
+export function keepTextFocus(token) { if (focused === token) focusedNow = true; }
 export function releaseTextFocus(token, onChange) {
   if (onChange) focusSubs.delete(onChange);
   handlers.delete(token);
   if (focused === token) setFocus(null);
 }
+// A field of the SDK's own that is not a TextInput: the password field typed outside JavaScript (passwordfield.jsx).
+// It is a text field to everything here: it has the keys (handler: what a key event does, though its keys do not come
+// this way), a place in its form's Tab order, a box Tab goes on from, and the menu a field opens.
+export const fieldFocus = {
+  Order: FieldOrder,
+  add(token, handler, sync, box, order) { handlers.set(token, handler); focusSubs.add(sync); boxes.set(token, box); order?.push(token); },
+  remove(token, sync, order) {
+    if (order && order.includes(token)) order.splice(order.indexOf(token), 1);
+    focusSubs.delete(sync); handlers.delete(token); boxes.delete(token);
+    if (focused === token) setFocus(null);
+  },
+  // press: during a press of the pointer (so the press is not taken as a click elsewhere)
+  take(token, press) { if (press) focusedNow = true; if (handlers.has(token) && focused !== token) setFocus(token); },
+  drop(token) { if (focused === token) setFocus(null); },
+  has: (token) => focused === token,
+  Menu: (props) => <FieldMenu {...props} />,
+};
 export const textFocusOwner = () => focused;
 // the box (host instance) of the TextInput or TextArea with the keys, null for none or an app's own field: Hands asks
 // whether the keys would go to a password field (sdk/hands.jsx)
@@ -617,7 +651,10 @@ function spellAt(ranges, value, pos, set) {
 // Where the caret and the selection go comes from the text as drawn (lord.text.carets): in Hebrew or Arabic with numbers
 // or Latin the selection may be several boxes and ← → move on screen, and the caret never stops inside an emoji, a flag
 // or a letter with its accents.
-export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, style, secure, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true }) {
+// accessibilityLabel: the field's name for a screen reader and Hands' UI tree when it has no placeholder that says it; with
+// neither, the label of the <FormRow> it is in (RowLabelContext), as a Toggle's.
+export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, onBlur, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const token = useRef({}).current;
@@ -660,7 +697,8 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
   const [caps, setCaps] = useState(capsLock);          // Caps Lock, for a password field's hint
   const [eyeTip, setEyeTip] = useState(false);
   const eyeRef = useRef(null);
-  latest.current = { value, onChange, onSubmit, onCancel, onKeyDown };
+  latest.current = { value, onChange, onSubmit, onCancel, onKeyDown, onBlur };
+  const hadFocus = useRef(false);
   // what is selected becomes the primary selection (never a password field's)
   const publish = () => { const r = primaryStep(prim.current, at.current, secureRef.current); prim.current = r.last; publishPrimary(r.text); };
   const order = useContext(FieldOrder);
@@ -695,6 +733,10 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
     const caretRect = () => { if (!caret.current) return null; const [x, y, , h] = lord.getLayout(caret.current.id); return { x, y, h }; };
     const sync = () => {
       setIsFocused(focused === token);
+      // onBlur: the keys just left this field (a press elsewhere, Tab, another field), told once
+      const left = hadFocus.current && focused !== token;
+      hadFocus.current = focused === token;
+      if (left) { try { latest.current?.onBlur?.(); } catch (e) { /* the field's owner */ } }
       if (focused !== token) setRevealed((r) => revealAfter(r, 'blur'));    // the eye closes with the focus
       if (focused === token && !secureRef.current) ime.attach(token, caretRect, { inline: true }); else ime.detach(token);
     };
@@ -904,11 +946,13 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
     // screen or an area, recordings, the remote desktop and shared screens, and refuses its window captured alone
     // (paint_capture_until); the maintainer's rule: a password is never captured (GitHub #219 follow-up)
     <View ref={box} onMouseDown={onDown} onDoubleClick={onDouble} onClick={onClick} onContextMenu={onMenu}
-      focusable focusRing={false} onFocus={onKeyFocus} protected={!!secure}
-      // Hands (docs/HANDS.md): a text field with its placeholder as its name and its value, never a password's
-      accessibilityRole="textfield" accessibilityLabel={placeholder || undefined} accessibilityState={{ secure: !!secure }}
-      accessibilityValue={secure ? undefined : value || ''}
-      handsSetValue={secure ? undefined : (v) => { latest.current.onChange?.(String(v)); return true; }}
+      focusable focusRing={false} onFocus={onKeyFocus} protected={!!secure || !!secret}
+      // Hands (docs/HANDS.md): a text field with its placeholder as its name and its value, never a password's. `secret`:
+      // a password field whose app shows it in clear on the person's own "Show" (secure false then): still protected,
+      // still without a value and still a password for an AI agent and every capture, at every Hands level
+      accessibilityRole="textfield" accessibilityLabel={accessibilityLabel || placeholder || rowLabel || undefined} accessibilityState={{ secure: !!secure || !!secret }}
+      accessibilityValue={secure || secret ? undefined : value || ''}
+      handsSetValue={secure || secret ? undefined : (v) => { latest.current.onChange?.(String(v)); return true; }}
       style={[{ height: Math.max(28, size + 15), paddingHorizontal: 10, borderRadius: t.controlRadius, flexDirection: 'row', alignItems: 'center',
         // the cursor goes to the logical end: on the left if the text is Arabic or Hebrew
         direction: secure ? 'ltr' : value ? textDirection(value) : 'inherit',
@@ -982,7 +1026,8 @@ function FieldTip({ text }) {
 // in one piece with the caret and the selection over it. A paste keeps its line breaks. Grows with its rows. A triple
 // click selects the line (up to its line breaks, not the row); Undo, Redo, the right-click menu and the primary selection
 // (select to copy, middle click to paste) work as in a TextInput.
-export function TextArea({ value, onChange, placeholder, onCancel, style, size = 13, minRows = 3, spellCheck = true, writing: allowWriting = true }) {
+export function TextArea({ value, onChange, placeholder, onCancel, style, size = 13, minRows = 3, spellCheck = true, writing: allowWriting = true, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const token = useRef({}).current;
@@ -1182,7 +1227,7 @@ export function TextArea({ value, onChange, placeholder, onCancel, style, size =
   return (
     <View ref={box} onMouseDown={onDown} onDoubleClick={onDouble} onClick={onClick} onContextMenu={onMenu}
       focusable focusRing={false} onFocus={onKeyFocus}
-      accessibilityRole="textarea" accessibilityLabel={placeholder || undefined} accessibilityValue={value || ''}
+      accessibilityRole="textarea" accessibilityLabel={accessibilityLabel || placeholder || rowLabel || undefined} accessibilityValue={value || ''}
       handsSetValue={(v) => { onChange?.(String(v)); return true; }}
       style={[{ minHeight: minRows * lineH + 2 * pad, padding: pad, borderRadius: t.controlRadius, direction: 'ltr',
         backgroundColor: t.inputBg, border: `1px solid ${isFocused && t.inputFocus !== 'underline' ? t.accent : t.separator}`, overflow: 'hidden' }, style]}>
@@ -1252,7 +1297,11 @@ function useWheelStep() {
 
 // Number with − and + buttons (e.g. font size). One Tab stop: ↑ and → (← in right to left) add a step, ↓ and ← take one,
 // Page Up and Page Down ten, Home and End go to min and max. The wheel over it adds or takes a step.
-export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true }) {
+// label: what the number is ("hours"), for a screen reader and an AI agent (Hands): the control reads "hours 05" and its
+// buttons "hours −" and "hours +" instead of three bare signs (QA ws224, F6). The number between them is a spinbutton
+// named by the label alone, with its value, that set_value sets (held to min and max like a press on − or +): a timer
+// of 25 minutes is one step, not twenty presses (an app's skill names it so: docs/HANDS.md "App skills").
+export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step = 1, format = (v) => String(v), width = 56, focusable = true, label }) {
   const t = useTheme();
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
   const w = useWheelStep();
@@ -1262,17 +1311,23 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
     if (v !== value) set(v);
     return true;
   };
-  const Btn = ({ label, d }) => (
-    <View onClick={() => set(value + d)} style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{label}</Text>
+  const Btn = ({ sign, d }) => (
+    <View onClick={() => set(value + d)} accessibilityRole="button" accessibilityLabel={label ? `${label} ${sign}` : undefined}
+      style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{sign}</Text>
     </View>
   );
   return (
     <View focusable={focusable} onKeyDown={onKey} onFocus={w.onFocus} onBlur={w.onBlur} onWheel={(e) => w.wheel(e, { value, min, max, step }, set)}
+      accessibilityLabel={label ? `${label} ${format(value)}` : undefined}
       style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.control, borderRadius: t.controlRadius, height: 26 }}>
-      <Btn label="−" d={-step} />
-      <Text style={{ width, textAlign: 'center', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
-      <Btn label="+" d={step} />
+      <Btn sign="−" d={-step} />
+      <View accessibilityRole="spinbutton" accessibilityLabel={label || undefined} accessibilityValue={String(value)}
+        handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; set(n); return true; }}>
+        {/* at least `width`, wider for a longer value on one line (QA 228: "Predeterminada (40 px)" took two) */}
+        <Text style={{ minWidth: width, textAlign: 'center', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: t.text }}>{format(value)}</Text>
+      </View>
+      <Btn sign="+" d={step} />
     </View>
   );
 }
@@ -1281,7 +1336,9 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
 // A Tab stop: ← → (swapped in right to left) and ↓ ↑ move it by step (a twentieth of the range unless given), Page Down
 // and Page Up by a tenth, Home and End to the ends. The wheel over it moves it by step too. track: the bar's color when
 // t.control wouldn't show (a slider on a box that is t.control itself).
-export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, focusable = true, track }) {
+// accessibilityLabel: what the slider sets, for a screen reader and Hands' UI tree; in a <FormRow> the row's label by itself
+export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, focusable = true, track, accessibilityLabel }) {
+  const rowLabel = useContext(RowLabelContext);
   const t = useTheme();
   const rtl = direction() === 'rtl';
   const w = useWheelStep();
@@ -1309,7 +1366,7 @@ export function Slider({ value, onChange, min = 0, max = 1, width = 160, step, f
   const f = (value - min) / (max - min || 1);
   return (
     <View ref={ref} onMouseDown={(e) => { drag.current = true; at(e.x); }} focusable={focusable} onKeyDown={onKey}
-      accessibilityRole="slider" accessibilityValue={String(Math.round(value * 1000) / 1000)}
+      accessibilityRole="slider" accessibilityLabel={accessibilityLabel || rowLabel || undefined} accessibilityValue={String(Math.round(value * 1000) / 1000)}
       handsSetValue={(v) => { const n = Number(v); if (!Number.isFinite(n)) return false; onChange(Math.max(min, Math.min(max, n))); return true; }}
       onFocus={w.onFocus} onBlur={w.onBlur} onWheel={(e) => w.wheel(e, { value, min, max, step: step || (max - min) / 20 }, onChange)}
       style={{ width, height: 20, borderRadius: 10, justifyContent: 'center', direction: 'ltr' }}>
@@ -1489,6 +1546,28 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
   );
 });
 
+// (0.8.10) A window the person put full screen from the shell (the maximize button's menu, the Window menu, ❖⌃F:
+// wm.setFullscreen's `shell`): the app may have no way out of its own, and Esc is a text field's while one has the
+// keyboard. Resting the pointer on the top edge of the display shows "Exit Full Screen", centred; it hides when the
+// pointer leaves that band. inset: on a full-screen desktop, the top bar the theme brings back over the window at that
+// edge (its work area's top margin there), so the button sits just under it.
+function ExitFullScreen({ id, inset = 0 }) {
+  const [show, setShow] = useState(false);
+  const label = tr('shell.window.exitFullScreen');
+  return (
+    <View onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: show ? 44 + inset : 3, alignItems: 'center' }}>
+      {show ? (
+        <View accessibilityRole="button" accessibilityLabel={label} onMouseDown={(e) => e.stopPropagation()} onClick={() => wm.setFullscreen(id, false)}
+          style={{ marginTop: 8 + inset, height: 28, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(30,30,34,0.92)',
+            border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 6px 18px rgba(0,0,0,0.45)' }}>
+          <Text style={{ fontSize: 12.5, fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap' }}>{label}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 // Fullscreen and picture-in-picture windows (wm.setFullscreen / wm.setPip): above the
 // theme, without its frame. startShell places them; the theme doesn't have to do anything.
 // Fullscreen belongs to its desktop: on a hidden one it stays mounted and display: none, so the app
@@ -1496,6 +1575,12 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
 export function FloatingWindows() {
   const list = useStore(windows);
   const desktop = useStore(activeDesktop);
+  // windows full screen in their own desktop (sdk/windows.js transientDesktops): drawn in the `fullscreen` layer, under
+  // the Dock and the bars, which hide over them and come back at their edge
+  const own = useStore(transientDesktops, (rs) => rs.map((r) => r.win).join('\n'));
+  // the Overview is drawn in the base tree under that layer: while it shows, such a window steps aside (its card in the
+  // strip stands for it), as the desktop's own windows become the Overview's miniatures
+  const overviewOn = useStore(overviewShowing);
   const fs = list.filter((w) => w.fullscreen && !w.minimized);
   const pips = list.filter((w) => w.pip && !w.minimized && !w.fullscreen);
   const drag = useRef(null);
@@ -1508,10 +1593,12 @@ export function FloatingWindows() {
       windows.set((ws) => ws.map((w) => (w.id === d.id ? { ...w, pip: f } : w)));
     });
     const offUp = addListener('pointerup', () => { drag.current = null; });
+    // Esc: the front full-screen window of the desktop in view leaves full screen (desktopmodel.js
+    // escapeLeavesFullScreen; through wm.setFullscreen, so a full-screen desktop goes with it)
     const offKey = addListener('keydown', (e) => {
-      if (e.key !== 'Escape' || hasTextFocus()) return;
+      if (e.key !== 'Escape') return;
       const top = windows.get().filter((w) => w.fullscreen && !w.capture && onActiveDesktop(w)).pop();
-      if (top) windows.set((ws) => ws.map((w) => (w.id === top.id ? { ...w, fullscreen: false } : w)));
+      if (top && escapeLeavesFullScreen(top, getApp(top.id), hasTextFocus())) wm.setFullscreen(top.id, false);
     });
     return () => { offMove(); offUp(); offKey(); };
   }, []);
@@ -1536,16 +1623,19 @@ export function FloatingWindows() {
       {fs.map((w) => {
         const d = displayFor(w);              // the display the window was on (docs/DISPLAYS.md)
         const here = onDesktop(w, desktop);
+        const space = !w.capture && own.split('\n').includes(w.id);
+        const shown = here && !(space && overviewOn);
         // a capture window (Screenshots' ❖⇧4) goes above every layer. keepFocus: a press on it is not a
         // click elsewhere, so the menu, sheet or text field under the still stays as it was. A press on it brings it
         // to the front, so it has the keyboard again (AppHost: only the front window does)
         const win = (
         <View key={w.id} keepFocus={w.capture || undefined} onMouseDownCapture={() => { if (wm.focused() !== w.id) wm.focus(w.id); }}
-          style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: here ? 'flex' : 'none' }}>
+          style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: '#000', display: shown ? 'flex' : 'none' }}>
           <AppHost id={w.id} focused={here} />
+          {w.shellFull && !w.capture ? <ExitFullScreen id={w.id} inset={space ? Math.max(0, workAreaOf(d).y - d.y) : 0} /> : null}
         </View>
         );
-        return w.capture ? <Layer key={w.id} name="capture">{win}</Layer> : win;
+        return w.capture ? <Layer key={w.id} name="capture">{win}</Layer> : space ? <Layer key={w.id} name="fullscreen">{win}</Layer> : win;
       })}
     </>
   );

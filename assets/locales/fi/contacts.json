@@ -70,5 +70,6 @@
   "type.work": "työ",
   "unavailable": "Yhteystiedot eivät ole käytettävissä",
   "unavailableHint": "Sähköposti- ja kalenteripalvelu (lord-maild) ei ole käynnissä tai sitä ei ole asennettu.",
-  "untitledGroup": "Nimetön ryhmä"
+  "untitledGroup": "Nimetön ryhmä",
+  "acctLabel": "{name} – Yhteystiedot"
 }

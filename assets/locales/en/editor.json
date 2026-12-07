@@ -83,5 +83,6 @@
   "find.case": "Match case",
   "recent.none": "No recent files",
   "recent.clear": "Clear menu",
-  "recent.gone": "{name} is no longer there; removed from Open recent"
+  "recent.gone": "{name} is no longer there; removed from Open recent",
+  "textArea": "Document text"
 }

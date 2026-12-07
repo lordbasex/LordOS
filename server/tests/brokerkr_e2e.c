@@ -34,7 +34,17 @@ void brokersrv_prompt_event(const char *json) { snprintf(prompt, sizeof prompt, 
 int brokersrv_conn_system(int conn) { return conn == 7; }
 /* Passwords in the Terminal (term/termfill.c) takes the private replies that aren't the broker's */
 int termfill_reply(uint32_t id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
+int secvault_reply(unsigned id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
 int termfill_pending(void) { return 0; }
+
+/* lord-maild's sign-in (sec/brokermail.c brokermail_auth): what lord-server gave it, kept here to look at */
+static char auth_acct[4][72], auth_pass[4][128];
+static int nauth;
+int brokermail_auth(int conn, int fd, const char *acct, const char *pass, size_t pass_n) {
+    (void)conn; (void)fd;
+    if (nauth < 4) { snprintf(auth_acct[nauth], sizeof auth_acct[0], "%s", acct); snprintf(auth_pass[nauth], sizeof auth_pass[0], "%.*s", (int)pass_n, pass); nauth++; }
+    return 0;
+}
 
 static int app_end, srv_end;
 static uint32_t next_req = 1;
@@ -208,6 +218,51 @@ int main(void) {
         char tmp[64];
         ssize_t r = recv(app_end, tmp, sizeof tmp, MSG_DONTWAIT);
         check(r < 0 && !vc_private_pending(), "reply for a closed app is drained, not sent");
+    }
+
+    /* ---- Mail's password from a secret field (0.8.10; sec/brokersecret.c "mail.auth", "mail.reauth") ----
+     * lord-server puts the keyring item itself (the same kr-set, owner "mail") and reads it back for lord-maild; the
+     * app is told that it was done, never the password. Synthetic passwords. */
+    {
+        #define WAIT_REPLY() do { double t0 = now_ms(); got_status = -1; got[0] = 0; while (now_ms() - t0 < 20000) { brokerkr_tick(); BrokerHdr h; struct iovec iov[2] = { { &h, sizeof h }, { got, sizeof got - 1 } }; \
+            struct msghdr m = { .msg_iov = iov, .msg_iovlen = 2 }; ssize_t r = recvmsg(app_end, &m, MSG_DONTWAIT); if (r >= (ssize_t)sizeof h) { got[r - sizeof h] = 0; got_status = h.status; break; } usleep(2000); } } while (0)
+        check(!brokerkr_put(7, srv_end, 500, "ana-example", "ana@example.org", "Mail — ana@example.org", "clave \"1\" \\ ñ", 1), "mail.auth: the keyring item is put");
+        WAIT_REPLY();
+        check(is_ok(), "…and lord-vault's answer is the reply, as BOP_KEYRING's set");
+        call_conn = 7;
+        CALL("mail", "get", "mail:ana-example", "ana@example.org", "");
+        check(is_ok() && strstr(got, "clave \\\"1\\\" \\\\ ñ"), "…the item is Mail's own (owner mail, service mail:<acct>), with the password as typed");
+        call_conn = 0;
+        {
+            int r = CALL("mail", "get", "mail:ana-example", "ana@example.org", "");
+            check(r == 'p' && answer(0) == 'r' && !is_ok() && !strstr(got, "clave"), "…a package that calls itself mail is another owner: the person is asked, and a no gives it nothing");
+        }
+        /* without an answer: nobody is told (the provider's other account) */
+        check(!brokerkr_put(7, srv_end, 0, "ana-dav", "ana@example.org", "", "clave 2", 0), "mail.auth also: put without an answer");
+        { double t0 = now_ms(); while (vc_private_pending() && now_ms() - t0 < 5000) { brokerkr_tick(); usleep(2000); } }
+        { char tmp[64]; check(recv(app_end, tmp, sizeof tmp, MSG_DONTWAIT) < 0, "…nothing is sent to the app for it"); }
+        /* reauth: read here, given to lord-maild, never to the app */
+        nauth = 0;
+        check(!brokerkr_reauth(7, srv_end, 501, "ana-example", "ana@example.org", NULL, NULL, NULL), "mail.reauth: started");
+        WAIT_REPLY();
+        check(got_status == BST_OK && !strcmp(got, "{\"ok\":true}") && !strstr(got, "clave"), "…the app is told it was done, and nothing of the password");
+        check(nauth == 1 && !strcmp(auth_acct[0], "ana-example") && !strcmp(auth_pass[0], "clave \"1\" \\ ñ"), "…lord-maild is given the password as it was kept (unescaped)");
+        /* …and kept for the provider's other account too */
+        nauth = 0;
+        check(!brokerkr_reauth(7, srv_end, 502, "ana-example", "ana@example.org", "ana-mail2", "ana@example.org", "Mail — two"), "mail.reauth with another account: started");
+        WAIT_REPLY();
+        check(got_status == BST_OK && !strstr(got, "clave") && nauth == 1 && !strcmp(auth_acct[0], "ana-mail2"), "…the other account is signed in with it");
+        { double t0 = now_ms(); while (vc_private_pending() && now_ms() - t0 < 5000) { brokerkr_tick(); usleep(2000); } }
+        call_conn = 7;
+        CALL("mail", "get", "mail:ana-mail2", "ana@example.org", "");
+        check(is_ok() && strstr(got, "clave \\\"1\\\""), "…and has its own keyring item");
+        /* no item: a keyring error, nothing to lord-maild */
+        nauth = 0;
+        check(!brokerkr_reauth(7, srv_end, 503, "nobody", "x@example.org", NULL, NULL, NULL), "mail.reauth of an account with no password: started");
+        WAIT_REPLY();
+        check(is_err(BST_ERROR, "keyring.notFound") && nauth == 0, "…keyring.notFound, and lord-maild is given nothing");
+        call_conn = 0;
+        #undef WAIT_REPLY
     }
 
     char cmd[128];

@@ -1,10 +1,10 @@
-El código de LordOS es software libre bajo la licencia MIT, y podés hacer casi cualquier cosa con él. El **nombre LordOS**, el **logo de la corona** y **Lumo**, la mascota, son otra cosa: le indican a la gente que algo viene del proyecto LordOS. Esta política explica cómo podés usarlos para que nadie se confunda.
+El código de LordOS es software libre bajo la licencia MIT, y podés hacer casi cualquier cosa con él. El **nombre LordOS**, el **logo de la corona** y **Alma**, la mascota, son otra cosa: le indican a la gente que algo viene del proyecto LordOS. Esta política explica cómo podés usarlos para que nadie se confunda.
 
 ## Qué incluye la marca
 
 - el nombre **LordOS** y el logotipo (**Lord**OS, en Plus Jakarta Sans);
 - el logo de la corona, el ícono de la app, el símbolo de la corona y sus variantes;
-- **Lumo**, el guardián de LordOS, en todas sus poses y dibujos.
+- **Alma**, la guardiana de LordOS, en todas sus poses y dibujos.
 
 Los archivos oficiales y las reglas para usarlos (espacio libre, colores, tamaños mínimos) están en el [kit de marca](https://github.com/lordbasex/LordOS/blob/main/docs/LORDOS-BRAND.md).
 
@@ -13,21 +13,21 @@ Los archivos oficiales y las reglas para usarlos (espacio libre, colores, tamañ
 - **Nombrar el proyecto**, por ejemplo "funciona en LordOS", "un tema para LordOS" o "compatible con LordOS".
 - **Enlazar** a lordos.org o al repositorio, con el nombre o con el logo sin modificar.
 - **Escribir sobre LordOS**: artículos, reseñas, videos, tutoriales, libros, charlas y clases, con capturas de pantalla, el nombre y el logo.
-- **Usar los logos y a Lumo del kit de marca, sin modificar**, siguiendo sus reglas: sin estirarlos, cambiarles el color, usar otras fuentes, agregar efectos ni redibujarlos.
+- **Usar los logos y a Alma del kit de marca, sin modificar**, siguiendo sus reglas: sin estirarlos, cambiarles el color, usar otras fuentes, agregar efectos ni redibujarlos.
 - **Compartir las imágenes de LordOS sin modificar** (la ISO, la imagen para Raspberry Pi o el `.deb`) tal como las publicamos, por ejemplo en un espejo o en un pendrive para un amigo.
 - **Hacer material para la comunidad**, como stickers o fondos de pantalla para vos o para un grupo de usuarios, siempre que no lo vendas.
 
 ## Qué necesita nuestro permiso
 
 - **Dar a entender un respaldo:** no sugieras que el proyecto LordOS o iPERFEX hace, patrocina, certifica o respalda tu producto, servicio, empresa o evento.
-- **Distribuciones modificadas:** si cambiás LordOS (otros paquetes, código, configuración o marca) y distribuís el resultado, no podés llamarlo LordOS ni usar el logo de la corona ni a Lumo sin permiso por escrito.
-- **Uso comercial de la marca:** vender productos con el logo o con Lumo, o usarlos en la publicidad de un producto.
+- **Distribuciones modificadas:** si cambiás LordOS (otros paquetes, código, configuración o marca) y distribuís el resultado, no podés llamarlo LordOS ni usar el logo de la corona ni a Alma sin permiso por escrito.
+- **Uso comercial de la marca:** vender productos con el logo o con Alma, o usarlos en la publicidad de un producto.
 - **Nombres y dominios:** usar "LordOS", o algo que se le parezca hasta confundirse, en el nombre de un producto, empresa, app, distribución o dominio.
-- **Logos modificados o un Lumo modificado**, o logos nuevos que los imiten.
+- **Logos modificados o una Alma modificada**, o logos nuevos que los imiten.
 
 ## Forks
 
-Los forks son bienvenidos; para eso está el software libre. Un fork tiene que tener **su propio nombre y su propio logo**, distintos de los de LordOS y que no se confundan con ellos, y tiene que quitar el logo de la corona, a Lumo y el logotipo de LordOS del sistema y de su sitio. Podés decir, si es verdad, que está "basado en LordOS".
+Los forks son bienvenidos; para eso está el software libre. Un fork tiene que tener **su propio nombre y su propio logo**, distintos de los de LordOS y que no se confundan con ellos, y tiene que quitar el logo de la corona, a Alma y el logotipo de LordOS del sistema y de su sitio. Podés decir, si es verdad, que está "basado en LordOS".
 
 ## Cómo pedir permiso
 

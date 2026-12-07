@@ -1,12 +1,67 @@
 {
   "id": "reminders",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "Reminders",
   "description": "To-do lists with due dates, priorities and flags",
-  "size": [820, 560],
-  "minSize": [480, 360],
+  "size": [
+    820,
+    560
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
   "permissions": [],
-  "process": "isolated"
+  "process": "isolated",
+  "skills": [
+    {
+      "id": "new-reminder",
+      "risk": "write",
+      "how": "To add a reminder: open_app reminders, click the button \"{t:reminders.newReminder}\", then ONE type step with its text. Then done: the person presses Enter to keep it.",
+      "say": {
+        "en": [
+          "new reminder",
+          "add a reminder",
+          "create a reminder"
+        ],
+        "es": [
+          "nuevo recordatorio",
+          "agregar un recordatorio",
+          "crear un recordatorio"
+        ],
+        "pt": [
+          "novo lembrete",
+          "adicionar um lembrete",
+          "criar um lembrete"
+        ]
+      }
+    },
+    {
+      "id": "list",
+      "risk": "write",
+      "how": "Its lists are \"{t:reminders.smart.today}\", \"{t:reminders.smart.scheduled}\", \"{t:reminders.smart.all}\", \"{t:reminders.smart.flagged}\" and \"{t:reminders.smart.completed}\": open_app reminders, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "reminders for today",
+          "scheduled reminders",
+          "flagged reminders",
+          "completed reminders"
+        ],
+        "es": [
+          "recordatorios de hoy",
+          "recordatorios programados",
+          "recordatorios marcados",
+          "recordatorios completados"
+        ],
+        "pt": [
+          "lembretes de hoje",
+          "lembretes agendados",
+          "lembretes sinalizados",
+          "lembretes concluídos"
+        ]
+      }
+    }
+  ]
 }

@@ -549,7 +549,7 @@ Three personal choices about every window, the same in all four themes because t
 #219). Each default is how LordOS always behaved, so nothing changes for anyone who doesn't choose them. They are saved
 per user in `settings.json` (new keys with defaults, no migration) and apply at once to the open windows.
 
-### Window buttons: Normal, Large, Extra large (`windowButtonSize`)
+### Window buttons: Small, Normal, Large, Extra large (`windowButtonSize`)
 
 `sdk/windowbuttons.js` (`windowButtonSizePref`, `buttonSizeScale`: 1, 1.25, 1.5; `scaledBar`) and `useWindowButtons()`
 (`sdk/windowshell.jsx`), which now also returns `size` and `px(n)`. Every theme's `Window.jsx` draws its title bar's
@@ -592,6 +592,72 @@ resizes it from the corner nearest the pointer, in LordOS's windows and in Linux
   Workspaces' tiler keeps its own rules for a tiled window.
 - Alt is offered, not proposed: some drawing and 3D programs and terminals use Alt with a click for their own tools.
   With ❖ chosen, Alt + click stays the app's, and Ctrl + click still opens the Terminal's links.
+
+### Small, and Title bar height (0.8.10: `windowButtonSize: "small"`, `titleBarHeightByTheme`)
+
+**Small** is a fourth, first choice of Window buttons: Small, Normal, Large, Extra large. The buttons, their glyphs and
+gaps scale by 0.85 (`buttonSizeScale`), and the bar gets slim rather than scaled: `titleBarDefault(own, 'small')` is
+24 px in every official theme (`SMALL_BAR`, never taller than the theme's own bar), so the buttons almost touch its
+edges, and the title's font steps down one notch (`titleFontSize`, `useWindowButtons().font`). What takes the click
+stays comfortable while what is drawn shrinks:
+
+| Theme | Bar (Normal → Small) | Drawn at Small | Clickable box at Small | Title font |
+|---|---|---|---|---|
+| Flow | 40 → 24 px | 11 px lights, 7 px apart | 18 × 24 px each (the bar's height, half the gap on each side; at Normal it is the 13 px circle) | 13 → 12 |
+| Classic | 34 → 24 px | glyphs at 0.85 | 37 × 24 px (as tall as the bar) | 12 → 11 |
+| Workspaces | 36 → 24 px | 22 px round buttons | 22 × 22 px | 12.5 → 11.5 |
+| Luna | 30 → 24 px | 18 px squares | 20 × 24 px (the bar's height) | 13 → 12 |
+
+**Title bar height** (Style settings → Windows, for the style in use) sets the bar's height alone, in pixels, per style
+(`settings.titleBarHeightByTheme[<theme id>]`; nothing saved is Default). The button size picks the buttons and the
+default height; this row overrides the height only. Its range follows the button size (`titleBarRange(own, size)`):
+the minimum is 20 px at Small and Normal (a 12 px title's line, and a pointer target as tall as the bar), 25 px at
+Large and 30 px at Extra large; the maximum is twice the theme's own bar (Flow 80, Classic 68, Workspaces 72, Luna
+60 px). What is saved is held to the range each time it is read (`titleBarHeight`), so changing the button size never
+leaves a bar its buttons don't fit in, and going back gives the saved height again. Each theme holds its buttons'
+boxes inside the bar (`useWindowButtons().fit`).
+
+Every consumer reads one number: `titleBarPx(TITLE_H)` in each theme's `configureWindows` chrome (the window manager,
+work areas, snapping, maximized frames, Linux windows' content size, the on-screen keyboard's lift, ❖ + drag out of a
+maximized window, the window menu's anchor all go through `windowChrome()`), and `useWindowButtons().px(TITLE_H)` /
+`.bar` in its frame: `px(n)` of the theme's own bar height is the bar's height now, so a theme written before
+0.8.10 follows Small and Title bar height with no change. Browsers with their tabs in the title bar draw their own
+bar (client-side decorations): its height is the browser's, not ours.
+`server/tests/moddrag_model_test.mjs` (the size table, the ranges), `tests/window_buttons_scene.mjs` (each official
+theme) and `tests/window_buttons_headless_scene` (screenshots).
+
+### The tiling menu on the maximize button (0.8.10: `windowMaximizeMenu`)
+
+Resting the pointer on a title bar's maximize button for about half a second, holding it down as long, or a right
+click on it opens a small panel under the button (`sdk/maximizemenu.jsx`, the same in every official theme; what it
+offers is `sdk/maximizemenumodel.js`): **Move & Resize** (the halves, the four corners, the thirds) and **Fill &
+Arrange** (Fill, and the arrangements of two or four windows, greyed until there are enough windows) as small pictures
+of the screen, then **Full Screen** and, for a maximized or snapped window, **Return to Previous Size**. The actions
+are the Window menu's own (`wm.snap`'s zones, `wm.arrange`'s layouts through `arrangeWith`); nothing new is tiled.
+
+- A plain click on the button is the theme's own and unchanged, with the panel open too (the click closes it). Only
+  the release of a long press is not a click.
+- It never opens while a window is moved or resized or a mouse button is held, nor for a locked, picture-in-picture or
+  full screen window. It closes when the pointer leaves the button and the panel, on Escape, on a press elsewhere, and
+  when the window moves.
+- It goes under the button on the button's side of the display (`maximizeMenuPlace`), so it follows Button side and
+  right-to-left languages; the pictures are always left to right, as the screen is.
+- Opened with a right click or a long press it takes the keyboard like a menu (arrows, Home, End, Enter, Escape);
+  opened by resting the pointer it doesn't. From the keyboard alone the same choices are in the window menu
+  (Alt+Space → Tiling ›). It appears at once, with no animation, so Reduce motion has nothing to turn off.
+- Each entry is a `menuitem` with the Window menu's own name (Hands reads them); the button keeps its name, and what
+  watches the pointer over it has no role of its own.
+- **Full Screen** is offered for a LordOS app's window only (`wm.setFullscreen(id, true, { shell: true })`): resting
+  the pointer on the top edge of the display then shows **Exit Full Screen**, besides Esc. A Linux app goes full
+  screen by itself (the shell has no way to ask it), so its menu has no such row, and Alt + click on the button does
+  nothing special for the same reason.
+- Classic's own snap layouts and Workspaces' layout flyout no longer open by resting on the button: Classic's stay in
+  the window menu of an app that draws its own bar, Workspaces' is the panel's last row and in its window menu.
+- A Linux app that draws its own title bar draws its own button: nothing changes there.
+- **Tiling menu on the maximize button** (Style settings → Windows, next to the tiling switch) turns it off; then the
+  button's tree is exactly what it was.
+
+`server/tests/maximize_menu_model_test.mjs`, `tests/window_buttons_scene.mjs`.
 
 ### Show tiling options in the window menu (`windowMenuTiling`)
 

@@ -27,3 +27,8 @@ export function displayLabel(d, list) {
   if (d?.connector && (twin || !name)) return name ? `${name} · ${d.connector}` : d.connector;
   return name || String(d?.id ?? '');
 }
+
+// English fallback for a bundled wallpaper's id: "crystal-crown" → "Crystal Crown", "lumo-celestial" → "Celestial",
+// "cyberpunk-sky-terrace" → "Sky Terrace". The collection's prefix is no part of the name; Alma's wallpapers kept the ids
+// they had when the mascot had another name (lumo-…), and that word is never shown.
+export const wallpaperEnglishName = (id) => String(id || '').replace(/^(alma|lumo|cyberpunk)-/, '').split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');

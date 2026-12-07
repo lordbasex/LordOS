@@ -98,7 +98,26 @@ int  kv_get(const char *text, const char *key, int idx, char *out, size_t n);
 
 /* ---- system ---- */
 
-int  managed_by_system(const char *ifname);     /* systemd-networkd or ifupdown manage it */
+int  managed_by_system(const char *ifname);     /* systemd-networkd, NetworkManager, ifupdown or another wpa_supplicant/DHCP
+                                                 * client of the system's has it */
+/* which one (issue #325): the hand-over and every refusal name it instead of guessing */
+/* Issue #350: a wpa_supplicant or DHCP client of root's that LordOS didn't start, running for that interface (one ifupdown
+ * left behind when its lines were edited by hand, a wpa_supplicant@<if>.service), holds it as much as a manager does:
+ * LordOS starting its own beside it is what made the radio flap between "Connected" and "No address". */
+enum { NET_MGR_NONE, NET_MGR_LOOPBACK, NET_MGR_NETWORKD, NET_MGR_NETWORKMANAGER, NET_MGR_IFUPDOWN,
+       NET_MGR_WPA, NET_MGR_DHCLIENT, NET_MGR_DHCPCD };
+int  net_system_manager(const char *ifname);
+int  net_system_manager_at(const char *root, int ifindex, const char *ifname);   /* under a root of fixture files (tests) */
+const char *net_manager_name(int m);            /* "systemd-networkd", "NetworkManager", "ifupdown", "wpa_supplicant", … or "" */
+const char *net_manager_word(int m);            /* "networkd", "networkmanager", "ifupdown", "wpa_supplicant", "dhclient",
+                                                 * "dhcpcd", "loopback", or "" */
+/* One process (its /proc comm, its cmdline as the kernel keeps it: arguments separated by NUL bytes, and its real uid):
+ * the NET_MGR_WPA / _DHCLIENT / _DHCPCD it is for ifname, or NET_MGR_NONE. Only root's processes count (any account
+ * can name a process wpa_supplicant), and never LordOS's own wpa_supplicant (its files are under NET_RUN_DIR). */
+int  net_proc_holds(const char *comm, const char *cmdline, size_t len, long uid, const char *ifname);
+/* The pids of those processes under root's /proc (at most max); returns how many. kind: one NET_MGR_* or 0 for all. */
+int  net_foreign_pids(const char *root, const char *ifname, int kind, int *pids, int max);
+void net_proc_forget(void);                      /* the next question reads /proc again (it is kept for 250 ms) */
 int  resolved_active(void);
 /* DNS of an interface (systemd-resolved with resolvectl, or /etc/resolv.conf). domain "~." = everything. */
 /* mode: DNS_PLAIN doesn't touch resolved's "default-route" (DHCP, static); DNS_FULL (full

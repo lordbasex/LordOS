@@ -22,6 +22,7 @@
 
 #include "stb_image.h"
 #include "stb_image_write.h"
+#include "../ui/pngcheck.h"
 
 #define IMG_FILE_MAX (128 << 20)
 
@@ -254,7 +255,7 @@ static cairo_surface_t *decode(int fd) {
     unsigned char *data = read_all(fd, &len);
     if (!data) return NULL;
     int w, h, ch;
-    if (!stbi_info_from_memory(data, (int)len, &w, &h, &ch) || w <= 0 || h <= 0 || (double)w * h > 120e6) { free(data); return NULL; }
+    if (len > 0x7fffffff || !png_ok_for_stb(data, len) || !stbi_info_from_memory(data, (int)len, &w, &h, &ch) || w <= 0 || h <= 0 || (double)w * h > 120e6) { free(data); return NULL; }
     unsigned char *rgba = stbi_load_from_memory(data, (int)len, &w, &h, &ch, 4);
     free(data);
     if (!rgba) return NULL;
@@ -362,7 +363,7 @@ static void op_convert(const DocMsg *m, const JVal *a) {
     unsigned char *data = read_all(m->fds[0], &len);
     if (!data) { reply_err(m->h.id, "invalid", ""); return; }
     int w, h, ch;
-    unsigned char *rgb = stbi_load_from_memory(data, (int)len, &w, &h, &ch, 3);
+    unsigned char *rgb = len <= 0x7fffffff && png_ok_for_stb(data, len) ? stbi_load_from_memory(data, (int)len, &w, &h, &ch, 3) : NULL;
     free(data);
     if (!rgb) { reply_err(m->h.id, "invalid", ""); return; }
     int ok;

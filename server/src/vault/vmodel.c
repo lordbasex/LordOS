@@ -102,7 +102,7 @@ static int hidden_type(const char *t) { return t && (!strcmp(t, "hidden") || !st
 static char *raw_of(const Vj *j, int tok, const char *def);
 
 int vm_owner_sealed(const char *owner) {
-    return owner && !strcmp(owner, "mail-oauth");
+    return owner && (!strcmp(owner, "mail-oauth") || !strcmp(owner, "mail-cache"));
 }
 
 /* x.kr.owner of an "x" object (JSON text) is a sealed owner */
@@ -117,6 +117,23 @@ static int x_sealed(const char *x, size_t n) {
     return vm_owner_sealed(owner);
 }
 
+/* an "x" object (JSON text) with an "mk" object: one of Mail's keys */
+static int x_mailkey(const char *x, size_t n) {
+    if (!x || !n) return 0;
+    Vj j;
+    if (vj_parse(&j, x, n)) return 0;
+    int r = vj_type(&j, vj_get(&j, 0, "mk")) == VJ_OBJ;
+    vj_free(&j);
+    return r;
+}
+
+int vm_ui_mailkey(const Vj *j, int tok) {
+    if (vj_type(j, tok) != VJ_OBJ) return 0;
+    if (vj_streq(j, vj_get(j, tok, "cat"), "mailkeys")) return 1;
+    int x = vj_get(j, tok, "x");
+    return vj_type(j, x) == VJ_OBJ && vj_type(j, vj_get(j, x, "mk")) == VJ_OBJ;
+}
+
 int vm_ui_sealed(const Vj *j, int tok) {
     int x = vj_type(j, tok) == VJ_OBJ ? vj_get(j, tok, "x") : -1;
     if (vj_type(j, x) != VJ_OBJ) return 0;
@@ -128,6 +145,7 @@ int vm_ui_sealed(const Vj *j, int tok) {
 
 void vm_refresh(VEntry *e) {
     e->sealed = e->x ? x_sealed(e->x, strlen(e->x)) : 0;
+    e->mailkey = e->x ? x_mailkey(e->x, strlen(e->x)) : 0;
     VjB b;
     vb_init(&b);
     vb_raw(&b, e->title ? e->title : "");
@@ -301,7 +319,8 @@ static void fields_json(VjB *b, const VEntry *e, int reveal) {
         vb_ks(b, "k", f->k);
         vb_ks(b, "t", f->t);
         if (f->l) vb_ks(b, "l", f->l);
-        if (reveal || !hidden_type(f->t)) vb_ks(b, "v", f->v);
+        if (e->mailkey && f->k && !strcmp(f->k, "private_key")) vb_kb(b, "has", 1);     /* never its value (mailkeys.c) */
+        else if (reveal || !hidden_type(f->t)) vb_ks(b, "v", f->v);
         else vb_kb(b, "has", f->v && f->v[0]);
         vb_close(b, '}');
     }

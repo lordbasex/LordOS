@@ -117,6 +117,8 @@ typedef struct Node {
     uint8_t hands_final;        /* handsFinal: the control does the final step (Restore, Delete, Connect…): an agent never
                                  * activates it, even with the window lent; 1 always, 2 inside a person-only surface only */
     uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
+    uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
+                                 * cube/trigger.h) */
     uint8_t hands_black;        /* black in the AI agent's screenshot being taken now (hands/handsmark.c sets and clears it) */
     uint8_t rtl;                /* effective direction (computed in layout) */
     uint8_t own_tf, has_tf;     /* it has a scale/rotate; it or an ancestor has one (tf is set) */
@@ -440,6 +442,9 @@ long  paint_gdrag_backlog(int view);
 long  paint_gdrag_feed(int view, long budget, int (*up)(void *ctx, int which, const uint32_t *px, int w, int h, Rect r),
                     void *ctx);
 Node *hit_test(Node *root, float x, float y);
+/* set by the compositor (wl.c): does a window surface take the pointer at a point of its box (its input region);
+ * NULL (tests, an app's process): every surface takes its whole box */
+extern int (*paint_surface_takes)(const Node *n, float x, float y);
 /* Capture mode (media/capture.c): protected nodes are painted as the protected fill (paint_protected_fill) and app
  * windows are copied even when compositing on the GPU. paint_capture paints the whole tree this way. Every picture of
  * the screen that leaves the compositor is painted in this mode or is a copy of one that was (docs/PRIVACY.md
@@ -478,5 +483,26 @@ int   paint_node_protected(const Node *n);
 /* Only that window (node, a window's frame) and its sheets (also), each only if it is in root's tree and shown: what is
  * below it and above it is left out (sharing a window, cast/cast.c). 1 if it was painted. */
 int   paint_capture_node(Canvas *c, Node *root, int node, const int *also, int n);
+
+/* The safety band (sdk/layers.js: notification 95 and everything above it, the system band included): the privacy
+ * pill, Hands' banner, turn card and paused notice, the system prompts. A Linux window in its own full screen is drawn
+ * over the whole scene (wl.c), so these are painted again over it and never hidden; direct scanout waits while one
+ * shows there. */
+#define PAINT_SAFETY_Z  95
+#define PAINT_PROMPT_Z  100     /* system: permission, password, keyring, polkit prompts (they take the keyboard) */
+#define PAINT_CAPTURE_Z 120     /* capture: Screenshots' selection (it takes the keyboard) */
+/* (0.8.10, full screen in its own desktop) While the fullscreen Linux window has a desktop of its own (wl.c
+ * wl_set_fs_desktop), the band starts at the Dock's layer instead: the menu bar and the Dock brought back at their edge,
+ * their menus, search and the launcher are drawn over the window and take their clicks there, as over any desktop. The
+ * base tree (wallpaper, windows) and the layer of LordOS's own full-screen windows (5) stay below it. It only ever adds
+ * layers: everything at PAINT_SAFETY_Z and above is in the band either way. */
+#define PAINT_BAR_Z     10
+extern int paint_safety_from;              /* PAINT_SAFETY_Z, or PAINT_BAR_Z (wl.c sets it) */
+int   paint_safety_layer(const Node *n);   /* n is one of the band's layers (a child of the root at paint_safety_from or above) */
+int   paint_safety_node(const Node *n);    /* n is inside the band */
+int   paint_safety_box(Box *out);          /* the logical box of everything the band draws now; 0 when it draws nothing */
+int   paint_safety_prompt(void);           /* a system prompt or Screenshots' selection shows (it holds the keys) */
+/* The band's layers painted over c in their order, only inside clip (logical px; the current paint_view maps it) */
+void  paint_safety(Canvas *c, Box clip);
 
 #endif

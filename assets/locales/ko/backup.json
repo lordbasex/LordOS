@@ -119,5 +119,14 @@
   "encLock": "잠그기",
   "encWorking": "암호 문구 확인 중…",
   "notify.lockedTitle": "백업이 암호화되어 있습니다",
-  "notify.lockedBody": "예약된 백업을 계속하려면 암호 문구를 입력하세요."
+  "notify.lockedBody": "예약된 백업을 계속하려면 암호 문구를 입력하세요.",
+  "menuBar": "메뉴 막대에 표시",
+  "menuBarHint": "시계 옆에 원형 화살표가 있는 시계: 마지막 및 다음 백업, 지금 백업과 중지. 켜기 전까지는 꺼져 있습니다.",
+  "item.backingUp": "백업 중…",
+  "item.backingUpPct": "백업 중… {pct}%",
+  "item.stop": "백업 중지",
+  "item.open": "백업 열기",
+  "item.failed": "마지막 백업에 실패했습니다",
+  "item.locked": "암호화된 백업이 잠겨 있습니다",
+  "item.noDest": "선택한 백업 디스크가 없습니다"
 }

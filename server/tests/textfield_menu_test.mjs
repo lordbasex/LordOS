@@ -12,7 +12,8 @@
 // tests/notes_editor_scene.mjs (Notes' Edit menu and right-click menu, GitHub #117), tests/notes_breaks_scene.mjs (Notes'
 // reading view keeps the typed line breaks, GitHub #169), tests/screenshots_newcapture_scene.mjs (New Screenshot in the
 // markup editor, GitHub #166), tests/screenshots_displays_scene.mjs (Screenshots with several displays, GitHub #252), tests/screenshots_toolbar_scene.mjs (the Screenshots toolbar and its Options menu),
-// tests/store_origin_scene.mjs (an origin's second column in the Store: Installed first, then its categories). A scene with a tests/<scene>_sdk.js next to it gets that file as '@lordos/sdk': the few SDK modules it needs,
+// tests/mail_window_scene.mjs and tests/mail_list10k_scene.mjs (Mail's window, its Settings, a 10,000-message list), tests/mail_compose_scene.mjs (Mail's compose window, stage 2),
+// tests/menu_flip_scene.mjs (a menu button at the bottom of an isolated window opens upward), tests/store_origin_scene.mjs (an origin's second column in the Store: Installed first, then its categories). A scene with a tests/<scene>_sdk.js next to it gets that file as '@lordos/sdk': the few SDK modules it needs,
 // not the whole desktop.
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';

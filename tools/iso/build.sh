@@ -31,9 +31,15 @@ case "$ARCH" in
     # the CPU's microcode updates (Intel and AMD, non-free-firmware): without them the kernel keeps the BIOS's,
     # often years old, and reports CPU flaws it can't mitigate (MMIO Stale Data, SRBDS, GDS on an i9-10900)
     amd64) PKG_KERNEL=linux-image-amd64; PKGS_GRUB="grub-efi-amd64-bin grub-pc-bin"; GRUB_DIR=x86_64-efi; SQUASHFS_BCJ="-Xbcj x86"
-           PKGS_MICROCODE="intel-microcode amd64-microcode" ;;
+           PKGS_MICROCODE="intel-microcode amd64-microcode"
+           # NVIDIA's firmware for nouveau (0.8.10, approved by the maintainer 2026-12-06): Debian 13's kernel needs the
+           # GSP firmware to drive an RTX 40 (Ada) at all, and an RTX 30 (Ampere) gets no acceleration without its GR
+           # firmware; the live session and the installer run before the Store could offer it. 65 MB installed, amd64
+           # only: the arm64 ISO's machines rarely carry an NVIDIA card (the Store offers it there when the kernel asks)
+           PKGS_FIRMWARE_ARCH="firmware-nvidia-graphics"
+           GRUB_META="grub-pc grub-efi-amd64" ;;
     # UEFI only. mksquashfs has no BCJ filter for 64-bit ARM ("arm" is the 32-bit instruction set)
-    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE="" ;;
+    arm64) PKG_KERNEL=linux-image-arm64; PKGS_GRUB="grub-efi-arm64-bin"; GRUB_DIR=arm64-efi; SQUASHFS_BCJ=""; PKGS_MICROCODE=""; PKGS_FIRMWARE_ARCH=""; GRUB_META="grub-efi-arm64" ;;
     *) echo "build.sh: LordOS builds a live ISO for amd64 and arm64, not $ARCH" >&2; exit 1 ;;
 esac
 ISO="$OUT/lordos-live-$VERSION-$ARCH.iso"
@@ -52,6 +58,8 @@ PKGS_BASE="$PKG_KERNEL initramfs-tools live-boot live-boot-initramfs-tools syste
 . "$ROOT/tools/iso/packages-tools.sh"
 # gsettings-desktop-schemas: without it GTK 3 apps can't read gtk-theme from the keyfile backend
 # lord-server writes, and they draw light Adwaita instead of LordOS / LordOS-dark (docs/WAYLAND.md)
+# file: xdg-open (Chromium's "open the download") finds a file's type with it, else a browser opens every file; also a
+# Depends of the lordos package (tools/iso/mkdeb.sh OPENDEPS)
 PKGS_LORDOS="libwayland-server0 libwayland-client0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec
  alsa-ucm-conf wpasupplicant openvpn fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libthai-data
  skkdic rime-data-pinyin-simp fonts-dejavu-core
@@ -59,13 +67,15 @@ PKGS_LORDOS="libwayland-server0 libwayland-client0 libxkbcommon0 xkb-data pipewi
  libtesseract5 tesseract-ocr-eng tesseract-ocr-spa tesseract-ocr-por tesseract-ocr-fra tesseract-ocr-ita libpipewire-0.3-0t64
  libhunspell-1.7-0 hunspell-en-us hunspell-es hunspell-pt-br
  libavcodec61 libavformat61 libavutil59 libswscale8 libswresample5 libva2 libva-drm2 mesa-va-drivers
- bluez libspa-0.2-bluetooth power-profiles-daemon systemd-timesyncd shared-mime-info
+ bluez libspa-0.2-bluetooth power-profiles-daemon systemd-timesyncd shared-mime-info file
  gsettings-desktop-schemas xwayland pciutils usbutils"
 # firmware-mediatek and firmware-intel-graphics were split out of firmware-misc-nonfree, which only Recommends
 # them, and this list installs without Recommends: without them a MediaTek MT7921/MT7922 card binds mt7921e but
 # never gets a Wi-Fi interface (#227) and i915 runs without its DMC firmware (server/tests/iso_firmware_test.mjs)
+# firmware-intel-sound (#345, #332): the SST sound DSPs older than Sound Open Firmware (Bay Trail and Cherry Trail
+# laptops and Chromebooks, Skylake and Kaby Lake's dsp_fw_*); Debian's kernel drives Bay Trail sound only with it
 PKGS_FIRMWARE="firmware-amd-graphics firmware-misc-nonfree firmware-iwlwifi firmware-realtek firmware-atheros
- firmware-brcm80211 firmware-mediatek firmware-intel-graphics firmware-sof-signed wireless-regdb bluez-firmware"
+ firmware-brcm80211 firmware-mediatek firmware-intel-graphics firmware-sof-signed firmware-intel-sound wireless-regdb bluez-firmware"
 PKGS_GPU="libgl1-mesa-dri libegl1 libgles2 libgbm1 mesa-vulkan-drivers mesa-utils vulkan-tools glmark2-es2-wayland"
 # preinstalled browsers (Linux apps; they draw their own bar with LordOS's window buttons, see docs/WAYLAND.md)
 PKGS_APPS="foot featherpad qt6-wayland chromium firefox-esr"
@@ -73,14 +83,29 @@ PKGS_APPS="foot featherpad qt6-wayland chromium firefox-esr"
 # GTK 4 bindings and typelibs, PyQt5 and PyQt6, and Qt's Wayland plugins (without them a Qt app falls back to X11).
 # qgnomeplatform-qt5/-qt6: the Qt platform theme lord-server names (QT_QPA_PLATFORMTHEME=gnome, server/src/wl/toolkitenv.h),
 # with which Qt 5 and Qt 6 apps follow LordOS's dark mode. Also Recommends of the lordos package (tools/iso/mkdeb.sh).
+# librsvg2-common: gdk-pixbuf's SVG loader, a Recommends of libgtk-3-0 and libgtk-4-1 that --no-install-recommends
+# leaves out. Adwaita's symbolic icons are SVG only, so without it every GTK 3 and GTK 4 app (GNOME Web's header bar)
+# drew the missing-image placeholder instead of its icons.
 PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-pyqt6 qtwayland5 qt6-wayland
- qgnomeplatform-qt5 qgnomeplatform-qt6"
+ qgnomeplatform-qt5 qgnomeplatform-qt6 librsvg2-common"
 # the disk installer (server/src/install): partition, format, copy and grub (UEFI and BIOS on amd64, UEFI on
-# arm64). efibootmgr and os-prober are for installing in free space: the boot entry and the other system's menu entry
-PKGS_INSTALLER="gdisk dosfstools e2fsprogs squashfs-tools util-linux grub-common grub2-common efibootmgr os-prober $PKGS_GRUB"
+# arm64). efibootmgr and os-prober are for installing in free space: the boot entry and the other system's menu entry.
+# xfsprogs and btrfs-progs (0.8.10, approved by the maintainer 2026-12-05): mkfs.xfs and mkfs.btrfs for the advanced
+# mount points ("Choose partitions"), and fsck.xfs/btrfs in the installed copy (the target is this image's copy)
+# ntfs-3g (0.8.10, approved by the maintainer 2026-12-06): ntfsresize for Disks' resize ("make room for LordOS"
+# next to Windows), run contained (server/src/disk/fstool.c). Making and renaming NTFS stay the Store's Disk Formats
+# item's: disk-format/disk-label and lord.disks.tools() check its marker, not the program. Mounting NTFS stays the
+# kernel's ntfs3 (disk-mount names the type), never ntfs-3g's FUSE helper.
+PKGS_INSTALLER="gdisk dosfstools e2fsprogs xfsprogs btrfs-progs ntfs-3g squashfs-tools util-linux grub-common grub2-common efibootmgr os-prober $PKGS_GRUB"
 # the boot splash (the LordOS Plymouth theme comes in the lordos package; plymouth-label draws the
 # password prompt's text for encrypted disks)
 PKGS_SPLASH="plymouth plymouth-label"
+# GRUB's firmware package for the installed system (0.8.10, approved by the maintainer 2026-12-06; src/pkg/grubmeta.h):
+# the installer installs grub-pc after a Legacy BIOS install or grub-efi-amd64 (grub-efi-arm64) after a UEFI one, so
+# Debian's GRUB updates rewrite the boot loader. Not installed here (they conflict, and the live system is both): their
+# .deb files, of the same version as the -bin packages in PKGS_INSTALLER, wait in /usr/lib/lordos/installer/grub (GRUB_META); ucf
+# is what they need besides those
+PKGS_INSTALLER_GRUB="ucf"
 # guest tools for VMware virtual machines (power operations from the hypervisor, time sync, guest IP
 # report). The base package only: open-vm-tools-desktop targets X11 (no clipboard sharing or automatic
 # resize yet). Its units carry ConditionVirtualization=vmware, so they don't run anywhere else.
@@ -149,8 +174,16 @@ in_ch() { chroot "$CH" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/usr
 echo "== paquetes"
 in_ch apt-get update -q > "$WORK/apt.log" 2>&1
 # shellcheck disable=SC2086
-in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
+in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS_LORDOS $PKGS_FIRMWARE $PKGS_FIRMWARE_ARCH $PKGS_MICROCODE $PKGS_GPU $PKGS_APPS $PKGS_TOOLKITS $PKGS_INSTALLER $PKGS_INSTALLER_GRUB $PKGS_SPLASH $PKGS_VM $PKGS_SSH \
     >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+# the firmware packages' .deb files, the exact version of the installed -bin ones (grub-pc Depends grub-pc-bin (= v))
+GV=$(chroot "$CH" dpkg-query -W -f '${Version}' grub-common)
+mkdir -p "$CH/usr/lib/lordos/installer/grub"
+for p in $GRUB_META; do
+    in_ch sh -c "cd /usr/lib/lordos/installer/grub && apt-get download -q '$p=$GV'" >> "$WORK/apt.log" 2>&1 ||
+        { echo "build.sh: could not download $p $GV (see $WORK/apt.log)" >&2; exit 1; }
+done
+chmod 644 "$CH"/usr/lib/lordos/installer/grub/*.deb
 cp "$DEB" "$CH/tmp/lordos.deb"
 cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"
@@ -272,6 +305,9 @@ loadfont /boot/grub/themes/lordos/inter-regular-14.pf2
 loadfont /boot/grub/themes/lordos/inter-regular-16.pf2
 loadfont /boot/grub/themes/lordos/inter-semibold-16.pf2
 set theme=/boot/grub/themes/lordos/theme.txt
+# while an entry loads (the kernel and initrd from the stick or DVD take seconds), GRUB's terminal shows: with the
+# theme's backdrop as its background it looks like the menu without its entries, not a black box over them (rc1)
+background_image /boot/grub/themes/lordos/background.png
 menuentry "LordOS $VERSION · live" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=en
     initrd /live/initrd.img

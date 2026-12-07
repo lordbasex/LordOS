@@ -17,7 +17,7 @@ export function enhancedName(base, taken = () => false) {
   return `${stem} (×4) ${Date.now()}.png`;
 }
 
-// ---- Files' right-click menu (apps/files/index.jsx): ✨ Lumo and Quick actions on pictures ----
+// ---- Files' right-click menu (apps/files/index.jsx): ✨ Alma and Quick actions on pictures ----
 //
 // The pictures these menus act on: what lord-media decodes as one still (imageeditmodel.js MARKUP_RE without GIF, which
 // can be animated: an enhanced or rotated GIF would lose its animation). The desktop wallpaper takes PNG and JPEG
@@ -31,7 +31,7 @@ const isImage = (e) => !!e && !e.dir && IMAGE_RE.test(String(e.name || ''));
 
 // What the menu shows for a selection. sel: [{ name, dir }]; models: the installed model ids (upscaleModels());
 // writable: Files can write in the pictures' folder (its wDir).
-//   lumo:  null, or { enhance: [model ids, in UPSCALE_MODELS order], getTools: bool }
+//   alma:  null, or { enhance: [model ids, in UPSCALE_MODELS order], getTools: bool }
 //          Enhance is for ONE picture (lord-upscale runs a job at a time and one takes seconds to minutes) in a folder
 //          Files can write in (the result goes next to it). With no model installed it offers "Get AI image tools…"
 //          instead (Settings → AI → Image), wherever the picture is.
@@ -40,14 +40,14 @@ const isImage = (e) => !!e && !e.dir && IMAGE_RE.test(String(e.name || ''));
 // A selection with anything that isn't such a picture (a folder, a document, a GIF) gets neither.
 export function imageMenu(sel, { models = [], writable = false } = {}) {
   const list = Array.isArray(sel) ? sel : [];
-  if (!list.length || !list.every(isImage)) return { lumo: null, quick: null };
+  if (!list.length || !list.every(isImage)) return { alma: null, quick: null };
   const have = new Set(models || []);
   const installed = UPSCALE_MODELS.filter((m) => have.has(m));
   const one = list.length === 1;
-  let lumo = null;
-  if (!installed.length) lumo = { enhance: [], getTools: true };
-  else if (one && writable) lumo = { enhance: installed, getTools: false };
+  let alma = null;
+  if (!installed.length) alma = { enhance: [], getTools: true };
+  else if (one && writable) alma = { enhance: installed, getTools: false };
   const wallpaper = one && WALLPAPER_RE.test(String(list[0].name || ''));
   const rotate = !!writable && list.length <= MAX_ROTATE;
-  return { lumo, quick: wallpaper || rotate ? { wallpaper, rotate } : null };
+  return { alma, quick: wallpaper || rotate ? { wallpaper, rotate } : null };
 }

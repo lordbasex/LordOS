@@ -23,6 +23,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include "../../ui/pngcheck.h"
 
 #define FLAT 6                              /* grey levels between the darkest and brightest cell */
 
@@ -58,7 +59,7 @@ int lc_image_hash(int fd, uint64_t size, uint64_t *hash, int *w, int *h) {
         got += (size_t)n;
     }
     int comp, r = -1;
-    if (got == size && stbi_info_from_memory(file, (int)size, w, h, &comp) && *w >= CLEAN_IMAGE_MIN_DIM && *h >= CLEAN_IMAGE_MIN_DIM &&
+    if (got == size && png_ok_for_stb(file, (size_t)size) && stbi_info_from_memory(file, (int)size, w, h, &comp) && *w >= CLEAN_IMAGE_MIN_DIM && *h >= CLEAN_IMAGE_MIN_DIM &&
         (long long)*w * *h <= CLEAN_IMAGE_PIXELS) {
         int dw, dh;
         unsigned char *grey = stbi_load_from_memory(file, (int)size, &dw, &dh, &comp, 1);

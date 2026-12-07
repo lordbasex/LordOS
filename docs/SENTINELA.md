@@ -1,6 +1,6 @@
 # Sentinela
 
-Sentinela ("Lumo's sentinel") is LordOS's process guard: it watches the person's own processes, tells them when one
+Sentinela ("Alma's sentinel") is LordOS's process guard: it watches the person's own processes, tells them when one
 looks wrong, and can ask a local language model to explain why in plain words. It is **off by default and optional**
 (Settings → AI → Sentinela). Phase 1 was approved by the maintainer on 2026-11-23 with exactly three new pieces:
 
@@ -36,7 +36,7 @@ with the rule's own explanation and actions ("Rules only").
 
 **A rule's alert is always shown.** The model only adds its explanation and may raise the alert (suspicious,
 dangerous: a dangerous one stays on screen until the person acts); it can never silence or lower it. When it answers
-"normal", the notice keeps the rule's own title, words and actions and adds "Lumo saw nothing unusual, but the rule
+"normal", the notice keeps the rule's own title, words and actions and adds "Alma saw nothing unusual, but the rule
 still fired" (`presentAlert`). Someone who chooses a process's name and path could try to talk the model into
 "normal"; that changes nothing but the note.
 
@@ -57,7 +57,7 @@ still fired" (`presentAlert`). Someone who chooses a process's name and path cou
 
 What it **never** reads or sends to the model: a command line's arguments, the environment, the contents of any file,
 the text of windows, passwords, the clipboard. The one exception (0.8.9.6, approved 2026-11-24) is the person's own
-click on "Investigate with Lumo" in Monitor's Get Info, which adds that program's script text or a binary's metadata,
+click on "Investigate with Alma" in Monitor's Get Info, which adds that program's script text or a binary's metadata,
 fenced as data ("Investigate"). The summary (`buildSummary`) shortens the home folder to `~` and
 replaces the user name with `<user>`; every value that comes from the process (its name, paths, package names, the
 parents' names) is cleaned of control characters, bounded and written as a JSON string (`field`), so its own quotes,
@@ -160,7 +160,7 @@ The engine's socket is `engine.sock` in the 0700 folder, mode 0600. lord-server 
 one HTTP/1.1 request per connection, reads at most 256 KB of answer with a 3-minute limit, and hands JS only the
 model's text (at most 4 KB).
 
-The same engine serves Writing (✨ AI on selected text, and the `lumo` command through lord-server's
+The same engine serves Writing (✨ AI on selected text, and the `alma` command through lord-server's
 `org.lordos.Writing1`; [AI.md](AI.md) "Writing"): one queue, one job at a time, its prompts fixed in
 `server/src/llm/writing.c`. Its threads in a cgroup of as many cores, at low priority, keep it in the background
 while the person works; with the old fixed two threads, on a busy 20-thread machine a correction of one sentence took
@@ -177,7 +177,7 @@ and local only; the machine rules run in the same 10-second tick as the process 
 left out of the process rules' CPU and memory checks (the machine rules judge them against the machine's own usual), and
 only when their scope is in the session's root-owned subtree (`lordos.service/lordos-session-<uid>/`, or its
 `lordos-machines.slice`): a scope named `app-lordos-lordos-vm-*` under the person's own systemd (`systemd-run --user`) is
-nobody's (`monitor/mon.c` `mon_scope_parse`; in development since the global security pass of 2026-11-24, before which a
+nobody's (`monitor/mon.c` `mon_scope_parse`; since 0.8.9.6, after the global security pass of 2026-11-24, before which a
 program could escape those checks by naming its scope so).
 
 **What it reads**, every 10 s, read-only:
@@ -213,7 +213,7 @@ program could escape those checks by naming its scope so).
 
 Never the guest's screen, files, clipboard, logs' text or any address.
 
-**Fixed (found 2026-11-24 by `server/tests/sentinela_vm_live.sh`, a live machine on screen; in development):** lord-vm
+**Fixed (found 2026-11-24 by `server/tests/sentinela_vm_live.sh`, a live machine on screen; since 0.8.9.6):** lord-vm
 calls `PR_SET_DUMPABLE 0` since QEMU's namespaces (2026-11-23), and reading `/proc/<pid>/exe` is a ptrace-mode check a
 non-dumpable process refuses to the person's own programs, lord-server included: nothing was ever verified and Sentinela
 showed vmSandbox ("proof that its engine is the machine's own") for every running machine. Decided the same day: the pidfds
@@ -254,11 +254,11 @@ check, the live answer from a stand-in lord-vm on a socket, a silent and a half 
 (synthetic machine stats for every rule, an unverified engine, the baselines, the summary's bounds and
 injection, the action mapping), and the machine parts of `sentinela_notify_scene.mjs` and `sentinela_settings_scene.mjs`.
 
-## Investigate (0.8.9.6, in development)
+## Investigate (0.8.9.6)
 
 Approved by the maintainer on 2026-11-24. In Monitor → Processes → Get Info, a program LordOS can't describe (see
 docs/MONITOR.md, "Descriptions") shows **Unknown** and, with Sentinela on and a local model installed, **Investigate with
-Lumo** (otherwise a short note how to turn it on, with a link to Settings → AI → Sentinela). Only the person's own
+Alma** (otherwise a short note how to turn it on, with a link to Settings → AI → Sentinela). Only the person's own
 processes. Nothing happens until that click.
 
 - **What the model reads**: the same facts Sentinela already may see (`buildInvestigation`, at most 2000 characters:
@@ -288,7 +288,7 @@ processes. Nothing happens until that click.
   keys, closed values, cleaned and bounded texts; prose, extra keys, unknown actions refused). It is written in the
   person's language (asked in the system text and on the summary's last line). The result also says what was read
   (`evidence`: kind, interpreter, bytes, sent, hash, libraries, strings; `evidenceOf` keeps only those fields), shown
-  under the answer ("Lumo read the shell script (2 KB)").
+  under the answer ("Alma read the shell script (2 KB)").
 - **The rules' floor** (QA of 0.8.9.6.2: Qwen3 1.7B called a fake `sshd` running from the home folder "low risk"):
   what Sentinela's own rules already see is decided in code, not by the model (`investigationFindings`). A name that
   imitates a system or kernel process on a program that isn't the system's (`imitates`, the imitation trigger) makes
@@ -302,12 +302,12 @@ processes. Nothing happens until that click.
   `no-network` firewall restriction; only for a process in an app's scope), and **Blocklist** (below), which asks first.
   A "low" risk hides nothing and changes nothing.
 
-**Translate with Lumo**: a description that exists only in English (sdk/describe.js marks it) offers it while Sentinela
+**Translate with Alma**: a description that exists only in English (sdk/describe.js marks it) offers it while Sentinela
 is on: the text is fenced the same way (`translateInput`), the schema is one `text` ≤ 600 (`SCHEMA_TRANSLATE`), the
 answer is read strictly (`parseTranslation`, markers refused), and the result is kept per language and source in
-`~/.cache/lordos/descriptions/<lang>.json` (shown as "Translated by Lumo on this computer").
+`~/.cache/lordos/descriptions/<lang>.json` (shown as "Translated by Alma on this computer").
 
-## Blocklist (0.8.9.6, in development)
+## Blocklist (0.8.9.6)
 
 Approved by the maintainer on 2026-11-24. **Blocklist** (after an investigation) puts the program on the person's
 blocklist and ends it now; from then on it is ended whenever it starts in their account, whether Sentinela is on or
@@ -364,17 +364,17 @@ fanotify capability (`CAP_SYS_ADMIN`), the per-user list protocol, and the fail-
 - `lord.sentinela` (desktop context only; the broker of isolated apps has none): `available()`, `models()`,
   `analyze(model, system, user)`, `facts(pid, start)`, `take(id)`, `state()`, `stop()` (`server/src/ui/js_sentinela.c`);
   (0.8.9.6) `investigate(model, system, user, pid, start)`, `translate(model, system, text)`, `block(pid, start,
-  withPkg)`, `unblock(id)`, `blockTake(id)`, `blocked()`, `blockEvents()`. SDK: `lumoReady`, `investigateProcess`,
-  `translateWithLumo`, `runInvestigateAction`, `blockProgram`, `unblockProgram`, `sentinelaBlocked`.
+  withPkg)`, `unblock(id)`, `blockTake(id)`, `blocked()`, `blockEvents()`. SDK: `almaReady`, `investigateProcess`,
+  `translateWithAlma`, `runInvestigateAction`, `blockProgram`, `unblockProgram`, `sentinelaBlocked`.
 - `lord.monitor.watchProcs(on)` / `procsWatched(lang)`; `lord.monitor.signal(pid, start, kind)` gained `STOP`, `CONT`
   and `LOWER` (the user's own processes only, the same checks as `TERM`). `lord.monitor.watchMachines(on)` /
   `machinesWatched()` and `lord.vm.stats`' new fields are the machine rules' ("Machines").
 - SDK: `sdk/sentinela.js` (the service, `startSentinela` from `startShell`), `sdk/sentinelamodel.js` (pure logic),
   `sdk/llmcatalog.js`, `sdk/sentinelaglyph.js`. Settings → AI → Sentinela: `apps/settings/Sentinela.jsx`.
-- (0.8.9.6.2) Settings → Artificial intelligence is a store around Lumo ([AI.md](AI.md)): Sentinela is one of the
+- (0.8.9.6.2) Settings → Artificial intelligence is a store around Alma ([AI.md](AI.md)): Sentinela is one of the
   functions of the one brain (read only), with a card that says whether it is on and opens its page ("‹ Artificial
   intelligence › Sentinela", the same `{ section: 'ai', page: 'sentinela' }` links). The models and the engine are the
-  **Brain** capability's cards (install, remove, use; *Translate with Lumo* to try one).
+  **Brain** capability's cards (install, remove, use; *Translate with Alma* to try one).
 - Strings: `assets/locales/<lang>/sentinela.json` in every language, and `errors.llm.*`, `errors.sentinela.*`.
 
 ## Tests

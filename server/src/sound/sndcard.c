@@ -72,3 +72,42 @@ const SndProfile *snd_card_profile(const SndCard *c, const char *name) {
     for (int i = 0; i < c->nprofiles; i++) if (name && !strcmp(c->profiles[i].name, name)) return &c->profiles[i];
     return NULL;
 }
+
+void snd_cards_remove(SndCardList *l, uint32_t index) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == index) { l->c[i] = l->c[--l->n]; break; }
+}
+
+void snd_cards_upsert(SndCardList *l, const SndCard *c) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == c->index) { l->c[i] = *c; return; }
+    if (l->n < SND_MAX_CARDS) l->c[l->n++] = *c;
+}
+
+const SndCard *snd_cards_find(const SndCardList *l, uint32_t index) {
+    for (int i = 0; i < l->n; i++) if (l->c[i].index == index) return &l->c[i];
+    return NULL;
+}
+
+int snd_cards_can_set(const SndCardList *l, uint32_t card, const char *profile) {
+    const SndCard *c = snd_cards_find(l, card);
+    return c && profile && *profile && snd_card_profile(c, profile) != NULL;
+}
+
+int snd_cards_adds_inputs(const SndCardList *l, uint32_t card, const char *profile) {
+    const SndCard *c = snd_cards_find(l, card);
+    const SndProfile *to = c && profile && *profile ? snd_card_profile(c, profile) : NULL;
+    if (!to) return 0;
+    /* any other profile with an input is another capture set, whatever the count (the built-in microphone for a
+     * headset's, a line in for a microphone: the same number of sources, another source); only the active profile
+     * again, a profile with outputs only, or "off" is no capture change */
+    return to->sources > 0 && strcmp(to->name, c->active) != 0;
+}
+
+int snd_vol_from_zero(const uint32_t *cur, int ch, const double *v, int n) {
+    if (!cur || ch < 1 || !v || n < 1) return 0;
+    for (int i = 0; i < ch; i++) if (cur[i]) return 0;          /* heard already: not turned on */
+    for (int i = 0; i < ch; i++) {
+        double x = v[i < n ? i : n - 1];
+        if (x >= 0 && x * PA_VOLUME_NORM + 0.5 >= 1) return 1;  /* snd.c to_vol gives it a step above 0 */
+    }
+    return 0;
+}

@@ -6,5 +6,9 @@
   "cancel": "Vazgeç",
   "up": "Yukarı",
   "name": "Ad",
-  "folder": "Klasör"
+  "folder": "Klasör",
+  "pick.title": "{app}, dosyalarınızda “{query}” aradı",
+  "pick.body": "{app} uygulamasının neyi okuyabileceğini işaretleyin. Yalnızca burada işaretlediğiniz adları ve alıntıları alır, gerisini almaz.",
+  "pick.none": "Hiçbir şey bulunamadı. {app} başka bir şey öğrenmez.",
+  "pick.share": "Seçilenleri paylaş ({count})"
 }

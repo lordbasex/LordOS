@@ -83,5 +83,6 @@
   "find.case": "Hoofdlettergevoelig",
   "recent.none": "Geen recente bestanden",
   "recent.clear": "Wis menu",
-  "recent.gone": "{name} is er niet meer; verwijderd uit Open recent"
+  "recent.gone": "{name} is er niet meer; verwijderd uit Open recent",
+  "textArea": "Tekst van het document"
 }

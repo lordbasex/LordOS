@@ -110,7 +110,7 @@ eq('a moving one: named but not in the store', motionHere(earth, storeIndex([]),
 eq('a moving one: a file of another size under its hash', motionHere(earth, storeIndex([{ name: `${H('c')}.mp4`, size: 13 }]), files), false);
 eq('a moving one: another variant on disk, none named', motionHere(earth, storeIndex([{ name: `${H('d')}.mp4`, size: 9000 }]), {}), true);
 eq('a moving one: named, but only another variant on disk', motionHere(earth, storeIndex([{ name: `${H('d')}.mp4`, size: 9000 }]), files), false);
-const names = { epic: 'Épicos', abstract: 'Abstractos', anime: 'Anime', signature: 'Signature', lumo: 'Lumo', earth: 'La Tierra' };
+const names = { epic: 'Épicos', abstract: 'Abstractos', anime: 'Anime', signature: 'Signature', alma: 'Alma', earth: 'La Tierra' };
 const colName = (c) => names[c] || c;
 eq('search: the name', filterItems(list, { query: 'king' }).map((e) => e.id), ['cat:epic-01-king']);
 eq('search: the collection\'s translated name, without accents', filterItems(list, { query: 'epicos', colName }).map((e) => e.id), ['cat:epic-01-king']);

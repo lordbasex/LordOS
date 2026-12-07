@@ -95,6 +95,23 @@ int sandbox_apply_helper(const SandboxHelperCfg *cfg);
  * read-only, nothing to write but /dev/null; network 0 also means no TCP. Best effort on a kernel with no Landlock. */
 void sandbox_exec_child(int network);
 
+/* ---- a file-system tool that parses the volume it changes (Disks; approved by the maintainer 2026-12-06) ----
+ * ntfsresize, resize2fs, e2fsck and the *label programs read and write a volume's metadata: they never run with root's
+ * powers. In a child forked by the root helper, right before the exec, with the partition on fd 3 (opened by root
+ * O_RDWR, never O_EXCL, so the tool's own O_EXCL reopen of /proc/self/fd/3 becomes the lock): the bounding and ambient
+ * capability sets dropped, groups = {disk}, uid and gid 65534/disk, every capability checked gone, no_new_privs,
+ * no core dump; Landlock: read /usr, /etc, /sys, /proc/swaps and this process's own /proc/<pid>; execute only the
+ * program (bin_fd) and its loader; read and write (and, ABI 5, ioctl) only the partition dev_fd names; nothing created,
+ * removed or renamed; no TCP; abstract sockets and signals scoped. seccomp: an allowlist, ioctl only for the block
+ * size questions (fstool_ioctls in sandbox.c), no socket, mount, ptrace, process creation, chmod, truncate or unlink.
+ * Fails closed: -1 (and nothing ran) when any step fails, Landlock included. Never returns on success. */
+typedef struct {
+    int bin_fd;             /* the program, opened by root (fixed path, root-owned) */
+    int dev_fd;             /* /dev/<partition>, O_PATH: the same device as fd 3 */
+    gid_t disk_gid;         /* the "disk" group */
+} SandboxFsToolCfg;
+int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]);
+
 /* ---- a packaged app's companion (app/companion.c, docs/GO-LINK.md 3.3) ----
  * Right before execveat of the verified binary, in a process with one thread. Go can't apply this from inside, so it
  * goes on before exec and stays on. Files: read in the home folder, write in ~/Downloads, execute only that binary,

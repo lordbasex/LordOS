@@ -27,8 +27,17 @@ M=$T/lib/e.lordvm
 QS="driver=qcow2,file.filename=$M/disks/system.qcow2,encrypt.key-secret=k"
 pattern() { qemu-io --object secret,id=k,data="$KEY" --image-opts "$QS" -c "read -P 0x$1 0 64k" 2>&1 | grep -q "read 65536"; }
 running() { "$LV" --status "$M" 2>/dev/null | grep -q running; }
+# up_within <lord-vm> <machine> [log line]: running (and the line in its log) within 30 s; QEMU under nested KVM or on a
+# loaded runner takes far longer than the 1-2 s it takes here, so the starts are waited for, never a fixed sleep
+up_within() {
+    for _ in $(seq 1 100); do
+        "$1" --status "$2" 2>/dev/null | grep -q running && { [ -z "${3:-}" ] || grep -q "$3" "$2/log/lord-vm.log" 2>/dev/null; } && return 0
+        sleep 0.3
+    done
+    return 1
+}
 stopm() { "$LV" --poweroff "$M" >/dev/null 2>&1; for _ in $(seq 1 30); do running || return 0; sleep 0.3; done; }
-startm() { "$LV" --start "$M" --detach --dev-qmp --key-fd 5 5< <(kf) >/dev/null 2>&1; sleep 2; running; }
+startm() { "$LV" --start "$M" --detach --dev-qmp --key-fd 5 5< <(kf) >/dev/null 2>&1; up_within "$LV" "$M"; }
 gwrite() { "$LV" --qmp "$M" "{\"execute\":\"human-monitor-command\",\"arguments\":{\"command-line\":\"qemu-io -d sysdisk \\\"write -P 0x$1 0 64k\\\"\"}}" >/dev/null; }
 
 # ---- an encrypted machine (8)
@@ -48,7 +57,7 @@ grep -q "landlock-fs=1.*seccomp(ours)=1.*allowlist=1" "$M/log/lord-vm.log" && ok
 gwrite ab; stopm
 pattern ab && ok "a normal session's write is kept" || bad "persistent write"
 grep -aq "$(printf '\xab\xab\xab\xab\xab\xab\xab\xab\xab\xab\xab\xab')" "$M/disks/system.qcow2" && bad "the guest's bytes in the clear" || ok "the guest's bytes aren't in the file in the clear"
-"$LV" --start "$M" --detach --key-fd 5 5< <(kf) >/dev/null 2>&1; sleep 2
+"$LV" --start "$M" --detach --key-fd 5 5< <(kf) >/dev/null 2>&1; up_within "$LV" "$M"
 "$LV" --suspend "$M" 2>&1 | grep -q "never saved to a file" && ok "suspend refused" || bad "suspend of an encrypted machine"
 # the computer's own stop (SIGTERM, as logind's shutdown or the session's end) never saves it either
 VP=$(pgrep -u "$(id -u)" -f "^$LV .*$M" | head -1)
@@ -126,7 +135,7 @@ cmp -s "$F/firmware-code.fd" /usr/share/OVMF/OVMF_CODE_4M.fd && ok "the code fil
 ALT=/usr/share/OVMF/OVMF_CODE_4M.snakeoil.fd
 if [ -f "$ALT" ] && ! cmp -s "$ALT" /usr/share/OVMF/OVMF_CODE_4M.fd; then
     sed -i "s|/usr/share/OVMF/OVMF_CODE_4M.fd|$ALT|" "$F/machine.json"
-    "$LV" --start "$F" --detach >/dev/null 2>&1; sleep 2
+    "$LV" --start "$F" --detach >/dev/null 2>&1; up_within "$LV" "$F"
     grep -q "starts with the copy kept with it" "$F/log/lord-vm.log" && grep -q "fw-code-file.*/dev/fdset/3" "$F/log/lord-vm.log" &&
         "$LV" --status "$F" | grep -q running && ok "after a firmware change it starts with the kept code, by descriptor" || bad "kept firmware not used"
     "$LV" --poweroff "$F" >/dev/null 2>&1; sleep 1
@@ -152,8 +161,8 @@ if [ -x "$LVT" ]; then
     for b in "$T"/lib/.shared/whonix-*.qcow2; do qemu-img info "$b" | grep -q "encrypted: yes" && bad "a group's base encrypted"; done
     WS=$(grep -l '"role": "workstation"' "$G"/*.lordvm/machine.json | xargs dirname)
     "$LVT" --group-set "$G" --disposable on >/dev/null
-    "$LVT" --start "$WS" --detach --key-fd 5 5< <(kf) >/dev/null 2>&1; sleep 2
-    "$LVT" --status "$WS" | grep -q running && grep -q "disposable session: the workstation's changes stay in memory" "$WS/log/lord-vm.log" &&
+    "$LVT" --start "$WS" --detach --key-fd 5 5< <(kf) >/dev/null 2>&1
+    up_within "$LVT" "$WS" "disposable session: the workstation's changes stay in memory" &&
         ok "the encrypted workstation runs its disposable session" || bad "encrypted workstation"
     "$LVT" --poweroff "$WS" >/dev/null 2>&1; sleep 1
     "$LVT" --group-fresh "$G" >/dev/null 2>&1 && bad "Start Fresh of an encrypted group without its key"
@@ -167,7 +176,7 @@ R=$T/lib/r.lordvm
 "$LV" --create "$T/lib/x.lordvm" --name X --disk-format raw --encrypt on --key-fd 5 5< <(kf) >/dev/null 2>&1 && bad "raw + encrypted"
 "$LV" --snapshot "$R" take s >/dev/null 2>&1 && bad "raw snapshot" || ok "raw: no snapshots"
 "$LV" --compact "$R" >/dev/null 2>&1 && bad "raw compaction" || ok "raw: no compaction"
-"$LV" --start "$R" --detach >/dev/null && sleep 1 && "$LV" --status "$R" | grep -q running && ok "raw machine runs" || bad "raw start"
+"$LV" --start "$R" --detach >/dev/null && up_within "$LV" "$R" && ok "raw machine runs" || bad "raw start"
 "$LV" --poweroff "$R" >/dev/null 2>&1
 [ $FAILS = 0 ] && echo "vm-storage: all passed" || echo "vm-storage: $FAILS failed"
 exit $((FAILS > 0))

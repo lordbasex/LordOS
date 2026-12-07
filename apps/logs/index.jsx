@@ -8,6 +8,8 @@
 //     own reader (server/src/logs/journal.c);
 //   - System and Kernel: the system journal. If the user is in systemd-journal or adm it is read
 //     directly; otherwise an administrator asks for it via the helper's closed logs-system action.
+//   - Alma - Hands: the audit trail of what AI agents did through Hands (hands.jsx; docs/HANDS.md "The audit trail"),
+//     a view no agent reads or opens (handsDeny 'never').
 // Cloud's log (cloud.log) shows which account each line is about where lord-server knows it (#183, cloudAccounts).
 // Filters by level (that level only), time (the journal and the files, #194), process or unit, and text; live with
 // inotify (no polling); exports the filtered view to Documents, each row as the list shows it (rowText, #194). The list
@@ -21,8 +23,9 @@ import {
   useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, listPane, pickItem, commandBar, pickCommand,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ROW, VirtualList, useSize } from './list.jsx';
+import { HandsAudit, agentInput } from './hands.jsx';
 
-const ROW = 22;
 const COL_TIME = 92, COL_PROC = 140;     // list columns (px)
 const MAX_ROWS = 10000;              // live: anything older than this is dropped
 const LEVEL_COLOR = { error: '#ff453a', warning: '#ff9f0a', info: null, debug: null };
@@ -60,61 +63,6 @@ function documentsDir() {
   } catch (e) { /* no xdg-user-dirs */ }
   for (const d of ['Documentos', 'Documents']) { try { if (fs.stat(`${home}/${d}`)) return `${home}/${d}`; } catch (e) { /* not there */ } }
   return home;
-}
-
-// Size of a box after layout (re-measured on every render).
-function useSize(ref, initial) {
-  const [size, setSize] = useState(initial);
-  useEffect(() => {
-    const id = setTimeout(() => {
-      if (!ref.current) return;
-      const l = lord.getLayout(ref.current.id);
-      const w = Math.round(l[2]), h = Math.round(l[3]);
-      if (w > 0 && h > 0 && (Math.abs(w - size[0]) > 2 || Math.abs(h - size[1]) > 2)) setSize([w, h]);
-    }, 20);
-    return () => clearTimeout(id);
-  });
-  return size;
-}
-
-// ---- virtual list: draws only what is visible ----
-function VirtualList({ items, selected, onSelect, stick, onStick, renderRow }) {
-  const t = useTheme();
-  const box = useRef(null);
-  const [h, setH] = useState(400);
-  const [off, setOff] = useState(0);
-  const total = items.length * ROW, max = Math.max(0, total - h);
-  const y = stick ? max : Math.min(off, max);
-  useEffect(() => {
-    const id = setTimeout(() => { if (box.current) { const v = lord.getLayout(box.current.id)[3]; if (v > 0 && Math.abs(v - h) > 1) setH(v); } }, 30);
-    return () => clearTimeout(id);
-  });
-  const scrollTo = (v) => {
-    const c = Math.max(0, Math.min(max, v));
-    setOff(c);
-    onStick(c >= max - 2);
-  };
-  // dragging the scrollbar
-  const drag = useRef(null);
-  useEffect(() => {
-    const offMove = addListener('pointermove', (e) => { if (drag.current) scrollTo(drag.current.y0 + ((e.y - drag.current.py) * total) / Math.max(1, h)); });
-    const offUp = addListener('pointerup', () => { drag.current = null; });
-    return () => { offMove(); offUp(); };
-  });
-  const first = Math.max(0, Math.floor(y / ROW) - 2), last = Math.min(items.length, Math.ceil((y + h) / ROW) + 2);
-  const rows = [];
-  for (let i = first; i < last; i++) rows.push(renderRow(items[i], i, i === selected, () => onSelect(i)));
-  const bar = total > h ? Math.max(28, (h * h) / total) : 0;
-  return (
-    <View ref={box} onWheel={(e) => scrollTo(y + e.deltaY)} style={{ flex: 1, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: first * ROW - y }}>{rows}</View>
-      {bar > 0 && (
-        <View onMouseDown={(e) => { drag.current = { py: e.y, y0: y }; }}
-          style={{ position: 'absolute', right: 2, width: 7, borderRadius: 4, height: bar, top: (h - bar) * (y / (max || 1)),
-            backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.28)' }} />
-      )}
-    </View>
-  );
 }
 
 function Dot({ p }) {
@@ -176,7 +124,11 @@ export default function Registros() {
   const { t: tr } = useLocale();
   const { args } = useAppWindow() || {};
   // opened on one LordOS log (Settings → Cloud → Show Log: { file: 'cloud.log' })
-  const [src, setSrc] = useState(() => (/^((apps|web)\/)?[A-Za-z0-9._+-]+\.log$/.test(args?.file || '') ? { kind: 'lordos', file: args.file } : { kind: 'user' }));        // { kind: 'user'|'system'|'kernel'|'lordos', file }
+  // (opened on the audit trail by Settings → AI → Hands: { source: 'hands' })
+  const [src, setSrcRaw] = useState(() => (args?.source === 'hands' ? { kind: 'hands' }
+    : /^((apps|web)\/)?[A-Za-z0-9._+-]+\.log$/.test(args?.file || '') ? { kind: 'lordos', file: args.file } : { kind: 'user' }));        // { kind: 'user'|'system'|'kernel'|'lordos'|'hands', file }
+  // the audit trail is never opened by an agent's input (its own click on the source, or a skin's)
+  const setSrc = (v) => { if (v && v.kind === 'hands' && agentInput()) return; setSrcRaw(v); };
   const [items, setItems] = useState([]);
   const [level, setLevel] = useState('all');
   const [range, setRange] = useState('hour');
@@ -203,7 +155,8 @@ export default function Registros() {
   const colProc = tight ? 100 : COL_PROC;
   const newest = useRef(0);
 
-  const isJournal = src.kind !== 'lordos';
+  const isHands = src.kind === 'hands';
+  const isJournal = src.kind !== 'lordos' && !isHands;
   const procValid = !proc || logs.validMatch(proc);
 
   const buildQuery = (since) => {
@@ -236,6 +189,7 @@ export default function Registros() {
   // full reload when the source or the filters change (text, after a short pause)
   useEffect(() => {
     const seq = ++query.current.seq;
+    if (isHands) { setItems([]); return undefined; }          // hands.jsx reads its own records
     const id = setTimeout(async () => {
       setState({ loading: true, error: '', ms: 0 });
       const t0 = Date.now();
@@ -261,7 +215,7 @@ export default function Registros() {
 
   // live: inotify in lord-server notifies; only new entries are requested (at most ~1 per second)
   useEffect(() => {
-    if (!live) return undefined;
+    if (!live || isHands) return undefined;
     let timer = null, busy = false;
     try { logs.follow(true); } catch (e) { return undefined; }
     const pull = async () => {
@@ -359,7 +313,11 @@ export default function Registros() {
           side('user', tr('logs.src.user'), '☺'),
           side('system', tr('logs.src.system'), '▣'),
           side('kernel', tr('logs.src.kernel'), '◐'),
-        ], src.kind !== 'lordos')}
+        ], src.kind !== 'lordos' && !isHands)}
+        {/* the audit trail of Hands: its row too is out of an agent's reach */}
+        <View handsDeny="never" style={{ gap: 2 }}>
+          {group('alma', tr('logs.section.alma'), [side('hands', tr('logs.src.hands'), '✦')], isHands)}
+        </View>
         {group('session', tr('logs.section.lordos'), files.length ? session.map(fileRow)
           : [<Text key="none" style={{ fontSize: typeScale.caption, color: t.textDim, paddingHorizontal: 10, textAlign: 'start' }}>{tr('logs.noFiles')}</Text>], fileOn(session))}
         {['apps', 'web', 'old'].map((g) => {
@@ -368,7 +326,7 @@ export default function Registros() {
         })}
       </ScrollView>
       <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, paddingHorizontal: spacing.m, paddingTop: spacing.s, paddingBottom: spacing.m, textAlign: 'start' }}>
-        {src.kind === 'user' ? tr('logs.hint.user') : src.kind === 'lordos' ? tr('logs.hint.lordos', { dir: logDir.replace(fs.home(), '~') }) : sources.system ? tr('logs.hint.systemDirect') : tr('logs.hint.systemAdmin')}
+        {isHands ? tr('logs.hint.hands') : src.kind === 'user' ? tr('logs.hint.user') : src.kind === 'lordos' ? tr('logs.hint.lordos', { dir: logDir.replace(fs.home(), '~') }) : sources.system ? tr('logs.hint.systemDirect') : tr('logs.hint.systemAdmin')}
       </Text>
       <Hairline edge="end" />
     </View>
@@ -382,18 +340,20 @@ export default function Registros() {
     const fileLabelOf = (f) => (isPrevious(f.name) ? tr('logs.previous', { name: fileLabel(f.name) }) : isOlder(f.name) ? tr('logs.older', { name: fileLabel(f.name) }) : fileLabel(f.name));
     const pane = listPane({ title: tr('logs.section.journal'), items: [
       ...['user', 'system', 'kernel'].map((k) => ({ key: `j:${k}`, label: tr(`logs.src.${k}`), selected: src.kind === k, group: tr('logs.section.journal') })),
+      { key: 'h:hands', label: tr('logs.src.hands'), selected: isHands, group: tr('logs.section.alma') },
       ...['session', 'apps', 'web', 'old'].flatMap((g) => files.filter((f) => fileGroup(f.name) === g).map((f) => ({ key: `f:${f.name}`, label: fileLabelOf(f),
         selected: src.kind === 'lordos' && src.file === f.name, group: tr(`logs.section.${g === 'session' ? 'lordos' : g}`) }))),
     ] });
     const cbar = commandBar({ commands: [{ id: 'live', label: tr('logs.live'), active: live }, { id: 'export', label: tr('logs.export') }] });
     return {
-      sidebar: { app: 'logs', ...pane, actions: { select: (key) => { const k = pickItem(pane, key); if (!k) return; setSrc(k.startsWith('j:') ? { kind: k.slice(2) } : { kind: 'lordos', file: k.slice(2) }); } } },
+      sidebar: { app: 'logs', ...pane, actions: { select: (key) => { const k = pickItem(pane, key); if (!k) return; setSrc(k === 'h:hands' ? { kind: 'hands' } : k.startsWith('j:') ? { kind: k.slice(2) } : { kind: 'lordos', file: k.slice(2) }); } } },
       toolbar: { app: 'logs', ...cbar, actions: { command: (id) => { const c = pickCommand(cbar, id); if (c === 'live') setLive(!live); else if (c === 'export') exportView(); } } },
     };
   })() : null;
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {bar.narrow ? null : <SkinRegion app="logs" region="sidebar" model={sk && sk.sidebar}>{sourceList}</SkinRegion>}
+      {isHands ? <HandsAudit toggle={bar.narrow ? <SidebarToggle shown={bar.shown} onClick={bar.toggle} /> : null} /> : (
       <View ref={box} style={{ flex: 1, minWidth: 0 }}>
         <SkinRegion app="logs" region="toolbar" model={sk && sk.toolbar}>
         <Toolbar>
@@ -445,6 +405,7 @@ export default function Registros() {
           ) : null}
         </View>
       </View>
+      )}
       {bar.narrow && bar.shown ? <SidebarOverlay width={210} onClose={bar.close}>{sourceList}</SidebarOverlay> : null}
     </View>
   );

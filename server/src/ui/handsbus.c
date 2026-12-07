@@ -1,5 +1,6 @@
 /* handsbus.c — org.lordos.Hands1 for lordos-mcp (see handsbus.h, docs/HANDS.md) */
 #include "handsbus.h"
+#include "../hands/handsgrant.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -15,6 +16,7 @@ static const char introspect[] =
     "\"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">"
     "<node><interface name='" HANDS_BUS_IFACE "'>"
     "<method name='Hello'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Hello2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Status'><arg type='s' direction='out'/></method>"
     "<method name='Windows'><arg type='s' direction='out'/></method>"
     "<method name='ReadWindow'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
@@ -32,6 +34,9 @@ static const char introspect[] =
     "<method name='CloseWindow'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='AppLog'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='SetLevel'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Why'><arg type='s' direction='in'/></method>"
+    "<method name='Events'><arg type='t' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='s' direction='out'/></method>"
     "<method name='Handoff2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
@@ -44,12 +49,12 @@ static const char introspect[] =
 /* ---- the arguments ---- */
 
 static const struct { const char *member, *sig; int call; } METHODS[] = {
-    { "Hello", "s", HANDS_C_HELLO }, { "Status", "", HANDS_C_STATUS }, { "Windows", "", HANDS_C_WINDOWS },
+    { "Hello", "s", HANDS_C_HELLO }, { "Hello2", "ss", HANDS_C_HELLO }, { "Status", "", HANDS_C_STATUS }, { "Windows", "", HANDS_C_WINDOWS },
     { "ReadWindow", "ssu", HANDS_C_READ }, { "Find", "ss", HANDS_C_FIND }, { "Pointer", "ssiiii", HANDS_C_POINTER },
     { "Scroll", "siisu", HANDS_C_SCROLL }, { "Key", "su", HANDS_C_KEY }, { "Type", "s", HANDS_C_TYPE },
     { "SetValue", "ss", HANDS_C_SETVALUE }, { "Screenshot", "siiiiu", HANDS_C_SHOT }, { "OpenApp", "s", HANDS_C_OPENAPP },
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
-    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF },
+    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF }, { "SetLevel", "s", HANDS_C_LEVEL }, { "Events", "tu", HANDS_C_EVENTS },
     { "Handoff2", "sssuusii", HANDS_C_HANDOFF2 },
     /* (0.8.9.6.3) Handoff2 and the app to open and lend at the person's press (handoff's app) */
     { "Handoff3", "sssuusiis", HANDS_C_HANDOFF2 },
@@ -85,6 +90,13 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         if (d.err || !hands_text_ok(s1, len, 256, 0)) return -1;
         r->text = (char *)s1;
         r->text_len = len;
+        if (!strcmp(sig, "ss")) {               /* Hello2: the grant's token, "" none (64 lowercase hex digits) */
+            s2 = dr_str(&d, &len);
+            if (d.err || (len && len != HANDSGRANT_TOKEN_HEX)) return -1;
+            for (uint32_t i = 0; i < len; i++) if (!((s2[i] >= '0' && s2[i] <= '9') || (s2[i] >= 'a' && s2[i] <= 'f'))) return -1;
+            memcpy(r->window, s2, len);
+            r->window[len] = 0;
+        }
         return 0;
     case HANDS_C_STATUS:
     case HANDS_C_WINDOWS:
@@ -190,6 +202,20 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         r->text_len = len;
         r->amount = u ? (int)u : 100;
         return 0;
+    case HANDS_C_EVENTS: {
+        /* the events after a sequence number (0: all the ring holds), at most u of them (0: HANDS_EVENTS_MAX) */
+        uint64_t af = dr_u64(&d);
+        u = dr_u32(&d);
+        if (d.err || u > HANDS_EVENTS_MAX) return -1;
+        r->after = af;
+        r->amount = u ? (int)u : HANDS_EVENTS_MAX;
+        return 0;
+    }
+    case HANDS_C_LEVEL:
+        /* "readonly", "safe", "approve" or "full": the level this connection asks for (hands_set_level: only ever lower) */
+        s1 = dr_str(&d, NULL);
+        if (d.err || !(r->mode = hands_level_of(s1))) return -1;
+        return 0;
     case HANDS_C_MODE:
         s1 = dr_str(&d, NULL);
         if (d.err || (r->mode = hands_mode_of(s1)) < 0) return -1;
@@ -251,6 +277,7 @@ typedef struct {
     int st;                         /* 0 free, 1 asking the bus, 2 same user, 3 refused (another user, its process gone) */
     char exe[HANDS_EXE_MAX];        /* its program's path, for the prompt only (reported, not verified), "" unknown */
     int pidfd;                      /* the bus's ProcessFD: when that process exits, the connection's grant ends */
+    long pid;                       /* that process (through the pidfd when the bus gave one) */
     const char *why;                /* why refused */
     uint32_t ask;
     DMsg pend;
@@ -259,22 +286,7 @@ typedef struct {
 static Caller callers[HANDSBUS_CALLERS];
 static uint32_t ask_bus(DConn *c, const char *member, const char *sender);
 
-static const char *err_name(int rc) {
-    switch (rc) {
-    case HANDS_E_OFF: return HANDS_ERR_OFF;
-    case HANDS_E_ASKING: return HANDS_ERR_ASKING;
-    case HANDS_E_DENIED: return HANDS_ERR_DENIED;
-    case HANDS_E_STOPPED: return HANDS_ERR_STOPPED;
-    case HANDS_E_ACTIVE: return HANDS_ERR_ACTIVE;
-    case HANDS_E_REFUSED: return HANDS_ERR_REFUSED;
-    case HANDS_E_RATE: return HANDS_ERR_RATE;
-    case HANDS_E_NOTFOUND: return HANDS_ERR_NOTFOUND;
-    case HANDS_E_ARGS: return HANDS_ERR_ARGS;
-    case HANDS_E_BUSY: return HANDS_ERR_BUSY;
-    case HANDS_E_TURN: return HANDS_ERR_TURN;
-    default: return HANDS_ERR_FAILED;
-    }
-}
+static const char *err_name(int rc) { return hands_err_name(rc); }
 
 /* A human-mode action answers later (hands.h HANDS_E_PENDING): its call kept here until hands.c's done callback. One at a
  * time, as hands.c runs one. */
@@ -321,9 +333,23 @@ static void done(const char *bus, int call, int rc, int why, const char *out) {
     pend_drop();
 }
 
+static const char *mcp_self, *mcp_proc;    /* tests: lord-server's own path (NULL: /proc/self/exe) and /proc (NULL) */
+void handsbus_test_self(const char *path, const char *proc) { mcp_self = path; mcp_proc = proc; }
+
 static Caller *caller_of(const char *name);
 static void serve(DConn *c, const DMsg *m) {
     HandsReq r;
+    /* Why (2026-12-03, the audit trail): the reason this connection states for its next call, one line of plain text.
+     * It goes to that call's record and nowhere else: not a call of the table, no risk, no rate, no answer but "done" */
+    if (m->member && !strcmp(m->member, "Why")) {
+        DRd wd;
+        uint32_t wl = 0;
+        const char *ws = NULL;
+        if (m->sig && !strcmp(m->sig, "s")) { dr_init(&wd, m); ws = dr_str(&wd, &wl); if (wd.err) ws = NULL; }
+        if (!ws || wl > HANDS_WHY_TEXT_MAX * 4 || hands_why(m->sender, ws)) dbus_error(c, m, HANDS_ERR_ARGS, "arguments");
+        else dbus_reply(c, m, NULL, NULL);
+        return;
+    }
     if (handsbus_parse(m, &r)) {
         int known = 0;
         for (size_t i = 0; i < sizeof METHODS / sizeof METHODS[0]; i++) if (!strcmp(m->member, METHODS[i].member)) known = 1;
@@ -334,11 +360,33 @@ static void serve(DConn *c, const DMsg *m) {
     dw_init(&b);
     if (r.call == HANDS_C_HELLO) {
         Caller *k = caller_of(m->sender);
-        int rc = hands_hello(m->sender, r.text, k ? k->exe : "");
+        /* (step 3) the grant's token counts only from the lordos-mcp installed next to this lord-server; who is on the
+         * other end (program, parent, terminal) is read for the person's record either way */
+        HandsPeer peer;
+        char via[HANDS_VIA_MAX] = "";
+        (void)handsgrant_get();                 /* the grant is loaded (and its ceilings told to hands.c) before any connection */
+        int known = k && k->pid > 0 && !handsgrant_peer(mcp_proc, k->pid, &peer);
+        if (known) handsgrant_peer_line(&peer, via, sizeof via);
+        /* the process is held by its pidfd (the bus's ProcessFD): the file it runs is compared by device and inode with
+         * the installed lordos-mcp, and it must still be alive afterwards, so the pid read was its own */
+        int token = k && r.window[0] && k->pidfd >= 0 && handsgrant_program_ok(mcp_proc, k->pid, mcp_self) &&
+                    !syscall(SYS_pidfd_send_signal, k->pidfd, 0, NULL, 0) && handsgrant_token_ok(r.window);
+        explicit_bzero(r.window, sizeof r.window);      /* (the message's own copy is wiped when it is freed: dbus_msg_free) */
+        int rc = hands_hello_token(m->sender, r.text, k ? k->exe : "", token, known ? handsgrant_kind(&peer) : HANDS_K_OTHER, via, known ? peer.parent_path : "");
         if (rc == HANDS_OK || rc == HANDS_E_ASKING) {
             dw_str(&b, rc == HANDS_OK ? "granted" : "asking");
             dbus_reply(c, m, "s", &b);
         } else dbus_error(c, m, err_name(rc), "hello");
+        dw_free(&b);
+        return;
+    }
+    if (r.call == HANDS_C_LEVEL) {
+        /* before the person's answer too: the prompt shows the level the connection will have */
+        char *lo = NULL;
+        int rc = hands_set_level(m->sender, r.mode, &lo);
+        if (rc == HANDS_OK) { dw_str(&b, lo ? lo : "{}"); dbus_reply(c, m, "s", &b); }
+        else dbus_error(c, m, err_name(rc), "level");
+        free(lo);
         dw_free(&b);
         return;
     }
@@ -518,6 +566,7 @@ int handsbus_reply(DConn *c, const DMsg *m) {
         credentials(m, &uid, &pidfd, &pid);
         k->pidfd = pidfd;
         long who = pidfd >= 0 ? pid_of_pidfd(pidfd) : (long)pid;
+        k->pid = who;
         if (uid != (uint32_t)getuid()) { k->st = 3; k->why = "another user"; }
         else if (handsbus_sandboxed(who)) { k->st = 3; k->why = "sandboxed"; }
         else {

@@ -130,6 +130,8 @@ export function makeTheme({ mode, accent, effects, surface, contrast = false }, 
     menuRadius: 12,
     menuItemRadius: 7,
     menuHighlight: 'accent',
+    // (0.8.10) the menus' rows (classic/components/Menu.jsx): as compact as Flow's, in this theme's own colours
+    menuRowHeight: 26,
     selection: 'fill',
     inputFocus: 'ring',
     buttonBorder: false,

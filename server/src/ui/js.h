@@ -30,6 +30,7 @@ void   js_mem_line(char *buf, size_t n);
 /* The stall detector (js.c): a main-thread task of `kind` ("layout", "paint") that took ms; logged past the limit */
 void   js_stall_note(const char *kind, const char *what, double ms);
 int    js_stall_count(void);
+int    js_run_origin(void);            /* the JavaScript run's origin (hands.h HANDS_ORIGIN_*), for the capture checks */
 void   js_stall_begin(void);           /* a call into JS made outside js.c (js_wm_end): timed as one run */
 void   js_stall_end(const char *what);   /* (memory report) the session runtime's QuickJS usage, one line */
 void   js_pointer(const char *type, int target, float x, float y, int button);
@@ -71,6 +72,7 @@ void   js_greeter_event(const char *json);
 void   js_screen_resized(void);
 /* lord.screen.displays / .mirror: {"mirror":…,"displays":[{id,name,x,y,w,h,pw,ph,scale,main}]} (main.c) */
 void   js_set_displays(const char *json);
+void   js_cube_event(const char *type, const char *json);   /* the cube (cube/input.c) → __lordCube */
 void   js_hw_event(const char *kind, const char *json);   /* Settings' hardware (src/hw) → __lordHw */
 void   js_broker_event(const char *kind, const char *json);   /* broker notices → theme */
 void   js_broker_app_event(const char *kind, const char *json, size_t len);   /* lord-server → isolated app */

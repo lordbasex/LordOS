@@ -58,10 +58,30 @@ materials (SBOM) published with each release. The website summary is at
   `firmware-brcm80211` on both ISOs, from Debian's `non-free-firmware` component: Broadcom's binary-only firmware,
   redistributed unmodified under its own licence, with no source to publish. The Raspberry Pi image already carried
   it, from Raspberry Pi's archive.
-- **ISO firmware added in development (after 0.8.9.5-beta)** (`tools/iso/build.sh`; listed in `THIRD_PARTY.md`):
+- **ISO firmware added for 0.8.10 (after 0.8.9.5-beta; 0.8.10 is the first release with new images since)** (`tools/iso/build.sh`; listed in `THIRD_PARTY.md`):
   `firmware-mediatek` and `firmware-intel-graphics` on both ISOs, from Debian's `non-free-firmware` component (#227).
   Debian split them out of `firmware-misc-nonfree`, which only Recommends them, and the ISO installs without Recommends.
   Binary-only vendor firmware, redistributed unmodified under its own licences, with no source to publish.
+- **ntfs-3g on the images (since 0.8.10)** (`tools/iso/build.sh` `PKGS_INSTALLER`,
+  `tools/rpi/build-img.sh` `PKGS_BASE`, and a Recommends of `lordos`; listed in `THIRD_PARTY.md`): `ntfs-3g` and
+  `libntfs-3g89t64` (GPL-2.0-or-later, the library LGPL-2.0-or-later) from Debian's `main`, for Disks' NTFS resize
+  (`ntfsresize`). Installed from Debian, unmodified and not linked by LordOS; their sources are in the image's source
+  list. Before, only the Store's Disk Formats item brought it.
+- **More image packages in 0.8.10** (`tools/iso/build.sh`; listed in `THIRD_PARTY.md`):
+  `firmware-nvidia-graphics` on the amd64 ISO, from Debian's `non-free-firmware` component (NVIDIA's binary-only
+  firmware for nouveau, redistributed unmodified under its own licence, with no source to publish); `ucf` (GPL-2.0-or-later)
+  and the `.deb` files of Debian's `grub-pc` and `grub-efi-amd64` (`grub-efi-arm64` on arm64; GPL-3.0-or-later, the
+  source package `grub2` already in the image's source list) kept unmodified in `/usr/lib/lordos/installer/grub` for
+  the installer.
+- **ISO firmware added in 0.8.10 (after 0.8.9.6.3-beta)** (`tools/iso/build.sh`; listed in `THIRD_PARTY.md`):
+  `firmware-intel-sound` on both ISOs, from Debian's `non-free-firmware` component (#345, #332): Intel's sound DSP
+  firmware older than Sound Open Firmware (Bay Trail, Cherry Trail, Skylake, Kaby Lake). Binary-only vendor firmware,
+  redistributed unmodified under its own licence, with no source to publish. The `lordos` package recommends it and
+  `firmware-sof-signed` on amd64.
+- **ISO installer tools added in 0.8.10 (after 0.8.9.6.3-beta)** (`tools/iso/build.sh` `PKGS_INSTALLER`; listed in
+  `THIRD_PARTY.md`): `xfsprogs` (GPL-2.0, its libhandle LGPL-2.1) and `btrfs-progs` (GPL-2.0, its libbtrfsutil LGPL-2.1-or-later) on both ISOs, from
+  Debian's `main`, for the disk installer's XFS and Btrfs filesystems. Installed from Debian, unmodified and not
+  linked by LordOS; their sources are in the image's source list (`lordos-live-<version>-<arch>.sources.tsv`).
 - **The app catalog (0.8.5, Store → Artificial Intelligence, Commercial, Remote access and Third-party apps;**
   `apt/catalog.json`, `apt/README.md`, [UPDATES.md](UPDATES.md), "Mirrored apps (catalog)") records each app's licence.
   Apps delivered `direct` (Claude Code, Claude Desktop, Visual Studio Code, Cursor, Google Chrome,

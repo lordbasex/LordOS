@@ -4,10 +4,17 @@
 import { createStore, wm, term, clipboard, windows as wmWindows, workArea, errorText, t as T } from '@lordos/sdk';
 import { getProfile, terminalSettings, saveTerminalSettings, toConfig, profileName } from './profiles.js';
 import { initialKeys, programExitOf } from './profilefields.js';
+import { ruleScore } from './autorules.js';
 import { screenSnapshot, freshLines } from './triggers.js';
+import { dupKind, sshFallback, dupTitle, baseTitle } from './dupmodel.js';
 
 export const meta = createStore({});      // sid → { profile, title, cwd, process, busy, badge, bell, activity, flash, lastExit }
 export const wins = createStore({});      // wid → { tabs, active, ...paneles y diálogos }
+// One observer of what the sessions report (the Terminal's events for Hands, handsevents.js): told { op: 'command', code }
+// when the shell marks a command's end, nothing else of it. It only watches.
+let tap = null;
+export const setTermTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };
+const tell = (what) => { if (tap) { try { tap(what); } catch (e) { /* an observer never breaks the Terminal */ } } };
 export const recentDirs = createStore([]);
 export const notes = createStore([]);
 export const commandHistory = createStore([]);   // [{ cmd, time, sid }] más reciente primero
@@ -240,6 +247,60 @@ export function addTab(wid, profileId) {
   const tab = newTab(prof, cur);
   patchWin(wid, (x) => ({ tabs: [...x.tabs, tab], active: tab.id }));      // a new tab goes last, as the + button is
   configureSession(tab.focus);
+}
+
+// ---- Duplicate Connection / Duplicate Tab (dupmodel.js, docs/TERMINAL.md "Duplicate Connection") ----
+
+// what a tab's focused pane can be duplicated as (dupmodel.js dupKind); term.dupTarget asks its ssh's master (a local
+// socket, answered at once)
+export function dupOf(tab) {
+  const sid = tab?.focus;
+  if (sid == null) return null;
+  const info = term.info(sid);
+  const target = info && info.busy && info.process === 'ssh' ? term.dupTarget(sid) : null;
+  return dupKind({ info, meta: meta.get()[sid], target, tmux: !!tab.tmuxWindow });
+}
+
+// where: 'tab' (a new tab next to it, with its title and color), 'right' or 'below' (a split pane in that tab). An ssh
+// tab's duplicate: lord-server types the ssh into the new shell (term.create({ duplicate }): built in C from that ssh,
+// through its master when it answers); with no master, a profile that opens that server opens again instead. A local
+// tab's: a shell in the same folder with the same profile. false when there was nothing to duplicate.
+export function duplicate(wid, tabId, where = 'tab') {
+  const w = getWin(wid);
+  const src = w?.tabs.find((t) => t.id === tabId);
+  const from = src?.focus;
+  const d = dupOf(src);
+  if (!d) return false;
+  const m = meta.get()[from] || {};
+  const p = getProfile(m.profile);
+  let sid;
+  try {
+    if (d.kind === 'local') sid = createSession(p.id, null, d.cwd || undefined);
+    else if (!d.mux && sshFallback(p, term.dupTarget(from)) === 'profile') sid = createSession(p.id);
+    else {
+      sid = term.create({ duplicate: from, scrollback: p.scrollback });
+      patchMeta(sid, { profile: p.id, title: '', cwd: '', badge: p.badge || '', bell: false, activity: false, pendingText: '', dupRide: d.mux });
+    }
+  } catch (e) {
+    toast(wid, errorText(d.kind === 'ssh' ? 'term.dupFailed' : 'term.createFailed'));
+    return false;
+  }
+  if (where === 'right' || where === 'below') {
+    const dir = where === 'right' ? 'row' : 'column';
+    const root = replaceLeaf(src.root, from, (leaf) => ({ type: 'split', id: nextId('s'), dir, ratio: 0.5, a: leaf, b: { type: 'leaf', sid } }));
+    patchWin(wid, (x) => ({ active: src.id, tabs: x.tabs.map((t) => (t.id === src.id ? { ...t, root, focus: sid, zoom: false } : t)) }));
+  } else {
+    const base = baseTitle(src, profileName(p), p.id === terminalSettings().defaultProfile);
+    const tab = { ...newTab(p.id, null, sid), title: base ? dupTitle(base, w.tabs.map(tabTitle)) : null, ...(src.color ? { color: src.color } : {}) };
+    patchWin(wid, (x) => {
+      const i = x.tabs.findIndex((t) => t.id === src.id);
+      const tabs = [...x.tabs];
+      tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);                // next to the one it copies
+      return { tabs, active: tab.id };
+    });
+  }
+  configureSession(sid);
+  return true;
 }
 
 export function selectTab(wid, tabId) {
@@ -533,6 +594,7 @@ term.onAny((sid, type, data) => {
     case 'command': {
       const m = meta.get()[sid] || {};
       patchMeta(sid, { lastExit: Number(data) });
+      tell({ op: 'command', code: data });
       if (m.alert) {
         patchMeta(sid, { alert: false, flash: Date.now(), bell: !isActive });
         toast(wid, m.lastCmd ? T('terminal.toast.finishedCmd', { cmd: m.lastCmd, code: data }) : T('terminal.toast.finished', { code: data }));
@@ -588,29 +650,7 @@ function autoProfile(sid, cwd, wid) {
   const [hu, hh] = (m.host || '').includes('@') ? m.host.split('@') : [null, m.host || ''];
   const user = hu || (!hh || hh === localHost ? localInfo.user : '');
   const host = hh || localHost;
-  const glob = (pat, slash) => new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000')
-    .replace(/\*/g, slash ? '[^/]*' : '.*').replace(/\u0000/g, '.*')}$`);
-  const score = (rule) => {
-    const r = rule.trim();
-    if (!r) return 0;
-    try {
-      let u = null, h = null, path = null;
-      if (r.startsWith('/') || r.startsWith('~')) path = r;
-      else {
-        const [who, p] = r.split(':');
-        path = p || null;
-        if (who.includes('@')) [u, h] = who.split('@'); else h = who;
-      }
-      let s = 0;
-      if (u) { if (!glob(u).test(user)) return 0; s += 2; }
-      if (h) { if (!glob(h).test(host)) return 0; s += 1; }
-      if (path) {
-        if (!cwd || !glob(path.replace(/^~(?=\/|$)/, home), true).test(cwd)) return 0;
-        s += 4;
-      }
-      return s;
-    } catch (e) { return 0; }
-  };
+  const score = (rule) => ruleScore(rule, { user, host, cwd, home });
   let match = null, best = 0;
   for (const p of terminalSettings().profiles)
     for (const r of (p.rules || '').split('\n')) { const s = score(r); if (s > best) { best = s; match = p; } }

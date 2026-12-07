@@ -10,7 +10,8 @@ import { SideItem } from '../../sdk/fileparts.jsx';
 
 // ghost: what is dragged and where, { paths, x, y, alt, favOnly, takes, dir } (screen coordinates), or null.
 // target: the drop place under the pointer ('trash:', 'fav:' or a folder's path), or null.
-export const createDnd = () => ({ ghost: createStore(null), target: createStore(null) });
+// reorder: a Favorites item dragged to another place in the list (#303), { from, to, side } (sidebarmodel.js), or null.
+export const createDnd = () => ({ ghost: createStore(null), target: createStore(null), reorder: createStore(null) });
 const NONE = createDnd();       // a view drawn without a window's drag (a test scene, the file picker)
 
 // true while the drag is over this place; a component that calls it draws again only when that changes
@@ -22,9 +23,11 @@ export function DropHot({ dnd, path, children }) {
 }
 
 // a sidebar place that takes drops: lit while the drag is over it
-export function DropSideItem({ dnd, ...p }) {
+// sideKey: a Favorites item's key (sidebarmodel.js): a line shows where it goes while another one is dragged onto it
+export function DropSideItem({ dnd, sideKey, ...p }) {
   const hot = useDropHot(dnd, p.drop ? (p.drop.dropTrash ? 'trash:' : p.drop.dropPath) : null);
-  return <SideItem {...p} hot={hot} />;
+  const mark = useStore((dnd || NONE).reorder, (r) => (sideKey && r && r.to === sideKey ? r.side : null));
+  return <SideItem {...p} drop={sideKey ? { ...p.drop, sideKey } : p.drop} hot={hot} mark={mark} />;
 }
 
 // "Add to Favorites", shown in the sidebar only while a folder (or a disk) is dragged

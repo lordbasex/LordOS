@@ -116,12 +116,23 @@ static void push(uint32_t id, uint32_t kind, char *json, size_t len) {
 static void (*event_hook)(const char *json, size_t len);
 void vc_set_event_hook(void (*fn)(const char *json, size_t len)) { event_hook = fn; }
 
+/* lord-vault's jobs for lord-server's own C code (Mail's keys: {"ev":"mailpriv-job"} with descriptors, mail/mailkeys.c):
+ * never forwarded to JS */
+static int (*job_hook)(const char *json, size_t len, int *fds, int nfds);
+void vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds)) { job_hook = fn; }
+
 static void *read_loop(void *arg) {
     int s = (int)(intptr_t)arg;
     for (;;) {
         VMsg m;
         int r = vw_recv(s, &m, &vw_malloc);
         if (r) break;
+        if (m.kind == VW_EVT && m.json && m.nfds && job_hook && strstr(m.json, "\"ev\":\"mailpriv-job\"") &&
+            job_hook(m.json, m.len, m.fds, m.nfds)) {
+            for (int i = 0; i < m.nfds; i++) if (m.fds[i] >= 0) close(m.fds[i]);
+            free(m.json);
+            continue;
+        }
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
         if (m.kind == VW_EVT && event_hook && m.json) event_hook(m.json, m.len);   /* events carry no secret */
         push(m.id, m.kind, m.json, m.len);
@@ -285,6 +296,7 @@ static int send_kind(uint32_t kind, const char *json, size_t len, int *fds, int 
 
 int vc_request(const char *json, size_t len, int *fds, int nfds) { return send_kind(VW_REQ, json, len, fds, nfds); }
 static int ctl(const char *json, int *fds, int nfds) { return send_kind(VW_CTL, json, strlen(json), fds, nfds); }
+int vc_ctl_fds(const char *json, int *fds, int nfds) { return ctl(json, fds, nfds) < 0 ? -1 : 0; }
 
 int vc_private_fd(void) {
     pthread_mutex_lock(&mu);
@@ -295,13 +307,17 @@ int vc_private_fd(void) {
 }
 
 int vc_request_wait(const char *json, size_t len, char **rep, size_t *rlen, int timeout_ms) {
+    return vc_request_wait_fds(json, len, NULL, 0, rep, rlen, timeout_ms);
+}
+
+int vc_request_wait_fds(const char *json, size_t len, int *fds, int nfds, char **rep, size_t *rlen, int timeout_ms) {
     *rep = NULL;
     if (rlen) *rlen = 0;
-    if (vc_start()) return -1;
+    if (vc_start()) { for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
     pthread_mutex_lock(&mu);
     int slot = -1;
     for (int i = 0; i < VC_WAIT_MAX && slot < 0; i++) if (!waiters[i].used) slot = i;
-    if (slot < 0 || sock < 0) { pthread_mutex_unlock(&mu); return -1; }
+    if (slot < 0 || sock < 0) { pthread_mutex_unlock(&mu); for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
     uint32_t id = next_id++;
     if (next_id > 0x7fffffff) next_id = 1;
     waiters[slot].id = id;
@@ -312,7 +328,9 @@ int vc_request_wait(const char *json, size_t len, char **rep, size_t *rlen, int 
     inflight++;
     pthread_mutex_unlock(&mu);
     /* lord-server's own code (never a JS request): VW_SREQ, the only kind that may name a sealed keyring owner */
-    if (vw_send(s, VW_SREQ, id, json, len, NULL, 0)) {
+    int sr = vw_send(s, VW_SREQ, id, json, len, fds, nfds);
+    for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]);
+    if (sr) {
         pthread_mutex_lock(&mu);
         waiters[slot].used = 0;
         if (inflight) inflight--;
@@ -460,10 +478,17 @@ void vc_prompt_done(unsigned prompt, int ok) {
     ctl(j, NULL, 0);
 }
 
-int vc_attach_app(void) {
+int vc_attach_app(unsigned *tag) {
+    static unsigned next_tag;
     int sv[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) return -1;
     int give = sv[1];
-    if (ctl("{\"op\":\"attach\"}", &give, 1) < 0) { close(sv[0]); return -1; }
+    char j[64];
+    unsigned t = ++next_tag;
+    snprintf(j, sizeof j, "{\"op\":\"attach\",\"tag\":%u}", t);
+    if (ctl(j, &give, 1) < 0) { close(sv[0]); return -1; }
+    if (tag) *tag = t;
     return sv[0];
 }
+
+int vc_app_request(const char *json, int *fds, int nfds) { return ctl(json, fds, nfds) < 0 ? -1 : 0; }

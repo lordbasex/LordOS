@@ -119,5 +119,14 @@
   "encLock": "鎖定",
   "encWorking": "正在檢查密碼短語…",
   "notify.lockedTitle": "備份已加密",
-  "notify.lockedBody": "請輸入密碼短語，讓排程備份能繼續進行。"
+  "notify.lockedBody": "請輸入密碼短語，讓排程備份能繼續進行。",
+  "menuBar": "在選單列中顯示",
+  "menuBarHint": "時間旁的一個帶環形箭頭的時鐘：上次和下次備份、立即備份和停止。開啟前保持關閉。",
+  "item.backingUp": "正在備份…",
+  "item.backingUpPct": "正在備份… {pct}%",
+  "item.stop": "停止備份",
+  "item.open": "打開備份",
+  "item.failed": "上次備份失敗",
+  "item.locked": "加密備份已鎖定",
+  "item.noDest": "未選擇備份磁碟"
 }

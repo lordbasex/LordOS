@@ -85,5 +85,6 @@
   "untitled": "Νέο συμβάν",
   "view.day": "Ημέρα",
   "view.month": "Μήνας",
-  "view.week": "Εβδομάδα"
+  "view.week": "Εβδομάδα",
+  "acctLabel": "{name} – Ημερολόγιο"
 }

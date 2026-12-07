@@ -66,6 +66,7 @@ typedef struct {
     RdConn conns[RD_MAX_CONNS];
     SdSession sessions[SD_MAX_SESSIONS];
     char monitor[33];           /* user shown on the monitor ("" = login screen) */
+    pid_t greeter_pid;          /* the login screen's lord-server (0: none); its low OOM score is kept (cgsup.c) */
     unsigned version;           /* changes whenever anything above changes (status.json) */
 } RdShared;
 

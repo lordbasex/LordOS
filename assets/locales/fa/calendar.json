@@ -85,5 +85,6 @@
   "untitled": "رویداد جدید",
   "view.day": "روز",
   "view.month": "ماه",
-  "view.week": "هفته"
+  "view.week": "هفته",
+  "acctLabel": "{name} – تقویم"
 }

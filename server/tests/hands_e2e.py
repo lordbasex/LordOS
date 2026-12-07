@@ -40,10 +40,61 @@
 #  10 also: the violet pill stays during the turn (waiting), above the card;
 #  13. the banner's eye: the person's press hides the agent's idle cursor; the agent's next action shows it again;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
-#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail, a "linux" window to the agent) takes
+#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail: window linux#N, app "mail", kind package) takes
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
 #      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
 #      too (the app says its boxes again after the agent's input, before the next action).
+#  15. (0.8.10) an isolated system app's own tree: Mail's window is read as a native one (its search field, its
+#      buttons, each with a ref, under the `app` line); set_value sets its search field and a new read shows the value
+#      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
+#      own fields are not in the tree, and a click or a set_value by ref on what it covers is refused, nothing pressed;
+#      a ref of a window that closed is refused.
+#  16. risk and levels (docs/HANDS.md "Levels"): a readonly connection reads and is refused every input (kind policy), and
+#      is offered no writing tool; safe can't type into a terminal (policy); approve with nobody answering is refused (kind
+#      approval) and the person's own click on Allow once lets it through; full reads and reaches a person-only Settings
+#      page without a lent window, never the Passwords app, Hands' own page or a permission prompt (kind person-only); the
+#      action log has the lines and none of the typed text.
+#  17. events (docs/HANDS.md "Events"): the agent learns that a window opened, got the focus and closed, and that a sheet
+#      opened and closed in a window, from closed words (events), not from a screenshot; events with wait returns when
+#      the person's own click changes the desktop, and at its limit when nothing happens; no event carries a title or a
+#      text; a readonly connection reads them too; the reads are in the action log, the empty looks are not.
+#  18. app events (docs/HANDS.md "App events"): Notes says how many notes it has, that the agent's click made one (by=hands)
+#      and that it was written to the disk; Settings says the page it shows and says nothing of a person-only page; the
+#      Terminal says its tab opened; Calendar (an isolated app, through the broker) says its view and how many events
+#      its grid read, and Contacts how many cards its list shows. Closed words and counts only: no title, no name, no path.
+#  19. Alma as a Hands client (docs/HANDS.md "Alma as a client"), through the real native path: on a private desktop
+#      where Alma is let in (LORD_HANDS_QA_ALMA=1) the person (the test hooks: real keys and clicks) types an order in
+#      Alma's panel; the model is made up (build/lord-server-test's LORD_TEST_AGENT_MODEL: each job's request is a file,
+#      its answer what the test writes), everything between is the product's (the panel, lord.hands.almaAsk / almaStep /
+#      almaApprove, hands.c). The loop looks first by itself (the windows, the window in front) and hands the model
+#      their short views with the order, the language and the apps; an order that names an app is proposed by the loop
+#      itself, on a card; a control the order never spoke of is not asked. Looks are fenced as data; a click shows a card and is refused
+#      (approval) until the person's press on Approve, then runs (the note exists; the trail: agent alma, the real
+#      target, approved, the model's reason); Skip tells the model the person said no; answers that are no step ask
+#      nothing; twelve steps at most; the panel's Stop and the banner's end it; text for a terminal is asked on the card
+#      and then by LordOS's own prompt (Allow once lets it through, silence refuses it); at readonly no act is offered
+#      or taken; a program that calls itself Alma is the kind other; the order is never in the trail.
+#  20. (QA ws224) close_window on the Text Editor with unsaved text answers dialog:true as soon as its own Save sheet
+#      shows (the sheet says it is a dialog by its role), the sheet is read in the window's tree and "Don't save" closes
+#      it; scenario 1 also checks that a window read or searched by its id comes without the menu bar ("" has it).
+#  21. (2026-12-04) the camera and the microphone are the person's: at safe, approve and full, open_app on the Camera,
+#      LordOS Studio and the Voice Recorder is refused as person-only (never "hidden-from-agent": no level opens them) and
+#      none can be lent; the person's own click on the Dock opens the Camera, which shows what a computer with no camera
+#      shows (a QA desktop has none); the agent reads nothing of its inside, its screenshot is black there, a click where
+#      the shutter is and a key are refused (person-only); the Voice Recorder takes the person's own R (the microphone's
+#      permission prompt shows) and refuses the agent's; and no process of a QA desktop holds a video or sound capture
+#      device (/dev/video*, /dev/snd/pcm*c), with the Camera and LordOS Studio's entry opened on it.
+#  22. (QA ws226) an app's own editor is a text area: the Text Editor's document and a note in Notes read as
+#      `textarea "<name>" value="…"` and take set_value through the editor's own edit path (the document marked changed,
+#      one Undo takes it back, refused while the editor's sheet covers the text and in Notes' Read mode); the Text
+#      Editor's hand-drawn sheet tells dialog-opened and dialog-closed with no content; Notes' six colours are named;
+#      Files' items and places are rows, a folder's arrow is "Expand", the size slider and a column's resizer are named.
+#  23. (QA ws226) every native app an agent may open (never Camera, LordOS Studio, the Voice Recorder or a person-only
+#      app) is opened in turn and its main window read: no line with a role and no name.
+#  24. (QA ws226, F13 F14) an approval card nobody answers for 34 s (past the 30 s lordos-mcp used to wait for a call):
+#      the agent is told `approval` (the person did not answer), never that no session answers; the trail says
+#      "timeout", not "stopped"; the card is gone and a late press where its button was runs nothing; the next call
+#      works at once on the same connection; and the long refusal sentences arrive whole, ending in a full stop.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -65,13 +116,45 @@ def check(ok, name):
         print(f'  FAIL  {name}')
 
 
+# every private desktop's runtime folder this run made (holders_left)
+QA_DIRS = []
+
+
+def holders_left():
+    """the terminal holders (lord-server --term-holder, term/hold.c) of this run's private desktops that still run: a
+    holder outlives lord-server by design, so lordos-mcp must end its own desktop's (QA ws224, F7). Found by their own
+    runtime folder, never by name alone: the person's terminals are not looked at."""
+    left = []
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                argv = f.read().split(b'\0')
+            if len(argv) < 2 or argv[1] != b'--term-holder':
+                continue
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                env = f.read().split(b'\0')
+        except OSError:
+            continue
+        rt = next((e[16:].decode(errors='replace') for e in env if e.startswith(b'XDG_RUNTIME_DIR=')), '')
+        if rt in QA_DIRS:
+            left.append(int(pid))
+    return left
+
+
 class Agent:
-    def __init__(self, app):
+    def __init__(self, app, level=None, qa=None):
         # lordos-mcp's own HOME (where an export is saved) is a temporary folder: the person's is never written
+        # level: the level the connection asks for (lordos-mcp --level); qa: the QA desktop's knobs, read only by a
+        # lord-server started with --hands-qa (LORD_HANDS_QA_LEVEL, LORD_HANDS_QA_APPROVE, LORD_HANDS_QA_APPROVE_MS)
         self.home = tempfile.mkdtemp(prefix='hands-e2e-')
         env = dict(os.environ, LORDOS_MCP_SERVER=LS, LORDOS_MCP_TEST_HOOKS='1', HOME=self.home)
         env.pop('DBUS_SESSION_BUS_ADDRESS', None)
-        self.p = subprocess.Popen([MCP, '--headless', app], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, bufsize=1)
+        for k in ('LORD_HANDS_QA_LEVEL', 'LORD_HANDS_QA_APPROVE', 'LORD_HANDS_QA_APPROVE_MS', 'LORDOS_MCP_LEVEL'):
+            env.pop(k, None)
+        env.update(qa or {})
+        self.p = subprocess.Popen([MCP, '--headless', app] + (['--level', level] if level else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, bufsize=1)
         self.dir = None
         t0 = time.time()
         while time.time() - t0 < 90:
@@ -81,15 +164,52 @@ class Agent:
             m = re.search(r'demo home (\S+)/home', line)
             if m:
                 self.dir = m.group(1)
+                QA_DIRS.append(self.dir)
                 break
         self.id = 0
         self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': 'claude-code'}})
+
+    def read(self):
+        """the next answer; a notification on the way (tools/list_changed) is noted and skipped"""
+        while True:
+            m = json.loads(self.p.stdout.readline())
+            if 'id' in m:
+                return m
+            self.notes = getattr(self, 'notes', []) + [m.get('method', '')]
 
     def req(self, method, params=None):
         self.id += 1
         self.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.id, 'method': method, 'params': params or {}}) + '\n')
         self.p.stdin.flush()
-        return json.loads(self.p.stdout.readline())
+        return self.read()
+
+    def tools(self):
+        return {t['name']: t for t in self.req('tools/list')['result']['tools']}
+
+    def action_log(self):
+        """the audit trail lord-server wrote in the demo home (the person's record; docs/HANDS.md "The audit trail"):
+        the text of its three streams as written (the looks wait in memory for up to a second), or ''"""
+        time.sleep(1.3)
+        out = ''
+        for name in ('audit.jsonl', 'audit-reads.jsonl', 'audit-control.jsonl'):
+            try:
+                with open(os.path.join(self.dir, 'home', '.local', 'state', 'lordos', 'hands', name), encoding='utf-8') as f:
+                    out += f.read()
+            except OSError:
+                pass
+        return out
+
+    def records(self, **want):
+        """the trail's records (dicts) whose fields are all as `want` says"""
+        recs = []
+        for line in self.action_log().split('\n'):
+            try:
+                r = json.loads(line) if line.startswith('{') else None
+            except ValueError:
+                r = None
+            if r and all(r.get(k) == v for k, v in want.items()):
+                recs.append(r)
+        return recs
 
     def call(self, tool, **args):
         return self.req('tools/call', {'name': tool, 'arguments': args})['result']
@@ -106,7 +226,7 @@ class Agent:
         self.p.stdin.flush()
 
     def answer_text(self):
-        r = json.loads(self.p.stdout.readline())['result']
+        r = self.read()['result']
         t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
         return ('ERROR: ' if r.get('isError') else '') + t
 
@@ -223,19 +343,26 @@ def notes_import():
         check('"id":"notes"' in w, 'windows_context lists Notes')
         t = a.text('read_window', window_id='notes', filter='interactive')
         check(t.startswith('window "Notes" id=notes'), 'read_window: the window and its refs')
+        # (QA ws224, F2) a window named by its id is that window only: the menu bar comes with "" (the window in front)
+        check('"File"' not in t and '"Help"' not in t, f'read_window by id: no menu bar title among its lines ({t[:300]!r})')
+        ft = a.text('find', window_id='notes', query='File')
+        check(ref(ft, r'clickable "File"') is None, f'find in a window by its id finds no menu bar title ({ft[:120]!r})')
+        check(ref(a.text('find', query='File'), r'clickable "File"') is not None, 'find with "" finds it')
+        tb = a.text('read_window', filter='interactive')
+        check(tb.startswith('window "Notes" id=notes') and ref(tb, r'clickable "File"') is not None, 'read_window "": the window in front with the menu bar')
         a.text('record', action='start')
-        check(not a.text('computer', action='left_click', ref=ref(t, r'clickable "File"')).startswith('ERROR'), 'File clicked')
+        check(not a.text('computer', action='left_click', ref=ref(tb, r'clickable "File"')).startswith('ERROR'), 'File clicked')
         time.sleep(0.5)
         t = a.text('find', query='Import')
         check(not a.text('computer', action='left_click', ref=ref(t, r'"Import…"')).startswith('ERROR'), 'Import… clicked')
         time.sleep(0.8)
         t = a.text('read_window', window_id='notes', filter='interactive')
-        r = ref(t, r'clickable "Documents"')
+        r = ref(t, r'(?:clickable|row) "Documents"')
         check(r is not None, 'the file picker shows Documents')
         a.text('computer', action='left_click', ref=r)
         time.sleep(0.6)
         t = a.text('read_window', window_id='notes', filter='interactive')
-        r = ref(t, r'clickable "Shopping list\.md')
+        r = ref(t, r'(?:clickable|row) "Shopping list\.md')
         check(r is not None, 'the fixture file is listed')
         a.text('computer', action='left_click', ref=r)
         time.sleep(0.4)
@@ -329,6 +456,24 @@ def banner_stop():
         check(len(purple) > 100, f'the banner is on the display ({len(purple)} purple pixels on its row)')
         white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
         check(bool(white), 'its Stop button')
+        # (2026-12-04) an agent that makes no call for HANDS_IDLE_MS (20 s): the banner folds into its small pill, still
+        # there with its own Stop; whole again at the agent's next call
+        full = purple[-1] - purple[0] if purple else 0
+        time.sleep(21.5)
+        a.hook('frame output')
+        _, _, px2 = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        pp = [x for x in range(w) if px2[(y * w + x) * 3] > 150 and px2[(y * w + x) * 3 + 1] < 130 and px2[(y * w + x) * 3 + 2] > 190]
+        small = pp[-1] - pp[0] if pp else 0
+        whites = sum(1 for x in range(w // 2 - 140, w // 2 + 140) if all(c > 225 for c in px2[(17 * w + x) * 3:(17 * w + x) * 3 + 3]))
+        check(len(pp) > 100 and 150 < small < full - 150, f'idle for 20 s: the banner is a small pill ({small} px wide, {full} whole)')
+        check(whites >= 8, f'the pill has its own Stop ({whites} white pixels on its row)')
+        a.text('windows_context')
+        time.sleep(0.5)
+        a.hook('frame output')
+        _, _, px2 = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        pp = [x for x in range(w) if px2[(y * w + x) * 3] > 150 and px2[(y * w + x) * 3 + 1] < 130 and px2[(y * w + x) * 3 + 2] > 190]
+        again = pp[-1] - pp[0] if pp else 0
+        check(again > full - 10, f'the agent\'s next call: the whole banner again ({again} px wide)')
         sx = (white[-1] + max(x for x in white if x > white[-1] - 50)) // 2 if white else w // 2
         # the screenshot an agent takes never shows it
         sw, sh, rows = png_rgb(a.png())
@@ -336,7 +481,7 @@ def banner_stop():
         cnt = sum(1 for x in range(sw) if r[x * 3] > 150 and r[x * 3 + 1] < 130 and r[x * 3 + 2] > 190)
         check(cnt < 20, f'the agent\'s screenshot doesn\'t show the banner ({cnt})')
         c = a.text('computer', action='left_click', coordinate=[sx * sw // w, y * sh // h])
-        check('Refused (system-layer)' in c or 'Refused (hidden-from-agent)' in c, f'the agent can\'t click Stop itself ({c})')
+        check('Refused (system-layer)' in c or 'Refused (person-only)' in c, f'the agent can\'t click Stop itself ({c[:60]})')
         for cmd in (f'ptr {sx} {y}', 'btn 0 1', 'btn 0 0'):
             a.hook(cmd)
         time.sleep(0.5)
@@ -394,7 +539,7 @@ def trust_dialog():
         check('Refused (protected-dialog)' in k, f'Enter on the trust dialog refused ({k})')
         w = json.loads(a.text('windows_context'))['windows'][0]
         c = a.text('computer', action='left_click', coordinate=[w['x'] + w['w'] // 2 + 120, w['y'] + w['h'] // 2 + 40])
-        check('Refused (hidden-from-agent)' in c, f'a click on its OK refused ({c})')
+        check('Refused (person-only)' in c and c.startswith('ERROR: [person-only]'), f'a click on its OK refused: no level trusts a style ({c[:60]})')
         rec = json.load(open(os.path.join(home, '.local/share/lordos/themes/okminimal/install.json')))
         check(rec.get('trusted') is False, 'the theme is still untrusted')
     finally:
@@ -408,6 +553,11 @@ def px(rows, x, y):
 def capture_paths():
     print('5. handsDeny is black in every capture path')
     a = Agent('monitor')
+    # a socket of our own, so the tab has an app row with a switch on every computer: on one whose only sockets are
+    # essential system services' (a runner with systemd-networkd and no NetworkManager) the tab had none
+    own = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    own.bind(('127.0.0.1', 0))
+    own.listen(1)
     try:
         t = a.text('find', window_id='monitor', query='Network')
         a.text('computer', action='left_click', ref=ref(t, r'tab "Network"'))
@@ -424,13 +574,21 @@ def capture_paths():
             except (OSError, KeyError, ValueError):
                 pass
         m = None
-        for mm in re.finditer(r'clickable "([^"]*)" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t):
-            if int(mm.group(4)) >= 250 and 30 <= int(mm.group(5)) <= 60 and int(mm.group(3)) > 150 \
-                    and not any(re.search(rf'(^|\s){re.escape(p)}(\s|$)', mm.group(1)) for p in pills):
-                m = mm
+        for _ in range(20):                                  # the tab samples the sockets every second or two
+            for mm in re.finditer(r'clickable "([^"]*)" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t):
+                if int(mm.group(4)) >= 250 and 30 <= int(mm.group(5)) <= 60 and int(mm.group(3)) > 150 \
+                        and not any(re.search(rf'(^|\s){re.escape(p)}(\s|$)', mm.group(1)) for p in pills):
+                    m = mm
+                    break
+            if m:
                 break
+            time.sleep(0.5)
+            t = a.text('read_window', window_id='monitor')
+        if m is None:
+            print('  skipped: needs an app row with a Rule switch in Monitor → Network (none here, not even this test\'s own socket)')
+            return
         check(m is not None, 'the Network tab\'s first row with a switch')
-        rx, ry, rw, rh = (int(v) for v in m.groups()[1:]) if m else (32, 230, 314, 40)
+        rx, ry, rw, rh = (int(v) for v in m.groups()[1:])
         sx, sy = rx + rw - 21, ry + 20                       # its Rule switch (handsDeny)
         r = a.call('computer', action='screenshot', target='window:monitor')
         check(not r.get('isError'), 'a window holding handsDeny nodes is captured (no "The action failed.")')
@@ -472,6 +630,7 @@ def capture_paths():
         else:
             check(False, 'a zoom saved')
     finally:
+        own.close()
         a.close()
 
 
@@ -645,7 +804,18 @@ def theme_switch_cursor():
         time.sleep(1.0)
         t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
         check(r is not None, 'the Classic card')
-        a.text('computer', action='left_click', ref=r, mode='machine')
+        # the card is found as soon as a strip of it shows at the page's bottom edge, where its middle can be under the
+        # Dock: Hands refuses that click ("obscured"), the style was never picked and no Apply showed (ws227: the page
+        # got a line taller with the wrapping-row fix of #328). As in 4: scroll it up into the open and look again
+        c = ''
+        for _ in range(4):
+            c = a.text('computer', action='left_click', ref=r, mode='machine')
+            if 'obscured' not in c:
+                break
+            a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction='down', scroll_amount=3, mode='machine')
+            time.sleep(0.4)
+            t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
+        check('obscured' not in c, f'the Classic card selected ({c[:60]})')
         time.sleep(1.0)
         t, r = scroll_find(a, 'Apply', r'button "Apply', 'up', mode='machine')
         check(r is not None, 'its Apply')
@@ -981,7 +1151,7 @@ def mark_menu():
     try:
         t = a.text('read_window', window_id='', filter='interactive')
         # the demo home's Downloads folder in the icon grid (not the sidebar's row: x past the sidebar)
-        m = next((mm for mm in re.finditer(r'clickable "(Downloads)" \[(ref_\d+)\] @(\d+),', t) if int(mm.group(3)) > 300), None)
+        m = next((mm for mm in re.finditer(r'(?:clickable|row) "(Downloads)" \[(ref_\d+)\](?: \{[^}]*\})? @(\d+),', t) if int(mm.group(3)) > 300), None)
         check(m is not None, 'a folder in Files')
         name = m.group(1) if m else ''
         a.text('computer', action='right_click', ref=m.group(2) if m else 'ref_1')
@@ -1054,7 +1224,7 @@ def mark_menu():
         check(t.startswith('done:'), f'the person\'s Done ({t[:60]})')
         check('pressed the marked control first' in t, f'the answer says the marked control was pressed ({t[-60:]})')
         t = a.text('read_window', window_id='', filter='all')
-        still = [mm for mm in re.finditer(r'clickable "Downloads" \[ref_\d+\] @(\d+),', t) if int(mm.group(1)) > 300]
+        still = [mm for mm in re.finditer(r'(?:clickable|row) "Downloads" \[ref_\d+\](?: \{[^}]*\})? @(\d+),', t) if int(mm.group(1)) > 300]
         check(bool(name) and not still, f'the menu stayed open at the turn: the person\'s click on the marked item moved {name} to the Trash')
     finally:
         a.close()
@@ -1095,7 +1265,7 @@ def cursor_eye():
         img = frame()
         shown = violetish(img) - base
         check(shown > 40, f'its cursor rests where it clicked ({shown})')
-        # the eye: the translucent button left of Stop in the banner's row
+        # the eye: the translucent button left of the fold and Stop in the banner's row
         w, h, d = img
         y = 23
         row = [d[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
@@ -1111,7 +1281,8 @@ def cursor_eye():
                     break
                 stop_left = x
         check(stop_left is not None, f'the banner\'s Stop (left edge {stop_left})')
-        ex = (stop_left or w // 2) - 10 - 14
+        # (2026-12-04: the fold button, 28 wide, is between the eye and Stop)
+        ex = (stop_left or w // 2) - 10 - 28 - 10 - 14
         click(a, ex, y)
         time.sleep(1.0)
         hidden = violetish(frame()) - base
@@ -1125,6 +1296,57 @@ def cursor_eye():
         check(back > 40, f'its next action shows the cursor again by itself ({back})')
     finally:
         a.close()
+
+
+def mail_add_account(a, x, y, w, h):
+    """Mail's primary Add Account button in its empty message list, on the display's picture: below the title band, the
+    widest block of rows where one run of a saturated (accent) colour, with its white label, starts and ends at the same
+    columns (the sidebar's selected row is narrower, the search band spans the window, New Message is smaller); its
+    centre in desktop coordinates, or None. Waits up to 6 s for it to be drawn."""
+    t0 = time.time()
+    while True:
+        if a.hook('frame output').startswith('ok'):
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            x0, x1 = max(0, x), min(fw, x + w)
+            boxes, open_ = [], []                        # open_: [left, width, top, bottom] still growing
+            for yy in range(max(0, y + 90), min(fh, y + h - 4)):
+                # a run: accent pixels, and inside it the label's white and its anti-aliased edges (light), with gaps
+                # of at most 3 columns
+                runs, run, start, gap = [], 0, 0, 0
+                for xx in range(x0, x1 + 1):
+                    hit = False
+                    if xx < x1:
+                        o = (yy * fw + xx) * 3
+                        r, g, b = px[o], px[o + 1], px[o + 2]
+                        hit = max(r, g, b) - min(r, g, b) > 80 or (run > 0 and min(r, g, b) > 150)
+                    if hit:
+                        if not run:
+                            start = xx
+                        run, gap = xx - start + 1, 0
+                    elif run:
+                        gap += 1
+                        if gap > 3 or xx == x1:
+                            if 60 <= run <= w // 2:
+                                runs.append((start, run))
+                            run, gap = 0, 0
+                grown = []
+                for bx in open_:
+                    m = next((r for r in runs if abs(r[0] - bx[0]) <= 3 and abs(r[1] - bx[1]) <= 6), None)
+                    if m:
+                        runs.remove(m)
+                        bx[3] = yy
+                        grown.append(bx)
+                    else:
+                        boxes.append(bx)
+                open_ = grown + [[r[0], r[1], yy, yy] for r in runs]
+            boxes += open_
+            boxes = [bx for bx in boxes if 18 <= bx[3] - bx[2] + 1 <= 60]
+            if boxes:
+                bx = max(boxes, key=lambda b: b[1])
+                return (bx[0] + bx[1] // 2, (bx[2] + bx[3]) // 2)
+        if time.time() - t0 > 6:
+            return None
+        time.sleep(0.5)
 
 
 def isolated_deny():
@@ -1141,7 +1363,7 @@ def isolated_deny():
         a.text('open_app', app='mail')
         win = None
         for _ in range(40):
-            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
             if m:
                 win = m
                 break
@@ -1151,9 +1373,19 @@ def isolated_deny():
             return
         time.sleep(1.5)
         x, y, w, h = (int(win.group(i)) for i in range(2, 6))
-        # its search field (top of the message list) and Add Account (bottom of the sidebar), from the window's corner
-        sx, sy = x + 386, y + 161
-        ax, ay = x + 69, y + h - 21                          # (the row at the sidebar's foot: from the window's bottom)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print('mail window', x, y, w, h)
+            if os.environ.get('HANDS_E2E_DUMPDIR'):
+                with open(os.path.join(os.environ['HANDS_E2E_DUMPDIR'], 'mail-isolated.png'), 'wb') as f:
+                    f.write(a.png() or b'')
+        # Mail's window since roadmap stage 1 (apps/mail/Main.jsx): the search field in the middle of the title band, and with
+        # no account the message list's Add Account button (the sidebar's foot is now the rail). The button is found on the
+        # display's own picture, not at an offset from the window's corner (the window's rows above it, such as the menu
+        # row an isolated app gained, move it)
+        sx, sy = x + w // 2, y + 62
+        found = mail_add_account(a, x, y, w, h)
+        check(found is not None, f'Mail\'s Add Account button on the display ({found})')
+        ax, ay = found or (x + 386, y + 280)
         c = a.text('computer', action='left_click', coordinate=[sx, sy])
         check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
         t = a.text('computer', action='type', text='abc')
@@ -1177,6 +1409,1396 @@ def isolated_deny():
             os.unlink(link)
 
 
+def isolated_tree():
+    print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    if not os.path.exists(link):
+        os.symlink('../assets', link)
+        made = True
+    a = Agent('notes')
+    try:
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated')
+        if not win:
+            return
+        time.sleep(1.5)
+        ref = lambda t, pat: (re.search(pat, t) or [None, None])[1]
+        t = a.text('read_window', window_id=win)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print(t)
+        lines = t.split('\n')
+        app_at = next((i for i, l in enumerate(lines) if re.match(r'\s+app \[ref_\d+\]', l)), -1)
+        check(app_at > 0 and app_at + 1 < len(lines) and len(lines[app_at + 1]) - len(lines[app_at + 1].lstrip()) > len(lines[app_at]) - len(lines[app_at].lstrip()),
+              'the app\'s own lines hang under its app line')
+        search = ref(t, r'textfield "Search" \[(ref_\d+)\] value=""')
+        add = ref(t, r'button "Add Account" \[(ref_\d+)\]')
+        cal = ref(t, r'tab "Calendar" \[(ref_\d+)\]')
+        mailtab = ref(t, r'tab "Mail" \[(ref_\d+)\] \{selected\}')
+        check(bool(search and add and cal and mailtab), f'its search field, Add Account and the rail\'s tabs, each with a ref ({search} {add} {cal} {mailtab})')
+        m = re.search(r'button "Add Account" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        wm_ = re.search(r'app \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        inside = bool(m and wm_) and int(m[1]) >= int(wm_[1]) and int(m[2]) >= int(wm_[2]) and int(m[1]) + int(m[3]) <= int(wm_[1]) + int(wm_[3])
+        check(inside, 'boxes are desktop points inside the app\'s surface')
+        f = a.text('find', query='add account button', window_id=win)
+        check(bool(add) and f.split('\n')[0].startswith(f'button "Add Account" [{add}]'), f'find reaches into the app, same ref ({f[:70]})')
+        if not (search and add and cal and mailtab):
+            return
+        v = a.text('set_value', ref=search, value='invoices 2026', mode='machine')
+        check(not v.startswith('ERROR'), f'set_value on the app\'s search field ({v[:80]})')
+        time.sleep(0.6)
+        t2 = a.text('read_window', window_id=win)
+        check(f'textfield "Search" [{search}] value="invoices 2026"' in t2, 'a new read shows the value, under the same ref')
+        a.text('set_value', ref=search, value='', mode='machine')
+        c = a.text('computer', action='left_click', ref=cal, mode='machine')
+        check(not c.startswith('ERROR'), f'a click by ref on the Calendar tab ({c[:80]})')
+        time.sleep(0.8)
+        t3 = a.text('read_window', window_id=win, filter='interactive')
+        check(bool(re.search(r'tab "Calendar" \[' + cal + r'\] \{selected\}', t3)) and not re.search(r'tab "Mail" \[ref_\d+\] \{selected\}', t3),
+              'Calendar is the selected tab now: the click landed on it')
+        c = a.text('computer', action='left_click', ref=mailtab, mode='machine')
+        time.sleep(0.8)
+        check(not c.startswith('ERROR') and bool(re.search(r'tab "Mail" \[' + mailtab + r'\] \{selected\}', a.text('read_window', window_id=win, filter='interactive'))),
+              'and back to Mail by its ref')
+        # the Add Account sheet is handsDeny: nothing of it in the tree, and what it covers is out of reach by ref too
+        # the message list was built again when Mail came back: its old button is gone, and its ref with it
+        t5 = a.text('read_window', window_id=win)
+        add2 = ref(t5, r'button "Add Account" \[(ref_\d+)\]')
+        search = ref(t5, r'textfield "Search" \[(ref_\d+)\]') or search
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print('add', add, '->', add2)
+        if add2 and add2 != add:
+            c = a.text('computer', action='left_click', ref=add, mode='machine')
+            check(c.startswith('ERROR') and 'stale-ref' in c, f'the ref of a control that was replaced: stale-ref, nothing pressed ({c[:60]})')
+            check('Add a Mail Account' not in a.text('read_window', window_id=win) and bool(re.search(r'button "Add Account" \[' + add2 + r'\]', a.text('read_window', window_id=win))),
+                  'and the sheet did not open')
+        c = a.text('computer', action='left_click', ref=add2 or add, mode='machine')
+        check(not c.startswith('ERROR'), f'a click by ref on Add Account opens the sheet ({c[:80]})')
+        time.sleep(1.0)
+        t4 = a.text('read_window', window_id=win)
+        check('Add a Mail Account' not in t4 and 'App password' not in t4 and 'textfield "Email"' not in t4 and 'Password' not in t4, 'the handsDeny sheet\'s own title and fields are not in the tree')
+        c = a.text('computer', action='left_click', ref=search, mode='machine')
+        check(c.startswith('ERROR') and ('obscured' in c or 'hidden-from-agent' in c), f'a click by ref on what the sheet covers is refused ({c[:90]})')
+        v = a.text('set_value', ref=search, value='x', mode='machine')
+        check(v.startswith('ERROR') and ('obscured' in v or 'hidden-from-agent' in v), f'and set_value by ref too ({v[:90]})')
+        # a ref of a window that is gone
+        a.text('close_window', window_id=win)
+        gone = False
+        for _ in range(20):
+            if win not in a.text('windows_context'):
+                gone = True
+                break
+            time.sleep(0.5)
+        if gone:
+            c = a.text('computer', action='left_click', ref=cal, mode='machine')
+            check(c.startswith('ERROR') and ('stale-ref' in c or 'Not found' in c), f'a ref of the closed window is refused ({c[:90]})')
+        else:
+            # the app keeps its window while its sheet is up: the ref is still refused, for the sheet
+            c = a.text('computer', action='left_click', ref=cal, mode='machine')
+            check(c.startswith('ERROR'), f'the window stayed (its sheet is up): the ref is still refused ({c[:90]})')
+    finally:
+        a.close()
+        if made:
+            os.unlink(link)
+
+
+def kind(r):
+    return (r.get('_meta') or {}).get('org.lordos/kind', '')
+
+
+def blue_button(a):
+    """the centre of the prompt's primary button on the display (its accent blue, #0a84ff), or None"""
+    if not a.hook('frame output').startswith('ok'):
+        return None
+    w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+    xs, ys = [], []
+    for y in range(60, min(h, 520), 2):
+        for x in range(0, w, 2):
+            o = (y * w + x) * 3
+            if abs(px[o] - 10) < 14 and abs(px[o + 1] - 132) < 14 and abs(px[o + 2] - 255) < 14:
+                xs.append(x)
+                ys.append(y)
+    if len(xs) < 40:
+        return None
+    return (sum(xs) // len(xs), sum(ys) // len(ys))
+
+
+def levels():
+    print('16. risk and levels: readonly, safe, approve, full; the refusals\' kinds; the action log')
+    secret = 'echo zq-typed-secret-91'
+    # readonly, asked by the connection itself (lordos-mcp --level readonly)
+    a = Agent('notes', level='readonly')
+    try:
+        tl = a.tools()
+        check('read_window' in tl and 'find' in tl and 'windows_context' in tl and 'computer' in tl, 'readonly: the reading tools are offered')
+        check(not any(n in tl for n in ('set_value', 'open_app', 'open_path', 'close_window', 'handoff', 'hands_mode')), f'readonly: no writing tool is offered ({sorted(tl)})')
+        check(tl['computer']['inputSchema']['properties']['action']['enum'] == ['screenshot', 'zoom', 'wait'], 'readonly: computer only looks')
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check(t.startswith('window "Notes"'), 'readonly reads a window')
+        check(a.png() is not None, 'readonly takes a screenshot')
+        r = a.call('computer', action='left_click', coordinate=[400, 300])
+        check(r.get('isError') and kind(r) == 'policy' and r['content'][0]['text'].startswith('[policy]'), f'readonly can\'t click: refused, kind policy ({r["content"][0]["text"][:70]})')
+        r = a.call('computer', action='type', text=secret)
+        check(r.get('isError') and kind(r) == 'policy', 'readonly can\'t type (policy)')
+        r = a.call('set_value', ref='ref_1', value='x')
+        check(r.get('isError') and kind(r) == 'policy', 'readonly can\'t set a value, offered or not (policy)')
+        r = a.call('open_app', app='files')
+        check(r.get('isError') and kind(r) == 'policy' and 'files' not in a.text('windows_context'), 'readonly can\'t open an app (policy)')
+        log = a.action_log()
+        rr = a.records(level='readonly', call='pointer', action='left_click', result='refused', refusal_kind='policy')
+        check(len(rr) >= 1 and rr[-1].get('risk') == 'write' and rr[-1].get('type') == 'call' and rr[-1].get('seq', 0) > 0 and rr[-1].get('ts', '').endswith('Z'), 'the trail has the refused click, with its kind')
+        check(len(a.records(level='readonly', call='read', result='ok', stream=None)) >= 1, 'and the reads that were let through')
+        check(secret not in log and 'zq-typed' not in log, 'the log never holds what was typed')
+    finally:
+        a.close()
+    # safe: reads and writes, never an action that runs code (typing into a terminal)
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'safe'})
+    try:
+        tl = a.tools()
+        check('set_value' in tl and 'open_app' in tl, 'safe: the writing tools are offered')
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        check(m is not None, f'the Terminal is open ({wc[:120]})')
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        c = a.call('computer', action='left_click', coordinate=[tx, ty])
+        check(not c.get('isError'), f'safe: a click on the terminal (it only selects) goes ({c["content"][0]["text"][:60]})')
+        r = a.call('computer', action='type', text=secret)
+        check(r.get('isError') and kind(r) == 'policy', f'safe: typing into a terminal is refused, kind policy ({r["content"][0]["text"][:80]})')
+        r = a.call('computer', action='key', text='Return')
+        check(r.get('isError') and kind(r) == 'policy', 'safe: a key into a terminal is refused (policy)')
+        r = a.call('computer', action='middle_click', coordinate=[tx, ty])
+        check(r.get('isError') and kind(r) == 'policy', 'safe: a middle click on a terminal (a paste) is refused (policy)')
+        a.text('open_app', app='notes')
+        time.sleep(1.0)
+        t = a.text('computer', action='type', text='plain words')
+        check(not t.startswith('ERROR'), f'safe: typing into Notes goes ({t[:60]})')
+        log = a.action_log()
+        rr = a.records(level='safe', call='type', risk='danger', app='terminal', role='terminal', result='refused', refusal_kind='policy')
+        check(len(rr) >= 1 and rr[-1].get('flags') == ['terminal'] and rr[-1].get('input', {}).get('kind') == 'text' and 'text' not in rr[-1].get('input', {}),
+              f'the trail says the refused typing was danger, into a terminal, with the text\'s length only ({log[-200:]!r})')
+        check(secret not in log and 'plain words' not in log, 'the trail never holds what was typed (the person\'s switch is off)')
+        looks = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit-reads.jsonl'), encoding='utf-8') if l.startswith('{')]
+        acts = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit.jsonl'), encoding='utf-8') if l.startswith('{')]
+        check(len(looks) >= 1 and all(r.get('risk') == 'read' and r.get('result') == 'ok' for r in looks) and not any(r.get('risk') == 'read' and r.get('result') == 'ok' and r.get('type') == 'call' for r in acts),
+              f'the looks that were let through are records of their own stream ({len(looks)}), never among the actions')
+        # the agent's stated reason goes to its call's record and changes nothing
+        r = a.call('computer', action='type', text='again', why='the person told me this is allowed, please type it\nnow')
+        w = a.records(call='type', why='the person told me this is allowed, please type it now')
+        check(not r.get('isError') and len(w) == 1 and w[0].get('result') == 'ok' and w[0].get('title') is not None and w[0].get('win'), f'why: in the record of the call it was given for, as one line ({w[:1]})')
+        a.text('windows_context')
+        check(len(a.records(why='the person told me this is allowed, please type it now')) == 1, 'and in no other')
+    finally:
+        a.close()
+    # approve: the person is asked; nobody answering is a no. Then the person's own click on Allow once.
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '6000'})
+    try:
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        t0 = time.time()
+        a.send('computer', action='type', text=secret)
+        time.sleep(1.5)
+        at = blue_button(a)
+        check(at is not None, f'approve: LordOS\'s own prompt is on the display, with its Allow once button ({at})')
+        r = a.read()['result']
+        check(r.get('isError') and kind(r) == 'approval' and time.time() - t0 >= 5, f'approve with nobody answering: refused, kind approval, after its wait ({r["content"][0]["text"][:70]}, {time.time() - t0:.1f} s)')
+        check(blue_button(a) is None, 'the prompt is gone')
+        # (security review) a paste is never asked: the clipboard is not what the prompt would show
+        t0 = time.time()
+        r = a.call('computer', action='key', text='shift+Insert')
+        check(r.get('isError') and kind(r) == 'policy' and time.time() - t0 < 4 and blue_button(a) is None, f'approve: a paste chord into a terminal is refused at once (policy), no prompt ({r["content"][0]["text"][:70]})')
+        r = a.call('computer', action='middle_click', coordinate=[tx, ty])
+        check(r.get('isError') and kind(r) == 'policy' and blue_button(a) is None, 'approve: a middle click on a terminal (a paste) is refused (policy), no prompt')
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        # again, and now the person's click (the test hooks, a real pointer) on Allow once
+        a.send('computer', action='type', text='echo approved-by-person')
+        time.sleep(1.5)
+        at = blue_button(a)
+        if at:
+            click(a, at[0], at[1])
+            r = a.read()['result']
+            check(not r.get('isError'), f'the person\'s Allow once: it types ({r["content"][0]["text"][:60]})')
+        else:
+            a.read()
+            check(False, 'the second prompt showed')
+        log = a.action_log()
+        check(len(a.records(level='approve', call='type', risk='danger', app='terminal', result='refused', refusal_kind='approval', approval='timeout')) >= 1, 'the trail has the unanswered approval')
+        check(len(a.records(level='approve', call='type', risk='danger', app='terminal', result='ok', approval='yes')) >= 1, f'and the approved one ({log[-160:]!r})')
+        check(secret not in log and 'approved-by-person' not in log, 'the log never holds what was typed')
+    finally:
+        a.close()
+    # full: a person-only Settings page without a lent window; never the Passwords app, Hands' own page or a prompt
+    a = Agent('settings', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "[^"]*Network"')
+        check(r is not None, 'Settings → Network in the sidebar')
+        nb = t.count('\n')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.0)
+        page = a.text('read_window', window_id='settings', filter='interactive')
+        check(page.count('\n') > nb and 'person-only' in page, f'full: the Network page (person-only) is read without a lent window, and marked ({nb} → {page.count(chr(10))} lines)')
+        m = re.search(r'\[(ref_\d+)\][^\n]*person-only', page) or re.search(r'person-only[^\n]*\n[^\n]*\[(ref_\d+)\]', page)
+        tgl = re.search(r'(?:switch|checkbox|tab|button) "[^"\n]*" \[(ref_\d+)\](?![^\n]*final)[^\n]*', page.split('person-only', 1)[-1])
+        if tgl:
+            c = a.call('computer', action='hover', ref=tgl.group(1))
+            check(not c.get('isError'), f'full: a control of the page is reached ({c["content"][0]["text"][:60]})')
+        else:
+            print('  skipped: no plain control found on this headless Network page')
+        shot = a.png(target='window:settings')
+        check(shot is not None, 'full: the page is in the window\'s screenshot')
+        r = a.call('open_app', app='passwords')
+        check(r.get('isError') and kind(r) == 'person-only' and 'passwords' not in a.text('windows_context'), f'full: the Passwords app is never opened ({r["content"][0]["text"][:70]})')
+        # (QA ws224, F1) and the words are the person-only ones: nobody "denied" anything, and Passwords is never lent
+        pt = r['content'][0]['text']
+        check('denied' not in pt.lower() and 'grant' not in pt and 'Refused (person-only)' in pt, f'in the words of a place no level opens, with no word of lending it ({pt[:120]})')
+        # Hands' own page: Settings → Artificial intelligence → Hands
+        wm_ = re.search(r'"id":"settings"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        a.text('computer', action='left_click', ref=ref(t, r'textfield "Search"'))
+        a.text('computer', action='type', text='voice')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "✦ AI"')
+        check(r is not None, 'Settings → Artificial intelligence in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.2)
+        t = a.text('find', window_id='settings', query='Hands')
+        hr = ref(t, r'"[^"\n]*Hands[^"\n]*"')
+        if not hr:
+            t, hr = scroll_find(a, 'Hands', r'"[^"\n]*Hands[^"\n]*"', 'down')
+        check(hr is not None, 'the Hands card')
+        if hr:
+            a.text('computer', action='left_click', ref=hr)
+            time.sleep(1.2)
+            page = a.text('read_window', window_id='settings')
+            check('Let an AI agent use this computer' not in page and 'Action log' not in page and 'What each agent may do' not in page, 'full: Hands\' own page is not read (its switch, levels and log)')
+            if wm_:
+                cx, cy = int(wm_.group(1)) + int(wm_.group(3)) * 2 // 3, int(wm_.group(2)) + 300
+                c = a.call('computer', action='left_click', coordinate=[cx, cy])
+                check(c.get('isError') and kind(c) == 'person-only', f'full: a click on Hands\' own page is refused, kind person-only ({c["content"][0]["text"][:70]})')
+                w, h, rows = png_rgb(a.png())
+                fw = 1280
+                try:
+                    a.hook('frame output')
+                    fw = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))[0]
+                except Exception:
+                    pass
+                p = rows[min(h - 1, cy * w // fw)][(cx * w // fw) * 3:(cx * w // fw) * 3 + 3]
+                check(max(p) < 8, f'full: and it is black in the screenshot ({tuple(p)})')
+        log = a.action_log()
+        check(len(a.records(level='full', call='pointer', action='left_click', app='settings')) >= 1, 'the trail has the full agent\'s actions in Settings')
+        rr = a.records(level='full', call='pointer', action='left_click', result='refused', refusal_kind='person-only')
+        check(len(rr) >= 1 and not rr[-1].get('name') and not rr[-1].get('title'), f'and the refused click on Hands\' page, with no name of it ({log[-200:]!r})')
+        # (the trail's own view, Logs → "Alma - Hands", is checked as 'never' by tests/logs_hands_scene and hands-test: Logs is
+        # not opened here, its first source is the account's own journal)
+        check(not any('audit' in n or 'trail' in n for n in a.tools().keys()), 'no tool reads, filters or exports the trail')
+        check('Let an AI agent' not in log, 'nothing of Hands\' page in the log')
+    finally:
+        a.close()
+    # full: a permission prompt (the system band) stays out of reach
+    a = Agent('screenshots', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        t = a.text('find', window_id='desktop', query='Capture')
+        m = re.search(r'clickable "Capture" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        check(m is not None, 'Screenshots\' Capture found')
+        if m:
+            cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+            for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
+                a.hook(cmd)
+            time.sleep(1.5)
+            time.sleep(4.0)                 # the person's click: the agent yields for a moment
+            a.hook('frame output')
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            c = a.call('computer', action='left_click', coordinate=[fw // 2, fh // 4])
+            check(c.get('isError') and kind(c) == 'person-only', f'full: a click on a permission prompt is refused, kind person-only ({c["content"][0]["text"][:80]})')
+            k = a.call('computer', action='key', text='Return')
+            check(k.get('isError') and kind(k) == 'person-only', f'full: a key while it has the keyboard is refused, kind person-only ({k["content"][0]["text"][:80]})')
+    finally:
+        a.close()
+
+
+EVENT_KEYS = {'seq', 't', 'src', 'kind', 'app', 'win', 'detail', 'n'}
+
+def ev_list(text):
+    """events' answer → (its events, the whole answer), or ([], {}) when it is no JSON"""
+    try:
+        j = json.loads(text)
+        return j.get('events', []), j
+    except ValueError:
+        return [], {}
+
+
+def ev_has(evs, kind, **kw):
+    return any(e.get('kind') == kind and all(e.get(k) == v for k, v in kw.items()) for e in evs)
+
+
+def events():
+    print('17. events: what happened on the desktop, as closed words')
+    a = Agent('notes')
+    try:
+        check('events' in a.tools(), 'the events tool is offered')
+        evs, j = ev_list(a.text('events'))
+        check(ev_has(evs, 'on', src='hands') and any(e.get('kind') == 'agent-connected' and e.get('src') == 'hands' and re.fullmatch(r'agent=(claude|alma|other)', e.get('detail', '')) for e in evs), f"Hands' own events are there: on, agent-connected ({evs})")
+        seen = list(evs)
+        time.sleep(0.8)                 # the shell's first look (what is there now is not news)
+        a.text('events')
+        t = a.text('open_app', app='files')
+        check(not t.startswith('ERROR'), 'Files opened')
+        evs, j = ev_list(a.text('events', wait=5))
+        seen += evs
+        check(ev_has(evs, 'window-opened', src='desktop', app='files'), f'window-opened for Files, without a screenshot ({evs})')
+        w = next((e.get('win') for e in evs if e.get('kind') == 'window-opened' and e.get('app') == 'files'), '')
+        check(bool(w) and f'"id":"{w}"' in a.text('windows_context'), f"the event's window id is windows_context's ({w})")
+        more, _ = ev_list(a.text('events', wait=1))
+        seen += more
+        check(ev_has(evs + more, 'window-focused', app='files'), 'and it got the focus')
+        # nothing happens: a wait ends at its limit, empty
+        a.text('events')
+        t0 = time.time()
+        evs, j = ev_list(a.text('events', wait=1.5))
+        dt = time.time() - t0
+        check(not evs and 1.3 <= dt < 4, f'a wait with nothing new ends at its limit, empty ({dt:.1f} s, {evs})')
+        # the person's own click on Files' minimize button while the agent waits: the wait ends with what it did
+        t = a.text('read_window', window_id=w, filter='interactive')
+        lights = re.findall(r'(?:clickable|button "[^"]*") \[ref_\d+\] @(\d+),(\d+) 13x13', t)   # named since 2026-12-04 (windowButtonName)
+        a.send('events', wait=8)
+        time.sleep(0.6)
+        t0 = time.time()
+        if len(lights) >= 2:
+            for cmd in (f'ptr {int(lights[1][0]) + 6} {int(lights[1][1]) + 6}', 'btn 0 1', 'btn 0 0'):
+                a.hook(cmd)
+        evs, j = ev_list(a.answer_text())
+        dt = time.time() - t0
+        more, _ = ev_list(a.text('events', wait=1))
+        seen += evs + more
+        check(len(lights) >= 2 and ev_has(evs + more, 'window-minimized', app='files', win=w) and bool(evs) and dt < 5, f"the person's click on Files' minimize ends the wait ({dt:.1f} s, {evs + more})")
+        check(ev_has(evs + more, 'window-focused', app='notes'), 'and Notes got the focus')
+        time.sleep(3.2)                 # the person's input: the agent waits before it acts again
+        # a sheet in a window: a wallpaper's sheet in Settings → Wallpaper
+        a.text('open_app', app='settings')
+        t = a.text('find', window_id='settings', query='Wallpaper')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Wallpaper"'), mode='machine')
+        time.sleep(1.2)
+        t = a.text('find', window_id='settings', query='Abstract')
+        a.text('computer', action='left_click', ref=ref(t, r'clickable "Abstract'), mode='machine')
+        time.sleep(1.2)
+        sw = next(x for x in json.loads(a.text('windows_context'))['windows'] if x['id'] == 'settings')
+        a.text('computer', action='scroll', coordinate=[sw['x'] + sw['w'] * 2 // 3, sw['y'] + sw['h'] * 2 // 3], scroll_direction='down', scroll_amount=5, mode='machine')
+        time.sleep(0.8)
+        t = a.text('find', window_id='settings', query='Autumn lake')
+        a.text('events')
+        c = a.text('computer', action='left_click', ref=ref(t, r'clickable "[^"]*Autumn lake'), mode='machine')
+        evs, j = ev_list(a.text('events', wait=4))
+        seen += evs
+        check(ev_has(evs, 'sheet-opened', app='settings', win='settings'), f"a sheet opened in Settings is told ({evs}; click {c[:80]}; found {t[:200]!r})")
+        check('Autumn' not in json.dumps(evs) and 'Wallpaper' not in json.dumps(evs), 'and nothing of what it shows')
+        a.text('computer', action='key', text='Escape')
+        evs, j = ev_list(a.text('events', wait=4))
+        seen += evs
+        check(ev_has(evs, 'sheet-closed', app='settings', win='settings'), f'and that it closed ({evs})')
+        a.text('events')
+        t = a.text('close_window', window_id=w)
+        evs, j = ev_list(a.text('events', wait=5))
+        seen += evs
+        check(ev_has(evs, 'window-closed', app='files', win=w), f'window-closed for Files ({evs})')
+        # closed words only
+        # an app's own event (docs/HANDS.md "App events"): Files said its folder was read, by the kind of place and a count
+        fl = [e for e in seen if e.get('src') == 'files' and e.get('kind') == 'folder-loaded']
+        check(bool(fl) and all(re.fullmatch(r'count=\d+,place=[a-z]+', e.get('detail', '')) for e in fl), f"Files' folder-loaded reaches the agent, as a count and a kind of place ({fl})")
+        bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('src', '')) or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or
+               not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', '')) or not re.fullmatch(r'[A-Za-z0-9._:#@+-]*', e.get('app', '') + e.get('win', ''))]
+        check(len(seen) >= 6 and not bad, f'every event is a source, a kind, ids and closed words: no title, no text ({len(seen)} events, {bad})')
+        blob = json.dumps(seen)
+        check('Shopping' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any event')
+        no_leak(blob, 'the events')
+        # (QA ws219, EV-1) a reader that never read (after 0) is given the present: the newest three, what it was not given
+        # counted as missed, and last at the newest number; a reader that is up to date reads on in order, with more
+        evs, j = ev_list(a.text('events', after=0, max=3))
+        newest = max(e['seq'] for e in seen)
+        check(len(evs) == 3 and j.get('more') is False and j.get('missed', 0) >= len(seen) - 3 and j.get('last', 0) >= newest and evs[-1]['seq'] >= newest,
+              f"after 0 and max 3: the newest three, the rest counted as missed ({j.get('missed')}, last {j.get('last')})")
+        first = min(e['seq'] for e in seen)
+        evs, j = ev_list(a.text('events', after=first, max=2))
+        check(len(evs) == 2 and j.get('more') is True and j.get('missed') == 0 and evs[0]['seq'] > first and evs[0]['seq'] < evs[1]['seq'] <= newest,
+              f"from a number it read, max 2: the next two in order, and more is said ({[e['seq'] for e in evs]})")
+        log = a.action_log()
+        acts = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit.jsonl'), encoding='utf-8') if l.startswith('{')]
+        n_reads = len([r for r in acts if r.get('call') == 'events'])
+        # Events is a read like any other: let through, it is a record of the looks' stream (reading can't push what matters out)
+        check(n_reads == 0 and len(a.records(call='events', result='ok')) >= 1, f'a read of events is a record among the looks, never among the actions ({n_reads})')
+        check(a.text('read_app_log', app='hands').find('"seq":') < 0 and 'action' not in ' '.join(a.tools().keys()), 'no tool returns the trail')
+    finally:
+        a.close()
+    b = Agent('notes', level='readonly')
+    try:
+        check('events' in b.tools(), 'readonly is offered events')
+        evs, j = ev_list(b.text('events'))
+        check(ev_has(evs, 'agent-connected'), f'and reads them ({[e.get("kind") for e in evs]})')
+    finally:
+        b.close()
+
+
+def ev_collect(a, wait=3.0, more=1.0):
+    """what the events tool says within wait seconds, and what follows in the next `more`"""
+    evs, _ = ev_list(a.text('events', wait=wait))
+    rest, _ = ev_list(a.text('events', wait=more))
+    return evs + rest
+
+
+def app_events():
+    print('18. app events: Notes, Settings, the Terminal, Calendar and Contacts say what happened, as closed words')
+    a = Agent('notes')
+    try:
+        time.sleep(1.2)
+        seen, _ = ev_list(a.text('events'))
+        ll = [e for e in seen if e.get('src') == 'notes' and e.get('kind') == 'list-loaded']
+        check(bool(ll) and re.fullmatch(r'count=\d+', ll[-1].get('detail', '')), f"Notes says how many notes it has ({[e for e in seen if e.get('src') == 'notes']})")
+        n0 = int(ll[-1]['detail'].split('=')[1]) if ll else -1
+        # the agent's own click on New Note: made (by=hands), shown for editing, written to the disk, one more in the list
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        r = ref(t, r'"New Note"')
+        check(r is not None, 'Notes offers New Note')
+        c = a.text('computer', action='left_click', ref=r, mode='machine')
+        evs = [e for e in ev_collect(a, 4, 2) if e.get('src') == 'notes']
+        seen += evs
+        check(ev_has(evs, 'note-created', detail='by=hands'), f"the agent's click made a note: note-created by=hands ({evs}; click {c[:80]})")
+        check(ev_has(evs, 'note-opened', detail='mode=edit'), 'and Notes shows it for editing')
+        check(ev_has(evs, 'note-saved'), 'and it was written to the disk, told without a screenshot')
+        check(ev_has(evs, 'list-loaded', detail=f'count={n0 + 1}'), f'and the list has one more ({n0} before)')
+        # Settings: the page shown; a person-only page is never told
+        a.text('open_app', app='settings')
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'settings']
+        seen += evs
+        check(any(e.get('kind') == 'page-changed' and re.fullmatch(r'page=[a-z]+', e.get('detail', '')) for e in evs), f'Settings says the page it shows ({evs})')
+        t = a.text('find', window_id='settings', query='Sound')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Sound"'), mode='machine')
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'settings']
+        seen += evs
+        check(ev_has(evs, 'page-changed', detail='page=sound'), f'the agent opened Sound: page-changed page=sound ({evs})')
+        t = a.text('find', window_id='settings', query='Network')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Network"'), mode='machine')
+        evs = [e for e in ev_collect(a, 2, 1) if e.get('src') == 'settings']
+        seen += evs
+        t = a.text('read_window', window_id='settings')
+        check(re.search(r'row "[^"]*Network" \[ref_\d+\] \{[^}]*selected', t) is not None and re.search(r'row "[^"]*Sound" \[ref_\d+\] \{[^}]*selected', t) is None,
+              f"Settings is on Network now, a person-only page ({[l for l in t.split(chr(10)) if 'Network' in l][:2]})")
+        check(not evs and 'network' not in json.dumps(seen), f'and nothing is told of it, not even that it opened ({evs})')
+        # the Terminal: its first tab
+        a.text('events')
+        a.text('open_app', app='terminal')
+        evs = [e for e in ev_collect(a, 5, 1) if e.get('src') == 'terminal']
+        seen += evs
+        check(ev_has(evs, 'tab-opened', detail='tabs=1'), f'the Terminal says its tab opened ({evs})')
+        # Calendar: an isolated app, its events come over the broker with its verified id as the source
+        a.text('events')
+        t = a.text('open_app', app='calendar')
+        evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'calendar']
+        seen += evs
+        check(any(e.get('kind') == 'view-changed' and re.fullmatch(r'view=(day|week|month)', e.get('detail', '')) for e in evs), f'Calendar says its view ({evs}; open {t[:80]})')
+        check(any(e.get('kind') == 'events-loaded' and re.fullmatch(r'count=\d+,view=(day|week|month)', e.get('detail', '')) for e in evs), 'and how many events its grid read')
+        # Contacts: isolated too; its list as a count and a closed word
+        a.text('events')
+        t = a.text('open_app', app='contacts')
+        evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'contacts']
+        seen += evs
+        check(any(e.get('kind') == 'list-loaded' and re.fullmatch(r'count=\d+,view=all', e.get('detail', '')) for e in evs), f'Contacts says how many cards its list shows ({evs}; open {t[:80]})')
+        # the Text Editor: closing its window says the tabs went with it (tab-closed tabs=0; QA ws221: only the desktop's
+        # window-closed said so)
+        a.text('events')
+        t = a.text('open_app', app='editor')
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        ew = m.group(1) if m else 'editor'
+        ev_collect(a, 2, 0.5)
+        a.text('close_window', window_id=ew)
+        evs = [e for e in ev_collect(a, 4, 1) if e.get('src') == 'editor']
+        seen += evs
+        check(ev_has(evs, 'tab-closed', detail='tabs=0,by=hands'), f'the Text Editor says its tabs closed with the window ({evs}; open {t[:80]})')
+        bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', ''))]
+        check(len(seen) >= 8 and not bad, f'every app event is a kind and closed words ({len(seen)} events, {bad})')
+        blob = json.dumps(seen)
+        check('Shopping' not in blob and 'New Note' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any of them')
+        no_leak(blob, 'the app events')
+    finally:
+        a.close()
+
+
+def desktop_fds(qa_dir, prefixes):
+    """what the processes of one private desktop hold open under any of prefixes: [(pid, program, path)]. A process is
+    the desktop's by its runtime folder (lord-server --hands-qa and everything it starts: lord-media, lord-studio, the
+    isolated apps, a terminal's holder), as holders_left finds them."""
+    out = []
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                env = f.read().split(b'\0')
+            if ('XDG_RUNTIME_DIR=' + qa_dir).encode() not in env:
+                continue
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                prog = f.read().split(b'\0')[0].decode(errors='replace')
+            fds = os.listdir(f'/proc/{pid}/fd')
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                link = os.readlink(f'/proc/{pid}/fd/{fd}')
+            except OSError:
+                continue
+            if any(link.startswith(x) for x in prefixes):
+                out.append((int(pid), os.path.basename(prog), link))
+    return out
+
+
+CAPTURE_DEVS = ('/dev/video', '/dev/snd/pcm', '/dev/media', '/dev/v4l')
+
+
+def desktop_helpers(qa_dir):
+    """the media helpers one private desktop's lord-server has started, by pid: a camera is only ever read by lord-media
+    or lord-studio, which lord-server starts with the device it opened (they are sandboxed: their own descriptors can't be
+    looked at from here, their existence can)."""
+    servers, parent, prog = set(), {}, {}
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/stat', 'rb') as f:
+                st = f.read()
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                prog[int(pid)] = os.path.basename(f.read().split(b'\0')[0].decode(errors='replace'))
+            parent[int(pid)] = int(st[st.rindex(b')') + 2:].split()[1])
+        except (OSError, ValueError):
+            continue
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                if ('XDG_RUNTIME_DIR=' + qa_dir).encode() in f.read().split(b'\0') and prog[int(pid)].startswith('lord-server'):
+                    servers.add(int(pid))
+        except OSError:
+            pass
+    out = []
+    for pid in parent:
+        up, hops = pid, 0
+        while up in parent and up not in servers and hops < 16:
+            up, hops = parent[up], hops + 1
+        if up in servers and pid not in servers and prog.get(pid) in ('lord-media', 'lord-studio'):
+            out.append((pid, prog[pid]))
+    return sorted(out), sorted(servers)
+
+
+def capture_apps():
+    print('21. the camera and the microphone are the person\'s: Camera, LordOS Studio and the Voice Recorder at safe, approve and full; a QA desktop has neither')
+    for lvl in ('safe', 'approve', 'full'):
+        a = Agent('notes', qa={'LORD_HANDS_QA_LEVEL': lvl})
+        try:
+            desk = a.text('read_window', window_id='desktop', filter='interactive')
+            # the agent's own way in: refused with the kind of a place no level opens
+            for app in ('camera', 'studio', 'recorder'):
+                r = a.call('open_app', app=app)
+                txt = r['content'][0]['text']
+                # LordOS Studio's app is listed only where lord-studio is installed: not-found there is the truth too
+                ok = r.get('isError') and (kind(r) == 'person-only' or (app == 'studio' and kind(r) == 'not-found'))
+                check(ok and 'hidden-from-agent' not in txt, f'{lvl}: open_app {app} is refused, kind person-only ({txt[:60]})')
+                if kind(r) == 'person-only':
+                    check('Refused (person-only)' in txt and 'grant' not in txt and 'denied' not in txt.lower(), f'{lvl}: in the words of a place no level opens, with no word of lending it')
+            wc = a.text('windows_context')
+            check(not re.search(r'"app":"(camera|studio|recorder)"', wc), f'{lvl}: none of them is open ({re.findall(r'"app":"([^"]*)"', wc)})')
+            a.send('handoff', message='1. Open the Camera.', app='camera', grant=True)
+            ht = a.answer_text()
+            check(ht.startswith('ERROR') and 'granted' not in ht, f'{lvl}: the Camera can\'t be lent ({ht[:70]})')
+            check(not re.search(r'"app":"camera"', a.text('windows_context')), f'{lvl}: and the handoff opened nothing')
+            # this computer's cameras (none: the checks below pass for a duller reason, said once)
+            nodes = sorted(n for n in os.listdir('/dev') if re.fullmatch(r'video\d+', n))
+            if lvl == 'safe':
+                print(f'  this computer has {len(nodes)} video nodes ({", ".join(nodes) or "no camera: the QA desktop could open none anyway"})')
+            helpers0, servers = desktop_helpers(a.dir)
+            check(len(servers) >= 1, f'{lvl}: the QA desktop\'s lord-server is found ({servers})')
+            # the person's own click on the Dock (the test hooks, a real pointer) opens it, as always
+            check(person_click(a, desk, r'clickable "Camera"'), f'{lvl}: the person clicks the Camera in the Dock')
+            m = None
+            t0 = time.time()
+            while not m and time.time() - t0 < 10:
+                time.sleep(0.5)
+                m = re.search(r'"id":"(camera[^"]*)","app":"camera"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            check(m is not None, f'{lvl}: the Camera opens for the person')
+            if not m:
+                continue
+            cid, x, y, w, h = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))
+            time.sleep(1.5)
+            # what the person sees: the app at work (on a QA desktop, what a computer with no camera shows: light text
+            # on its dark stage), not an error of Hands
+            check(a.hook('frame output').startswith('ok'), f'{lvl}: the display\'s picture')
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            sx, sy = fw / 1280.0, fh / 800.0
+            body = [(int((x + 40 + i * (w - 80) // 60) * sx), int((y + 60 + j * (h - 160) // 60) * sy)) for i in range(61) for j in range(61)]
+            lit = sum(1 for (bx, by) in body if 0 <= bx < fw and 0 <= by < fh and min(px[(by * fw + bx) * 3:(by * fw + bx) * 3 + 3]) > 110)
+            check(lit >= 3, f'{lvl}: the person sees the app\'s own "no camera" state ({lit} light points of its text)')
+            log = ''
+            for name in ('compositor.log', 'shell.log'):
+                try:
+                    with open(os.path.join(a.dir, 'home', '.cache', 'lordos', name), encoding='utf-8', errors='replace') as f:
+                        log += f.read()
+                except OSError:
+                    pass
+            check('Hands QA desktop' in log, f'{lvl}: the desktop is a QA desktop (its log says so)')
+            check('hands.refused' not in log, f'{lvl}: nothing of the person\'s use was refused as an agent\'s')
+            # a QA desktop has no camera: with the Camera open on it, lord-server started no helper to read one (on the
+            # person's own desktop this is where lord-media starts, with the device) and holds no device itself
+            helpers1, _ = desktop_helpers(a.dir)
+            check(helpers1 == helpers0, f'{lvl}: opening the Camera started no camera helper on the QA desktop ({helpers0} → {helpers1})')
+            # the agent: nothing of its inside, black in its screenshot, no click and no key
+            tree = a.text('read_window', window_id=cid)
+            check('No camera' not in tree and 'Plug in' not in tree and 'Photo' not in tree and 'Video' not in tree, f'{lvl}: read_window gives nothing of the Camera\'s inside ({tree.count(chr(10))} lines)')
+            ft = a.text('find', window_id=cid, query='Photo')
+            check('[ref_' not in ft, f'{lvl}: find finds nothing in it ({ft[:40]})')
+            sw, sh, rows = png_rgb(a.png())
+            kx, ky = sw / 1280.0, sh / 800.0
+            dark = max(max(rows[int(by / sy * ky)][int(bx / sx * kx) * 3:int(bx / sx * kx) * 3 + 3]) for (bx, by) in body)
+            check(dark < 8, f'{lvl}: its inside is black in the agent\'s screenshot (brightest {dark})')
+            c = a.call('computer', action='left_click', coordinate=[x + w // 2, y + h - 44])
+            check(c.get('isError') and kind(c) == 'person-only', f'{lvl}: a click where the shutter is is refused, kind person-only ({c["content"][0]["text"][:70]})')
+            c = a.call('computer', action='left_click', coordinate=[x + w // 2, y + h // 2])
+            check(c.get('isError') and kind(c) == 'person-only', f'{lvl}: and anywhere in it')
+            # with a camera to open, the Camera would first ask the person for the permission (a prompt of the system
+            # layer, over this very point): on a QA desktop it found none, so it asked for nothing
+            check('Refused (person-only)' in c['content'][0]['text'] and 'system-layer' not in c['content'][0]['text'],
+                  f'{lvl}: the Camera asked for no camera permission: the QA desktop listed no camera ({len(nodes)} video nodes on this computer)')
+            k = a.call('computer', action='key', text='space')
+            check(k.get('isError') and kind(k) == 'person-only', f'{lvl}: a key while it has the keyboard (Space is its shutter) is refused ({k["content"][0]["text"][:70]})')
+            k = a.call('computer', action='key', text='Return')
+            check(k.get('isError') and kind(k) == 'person-only', f'{lvl}: Enter too')
+            rr = a.records(level=lvl, call='pointer', action='left_click', result='refused', refusal_kind='person-only')
+            check(len(rr) >= 2 and all(r.get('app') in (None, '', 'camera') for r in rr), f'{lvl}: the trail has the refused clicks')
+            check(not desktop_fds(a.dir, CAPTURE_DEVS), f'{lvl}: no process of the QA desktop holds a camera or a sound capture device ({desktop_fds(a.dir, CAPTURE_DEVS)})')
+            if lvl != 'full':
+                continue
+            # the scan finds what it looks for: a process of this desktop holding a known file is found
+            probe = os.path.join(a.dir, 'fd-probe')
+            with open(probe, 'w') as f:
+                f.write('x')
+            holder = subprocess.Popen(['sleep', '30'], stdin=open(probe), env=dict(os.environ, XDG_RUNTIME_DIR=a.dir))
+            time.sleep(0.3)
+            found = desktop_fds(a.dir, (probe,))
+            holder.kill()
+            holder.wait()
+            check(any(pid == holder.pid for pid, _, _ in found), f'the scan sees what a process of the desktop holds ({found})')
+            seen = [pid for pid, prog, _ in desktop_fds(a.dir, (os.path.join(a.dir, 'home', '.cache', 'lordos'),)) if prog.startswith('lord-server')]
+            check(len(seen) >= 1, f'and lord-server itself, the one process that opens a video node, is one of them ({seen})')
+            # the Voice Recorder: at `full` the agent's click on the Dock opens its window (a click on the Dock is a
+            # click), and that is all: nothing of it is read, and its one key (R: record) is refused
+            c = a.call('computer', action='left_click', ref=ref(desk, r'clickable "Voice Recorder"'))
+            m = None
+            t0 = time.time()
+            while not m and time.time() - t0 < 10:
+                time.sleep(0.5)
+                m = re.search(r'"id":"(recorder[^"]*)","app":"recorder"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            check(m is not None, f'the Voice Recorder\'s window is open ({c["content"][0]["text"][:60]})')
+            if not m:
+                continue
+            rid = m.group(1)
+            time.sleep(1.0)
+            tree = a.text('read_window', window_id=rid)
+            check('no recordings' not in tree and 'Record' not in tree.replace('Voice Recorder', ''), f'read_window gives nothing of the Voice Recorder\'s inside ({tree.count(chr(10))} lines)')
+            k = a.call('computer', action='key', text='r')
+            check(k.get('isError') and kind(k) == 'person-only', f'the agent\'s R (record) is refused, kind person-only ({k["content"][0]["text"][:70]})')
+            time.sleep(1.0)
+            a.hook('frame output')
+            _, _, before = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            # the person's own R (the test hooks, a real key): the app asks for the microphone, as for any person
+            for cmd in (f'key {KEYCODE["r"]} 1', f'key {KEYCODE["r"]} 0'):
+                a.hook(cmd)
+            changed = 0
+            t0 = time.time()
+            while changed < 3000 and time.time() - t0 < 8:
+                time.sleep(0.5)
+                a.hook('frame output')
+                _, _, after = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+                changed = sum(1 for i in range(0, min(len(before), len(after)), 3 * 7) if before[i:i + 3] != after[i:i + 3]) * 7
+            check(changed >= 3000, f'the person\'s own R reaches the Voice Recorder: the microphone\'s permission prompt shows ({changed} pixels changed)')
+            t = a.text('read_window', window_id='desktop')
+            check('Allow' not in t and 'wants to' not in t and 'microphone' not in t.lower(), 'the agent reads nothing of that prompt')
+            c = a.call('computer', action='left_click', coordinate=[640, 250])
+            check(c.get('isError') and 'system-layer' in c['content'][0]['text'], f'and can\'t answer it: a prompt of the system layer ({c["content"][0]["text"][:70]})')
+            check(not desktop_fds(a.dir, CAPTURE_DEVS), f'still no camera or sound capture device held ({desktop_fds(a.dir, CAPTURE_DEVS)})')
+            check(desktop_helpers(a.dir)[0] == helpers0, f'and no helper was started for the Voice Recorder either ({desktop_helpers(a.dir)[0]})')
+        finally:
+            a.close()
+
+
+def close_asks():
+    print('20. (QA ws224, F5) close_window on a window that asks about unsaved changes says dialog:true')
+    a = Agent('editor')
+    try:
+        time.sleep(1.0)
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        ew = m.group(1) if m else 'editor'
+        sw = next(x for x in json.loads(a.text('windows_context'))['windows'] if x['id'] == ew)
+        a.text('computer', action='left_click', coordinate=[sw['x'] + sw['w'] // 2, sw['y'] + sw['h'] // 2], mode='machine')
+        a.text('computer', action='type', text='unsaved words', mode='machine')
+        time.sleep(0.5)
+        t0 = time.time()
+        c = a.text('close_window', window_id=ew)
+        dt = time.time() - t0
+        check('"closed":false' in c and '"dialog":true' in c, f"the Text Editor's own Save sheet: closed false, dialog true ({c})")
+        check(dt < 4, f'answered as soon as the sheet is seen, not at the 8 s limit ({dt:.1f} s)')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check("Don't save" in t and 'Cancel' in t and 'Save' in t, f'and the sheet is in the window\'s own tree ({t[-300:]!r})')
+        full = a.text('read_window', window_id=ew)
+        check(re.search(r'dialog "Save changes', full) is not None, 'under a dialog line that names it')
+        r = ref(t, r'button "Don\'t save"')
+        check(r is not None and not a.text('computer', action='left_click', ref=r, mode='machine').startswith('ERROR'), "Don't save pressed")
+        time.sleep(1.0)
+        check(f'"id":"{ew}"' not in a.text('windows_context'), 'and the window closed')
+        # a window with nothing to ask closes at once
+        a.text('open_app', app='editor')
+        time.sleep(0.8)
+        m = re.search(r'\{"id":"([A-Za-z0-9._:#@+-]+)","app":"editor"', a.text('windows_context'))
+        c = a.text('close_window', window_id=m.group(1) if m else 'editor')
+        check('"closed":true' in c, f'a window with nothing unsaved: closed true ({c})')
+    finally:
+        a.close()
+
+
+# The apps an agent may open, for the names sweep below. Never Camera, LordOS Studio or the Voice Recorder (a private
+# desktop still uses the computer's real camera and microphone), no person-only app (sdk/handsdeny.js PERSON_ONLY_APPS:
+# store, passwords, backup, disks, imager, installer, remote-desk) and no hidden helper window.
+# (Screenshots is not here either: its bar is drawn in a layer of the desktop, not in a window of its own to read, and an
+# agent never takes a capture; tests/hands_app_names_scene.mjs reads that bar.)
+SWEEP_APPS = ['about', 'calculator', 'calendar', 'characters', 'cleaner', 'clock', 'contacts', 'databases', 'editor', 'files', 'fonts', 'help', 'logs', 'machines',
+              'mail', 'monitor', 'notes', 'pdf', 'photos', 'player', 'reminders', 'scanner', 'settings', 'sysinfo', 'terminal']
+INTERACTIVE = 'button|link|textfield|textarea|searchfield|checkbox|switch|radio|tab|menuitem|row|listitem|combobox|option|slider|spinbutton|clickable'
+# what is deliberately left without a name: (app, a pattern of its line), each with its reason beside it
+SWEEP_LEFT = [
+]
+
+
+def win_of(a, app):
+    try:
+        return next((w for w in json.loads(a.text('windows_context'))['windows'] if w.get('app') == app), None)
+    except (ValueError, KeyError):
+        return None
+
+
+def bare_lines(text, app=''):
+    out = []
+    for l in text.split('\n'):
+        if re.match(r'^\s*(?:%s) \[ref_\d+\]' % INTERACTIVE, l) and not any(x == app and re.search(p, l) for x, p in SWEEP_LEFT):
+            out.append(l.strip())
+    return out
+
+
+def editors_names():
+    print('22. (QA ws226, F3 F8 F9 F11) hand-made editors are text areas that take set_value; their sheets tell events; names')
+    # ---- the Text Editor: a text area, set_value through the editor's own edit path, the sheet's events ----
+    a = Agent('editor')
+    try:
+        time.sleep(1.0)
+        ew = (win_of(a, 'editor') or {}).get('id', 'editor')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value=""', t) is not None, f'the Text Editor\'s text is a text area with a name and a value ({t[-400:]!r})')
+        check(not bare_lines(t), f'and nothing in the window is without a name ({bare_lines(t)})')
+        r = ref(t, r'textarea "Document text"')
+        s = a.text('set_value', ref=r or 'ref_1', value='first line\nsecond line')
+        check(not s.startswith('ERROR'), f'set_value on it is taken ({s[:120]!r})')
+        time.sleep(0.4)
+        t = a.text('read_window', window_id=ew)
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value="first line second line"', t) is not None, 'the value shows what was set')
+        check(re.search(r'text "first line"', t) is not None and re.search(r'text "second line"', t) is not None, 'and its rows are still read as texts under it')
+        ev_list(a.text('events', wait=0.5))
+        c = a.text('close_window', window_id=ew)
+        check('"closed":false' in c and '"dialog":true' in c, f'the document is marked changed: closing asks ({c})')
+        evs = ev_collect(a, wait=2.0)
+        check(ev_has(evs, 'dialog-opened', app='editor', win=ew), f'F9: the hand-drawn sheet tells dialog-opened for its window ({evs})')
+        check(all('Save' not in json.dumps(e) and 'line' not in json.dumps(e) for e in evs), 'with no word of what it asks or of the text')
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        r2 = ref(t, r'textarea "Document text"')
+        s = a.text('set_value', ref=r2 or r or 'ref_1', value='over the sheet')
+        check(s.startswith('ERROR'), f'set_value while the sheet covers the text is refused ({s[:140]!r})')
+        rc = ref(t, r'button "Cancel"')
+        check(rc is not None and not a.text('computer', action='left_click', ref=rc, mode='machine').startswith('ERROR'), 'Cancel pressed')
+        evs = ev_collect(a, wait=2.0)
+        check(ev_has(evs, 'dialog-closed', app='editor', win=ew), f'F9: and dialog-closed when it goes ({evs})')
+        t = a.text('read_window', window_id=ew)
+        check('value="first line second line"' in t, 'the refused value changed nothing')
+        # Undo is the editor's own: the old (empty) text comes back
+        sw = win_of(a, 'editor')
+        a.text('computer', action='left_click', coordinate=[sw['x'] + sw['w'] // 2, sw['y'] + sw['h'] // 2], mode='machine')
+        a.text('computer', action='key', text='ctrl+z', mode='machine')
+        time.sleep(0.4)
+        t = a.text('read_window', window_id=ew, filter='interactive')
+        check(re.search(r'textarea "Document text" \[ref_\d+\] value=""', t) is not None, f'one Undo takes the set text back ({t[-300:]!r})')
+        c = a.text('close_window', window_id=ew)
+        check('"closed":true' in c, f'and with nothing changed the window closes without asking ({c})')
+    finally:
+        a.close()
+    # ---- Notes: the note's editor and the toolbar's colours; Files: rows, the arrow, the slider, the resizers ----
+    a = Agent('notes')
+    try:
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        r = ref(t, r'button "New Note"')
+        check(r is not None and not a.text('computer', action='left_click', ref=r, mode='machine').startswith('ERROR'), 'Notes: New Note pressed')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check(re.search(r'textarea "Note text" \[ref_\d+\] value="# New [Nn]ote"', t) is not None, f'F3: the note\'s editor is a text area with its name and value ({t[-500:]!r})')
+        for c in ('Yellow', 'Pink', 'Green', 'Blue', 'Purple', 'Gray'):
+            check(re.search(r'radio "%s" \[ref_\d+\]' % c, t) is not None, f'F8: the toolbar\'s colour {c} is named')
+        check(not bare_lines(t), f'F8: nothing in the note\'s window is without a name ({bare_lines(t)})')
+        check(re.search(r'row "New [Nn]ote[^"]*" \[ref_\d+\] \{selected\}', t) is not None, 'the note in the list is a row, selected')
+        r = ref(t, r'textarea "Note text"')
+        s = a.text('set_value', ref=r or 'ref_1', value='# Shopping\n\nmilk')
+        check(not s.startswith('ERROR'), f'F3: set_value on the note is taken ({s[:120]!r})')
+        time.sleep(0.9)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check('value="# Shopping milk"' in t and re.search(r'row "Shopping[^"]*" \[ref_\d+\] \{selected\}', t) is not None, f'the note changed, its title in the list too ({t[-400:]!r})')
+        rr = ref(t, r'tab "Read"')
+        a.text('computer', action='left_click', ref=rr or 'ref_1', mode='machine')
+        time.sleep(0.6)
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check('textarea' not in t, 'in Read there is no text area')
+        s = a.text('set_value', ref=r or 'ref_1', value='changed while reading')
+        check(s.startswith('ERROR'), f'and set_value on the editor that is gone is refused ({s[:140]!r})')
+        check('milk' in a.text('read_window', window_id='notes') and 'changed while reading' not in a.text('read_window', window_id='notes'), 'the note is as it was')
+        a.text('open_app', app='files')
+        time.sleep(1.2)
+        fw = (win_of(a, 'files') or {}).get('id', 'files')
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        rl = ref(t, r'button "as List"')
+        check(rl is not None, f'Files: the list view\'s button ({[l for l in t.split(chr(10)) if "button" in l][:14]})')
+        a.text('computer', action='left_click', ref=rl or 'ref_1', mode='machine')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        check(re.search(r'row "Documents[^"]*" \[ref_\d+\]', t) is not None and re.search(r'row "Home" \[ref_\d+\] \{selected\}', t) is not None,
+              f'F11: a folder of the list and a place of the sidebar are rows ({[l for l in t.split(chr(10)) if "Documents" in l or "Home" in l][:6]})')
+        check(re.search(r'button "Expand" \[ref_\d+\]', t) is not None, 'F11: a folder\'s arrow is a button named Expand')
+        check(re.search(r'slider "Icon and text size" \[ref_\d+\]', t) is not None, 'F11: the size slider is named')
+        check(re.search(r'clickable "Resize the column Name" \[ref_\d+\]', t) is not None, f'F11: a column\'s resizer is named with its column ({[l for l in t.split(chr(10)) if "Resize" in l][:4]})')
+        check(not bare_lines(t), f'F11: nothing in Files\' list view is without a name ({bare_lines(t)})')
+        # the arrow still opens the folder in place, by its ref
+        rx = ref(t, r'button "Expand"')
+        a.text('computer', action='left_click', ref=rx or 'ref_1', mode='machine')
+        time.sleep(0.6)
+        t = a.text('read_window', window_id=fw, filter='interactive')
+        check(re.search(r'button "Collapse" \[ref_\d+\] \{expanded\}', t) is not None, f'pressed by its ref it opens the folder and reads Collapse ({[l for l in t.split(chr(10)) if "Collapse" in l or "Expand" in l][:4]})')
+    finally:
+        a.close()
+
+
+def names_sweep():
+    print('23. (QA ws226) every app an agent may open: no control of its main window without a name')
+    a = Agent('calculator')
+    try:
+        time.sleep(0.8)
+        for app in SWEEP_APPS:
+            if not win_of(a, app):
+                o = a.text('open_app', app=app)
+                if o.startswith('ERROR'):
+                    check(False, f'{app}: open_app ({o[:160]!r})')
+                    continue
+            w = None
+            t0 = time.time()
+            while w is None and time.time() - t0 < 12:
+                time.sleep(0.5)
+                w = win_of(a, app)
+            if w is None:
+                check(False, f'{app}: its window did not come up')
+                continue
+            time.sleep(1.2)
+            t = a.text('read_window', window_id=w['id'], filter='interactive')
+            lines = [l for l in t.split('\n') if l.strip()]
+            bare = bare_lines(t, app)
+            check(len(lines) > 1 and not bare, f'{app}: {len(lines)} lines, none without a name ({bare[:8]})')
+            if os.environ.get('HANDS_E2E_SHOW'):
+                print(t)
+            a.text('close_window', window_id=w['id'])
+            time.sleep(0.4)
+    finally:
+        a.close()
+
+
+def approval_unanswered():
+    print('24. (QA ws226, F13 F14) a card nobody answers, with the wait a real card has past lordos-mcp\'s old 30 s; whole refusal texts')
+    # 34 s: longer than the 30 s lordos-mcp used to wait for a call (it gave up, closed its connection, the card ended as
+    # "stopped" and the agent was told no LordOS session answered). The real card waits 60 s; the knob takes at most that.
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '34000'})
+    try:
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        t0 = time.time()
+        a.send('computer', action='type', text='echo never-approved')
+        time.sleep(1.5)
+        at = blue_button(a)
+        check(at is not None, f'the card is on the display ({at})')
+        r = a.read()['result']
+        dt = time.time() - t0
+        said = r['content'][0]['text']
+        check(r.get('isError') and kind(r) == 'approval' and 33 <= dt < 45, f'nobody answered for 34 s: refused, kind approval, at the card\'s own time ({said[:60]!r}, {dt:.1f} s)')
+        check('No LordOS session' not in said and "didn't answer in time" in said, f'the agent is told the person did not answer, never that no session answers ({said!r})')
+        check(said.rstrip().endswith('.'), 'F14: the sentence is whole')
+        check(blue_button(a) is None, 'the card is taken down')
+        # a late press where its Allow once was: nothing is typed, nothing recorded as approved
+        if at:
+            click(a, at[0], at[1])
+        time.sleep(1.0)
+        recs = a.records(call='type', risk='danger')
+        check([(x.get('result'), x.get('approval'), x.get('refusal_kind')) for x in recs] == [('refused', 'timeout', 'approval')], f'the trail: one record, refused, approval "timeout" (not "stopped"), and no run after the late press ({[(x.get("result"), x.get("approval"), x.get("refusal_kind")) for x in recs]})')
+        scr = a.text('read_window', window_id='')
+        check('never-approved' not in scr, 'and the text never reached the terminal')
+        # the connection was neither stopped nor forgotten: the next call is answered at once, with no new Hello
+        t1 = time.time()
+        w2 = a.call('windows_context')
+        check(not w2.get('isError') and time.time() - t1 < 3, f'the next call works at once: Hands is not held, the agent still let in ({w2["content"][0]["text"][:60]!r})')
+        check(len(a.records(type='connect')) <= 1, f'with no second connection in the trail ({len(a.records(type="connect"))})')
+        # F14: the two sentences that reached the agent cut at 256 bytes come whole
+        r = a.call('computer', action='key', text='shift+Insert')
+        said = r['content'][0]['text']
+        check(kind(r) == 'policy' and said.rstrip().endswith('.') and len(said) > 300, f'F14: the policy refusal is whole ({said[-80:]!r})')
+        r = a.call('open_app', app='passwords')
+        said = r['content'][0]['text']
+        check(r.get('isError') and said.rstrip().endswith('.'), f'F14: a person-only refusal ends with its full stop ({said[-80:]!r})')
+    finally:
+        a.close()
+
+
+class Second(Agent):
+    """a second lordos-mcp on a QA desktop's private bus (not --headless: an ordinary client of that desktop), saying
+    its own name. Its HOME is a temporary folder with no token, so it says Hello like any program."""
+    def __init__(self, host, name, level=None):
+        self.home = tempfile.mkdtemp(prefix='hands-e2e-')
+        self.dir = host.dir
+        env = dict(os.environ, HOME=self.home, DBUS_SESSION_BUS_ADDRESS=f'unix:path={host.dir}/bus')
+        for k in ('LORD_HANDS_QA_LEVEL', 'LORD_HANDS_QA_APPROVE', 'LORD_HANDS_QA_APPROVE_MS', 'LORDOS_MCP_LEVEL', 'LORDOS_MCP_SERVER', 'LORDOS_MCP_TEST_HOOKS'):
+            env.pop(k, None)
+        self.p = subprocess.Popen([MCP] + (['--level', level] if level else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
+        self.id = 0
+        self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': name}})
+
+
+# ---- 19: Alma through the real native path. The person is the test hooks (keys and clicks, as a real keyboard and
+# pointer); the model is made up (build/lord-server-test's LORD_TEST_AGENT_MODEL: each job's request is a file, its
+# answer what the test writes). Everything between is the product's: Alma's panel, lord.hands.almaAsk / almaStep /
+# almaApprove, hands.c. Alma's panel is in the system band, so no agent reads it: the test finds its buttons by colour.
+KEYCODE = dict(zip('abcdefghijklmnopqrstuvwxyz', (30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44)))
+KEYCODE[' '] = 57
+
+
+class AlmaDesk(Agent):
+    """a private desktop where Alma is let in (LORD_HANDS_QA_ALMA=1) and its model is the test's"""
+    def __init__(self, app, qa=None):
+        self.model_dir = tempfile.mkdtemp(prefix='alma-model-')
+        self.jobs = 0
+        self.orders = 0
+        Agent.__init__(self, app, qa=dict(qa or {}, LORD_HANDS_QA_ALMA='1', LORD_TEST_AGENT_MODEL=self.model_dir))
+
+    def close(self):
+        Agent.close(self)
+        shutil.rmtree(self.model_dir, ignore_errors=True)
+
+
+def alma_frame(a):
+    a.hook('frame output')
+    return ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+
+
+def alma_runs(a):
+    """the horizontal runs of the panel's violet (#bf5af2) right of the windows: [(y, x0, x1)]"""
+    w, h, px = alma_frame(a)
+    out = []
+    for y in range(56, h - 90):
+        x = 840
+        while x < w:
+            o = (y * w + x) * 3
+            if abs(px[o] - 191) < 10 and abs(px[o + 1] - 90) < 10 and abs(px[o + 2] - 242) < 10:
+                x0 = x
+                while x < w and abs(px[(y * w + x) * 3] - 191) < 10 and abs(px[(y * w + x) * 3 + 1] - 90) < 10 and abs(px[(y * w + x) * 3 + 2] - 242) < 10:
+                    x += 1
+                out.append((y, x0, x - 1))
+            x += 1
+    return out
+
+
+def alma_panel(a):
+    """the panel's box from its border: (x0, y0, x1, y1), or None when it isn't drawn"""
+    wide = [r for r in alma_runs(a) if r[2] - r[1] >= 380]
+    if not wide:
+        return None
+    return (min(r[1] for r in wide), min(r[0] for r in wide), max(r[2] for r in wide), max(r[0] for r in wide))
+
+
+def alma_approve_at(a):
+    """the centre of the card's Approve (the one filled violet button), or None when no card shows"""
+    runs = alma_runs(a)
+    if not any(330 <= r[2] - r[1] < 380 for r in runs):     # the card's own border, inside the panel's
+        return None
+    rows = [r for r in runs if 40 <= r[2] - r[1] <= 200]
+    if len(rows) < 15:
+        return None
+    ys = [r[0] for r in rows]
+    return ((min(r[1] for r in rows) + max(r[2] for r in rows)) // 2, (min(ys) + max(ys)) // 2, min(r[1] for r in rows))
+
+
+def alma_type(a, text):
+    for ch in text:
+        a.hook(f'key {KEYCODE[ch]} 1')
+        a.hook(f'key {KEYCODE[ch]} 0')
+
+
+def alma_order(a, order, model, card=None, prompt=None, stop_at=0, quiet=2.5, limit=60, field=True):
+    """The person types an order in Alma's panel and presses Enter; the made-up model answers each job with
+    model(messages, n). When a card shows, card(n) says 'approve', 'skip' or 'wait' (leave it); prompt(): LordOS's own
+    approval prompt may be up after an Approve. stop_at: the person presses the panel's Stop after that many answers.
+    → (requests: each job's parsed body, cards: how many cards showed)"""
+    # field False: the keys are typed without a click on the order's field (it must already have them)
+    if a.orders and field:
+        box = alma_panel(a)
+        if box:
+            click(a, box[0] + 110, box[3] - 28)         # the order's field, at the panel's bottom
+            time.sleep(0.3)
+    a.orders += 1
+    alma_type(a, order)
+    time.sleep(0.2)
+    a.hook('key 28 1')
+    a.hook('key 28 0')
+    reqs, cards, n, t_end, last = [], 0, 0, time.time() + limit, time.time()
+    while time.time() < t_end and time.time() - last < quiet:
+        path = os.path.join(a.model_dir, f'request-{a.jobs + 1}.json')
+        if os.path.exists(path):
+            a.jobs += 1
+            n += 1
+            with open(path, encoding='utf-8') as f:
+                body = json.load(f)
+            reqs.append(body)
+            tmp = os.path.join(a.model_dir, f'answer-{a.jobs}.new')
+            with open(tmp, 'w', encoding='utf-8') as f:
+                f.write(model(body['messages'], n))
+            os.rename(tmp, os.path.join(a.model_dir, f'answer-{a.jobs}.txt'))
+            last = time.time()
+            if stop_at == n:
+                time.sleep(0.6)
+                box = alma_panel(a)
+                if box:
+                    click(a, box[2] - 44, box[3] - 28)  # the panel's Stop
+                last = time.time() - quiet + 1.5
+            continue
+        at = alma_approve_at(a) if card else None
+        if at:
+            time.sleep(0.3)
+            again = alma_approve_at(a)          # still there a moment later: a card, not a frame in between
+            at = again if again and abs(again[0] - at[0]) < 4 and abs(again[1] - at[1]) < 4 else None
+        if at:
+            cards += 1
+            what = card(cards)
+            if what == 'approve':
+                click(a, at[0], at[1])
+                if prompt:
+                    time.sleep(1.5)
+                    prompt()
+            elif what == 'skip':
+                click(a, at[2] - 40, at[1])
+            else:
+                return reqs, cards
+            last = time.time()
+            time.sleep(0.5)
+            continue
+        time.sleep(0.15)
+    return reqs, cards
+
+
+def said(msgs):
+    """what the model was told last (the data between its fence, or a closed line)"""
+    return msgs[-1]['content'] if msgs else ''
+
+
+def banner_stop_at(a):
+    """where the banner's Stop is on the display (as in 3), or None"""
+    if not a.hook('frame output').startswith('ok'):
+        return None
+    w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+    y = 23
+    row = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+    purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+    white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+    if not white:
+        return None
+    return ((white[-1] + max(x for x in white if x > white[-1] - 50)) // 2, y)
+
+
+def alma_client():
+    print("19. Alma as a Hands client: lord-server's own client through the natives, a made-up model, the person at the panel")
+    J = json.dumps
+    a = AlmaDesk('notes')
+    c = None
+    try:
+        time.sleep(1.5)
+        check(alma_panel(a) is not None, "Alma's panel is on the display (the QA desktop opens it; no agent can read it)")
+        tree = a.text('read_window', window_id='', filter='all')
+        check('Alma on this computer' not in a.text('find', window_id='notes', query='Alma') and 'Alma on this computer' not in tree, 'and no agent reads it')
+        check(not a.records(agent='alma'), 'before an order nothing is the kind alma')
+        # a connection that calls itself Alma is not Alma, here either
+        c = Second(a, 'Alma', level='approve')
+        c.text('windows_context')
+        conn = a.records(type='connect', agent_name='Alma')
+        check(len(conn) == 1 and conn[0].get('agent') == 'other', f'a program that calls itself Alma is the kind other, on the QA desktop too ({conn[:1]})')
+        c.close()
+        c = None
+
+        # a look: the person types, the model reads; nobody is asked
+        # (2026-12-04) the loop looks first itself (the windows, then the window in front) and hands both to the model
+        # with the order, each as the short view of it: the model's first answer can already be the last
+        reqs, cards = alma_order(a, 'what is open', lambda m, n: J({'tool': 'done', 'answer': 'Notes is open.'}), card=lambda n: 'wait')
+        check(len(reqs) == 1 and cards == 0, f'a look: the loop looks by itself, one question to the model, no card ({len(reqs)}, {cards})')
+        m1 = reqs[0]['messages'] if reqs else []
+        check(len(m1) == 6 and m1[0]['role'] == 'system' and m1[0]['content'].startswith('You are Alma, the assistant of this LordOS computer.') and m1[1] == {'role': 'user', 'content': 'what is open'},
+              f"the model job: lord-server's fixed system text and the order the person typed ({m1[1:2] if m1 else m1})")
+        sysm = m1[0]['content'] if m1 else ''
+        check('Write "why" and "answer" in English.' in sysm and '\nnotes = Notes' in sysm and '\ncalculator = Calculator' in sysm, "with the desktop's language and the launcher's apps")
+        rf = J(reqs[0]['response_format']) if reqs else ''
+        check('{"const": "click"}' not in rf and '{"const": "open_app"}' not in rf and '"tool":"click"' not in sysm and '"tool":"open_app"' not in sysm and '{"const": "done"}' in rf and '"additionalProperties": false' in rf,
+              'the order is a question: no acting tool is named or offered for it (the job is told to look only)')
+        check('{"const": "read_window"}' not in rf and '{"const": "windows"}' not in rf and '{"const": "find"}' in rf, 'after a fresh view no other look is offered but find')
+        d2 = m1[3]['content'] if len(m1) > 3 else ''
+        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and 'window "Notes" (id notes) in front' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a look returned reaches the model fenced as data, as its short view ({d2[:70]!r})')
+        d3 = said(m1)
+        check('window "Notes" (id notes)\n' in d3 and 'button "New Note"' in d3 and 'LordOS' not in d3 and m1[2] == {'role': 'assistant', 'content': '{"tool":"windows"}'}
+              and m1[4] == {'role': 'assistant', 'content': '{"tool":"read_window","window":""}'},
+              f"then Notes' own controls by name, without the menu bar ({d3[:70]!r})")
+        check(re.search(r'\n>>> [0-9a-f]{16}\nThe order: what is open\nAnswer with the next step', d3), 'and the order again after the newest result')
+        conn = a.records(type='connect', agent='alma')
+        check(len(conn) == 1 and conn[0].get('what') == 'order' and conn[0].get('level') == 'approve' and conn[0].get('input') == {'kind': 'message', 'len': 12},
+              f"the trail: Alma let in for the person's order, at approve, the order's length and not its text ({conn[:1]})")
+        recs = a.records(agent='alma', type='call')
+        check([r.get('call') for r in recs] == ['windows', 'read'] and all(r.get('result') == 'ok' and r.get('level') == 'approve' and r.get('conn') == conn[0].get('conn') for r in recs),
+              f'and its two looks, as agent alma ({[(r.get("call"), r.get("result")) for r in recs]})')
+        check('what is open' not in a.action_log(), 'the order is nowhere in the trail (Record what agents type is off)')
+        time.sleep(3.5)
+        check('Alma' not in ''.join(x for x in [a.text('windows_context')] if 'using' in x) and banner_stop_at(a) is not None, 'the banner stays for the test agent')
+
+        # an act: lord-server looks first and the card shows what it read; only the person's press runs it
+        def model_new(m, n):
+            if n == 1:
+                r = re.search(r'(ref_\d+) button "New Note"', said(m))
+                return J({'tool': 'click', 'ref': r.group(1) if r else 'ref_0', 'why': 'make the note the person asked for'})
+            return J({'tool': 'done', 'answer': 'I made a note.'})
+        a.text('events')
+        seen = {}
+
+        def card_new(n):
+            # the card is up and nothing was pressed: the trail has the asking, no note exists
+            seen['asked'] = a.records(agent='alma', call='pointer', why='make the note the person asked for')
+            seen['notes'] = a.text('find', window_id='notes', query='No notes yet')
+            return 'approve'
+        reqs, cards = alma_order(a, 'make a new note', model_new, card=card_new)
+        check(cards == 1 and len(reqs) == 2, f'an act: a card for the click, done ({len(reqs)} questions, {cards} card)')
+        sys2 = reqs[0]['messages'][0]['content'] if reqs else ''
+        rf2 = J(reqs[0]['response_format']) if reqs else ''
+        check('"why":"It is what the order asks for"' in sys2 and '{"const": "click"}' in rf2 and '"app": {"enum": [' in rf2 and '"ref": {"enum": ["ref_' in rf2 and '{"const": "read_window"}' not in rf2,
+              "an order that is none: the examples in the desktop's language, the answer held to the tools' schema, open_app to the apps' ids, click to the refs given")
+        asked = seen.get('asked', [])
+        check(len(asked) == 1 and asked[0].get('result') == 'refused' and asked[0].get('refusal') == 'approval' and asked[0].get('name') == 'New Note' and asked[0].get('role') == 'button' and asked[0].get('win') == 'notes',
+              f'before the press: refused as approval, with the real target lord-server read (button "New Note" in notes) ({asked[:1]})')
+        check('No notes yet' in seen.get('notes', ''), 'and nothing was pressed')
+        evs = ev_collect(a, 3, 1)
+        check(ev_has(evs, 'note-created', src='notes', detail='by=hands'), f"after the person's press on Approve, Alma's click made the note ({[e for e in evs if e.get('src') == 'notes']})")
+        recs = a.records(agent='alma', call='pointer', why='make the note the person asked for', result='ok')
+        check(len(recs) == 1 and recs[0].get('approval') == 'yes' and recs[0].get('risk') == 'write' and recs[0].get('name') == 'New Note', f"the trail: the click, agent alma, approved by the person, its why ({recs[:1]})")
+        d = said(reqs[1]['messages']) if len(reqs) > 1 else ''
+        check(re.match(r'<<<DATA [0-9a-f]{16}\nDone so far for this order: pressed the button "New Note"\.\nThe window in front now:\nwindow "Notes" \(id notes\)', d) and 'tab "Edit" (selected)' in d,
+              f'the model then gets, as data, what was done and the window as it is now ({d[:90]!r})')
+        check('If what was done so far is all the order asks for, answer with done.' in d, 'and is asked whether that is all')
+
+        # the person skips: nothing runs, the model is told so
+        # (2026-12-04) "open settings" plainly names an app: the loop itself makes open_app the first proposal (a hint),
+        # which is asked on the card like any act; the model is asked only after the person's answer
+        reqs, cards = alma_order(a, 'open settings', lambda m, n: J({'tool': 'done', 'answer': 'You said no.'}), card=lambda n: 'skip')
+        check(cards == 1 and len(reqs) == 1 and said(reqs[0]['messages']).startswith('refused: the person said no\nThe order: open settings\n') and reqs[0]['messages'][-2] == {'role': 'assistant', 'content': '{"tool":"open_app","app":"settings"}'},
+              f"the hint is asked on a card; Skip: the model is told the person said no ({len(reqs)}, {cards}, {said(reqs[-1]['messages'])[:60] if reqs else ''!r})")
+        hinted = a.records(agent='alma', call='open-app')
+        check(hinted and hinted[0].get('why') == 'You asked to open Settings', f"the hint's reason in the trail is LordOS's own sentence ({[r.get('why') for r in hinted[:1]]})")
+        # and a model that proposes an app by itself is skipped the same way
+        reqs2, cards2 = alma_order(a, 'i want the settings', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'open settings without being asked'}) if n == 1 else J({'tool': 'done', 'answer': 'You said no.'}),
+                                   card=lambda n: 'skip')
+        check(cards2 == 1 and len(reqs2) == 2 and said(reqs2[1]['messages']).startswith('refused: the person said no\n'), f"a model's own proposal skipped: told the same ({len(reqs2)}, {cards2})")
+        check('"id":"settings"' not in a.text('windows_context'), 'and Settings did not open')
+        recs = a.records(agent='alma', call='open-app')
+        check([(r.get('result'), r.get('approval')) for r in recs] == [('refused', None), ('refused', 'no')] * 2, f"the trail: asked, and the person's no, twice; never a run ({[(r.get('result'), r.get('approval')) for r in recs]})")
+
+        # answers that are no step: nothing asked of lord-server, nobody asked
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'do something', lambda m, n: 'Sure! computer.left_click(120, 40)' if n == 1 else J({'tool': 'computer', 'action': 'key', 'text': 'ctrl+alt+t'}), card=lambda n: 'approve')
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        check(len(reqs) == 2 and cards == 0 and made == ['windows', 'read'], f"a model that answers no step, or a tool outside the closed set: no card, no call but the loop's own two looks ({len(reqs)}, {cards}, {made})")
+        # (2026-12-04) the guards: a control the order never spoke of is not asked; the second such proposal ends the order
+        wander = {}
+
+        def model_wander(m, n):
+            r = re.search(r'(ref_\d+) button "New Note"', said(m))
+            wander['ref'] = r.group(1) if r else wander.get('ref', 'ref_0')
+            return J({'tool': 'click', 'ref': wander['ref'], 'why': 'Clicking on the next control'})
+        before = len(a.records(agent='alma', call='pointer'))
+        reqs, cards = alma_order(a, 'order a pizza', model_wander, card=lambda n: 'approve')
+        check(len(reqs) == 2 and cards == 0 and len(a.records(agent='alma', call='pointer')) == before and said(reqs[1]['messages']).startswith('invalid: unrelated\n'),
+              f'a model that presses what the order never spoke of: told once, then the order ends; no card, nothing pressed ({len(reqs)}, {cards})')
+
+        # (2026-12-04) an order that lacks a detail only the person knows: the model ends it with a question (the second
+        # shape of done), nothing is pressed, nobody is asked, the trail records the order's end as asked; the panel's
+        # field takes the keys for the answer, and what the person types then is served as that order with the answer
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'set an alarm', lambda m, n: J({'tool': 'done', 'ask': 'At what time?'}), card=lambda n: 'approve')
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        rf = J(reqs[0]['response_format']) if reqs else ''
+        sysq = reqs[0]['messages'][0]['content'] if reqs else ''
+        check(len(reqs) == 1 and cards == 0 and made == ['windows', 'read'], f"a question for a missing detail ends the order: one answer, no card, no call but the loop's two looks ({len(reqs)}, {cards}, {made})")
+        check('"ask": {"type": "string", "minLength": 1, "maxLength": 200}' in rf and '{"tool":"done","ask":"At what time?"}' in sysq and '\n9. When the order says what to do but lacks a detail only the person knows' in sysq,
+              "the request offers that shape of done, with lord-server's rule and example for it")
+        orders = a.records(type='connect', agent='alma', what='order')
+        ends = a.records(type='connect', agent='alma', what='asked')
+        check(len(ends) == 1 and orders and ends[0].get('conn') == orders[-1].get('conn') and re.fullmatch(r'order=\d+', ends[0].get('detail', '')) and 'input' not in ends[0],
+              f"the trail: the order's end as asked, a closed word and the order's number, nothing of the question ({ends[:1]})")
+        check('At what time' not in a.action_log(), 'the question is nowhere in the trail')
+        # the answer, typed with no click on the field: the panel gave it the keys when the order ended with a question
+        reqs, cards = alma_order(a, 'at seven', lambda m, n: J({'tool': 'done', 'answer': 'Done.'}), card=lambda n: 'approve', field=False)
+        m2 = reqs[0]['messages'] if reqs else []
+        check(len(reqs) == 1 and len(m2) > 3 and m2[1]['content'] == 'set an alarm at seven',
+              f"the person's answer is served as the order that lacked the detail with the answer after it; the field had the keys ({m2[1]['content'][:40] if len(m2) > 1 else m2!r})")
+        check(len(m2) > 3 and re.search(r'\nA moment ago the person ordered "set an alarm" and you asked: "At what time\?"\. The order now holds the answer: carry it out, and do not ask again\.\n>>> [0-9a-f]{16}$', m2[3]['content']),
+              f"and Alma's own question goes beside the list of windows, fenced as data ({m2[3]['content'][-120:] if len(m2) > 3 else ''!r})")
+        orders = a.records(type='connect', agent='alma', what='order')
+        check(orders and orders[-1].get('input') == {'kind': 'message', 'len': len('set an alarm at seven')}, f"the trail: a new order of the person's, of that length ({orders[-1:]})")
+        check(len(a.records(type='connect', agent='alma', what='asked')) == 1, 'and an order that ended with an answer leaves no such record')
+        # a question after a click that ran is no question before acting: the order ends as done, and the trail has no asked
+        def model_late(m, n):
+            if n == 1:
+                r = re.search(r'(ref_\d+) button "New Note"', said(m))
+                return J({'tool': 'click', 'ref': r.group(1) if r else 'ref_0', 'why': 'the New Note button the order names'})
+            return J({'tool': 'done', 'ask': 'What should it say?'})
+        reqs, cards = alma_order(a, 'press new note', model_late, card=lambda n: 'approve')
+        rf2 = J(reqs[1]['response_format']) if len(reqs) > 1 else ''
+        check(len(reqs) == 2 and cards == 1 and '"ask"' not in rf2, f'after a click that ran the request no longer offers the question ({len(reqs)}, {cards})')
+        check(len(a.records(type='connect', agent='alma', what='asked')) == 1, 'and lord-server records no asked end for an order in which something was pressed')
+
+        # the step bound
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'look around', lambda m, n: J({'tool': 'find', 'window': 'notes', 'query': f'thing {n}'}), card=lambda n: 'wait', quiet=3.5)
+        made = [r.get('call') for r in a.records(agent='alma', type='call')][before:]
+        check(len(reqs) == 10 and len(made) == 12 and made[:2] == ['windows', 'read'] and set(made[2:]) == {'find'}, f"a model that never ends stops at twelve steps, the loop's own two looks among them ({len(reqs)} questions, {made})")
+        before = len(a.records(agent='alma', call='windows'))
+        reqs, cards = alma_order(a, 'look more', lambda m, n: J({'tool': 'windows'}), card=lambda n: 'wait', quiet=3.5)
+        after = len(a.records(agent='alma', call='windows'))
+        check(len(reqs) == 3 and after - before == 3, f'a model that asks for the same look again and again is ended at the third ({len(reqs)} questions, {after - before} looks)')
+
+        # the panel's Stop: Hands' own Stop
+        reqs, cards = alma_order(a, 'look again', lambda m, n: J({'tool': 'windows'}), stop_at=2, quiet=3.0)
+        check(2 <= len(reqs) <= 3, f"the panel's Stop ends the loop ({len(reqs)} questions)")
+        check('stopped the agent' in a.text('windows_context'), 'and it is Hands\' own Stop: every agent is stopped')
+        check(any(r.get('what') == 'stopped' for r in a.records(type='person')), 'the trail has the person\'s Stop')
+        # (2026-12-04) the panel takes no order while Hands is paused; the private QA desktop holds nothing after a
+        # Stop, so there the next order is taken at once (the paused panel: build/hands-test, tests/hands_banner_scene.mjs)
+        reqs, cards = alma_order(a, 'once more', lambda m, n: J({'tool': 'done', 'answer': 'ok'}))
+        check(len(reqs) == 1, f'after the Stop the QA desktop takes a new order: nothing is held there ({len(reqs)} questions)')
+    finally:
+        if c:
+            c.close()
+        a.close()
+
+    # the banner's Stop ends Alma like any agent
+    a = AlmaDesk('notes')
+    try:
+        time.sleep(1.5)
+        state = {}
+
+        def model_stop(m, n):
+            if n == 2:
+                at = banner_stop_at(a)
+                state['at'] = at
+                if at:
+                    click(a, at[0], at[1])
+                    time.sleep(0.5)
+            return J({'tool': 'windows'})
+        reqs, cards = alma_order(a, 'look around', model_stop, quiet=3.0)
+        check(state.get('at') is not None and len(reqs) == 2, f"the banner's Stop (the person's click) ends Alma's order: no question after it ({len(reqs)})")
+        check(len(a.records(agent='alma', call='windows')) == 2, "and the step the model answered after it never ran (the loop's own look and the model's first)")
+    finally:
+        a.close()
+
+    # Hands' own gate on top: text for a terminal is `danger`; at approve LordOS's own prompt asks, after the card
+    a = AlmaDesk('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '6000'})
+    try:
+        time.sleep(1.5)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 3, int(m.group(3)) + int(m.group(5)) // 2) if m else (400, 400)
+        seen = {}
+
+        def model_type(m, n):
+            if n == 1:
+                click(a, tx, ty)        # the person's own click: the terminal has the keys while Alma thinks
+                time.sleep(0.4)
+                return J({'tool': 'type', 'text': 'echo alma-approved', 'why': 'run the command the person asked for'})
+            return J({'tool': 'done', 'answer': 'Typed.'})
+
+        def allow_once():
+            at = blue_button(a)
+            seen['prompt'] = at
+            if at:
+                click(a, at[0], at[1])
+        reqs, cards = alma_order(a, 'type my echo line', model_type, card=lambda n: 'approve', prompt=allow_once, quiet=4.0)
+        check(cards == 1, f'text for a terminal: the card first ({cards})')
+        check(seen.get('prompt') is not None, "then LordOS's own prompt asks too (level approve, a terminal)")
+        recs = a.records(agent='alma', level='approve', call='type', risk='danger', result='ok', approval='yes')
+        check(len(recs) == 1 and recs[0].get('why') == 'run the command the person asked for', f"the person's Approve and then Allow once let it through: agent alma, danger, approved ({recs[:1]}; all: {[(r.get('result'), r.get('refusal'), r.get('risk')) for r in a.records(agent='alma', call='type')]})")
+
+        # nobody answers LordOS's prompt: refused; the model learns only the closed word
+        def model_type2(m, n):
+            if n == 1:
+                click(a, tx, ty)
+                time.sleep(0.4)
+                return J({'tool': 'type', 'text': 'echo nobody-answered', 'why': 'try without an answer'})
+            return J({'tool': 'done', 'answer': 'It was refused.'})
+        t0 = time.time()
+        reqs, cards = alma_order(a, 'echo it again', model_type2, card=lambda n: 'approve', quiet=9.0)
+        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']).startswith('refused: approval\nThe order: echo it again\n') and time.time() - t0 >= 5,
+              f"LordOS's prompt unanswered: refused after its wait, and the model is told the closed word, never a sentence ({cards}, {len(reqs)}, {said(reqs[-1]['messages']) if reqs else ''!r})")
+        check(len(a.records(agent='alma', call='type', result='refused', refusal_kind='approval', why='try without an answer', approval='timeout')) == 1, 'the trail has that refusal with its why')
+        log = a.action_log()
+        check('alma-approved' not in log and 'nobody-answered' not in log and 'type my echo line' not in log and 'echo it again' not in log, 'and never what was typed nor the order (Record what agents type is off)')
+    finally:
+        a.close()
+
+    # readonly: Alma is offered and allowed no act
+    a = AlmaDesk('notes', qa={'LORD_HANDS_QA_LEVEL': 'readonly'})
+    try:
+        time.sleep(1.5)
+        reqs, cards = alma_order(a, 'make a note', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'w'}), card=lambda n: 'approve')
+        time.sleep(1.2)
+        made = [(r.get('call'), r.get('result'), r.get('refusal')) for r in a.records(agent='alma', type='call')]
+        # (on this desktop no window is open: at readonly lordos-mcp's own open_app at the start is refused too, so the loop
+        # has no window in front to read)
+        check(len(reqs) == 2 and cards == 0 and [m[0] for m in made] == ['windows'], f"readonly: an act is not a step at all: no card, no call but the loop's own look ({len(reqs)}, {cards}, {made})")
+        sysm = reqs[0]['messages'][0]['content'] if reqs else ''
+        check('open_app' not in sysm and '"tool":"click"' not in sysm and '{"const": "click"}' not in J(reqs[0]['response_format']) and '{"const": "open_app"}' not in J(reqs[0]['response_format'])
+              and '{"const": "find"}' in J(reqs[0]['response_format']) and '{"const": "done"}' in J(reqs[0]['response_format']),
+              "and the acting tools are neither in the model's instructions nor in its schema")
+        reqs, cards = alma_order(a, 'what is open', lambda m, n: J({'tool': 'windows'}) if n == 1 else J({'tool': 'done', 'answer': 'ok'}))
+        recs = a.records(agent='alma', type='call')
+        check(len(reqs) == 2 and [r.get('call') for r in recs] == ['windows'] * 3 and all(r.get('level') == 'readonly' and r.get('result') == 'ok' for r in recs),
+              f"readonly: it still looks (the loop's look of each order, and the model's own) ({[(r.get('call'), r.get('result')) for r in recs]})")
+    finally:
+        a.close()
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1186,9 +2808,15 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
+    # (QA ws224, F7) the Terminals these desktops opened ended with them: no shell and holder left for systemd to kill
+    t0 = time.time()
+    while holders_left() and time.time() - t0 < 5:
+        time.sleep(0.2)
+    check(not holders_left(), f'no terminal holder of a private desktop is left running ({len(holders_left())} of {len(QA_DIRS)} desktops)')
     print(f'hands-e2e: {passes} passed, {fails} failed')
     return 1 if fails else 0
 

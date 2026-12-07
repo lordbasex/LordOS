@@ -62,10 +62,10 @@ function SideItem({ id, section, go, rail, badge }) {
 
 function Lights({ id }) {
   const [hover, setHover] = useState(false);
-  const dot = (c, act) => <View onMouseDown={(e) => e.stopPropagation()} onClick={() => act(id)} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c, opacity: hover ? 1 : 0.85 }} />;
+  const dot = (c, act, label) => <View onMouseDown={(e) => e.stopPropagation()} onClick={() => act(id)} accessibilityRole="button" accessibilityLabel={label} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c, opacity: hover ? 1 : 0.85 }} />;
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ flexDirection: 'row', gap: 8, paddingVertical: 6, direction: 'ltr' }}>
-      {dot('#ff5f57', wm.close)}{dot('#febc2e', wm.minimize)}{dot('#28c840', wm.toggleMaximize)}
+      {dot('#ff5f57', wm.close, tr('shell.window.close'))}{dot('#febc2e', wm.minimize, tr('shell.window.minimize'))}{dot('#28c840', wm.toggleMaximize, tr('shell.window.maximize'))}
     </View>
   );
 }
@@ -319,7 +319,7 @@ function Body() {
       <Sky />
       <Tints section={section} />
       <View ref={side} style={{ width: rail ? 76 : 236, flexShrink: 0, paddingHorizontal: rail ? 8 : 14, paddingTop: 14, paddingBottom: 14, gap: 4, overflow: 'hidden', backgroundColor: p.side, borderInlineEnd: `1px solid ${p.line}` }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: rail ? 0 : 6, marginBottom: spacing.m }}>{ownLights ? <Lights id={winId} /> : null}<View onMouseDown={move} onDoubleClick={zoom} style={{ flex: 1, alignSelf: 'stretch', minHeight: 16 }} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: rail ? 0 : 6, marginBottom: spacing.m }}>{ownLights ? <Lights id={winId} /> : null}<View onMouseDown={move} onDoubleClick={zoom} accessibilityLabel={tr('shell.window.move')} style={{ flex: 1, alignSelf: 'stretch', minHeight: 16 }} /></View>
         {SECTIONS.map((id) => <SideItem key={id} id={id} section={section} go={go} rail={!!pipe || rail} badge={pipe && id === 'scan' ? `${pipe.step + 1}/${MODULES.length}` : ''} />)}
         <View style={{ flex: 1 }} />
         {BOTTOM.map((id) => <SideItem key={id} id={id} section={section} go={go} rail={!!pipe || rail} />)}
@@ -350,7 +350,7 @@ function Body() {
       </View>
       {confirm && plan && plan.state === 'ready' ? <PlanConfirm plan={plan} onOk={execute} onCancel={() => setConfirm(false)} /> : null}
       {emptyAsk ? <AskDialog title={tr('cleaner.empty.title')} note={tr('cleaner.empty.detail')} okLabel={tr('cleaner.empty.ok')} onOk={emptyTrash} onCancel={() => setEmptyAsk(false)} /> : null}
-      <View onMouseDown={move} onDoubleClick={zoom} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topEdge }} />
+      <View onMouseDown={move} onDoubleClick={zoom} accessibilityLabel={tr('shell.window.move')} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topEdge }} />
     </View>
   );
 }

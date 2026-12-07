@@ -1,5 +1,5 @@
-// Done — Lumo celebrates; what to do next with the card, and how to find the board on the network.
-import { View, Text, Button, ScrollView, Lumo, useTheme, useLocale, typeScale, spacing } from '@lordos/sdk';
+// Done — Alma celebrates; what to do next with the card, and how to find the board on the network.
+import { View, Text, Button, ScrollView, Alma, useTheme, useLocale, typeScale, spacing } from '@lordos/sdk';
 import { useEffect, useRef } from 'react';
 import { platform } from '../platform.js';
 import { app, restart } from '../state.js';
@@ -39,7 +39,7 @@ export function DoneStep({ s }) {
   return (
     <ScrollView style={{ flex: 1 }} contentStyle={{ paddingHorizontal: 28, paddingTop: 26, paddingBottom: 26 }}>
       <View style={{ alignItems: 'center', gap: 8, marginBottom: spacing.xl }}>
-        <Lumo pose="celebrate" size={128} />
+        <Alma pose="celebrate" size={128} />
         <Text style={{ fontSize: typeScale.largeTitle, fontWeight: 600, color: t.text, textAlign: 'center' }}>{tr('imager.done.title')}</Text>
         <Text style={{ fontSize: typeScale.body, color: t.textDim, textAlign: 'center', maxWidth: 520, lineHeight: 1.45 }}>
           {tr(r.ejected ? 'imager.done.ejected' : 'imager.done.notEjected', { name: s.drive?.model || '' })}

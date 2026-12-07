@@ -238,6 +238,14 @@ ISO does the same, and neither a background image in each entry nor a hidden cou
 changed it); and an encrypted-disk (LUKS) boot was not tested on a VM, only the
 static preview of the password field (`docs/boot/splash-preview-password.png`).
 
+**0.8.10: the black rectangle is gone.** It was GRUB's terminal, which GRUB shows while it loads the chosen entry, drawn
+as the theme's box (10 % margins) over the menu, black inside (rc1: over the ISO's entries for the seconds the DVD took).
+The theme's terminal now fills the screen (`terminal-left/top 0`, `width/height 100%`), and the ISO's `grub.cfg` sets
+`background_image` to the theme's backdrop, which GRUB shows behind the terminal's black text background: while an entry
+loads, the ISO shows the menu's backdrop without its entries, and an installed system a plain text screen ("Loading
+Linux …"). Checked on PROXMOX2 VM 135 (UEFI): the backdrop behind the terminal with the ISO's GRUB, the full-screen
+terminal with and without the backdrop with the installed one.
+
 The images come from `python3 tools/boot/gen-boot-assets.py` (rsvg-convert; `--preview` also
 writes the static previews in `docs/boot/`). The GRUB fonts are made on a Debian with `grub-common`:
 
@@ -399,6 +407,42 @@ EFI partition cached, so shut it down fully first. Secure Boot has to be off, as
 
 `build/freepart-cli` (`make -C server build/freepart-cli`, root, loop devices only, never installed) and
 `server/tests/freepart_loop.sh` run the real partitioning step on an image, with failures injected.
+
+#### Beside Windows (0.8.10, rc1 dual-boot test on PROXMOX2 VM 135)
+
+Windows 11 on UEFI with Secure Boot and a TPM, C: shrunk from Windows, LordOS installed in the free space
+(`lord-autoinstall`, `mode = free`, `accept_warnings = W2`):
+
+- **The video mode GRUB hands to Windows.** On UEFI beside another system, `/etc/default/grub` has
+  `GRUB_VIDEO_BACKEND=efi_gop`: GRUB draws only through the firmware's GOP and keeps the mode the firmware set.
+  Before, `all_video` also loaded GRUB's own `bochs` and `cirrus` drivers; on QEMU's standard display (Proxmox,
+  Machines) the bochs one won (`videoinfo`: "EFI GOP driver: a video driver is active") and set 800x600 behind the
+  firmware's back, so Windows Boot Manager, chainloaded from the menu, drew for the firmware's 1280x800 into an
+  800x600 screen: green stripes, then grey noise. With the line, the menu is at the firmware's 1280x800, Windows
+  starts to its lock screen, and LordOS's splash goes straight to 1280x800 (before, it switched from 800x600). The
+  initrd takes as long to load either way (about 22–24 s for its 133 MB on that VM's SATA disk). Real hardware never
+  matches the bochs or cirrus driver, so nothing else changes there. Legacy BIOS isn't affected (each system sets its
+  own mode; `efi_gop` doesn't exist there). Systems installed before get the line from migration 015 (only an
+  installer-written `/etc/default/grub` with os-prober on, UEFI, `efi_gop.mod` in `/boot/grub`; `update-grub`, and
+  the file put back if that fails).
+- **The boot order.** The installer puts its `LordOS` entry first. The first time Windows starts afterwards, Windows
+  Boot Manager puts itself first again (`bcdedit /enum {fwbootmgr}`), so the computer goes straight to Windows.
+  LordOS never rewrites the firmware's boot order by itself. To start LordOS first again: choose LordOS in the
+  computer's boot menu (the key the firmware shows at power-on, often F12, F11, F8 or Esc), or from Windows, in an
+  administrator terminal: `bcdedit /enum firmware` (the entry whose path is `\EFI\LordOS\grubx64.efi`), then
+  `bcdedit /set {fwbootmgr} displayorder {<that identifier>} /addfirst`. On VM 135, after that, a second Windows start
+  from LordOS's menu left LordOS first. A "Start LordOS first" button in Settings would need a new root action that
+  writes `BootOrder`; it is proposed, not built.
+- **The clock.** Windows keeps the hardware clock in local time; LordOS, like every Linux, keeps it in UTC and never
+  changes that by itself. Until the network time arrives, LordOS's clock is off by the time zone (the login screen was
+  3 h off on a computer in UTC−3), and after LordOS sets it, Windows is off by the same amount until it syncs. The fix
+  is on the Windows side, once, in an administrator terminal:
+  `reg add HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation /v RealTimeIsUniversal /t REG_QWORD /d 1 /f`,
+  then restart Windows. (The other way, `timedatectl set-local-rtc 1` on LordOS, works too but isn't recommended:
+  daylight saving changes and file system checks then depend on which system started last.)
+- **Windows' hibernation.** VM 135's snapshot `win-hibernated2` is a real `shutdown /h` (its `hiberfil.sys` starts
+  with `HIBR`), for the installer's W3 refusal test; the earlier `win-hibernated` (a hybrid shutdown whose
+  `hiberfil.sys` header was zeros) was replaced.
 
 ### Manual partitioning
 
@@ -654,14 +698,20 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
     (lord-sessiond also creates it if it's missing).
 - **Network:** LordOS's own DHCP, in `lord-netd` from boot (`NETWORK.md`). No ifupdown,
   systemd-networkd or NetworkManager.
-- **Sound:** PipeWire, pipewire-pulse, WirePlumber, alsa-ucm-conf and the SOF firmware (audio on
-  Intel laptops).
+- **Sound:** PipeWire, pipewire-pulse, pipewire-alsa, WirePlumber, alsa-ucm-conf, the SOF firmware
+  (`firmware-sof-signed`, audio on Intel laptops) and, since 0.8.10, `firmware-intel-sound` (the older
+  Intel sound DSPs: Bay Trail and Cherry Trail, Skylake and Kaby Lake; #345). The `lordos` package
+  recommends all of them, the two firmware packages on amd64 only.
 - **GPU:** Mesa (radeonsi, iris, nouveau, llvmpipe and RADV/ANV/NVK for Vulkan), `libgbm1`,
   `libegl1`, `libgles2`, `firmware-amd-graphics` and `firmware-misc-nonfree`. To test it:
   `glmark2-es2-wayland`, `eglinfo`/`glxinfo` (mesa-utils) and `vulkaninfo`.
 - **Wi-Fi:** wpa_supplicant and Intel (iwlwifi), Realtek and Atheros firmware.
 - **Fonts:** Noto (core, CJK, emoji) and DejaVu; the rest of what M5b needs: libthai-data, skkdic
   and rime-data-pinyin-simp.
+- **Disk installer:** `gdisk` (sgdisk), `dosfstools`, `e2fsprogs`, `squashfs-tools`, `util-linux`, `grub-common`,
+  `grub2-common`, `efibootmgr`, `os-prober`, `grub-efi-amd64-bin` and `grub-pc-bin` (`grub-efi-arm64-bin` on arm64)
+  and, since 0.8.10, `xfsprogs` and `btrfs-progs`, for the XFS and Btrfs choices of the advanced mount points.
+  The disk installer copies this image, so an installed system has the same ones.
 - **Linux apps:** Chromium and Firefox ESR (preinstalled browsers that draw their own bar with
   LordOS's window buttons, `WAYLAND.md`), plus foot and FeatherPad as samples.
 - **X11 apps (0.8.3):** `xwayland`, started by lord-server only when an X11 app connects
@@ -1093,7 +1143,7 @@ Seen and left for later: the installed system's GRUB prints "Booting `LordOS GNU
 
 `lordos-live-0.7.0-amd64.iso`, 963 794 944 bytes, sha256
 `999afa4009de0a67ba980e982cdeac42c2c9121f4d1fcf945346a6852919474a`, built on VM 116 from `main`
-8941033 (new brand and Lumo) with `GPU=1`; `make -C server test`: 23 passed, 0 failed, 1 skipped
+8941033 (new brand and Alma) with `GPU=1`; `make -C server test`: 23 passed, 0 failed, 1 skipped
 (bidi data not installed). `lordos_0.7.0_amd64.deb` (6.0 MB): lintian 0 errors. squashfs 843 MB,
 uncompressed system 2.5 GB, build 14.5 minutes. Screenshots in `docs/iso-final/`.
 

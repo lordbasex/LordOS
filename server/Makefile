@@ -74,15 +74,15 @@ QJS_OBJ := $(patsubst %,build/qjs/%.o,quickjs libregexp libunicode cutils dtoa)
 MON_SRC := src/monitor/mon.c src/monitor/disktemp.c src/monitor/voltage.c src/monitor/gpustat.c src/monitor/nvgpu.c src/monitor/nethist.c src/monitor/netrec.c src/monitor/conn.c src/monitor/procctl.c src/monitor/proc_admin.c src/monitor/exeown.c src/monitor/describe.c src/monitor/mmdb.c src/monitor/map.c src/ui/js_monitor.c
 # Media (src/media, docs/MEDIA.md): only the lord-server side. Only lord-media links FFmpeg.
 MEDIA_SRC := src/media/mstudio.c src/media/mstudiohub.c src/ui/js_studio.c src/media/media.c src/media/svgicon.c src/media/hwdec.c src/media/mview.c src/media/mviews.c src/media/mambient.c src/media/mloop.c src/media/nv12.c src/media/capture.c src/media/annot.c src/media/imgops.c src/media/maudio.c src/media/mpulse.c src/media/proto.c src/media/mstream.c src/media/mcursor.c src/ui/js_media.c
-SEC_SRC := src/sec/json.c src/sec/sign.c src/sec/pkgstate.c src/sec/perms.c src/sec/cgroup.c src/sec/sandbox.c src/sec/brokersrv.c src/sec/brokercam.c src/sec/brokerkr.c src/sec/brokermail.c src/sec/restrict.c src/sec/appid.c src/sec/pwguard.c src/sec/codesig.c src/sec/pkgapp.c src/sec/statusitem.c src/sec/brokerclip.c
+SEC_SRC := src/sec/capgate.c src/sec/json.c src/sec/sign.c src/sec/pkgstate.c src/sec/perms.c src/sec/cgroup.c src/sec/sandbox.c src/sec/brokersrv.c src/sec/brokercam.c src/sec/brokerkr.c src/sec/brokermail.c src/sec/restrict.c src/sec/appid.c src/sec/pwguard.c src/sec/codesig.c src/sec/pkgapp.c src/sec/statusitem.c src/sec/brokerclip.c src/sec/brokerspell.c src/sec/brokervoice.c
 # App mode: lord-server --app <id> runs an .lpk app as an isolated Wayland client (src/app)
-APP_SRC := src/app/appclient.c src/app/appspawn.c src/app/companion.c src/app/probe.c src/ui/js_broker.c src/ui/js_brokercam.c src/ui/js_brokermail.c src/app/apphost_bc.c
-SRC := src/hw/wallpaper_admin.c src/hw/wallpaper_find.c src/hw/studio_bg_admin.c src/hw/studio_bg_find.c src/hw/mok_admin.c src/hw/wallpaper_image.c src/main.c src/fpipe.c src/kms.c src/gpu/gpu.c src/gpu/gscissor.c src/input.c src/canvas.c src/par.c src/wdog.c src/nofile.c src/admin.c src/install/install.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c src/apps.c src/fpak.c src/fpakrun.c src/fpakas.c src/fpspawn.c src/fpspawner.c src/fplend.c src/fpfolders.c src/fplent.c src/ui/js_flatpak.c src/iconfind.c src/lpk.c src/fsops.c src/fsasync.c src/fswatch.c src/bgsave.c src/remote/mirror.c src/remote/share.c src/remote/sharewire.c src/remote/sharegrant.c src/remote/sgrant_admin.c src/ui/js_share.c src/remote/remote_admin.c src/remote/ipnet.c src/remote/rtcwire.c src/remote/ssh_admin.c src/remote/ssh_root.c src/users/users_admin.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c src/keyboard.c src/keylag.c src/ime.c src/wl/wl.c src/wl/syncobj.c src/wl/keygrab.c src/wl/kbinhibit.c src/wl/timing.c src/wl/xdgact.c src/wl/urilist.c src/wl/dndgate.c src/wl/secctx.c src/wl/x11wire.c src/wl/xwm.c src/wl/xwscale.c src/wl/xauth.c src/wl/xwayland.c src/wl/drmlease.c src/wl/drmlcore.c src/osk.c \
+APP_SRC := src/app/appclient.c src/app/appspawn.c src/app/companion.c src/app/probe.c src/ui/js_broker.c src/ui/js_brokercam.c src/ui/js_brokermail.c src/ui/js_brokerspell.c src/ui/js_brokervoice.c src/app/apphost_bc.c
+SRC := src/users/verify_limit.c src/secret/secfield.c src/secret/secuse.c src/secret/seccheck.c src/secret/secuse_app.c src/secret/secstrength.c src/secret/seckeep.c src/secret/secvault.c src/ui/js_secsrc.c src/sec/brokersecret.c src/ui/js_brokersecret.c src/ui/js_secfield.c src/hw/wallpaper_admin.c src/hw/wallpaper_find.c src/hw/studio_bg_admin.c src/hw/studio_bg_find.c src/hw/mok_admin.c src/hw/wallpaper_image.c src/main.c src/fpipe.c src/kms.c src/gpu/gpu.c src/gpu/gscissor.c src/input.c src/canvas.c src/par.c src/wdog.c src/nofile.c src/admin.c src/install/install.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c src/apps.c src/fpak.c src/fpakrun.c src/fpakas.c src/fpspawn.c src/fpspawner.c src/fplend.c src/fpfolders.c src/fplent.c src/ui/js_flatpak.c src/iconfind.c src/lpk.c src/fsops.c src/fsasync.c src/fswatch.c src/bgsave.c src/startwarm.c src/remote/mirror.c src/remote/share.c src/remote/sharewire.c src/remote/sharegrant.c src/remote/sgrant_admin.c src/ui/js_share.c src/remote/remote_admin.c src/remote/ipnet.c src/remote/rtcwire.c src/remote/ssh_admin.c src/remote/ssh_root.c src/users/users_admin.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c src/keyboard.c src/keylag.c src/ime.c src/wl/wl.c src/wl/syncobj.c src/wl/keygrab.c src/wl/kbinhibit.c src/wl/timing.c src/wl/xdgact.c src/wl/urilist.c src/wl/dndgate.c src/wl/secctx.c src/wl/x11wire.c src/wl/xwm.c src/wl/xwscale.c src/wl/xauth.c src/wl/xwayland.c src/wl/drmlease.c src/wl/drmlcore.c src/osk.c \
        src/ui/wave.c src/sound/spectrum.c src/ui/node.c src/ui/style.c src/ui/layout.c src/ui/transform.c src/ui/text.c src/ui/image.c \
        src/ui/paint.c src/ui/js.c src/ui/logclean.c src/ui/js_sys.c src/ui/js_term.c src/ui/js_wasm.c src/wasm/wasm.c src/wasm/wasm_run.c src/ui/js_sound.c src/ui/js_net.c src/sound/snd.c src/sound/sndcard.c src/sound/pulse.c src/ui/otf.c src/ui/fonts.c \
        src/ui/unicode.c src/ui/bidi.c src/ui/shape.c src/ui/shape_indic.c src/ui/shape_syl.c src/ui/shape_khmer.c src/ui/shape_myanmar.c src/ui/shape_use.c src/ui/thbrk.c src/ui/textlayout.c src/ui/caret.c src/ui/grapheme.c \
-       src/term/vt.c src/term/pty.c src/term/term.c src/term/termapp.c src/term/pastefilter.c src/term/termfill.c src/term/tsecret.c src/term/tcapture.c src/term/term_paint.c src/term/hold.c \
-       src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c \
+       src/term/vt.c src/term/pty.c src/term/term.c src/term/termapp.c src/term/termdup.c src/term/pastefilter.c src/term/termfill.c src/term/tsecret.c src/term/tcapture.c src/term/term_paint.c src/term/hold.c \
+       src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c \
        src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/ui/js_pkg.c src/ui/js_sec.c \
        $(SEC_SRC) $(APP_SRC) $(MON_SRC) $(MEDIA_SRC)
 # Documents and printing (M9): lord-doc helper sessions and our own IPP/mDNS/eSCL client
@@ -105,6 +105,10 @@ SRC += src/ui/js_vmcli.c src/vm/vmcli.c
 SRC += src/gpu/dmaread.c
 SRC += src/remote/greeterscale.c
 SRC += src/wl/wlcolor.c src/wl/colorconv.c
+# the installer's Windows warnings (src/install/winprobe.c): before OBJ is computed, or lord-server misses it
+SRC += src/install/winprobe.c
+# GRUB's firmware package on installed systems (0.8.10: src/pkg/grubmeta.c; the installer and the engine's upgrade)
+SRC += src/pkg/grubmeta.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
 # ext-background-effect, one file each
 SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
@@ -149,7 +153,8 @@ HDR += $(wildcard src/backup/*.h)
 # optional encryption uses Monocypher (vendored in third_party/monocypher; the object comes from mk/vault.mk)
 build/obj/backup/%.o: CPPFLAGS += -isystem ../third_party/monocypher
 # Disks (docs/SYSTEM.md): disks, partitions and mounts without root, our own SMART and the disk-* actions
-DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c
+DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/ui/js_disk.c \
+            src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/install/winprobe.c
 SRC += $(DISK_SRC)
 HDR += $(wildcard src/disk/*.h)
 # LordOS Imager (docs/IMAGER.md): the imager-* actions (verified image → removable disk, downloads
@@ -324,6 +329,12 @@ build/cgslice-test: tests/cgslice_test.c src/sec/cgroup.c src/sec/cgroup.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE '-DCG_NETPERM_PROCS="/run/lordos-slicetest/netperm.procs"' -o $@ tests/cgslice_test.c src/sec/cgroup.c
 	./$@ || { rm -f $@; exit 1; }
+# the desktop's memory protection (src/sec/cgroup.h, docs/SESSIONS.md "Memory"): app limits, memory.low, OOM score
+test: build/cgmem-test
+build/cgmem-test: tests/cgmem_test.c src/sec/cgroup.c src/sec/cgroup.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgmem_test.c src/sec/cgroup.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 test: build/cgroup-restart-test
 build/cgroup-restart-test: tests/cgroup_restart_test.c src/sec/cgroup.c src/sec/cgroup.h
 	@mkdir -p build
@@ -340,6 +351,12 @@ test: build/toolkitenv-test
 build/toolkitenv-test: tests/toolkitenv_test.c src/wl/toolkitenv.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/toolkitenv_test.c
+	./$@ || { rm -f $@; exit 1; }
+# which GTK a client draws with, from its process's maps (src/wl/tkdetect.h): Flow's lights over libadwaita windows
+test: build/tkdetect-test
+build/tkdetect-test: tests/tkdetect_test.c src/wl/tkdetect.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -fsanitize=address,undefined -o $@ tests/tkdetect_test.c
 	./$@ || { rm -f $@; exit 1; }
 # XSETTINGS for GTK 3 on X11: the property the X window manager serves (src/wl/xsettings.h, docs/TOOLKIT-AUDIT.md)
 test: build/xsettings-test
@@ -361,9 +378,32 @@ build/freespace-test: tests/freespace_test.c src/install/freespace.c src/install
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/freespace_test.c src/install/freespace.c
 INSTALL_DISK_SRC := src/hw/tabletpower.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c
 INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freepart.h src/install/freespace.h src/install/manual.h src/install/manualpart.h
+# Windows, BitLocker, hibernation and dirty NTFS before touching a disk (src/install/winprobe.c, warnings W1-W4):
+# fixed-offset signatures and blkid as root, the rest only through the kernel's read-only probe mount (#122)
+WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
+INSTALL_DISK_SRC += $(WINPROBE_SRC)
+INSTALL_DISK_SRC += src/pkg/grubmeta.c
+INSTALL_DISK_HDR += src/pkg/grubmeta.h
+test: build/grubmeta-test
+build/grubmeta-test: tests/grubmeta_test.c src/pkg/grubmeta.c src/pkg/grubmeta.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/grubmeta_test.c src/pkg/grubmeta.c
+	./$@
+INSTALL_DISK_HDR += src/install/winprobe.h src/disk/disk.h
+test: build/winprobe-test
+build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.h src/disk/disk.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/winprobe_test.c $(WINPROBE_SRC)
+	./$@ || { rm -f $@; exit 1; }
 build/install-plan-test: tests/install_plan_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+# Legacy BIOS on a shared disk (AGENTS.md, exception E1): sector 0 and bios_grub saved, checked, restored and proven, on an image file
+test: build/biosboot-test
+build/biosboot-test: tests/biosboot_test.c src/install/freepart.c src/install/freespace.c src/install/freepart.h src/install/freespace.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/biosboot_test.c src/install/freepart.c src/install/freespace.c
+	./$@ || { rm -f $@; exit 1; }
 # manual partitioning (src/install/manual.c): the plan's fields, its rules and the proof of the table
 test: build/manual-test
 build/manual-test: tests/manual_test.c src/install/manual.c src/install/freespace.c src/install/manual.h src/install/freespace.h
@@ -428,6 +468,7 @@ build/wasm-test: tests/wasm_test.c $(WASM_SRC) src/wasm/wasm.h src/wasm/wasm_int
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wasm_test.c $(WASM_SRC) -lm
 PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/sec/json.c
+PKG_SRC += src/pkg/grubmeta.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
@@ -461,7 +502,7 @@ build/thbrk-test: tests/thbrk_test.c src/ui/thbrk.c src/ui/thbrk.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/thbrk_test.c src/ui/thbrk.c
 # package signing: SHA-256 (NIST), Ed25519 (RFC 8032), JSON, contenido.json and catalog
 build/pkgstate-test: tests/pkgstate_test.c src/sec/pkgstate.c src/sec/sign.c src/sec/json.c src/lpk.c src/pkg/crypto.c build/obj/ui/stb.o $(wildcard src/sec/*.h)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkgstate_test.c src/sec/pkgstate.c src/sec/sign.c src/sec/json.c src/lpk.c src/pkg/crypto.c build/obj/ui/stb.o -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DLORD_SIGN_TEST -o $@ tests/pkgstate_test.c src/sec/pkgstate.c src/sec/sign.c src/sec/json.c src/lpk.c src/pkg/crypto.c build/obj/ui/stb.o -lm
 build/sandbox-test: tests/sandbox_test.c src/sec/sandbox.c src/sec/cgroup.c src/sec/sandbox.h src/sec/cgroup.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/sandbox_test.c src/sec/sandbox.c src/sec/cgroup.c -lpthread
 build/sign-test: tests/sign_test.c src/sec/json.c src/sec/sign.c src/lpk.c src/pkg/crypto.c build/obj/ui/stb.o $(wildcard src/sec/*.h) src/lpk.h src/pkg/crypto.h
@@ -721,6 +762,12 @@ build/wdog-test: tests/wdog_test.c src/wdog.c src/wdog.h src/par.c src/par.h $(Q
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wdog_test.c src/wdog.c src/par.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
+# tests/par_test.c: the pixel loops' thread pool (src/par.c): every row of every job once, par_rows always back
+test: build/par-test
+build/par-test: tests/par_test.c src/par.c src/par.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/par_test.c src/par.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # a community theme's text on its way to the session log (src/ui/logclean.c; security scan 0.8.9.6.2, F8)
 test: build/logclean-test
 build/logclean-test: tests/logclean_test.c src/ui/logclean.c src/ui/logclean.h
@@ -729,9 +776,15 @@ build/logclean-test: tests/logclean_test.c src/ui/logclean.c src/ui/logclean.h
 	./$@ || { rm -f $@; exit 1; }
 # tests/timer_order_test.c: the JS timers (src/ui/js_prelude.h) against the prelude they replaced
 test: build/timer-order-test
-build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h $(QJS_OBJ)
+build/timer-order-test: tests/timer_order_test.c src/ui/js_prelude.h src/ui/stoporigin.h $(QJS_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/timer_order_test.c $(QJS_OBJ) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+# tests/console_fmt_test.c: console.error never prints an empty value (src/ui/js_prelude.h, runtime/rootguard.js)
+test: build/console-fmt-test
+build/console-fmt-test: tests/console_fmt_test.c src/ui/js_prelude.h ../runtime/rootguard.js $(QJS_OBJ)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/console_fmt_test.c $(QJS_OBJ) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/tzif-test
 build/tzif-test: tests/tzif_test.c src/ui/tzif.c src/ui/tzif.h
@@ -793,11 +846,17 @@ build/journal-test: tests/journal_test.c src/logs/journal.c src/logs/journal.h s
 test: build/fw-rules-test build/dnsmap-test build/broker-restrict-test
 # the firewall's non-network restrictions in the real broker code (docs/FIREWALL.md); open() is
 # wrapped so a fake /dev/video9 can be opened
-BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/brokerhands.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
+BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/capgate.c src/sec/brokerhands.c src/hands/handsapp.c src/hands/handsev.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
                        src/fw/rules.c src/fw/fwmap.c src/media/proto.c
 build/broker-restrict-test: tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) $(wildcard src/sec/*.h src/fw/*.h src/media/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) -Wl,--wrap=open
+	./$@ || { rm -f $@; exit 1; }
+# a QA desktop (--hands-qa) has no camera and no microphone (sec/capgate.h): the gate, and that it is the only way in
+test: build/capgate-test
+build/capgate-test: tests/capgate_test.c src/sec/capgate.c src/sec/capgate.h $(SRC)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/capgate_test.c src/sec/capgate.c -Wl,--wrap=open
 	./$@ || { rm -f $@; exit 1; }
 # the built-in permission that starts allowed (Screenshots' screen, GitHub #219): only that one, never the broker's, a saved deny wins
 test: build/perms-default-test
@@ -811,11 +870,25 @@ build/brokerclip-test: tests/brokerclip_test.c src/sec/brokerclip.c src/sec/brok
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokerclip_test.c src/sec/brokerclip.c -lm
 	./$@ || { rm -f $@; exit 1; }
+# the spell checker and Writing for the isolated system apps (src/sec/brokerspell.c): system apps only, each connection's
+# own jobs, the closed verbs, the caps, Hands on the person's dictionary (the services are fakes in the test)
+test: build/brokerspell-test
+build/brokerspell-test: tests/brokerspell_test.c src/sec/brokerspell.c src/sec/json.c src/sec/broker.h src/sec/broker_int.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokerspell_test.c src/sec/brokerspell.c src/sec/json.c
+	./$@ || { rm -f $@; exit 1; }
+# reading aloud and dictation for the isolated system apps (src/sec/brokervoice.c): system apps only, each connection's own
+# reading and dictation, strict payloads, the microphone permission, restrictions and Hands (the services are fakes)
+test: build/brokervoice-test
+build/brokervoice-test: tests/brokervoice_test.c src/sec/brokervoice.c src/sec/broker.h src/sec/broker_int.h src/stt/dictate.h src/stt/sttproto.c src/stt/sttproto.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/brokervoice_test.c src/sec/brokervoice.c src/stt/sttproto.c -lm
+	./$@ || { rm -f $@; exit 1; }
 # lord-maild for the isolated system apps (src/sec/brokermail.c): who may ask what, files, Mail-only verbs
 test: build/brokermail-test
-build/brokermail-test: tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c $(wildcard src/sec/*.h src/mail/*.h)
+build/brokermail-test: tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c src/mail/mailx.c src/secret/secuse_app.c $(wildcard src/sec/*.h src/mail/*.h src/secret/secuse_app.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c src/mail/mailx.c src/secret/secuse_app.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # tests/launch_cli.c: the real Linux app launcher outside the desktop, for tests/fwlinux/files.sh
 # (built by `make test`, run by that script in the VM)
@@ -1029,6 +1102,11 @@ build/fsops-test: tests/fsops_test.c src/fsops.c src/fsops.h
 build/bgsave-test: tests/bgsave_test.c src/bgsave.c src/bgsave.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DBGSAVE_TEST -o $@ tests/bgsave_test.c src/bgsave.c -lpthread
+# the font catalog's cache and its first scan off the interface's thread (QA 0.8.10~ws229, src/ui/fonts.c)
+test: build/fonts-cache-test
+build/fonts-cache-test: tests/fonts_cache_test.c src/ui/fonts.c src/ui/fonts.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFONTS_TEST -o $@ tests/fonts_cache_test.c src/ui/fonts.c -lpthread
 build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -o $@ tests/fsasync_test.c src/fsasync.c src/fsops.c -lpthread
 # lord.fs.watch / unwatch (desktop icons, Files): coalesced, name-free folder changes, the limit and the refusals
@@ -1050,10 +1128,10 @@ build/bidi-test: tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/graphem
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/grapheme.c src/ui/caret.c
 build/sound-test: tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c src/sound/pulse.h src/sound/sndcard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c
-build/sound-cli: tests/sound_cli.c src/sound/snd.c src/sound/sndcard.c src/sound/pulse.c src/sound/snd.h src/sound/pulse.h src/sound/sndcard.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_cli.c src/sound/snd.c src/sound/sndcard.c src/sound/pulse.c -lm
-NET_SRC := src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c
-build/net-test: tests/net_test.c $(NET_SRC) $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/net/net.h src/net/netpriv.h src/net/vpn.h src/net/ifwatch.h src/net/wake.h src/admin.h
+build/sound-cli: tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c src/sound/snd.h src/sound/pulse.h src/sound/sndcard.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c -lm
+NET_SRC := src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c
+build/net-test: tests/net_test.c $(NET_SRC) $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/net/net.h src/net/netpriv.h src/net/vpn.h src/net/ifwatch.h src/net/wake.h src/net/nmtake.h src/net/ifdtake.h src/admin.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/net_test.c $(NET_SRC) $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
 # openfortivpn's output (certificate block, errors, single sign-on) and the sign-in reply: tests/forti_test.c
@@ -1160,9 +1238,19 @@ test: build/fsub-client
 # an X11 app's menus (override-redirect and POPUP_MENU windows) shown, clicked and hidden (GitHub #209; tests/xpopup_headless.sh)
 build/xpopup-x11: tests/xpopup_x11.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/xpopup_x11.c -lxcb
+# full screen on one display, the keyboard on another (0.8.10; tests/fskbd_headless.sh, run by tests/run_suites.sh)
+build/fskbd-client: tests/fskbd_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/fskbd_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+build/fskbd-x11: tests/fskbd_x11.c
+	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/fskbd_x11.c -lxcb
+# a large transparent window with a small input region over another: clicks outside the region reach the window under it
+# (the UI's hit test follows input regions: src/ui/paint.c hit(), src/wl/wl.c node_surface_takes; tests/hitregion_headless.sh)
+build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+test: build/fskbd-client build/hitregion-client
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
-test: build/moddrag-x11 build/xpopup-x11
+test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11
 endif
 # An app that runs once, as a browser (tests/handoff_headless.sh, run by tests/run_suites.sh): a later launch hands over to
 # the copy running, which brings its window forward with a token of its own (xdgact.h xact_take_launch)
@@ -1327,7 +1415,7 @@ build/svgrast-test: tests/svgrast_test.c src/media/helper/lm_svg.c src/media/hel
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -isystem ../third_party/nanosvg $(CFLAGS) $(WARN) -std=c11 -o $@ tests/svgrast_test.c src/media/helper/lm_svg.c -lm
 	./$@ || { rm -f $@; exit 1; }
-MEDIA_TEST_SRC := tests/media_test.c src/media/proto.c src/media/maudio.c src/media/mpulse.c src/sound/pulse.c
+MEDIA_TEST_SRC := tests/media_test.c src/media/proto.c src/media/maudio.c src/sec/capgate.c src/media/mpulse.c src/sound/pulse.c
 build/media-test: $(MEDIA_TEST_SRC) src/media/proto.h src/media/aring.h src/media/media_int.h src/media/mpulse.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(MEDIA_TEST_SRC) -lm
 
@@ -1431,12 +1519,13 @@ build/lord-server: $(OBJ) build/obj/ui/stb.o $(QJS_OBJ) $(WL_OBJ)
 	chmod g-w $@
 
 # The conformance tool's server (tools/wl-conformance.mjs, tools/wl-proof.mjs; docs/WAYLAND.md "Conformance"): the same
-# objects as lord-server, but main.c, wl/wl.c and wl/drmlease.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
+# objects as lord-server, but main.c, wl/wl.c, wl/drmlease.c and llm/engine.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
 # (src/testhooks.h: --test-hooks, a socket for a synthetic pointer, a fake tablet, a fake VR headset and an Xwayland-like
 # connection). A test tool only: never installed (tools/iso/mkdeb.sh packs build/lord-server, and refuses one that
 # holds the hooks). The installed lord-server has no --test-hooks flag, no socket and none of that code.
-TESTHOOK_SWAP := build/obj/main.o build/obj/wl/wl.o build/obj/wl/drmlease.o
-TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/testhooks.o
+# (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL: only in this binary.)
+TESTHOOK_SWAP := build/obj/main.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o
+TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/testhooks.o
 build/obj-testhooks/%.o: src/%.c $(HDR)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<
@@ -1635,10 +1724,26 @@ build/disk-test: tests/disk_test.c src/disk/diskuse.c src/disk/disk.c src/disk/d
 	./$@ || { rm -f $@; exit 1; }
 # manual test of the disk-* actions (root and real devices; not part of `test`)
 DISKCLI_SRC := tests/disk_cli.c src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartctl.c src/disk/disk_admin.c src/disk/smartctl_admin.c src/pkg/crypto.c \
-               src/imager/imgverify.c src/imager/imager_admin.c tests/imager_key.c
-build/disk-cli: $(DISKCLI_SRC) src/disk/disk.h src/imager/imager_admin.h
+               src/imager/imgverify.c src/imager/imager_admin.c tests/imager_key.c \
+               src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/install/freepart.c src/install/freespace.c src/install/winprobe.c \
+               src/sec/sandbox.c src/sec/cgroup.c
+# -DRZ_TEST: the resize test hooks (a fake battery, a simulated power cut, the tool without the sandbox to compare);
+# disk-cli is a test tool, never installed
+build/disk-cli: $(DISKCLI_SRC) src/disk/disk.h src/disk/resize.h src/disk/fstool.h src/imager/imager_admin.h src/sec/sandbox.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(DISKCLI_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DRZ_TEST -o $@ $(DISKCLI_SRC)
+# what a contained file-system tool can and can't do (run by disk-cli fstool-probe in tests/resize_loop.sh; never installed)
+build/fstool-probe: tests/fstool_probe.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fstool_probe.c
+# Disks' resize (src/disk/resize.c): the decision table, sizes, our GPT single-entry editor and its proof on hostile
+# tables (bad CRCs, overlaps, 4K sectors, 128 entries, a neighbour in the way), the tools' answers, the fixed fields
+# of ext and NTFS, the battery rule, on a fake sysfs
+test: build/resize-test
+build/resize-test: tests/resize_test.c src/disk/resize.c src/install/freespace.c src/disk/resize.h src/install/freespace.h src/install/freepart.h src/disk/disk.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/resize_test.c src/disk/resize.c src/install/freespace.c
+	./$@ || { rm -f $@; exit 1; }
 # the privileged helper's reply lines (src/adminline.h, GitHub #280): a disk with seven partitions is one whole line,
 # a longer text is cut but stays one line, a reader drops a line too long for it whole and keeps the next one
 test: build/adminline-test
@@ -1651,6 +1756,36 @@ test: build/uilangenv-test
 build/uilangenv-test: tests/uilangenv_test.c src/uilangenv.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/uilangenv_test.c
+	./$@ || { rm -f $@; exit 1; }
+# a password field whose text never reaches JavaScript (src/secret/secfield.c): bounds, the wipe on every path, one use
+test: build/secfield-test
+build/secfield-test: tests/secfield_test.c src/secret/secfield.c src/secret/secfield.h src/hw/pkfield.c src/hw/pkfield.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/secfield_test.c src/secret/secfield.c src/hw/pkfield.c
+	./$@ || { rm -f $@; exit 1; }
+# the requests built in C from a secret field's text (src/secret/secuse.c): the same bytes as before, nothing cut
+test: build/secuse-test
+build/secuse-test: tests/secuse_test.c src/secret/secuse.c src/secret/secuse.h src/secret/seccheck.c src/secret/seccheck.h src/secret/secuse_app.c src/secret/secuse_app.h src/sec/json.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/secuse_test.c src/secret/secuse.c src/secret/seccheck.c src/secret/secuse_app.c src/sec/json.c
+	./$@ || { rm -f $@; exit 1; }
+# a password kept for more than one use (src/secret/seckeep.c) and a field filled by lord-server (secfield_set)
+test: build/seckeep-test
+build/seckeep-test: tests/seckeep_test.c src/secret/seckeep.c src/secret/seckeep.h src/secret/secfield.c src/secret/secfield.h src/hw/pkfield.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/seckeep_test.c src/secret/seckeep.c src/secret/secfield.c src/hw/pkfield.c
+	./$@ || { rm -f $@; exit 1; }
+# secret fields for the isolated system apps (src/sec/brokersecret.c) with the real fields and the real table of verbs
+test: build/brokersecret-test
+build/brokersecret-test: tests/brokersecret_test.c src/sec/brokersecret.c src/secret/secfield.c src/secret/secfield.h src/secret/secuse_app.c src/secret/secuse_app.h src/secret/seccheck.c src/hw/pkfield.c src/sec/json.c src/sec/broker_int.h src/sec/broker.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/brokersecret_test.c src/sec/brokersecret.c src/secret/secfield.c src/secret/secuse_app.c src/secret/seccheck.c src/hw/pkfield.c src/sec/json.c
+	./$@ || { rm -f $@; exit 1; }
+# user-verify's limit on guessing (src/users/verify_limit.c): attempts, the delay, the lockout, its file
+test: build/verify-limit-test
+build/verify-limit-test: tests/verify_limit_test.c src/users/verify_limit.c src/users/verify_limit.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/verify_limit_test.c src/users/verify_limit.c
 	./$@ || { rm -f $@; exit 1; }
 # a system with no administrator (src/users/admin_rescue.c): who may become one
 test: build/admin-rescue-test
@@ -1673,9 +1808,9 @@ build/homedirs-test: tests/homedirs_test.c src/users/homedirs.c src/users/homedi
 	./$@ || { rm -f $@; exit 1; }
 # hardware video decoding probe (src/media/hwdec.c, docs/VIDEO.md): virtual GPUs and virtual machines
 test: build/hwdec-test
-build/hwdec-test: tests/hwdec_test.c src/media/hwdec.c src/media/hwdec.h src/media/media_int.h src/media/proto.c src/media/proto.h
+build/hwdec-test: tests/hwdec_test.c src/media/hwdec.c src/sec/capgate.c src/media/hwdec.h src/media/media_int.h src/media/proto.c src/media/proto.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/hwdec_test.c src/media/hwdec.c src/media/proto.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/hwdec_test.c src/media/hwdec.c src/sec/capgate.c src/media/proto.c
 	./$@ || { rm -f $@; exit 1; }
 
 build/wallpaper-find-test: tests/wallpaper_find_test.c src/hw/wallpaper_find.c src/sec/json.c src/hw/wallpaper_find.h
@@ -1702,6 +1837,14 @@ build/wallpaper-image-test: tests/wallpaper_image_test.c src/hw/wallpaper_image.
 	$(CC) $(CPPFLAGS) -O1 -g -w -std=gnu11 -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -o $@ tests/wallpaper_image_test.c src/hw/wallpaper_image.c src/ui/stb.c -lm
 	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
 test: build/wallpaper-image-test
+
+# the PNG chunk check before every stb_image decode (src/ui/pngcheck.h) and the patched stbi__getn (no memcpy(NULL, src, 0)
+# for an empty first IDAT), under UBSan
+build/pngcheck-test: tests/pngcheck_test.c src/ui/pngcheck.h src/ui/stb.c ../third_party/stb/stb_image.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -o $@ tests/pngcheck_test.c src/ui/stb.c -lm
+	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
+test: build/pngcheck-test
 
 # a Wayland app that behaves like Google Chrome with profiles (a picker, then the browser window, a dialog told its parent
 # late), for Workspaces' launch placement: tests/launchplace_headless.sh (tests/launchplace_client.c)

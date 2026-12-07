@@ -4,7 +4,7 @@ import { render, onScreenChange } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { locale, tOptional } from './i18n.js';
-import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX } from './thememeta.js';
+import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX, communitySupports } from './thememeta.js';
 import { lordosVersion as lordosVersionOf } from './system.js';
 
 export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, useClock, system, layouts, getLayout, modifiers } from '@lordos/runtime';
@@ -15,38 +15,56 @@ export { themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS } from './theme
 // (0.8.9.6.2) a community theme's own texts (theme-<id>) and the release it needs (minLordOS)
 export { themeNamespace, themeText, themeLabel, lordosAtLeast, themeNeedsNewer, THEME_TEXT_MAX } from './thememeta.js';
 export { settings, useSettings, useTrackedSettings } from './settings.js';
-export { t, tOptional, useLocale, locale, languages, preferredLanguages, setPreferredLanguages, CORE_LANGUAGES, appName, formatDate, formatTime, formatNumber, weekdayName, monthName, setLanguage, reloadCatalogs, direction, textDirection } from './i18n.js';
+export { t, tOptional, tEnglish, useLocale, locale, languages, preferredLanguages, setPreferredLanguages, CORE_LANGUAGES, appName, formatDate, formatTime, formatNumber, weekdayName, monthName, setLanguage, reloadCatalogs, refreshRegion, direction, textDirection } from './i18n.js';
 export { keyboard } from './keyboard.js';
 export { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, regionLabel } from './localename.js';   // glibc region names (installer, Settings)
 export { LANGUAGE_NAMES } from './langnames.js';   // languages not translated yet (Settings → Language & Region)
-export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys } from './shortcuts.js';
+export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys, comboLabel, comboWords, shortcutWords } from './shortcuts.js';
 export { ContextMenu } from './contextmenu.jsx';
 // spelling and ✨ AI on selected text (docs/SPELLING.md, docs/AI.md "Writing")
 export { spellVersion, spellOn, spellLangs, spellInstalled, spellDefaults, spellRanges, useSpellRanges, spellSuggest, spellAddWord, spellRemoveWord, spellWordsList, spellIgnore } from './spell.js';
 export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLanguages, spellWords, badRanges } from './spellmodel.js';
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
-export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands } from './hands.jsx';
-import { HandsPrompt, HandsBanner, HandsCursor } from './hands.jsx';
-export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor } from './writing.jsx';
-export { writingEnabled } from './writingmodel.js';
+export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
+  handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
+export { parseLogLine, filterLogRows } from './handslogmodel.js';
+// Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
+export * as handsAuditModel from './handsauditmodel.js';
+import { HandsPrompt, HandsApprove, HandsConfirm, HandsBanner, HandsCursor } from './hands.jsx';
+import { AlmaPanel } from './almapanel.jsx';
+export { openAlmaPanel, closeAlmaPanel } from './almahands.js';
+// Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
+export { appAnswer as handsAppAnswer } from './handsappmodel.js';
+export { handsEvent } from './handsevent.js';
+export { isNews as handsNews, forget as handsForget } from './handseventmodel.js';
+export { makeRefs as handsMakeRefs, editorValue as handsEditorValue, editorText as handsEditorText, grantChange as handsGrantChange, grantPaused as handsGrantPaused, pausedNotice as handsPausedNotice, peerOf as handsPeerOf } from './handsmodel.js';
+export { textFocusBox } from './components.jsx';
+export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';
+export { writingEnabled, TRANSLATE_LANGS } from './writingmodel.js';
 export { liveSpeech } from './livespeech.jsx';
 export { speak, stopSpeaking, pauseSpeaking, replaySpeaking, closePlayer, saveSpeech, speaking, player, speakSelection, speakAvailable, registerSelection, speechMenu, speechItems, useMenusWithSpeech, voiceSettings, VOICE_DEFAULTS, previewVoice, tryVoice } from './voice.js';
 export { VOICE_LANGS, VOICES, voiceLabel, voicePackage, modelPackage, hasVoice, PREVIEWS_PACKAGE } from './voicecatalog.js';
 export { parseWav, levelDb, quietEnough, roomCheck, takeName, trimSilence, joinPhrases, phraseDone } from './voicerecmodel.js';
 export { scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName } from './voicemanager.js';
+export { dictation, dictationAvailable, dictationModels, startDictation, stopDictation, cancelDictation } from './dictation.js';   // speaking instead of typing (lord-stt; docs/VOICE.md "Dictation")
+export { dictateLang, dictateView, dictateClock, insertDictation, dictateErrorKey, DICTATE_MAX_SECONDS } from './dictatemodel.js';
 // Sentinela, the process guard (docs/SENTINELA.md): its models, its rules and its session service
-export { LLM_MODELS, ENGINE_PACKAGE, llmModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
+export { LLM_MODELS, ENGINE_PACKAGE, llmModel, llmHandsModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
 export { TRIGGERS, ACTIONS, SENTINELA_DEFAULTS, factLines, presentAlert, INVESTIGATE_ACTIONS, RISKS } from './sentinelamodel.js';
 export { VM_ACTIONS, vmWhy, vmFactLines } from './sentinelavm.js';
 export {
   sentinelaAlerts, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, runSentinelaAction, sentinelaOnBattery,
-  clearSentinelaAlerts, actionLabel as sentinelaActionLabel, installLlm, removeLlm, lumoReady, investigateProcess, translateWithLumo,
+  clearSentinelaAlerts, actionLabel as sentinelaActionLabel, installLlm, removeLlm, almaReady, investigateProcess, translateWithAlma,
   sentinelaBlocked, refreshBlocked, blockProgram, unblockProgram, runInvestigateAction, setBrainBackend, setBrainThreads,
 } from './sentinela.js';
-export { describeProgram, describeApp, saveLumoTranslation, translationKey } from './describe.js';
+export { describeProgram, describeApp, saveAlmaTranslation, translationKey } from './describe.js';
 export { ShieldGlyph } from './sentinelaglyph.js';
 import { resetShortcuts } from './shortcuts.js';
+import { startAppShortcuts } from './appshortcuts.js';
+export { useAppShortcuts, checkAppShortcut, appShortcutShadowed, addAppShortcut, removeAppShortcut, setAppShortcutKeys, setAppShortcutFocus } from './appshortcuts.js';
+export { pickable as appShortcutPickable, resolveBinding as appShortcutApp, APP_SHORTCUTS_MAX } from './appshortcutsmodel.js';
 export { AppSwitcher, openSwitcher, cycleAppWindows, switcherKeys, switcherGrabs, switcherHold } from './appswitcher.jsx';
 export { switcherPrefs, SWITCHER_DEFAULTS, validColor } from './switchermodel.js';
 export { RemoteDeskApp } from './remotedesk.jsx';
@@ -56,6 +74,7 @@ export { trackpad, useTrackpads, hasTouchpad, registerGestureActions, lastSwipe,
 export { ime, useIme } from './ime.js';
 export { wayland, x11SelfScale, setX11Scaling } from './wayland.js';
 export { useLauncherApps, launchApp, refreshApps, guestLauncherApps, isLinuxApp, linuxAppFor, shortAppName, windowAppName, windowPixelIcons, LetterIcon, iconFromFile, webAppIcon, webProfileIcon, APP_CATEGORIES, appCategory } from './apps.js';
+export { isTerminalProgram, launcherGrid, TERMINAL_EMULATOR_IDS } from './launchergridmodel.js';
 export { APP_GROUPS, launcherGroup, groupApps, startView, groupRows, groupKey, keepSelection } from './appgroupsmodel.js';   // Classic's start menu by category
 // Web apps (docs/WEBAPPS.md): the registry through lord.webapps, profiles, the probe, the permission questions
 export { webApps, useWebApps, refreshWebApps, webAppsAvailable, webAppEntry, webRunning, launchWebApp, probeWebApp, installWebApp, webAppCall, webAppOfWindow, webAppMemory, webEngine,
@@ -72,6 +91,7 @@ export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
 import { startOsk } from './osk.js';
+import { startGtkMenus } from './gtkmenus.js';
 import { startWindowMemory } from './windowmemory.js';
 import { OskPanel, OskStatus } from './osk.jsx';
 import { registerStatusItem } from './statusitems.js';
@@ -87,11 +107,14 @@ export { inhibitShortcuts } from './kbinhibit.js';
 export { shortcutsWho } from './kbinhibitmodel.js';
 export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, PermissionPrompt, registerPrivacySection, privacySections, PERMISSIONS, onPermissionRevoked, micStart, micStop, micLevel, shortcutsWhoText } from './privacy.js';
 // the capture indicator by the clock (screen, camera, microphone): themes draw it as <PrivacyIndicators />
-export { PrivacyIndicators, CaptureGlyph, useCaptureRows } from './capturestatus.jsx';
+export { PrivacyIndicators, CaptureGlyph, useCaptureRows, setBarInView, useBarInView, useCapturePanelOpen } from './capturestatus.jsx';
+export { useEdgeReveal, holdBars, useBarHold, useBarsHeld } from './barreveal.js';   // a bar or Dock that hides and comes back at its edge
+export { FullscreenEdge } from './fullscreenedge.jsx';   // (0.8.10) a bar that gives way to a full-screen desktop
 export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp } from './studio.jsx';
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
 import { Powerbox } from './powerbox.jsx';
+import { MailPickPrompt } from './mailpick.jsx';
 export { openFile, saveFile, Powerbox } from './powerbox.jsx';
 // documents and printing (M9): PDF, archives, fonts, print dialog and emoji
 export { docAvailable, DocImage, releaseImage, releaseBlob, saveBlob, fontInfo, fontSample, fontGrid, decodeImage, convertImage, makeTextPdf, makeImagePdf, pdfThumb, warmDocs } from './doc.js';
@@ -113,12 +136,14 @@ import { startBrowserFrame } from './browserframe.js';
 import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
+import { startBackupStatus } from './backupstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
 export { errorText, statusText, codeError, parseCode } from './errors.js';
 export { logs } from './logs.js';
 export { parseLordLog, sortFiles, fileGroup, fileLabel, isPrevious, isOlder, levelMatch, LEVEL_MAX, cloudAccounts, inRange, rowText, exportLine, SOURCE_GROUPS, toggleGroup } from './logfile.js';
 export { LordOSLogo, LordOSGlyph, LordOSWordmark } from './logo.js';
-export { Lumo, lumoSource } from './mascot.js';
+export { Alma, almaSource } from './mascot.js';
+export { Alma as Lumo, almaSource as lumoSource } from './mascot.js';   // keep:lumo — the names until 0.8.9.6.3, for themes written then
 export { DesktopWidgets, registerWidgetType, setWidgets, desktopWidgets } from './widgets.js';
 export { BATTERY_DEFAULTS, batteryPrefs, batteryStep } from './batterypolicy.js';
 export { useDevices, deviceList, deviceName, deviceShort, deviceValue, deviceVia } from './devices.js';
@@ -129,16 +154,21 @@ export { registerWidgetKind, widgetKinds, widgetCatalog, addDeskWidget, removeDe
 export { Markdown, markdownHeadings, parseMarkdown, parseInline, toggleTask } from './markdown.jsx';
 export {
   dock, useDockEntries, dockActivate, dockMenu, appWindowItems, registerDockMenu, registerDockActions, registerDockActivate, dockQuickActions, launcherIdOf, dockIdOf, dockIdOfWindow,
-  launchDockItem, dockPrefs, DOCK_DEFAULTS, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics, useDockCovered, quitApp, DOCK_LAUNCHER, useTrash, trashState, refreshTrash, openTrash, emptyTrash, trashMenu,
+  launchDockItem, dockPrefs, DOCK_DEFAULTS, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics, useDockCovered, quitApp, DOCK_LAUNCHER, useTrash, trashState, refreshTrash, openTrash, emptyTrash, trashMenu, countTrash,
   dockDrag, dockPoof, beginDockDrag, registerDockTarget, dockDragJustEnded,
 } from './dock.js';
 export { cleanWindowLabel, WINDOW_LABEL_MAX } from './windowlistmodel.js';
+export { minimizedSection } from './dockmodel.js';   // (GitHub #314) minimized windows in the Dock's own section
+export { trashMenuItems, trashInfoLine } from './trashmenumodel.js';     // the Trash's quick menu (#303): Files' sidebar and the Dock's
 // Chromium-family browsers' profiles (sdk/browserprofilemodel.js): read from their Local State as untrusted data
 export { browserProfiles, refreshBrowserProfiles, windowProfile, noteLaunchedProfile, forgetLaunchedProfile, launchedProfiles } from './browserprofiles.js';
 export { BROWSERS as PROFILE_BROWSERS, isProfileBrowser, profileChoice, cleanProfileChoices, cleanDisplayProfiles } from './browserprofilemodel.js';
 export { sound, useSound, useSoundPeak, soundState, defaultSink, defaultSource, microphones, headsetMics } from './sound.js';
 export { nearbyDevices, lowEnergySide, btErrorKey } from './btlistmodel.js';   // Settings → Bluetooth's nearby list (issue #78)
 export { NO_SELECTION, clickSelect, keepShown } from './listmodel.js';   // a list's pointer selection (Shift range, Ctrl toggle), e.g. Backups' restore browser (#231)
+export { setCardMode } from './soundcards.js';         // (#332) a sound card's output mode, and a card found on "pro-audio" or "off"
+export { modeChoices, modeLabel, hasModes, stuckProfile, isModeCard } from './soundcardmodel.js';
+export { isBluetoothCard } from './btaudiomodel.js';
 export { SoundOutputList, useSoundOutputs } from './soundoutputs.js';   // choosing the output by the volume (issue #58)
 export { monitor, useMonitor, monitorSamples, monitorProcesses, monitorConnections, monitorDevices, monitorDetail, MONITOR_HISTORY, diskTempHistory, DISK_TEMP_HISTORY, firewall, firewallState } from './monitor.js';
 export * as fwRule from './fwrule.js';            // checks what the user types for a firewall rule
@@ -146,9 +176,9 @@ export * as netModel from './netmodel.js';        // (0.8.5) Monitor → Network
 export { packages, packageList, refreshPackages, packageFile, loadWasm } from './packages.js';
 import { refreshPackages, forgetGonePackaged, packageList as packageListOf } from './packages.js';
 export {
-  windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
+  windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, maxAreaOf, barStripOf, hiddenBarIds, useHiddenBars, fullscreenBarIds, useFullscreenBars, transientDesktops, desktopStrip, homeDesktop, fullscreenDesktopsOn, canFullScreen, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
   registerBuiltinApp, isSystemApp, snapPreview, snapRect, snapZoneAt, isWindowLocked, moveGrab, SNAP_DWELL_MS, locksChanged, snapEnabled, SNAP_ZONES, useWindowHidden, windowsOutOfSight, useWindowsOutOfSight, activeDesktop, desktopList, desktopNames, renameDesktop, moveDesktop,
-  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey,
+  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey, desktopFocus, setDesktopFocus,
 } from './windows.js';
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
@@ -158,8 +188,11 @@ export { LevelHud, showLevel } from './levelhud.js';
 export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, toggleAppWindows, overviewOpen, setDesktopDecor } from './overview.jsx';
 export { codeStatus } from './codesig.js';
 import { reportRefusedCode } from './codesig.js';
-export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, SeamCover } from './windowshell.jsx';
-export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
+export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, themeTitleBar, SeamCover, windowButtonName } from './windowshell.jsx';
+export { MaximizeHover, MaximizeMenu, maximizeMenu, openMaximizeMenu, closeMaximizeMenu } from './maximizemenu.jsx';
+export { csdLightsPlace, CSD_LIGHT, CSD_GAP, CSD_INSET, CSD_BAR } from './csdlights.js';   // a style's lights over a libadwaita window's (0.8.10)
+export { maximizeMenuModel, maximizeMenuEntries, maximizeMenuStep, maximizeMenuPlace, canOpenByHover } from './maximizemenumodel.js';
+export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, titleFontSize, fitInBar, maximizeMenuOn, SMALL_BAR, BAR_MIN, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
 export { DRAG_MODIFIERS, dragModifierPref } from './moddragmodel.js';   // ❖ or Alt + drag anywhere in a window (#219)
 import { startModDrag } from './moddrag.js';
 import { startStylePack } from './appskins.jsx';
@@ -170,12 +203,12 @@ export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightCo
 export { registerSpotlightSource, searchEverything } from './spotlight.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
 export { notify, dismissNotification, updateNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
-export { registerStatusItem, StatusItems, statusItems, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
+export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
 export { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, outputChoices, monthCells, monthWeeks, weekStartFor, wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from './menubarmodel.js';   // what the bar shows (issue #58)
-export { menuBarEveryDisplay, barDisplays, hasBar, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay } from './menubarmodel.js';   // a bar on every display
-export { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover } from './menunav.js';   // menus from the keyboard
+export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
+export { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, MENU_MAX_W, menuWidth } from './menunav.js';   // menus from the keyboard
 export { sharedTicker, idleStore } from './ticker.js';
 export { companion, statusItem, companionEvent, statusItemEvent } from './companion.js';
 export { clockAlarms, clockTimer, timerStart, timerPause, timerResume, timerReset, timerLeft, stopwatch, swStart, swStop, swLap, swReset, swElapsed, nextAlarm, nextFire } from './alarms.js';
@@ -183,6 +216,7 @@ export { help } from './help.js';
 import { NotificationBanner } from './notify.js';
 import { startAlarms } from './alarms.js';
 import { startDiskWatch } from './diskwatch.js';
+import { startSoundCards } from './soundcards.js';
 import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
@@ -192,19 +226,37 @@ export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
 export { useDirectory } from './fs.js';
-export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver } from './theme.js';
+export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } from './theme.js';
+export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
-  Button, Toggle, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
+  Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
   AppHost, useAppWindow, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
+// A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
+export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
+export { dropKept } from './secretfield.jsx';      // a kept password released (lord.secret.keepDrop)
+export { useLoginSecret } from './loginsecret.js';   // a sign-in form's password, needed more than once (kept in lord-server)
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';
 export { agentRefused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
+// Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
+export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,
+  jobErrors as fileJobErrors, cancelJob as cancelFileJob, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles } from './fileops.js';
+export { pasteFrom, offerable, pasteAsk } from './clipfiles.js';
+export { freeNameOf, nameBytes, NAME_MAX, renameSelection } from './filenames.js';
+export { conflictChoices, planTransfer } from './fileconflicts.js';
+export { createJobQueue } from './jobqueue.js';
+// the icons on the desktop (files of the Desktop folder, places, app launchers): one component for every theme
+// (sdk/deskicons.jsx, its API for theme authors is at the top), the runtime (sdk/deskicons.js) and the model
+// (sdk/deskiconsmodel.js)
+export { DesktopIcons, desktopIconsMenuItems, deskDropTarget, dropOnDesktop, deskIconDrag, deskSelection, deskIconsShown } from './deskicons.jsx';
+export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFolder, useDeskFolder, resolveDeskFolder, addToDesktop, removeFromDesktop, launcherIdOfApp } from './deskicons.js';
+export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';
 // One stacking order for the desktop: <Layer name>, <Overlay anchor> (docs/LAYERS.md)
-export { LAYERS, Layer, Overlay, WindowSheet, useWindowSheetArea, shellLayers } from './layers.js';
+export { LAYERS, Layer, Overlay, WindowSheet, Portal, useWindowSheetArea, shellLayers } from './layers.js';
 export { useNavigateButtons, useVisitHistory, navFor, visitNote, visitStep } from './navbuttons.js';   // a mouse's back and forward buttons (#234)
 // where a small floating bar goes and comes back (the reading-aloud player's rule; Screenshots' toolbar uses it too)
 export { placePlayer as placeFloatingBar, rememberPlace as rememberFloatingBar } from './voiceplayermodel.js';
@@ -213,6 +265,9 @@ export {
   ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
   Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph,
 } from './controls.jsx';
+// the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…
+export { LanguagePicker, LANG_SEARCH_H, LANG_PAD } from './langpicker.jsx';
+export { matchRank, filterLanguages, secondName } from './langpickermodel.js';
 export { CommandBlock } from './codeblock.jsx';   // a command shown as code, with Copy (Settings → AI → Hands)
 // (0.8.8.8) lists whose rows are chosen with the pointer and the keys: Shift ranges, Ctrl toggles, type-to-find
 export { List, Table, TABLE_HEAD, tableWindow } from './lists.jsx';
@@ -226,6 +281,7 @@ export { lan } from './lan.js';                                  // Files → Ne
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';
 export { parseSmartctl, prettyAttrName, ATTR_KEYS, HEALTH_RANK } from './smartparse.js';
 export { backup, useBackup, backupStatus } from './backup.js';   // Backups (docs/SYSTEM.md)
+export { backupItemState, backupMenu } from './backupstatusmodel.js';   // Backups' item in the bar (backupstatus.jsx)
 export { cloud, useCloud, cloudState } from './cloud.js';        // Cloud (docs/CLOUD.md)
 export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
@@ -236,15 +292,20 @@ export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
-export { vaultAvailable, vaultRequest, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
+export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
 export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js';   // sign-in forms and Passwords: exact hosts, typed or filled
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
 // Databases: MySQL and MariaDB through the sandboxed helper lord-sql (docs/DATABASES.md)
-export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
-export { guideFor, cleanAppPassword } from './mailguidemodel.js';   // Mail's app-password steps per provider
+export { sqlAvailable, sqlRequest, sqlOpen, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
+export { guideFor, cleanAppPassword, stripsSpaces } from './mailguidemodel.js';   // Mail's app-password steps per provider
 export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
-export { mailAvailable, mailRequest, onMailEvent, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd } from './mail.js';
+export { mailAvailable, mailSecretOk, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
+export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAccounts as mailScopeAccounts, addProfile as addMailProfile,
+  updateProfile as updateMailProfile, removeProfile as removeMailProfile, switchProfile as switchMailProfile, notifyAllowed as mailNotifyAllowed, MAX_PROFILES as MAX_MAIL_PROFILES } from './mailprofilesmodel.js';
+export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';
+export { accountInitials } from './mailnamemodel.js';
+export { davServices, calSelection, calendarRows, hasNewCalendars, pickPatch, paneServiceRows } from './mailservicesmodel.js';   // #241: what an account syncs
 export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay } from './calendar.js';
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
@@ -264,10 +325,13 @@ export {
 } from './hardware.jsx';
 import { startAutoMode } from './automode.js';
 import { WindowMenuFallback, KeyMoveOverlay } from './windowmenuui.jsx';
+import { MaximizeMenu } from './maximizemenu.jsx';
 import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, WebAppMenu, startHardware } from './hardware.jsx';
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
 import { startTray } from './trayitems.jsx';
+export { useTrayItems } from './trayitems.jsx';
+export { trayNames } from './traymodel.js';
 // Settings → Displays: numbering, Identify (a big number on each real display) and magnetic arrangement
 export { identifyDisplays, identifying as identifyingDisplays, IDENTIFY_MS } from './displaysui.jsx';
 import { DisplayIdentify } from './displaysui.jsx';
@@ -312,7 +376,7 @@ export const themes = {
       failed: t.failed === true, failedWhy: typeof t.failedWhy === 'string' ? t.failedWhy : '', failedCode: t.failedCode === true,
       // (0.8.9.6.2) installed from a file by the person (docs/THEMES-GUIDE.md "Community themes"): a community theme
       // whatever its theme.json says, confirmed or not, and the capabilities it declared
-      ...(t.user === true ? { user: true, community: true, trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
+      ...(t.user === true ? { user: true, community: true, supports: communitySupports(cleanThemeMeta(meta, t.id).supports), trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
         author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : ''),
         // (0.8.9.6.3) where it came from (a file or the verified styles catalog), its archive's SHA-256, the version
         // installed, and whether LordOS withdrew it (the catalog's revoked list: lord-server won't start it)
@@ -451,6 +515,7 @@ export function startShell(element) {
   startGuestWin();                      // inside a Machines guest only: apps mode's endpoint (guestwin.js)
   enableShellLayers();                  // menus, popovers and prompts go to their layer (sdk/layers.js)
   resetShortcuts();                     // the dispatcher exists only in the session (sdk/shortcuts.js)
+  startAppShortcuts();                  // (#310) the person's own shortcuts that open an app, asked last (sdk/appshortcuts.js)
   startModDrag();                       // ❖ (or Alt) + drag anywhere in a window moves or resizes it (moddrag.js, #219)
   reopenAfterThemeSwitch();
   render(createElement(LocaleRoot, null, element));
@@ -469,15 +534,18 @@ export function startShell(element) {
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
+  startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
   startVideo();                         // browser video without hardware decoding (video.js, docs/VIDEO.md)
   startBrowserFrame();                  // "Browsers: tabs in the title bar" left for Chromium to quit (browserframe.js)
   setTimeout(sweepUninstalledGrants, 5000); // a screen-share grant doesn't outlive its app (share.js)
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
+  startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)
+  startGtkMenus();                      // (0.8.10) GTK apps' menus in Flow's bar while settings.gtkAppMenus is on (gtkmenus.js)
   registerStatusItem('osk', OskStatus, 6);
   watchPackaged();                      // an app dpkg installed or removed shows without a new session
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)
@@ -535,11 +603,11 @@ function LocaleRoot({ children }) {
   return createElement(Fragment, { key: `${lang}|${region}` }, rev ? cloneElement(children, { screenRev: rev }) : children,
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
-    at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay),
+    at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
-    at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
-    at('agent', HandsBanner, HandsCursor),
+    at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
+    at('agent', HandsBanner, HandsCursor, AlmaPanel),
     at('input', OskPanel, ImeOverlay, ThemeSwitchOverlay));   // the style changing: over everything (themeswitch.jsx)
 }
 // the wallpaper slideshow (0.8.9; a theme turns it on in theme.json: sdk/thememeta.js)
@@ -552,13 +620,19 @@ export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopI
 // (0.8.9.6.3) "Linux apps: one menu bar": LordOS's menu row in a Linux app's window, and the rule behind it
 export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, linuxMenuKey } from './linuxmenurow.js';
 export { runningTheme } from './runningtheme.js';
+export { gtkMenusTheme, gtkMenusOn } from './gtkmenusmodel.js';   // (0.8.10) Settings → Appearance → Window options' switch
 export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
+// the desktop cube (sdk/cube.js, AGENTS.md "The desktop cube"): every theme that lists "cube", community ones too (their
+// facade, sdk/themeapi.js, has all of these but cubePatch, the person's own Settings rows: PERSON_ONLY_SDK)
+export { cubeOn, cubeSupported, cubeAvailable, cubeSwitchEffect, openCube, closeCube, cubeState, cubeKeys } from './cube.js';
+export { cubeFaces, cubeWhyKey, cubePrefs, cubePatch, CUBE_WHY, CUBE_QUALITY, DESKTOP_EFFECTS } from './cubemodel.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';
 // Network streams: cameras, IPTV and the Player's addresses through lord-stream (sdk/streams.jsx, sdk/streammodel.js)
 export { useStream, saveStreamPassword, STREAM_KEYRING_APP } from './streams.jsx';
-export { streamUrlOk, splitCredentials, withCredentials, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { streamUrlOk, splitCredentials, withCredentials, shownAddress, typedAddress, protocolOf, lowQuality, parseM3U, hostKey } from './streammodel.js';
+export { StreamAddressFields, streamFormValue } from './streamfields.jsx';
 export { VideoSetup, videoSetup } from './videowidget.jsx';
 
 export { WidgetPicker, widgetPicker } from './widgetpicker.jsx';

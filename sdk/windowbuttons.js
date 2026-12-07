@@ -66,19 +66,70 @@ export const GTK_BUTTON_STYLES = ['round', 'flat'];
 export const gtkButtonStyle = (themeStyle) => (GTK_BUTTON_STYLES.includes(themeStyle) ? themeStyle : 'round');
 
 // ---- The size of the title bar and its buttons (Settings → Appearance → Window options, GitHub #151 and #219) ----
-// 'normal', 'large' or 'extra large', apart from the display's scale: every theme draws its bar, its buttons, their
-// glyphs and their hit areas this much bigger, and tells the window manager its new frame (configureWindows' chrome).
-export const WINDOW_BUTTON_SIZES = ['normal', 'large', 'xlarge'];
-const SIZE_SCALE = { normal: 1, large: 1.25, xlarge: 1.5 };
+// 'small' (0.8.10), 'normal', 'large' or 'extra large', apart from the display's scale: every theme draws its bar, its
+// buttons, their glyphs and their hit areas this much smaller or bigger, and tells the window manager its new frame
+// (configureWindows' chrome). An older LordOS that reads 'small' from settings.json takes it for 'normal'
+// (windowButtonSizePref), so the new member needs no migration.
+export const WINDOW_BUTTON_SIZES = ['small', 'normal', 'large', 'xlarge'];
+const SIZE_SCALE = { small: 0.85, normal: 1, large: 1.25, xlarge: 1.5 };
 
 // The saved choice (settings.windowButtonSize), 'normal' for anything else.
 export const windowButtonSizePref = (s) => (WINDOW_BUTTON_SIZES.includes(s && s.windowButtonSize) ? s.windowButtonSize : 'normal');
 export const buttonSizeScale = (pref) => SIZE_SCALE[pref] || 1;
-// A length of the theme's title bar (its height, a button, a glyph, a gap) at that size: in whole pixels when larger,
-// exactly as the theme wrote it at the normal size (a glyph's 1.5 px stroke stays 1.5).
+// A length of the theme's title bar (a button, a glyph, a gap) at that size: in whole pixels when it changes,
+// exactly as the theme wrote it at the normal size (a glyph's 1.5 px stroke stays 1.5). The bar's own height is
+// titleBarHeight below: Small makes the bar slimmer than its buttons shrink.
 export const scaledBar = (px, pref) => { const k = buttonSizeScale(pref); return k === 1 ? px : Math.round(px * k); };
+
+// ---- The title bar's height (0.8.10: Small, and Settings → Appearance → Style settings → Windows → Title bar
+// height) ----
+// The button size picks the buttons and the bar's default height: the theme's own height scaled, and at Small a slim
+// bar of SMALL_BAR px (never taller than the theme's own), the buttons almost touching its edges. "Title bar height"
+// then sets the height alone, in pixels, for one style (settings.titleBarHeightByTheme[<theme id>], a new key, no
+// migration); nothing saved is "Default". The range follows the button size and what is saved is held to it when read,
+// so changing the button size never leaves a bar its buttons don't fit in:
+//   minimum  BAR_MIN px at Small and Normal (a 12 px title's line and a pointer target as tall as the bar), scaled with
+//            the larger sizes (25, 30): the buttons' boxes are held to the bar by each theme
+//   maximum  twice the theme's own bar (never under the default)
+export const SMALL_BAR = 24;
+export const BAR_MIN = 20;
+// `own`: the theme's bar at the normal size (Flow 40, Classic 34, Workspaces 36, Luna 30).
+export function titleBarDefault(own, size) {
+  if (size === 'small') return Math.min(own, SMALL_BAR);
+  return scaledBar(own, size);
+}
+export function titleBarRange(own, size) {
+  const def = titleBarDefault(own, size);
+  const min = Math.min(def, Math.round(BAR_MIN * Math.max(1, buttonSizeScale(size))));
+  return { min, max: Math.max(def, own * 2), def };
+}
+const heights = (s) => (s && s.titleBarHeightByTheme && typeof s.titleBarHeightByTheme === 'object' && !Array.isArray(s.titleBarHeightByTheme) ? s.titleBarHeightByTheme : {});
+// What the person saved for that style: whole pixels, or null (Default). Not yet held to the range.
+export function titleBarHeightPref(s, themeId) {
+  const v = Object.prototype.hasOwnProperty.call(heights(s), themeId) ? heights(s)[themeId] : null;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1000 ? Math.round(v) : null;
+}
+// The bar's height now: the saved one held to the size's range, else the size's default.
+export function titleBarHeight(own, size, saved = null) {
+  const r = titleBarRange(own, size);
+  return saved == null ? r.def : Math.max(r.min, Math.min(r.max, Math.round(saved)));
+}
+// The settings patch for a height chosen in Settings (that style only); null or nothing: back to Default.
+export function titleBarHeightPatch(s, themeId, px) {
+  const next = { ...heights(s) };
+  if (typeof px === 'number' && Number.isFinite(px)) next[themeId] = Math.round(px);
+  else delete next[themeId];
+  return { titleBarHeightByTheme: next };
+}
+// The title's font at that size: one notch down at Small, so it stays readable in the slim bar.
+export const titleFontSize = (px, size) => (size === 'small' ? px - 1 : px);
+// A button's box (its hover fill, its hit area) held inside a bar: never taller than the bar less `inset` px.
+export const fitInBar = (px, bar, inset = 2) => Math.max(1, Math.min(px, bar - inset));
 
 // ---- The Window menu's tiling layouts (Settings → Appearance → Window options, GitHub #151) ----
 // On unless the person turned them off: Move & Resize (halves, quarters, thirds, arrangements, previous size) in the
 // Window menu, and each theme's own snap items in its title bar's menu. Dragging to the edges is a separate switch.
 export const windowMenuTiling = (s) => !(s && s.windowMenuTiling === false);
+// (0.8.10) The tiling menu on the maximize button (resting the pointer on it, a long press, a right click:
+// sdk/maximizemenu.jsx), on unless the person turned it off (settings.windowMaximizeMenu; new key, no migration).
+export const maximizeMenuOn = (s) => !(s && s.windowMaximizeMenu === false);

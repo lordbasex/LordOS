@@ -17,8 +17,10 @@
 #include "../ui/js.h"
 #include "../ui/js_sys.h"
 #include "../ui/js_broker.h"
+#include "../ui/js_hands.h"
 #include "../sec/broker.h"
 #include "../canvas.h"
+#include "../sec/json.h"
 #include "../keyboard.h"
 #include "../inputkind.h"
 #include "../lpk.h"
@@ -111,16 +113,19 @@ static void marks_walk(const Node *n, int depth, float cx0, float cy0, float cx1
     if (!n || n->s.display_none || m->over) return;
     if (depth > 4096) { m->over = 1; return; }
     float x0 = n->ax, y0 = n->ay, x1 = n->ax + n->w, y1 = n->ay + n->h;
+    /* kinds: 1 a person-only surface (Hands level `full` opens it), 2 a protected node, 3 handsDeny 'never' (no level
+     * opens it). Inside a person-only surface the walk goes on, for the protected and never nodes in it. */
     if (n->hands_deny || n->protect) {
         float a0 = x0 > cx0 ? x0 : cx0, b0 = y0 > cy0 ? y0 : cy0, a1 = x1 < cx1 ? x1 : cx1, b1 = y1 < cy1 ? y1 : cy1;
         if (a1 - a0 >= 1 && b1 - b0 >= 1) {
             if (m->n >= BH_BOXES) { m->over = 1; return; }
-            m->k[m->n] = n->hands_deny ? 1 : 2;
+            /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
+            m->k[m->n] = n->hands_deny == 3 ? 3 : n->protect ? 2 : 1;
             m->b[m->n][0] = (int16_t)floorf(a0); m->b[m->n][1] = (int16_t)floorf(b0);
             m->b[m->n][2] = (int16_t)ceilf(a1 - floorf(a0)); m->b[m->n][3] = (int16_t)ceilf(b1 - floorf(b0));
             m->n++;
         }
-        if (n->hands_deny) return;                  /* all of it, whatever is inside */
+        if (n->hands_deny == 3) return;             /* all of it, whatever is inside */
     }
     if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
         if (x0 > cx0) cx0 = x0;
@@ -153,11 +158,11 @@ static void marks_update(AppWin *w) {
     layout_root(root, (float)w->cw, (float)w->ch);
     Marks m = { 0 };
     marks_walk(root, 0, 0, 0, (float)w->cw, (float)w->ch, &m);
-    if (m.over) { m.n = 1; m.k[0] = 1; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
+    if (m.over) { m.n = 1; m.k[0] = 3; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
     int o = snprintf(msg, sizeof msg, "%d %d %d %d", w->key, w->cw, w->ch, m.n);
     for (int i = 0; i < m.n && o > 0 && (size_t)o < sizeof msg; i++)
         o += snprintf(msg + o, sizeof msg - (size_t)o, " %d %d %d %d %d", m.k[i], m.b[i][0], m.b[i][1], m.b[i][2], m.b[i][3]);
-    if (o <= 0 || (size_t)o >= sizeof msg) snprintf(msg, sizeof msg, "%d %d %d 1 1 0 0 %d %d", w->key, w->cw, w->ch, w->cw, w->ch);
+    if (o <= 0 || (size_t)o >= sizeof msg) snprintf(msg, sizeof msg, "%d %d %d 1 3 0 0 %d %d", w->key, w->cw, w->ch, w->cw, w->ch);
     marks_send(w, msg);
 }
 
@@ -186,6 +191,39 @@ static void hands_sync(uint32_t seq, int wfd) {
     snprintf(msg, sizeof msg, "%s %u", idle ? "ack" : "busy", (unsigned)seq);
     int st = BST_ERROR;
     js_broker_rpc(BOP_HANDS_MARKS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
+}
+
+/* Hands reads this app's own UI tree (sec/broker.h BOP_HANDS_TREE, docs/HANDS.md "Isolated apps"): the session's question
+ * {"seq":N,"op":…} is answered by the app host (runtime/app-host.js __lordHandsApp → sdk/handsappmodel.js) for the frame
+ * that is laid out now, and sent back as "<N> <json>". The session settles this app first (hands_sync above), so the
+ * agent's last input has been taken. No answer from the host, or one too large: an error object, never silence. */
+static void hands_ask(const char *ask) {
+    JDoc d;
+    uint32_t seq = 0;
+    if (!json_parse(ask, strlen(ask), &d, NULL, 0)) {
+        double s = d.root && d.root->type == J_OBJ ? json_num(d.root, "seq", 0) : 0;
+        if (s >= 1 && s <= 999999) seq = (uint32_t)s;
+        json_free(&d);
+    }
+    if (!seq) return;
+    /* every window laid out as it will be painted: the boxes the answer gives are this frame's */
+    for (int i = 0; i < MAX_WINS; i++) {
+        Node *root = wins[i].used ? win_root(&wins[i]) : NULL;
+        if (root && wins[i].cw > 0 && wins[i].ch > 0) { ui.width = (float)wins[i].cw; ui.height = (float)wins[i].ch; layout_root(root, (float)wins[i].cw, (float)wins[i].ch); }
+    }
+    char *ans = js_hands_app_call(ask);
+    size_t al = ans ? strlen(ans) : 0;
+    static const char none[] = "{\"error\":\"no-tree\"}", big[] = "{\"error\":\"too-large\"}";
+    const char *body = !ans || al < 2 || ans[0] != '{' ? none : al + 16 > BH_REPLY_MAX ? big : ans;
+    size_t bl = strlen(body);
+    char *msg = malloc(bl + 16);
+    if (msg) {
+        int o = snprintf(msg, bl + 16, "%u %s", (unsigned)seq, body);
+        int st = BST_ERROR;
+        if (o > 0) js_broker_rpc(BOP_HANDS_TREE, msg, (uint32_t)o, &st, NULL, NULL);
+        free(msg);
+    }
+    free(ans);
 }
 
 /* tell the app host (JS): "close" (the compositor asked), "focus" */
@@ -343,6 +381,33 @@ static void win_destroy(AppWin *a) {
 
 /* ---- lord.appWindows (app host only): the app's own windows ---- */
 
+/* lord.appWindows.hit(key, x, y) → the id of the node a pointer at (x, y) of that window would reach now (0 none): the
+ * app host uses it to tell an agent's ref that is covered by something else (a sheet, a menu) from one that is not */
+static JSValue f_win_hit(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t key = -1;
+    double x = -1, y = -1;
+    if (argc < 3 || JS_ToInt32(c, &key, argv[0]) || JS_ToFloat64(c, &x, argv[1]) || JS_ToFloat64(c, &y, argv[2])) return JS_NewInt32(c, 0);
+    AppWin *a = win_by_key(key);
+    Node *r = win_root(a);
+    if (!a || !r || !(x >= 0 && y >= 0 && x < a->cw && y < a->ch)) return JS_NewInt32(c, 0);
+    Node *n = hit_test(r, (float)x, (float)y);
+    return JS_NewInt32(c, n ? n->id : 0);
+}
+/* lord.appWindows.info(key) → [w, h, focused] of that window, or null */
+static JSValue f_win_info(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t key = -1;
+    if (argc < 1 || JS_ToInt32(c, &key, argv[0])) return JS_NULL;
+    AppWin *a = win_by_key(key);
+    if (!a) return JS_NULL;
+    JSValue o = JS_NewArray(c);
+    JS_SetPropertyUint32(c, o, 0, JS_NewInt32(c, a->cw));
+    JS_SetPropertyUint32(c, o, 1, JS_NewInt32(c, a->ch));
+    JS_SetPropertyUint32(c, o, 2, JS_NewBool(c, a == kbd_win));
+    return o;
+}
+
 static JSValue f_win_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *title = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
@@ -394,6 +459,7 @@ static JSValue f_win_title(JSContext *c, JSValueConst t, int argc, JSValueConst 
 static const JSCFunctionListEntry win_funcs[] = {
     JS_CFUNC_DEF("open", 4, f_win_open), JS_CFUNC_DEF("attach", 2, f_win_attach),
     JS_CFUNC_DEF("close", 1, f_win_close), JS_CFUNC_DEF("setTitle", 2, f_win_title),
+    JS_CFUNC_DEF("hit", 3, f_win_hit), JS_CFUNC_DEF("info", 1, f_win_info),
 };
 
 void app_windows_register(JSContext *c, JSValue lord) {
@@ -451,7 +517,8 @@ static void p_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fix
         js_gesture("scroll", "update", n ? n->id : 0, (float)px_hx, (float)px_hy, h ? val : 0, h ? 0 : val, 0, 0);
         return;
     }
-    if (a == WL_POINTER_AXIS_VERTICAL_SCROLL) { Node *n = hit_at(); js_pointer("wheel", n ? n->id : 0, (float)px_hx, (float)px_hy, wl_fixed_to_double(v) > 0 ? -1 : 1); }
+    /* every step the event holds (keyrepeat.h appwheel_steps): an agent's scroll or a fast wheel sends several at once */
+    if (a == WL_POINTER_AXIS_VERTICAL_SCROLL) { Node *n = hit_at(); int st = appwheel_steps(wl_fixed_to_double(v)); if (st) js_pointer("wheel", n ? n->id : 0, (float)px_hx, (float)px_hy, st); }
 }
 static void p_frame(void *d, struct wl_pointer *p) { (void)d; (void)p; axis_src = -1; }
 static void p_noop2(void *d, struct wl_pointer *p, uint32_t a, int32_t b) { (void)d; (void)p; (void)a; (void)b; }
@@ -729,6 +796,8 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
         if (rk >= 0) js_key(rk, 2);
         uint32_t hs = js_broker_hands_sync_take();
         if (hs) hands_sync(hs, wfd);
+        static char hask[BH_ASK_MAX + 64];
+        if (js_broker_hands_ask_take(hask, sizeof hask)) hands_ask(hask);
     }
     js_shutdown();
     wl_display_disconnect(dpy);

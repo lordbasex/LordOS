@@ -24,7 +24,7 @@ import { useEffect, useRef } from 'react';
 import { setKeyFocus, addListener, setFocusRing, keyboardLayer, onCommit, onShellKeyboard, modifiers } from '@lordos/runtime';
 import { NO_FOCUS, focusAfter, nextStop, tabKey, activates, within, canFocus, isHidden, pressFocus } from './focusmodel.js';
 import { dialogStack } from './dialogkeys.js';
-import { reachUp, lentWindow, lentKey } from './handsmodel.js';
+import { reachUp, lentWindow, lentKey, setOpen } from './handsmodel.js';
 import { windows, wm } from './windows.js';
 import { shellTokens } from './theme.js';
 
@@ -135,9 +135,16 @@ function press(n) {
 const agentKey = () => typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting();
 // (a person-only surface of the window the person lent to the agent is reachable; a final control never: Space or Enter
 // would press it; docs/HANDS.md "Preparing a window")
+// (levels, docs/HANDS.md) the agent whose input this is has level `full` (lord.hands.agentOpen): a person-only surface
+// and a final control take its key (lord-server's gate let it through, counted as danger and logged); 'never' never
+const agentOpen = () => typeof lord !== 'undefined' && typeof lord.hands?.agentOpen === 'function' && !!lord.hands.agentOpen();
 function deniedUp(n) {
-  const r = reachUp(n, lentWindow(), lentKey());
-  return r.reach === 'never' || r.final;
+  const open = agentOpen();
+  if (open) setOpen(true);
+  try {
+    const r = reachUp(n, lentWindow(), lentKey());
+    return r.reach === 'never' || (r.final && !open);
+  } finally { if (open) setOpen(false); }
 }
 // A list opened from a control (a menu, a pop-up) that takes its keys as a listener, with no node holding the keyboard
 // focus: the key that would choose an item is an agent's and the item (or the control it hangs from) is out of its reach
@@ -177,6 +184,10 @@ function after(e) {
   setState(a.root, focusAfter(s, { type: 'tab', to }));
   reveal(to, a.root);
 }
+
+// Tab or Shift+Tab pressed where no key event comes from (the password field typed outside JavaScript,
+// passwordfield.jsx): the focus moves on from the text field that has the keys, as after().
+export function tabOn(back) { after({ key: 'Tab', shift: !!back, ctrl: false, alt: false, meta: false }); }
 
 setKeyFocus({ before, after });
 

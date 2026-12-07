@@ -1,0 +1,18 @@
+# Link redirectors that carry the real address in a query parameter (shown and copied unwrapped; never fetched).
+#   host[/path] parameter …
+# The host matches itself and its subdomains; the path, when given, is a prefix of the link's path.
+google.com/url q url
+youtube.com/redirect q
+l.facebook.com/l.php u
+lm.facebook.com/l.php u
+l.instagram.com u
+l.messenger.com/l.php u
+out.reddit.com url
+safelinks.protection.outlook.com url
+slack-redir.net/link url
+away.vk.com/away.php to
+steamcommunity.com/linkfilter url
+click.linksynergy.com murl
+go.redirectingat.com url
+t.umblr.com/redirect z
+linkedin.com/redir/redirect url

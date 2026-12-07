@@ -42,7 +42,9 @@ class PdfDoc {
 async function open(src, { quick = false, password = '' } = {}) {
   const sid = typeof src === 'object' && src && src.blob ? lord.doc.openBlob(src.blob) : lord.doc.openPdf(src);
   try {
-    const info = await request(sid, 'open', { slot: 0, quick, password }, { prio: 9 });
+    // password: its text, or a source lord-server resolves (a kept one, { k }: pdf.keepPassword)
+    const src = password && typeof password === 'object';
+    const info = await request(sid, 'open', src ? { slot: 0, quick } : { slot: 0, quick, password }, { prio: 9, ...(src ? { secret: password } : {}) });
     return new PdfDoc(sid, info);
   } catch (e) {
     lord.doc.close(sid);
@@ -50,4 +52,13 @@ async function open(src, { quick = false, password = '' } = {}) {
   }
 }
 
-export const pdf = { open, thumb: pdfThumb };
+// A protected document's password, typed into a secret field (its handle), kept in lord-server FOR THAT FILE: a source
+// for pdf.open ({ k: token }), or null where it can't be kept. lord-server names the file itself (docs/TEXT-INPUT-SECRET.md).
+function keepPassword(path, handle) {
+  if (typeof lord.doc.keepPassword !== 'function') return null;
+  let token = 0;
+  try { token = Number(lord.doc.keepPassword(String(path), handle)) || 0; } catch (e) { token = 0; }
+  return token > 0 ? { k: token } : null;
+}
+
+export const pdf = { open, thumb: pdfThumb, keepPassword };

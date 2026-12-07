@@ -121,12 +121,12 @@
   "payMp": "Mercado Pago",
   "payBinance": "Binance (soon)",
   "payNote": "With Mercado Pago you choose the amount on the next page.",
-  "altLumoCelebrate": "Lumo celebrating with confetti",
-  "lumoKicker": "Meet Lumo",
-  "lumoTitle": "The guardian of LordOS",
-  "lumoText": "Lumo is a small celestial fox with white fur and violet highlights. Its crown and cape stand for protection, freedom and control, and it shows up when something needs your attention.",
-  "altLumoWave": "Lumo waving hello",
-  "altLumoShield": "Lumo holding a shield",
+  "altAlmaCelebrate": "Alma celebrating with confetti",
+  "almaKicker": "Meet Alma",
+  "almaTitle": "The guardian of LordOS",
+  "almaText": "Alma is a small celestial fox with white fur and violet highlights. Its crown and cape stand for protection, freedom and control, and it shows up when something needs your attention.",
+  "altAlmaWave": "Alma waving hello",
+  "altAlmaShield": "Alma holding a shield",
   "aboutTitle": "Made by iPERFEX",
   "aboutLead": "LordOS is created by the iPERFEX group, by Pablo Miranda and Federico Pereira.",
   "aboutGithub": "Follow the project on GitHub",
@@ -387,7 +387,7 @@
         "Post a screenshot of the Performance tab on r/LordOS, or paste the JSON in a hardware report, with your board, case and power supply. That is how we see where LordOS is fast and where it isn't yet."
       ]
     ],
-    "lumoAlt": "Lumo, the LordOS mascot, waving"
+    "almaAlt": "Alma, the LordOS mascot, waving"
   },
   "search": {
     "label": "Search",

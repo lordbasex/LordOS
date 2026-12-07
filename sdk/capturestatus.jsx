@@ -16,6 +16,11 @@
 // this). A share's frames wait for it: lord-server sends none until an indicator is on screen (lord.share.shown,
 // lord.portal.castShown), and the screen-sharing API's share ends if every indicator leaves. When a window is full screen
 // the bars may be under it, so a small copy of the pill stays in the corner of each display (CaptureCorner).
+// The same holds for a bar its theme hides over a maximized window (Flow's menu bar, settings.menuBar.hide): while
+// that display's bar is not in view the corner pill is drawn there, as on full screen. Which bars are hidden is the
+// SDK's own answer (sdk/windows.js hiddenBarIds), never the theme's word; the bar only says when it is wholly back in
+// view (setBarInView), so a bar that says nothing leaves the corner pill on. The indicator never depends on a bar
+// being shown, so no setting that hides a bar (an agent could switch one on) hides it.
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, MediaView, screen } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -24,7 +29,7 @@ import { t, appName, direction } from './i18n.js';
 import { Overlay } from './layers.js';
 import { statusPanelAt, statusPanelRoom } from './statusitems.js';
 import { ScrollView } from './components.jsx';
-import { wm, windows, getApp } from './windows.js';
+import { wm, windows, getApp, useHiddenBars } from './windows.js';
 import { linuxAppFor, flatpakAppFor } from './apps.js';
 import { share, shareHolder } from './share.js';
 import { castRuns, castShown, castStop, shotTaken, castAppName } from './screencast.jsx';
@@ -32,7 +37,9 @@ import { perms, brokerDevices, linuxCapture, studioUse, cameraUse } from './priv
 import { closeDevicesOf } from './media.js';
 import { firewall } from './monitor.js';
 import { componentOf } from './netmodel.js';
-import { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
+import { captureRows, captureGlyph, captureSummary, rowStops, cornerDisplays, linuxFullscreenKey, linuxFullscreenRects, captureKinds, fsPillFlashes, FS_PILL_MS } from './capturemodel.js';
+import { useEdgeReveal } from './barreveal.js';
+import { BAR_DWELL_MS } from './menubarmodel.js';
 import { StudioPanel, MicModePanel, studioAvailable, useMicModeName, openStudioApp } from './studio.jsx';
 import { studioWhat } from './studiomodel.js';
 
@@ -323,25 +330,86 @@ export function PrivacyIndicators({ height = 22 }) {
 function Handshake() { useShownHandshake(); return null; }
 
 // Full screen: the bars may be under the window, so the pill stays in the top right corner of each display (no clicks:
-// the window's own). Mounted in the notification layer, above full-screen windows. (0.8.9.6.2) With a community theme
+// the window's own). Mounted in the notification layer, above full-screen windows. A Linux window in its own full screen
+// (Chromium's F11, a video, a game) gets it on the display it covers only for FS_PILL_MS when a capture starts or the full
+// screen begins, and while the person rests the pointer at that display's top edge (as a hidden bar comes back), so the
+// window is shown straight from its buffer the rest of the time (maintainer's decision, 2026-12-06; lord-server draws the
+// notification layer and the system band over that window, server/src/ui/paint.c paint_safety). Leaving the full screen
+// brings the bar and its pill back. (0.8.9.6.2) With a community theme
 // it is always there while something captures: LordOS draws it above every layer the theme draws in, whatever the
 // theme shows or hides (sdk/themeapi.js, docs/THEMES-GUIDE.md "Community themes").
 let cornerAlways = false;
 export function captureCornerAlways() { cornerAlways = true; }
+// A bar hidden over a maximized window: which of those bars is wholly in view right now, brought back by the pointer,
+// a menu or a panel (the bar says so; display ids joined by commas). The corner pill covers every display whose bar is
+// hidden (useHiddenBars) and not in view.
+const barsInView = createStore('');
+export function setBarInView(id, on) {
+  const key = String(id);
+  barsInView.set((v) => { const l = v ? v.split(',') : [], has = l.includes(key); return !!on === has ? v : (on ? [...l, key] : l.filter((x) => x !== key)).join(','); });
+}
+// (a hook) whether the SDK has that bar as in view: a bar going out of view draws itself in full until this turns
+// false, so its own pill and the corner pill change places in one pass and there is no moment without an indicator
+export const useBarInView = (id) => useStore(barsInView, (v) => (v ? v.split(',') : []).includes(String(id)));
+// The privacy panel is open (from any bar): a bar that hides must stay while the person reads it or presses a Stop.
+export const useCapturePanelOpen = () => useStore(openAt, (v) => !!v);
+// The pill over a Linux full screen on one display: in view while it flashes (a capture began, the full screen began),
+// and brought back like a hidden bar by the pointer resting at the display's top edge; gone (nothing drawn) otherwise.
+// aside: the bar is wholly in view there with its own indicator (cornerDisplays): not drawn, but kept mounted
+function FsPill({ d, glyph, flash, aside = false }) {
+  const x0 = d.x || 0, y0 = d.y || 0, x1 = x0 + (d.w || screen.width);
+  const inX = (x) => x >= x0 && x < x1;
+  const p = useEdgeReveal({
+    enabled: true, may: !flash, dwell: BAR_DWELL_MS, press: true,
+    atEdge: (x, y) => inX(x) && y <= y0 + 1, isOver: (x, y) => inX(x) && y < y0 + 40,
+  });
+  const k = flash ? 1 : p;                      // a capture that begins shows at once, not sliding in
+  if (k <= 0 || aside) return null;
+  return (
+    <View style={{ position: 'absolute', left: x1 - 34, top: y0 + 4, opacity: 0.92 * k }}>
+      <Pill glyph={glyph} scale={0.85} />
+    </View>
+  );
+}
 export function CaptureCorner() {
   const rows = useCaptureRows();
   const glyph = captureGlyph(rows);
   const full = useStore(windows, (l) => l.some((w) => w.fullscreen && !w.minimized));
-  if (!glyph || !(full || cornerAlways)) return null;
-  const list = screen.displays?.length ? screen.displays : [{ x: 0, y: 0, w: screen.width }];
+  const fsKey = useStore(windows, linuxFullscreenKey);
+  const fsRects = linuxFullscreenRects(fsKey);
+  // FS_PILL_MS of pill over a Linux full screen when a capture starts or a full screen begins with one running
+  const kinds = captureKinds(rows);
+  const seen = useRef({ kinds: '', fsKey: '' });
+  const flashTimer = useRef(0);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    const next = { kinds, fsKey };
+    if (fsPillFlashes(seen.current, next)) {
+      setFlash(true);
+      clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setFlash(false), FS_PILL_MS);
+    }
+    seen.current = next;
+  }, [kinds, fsKey]);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+  const hidden = useHiddenBars();
+  const inView = useStore(barsInView);
+  const shown = inView ? inView.split(',') : [];
+  const under = (hidden ? hidden.split(',') : []).filter((id) => !shown.includes(id));
+  if (!glyph || !(full || cornerAlways || under.length || fsRects.length)) return null;
+  const all = screen.displays?.length ? screen.displays : [{ x: 0, y: 0, w: screen.width }];
+  // the full-screen pill steps aside where the bar is wholly in view with its own indicator (cornerDisplays barShown)
+  const list = cornerDisplays(all, { full, always: cornerAlways, under, fsRects, barShown: shown });
+  if (!list.pill.length && !list.fs.length) return null;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none' }} accessibilityLabel={summaryLabel(rows)}>
       <Handshake />
-      {list.map((d, i) => (
+      {list.pill.map((d, i) => (
         <View key={i} style={{ position: 'absolute', left: (d.x || 0) + (d.w || screen.width) - 34, top: (d.y || 0) + 4, opacity: 0.92 }}>
           <Pill glyph={glyph} scale={0.85} />
         </View>
       ))}
+      {list.fs.map((d) => <FsPill key={`fs${d.id ?? 0}`} d={d} glyph={glyph} flash={flash} aside={list.aside.includes(d)} />)}
     </View>
   );
 }

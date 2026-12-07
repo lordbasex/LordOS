@@ -11,7 +11,7 @@
  *   - from Secret Service (D-Bus, Linux apps): x.ss = {attrs, ctype}; as in gnome-keyring,
  *     any app of the session that speaks D-Bus can read them while the keyring is open.
  *
- * Sealed owners (vmodel.h vm_owner_sealed, today "mail-oauth"): their items are lord-server's own (Mail's Microsoft
+ * Sealed owners (vmodel.h vm_owner_sealed, today "mail-oauth" and "mail-cache", Mail's cache key, Mail stage 7): their items are lord-server's own (Mail's Microsoft
  * sign-in refresh tokens, src/mail/mailoauth.c). Only a request of lord-server's own C code (VW_SREQ on the system
  * channel, vc_request_wait: never a request JS wrote, which is always VW_REQ) that names that exact owner reaches
  * them; never an admin request (the Passwords app) or a share, and for everyone else they do not exist (no

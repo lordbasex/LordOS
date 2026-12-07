@@ -12,6 +12,7 @@ import { registerDockActions } from '@lordos/sdk';
 import * as sdk from '@lordos/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { Chart } from './Chart.jsx';
+import { useOutOfSight, SightScroll } from './sight.js';
 import { memTop } from './memtop.js';
 import { Glyph, MonitorIcon } from './icons.jsx';
 import { NetworkTab } from './Network.jsx';
@@ -436,24 +437,24 @@ const GPU_FIT_W = 1100, GPU_FIT_H = 600;
 // doesn't redraw on every sample.
 function Charts({ tab, rate, onTab }) {
   const narrow = useNarrow(TABS_AT);
-  const samples = useMonitor({ everyMs: rate });
+  const samples = useMonitor({ everyMs: rate, paused: useOutOfSight() });
   const s = useSeries(samples);
   const last = samples[samples.length - 1];
   if (!last) return null;
   return (
-    <ScrollView resetKey={tab} style={{ flex: 1 }}>
+    <SightScroll resetKey={tab} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>
         {tab === 'overview' && <Overview s={s} last={last} onTab={onTab} />}
         {tab === 'cpu' && <CpuTab s={s} last={last} />}
         {tab === 'memory' && <MemTab s={s} last={last} />}
         {tab === 'disks' && <DisksTab s={s} last={last} />}
       </View>
-    </ScrollView>
+    </SightScroll>
   );
 }
 
 function Network({ prefs }) {
-  const samples = useMonitor({ everyMs: 1000 });
+  const samples = useMonitor({ everyMs: 1000, paused: useOutOfSight() });
   const last = samples[samples.length - 1];
   return last ? <NetworkTab last={last} prefs={prefs} /> : null;
 }
@@ -462,7 +463,7 @@ function Footer() {
   const t = useTheme();
   const { t: tr } = useLocale();
   const card = useCardStyle();
-  const samples = useMonitor({ everyMs: 1000 });
+  const samples = useMonitor({ everyMs: 1000, paused: useOutOfSight() });
   const last = samples[samples.length - 1];
   return (
     <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, backgroundColor: card.bg }}>
@@ -487,8 +488,11 @@ export default function Monitor() {
   const setTab = (v) => { lastTab = v; setTabState(v); };
   useEffect(() => { if (args?.tab) setTab(args.tab); }, [args?.tab, args?.nonce]);
   const showConns = tab === 'network' && prefs.connections !== false;
-  // which lists lord-server builds (without redrawing this window on every sample)
-  useMonitor({ procs: tab === 'processes' || tab === 'memory', conns: showConns, geo: showConns && prefs.geo !== false, everyMs: 0 });
+  // which lists lord-server builds (without redrawing this window on every sample). (0.8.10) Not the process list
+  // while the window is out of sight: grouping it for the rolling statistics (Processes.jsx) ran every second even
+  // with the Monitor minimized, as the charts did.
+  const hidden = useOutOfSight();
+  useMonitor({ procs: !hidden && (tab === 'processes' || tab === 'memory'), conns: showConns, geo: showConns && prefs.geo !== false, everyMs: 0 });
   const ready = useStore(monitorSamples, (l) => l.length > 0);
   // Voltage only exists where the machine reports something (not in a virtual machine, for one)
   const hasVolt = useStore(monitorSamples, (l) => !!l[l.length - 1]?.volt);
@@ -538,22 +542,22 @@ export default function Monitor() {
         gpuFit ? (
           <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 16, paddingVertical: 12 }}><GpuTab fit /></View>
         ) : (
-          <ScrollView resetKey="gpu" style={{ flex: 1 }}>
+          <SightScroll resetKey="gpu" style={{ flex: 1 }}>
             <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><GpuTab /></View>
-          </ScrollView>
+          </SightScroll>
         )
       ) : view === 'voltage' ? (
-        <ScrollView resetKey="voltage" style={{ flex: 1 }}>
+        <SightScroll resetKey="voltage" style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><VoltageTab /></View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'battery' || view === 'devices' ? (
-        <ScrollView resetKey={view} style={{ flex: 1 }}>
+        <SightScroll resetKey={view} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}>{view === 'battery' ? <BatteryTab /> : <DevicesTab />}</View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'cooling' ? (
-        <ScrollView resetKey="cooling" style={{ flex: 1 }}>
+        <SightScroll resetKey="cooling" style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><CoolingTab /></View>
-        </ScrollView>
+        </SightScroll>
       ) : view === 'processes' ? (
         <ScrollView resetKey="processes" style={{ flex: 1 }} scrollRef={procScroll} onScroll={noteSight}>
           <View style={{ paddingHorizontal: narrow ? 12 : 20, paddingTop: narrow ? 12 : 20, paddingBottom: 24, gap: 16 }}><ProcessesTab /></View>

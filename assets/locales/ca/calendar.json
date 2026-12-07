@@ -85,5 +85,6 @@
   "untitled": "Esdeveniment nou",
   "view.day": "Dia",
   "view.month": "Mes",
-  "view.week": "Setmana"
+  "view.week": "Setmana",
+  "acctLabel": "{name} – Calendari"
 }

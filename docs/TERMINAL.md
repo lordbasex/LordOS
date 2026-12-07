@@ -105,6 +105,7 @@ Status: ✅ done and tested in the VM · 🟡 partial · ⏳ pending · — does
 |---|---|---|
 | Tabs (new, close, move, ❖1…❖9, activity, bell, color, editable title) | ✅ | |
 | Split panes (right/down), resize by dragging, navigate, maximize pane, equalize, move to tab | ✅ | |
+| Duplicate Connection / Duplicate Tab, also into a split pane | ✅ | since 0.8.10: an ssh tab's copy rides its connection; see "Duplicate Connection" |
 | Dim inactive panes | ✅ | |
 | Multiple windows | ✅ | the SDK's window manager |
 | Dropdown window (hotkey window) | ✅ | F12 or ❖\` |
@@ -215,6 +216,7 @@ Super on its own opens the app launcher only if released without having done a s
 | Action | Shortcut |
 |---|---|
 | New tab / window | ❖T · ❖N |
+| Duplicate Connection (ssh tab) / Duplicate Tab | ❖⇧T |
 | Close pane / tab / undo | ❖W · ❖⇧W · ❖Z |
 | Split right / down | ❖D · ❖⇧D |
 | Next / previous / directional pane | ❖] · ❖[ · ❖⌥arrows |
@@ -483,6 +485,53 @@ Design approved by the maintainer on 2026-11-09 (mockups: the Terminal design ca
   automatic port, and that session's next connections use one too (apps/terminal/fwdports.js,
   tests/terminal_fwdports_test.mjs; tests/sftpc_test.c asks for the same port twice).
 
+## Duplicate Connection (0.8.10)
+
+A tab's right click (and Shell → Duplicate Connection, ❖⇧T) opens a copy of it **next to it**:
+
+- **An ssh tab** (its pane's foreground process is `ssh`): **Duplicate Connection** opens a new tab on the same server,
+  as the same user and port. When that ssh's control socket answers (the master the shell integration makes, the one
+  Files mode uses) the new tab's ssh rides that connection: no password, code or host key is asked again, and it
+  opens at once. With no master (an ssh with `LORD_SSH_MUX=0`, its own `ControlPath`, or one opened before the
+  integration) the item says "new sign-in" and the copy signs in again: when the tab's profile is the one that opens
+  that server ("Send text at start" is an `ssh` naming that host) the profile opens again, with its own options;
+  otherwise the same destination, which the shell integration then makes a master of its own.
+- **A local tab:** **Duplicate Tab** opens a shell with the same profile in the same local directory.
+- **Duplicate in Split Pane › Right / Below** does the same into a split pane of that tab.
+- The copy keeps the tab's title with the next free number ("KAMAILIO – 54.233.249.31 (2)"; a tab without a title or
+  a non-default profile keeps the shell's live title), its color and its profile. An ssh copy starts in the remote
+  home; the remote directory is not copied.
+- Nothing is offered for a Machines guest's shell, a tmux -CC tab or pane, or an ssh whose host or user name has
+  characters outside `[A-Za-z0-9._:-]` (`[A-Za-z0-9._-]` for the user).
+- A copy that rides another tab's master doesn't open that profile's port forwards again (the first tab holds them),
+  and its Files mode is not available (its ssh is a client of the first tab's master, and lord-server opens channels
+  only on a tab's own master): use the first tab's. A copy of a copy rides the same master.
+
+**How it works.** `lord.term.dupTarget(sid)` (read-only) says what would open: `{ host, user, port, mux }` or null.
+`lord.term.create({ duplicate: sid })` starts the **same** login shell as any tab and lord-server types one line into
+it, as it does for a terminal app (`term_set_app_line`). The line is built in C (`src/term/termdup.c`) only from what
+lord-server knows about tab `sid`, never from JS or the terminal's output:
+
+- the foreground process group of that tab's pty must be a real `ssh` (its `/proc/<pid>/exe` is named `ssh`, owned by
+  root and written by nobody else); its user, host and port come from its `/proc/<pid>/cmdline`, read as Passwords in
+  the Terminal reads it (`tcap_target`);
+- its master: a socket in `$XDG_RUNTIME_DIR/lordos-term/ssh` named `<%C>-<pid>` by a shell between that ssh and the
+  tab's login shell (its own process tree), whose master answers `MUX_C_ALIVE_CHECK` with that ssh's pid (at most 4
+  asked, 400 ms each); or, for a copy, the socket that tab's ssh was given with `-S`, in that folder, that answers;
+- every word is checked against a closed set of characters (host `[A-Za-z0-9._:-]`, user `[A-Za-z0-9._-]`, port
+  1–65535, the socket's path `[A-Za-z0-9._/-]` inside that folder with the integration's name), so the line needs no
+  quoting in bash, zsh or fish: `ssh -S <socket> -o ControlMaster=no [-p port] [-l user] -- host`, or without the
+  first four words when there is no master. Anything else refuses it (`term.dupFailed`) and nothing starts.
+
+No program is run by lord-server and no channel is opened: the person's own `ssh` (the integration leaves an ssh with
+`-S` as it is) connects to the master as `ssh -S` does. Tested by `build/termdup-test` (the words and the line; a
+process whose argv[0] says ssh but isn't) and `tests/termdup_e2e.sh` (real OpenSSH as the user: a private sshd, a
+master as the integration makes it, the line run with `BatchMode` and no key, so only the master lets it in; a copy of
+a copy; another tab's master not taken; a dead master), and `tests/terminal_dup_test.mjs` (the menu for ssh, local and
+dead-master tabs, the fallback to the profile, the titles). Checked on a headless QA desktop (`lordos-mcp --headless
+terminal`) against a private sshd: the tab's menu, the copy opening at once with its title and color, a copy of the
+copy into a split pane, a local copy in the same directory, and "new sign-in" for an ssh with no master.
+
 ## Security
 
 - (0.8.8.7) Files mode, transfers and forwards start **no** process: they open channels on the tab's
@@ -514,6 +563,18 @@ Design approved by the maintainer on 2026-11-09 (mockups: the Terminal design ca
     Terminal tab it would run as the Terminal (`lordos-net-terminal.scope`) with neither its rules nor its sandbox.
   - Tested by `build/apps-term-test` (listing, Exec → argv → quoted line, tokens with a fake clock) and
     `tests/terminal_profilefields_test.mjs` (`programExit`).
+  - (0.8.10) They are no longer in the launcher's grid by default, nor are other terminal
+    emulators (Categories with `TerminalEmulator`, or a known desktop id: foot, footclient, foot-server, xterm,
+    uxterm, debian-xterm, …): LordOS has its own Terminal. Settings → Desktop & Dock → App launcher → "Show terminal
+    programs in the launcher" (`launcherTerminalApps`, off) brings them back. Hidden, they still launch as above (the
+    Dock, Open with) and the system search still finds them; the filter is `sdk/launchergridmodel.js`, used by every
+    style's grid through `useLauncherApps({ grid: true })` (tests: `tests/launcher_grid_model_test.mjs`, the headless
+    `launcher_terminal_scene`).
+- (0.8.10) **Duplicate Connection** (`lord.term.create({ duplicate: sid })`, see "Duplicate
+  Connection") takes only a session id from JS: the same login shell starts, and lord-server types an `ssh` line built
+  in C from that session's own foreground ssh (`/proc`, a root-owned `ssh` executable) and its own master, every word
+  checked against a closed set of characters. `lord.term.dupTarget(sid)` only reads. No new program is run by
+  lord-server and no channel is opened on any socket.
 - The child doesn't inherit capabilities (cleared with `capset`), blocked signals, server
   descriptors or the `SUDO_*` variables.
 - OSC 52 can only **write** the clipboard; reading it from a program isn't allowed.

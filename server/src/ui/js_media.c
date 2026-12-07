@@ -13,7 +13,11 @@
  *     or screen recording runs stops it at once (media_restricted below);
  *   - the decoder (lord-media) never receives a path: lord-server opens the file and passes the fd. */
 #include "../media/streamurl.h"
+#include "../sec/capgate.h"
 #include "js_media.h"
+#include "js.h"
+#include "js_secsrc.h"
+#include "../secret/secuse.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
 #include "ui.h"
@@ -195,7 +199,11 @@ static int url_arg(JSContext *c, JSValueConst v, char *out, size_t n) {
     return ok;
 }
 
-/* stream(app, url, { audio, hw, autoplay, udp, volume, appName, name }) → id: a player like play()'s */
+/* stream(app, url, { audio, hw, autoplay, udp, volume, appName, name, user, password }) → id: a player like play()'s.
+ * user and password (docs/TEXT-INPUT-SECRET.md): the address comes WITHOUT credentials and they are joined to it here,
+ * percent-encoded (secuse_stream_url: what sdk/streammodel.js withCredentials did), so the password needs never be in
+ * JavaScript. password is a source (js_secsrc.h): its text, or the saved one ({ saved: { service, account } }: the
+ * keyring item kept for that camera, owner "player", read here). */
 static JSValue f_stream(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 2) return JS_EXCEPTION;
@@ -204,6 +212,27 @@ static JSValue f_stream(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     static char url[STREAM_URL_MAX + 1];
     JSValue ret = JS_NULL;
     if (!app || !url_arg(c, argv[1], url, sizeof url)) { ret = js_throw_code(c, "media.streamAddress", NULL); goto out; }
+    if (JS_IsObject(o)) {
+        char user[256] = "", pw[SECSRC_MAX];
+        opt_str(c, o, "user", user, sizeof user);
+        JSValue pv = JS_GetPropertyStr(c, o, "password");
+        /* a kept one ({ k }): for this camera only (its scheme and host, as the keyring names it) */
+        char cam[300];
+        int pn = js_secsrc(c, pv, "stream", secuse_stream_target(cam, sizeof cam, url) > 0 ? cam : NULL, "player", pw, sizeof pw);
+        JS_FreeValue(c, pv);
+        if (pn == SECSRC_NONE) pn = 0;                  /* nothing kept for that camera: the user alone, as before */
+        if (pn < 0) { ret = js_throw_code(c, pn == SECSRC_LOCKED ? "keyring.locked" : pn == SECSRC_REFUSED ? "hands.refused" : "media.streamAuth", NULL); goto out; }
+        if (user[0] || pn > 0) {
+            static char joined[STREAM_URL_MAX + 1];
+            int jn = secuse_stream_url(joined, sizeof joined - 1, url, user, pw, (size_t)pn);
+            int ok = jn > 0;
+            if (ok) { joined[jn] = 0; ok = stream_url_ok(joined); }
+            if (ok) memcpy(url, joined, (size_t)jn + 1);
+            explicit_bzero(joined, sizeof joined);
+            explicit_bzero(pw, sizeof pw);
+            if (!ok) { ret = js_throw_code(c, "media.streamAddress", NULL); goto out; }
+        }
+    }
     MediaSrc *s = media_src_new(SK_PLAYER, app);
     if (!s) { ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
     int ring = -1, render = -1;
@@ -1050,7 +1079,7 @@ static JSValue f_camera(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         ret = JS_NewInt32(c, s->id);
         goto out;
     }
-    int fd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    int fd = capgate_video_open(dev, O_RDWR | O_NONBLOCK);     /* sec/capgate.h: never on a QA desktop */
     if (fd < 0) { ret = js_throw_code(c, "camera.openFailed", NULL); goto out; }
     MediaSrc *s = media_src_new(SK_CAMERA, app);
     if (!s) { close(fd); ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
@@ -1099,6 +1128,9 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
         return JS_NewBool(c, r == 0);
     }
     if (tmp[0]) return JS_FALSE;
+    /* starting a video is the person's own at every Hands level (hands.c hands_native_guard has the other capture
+     * natives by name; this one also ends a recording, above, which is never refused) */
+    if (hands_capture_on_refused(0, 1, js_run_origin())) return js_throw_code(c, "hands.refused", NULL);
     JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
     int mic = opt_int(c, o, "mic", 1, 0, 1);
     if (mic && (perm_get(s->app, PERM_MICROPHONE) != PERM_ALLOW || restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC))) mic = 0;    /* no permission: video without sound */

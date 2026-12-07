@@ -12,6 +12,9 @@
 //     to all of LordOS), Windows (the window options), "<Style> Options" (its theme.json options and parts) and About.
 //     General and Windows show only what the style follows (theme.json "supports", sdk/thememeta.js themeSupports) and
 //     say so when they leave something out.
+//   - the bar under the page (AppearanceBar, drawn by index.jsx after its scroll view): the picked style's picture, name
+//     and the hero's buttons, so Apply is in view wherever the gallery is scrolled; the picked card shows them too, and
+//     a double click on a card applies it (a click only picks; an agent's double click only picks);
 // Install, Update, Remove and Apply are final buttons for Hands (an agent never presses them); installing from a file
 // stays the person's own (the file dialog), as before. The catalog is fetched only when this page opens (at most every
 // 6 hours) or on Refresh, by lord-server, which verifies it in C; this page gets only the clean copy. The pure parts are
@@ -20,7 +23,7 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
-  themeSupports, themeHides,
+  themeSupports, themeHides, Hairline, gtkMenusTheme,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
@@ -42,6 +45,34 @@ const RING = '#ff3b6b';
 
 // bumped when something here changes a style without changing this page's state (an install, Try Again, a removal)
 const galleryRev = createStore(0);
+// The style picked in the gallery, for the bar index.jsx keeps under the page (AppearanceBar): its name and the same
+// buttons as the hero, in view however far down the page is. Before it, Apply was only in the hero at the top: a
+// person who picked a card at the bottom of a small screen saw nothing change and no button to press.
+const chosen = createStore(null);          // { e } after a card was picked; null on a style's page and when leaving
+const chosenApi = { ask: null, settings: null, key: '' };
+// the input being handled is an AI agent's: Apply is the person's own (a final button), so a double click of an
+// agent's on a card only picks it
+const agentInput = () => { try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return false; } };
+
+export function AppearanceBar() {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const c = useStore(chosen);
+  if (!c) return null;
+  const e = c.e;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: t.control }}>
+      <Hairline edge="top" />
+      <StylePicture e={e} w={64} h={36} radius={6} />
+      <View style={{ flex: 1, minWidth: 120, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={{ fontSize: typeScale.body, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
+        {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
+      </View>
+      <StyleActions e={e} onAsk={(what) => chosenApi.ask && chosenApi.ask(e, what)} />
+      {e.installed ? <Button final={false} label={`⚙ ${tr('settings.appearance.styleSettings')}`} onClick={() => chosenApi.settings && chosenApi.settings(e)} /> : null}
+    </View>
+  );
+}
 // installs running: { [id]: 'download' | 'build' }, and their answers: { [id]: { ok, error } }
 const installing = createStore({});
 const answers = createStore({});
@@ -95,7 +126,8 @@ function styleWallpaper(e) {
     return it ? { thumb: stillThumb(it), name: tOptional(`settings.wallpaperItem.${it.id}`) || it.name || it.id } : null;
   }
   const w = (lordosWallpapers || []).find((x) => x.id === ref);
-  return w ? { thumb: wallpaperThumb(w), name: tOptional(`settings.wallpaperItem.${w.id}`) || w.name || w.id } : null;
+  // a bundled wallpaper's own translated name (shell.wallpaper.<id>, what Settings → Wallpaper shows), before the English one
+  return w ? { thumb: wallpaperThumb(w), name: tOptional(`settings.wallpaperItem.${w.id}`) || (w.nameKey && tOptional(w.nameKey)) || w.name || w.id } : null;
 }
 
 // A style's real screenshot (the catalog's, checked by lord-server against its SHA-256): the path once it is here.
@@ -193,8 +225,8 @@ function TrustSheet({ e, onDone }) {
   return (
     <Sheet>
       {/* handsDeny: an AI agent never reads or answers this for the person (docs/HANDS.md) */}
-      <View handsDeny style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
-        <ConfirmDialog cautious handsDeny title={tr('settings.style.trustTitle')}
+      <View handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        <ConfirmDialog cautious handsDeny="never" title={tr('settings.style.trustTitle')}
           detail={`${tr('settings.style.trustDetail', { name: e.name, author: e.author || tr('settings.style.unknownAuthor') })} ${tr('settings.style.trustCaps', { list: capsText(tr, e.caps) })}`}
           okLabel={tr('settings.style.trustOk')} onCancel={() => onDone(false)} onOk={() => onDone(themes.trust(e.id))} />
       </View>
@@ -517,6 +549,7 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
       style={{ width: w, marginTop: -6 * f, marginBottom: 6 * f, borderRadius: 12, overflow: 'hidden', backgroundColor: t.control,
         border: `2px solid ${selected || lit ? RING : t.separator}`, boxShadow: f ? `0 ${Math.round(16 * f)}px ${Math.round(36 * f)}px rgba(0,0,0,${0.45 * f})` : undefined }}>
       <View focusable onClick={onPick} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; }}
+        onDoubleClick={() => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); }}
         accessibilityRole="button" accessibilityLabel={e.name} style={{ width: w - 4, height: ph }}>
         <StylePicture e={e} mode={previewMode(view)} w={w - 4} h={ph} radius={0} />
         {f > 0.05 ? (
@@ -536,7 +569,7 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
           {wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
         </Text>
-        {e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed) ? <StyleActions e={e} small onAsk={(a) => onAsk(e, a)} /> : null}
+        {selected || (e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)) ? <StyleActions e={e} small onAsk={(a) => onAsk(e, a)} /> : null}
       </View>
     </View>
   );
@@ -644,7 +677,7 @@ function HiddenNote({ e, keys }) {
 function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)} />
       {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
       <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>
@@ -762,11 +795,15 @@ export function Appearance() {
   const cats = styleCategories(all, catalog, opts);
   const shown = stylesIn(all, category, opts);
   const counts = styleCounts(all, query, catName);
-  const stackW = Math.max(200, Math.floor((width - 28 - GAP * (Math.max(1, Math.floor((width - 28 + GAP) / (220 + GAP))) - 1)) / Math.max(1, Math.floor((width - 28 + GAP) / (220 + GAP)))));
+  // the categories' box: 14 px of padding and a 1 px border on each side, and one more px for useWidth, which keeps a
+  // width within 1 px of the last (QA 228: the border was left out and two cards that fit took a row each)
+  const catRow = width - 2 * 14 - 2 * 1 - 1;
+  const catFit = Math.max(1, Math.floor((catRow + GAP) / (220 + GAP)));
+  const stackW = Math.max(200, Math.floor((catRow - GAP * (catFit - 1)) / catFit));
   const cols = Math.max(1, Math.floor((width + 18) / (260 + 18)));
   const cardW = Math.floor((width - 18 * (cols - 1)) / cols);
   const grid = useGridKeys(shown.length, cols, (i) => shown[i] && setSelected(shown[i].id));
-  const catCols = Math.max(1, Math.floor((width - 28 + GAP) / (stackW + GAP)));
+  const catCols = Math.max(1, Math.floor((catRow + GAP) / (stackW + GAP)));
   const catKeys = useGridKeys(cats.length, catCols, (i) => cats[i] && subPage.set(`cat:${cats[i].id}`));
   const notice = catalogNotice(cat);
   const ask = (e, what) => {
@@ -776,6 +813,16 @@ export function Appearance() {
   const sheets = asking ? (asking.what === 'trust'
     ? <TrustSheet e={asking.e} onDone={(ok) => { const id = asking.e.id; setAsking(null); galleryRev.set((n) => n + 1); if (ok) apply(id); }} />
     : <RemoveSheet e={asking.e} onDone={(ok) => { setAsking(null); if (ok && styleId === asking.e.id) subPage.set(null); }} />) : null;
+
+  // the bar under the page follows the picked style (not the one merely in use), and goes on a style's own page
+  useEffect(() => {
+    chosenApi.ask = ask;
+    chosenApi.settings = (e) => subPage.set(`style:${e.id}`);
+    const e = selected && !ficha && hero && hero.id === selected ? hero : null;
+    const key = e ? [e.id, e.name, e.action, !!e.current, !!e.failed, !!e.trusted, !!e.installed, e.needsLordOS || '', e.catalogVersion || '', e.revoked ? 1 : 0].join('\u0000') : '';
+    if (key !== chosenApi.key) { chosenApi.key = key; chosen.set(e ? { e } : null); }
+  });
+  useEffect(() => () => { chosenApi.key = ''; chosenApi.ask = null; chosen.set(null); }, []);
 
   if (ficha) {
     return (

@@ -68,5 +68,6 @@
   "type.work": "勤務先",
   "unavailable": "連絡先を利用できません",
   "unavailableHint": "メールとカレンダーのサービス（lord-maild）が動作していないか、インストールされていません。",
-  "untitledGroup": "名称未設定グループ"
+  "untitledGroup": "名称未設定グループ",
+  "acctLabel": "{name} – 連絡先"
 }

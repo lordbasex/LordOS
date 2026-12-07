@@ -72,20 +72,23 @@ esac
 # kernel and firmware change (Raspberry Pi) and there is no live-boot, grub or disk installer.
 PKGS_BASE="initramfs-tools systemd-sysv udev kmod dbus dbus-user-session sudo locales tzdata
  iproute2 iputils-ping less nano ca-certificates apt dpkg passwd procps e2fsprogs fdisk dosfstools util-linux
- systemd-timesyncd"
+ systemd-timesyncd ntfs-3g"
+# ntfs-3g (0.8.10, approved by the maintainer 2026-12-06): ntfsresize for Disks' resize of an NTFS drive, run contained
+# (server/src/disk/fstool.c), as on the ISO. Making and renaming NTFS stay the Store's Disk Formats item's (its marker),
+# and mounting NTFS stays the kernel's ntfs3. Also a Recommends of the lordos package (tools/iso/mkdeb.sh DISKRECS)
 # command-line tools, the same in the ISO and the Raspberry Pi image (also Recommends of the lordos package)
 . "$ROOT/tools/iso/packages-tools.sh"
 PKGS_LORDOS="libwayland-server0 libxkbcommon0 xkb-data pipewire pipewire-pulse pipewire-alsa wireplumber rtkit polkitd pkexec
  alsa-ucm-conf wpasupplicant openvpn fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libthai-data
  skkdic rime-data-pinyin-simp fonts-dejavu-core xwayland
- cups avahi-daemon libnss-mdns power-profiles-daemon shared-mime-info gsettings-desktop-schemas
+ cups avahi-daemon libnss-mdns power-profiles-daemon shared-mime-info file gsettings-desktop-schemas
  libtesseract5 tesseract-ocr-eng tesseract-ocr-spa tesseract-ocr-por tesseract-ocr-fra tesseract-ocr-ita libpipewire-0.3-0t64
  libhunspell-1.7-0 hunspell-en-us hunspell-es hunspell-pt-br"
 # The board has no clock that survives without a battery: systemd-timesyncd sets the time from the
 # network at boot (Settings → Date & Time, "Automatic time"); without it the clock starts months
 # behind and every signed package index is refused as "not valid yet". The rest is the same as the
 # ISO (printing, exFAT/NTFS drives, power profiles, the MIME database, and the GSettings schemas GTK
-# apps need to read LordOS's GTK theme).
+# apps need to read LordOS's GTK theme, and file, which xdg-open needs to open a download in LordOS's apps).
 # Raspberry Pi: boot firmware (start*.elf are not used on the Pi 5: its firmware lives in the
 # EEPROM) and Wi-Fi (CYW43455, firmware-brcm80211); kernels below
 PKGS_RPI="raspi-firmware firmware-brcm80211 rsync pciutils usbutils wireless-regdb"
@@ -97,8 +100,11 @@ PKGS_BT="bluez bluez-firmware libspa-0.2-bluetooth rfkill"
 # The toolkit audit's bindings and Qt's platform theme, the same as the ISO's PKGS_TOOLKITS (tools/iso/build.sh; every
 # one is in trixie for arm64): python3-gi, the GTK 3 and GTK 4 typelibs, PyQt5, PyQt6, Qt's Wayland plugins and
 # QGnomePlatform (QT_QPA_PLATFORMTHEME=gnome: Qt apps follow LordOS's dark mode)
+# librsvg2-common: gdk-pixbuf's SVG loader, a Recommends of libgtk-3-0 and libgtk-4-1 that --no-install-recommends
+# leaves out. Adwaita's symbolic icons are SVG only, so without it every GTK 3 and GTK 4 app (GNOME Web's header bar)
+# drew the missing-image placeholder instead of its icons.
 PKGS_TOOLKITS="python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-pyqt5 python3-pyqt6 qtwayland5 qt6-wayland
- qgnomeplatform-qt5 qgnomeplatform-qt6"
+ qgnomeplatform-qt5 qgnomeplatform-qt6 librsvg2-common"
 PKGS_RPI_EXTRA="rpi-eeprom raspi-utils"
 # Kernels: Pi 5 (2712: 16K pages) and Pi 4/400/CM4 (v8: 4K pages). Ours (Landlock) if built,
 # per flavour; otherwise Raspberry Pi's.
@@ -188,7 +194,15 @@ is_aarch64() {      # aarch64 ELF (e_machine = 0xb7)
 
 # ---- 1. lord-server and lord-sessiond for arm64, and the package ----
 [ -f themes/greeter/theme.bundle.js ] || { echo "build-img.sh: themes missing (npm run build on the development machine)" >&2; exit 1; }
-if is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond; then
+if [ -n "${PREBUILT_DEBS:-}" ]; then
+    # a release's own packages (lordos, lordos-themes, lordos-hwdata), byte for byte the signed release folder's:
+    # nothing is rebuilt, so the image carries exactly what SHA256SUMS(.sig) covers (check them there first)
+    echo "== lordos packages: prebuilt, from $PREBUILT_DEBS"
+    cp "$PREBUILT_DEBS/lordos_${VERSION}_arm64.deb" "$DEB"
+    THDEB="$OUT/lordos-themes_${VERSION}_all.deb"; cp "$PREBUILT_DEBS/lordos-themes_${VERSION}_all.deb" "$THDEB"
+    HWDEB="$OUT/$(basename "$(ls "$PREBUILT_DEBS"/lordos-hwdata_*_all.deb | sort -V | tail -n 1)")"
+    cp "$PREBUILT_DEBS/$(basename "$HWDEB")" "$HWDEB"
+elif is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond; then
     echo "== lord-server: using server/build (already aarch64)"
     # mkdeb.sh checks the signed system code with lord-server, which can't run here on x86-64
     if [ "$NATIVE" = 0 ] && [ ! -x "${CODE_CHECK_SERVER:-}" ]; then
@@ -254,7 +268,7 @@ fi
 # mkdeb.sh (the same as the ISO's) takes the architecture from DEB_ARCH
 echo "   $(basename "$DEB") ($(du -h "$DEB" | cut -f1))"
 # the tested-hardware snapshot lordos depends on: the same Architecture: all package as the ISO's
-HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
+[ -n "${PREBUILT_DEBS:-}" ] || HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
 echo "   $(basename "$HWDEB")"
 echo "   $(basename "$THDEB")"
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,

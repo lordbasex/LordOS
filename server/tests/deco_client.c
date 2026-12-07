@@ -11,7 +11,9 @@
  *                                                           its mode every 1.5 s, to watch the theme)
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client csd 30     (one window with its own frame for 30 s: its corners)
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client office 90 40  (an office window with the theme's frame and its own menu
- *                                                           bar, and at 40 s a header-bar window asking for the window menu) */
+ *                                                           bar, and at 40 s a header-bar window asking for the window menu)
+ *   WAYLAND_DISPLAY=wayland-0 build/deco-client fullscreen 90 8  (a video player's window that asks for full screen at 8 s,
+ *                                                           as F11 does; tests/fullscreen_desktops_headless_scene) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -207,6 +209,28 @@ int main(int argc, char **argv) {
             sleep_ms(100);
             wl_display_roundtrip(dpy);
             if (c->w != w || c->h != h) { w = c->w; h = c->h; draw(c, 1); wl_display_roundtrip(dpy); }
+        }
+        wl_display_disconnect(dpy);
+        return 0;
+    }
+
+    /* fullscreen SECS AT: (0.8.10, tests/fullscreen_desktops_headless_scene) a video player's window, app id
+     * "mpv", its own frame; at AT seconds it asks for full screen (xdg_toplevel.set_fullscreen, as F11 or a double click
+     * on the video does). Drawn again at each new size: a dark picture with a lighter band, so a screenshot shows where
+     * the window is and how big. */
+    if (argc >= 4 && !strcmp(argv[1], "fullscreen")) {
+        next_app_id = "mpv";
+        Win *v = new_window(dpy, "video.mkv - mpv");
+        zxdg_toplevel_decoration_v1_set_mode(v->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+        wl_display_roundtrip(dpy);
+        draw(v, 1);
+        wl_display_roundtrip(dpy);
+        int w = v->w, h = v->h, at = atoi(argv[3]) * 10;
+        for (int i = 0; i < atoi(argv[2]) * 10 && !v->closed; i++) {
+            sleep_ms(100);
+            if (i == at) { xdg_toplevel_set_fullscreen(v->top, NULL); wl_surface_commit(v->surf); }
+            wl_display_roundtrip(dpy);
+            if (v->w != w || v->h != h) { w = v->w; h = v->h; draw(v, 1); wl_display_roundtrip(dpy); }
         }
         wl_display_disconnect(dpy);
         return 0;

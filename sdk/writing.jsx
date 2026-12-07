@@ -1,6 +1,7 @@
 // writing.jsx — "✨ AI" on selected text (docs/AI.md "Writing"): the shell's panel and its job. A text field hands the
 // selection to openWriting's panel and gets the final text back only through onReplace, after the person's click;
-// apps never reach the model (lord.writing exists only in the desktop's own context). The prompts are fixed in
+// a third-party app never reaches the model. (0.8.10) An isolated system app (Mail) has its own lord.writing, through the
+// broker (BOP_WRITING, server/src/sec/brokerspell.c): the same calls, lord-server's model and switch. The prompts are fixed in
 // lord-server (server/src/llm/writing.c); the model's answer is plain text (writingmodel.js cleanOutput), shown as it
 // streams in and inserted only on Replace. On whenever a model is installed, unless the person turned it off in
 // Settings → AI → Writing (settings.writing.on === false, never turned back on by itself; writingmodel.js writingEnabled).
@@ -22,7 +23,7 @@ export const writingChoice = () => { const w = settings.get().writing || {}; ret
 export const writingOn = () => writingChoice() !== false;
 export function setWritingOn(on) { settings.set((s) => ({ ...s, writing: { ...(s.writing || {}), on: !!on } })); }
 
-// The `lumo` command (docs/AI.md "Writing from the terminal") follows the same switch and model: lord-server is told
+// The `alma` command (docs/AI.md "Writing from the terminal") follows the same switch and model: lord-server is told
 // them (lord.writing.serve) and picks the installed model itself when a command asks.
 function serveTerminal() {
   // an older lord-server, or refused (a community theme's code on the stack): skipped, told on the next change
@@ -37,7 +38,10 @@ settings.subscribe(serveTerminal);
 
 // the model to write with, or null (Writing off, no engine, no model); checked when a menu opens
 export function writingReady() {
-  if (!api()) return null;
+  const a = api();
+  if (!a) return null;
+  // an isolated system app: lord-server says the model (the shell's choice and switch), the person's switch is checked too
+  if (a.appMode) { if (!writingOn()) return null; try { return a.ready() || null; } catch (e) { return null; } }
   const e = engine();
   let available = false, models = [];
   try { available = !!e?.available(); models = e?.models() || []; } catch (err) { available = false; }
@@ -75,11 +79,21 @@ function runJob({ model, action, target, text }, onState) {
   return () => { stop = true; try { a.cancel(id); } catch (e) { /* gone */ } };
 }
 
+// One job outside the panel (Mail's "Create with Alma" for a signature): onState(state) as it streams, a function that
+// cancels it, or null when Writing isn't ready. action is one of writing.c's fixed ones.
+export function writingRun({ action, target = null, text }, onState) {
+  const model = writingReady();
+  if (!model || !api()) return null;
+  return runJob({ model, action, target, text }, onState);
+}
+
 // the 1.7B model barely changes a text it is asked to improve and translates loosely (docs/AI.md "Writing", measured):
 // a hint toward 4B under those two actions
 const tip4b = (job) => /^qwen3-1\.7b/.test(String(job.model || '')) && (job.action === 'improve' || job.action === 'translate');
 
-const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter' };
+const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter',
+  // (0.8.10) Mail's Alma menu (apps/mail/Alma.jsx): the same panel for a tone or for "answer every question"
+  formal: 'writing.action.formal', friendly: 'writing.action.friendly', answer: 'writing.action.answer' };
 
 // The panel, at { x, y } of the field's box (anchor), above the windows; bounds as the field's menu has them.
 // job: { action, target, text, model }; onReplace(text) → false when the field's text changed meanwhile (none: no

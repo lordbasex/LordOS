@@ -85,5 +85,6 @@
   "untitled": "Bagong event",
   "view.day": "Araw",
   "view.month": "Buwan",
-  "view.week": "Linggo"
+  "view.week": "Linggo",
+  "acctLabel": "{name} – Kalendaryo"
 }

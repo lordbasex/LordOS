@@ -27,7 +27,12 @@ void  vc_session_password(const char *pass);  /* from lord-sessiond: open the se
 int   vc_fido_attach(char *name, size_t n);   /* opens the first FIDO2 key and hands it to lord-vault */
 void  vc_prompt_done(unsigned prompt, int ok);/* result of the Secret Service unlock prompt */
 /* Dedicated channel for the sandboxed Passwords app process: returns the fd of the other end. */
-int   vc_attach_app(void);
+/* tag (may be NULL): the channel's name for vc_app_request, > 0 */
+int   vc_attach_app(unsigned *tag);
+/* A request of the app whose channel is `tag`, put together by lord-server from a secret field (lord-vault's app-req:
+ * handled there as that app's own request, answered to the app under `rid`). ctl: the whole control message, built by
+ * secret/secuse_app.c (NUL-terminated); the files are taken. 0 sent */
+int   vc_app_request(const char *ctl, int *fds, int nfds);
 /* Private requests from lord-server's own C code (the broker's keyring op for .lpk apps,
  * src/sec/brokerkr.c), on the system channel: the reply never reaches the JS queue (vc_poll).
  * vc_request_private returns the id (> 0) or -1; vc_take_private returns the next reply (malloc'd,
@@ -41,6 +46,13 @@ int   vc_private_pending(void);               /* private requests without a repl
 /* A private request from a lord-server thread that may wait (never the main loop): 0 and the reply in *rep
  * (malloc'd; the caller wipes and frees it), -1 not sent or no reply within timeout_ms. */
 int   vc_request_wait(const char *json, size_t len, char **rep, size_t *rlen, int timeout_ms);
+/* the same with descriptors (closed after sending): Mail's keys (mail/mailkeys.c, mailkey-put / mailkey-take) */
+int   vc_request_wait_fds(const char *json, size_t len, int *fds, int nfds, char **rep, size_t *rlen, int timeout_ms);
+/* VW_CTL from lord-server's own C code with descriptors (closed after sending): "mailpriv-done". 0 sent */
+int   vc_ctl_fds(const char *json, int *fds, int nfds);
+/* fn(event, fds) on lord-vault's reader thread for {"ev":"mailpriv-job"} with descriptors; it returns 1 when it took
+ * the event (the descriptors it keeps it sets to -1; the rest are closed); such an event never reaches JS */
+void  vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds));
 /* fn() first on every vc_lock_all: lord-server wipes secrets it holds itself (Machines' keys, vm/vmkeysrv.c) */
 void  vc_set_lock_hook(void (*fn)(void));
 /* fn(event JSON) on lord-vault's reader thread for every event ({"ev":"unlocked","v":"login"}…), before JS gets it */

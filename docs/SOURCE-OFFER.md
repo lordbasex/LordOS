@@ -48,7 +48,7 @@ Where the source is, by origin:
   (`linux-image-*-lordos*-rpi-*`, source `linux-lordos-rpi-<flavour>`) is GPL-2.0: its source is Raspberry Pi's
   tree at a fixed commit, the configuration and the build are `tools/rpi/build-kernel.sh` at the release tag, and
   the complete `.config` is `/boot/config-<release>` in the image. The 6.18.57 kernels (`-1+lordos` to
-  `-3+lordos`, 0.8.0 to today) are `github.com/raspberrypi/linux` commit
+  `-4+lordos`, 0.8.0 to today) are `github.com/raspberrypi/linux` commit
   `234188315037848e5b07d65b85d38edc64095caa` ([RASPBERRY.md](RASPBERRY.md), "The LordOS kernel");
   `build-kernel.sh` writes the commit of each build to `SOURCE` next to its packages, and `build-img.sh` passes it
   on. **LordOS keeps this source itself** (since 0.8.8.9, published at lordos.org on 2026-11-15), in
@@ -57,11 +57,15 @@ Where the source is, by origin:
   `d56a9ef72764b5a9af7eb77ef9a5d3866a2b6068ec35700b43e1df0eb6a2fdf3`; uncompressed, byte for byte
   `git archive --format=tar --prefix=linux-<commit>/ <commit>`), `config-6.18.57-lordos.3-rpi-2712` (the 0.8.8
   image's complete `.config`), `build-kernel.sh` as it built revision 3, and `SOURCE`, which lists them with their
-  hashes and the build command. They come from `tools/rpi/kernel/linux-lordos-rpi-2712_6.18.57-3+lordos/` and the
+  hashes and the build command; for revision 4 (0.8.10's image, the same tree plus the v4l2loopback module),
+  `config-6.18.57-lordos.4-rpi-2712`, `build-kernel-6.18.57-lordos.4-rpi-2712.sh` and
+  `SOURCE-6.18.57-lordos.4-rpi-2712`, which also names v4l2loopback's tree (`github.com/umlaeute/v4l2loopback`
+  tag v0.15.4, commit `0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4`, unmodified). They come from
+  `tools/rpi/kernel/linux-lordos-rpi-2712_6.18.57-3+lordos/` (and `…-4+lordos/`) and the
   `tarball` line of `rpi-mirror.list`; `build-kernel.sh` prepares that folder for every new kernel
   (`out/source/`), and the list then points at its `SOURCE`. The earlier revisions (`-1`, `-2`, 0.8.0 to 0.8.3) are
   the same tree with the script at their tags and the `.config` in their images' `/boot`; they are sent on request.
-  **Debian packages LordOS rebuilds** (a version ending in `~lordos<n>+<m>`; in development: WPE WebKit
+  **Debian packages LordOS rebuilds** (a version ending in `~lordos<n>+<m>`; since 0.8.9.6.3: WPE WebKit
   `2.54.3-1~lordos13+2`, [WPEWEBKIT.md](WPEWEBKIT.md)) are Debian's source packages with LordOS's small changes, built
   by `tools/pkg/build-wpewebkit.sh`. Debian never published those versions, so snapshot.debian.org doesn't have them:
   LordOS publishes the exact source package that built the binaries (the `.dsc`, the upstream `.orig.tar.xz` with

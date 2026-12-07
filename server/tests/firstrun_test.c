@@ -145,7 +145,7 @@ static void validators(void) {
 
     CHECK(fr_valid_wallpaper("lumo-celestial"));
     CHECK(!fr_valid_wallpaper("../x"));
-    CHECK(!fr_valid_wallpaper("Lumo"));
+    CHECK(!fr_valid_wallpaper("Alma"));
     CHECK(fr_valid_accent("azul"));
     CHECK(!fr_valid_accent("blue"));
 

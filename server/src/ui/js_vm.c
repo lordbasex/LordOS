@@ -24,13 +24,20 @@
 #include "js_vm.h"
 #include "js.h"
 #include "js_secret.h"
+#include "js_secsrc.h"
+#include "js_err.h"
+#include "../secret/secfield.h"
+#include "../hw/pkfield.h"
+#include "../hands/hands.h"
 #include "js_sys.h"
 #include "../media/media_int.h"
 #include "../media/aring.h"
 #include "../vm/vmproto.h"
+#include "../vm/vmpixel.h"
 #include "../vm/vmpace.h"
 #include "../vm/vmkboot.h"
 #include "../vm/machine.h"
+#include "../vm/xferwrite.h"
 #include "../vm/vmgroup.h"
 #include "../vm/vmlink.h"
 #include "../vm/vm_admin.h"
@@ -55,6 +62,8 @@
 #include "../sec/json.h"
 #include "../sec/perms.h"
 #include "../sec/restrict.h"
+#include "../sec/capgate.h"
+#include "../hands/hands.h"
 #include "../sec/cgroup.h"
 #include "../vm/vmwatch.h"
 #include "../sound/snd.h"
@@ -1033,12 +1042,13 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         JSValue vg = JS_GetPropertyStr(c, o, "guided");
         if (JS_IsBool(vg)) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"guided\":%s", JS_ToBool(c, vg) ? "true" : "false");
         JS_FreeValue(c, vg);
+        /* the password: a source (js_secsrc.h): a secret field's handle, or its text as before */
         JSValue vp = JS_GetPropertyStr(c, o, "password");
-        size_t pwn = 0;
-        char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
         char wp[260] = "";
-        if (pw && pw[0] && (strlen(pw) > 127 || win_password(pw, wp, sizeof wp))) ok = 0;
-        js_secret_free(pw, pwn);
+        if (pwn < 0 || (pwn > 0 && (pwn > 127 || win_password(pw, wp, sizeof wp)))) ok = 0;
+        explicit_bzero(pw, sizeof pw);
         JS_FreeValue(c, vp);
         n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"wpass\":\"%s\"", wp);
         explicit_bzero(wp, sizeof wp);
@@ -1048,10 +1058,10 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
     JS_FreeValue(c, vd);
     /* the password: only its hash leaves here */
     JSValue vp = win ? JS_UNDEFINED : JS_GetPropertyStr(c, o, "password");
-    size_t pwn = 0;
-    char *pw = JS_IsString(vp) ? js_secret_dup(c, vp, &pwn) : NULL;
+    char pw[SECSRC_MAX] = "";
+    int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);       /* a secret field's handle, or its text as before */
     char hash[160] = "";
-    if (pw && pw[0] && strlen(pw) < 256) {
+    if (pwn > 0 && pwn < 256) {
         char salt[64];
         struct crypt_data cd;
         memset(&cd, 0, sizeof cd);
@@ -1059,7 +1069,7 @@ static int unattended_spec(JSContext *c, JSValueConst o, const char *arch, char 
         if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h);
         explicit_bzero(&cd, sizeof cd);
     }
-    js_secret_free(pw, pwn);
+    explicit_bzero(pw, sizeof pw);
     JS_FreeValue(c, vp);
     if (!win && !hash[0]) ok = 0;
     if (!win) n += (size_t)snprintf(buf + n, n < sizeof buf ? sizeof buf - n : 0, ",\"hash\":\"%s\"}", hash);
@@ -1125,18 +1135,20 @@ static JSValue f_create(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
      * folder (firstboot.creds, 0600), until the machine's first clean shutdown */
     char hash[160] = "";
     JSValue vp = JS_GetPropertyStr(c, argv[0], "rootPassword");
-    if (ok && JS_IsString(vp)) {
-        size_t pwn = 0;
-        char *pw = js_secret_dup(c, vp, &pwn);
-        if (pw && pw[0]) {
+    {
+        /* a source (js_secsrc.h): a secret field's handle, or its text as before. A field named is spent whatever happens. */
+        char pw[SECSRC_MAX] = "";
+        int pwn = js_secsrc(c, vp, NULL, NULL, NULL, pw, sizeof pw);
+        if (pwn < 0) ok = 0;
+        if (ok && pwn > 0) {
             char salt[64];
             struct crypt_data cd;
             memset(&cd, 0, sizeof cd);
-            const char *h = strlen(pw) < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
+            const char *h = pwn < 256 && crypt_gensalt_rn("$6$", 0, NULL, 0, salt, sizeof salt) ? crypt_r(pw, salt, &cd) : NULL;
             if (h && h[0] == '$' && strlen(h) < sizeof hash) snprintf(hash, sizeof hash, "%s", h); else ok = 0;
             explicit_bzero(&cd, sizeof cd);
         }
-        js_secret_free(pw, pwn);
+        explicit_bzero(pw, sizeof pw);
     }
     JS_FreeValue(c, vp);
     /* an unattended install (only from an ISO) */
@@ -1173,6 +1185,10 @@ static JSValue f_create(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         int native = (!strcmp(arch, "amd64") ? VM_ARCH_AMD64 : VM_ARCH_ARM64) == host_arch();
         /* the windows devices on arm64 ask for a GICv3: on a GICv2 host (the Pi 5) the machine is emulated (4.3) */
         if (native && windows && !strcmp(arch, "arm64")) { VmHost hh; vm_host_probe(&hh); if (!hh.gicv3) native = 0; }
+        /* a computer whose virtualization is off or missing has no /dev/kvm: the machine is made emulated, as the
+         * assistant said it would be, instead of a KVM one that can't start (GitHub #308). When /dev/kvm is there and
+         * only this account's permission is missing, it stays a KVM machine: the app asks for the permission (vm-kvm) */
+        if (native) { struct stat ks; if (stat("/dev/kvm", &ks) || !S_ISCHR(ks.st_mode)) native = 0; }
         char sv[16], sm[16], sd[16];
         snprintf(sv, sizeof sv, "%d", vcpus); snprintf(sm, sizeof sm, "%d", mem); snprintf(sd, sizeof sd, "%d", disk);
         char *args[64] = { "lord-vm", "--create", dir, "--name", (char *)name, "--arch", (char *)arch, "--accel", native ? "kvm" : "tcg",
@@ -1583,6 +1599,14 @@ static JSValue f_budget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
  *            shares: [{ tag, path, writable }], bootOrder: "auto"|"network,disk"…, bootMenu, pointer: "lordos"|"guest", captureFullscreen, perfProfile,
  *            cpuPin: "off"|"auto", automation, kernelBoot, kernel, initrd: path|"none", cmdline }) → job id: lord-vm --set on a
  * machine that is off (Configure). shares replaces the list ([] empties it); lord-vm decides which folders may be shared */
+/* machine.json has this usb_auto rule already (set's usbAuto sends the whole list: only a new rule turns something on) */
+static int usb_rule_known(const char *dir, const char *rule) {
+    VmMachine m;
+    if (vm_machine_load(dir, &m, NULL, 0)) return 0;
+    for (int i = 0; i < m.n_usb_auto; i++) if (!strcmp(m.usb_auto[i], rule)) return 1;
+    return 0;
+}
+
 static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     char dir[PATH_MAX];
@@ -1780,6 +1804,8 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
             const char *rs = JS_IsString(e) ? JS_ToCString(c, e) : NULL;
             if (rs && vm_usb_rule_valid(rs)) { snprintf(ua[i], sizeof ua[i], "%s", rs); args[n++] = "--usb-auto"; args[n++] = ua[i]; }
             else ok = 0;
+            /* a rule the machine does not have yet (f_usb_auto: never an agent's input); one that can't be compared is new */
+            if (ok && !usb_rule_known(dir, ua[i]) && hands_capture_on_refused(0, 1, js_run_origin())) ok = 0;
             if (rs) JS_FreeCString(c, rs);
             JS_FreeValue(c, e);
         }
@@ -2728,6 +2754,7 @@ static void init_sess(Sess *s, const char *dir) {
  * not only in the app), and the guest records now. Otherwise the guest reads silence (lord-vmdisplay). */
 #define BUILTIN_FWID "lordos"           /* built-in apps' firewall id (docs/FIREWALL.md), as js_media.c */
 static int mic_permitted(void) {
+    if (capgate_closed()) return 0;                 /* a QA desktop has no microphone (sec/capgate.h) */
     uint32_t rf = restrict_flag_of(PERM_MICROPHONE);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", PERM_MICROPHONE) == PERM_ALLOW;
@@ -2781,6 +2808,7 @@ static const char *snd_target(int kind, const char *chosen) {
 static struct { int admin_id, sess, bus, dev; unsigned vendor, product; char id[37]; } usb_pend[8];
 
 static int usb_perm_ok(int perm) {
+    if (capgate_closed()) return 0;                 /* nor a USB camera or sound device for its machines */
     uint32_t rf = restrict_flag_of(perm);
     if (rf && restrict_blocks(BUILTIN_FWID, rf)) return 0;
     return perm_get("machines", perm) == PERM_ALLOW;
@@ -3493,6 +3521,8 @@ static int db_read(Sess *s, MediaSrc *ms, int *ry0, int *ry1) {
                             .offset = { 0 }, .stride = { (uint32_t)d->stride } };
             d->tex = gpu_tex_dmabuf(&b);
             if (!d->tex) d->gfail = 1;
+            /* a scanout: its 4th byte is never alpha, whatever the fourcc (an A one, from virgl) says (vmpixel.h, #305) */
+            else if (vmpix_opaque(d->fourcc)) gpu_tex_set_opaque(d->tex, 1);
         }
         if (!d->tex && in && !d->rfail) {
             d->ri = dmaread_import(in, d->fd, d->w, d->h, d->stride, d->fourcc, d->mod);
@@ -4683,6 +4713,28 @@ static JSValue f_transfer_aside(JSContext *c, JSValueConst t, int argc, JSValueC
     return JS_NewBool(c, vm_transfer_aside(dir, id, moved, sizeof moved) >= 0);
 }
 
+/* whether the machine may write into its transfer folder (#292; vm/xferwrite.h): transferWrite(dir) → "ask", "read" or
+ * "write", what lord-vm reads at the next start ("ask": never answered, read-only until it is). setTransferWrite(dir,
+ * state) is the person's answer, from the person-only question at a start from the machine's window or from Configure →
+ * Sharing; refused to an AI agent's input (hands_native_guard "vm.setTransferWrite"). The list file is in fsops_protected:
+ * lord-server, here, is its only writer. → true, or false (not a machine, a bad state, the list can't be written) */
+static JSValue f_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX], id[37];
+    if (argc < 1 || machine_dir(c, argv[0], dir, sizeof dir) || machine_id_of(dir, id)) return JS_NULL;
+    return JS_NewString(c, xw_name(xw_state(id, dir)));
+}
+static JSValue f_set_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX], id[37];
+    if (argc < 2 || !JS_IsString(argv[1]) || machine_dir(c, argv[0], dir, sizeof dir) || machine_id_of(dir, id)) return JS_FALSE;
+    const char *v = JS_ToCString(c, argv[1]);
+    int st = v ? xw_parse(v) : -1;
+    if (v) JS_FreeCString(c, v);
+    if (st < 0) return JS_FALSE;
+    return JS_NewBool(c, xw_set(id, dir, st) == 0);
+}
+
 /* renamePlan(dir, name) → { problem, moves, folder, other }: what renaming the machine to name does (6.26; vm_rename_plan,
  * read-only): problem null or 'badName', 'nameTaken' (other: that machine's name), 'folderTaken', 'transferTaken';
  * moves: its folder and transfer folder get the name folder. lord-vm checks it all again under the machine's lock */
@@ -4750,6 +4802,15 @@ static JSValue f_usb_devices(JSContext *c, JSValueConst t, int argc, JSValueCons
     return arr;
 }
 
+/* Hands (hands.h hands_capture_on_refused): an agent's input never gives a machine a USB camera or sound device */
+static int usb_capture_refused(Sess *s, int bus, int dev) {
+    VmUsbDev d;
+    int h = usb_holder(bus, dev);
+    if (h >= 0 && h == (int)(s - sess)) return 0;           /* this machine has it already: nothing changes */
+    int capture = vmusb_find(VMUSB_SYS, bus, dev, &d) ? 1 : (d.flags & (VMUSB_F_VIDEO | VMUSB_F_AUDIO)) != 0;
+    return capture && hands_capture_on_refused(0, 1, js_run_origin());
+}
+
 /* usbAttach(id, bus, dev) → "" asked (poll's usb says how it went), or why not: an errors.json code (vm.usbCameraPerm and
  * vm.usbMicPerm: the app asks for the permission and tries again) */
 static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -4758,6 +4819,9 @@ static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst
     int bus = argc >= 3 ? ival(c, argv[1]) : 0, dev = argc >= 3 ? ival(c, argv[2]) : 0;
     if (!s) return JS_NewString(c, "vm.usbBusy");
     if (bus < 1 || bus > VMUSB_BUS_MAX || dev < 1 || dev > VMUSB_DEV_MAX) return JS_NewString(c, "vm.usbGone");
+    /* a camera or a sound device (a webcam, a headset: its microphone) given to a machine is the person's own doing at
+     * every Hands level; a device that can't be told is treated as one (fail closed). Taking one out is never refused */
+    if (usb_capture_refused(s, bus, dev)) return JS_NewString(c, "hands.refused");
     const char *why = usb_attach(s, bus, dev, 1);
     if (why[0]) { snprintf(s->usb_err, sizeof s->usb_err, "%s", why); s->usb_errs++; }
     return JS_NewString(c, why);
@@ -4777,6 +4841,9 @@ static JSValue f_usb_auto(JSContext *c, JSValueConst t, int argc, JSValueConst *
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     if (!s || s->vm < 0 || !JS_IsString(argv[1])) return JS_FALSE;
+    /* a rule names a maker and a product, never what the device is, and it gives the device to the machine by itself
+     * from then on (a camera too): a new rule is the person's own doing at every Hands level; removing one never is */
+    if (hands_capture_on_refused(0, JS_ToBool(c, argv[2]), js_run_origin())) return JS_FALSE;
     const char *r = JS_ToCString(c, argv[1]);
     int ok = r && vm_usb_rule_valid(r);
     if (ok) {
@@ -5032,6 +5099,20 @@ static JSValue f_sound(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (JS_IsNumber(v)) { double d = 0; JS_ToFloat64(c, &d, v); if (d >= 0 && d <= 100) vo = (int)(d + 0.5); else ok = 0; } else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     if (!ok) return JS_NULL;
+    /* the machine's microphone turned on is the person's own doing at every Hands level (hands.h), and so is another
+     * input device while it is on (another microphone goes on); off, the output and the volume are never refused. What
+     * is on now is the running session's word where there is one (machine.json may lag behind it), and every session
+     * of this machine must agree */
+    {
+        int was = hands_capture_same(m.microphone, m.sound_in, in), live_n = 0;
+        for (int i = 0; i < MAX_SESS; i++) {
+            const Sess *s = &sess[i];
+            if (!s->used || s->vm < 0 || s->ended || strcmp(s->dir, dir)) continue;
+            int same = hands_capture_same(s->mic_allowed, s->snd_in, in);
+            was = live_n++ ? (was && same) : same;
+        }
+        if (hands_capture_on_refused(was, mi, js_run_origin())) return JS_NULL;
+    }
     int live = 0, job = 0;
     for (int i = 0; i < MAX_SESS; i++) {
         Sess *s = &sess[i];
@@ -6610,6 +6691,33 @@ static JSValue f_key_enter(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewBool(c, ok);
 }
 
+/* keyEnterSecret(id, handle, name) → bool: keyEnter with the recovery key typed into a secret field (secret/secfield.h,
+ * docs/TEXT-INPUT-SECRET.md): the same vmkey_enter, given the field's buffer. The person's doing only; the field is wiped
+ * and closed whatever happens */
+typedef struct { const char *id, *name; int ok; } KeySecret;
+static void key_secret_use(const char *text, size_t bytes, void *ctx) {
+    KeySecret *k = ctx;
+    char typed[PKF_MAX + 1];
+    if (bytes > PKF_MAX || memchr(text, 0, bytes)) return;
+    memcpy(typed, text, bytes);
+    typed[bytes] = 0;
+    k->ok = !vmkey_enter(k->id, typed, k->name);
+    explicit_bzero(typed, sizeof typed);
+}
+static JSValue f_key_enter_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0;
+    if (argc > 1) JS_ToInt32(c, &h, argv[1]);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *id = argc > 0 ? JS_ToCString(c, argv[0]) : NULL, *nm = argc > 2 ? JS_ToCString(c, argv[2]) : NULL;
+    KeySecret k = { id, nm, 0 };
+    if (id && nm && h > 0 && vm_uuid_valid(id) && vm_name_valid(nm)) secfield_take(h, key_secret_use, &k);
+    if (h > 0) secfield_close(h);
+    if (id) JS_FreeCString(c, id);
+    if (nm) JS_FreeCString(c, nm);
+    return JS_NewBool(c, k.ok);
+}
+
 /* ---- Export (6.4): lord-vm --export, and the import of an export ---- */
 
 /* a folder the person may read (and, with write, write) here, as lord.fs allows: its real path inside home or under
@@ -6709,7 +6817,7 @@ static JSValue f_import_export(JSContext *c, JSValueConst t, int argc, JSValueCo
 
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("keyState", 2, f_key_state), JS_CFUNC_DEF("keyNew", 1, f_key_new), JS_CFUNC_DEF("keyCopy", 1, f_key_copy),
-    JS_CFUNC_DEF("keyEnter", 3, f_key_enter), JS_CFUNC_DEF("export", 2, f_export), JS_CFUNC_DEF("exportInfo", 1, f_export_info),
+    JS_CFUNC_DEF("keyEnter", 3, f_key_enter), JS_CFUNC_DEF("keyEnterSecret", 3, f_key_enter_secret), JS_CFUNC_DEF("export", 2, f_export), JS_CFUNC_DEF("exportInfo", 1, f_export_info),
     JS_CFUNC_DEF("importExport", 1, f_import_export),
     JS_CFUNC_DEF("available", 0, f_available), JS_CFUNC_DEF("host", 0, f_host), JS_CFUNC_DEF("list", 0, f_list), JS_CFUNC_DEF("groups", 0, f_groups), JS_CFUNC_DEF("link", 2, f_link), JS_CFUNC_DEF("groupCreate", 1, f_group_create), JS_CFUNC_DEF("groupFresh", 2, f_group_fresh), JS_CFUNC_DEF("groupSet", 2, f_group_set), JS_CFUNC_DEF("create", 1, f_create), JS_CFUNC_DEF("hostDefaults", 0, f_host_defaults), JS_CFUNC_DEF("job", 1, f_job),
     JS_CFUNC_DEF("groupDelete", 1, f_group_delete), JS_CFUNC_DEF("groupRename", 2, f_group_rename), JS_CFUNC_DEF("groupRenamePlan", 2, f_group_rename_plan), JS_CFUNC_DEF("groupRepair", 1, f_group_repair),
@@ -6725,7 +6833,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("cloneInfo", 1, f_clone_info), JS_CFUNC_DEF("clone", 2, f_clone), JS_CFUNC_DEF("compact", 2, f_compact),
     JS_CFUNC_DEF("storage", 0, f_storage), JS_CFUNC_DEF("record", 1, f_record), JS_CFUNC_DEF("console", 1, f_console),
     JS_CFUNC_DEF("shell", 3, f_shell), JS_CFUNC_DEF("guestNotes", 1, f_guest_notes), JS_CFUNC_DEF("guestLinkAnswer", 3, f_guest_link_answer),
-    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
+    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("transferWrite", 1, f_transfer_write), JS_CFUNC_DEF("setTransferWrite", 2, f_set_transfer_write), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
     JS_CFUNC_DEF("clipboardApply", 2, f_clip_apply), JS_CFUNC_DEF("clipboardSendHost", 2, f_clip_send_host),
     JS_CFUNC_DEF("clipboardGate", 3, f_clip_gate), JS_CFUNC_DEF("clipboardAnswer", 3, f_clip_answer), JS_CFUNC_DEF("clipboardPreview", 2, f_clip_preview), JS_CFUNC_DEF("sendFile", 3, f_send_file), JS_CFUNC_DEF("files", 1, f_files), JS_CFUNC_DEF("received", 1, f_received), JS_CFUNC_DEF("receiveCancel", 2, f_receive_cancel), JS_CFUNC_DEF("fileCancel", 2, f_file_cancel), JS_CFUNC_DEF("removeBase", 1, f_remove_base),
     JS_CFUNC_DEF("importPlan", 2, f_import_plan), JS_CFUNC_DEF("importMachine", 1, f_import), JS_CFUNC_DEF("importInfo", 1, f_import_info),

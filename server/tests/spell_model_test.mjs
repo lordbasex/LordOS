@@ -35,16 +35,16 @@ eq('no dictionary for a script: not checked (right to left stays clean)', words(
 eq('Arabic checked when an Arabic dictionary is in use', words('مرحبا hola', new Set(['arabic'])), ['مرحبا']);
 
 // ---- ranges ----
-const known = { wrold: false, tset: false, Hello: true, this: true, is: true, lumo: false, Lumo: false, LordOS: false };
+const known = { wrold: false, tset: false, Hello: true, this: true, is: true, alma: false, Alma: false, LordOS: false };
 const verdict = (w) => known[w];
 const text = 'Hello wrold, this is a tset';
 const tk = spellWords(text);
 eq('the bad ranges', badRanges(tk, verdict), [[6, 11], [23, 27]]);
 eq('the word being typed is not underlined', badRanges(tk, verdict, { caret: 27 }), [[6, 11]]);
 eq('the person\'s words are good', badRanges(tk, verdict, { personal: new Set(['wrold']) }), [[23, 27]]);
-eq('a lower-case word is good capitalised', personalGood('Lumo', new Set(['lumo'])), true);
-eq('a capitalised word (a name) stays capitalised', personalGood('lumo', new Set(['Lumo'])), false);
-eq('ALL CAPS of a lower-case word is not its capitalisation', personalGood('LUMO', new Set(['lumo'])), false);
+eq('a lower-case word is good capitalised', personalGood('Alma', new Set(['alma'])), true);
+eq('a capitalised word (a name) stays capitalised', personalGood('alma', new Set(['Alma'])), false);
+eq('ALL CAPS of a lower-case word is not its capitalisation', personalGood('ALMA', new Set(['alma'])), false);
 eq('unknown words once each', unknownWords(spellWords('one two one three'), () => undefined), ['one', 'two', 'three']);
 eq('unknown words capped', unknownWords(spellWords(Array.from({ length: 100 }, (_, i) => `w${'abcdefghij'[i % 10]}${'abcdefghij'[Math.floor(i / 10)]}`).join(' ')), () => undefined).length, BATCH);
 eq('known words not asked again', unknownWords(tk, verdict), ['a'].filter(() => false));

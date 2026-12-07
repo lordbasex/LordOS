@@ -13,7 +13,7 @@ export const TRANSLATE_LANGS = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 
 const COMMON = ['en', 'es', 'pt', 'fr', 'de', 'it', 'zh-Hans', 'ja'];
 export const TARGETS_MAX = 10;
 
-// The model Writing uses: the one chosen for Lumo (Settings → AI → Brain) when installed, else the first installed;
+// The model Writing uses: the one chosen for Alma (Settings → AI → Brain) when installed, else the first installed;
 // null when Writing is off, there is no engine or no model.
 export function writingModel({ on, available, models, chosen }) {
   if (!on || !available || !Array.isArray(models) || !models.length) return null;

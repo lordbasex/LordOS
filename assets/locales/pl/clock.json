@@ -52,5 +52,6 @@
   "sw.stop": "Stop",
   "sw.lap": "Okrążenie",
   "sw.reset": "Wyzeruj",
-  "sw.lapN": "Okrążenie {n}"
+  "sw.lapN": "Okrążenie {n}",
+  "world.remove": "Usuń: {city}"
 }

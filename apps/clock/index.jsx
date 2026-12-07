@@ -135,7 +135,9 @@ function CityRow({ zone, now, local, onRemove }) {
         <Text style={{ fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{local ? `${cityName(local)}${z.abbr ? ` · ${z.abbr}` : ''}` : `${day}, ${diff}${z.abbr && !/^[+-]/.test(z.abbr) ? ` · ${z.abbr}` : ''}`}</Text>
       </View>
       <Text style={{ fontSize: 28, fontWeight: 300, color: t.text, whiteSpace: 'nowrap', textAlign: 'end' }}>{formatTime(d)}</Text>
-      <View onClick={onRemove} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: hover && onRemove ? t.control : 'transparent' }}>
+      {/* named with its city: every row's ✕ read the same (QA ws226, F10) */}
+      <View onClick={onRemove} accessibilityRole={onRemove ? 'button' : undefined} accessibilityLabel={onRemove ? tr('clock.world.remove', { city: cityName(zone) }) : undefined}
+        style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: hover && onRemove ? t.control : 'transparent' }}>
         <Text style={{ fontSize: 11, fontWeight: 600, color: hover && onRemove ? t.text : 'transparent' }}>✕</Text>
       </View>
     </View>
@@ -196,9 +198,9 @@ function AlarmEditor({ alarm, onClose }) {
       <View style={{ width: 380, maxWidth: '92%', borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`, boxShadow: '0 12px 40px rgba(0,0,0,0.45)', padding: spacing.xl, gap: spacing.l }}>
         <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{alarm ? tr('clock.alarm.edit') : tr('clock.alarm.new')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, direction: 'ltr' }}>
-          <Stepper value={h} onChange={setH} min={0} max={23} format={pad} />
+          <Stepper value={h} onChange={setH} min={0} max={23} format={pad} label={tr('clock.timer.h')} />
           <Text style={{ fontSize: 22, color: t.text }}>:</Text>
-          <Stepper value={m} onChange={setM} min={0} max={59} format={pad} />
+          <Stepper value={m} onChange={setM} min={0} max={59} format={pad} label={tr('clock.timer.m')} />
         </View>
         <Text style={{ fontSize: 28, fontWeight: 300, color: t.text, textAlign: 'center' }}>{formatTime(d)}</Text>
         <View style={{ gap: 6 }}>
@@ -283,7 +285,7 @@ function Timer() {
           {[[hh, setHh, 23, 'clock.timer.h'], [mm, setMm, 59, 'clock.timer.m'], [ss, setSs, 59, 'clock.timer.s']].map(([v, fn, max, key]) => (
             <View key={key} style={{ alignItems: 'center', gap: 4 }}>
               <Text style={{ fontSize: 11, color: t.textDim }}>{tr(key)}</Text>
-              <Stepper value={v} onChange={fn} min={0} max={max} format={pad} />
+              <Stepper value={v} onChange={fn} min={0} max={max} format={pad} label={tr(key)} />
             </View>
           ))}
         </View>

@@ -28,7 +28,8 @@ eq('no notice for an inherited name', movedThemeNotice({ themeMoved: '__proto__'
 // the theme is gone from the tree: nothing would load it as an official theme any more
 eq('themes/celeste is not in the tree', fs.existsSync(new URL('../../themes/celeste', import.meta.url)), false);
 const cat = JSON.parse(fs.readFileSync(new URL('../../themes/catalog.json', import.meta.url), 'utf8'));
-eq('nor in the pinned catalog', cat.themes.map((t) => t.id), ['default', 'classic', 'workspaces', 'luna']);
+eq('nor in the pinned catalog', cat.themes.map((t) => t.id).includes('celeste'), false);
+eq('the pinned catalog keeps the official styles', ['default', 'classic', 'workspaces', 'luna'].every((id) => cat.themes.some((t) => t.id === id)), true);
 
 console.log(bad ? `themes-moved-test: ${bad} of ${n} failed` : `themes-moved-test: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

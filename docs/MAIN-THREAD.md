@@ -23,6 +23,10 @@ Always on, in every session (`server/src/ui/js.c`):
   what ran, whose it was (the window of the node the event was for, or of the last node React touched;
   `shell` for the theme's own bars and panels), how many nodes React made and changed, and where the
   JavaScript was when it passed the limit: a stack sampled from QuickJS's interrupt handler.
+  An isolated app (`lord-server --app mail`) has its own detector and its own log (`apps/mail.log`): its lines
+  say `app mail` there. Until QA ws219 they said `shell` too (an app's tree has no window frame of its own), and
+  Mail redrawing its whole window at every event of lord-maild was read as the desktop's bars doing it; which log
+  a stall line is in says whose thread stalled.
 - Every native `lord.<namespace>.<function>()` call is timed too; one longer than 20 ms is logged by name
   (`stall: 63.1 ms call media.hwDecode`). The core drawing calls (`lord.setStyle`, `lord.appendChild`, …) are
   not wrapped.
@@ -285,6 +289,36 @@ lines now carry their JavaScript caller (the stall detector above), which named 
 | The shell's first `__lordTick` | 1095 | 92–100 (two boots) | `fs.recent` (1006 ms; now `recentCached` on the workers), then `pkg.upgrades` (655 ms) |
 | `pkg.available` while the theme loads (`sdk/updates.js`) | 640 | under 0.1 | it opened the index; now only its header is read |
 | The crown menu's update count (`storeUpdates`) | 648 once, on the main thread | the call only | `lord.pkg.upgradeCountAsync` on a worker, 15 s after the start, then at most once a minute (`sdk/lazycount.js`) |
+
+## A session start on a cold, busy disk (0.8.10, QA of ws229)
+
+The first session after an upgrade, on a test VM whose host was overloaded, spent 17 s of the main thread in
+uninterruptible disk waits (`portal.set`, `layout tree`, two watchdog stops of the JavaScript). Reproduced headless with
+`server/tests/coldstart_slowdisk.sh` (sudo): a fresh ext4 image on a loop device (mounted again before each run, so nothing on it is cached) holding the
+LordOS tree, the session's home and copies of `/usr/share/{fonts,themes,applications,icons}` (bind-mounted in a private
+mount namespace), the session in a cgroup with `io.max` `riops=40 rbps=4194304 wiops=40 wbps=4194304` on that loop
+device. What the main thread waited for, and what does it now:
+
+| What | Read on the main thread | Now |
+|---|---|---|
+| `lord.locale.languages` | every language's `meta.json` | read first by `startwarm.c`'s thread |
+| `lord.apps.linux` | every `.desktop` file and the icon it names | read first by `startwarm.c`'s thread |
+| The first text Inter lacks (`layout tree`) | the font catalog: a few pages of each of 339 font files | `fonts.c`: a per-folder cache (files only `stat()`ed), and the first catalog built on its own thread; layout doesn't wait for it |
+| `portal.set` | the GTK themes in `/usr/share/themes` | read first by `startwarm.c`'s thread |
+| Log out (`settings.save`, durable) | `fsync` of `settings.json` on the click | queued on bgsave's worker; `main.c` waits for it before the session ends |
+
+Two runs each (stalls over 100 ms in the first 40 s; the stall detector's lines):
+
+| Build | Total | Longest | Watchdog stops |
+|---|---|---|---|
+| Before | 22.1–22.2 s | `layout tree` 12.6–12.7 s, `locale.languages` 5.7 s, `apps.linux` 3.1 s | 1 (main loop away 13.5 s) |
+| After, first session (no catalog cache yet) | 2.6–3.2 s | `apps.linux` 1.4–1.6 s; the catalog arrives at 18.7 s and the text is laid out again | 0 |
+| After, the sessions that follow | 1.3–1.4 s | the shell's first `__lordTick` 0.6 s | 0 |
+
+The rule it follows: work whose result the session needs soon is either done on a thread and handed over (the font
+catalog), or, when the main thread must keep deciding it itself, read once first by a thread that throws it away, so
+the main thread finds the kernel's caches full. Never an `fsync` on the main thread for something the end of the
+session already waits for.
 
 ## What remains
 

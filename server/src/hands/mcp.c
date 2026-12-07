@@ -4,6 +4,7 @@
 #include "../sec/json.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -14,19 +15,19 @@
 static const char TOOLS[] =
 "{\"tools\":["
 "{\"name\":\"windows_context\",\"description\":\"List the open windows of the LordOS desktop: id, app, title, display, focused, minimized, kind (native, linux, package) and frame. Start here, as tabs_context in a browser.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"}}}},"
 "{\"name\":\"open_app\",\"description\":\"Open an app by its id or its name (\\\"notes\\\", \\\"Files\\\"). Returns the new window's id.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"}},\"required\":[\"app\"]}},"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"app\":{\"type\":\"string\"}},\"required\":[\"app\"]}},"
 "{\"name\":\"open_path\",\"description\":\"Open a file or folder of the home folder or a disk in its default app, through LordOS's own safe open path (a file that would run code is only shown in Files).\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"absolute path\"}},\"required\":[\"path\"]}},"
-"{\"name\":\"close_window\",\"description\":\"Close a window (the app may ask about unsaved changes).\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"}},\"required\":[\"window_id\"]}},"
-"{\"name\":\"read_window\",\"description\":\"Read a window's UI as a tree: one line per button, field, menu, list row, checkbox, tab or text, with its role, name, state, value (never a password's) and box (@x,y wxh in desktop points), and a ref_N to act on. window_id \\\"\\\" is the window in front (with the menu bar and open menus), \\\"desktop\\\" every window. A Linux app's window has no tree: take a screenshot of it.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"filter\":{\"type\":\"string\",\"enum\":[\"all\",\"interactive\"]},\"depth\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":60}}}},"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"path\":{\"type\":\"string\",\"description\":\"absolute path\"}},\"required\":[\"path\"]}},"
+"{\"name\":\"close_window\",\"description\":\"Close a window. It waits for the app's own close (up to 8 s: an app may save first) and answers closed:true once the window is gone. If it is still there the answer says why: dialog:true, the window shows a dialog or a sheet of its own (the app is asking, for example about unsaved changes: read_window to see it); closing:true, it was asked to close and had not gone yet (it may still close: check windows_context or events).\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"window_id\":{\"type\":\"string\"}},\"required\":[\"window_id\"]}},"
+"{\"name\":\"read_window\",\"description\":\"Read a window's UI as a tree: one line per button, field, menu, list row, checkbox, tab or text, with its role, name, state, value (never a password's) and box (@x,y wxh in desktop points), and a ref_N to act on. window_id \\\"\\\" is the window in front (with the menu bar and open menus), \\\"desktop\\\" every window. A LordOS app in its own process (Mail, Calendar, Contacts, Passwords…) is read the same way: its lines hang under its `app` line and their refs work as any other. A Linux app's window has no tree: take a screenshot of it.\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"window_id\":{\"type\":\"string\"},\"filter\":{\"type\":\"string\",\"enum\":[\"all\",\"interactive\"]},\"depth\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":60}}}},"
 "{\"name\":\"find\",\"description\":\"Find UI elements by words (\\\"save button\\\", \\\"search field\\\", \\\"Import\\\") in a window or the desktop; returns matching lines with their refs.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},"
-"{\"name\":\"computer\",\"description\":\"Use the mouse and keyboard and see the screen, through LordOS's own input path. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), left_click, right_click, middle_click, double_click, triple_click, hover (at ref or coordinate), left_click_drag (start_coordinate to coordinate), type (text), key (text: chords such as \\\"ctrl+s\\\", \\\"Return\\\", \\\"ctrl+a Delete\\\"; repeat), scroll (ref or coordinate, scroll_direction, scroll_amount), zoom (region [x0, y0, x1, y1]: a closer screenshot; screenshot and zoom take save, a file name, to also write the capture at its full resolution, with the same black areas, as ~/Pictures/LordOS QA/<save>.png for the person), wait (duration seconds, at most 10). Coordinates are pixels of the last screenshot (desktop points before any). Password fields, permission and password prompts and the lock screen are never reachable; the person's own input pauses you for a few seconds. The person sees your own violet cursor: in human mode (the live desktop's default) it glides to each target, hovers, then acts, and types at a person's pace; in machine mode every action is at once and the cursor only flashes where it lands. mode sets it for this call; hands_mode for the session. Your cursor is never in your screenshots.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"window_id\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},"
+"{\"name\":\"computer\",\"description\":\"Use the mouse and keyboard and see the screen, through LordOS's own input path. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), left_click, right_click, middle_click, double_click, triple_click, hover (at ref or coordinate), left_click_drag (start_coordinate to coordinate), type (text), key (text: chords such as \\\"ctrl+s\\\", \\\"Return\\\", \\\"ctrl+a Delete\\\"; repeat), scroll (ref or coordinate, scroll_direction, scroll_amount), zoom (region [x0, y0, x1, y1]: a closer screenshot; screenshot and zoom take save, a file name, to also write the capture at its full resolution, with the same black areas, as ~/Pictures/LordOS QA/<save>.png for the person), wait (duration seconds, at most 10). Coordinates are pixels of the last screenshot (desktop points before any). Password fields, permission and password prompts and the lock screen are never reachable; the person's own input pauses you for a few seconds. The person sees your own violet cursor: in human mode (the live desktop's default) it glides to each target, hovers, then acts, and types at a person's pace; in machine mode every action is at once and the cursor only flashes where it lands. mode sets it for this call; hands_mode for the session. Your cursor is never in your screenshots. Typing or pasting into a terminal runs code: at level approve LordOS asks the person first and shows them the text, so send a terminal one line of at most 160 bytes at a time; at level safe it is refused. A refusal starts with its kind in brackets: [policy] your level never allows it: do not retry or look for another way, tell the person (they set levels in Settings > AI > Hands); [approval] the person was asked and did not say yes: do not repeat it unless they ask you to; [person-only] the person's own place or step: call handoff; [obscured], [stale-ref], [not-found]: read the window again and retry; [app-settling], [user-active], [rate-limited], [busy]: wait a moment and retry; [stopped] (the person pressed Stop: Hands is paused until they press Resume on the notice at the top of their screen or in Settings > AI > Hands), [denied], [off]: stop and ask the person.\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},"
 "\"action\":{\"type\":\"string\",\"enum\":[\"screenshot\",\"left_click\",\"right_click\",\"middle_click\",\"double_click\",\"triple_click\",\"hover\",\"left_click_drag\",\"type\",\"key\",\"scroll\",\"zoom\",\"wait\"]},"
 "\"ref\":{\"type\":\"string\"},\"coordinate\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":2},"
 "\"start_coordinate\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":2},"
@@ -37,14 +38,16 @@ static const char TOOLS[] =
 "\"save\":{\"type\":\"string\",\"description\":\"screenshot and zoom: also save the capture at full resolution (the same black areas) as ~/Pictures/LordOS QA/<save>.png; a bare file name (letters, digits, spaces, . _ -), never a path; an existing file is never replaced\"},"
 "\"mode\":{\"type\":\"string\",\"enum\":[\"human\",\"machine\"],\"description\":\"how this action moves: human (a visible glide, a hover, a person's typing pace) or machine (at once)\"}},\"required\":[\"action\"]}},"
 "{\"name\":\"set_value\",\"description\":\"Set a control's value directly: a text field or text area (the text), a checkbox or switch (true/false), a pop-up or option list (an option's value or label), a slider (a number). Never a password field.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref\":{\"type\":\"string\"},\"value\":{\"type\":[\"string\",\"boolean\",\"number\"]},"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"ref\":{\"type\":\"string\"},\"value\":{\"type\":[\"string\",\"boolean\",\"number\"]},"
 "\"mode\":{\"type\":\"string\",\"enum\":[\"human\",\"machine\"]}},\"required\":[\"ref\",\"value\"]}},"
 "{\"name\":\"hands_mode\",\"description\":\"Choose how your actions move for the rest of this session: human (your cursor glides to each target, hovers, then acts; text at a person's pace; the person can follow you) or machine (every action at once; the cursor only flashes where it lands; faster). default goes back to the desktop's choice (Settings, human on the live desktop, machine on a --headless QA desktop).\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"human\",\"machine\",\"default\"]}},\"required\":[\"mode\"]}},"
 "{\"name\":\"read_app_log\",\"description\":\"Read an app's own log lines (its log file, a web app's, or its lines of the shell's log), optionally only those holding a pattern.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"},\"pattern\":{\"type\":\"string\"},\"max_lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":400}},\"required\":[\"app\"]}},"
-"{\"name\":\"handoff\",\"description\":\"Pass the turn to the person for a step only they may do, then go on by yourself: a sign-in on a web page, typing a password, a person-only page or app (any Refused (hidden-from-agent), Refused (password), Refused (protected-dialog) or Refused (final-action)), a dialog only they may confirm, the final button of a task. Do everything you can first, then call this instead of giving up or asking in the chat. LordOS shows your message in an amber Your turn card on the display of that window (the person can move it), under your name, with Done, continue and Stop, and plays a sound. Write the message as short numbered steps, one per line (at most 6 lines), in the person's language, plain text. point_ref (a ref from read_window or find) or point_coordinate marks the exact control the person must press with a pulsing ring, and the card says to press the marked button: use it for every final button. picture adds a small picture of the window (as you may see it) with that mark on it. grant asks the person to lend you a person-only window (Backups; Settings > Network, Cloud, Web apps, Users, Privacy; Disks): the card shows a Let Claude prepare this window button that only the person can press; if they press it the call returns granted and for up to 15 minutes you may read, see and act in that one window (it ends when the window closes or shows another page, on Stop, or when they take it back). Even then you never reach password fields, prompts or controls marked {final} (Restore, Delete, Connect, Save…), and Enter and shortcuts are refused there: prepare everything, then hand off again with point_ref on the final button. Open the window first (or, with no window_id, ask the person to open it in your steps: the window in front when they press the button is lent). A person-only app or page you can't open yourself (open_app says Refused (hidden-from-agent)): pass app (Backups, Disks, Settings > Network, Cloud, Web apps, Users or Privacy) with grant: true and no window_id: the card's button then says Open <app> and let you prepare it, and when the person presses it LordOS opens it and lends you that window (granted names it). While it is their turn you can't read, click, type or take screenshots. It blocks until the turn ends and says how: done (they pressed Done), granted (they lent you the window), detected (LordOS saw the step end by itself: the window closed, its title changed, or the person-only surface, dialog or prompt in it went away), stopped (they pressed Stop or the panic key: do not go on; ask them in the chat), timeout (no answer in time). After done or detected, look again (read_window or a screenshot) before going on: the step may not be over (a sign-in in two steps); hand the turn over again if it isn't. Never ask the person to tell you or type for you a password, a passphrase or any secret, in the chat or in your message.\","
-"\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},\"app\":{\"type\":\"string\"},\"pattern\":{\"type\":\"string\"},\"max_lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":400}},\"required\":[\"app\"]}},"
+"{\"name\":\"events\",\"description\":\"What happened on the desktop since you last asked, as closed words with no content: a window opened, closed, focused, minimized or restored (app and window id), a dialog or a sheet opened or closed in a window, a system prompt shown or gone, a notification arrived (the app only), an app's own events (Mail: a message arrived, a send finished...), and Hands' own (a level changed, an approval asked or answered, the person's turn started or ended, a window lent or returned). Use it instead of a screenshot to find out whether something happened, and with wait to wait for it (after a click that opens a dialog, after closing one, while something loads): it returns as soon as an event comes. An event never says what a window shows: read_window or a screenshot for that. Without after it continues from the last event you were given. When you are behind (your first call, or events were dropped before you read them) you get the newest events, never the oldest left: missed counts every event you were not given (then look at the desktop again) and last is the present, so your next call goes on from now. n on an event: the same thing happened n times in a row within a few seconds (seq and t are of the last time).\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"after\":{\"type\":\"integer\",\"minimum\":0,\"description\":\"a sequence number: only events after it\"},\"wait\":{\"type\":\"number\",\"minimum\":0,\"maximum\":10,\"description\":\"seconds to wait for the next event when there is none yet\"},\"max\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}}},"
+"{\"name\":\"handoff\",\"description\":\"Pass the turn to the person for a step only they may do, then go on by yourself: a sign-in on a web page, typing a password, a person-only page or app (any Refused (hidden-from-agent), Refused (password), Refused (protected-dialog) or Refused (final-action)), a dialog only they may confirm, the final button of a task. Do everything you can first, then call this instead of giving up or asking in the chat. LordOS shows your message in an amber Your turn card on the display of that window (the person can move it), under your name, with Done, continue and Stop, and plays a sound. Write the message as short numbered steps, one per line (at most 6 lines), in the person's language, plain text. point_ref (a ref from read_window or find) or point_coordinate marks the exact control the person must press with a pulsing ring, and the card says to press the marked button: use it for every final button. picture adds a small picture of the window (as you may see it) with that mark on it. grant asks the person to lend you a person-only window (Backups; Settings > Network, Cloud, Web apps, Users, Privacy; Disks): the card shows a Let Claude prepare this window button that only the person can press; if they press it the call returns granted and for up to 15 minutes you may read, see and act in that one window (it ends when the window closes or shows another page, on Stop, or when they take it back). Even then you never reach password fields, prompts or controls marked {final} (Restore, Delete, Connect, Save…), and Enter and shortcuts are refused there: prepare everything, then hand off again with point_ref on the final button. Open the window first (or, with no window_id, ask the person to open it in your steps: the window in front when they press the button is lent). A person-only app or page you can't open yourself (open_app says Refused (hidden-from-agent)): pass app (Backups, Disks, Settings > Network, Cloud, Web apps, Users or Privacy) with grant: true and no window_id: the card's button then says Open <app> and let you prepare it, and when the person presses it LordOS opens it and lends you that window (granted names it). While it is their turn you can't read, click, type or take screenshots. It blocks until the turn ends and says how: done (they pressed Done), granted (they lent you the window), detected (LordOS saw the step end by itself: the window closed, its title changed, or the person-only surface, dialog or prompt in it went away), stopped (they pressed Stop or the panic key: do not go on; ask them in the chat; Hands stays paused until they press Resume on the notice on their screen or in Settings > AI > Hands), timeout (no answer in time). After done or detected, look again (read_window or a screenshot) before going on: the step may not be over (a sign-in in two steps); hand the turn over again if it isn't. Never ask the person to tell you or type for you a password, a passphrase or any secret, in the chat or in your message.\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},"
 "\"message\":{\"type\":\"string\",\"description\":\"what the person should do, as short steps one per line (at most 6 lines of 160 bytes), plain text, in the person's language (e.g. Open Backups\\nPress the marked Restore button). Shown numbered as your words, never as LordOS's\"},"
 "\"window_id\":{\"type\":\"string\",\"description\":\"the window the step is in (windows_context's id); default the window in front\"},"
 "\"detect\":{\"type\":\"string\",\"enum\":[\"auto\",\"closed\",\"title\",\"surface\",\"none\"],\"description\":\"what else ends the turn besides the Done button: auto (default: the window closing, its title changing, or a person-only surface, dialog or prompt going away), closed (only the window closing), title (its title changing, e.g. a web page after a sign-in), surface (a person-only page, dialog or prompt going away), none (only Done)\"},"
@@ -60,40 +63,116 @@ static const char TOOLS[] =
 
 const char *mcp_tools_json(void) { return TOOLS; }
 
-const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n) {
+/* ---- the tools a level is offered (hands.h "risk and levels") ----
+ * Every tool's risk, next to its name: what it can do at most. tools/list leaves out the ones above the connection's
+ * level (lord-server refuses them anyway: this only keeps them out of the agent's sight). A tool of TOOLS with no row
+ * here fails mcp_tools_selfcheck, and lordos-mcp doesn't start: never a default. `computer` is both: at readonly its
+ * read-only form is offered (screenshot, zoom, wait). `record` only keeps lordos-mcp's own screenshots. */
+static const struct { const char *name; int risk; } TOOL_RISK[] = {
+    { "windows_context", HANDS_R_READ }, { "read_window", HANDS_R_READ }, { "find", HANDS_R_READ }, { "read_app_log", HANDS_R_READ }, { "events", HANDS_R_READ },
+    { "record", HANDS_R_READ },
+    { "computer", HANDS_R_WRITE }, { "set_value", HANDS_R_WRITE }, { "open_app", HANDS_R_WRITE }, { "open_path", HANDS_R_WRITE },
+    { "close_window", HANDS_R_WRITE }, { "hands_mode", HANDS_R_WRITE }, { "handoff", HANDS_R_WRITE },
+};
+static const char COMPUTER_RO[] =
+"{\"name\":\"computer\",\"description\":\"See the screen. Your level is read-only: you can't click, type, press keys or scroll, and nothing you do changes the desktop. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), zoom (region [x0, y0, x1, y1]: a closer screenshot), wait (duration seconds, at most 10). Password fields, prompts and what LordOS keeps from agents are black. A refusal starts with its kind in brackets: [policy] your level never allows it: do not retry, tell the person (they set levels in Settings > AI > Hands).\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\",\"description\":\"in one short clause, why you are doing this (at most 200 bytes, e.g. open the invoice to check its total). Kept as your stated reason in the audit trail the person reads; it changes nothing about what is allowed\"},"
+"\"action\":{\"type\":\"string\",\"enum\":[\"screenshot\",\"zoom\",\"wait\"]},"
+"\"region\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":4,\"maxItems\":4},"
+"\"duration\":{\"type\":\"number\",\"minimum\":0,\"maximum\":10},\"target\":{\"type\":\"string\"},"
+"\"save\":{\"type\":\"string\"}},\"required\":[\"action\"]}}";
+
+int mcp_tool_risk(const char *name) {
+    for (size_t i = 0; name && i < sizeof TOOL_RISK / sizeof TOOL_RISK[0]; i++) if (!strcmp(name, TOOL_RISK[i].name)) return TOOL_RISK[i].risk;
+    return HANDS_R_NONE;
+}
+/* the next tool object of TOOLS at or after *p: its start and length, its name into name[]; 0 when there is no more */
+static int next_tool(const char **p, const char **start, size_t *len, char *name, size_t nn) {
+    const char *s = *p;
+    while (*s && *s != '{') { if (*s == ']') return 0; s++; }
+    if (!*s) return 0;
+    int depth = 0, str = 0;
+    const char *e = s;
+    for (; *e; e++) {
+        if (str) { if (*e == '\\' && e[1]) e++; else if (*e == '"') str = 0; continue; }
+        if (*e == '"') str = 1;
+        else if (*e == '{') depth++;
+        else if (*e == '}' && !--depth) { e++; break; }
+    }
+    if (depth) return 0;
+    name[0] = 0;
+    static const char key[] = "{\"name\":\"";
+    if (!strncmp(s, key, sizeof key - 1)) {
+        const char *n = s + sizeof key - 1, *q = strchr(n, '"');
+        if (q && (size_t)(q - n) < nn) { memcpy(name, n, (size_t)(q - n)); name[q - n] = 0; }
+    }
+    *start = s;
+    *len = (size_t)(e - s);
+    *p = e;
+    return 1;
+}
+int mcp_tools_selfcheck(void) {
+    const char *p = TOOLS + 1, *s;          /* past the outer { */
+    size_t len;
+    char name[48];
+    int n = 0;
+    while (next_tool(&p, &s, &len, name, sizeof name)) {
+        if (!name[0] || mcp_tool_risk(name) == HANDS_R_NONE) return -1;
+        n++;
+    }
+    return n == (int)(sizeof TOOL_RISK / sizeof TOOL_RISK[0]) ? 0 : -1;
+}
+const char *mcp_tools_json_level(int level) {
+    static char *cache[HANDS_L_FULL + 1];
+    if (level < HANDS_L_READONLY || level >= HANDS_L_FULL) return TOOLS;        /* full, or not known yet: every tool */
+    if (cache[level]) return cache[level];
+    size_t cap = sizeof TOOLS + sizeof COMPUTER_RO + 16, k = 0;
+    char *out = malloc(cap);
+    if (!out) return "{\"tools\":[]}";
+    k += (size_t)snprintf(out + k, cap - k, "{\"tools\":[");
+    const char *p = TOOLS + 1, *s;
+    size_t len;
+    char name[48];
+    int first = 1;
+    while (next_tool(&p, &s, &len, name, sizeof name)) {
+        int risk = mcp_tool_risk(name);
+        int ro = level == HANDS_L_READONLY && !strcmp(name, "computer");
+        if (!ro && hands_level_decide(level, risk) != HANDS_D_ALLOW) continue;
+        if (!first) out[k++] = ',';
+        first = 0;
+        if (ro) { memcpy(out + k, COMPUTER_RO, sizeof COMPUTER_RO - 1); k += sizeof COMPUTER_RO - 1; }
+        else { memcpy(out + k, s, len); k += len; }
+    }
+    snprintf(out + k, cap - k, "]}");
+    cache[level] = out;
+    return out;
+}
+
+/* the kind of a failed call, for a program (hands_refusal_kind's words): from the D-Bus error's name and its word */
+const char *mcp_error_kind(const char *error, const char *word) {
     const char *e = error ? error : "";
-    const char *w = word && hands_id_ok(word) ? word : "";
-    if (!strcmp(e, HANDS_ERR_OFF)) snprintf(buf, n, "Hands is off. Ask the person to turn on Settings > AI > Hands for this session, then try again.");
-    else if (!strcmp(e, HANDS_ERR_ASKING)) snprintf(buf, n, "Waiting for the person to answer LordOS's prompt (This session / Deny) on their screen. Try again in a moment.");
-    else if (!strcmp(e, HANDS_ERR_DENIED)) snprintf(buf, n, "The person denied access to this computer. Do not retry; ask them.");
-    else if (!strcmp(e, HANDS_ERR_STOPPED)) snprintf(buf, n, "The person stopped the agent (Stop or Ctrl+Alt+Esc). Do not retry; ask them what to do.");
-    else if (!strcmp(e, HANDS_ERR_ACTIVE)) snprintf(buf, n, "user is active: the person is using the computer right now. Wait a few seconds and try again.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "protected-dialog"))
-        snprintf(buf, n, "Refused (protected-dialog): a protected dialog is open; only the person answers it. Ask them.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "final-action"))
-        snprintf(buf, n, "Refused (final-action): this control does the final step (it is marked final); only the person presses it. Prepare everything else, then call handoff with point_ref on it.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-key"))
-        snprintf(buf, n, "Refused (grant-key): in a lent window Enter and shortcuts are the person's (they submit or apply). Type, Tab and click fields only; hand off for the final step.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "not-grantable"))
-        snprintf(buf, n, "Refused (not-grantable): that window can't be lent to an agent. Hand off without grant and tell the person what to do.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
-        snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "app-settling"))
-        snprintf(buf, n, "Refused (app-settling): the app hasn't finished taking your last action yet. Take a screenshot and try again in a moment.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "hidden-from-agent"))
-        snprintf(buf, n, "Refused (hidden-from-agent): a person-only surface. Call handoff (with grant: true if you need to prepare that window; for a person-only app or Settings page you can't open, with app: and grant: true, so the person's press opens it and lends it to you) instead of giving up.");
-    else if (!strcmp(e, HANDS_ERR_REFUSED)) snprintf(buf, n, "Refused (%s): LordOS never lets an agent reach that place or field.", w[0] ? w : "refused");
-    else if (!strcmp(e, HANDS_ERR_RATE)) snprintf(buf, n, "Too many actions: slow down and try again in a second.");
-    else if (!strcmp(e, HANDS_ERR_NOTFOUND)) snprintf(buf, n, "Not found: the window or ref is gone. Read the window again for fresh refs.");
-    else if (!strcmp(e, HANDS_ERR_ACCESS)) snprintf(buf, n, "Access denied: LordOS serves only programs of the person's own account.");
-    else if (!strcmp(e, HANDS_ERR_ARGS)) snprintf(buf, n, "Invalid arguments.");
-    else if (!strcmp(e, HANDS_ERR_TURN)) snprintf(buf, n, "It is the person's turn (handoff): wait until it ends; nothing can be read or done meanwhile.");
-    else if (!strcmp(e, HANDS_ERR_BUSY)) snprintf(buf, n, "Busy: another agent's action is in progress, or too many agents are connected. Try again in a moment.");
-    else if (!strcmp(e, "org.freedesktop.DBus.Error.ServiceUnknown") || !strcmp(e, "org.freedesktop.DBus.Error.NameHasNoOwner") ||
-             !strcmp(e, "org.freedesktop.DBus.Error.UnknownObject") || !strcmp(e, "org.freedesktop.DBus.Error.UnknownMethod"))
-        snprintf(buf, n, "No LordOS session answers on this bus (is this LordOS, and is the desktop running?).");
-    else snprintf(buf, n, "The action failed.");
+    static const struct { const char *err; int rc; } MAP[] = {
+        { HANDS_ERR_OFF, HANDS_E_OFF }, { HANDS_ERR_ASKING, HANDS_E_ASKING }, { HANDS_ERR_DENIED, HANDS_E_DENIED },
+        { HANDS_ERR_STOPPED, HANDS_E_STOPPED }, { HANDS_ERR_ACTIVE, HANDS_E_ACTIVE }, { HANDS_ERR_RATE, HANDS_E_RATE },
+        { HANDS_ERR_NOTFOUND, HANDS_E_NOTFOUND }, { HANDS_ERR_ARGS, HANDS_E_ARGS }, { HANDS_ERR_BUSY, HANDS_E_BUSY },
+        { HANDS_ERR_TURN, HANDS_E_TURN },
+    };
+    if (!strcmp(e, HANDS_ERR_REFUSED)) return hands_refusal_kind(HANDS_E_REFUSED, hands_why_of(word));
+    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++) if (!strcmp(e, MAP[i].err)) return hands_refusal_kind(MAP[i].rc, 0);
+    return "failed";
+}
+
+const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n) { return hands_error_text(error, word, buf, n); }
+
+const char *mcp_noanswer_text(int timed_out, char *buf, size_t n) {
+    if (!timed_out) return hands_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, buf, n);
+    snprintf(buf, n, "LordOS did not answer this call in time. It may or may not have been done: read the window again before going on, and do not repeat the action blindly.");
     return buf;
+}
+
+int mcp_forgotten(const char *error, const char *member, int granted) {
+    if (!granted || !error || !member || strcmp(error, HANDS_ERR_DENIED)) return 0;
+    return strcmp(member, "Hello") && strcmp(member, "Hello2");
 }
 
 /* the agent's own text, to say it back: printable ASCII and UTF-8 only (no control or format bytes), " as ', at most
@@ -157,7 +236,7 @@ const char *mcp_handoff_text(const char *json, char *buf, size_t n) {
     else if (!strcmp(res, "granted") && parsed && json_str(d.root, "window") && hands_id_ok(json_str(d.root, "window")))
         snprintf(buf, n, "granted: the person lent you window %s (grant %.0f) for %.0f minutes. Read it again now: you may read, see and act in that window only. Password fields, prompts and controls marked {final} stay the person's, and Enter and shortcuts are refused there. Prepare everything, then call handoff with point_ref on the final button.",
                  json_str(d.root, "window"), json_num(d.root, "grant", 0), json_num(d.root, "minutes", 15));
-    else if (!strcmp(res, "stopped")) snprintf(buf, n, "stopped: the person stopped the agent. Do not go on; ask them in the chat what to do.");
+    else if (!strcmp(res, "stopped")) snprintf(buf, n, "stopped: the person stopped the agent and Hands is paused. Do not go on; ask them in the chat what to do. Only they resume it: Resume on the notice at the top of their screen, or Settings > AI > Hands.");
     else if (!strcmp(res, "timeout")) snprintf(buf, n, "timeout: the person did not finish in time (%.0f s). Ask them in the chat, or hand the turn over again.", secs);
     else snprintf(buf, n, "The turn ended (unknown).");
     size_t k = strlen(buf);
@@ -392,4 +471,24 @@ uint8_t *mcp_gif(const McpFrame *f, int n, int delay_cs, size_t *len) {
     if (o.oom) { free(o.p); return NULL; }
     *len = o.n;
     return o.p;
+}
+
+int mcp_token_read(const char *home, char *out, size_t n) {
+    if (!out || n <= MCP_TOKEN_HEX) return -1;
+    out[0] = 0;
+    char p[PATH_MAX];
+    if (!home || home[0] != '/' || (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/token", home) >= sizeof p) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    struct stat st;
+    char buf[MCP_TOKEN_HEX + 2];
+    ssize_t r = -1;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == getuid() && !(st.st_mode & 077) && st.st_size == MCP_TOKEN_HEX + 1)
+        r = read(fd, buf, sizeof buf);
+    close(fd);
+    int ok = r == MCP_TOKEN_HEX + 1 && buf[MCP_TOKEN_HEX] == '\n';
+    for (int i = 0; ok && i < MCP_TOKEN_HEX; i++) ok = (buf[i] >= '0' && buf[i] <= '9') || (buf[i] >= 'a' && buf[i] <= 'f');
+    if (ok) { memcpy(out, buf, MCP_TOKEN_HEX); out[MCP_TOKEN_HEX] = 0; }
+    explicit_bzero(buf, sizeof buf);
+    return ok ? 0 : -1;
 }

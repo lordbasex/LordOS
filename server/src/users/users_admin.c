@@ -11,6 +11,8 @@
  *                  in the requester's home folder; PNG or JPEG up to 4 MB)
  *                  (your own: anyone; someone else's: only an administrator)
  *   user-autologin name or empty                       (/etc/lordos/session.conf)
+ *   user-verify    the requester's own login password  (anyone: is it right? Only yes or no; verify_limit.h's
+ *                                                       limit on guessing; for Hands' persistent grant)
  *   admin-rescue-status                                (anyone, read-only: LOG users.rescueState state=<word>)
  *   admin-rescue   root password                       (anyone, only while nobody is an administrator)
  *
@@ -18,6 +20,7 @@
  * 59999), never your own account when deleting nor the last administrator. Passwords go through
  * chpasswd's standard input, never in argv. Avatars live in /var/lib/lordos/users
  * (read by the login screen, which can't get into home folders). */
+#include "verify_limit.h"
 #include "users_admin.h"
 #include "admin_rescue.h"
 #include "admingroups.h"
@@ -37,6 +40,7 @@
 #include <sys/fsuid.h>
 #include <sys/stat.h>
 #include <syslog.h>
+#include <time.h>
 #include <unistd.h>
 
 #define USERS_DIR "/var/lib/lordos/users"
@@ -302,18 +306,106 @@ void users_act_del(const AdminReq *r, const char *arg, size_t len) {
     free(buf);
 }
 
+/* The session user's own login password, checked as root under verify_limit.h's limit on guessing (one attempt at a
+ * time per uid, VERIFY_FAIL_DELAY seconds before a wrong answer's reply, VERIFY_MAX_FAILS wrong in a row lock it for
+ * VERIFY_LOCKOUT seconds; the count is a file only root writes, /run/lordos/user-verify.<uid>). Every place that would
+ * tell whether a password is the user's goes through here, so there is one count and no second oracle: user-verify and
+ * user-passwd's check of the current password. *secs: the seconds a lockout has left (VERIFY_LOCKED). The delay of a
+ * wrong answer is slept here, with the lock held. */
+enum { VERIFY_RIGHT = 1, VERIFY_WRONG = 0, VERIFY_LOCKED = -1, VERIFY_BUSY = -2, VERIFY_FAILED = -3, VERIFY_NO_PASSWORD = -4 };
+#define VERIFY_STATE_FMT RUN_DIR "/user-verify.%u"
+static long long boot_seconds(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_BOOTTIME, &ts)) return 0;
+    return (long long)ts.tv_sec;
+}
+static int verify_own(const AdminReq *r, const char *pass, const char *what, long long *secs) {
+    *secs = 0;
+    struct passwd *pw = person(r->user);
+    char path[64];
+    snprintf(path, sizeof path, VERIFY_STATE_FMT, (unsigned)r->uid);
+    mkdir(RUN_DIR, 0755);
+    int fd = pw && pw->pw_uid == r->uid ? open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600) : -1;
+    struct stat st;
+    int res = VERIFY_FAILED;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0) res = VERIFY_FAILED;
+    else if (flock(fd, LOCK_EX | LOCK_NB)) res = VERIFY_BUSY;
+    else {
+        char buf[64] = "";
+        ssize_t n = pread(fd, buf, sizeof buf - 1, 0);
+        if (n > 0) buf[n] = 0;
+        VerifyLimit lim;
+        verify_parse(n > 0 ? buf : "", &lim);
+        long long now = boot_seconds();
+        if ((*secs = verify_wait(&lim, now)) > 0) res = VERIFY_LOCKED;
+        else if (!has_password(getspnam(r->user))) res = VERIFY_NO_PASSWORD;
+        else {
+            int right = pass && valid_pass(pass) && users_check_password(r->user, pass);
+            verify_note(&lim, right, now);
+            size_t w = verify_format(&lim, buf, sizeof buf);
+            if (!w || ftruncate(fd, 0) || pwrite(fd, buf, w, 0) != (ssize_t)w) right = 0;   /* a count that can't be kept: no yes */
+            if (right) res = VERIFY_RIGHT;
+            else {
+                syslog(LOG_AUTHPRIV | LOG_WARNING, "lord-admin: %s: wrong password from %s", what, r->user);
+                sleep(VERIFY_FAIL_DELAY);       /* with the lock held: one try at a time for this user */
+                *secs = verify_wait(&lim, now + VERIFY_FAIL_DELAY);
+                res = lim.until > now ? VERIFY_LOCKED : VERIFY_WRONG;
+            }
+        }
+    }
+    if (fd >= 0) close(fd);
+    return res;
+}
+/* the refusal's code for a result that isn't VERIFY_RIGHT */
+static void verify_refuse(int res, long long secs) {
+    char s[24];
+    snprintf(s, sizeof s, "%lld", secs);
+    if (res == VERIFY_LOCKED) admin_err("users.verifyLocked", "seconds", s, NULL);
+    else if (res == VERIFY_NO_PASSWORD) admin_err("users.noPassword", NULL);
+    else if (res == VERIFY_BUSY) admin_err("users.rescueBusy", NULL);
+    else if (res == VERIFY_WRONG) admin_err("users.wrongPassword", NULL);
+    else admin_err("admin.invalidArgument", NULL);
+}
+
 void users_act_passwd(const AdminReq *r, const char *arg, size_t len) {
     char *buf = strndup(arg, len), *f[3];
     if (!buf || !split(buf, f, 3)) { admin_err("admin.invalidArgument", NULL); free(buf); return; }
     const char *name = f[0], *pass = f[1], *old = f[2];
-    int self = !strcmp(name, r->user);
+    int self = !strcmp(name, r->user), vres = VERIFY_FAILED;
+    long long vsecs = 0;
     if (!person(name) || !valid_pass(pass)) admin_err("users.badNameOrPassword", NULL);
     else if (!self && !r->admin) admin_err("users.passwordNotAllowed", NULL);
-    else if (self && !users_check_password(name, old)) { sleep(1); admin_err("users.wrongPassword", NULL); }
+    /* your own: the current password, under the same count and lockout as user-verify (one limit on guessing, not two) */
+    else if (self && (vres = verify_own(r, old, "user-passwd", &vsecs)) != VERIFY_RIGHT)
+        verify_refuse(vres == VERIFY_NO_PASSWORD ? VERIFY_WRONG : vres, vsecs);     /* no current password to give: as before */
     else if (set_password(name, pass)) admin_err("users.setPasswordFailed", NULL);
     else admin_ok("users.passwordChanged", NULL);
     explicit_bzero(buf, len);
     free(buf);
+}
+
+/* user-verify (approved by the maintainer on 2026-12-02; docs/HANDS.md "Staying on"): is the argument the login
+ * password of the session user? The user is always r->user (the account this helper was started for), never an
+ * argument. The password arrives on the helper's socket as the request's argument (never argv, never the environment),
+ * is never written or logged, and is wiped here and in admin.c after the action. The answer is one code: OK
+ * users.unchanged (yes: it is the password, and nothing was changed), or ERR users.wrongPassword, users.verifyLocked
+ * seconds=<n>, users.noPassword (the account has none: nothing to verify), users.rescueBusy (another attempt of this
+ * user is being checked) or admin.invalidArgument. Runs in a child (A_FORK), so the delay holds no other action.
+ * An empty argument is the question "is there a password to ask for at all?", which burns no attempt and can never be
+ * a yes: ERR users.noPassword when the account has none (or it is locked), ERR admin.invalidArgument when it has one.
+ * It tells nothing about what the password is. */
+void users_act_verify(const AdminReq *r, const char *arg, size_t len) {
+    if (!len) {
+        if (person(r->user) && !has_password(getspnam(r->user))) admin_err("users.noPassword", NULL);
+        else admin_err("admin.invalidArgument", NULL);
+        return;
+    }
+    char *pass = strndup(arg, len);
+    long long secs = 0;
+    int res = pass && strlen(pass) == len ? verify_own(r, pass, "user-verify", &secs) : VERIFY_FAILED;
+    if (res == VERIFY_RIGHT) admin_ok("users.unchanged", NULL);    /* the yes: nothing was changed, and that is all it says */
+    else verify_refuse(res, secs);
+    if (pass) { explicit_bzero(pass, len); free(pass); }
 }
 
 void users_act_admin(const AdminReq *r, const char *arg, size_t len) {

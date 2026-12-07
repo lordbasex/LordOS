@@ -6,6 +6,8 @@
   "confirmRestart": "Ci sono sessioni aperte: il lavoro non salvato andrà perso. Riavviare comunque?",
   "confirmShutdown": "Ci sono sessioni aperte: il lavoro non salvato andrà perso. Spegnere comunque?",
   "error": "Impossibile aprire la sessione.",
+  "langNone": "Nessuna lingua trovata",
+  "langSearch": "Cerca lingue",
   "locked": "Schermo bloccato",
   "noUsers": "Nessun utente",
   "password": "Password",

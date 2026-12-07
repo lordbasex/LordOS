@@ -1,0 +1,99 @@
+// backupstatusmodel.js — the Backups item in the bar (sdk/backupstatus.jsx), with no screen: whether it shows, what the
+// glyph does (still, its arrow turning, a slow pulse with Reduce motion, a warning badge) and what its menu says. It reads
+// the status Backups already pushes (lord.backup, sdk/backup.js) and the person's settings. Tested by
+// server/tests/backup_status_model_test.mjs.
+//
+//   backupItemState(settings, status, appThere)   { shown, mode: 'idle'|'running'|'paused'|'busy'|'error', badge, motion, pct }
+//   backupMenu(status)                            { lines: [{ key, vars, when? }], action: { kind: 'now'|'stop', disabled } }
+//   spinAngle(ms, period)                         the arrow's angle (degrees) at ms; it turns backwards, as time does in Backups
+//   pulseOpacity(ms, period)                      the arrow's opacity with Reduce motion: a slow breath between 0.4 and 1
+//   motionOf(mode, reduce)                        'spin' | 'pulse' | null: what the arrow does (null: no timer at all)
+//
+// The item is OFF until the person turns it on (Backups → Settings → Show in the menu bar, or Settings → Desktop & Dock →
+// Menu Bar): settings.menuBar.backup, false when missing, so a settings.json written before it needs no migration.
+
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+// What the glyph shows. mode:
+//   running   a backup is copying: the arrow turns (pct: 0–100 once the size is known, else null)
+//   paused    a backup waits (the person paused it, or the computer runs on battery): still, no badge
+//   busy      Backups restores, deletes a backup or opens encrypted backups: still, no badge
+//   error     the last backup failed, the chosen disk is not connected or encrypted backups wait for the passphrase:
+//             still, with the badge
+//   idle      everything else (no destination chosen yet is idle too: the menu says it)
+export function backupItemState(s, st, appThere = true) {
+  const bar = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  const shown = bar.backup === true && !!appThere && !!st && typeof st === 'object';
+  const out = { shown, mode: 'idle', badge: false, motion: false, pct: null };
+  if (!st || typeof st !== 'object') return out;
+  const state = String(st.state || 'idle');
+  if (state === 'running') {
+    const p = st.progress || {};
+    const total = num(p.totalBytes);
+    out.mode = 'running';
+    out.motion = true;
+    out.pct = total > 0 ? Math.max(0, Math.min(100, Math.floor((num(p.bytes) * 100) / total))) : null;
+    return out;
+  }
+  if (state === 'paused') { out.mode = 'paused'; return out; }
+  if (state === 'restoring' || state === 'deleting' || state === 'unlocking') { out.mode = 'busy'; return out; }
+  const failed = !!(st.last && st.last.ok === 0);
+  const missing = !!st.dest && (state === 'nodest' || st.destAvailable === false);
+  if (failed || missing || state === 'locked') { out.mode = 'error'; out.badge = true; }
+  return out;
+}
+
+// The menu's lines (dim, not chosen) and its one action. A line is { key, vars } (an i18n key and its values) and, when
+// it names a time, `when` (seconds since 1970) that the screen formats ("today at 05:45") into vars.when.
+//   running   "Backing Up… 42 %" · Stop Backing Up
+//   paused    "Paused" (or "Paused: running on battery") · Stop Backing Up
+//   idle      "Last backup: today at 05:45" (or "No backups yet") · "Next: …" · Back Up Now
+//   error     the reason ("The last backup failed", "The backup disk is not connected", the passphrase line) first
+// Back Up Now is there but off while it can't start: no destination, the disk not connected, encrypted backups locked,
+// or Backups busy restoring or deleting.
+export function backupMenu(st) {
+  const lines = [];
+  if (!st || typeof st !== 'object') return { lines: [{ key: 'backup.unavailable' }], action: { kind: 'now', disabled: true } };
+  const state = String(st.state || 'idle');
+  if (state === 'running' || state === 'paused') {
+    if (state === 'running') {
+      const { pct } = backupItemState({ menuBar: { backup: true } }, st);
+      lines.push(pct == null ? { key: 'backup.item.backingUp' } : { key: 'backup.item.backingUpPct', vars: { pct } });
+    } else lines.push({ key: st.battery ? 'backup.pausedBattery' : 'backup.paused' });
+    return { lines, action: { kind: 'stop', disabled: false } };
+  }
+  const missing = !!st.dest && (state === 'nodest' || st.destAvailable === false);
+  if (state === 'restoring') lines.push({ key: 'backup.restoring' });
+  else if (state === 'deleting') lines.push({ key: 'backup.deleting' });
+  else if (state === 'unlocking') lines.push({ key: 'backup.encWorking' });
+  else if (state === 'locked') lines.push({ key: 'backup.item.locked' });
+  else if (!st.dest) lines.push({ key: 'backup.item.noDest' });
+  else if (missing) lines.push({ key: 'backup.destMissing' });
+  if (st.last && st.last.ok === 0) lines.push({ key: 'backup.item.failed' });
+  const lastOk = num(st.lastOk);
+  if (st.dest) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });
+  const next = num(st.next);
+  if (st.dest && next > 0 && state === 'idle' && !missing) lines.push({ key: 'backup.next', when: next });
+  const canStart = state === 'idle' && !!st.dest && !missing;
+  return { lines, action: { kind: 'now', disabled: !canStart } };
+}
+
+// The turning arrow: one turn every `period` ms, backwards (counterclockwise), to 0.1 degree.
+export function spinAngle(ms, period = 1600) {
+  const p = period > 0 ? period : 1600;
+  const a = -((((num(ms) % p) + p) % p) / p) * 360;
+  return Math.round(a * 10) / 10 || 0;
+}
+
+// Reduce motion: no turning, a slow breath of the arrow instead (0.4 → 1 → 0.4 over `period` ms).
+export function pulseOpacity(ms, period = 2400) {
+  const p = period > 0 ? period : 2400;
+  const x = (((num(ms) % p) + p) % p) / p;
+  return Math.round((0.7 + 0.3 * Math.cos(x * 2 * Math.PI)) * 100) / 100;
+}
+
+// What the arrow does now: it moves only while a backup copies; idle, paused, busy or failed there is no timer at all.
+export const motionOf = (mode, reduce) => (mode === 'running' ? (reduce ? 'pulse' : 'spin') : null);
+
+// How often the arrow is redrawn (ms): 20 frames a second turning, 8 breathing.
+export const FRAME_MS = { spin: 50, pulse: 125 };

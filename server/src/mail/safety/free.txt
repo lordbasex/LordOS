@@ -1,0 +1,5 @@
+# Free mailboxes anyone can open (a Reply-To to one of these, from a sender that isn't one, is a scam sign).
+gmail.com googlemail.com outlook.com hotmail.com hotmail.es hotmail.com.ar hotmail.com.br live.com live.com.ar msn.com
+yahoo.com yahoo.es yahoo.com.ar yahoo.com.br yahoo.com.mx ymail.com aol.com icloud.com me.com mac.com
+proton.me protonmail.com pm.me gmx.com gmx.net gmx.de mail.com yandex.com yandex.ru mail.ru zoho.com tutanota.com tuta.io
+bol.com.br uol.com.br terra.com.br ig.com.br fibertel.com.ar web.de qq.com 163.com 126.com

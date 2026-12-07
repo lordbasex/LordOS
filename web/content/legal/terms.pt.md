@@ -30,7 +30,7 @@ Na máxima medida permitida pela lei, o grupo iPERFEX, os autores e os colaborad
 
 ## Software e links de terceiros
 
-O LordOS instala e executa software feito por outros (pacotes do Debian, navegadores, apps Linux da Loja, apps `.lpk` de outros desenvolvedores). Esse software tem suas próprias licenças e termos, e os autores dele, não nós, são responsáveis por ele. O site tem links para outros sites, como GitHub, PayPal e Mercado Pago; não os controlamos e não somos responsáveis pelo conteúdo nem pelas práticas deles.
+O LordOS instala e executa software feito por outros (pacotes do Debian, navegadores, apps Linux da Loja, e, quando o LordOS 1.0 permitir, apps `.lpk` de outros desenvolvedores). Esse software tem suas próprias licenças e termos, e os autores dele, não nós, são responsáveis por ele. O site tem links para outros sites, como GitHub, PayPal e Mercado Pago; não os controlamos e não somos responsáveis pelo conteúdo nem pelas práticas deles.
 
 ## Doações
 

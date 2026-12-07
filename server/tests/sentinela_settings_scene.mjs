@@ -84,7 +84,7 @@ await flush();
 check('the alert listed', shows('sentinela.title.dangerous'));
 await click(parents.get(textNode('sentinela.title.dangerous')));
 check('opened: the model\'s reason', shows('Parece un minero.'));
-check('… what Lumo analyzed', shows('sentinela.analyzed') && shows('sentinela.fact.programNoPkg') && shows('sentinela.fact.chain') && shows('sentinela.fact.cpu'));
+check('… what Alma analyzed', shows('sentinela.analyzed') && shows('sentinela.fact.programNoPkg') && shows('sentinela.fact.chain') && shows('sentinela.fact.cpu'));
 check('… every closed action', ['end_block', 'pause', 'limit', 'monitor', 'ignore'].every((a) => shows(`sentinela.action.${a}`)));
 check('… and "you decide"', shows('sentinela.youDecide'));
 

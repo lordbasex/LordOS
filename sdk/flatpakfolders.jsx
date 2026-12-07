@@ -132,18 +132,18 @@ export function FlatpakFolderSheets() {
   return (
     <WindowSheet>{(area) => (
       q.type === 'open' ? (
-        <ChoiceDialog area={area} handsDeny title={t('flathub.folders.askTitle', { app: q.app.name, folder: name })}
+        <ChoiceDialog area={area} handsDeny="never" title={t('flathub.folders.askTitle', { app: q.app.name, folder: name })}
           detail={t('flathub.folders.askDetail', { app: q.app.name, folder: shown(q.folder) })}
           choices={[{ id: 'file', label: t('flathub.folders.onlyFile') }, { id: 'folder', label: t('flathub.folders.allowFolder'), primary: true }]}
           dflt="file" cancelLabel={t('flathub.folders.cancel')} onChoose={answer} onCancel={() => answer(null)}>
           <Text style={{ fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{t('flathub.folders.askHint')}</Text>
         </ChoiceDialog>
       ) : q.type === 'pick' ? (
-        <ChoiceDialog area={area} handsDeny title={t('flathub.folders.pickTitle', { folder: name })} detail={t('flathub.folders.pickDetail')}
+        <ChoiceDialog area={area} handsDeny="never" title={t('flathub.folders.pickTitle', { folder: name })} detail={t('flathub.folders.pickDetail')}
           choices={q.apps.map((a) => ({ id: a.id, label: a.name }))} dflt="cancel" cancelLabel={t('flathub.folders.cancel')}
           onChoose={answer} onCancel={() => answer(null)} />
       ) : (
-        <ConfirmDialog area={area} handsDeny title={t('flathub.folders.askTitle', { app: q.app.name, folder: name })}
+        <ConfirmDialog area={area} handsDeny="never" title={t('flathub.folders.askTitle', { app: q.app.name, folder: name })}
           detail={t('flathub.folders.confirmDetail', { app: q.app.name, folder: shown(q.folder) })}
           okLabel={t('flathub.folders.allowFolder')} cancelLabel={t('flathub.folders.cancel')} cautious
           onOk={() => answer('ok')} onCancel={() => answer(null)} />

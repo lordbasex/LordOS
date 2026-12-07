@@ -10,6 +10,19 @@
   "disk.unmounted": "Desmontado",
   "disk.unmountedPath": "Desmontado {path}",
   "disk.verified": "Verificado (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "O outro sistema operacional vai verificar esta partição (chkdsk) na próxima vez que iniciar. Isso é normal",
+  "disk.resize.plugIn": "O computador está na bateria: ligue-o na tomada antes de aplicar",
+  "disk.resize.batteryLow": "A bateria está abaixo de 50%: ligue o computador na tomada, ou a aplicação será recusada",
+  "disk.resize.xfsGrowOnly": "O XFS pode crescer, mas não diminuir",
+  "disk.resize.backupFirst": "Faça uma cópia dos arquivos importantes antes de diminuir uma partição",
+  "disk.resize.restoringTable": "Recolocando a tabela de partições anterior",
+  "disk.resize.tableRestored": "A tabela de partições anterior voltou, exatamente como estava",
+  "disk.resize.writingTable": "Gravando a tabela de partições",
+  "disk.resize.shrinkingFs": "Diminuindo o sistema de arquivos",
+  "disk.resize.growingFs": "Aumentando o sistema de arquivos",
+  "disk.resize.kernelRefused": "O sistema não aceitou o novo tamanho ({errno})",
+  "disk.resize.sandboxFailed": "A ferramenta do sistema de arquivos não pôde ser executada no modo protegido",
+  "disk.resize.tableSaved": "A tabela de partições foi salva em {path}",
   "hw.caseSet": "Gabinete: {case}",
   "hw.firmwareChecked": "Firmware verificado",
   "hw.memoryNoTables": "O firmware não informa módulos de memória",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} falhou (código {code})",
   "install.timezoneWarning": "Aviso: não foi possível definir o fuso horário",
   "install.tabletPowerWarning": "Aviso: não foi possível configurar o botão de energia para um tablet",
+  "install.grubMetaWarning": "Aviso: não foi possível configurar o pacote {package} do GRUB. O sistema inicia, mas as atualizações do GRUB não renovarão o carregador de inicialização",
   "lang.installed": {
     "one": "{count} pacote instalado para “{lang}”",
     "other": "{count} pacotes instalados para “{lang}”"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Memória que as máquinas podem bloquear salva",
   "vm.memlockSet": "Memória da máquina bloqueada",
   "dkms.mokState": "Chave do Secure Boot: {state}",
-  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização."
+  "dkms.mokPassword": "A chave será inscrita na próxima reinicialização.",
+  "net.managedWifi": "Agora o LordOS gerencia {name}. Escolha sua rede Wi-Fi e digite a senha.",
+  "install.dryRun": "Teste sem gravar: nada foi gravado; seriam feitas {count} gravações",
+  "install.bios.restoring": "A restaurar o início do disco e a partição de arranque BIOS",
+  "install.bios.restored": "O início do disco e a partição de arranque BIOS estão como estavam",
+  "install.bios.restoreFailed": "Não foi possível restaurar o início do disco. Há cópias em {sector0} e {biosgrub}",
+  "install.bios.notRestored": "Não foi possível restaurar o início do disco"
 }

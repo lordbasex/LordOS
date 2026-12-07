@@ -10,6 +10,19 @@
   "disk.unmounted": "Ontkoppeld",
   "disk.unmountedPath": "{path} ontkoppeld",
   "disk.verified": "Gecontroleerd (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Het andere besturingssysteem controleert deze partitie (chkdsk) de volgende keer dat het opstart. Dat is normaal",
+  "disk.resize.plugIn": "De computer werkt op de batterij: sluit hem aan op het stroomnet voordat je toepast",
+  "disk.resize.batteryLow": "De batterij staat onder 50%: sluit de computer aan op het stroomnet, anders wordt toepassen geweigerd",
+  "disk.resize.xfsGrowOnly": "XFS kan groeien, maar niet krimpen",
+  "disk.resize.backupFirst": "Maak een reservekopie van belangrijke bestanden voordat je een partitie verkleint",
+  "disk.resize.restoringTable": "De vorige partitietabel wordt teruggezet",
+  "disk.resize.tableRestored": "De vorige partitietabel is terug, precies zoals ze was",
+  "disk.resize.writingTable": "De partitietabel wordt geschreven",
+  "disk.resize.shrinkingFs": "Het bestandssysteem wordt verkleind",
+  "disk.resize.growingFs": "Het bestandssysteem wordt vergroot",
+  "disk.resize.kernelRefused": "Het systeem heeft de nieuwe grootte niet geaccepteerd ({errno})",
+  "disk.resize.sandboxFailed": "Het bestandssysteemprogramma kon niet in zijn beschermde modus worden uitgevoerd",
+  "disk.resize.tableSaved": "De partitietabel is opgeslagen in {path}",
   "hw.caseSet": "Behuizing: {case}",
   "hw.firmwareChecked": "Firmware gecontroleerd",
   "hw.memoryNoTables": "De firmware vermeldt geen geheugenmodules",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} is mislukt (code {code})",
   "install.timezoneWarning": "Waarschuwing: de tijdzone kon niet worden ingesteld",
   "install.tabletPowerWarning": "Waarschuwing: de aan/uit-knop kon niet voor een tablet worden ingesteld",
+  "install.grubMetaWarning": "Waarschuwing: het GRUB-pakket {package} kon niet worden ingesteld. Het systeem start, maar GRUB-updates vernieuwen de bootloader niet",
   "lang.installed": {
     "one": "{count} pakket geïnstalleerd voor ‘{lang}’",
     "other": "{count} pakketten geïnstalleerd voor ‘{lang}’"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Geheugen dat machines mogen vastzetten opgeslagen",
   "vm.memlockSet": "Geheugen van de machine vastgezet",
   "dkms.mokState": "Secure Boot-sleutel: {state}",
-  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd."
+  "dkms.mokPassword": "De sleutel wordt bij de volgende herstart geregistreerd.",
+  "net.managedWifi": "{name} wordt nu door LordOS beheerd. Kies je wifinetwerk en typ het wachtwoord.",
+  "install.dryRun": "Proefrun: er is niets geschreven; er zouden {count} schrijfacties gebeuren",
+  "install.bios.restoring": "Het begin van de schijf en de BIOS-bootpartitie worden teruggezet",
+  "install.bios.restored": "Het begin van de schijf en de BIOS-bootpartitie zijn zoals ze waren",
+  "install.bios.restoreFailed": "Het begin van de schijf kon niet worden teruggezet. Kopieën staan in {sector0} en {biosgrub}",
+  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet"
 }

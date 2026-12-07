@@ -119,5 +119,14 @@
   "encLock": "Khóa",
   "encWorking": "Đang kiểm tra cụm mật khẩu…",
   "notify.lockedTitle": "Bản sao lưu đã được mã hóa",
-  "notify.lockedBody": "Nhập cụm mật khẩu để các bản sao lưu theo lịch có thể tiếp tục."
+  "notify.lockedBody": "Nhập cụm mật khẩu để các bản sao lưu theo lịch có thể tiếp tục.",
+  "menuBar": "Hiển thị trên thanh menu",
+  "menuBarHint": "Một đồng hồ có mũi tên tròn cạnh giờ: bản sao lưu gần nhất và kế tiếp, Sao lưu ngay và Dừng. Tắt cho đến khi bạn bật.",
+  "item.backingUp": "Đang sao lưu…",
+  "item.backingUpPct": "Đang sao lưu… {pct} %",
+  "item.stop": "Dừng sao lưu",
+  "item.open": "Mở Sao lưu",
+  "item.failed": "Lần sao lưu gần nhất không thành công",
+  "item.locked": "Bản sao lưu mã hóa đang bị khóa",
+  "item.noDest": "Chưa chọn ổ đĩa sao lưu"
 }

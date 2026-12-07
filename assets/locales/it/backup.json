@@ -125,5 +125,14 @@
   "encLock": "Blocca",
   "encWorking": "Verifica della passphrase…",
   "notify.lockedTitle": "I backup sono cifrati",
-  "notify.lockedBody": "Inserisci la passphrase affinché i backup pianificati possano continuare."
+  "notify.lockedBody": "Inserisci la passphrase affinché i backup pianificati possano continuare.",
+  "menuBar": "Mostra nella barra dei menu",
+  "menuBarHint": "Un orologio con una freccia circolare accanto all’ora: l’ultimo e il prossimo backup, Esegui backup ora e Interrompi. Disattivato finché non lo attivi.",
+  "item.backingUp": "Backup in corso…",
+  "item.backingUpPct": "Backup in corso… {pct} %",
+  "item.stop": "Interrompi il backup",
+  "item.open": "Apri Backup",
+  "item.failed": "L’ultimo backup non è riuscito",
+  "item.locked": "I backup cifrati sono bloccati",
+  "item.noDest": "Nessun disco di backup scelto"
 }

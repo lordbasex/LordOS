@@ -27,11 +27,16 @@ int  js_broker_rpc_fd(int op, const void *payload, uint32_t len, char *info, siz
 int  js_broker_send(int op, const void *payload, uint32_t len);
 /* Hands: the sync number the session asked for ("hands-sync"), 0 none; taken once */
 uint32_t js_broker_hands_sync_take(void);
+/* Hands: the session's question about this app's own tree ("hands-ask"), 0 none; its JSON into out */
+size_t js_broker_hands_ask_take(char *out, size_t n);
 /* the same RPC passing fds (SCM_RIGHTS, at most 16) with the request: files for lord-maild */
 int  js_broker_rpc_fds(int op, const void *payload, uint32_t len, const int *fds, int nfds, int *status, char **out, uint32_t *outlen);
 /* lord.mail of the isolated system Mail, Calendar, Contacts and Reminders (js_brokermail.c) */
 void js_brokermail_register(JSContext *c, JSValue lord, const char *app_id);
 void js_brokermail_chunk(const char *data, size_t len);
+/* lord.spell and lord.writing of an isolated system app (js_brokerspell.c; nothing for a third-party one) */
+void js_brokerspell_register(JSContext *c, JSValue lord, int system);
+void js_brokervoice_register(JSContext *c, JSValue lord, int system);
 /* lord.media of an isolated app: the camera (js_brokercam.c) */
 void js_brokercam_register(JSContext *c, JSValue lord);
 void js_brokercam_event(const char *data, size_t len);

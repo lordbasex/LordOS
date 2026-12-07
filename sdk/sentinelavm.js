@@ -10,7 +10,7 @@
 //   machineSummary(ev, { language })   the data-only text the model reads (at most SUMMARY_MAX characters)
 //   machineSystemPrompt(lang)          the model's fixed instructions for a machine
 //   machineNoticeActions(alert)        the actions a notification offers (at most three)
-//   vmWhy(ev, t) / vmFactLines(ev, t)  an alert's explanation and its "What Lumo analyzed" lines, in the person's words
+//   vmWhy(ev, t) / vmFactLines(ev, t)  an alert's explanation and its "What Alma analyzed" lines, in the person's words
 //
 // What it reads of a machine: its name, id, role in an anonymity group, network setting, state and why it ended
 // (lord-vm's closed list), QEMU's cgroup counters (CPU, memory), whether QEMU is in its own scope and what its sandbox
@@ -313,7 +313,7 @@ export function machineNoticeActions(alert) {
   return ids.filter((x, i) => ids.indexOf(x) === i).slice(0, 3);
 }
 
-// An alert's words, with the person's t(): why it fired, and the facts lines of "What Lumo analyzed"
+// An alert's words, with the person's t(): why it fired, and the facts lines of "What Alma analyzed"
 const reasonText = (t, reason) => (CRASH_REASONS.has(reason) || reason === 'forced' ? t(`machines.why.${reason}`) : '');
 const listText = (t, ids, ns) => (ids || []).map((x) => t(`sentinela.${ns}.${x}`)).join(', ');
 

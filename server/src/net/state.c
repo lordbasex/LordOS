@@ -2,8 +2,10 @@
  * counters (rtnetlink dumps), DNS, who manages each interface, and change notifications. */
 #include "net.h"
 #include "netpriv.h"
+#include "ifdtake.h"
 #include "../errcode.h"
 
+#include <limits.h>
 #include <net/if.h>                 /* before the linux/ ones */
 
 #include <arpa/inet.h>
@@ -21,6 +23,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 /* ---- who manages an interface ---- */
@@ -29,9 +32,11 @@
  * it appears in /etc/network/interfaces (ifupdown). networkd's state format isn't
  * public, but it has been stable for years; if it changes, the interface shows as free and
  * nothing bad happens (LordOS only touches it if the user configures it). */
-static int networkd_manages(int ifindex) {
-    char path[64], line[128];
-    snprintf(path, sizeof path, "/run/systemd/netif/links/%d", ifindex);
+/* The three readers take a root to look under ("" on the real system): tests/net_test.c "managers" gives them a folder
+ * of fixture files (issue #325: which manager holds an interface must be told, not guessed). */
+static int networkd_manages(const char *root, int ifindex) {
+    char path[PATH_MAX], line[128];
+    snprintf(path, sizeof path, "%s/run/systemd/netif/links/%d", root, ifindex);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     int managed = 0;
@@ -44,37 +49,12 @@ static int networkd_manages(int ifindex) {
     return managed;
 }
 
-static int ifupdown_manages_file(const char *path, const char *ifname, int depth) {
-    FILE *f = fopen(path, "r");
-    if (!f) return 0;
-    char line[256];
-    int found = 0;
-    while (!found && fgets(line, sizeof line, f)) {
-        char w1[32], w2[64];
-        if (sscanf(line, "%31s %63s", w1, w2) != 2) continue;
-        if ((!strcmp(w1, "iface") || !strcmp(w1, "auto") || !strcmp(w1, "allow-hotplug")) && !strcmp(w2, ifname)) found = 1;
-        if (!strcmp(w1, "source-directory") && depth == 0 && !strcmp(w2, "/etc/network/interfaces.d")) {
-            DIR *d = opendir(w2);
-            struct dirent *e;
-            while (d && !found && (e = readdir(d))) {
-                if (e->d_name[0] == '.') continue;
-                char p[340];
-                snprintf(p, sizeof p, "%s/%s", w2, e->d_name);
-                found = ifupdown_manages_file(p, ifname, 1);
-            }
-            if (d) closedir(d);
-        }
-    }
-    fclose(f);
-    return found;
-}
-
 /* NetworkManager (Raspberry Pi OS, most desktop distributions, netplan with renderer NetworkManager)
  * writes one keyfile per device under /run/NetworkManager/devices/<ifindex> with "managed=true" while it
  * drives it. Read without D-Bus; if NetworkManager isn't running the folder is gone (it lives in /run). */
-static int networkmanager_manages(int ifindex) {
-    char path[64], line[128];
-    snprintf(path, sizeof path, "/run/NetworkManager/devices/%d", ifindex);
+static int networkmanager_manages(const char *root, int ifindex) {
+    char path[PATH_MAX], line[128];
+    snprintf(path, sizeof path, "%s/run/NetworkManager/devices/%d", root, ifindex);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     int managed = 0;
@@ -86,16 +66,165 @@ static int networkmanager_manages(int ifindex) {
     return managed;
 }
 
-int managed_by_system(const char *ifname) {
-    if (!strcmp(ifname, "lo")) return 1;
-    int idx = (int)if_nametoindex(ifname);
-    if (idx && networkd_manages(idx)) return 1;
-    if (idx && networkmanager_manages(idx)) return 1;
-    /* /etc/network/interfaces only counts if ifupdown is installed (live-boot writes that
-     * file even without ifupdown: the interface would be left with nobody configuring it) */
-    if (access("/sbin/ifup", X_OK) && access("/usr/sbin/ifup", X_OK)) return 0;
-    return ifupdown_manages_file("/etc/network/interfaces", ifname, 0);
+/* ---- a wpa_supplicant or DHCP client the system runs for it (issue #350) ---- */
+
+int net_proc_holds(const char *comm, const char *cmdline, size_t len, long uid, const char *ifname) {
+    if (uid != 0 || !comm || !cmdline || !ifname || !*ifname) return NET_MGR_NONE;
+    size_t cl = strcspn(comm, "\n");
+    int kind = cl == 14 && !strncmp(comm, "wpa_supplicant", 14) ? NET_MGR_WPA : cl == 8 && !strncmp(comm, "dhclient", 8) ? NET_MGR_DHCLIENT
+             : cl == 6 && !strncmp(comm, "dhcpcd", 6) ? NET_MGR_DHCPCD : NET_MGR_NONE;
+    if (kind == NET_MGR_NONE) return NET_MGR_NONE;
+    char want[24];
+    snprintf(want, sizeof want, "-i%s", ifname);
+    int named = 0;
+    size_t i = 0;
+    /* argv[0] is the program, except for dhcpcd, whose title replaces it */
+    if (kind != NET_MGR_DHCPCD) { while (i < len && cmdline[i]) i++; i++; }
+    for (; i < len;) {
+        const char *a = cmdline + i;
+        size_t n = strnlen(a, len - i);
+        /* LordOS's own wpa_supplicant: its configuration and pid file are under NET_RUN_DIR */
+        if (kind == NET_MGR_WPA && n > strlen(NET_RUN_DIR) && !strncmp(a, NET_RUN_DIR "/", strlen(NET_RUN_DIR) + 1)) return NET_MGR_NONE;
+        /* dhcpcd writes its state into its title ("dhcpcd: wlan0 [ip4]"): the words count one by one */
+        for (size_t j = 0; j < n;) {
+            size_t k = kind == NET_MGR_DHCPCD ? strcspn(a + j, " []") : n - j;
+            if (k > n - j) k = n - j;
+            if ((k == strlen(ifname) && !strncmp(a + j, ifname, k)) || (k == strlen(want) && !strncmp(a + j, want, k))) named = 1;
+            j += k + 1;
+        }
+        i += n + 1;
+    }
+    return named ? kind : NET_MGR_NONE;
 }
+
+/* The candidates in /proc, read once for every interface asked about within a quarter of a second (the shell asks
+ * for all of them on every refresh). */
+#define PROC_TTL_MS 250
+/* Only root's processes take a place in the table (any account can name a process wpa_supplicant and start many); if
+ * root's own still don't fit, every interface is taken as held (overflow): failing closed, never starting a second
+ * supplicant beside one that wasn't recorded. */
+typedef struct { int pid; long uid; char comm[20]; char args[1024]; size_t len; } ProcSeen;
+#define PROC_SEEN_MAX 64
+static struct { char root[PATH_MAX]; long ms; int n, valid, overflow; ProcSeen v[PROC_SEEN_MAX]; } proc_cache;
+
+static long now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+void net_proc_forget(void) { proc_cache.valid = 0; }
+
+static size_t read_small(const char *path, char *buf, size_t n) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    ssize_t r = read(fd, buf, n - 1);
+    close(fd);
+    if (r <= 0) return 0;
+    buf[r] = 0;
+    return (size_t)r;
+}
+
+static void proc_scan(const char *root) {
+    long t = now_ms();
+    if (proc_cache.valid && !strcmp(proc_cache.root, root) && t - proc_cache.ms < PROC_TTL_MS) return;
+    proc_cache.n = 0;
+    proc_cache.overflow = 0;
+    proc_cache.valid = 1;
+    proc_cache.ms = t;
+    snprintf(proc_cache.root, sizeof proc_cache.root, "%s", root);
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s/proc", root);
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        char *end;
+        long pid = strtol(e->d_name, &end, 10);
+        if (*end || pid <= 0) continue;
+        char p[PATH_MAX + 64], comm[20];
+        snprintf(p, sizeof p, "%s/%ld/comm", dir, pid);
+        if (!read_small(p, comm, sizeof comm)) continue;
+        comm[strcspn(comm, "\n")] = 0;
+        if (strcmp(comm, "wpa_supplicant") && strcmp(comm, "dhclient") && strcmp(comm, "dhcpcd")) continue;
+        /* root's only: real and effective uid 0 ("Uid:\t<real>\t<effective>\t…") */
+        char st[2048];
+        snprintf(p, sizeof p, "%s/%ld/status", dir, pid);
+        const char *u = read_small(p, st, sizeof st) ? strstr(st, "\nUid:") : NULL;
+        if (!u) continue;
+        char *q;
+        long ruid = strtol(u + 5, &q, 10), euid = strtol(q, NULL, 10);
+        if (ruid != 0 || euid != 0) continue;
+        if (proc_cache.n == PROC_SEEN_MAX) { proc_cache.overflow = 1; break; }
+        ProcSeen *s = &proc_cache.v[proc_cache.n];
+        snprintf(p, sizeof p, "%s/%ld/cmdline", dir, pid);
+        s->len = read_small(p, s->args, sizeof s->args);
+        if (!s->len) continue;
+        s->uid = 0;
+        s->pid = (int)pid;
+        snprintf(s->comm, sizeof s->comm, "%s", comm);
+        proc_cache.n++;
+    }
+    if (d) closedir(d);
+}
+
+int net_foreign_pids(const char *root, const char *ifname, int kind, int *pids, int max) {
+    if (!root || !ifname || strlen(root) > PATH_MAX - 128) return 0;
+    proc_scan(root);
+    int n = 0;
+    for (int i = 0; i < proc_cache.n && n < max; i++) {
+        ProcSeen *s = &proc_cache.v[i];
+        int k = net_proc_holds(s->comm, s->args, s->len, s->uid, ifname);
+        if (k != NET_MGR_NONE && (!kind || k == kind)) pids[n++] = s->pid;
+    }
+    return n;
+}
+
+static int foreign_kind(const char *root, const char *ifname) {
+    proc_scan(root);
+    if (proc_cache.overflow) return NET_MGR_WPA;           /* more of root's than the table holds: held (fail closed) */
+    int best = NET_MGR_NONE;
+    for (int i = 0; i < proc_cache.n; i++) {
+        ProcSeen *s = &proc_cache.v[i];
+        int k = net_proc_holds(s->comm, s->args, s->len, s->uid, ifname);
+        if (k == NET_MGR_WPA) return k;                    /* the radio's owner says more than its DHCP client */
+        if (k != NET_MGR_NONE && best == NET_MGR_NONE) best = k;
+    }
+    return best;
+}
+
+/* Who configures the interface, looking under root: NET_MGR_*. An interface is LordOS's to configure only at
+ * NET_MGR_NONE. */
+int net_system_manager_at(const char *root, int ifindex, const char *ifname) {
+    if (!root || strlen(root) > PATH_MAX - 128) return NET_MGR_NONE;
+    if (!strcmp(ifname, "lo")) return NET_MGR_LOOPBACK;
+    if (ifindex && networkd_manages(root, ifindex)) return NET_MGR_NETWORKD;
+    if (ifindex && networkmanager_manages(root, ifindex)) return NET_MGR_NETWORKMANAGER;
+    /* /etc/network/interfaces only counts if ifupdown is installed (live-boot writes that
+     * file even without ifupdown: the interface would be left with nobody configuring it). Its lines, or its own
+     * record of having brought the interface up (issue #350: the Debian installer's file holds the Wi-Fi password, is
+     * 0600 and the shell can't read it; and lines edited away by hand leave ifup's processes running) */
+    char a[PATH_MAX], b[PATH_MAX];
+    snprintf(a, sizeof a, "%s/sbin/ifup", root);
+    snprintf(b, sizeof b, "%s/usr/sbin/ifup", root);
+    if ((!access(a, X_OK) || !access(b, X_OK)) && (ifd_names(root, ifname) || ifd_state_up(root, ifname))) return NET_MGR_IFUPDOWN;
+    return foreign_kind(root, ifname);
+}
+
+int net_system_manager(const char *ifname) { return net_system_manager_at("", (int)if_nametoindex(ifname), ifname); }
+
+/* The manager's own name, as its documentation writes it (a proper noun, shown as it is in every language), and a
+ * closed word for the state the shell reads. */
+const char *net_manager_name(int m) {
+    return m == NET_MGR_NETWORKD ? "systemd-networkd" : m == NET_MGR_NETWORKMANAGER ? "NetworkManager" : m == NET_MGR_IFUPDOWN ? "ifupdown" :
+           m == NET_MGR_WPA ? "wpa_supplicant" : m == NET_MGR_DHCLIENT ? "dhclient" : m == NET_MGR_DHCPCD ? "dhcpcd" : "";
+}
+const char *net_manager_word(int m) {
+    return m == NET_MGR_NETWORKD ? "networkd" : m == NET_MGR_NETWORKMANAGER ? "networkmanager" : m == NET_MGR_IFUPDOWN ? "ifupdown" :
+           m == NET_MGR_WPA ? "wpa_supplicant" : m == NET_MGR_DHCLIENT ? "dhclient" : m == NET_MGR_DHCPCD ? "dhcpcd" :
+           m == NET_MGR_LOOPBACK ? "loopback" : "";
+}
+
+int managed_by_system(const char *ifname) { return net_system_manager(ifname) != NET_MGR_NONE; }
 
 int resolved_active(void) {
     char buf[64];
@@ -346,7 +475,8 @@ char *net_interfaces_json(void) {
         const char *type = link_type(k);
         char conf[128];
         snprintf(conf, sizeof conf, NET_IF_DIR "/%s.conf", k->name);
-        const char *managed = managed_by_system(k->name) ? "system" : access(conf, F_OK) == 0 ? "lordos" : "none";
+        int mgr = net_system_manager(k->name);
+        const char *managed = mgr != NET_MGR_NONE ? "system" : access(conf, F_OK) == 0 ? "lordos" : "none";
         if (!strcmp(type, "wireguard") || !strcmp(type, "tun")) {
             /* those of LordOS's VPNs */
             char meta[128];
@@ -362,6 +492,7 @@ char *net_interfaces_json(void) {
         buf_printf(&b, ",\"up\":%s,\"carrier\":%s,\"operstate\":\"%s\",\"mac\":\"%s\",\"mtu\":%d,\"master\":",
                    (k->flags & IFF_UP) ? "true" : "false", (k->flags & IFF_LOWER_UP) ? "true" : "false", k->oper, k->mac, k->mtu);
         buf_json_str(&b, master);
+        buf_printf(&b, ",\"manager\":\"%s\"", net_manager_word(mgr));        /* who holds a "system" one (#325) */
         buf_printf(&b, ",\"managed\":\"%s\",\"rxBytes\":%llu,\"txBytes\":%llu,\"rxPackets\":%llu,\"txPackets\":%llu,\"rxErrors\":%llu,\"txErrors\":%llu,\"addresses\":[",
                    managed, (unsigned long long)k->st.rx_bytes, (unsigned long long)k->st.tx_bytes,
                    (unsigned long long)k->st.rx_packets, (unsigned long long)k->st.tx_packets,

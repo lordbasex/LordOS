@@ -186,7 +186,8 @@ static int parse_key(const uint8_t *b, size_t len, PgpKey *k) {
     const uint8_t *parts[2] = { hdr, b };
     size_t lens[2] = { 3, len };
     sha1(parts, lens, 2, k->fpr);
-    if (k->alg == 1 || k->alg == 3) {
+    if (k->alg == 1 || k->alg == 2 || k->alg == 3) {
+        k->can_encrypt = k->alg != 3 ? 2 : 0;          /* 2: possible, until key flags say (keyring_add) */
         k->alg = PGP_RSA;
         if (read_mpi(&p, end, &k->n, &k->nlen) || read_mpi(&p, end, &k->e, &k->elen)) return -1;
         return 0;
@@ -199,6 +200,22 @@ static int parse_key(const uint8_t *b, size_t len, PgpKey *k) {
         size_t vl;
         if (read_mpi(&p, end, &v, &vl) || vl != 33 || v[0] != 0x40) return -1;
         memcpy(k->ed, v + 1, 32);
+        return 0;
+    }
+    if (k->alg == PGP_ECDH) {
+        static const uint8_t cv25519[] = { 0x2B, 0x06, 0x01, 0x04, 0x01, 0x97, 0x55, 0x01, 0x05, 0x01 };
+        if (end - p < 1 + (long)sizeof cv25519 || p[0] != sizeof cv25519 || memcmp(p + 1, cv25519, sizeof cv25519)) return 1;
+        p += 1 + sizeof cv25519;
+        const uint8_t *v;
+        size_t vl;
+        if (read_mpi(&p, end, &v, &vl) || vl != 33 || v[0] != 0x40) return -1;
+        memcpy(k->cv, v + 1, 32);
+        /* KDF parameters: 03 01 <hash> <cipher> */
+        if (end - p < 4 || p[0] != 3 || p[1] != 1) return -1;
+        k->kdf_hash = p[2];
+        k->kdf_cipher = p[3];
+        if ((k->kdf_hash != HASH_SHA256 && k->kdf_hash != 9 && k->kdf_hash != HASH_SHA512) || k->kdf_cipher < 7 || k->kdf_cipher > 9) return 1;
+        k->can_encrypt = 2;
         return 0;
     }
     return 1;                           /* another algorithm: ignored */
@@ -262,6 +279,35 @@ static int self_sig_time_ok(const Sig *s, const PgpKey *k, int64_t now) {
  * self-signatures count, a primary key without one is dropped, a subkey without a verified binding (0x18) is dropped,
  * and a subkey may sign only when its newest binding says so (key flag 0x02) and carries a verified back-signature
  * (0x19) made by the subkey itself. */
+/* the address of a user ID ("Ana <ana@example.org>" or "ana@example.org"), lower case, into out; 0 when it has none */
+static int uid_email(const uint8_t *u, size_t n, char *out, size_t cap) {
+    const uint8_t *lt = NULL, *gt = NULL;
+    for (size_t i = 0; i < n; i++) { if (u[i] == '<') lt = u + i; else if (u[i] == '>' && lt) gt = u + i; }
+    const uint8_t *s = u, *e = u + n;
+    if (lt && gt && gt > lt) { s = lt + 1; e = gt; }
+    size_t l = (size_t)(e - s);
+    if (!l || l >= cap) return 0;
+    int at = 0;
+    for (size_t i = 0; i < l; i++) {
+        uint8_t c = s[i];
+        if (c == '@') at++;
+        if (c <= 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '<' || c == '>' || c == ',') return 0;
+        out[i] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c);
+    }
+    out[l] = 0;
+    return at == 1 && out[0] != '@' && out[l - 1] != '@';
+}
+
+static void email_add(PgpKey *k, const char *e) {
+    for (int i = 0; i < k->nemails; i++) if (!strcmp(k->emails[i], e)) return;
+    if (k->nemails < 4) snprintf(k->emails[k->nemails++], sizeof k->emails[0], "%s", e);
+}
+
+static void email_drop(PgpKey *k, const char *e) {
+    for (int i = 0; i < k->nemails; i++)
+        if (!strcmp(k->emails[i], e)) { memmove(k->emails[i], k->emails[i + 1], sizeof k->emails[0] * (size_t)(k->nemails - i - 1)); k->nemails--; return; }
+}
+
 static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict, int64_t now) {
     uint8_t *buf;
     long n;
@@ -286,10 +332,16 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
     const uint8_t *pkb = NULL, *skb = NULL, *uid = NULL;    /* bodies of the primary key, the subkey, the user ID */
     size_t pkl = 0, skl = 0, uidl = 0;
     int uidtag = 0;
+    char revoked[8][128];                               /* revoked user IDs' addresses of the current primary key */
+    int nrevoked = 0;
     while ((r = next_packet(buf, (size_t)n, &pos, &p)) > 0) {
         if (p.tag == 6 || p.tag == 14) {
             PgpKey k;
-            if (p.tag == 6) primary = -1;
+            if (p.tag == 6) {
+                if (primary >= 0) for (int i = 0; i < nrevoked; i++) email_drop(&kr->keys[primary], revoked[i]);
+                nrevoked = 0;
+                primary = -1;
+            }
             cur = -1;
             uid = NULL;
             if (p.tag == 14 && primary < 0) continue;      /* subkey without a valid primary */
@@ -318,13 +370,24 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
                 if (s.type == 0x20) {
                     if (!strict || !rev_checkable(&s) || (self_sig_ok(pk, &s, pkb, pkl, NULL, 0, 0, NULL, 0) && s.created >= k->created))
                         k->revoked = 1;
+                } else if (s.type == 0x30 && strict && uid && uidtag == 13) {
+                    /* a user ID revoked by its own key: its address no longer names the key */
+                    char e[128];
+                    if (nrevoked < 8 && self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, uid, uidl) && uid_email(uid, uidl, e, sizeof e))
+                        snprintf(revoked[nrevoked++], sizeof revoked[0], "%s", e);
                 } else if ((s.type >= 0x10 && s.type <= 0x13) || s.type == 0x1f) {
+                    if (strict && s.type != 0x1f && uid && uidtag == 13 && self_sig_time_ok(&s, k, now) &&
+                        self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, uid, uidl)) {
+                        char e[128];
+                        if (uid_email(uid, uidl, e, sizeof e)) email_add(k, e);
+                    }
                     if (s.created >= best_self &&
                         (!strict || (self_sig_time_ok(&s, k, now) && (s.type == 0x1f || uid) &&
                                      self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, s.type == 0x1f ? NULL : uid, uidl)))) {
                         best_self = s.created;
                         k->expires = s.key_expires ? k->created + s.key_expires : 0;
                         if (s.key_flags >= 0) k->can_sign = (s.key_flags & 0x02) != 0;
+                        if (k->can_encrypt) k->can_encrypt = strict ? (s.key_flags >= 0 && (s.key_flags & 0x0C)) ? 1 : 0 : 1;
                         k->bound = 1;
                     }
                 }
@@ -337,6 +400,7 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
                     best_bind = s.created;
                     k->expires = s.key_expires ? k->created + s.key_expires : 0;
                     k->bound = 1;
+                    if (k->can_encrypt) k->can_encrypt = strict ? (s.key_flags >= 0 && (s.key_flags & 0x0C)) ? 1 : 0 : 1;
                     if (!strict) k->can_sign = s.key_flags >= 0 ? (s.key_flags & 0x02) != 0 : 1;
                     else {
                         /* a signing subkey proves it agreed to be bound: the back-signature, by the subkey, over the same
@@ -352,6 +416,7 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
         if (primary >= 0 && kr->keys[primary].revoked)
             for (int i = primary; i < kr->n; i++) kr->keys[i].revoked = 1;
     }
+    if (primary >= 0) for (int i = 0; i < nrevoked; i++) email_drop(&kr->keys[primary], revoked[i]);
     if (strict) {
         /* drop what no verified signature vouches for; a subkey lives no longer than its primary key */
         int w = first, keep = 0;
@@ -361,6 +426,8 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
             if (k.primary) { keep = k.bound; if (keep) { kr->keys[w] = k; pk = &kr->keys[w++]; } continue; }
             if (!keep || !k.bound) continue;
             if (pk->expires && (!k.expires || k.expires > pk->expires)) k.expires = pk->expires;
+            memcpy(k.emails, pk->emails, sizeof k.emails);
+            k.nemails = pk->nemails;
             kr->keys[w++] = k;
         }
         kr->n = w;
@@ -369,6 +436,16 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
 }
 
 int pgp_keyring_add_mem(PgpKeyring *kr, const char *data, size_t len) { return keyring_add(kr, data, len, 0, 0); }
+
+const PgpKey *pgp_keyring_find(const PgpKeyring *kr, const char *fpr_hex) {
+    if (!fpr_hex || strlen(fpr_hex) != 40) return NULL;
+    for (int i = 0; i < kr->n; i++) {
+        char h[41];
+        hex_encode(kr->keys[i].fpr, 20, h);
+        if (!strcasecmp(h, fpr_hex)) return &kr->keys[i];
+    }
+    return NULL;
+}
 
 int pgp_keyring_add_untrusted(PgpKeyring *kr, const char *data, size_t len, int64_t now) { return keyring_add(kr, data, len, 1, now); }
 
@@ -506,7 +583,7 @@ static void hex_fpr(const uint8_t *f, char out[41]) { hex_encode(f, 20, out); }
  * text one (0x01). Returns the number of good signatures from keyring keys; -1 when a packet is malformed or a known
  * key's signature doesn't verify; 0 when none is from a usable key (the reason in err). */
 static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawlen, int64_t now, const char *bin, size_t binlen,
-                          const char *canon, size_t canonlen, char *err, size_t errlen) {
+                          const char *canon, size_t canonlen, char *err, size_t errlen, char *who) {
     int good = 0, bad = 0, unknown = 0;
     size_t pos = 0;
     Pkt pk;
@@ -552,6 +629,7 @@ static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawle
             lerr_set(why, sizeof why, "pkg.pgp.badSignature", "key", fpr, NULL);
             continue;
         }
+        if (who && !good) memcpy(who, fpr, 41);
         good++;
     }
     if (r < 0) { lerr_set(err, errlen, "pkg.pgp.malformed", NULL); return -1; }
@@ -566,6 +644,12 @@ static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawle
 
 int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, int64_t now,
                            char **body, size_t *body_len, char *err, size_t errlen) {
+    return pgp_verify_clearsigned_who(kr, msg, len, now, body, body_len, err, errlen, NULL);
+}
+
+int pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t len, int64_t now,
+                               char **body, size_t *body_len, char *err, size_t errlen, char *clear_who) {
+    if (clear_who) clear_who[0] = 0;
     static const char head[] = "-----BEGIN PGP SIGNED MESSAGE-----";
     static const char sighead[] = "-----BEGIN PGP SIGNATURE-----";
     *body = NULL;
@@ -621,7 +705,7 @@ int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, in
     long rawlen = dearmor(sig, (size_t)(endmark - sig), &raw);
     if (rawlen < 0) { free(text); free(canon); lerr_set(err, errlen, "pkg.pgp.badEncoding", NULL); return -1; }
 
-    int good = verify_packets(kr, raw, (size_t)rawlen, now, text, tl, canon, cl, err, errlen);
+    int good = verify_packets(kr, raw, (size_t)rawlen, now, text, tl, canon, cl, err, errlen, clear_who);
     free(raw);
     free(canon);
     if (good <= 0) { free(text); return good; }
@@ -630,9 +714,41 @@ int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, in
     return good;
 }
 
+int pgp_sigs_only(const char *sig, size_t len) {
+    uint8_t *raw = NULL;
+    long rawlen;
+    if (len >= 5 && !memcmp(sig, "-----", 5)) {
+        static const char head[] = "-----BEGIN PGP SIGNATURE-----", tail[] = "-----END PGP SIGNATURE-----";
+        if (len < sizeof head - 1 || memcmp(sig, head, sizeof head - 1)) return 0;
+        const char *e = NULL;
+        for (size_t i = 0; i + sizeof tail - 1 <= len; i++) if (!memcmp(sig + i, tail, sizeof tail - 1)) { e = sig + i + sizeof tail - 1; break; }
+        if (!e) return 0;
+        for (const char *q = e; q < sig + len; q++) if (*q != '\n' && *q != '\r' && *q != ' ' && *q != '\t') return 0;
+        rawlen = dearmor(sig, (size_t)(e - sig), &raw);
+    } else {
+        raw = len ? malloc(len) : NULL;
+        rawlen = raw ? (long)len : -1;
+        if (raw) memcpy(raw, sig, len);
+    }
+    if (rawlen <= 0) { free(raw); return 0; }
+    size_t pos = 0;
+    Pkt pk;
+    int r, n = 0, ok = 1;
+    while ((r = next_packet(raw, (size_t)rawlen, &pos, &pk)) > 0) { if (pk.tag != 2) ok = 0; n++; }
+    ok = ok && r == 0 && n > 0 && pos == (size_t)rawlen;
+    free(raw);
+    return ok;
+}
+
 int pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                         char *err, size_t errlen) {
+    return pgp_verify_detached_who(kr, data, len, sig, siglen, now, err, errlen, NULL);
+}
+
+int pgp_verify_detached_who(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
+                            char *err, size_t errlen, char *who) {
     err[0] = 0;
+    if (who) who[0] = 0;
     uint8_t *raw = NULL;
     long rawlen;
     if (siglen >= 5 && !memcmp(sig, "-----", 5)) {
@@ -655,7 +771,7 @@ int pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, cons
         if (data[i] == '\n' && (!i || data[i - 1] != '\r')) canon[cl++] = '\r';
         canon[cl++] = data[i];
     }
-    int good = verify_packets(kr, raw, (size_t)rawlen, now, data, len, canon, cl, err, errlen);
+    int good = verify_packets(kr, raw, (size_t)rawlen, now, data, len, canon, cl, err, errlen, who);
     free(raw);
     free(canon);
     return good;

@@ -6,6 +6,8 @@
   "confirmRestart": "Există sesiuni deschise: munca nesalvată se va pierde. Reporniți oricum?",
   "confirmShutdown": "Există sesiuni deschise: munca nesalvată se va pierde. Opriți oricum?",
   "error": "Sesiunea nu a putut fi deschisă.",
+  "langNone": "Nu s-a găsit nicio limbă",
+  "langSearch": "Caută limbi",
   "locked": "Ecran blocat",
   "noUsers": "Niciun utilizator",
   "password": "Parolă",

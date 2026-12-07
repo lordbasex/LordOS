@@ -4,6 +4,7 @@
  * (fs, portapapeles, permisos, dispositivos) va por el broker a lord-server, que verifica el
  * permiso de cada llamada. Así la API del SDK para quien escribe la app no cambia. */
 #include "js_broker.h"
+#include "js_brokersecret.h"
 #include "../sec/broker.h"
 #include "../sec/perms.h"
 #include "../sec/json.h"
@@ -128,6 +129,19 @@ static void apply_keyboard(const char *json, size_t len) {
 static uint32_t hands_sync_want;
 uint32_t js_broker_hands_sync_take(void) { uint32_t s = hands_sync_want; hands_sync_want = 0; return s; }
 
+/* Hands reads this app's own tree (sec/broker.h BOP_HANDS_TREE): the session's question waits here for the app loop
+ * (app/appclient.c hands_ask), which answers it between two frames; a newer question replaces an unanswered one */
+static char hands_ask_want[BH_ASK_MAX + 64];
+static size_t hands_ask_len;
+size_t js_broker_hands_ask_take(char *out, size_t n) {
+    size_t l = hands_ask_len;
+    if (!l || l + 1 > n) { hands_ask_len = 0; return 0; }
+    memcpy(out, hands_ask_want, l);
+    out[l] = 0;
+    hands_ask_len = 0;
+    return l;
+}
+
 static void dispatch_event(const char *buf, size_t n) {
     const char *nul = memchr(buf, 0, n);
     if (!nul) return;
@@ -142,8 +156,13 @@ static void dispatch_event(const char *buf, size_t n) {
         }
         return;
     }
+    if (!strcmp(kind, "hands-ask")) {
+        if (jl >= 2 && jl < sizeof hands_ask_want) { memcpy(hands_ask_want, json, jl); hands_ask_len = jl; }
+        return;
+    }
     if (!strcmp(kind, "cam")) { js_brokercam_event(json, jl); return; }     /* camera frames (js_brokercam.c) */
     if (!strcmp(kind, "mail")) { js_brokermail_chunk(json, jl); return; }  /* lord-maild replies (js_brokermail.c) */
+    if (!strcmp(kind, "secret")) { js_brokersecret_event(json, jl); return; }   /* a secret field of this app (js_brokersecret.c) */
     if (!strcmp(kind, "keyboard")) { apply_keyboard(json, jl); return; }
     if (!strcmp(kind, "state")) {                    /* resincronizar: teclado acá, el resto a JS */
         JDoc d;
@@ -261,7 +280,7 @@ static JSValue f_fs_list(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_IsException(v) ? (JS_FreeValue(c, JS_GetException(c)), JS_NewArray(c)) : v;
 }
 
-/* lord.fs.watch is not offered to isolated apps (docs/drafts/DESKTOP-ICONS.md 5.1): the broker has no operation for it
+/* lord.fs.watch is not offered to isolated apps (docs/DESKTOP-ICONS.md 5.1): the broker has no operation for it
  * (brokersrv.c answers any other op with an error), and the call says so here instead of being a missing function */
 static JSValue f_fs_watch(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
@@ -641,6 +660,28 @@ static JSValue f_broker_text_focus(JSContext *c, JSValueConst t, int argc, JSVal
     rpc(BOP_TEXT_FOCUS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
     return JS_UNDEFINED;
 }
+/* lord.broker.handsEvent(kind, detail) → 0 recorded, 1 Hands isn't recording, -1 refused, -2 too many: something that
+ * happened in this app, for Hands' events bus (BOP_HANDS_EVENT, hands/handsapp.h). lord-server names the source and checks
+ * the kind and the detail against this app's closed table; nothing here is trusted */
+static JSValue f_broker_hands_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t kl = 0, dl = 0;
+    const char *k = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &kl, argv[0]) : NULL;
+    const char *d = argc > 1 && JS_IsString(argv[1]) ? JS_ToCStringLen(c, &dl, argv[1]) : NULL;
+    int res = -1, st = BST_ERROR;
+    char msg[200];
+    if (k && kl && kl + dl + 1 < sizeof msg) {
+        int n = dl ? snprintf(msg, sizeof msg, "%s %s", k, d) : snprintf(msg, sizeof msg, "%s", k);
+        char *out = NULL;
+        uint32_t len = 0;
+        if (!rpc(BOP_HANDS_EVENT, msg, (uint32_t)n, &st, &out, &len))
+            res = st == BST_OK ? (out && len == 3 && !memcmp(out, "off", 3) ? 1 : 0) : st == BST_ERROR ? -2 : -1;
+        free(out);
+    }
+    if (k) JS_FreeCString(c, k);
+    if (d) JS_FreeCString(c, d);
+    return JS_NewInt32(c, res);
+}
 static JSValue f_broker_device(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc;
     const char *kind = JS_ToCString(c, argv[0]);
@@ -840,7 +881,7 @@ static const JSCFunctionListEntry clip_funcs[] = { JS_CFUNC_DEF("get", 0, f_clip
 static const JSCFunctionListEntry broker_funcs[] = {
     JS_CFUNC_DEF("request", 1, f_broker_request), JS_CFUNC_DEF("device", 2, f_broker_device), JS_CFUNC_DEF("state", 0, f_broker_state),
     JS_CFUNC_DEF("pick", 2, f_broker_pick), JS_CFUNC_DEF("fdRead", 1, f_fd_read), JS_CFUNC_DEF("fdWrite", 2, f_fd_write), JS_CFUNC_DEF("fdClose", 1, f_fd_close), JS_CFUNC_DEF("fdSize", 1, f_fd_size),
-    JS_CFUNC_DEF("menus", 1, f_broker_menus), JS_CFUNC_DEF("textFocus", 3, f_broker_text_focus), JS_CFUNC_DEF("openApp", 3, f_broker_open_app),
+    JS_CFUNC_DEF("menus", 1, f_broker_menus), JS_CFUNC_DEF("textFocus", 3, f_broker_text_focus), JS_CFUNC_DEF("openApp", 3, f_broker_open_app), JS_CFUNC_DEF("handsEvent", 2, f_broker_hands_event),
     JS_CFUNC_DEF("companion", 0, f_broker_companion), JS_CFUNC_DEF("companionSend", 1, f_broker_companion_send), JS_CFUNC_DEF("statusItem", 1, f_broker_status_item),
     JS_CFUNC_DEF("micStart", 0, f_mic_start), JS_CFUNC_DEF("micStop", 0, f_mic_stop), JS_CFUNC_DEF("micLevel", 0, f_mic_level),
 };
@@ -872,4 +913,6 @@ void js_broker_register(JSContext *c, JSValue lord, const char *id) {
     app_windows_register(c, lord);           /* several windows per isolated app */
     js_brokercam_register(c, lord);          /* lord.media: the camera through lord-server (js_brokercam.c) */
     js_brokermail_register(c, lord, id);     /* lord.mail: system Mail, Calendar, Contacts, Reminders (js_brokermail.c) */
+    js_brokerspell_register(c, lord, pkg_system);   /* lord.spell, lord.writing: system apps only (js_brokerspell.c) */
+    js_brokervoice_register(c, lord, pkg_system);   /* lord.voice: reading aloud and dictation, system apps only (js_brokervoice.c) */
 }

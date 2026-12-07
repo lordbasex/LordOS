@@ -10,6 +10,19 @@
   "disk.unmounted": "Bağlantı kaldırıldı",
   "disk.unmountedPath": "{path} bağlantısı kaldırıldı",
   "disk.verified": "Doğrulandı (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Diğer işletim sistemi bir sonraki başlatılışında bu bölümü denetleyecek (chkdsk). Bu normaldir",
+  "disk.resize.plugIn": "Bilgisayar pil gücüyle çalışıyor: uygulamadan önce prize takın",
+  "disk.resize.batteryLow": "Pil %50'nin altında: bilgisayarı prize takın, aksi hâlde uygulama reddedilir",
+  "disk.resize.xfsGrowOnly": "XFS büyüyebilir ama küçülemez",
+  "disk.resize.backupFirst": "Bir bölümü küçültmeden önce önemli dosyaları yedekleyin",
+  "disk.resize.restoringTable": "Önceki bölüm tablosu geri konuluyor",
+  "disk.resize.tableRestored": "Önceki bölüm tablosu tam olarak eski hâliyle geri geldi",
+  "disk.resize.writingTable": "Bölüm tablosu yazılıyor",
+  "disk.resize.shrinkingFs": "Dosya sistemi küçültülüyor",
+  "disk.resize.growingFs": "Dosya sistemi büyütülüyor",
+  "disk.resize.kernelRefused": "Sistem yeni boyutu kabul etmedi ({errno})",
+  "disk.resize.sandboxFailed": "Dosya sistemi aracı korumalı kipinde çalıştırılamadı",
+  "disk.resize.tableSaved": "Bölüm tablosu {path} konumuna kaydedildi",
   "hw.caseSet": "Kasa: {case}",
   "hw.firmwareChecked": "Ürün yazılımı denetlendi",
   "hw.memoryNoTables": "Ürün yazılımı hiçbir bellek modülü listelemiyor",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} başarısız oldu (kod {code})",
   "install.timezoneWarning": "Uyarı: saat dilimi ayarlanamadı",
   "install.tabletPowerWarning": "Uyarı: güç düğmesi tablet için ayarlanamadı",
+  "install.grubMetaWarning": "Uyarı: GRUB'un {package} paketi kurulamadı. Sistem açılır, ancak GRUB güncellemeleri önyükleyiciyi yenilemez",
   "lang.installed": {
     "one": "“{lang}” için {count} paket kuruldu",
     "other": "“{lang}” için {count} paket kuruldu"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Makinelerin kilitleyebileceği bellek kaydedildi",
   "vm.memlockSet": "Makinenin belleği kilitlendi",
   "dkms.mokState": "Secure Boot anahtarı: {state}",
-  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek."
+  "dkms.mokPassword": "Anahtar bir sonraki yeniden başlatmada kaydedilecek.",
+  "net.managedWifi": "{name} artık LordOS tarafından yönetiliyor. Wi-Fi ağınızı seçin ve parolasını yazın.",
+  "install.dryRun": "Deneme çalıştırması: hiçbir şey yazılmadı; {count} yazma yapılacaktı",
+  "install.bios.restoring": "Diskin başı ve BIOS önyükleme bölümü geri konuluyor",
+  "install.bios.restored": "Diskin başı ve BIOS önyükleme bölümü eski haline döndü",
+  "install.bios.restoreFailed": "Diskin başı geri konulamadı. Kopyalar {sector0} ve {biosgrub} içinde",
+  "install.bios.notRestored": "Diskin başı geri konulamadı"
 }

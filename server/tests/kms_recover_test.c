@@ -112,6 +112,96 @@ static void test_bounded(void) {
     kms_test_setcrtc = NULL;
 }
 
+/* ---- the loop's watch over a flip (kms_flip_watch): never dropped while the displays are off, never forgotten ----
+ * Issue #329 (a laptop whose screen never came back after the idle turn-off): a flip queued just before the displays
+ * went off and never completed was marked as handled while they were off, so after the wake nothing dropped it. */
+static void test_watch(void) {
+    const uint64_t s = 1000000000ull, ms = 1000000ull, limit = 2 * s, grace = 300 * ms;
+    Kms k;
+    KmsFlipWatch w = { 0, 0 };
+    int rec = 0, tag = 5, before;
+    memset(&k, 0, sizeof k);
+    k.fd = -1;
+    k.custom = 1;
+    k.on_flip = on_flip;
+    k.flip_data = &tag;
+#define QUEUE(at) do { k.flip_pending = 1; k.modeset_pending = 0; k.flip_submit_ns = (at); } while (0)
+#define WATCH(dark, now, lit) kms_flip_watch(&w, &k, 1, (dark), (now), (lit), limit, grace, &rec, 3)
+#define DUE(dark, lit) kms_flip_watch_due(&w, &k, 1, (dark), (lit), limit, grace)
+
+    /* displays on all along: said and dropped once it is past the limit, as before */
+    QUEUE(10 * s);
+    before = flips;
+    CHECK(DUE(0, 0) == 12 * s + 1);
+    CHECK(WATCH(0, 11 * s, 0) == 0 && WATCH(0, 12 * s, 0) == 0 && k.flip_pending);
+    CHECK(WATCH(0, 12 * s + 1, 0) == (KMS_FW_SAY | KMS_FW_RECOVER));
+    CHECK(!k.flip_pending && k.modeset_pending && flips == before + 1 && flipped == &tag && rec == 1);
+    CHECK(WATCH(0, 13 * s, 0) == 0 && DUE(0, 0) == 0);
+
+    /* #329: the flip sticks while the displays are off. Said, not dropped (a modeset would light them)… */
+    rec = 0;
+    QUEUE(20 * s);
+    before = flips;
+    CHECK(WATCH(1, 23 * s, 0) == KMS_FW_SAY && k.flip_pending && rec == 0);
+    CHECK(WATCH(1, 40 * s, 0) == 0 && k.flip_pending);
+    CHECK(DUE(1, 0) == 0);                                     /* nothing to wake the loop for while they are off */
+    /* …and after the wake it is still the watch's to drop: not at once (the kernel may have held the event)… */
+    CHECK(DUE(0, 60 * s) == 60 * s + grace);
+    CHECK(WATCH(0, 60 * s + ms, 60 * s) == 0 && k.flip_pending);
+    CHECK(WATCH(0, 60 * s + grace - 1, 60 * s) == 0 && k.flip_pending);
+    /* …but once the displays have been on for the grace, it is dropped and the next frame is a full modeset */
+    CHECK(WATCH(0, 60 * s + grace, 60 * s) == KMS_FW_RECOVER);
+    CHECK(!k.flip_pending && k.modeset_pending && flips == before + 1 && rec == 1);
+
+    /* the loop never ran while the displays were off: the first look is after the wake, and it waits the grace too */
+    rec = 0;
+    QUEUE(100 * s);
+    CHECK(WATCH(0, 160 * s + ms, 160 * s) == KMS_FW_SAY && k.flip_pending);
+    CHECK(WATCH(0, 160 * s + grace, 160 * s) == KMS_FW_RECOVER && !k.flip_pending);
+
+    /* the kernel sends the held event during the grace: the flip is done, nothing is dropped */
+    rec = 0;
+    QUEUE(200 * s);
+    CHECK(WATCH(1, 210 * s, 0) == KMS_FW_SAY);
+    CHECK(WATCH(0, 260 * s + ms, 260 * s) == 0);
+    k.flip_pending = 0;                                         /* its event (kms_dispatch_heads) */
+    CHECK(WATCH(0, 260 * s + grace, 260 * s) == 0 && rec == 0 && !k.modeset_pending && w.told == 0);
+
+    /* off again before the grace ends: still not dropped; dropped after the next wake */
+    QUEUE(300 * s);
+    CHECK(WATCH(1, 310 * s, 0) == KMS_FW_SAY);
+    CHECK(WATCH(0, 360 * s + ms, 360 * s) == 0);
+    CHECK(WATCH(1, 361 * s, 360 * s) == 0 && k.flip_pending);
+    CHECK(WATCH(0, 400 * s + grace, 400 * s) == KMS_FW_RECOVER && !k.flip_pending);
+
+    /* a flip queued after the wake has the ordinary limit, not the grace */
+    rec = 0;
+    QUEUE(500 * s);
+    CHECK(DUE(0, 499 * s) == 502 * s + 1);
+    CHECK(WATCH(0, 500 * s + grace, 499 * s) == 0 && WATCH(0, 502 * s + 1, 499 * s) == (KMS_FW_SAY | KMS_FW_RECOVER));
+
+    /* three full modesets with no flip completing in between: left as it is, said once, and no busy loop */
+    rec = 3;
+    QUEUE(600 * s);
+    CHECK(WATCH(0, 603 * s, 0) == (KMS_FW_SAY | KMS_FW_GIVEUP) && k.flip_pending && rec == 4);
+    CHECK(WATCH(0, 604 * s, 0) == 0 && k.flip_pending && rec == 4 && DUE(0, 0) == 0);
+    /* given up while the displays were on, then off and on again: still left (the count is the caller's to clear) */
+    CHECK(WATCH(1, 650 * s, 0) == 0 && WATCH(0, 700 * s + grace, 700 * s) == 0 && k.flip_pending);
+
+    /* a display not in use, or with no flip pending, has nothing to watch */
+    CHECK(kms_flip_watch(&w, &k, 0, 0, 900 * s, 0, limit, grace, &rec, 3) == 0 && w.told == 0 && w.tried == 0);
+    CHECK(kms_flip_watch_due(&w, &k, 0, 0, 0, limit, grace) == 0);
+    k.flip_pending = 0;
+    CHECK(WATCH(0, 900 * s, 0) == 0 && DUE(0, 0) == 0);
+    /* a flip never queued (no submit time) is never dropped */
+    k.flip_pending = 1;
+    k.flip_submit_ns = 0;
+    CHECK(WATCH(0, 900 * s, 0) == 0 && DUE(0, 0) == 0);
+#undef QUEUE
+#undef WATCH
+#undef DUE
+}
+
 int main(void) {
     const uint64_t s = 1000000000ull;
     Kms k;
@@ -168,6 +258,7 @@ int main(void) {
     c.flip_submit_ns = 0;
     CHECK(!kms_flip_stuck(&c, 100 * s, 2 * s));
 
+    test_watch();
     test_bounded();
     printf("kms-recover-test: %d checks, %d failed\n", checks, fails);
     return fails != 0;

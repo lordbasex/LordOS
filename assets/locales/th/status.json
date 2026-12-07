@@ -10,6 +10,19 @@
   "disk.unmounted": "ยกเลิกการเมานต์แล้ว",
   "disk.unmountedPath": "ยกเลิกการเมานต์ {path} แล้ว",
   "disk.verified": "ตรวจสอบแล้ว (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "ระบบปฏิบัติการอีกตัวจะตรวจสอบพาร์ทิชันนี้ (chkdsk) เมื่อเริ่มระบบครั้งถัดไป ซึ่งเป็นเรื่องปกติ",
+  "disk.resize.plugIn": "คอมพิวเตอร์ใช้แบตเตอรี่อยู่ เสียบปลั๊กก่อนนำไปใช้",
+  "disk.resize.batteryLow": "แบตเตอรี่ต่ำกว่า 50% เสียบปลั๊กคอมพิวเตอร์ มิฉะนั้นจะถูกปฏิเสธการนำไปใช้",
+  "disk.resize.xfsGrowOnly": "XFS ขยายได้ แต่ย่อไม่ได้",
+  "disk.resize.backupFirst": "สำรองไฟล์สำคัญก่อนย่อพาร์ทิชัน",
+  "disk.resize.restoringTable": "กำลังนำตารางพาร์ทิชันเดิมกลับมา",
+  "disk.resize.tableRestored": "ตารางพาร์ทิชันเดิมกลับมาแล้ว ตรงตามที่เคยเป็นทุกประการ",
+  "disk.resize.writingTable": "กำลังเขียนตารางพาร์ทิชัน",
+  "disk.resize.shrinkingFs": "กำลังย่อระบบไฟล์",
+  "disk.resize.growingFs": "กำลังขยายระบบไฟล์",
+  "disk.resize.kernelRefused": "ระบบไม่ยอมรับขนาดใหม่ ({errno})",
+  "disk.resize.sandboxFailed": "เรียกใช้เครื่องมือระบบไฟล์ในโหมดป้องกันไม่ได้",
+  "disk.resize.tableSaved": "บันทึกตารางพาร์ทิชันไว้ที่ {path} แล้ว",
   "hw.caseSet": "เคส: {case}",
   "hw.firmwareChecked": "ตรวจสอบเฟิร์มแวร์แล้ว",
   "hw.memoryNoTables": "เฟิร์มแวร์ไม่ได้ระบุโมดูลหน่วยความจำ",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} ล้มเหลว (รหัส {code})",
   "install.timezoneWarning": "คำเตือน: ไม่สามารถตั้งค่าเขตเวลาได้",
   "install.tabletPowerWarning": "คำเตือน: ไม่สามารถตั้งค่าปุ่มเปิดปิดสำหรับแท็บเล็ตได้",
+  "install.grubMetaWarning": "คำเตือน: ไม่สามารถตั้งค่าแพ็กเกจ {package} ของ GRUB ได้ ระบบเริ่มทำงานได้ แต่การอัปเดต GRUB จะไม่ต่ออายุบูตโหลดเดอร์",
   "lang.installed": {
     "other": "ติดตั้ง {count} แพ็กเกจสำหรับ “{lang}” แล้ว"
   },
@@ -165,5 +179,11 @@
   "gpu.memlockSet": "บันทึกหน่วยความจำที่เครื่องเสมือนล็อกได้แล้ว",
   "vm.memlockSet": "ล็อกหน่วยความจำของเครื่องแล้ว",
   "dkms.mokState": "คีย์ Secure Boot: {state}",
-  "dkms.mokPassword": "คีย์จะได้รับการลงทะเบียนในการรีสตาร์ทครั้งถัดไป"
+  "dkms.mokPassword": "คีย์จะได้รับการลงทะเบียนในการรีสตาร์ทครั้งถัดไป",
+  "net.managedWifi": "ตอนนี้ LordOS จัดการ {name} แล้ว เลือกเครือข่าย Wi-Fi ของคุณและพิมพ์รหัสผ่าน",
+  "install.dryRun": "ทดลองรัน: ไม่ได้เขียนอะไรเลย จะมีการเขียน {count} ครั้ง",
+  "install.bios.restoring": "กำลังคืนส่วนต้นของดิสก์และพาร์ติชัน BIOS boot",
+  "install.bios.restored": "ส่วนต้นของดิสก์และพาร์ติชัน BIOS boot กลับเป็นเหมือนเดิมแล้ว",
+  "install.bios.restoreFailed": "ไม่สามารถคืนส่วนต้นของดิสก์ได้ สำเนาอยู่ใน {sector0} และ {biosgrub}",
+  "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้"
 }

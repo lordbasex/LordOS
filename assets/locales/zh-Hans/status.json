@@ -10,6 +10,19 @@
   "disk.unmounted": "已卸载",
   "disk.unmountedPath": "已卸载 {path}",
   "disk.verified": "已验证（SHA-256 {sha256}）",
+  "disk.resize.windowsChkdsk": "另一个操作系统下次启动时会检查此分区（chkdsk）。这是正常的",
+  "disk.resize.plugIn": "电脑正在使用电池：应用前请接上电源",
+  "disk.resize.batteryLow": "电池电量低于 50%：请为电脑接上电源，否则将拒绝应用",
+  "disk.resize.xfsGrowOnly": "XFS 可以扩大，但不能缩小",
+  "disk.resize.backupFirst": "缩小分区前请备份重要文件",
+  "disk.resize.restoringTable": "正在恢复之前的分区表",
+  "disk.resize.tableRestored": "之前的分区表已原样恢复",
+  "disk.resize.writingTable": "正在写入分区表",
+  "disk.resize.shrinkingFs": "正在缩小文件系统",
+  "disk.resize.growingFs": "正在扩大文件系统",
+  "disk.resize.kernelRefused": "系统未接受新的大小（{errno}）",
+  "disk.resize.sandboxFailed": "文件系统工具无法在其保护模式下运行",
+  "disk.resize.tableSaved": "分区表已保存到 {path}",
   "hw.caseSet": "机箱：{case}",
   "hw.firmwareChecked": "固件已检查",
   "hw.memoryNoTables": "固件未列出任何内存模块",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} 失败（代码 {code}）",
   "install.timezoneWarning": "警告：无法设置时区",
   "install.tabletPowerWarning": "警告：无法为平板电脑设置电源按钮",
+  "install.grubMetaWarning": "警告：无法设置 GRUB 的 {package} 软件包。系统可以启动，但 GRUB 更新不会更新其引导加载程序",
   "lang.installed": {
     "other": "已为“{lang}”安装 {count} 个软件包"
   },
@@ -165,5 +179,11 @@
   "gpu.memlockSet": "已保存虚拟机可锁定的内存",
   "vm.memlockSet": "已锁定虚拟机的内存",
   "dkms.mokState": "Secure Boot 密钥：{state}",
-  "dkms.mokPassword": "密钥将在下次重新启动时注册。"
+  "dkms.mokPassword": "密钥将在下次重新启动时注册。",
+  "net.managedWifi": "{name} 现在由 LordOS 管理。请选择你的 Wi-Fi 网络并输入密码。",
+  "install.dryRun": "试运行：未写入任何内容；将进行 {count} 次写入",
+  "install.bios.restoring": "正在恢复磁盘开头部分和 BIOS boot 分区",
+  "install.bios.restored": "磁盘开头部分和 BIOS boot 分区已恢复原状",
+  "install.bios.restoreFailed": "无法恢复磁盘开头部分。副本位于 {sector0} 和 {biosgrub}",
+  "install.bios.notRestored": "无法恢复磁盘开头部分"
 }

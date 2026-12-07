@@ -68,5 +68,6 @@
   "type.work": "工作",
   "unavailable": "通讯录不可用",
   "unavailableHint": "邮件和日历服务（lord-maild）未运行或未安装。",
-  "untitledGroup": "未命名群组"
+  "untitledGroup": "未命名群组",
+  "acctLabel": "{name} – 联系人"
 }

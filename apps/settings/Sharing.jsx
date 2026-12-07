@@ -3,7 +3,7 @@
 // connections goes through the administration helper (remote-* and ssh-* actions). The SSH
 // server is installed, the first time, with the package engine's own pkg-install action.
 import {
-  View, Text, Button, Toggle, Segmented, TextInput, useTheme, useLocale, useStore, admin, remote, remoteViewers, shareHolder, sshLogin, remoteCidr,
+  View, Text, Button, Toggle, Segmented, TextInput, PasswordField, usePassword, samePasswords, useTheme, useLocale, useStore, admin, remote, remoteViewers, shareHolder, sshLogin, remoteCidr,
   remoteMinutesLeft, remoteVideo, remoteIceServer, remoteFingerprint, statusText, useSystemInfo, spacing, typeScale, FilePicker, fs, WindowSheet,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -113,7 +113,9 @@ function ConnectionSection({ st, isAdmin, busy, run }) {
   const [stun, setStun] = useState(st.stun.join(', '));
   const [turn, setTurn] = useState(st.turn);
   const [user, setUser] = useState(st.turnUser);
-  const [pass, setPass] = useState('');
+  // typed into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): only its line of the request
+  // comes from it, added by lord-server
+  const pass = usePassword();
   const [transport, setTransport] = useState(st.turnTransport);
   const [fp, setFp] = useState(st.turnFp);
   const [bad, setBad] = useState('');
@@ -122,13 +124,16 @@ function ConnectionSection({ st, isAdmin, busy, run }) {
   const list = stun.split(',').map((x) => x.trim()).filter(Boolean);
   const stunOk = list.length <= 4 && list.every((x) => remoteIceServer(x));
   const fpOk = transport !== 'tls' || !fp.trim() || remoteFingerprint(fp);
-  const turnOk = !turn.trim() || (remoteIceServer(turn) && /^[\x21-\x7e]{1,128}$/.test(user) && !/["\\]/.test(user) && (pass || st.turnKey));
+  const turnOk = !turn.trim() || (remoteIceServer(turn) && /^[\x21-\x7e]{1,128}$/.test(user) && !/["\\]/.test(user) && (pass.filled || st.turnKey));
   const saveStun = () => { if (!stunOk) { setBad('stun'); return; } setBad(''); run(() => remoteVideo.setStun(list)); };
   const saveTurn = () => {
     if (!turnOk) { setBad('turn'); return; }
     if (!fpOk) { setBad('fp'); return; }
     setBad('');
-    run(() => (turn.trim() ? remoteVideo.setTurn(turn.trim(), user, pass, transport, transport === 'tls' ? fp.trim() : '') : remoteVideo.clearTurn())).then(() => setPass(''));
+    const tfp = transport === 'tls' ? fp.trim() : '';
+    run(() => (!turn.trim() ? remoteVideo.clearTurn()
+      : pass.native && pass.filled ? remoteVideo.setTurnSecret(turn.trim(), user, pass.take(), transport, tfp)
+        : remoteVideo.setTurn(turn.trim(), user, pass.text.slice(0, 128), transport, tfp))).then(() => pass.clear());
   };
   const label = { fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' };
   const msgKey = { stun: 'errors.remote.badIceServer', turn: 'errors.remote.badTurnUser', fp: 'errors.remote.badTurnFingerprint' };
@@ -165,8 +170,7 @@ function ConnectionSection({ st, isAdmin, busy, run }) {
           <Text style={label}>{tr('settings.sharing.turnUser')}</Text>
           <TextInput spellCheck={false} value={user} style={{ direction: 'ltr' }} onChange={(v) => { setUser(v.slice(0, 128)); setBad(''); }} />
           <Text style={label}>{tr('settings.sharing.turnPass')}</Text>
-          <TextInput secure value={pass} placeholder={st.turnKey ? tr('settings.sharing.turnPassSaved') : ''} style={{ direction: 'ltr' }}
-            onChange={(v) => { setPass(v.slice(0, 128)); setBad(''); }} onSubmit={saveTurn} />
+          <PasswordField field={pass} placeholder={st.turnKey ? tr('settings.sharing.turnPassSaved') : ''} style={{ direction: 'ltr' }} onSubmit={saveTurn} />
           {err('turn')}
           {err('fp')}
           {isAdmin && (
@@ -259,9 +263,12 @@ function RootSshSection({ ips, hostname }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [ask, setAsk] = useState(null);           // { label, run: (pw) => Promise } waiting for the admin password
-  const [pw, setPw] = useState('');
+  // the passwords are typed into secret fields when they can be (PasswordField, docs/TEXT-INPUT-SECRET.md): then
+  // lord-server puts the request together from the fields and this code never holds them
+  const pw = usePassword();
   const [keyText, setKeyText] = useState('');
-  const [rootPw, setRootPw] = useState(['', '']);
+  const rootPw = usePassword();
+  const rootPw2 = usePassword();
   const [picking, setPicking] = useState(false);
   const load = () => {
     const s = { mode: 'off', password: false, keys: [] };
@@ -273,29 +280,36 @@ function RootSshSection({ ips, hostname }) {
     }, { quiet: true }).then(() => setSt(s), () => setSt(s));
   };
   useEffect(load, []);
-  const confirm = (label, run) => { setMsg(null); setPw(''); setAsk({ label, run }); };
+  // run(password): the request with the text (an ordinary field); sent(handle): lord-server's own, from the secret field
+  const confirm = (label, run, sent) => { setMsg(null); pw.clear(); setAsk({ label, run, sent }); };
   const go = () => {
     const a = ask;
-    const p = pw;
+    if (!pw.filled) return;
+    const req = pw.native ? a.sent(pw.take()) : a.run(pw.text);
     setAsk(null);
-    setPw('');
+    pw.clear();
     setBusy(true);
-    a.run(p).then((ok) => setMsg({ ok: true, text: statusText(ok) }), (e) => setMsg({ ok: false, text: e.message })).finally(() => { setBusy(false); load(); });
+    req.then((ok) => setMsg({ ok: true, text: statusText(ok) }), (e) => setMsg({ ok: false, text: e.message })).finally(() => { setBusy(false); load(); });
   };
   if (!st) return null;
   const setMode = (m) => {
     if (m === st.mode) return;
-    confirm(tr(`settings.sharing.root.confirm.${m}`), (p) => admin.run('ssh-root', `${m}\n${p}`, null, { quiet: true }));
+    confirm(tr(`settings.sharing.root.confirm.${m}`), (p) => admin.run('ssh-root', `${m}\n${p}`, null, { quiet: true }),
+      (h) => admin.sent(lord.sshroot.set(m, h), 'ssh-root'));
   };
   const addKey = () => {
     const line = keyText.trim();
     if (!line) return;
-    confirm(tr('settings.sharing.root.confirm.addKey'), (p) => admin.run('ssh-root-key', `add\n${p}\n${line}`, null, { quiet: true }).then((r) => { setKeyText(''); return r; }));
+    const done = (r) => { setKeyText(''); return r; };
+    confirm(tr('settings.sharing.root.confirm.addKey'), (p) => admin.run('ssh-root-key', `add\n${p}\n${line}`, null, { quiet: true }).then(done),
+      (h) => admin.sent(lord.sshroot.key('add', h, line), 'ssh-root-key').then(done));
   };
   const setRootPassword = () => {
-    if (!rootPw[0] || rootPw[0] !== rootPw[1]) { setMsg({ ok: false, text: tr('settings.sharing.root.mismatch') }); return; }
-    const np = rootPw[0];
-    confirm(tr('settings.sharing.root.confirm.password'), (p) => admin.run('ssh-root-password', `${p}\n${np}`, null, { quiet: true }).then((r) => { setRootPw(['', '']); return r; }));
+    if (!rootPw.filled || !samePasswords(rootPw, rootPw2)) { setMsg({ ok: false, text: tr('settings.sharing.root.mismatch') }); return; }
+    const done = (r) => { rootPw.clear(); rootPw2.clear(); return r; };
+    confirm(tr('settings.sharing.root.confirm.setPassword'), (p) => admin.run('ssh-root-password', `${p}\n${rootPw.text}`, null, { quiet: true }).then(done),
+      // the new password and its repeat go with the administrator's: compared again by lord-server, where the text is
+      (h) => admin.sent(lord.sshroot.password(h, rootPw.take(), rootPw2.take()), 'ssh-root-password').then(done));
   };
   const on = st.mode !== 'off';
   const target = ips[0] || hostname || '';
@@ -318,7 +332,8 @@ function RootSshSection({ ips, hostname }) {
                 <Text style={{ fontSize: 11, color: t.textDim, fontFamily: 'monospace', direction: 'ltr', textAlign: 'start' }}>{`${k.type} ${k.fp}`}</Text>
               </View>
               <Button small destructive label={tr('settings.sharing.root.remove')} disabled={busy}
-                onClick={() => confirm(tr('settings.sharing.root.confirm.removeKey'), (p) => admin.run('ssh-root-key', `remove\n${p}\n${k.fp}`, null, { quiet: true }))} />
+                onClick={() => confirm(tr('settings.sharing.root.confirm.removeKey'), (p) => admin.run('ssh-root-key', `remove\n${p}\n${k.fp}`, null, { quiet: true }),
+                  (h) => admin.sent(lord.sshroot.key('remove', h, k.fp), 'ssh-root-key'))} />
             </View>
           )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.root.noKeys')}</Text>}
           <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center' }}>
@@ -332,9 +347,9 @@ function RootSshSection({ ips, hostname }) {
           <View style={{ paddingVertical: spacing.s, gap: 6 }}>
             <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr(st.password ? 'settings.sharing.root.passwordSet' : 'settings.sharing.root.passwordUnset')}</Text>
             <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><TextInput secure value={rootPw[0]} onChange={(v) => setRootPw([v, rootPw[1]])} placeholder={tr('settings.sharing.root.newPassword')} /></View>
-              <View style={{ flex: 1 }}><TextInput secure value={rootPw[1]} onChange={(v) => setRootPw([rootPw[0], v])} placeholder={tr('settings.sharing.root.repeatPassword')} /></View>
-              <Button small label={tr('settings.sharing.root.setPassword')} disabled={busy || !rootPw[0]} onClick={setRootPassword} />
+              <View style={{ flex: 1 }}><PasswordField field={rootPw} placeholder={tr('settings.sharing.root.newPassword')} /></View>
+              <View style={{ flex: 1 }}><PasswordField field={rootPw2} placeholder={tr('settings.sharing.root.repeatPassword')} onSubmit={setRootPassword} /></View>
+              <Button small label={tr('settings.sharing.root.setPassword')} disabled={busy || !rootPw.filled} onClick={setRootPassword} />
             </View>
           </View>
         ) : null}
@@ -342,9 +357,9 @@ function RootSshSection({ ips, hostname }) {
           <View style={{ marginVertical: spacing.s, padding: spacing.m, gap: spacing.s, borderRadius: 8, backgroundColor: 'rgba(255,159,10,0.14)' }}>
             <Text style={{ fontSize: typeScale.callout, color: t.text, textAlign: 'start', lineHeight: 1.4 }}>{ask.label}</Text>
             <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><TextInput secure autoFocus value={pw} onChange={setPw} onSubmit={() => { if (pw) go(); }} placeholder={tr('settings.sharing.root.adminPassword')} /></View>
-              <Button small label={tr('settings.sharing.root.cancel')} onClick={() => { setAsk(null); setPw(''); }} />
-              <Button small primary label={tr('settings.sharing.root.authorize')} disabled={!pw} onClick={go} />
+              <View style={{ flex: 1 }}><PasswordField field={pw} autoFocus onSubmit={go} placeholder={tr('settings.sharing.root.adminPassword')} /></View>
+              <Button small label={tr('settings.sharing.root.cancel')} onClick={() => { setAsk(null); pw.clear(); }} />
+              <Button small primary label={tr('settings.sharing.root.authorize')} disabled={!pw.filled} onClick={go} />
             </View>
           </View>
         ) : null}

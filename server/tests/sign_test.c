@@ -159,6 +159,24 @@ static void test_packages(void) {
     int r = sig_verify_package(&pk, "hola", "1.0.0", &si, err, sizeof err);
     CHECK(!r && si.trust == LPK_SIGNED && !strcmp(si.key, key) && !strcmp(si.signer, "Ana"), "signed: %s", err);
 
+    /* (0.8.10) installing: only LordOS's own package; unsigned, another author's or a Verified author's are refused */
+    CHECK(!sig_install_allowed(&si), "a package signed by another author is not installable");
+    {
+        LpkSigInfo u = si;
+        u.has_signature = 0; u.trust = LPK_UNSIGNED;
+        CHECK(!sig_install_allowed(&u), "an unsigned package is not installable");
+        u = si; u.trust = LPK_VERIFIED;
+        CHECK(!sig_install_allowed(&u), "a Verified author's package is not installable");
+        CHECK(!sig_install_allowed(NULL), "no signature info is not installable");
+    }
+    sig_test_official(key);
+    r = sig_verify_package(&pk, "hola", "1.0.0", &si, err, sizeof err);
+    CHECK(!r && si.trust == LPK_OFFICIAL && sig_install_allowed(&si), "a LordOS-signed package is installable: %s", err);
+    si.revoked = 1;
+    CHECK(!sig_install_allowed(&si), "a revoked LordOS package is not installable");
+    sig_test_official("");
+    r = sig_verify_package(&pk, "hola", "1.0.0", &si, err, sizeof err);
+
     /* a changed file */
     static const char evil[] = "var __lordosApp={x:1};";
     files[1].data = (const uint8_t *)evil;

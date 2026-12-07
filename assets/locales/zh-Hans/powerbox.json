@@ -6,5 +6,9 @@
   "cancel": "取消",
   "up": "向上",
   "name": "名称",
-  "folder": "文件夹"
+  "folder": "文件夹",
+  "pick.title": "{app} 在你的文件中搜索了“{query}”",
+  "pick.body": "勾选 {app} 可以读取的内容。它只会收到你在这里勾选的名称和摘录，其余内容一概不会收到。",
+  "pick.none": "没有找到任何内容。{app} 不会得知其他信息。",
+  "pick.share": "共享所选项（{count}）"
 }

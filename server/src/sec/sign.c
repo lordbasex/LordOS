@@ -27,6 +27,10 @@ const char *sig_trust_name(LpkTrust t) {
     return t == LPK_OFFICIAL ? "lordos" : t == LPK_VERIFIED ? "verified" : t == LPK_SIGNED ? "signed" : "unsigned";
 }
 
+int sig_install_allowed(const LpkSigInfo *si) {
+    return si && si->has_signature && si->trust == LPK_OFFICIAL && !si->revoked;
+}
+
 static int is_hex(const char *s, size_t n) {
     if (!s || strlen(s) != n) return 0;
     for (size_t i = 0; i < n; i++) if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f'))) return 0;

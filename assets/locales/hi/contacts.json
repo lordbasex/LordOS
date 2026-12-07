@@ -70,5 +70,6 @@
   "type.work": "कार्यालय",
   "unavailable": "संपर्क उपलब्ध नहीं हैं",
   "unavailableHint": "मेल और कैलेंडर सेवा (lord-maild) चल नहीं रही है या इंस्टॉल नहीं है।",
-  "untitledGroup": "बिना नाम का समूह"
+  "untitledGroup": "बिना नाम का समूह",
+  "acctLabel": "{name} – संपर्क"
 }

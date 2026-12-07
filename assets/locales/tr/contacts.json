@@ -70,5 +70,6 @@
   "type.work": "iş",
   "unavailable": "Kişiler kullanılamıyor",
   "unavailableHint": "Posta ve takvim hizmeti (lord-maild) çalışmıyor veya yüklü değil.",
-  "untitledGroup": "Adsız grup"
+  "untitledGroup": "Adsız grup",
+  "acctLabel": "{name} – Kişiler"
 }

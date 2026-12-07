@@ -23,8 +23,8 @@ import { settings } from './settings.js';
 import { useThumb } from './media.js';
 import { kindOf } from './filekinds.js';
 import { formatBytes } from './system.js';
-import { EntryIcon, FolderGlyph, DriveGlyph } from './fileglyphs.jsx';
-import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, listRowStyle, listHeaderCell, listCell, when, useWidth, userDirs, ZoomControl } from './fileparts.jsx';
+import { EntryIcon, DriveGlyph, NewFolderGlyph, PlaceIcon } from './fileglyphs.jsx';
+import { SideItem, SideTitle, PathCrumbs, listRowStyle, listHeaderCell, listCell, when, useWidth, userDirs, ZoomControl } from './fileparts.jsx';
 import { localDisks, startFolder, locationPlaces, pathCrumbs, fitCrumbs, sortRows, stepRow, rangeOf, validName, primaryAction, enterAction, canMakeFolder, freeFolderName,
   imagesOnly, viewFor, saveView, liveRange, gridStep, cloudPlaces, cloudRoot, refuseCloud, thumbMetrics, zoomFor, saveZoom, clampZoom } from './filepickermodel.js';
 import { cloudState } from './cloud.js';
@@ -40,13 +40,6 @@ const COL_TITLE = { name: 'files.col.name', date: 'files.col.date', size: 'files
 
 const statOf = (path) => { try { return fs.stat(path); } catch (e) { return null; } };
 
-// New Folder's button, as Files draws it: a small folder with a plus on it
-const NewFolderGlyph = () => (
-  <View style={{ width: 18, height: 18, justifyContent: 'center' }}>
-    <FolderGlyph size={18} />
-    <Text style={{ position: 'absolute', left: 0, right: 0, top: 2, fontSize: 12, fontWeight: 700, color: '#ffffff', textAlign: 'center' }}>+</Text>
-  </View>
-);
 
 function SortTitle({ k, width, sort, onSort, t: th }) {
   const on = sort.by === k;
@@ -290,12 +283,13 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
           <ScrollView style={{ flex: 1 }}>
             <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
               <SideTitle t={th} first>{t('files.favorites')}</SideTitle>
-              {place(t('files.place.home'), home, <PlaceGlyph ch="⌂" t={th} />)}
-              {dirs.map((d) => place(t(`files.place.${d.label}`), d.path, <FolderGlyph size={16} />))}
-              {clouds.length ? <SideTitle t={th}>{t('cloud.title')}</SideTitle> : null}
-              {clouds.map((c) => place(c.name, c.path, <CloudGlyph kind="cloud" size={16} color={th.accent} />))}
+              {place(t('files.place.home'), home, <PlaceIcon kind="home" color={th.accent} />)}
+              {dirs.map((d) => place(t(`files.place.${d.label}`), d.path, <PlaceIcon kind={d.label} color={th.accent} />))}
+              {/* as Files' sidebar (#303): the local places, then the cloud accounts */}
               {places.length ? <SideTitle t={th}>{t('files.locations')}</SideTitle> : null}
               {places.map((v) => place(v.kind === 'computer' ? t('files.place.computer') : v.name, v.path, <DriveGlyph color={th.accent} />))}
+              {clouds.length ? <SideTitle t={th}>{t('cloud.title')}</SideTitle> : null}
+              {clouds.map((c) => place(c.name, c.path, <CloudGlyph kind="cloud" size={16} color={th.accent} />))}
             </View>
           </ScrollView>
         </View>
@@ -316,7 +310,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
           </View>
           {thumbs ? <ZoomControl t={th} zoom={zoom} slider={!narrow} onStep={(d) => setZoom(zoom + d)} onSet={setZoom} /> : null}
           {mode === 'save' || mode === 'folder'
-            ? <ToolbarButton icon={<NewFolderGlyph />} small title={t('files.menu.newFolder')} disabled={!newFolderOk} onClick={startFolderName} /> : null}
+            ? <ToolbarButton icon={<NewFolderGlyph size={18} />} small title={t('files.menu.newFolder')} disabled={!newFolderOk} onClick={startFolderName} /> : null}
           <ToolbarGroup>
             <ToolbarButton icon="≡" iconSize={14} small title={t('shell.picker.viewList')} active={!thumbs} onClick={() => setView('list')} />
             <ToolbarButton icon="▦" iconSize={14} small title={t('shell.picker.viewThumbs')} active={thumbs} onClick={() => setView('thumbs')} />
@@ -325,7 +319,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
         {naming !== null ? (
           <View onMouseDown={(e) => e.stopPropagation?.()} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.m, paddingVertical: spacing.s,
             borderTopWidth: 1, borderTopColor: th.separator }}>
-            <NewFolderGlyph />
+            <NewFolderGlyph size={18} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <TextInput value={naming} placeholder={t('shell.picker.folderName')} autoFocus selectAll
                 onChange={(v) => { setNaming(v); setFolderErr(''); }} onSubmit={makeFolder} onCancel={endFolderName} />

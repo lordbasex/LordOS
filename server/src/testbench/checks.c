@@ -274,6 +274,16 @@ static int died(void) {
 
 static void sync_or(void) { wl_display_roundtrip(dpy); }
 
+/* A selection is sent back only to the client with the keyboard. On a loaded machine the window can run its checks
+ * before the compositor has given it the keyboard (or while another client's window still has it): wait for it with a
+ * deadline, polling, instead of taking the serial of an enter that a leave has since undone. 0, or -1 when the
+ * connection ended. */
+static int wait_kb_focus(int ms) {
+    double end = ms_now() + ms;
+    while (!kb_focus && ms_now() < end) if (tb_wait(NULL, 50) < 0) return -1;
+    return 0;
+}
+
 int checks_run(void) {
     nchecks = 0;
     Check *c;
@@ -453,9 +463,11 @@ int checks_run(void) {
         /* the selection the new device is told at once (another app's, or LordOS's own) is read first, so the offer
          * waited for below is the one this client's own source made (BUG-24 of the ws170 QA, on the primary selection) */
         sync_or();
+        if (wait_kb_focus(5000) < 0) return died();
         clip_offer_ready = clip_sent = 0;
         wl_data_device_set_selection(dd, src, kb_serial);
-        if (tb_wait(&clip_offer_ready, 1500) < 0) return died();
+        /* polled until the offer comes; the deadline only bounds a compositor that never sends it */
+        if (tb_wait(&clip_offer_ready, 5000) < 0) return died();
         char got[64] = "";
         if (clip_offer_ready && clip_offer) {
             int pp[2];
@@ -469,7 +481,7 @@ int checks_run(void) {
             }
         }
         int ok = !strcmp(got, clip_token);
-        set(c, ok ? CK_PASS : CK_FAIL, "%s", !clip_offer_ready ? "THE NEW SELECTION WASN'T SENT BACK TO THE FOCUSED CLIENT THAT SET IT" : ok ? "TEXT CAME BACK INTACT" : got[0] ? "TEXT CHANGED" : "OFFER CAME, NO TEXT");
+        set(c, ok ? CK_PASS : CK_FAIL, "%s", !clip_offer_ready ? (kb_focus ? "THE NEW SELECTION WASN'T SENT BACK TO THE FOCUSED CLIENT THAT SET IT" : "THE WINDOW NEVER GOT THE KEYBOARD") : ok ? "TEXT CAME BACK INTACT" : got[0] ? "TEXT CHANGED" : "OFFER CAME, NO TEXT");
     }
     c = begin("primary selection");
     struct zwp_primary_selection_device_manager_v1 *pdm = bind("zwp_primary_selection_device_manager_v1", &zwp_primary_selection_device_manager_v1_interface, 1);
@@ -485,9 +497,10 @@ int checks_run(void) {
          * often a source that no longer answers): before, it was taken for this client's own and read empty, "OFFER CAME,
          * NO TEXT" on a real desktop (BUG-24 of the ws170 QA). Read it first; the offer waited for below is ours. */
         sync_or();
+        if (wait_kb_focus(5000) < 0) return died();
         prim_ready = prim_sent = 0;
         zwp_primary_selection_device_v1_set_selection(pd, ps, kb_serial);
-        if (tb_wait(&prim_ready, 1500) < 0) return died();
+        if (tb_wait(&prim_ready, 5000) < 0) return died();
         char got[64] = "";
         if (prim_ready && prim_offer) {
             int pp[2];
@@ -501,7 +514,7 @@ int checks_run(void) {
             }
         }
         int ok = !strcmp(got, clip_token);
-        set(c, ok ? CK_PASS : CK_FAIL, "%s", !prim_ready ? "THE NEW SELECTION WASN'T SENT BACK TO THE FOCUSED CLIENT THAT SET IT" : ok ? "TEXT CAME BACK INTACT" : got[0] ? "TEXT CHANGED" : "OFFER CAME, NO TEXT");
+        set(c, ok ? CK_PASS : CK_FAIL, "%s", !prim_ready ? (kb_focus ? "THE NEW SELECTION WASN'T SENT BACK TO THE FOCUSED CLIENT THAT SET IT" : "THE WINDOW NEVER GOT THE KEYBOARD") : ok ? "TEXT CAME BACK INTACT" : got[0] ? "TEXT CHANGED" : "OFFER CAME, NO TEXT");
     }
     if (wl_display_get_error(dpy)) return died();
 

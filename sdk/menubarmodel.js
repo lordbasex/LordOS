@@ -3,7 +3,7 @@
 // server/tests/menubar_model_test.mjs.
 //
 //   menuBarPrefs(settings)        { keyboard, osk, bell, calendar, ccSystem, ccNetwork, ccWifi, ccBluetooth, ccDnd, ccNight,
-//                                   ccBrightness, ccLogout, ccMedia, clipboard }
+//                                   ccBrightness, ccLogout, ccMedia, clipboard, backup }
 //   menuBarPatch(settings, k, v)  the settings change that turns one of them on or off
 //   outputChoices(soundState)     the outputs a sound panel offers, the default one marked
 //   monthCells(year, month, first) the days of a month calendar, padded to whole weeks
@@ -23,10 +23,21 @@
 //   inBar(x, y, area, height)                a point on that display's bar
 //   insideDisplay(x, y, w, h, display, m)    a menu's top-left corner moved inside one display
 //
+// Hiding the bar over a maximized window (settings.menuBar.hide, 'never' unless chosen):
+//
+//   barHideMode(settings) / barHidePatch(settings, mode)   'never' | 'maximized'
+//   maximizedOn(windows, active, displays, id)             a maximized window in view on that display
+//   hiddenBars(displays, strips, windows, active, overview) the ids of the displays whose bar is hidden now
+//   withBarStrip(area, strip)                              the area a maximized window fills there
+//   edgeDwells / edgePulled                                when the pointer at the edge brings the bar back
+//
 // Everything is on unless the user turned it off, so a settings.json without "menuBar" (every version before
-// 0.8.8.6) shows the bar as it was: no migration. The one exception is the clipboard icon (#288, 0.8.9.6.3): off unless
-// turned on, so it too needs no migration. The Cleaner item (the crown) keeps its own key,
+// 0.8.8.6) shows the bar as it was: no migration. The exceptions are the clipboard icon (#288, 0.8.9.6.3) and Backups'
+// item (0.8.10): off unless turned on, so they too need no migration (hiding the bar over a maximized window is
+// its own key, menuBar.hide, 'never' when absent). The Cleaner item (the crown) keeps its own key,
 // cleaner.menuItem, which Cleaner → Settings already writes; the Settings row writes the same key.
+import { onDesktop } from './desktopmodel.js';
+
 export const MENUBAR_DEFAULTS = {
   keyboard: true,       // the keyboard layout (FR, ES…): one click goes to the next layout
   osk: true,            // the on-screen keyboard's item
@@ -44,6 +55,12 @@ export const MENUBAR_DEFAULTS = {
                         //   NowPlayingTile (sdk/media.js) reads it, so it holds in every theme's panel
   clipboard: false,     // (GitHub #288) the clipboard history's icon (sdk/clipstatus.jsx): the one item that is OFF until
                         // the person turns it on (Settings → Clipboard or this section), so every bar stays as it was
+  backup: false,        // (0.8.10) Backups' item (sdk/backupstatus.jsx): off too until turned on (Backups → Settings or
+                        // this section)
+  // (GitHub #311, 0.8.10) three more items that can go, all shown unless turned off:
+  search: true,         // the search button (the magnifier): Super+Space and Ctrl+Space still open the search
+  battery: true,        // the battery's item (sdk/hardware.jsx), on a computer with one
+  network: true,        // the network's item (sdk/netstatus.jsx); the Control Center keeps its tiles
 };
 
 export function menuBarPrefs(s) {
@@ -179,6 +196,78 @@ export function barDisplays(displays, every, mirror) {
 
 export const hasBar = (d, every, mirror) => !!d && (!!d.main || (!!every && !mirror));
 
+// ---- hiding the bar over a maximized window (settings.menuBar.hide) ----
+// A mode, not a switch, so a later "always" needs no migration: 'never' (the default: every desktop as it was) or
+// 'maximized'. With 'maximized', a display with a maximized window in view hides its bar and that window takes the
+// bar's strip; the bar is drawn over it only while the pointer brings it back at the edge (sdk/barreveal.js). Nothing
+// else changes: the work area every other window, snap zone, widget and Linux app is given stays the one with the bar
+// (sdk/windows.js maxAreaOf is the one place the strip is added), so no window moves or is resized when a bar hides
+// or returns, and showing the bar over the window resizes nothing either.
+export const BAR_HIDE_MODES = Object.freeze(['never', 'maximized']);
+export function barHideMode(s) {
+  const v = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar.hide : null;
+  return BAR_HIDE_MODES.includes(v) ? v : 'never';
+}
+export function barHidePatch(s, mode) {
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  return { menuBar: { ...own, hide: BAR_HIDE_MODES.includes(mode) ? mode : 'never' } };
+}
+
+// A window of `windows` that is maximized on display `id` and in view on desktop `active`: not minimized, not full
+// screen (the SDK draws a full-screen window above every layer; a Linux app's full screen is lord-server's and changes
+// nothing here), not picture-in-picture. Its display is the one holding most of its own frame (displayIdFor, the rule
+// of the runtime's displayFor that sdk/windows.js gives a maximized window its area by), never its maximized frame.
+export function maximizedOn(windows, active, displays, id) {
+  for (const w of Array.isArray(windows) ? windows : []) {
+    if (!w || !w.maximized || w.minimized || w.fullscreen || w.pip || !onDesktop(w, active)) continue;
+    if (displayIdFor(displays, w) === id) return true;
+  }
+  return false;
+}
+
+// The ids of the displays whose bar is hidden over a maximized window (in the order of displays). strips: display →
+// the strip its bar gives up ({ edge, size }) or null when that display has no bar or its bar never hides; overview:
+// the Overview is showing (it is the desktop: every bar is shown).
+export function hiddenBars(displays, strips, windows, active, overview = false) {
+  if (overview || typeof strips !== 'function') return [];
+  const ds = Array.isArray(displays) ? displays : [];
+  return ds.filter((d) => { const k = d && strips(d); return !!k && k.size > 0 && maximizedOn(windows, active, ds, d.id); }).map((d) => d.id);
+}
+
+// (0.8.10, full screen in its own desktop) The ids of the displays a full-screen desktop covers: `active` is a
+// transient desktop (records: [{ id, win, home }], sdk/desktopmodel.js) and its window is full screen and not
+// minimized; its display is the one holding most of its own frame (displayIdFor). There its bars hide and come back at
+// their edge. None in the Overview (every bar is shown).
+export function fullscreenBars(displays, windows, active, records, overview = false) {
+  if (overview || !Array.isArray(records)) return [];
+  const r = records.find((x) => x && x.id === active);
+  const w = r && Array.isArray(windows) ? windows.find((x) => x && x.id === r.win) : null;
+  // a LordOS window full screen, or a Linux one lord-server shows full screen (args.fullscreenRect: that display's box)
+  const fr = r && r.linux ? w?.args?.fullscreenRect : null;
+  if (!w || !(r.linux ? fr : w.fullscreen) || w.minimized || w.desktop !== active) return [];
+  const id = displayIdFor(displays, fr || w);
+  return id == null ? [] : [id];
+}
+
+// A work area grown by the strip its hidden bar gives up: what a maximized window fills.
+export function withBarStrip(a, strip) {
+  if (!a || !strip || !(strip.size > 0)) return a;
+  const k = strip.size;
+  if (strip.edge === 'top') return { x: a.x, y: a.y - k, w: a.w, h: a.h + k };
+  if (strip.edge === 'bottom') return { x: a.x, y: a.y, w: a.w, h: a.h + k };
+  if (strip.edge === 'left') return { x: a.x - k, y: a.y, w: a.w + k, h: a.h };
+  if (strip.edge === 'right') return { x: a.x, y: a.y, w: a.w + k, h: a.h };
+  return a;
+}
+
+// Bringing a hidden bar back with the pointer (sdk/barreveal.js useEdgeReveal uses these, so they are tested here).
+// A press is never the dwell: with a button down the pointer at the edge brings nothing (a browser tab being clicked
+// or dragged, a selection reaching the top), except a press that began on the edge itself and is pulled away from it
+// by PULL px, which is how a finger brings the bar on a touchscreen (the emulated pointer, docs/TRACKPAD.md).
+export const BAR_DWELL_MS = 400, BAR_PULL_PX = 16;
+export function edgeDwells(atEdge, buttonDown, blocked) { return !!atEdge && !buttonDown && !blocked; }
+export function edgePulled(pressAtEdge, travel) { return !!pressAtEdge && travel >= BAR_PULL_PX; }
+
 // The same rule as runtime/index.js displayFor (most of the rectangle; else the display nearest its center), on a
 // plain list so it can be tested. Returns the display's id, or null without displays.
 export function displayIdFor(displays, r) {
@@ -247,4 +336,130 @@ export function insideDisplay(x, y, w, h, d, m = 4) {
     x: Math.max(d.x + m, Math.min(x, d.x + d.w - w - m)),
     y: Math.max(d.y + m, Math.min(y, d.y + d.h - h - m)),
   };
+}
+
+// ---- which items the person may hide or move, and which never (GitHub #311, 0.8.10) ----
+// Never hidden and never moved, whatever settings.json says: the privacy indicators (camera, microphone, screen,
+// location, a recording and a remote session are drawn by <PrivacyIndicators />), the Control Center and the clock
+// keep their places at the end of the bar; Hands' banner and LordOS's permission prompts are not bar items at all.
+// A status item (sdk/statusitems.js) is hidden only through a switch of MENUBAR_DEFAULTS, so an app's own item
+// (tray:, app:, machines:) and Cloud's (it carries a sync problem's badge) can be moved but not hidden here.
+// Their ids carry "bar:" so that none can be a status item's (the alarms' item is registered as 'clock').
+export const BAR_PROTECTED = ['bar:privacy', 'bar:controlCenter', 'bar:clock'];
+// the status items a switch of MENUBAR_DEFAULTS hides, by their registered id ('cleaner' has its own key)
+const STATUS_SWITCH = { battery: 'battery', network: 'network' };
+export function statusItemShown(s, id) {
+  const k = STATUS_SWITCH[id];
+  return !k || menuBarPrefs(s)[k] !== false;
+}
+
+// The order of the bar's movable items. known: their ids in the bar's own order now (a theme's built-ins such as
+// 'keyboard', 'search', 'bell', and the registered status items). saved: settings.menuBar.order (ids, at most 64).
+// The saved ones that still exist come first, in the person's order; an item the list doesn't know (a new one, an
+// app's item that came later) follows in the bar's own order. A protected id is never in the result. No saved order:
+// null, and the bar draws exactly as it always did.
+const ORDER_MAX = 64;
+const idOk = (x) => typeof x === 'string' && x.length > 0 && x.length <= 96;
+export function savedBarOrder(s) {
+  const o = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar.order : null;
+  if (!Array.isArray(o)) return null;
+  const out = [];
+  for (const x of o) if (idOk(x) && !BAR_PROTECTED.includes(x) && !out.includes(x) && out.length < ORDER_MAX) out.push(x);
+  return out.length ? out : null;
+}
+export function barOrder(known, saved) {
+  const ids = [];
+  for (const x of Array.isArray(known) ? known : []) if (idOk(x) && !BAR_PROTECTED.includes(x) && !ids.includes(x)) ids.push(x);
+  if (!Array.isArray(saved) || !saved.length) return ids;
+  const first = saved.filter((x) => ids.includes(x));
+  return [...first.filter((x, i) => first.indexOf(x) === i), ...ids.filter((x) => !saved.includes(x))];
+}
+// The status items to draw (sdk/statusitems.js), in order: list is the registry ([{ id }], registered order); one whose
+// switch is off is left out, and the person's order applies to the rest.
+export function shownStatusIds(list, s) {
+  const ids = (Array.isArray(list) ? list : []).map((x) => x && x.id).filter((id) => idOk(id) && statusItemShown(s, id));
+  return barOrder(ids, savedBarOrder(s));
+}
+// One step for Settings' up and down buttons: the settings change that moves `id` by dir (-1 toward the start, +1
+// toward the end) in the order shown now. Nothing ({}) at an end, for an unknown or a protected id.
+export function barOrderMove(s, known, id, dir) {
+  const now = barOrder(known, savedBarOrder(s));
+  const i = now.indexOf(id), j = i + (dir < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= now.length) return {};
+  [now[i], now[j]] = [now[j], now[i]];
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  return { menuBar: { ...own, order: now.slice(0, ORDER_MAX) } };
+}
+// "Reset order": the bar's own order again (the key goes, every other choice stays)
+export function barOrderReset(s) {
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? { ...s.menuBar } : {};
+  delete own.order;
+  return { menuBar: own };
+}
+
+// ---- the bar's opacity (GitHub #313, 0.8.10) ----
+// settings.menuBar.opacity: 0..100, how much of the style's own fill and blur the bar keeps. 100 (the default, and
+// anything that isn't a number in range) is the style's look untouched; 0 is no fill and no blur at all.
+// settings.menuBar.solidCovered: while a window is maximized or reaches the bar, the bar has its usual look (off by
+// default). settings.menuBar.text: 'auto' (the style's colour, the default), 'light' or 'dark', for a wallpaper on
+// which the style's colour can't be read through a clear bar (the engine has no text shadow and doesn't measure the
+// wallpaper, so the choice is the person's).
+export const BAR_TEXT_TONES = ['auto', 'light', 'dark'];
+export function barLookPrefs(s) {
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  const o = typeof own.opacity === 'number' && own.opacity >= 0 && own.opacity <= 100 ? Math.round(own.opacity) : 100;
+  return { opacity: o, solidCovered: own.solidCovered === true, text: BAR_TEXT_TONES.includes(own.text) ? own.text : 'auto' };
+}
+export function barLookPatch(s, key, value) {
+  const own = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  if (key === 'opacity') {
+    const n = Number(value);
+    if (!(n >= 0 && n <= 100)) return {};
+    return { menuBar: { ...own, opacity: Math.round(n) } };
+  }
+  if (key === 'solidCovered') return { menuBar: { ...own, solidCovered: value === true } };
+  if (key === 'text') return BAR_TEXT_TONES.includes(value) ? { menuBar: { ...own, text: value } } : {};
+  return {};
+}
+// A colour with its alpha multiplied by k (0..1): '#rgb', '#rrggbb', '#rrggbbaa', 'rgb(…)', 'rgba(…)'. Anything else
+// comes back unchanged (a theme's own notation is never broken), except k = 0, which is always 'transparent'.
+export function fadeColor(color, k) {
+  if (!(k > 0)) return 'transparent';
+  if (k >= 1) return color;
+  const c = String(color || '').trim();
+  let m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(c), r, g, b, a = 1;
+  if (m) {
+    const x = m[1].length === 3 ? m[1].split('').map((d) => d + d).join('') : m[1];
+    [r, g, b] = [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16));
+    if (x.length === 8) a = parseInt(x.slice(6, 8), 16) / 255;
+  } else if ((m = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)$/i.exec(c))) {
+    [r, g, b] = [m[1], m[2], m[3]].map(Number);
+    if (m[4] !== undefined) a = Math.max(0, Math.min(1, Number(m[4])));
+  } else return color;
+  return `rgba(${r},${g},${b},${Math.round(a * k * 1000) / 1000})`;
+}
+// What a bar draws with. base: the style's own { bg, blur, text, textDim, hover } for it. effects: Appearance →
+// Transparency (off: the style's solid bar wins, nothing here applies). covered: a window is maximized or reaches the
+// bar on its display. The result has the same keys; `clear` says the fill was thinned (the theme may drop a border).
+const TONE = {
+  light: { text: '#ffffff', textDim: 'rgba(255,255,255,0.6)', hover: 'rgba(255,255,255,0.2)' },
+  dark: { text: '#1d1d1f', textDim: 'rgba(29,29,31,0.55)', hover: 'rgba(0,0,0,0.12)' },
+};
+export function barSurface(base, prefs, { effects = true, covered = false } = {}) {
+  const b = base || {};
+  const p = prefs || { opacity: 100, solidCovered: false, text: 'auto' };
+  const same = { bg: b.bg, blur: b.blur || 0, text: b.text, textDim: b.textDim, hover: b.hover, clear: false };
+  if (!effects || !(p.opacity < 100) || (p.solidCovered && covered)) return same;
+  const k = Math.max(0, p.opacity) / 100;
+  const blur = Math.round((b.blur || 0) * k);
+  const tone = TONE[p.text] || null;
+  return { bg: fadeColor(b.bg, k), blur: blur >= 1 ? blur : 0, text: tone ? tone.text : b.text, textDim: tone ? tone.textDim : b.textDim,
+    hover: tone ? tone.hover : b.hover, clear: true };
+}
+// Is a window at the bar of this display? area: the display ({ x, y, w, h }); height: the bar's. The same rule as the
+// Dock's "when covered" (sdk/dockmodel.js dockCovered), on the bar's strip plus the two pixels under it, where a
+// maximized window's top edge is.
+export function barStrip(area, height) {
+  if (!area || !(height > 0)) return null;
+  return { x0: area.x, x1: area.x + area.w, y0: area.y, y1: area.y + height + 2 };
 }

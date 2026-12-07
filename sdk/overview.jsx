@@ -18,8 +18,9 @@ import { useTheme, popupBg } from './theme.js';
 import { Layer } from './layers.js';
 import { settings } from './settings.js';
 import { windows, wm, getApp, workAreaOf, windowTitle, activeDesktop, desktopList, desktopNames, desktopName, renameDesktop, moveDesktop, onActiveDesktop, overviewShowing,
-  setActiveDesktop, createDesktop, closeDesktop } from './windows.js';
-import { MAX_DESKTOPS, onDesktop, gridNeighbor, gridLayout, stripLayout, stripSlot, moveDesktopTo, hitRect, overviewPlaceholder, OVERVIEW_LABEL, inPager } from './desktopmodel.js';
+  setActiveDesktop, createDesktop, closeDesktop, desktopStrip, transientOf } from './windows.js';
+import { MAX_DESKTOPS, onDesktop, gridNeighbor, gridLayout, stripLayout, stripSlot, moveDesktopTo, hitRect, overviewPlaceholder, OVERVIEW_LABEL, inPager,
+  isTransient, keptSlot } from './desktopmodel.js';
 import { launcherIdOf } from './dock.js';
 import { windowIcon } from './apps.js';
 import { findWallpaper, wallpaperThumb, wallpaperIdFor } from './wallpapers.js';
@@ -43,14 +44,15 @@ let cardDropAt = 0;                        // when a desktop was dropped: the cl
 let renameKey = null;                      // the last key the name field took (not the Overview's)
 let fieldBox = null, menuBox = null;       // the name field's and the menu's nodes
 
+// the strip shows full-screen desktops too (desktopStrip); only kept ones count toward the most there can be
 const stripFor = (list, area) => {
   const d = mainDisplay();
-  return stripLayout(list, area, { aspect: d.w / Math.max(1, d.h), canAdd: list.length < MAX_DESKTOPS, rtl: direction() === 'rtl' });
+  return stripLayout(list, area, { aspect: d.w / Math.max(1, d.h), canAdd: desktopList.get().length < MAX_DESKTOPS, rtl: direction() === 'rtl' });
 };
 function compute(app) {
   const list = windows.get().filter((w) => own(w) && !w.fullscreen && !w.pip && onActiveDesktop(w) && (!app || launcherIdOf(w) === app));
   const area = workAreaOf(mainDisplay());
-  const strip = app ? null : stripFor(desktopList.get(), area);
+  const strip = app ? null : stripFor(desktopStrip.get(), area);
   const top = strip ? strip.h : 14;
   return { app, list, strip, area, places: gridLayout(list, { x: area.x, y: area.y + top, w: area.w, h: area.h - top }, wm.frame) };
 }
@@ -60,11 +62,12 @@ const refresh = () => {
 };
 windows.subscribe(refresh);
 activeDesktop.subscribe(refresh);
-desktopList.subscribe(refresh);
+desktopStrip.subscribe(refresh);
 desktopNames.subscribe(refresh);
 
-// A fullscreen Linux app is presented above every layer: the overview wouldn't be seen.
-const blocked = () => typeof lord !== 'undefined' && !!lord.wayland?.fullscreen?.();
+// A fullscreen Linux app is presented above every layer: the overview wouldn't be seen. One full screen in its own
+// desktop (phase C) is put aside while the Overview shows (sdk/wayland.js parks it), so the Overview opens there.
+const blocked = () => typeof lord !== 'undefined' && !!lord.wayland?.fullscreen?.() && !transientOf(activeDesktop.get());
 
 export function openOverview({ app = null } = {}) {
   if (blocked()) return;
@@ -107,6 +110,7 @@ function dropAt(x, y) {
   return s.cards.find((c) => hitRect(c, x, y))?.id ?? null;
 }
 function drop(id, over) {
+  if (isTransient(over)) return;                    // a full-screen desktop holds its own window only
   const d = over === 'add' ? createDesktop() : over;
   if (d != null) wm.moveToDesktop(id, d);
 }
@@ -115,6 +119,7 @@ function drop(id, over) {
 // was typed (empty: back to the default name), Esc leaves the name as it was.
 function startRename(id) {
   cardMenu.set(null);
+  if (isTransient(id)) return;                      // named after its app
   renaming.set({ id, value: desktopNames.get()[id] || '' });
 }
 function endRename(keep) {
@@ -192,7 +197,32 @@ function Labels({ o, th }) {
 let decorOf = () => null;
 export function setDesktopDecor(fn) { decorOf = typeof fn === 'function' ? fn : () => null; refresh(); return () => { decorOf = () => null; }; }
 
+// A full-screen desktop's card (full screen in its own desktop): black, its app's icon in the middle and the app's name
+// under it; no rename, no dragging, and its × (or its menu's Exit Full Screen) takes the window out of full screen.
+function FullCard({ c, th, active, all }) {
+  const r = transientOf(c.id);
+  const w = r ? all.find((x) => x.id === r.win) : null;
+  const hovered = useStore(cardHover) === c.id;
+  const Icon = w ? windowIcon(w, getApp) : null;
+  const show = () => { if (active) closeOverview(); else setActiveDesktop(c.id); };
+  return h(View, { key: c.id, onClick: show,
+    onContextMenu: (e) => { endRename(true); cardMenu.set({ id: c.id, x: e.x, y: e.y }); },
+    onMouseEnter: () => cardHover.set(c.id), onMouseLeave: () => cardHover.set((v) => (v === c.id ? null : v)),
+    style: { position: 'absolute', left: c.x, top: c.y, width: c.w, height: c.h + 24, alignItems: 'center' } },
+  h(View, { style: { width: c.w, height: c.h, borderRadius: 8, overflow: 'hidden', backgroundColor: '#000', alignItems: 'center', justifyContent: 'center',
+    border: `2px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.25)'}` } },
+  Icon ? h(Icon, { size: Math.max(16, Math.min(40, c.h - 20)) }) : null),
+  h(View, { onClick: (e) => { e.stopPropagation?.(); if (!active) setActiveDesktop(c.id); }, style: { marginTop: 4, maxWidth: c.w, paddingHorizontal: 4 } },
+    h(Text, { style: { fontSize: 12, fontWeight: active ? 600 : 400, color: '#ffffff', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, desktopName(c.id))),
+  hovered && w ? h(View, { accessibilityRole: 'button', accessibilityLabel: t('shell.window.exitFullScreen'),
+    onClick: (e) => { e.stopPropagation?.(); wm.setFullscreen(w.id, false); },
+    style: { position: 'absolute', top: 4, [direction() === 'rtl' ? 'left' : 'right']: 4, width: 20, height: 20, borderRadius: 10,
+      alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.65)' } },
+  h(Text, { style: { fontSize: 13, color: '#fff', lineHeight: 20 } }, '×')) : null);
+}
+
 function Card({ c, th, active, all, wallpaper, over, canRemove, lifted }) {
+  if (isTransient(c.id)) return h(FullCard, { c, th, active, all });
   const decor = decorOf(c.id);
   const hovered = useStore(cardHover) === c.id;
   const edit = useStore(renaming, (r) => (r?.id === c.id ? r : null));
@@ -245,12 +275,12 @@ function Strip({ o, th }) {
   let cards = strip.cards;
   if (lift) {
     const xs = strip.cards.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs);
-    const placed = stripFor(moveDesktopTo(desktopList.get(), lift.id, lift.slot), o.area).cards
+    const placed = stripFor(moveDesktopTo(desktopStrip.get(), lift.id, lift.slot), o.area).cards
       .map((c) => (c.id === lift.id ? { ...c, x: Math.max(lo, Math.min(lift.x - lift.grab, hi)) } : c));
     cards = [...placed.filter((c) => c.id !== lift.id), ...placed.filter((c) => c.id === lift.id)];   // on top of the others
   }
   return h(View, { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } },
-    cards.map((c) => h(Card, { key: c.id, c, th, all, active: c.id === active, wallpaper: wall, over: drag?.over === c.id, canRemove: strip.cards.length > 1, lifted: lift?.id === c.id })),
+    cards.map((c) => h(Card, { key: c.id, c, th, all, active: c.id === active, wallpaper: wall, over: drag?.over === c.id, canRemove: desktopList.get().length > 1, lifted: lift?.id === c.id })),
     strip.add ? h(View, { onClick: () => createDesktop(), style: { position: 'absolute', left: strip.add.x, top: strip.add.y, width: strip.add.w, height: strip.add.h, borderRadius: 8,
       alignItems: 'center', justifyContent: 'center', backgroundColor: drag?.over === 'add' ? th.accent : 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.25)' } },
     h(Text, { style: { fontSize: 22, color: '#fff' } }, '+')) : null);
@@ -260,10 +290,13 @@ function Strip({ o, th }) {
 function CardMenu({ th }) {
   const m = useStore(cardMenu);
   const list = useStore(desktopList);
-  if (!m || !list.includes(m.id)) return null;
+  useStore(desktopStrip);
+  const full = m ? transientOf(m.id) : null;
+  if (!m || (!list.includes(m.id) && !full)) return null;
+  // a full-screen desktop: only Exit Full Screen (its window back on its own desktop)
   const i = list.indexOf(m.id), rtl = direction() === 'rtl';
   const left = rtl ? i + 1 : i - 1, right = rtl ? i - 1 : i + 1;    // the strip is mirrored in right-to-left languages
-  const items = [
+  const items = full ? [{ label: t('shell.window.exitFullScreen'), run: () => wm.setFullscreen(full.win, false) }] : [
     { label: t('shell.desktops.rename'), run: () => startRename(m.id) },
     '-',
     { label: t('shell.desktops.moveLeft'), disabled: left < 0 || left >= list.length, run: () => moveDesktop(m.id, left) },
@@ -329,6 +362,7 @@ export function OverviewChrome() {
         if (!cardDrag.get() && Math.abs(e.x - cardPress.x) < DRAG_START) return;
         const cards = overview.get()?.strip?.cards;
         if (!cards || cards.length < 2) return;
+        if (isTransient(cardPress.id)) return;     // a full-screen desktop follows its own desktop
         cardDrag.set({ id: cardPress.id, x: e.x, grab: cardPress.grab, slot: stripSlot(cards, e.x - cardPress.grab + cards[0].w / 2) });
         return;
       }
@@ -340,7 +374,8 @@ export function OverviewChrome() {
       if (cardPress) {
         const lift = cardDrag.get();
         cardPress = null;
-        if (lift) { cardDrag.set(null); cardDropAt = Date.now(); moveDesktop(lift.id, lift.slot); }
+        // the slot is the strip's; the order kept is the kept desktops' (a full-screen desktop goes with its own)
+        if (lift) { cardDrag.set(null); cardDropAt = Date.now(); moveDesktop(lift.id, keptSlot(desktopStrip.get(), lift.id, lift.slot)); }
         return;
       }
       const p = press, d = dragStore.get();

@@ -21,12 +21,13 @@ import {
   View, Text, Layer, useSettings, useWindows, wm, windowTitle, formatTime, formatDate, t as tr, settings, sharedTicker,
   useDockEntries, dockActivate, dockMenu, useStore, dockDrag, beginDockDrag, registerDockTarget, dockDragJustEnded,
   useTrash, openTrash, refreshTrash, trashMenu, StatusItems, PrivacyIndicators, keyboard, useSound, defaultSink, LordOSLogo,
-  mainDisplay, toggleShowDesktop, menuBarPrefs, statusItems, useIndicators, wifiBars,
+  mainDisplay, menuBarPrefs, statusItems, useIndicators, wifiBars,
 } from '@lordos/sdk';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 import { taskbarFit, iconFor } from '../taskbarfit.js';
 import { SearchGlyph, TaskViewGlyph, NetworkGlyph, SpeakerGlyph, BellGlyph, TrashGlyph } from '../glyphs.jsx';
+import { showDesktop } from '../deskicons.js';
 // an icon draws again only for its own picture and size, not with every render of the bar (a window's title changing
 // re-renders the bar's list: BUG-9 of the 0.8.9.6.2 QA)
 const IconGlyph = memo(function IconGlyph({ Icon, size }) { return Icon ? <Icon size={size} /> : null; });
@@ -230,10 +231,13 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
         onEnter={() => showTip(tr('shell.classic.start'), startRef.current)} onLeave={hideTip}>
         <LordOSLogo size={26} />
       </BarButton>
-      <BarButton t={t} vert={vert} refFn={searchRef} onClick={() => { hideTip(); onSearch(); }}
-        onEnter={() => showTip(tr('shell.classic.search'), searchRef.current)} onLeave={hideTip}>
-        <SearchGlyph color={t.text} size={17} />
-      </BarButton>
+      {/* (GitHub #311) Settings → Desktop & Dock → Taskbar can hide the search button; its shortcut still opens it */}
+      {bar.search ? (
+        <BarButton t={t} vert={vert} refFn={searchRef} onClick={() => { hideTip(); onSearch(); }}
+          onEnter={() => showTip(tr('shell.classic.search'), searchRef.current)} onLeave={hideTip}>
+          <SearchGlyph color={t.text} size={17} />
+        </BarButton>
+      ) : null}
       <BarButton t={t} vert={vert} active={taskView} refFn={tvRef} onClick={() => { hideTip(); onTaskView(); }}
         onEnter={() => showTip(tr('shell.desktops.overview'), tvRef.current)} onLeave={hideTip}>
         <TaskViewGlyph color={t.text} bg={t.mode === 'dark' ? '#2a2a30' : '#eceef2'} size={19} />
@@ -281,7 +285,7 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
         <TrayClock t={t} vert={vert} />
         {bar.bell ? <BellGlyph color={t.text} size={14} dot={unread ? t.accent : null} /> : null}
       </BarButton>
-      {vert ? null : <View onClick={toggleShowDesktop} style={{ width: 8, height: BAR_H, marginStart: 2, borderStartWidth: 1, borderColor: t.separator }} />}
+      {vert ? null : <View onClick={showDesktop} style={{ width: 8, height: BAR_H, marginStart: 2, borderStartWidth: 1, borderColor: t.separator }} />}
     </View>
   );
 
@@ -313,7 +317,7 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
 // Time over the date; its own component, so only it renders when the minute (or second) changes. One timer for every
 // taskbar's clock (sdk/ticker.js); it reads Settings → Date & Time on each tick, so a change shows within a second.
 const clockTicker = sharedTicker((d) => `${formatTime(d, { seconds: !!settings.get().clock?.seconds })}\n${formatDate(d, 'numeric')}`, 1000);
-function TrayClock({ t, vert }) {
+const TrayClock = memo(function TrayClock({ t, vert }) {
   const txt = useStore(clockTicker);
   const [time, date] = txt.split('\n');
   return (
@@ -322,7 +326,7 @@ function TrayClock({ t, vert }) {
       {vert ? null : <Text style={{ fontSize: 11, color: t.text, whiteSpace: 'nowrap' }}>{date}</Text>}
     </View>
   );
-}
+});
 
 // The SDK's Dock items (dockMenu), with taskbar wording: pin/unpin, close all windows.
 function jumpItems(entry) {

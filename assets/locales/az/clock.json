@@ -52,5 +52,6 @@
   "sw.stop": "Dayandır",
   "sw.lap": "Dövrə",
   "sw.reset": "Sıfırla",
-  "sw.lapN": "Dövrə {n}"
+  "sw.lapN": "Dövrə {n}",
+  "world.remove": "{city} silinsin"
 }

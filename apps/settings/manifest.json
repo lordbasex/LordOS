@@ -1,6 +1,6 @@
 {
   "id": "settings",
-  "version": "0.8.11",
+  "version": "0.8.12",
   "name": "Settings",
   "description": "General, appearance, network, sound, language, keyboard, updates and themes",
   "size": [
@@ -19,5 +19,85 @@
   "minSize": [
     480,
     360
+  ],
+  "skills": [
+    {
+      "id": "open-page",
+      "risk": "write",
+      "how": "Its pages are the rows on the left (\"{t:settings.section.appearance}\", \"{t:settings.section.sound}\", \"{t:settings.section.notifications}\" and more): click the row the order names. Then done.",
+      "say": {
+        "en": [
+          "settings page",
+          "appearance",
+          "sound",
+          "notifications",
+          "wallpaper",
+          "displays"
+        ],
+        "es": [
+          "página de ajustes",
+          "apariencia",
+          "sonido",
+          "notificaciones",
+          "fondo",
+          "pantallas"
+        ],
+        "pt": [
+          "página de ajustes",
+          "aparencia",
+          "som",
+          "notificacoes",
+          "papel de parede",
+          "telas"
+        ]
+      }
+    },
+    {
+      "id": "switch",
+      "risk": "write",
+      "how": "A switch is listed with the name on its row and (on) or (off): to turn it on, set_value it to \"true\"; off is \"false\". Then done.",
+      "say": {
+        "en": [
+          "turn on",
+          "turn off",
+          "switch",
+          "enable",
+          "disable"
+        ],
+        "es": [
+          "activar",
+          "desactivar",
+          "interruptor",
+          "prender",
+          "apagar"
+        ],
+        "pt": [
+          "ligar",
+          "desligar",
+          "interruptor",
+          "ativar",
+          "desativar"
+        ]
+      }
+    },
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the settings: set_value the field \"{t:settings.search}\" to the words asked for. Then done.",
+      "say": {
+        "en": [
+          "search the settings",
+          "search field"
+        ],
+        "es": [
+          "buscar en ajustes",
+          "campo buscar"
+        ],
+        "pt": [
+          "buscar nos ajustes",
+          "campo de busca"
+        ]
+      }
+    }
   ]
 }

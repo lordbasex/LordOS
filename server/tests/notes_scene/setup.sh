@@ -8,7 +8,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 N="$H/Notes"
 mkdir -p "$N/note-20261101-100000" "$N/note-20261101-110000" "$N/note-20261101-120000" "$H/outside/elsewhere" || exit 1
 printf 'top secret\n' >"$H/outside/secret.txt"
-cp "$ROOT/assets/mascot/lumo-avatar-small-64.png" "$H/outside/outside.png"
+cp "$ROOT/assets/mascot/alma-avatar-small-64.png" "$H/outside/outside.png"
 printf -- '---\ntitle: Linked\n---\nfrom outside\n' >"$H/outside/elsewhere/nota.md"
 ln -s "$H/outside/elsewhere" "$N/linked-folder"
 W="$N/note-20261101-120000"
@@ -35,11 +35,11 @@ Some **bold**, *italic*, ~~gone~~ and `code`.
 |---|---|
 | 1 | 2 |
 
-![lumo](lumo.png)
+![alma](alma.png)
 
 [📎 report.pdf](report.pdf) [📎 notes.txt](notes.txt) [📎 photo.webp](photo.webp)
 MD
-cp "$ROOT/assets/mascot/lumo-avatar-small-64.png" "$W/lumo.png"
+cp "$ROOT/assets/mascot/alma-avatar-small-64.png" "$W/alma.png"
 printf '%%PDF-1.4\n%%%%EOF\n' >"$W/report.pdf"
 printf 'just the text file\n' >"$W/notes.txt"
 printf 'RIFF\0\0\0\0WEBP' >"$W/photo.webp"

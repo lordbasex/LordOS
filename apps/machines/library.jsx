@@ -10,7 +10,7 @@ import {
   EmptyState, useNarrow, useWindowWidth, addListener, direction, Overlay, screen, t as tr, battery, workAreaOf,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { groupJobCloses, canRun, sensorLines, cardLights, budgetLine, isolationGaps, stateView, actionsOf, reqRows, unreadableOf, missingFor, usage, summaryOf, doingOf, thumbSrc, systemOf, libView, filterMachines, sortMachines, noSuspend,
+import { kvmNotAllowed, groupJobCloses, canRun, sensorLines, cardLights, budgetLine, isolationGaps, stateView, actionsOf, reqRows, unreadableOf, missingFor, usage, summaryOf, doingOf, thumbSrc, systemOf, libView, filterMachines, sortMachines, noSuspend,
   chipCounts, libGrid, skeletonPlan, seenNext, specParts, restLine, gvtGpu, vcpuAdvice, LIB_VIEWS, LIB_SORTS, menuSpot, popMenuHeight, popMenuWidth, menuBounds, displayUnder } from './model.js';
 import { Assistant } from './assistant.jsx';
 import { Configure } from './configure.jsx';
@@ -510,7 +510,7 @@ function Skeleton({ view, n, grid, onNew }) {
 }
 
 // FirstRun (empty library) and its "one step first" side when virtualization isn't usable yet
-function FirstRun({ host, onNew, onImport, onCheck, onCanRun }) {
+function FirstRun({ host, missing = [], onNew, onImport, onCheck, onCanRun, onNeeds }) {
   const p = usePal();
   const info = useSystemInfo(60000);
   const [busy, setBusy] = useState(false);
@@ -520,7 +520,9 @@ function FirstRun({ host, onNew, onImport, onCheck, onCanRun }) {
     try { setMsg(statusText(await admin.run('vm-kvm', ''))); } catch (e) { setMsg(e.message); }
     setBusy(false); onCheck();
   };
-  const side = host.kvmDevice && !host.kvm ? 'allow' : !host.kvmDevice ? 'off' : null;
+  // what comes before a first machine, said here and not at the assistant's fourth step (GitHub #308): the system parts
+  // Machines needs (their page installs them and allows virtualization with one button), else virtualization alone
+  const side = missing.length && onNeeds ? 'parts' : host.kvmDevice && !host.kvm ? 'allow' : !host.kvmDevice ? 'off' : null;
   const narrow = useNarrow();       // a small window: the two panes one above the other
   return (
     <View style={{ flex: 1, flexDirection: narrow ? 'column' : 'row', gap: 16, padding: 16 }}>
@@ -540,7 +542,11 @@ function FirstRun({ host, onNew, onImport, onCheck, onCanRun }) {
       </View>
       {side ? (
         <View style={{ flex: 1, padding: narrow ? 16 : 28, gap: 12, borderRadius: 18, backgroundColor: p.raised }}>
-          {side === 'allow' ? <>
+          {side === 'parts' ? <>
+            <Text style={{ fontSize: 20, fontWeight: 700, color: p.text, textAlign: 'start' }}>{tr('machines.first.stepTitle')}</Text>
+            <Text style={{ fontSize: 14, lineHeight: 1.5, color: p.dim, textAlign: 'start' }}>{tr('machines.req.title')}</Text>
+            <Btn big primary label={tr('machines.req.button')} onClick={onNeeds} style={{ alignSelf: 'flex-start' }} />
+          </> : side === 'allow' ? <>
             <Text style={{ fontSize: 20, fontWeight: 700, color: p.text, textAlign: 'start' }}>{tr('machines.first.stepTitle')}</Text>
             <Text style={{ fontSize: 14, lineHeight: 1.5, color: p.dim, textAlign: 'start' }}>{tr('machines.first.stepText')}</Text>
             <Btn big primary label={busy ? tr('machines.req.allowing') : tr('machines.first.turnOn')} disabled={busy || !admin.available() || !info.admin} onClick={allow} style={{ alignSelf: 'flex-start' }} />
@@ -576,6 +582,7 @@ export function Requirements({ host, onBack, onChanged, archs, sys = null }) {
   const list = archs || [host.arch];
   const missing = missingFor(host, list, { windows: sys ? !!sys.windows : true });
   const rows = reqRows(host, list, missing, sys);
+  const needKvm = kvmNotAllowed(host);
   const install = async () => {
     setBusy(true); setMsg(null);
     // a network that doesn't answer: the engine gives up on its own, but the page never waits more than STALL_MS
@@ -595,8 +602,11 @@ export function Requirements({ host, onBack, onChanged, archs, sys = null }) {
     }, 2000);
     const go = () => admin.run('vm-enable', list.join(' '), said);
     try {
-      try { await go(); } catch (e) { if (e.code === 'pkg.busy') throw e; last = Date.now(); await admin.run('pkg-update', '', said); await go(); }
-      if (!stalled) setMsg({ ok: true, text: tr('machines.req.installed') });
+      if (missing.length) { try { await go(); } catch (e) { if (e.code === 'pkg.busy') throw e; last = Date.now(); await admin.run('pkg-update', '', said); await go(); } }
+      // hardware virtualization, when this account can't use it yet: the same button allows it (GitHub #308: the row said
+      // "not allowed" and nothing on the page changed that). Its answer says whether it works now or from the next login
+      const kvmSaid = needKvm ? statusText(await admin.run('vm-kvm', '')) : '';
+      if (!stalled) setMsg({ ok: true, text: kvmSaid || tr('machines.req.installed') });
     } catch (e) {
       // no package source answered (the network is down or blocks them): said as that, not as a verification problem
       if (!stalled) setMsg({ ok: false, text: e.code === 'pkg.noVerifiedSource' ? tr('machines.req.offline') : e.message });
@@ -627,7 +637,7 @@ export function Requirements({ host, onBack, onChanged, archs, sys = null }) {
         {msg ? <Text style={{ flex: 1, fontSize: 13, color: msg.ok ? p.dim : '#ff453a', textAlign: 'start' }}>{msg.text}</Text>
           : <Text style={{ flex: 1, fontSize: 12, color: p.dim, textAlign: 'start' }}>{admin.available() && info.admin ? tr('machines.req.fromStore') : tr('machines.req.notAdmin')}</Text>}
         {onBack ? <Btn label={tr('machines.back')} onClick={onBack} /> : null}
-        <Btn primary label={busy ? tr('machines.req.installing') : tr('machines.req.installMissing')} disabled={busy || !missing.length || !admin.available() || !info.admin} onClick={install} />
+        <Btn primary label={busy ? tr(missing.length ? 'machines.req.installing' : 'machines.req.allowing') : tr(missing.length ? 'machines.req.installMissing' : needKvm ? 'machines.req.kvmAllow' : 'machines.req.installMissing')} disabled={busy || (!missing.length && !needKvm) || !admin.available() || !info.admin} onClick={install} />
       </View>
     </View>
   );
@@ -987,7 +997,7 @@ export function Library() {
     <Sheet width={820} height={640} onClose={() => setPage('main')}><View style={{ flex: 1, padding: 18 }}><ThisComputer host={host} list={list} gvt={!!gpuName} onBack={() => setPage('main')} /></View></Sheet>
   ) : null;
   if (skel && !skel.empty) body = <Skeleton view={lv.view} n={skel.cards} grid={grid} onNew={newMachine} />;
-  else if (!list.length) body = <FirstRun host={host} onNew={newMachine} onImport={() => { setNewMode('import'); setPage('new'); }} onCheck={refresh} onCanRun={() => setPage('pi')} />;
+  else if (!list.length) body = <FirstRun host={host} missing={missing} onNeeds={() => { setReqSys(null); setReqFromNew(false); setPage('requirements'); }} onNew={newMachine} onImport={() => { setNewMode('import'); setPage('new'); }} onCheck={refresh} onCanRun={() => setPage('pi')} />;
   else if (!sorted.length && !groupCells.length) body = <EmptyState icon="⌕" hint={query.trim() ? tr('machines.lib.noMatch', { q: query.trim() }) : (lv.show === 'windows' ? tr('machines.win.lib.none') : tr(`machines.lib.none.${lv.show}`))} />;
   else if (lv.view === 'list') body = (
     <ScrollView style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pad, paddingVertical: 16, gap: 12 }}>

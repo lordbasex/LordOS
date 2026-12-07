@@ -11,7 +11,7 @@ import { Overlay } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { registerStatusItem } from './statusitems.js';
 import { t } from './i18n.js';
-import { trayShown, trayInitial, trayHeader, trayMenu, trayMenuAt, trayMenuWanted, trayAsk, trayMenuShow, trayMenuHere, trayMenuUpdate } from './traymodel.js';
+import { trayShown, trayInitial, trayName, trayHeader, trayMenu, trayMenuAt, trayMenuWanted, trayAsk, trayMenuShow, trayMenuHere, trayMenuUpdate } from './traymodel.js';
 import { iconSrc } from './iconsrc.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.sni) || null;
@@ -19,6 +19,8 @@ const items = createStore({});            // id → item
 const menus = createStore({});            // id → { items, display }: the layout to show and the display asked from
 const off = new Map();                    // id → unregister
 const pixels = new Map();                 // id → { pix, px }: a new object only for a new pixmap (<Image pixels>)
+// the items now (id → item), for a list that names them (Settings → Desktop & Dock → Order of the items)
+export const useTrayItems = () => useStore(items);
 let asked = null;                         // { id, at, display }: the last click or right click, and the display it was on
 
 function pixelsOf(item) {
@@ -77,7 +79,7 @@ function TrayItem({ id, height, color }) {
     ? h(Image, { src: iconSrc(item.icon, 16, color || th.text), style: { width: 16, height: 16, objectFit: 'contain' } })
     : px ? h(Image, { pixels: px, style: { width: 16, height: 16, objectFit: 'contain' } })
       : h(Text, { style: { fontSize: 11, fontWeight: 700, color: color || th.text } }, trayInitial(item));
-  return h(View, { ref: btn, onClick, onContextMenu, onMouseDown, style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
+  return h(View, { ref: btn, onClick, onContextMenu, onMouseDown, accessibilityRole: 'button', accessibilityLabel: trayName(item) || t('settings.dock.menubar.trayItem'), style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
     glyph,
     item.status === 'NeedsAttention' && !item.icon && !px
       ? h(View, { style: { position: 'absolute', right: 3, top: 3, width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff453a' } }) : null,

@@ -6,6 +6,8 @@
   "confirmRestart": "Có phiên đang mở: công việc chưa lưu sẽ bị mất. Vẫn khởi động lại?",
   "confirmShutdown": "Có phiên đang mở: công việc chưa lưu sẽ bị mất. Vẫn tắt máy?",
   "error": "Không thể mở phiên.",
+  "langNone": "Không tìm thấy ngôn ngữ",
+  "langSearch": "Tìm ngôn ngữ",
   "locked": "Màn hình đã khóa",
   "noUsers": "Không có người dùng",
   "password": "Mật khẩu",

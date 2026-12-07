@@ -13,13 +13,14 @@
 // de regla de la lista y los contadores de permitidas/denegadas ya están en su lugar.
 import {
   View, Text, ScrollView, useTheme, useLocale, useStore, monitor, monitorConnections, useMonitor,
-  formatBytes, formatNumber, tOptional, useSystemInfo, wm, direction, firewall, firewallState, useLauncherApps, Lumo, Button, useAppWindow, useSettings,
+  formatBytes, formatNumber, tOptional, useSystemInfo, wm, direction, firewall, firewallState, useLauncherApps, Alma, Button, useAppWindow, useSettings,
   netModel, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, fmt, AppGlyph, useCardStyle } from './index.jsx';
 import { Glyph } from './icons.jsx';
 import { MapView } from './MapView.jsx';
+import { useOutOfSight } from './sight.js';
 import { TrafficChart, systemBuckets } from './TrafficChart.jsx';
 import { RuleSheet } from './RuleSheet.jsx';
 import { HistoryControls, HistoryChart, useHistory } from './History.jsx';
@@ -235,7 +236,7 @@ function RuleSwitch({ g, selected, onConfirm }) {
   };
   return (
     // handsDeny: allowing or blocking an app is the person's own (docs/HANDS.md)
-    <View handsDeny onClick={(e) => { e.stopPropagation(); flip(); }}
+    <View handsDeny="never" onClick={(e) => { e.stopPropagation(); flip(); }}
       style={{ width: 26, height: 14, borderRadius: 7, backgroundColor: selected ? 'rgba(255,255,255,0.35)' : on ? 'rgba(48,209,88,0.35)' : 'rgba(255,69,58,0.35)',
         opacity: can ? 1 : 0.45, justifyContent: 'center', alignItems: on ? 'flex-end' : 'flex-start', paddingHorizontal: 2, direction: 'ltr' }}>
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selected ? '#fff' : color }} />
@@ -345,7 +346,7 @@ function useRateHistory(apps) {
 function SystemTraffic({ tr, range, setRange, end, setEnd, sysHist }) {
   const t = useTheme();
   const { focused } = useAppWindow() || {};
-  const samples = useMonitor({ everyMs: range !== 'live' ? 0 : focused === false ? 1000 : 250 }) || [];
+  const samples = useMonitor({ everyMs: range !== 'live' ? 0 : focused === false ? 1000 : 250, paused: useOutOfSight() }) || [];
   const last = samples[samples.length - 1];
   const { buckets, shift, totals } = systemBuckets(samples, 60);
   return (
@@ -510,7 +511,7 @@ function Summary({ groups, conns, last, tr, fw, names, range, sysHist, launcher,
         {conns?.others ? <KV k={tr('monitor.net.others')} v={formatNumber(conns.others, 0)} color={t.textDim} /> : null}
         {fwOn && !fwDenied ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <Lumo pose="shield" size={40} />
+            <Alma pose="shield" size={40} />
             <Text style={{ flex: 1, fontSize: 11, color: t.textDim, lineHeight: 1.35 }}>{tr('monitor.net.allGood')}</Text>
           </View>
         ) : null}

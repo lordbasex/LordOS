@@ -1,12 +1,94 @@
 {
   "id": "calendar",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "name": "Calendar",
   "description": "Day, week and month views of your local and synced calendars",
-  "size": [960, 600],
-  "minSize": [480, 360],
+  "size": [
+    960,
+    600
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": true,
   "category": "Office",
   "permissions": [],
-  "process": "isolated"
+  "process": "isolated",
+  "skills": [
+    {
+      "id": "view",
+      "risk": "write",
+      "how": "Its views are the tabs \"{t:calendar.view.day}\", \"{t:calendar.view.week}\" and \"{t:calendar.view.month}\"; \"{t:calendar.today}\" goes to today: open_app calendar, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "day view",
+          "week view",
+          "month view",
+          "today"
+        ],
+        "es": [
+          "vista de día",
+          "vista de semana",
+          "vista de mes",
+          "hoy"
+        ],
+        "pt": [
+          "vista de dia",
+          "vista de semana",
+          "vista de mes",
+          "hoje"
+        ]
+      }
+    },
+    {
+      "id": "new-event",
+      "risk": "write",
+      "how": "To start a new event: open_app calendar, then click the button \"{t:calendar.newEvent}\". Then done: the person fills it in.",
+      "say": {
+        "en": [
+          "new event",
+          "add an event",
+          "create an event"
+        ],
+        "es": [
+          "nuevo evento",
+          "agregar un evento",
+          "crear un evento"
+        ],
+        "pt": [
+          "novo evento",
+          "adicionar um evento",
+          "criar um evento"
+        ]
+      }
+    },
+    {
+      "id": "move",
+      "risk": "write",
+      "how": "\"{t:calendar.previous}\" and \"{t:calendar.next}\" are buttons that move one day, week or month: open_app calendar, then click the one the order asks for. Then done.",
+      "say": {
+        "en": [
+          "next week",
+          "next month",
+          "previous week",
+          "previous month"
+        ],
+        "es": [
+          "semana siguiente",
+          "mes siguiente",
+          "semana anterior",
+          "mes anterior",
+          "próxima semana",
+          "próximo mes"
+        ],
+        "pt": [
+          "próxima semana",
+          "próximo mês",
+          "semana anterior",
+          "mês anterior"
+        ]
+      }
+    }
+  ]
 }

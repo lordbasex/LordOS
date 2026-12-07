@@ -14,6 +14,11 @@
 //                              network.wifi.* key of what is wrong (same limits as server/src/net/wifi.c)
 //   connectArg(dev, ssid, password, opts)   net-wifi-connect's argument; opts { hidden, security } add the fourth line
 //   HIDDEN_SECURITY            the choices, in order: open, wpa2, wpa3, wpa2-wpa3
+//   heldRadio(radio, heldBy)   issue #350: a radio another manager holds (lord.net.interfaces()'s managed 'system', or a
+//                              scan refused with net.systemManaged, whose manager name is heldBy): what the kernel says it
+//                              is doing ({ name, manager, ssid, ipv4, signal }), shown read-only; null when LordOS has it
+//   heldSavedRows(known, ssid) the saved networks while the radio is held: the one the card is on first, and no claim about
+//                              which are in range (LordOS doesn't scan then)
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : -1000);
 
@@ -58,7 +63,9 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 // The password lengths wifi.c's wifi_key_mgmt allows for each security, in bytes.
 const PASS_MAX = { wpa2: 63, 'wpa2-wpa3': 63, wpa3: 128 };
 
-export function hiddenError(form) {
+// passWord: for a password typed into a secret field, lord-server's own answer about it ('ok' | 'short' | 'long' |
+// 'chars': lord.secret.check 'wifi', the same rule) in place of the text, which is not here
+export function hiddenError(form, passWord) {
   const f = form || {};
   const ssid = typeof f.ssid === 'string' ? f.ssid : '';
   const pass = typeof f.password === 'string' ? f.password : '';
@@ -67,6 +74,10 @@ export function hiddenError(form) {
   if (utf8Length(ssid) > 32) return 'network.wifi.errSsidLong';
   if (!HIDDEN_SECURITY.includes(f.security)) return 'network.wifi.errSecurity';
   if (f.security === 'open') return null;                     // the password field isn't shown; nothing is sent
+  if (passWord !== undefined) {
+    if (passWord === 'ok') return null;
+    return { chars: 'network.wifi.errPassChars', short: 'network.wifi.errPassShort', long: 'network.wifi.errPassLong' }[passWord] || 'network.wifi.errSecurity';
+  }
   if (CONTROL.test(pass)) return 'network.wifi.errPassChars';
   const n = utf8Length(pass);
   if (n < 8) return 'network.wifi.errPassShort';
@@ -74,11 +85,40 @@ export function hiddenError(form) {
   return null;
 }
 
+// the request's fourth line ("hidden security=wpa2"), or '' when there is none
+export function connectWords(opts) {
+  const words = [];
+  if (opts && opts.hidden) words.push('hidden');
+  if (opts && HIDDEN_SECURITY.includes(opts.security)) words.push(`security=${opts.security}`);
+  return words.join(' ');
+}
 export function connectArg(dev, ssid, password, opts) {
   const base = `${dev}\n${ssid}\n${password || ''}`;
-  if (!opts) return base;
-  const words = [];
-  if (opts.hidden) words.push('hidden');
-  if (HIDDEN_SECURITY.includes(opts.security)) words.push(`security=${opts.security}`);
-  return words.length ? `${base}\n${words.join(' ')}` : base;
+  const words = connectWords(opts);
+  return words ? `${base}\n${words}` : base;
+}
+
+// ---- a radio another manager holds (issue #350) ----
+// Nothing here asks wpa_supplicant: the SSID is nl80211's (lord.net.interfaces() `ssid`), the addresses rtnetlink's.
+const MANAGER_WORDS = { 'systemd-networkd': 'networkd', NetworkManager: 'networkmanager', ifupdown: 'ifupdown',
+  wpa_supplicant: 'wpa_supplicant', dhclient: 'dhclient', dhcpcd: 'dhcpcd' };
+
+export function heldRadio(radio, heldBy) {
+  if (!radio || typeof radio.name !== 'string') return null;
+  const sys = radio.managed === 'system';
+  const fromScan = typeof heldBy === 'string' && Object.hasOwn(MANAGER_WORDS, heldBy) ? MANAGER_WORDS[heldBy] : '';
+  if (!sys && heldBy == null) return null;
+  const manager = sys && typeof radio.manager === 'string' && radio.manager ? radio.manager : fromScan;
+  const ssid = typeof radio.ssid === 'string' && radio.ssid && radio.up !== false ? radio.ssid : null;
+  const ipv4 = (Array.isArray(radio.addresses) ? radio.addresses : [])
+    .filter((a) => a && a.family === 4 && a.scope === 'global' && typeof a.address === 'string')
+    .map((a) => `${a.address}/${a.prefix}`);
+  const signal = ssid && Number.isInteger(radio.signal) && radio.signal >= -110 && radio.signal <= -1 ? radio.signal : null;
+  return { name: radio.name, manager, ssid, ipv4, signal };
+}
+
+export function heldSavedRows(known, ssid) {
+  const rows = (Array.isArray(known) ? known : []).filter((k) => k && typeof k.ssid === 'string' && k.ssid)
+    .map((k) => ({ ...k, current: !!ssid && k.ssid === ssid, inRange: null }));
+  return rows.sort((a, b) => Number(b.current) - Number(a.current) || a.ssid.localeCompare(b.ssid));
 }

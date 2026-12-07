@@ -52,5 +52,6 @@
   "sw.stop": "Parar",
   "sw.lap": "Volta",
   "sw.reset": "Zerar",
-  "sw.lapN": "Volta {n}"
+  "sw.lapN": "Volta {n}",
+  "world.remove": "Remover {city}"
 }

@@ -36,13 +36,15 @@ A Loja e a janela de instalação mostram um destes níveis de confiança:
 | **LordOS** | assinado com a chave oficial do LordOS, que vem compilada no sistema (nenhum arquivo da sua pasta pessoal pode adicionar uma chave oficial) |
 | **Autor verificado** | assinado com uma chave que consta no catálogo assinado do LordOS |
 | **Assinado por <nome>** | assinado com uma chave que o LordOS não conhece |
-| **Sem assinatura** | não tem assinatura: a Loja avisa para instalar só se você confiar em quem o enviou |
+| **Sem assinatura** | não tem assinatura |
+
+**Por enquanto só o nível LordOS pode ser instalado** (desde a 0.8.10). O `lord-server` recusa, no seu próprio código em C, qualquer `.lpk` que não esteja assinado com a chave do LordOS, então nenhum app ou script consegue contornar isso, e a Loja mostra o nível com a mensagem "Ainda não é possível instalar apps de outros autores. Isso está previsto para o LordOS 1.0." Os outros níveis continuam aparecendo para os apps instalados antes, que continuam funcionando e podem ser removidos. **Instalar apps de outros autores está previsto para o LordOS 1.0.**
 
 Outras regras protegem você depois da instalação:
 
 - **Mesma chave nas atualizações.** Uma versão nova precisa ser assinada com a mesma chave da instalada; uma atualização assinada com outra chave é recusada.
 - **Catálogo assinado e revogação.** O catálogo do LordOS é assinado com a chave do LordOS e traz as chaves dos autores verificados e uma **lista de revogação** de chaves e pacotes. Um pacote revogado não é instalado, e um já instalado é desativado com uma mensagem clara.
-- **Modificado por você.** Se você editar um app instalado, o LordOS o marca como modificado, mostra quais arquivos mudaram e pode restaurar o original. Se você compartilhar a sua versão, ela é assinada com a sua própria chave e dá o crédito ao autor original.
+- **Modificado por você.** Se você editar um app instalado, o LordOS o marca como modificado, mostra quais arquivos mudaram e pode restaurar o original. Se você compartilhar a sua versão, ela é assinada com a sua própria chave e dá o crédito ao autor original (até a 1.0 essa versão não pode ser instalada, porque não está assinada com a chave do LordOS).
 
 ## Pacotes do Debian
 

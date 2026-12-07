@@ -9,12 +9,13 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderGlyph, TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon } from './glyphs.jsx';
+import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
 import { filesViewModel, addressPath, SKIN_PLACES } from './skinmodel.js';
 import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
+import { shownFileName } from './names.js';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs, LIST_CAP } from './locations.js';
 import {
@@ -26,13 +27,15 @@ import { NetGlyph, isShareFs, shareTitle, rememberHostName, ConnectSheet, Remote
 import { connectedEntries, netGroups } from './netplaces.js';
 import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
-import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide } from './prefs.js';
+import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder } from './prefs.js';
+import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
 import { SideItem, SideTitle, PlaceGlyph, PathCrumbs, useWidth, ZoomControl } from '../../sdk/fileparts.jsx';
 import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
+import { revealedPath } from './reveal.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
@@ -63,14 +66,9 @@ const localKeys = (items) => items.map((i) => (typeof i === 'string' ? i : { ...
 
 const VIEWS = ['icons', 'list', 'columns', 'gallery'];
 const VIEW_GLYPH = { icons: '▦', list: '≡', columns: '◫', gallery: '▣' };
-// the toolbar's New Folder: a small folder with a plus on it
-const NewFolderGlyph = () => (
-  <View style={{ width: 18, height: 18, justifyContent: 'center' }}>
-    <FolderGlyph size={18} />
-    <Text style={{ position: 'absolute', left: 0, right: 0, top: 2, fontSize: 12, fontWeight: 700, color: '#ffffff', textAlign: 'center' }}>+</Text>
-  </View>
-);
 let tabSeq = 1;
+// the Dock's Trash menu asks once per request: a window drawn again (a language change) doesn't ask again
+const askedNonces = new Set();
 const newTab = (loc, from) => ({ id: tabSeq++, loc, back: [], fwd: [], view: from?.view || 'icons', sort: from?.sort || { by: 'name', desc: false }, zoom: from?.zoom || {}, group: from?.group || 'none', chain: [] });
 // State of each window: it survives the interface being remounted (a language change).
 const winStates = new Map();
@@ -213,7 +211,7 @@ export default function Files() {
   const [providerAsk, setProviderAsk] = useState(null);     // { e, p, start, offerAlways, always }: "Open with" a provider (askProvider)
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState(() => (prefs.searchScope === 'last' ? prefs.lastScope : prefs.searchScope));
-  const [sheet, setSheet] = useState(null);               // 'goto' | 'connect' | 'settings'
+  const [sheet, setSheet] = useState(null);               // 'goto' | 'connect' | 'settings' | 'settings:<tab>'
   const [connAsk, setConnAsk] = useState(null);           // Connect to Server's sign-in
   const [remoteAsk, setRemoteAsk] = useState(null);       // the same for sftp, ftp and WebDAV
   const [debounced, setDebounced] = useState('');
@@ -239,6 +237,8 @@ export default function Files() {
   const root = useRef(null);
   const rootWidthRef = useRef(960);
   const press = useRef(null);
+  const favOrderRef = useRef([]);         // the Favorites' order now (the drag that reorders them reads it)
+  const sideDragEnd = useRef(0);          // when a Favorites item was last dragged: the click that ends it opens nothing
   const typed = useRef({ text: '', at: 0 });
 
   const dirs = useMemo(() => userDirs(), []);
@@ -311,6 +311,18 @@ export default function Files() {
     loc.type === 'network' ? prefs.pins : null, loc.type === 'network' ? !!prefs.netAllDevices : null, loc.type === 'network' ? cloudSt : null, loc.type === 'network' ? userSettings.cloudHidden : null]);
   // a slow folder still being listed: the status bar says so once it takes longer than a blink (no flicker on a fast one)
   const listBusy = !!entries.busy;
+  const folderTold = useRef({});
+  // told to Hands' events bus (docs/HANDS.md "App events"): the folder shown was read, by the kind of place and how many
+  // entries, never its path
+  useEffect(() => {
+    if (listBusy) return;
+    // told when the place shown, how many entries it has or whether it could be read changed: the same folder listed
+    // again (a file watched, a download growing) with as many entries is not news (QA ws219, EV-1)
+    const place = loc.type === 'dir' ? (loc.path === fs.home() ? 'home' : 'folder') : ['recent', 'apps', 'trash', 'network', 'tag', 'search', 'archive'].includes(loc.type) ? loc.type : 'other';
+    if (!handsNews(folderTold.current, `${loc.type}\n${loc.path || ''}\n${loc.query || ''}\n${loc.color || ''}\n${loc.root || ''}\n${loc.inner || ''}\n${error ? 'failed' : entries.length}`)) return;
+    const told = error ? handsEvent('files', 'folder-failed') : handsEvent('files', 'folder-loaded', { count: entries.length, place });
+    if (!told) handsForget(folderTold.current);
+  }, [entries, listBusy, !!error]);
   const [waitShown, setWaitShown] = useState(false);
   useEffect(() => {
     if (!listBusy) { setWaitShown(false); return undefined; }
@@ -401,7 +413,40 @@ export default function Files() {
 
   // other apps open a folder: wm.open('files', { args: { path } })
   useEffect(() => { const l = argLoc(args); if (l && args?.nonce && saved) navigate(l); if (args?.nonce && saved && argView(args)) patchTab({ view: argView(args) }); }, [args?.nonce]);
-  useEffect(() => { const id = setInterval(() => setVolumes(fs.volumes()), 4000); return () => clearInterval(id); }, []);
+  // "Show in folder" (reveal.js; sdk/sysopen.js revealPath, a Linux app's FileManager1.ShowItems, the desktop's "Show in
+  // Files"): the item args.select names is selected, and scrolled into sight, once its folder lists it
+  const revealAsk = useRef(null);
+  const [revealed, setRevealed] = useState(null);         // { path, at }: the icon and list views scroll it into sight
+  useEffect(() => {
+    const l = argLoc(args);
+    const path = l && l.type === 'dir' ? revealedPath(l.path, args?.select) : null;
+    revealAsk.current = path ? { dir: l.path, path } : null;
+  }, [args?.nonce]);
+  useEffect(() => {
+    const want = revealAsk.current;
+    if (!want || loc.type !== 'dir' || curDir !== want.dir || !flat.some((x) => x.path === want.path)) return;
+    revealAsk.current = null;
+    setSelected(new Set([want.path]));
+    anchor.current = want.path;
+    setRevealed({ path: want.path, at: Date.now() });
+  }, [flat, curDir, loc.type]);
+  // the Dock's Trash menu (sdk/dock.js trashMenu, #303): Put Back All asks here, Trash Settings opens Files' settings
+  useEffect(() => {
+    if (!args?.nonce || askedNonces.has(args.nonce) || (args.ask !== 'restoreAll' && args.sheet !== 'trashSettings')) return;
+    askedNonces.add(args.nonce);
+    if (args.ask === 'restoreAll') askRestoreAll();
+    if (args.sheet === 'trashSettings') setSheet('settings:advanced');
+  }, [args?.nonce]);
+  // the disks are looked at every 4 s; the window draws again only when they changed (the list is a new array each time:
+  // every look drew the whole window, 231 nodes, and gave its menus again; ws216 QA, bug L)
+  useEffect(() => {
+    const id = setInterval(() => {
+      let next;
+      try { next = fs.volumes(); } catch (e) { return; }
+      setVolumes((old) => { try { return JSON.stringify(old) === JSON.stringify(next) ? old : next; } catch (e) { return next; } });
+    }, 4000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => { const id = setTimeout(() => setDebounced(query.trim()), 280); return () => clearTimeout(id); }, [query]);
   useEffect(() => { if (!msg) return undefined; const id = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(id); }, [msg]);
   useEffect(() => { if (errs.length) { setMsg(errs[errs.length - 1]); jobErrors.set([]); } }, [errs]);
@@ -583,14 +628,19 @@ export default function Files() {
     // on a slow folder (a network share, Connect to Server) the move to its Trash runs off the thread: the items leave the
     // view at once and come back only if the move failed
     const slow = split.local.filter((p) => fs.isRemote(p));
+    const quick = split.local.length - slow.length;
     for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; } catch (e) { report(e); } }
     if (n) { setMsg(tr('files.trashed', { count: n })); bump(); }
+    // told to Hands' events bus (docs/HANDS.md "App events"): how many items went to the Trash and how many did not, never
+    // their names. Deleting for good and emptying the Trash are the person's own and are not told
+    if (quick) handsEvent('files', 'trash-finished', { op: 'trash', count: quick, failed: quick - n, by: 'person' });
     if (slow.length) {
       rdirs.hide(slow);
       setSelected(new Set());
       Promise.all(slow.map((p) => fs.trashAsync(p).then(() => 1, (e) => { report(e); return 0; }))).then((done) => {
         rdirs.settle(slow);
         const k = done.reduce((a, b) => a + b, 0);
+        handsEvent('files', 'trash-finished', { op: 'trash', count: slow.length, failed: slow.length - k, by: 'person' });
         if (k) { setMsg(tr('files.trashed', { count: k })); bump(); }
       });
     }
@@ -618,7 +668,15 @@ export default function Files() {
   const trashRef = useRef(toTrash);
   trashRef.current = toTrash;
   const cutSel = (paths = selPaths) => { if (!paths.length || blocked()) return; if (!readOnly) cutFiles(paths); };
-  const restore = (paths = selPaths) => { let n = 0; for (const p of paths) { try { fs.restore(p); n++; } catch (err) { report(err); } } if (n) { setMsg(tr('files.restored', { count: n })); bump(); } };
+  // Put Back All (the Trash's menu, #303): everything goes back where it was, after asking
+  const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
+    run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
+  const restore = (paths = selPaths) => {
+    let n = 0;
+    for (const p of paths) { try { fs.restore(p); n++; } catch (err) { report(err); } }
+    if (n) { setMsg(tr('files.restored', { count: n })); bump(); }
+    if (paths.length) handsEvent('files', 'trash-finished', { op: 'restore', count: paths.length, failed: paths.length - n, by: 'person' });
+  };
   // disks: the same closed actions as the Disks app (an internal disk asks for an administrator)
   const mount = (p) => {
     if (needsDiskFormats(p.fstype)) {
@@ -749,6 +807,8 @@ export default function Files() {
   };
   // ---- drag and drop (⌥ copies; otherwise it moves. Into a Linux app it copies, Shift moves: wl.c) ----
   const dropOf = (inst) => { for (let n = inst; n; n = n.parent) { if (n.props?.dropPath) return n.props.dropPath; if (n.props?.dropTrash) return 'trash:'; } return null; };
+  // a Favorites item under the pointer (#303: dragging one reorders the list), its key (sidebarmodel.js)
+  const sideKeyOf = (inst) => { for (let n = inst; n; n = n.parent) if (n.props?.sideKey) return n.props.sideKey; return null; };
   // another app's window under the pointer that takes files (an onFilesDrop prop, e.g. the Terminal: their paths)
   const filesDropOf = (inst) => { for (let n = inst; n; n = n.parent) if (typeof n.props?.onFilesDrop === 'function') return n.props.onFilesDrop; return null; };
   // and its onFilesOver(paths, how), if it has one: told while the drag is over it, and with null once it leaves or drops
@@ -766,6 +826,16 @@ export default function Files() {
       const p = press.current;
       if (!p) return;
       if (!p.moved && Math.hypot(e.x - p.x, e.y - p.y) < 6) return;
+      if (p.reorder) {
+        p.moved = true;
+        sideDragEnd.current = Date.now();
+        const to = sideKeyOf(e.target);
+        const side = to ? dropSide(favOrderRef.current, p.reorder, to) : null;
+        const r = side ? { from: p.reorder, to, side } : null;
+        const was = dnd.reorder.get();
+        if ((was && was.to) !== (r && r.to) || (was && was.side) !== (r && r.side)) dnd.reorder.set(r);
+        return;
+      }
       // the drag starts: a Linux window it goes over gets the paths too (lord-server offers them as text/uri-list)
       if (!p.moved && !p.favOnly) p.linux = wayland.dragFiles(p.paths);
       if (!p.moved) p.dir = !!byPathRef.current?.get(p.paths[0])?.dir;      // the ghost is a folder
@@ -785,12 +855,29 @@ export default function Files() {
       }
       const p = press.current;
       press.current = null;
+      if (p && p.reorder) {
+        // a Favorites item dropped on another: the order is kept (prefs.sideOrder)
+        const r = dnd.reorder.get();
+        dnd.reorder.set(null);
+        if (p.moved && r) { setSideOrder(moveFavorite(favOrderRef.current, r.from, r.to)); sideDragEnd.current = Date.now(); }
+        return;
+      }
       if (!p) {
-        // a Linux app's files released over a folder of this window: copied there once lord-server has read them
+        // a Linux app's files released over a folder of this window: copied there once lord-server has read them; a
+        // browser's image (one file's bytes and its name, checked in C: dndgate.c) is saved there under a free name
         const into = dropOf(e.target);
         let mine = false;
         for (let n = e.target; n && !mine; n = n.parent) mine = n === root.current;
-        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)));
+        if (mine && into && into !== 'fav:' && into !== 'trash:') {
+          wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)), { data: ({ name, data }) => {
+            let path;
+            try {
+              const known = knownNames(into);
+              path = `${into}/${freeName(into, name, known ? new Set(known) : undefined)}`;
+            } catch (err) { report(err); return; }
+            fs.writeAsync(path, data).then(() => { if (fs.isRemote(into)) rdirs.refresh(into); bump(); setSelected(new Set([path])); }, report);
+          } });
+        }
         return;
       }
       if (!p.moved) return;
@@ -860,7 +947,7 @@ export default function Files() {
       { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list) },
       ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
-      // pictures: ✨ Lumo (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
+      // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
       ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg }); return ci.length ? ['-', ...ci] : []; })(),
       '-',
@@ -1075,6 +1162,7 @@ export default function Files() {
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
   const viewCtx = {
     scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? tr('files.loading') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,
@@ -1089,7 +1177,7 @@ export default function Files() {
     cloud: { on: !!curAcc && loc.type === 'dir', status: cf.status }, cloudOnly: cf.cloudOnly,
     kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: content,
     onColumns: (c) => setPrefs({ columns: c }), onHeaderMenu,
-    shownName: prefs.showExtensions ? null : (e) => { if (e.dir || e.app) return e.name; const i = e.name.lastIndexOf('.'); return i > 0 ? e.name.slice(0, i) : e.name; },
+    shownName: (e) => shownFileName(e, prefs.showExtensions),     // never the raw name: bidi controls reorder it (names.js)
     onRenameChange: (v) => setRenaming((r) => (r ? { ...r, value: v } : r)), onRenameCommit: commitRename, onRenameCancel: () => setRenaming(null),
     onToggleExpand: (p) => {
       // a computer that shows its folders only after signing in: the chevron asks first
@@ -1143,31 +1231,60 @@ export default function Files() {
   const tight = content < 520;
   const viewBtn = useRef(null), sortBtn = useRef(null), tagBtn = useRef(null), moreBtn = useRef(null);
   const side = (id) => !prefs.hiddenSide.includes(id);
+  // Favorites (#303): the built-ins and the person's folders in the person's order; a built-in comes out with a right
+  // click (Settings → Sidebar brings it back), any of them moves by dragging it
+  const favBuiltins = FAV_BUILTIN.filter((id) => id === 'recent' || id === 'home' || id === 'apps' || dirs.some((d) => d.label === id));
+  const favOrder = favoritesOrder(prefs.sideOrder, favBuiltins, prefs.favoriteFolders.map((f) => f.path));
+  favOrderRef.current = favOrder;
+  const sideClick = (fn) => () => { if (Date.now() - sideDragEnd.current < 300) return; fn(); };
+  const sidePress = (key) => (ev) => { if (ev.button === undefined || ev.button === 0) press.current = { reorder: key, paths: [], x: ev.x, y: ev.y }; };
+  const sideMenu = (ev, items) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items }); };
+  const builtinMenu = (id, l) => (ev) => sideMenu(ev, [
+    ...(l ? [{ label: tr('files.menu.openTab'), onClick: () => newTabAt(l) }, '-'] : []),
+    { label: tr('files.side.remove'), onClick: () => hideSideItem(id) },
+  ]);
+  const favRow = (key) => {
+    const fp = favPath(key);
+    if (fp) {
+      const f = prefs.favoriteFolders.find((x) => x.path === fp);
+      if (!f) return null;
+      return (
+        <DropSideItem key={key} sideKey={key} dnd={dnd} t={t} dim={offline(f)} label={shareTitle(f.name)} icon={<PlaceIcon kind={folderKindAt(f.path) || 'folder'} color={offline(f) ? t.textDim : t.accent} />}
+          selected={sideSel(dirLoc(f.path))} onClick={sideClick(() => openFavorite(f))} onPress={sidePress(key)} drop={offline(f) ? undefined : { dropPath: f.path }}
+          onContext={(ev) => sideMenu(ev, [...(offline(f) ? [] : [{ label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(f.path)) }, '-']), { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(f.path) }])} />
+      );
+    }
+    const d = dirs.find((x) => x.label === key);
+    const l = key === 'recent' ? { type: 'recent' } : key === 'apps' ? { type: 'apps' } : key === 'home' ? homeLoc() : d ? dirLoc(d.path) : null;
+    if (!l) return null;
+    const dropAt = key === 'home' ? fs.home() : d ? d.path : null;
+    return (
+      <DropSideItem key={key} sideKey={key} dnd={dnd} t={t} label={tr(`files.place.${key}`)} icon={<PlaceIcon kind={key} color={t.accent} />}
+        selected={sideSel(l)} onClick={sideClick(() => navigate(l))} onPress={sidePress(key)} drop={dropAt ? { dropPath: dropAt } : undefined}
+        onContext={builtinMenu(key, l.type === 'dir' ? l : null)} />
+    );
+  };
+  // the Trash's quick menu (#303, sdk/trashmenumodel.js): counted on the workers, the menu fills in when it knows
+  const trashMenuAt = (ev) => {
+    const make = (info, full) => trashMenuItems({
+      t: tr, full, info, formatBytes,
+      open: () => navigate({ type: 'trash' }), openNew: () => newTabAt({ type: 'trash' }),
+      empty: askEmpty, restoreAll: askRestoreAll, settings: () => setSheet('settings:advanced'),
+    });
+    sideMenu(ev, make(null, false));
+    const shown = Date.now();
+    setMenu((m) => (m ? { ...m, trashAt: shown } : m));
+    Promise.all([countTrash(), fs.trashFull().catch(() => false)]).then(([info, full]) => {
+      setMenu((m) => (m && m.trashAt === shown ? { ...m, items: make(info, !!full || info.count > 0) } : m));
+    }, () => {});
+  };
   const sideScroll = (
     <ScrollView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
         <SideTitle t={t} first>{tr('files.favorites')}</SideTitle>
-        {side('recent') && <SideItem t={t} label={tr('files.place.recent')} icon={<PlaceGlyph ch="◷" t={t} />} selected={sideSel({ type: 'recent' })} onClick={() => navigate({ type: 'recent' })} />}
-        {side('apps') && <SideItem t={t} label={tr('files.place.apps')} icon={<PlaceGlyph ch="⌘" t={t} />} selected={sideSel({ type: 'apps' })} onClick={() => navigate({ type: 'apps' })} />}
-        {dirs.filter((d) => side(d.label)).map((d) => (
-          <DropSideItem key={d.path} dnd={dnd} t={t} label={tr(`files.place.${d.label}`)} icon={<FolderGlyph size={16} />} selected={sideSel(dirLoc(d.path))}
-            onClick={() => navigate(dirLoc(d.path))} drop={{ dropPath: d.path }} />
-        ))}
-        {prefs.favoriteFolders.map((f) => (
-          <DropSideItem key={f.path} dnd={dnd} t={t} dim={offline(f)} label={shareTitle(f.name)} icon={<FolderGlyph size={16} />} selected={sideSel(dirLoc(f.path))} onClick={() => openFavorite(f)}
-            drop={offline(f) ? undefined : { dropPath: f.path }}
-            onContext={(ev) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [{ label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(f.path) }] }); }} />
-        ))}
+        {visibleFavorites(favOrder, prefs.hiddenSide).map(favRow)}
         <FavDropSlot dnd={dnd} t={t} label={tr('files.fav.add')} icon={<PlaceGlyph ch="+" t={t} />} />
-        <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
-          onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
-            { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
-            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
-            // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
-            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
         <SideTitle t={t}>{tr('files.locations')}</SideTitle>
-        {side('home') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.home')} icon={<PlaceGlyph ch="⌂" t={t} />} selected={sideSel(homeLoc())} onClick={() => navigate(homeLoc())}
-          drop={{ dropPath: fs.home() }} />}
         {side('computer') && <SideItem t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />}
         {lan.available() && side('network') && <SideItem t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />}
         {side('volumes') && volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
@@ -1187,9 +1304,18 @@ export default function Files() {
           <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
             onClick={() => mount(p)} />
         ))}
+        {/* the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu */}
         {side('trash') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
-          drop={{ dropTrash: true }} />}
-        {side('tags') && <SideTitle t={t}>{tr('files.tags')}</SideTitle>}
+          drop={{ dropTrash: true }} onContext={trashMenuAt} />}
+        {/* the cloud accounts after the local places: further away (#303) */}
+        <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
+          onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
+            { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
+            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
+            // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
+            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
+        {/* #303 point 6: a right click on the section's title takes it out, like a built-in item; Settings → Sidebar brings it back */}
+        {side('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
         {side('tags') && Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)).map(([color, hex]) => (
           <SideItem key={color} t={t} label={tagName(color)} icon={<Dot color={hex} />} selected={sideSel({ type: 'tag', color })} onClick={() => navigate({ type: 'tag', color })} />
         ))}
@@ -1224,6 +1350,7 @@ export default function Files() {
   };
   const skinPlaces = () => SKIN_PLACES.map((id) => ({ id, l: placeLoc(id) })).filter((p) => p.l).map(({ id, l }) => ({
     id, kind: id === 'computer' || id === 'network' || id === 'trash' || id === 'recent' ? id : 'folder', selected: sideSel(l),
+    folder: l.type === 'dir' ? folderKindAt(l.path) : null,     // #303: home, desktop, documents… (sdk/folderkinds.js)
     label: id === 'computer' ? computerName() : tr(`files.place.${id}`),
   }));
   const skinActions = useRef({});
@@ -1282,7 +1409,7 @@ export default function Files() {
     writable: !!wDir, canBack: !!tab.back.length, canForward: !!tab.fwd.length, canUp: (!!curDir && curDir !== '/' && curDir !== fs.home()) || baseLoc.type === 'archive',
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
     places: skinPlaces(), statusText, message: msg, job: job ? { label: tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) }), fraction: job.total ? Math.min(1, job.bytes / job.total) : 0 } : null,
-    emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current,
+    emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
   }, skinActions.current.stable) : null;
 
   return (
@@ -1291,7 +1418,7 @@ export default function Files() {
       {sb.narrow ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />
         <SkinRegion app="files" region="sidebar" model={vm}>{sideScroll}</SkinRegion>
-        <View onMouseDown={startSide} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
+        <View onMouseDown={startSide} accessibilityLabel={tr('files.sidebar.resize')} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
       </View>}
 
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -1440,7 +1567,7 @@ export default function Files() {
       {confirm && <Confirm text={confirm.text} detail={confirm.detail} okLabel={confirm.ok} destructive={!!confirm.destructive} cautious={!!confirm.cautious} onCancel={() => setConfirm(null)} onOk={() => { const c = confirm; setConfirm(null); c.run(); }} />}
       {sheet === 'goto' && <GoToFolder start={curDir ? `${curDir}/` : ''} onClose={() => setSheet(null)} onGo={(p) => { setSheet(null); navigate(dirLoc(p)); }} />}
       {sheet === 'connect' && <ConnectServer onClose={() => setSheet(null)} onConnect={connectTo} onBrowse={() => { setSheet(null); navigate({ type: 'network' }); }} />}
-      {sheet === 'settings' && <FilesSettings onClose={() => setSheet(null)} />}
+      {sheet && sheet.startsWith('settings') && <FilesSettings start={sheet.split(':')[1]} onClose={() => setSheet(null)} />}
       {connAsk && <ConnectSheet ask={connAsk} onClose={() => setConnAsk(null)} onMounted={(at, note, name) => { if (at.startsWith('/')) noteOrigin(at, `${connAsk.kind}://${connAsk.host || connAsk.addr}/${String(name).replace(/^\/+/, '')}`); setConnAsk(null); setVolumes(fs.volumes()); setMsg(note); if (at.startsWith('/')) navigate(dirLoc(at)); }} />}
       {remoteAsk && <RemoteSheet ask={remoteAsk} onClose={() => setRemoteAsk(null)} onMounted={(at) => { const a = remoteAsk; noteOrigin(at, `${a.kind}://${a.user ? `${a.user}@` : ''}${a.host}${a.port ? `:${a.port}` : ''}${a.path ? `/${a.path.replace(/^\/+/, '')}` : ''}`); setRemoteAsk(null); setVolumes(fs.volumes()); navigate(dirLoc(at)); }}
         onStore={(pkg) => { setRemoteAsk(null); wm.open('store', { args: { search: pkg, package: pkg } }); }}

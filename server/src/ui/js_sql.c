@@ -12,6 +12,9 @@
  *   poll()                 → [{ id, type: 'ok'|'err'|'evt', data }]
  */
 #include "js_sql.h"
+#include "js_secsrc.h"
+#include "../sec/json.h"
+#include "../secret/secuse.h"
 #include "js_err.h"
 #include "../sql/sqlc.h"
 
@@ -57,6 +60,40 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_NewInt32(c, id);
 }
 
+/* lord.sql.open(json, source) → request id: request(json) for an "open" whose password is a source (js_secsrc.h,
+ * docs/TEXT-INPUT-SECRET.md): a secret field's handle, a kept one of the family "sql" ({ k }: kept in the keyring only
+ * after the server took it), or the saved one ({ saved }: owner "databases"). `json` is the request JavaScript built
+ * WITHOUT a password; it is added here as its "password" member (secuse_json_member: a request that has one already
+ * is refused). No source: the request as it is. */
+static JSValue f_open_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char pw[SECSRC_MAX], fav[128] = "";
+    size_t len = 0;
+    const char *j = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &len, argv[0]) : NULL;
+    /* a kept password is one favourite's only: its target is the "fav" of the request it goes in */
+    JDoc d;
+    if (j && !json_parse(j, len, &d, NULL, 0)) {
+        const char *f = json_str(d.root, "fav");
+        if (f && strlen(f) < sizeof fav) snprintf(fav, sizeof fav, "%s", f);
+        json_free(&d);
+    }
+    int n = argc > 1 ? js_secsrc(c, argv[1], "sql", fav[0] ? fav : NULL, "databases", pw, sizeof pw) : 0;
+    if (n < 0) { if (j) JS_FreeCString(c, j); return js_secsrc_throw(c, n); }
+    int id = -1;
+    if (j && n == 0) id = sql_request(j, len);
+    else if (j) {
+        size_t cap = len + 2 * (size_t)n + 64;
+        char *req = malloc(cap);
+        int rn = req ? secuse_json_member(req, cap, j, len, "password", pw, (size_t)n) : -1;
+        if (rn > 0) id = sql_request(req, (size_t)rn);
+        if (req) { explicit_bzero(req, cap); free(req); }
+    }
+    explicit_bzero(pw, sizeof pw);
+    if (j) JS_FreeCString(c, j);
+    if (!j) return js_throw_code(c, "sys.badArgument", NULL);
+    return JS_NewInt32(c, id);
+}
+
 static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     SqlItem *items = NULL;
@@ -86,6 +123,7 @@ static const JSCFunctionListEntry sql_funcs[] = {
     JS_CFUNC_DEF("favorites", 0, f_favorites),
     JS_CFUNC_DEF("saveFavorites", 1, f_save_favorites),
     JS_CFUNC_DEF("request", 1, f_request),
+    JS_CFUNC_DEF("open", 2, f_open_secret),
     JS_CFUNC_DEF("poll", 0, f_poll),
 };
 

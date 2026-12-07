@@ -201,5 +201,36 @@ eq('badge: smallest Dock', dockBadgeMetrics(20), { height: 12, font: 9, pad: 3 }
 eq('badge: 32 px', dockBadgeMetrics(32), { height: 14, font: 10, pad: 3 });
 eq('badge: never more than 60 % of the icon at the minimum', dockBadgeMetrics(20).height <= 20 * 0.6, true);
 
+// ---- (GitHub #314) minimized windows in their own section ----
+{
+  const { minimizedSection } = M;
+  const w = (id, minimized, more = {}) => ({ id, minimized, ...more });
+  const entries = [
+    { id: 'app:files', windows: [w('files', false), w('files#2', true)] },
+    { id: 'shell:launcher', windows: [] },
+    { id: 'desktop:firefox', windows: [w('linux#7', true), w('linux#9', true), w('linux#11', false)] },
+    { id: 'app:player', windows: [w('player', true, { pip: true })] },
+  ];
+  eq('minimized section: off is the default and lists nothing', [minimizedSection(entries, false), minimizedSection(entries), minimizedSection(entries, 1)], [[], [], []]);
+  eq('minimized section: one item per minimized window, in the Dock\'s order',
+    minimizedSection(entries, true), [{ id: 'min:files#2', win: 'files#2', entry: 'app:files' }, { id: 'min:linux#7', win: 'linux#7', entry: 'desktop:firefox' },
+      { id: 'min:linux#9', win: 'linux#9', entry: 'desktop:firefox' }]);
+  eq('minimized section: picture in picture is never listed', minimizedSection(entries, true).some((x) => x.win === 'player'), false);
+  eq('minimized section: a window is listed once', minimizedSection([{ id: 'a', windows: [w('x', true)] }, { id: 'b', windows: [w('x', true)] }], true).length, 1);
+  eq('minimized section: nothing minimized, junk entries', [minimizedSection([{ id: 'a', windows: [w('x', false)] }], true), minimizedSection(null, true), minimizedSection([null, {}, { id: 'a', windows: [null, { minimized: true }] }], true)], [[], [], []]);
+}
+
+// ---- the default browser in the defaults (QA ws231) ----
+{
+  const { withDefaultBrowser, LAUNCHER } = M;
+  const d = ['app:files', LAUNCHER, 'app:terminal'];
+  eq('browser after the launcher', withDefaultBrowser(d, 'chromium.desktop'), ['app:files', LAUNCHER, 'desktop:chromium', 'app:terminal']);
+  eq('defaults untouched', d, ['app:files', LAUNCHER, 'app:terminal']);
+  eq('no launcher: at the end', withDefaultBrowser(['app:files'], 'firefox-esr.desktop'), ['app:files', 'desktop:firefox-esr']);
+  eq('already there', withDefaultBrowser(['app:files', 'desktop:chromium'], 'chromium.desktop'), ['app:files', 'desktop:chromium']);
+  for (const bad of [null, '', 'chromium', 'lordos-web.desktop', '../x.desktop', 'a b.desktop', 'lpk-notes.desktop', 42])
+    eq(`no browser for ${JSON.stringify(bad)}`, withDefaultBrowser(d, bad), d);
+}
+
 console.log(bad ? `dock-model: ${bad} of ${n} failed` : `dock-model: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

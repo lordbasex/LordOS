@@ -125,5 +125,14 @@
   "encLock": "Lås",
   "encWorking": "Kontrollerar lösenfrasen…",
   "notify.lockedTitle": "Säkerhetskopiorna är krypterade",
-  "notify.lockedBody": "Ange lösenfrasen så att schemalagda säkerhetskopior kan fortsätta."
+  "notify.lockedBody": "Ange lösenfrasen så att schemalagda säkerhetskopior kan fortsätta.",
+  "menuBar": "Visa i menyraden",
+  "menuBarHint": "En klocka med en cirkelpil bredvid tiden: senaste och nästa säkerhetskopia, Säkerhetskopiera nu och Stoppa. Av tills du slår på det.",
+  "item.backingUp": "Säkerhetskopierar…",
+  "item.backingUpPct": "Säkerhetskopierar… {pct} %",
+  "item.stop": "Stoppa säkerhetskopieringen",
+  "item.open": "Öppna Säkerhetskopior",
+  "item.failed": "Den senaste säkerhetskopieringen misslyckades",
+  "item.locked": "Krypterade säkerhetskopior är låsta",
+  "item.noDest": "Ingen säkerhetskopieringsdisk vald"
 }

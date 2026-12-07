@@ -1,4 +1,4 @@
-/* fswatch.c — lord.fs.watch / unwatch (docs/drafts/DESKTOP-ICONS.md 5.1): tells JS that a folder changed, so the
+/* fswatch.c — lord.fs.watch / unwatch (docs/DESKTOP-ICONS.md 5.1): tells JS that a folder changed, so the
  * desktop and Files list it again (asynchronously) instead of polling.
  *
  * Read-only and narrow by design:

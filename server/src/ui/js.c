@@ -23,6 +23,10 @@
 #include "js_weather.h"
 #include "js_sentinela.h"
 #include "js_hands.h"
+#include "js_secfield.h"
+#include "js_brokersecret.h"
+#include "../secret/secfield.h"
+#include "../secret/seckeep.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -65,11 +69,13 @@
 #include "../media/media.h"
 #include "../sec/codesig.h"
 #include "../wdog.h"
+#include "stoporigin.h"
 #include "ui.h"
 #include "../term/term.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 
 #include <libgen.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,6 +87,8 @@ static JSRuntime *rt;
 static JSContext *ctx;
 static void set_screen_displays(JSValue screen);
 
+#include "js_cube.h"
+#include "../cube/input.h"
 #include "js_prelude.h"         /* the polyfills: console, timers, animation frames */
 
 static double now_ms(void) {
@@ -214,6 +222,9 @@ static struct { int open; double t_end; JSAtom name; JSValue detail; } run;
  * runs as what set it: the prelude's lord.__originSet) and a theme's start; other for any other call from C. Back to
  * other when the run ends, so a callback nobody classified (a JS_Call of another module) takes the sticky check. */
 static int run_origin = HANDS_ORIGIN_OTHER;
+/* the run's origin for a native that decides by it itself (hands_capture_on_refused): the agent's while its input is
+ * delivered, as lord.__origin says */
+int js_run_origin(void) { return hands_delivering() ? HANDS_ORIGIN_AGENT : run_origin; }
 static int next_origin = -1;           /* what the next run that starts is (call_hot, eval), -1 by the rule above */
 static int hot_call;                   /* inside __lordTick or __lordFrame: lord.__originSet is taken */
 static int hot_worst;                  /* the most refused origin a callback of that call ran as: its promise jobs' */
@@ -326,7 +337,8 @@ static JSValue prof_call(JSContext *c, JSValueConst this_val, int argc, JSValueC
                     size_t len = 0;
                     const char *a = JS_ToCString(c, argv[0]), *arg = JS_ToCStringLen(c, &len, argv[1]);
                     if (a) snprintf(act, sizeof act, "%s", a);
-                    ok = a && arg && hands_admin_allowed(a, arg, len);
+                    /* (levels) and they are `danger`: only a connection at level `full` (hands_admin_level_ok) */
+                    ok = a && arg && hands_admin_allowed(a, arg, len) && hands_admin_level_ok();
                     if (a) JS_FreeCString(c, a);
                     if (arg) JS_FreeCString(c, arg);
                 }
@@ -672,14 +684,16 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
     } else if (n && key && !strcmp(key, "handsDeny")) {
         /* out of an AI agent's reach (hands/hands.h): 'person' a person-only surface the person may lend for one window
          * (2); any other true value never (1) */
-        int lend = 0;
+        /* 'never' (3): what no Hands level opens (Hands' own page and prompts, the Passwords app, permission sheets) */
+        int lend = 0, never = 0;
         if (JS_IsString(argv[2])) {
             const char *v = JS_ToCString(c, argv[2]);
             lend = v && !strcmp(v, "person");
+            never = v && !strcmp(v, "never");
             if (v) JS_FreeCString(c, v);
             n = arg_node(c, argv[0]);
         }
-        if (n) n->hands_deny = lend ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+        if (n) n->hands_deny = never ? 3 : lend ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "handsFinal")) {
         /* the final step's control (Restore, Delete…): never an agent's click or key; 'auto' only in a person-only surface */
         int aut = 0;
@@ -690,6 +704,10 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
             n = arg_node(c, argv[0]);
         }
         if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "cubeTrigger")) {
+        /* the shell's own control that opens the cube (cube/trigger.h): a community theme can set it only on its own
+         * nodes (js_theme.c, setProp) */
+        n->cube_trigger = JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "surface") && n->type == NODE_SURFACE) {
         int32_t id = 0;                     /* window of a Wayland app (wl/wl.c) */
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);
@@ -915,6 +933,9 @@ static char *load_code(const char *path, size_t *len, int *refused) {
     return src;
 }
 
+static int stop_pending;                /* the watchdog stopped a task: after_stop runs at the next tick */
+static int stop_origin = HANDS_ORIGIN_SHELL;   /* the most refused origin of the stopped runs (stoporigin.h) */
+
 /* QuickJS asks every 10000 bytecode steps whether to go on (wdog.h): only while the compositor's main loop
  * has stalled does the watchdog answer anything else. 1: the JS stack is logged (an error made here and
  * dropped, an exception in flight left alone) and the task goes on; 2: the task is stopped with an
@@ -933,7 +954,40 @@ static int on_interrupt(JSRuntime *r, void *opaque) {
     }
     if (w == 2) fprintf(stderr, "lord-server: watchdog: the JavaScript task stopped (its stack follows)\n");
     if (w == 2) jst_note_stop();        /* a community theme then goes back to the one before (main.c community_watch) */
+    if (w == 2) {                       /* what it left halfway is put back in order at the next tick (after_stop), */
+        stop_pending = 1;               /* never with more trust than the stopped run had (stoporigin.h) */
+        stop_origin = stop_origin_note(stop_origin, run_origin, hot_call, hot_worst, hands_delivering());
+    }
     return w == 2;
+}
+
+/* The watchdog stopped a task (on_interrupt). QuickJS's "interrupted" can't be caught, so no catch and no finally of the
+ * stopped code ran, and what it was in the middle of stayed halfway: React's scheduler kept "a task is running" and never
+ * ran another, so the shell answered input but drew nothing new until the session restarted (2026-12-06, a memory
+ * stall of the VM: the clock stood still). At the main loop's next tick, outside any JavaScript, the shell puts it back
+ * in order (runtime/index.js __lordStopped: the scheduler and React reset, the desktop mounted again when a commit was
+ * cut), with the watchdog's grace for it (wdog_js_grace). A context without the hook (the recovery screen) has only the
+ * prelude's timers and frames, which a stop never leaves stuck (js_prelude.h). */
+static void after_stop(void) {
+    if (!stop_pending || stall.depth || !ctx) return;
+    stop_pending = 0;
+    int origin = stop_origin_recovery(stop_origin);
+    stop_origin = HANDS_ORIGIN_SHELL;
+    wdog_js_grace();
+    JSValue g = JS_GetGlobalObject(ctx), f = JS_GetPropertyStr(ctx, g, "__lordStopped");
+    int has = JS_IsFunction(ctx, f);
+    JS_FreeValue(ctx, f);
+    JS_FreeValue(ctx, g);
+    if (!has) return;
+    fprintf(stderr, "lord-server: watchdog: what the stopped task left halfway is put back in order (as %s)\n",
+            origin == HANDS_ORIGIN_AGENT ? "the agent's" : "a callback's");
+    /* never the shell's own: the work it schedules again may be an agent's (stoporigin.h); what it sets keeps it */
+    next_origin = origin;
+    JSAtom a = JS_NewAtom(ctx, "__lordStopped");
+    JS_FreeValue(ctx, call_global_atom(a, 0, NULL));
+    JS_FreeAtom(ctx, a);
+    next_origin = -1;
+    drain_jobs();
 }
 
 /* (memory report) what the session's QuickJS runtime holds, in KB: JS_ComputeMemoryUsage walks every object, a few ms */
@@ -1008,7 +1062,9 @@ static void session_context(void) {
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
     js_voice_register(ctx, lord);      /* lord.voice: reading text aloud through lord-say (tts/speak.c, docs/VOICE.md) */
     js_sentinela_register(ctx, lord);  /* lord.sentinela: Sentinela's local model engine (llm/engine.c, docs/SENTINELA.md) */
+    js_secfield_register(ctx, lord);     /* lord.secret: a password field typed outside JavaScript (secret/secfield.h) */
     js_hands_register(ctx, lord);      /* lord.hands: an AI agent using the desktop (hands/hands.h, docs/HANDS.md) */
+    js_cube_register(ctx, lord);       /* lord.cube: the desktops cube, official themes only (cube/, docs/CUBE.md) */
     js_spell_register(ctx, lord);      /* lord.spell: the spell checker through lord-spell (spell/spellsvc.c, docs/SPELLING.md) */
     if (jst_active()) jst_register_main(ctx, lord);    /* a community theme's session: its host's natives (js_theme.c) */
     prof_wrap_obj(ctx, lord, "", 0);   /* every lord.<ns>.* call timed (the stall detector) and guarded (js_theme.c) */
@@ -1312,6 +1368,7 @@ static void app_context(const char *app_id) {
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_broker_register(ctx, lord, app_id);         /* fs/clipboard/perms through the broker + appId */
     js_vault_register_app(ctx, lord);              /* Passwords only: its own channel to lord-vault */
+    js_brokersecret_register(ctx, lord);           /* lord.secret through the broker (the session refuses all but the system apps) */
     js_sys_register_app(ctx, lord);                /* lord.text (language, direction) and lord.image */
     js_wasm_register(ctx, g);                      /* WebAssembly for the app's loadWasm */
     JS_SetPropertyStr(ctx, g, "lord", lord);
@@ -1361,11 +1418,14 @@ int js_app_recovery(void) {
 }
 
 void js_shutdown(void) {
+    secfield_wipe_all(); seckeep_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
     if (ctx) js_wasm_shutdown(ctx);
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
     if (ctx && run.open) { run.open = 0; JS_FreeAtom(ctx, run.name); JS_FreeValue(ctx, run.detail); run.detail = JS_UNDEFINED; }
     stall.depth = 0;
+    stop_pending = 0;                   /* a stop in the context that goes is no business of the next one */
+    stop_origin = HANDS_ORIGIN_SHELL;
     if (ctx && hot_rt == rt) for (int i = 0; i < HOT_N; i++) JS_FreeAtom(ctx, hot_atom[i]);
     hot_rt = NULL;
     if (jst_realm()) { JSContext *t = jst_realm(); jst_set_realm(NULL); JS_FreeContext(t); }
@@ -1378,12 +1438,20 @@ void js_shutdown(void) {
 
 double js_tick(double now) {
     if (!ctx) return -1;                    /* no JavaScript (js_shutdown, a failed theme switch): nothing to run */
+    after_stop();                           /* a task stopped since the last tick (an input's, a frame's) */
     JSValue arg = JS_NewFloat64(ctx, now);
     JSValue r = call_hot(HOT_TICK, 1, &arg);
     double next = -1;
     JS_ToFloat64(ctx, &next, r);
     JS_FreeValue(ctx, r);
     drain_jobs();
+    if (stop_pending) {                     /* stopped in this tick: the timers it didn't reach are due, tick again */
+        after_stop();
+        return 0;
+    }
+    /* never NaN (a tick that threw) or Infinity: (int)ceil() of either is undefined, and on x86 a poll() without end */
+    if (!isfinite(next)) next = -1;
+    else if (next > 86400000.0) next = 86400000.0;
     return next;
 }
 
@@ -1431,6 +1499,14 @@ int js_pointer_modgrab(int target, float x, float y, int button) {
 }
 
 void js_gesture(const char *kind, const char *phase, int target, float x, float y, double a, double b, double c, double d) {
+    /* the cube holds the touchpad while it shows: a swipe turns it, nothing reaches JS (docs/CUBE.md) */
+    if (cube_core_is_open()) {
+        if (!strcmp(kind, "swipe")) {
+            int ph = !strcmp(phase, "begin") ? 0 : !strcmp(phase, "update") ? 1 : 2;
+            if (strcmp(phase, "momentum")) cube_core_swipe(ph, (float)a, (float)b, 1600, 1000, now_ms());
+        }
+        return;
+    }
     if (!ctx) return;
     if (!ctx) return;
     JSValueConst args[9] = {
@@ -1737,6 +1813,17 @@ void js_logs_event(const char *kind, int id, const char *name) {
     drain_jobs();
 }
 
+/* The cube (cube/input.c): "open", "face", "closed" → __lordCube(type, data) */
+void js_cube_event(const char *type, const char *json) {
+    if (!ctx) return;
+    JSValueConst args[2] = { JS_NewString(ctx, type), JS_ParseJSON(ctx, json, strlen(json), "<cube>") };
+    if (JS_IsException(args[1])) { JS_FreeValue(ctx, JS_GetException(ctx)); args[1] = JS_NULL; }
+    JS_FreeValue(ctx, call_global("__lordCube", 2, args));
+    JS_FreeValue(ctx, args[0]);
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
+}
+
 /* Settings' hardware modules (src/hw): "display", "idle", "power", "bt", "bt-prompt", "bt-result",
  * "ppd", "ppd-result", "timedate" → __lordHw(kind, data). */
 void js_hw_event(const char *kind, const char *json) {
@@ -1752,7 +1839,8 @@ void js_hw_event(const char *kind, const char *json) {
 
 /* Privileged helper responses: kind = LOG | OK | ERR. */
 void js_admin_event(int id, const char *kind, const char *text) {
-    if (js_vm_admin_reply(id, kind, text)) return;      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
+    if (js_vm_admin_reply(id, kind, text)) return;
+    if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
     if (!ctx) return;
     if (!ctx) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, kind), JS_NewString(ctx, text) };
@@ -1802,6 +1890,44 @@ char *js_hands_call(const char *op, const char *json) {
     JS_FreeValue(ctx, r);
     drain_jobs();
     return out;
+}
+
+/* Hands in an isolated system app's process (app/appclient.c hands_ask): the session's question about this app's own
+ * windows → __lordHandsApp(json), runtime/app-host.js; its answer is JSON text (malloc'd), NULL when the host has none */
+char *js_hands_app_call(const char *json) {
+    if (!ctx || !json) return NULL;
+    JSValueConst args[1] = { JS_NewString(ctx, json) };
+    JSValue r = call_global("__lordHandsApp", 1, args);
+    JS_FreeValue(ctx, args[0]);
+    char *out = NULL;
+    if (JS_IsString(r)) {
+        size_t n = 0;
+        const char *s = JS_ToCStringLen(ctx, &n, r);
+        if (s) { out = malloc(n + 1); if (out) { memcpy(out, s, n); out[n] = 0; } JS_FreeCString(ctx, s); }
+    }
+    JS_FreeValue(ctx, r);
+    drain_jobs();
+    return out;
+}
+
+/* A secret field (secret/secfield.h): "change" with the number of characters, "submit", "cancel", "closed" →
+ * __lordSecret(handle, what, chars). Never any text. */
+/* a read of lord-vault that lord-server did not wait for has its answer (lord.secret.keepSaved, lord.mail.authKept):
+ * __lordSecretAsync(id, word, token). A closed word and a number; never text. */
+void js_secret_async_event(int id, const char *word, int token) {
+    if (!ctx || !word) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, word), JS_NewInt32(ctx, token) };
+    JS_FreeValue(ctx, call_global("__lordSecretAsync", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
+}
+
+void js_secfield_event(int handle, const char *what, size_t chars) {
+    if (!ctx || !what) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, handle), JS_NewString(ctx, what), JS_NewInt32(ctx, chars > 1024 ? 1024 : (int)chars) };
+    JS_FreeValue(ctx, call_global("__lordSecret", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
 }
 
 /* Hands: the clients changed, a prompt, Stop, a log line → __lordHandsEvent(json) */

@@ -10,6 +10,19 @@
   "disk.unmounted": "আনমাউন্ট করা হয়েছে",
   "disk.unmountedPath": "{path} আনমাউন্ট করা হয়েছে",
   "disk.verified": "যাচাই করা হয়েছে (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "অন্য অপারেটিং সিস্টেমটি পরের বার চালু হলে এই পার্টিশনটি পরীক্ষা করবে (chkdsk)। এটি স্বাভাবিক",
+  "disk.resize.plugIn": "কম্পিউটারটি ব্যাটারিতে চলছে: প্রয়োগ করার আগে এটি বিদ্যুতে সংযুক্ত করুন",
+  "disk.resize.batteryLow": "ব্যাটারি 50%-এর নিচে: কম্পিউটারটি বিদ্যুতে সংযুক্ত করুন, নইলে প্রয়োগ প্রত্যাখ্যান করা হবে",
+  "disk.resize.xfsGrowOnly": "XFS বড় করা যায়, কিন্তু ছোট করা যায় না",
+  "disk.resize.backupFirst": "পার্টিশন ছোট করার আগে গুরুত্বপূর্ণ ফাইলের ব্যাকআপ নিন",
+  "disk.resize.restoringTable": "আগের পার্টিশন টেবিল ফিরিয়ে দেওয়া হচ্ছে",
+  "disk.resize.tableRestored": "আগের পার্টিশন টেবিল ঠিক যেমন ছিল তেমনই ফিরে এসেছে",
+  "disk.resize.writingTable": "পার্টিশন টেবিল লেখা হচ্ছে",
+  "disk.resize.shrinkingFs": "ফাইল সিস্টেম ছোট করা হচ্ছে",
+  "disk.resize.growingFs": "ফাইল সিস্টেম বড় করা হচ্ছে",
+  "disk.resize.kernelRefused": "সিস্টেম নতুন আকার গ্রহণ করেনি ({errno})",
+  "disk.resize.sandboxFailed": "ফাইল সিস্টেম টুলটি তার সুরক্ষিত মোডে চালানো যায়নি",
+  "disk.resize.tableSaved": "পার্টিশন টেবিল {path}-এ সংরক্ষণ করা হয়েছে",
   "hw.caseSet": "কেস: {case}",
   "hw.firmwareChecked": "ফার্মওয়্যার পরীক্ষা করা হয়েছে",
   "hw.memoryNoTables": "ফার্মওয়্যারে কোনো মেমরি মডিউলের তালিকা নেই",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} ব্যর্থ হয়েছে (কোড {code})",
   "install.timezoneWarning": "সতর্কতা: টাইম জোন সেট করা যায়নি",
   "install.tabletPowerWarning": "সতর্কতা: ট্যাবলেটের জন্য পাওয়ার বোতাম সেট করা যায়নি",
+  "install.grubMetaWarning": "সতর্কতা: GRUB-এর {package} প্যাকেজ সেট আপ করা যায়নি। সিস্টেম চালু হয়, কিন্তু GRUB-এর আপডেট বুট লোডার নবায়ন করবে না",
   "lang.installed": {
     "one": "“{lang}”-এর জন্য {count}টি প্যাকেজ ইনস্টল করা হয়েছে",
     "other": "“{lang}”-এর জন্য {count}টি প্যাকেজ ইনস্টল করা হয়েছে"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "মেশিনগুলো যতটা মেমরি লক করতে পারে তা সংরক্ষিত হয়েছে",
   "vm.memlockSet": "মেশিনের মেমরি লক করা হয়েছে",
   "dkms.mokState": "Secure Boot কী: {state}",
-  "dkms.mokPassword": "পরের রিস্টার্টে কী নথিভুক্ত হবে।"
+  "dkms.mokPassword": "পরের রিস্টার্টে কী নথিভুক্ত হবে।",
+  "net.managedWifi": "এখন {name} পরিচালনা করে LordOS। আপনার Wi-Fi নেটওয়ার্ক বেছে নিন এবং এর পাসওয়ার্ড লিখুন।",
+  "install.dryRun": "পরীক্ষামূলক চালনা: কিছুই লেখা হয়নি; {count}টি লেখা করা হতো",
+  "install.bios.restoring": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন ফিরিয়ে রাখা হচ্ছে",
+  "install.bios.restored": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন আগের মতোই আছে",
+  "install.bios.restoreFailed": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি। কপিগুলো {sector0} ও {biosgrub}-এ আছে",
+  "install.bios.notRestored": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি"
 }

@@ -1,11 +1,63 @@
 {
   "id": "scanner",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Scanner",
   "description": "Driverless network scanners (eSCL): preview, area, resolution and save as PDF, PNG or JPEG",
-  "size": [860, 620],
-  "minSize": [480, 360],
+  "size": [
+    860,
+    620
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": false,
   "category": "Graphics",
-  "permissions": ["network:lan", "fs:home:write"]
+  "permissions": [
+    "network:lan",
+    "fs:home:write"
+  ],
+  "skills": [
+    {
+      "id": "preview",
+      "risk": "write",
+      "how": "With a scanner chosen, to see the page before scanning: click the button \"{t:scanner.preview}\". Then done.",
+      "say": {
+        "en": [
+          "scan preview",
+          "preview the scan"
+        ],
+        "es": [
+          "vista previa del escaneo",
+          "previsualizar el escaneo"
+        ],
+        "pt": [
+          "prévia da digitalização",
+          "pré-visualizar a digitalização"
+        ]
+      }
+    },
+    {
+      "id": "scan",
+      "risk": "write",
+      "how": "With a scanner chosen, to scan the page: click the button \"{t:scanner.scan}\". Then done: the file is saved where the window says.",
+      "say": {
+        "en": [
+          "scan a document",
+          "scan a page",
+          "scan this page"
+        ],
+        "es": [
+          "escanear un documento",
+          "escanear una página",
+          "escanear esta hoja"
+        ],
+        "pt": [
+          "digitalizar um documento",
+          "digitalizar uma página",
+          "escanear um documento"
+        ]
+      }
+    }
+  ]
 }

@@ -52,5 +52,6 @@
   "sw.stop": "Henti",
   "sw.lap": "Pusingan",
   "sw.reset": "Set semula",
-  "sw.lapN": "Pusingan {n}"
+  "sw.lapN": "Pusingan {n}",
+  "world.remove": "Buang {city}"
 }

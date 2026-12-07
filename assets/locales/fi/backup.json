@@ -125,5 +125,14 @@
   "encLock": "Lukitse",
   "encWorking": "Tarkistetaan tunnuslausetta…",
   "notify.lockedTitle": "Varmuuskopiot on salattu",
-  "notify.lockedBody": "Anna tunnuslause, jotta ajastetut varmuuskopiot voivat jatkua."
+  "notify.lockedBody": "Anna tunnuslause, jotta ajastetut varmuuskopiot voivat jatkua.",
+  "menuBar": "Näytä valikkorivillä",
+  "menuBarHint": "Kello pyöreällä nuolella kellonajan vieressä: viimeisin ja seuraava varmuuskopio, Varmuuskopioi nyt ja Pysäytä. Pois päältä, kunnes otat sen käyttöön.",
+  "item.backingUp": "Varmuuskopioidaan…",
+  "item.backingUpPct": "Varmuuskopioidaan… {pct} %",
+  "item.stop": "Pysäytä varmuuskopiointi",
+  "item.open": "Avaa Varmuuskopiot",
+  "item.failed": "Viimeisin varmuuskopio epäonnistui",
+  "item.locked": "Salatut varmuuskopiot ovat lukittuina",
+  "item.noDest": "Varmuuskopiolevyä ei ole valittu"
 }

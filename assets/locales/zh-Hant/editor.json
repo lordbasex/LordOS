@@ -81,5 +81,6 @@
   "find.case": "區分大小寫",
   "recent.none": "沒有最近使用的檔案",
   "recent.clear": "清除選單",
-  "recent.gone": "{name} 已不存在；已從最近使用的檔案中移除"
+  "recent.gone": "{name} 已不存在；已從最近使用的檔案中移除",
+  "textArea": "文件內文"
 }

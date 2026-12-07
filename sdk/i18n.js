@@ -153,6 +153,13 @@ export function t(key, vars) {
   return fill(v, vars);
 }
 
+// The English text of a key, whatever the interface language (a line that must also be read by people who don't share
+// it, e.g. Mail's legend outside an encrypted message)
+export function tEnglish(key, vars) {
+  const v = lookup(FALLBACK, key);
+  return fill(v === undefined || typeof v === 'object' ? key : v, vars);
+}
+
 // Translation if it exists, or null (for strings with their own fallback, e.g. theme.json).
 export function tOptional(key, vars) {
   return find(key)[0] === undefined ? null : t(key, vars);
@@ -284,6 +291,15 @@ export function preferredLanguages() {
 export function setPreferredLanguages(list) {
   const clean = [...new Set(list)].filter((x) => typeof x === 'string' && x);
   if (clean.length) settings.set({ languages: clean, language: clean[0] });
+}
+
+// After Settings moves the person's LANG (~/.config/locale.conf): read it again, so a region the person never chose
+// shows the one LANG now says (the session's LANG is otherwise read once).
+export function refreshRegion() {
+  envLocale = null;
+  const s = settings.get();
+  const region = s.region || envRegion(locale.get().lang);
+  if (region !== locale.get().region) locale.set((l) => ({ ...l, region }));
 }
 
 // After installing or editing a language pack.

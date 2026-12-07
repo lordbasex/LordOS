@@ -10,6 +10,19 @@
   "disk.unmounted": "ان ماؤنٹ ہو گئی",
   "disk.unmountedPath": "{path} ان ماؤنٹ ہو گیا",
   "disk.verified": "تصدیق شدہ (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "دوسرا آپریٹنگ سسٹم اگلی بار شروع ہونے پر اس پارٹیشن کی جانچ کرے گا (chkdsk)۔ یہ معمول کی بات ہے",
+  "disk.resize.plugIn": "کمپیوٹر بیٹری پر چل رہا ہے: لاگو کرنے سے پہلے اسے بجلی سے جوڑیں",
+  "disk.resize.batteryLow": "بیٹری 50% سے کم ہے: کمپیوٹر کو بجلی سے جوڑیں، ورنہ لاگو کرنا مسترد کر دیا جائے گا",
+  "disk.resize.xfsGrowOnly": "XFS بڑھ سکتا ہے، لیکن چھوٹا نہیں ہو سکتا",
+  "disk.resize.backupFirst": "پارٹیشن چھوٹا کرنے سے پہلے اہم فائلوں کا بیک اپ لیں",
+  "disk.resize.restoringTable": "پچھلا پارٹیشن ٹیبل واپس رکھا جا رہا ہے",
+  "disk.resize.tableRestored": "پچھلا پارٹیشن ٹیبل بالکل ویسا ہی واپس آ گیا ہے جیسا تھا",
+  "disk.resize.writingTable": "پارٹیشن ٹیبل لکھا جا رہا ہے",
+  "disk.resize.shrinkingFs": "فائل سسٹم چھوٹا کیا جا رہا ہے",
+  "disk.resize.growingFs": "فائل سسٹم بڑھایا جا رہا ہے",
+  "disk.resize.kernelRefused": "سسٹم نے نیا سائز قبول نہیں کیا ({errno})",
+  "disk.resize.sandboxFailed": "فائل سسٹم کا ٹول اپنے محفوظ موڈ میں نہیں چل سکا",
+  "disk.resize.tableSaved": "پارٹیشن ٹیبل {path} میں محفوظ کر دیا گیا",
   "hw.caseSet": "کیس: {case}",
   "hw.firmwareChecked": "فرم ویئر جانچ لیا گیا",
   "hw.memoryNoTables": "فرم ویئر میں کوئی میموری ماڈیول درج نہیں",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} ناکام ہوا (کوڈ {code})",
   "install.timezoneWarning": "انتباہ: ٹائم زون سیٹ نہیں ہو سکا",
   "install.tabletPowerWarning": "انتباہ: ٹیبلیٹ کے لیے پاور بٹن سیٹ نہیں ہو سکا",
+  "install.grubMetaWarning": "انتباہ: GRUB کا پیکج {package} سیٹ اپ نہیں ہو سکا۔ سسٹم شروع ہو جاتا ہے، لیکن GRUB کی تازہ کاریاں بوٹ لوڈر کو نیا نہیں کریں گی",
   "lang.installed": {
     "one": "“{lang}” کے لیے {count} پیکج انسٹال ہوا",
     "other": "“{lang}” کے لیے {count} پیکج انسٹال ہوئے"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "وہ میموری جو مشینیں لاک کر سکتی ہیں محفوظ ہو گئی",
   "vm.memlockSet": "مشین کی میموری لاک ہو گئی",
   "dkms.mokState": "Secure Boot کلید: {state}",
-  "dkms.mokPassword": "کلید اگلی ری اسٹارٹ پر درج ہو جائے گی۔"
+  "dkms.mokPassword": "کلید اگلی ری اسٹارٹ پر درج ہو جائے گی۔",
+  "net.managedWifi": "اب {name} کو LordOS سنبھالتا ہے۔ اپنا Wi-Fi نیٹ ورک چنیں اور اس کا پاس ورڈ لکھیں۔",
+  "install.dryRun": "آزمائشی رن: کچھ نہیں لکھا گیا؛ {count} تحریریں کی جاتیں",
+  "install.bios.restoring": "ڈسک کا آغاز اور BIOS بوٹ پارٹیشن واپس رکھے جا رہے ہیں",
+  "install.bios.restored": "ڈسک کا آغاز اور BIOS بوٹ پارٹیشن پہلے جیسے ہیں",
+  "install.bios.restoreFailed": "ڈسک کا آغاز واپس نہیں رکھا جا سکا۔ کاپیاں {sector0} اور {biosgrub} میں ہیں",
+  "install.bios.notRestored": "ڈسک کا آغاز واپس نہیں رکھا جا سکا"
 }

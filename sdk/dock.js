@@ -22,7 +22,7 @@
 // and decide what a click on its Dock item does while it has windows (Machines: its library when only machines are open):
 //   registerDockActivate('machines', (entry) => true when it handled the click, false for the usual)
 import { createElement as h } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { addListener } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
@@ -40,9 +40,12 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { restoredIds } from './sessionrestore.jsx';
 import * as fs from './fs.js';
+import { formatBytes } from './system.js';
+import { trashMenuItems } from './trashmenumodel.js';
+import { defaultOpenerId } from './defaults.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
-  LAUNCHER, LOCKED, FIRST, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
+  LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
   DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX,
 } from './dockmodel.js';
 
@@ -131,6 +134,8 @@ export const DOCK_DEFAULTS = {
   dockAutohide: false,        // hides and comes back when the edge is touched
   dockIntellihide: false,     // with dockAutohide: hides only while a window covers it (dockmodel.js, #46)
   dockRecents: false,        // shows the most recently used apps that aren't pinned
+  dockMinimized: false,      // (GitHub #314, 0.8.10) minimized windows get their own section next to the Trash; off:
+                             // a window minimizes into its app's icon, as always
   taskbarPosition: 'bottom',  // 'bottom' | 'top' | 'left' | 'right' (Classic theme)
 };
 export function dockPrefs(s = settings.get()) {
@@ -141,6 +146,7 @@ export function dockPrefs(s = settings.get()) {
   Object.assign(p, dockSizes(p.dockSize, p.dockMagnifySize));
   p.dockAutohide = p.dockAutohide === true;
   p.dockIntellihide = p.dockIntellihide === true;
+  p.dockMinimized = p.dockMinimized === true;
   p.dockHide = dockHideMode(p);   // 'never' | 'overlap' | 'always'
   return p;
 }
@@ -191,13 +197,21 @@ export function dockIdOfWindow(w) {
 // opts.launcher: { Icon } draws the app launcher as a Dock item (without it, the theme has its own
 // button and the launcher item is left out).
 export function useDockEntries(defaults = [], opts = {}) {
-  const typedDefaults = [FIRST, ...defaults.map((d) => dockIdOf(d)).filter(Boolean)].filter((x, i, a) => a.indexOf(x) === i);
-  if (!typedDefaults.includes(LAUNCHER)) typedDefaults.splice(1, 0, LAUNCHER);
-  themeDefaults = typedDefaults;
   const s = useStore(settings);
   const badges = useStore(webBadges);
   const { windows: wins, focused } = useWindows();
   const apps = useLauncherApps();
+  // the browser links open in (sysopen.js) joins the defaults; looked up again only when the installed apps change.
+  // A Dock the person arranged keeps its own list (fromSettings: settings.dockPinned)
+  const fresh = s.dockPinned == null;
+  const browser = useMemo(() => {
+    if (!fresh) return null;
+    try { return defaultOpenerId('x-scheme-handler/https'); } catch (e) { return null; }
+  }, [apps, fresh]);
+  let typedDefaults = [FIRST, ...defaults.map((d) => dockIdOf(d)).filter(Boolean)].filter((x, i, a) => a.indexOf(x) === i);
+  if (!typedDefaults.includes(LAUNCHER)) typedDefaults.splice(1, 0, LAUNCHER);
+  typedDefaults = withDefaultBrowser(typedDefaults, browser);
+  themeDefaults = typedDefaults;
   const byId = new Map(apps.map((a) => [a.id, a]));
   const appFor = (id) => {
     const p = parseDockId(id);
@@ -427,7 +441,7 @@ function trashCheck(force) {
   trashAsking = true;
   const settle = (full) => {
     trashAsking = false;
-    if (full !== trashState.get().full) trashState.set({ full });
+    if (full !== trashState.get().full) { trashCounted = 0; trashState.set({ ...trashState.get(), full }); }
     if (trashAgain) { trashAgain = false; trashCheck(true); }
   };
   fs.trashFull().then((full) => settle(!!full), () => settle(false));
@@ -441,14 +455,35 @@ export function useTrash() {
 }
 export const refreshTrash = () => trashCheck(true);
 export const openTrash = () => wm.open('files', { args: { place: 'trash' } });
-export function emptyTrash() { try { fs.emptyTrash(); } finally { trashCheck(true); } }
-// Right-click on the Trash. onEmpty: the theme asks first (an in-app confirmation), then calls emptyTrash().
+export function emptyTrash() { try { fs.emptyTrash(); } finally { trashCheck(true); trashCounted = 0; } }
+// How much the home folder's Trash holds, for the Trash's menu (#303): { count, size }, counted on lord-server's
+// workers (a listing and a du of ~/.local/share/Trash/files, never trashList(), which measured every folder on the
+// interface's thread, #291). The disks' trashes aren't in it; trashFull() still says whether they hold something.
+export function countTrash() {
+  const dir = `${fs.home()}/.local/share/Trash/files`;
+  return Promise.all([fs.listAsync(dir).catch(() => []), fs.duAsync(dir, 3000).catch(() => null)])
+    .then(([list, du]) => ({ count: list.length, size: du && typeof du.size === 'number' ? du.size : null }));
+}
+// asked again when the menu opens, at most every 3 s; the answer goes into trashState (the menu draws again)
+let trashCounted = 0;
+function recountTrash() {
+  const now = Date.now();
+  if (now - trashCounted < 3000) return;
+  trashCounted = now;
+  countTrash().then((info) => { trashState.set({ ...trashState.get(), info }); }, () => {});
+}
+// Right-click on the Trash. onEmpty: the theme asks first (an in-app confirmation), then calls emptyTrash(). Put Back
+// All and Trash Settings open Files, which asks and shows them (its own confirmation and settings).
 export function trashMenu({ onEmpty }) {
-  return [
-    { label: t('shell.dock.open'), onClick: openTrash },
-    '-',
-    { label: t('shell.trash.empty'), disabled: !trashState.get().full, onClick: onEmpty },
-  ];
+  recountTrash();
+  const st = trashState.get();
+  const files = (args) => () => wm.open('files', { args: { place: 'trash', ...args, nonce: Date.now() } });
+  return trashMenuItems({
+    t, full: st.full, info: st.info || null, formatBytes,
+    open: openTrash,
+    openNew: () => wm.open('files', { new: true, args: { place: 'trash' } }), openNewLabel: t('shell.dock.newWindow'),
+    empty: onEmpty, restoreAll: files({ ask: 'restoreAll' }), settings: files({ sheet: 'trashSettings' }),
+  });
 }
 
 // ---- dragging (shared by the Dock and the taskbar) ----

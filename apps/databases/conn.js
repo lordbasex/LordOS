@@ -2,7 +2,7 @@
 // the person send through them (one at a time per connection: lord-sql answers `busy` otherwise), and the console's
 // log of every one of them (in memory, gone at disconnect, passwords redacted). The Console window, another window
 // of the same app, reads the same store.
-import { createStore, sqlRequest, onSqlEvent, sqlFavorites, settings } from '@lordos/sdk';
+import { createStore, sqlRequest, sqlOpen, onSqlEvent, sqlFavorites, settings } from '@lordos/sdk';
 import { redactSql, normalizeFavorite, cleanFavorite, pushRecent, isReadOnlySql, groupColor } from './model.js';
 
 // sessions: [{ key, fav, conn, server, tls, threadId, db, openedAt, locked, closed, log, busy }]; active: key or null
@@ -55,11 +55,11 @@ export const setPrefs = (patch) => settings.set({ databases: { ...prefs(), ...pa
 // → the new session; rejects with Error { code, data } (docs/DATABASES.md errors)
 export async function openSession(fav, password) {
   listen();
+  // password: its text, or a source (a field's handle, a kept one, the saved one: sdk/sql.js sqlOpen)
   const args = { fav: fav.id };
-  if (password) args.password = password;
   if (fav.database) args.database = fav.database;
   const t0 = Date.now();
-  const r = await sqlRequest('open', args);
+  const r = await sqlOpen(args, password);
   const s = {
     key: `s${seq++}`, fav, conn: r.conn, server: r.server || {}, tls: r.tls || null, threadId: r.threadId, db: r.db || fav.database || '',
     openedAt: Date.now(), locked: !!(fav.production || fav.readOnly), closed: null, busy: false,
@@ -73,9 +73,8 @@ export async function openSession(fav, password) {
 // Test Connection: open and close at once → what the server said
 export async function testFavorite(fav, password) {
   const args = { fav: fav.id };
-  if (password) args.password = password;
   const t0 = Date.now();
-  const r = await sqlRequest('open', args);
+  const r = await sqlOpen(args, password);
   const ms = Date.now() - t0;
   sqlRequest('close', { conn: r.conn }).catch(() => {});
   return { ...r, ms };

@@ -34,10 +34,11 @@ export const defaultOpenerId = () => 'org.example.Runner.desktop';
 export const defaultFor = () => null;
 export const nativeOf = () => null;
 export const events = {}; export const books = {}; export const contacts = {};
-export const basename = (p) => String(p).split('/').pop();`);
+export const basename = (p) => String(p).split('/').pop();
+export const isArchive = (n) => /\\.(zip|tar\\.gz)$/.test(String(n));`);
   const out = path.join(tmp, 'b.mjs');
   await esbuild.build({ entryPoints: [path.join(root, 'sdk/sysopen.js')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
-    plugins: [{ name: 's', setup(b) { b.onResolve({ filter: /^\.\/(windows|fs|defaults|calendar|contacts)\.js$/ }, () => ({ path: stub })); } }] });
+    plugins: [{ name: 's', setup(b) { b.onResolve({ filter: /^\.\/(windows|fs|defaults|calendar|contacts|archive)\.js$/ }, () => ({ path: stub })); } }] });
   fs.writeFileSync(path.join(tmp, 'e.mjs'), `export * from ${JSON.stringify(out)}; export { opened } from ${JSON.stringify(stub)};`);
   const launched = [];
   globalThis.lord = { mime: { guess: () => 'application/octet-stream' }, apps: { launchWith: (id, p) => { launched.push([id, p]); return true; } },

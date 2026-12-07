@@ -97,5 +97,6 @@
   "untitled": "حدث جديد",
   "view.day": "يوم",
   "view.month": "شهر",
-  "view.week": "أسبوع"
+  "view.week": "أسبوع",
+  "acctLabel": "{name} – التقويم"
 }

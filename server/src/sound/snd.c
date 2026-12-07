@@ -6,14 +6,16 @@
  * (source outputs); subscribes to changes and notifies JS with "state" when something changed
  * and all replies have arrived. If PipeWire restarts, it reconnects every 2 s.
  *
- * Bluetooth cards (sndcard.c) are kept too, with their profiles: a headset plays well only in
- * its high-fidelity profile, and snd_set_profile switches it (issue #78, docs/SOUND.md).
+ * The cards (sndcard.c) are kept too, with their profiles: a headset plays well only in its
+ * high-fidelity profile (issue #78), a built-in card left on "pro-audio" or "off" has to be seen to
+ * be put right (issue #332), and snd_set_profile switches one (docs/SOUND.md).
  *
  * Extras: level meter for an input (a normal 48 kHz recording stream; the level is the largest
  * sample of each block, see snd_meter), the sound wave widget's spectrum (snd_spectrum: one more
  * recording stream, of the desktop, one app or a microphone; only band levels leave here) and system
  * sounds synthesized here (uploaded once to the server's sample cache and then played with PLAY_SAMPLE). */
 #include "snd.h"
+#include "../sec/capgate.h"
 #include "pulse.h"
 #include "sndcard.h"
 #include "spectrum.h"
@@ -36,7 +38,6 @@
 #define MAX_STREAMS 64
 #define MAX_PORTS 16
 #define MAX_PENDING 256
-#define MAX_CARDS 8                     /* Bluetooth cards (sndcard.h) */
 
 typedef struct { char name[128], desc[128]; uint32_t priority, available; } Port;
 
@@ -60,7 +61,6 @@ typedef struct {
 
 typedef struct { Dev d[MAX_DEV]; int n; } DevList;
 typedef struct { Stream s[MAX_STREAMS]; int n; } StreamList;
-typedef struct { SndCard c[MAX_CARDS]; int n; } CardList;
 
 enum {
     R_NONE, R_AUTH, R_NAME, R_SERVER, R_LIST, R_ONE, R_ACK, R_RECORD, R_UPLOAD, R_PLAY, R_SPEC,
@@ -81,7 +81,7 @@ static struct {
     char server_name[64], server_version[32], default_sink[256], default_source[256];
     DevList sinks, sources;
     StreamList inputs, outputs;
-    CardList cards;
+    SndCardList cards;
     uint32_t meter_source, meter_channel, meter_stream_ok;
     int meter_pending;
     double peak;
@@ -281,19 +281,6 @@ static void upsert_stream(StreamList *l, const Stream *s) {
     if (l->n < MAX_STREAMS) l->s[l->n++] = *s;
 }
 
-static void remove_card(uint32_t index) {
-    CardList *l = &S.cards;
-    for (int i = 0; i < l->n; i++) if (l->c[i].index == index) { l->c[i] = l->c[--l->n]; break; }
-}
-
-/* Only Bluetooth cards are kept; one that stopped being one (never seen) is dropped. */
-static void upsert_card(const SndCard *c) {
-    CardList *l = &S.cards;
-    if (!snd_card_is_bluetooth(c)) { remove_card(c->index); return; }
-    for (int i = 0; i < l->n; i++) if (l->c[i].index == c->index) { l->c[i] = *c; return; }
-    if (l->n < MAX_CARDS) l->c[l->n++] = *c;
-}
-
 static void remove_index(int facility, uint32_t index) {
     if (facility == PA_SUB_SINK || facility == PA_SUB_SOURCE) {
         DevList *l = facility == PA_SUB_SINK ? &S.sinks : &S.sources;
@@ -308,8 +295,8 @@ static void on_info(int what, TsIn *t) {
     int list = is_list_cmd(what);
     if (what == PA_CMD_GET_CARD_INFO || what == PA_CMD_GET_CARD_INFO_LIST) {
         if (list) S.cards.n = 0;
-        static SndCard c;                           /* ~6 KB: not on the stack */
-        while (!ts_eof(t) && !t->err && snd_card_parse(t, &c) == 0) upsert_card(&c);
+        static SndCard c;                           /* ~16 KB: not on the stack */
+        while (!ts_eof(t) && !t->err && snd_card_parse(t, &c) == 0) snd_cards_upsert(&S.cards, &c);
     } else if (is_dev_cmd(what)) {
         DevList *l = dev_list(what);
         if (list) l->n = 0;
@@ -357,7 +344,7 @@ static void on_subscribe_event(uint32_t ev, uint32_t index) {
     static const uint32_t get[] = { PA_CMD_GET_SINK_INFO, PA_CMD_GET_SOURCE_INFO, PA_CMD_GET_SINK_INPUT_INFO, PA_CMD_GET_SOURCE_OUTPUT_INFO };
     if (facility == PA_SUB_SERVER) { request_server(); return; }
     if (facility == PA_SUB_CARD) {                  /* the profile changed: the ports of its sinks/sources */
-        if (type == PA_SUB_REMOVE) { remove_card(index); S.dirty = 1; }
+        if (type == PA_SUB_REMOVE) { snd_cards_remove(&S.cards, index); S.dirty = 1; }
         else request_info(PA_CMD_GET_CARD_INFO, index);
         request_info(PA_CMD_GET_SINK_INFO_LIST, 0);
         request_info(PA_CMD_GET_SOURCE_INFO_LIST, 0);
@@ -943,12 +930,16 @@ int snd_set_port(int kind, uint32_t index, const char *port) {
     return cmd_send(&t, tag, R_ACK, (int)c, index);
 }
 
-/* A Bluetooth card's profile: only a card in the state and one of its profiles. */
+int snd_profile_adds_inputs(uint32_t card, const char *profile) { return snd_cards_adds_inputs(&S.cards, card, profile); }
+int snd_level_from_zero(int kind, uint32_t index, const double *v, int n) {
+    uint8_t ch = 0;
+    const uint32_t *cur = (const uint32_t *)find_vol(kind, index, &ch);
+    return snd_vol_from_zero(cur, ch, v, n);
+}
+
+/* A card's profile: only a card in the state and one of that card's own profiles (sndcard.h). */
 int snd_set_profile(uint32_t card, const char *profile) {
-    if (!S.connected || !profile) return -1;
-    const SndCard *c = NULL;
-    for (int i = 0; i < S.cards.n; i++) if (S.cards.c[i].index == card) c = &S.cards.c[i];
-    if (!c || !snd_card_profile(c, profile)) return -1;
+    if (!S.connected || !snd_cards_can_set(&S.cards, card, profile)) return -1;
     TsOut t;
     uint32_t tag = cmd_begin(&t, PA_CMD_SET_CARD_PROFILE);
     ts_u32(&t, card);
@@ -985,6 +976,7 @@ int snd_meter(uint32_t source) {
     S.meter_source = source;
     S.peak = 0;
     if (source == PA_INVALID_INDEX) return 0;
+    if (capgate_closed()) { S.meter_source = PA_INVALID_INDEX; return -1; }   /* a QA desktop hears nothing (sec/capgate.h) */
     if (!S.connected) return 0;                     /* created on connect */
     if (!dev_exists(SND_SOURCE, NULL, source)) { S.meter_source = PA_INVALID_INDEX; return -1; }
     TsOut t;
@@ -1069,7 +1061,7 @@ static void spec_close(void) {
 static void spec_refresh(void) {
     if (!S.connected) return;
     uint32_t src, direct;
-    int ok = spec_want(&src, &direct);
+    int ok = spec_want(&src, &direct) && !capgate_closed();     /* no capture stream on a QA desktop (sec/capgate.h) */
     if (ok && src == S.spec_source && direct == S.spec_direct) return;   /* already that one (or on its way) */
     if (!ok && S.spec_source == PA_INVALID_INDEX) return;
     if (S.spec_pending) { S.spec_again = 1; return; }   /* once it is open, compared again (R_SPEC) */

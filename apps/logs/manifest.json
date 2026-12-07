@@ -1,11 +1,84 @@
 {
   "id": "logs",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "name": "Logs",
   "description": "System, app and LordOS logs, with filters and live updates",
-  "size": [1040, 640],
-  "minSize": [480, 360],
+  "size": [
+    1040,
+    640
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": false,
-  "permissions": ["logs:read"],
-  "category": "System"
+  "permissions": [
+    "logs:read"
+  ],
+  "category": "System",
+  "skills": [
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the logs: open_app logs, then set_value the field \"{t:logs.search}\" to the words asked for. Then done.",
+      "say": {
+        "en": [
+          "search the logs",
+          "find in the logs"
+        ],
+        "es": [
+          "buscar en los registros",
+          "buscar en el registro"
+        ],
+        "pt": [
+          "buscar nos registros",
+          "procurar nos registros"
+        ]
+      }
+    },
+    {
+      "id": "level",
+      "risk": "write",
+      "how": "Its levels are the tabs \"{t:logs.lv.all}\", \"{t:logs.lv.info}\", \"{t:logs.lv.warning}\" and \"{t:logs.lv.error}\": open_app logs, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "show errors",
+          "only errors",
+          "log warnings",
+          "log errors"
+        ],
+        "es": [
+          "mostrar errores",
+          "solo errores",
+          "avisos del registro",
+          "errores del registro"
+        ],
+        "pt": [
+          "mostrar erros",
+          "só erros",
+          "avisos do registro",
+          "erros do registro"
+        ]
+      }
+    },
+    {
+      "id": "source",
+      "risk": "write",
+      "how": "Its sources are rows on the left (\"{t:logs.src.user}\", \"{t:logs.src.system}\", \"{t:logs.src.kernel}\"): open_app logs, then click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "system logs",
+          "kernel logs"
+        ],
+        "es": [
+          "registros del sistema",
+          "registros del kernel"
+        ],
+        "pt": [
+          "registros do sistema",
+          "registros do kernel"
+        ]
+      }
+    }
+  ]
 }

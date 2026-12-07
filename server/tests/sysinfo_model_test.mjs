@@ -2,7 +2,7 @@
 // the reasons for CPU composition, the Compatibility panel and the Hardware sections. Run by
 // tests/run_suites.sh (needs node).
 import { evaluate, evaluateProbe, evaluateBench, LIMITS } from '../../apps/sysinfo/checks.js';
-import { compositionReason, cardLayers, sessionLayers, compatibility, hardwareSections, piBoard, throttleFlags, piStatus, machineName, reportFileName, reportJson, parseMemoryLines, parseSerialLines, peripherals, firmwareDate } from '../../apps/sysinfo/model.js';
+import { compositionReason, cardLayers, sessionLayers, compatibility, panelWithoutEdid, hardwareSections, piBoard, throttleFlags, piStatus, machineName, reportFileName, reportJson, parseMemoryLines, parseSerialLines, peripherals, firmwareDate } from '../../apps/sysinfo/model.js';
 
 let n = 0, bad = 0;
 const eq = (what, got, want) => {
@@ -65,6 +65,12 @@ const laptop = {
 const l = compatibility(laptop);
 eq('a laptop', states(l), { gpu: 'works', display: 'limits', storage: 'works', network: 'limits', wifi: 'works', bluetooth: 'works', audio: 'works', power: 'limits', isolation: 'limits', suspend: 'unchecked' });
 eq('laptop notes', [notes(l).display, notes(l).network, notes(l).power, notes(l).isolation], ['noEdid', 'notConnected', 'batteryWorn', 'missing.landlock']);
+// #351: a Cherry Trail tablet's DSI panel has no EDID by design; that is not a limit, an eDP panel without one still is
+const dsi = { ...laptop, displays: [{ connector: 'DSI-1', nativeWidth: 0, mode: '800x1280' }] };
+eq('a DSI panel without EDID works', compatibility(dsi).find((r) => r.id === 'display'), { id: 'display', state: 'works', note: null, vars: { count: 1 } });
+eq('a DPI panel too', compatibility({ ...laptop, displays: [{ connector: 'DPI-1', nativeWidth: 0 }] }).find((r) => r.id === 'display').state, 'works');
+eq('a DSI panel and a monitor without EDID', notes(compatibility({ ...laptop, displays: [{ connector: 'DSI-1', nativeWidth: 0 }, { connector: 'HDMI-A-1', nativeWidth: 0 }] })).display, 'noEdid');
+eq('panelWithoutEdid', ['DSI-1', 'DPI-1', 'DSI-12', 'eDP-1', 'HDMI-A-1', 'DSI', 'xDSI-1', '', null].map(panelWithoutEdid), [true, true, true, false, false, false, false, false, false]);
 eq('gpu note carries the renderer', l[0].vars.renderer, 'Mesa Intel(R) Xe Graphics');
 eq('healthy battery', compatibility({ ...laptop, power: [{ kind: 'battery', health: 92 }] }).find((r) => r.id === 'power'), { id: 'power', state: 'works', note: 'batteryHealth', vars: { health: 92 } });
 eq('Landlock unknown (a fixture) with the rest present', compatibility({ ...vm, software: { landlockAbi: null, bpfLsm: true, cgroup2: true } }).find((r) => r.id === 'isolation').state, 'works');

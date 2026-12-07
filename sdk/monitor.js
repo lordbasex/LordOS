@@ -119,14 +119,16 @@ function unsubscribe(token) {
 // everyMs: how often the caller is redrawn (sampling stays every 250 ms; with
 // the window in the background 1000 is better: the history loses no points and draws less).
 // everyMs = 0: only requests the data, without redrawing (returns null).
-export function useMonitor({ procs = false, conns = false, geo = true, everyMs = 250 } = {}) {
+// paused: (0.8.10) the caller is out of sight (its window minimized, on another desktop or covered): sampling and
+// the history go on, but the caller isn't redrawn; it gets the latest list again as soon as it is shown.
+export function useMonitor({ procs = false, conns = false, geo = true, everyMs = 250, paused = false } = {}) {
   const token = useRef(null);
   if (!token.current) token.current = {};
   useEffect(() => () => unsubscribe(token.current), []);
   useEffect(() => { subscribe(token.current, { procs, conns, geo }); }, [procs, conns, geo]);
   const [list, setList] = useState(() => monitorSamples.get());
   useEffect(() => {
-    if (!everyMs) return undefined;
+    if (!everyMs || paused) return undefined;
     let last = 0, timer = null;
     const push = () => { timer = null; last = Date.now(); setList(monitorSamples.get()); };
     push();
@@ -136,7 +138,7 @@ export function useMonitor({ procs = false, conns = false, geo = true, everyMs =
       if (wait <= 20) push(); else timer = setTimeout(push, wait);
     });
     return () => { off(); if (timer) clearTimeout(timer); };
-  }, [everyMs]);
+  }, [everyMs, paused]);
   return everyMs ? list : null;
 }
 

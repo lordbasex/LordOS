@@ -19,6 +19,7 @@ export function skinItem(e, s) {
     size: typeof e.size === 'number' ? e.size : 0,
     mtime: typeof e.mtime === 'number' ? e.mtime : 0,      // milliseconds (lord.fs), as new Date(mtime) takes it
     kind: e.app ? 'app' : kindOf(e),
+    folder: e.dir && s.folderKindOf ? s.folderKindOf(e.path) || null : null,     // a special folder's kind (#303), else null
     ext: e.dir ? '' : extOf(e.name),
     selected: s.selected.has(e.path),
     cut: s.cut.has(e.path),
@@ -54,7 +55,7 @@ export function filesViewModel(s, a) {
     // the folder shown, or the first selected item: what an XP-style "Details" box describes
     details: first ? { name: first.label, kind: first.kind, dir: first.dir, size: first.size, mtime: first.mtime, count: sel.length }
       : s.loc.type === 'dir' ? { name: s.title, kind: 'folder', dir: true, size: 0, mtime: s.folderMtime || 0, count: 0 } : null,
-    places: s.places.map((p) => ({ id: p.id, label: p.label, kind: p.kind, selected: !!p.selected })),
+    places: s.places.map((p) => ({ id: p.id, label: p.label, kind: p.kind, folder: p.folder || null, selected: !!p.selected })),
     status: { text: s.statusText, message: s.message || null, job: s.job || null },
     empty: items.length ? null : (s.emptyText || null),
     loading: !!s.loading,

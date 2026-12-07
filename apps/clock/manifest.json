@@ -1,6 +1,6 @@
 {
   "id": "clock",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Clock",
   "description": "World clock, alarms, timer and stopwatch",
   "size": [
@@ -13,5 +13,118 @@
   ],
   "dock": false,
   "permissions": [],
-  "category": "Utility"
+  "category": "Utility",
+  "skills": [
+    {
+      "id": "show",
+      "risk": "write",
+      "how": "Its tabs are \"{t:clock.tab.world}\", \"{t:clock.tab.alarms}\", \"{t:clock.tab.timer}\" and \"{t:clock.tab.stopwatch}\": open_app clock, then click the tab the order names. Then done.",
+      "say": {
+        "en": [
+          "alarms",
+          "timer",
+          "stopwatch",
+          "world clock"
+        ],
+        "es": [
+          "alarmas",
+          "temporizador",
+          "cronometro",
+          "reloj mundial"
+        ],
+        "pt": [
+          "alarmes",
+          "temporizador",
+          "cronometro",
+          "relogio mundial"
+        ]
+      }
+    },
+    {
+      "id": "stopwatch-start",
+      "risk": "write",
+      "how": "To start the stopwatch: open_app clock, click the tab \"{t:clock.tab.stopwatch}\", then click the button \"{t:clock.sw.start}\". Then done.",
+      "say": {
+        "en": [
+          "start the stopwatch",
+          "run the stopwatch"
+        ],
+        "es": [
+          "iniciar el cronómetro",
+          "empezar el cronómetro",
+          "arrancar el cronómetro"
+        ],
+        "pt": [
+          "iniciar o cronômetro",
+          "começar o cronômetro"
+        ]
+      }
+    },
+    {
+      "id": "timer",
+      "risk": "write",
+      "how": "To start a timer of N minutes (also for \"in N minutes\" or \"N minutes from now\"): open_app clock; then click the tab \"{t:clock.tab.timer}\"; then set_value the spinbutton \"{t:clock.timer.m}\" to N; then click the button \"{t:clock.timer.start}\". One step at a time. Then done.",
+      "say": {
+        "en": [
+          "timer of minutes",
+          "minutes from now",
+          "alarm in minutes",
+          "wake me in minutes",
+          "set timer",
+          "start timer"
+        ],
+        "es": [
+          "temporizador de minutos",
+          "minutos a partir de ahora",
+          "alarma para minutos",
+          "alarma dentro de minutos",
+          "avisame en minutos",
+          "poner temporizador",
+          "iniciar temporizador"
+        ],
+        "pt": [
+          "temporizador de minutos",
+          "daqui a minutos",
+          "alarme em minutos",
+          "me avisa em minutos",
+          "colocar temporizador",
+          "iniciar temporizador"
+        ]
+      },
+      "needs": "number"
+    },
+    {
+      "id": "new-alarm",
+      "risk": "write",
+      "how": "An alarm needs its time in the order. For a time from now use the timer. With a time: open_app clock; click the tab \"{t:clock.tab.alarms}\"; click \"{t:clock.alarm.add}\"; set_value the spinbutton \"{t:clock.timer.h}\" to the hour asked and the spinbutton \"{t:clock.timer.m}\" to the minutes asked. Then done: the person saves it.",
+      "say": {
+        "en": [
+          "new alarm",
+          "add an alarm",
+          "set an alarm",
+          "alarm for",
+          "need alarm",
+          "want alarm"
+        ],
+        "es": [
+          "nueva alarma",
+          "agregar una alarma",
+          "poner una alarma",
+          "alarma para las",
+          "quiero alarma",
+          "necesito alarma"
+        ],
+        "pt": [
+          "novo alarme",
+          "adicionar um alarme",
+          "criar um alarme",
+          "alarme para as",
+          "colocar alarme",
+          "quero alarme",
+          "preciso alarme"
+        ]
+      },
+      "needs": "number"
+    }
+  ]
 }

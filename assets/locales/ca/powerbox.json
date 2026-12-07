@@ -6,5 +6,9 @@
   "cancel": "Cancel·la",
   "up": "Amunt",
   "name": "Nom",
-  "folder": "Carpeta"
+  "folder": "Carpeta",
+  "pick.title": "{app} ha cercat «{query}» als teus fitxers",
+  "pick.body": "Marca què pot llegir {app}. Només rep els noms i fragments que marquis aquí, res de la resta.",
+  "pick.none": "No s’ha trobat res. A {app} no se li diu res més.",
+  "pick.share": "Comparteix la selecció ({count})"
 }

@@ -24,6 +24,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "pngcheck.h"
 
 int webicon_name(const char *app, int kind, char *out, size_t n) {
     if (!webreg_id_ok(app) || (kind != 1 && kind != 2)) return -1;
@@ -135,7 +136,7 @@ unsigned char *webicon_compose(const unsigned char *base, size_t len, long rgb, 
     if (!out) return NULL;
     int w = 0, h = 0, ch = 0;
     /* the same check as every icon first (signature, IHDR, 1..4096 px), then stb as for the Dock's icons */
-    unsigned char *src = base && len && len <= WEBREG_ICON_BYTES && webreg_icon_kind(base, len) == 1
+    unsigned char *src = base && len && len <= WEBREG_ICON_BYTES && webreg_icon_kind(base, len) == 1 && png_ok_for_stb(base, len)
                              ? stbi_load_from_memory(base, (int)len, &w, &h, &ch, 4) : NULL;
     if (src && w > 0 && h > 0) {
         /* a box filter into S×S (nearest when smaller), the aspect kept, centered */

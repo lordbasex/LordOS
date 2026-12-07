@@ -711,6 +711,145 @@ static void test_capture_until(void) {
     free(px);
 }
 
+/* The safety band over a Linux window in its own full screen (ui.h PAINT_SAFETY_Z, wl.c wl_paint_fullscreen and
+ * wl_gpu_draw_layer): the window is copied over the whole frame, and before this fix that copy was the last thing painted,
+ * so the privacy pill, Hands' banner and a system prompt were under it (seen with Chromium's F11 and pw-record). Now the
+ * layers at 95 and above are painted again over it, on the CPU straight into the frame and on the GPU into a transparent
+ * picture of their box (the same pixels); the band's box says when direct scanout must wait. */
+static void fs_copy(uint32_t rgb) {                     /* the full-screen window's copy over the frame */
+    for (int i = 0; i < FW * FH; i++) fb[i] = 0xff000000u | rgb;
+}
+static void test_fullscreen_safety(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "backgroundColor", 0xffffffff);
+    Node *bar = layer_node(root, 20, 160, 100);
+    box_in(bar, 140, 0, 16, 8, 0xff00ff00);                         /* the bar's own pill: green, under the window */
+    Node *floating = layer_node(root, 30, 160, 100);
+    box_in(floating, 0, 0, 160, 100, 0xff808080);                   /* a LordOS window in full screen: grey */
+    Node *notif = layer_node(root, 95, 160, 100);
+    Node *corner = view(notif);                                     /* CaptureCorner's wrapper: a bare box, no clicks */
+    ss(corner, "position", "absolute");
+    sn(corner, "left", 0); sn(corner, "top", 0); sn(corner, "width", 160); sn(corner, "height", 100);
+    ss(corner, "pointerEvents", "none");
+    Node *pill = box_in(corner, 126, 4, 30, 12, 0xffff0000);       /* the privacy pill: red */
+    Node *agent = layer_node(root, 105, 160, 100);
+    Node *banner = box_in(agent, 40, 80, 80, 16, 0xff8000ff);      /* Hands' banner with its Stop: violet */
+    Node *stop = box_in(banner, 60, 2, 16, 12, 0xffffffff);
+    Node *sys = layer_node(root, 100, 160, 100);
+    sn(pill, "opacity", 0);                                         /* nothing captures yet */
+    ss(banner, "display", "none");                                  /* no agent */
+    render(root, 160, 100);
+
+    Box b;
+    CHECK(!paint_safety_box(&b), "an empty band (bare boxes, a hidden banner, a pill at opacity 0) draws nothing: scanout stays");
+    CHECK(!paint_safety_prompt(), "no prompt shows");
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    int untouched = 1;
+    for (int i = 0; i < FW * FH; i++) if ((fb[i] & 0xffffff) != 0x0000ff) untouched = 0;
+    CHECK(untouched, "with nothing in the band the full-screen window is the whole frame");
+
+    /* the microphone in use: the pill shows */
+    sn(pill, "opacity", 1);
+    render(root, 160, 100);
+    CHECK(pix(130, 8) == 0xff0000, "the pill is in the scene: %06x", pix(130, 8));
+    fs_copy(0x0000ff);
+    CHECK(pix(130, 8) == 0x0000ff, "the full-screen copy alone hides it (the bug): %06x", pix(130, 8));
+    CHECK(paint_safety_box(&b) && b.x0 <= 126 && b.y0 <= 4 && b.x1 >= 156 && b.y1 >= 16 && b.x1 - b.x0 < 40 && b.y1 - b.y0 < 20,
+          "the band's box is the pill's, not its full-screen wrapper's: %.0f,%.0f %.0f,%.0f", b.x0, b.y0, b.x1, b.y1);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(130, 8) == 0xff0000, "the pill over the full-screen window: %06x", pix(130, 8));
+    CHECK(pix(80, 50) == 0x0000ff, "the window elsewhere: %06x", pix(80, 50));
+    CHECK(pix(145, 2) == 0x0000ff, "layers below the band stay under the window (the bar's pill): %06x", pix(145, 2));
+    CHECK(pix(10, 10) == 0x0000ff, "and a LordOS full-screen window too (floating, 30): %06x", pix(10, 10));
+    /* only on the display the window covers: the clip holds */
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 100, 100 });
+    CHECK(pix(130, 8) == 0x0000ff, "outside the window's display nothing is painted again: %06x", pix(130, 8));
+
+    /* Hands' banner and its Stop: painted, and the pointer is the band's there */
+    ss(banner, "display", "flex");
+    render(root, 160, 100);
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(50, 88) == 0x8000ff && pix(105, 88) == 0xffffff, "the banner and its Stop over the window: %06x %06x", pix(50, 88), pix(105, 88));
+    CHECK(paint_safety_node(hit_test(root, 105, 88)) && hit_test(root, 105, 88) == stop, "a click on Stop is the band's");
+    CHECK(!paint_safety_node(hit_test(root, 130, 8)), "the pill takes no clicks: the window keeps them");
+    CHECK(!paint_safety_node(hit_test(root, 80, 50)), "the rest of the screen is not the band's");
+    CHECK(!paint_safety_prompt(), "the banner is no prompt: the keys stay the window's");
+
+    /* (0.8.10, phase C) the window has a desktop of its own: the band starts at the Dock's layer, so the menu bar
+     * (20) brought back at the top edge is drawn over the window and takes its clicks; the base tree and a LordOS
+     * full-screen window's own layer (5) stay under it; the safety band is still in it */
+    Node *own5 = layer_node(root, 5, 160, 100);
+    box_in(own5, 0, 40, 20, 20, 0xff00ffff);                        /* a LordOS window full screen in its own desktop: cyan */
+    ss(floating, "display", "none");                                /* no LordOS window full screen in place here */
+    render(root, 160, 100);
+    paint_safety_from = PAINT_BAR_Z;
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(145, 2) == 0x00ff00, "own desktop: the bar's pill over the window: %06x", pix(145, 2));
+    CHECK(pix(130, 8) == 0xff0000 && pix(50, 88) == 0x8000ff, "own desktop: the safety band still over it: %06x %06x", pix(130, 8), pix(50, 88));
+    CHECK(pix(5, 45) == 0x0000ff, "own desktop: the base tree and layer 5 stay under it: %06x", pix(5, 45));
+    CHECK(paint_safety_node(hit_test(root, 145, 2)), "own desktop: a click on the bar is the shell's");
+    CHECK(!paint_safety_node(hit_test(root, 5, 45)), "own desktop: below the Dock's layer is not the band's");
+    paint_safety_from = 3;                                          /* out of range: the safety band alone */
+    CHECK(!paint_safety_node(hit_test(root, 145, 2)), "a band start out of range is the safety band's");
+    paint_safety_from = PAINT_SAFETY_Z;
+    CHECK(!paint_safety_node(hit_test(root, 145, 2)), "back in place: the bar is under the window again");
+    ss(own5, "display", "none");
+    ss(floating, "display", "flex");
+    render(root, 160, 100);
+
+    /* a password prompt in the system layer: drawn over the window and it holds the keys */
+    Node *prompt = box_in(sys, 30, 30, 100, 40, 0xffffff00);
+    /* the shell hands the keys over in the commit that mounts it, before any layout gave it a box (seen on VM 128: the
+     * file chooser over Chromium's F11 got no key) */
+    CHECK(paint_safety_prompt(), "a prompt just mounted, not laid out yet, already holds the keys");
+    render(root, 160, 100);
+    CHECK(paint_safety_prompt(), "a system prompt shows");
+    fs_copy(0x0000ff);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    CHECK(pix(80, 50) == 0xffff00, "the prompt over the full-screen window: %06x", pix(80, 50));
+    CHECK(paint_safety_node(hit_test(root, 80, 50)), "a click on the prompt is the band's");
+    ss(prompt, "display", "none");
+    render(root, 160, 100);
+    CHECK(!paint_safety_prompt(), "the prompt gone: the keys go back to the window");
+
+    /* the GPU path: the band painted alone into a transparent picture of its box and drawn over the window gives the
+     * CPU's pixels */
+    Box sb;
+    CHECK(paint_safety_box(&sb), "pill and banner: the band draws");
+    int x0 = (int)floorf(sb.x0), y0 = (int)floorf(sb.y0), w = (int)ceilf(sb.x1) - x0, h = (int)ceilf(sb.y1) - y0;
+    if (x0 < 0) { w += x0; x0 = 0; }
+    if (y0 < 0) { h += y0; y0 = 0; }
+    uint32_t *pic = calloc((size_t)w * h, 4);
+    Canvas pc;
+    canvas_init(&pc, pic, w, h, w);
+    PaintView keep = paint_view;
+    paint_view.dx -= (float)x0;
+    paint_view.dy -= (float)y0;
+    paint_safety(&pc, sb);
+    paint_view = keep;
+    fs_copy(0x0000ff);
+    uint32_t *cpu = malloc((size_t)FW * FH * 4);
+    paint_safety(&frame, (Box){ 0, 0, 160, 100 });
+    memcpy(cpu, fb, (size_t)FW * FH * 4);
+    fs_copy(0x0000ff);
+    canvas_blit(&frame, pic, w, h, x0, y0, 0, 1, 0);
+    int differ = 0;
+    for (int i = 0; i < FW * FH; i++) if ((fb[i] & 0xffffff) != (cpu[i] & 0xffffff)) differ++;
+    CHECK(!differ, "GPU picture over the window = the CPU's frame: %d pixels differ", differ);
+    CHECK((pic[0] >> 24) == 0, "the picture is transparent where the band draws nothing: %08x", pic[0]);
+    free(pic);
+    free(cpu);
+    /* nothing of the band's paint is kept: the next frame paints the scene as before */
+    render(root, 160, 100);
+    CHECK(pix(10, 10) == 0x808080 && pix(130, 8) == 0xff0000, "the next frame is the scene again: %06x %06x", pix(10, 10), pix(130, 8));
+}
+
 /* Protected windows (wm.setProtected: the vault, a password prompt, the lock screen's fields, "Protect front window") with
  * Screenshots' screen permission allowed by default (GitHub #219, approved 2026-11-22): nothing about the capture changed
  * for them. In a capture of the whole screen (and so of an area, a crop of it) the protected window is the protected
@@ -2671,6 +2810,238 @@ static void test_wrap_in_max_width(void) {
     CHECK(fabsf(grid->h - want) < 0.5f, "grid in a maxWidth column: %g high, want %g", grid->h, want);
     CHECK(content->h >= want - 0.5f, "the content (%g) is shorter than the grid it holds (%g)", content->h, want);
     CHECK(next->ay >= grid->ay + grid->h - 0.5f, "the next item (y %g) overlaps the grid (ends at %g)", next->ay, grid->ay + grid->h);
+}
+
+/* A wrapping row with a growing child (GitHub #328, Settings → Appearance's panel at page widths of 760 to 1000 px): a
+ * picture and a column of flex: 1, minWidth: 280 that holds wrapping text. The column was measured at the whole row's
+ * width (fewer lines of text) and never again at the width it gets beside the picture, as a row that doesn't wrap has
+ * done since 0.8.2 (test_grow_wrap_height): the panel came out shorter than its column, whose last row (the buttons)
+ * was painted over by what follows. */
+static Node *wrap_words(Node *in, int count, float w, float h) {
+    Node *words = view(in);
+    ss(words, "flexDirection", "row"); ss(words, "flexWrap", "wrap");
+    for (int i = 0; i < count; i++) { Node *x = view(words); sn(x, "width", w); sn(x, "height", h); }
+    return words;
+}
+static void test_wrap_grow_height(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 760);
+    Node *hero = view(root);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap");
+    sn(hero, "gap", 24);
+    sn(hero, "paddingLeft", 16); sn(hero, "paddingRight", 16); sn(hero, "paddingTop", 16); sn(hero, "paddingBottom", 16);
+    Node *pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    Node *col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    Node *words = wrap_words(col, 30, 60, 20);
+    Node *buttons = view(col);
+    sn(buttons, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 760, 2000);
+    /* 728 inside; the column gets 728 - 380 - 24 = 324: 5 words per line, 6 lines (at 728 it would be 12 per line, 3) */
+    CHECK(fabsf(col->w - 324) < 0.5f && fabsf(col->x - (16 + 380 + 24)) < 0.5f, "the column: x %g, %g wide, want 420 and 324", col->x, col->w);
+    CHECK(fabsf(words->h - 120) < 0.5f, "the words beside the picture: %g high, want 120", words->h);
+    CHECK(fabsf(col->h - 148) < 0.5f, "the column: %g high, want 148", col->h);
+    CHECK(fabsf(hero->h - (148 + 32)) < 0.5f, "the panel: %g high, want %d (its column and the padding)", hero->h, 148 + 32);
+    CHECK(buttons->ay + buttons->h <= hero->ay + hero->h - 16 + 0.5f, "the buttons (end at %g) leave the panel (inside ends at %g)", buttons->ay + buttons->h, hero->ay + hero->h - 16);
+    CHECK(next->ay >= buttons->ay + buttons->h - 0.5f, "the next item (y %g) covers the buttons (end at %g)", next->ay, buttons->ay + buttons->h);
+
+    /* the same row inside a column that only measures it (a ScrollView's content, a centred column): the measured height
+     * is the laid-out one */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 760);
+    Node *content = view(root);
+    ss(content, "alignItems", "center");
+    Node *page = view(content);
+    ss(page, "width", "100%");
+    hero = view(page);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap"); ss(hero, "alignItems", "flex-start");
+    sn(hero, "gap", 24);
+    pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    words = wrap_words(col, 30, 60, 20);
+    next = view(page);
+    sn(next, "height", 10);
+    layout_root(root, 760, 2000);
+    /* 760 - 380 - 24 = 356: 5 per line, 6 lines */
+    CHECK(fabsf(words->h - 120) < 0.5f && fabsf(hero->h - 120) < 0.5f, "measured: the words %g and the row %g high, want 120 both", words->h, hero->h);
+    CHECK(content->h >= 130 - 0.5f, "the content (%g) is shorter than the row and what follows (130)", content->h);
+    CHECK(next->ay >= words->ay + words->h - 0.5f, "the next item (y %g) covers the words (end at %g)", next->ay, words->ay + words->h);
+
+    /* wide enough for one line of words: nothing changes */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 2400);
+    hero = view(root);
+    ss(hero, "flexDirection", "row"); ss(hero, "flexWrap", "wrap");
+    sn(hero, "gap", 24);
+    pic = view(hero);
+    sn(pic, "width", 380); sn(pic, "height", 30);
+    col = view(hero);
+    sn(col, "flexGrow", 1); sn(col, "flexShrink", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 280);
+    words = wrap_words(col, 30, 60, 20);
+    layout_root(root, 2400, 2000);
+    CHECK(fabsf(col->w - (2400 - 380 - 24)) < 0.5f && fabsf(words->h - 20) < 0.5f && fabsf(hero->h - 30) < 0.5f,
+          "a wide row: the column %g wide, the words %g high, the row %g high (want 1996, 20, 30)", col->w, words->h, hero->h);
+
+    /* two growing columns on one line share it; both are measured at their half */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 620);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    sn(row, "gap", 20);
+    Node *c1 = view(row), *c2 = view(row);
+    sn(c1, "flexGrow", 1); sn(c1, "flexBasis", 0); sn(c2, "flexGrow", 1); sn(c2, "flexBasis", 0);
+    Node *w1 = wrap_words(c1, 8, 100, 10), *w2 = wrap_words(c2, 12, 100, 10);
+    next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 620, 2000);
+    /* 300 each: 3 words per line; 8 words in 3 lines, 12 in 4 */
+    CHECK(fabsf(c1->w - 300) < 0.5f && fabsf(c2->w - 300) < 0.5f, "two columns: %g and %g wide, want 300 each", c1->w, c2->w);
+    CHECK(fabsf(w1->h - 30) < 0.5f && fabsf(w2->h - 40) < 0.5f && fabsf(row->h - 40) < 0.5f, "two columns: words %g and %g high, the row %g (want 30, 40, 40)", w1->h, w2->h, row->h);
+    CHECK(next->ay >= row->ay + 40 - 0.5f, "the next item (y %g) covers the taller column (ends at %g)", next->ay, row->ay + 40);
+
+    /* the growing column on the second line of three: each line has its own height, and the lines after it move down */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 400);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    Node *a = view(row);
+    sn(a, "width", 400); sn(a, "height", 10);
+    Node *b = view(row);
+    sn(b, "width", 250); sn(b, "height", 10);
+    col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0);
+    words = wrap_words(col, 6, 50, 10);
+    Node *last = view(row);
+    sn(last, "width", 400); sn(last, "height", 10);
+    layout_root(root, 400, 2000);
+    /* the column: 150 wide beside b, 3 words per line, 2 lines */
+    CHECK(fabsf(col->w - 150) < 0.5f && fabsf(col->y - 10) < 0.5f && fabsf(words->h - 20) < 0.5f, "second line: the column %g wide at y %g, its words %g high (want 150, 10, 20)", col->w, col->y, words->h);
+    CHECK(fabsf(last->y - 30) < 0.5f && fabsf(row->h - 40) < 0.5f, "third line at y %g, the row %g high (want 30 and 40)", last->y, row->h);
+}
+
+/* Lines are broken on what a child will take at least: a flexBasis below its minWidth counts as the minWidth (CSS's
+ * hypothetical main size). A child of flex: 1, minWidth: 120 counted as 0 wide, stayed on the line whatever was left,
+ * was then widened to its 120 and pushed what follows past the row's edge (Settings → Appearance's Apply bar at
+ * content widths of 440 to 550 px, #328). Now what doesn't fit goes to the next line. */
+static void test_wrap_min_width(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 300);
+    Node *bar = view(root);
+    ss(bar, "flexDirection", "row"); ss(bar, "flexWrap", "wrap");
+    sn(bar, "gap", 12);
+    Node *pic = view(bar);
+    sn(pic, "width", 64); sn(pic, "height", 36);
+    Node *name = view(bar);
+    sn(name, "flexGrow", 1); sn(name, "flexShrink", 1); sn(name, "flexBasis", 0); sn(name, "minWidth", 120); sn(name, "height", 20);
+    Node *apply = view(bar);
+    sn(apply, "width", 90); sn(apply, "height", 28);
+    Node *settings = view(bar);
+    sn(settings, "width", 110); sn(settings, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 10);
+    layout_root(root, 300, 600);
+    /* 64 + 12 + 120 + 12 + 90 = 298 fit; the second button doesn't: it starts the second line */
+    CHECK(name->w >= 120 - 0.5f, "the name: %g wide, under its minWidth", name->w);
+    CHECK(fabsf(apply->x + apply->w - 300) < 0.5f && fabsf(apply->y) < 0.5f, "Apply ends at x %g on y %g, want 300 and 0", apply->x + apply->w, apply->y);
+    CHECK(settings->x + settings->w <= 300 + 0.5f, "the second button ends at x %g, past the row (300)", settings->x + settings->w);
+    CHECK(fabsf(settings->x) < 0.5f && fabsf(settings->y - 48) < 0.5f, "the second button: x %g y %g, want 0 and 48 (the second line)", settings->x, settings->y);
+    CHECK(fabsf(bar->h - (36 + 12 + 28)) < 0.5f, "the bar: %g high, want 76 (two lines)", bar->h);
+    CHECK(next->ay >= settings->ay + settings->h - 0.5f, "the next item (y %g) covers the second line (ends at %g)", next->ay, settings->ay + settings->h);
+
+    /* a growing child whose minWidth doesn't fit beside the picture goes under it and takes the whole line */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 400);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    pic = view(row);
+    sn(pic, "width", 200); sn(pic, "height", 50);
+    Node *col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 250); sn(col, "height", 30);
+    layout_root(root, 400, 600);
+    CHECK(fabsf(col->x) < 0.5f && fabsf(col->y - 50) < 0.5f && fabsf(col->w - 400) < 0.5f, "the column: x %g y %g, %g wide (want 0, 50, 400: under the picture)", col->x, col->y, col->w);
+    CHECK(fabsf(row->h - 80) < 0.5f, "the row: %g high, want 80", row->h);
+
+    /* wide enough: one line, as before */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 460);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    pic = view(row);
+    sn(pic, "width", 200); sn(pic, "height", 50);
+    col = view(row);
+    sn(col, "flexGrow", 1); sn(col, "flexBasis", 0); sn(col, "minWidth", 250); sn(col, "height", 30);
+    layout_root(root, 460, 600);
+    CHECK(fabsf(col->x - 200) < 0.5f && fabsf(col->y) < 0.5f && fabsf(col->w - 260) < 0.5f && fabsf(row->h - 50) < 0.5f,
+          "one line: the column x %g y %g, %g wide, the row %g high (want 200, 0, 260, 50)", col->x, col->y, col->w, row->h);
+
+    /* a maxWidth under the flexBasis counts too: three cards of basis 500, maxWidth 100 fit one line of 320 */
+    ui_reset();
+    root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 320);
+    row = view(root);
+    ss(row, "flexDirection", "row"); ss(row, "flexWrap", "wrap");
+    Node *k[3];
+    for (int i = 0; i < 3; i++) { k[i] = view(row); sn(k[i], "flexBasis", 500); sn(k[i], "flexShrink", 1); sn(k[i], "maxWidth", 100); sn(k[i], "height", 20); }
+    layout_root(root, 320, 600);
+    CHECK(fabsf(k[2]->y) < 0.5f && k[2]->x + k[2]->w <= 320 + 0.5f && fabsf(row->h - 20) < 0.5f,
+          "maxWidth cards: the third at x %g y %g, %g wide, the row %g high (want one line inside 320, 20 high)", k[2]->x, k[2]->y, k[2]->w, row->h);
+}
+
+/* (Test from ffabiomc's #340.) A wrapping row whose first child grows with a minWidth (flex: 1, minWidth 260: Settings → Appearance's style
+ * search, its filters and "Install from a File…"): the lines are broken with each child's size within its min and
+ * max, as CSS's hypothetical main size. Counted at its basis (0), the field kept the button on its line, which ran
+ * past the row's edge and was cut off; and the row has to measure the lines layout makes, or the second line
+ * draws over what follows. */
+static void test_wrap_min_width_search(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 600);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row");
+    ss(row, "flexWrap", "wrap");
+    sn(row, "gap", 12);
+    Node *field = view(row);
+    sn(field, "flexGrow", 1); sn(field, "flexShrink", 1); sn(field, "flexBasis", 0);      /* flex: 1 */
+    sn(field, "minWidth", 260); sn(field, "height", 28);
+    Node *filters = view(row);
+    sn(filters, "width", 270); sn(filters, "height", 24);
+    Node *button = view(row);
+    sn(button, "width", 130); sn(button, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 20);
+    layout_root(root, 600, 400);
+    /* 260 + 12 + 270 = 542 fit in 600; with the button (+ 12 + 130) they don't: it starts the second line */
+    CHECK(fabsf(button->ax - row->ax) < 0.5f && button->ay >= row->ay + 28 - 0.5f,
+          "the button stayed on the first line (x %g, y %g)", button->ax - row->ax, button->ay - row->ay);
+    CHECK(button->ax + button->w <= row->ax + row->w + 0.5f, "the button runs past the row (%g > %g)",
+          button->ax + button->w, row->ax + row->w);
+    CHECK(field->w >= 260 - 0.5f, "the field is %g wide, under its minWidth 260", field->w);
+    CHECK(fabsf(row->h - (28 + 12 + 28)) < 0.5f, "the row measures %g high, want two lines (68)", row->h);
+    CHECK(next->ay >= button->ay + button->h - 0.5f, "the next item (y %g) overlaps the second line (ends at %g)",
+          next->ay, button->ay + button->h);
 }
 
 /* GPU path: a Linux window in a scaled node goes through the raster like the rest of the subtree, with
@@ -4941,6 +5312,7 @@ int main(int argc, char **argv) {
     test_layers();
     test_capture_until();
     test_capture_protected();
+    test_fullscreen_safety();
     test_protected_transform_cache();
     test_protected_label();
     test_protected_media();
@@ -4970,6 +5342,9 @@ int main(int argc, char **argv) {
     test_month_rows();
     test_wrap_basis_height();
     test_wrap_in_max_width();
+    test_wrap_grow_height();
+    test_wrap_min_width();
+    test_wrap_min_width_search();
     test_overlay_scrollbar();
     test_transform_restyle();
     test_image_cache();

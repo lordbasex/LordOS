@@ -85,5 +85,6 @@
   "untitled": "Ново събитие",
   "view.day": "Ден",
   "view.month": "Месец",
-  "view.week": "Седмица"
+  "view.week": "Седмица",
+  "acctLabel": "{name} – Календар"
 }

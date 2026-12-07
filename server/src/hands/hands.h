@@ -1,7 +1,7 @@
 /* hands.h — "Hands" (Manos): an AI agent uses the LordOS desktop through lord-server (docs/HANDS.md). Approved by the
  * maintainer on 2026-11-26 (AGENTS.md).
  *
- * The agent is a program of the person's own (Claude Code, Lumo) talking to the session's lord-server over the session
+ * The agent is a program of the person's own (Claude Code, Alma) talking to the session's lord-server over the session
  * bus (org.lordos.Hands1, ui/handsbus.c), most often through /usr/bin/lordos-mcp (cli/lordosmcp.c). lord-server never
  * runs a command for it. What it can do is a closed list (see HandsReq): read the windows and their UI tree, press,
  * type and scroll through lord-server's own input path, take a screenshot, open an app or a file through the shell's
@@ -57,6 +57,7 @@
 #define HANDS_PATH_MAX    4096
 #define HANDS_ALLOW_MAX   16        /* apps in the allowlist */
 #define HANDS_YIELD_MS    3000      /* the person's input wins for this long */
+#define HANDS_IDLE_MS     20000     /* no call from any agent for this long: the banner folds into its small pill */
 #define HANDS_SHOT_MAXDIM 1568      /* a screenshot's longest side by default (and at most 2560) */
 #define HANDS_SHOT_NATIVE 65535u     /* Screenshot's maxdim for the capture at its own resolution (lordos-mcp's save) */
 #define HANDS_DEPTH_MAX   60
@@ -128,6 +129,12 @@ enum {
                                  * the agent's last input (BOP_HANDS_MARKS's ack, brokersrv_hands_settle): fail closed */
     HANDS_WHY_GRANT_ENDED,      /* "grant-ended": the lent window changed (another person-only page), closed or timed out
                                  * in the middle of the agent's action: the action stops there (security scan 0.8.9.6.3 F4) */
+    HANDS_WHY_STALE,            /* "stale-ref": a ref of an isolated app's node that app no longer has (it went away, or its
+                                 * window did): read the window again; never a click on whatever is there now */
+    /* (step 2 of the Hands plan, 2026-12-01: risk and levels) */
+    HANDS_WHY_POLICY,           /* "policy": the connection's level never allows this (final for this connection) */
+    HANDS_WHY_APPROVAL,         /* "approval": the level asked the person and the answer wasn't yes (no, no answer in time) */
+    HANDS_WHY_NEVER,            /* "person-only": one of the places no level opens (Passwords, Hands' own page, a prompt) */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
@@ -136,9 +143,183 @@ const char *hands_why_word(int why);       /* "system-layer", "protected", "pass
 enum {
     HANDS_C_HELLO = 0, HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_POINTER, HANDS_C_SCROLL,
     HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_SHOT, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE,
-    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2, HANDS_C_COUNT,
+    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2,
+    HANDS_C_LEVEL,              /* SetLevel: a connection asks for a lower level than its ceiling (never a higher one) */
+    HANDS_C_EVENTS,             /* Events: what happened on the desktop since a sequence number (hands/handsev.h; step 4) */
+    HANDS_C_COUNT,
 };
 const char *hands_call_word(int call);
+
+/* ---- risk and levels (step 2 of the Hands plan, approved by the maintainer on 2026-12-01; docs/HANDS.md "Levels") ----
+ * Every call declares a risk next to its name (hands.c CALLS, one table: a call with none fails the build's size check
+ * and hands_risk_selfcheck, never a default):
+ *   read    observes and changes nothing;
+ *   write   drives the desktop: the pointer, keys, text, a value, opening and closing windows;
+ *   danger  runs code, touches the system or does a final step: never a call's own risk, always its TARGET's (below).
+ * An input call's risk is the higher of its own and its target's, known only at the gate, where the click or the key
+ * would land (HANDS_TR_*): the keys go into a terminal (what is typed there runs); the control is marked final
+ * (handsFinal: Restore, Delete, Send…); the place is a person-only surface (handsDeny). The two last are reached at all
+ * only at `full`; the first is what `safe` refuses and `approve` asks the person about.
+ * The levels, each a ceiling on risk:
+ *   readonly  read;   safe  read + write;   approve  danger asks the person (lord-server's own prompt; anything but a
+ *   yes is a no);   full  everything the levels govern, without asking, and the person-only surfaces without a lent
+ *   window. Out at every level: password fields and protected windows, the system band (permission, password and
+ *   authentication prompts, the lock screen, Hands' own prompt and banner), handsDeny 'never' (Settings → AI → Hands,
+ *   the Passwords app, the permission sheets), the clipboard while it holds a secret. */
+enum { HANDS_R_NONE = 0, HANDS_R_READ, HANDS_R_WRITE, HANDS_R_DANGER };
+enum { HANDS_L_NONE = 0, HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE, HANDS_L_FULL };
+enum { HANDS_TR_TERMINAL = 1, HANDS_TR_FINAL = 2, HANDS_TR_PERSON = 4, HANDS_TR_ADMIN = 8 };
+enum { HANDS_D_ALLOW = 0, HANDS_D_ASK, HANDS_D_POLICY };
+int  hands_call_risk(int call);                  /* HANDS_R_*; HANDS_R_NONE only for a call that isn't one */
+int  hands_risk_selfcheck(void);                 /* 0 every call has a risk and a word; -1 otherwise (hands_init refuses) */
+const char *hands_risk_word(int risk);           /* "read", "write", "danger" */
+const char *hands_level_word(int level);         /* "readonly", "safe", "approve", "full" */
+int  hands_level_of(const char *s);              /* those words → HANDS_L_*; HANDS_L_NONE otherwise */
+int  hands_risk_of(int call, unsigned target);   /* the higher of the call's own and its target's (HANDS_TR_*) */
+int  hands_level_decide(int level, int risk);    /* HANDS_D_ALLOW, HANDS_D_ASK (approve + danger), HANDS_D_POLICY */
+/* a connection's level: its ceiling, or what it asked for when that is lower; never above the ceiling */
+int  hands_level_effective(int ceiling, int asked);
+/* the kind of a refusal or failure, for a program to act on without reading the sentence: "policy", "approval",
+ * "person-only", else the refusal's own word ("obscured", "stale-ref", "app-settling"…) or the result's ("user-active",
+ * "rate-limited", "persons-turn"…) */
+const char *hands_refusal_kind(int rc, int why);
+int  hands_why_of(const char *word);             /* a refusal's word back to its HANDS_WHY_*; 0 unknown */
+/* the person's ceilings by the kind a client's name gives (Settings → AI → Hands; HANDS_L_APPROVE each until set): a
+ * change applies at once to every connection of that kind */
+void hands_levels(int other, int claude, int alma);
+int  hands_level_ceiling(int kind);
+/* the QA desktop (hands_qa): its ceiling for every client (HANDS_L_APPROVE), whether `approve` asks there (0: there is
+ * no person, a danger call is approved as the grant itself is) and how long an approval waits (ms; 0 the default) */
+void hands_qa_level(int level, int ask, int wait_ms);
+#define HANDS_APPROVE_MS      60000     /* an approval waits this long for the person; then it is a no */
+/* A client's wait for one call's answer must outlast every wait lord-server holds a call for (the approval's is the
+ * longest): lordos-mcp waited 30 s, gave up on a card nobody answered, closed its connection (which ended the card as
+ * "stopped") and told the agent no LordOS session answered (QA ws226, F13). mcp.h MCP_CALL_MS is built from this. */
+#define HANDS_CALL_SLACK_MS   15000
+/* The longest sentence hands_error_text writes fits this (tests/hands_test.c checks every one whole, ending in a full
+ * stop): lordos-mcp kept them in 256 bytes and two reached the agent cut mid-sentence (QA ws226, F14). */
+#define HANDS_ERROR_TEXT_MAX  1024
+#define HANDS_APPROVE_TEXT    160       /* bytes of the call's text shown in the approval prompt (what would be typed) */
+/* the person's answer to an approval prompt (lord.hands.approve, refused natively to an agent's input like resume): 0, or
+ * -1 no such approval waiting */
+int  hands_approve_answer(int id, int allow);
+/* a text for a terminal the approval prompt can show whole (one line of at most HANDS_APPROVE_TEXT bytes, a line break
+ * only at its end): 1. Anything else is never asked about: refused (policy), the agent sends it in pieces */
+int  hands_approve_showable(const char *t, size_t n);
+/* the level of the connection whose call (or human-mode action) runs now is `full`: main.c's place checks open the
+ * person-only surfaces (handsDeny true and 'person') and the final controls for it, never 'never' */
+/* SetLevel (handsbus serves it in any state, as Hello): the connection asks for `level`; only ever lower. *out (malloc'd)
+ * {"level","ceiling"}: what it has now and the person's ceiling for its kind */
+int  hands_set_level(const char *bus, int level, char **out);
+int  hands_open_now(void);
+/* the same for the agent whose input came last (the shell's own key path asks: lord.hands.agentOpen) */
+int  hands_agent_open(void);
+/* lord.admin.request under an agent's input: the catalog actions are `danger`: 1 only at `full`, or at `approve` on the
+ * QA desktop when it doesn't ask; the level is that of the connection whose input came last */
+int  hands_admin_level_ok(void);
+
+/* ---- the action log (step 2; hands/handslog.h writes it) ----
+ * One line per call that reached the policy, for the person: who, what, at what risk, on what, and how it ended. Words
+ * from closed tables, numbers, and of the target only what names a control: its window's app id, its role and, for the
+ * roles that are controls (HANDS_LOG_ROLES: button, tab, menuitem, checkbox, switch, radio, link, textfield, textarea,
+ * combobox, slider), its name cleaned to one line of HANDS_LOG_NAME_MAX bytes. Never typed text, a value, a path, a
+ * query, a list row's or a text's name (a mail's subject, a file's name), nor anything of a place no level opens. */
+#define HANDS_LOG_NAME_MAX 60
+typedef struct {
+    int kind;                               /* HANDS_K_* */
+    int level;                              /* HANDS_L_* of the connection */
+    int call, action;                       /* HANDS_C_*, HANDS_P_* */
+    int risk;                               /* HANDS_R_* (with the target's) */
+    unsigned target;                        /* HANDS_TR_* */
+    int rc, why;                            /* the result */
+    int approved;                           /* the person said yes to this call (or the QA desktop did) */
+    char app[HANDS_ID_MAX + 1];             /* the target window's app id, "" unknown */
+    char role[24];                          /* the control's role, "" a bare point or none */
+    char name[HANDS_LOG_NAME_MAX + 1];      /* its name, only for HANDS_LOG_ROLES */
+} HandsAct;
+int  hands_log_role_named(const char *role);    /* 1 for a role whose name the log may hold */
+/* "<kind> <level> <call>[ <action>] <risk> [app=<id>] [<role>[ \"<name>\"]] [terminal] [final] [person-only] [approved]
+ *  <result>[ <why>] [<kind-of-refusal>]": no newline; the name with " and \ and controls removed. Returns its length. */
+size_t hands_act_line(char *out, size_t n, const HandsAct *a);
+
+/* ---- the audit trail (asked for by the maintainer on 2026-12-03; hands/handsaudit.h stores it, docs/HANDS.md "The
+ * audit trail" is its schema) ----
+ * One record per agent call that reached a connection the person let in, the looks that were let through included
+ * (HANDS_RC_READ: their own stream, so they can't push the rest out), plus the person's own doing, each connection
+ * and each catalog action. hands.c fills a HandsRec and hands_rec_json writes its body: closed keys, closed words,
+ * numbers, and of what the call landed on its window (id, app, kind, title), the control's role, name and box.
+ * Never what a place no level opens holds (no name, no title there), never a name or a title inside a person-only
+ * surface, never screen content. What was typed (text, keys, a value, a path, a query, a message) is in the record
+ * only while the person's switch "Record what agents type" is on (hands_audit_inputs); otherwise its kind and length.
+ * A text refused because it was aimed at a password or protected place is never kept, switch or not. `why` is the
+ * agent's own stated reason (Why, below): data for the reader, never read by any gate. */
+enum { HANDS_RC_ACT = 0, HANDS_RC_READ, HANDS_RC_CONTROL };
+enum { HANDS_AP_NONE = 0, HANDS_AP_YES, HANDS_AP_NO, HANDS_AP_TIMEOUT, HANDS_AP_STOPPED, HANDS_AP_QA };
+enum { HANDS_IN_NONE = 0, HANDS_IN_TEXT, HANDS_IN_KEYS, HANDS_IN_VALUE, HANDS_IN_PATH, HANDS_IN_QUERY, HANDS_IN_PATTERN, HANDS_IN_MESSAGE };
+#define HANDS_REC_NAME_MAX   80
+#define HANDS_REC_TITLE_MAX  120
+#define HANDS_WHY_TEXT_MAX   200        /* bytes of an agent's stated reason */
+#define HANDS_REC_BODY_MAX   7600       /* bytes of a record's body at most (handsaudit.h HANDSAUDIT_LINE holds it) */
+typedef struct {
+    const char *type;                       /* "call", "connect", "person", "admin", "trail" */
+    unsigned conn;                          /* the connection's number in this session, 0 none */
+    int kind;                               /* HANDS_K_*; -1 the person */
+    char agent_name[HANDS_NAME_MAX + 1];    /* the name the connection gave (reported, not verified) */
+    int level, call, action, risk;
+    const char *act;                        /* a call's own closed word where it has one: a scroll's direction, a
+                                             * screenshot's target kind, a mode, a level, "lend" */
+    int amount;                             /* a scroll's steps, 0 none */
+    unsigned target;                        /* HANDS_TR_* */
+    int lent;                               /* the call went through the lent window */
+    int mode;                               /* HANDS_MODE_HUMAN or _MACHINE for an input, 0 otherwise */
+    int rc, why;
+    int approval;                           /* HANDS_AP_* */
+    char win[HANDS_ID_MAX + 1], app[HANDS_ID_MAX + 1], wkind[16], title[HANDS_REC_TITLE_MAX + 1];
+    char role[24], name[HANDS_REC_NAME_MAX + 1], ref[16];
+    int has_box, has_pt, has_pt2;
+    double box[4], x, y, x2, y2;
+    double ms;                              /* how long the call took, -1 unknown */
+    unsigned long long ev0, ev1;            /* the events it produced: after ev0 up to ev1 (equal: none) */
+    char reason[HANDS_WHY_TEXT_MAX + 1];    /* the agent's stated reason, "" none */
+    int in_kind;                            /* HANDS_IN_* */
+    size_t in_len;                          /* its bytes */
+    int in_repeat;                          /* Key's repeat, 0 none */
+    const char *in_text;                    /* what was typed, only when it may be kept (NULL otherwise) */
+    unsigned suppressed;                    /* refusals at the door not written since the last record (their rate limit) */
+    char what[24], detail[128];             /* "person", "connect", "admin", "trail": a closed word and its detail */
+} HandsRec;
+/* the record's body (the inside of a JSON object, no braces, no line break), at most n bytes: its length, 0 too long */
+size_t hands_rec_json(char *out, size_t n, const HandsRec *r);
+/* "Record what agents type" (handsaudit.h audit.conf; the person's only): 1 typed text is kept in the records */
+void hands_audit_inputs(int on);
+/* the person changed something of the trail itself (js_hands.c, person-only natives): one HANDS_RC_CONTROL record,
+ * what a closed word ("record-input", "retention", "size", "clear", "export"), detail closed words and numbers */
+void hands_audit_trail(const char *what, const char *detail);
+/* Why (handsbus.c): the reason a connection states for its next call: one line, hands_clean_message's rules, at most
+ * HANDS_WHY_TEXT_MAX bytes; kept for that call's record and forgotten with it. Nothing reads it but the record.
+ * HANDS_OK, HANDS_E_ARGS (not a text, or no such connection) */
+int  hands_why(const char *bus, const char *text);
+/* the D-Bus error name of a result (HANDS_ERR_*), for handsbus.c and the record's sentence */
+const char *hands_err_name(int rc);
+/* the agent-facing sentence for a D-Bus error name (and its closed word), as lordos-mcp says it (mcp_error_text) and
+ * as the audit trail's reader shows it: never the person's data */
+const char *hands_error_text(const char *error, const char *word, char *buf, size_t n);
+/* the result's closed word: "ok", "off", "asking", "denied", "stopped", "user-active", "refused", "rate-limited",
+ * "not-found", "failed", "args", "busy", "persons-turn" */
+const char *hands_result_word(int rc);
+
+/* ---- events (step 4 of the Hands plan; hands/handsev.h holds the ring, docs/HANDS.md "Events" the vocabulary) ----
+ * Recorded only while Hands is on; the ring is emptied when it goes off. Hands' own ("hands": on, stopped, an agent
+ * connected or left, a ceiling changed, an approval asked and answered, a turn started and ended, a window lent and
+ * returned) are emitted in hands.c. The desktop's ("desktop") come from the shell through lord.hands.event, which ends
+ * here: kind must be one of HANDS_EV_DESKTOP's closed words, detail and the ids pass handsev's alphabets. 0 recorded,
+ * 1 Hands is off, -1 refused. */
+#define HANDS_EVENTS_MAX 100                    /* events one Events call returns */
+int  hands_desktop_event(const char *kind, const char *detail, const char *app, const char *win);
+int  hands_desktop_event_kind(const char *kind);    /* 1 for a word of the desktop's vocabulary */
+/* The action log also holds the person's own doing, so it reads as one story: "person hands on", "person hands off
+ * [panic]", "person hands stopped <why>" (when an agent was connected), "person hands level <agent> <level>": closed
+ * words only, written by hands.c through HandsHost.audit. */
 
 /* pointer actions (Pointer's first argument) */
 enum {
@@ -191,8 +372,9 @@ int hands_clean_steps(const char *in, char *out, size_t n);
 /* the picture's marker: an amber ring of radius r (and a dark edge) around (cx, cy) on an RGB picture */
 void hands_pic_ring(uint8_t *rgb, int w, int h, double cx, double cy, double r);
 
-/* the clients' kinds, the only thing of a client's name that reaches a log line */
-enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_LUMO };
+/* the clients' kinds, the only thing of a client's name that reaches a log line. HANDS_K_ALMA is never a connection's:
+ * only lord-server's own client is (below, "Alma") */
+enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_ALMA };
 const char *hands_kind_word(int kind);
 
 /* ---- pure checks (tests/hands_test.c, the fuzz) ---- */
@@ -200,7 +382,7 @@ const char *hands_kind_word(int kind);
 /* A client's shown name: printable UTF-8 with no control, bidi or format characters, spaces collapsed, at most
  * HANDS_NAME_MAX bytes cut on a character; into out (HANDS_NAME_MAX + 1). 0, or -1 nothing left. */
 int  hands_clean_name(const char *in, char *out, size_t n);
-int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Lumo" → HANDS_K_LUMO */
+int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Alma" → HANDS_K_ALMA (a label: hello gives no connection that kind) */
 /* Valid UTF-8 of at most max bytes, no NUL, and no control characters but \n and \t (allow_lines) or none at all. */
 int  hands_text_ok(const char *s, size_t n, size_t max, int allow_lines);
 int  hands_ref_ok(const char *s);           /* "" or "ref_" and 1 to 9 digits */
@@ -239,7 +421,8 @@ size_t hands_log_line(char *out, size_t n, int kind, int call, int action, int r
 
 /* what a node is to an agent beyond its place (HandsHost.node_flags): a control marked final (handsFinal true, or 'auto'
  * inside a person-only surface), reached only through the lent window (a handsDeny 'person' surface under its root) */
-enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2 };
+/* HANDS_NF_PERSON: inside a person-only surface (handsDeny true or 'person'), reached at `full` */
+enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2, HANDS_NF_PERSON = 4 };
 
 /* ---- the host: what lord-server's main.c and js.c do for it ---- */
 
@@ -292,6 +475,16 @@ typedef struct {
      * maxdim on its longest side; meta as shot's. NULL on failure. May be NULL. */
     uint8_t *(*pic)(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
                     const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan);
+    /* an isolated system app's own answer about the window that node (a surface) shows (docs/HANDS.md "Isolated apps",
+     * sec/broker.h BOP_HANDS_TREE): ask is the inside of a JSON object ("\"op\":\"tree\",…"); → malloc'd JSON text and the
+     * desktop point of the window's 0,0, or NULL (not such a window, the app not settled, no answer). May be NULL. */
+    char *(*app_ask)(int node, const char *ask, double *ox, double *oy);
+    /* one line of the action log (hands_act_line's), as it was before the audit trail: tests read it. May be NULL. */
+    void (*audit)(const char *line);
+    /* one record of the audit trail: cls HANDS_RC_*, body hands_rec_json's. May be NULL. */
+    void (*record)(int cls, const char *body);
+    /* Alma (below): the model job of the order being served is queued or running (llm/engine.h). May be NULL. */
+    int  (*alma_busy)(void);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
@@ -364,11 +557,25 @@ void hands_qa(int on);
 int  hands_qa_mode(void);
 /* the agent's input is being delivered now (lord.hands.injecting) and how many events it has sent */
 int  hands_injecting(void);
+int  hands_keys_refused(void);           /* an agent's keys would be refused where they go now: HANDS_WHY_*, 0 none */
 /* Fail closed: the agent's input is being delivered, or the agent's input came after the person's last real click or key
  * (motion never counts, time never clears it, nor the agent disconnecting): a security-state change now is the
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */
 int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
+/* (maintainer, 2026-12-04) The camera and the microphone are the person's at every level. For a setting that is one
+ * call for on and for off (a machine's microphone, a USB camera or sound device given to a machine, a rule that gives
+ * one by itself): 1 when the change turns capture on and an agent's input set it off (delivered now, or the last
+ * input); turning it off, or leaving it as it was, is never refused. The one place this is decided for such settings;
+ * the natives that only start a capture are in hands_native_guard by name. origin is the JavaScript run's
+ * (HANDS_ORIGIN_*, js.h js_run_origin): an agent-origin run (a timer or a promise its click started) is refused even
+ * after the person's own key, like the named list; the sticky check stays for every origin (fail closed; review
+ * 2026-12-05). */
+int  hands_capture_on_refused(int was_on, int now_on, int origin);
+/* "was on" for a capture that names its device (a machine's input, LordOS Studio's camera): on before, and on that very
+ * device. Another device while it is (or becomes) on is another capture source going on, so it counts as turning on.
+ * "" is the system's default device; NULL is read as "". */
+int  hands_capture_same(int was_on, const char *was_dev, const char *now_dev);
 int  hands_active(void);                     /* a Hands client is granted and connected */
 /* Where a JavaScript run came from, for the security-state natives (js.c prof_call; BUG-10 of the 0.8.9.6.2 QA: the
  * shell's own refreshes were refused while the agent's input was sticky, 237 times in one session).
@@ -402,7 +609,8 @@ size_t hands_admin_line(char *out, size_t n, int kind, const char *action, int o
 void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
 /* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","cursor":"shown"|"hidden"|"none","turn":null|{"bus","name",
- * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"}}
+ * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"},
+ * "levels":{"other","claude","alma"},"approve":null|{"id","bus","name","call","action","app","text","left"}} (a client also has "level")
  * for the shell */
 char *hands_status_json(void);
 
@@ -412,6 +620,22 @@ char *hands_status_json(void);
  * as an identity: HANDS_OK granted, HANDS_E_ASKING (a prompt
  * is up), or an error */
 int  hands_hello(const char *bus, const char *name, const char *exe);
+/* (step 3) the same for Hello2: token 1 when the connection presented the grant's token from the installed lordos-mcp
+ * (hands/handsgrant.h; handsbus.c checked both): granted with no prompt, and of the kind handsbus.c verified (kind:
+ * HANDS_K_CLAUDE when the program that started lordos-mcp is named exactly "claude"; the reported name picks nothing).
+ * Otherwise the kind is "other" and the person is asked. via: "program=… parent=… tty=…" (handsgrant_peer_line) and
+ * parent, the whole path of the program that started it: shown in Settings and written to the action log with the
+ * connection, never an identity by themselves. */
+#define HANDS_VIA_MAX 128
+/* (step 3) Stop stays a kill switch: after any stop (the banner's, the panic key, a lock, Hands turned off) the token is
+ * ignored: a new connection asks the person and is "other". hands_hold: that is so now. hands_unhold: the person's "Turn
+ * back on" (lord.hands.unhold, refused to an agent's input); 0, or -1 nothing held. hands_hold_unlocked: lord-sessiond
+ * verified the password on the login screen: a hold that was only the lock is over (never one of Stop or the panic key).
+ * The person's Allow on a prompt ends any hold too. */
+int  hands_hold(void);
+int  hands_unhold(void);
+void hands_hold_unlocked(void);
+int  hands_hello_token(const char *bus, const char *name, const char *exe, int token, int kind, const char *via, const char *parent);
 void hands_gone(const char *bus);           /* left the bus */
 void hands_lost(void);                      /* the bus went away */
 /* 0 when that client may act now (on, granted, not stopped, not throttled for this kind); else HANDS_E_* */
@@ -431,8 +655,101 @@ typedef struct {
     int maxdim;
     char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath, Handoff's message (borrowed) */
     size_t text_len;
+    unsigned long long after;                   /* Events: the last sequence number the reader has; amount its max */
 } HandsReq;
+/* a call the level `approve` may ask the person about: text to type or keys to press that the prompt shows whole
+ * (hands_approve_showable), with no paste chord among the keys. Anything else that is danger at that level (a paste, a
+ * click on a terminal's menus or controls, a value set from outside) is refused ("policy"), never asked */
+int  hands_approve_askable(const HandsReq *r);
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */
 int  hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why);
+
+/* ---- Alma: lord-server's own Hands client (approved by the maintainer on 2026-12-03, point by point; docs/HANDS.md
+ * "Alma as a client", AGENTS.md "Alma as a Hands client") ----
+ * Alma, LordOS's built-in assistant, uses the desktop through this same file: a client with no bus connection, whose id
+ * is the reserved word HANDS_ALMA_BUS (no bus name can be it: hands_hello_token refuses it, and no connection is ever of
+ * the kind HANDS_K_ALMA). It exists only while Hands is on and not held, the person's "Let Alma use this computer" is
+ * on (the grant's switch, hands_alma_use) and an order of the person's own is being served (hands_alma_order: started
+ * right after their real click or key, never under an agent's input). Its level is the lower of the person's ceiling
+ * for Alma and `approve`. It counts as a client: the banner shows it; Stop, the panic key, a lock and turning Hands off
+ * end it, and after a stop it is held like the token (hands_hold).
+ *
+ * The model never calls anything (sdk/almahandsmodel.js reads its answer strictly into a step). A step is one of eight
+ * tool words, each exactly one existing call made as that client through hands_call: the same gate, level, exclusions,
+ * rate limits, approval prompt and audit trail as a call that came over the bus.
+ *   windows → Windows      read_window(window) → ReadWindow, interactive      find(window, query) → Find
+ *   events → Events        click(ref) → Pointer left_click at a ref           type(text) → Type
+ *   set_value(ref, value) → SetValue                                           open_app(app) → OpenApp
+ * One step at a time: a step is queued here and run by hands_tick (never inside the JavaScript call that asked for
+ * it); another one asked meanwhile is refused (HANDS_E_BUSY). At most HANDS_ALMA_STEPS steps for one order.
+ *
+ * Asked first, enforced here: a `write` step (click, type, set_value, open_app) never runs because JavaScript said
+ * so. Its first hands_alma_step only looks: the step's target goes through the gates as the call itself would, and
+ * what lord-server would act on (the window, its app and title, the control's role and name, the text or value, the app
+ * to open) becomes the card (hands_status_json "alma".card): what Alma's panel shows is read back from here, never the
+ * model's description. The step is answered refused, `approval`. The person's own press on that card
+ * (hands_alma_approve: only right after their real click, never under an agent's input) marks it, once; the next
+ * hands_alma_step with the same tool, arguments and reason, for the same order and under the same grant, consumes the
+ * mark and runs, and the gates then refuse it (`approval`) when what the action lands on is no longer the window and
+ * the control the card showed. A different step, HANDS_ALMA_MARK_MS without it, a change of the grant, a new order, Stop:
+ * the mark is gone. Hands' own approval prompt (danger at `approve`: text for a terminal) still follows. */
+#define HANDS_ALMA_BUS         "alma"
+#define HANDS_ALMA_NAME        "Alma"
+#define HANDS_ALMA_STEPS       12        /* steps for one order (sdk/almahandsmodel.js ALMA_STEPS_MAX) */
+#define HANDS_ALMA_ASKS        40        /* model jobs for one order */
+#define HANDS_ALMA_LINE        160       /* bytes of a text, a value or a query: what the approval prompt shows whole */
+#define HANDS_ALMA_APP_MAX     64
+#define HANDS_ALMA_ORDER_CHARS 1000      /* characters of the person's order */
+#define HANDS_ALMA_ORDER_BYTES 4000
+#define HANDS_ALMA_OUT_MAX     48000     /* bytes of a step's answer kept for the shell, which makes the short view of it the model reads (2400 characters) */
+#define HANDS_ALMA_PRESS_MS    5000      /* how fresh the person's own click or key must be to start an order or approve a card */
+#define HANDS_ALMA_CARD_MS     120000    /* a card waits this long for the person; then it is a no */
+#define HANDS_ALMA_MARK_MS     10000     /* an approved card's mark waits this long for its step */
+#define HANDS_ALMA_LINGER_MS   3000      /* with nothing running or waiting for this long the order is over and Alma leaves */
+enum { HANDS_AT_NONE = 0, HANDS_AT_WINDOWS, HANDS_AT_READ, HANDS_AT_FIND, HANDS_AT_EVENTS, HANDS_AT_CLICK, HANDS_AT_TYPE,
+       HANDS_AT_SETVALUE, HANDS_AT_OPENAPP, HANDS_AT_COUNT };
+typedef struct {
+    int tool;                                   /* HANDS_AT_* */
+    char window[HANDS_ID_MAX + 1], ref[16], app[HANDS_ALMA_APP_MAX + 1];
+    char text[HANDS_ALMA_LINE + 1];             /* type's text, set_value's value, find's query */
+    char why[HANDS_WHY_TEXT_MAX + 1];           /* the model's stated reason: required for a write step */
+} HandsAlmaStep;
+int  hands_alma_tool(const char *word);         /* "windows" … "open_app" → HANDS_AT_*; HANDS_AT_NONE otherwise */
+const char *hands_alma_tool_word(int tool);
+int  hands_alma_tool_call(int tool);            /* the HANDS_C_* it is; -1 */
+/* the closed shapes, checked again here whatever JavaScript checked: n (key, value) pairs must be exactly the tool's
+ * arguments (window: "" or an id; ref: ref_ and 1 to 6 digits; app: [a-z0-9][a-z0-9-]{0,63}; text, value, query: one
+ * clean line of 1 to HANDS_ALMA_LINE bytes with no space at its ends), why one clean line of at most
+ * HANDS_WHY_TEXT_MAX bytes, required for a write tool. 0 with *out filled, or -1 */
+int  hands_alma_parse(const char *tool, const char *const *keys, const char *const *vals, int n, const char *why, HandsAlmaStep *out);
+/* the grant's "Let Alma use this computer" and the grant's generation (handsgrant_applied): a change ends what Alma was
+ * doing and drops any card or mark */
+void hands_alma_use(int on, unsigned grant_gen);
+/* the order the model is being asked about (js_hands.c, before each model job). A new order starts only from the
+ * person's own input: HANDS_E_REFUSED (HANDS_WHY_NEVER) under an agent's input or without a real click or key in the
+ * last HANDS_ALMA_PRESS_MS; it ends the order before and creates the client. The same order again goes on (at most
+ * HANDS_ALMA_ASKS times). HANDS_OK, or HANDS_E_OFF, _STOPPED (held), _DENIED (the switch is off), _ARGS, _BUSY (no room
+ * for a client), _RATE */
+int  hands_alma_order(const char *text, size_t len, int *why);
+/* (2026-12-04) the same, for the order's first step when it is a look the shell's loop makes before any question to the
+ * model (the windows, to hand them to the model with the order): the order is opened under the same conditions (the
+ * person's own fresh input, the switch, not held) and no question is counted. An order already being served with the
+ * same text simply goes on. */
+int  hands_alma_begin(const char *text, size_t len, int *why);
+/* one step of the order being served: queued (its number in *id; its answer comes in the status, "alma".result), or
+ * refused at once: HANDS_E_OFF, _STOPPED, _DENIED (the switch is off, or no order of the person's), _BUSY (a step is
+ * queued or running), _REFUSED with HANDS_WHY_NEVER (an agent's input) or HANDS_WHY_POLICY (the order's steps are used
+ * up), _ARGS */
+int  hands_alma_step(const HandsAlmaStep *s, int *id, int *why);
+/* the person's answer to the card: yes marks it once (only right after their own click or key, never under an agent's
+ * input), no drops it. 0, -1 no such card (or it ran out), -2 not the person's own press */
+int  hands_alma_approve(int card, int yes);
+/* (2026-12-04) the model ended the order being served with a question for a detail it lacks (llm_agent_asks: read by
+ * lord-server from the job's own answer, never from the shell's word). Recorded once per order in the audit trail as a
+ * `connect` record of Alma's, what `asked`, detail `order=<n>`: no word of the question. Not recorded when a click, a
+ * typed text or a value of this order already ran (then it is no question before acting), or with no order served. */
+void hands_alma_asked(void);
+/* the answer text of the step whose result the status shows (malloc'd; NULL none) */
+char *hands_alma_out(int id);
 
 #endif

@@ -2,7 +2,7 @@
 // line that doesn't parse (the helper used to cut a seven-partition disk's JSON at 1200 bytes) is counted as
 // unreadable instead of vanishing silently, so the Disk step can say so instead of "No disk to install on was found".
 import assert from 'node:assert/strict';
-import { diskCollector, validDisk } from '../../apps/installer/diskmodel.js';
+import { diskCollector, validDisk, busyReason } from '../../apps/installer/diskmodel.js';
 
 const part = (i) => ({ name: `sda${i}`, fstype: 'ext4', label: '', size: 1e9, num: i, start: 2048, end: 4096, esp: false, fs: 'ext4' });
 const disk = (parts) => ({ name: 'sda', path: '/dev/sda', size: 256060514304, model: 'SanDisk', vendor: 'ATA', transport: 'sata',
@@ -35,4 +35,17 @@ const disk = (parts) => ({ name: 'sda', path: '/dev/sda', size: 256060514304, mo
 assert.equal(validDisk(null), false);
 assert.equal(validDisk([]), false);
 assert.equal(validDisk({ ...disk([part(1)]), parts: [{ name: 'sda1' }] }), false);
+// #333 (two disks, booted from Ventoy): "in use" names the partition and what holds it
+{
+  const d = { ...disk([part(1)]), busy: { part: 'sdb1', how: 'mount', at: '/media/lord/PrimeOS' } };
+  assert.deepEqual(busyReason(d, 'install.manual.busy'), { key: 'installer.disk.busyMount', vars: { part: 'sdb1', at: '/media/lord/PrimeOS' } });
+  assert.deepEqual(busyReason(d, 'install.free.busy'), { key: 'installer.disk.busyMount', vars: { part: 'sdb1', at: '/media/lord/PrimeOS' } });
+  assert.equal(busyReason(d, 'install.free.noRoom'), null);                       // other reasons keep their own text
+  assert.equal(busyReason(disk([]), 'install.manual.busy'), null);                 // an older helper: the generic text
+  assert.equal(busyReason({ ...d, busy: { part: 'sdb1', how: 'lock', at: 'x' } }, 'install.manual.busy'), null);
+  assert.equal(busyReason({ ...d, busy: { part: 'sdb1', how: 'toString', at: 'x' } }, 'install.manual.busy'), null);
+  assert.equal(busyReason({ ...d, busy: 'sdb1' }, 'install.manual.busy'), null);
+  assert.equal(busyReason({ ...d, busy: { part: 'sdc1', how: 'holder', at: 'ventoy' } }, 'install.manual.busy').key, 'installer.disk.busyHolder');
+  assert.equal(busyReason({ ...d, busy: { part: 'sdb5', how: 'swap', at: '' } }, 'install.free.busy').key, 'installer.disk.busySwap');
+}
 console.log('installer-disk-model-test: ok');

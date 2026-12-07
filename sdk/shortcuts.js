@@ -16,6 +16,7 @@
 //   shortcutReserved(combo)   is it one of the shell's at all (whatever `when` says now): a Linux app's
 //                             global shortcut never gets one (sdk/globalshortcuts.jsx)
 //   captureKeys(fn)           while a field records a combination, every key goes to it and runs nothing
+//   setLastShortcut(fn)       who is asked about a key no entry took: the person's app shortcuts (sdk/appshortcuts.js)
 //
 // An entry: { id, keys: ['Meta+Shift+V', …], run, label?, group?, when?, repeat? }. `run` is always a
 // function, called with the key event, and `when(e)` says whether the entry applies now: when it
@@ -34,7 +35,7 @@ import { toggleEmojiPanel } from './emoji.jsx';
 import { quitFrontApp } from './dock.js';
 import { hasNowPlaying, mediaToggle, mediaNext, mediaPrev, mediaStop } from './media.js';
 import { volumeUp, volumeDown, volumeMute, brightnessUp, brightnessDown, keyLightUp, keyLightDown } from './hwkeys.js';
-import { wm } from './windows.js';
+import { wm, canFullScreen } from './windows.js';
 import { switcherOpen, switcherKey } from './appswitcher.jsx';
 import { shortcutsKey } from './kbinhibit.js';
 import { speakSelection } from './voice.js';
@@ -119,6 +120,9 @@ export const BASE = [
   // (0.8.9.6.3) the window menu of the window in front, in every theme (sdk/windowmenu.js): lord-server keeps Alt+Space
   // from a Linux app (server/src/wl/keygrab.c); the Terminal keeps it for the programs in it, as it keeps Ctrl+Space
   { id: 'windowMenu', keys: ['Alt+Space'], run: openFocusedWindowMenu, when: () => notInTerminal() && canOpenFocusedWindowMenu(), label: 'shell.shortcuts.windowMenu', group: 'apps' },
+  // (0.8.10) ❖⌃F, macOS's ⌃⌘F: the window in front enters or leaves full screen (wm.toggleFullScreen, the Window menu's
+  // Enter Full Screen); a LordOS app's window only, so with a Linux app in front the key is that app's
+  { id: 'fullScreen', keys: ['Meta+Ctrl+F'], run: () => wm.toggleFullScreen(wm.focused()), when: () => canFullScreen(wm.get(wm.focused())), label: 'shell.shortcuts.fullScreen', group: 'apps' },
   // ❖Esc reads the selection aloud, or stops reading (⌥Esc on a Mac); a full-screen app or a locked pointer keeps it (wl.c)
   { id: 'speakSelection', keys: ['Meta+Escape'], run: speakSelection, label: 'shell.shortcuts.speakSelection', group: 'system' },
   { id: 'liveSpeech', keys: ['Meta+Shift+Escape'], run: liveSpeech.toggle, label: 'shell.shortcuts.liveSpeech', group: 'system' },
@@ -184,6 +188,10 @@ export function captureKeys(fn) {
   return () => { if (capture === fn) capture = null; };
 }
 
+// Asked about a pressed key no entry took: fn(e) → true when it ran something (sdk/appshortcuts.js sets it once).
+let lastShortcut = null;
+export function setLastShortcut(fn) { lastShortcut = typeof fn === 'function' ? fn : null; }
+
 const taken = new Set();      // keys whose press was taken: their repeats and release are too
 const repeating = new Set();  // the same, for an entry that runs again while held
 let superAlone = false;
@@ -226,7 +234,13 @@ function filter(e) {
   if (taken.has(e.code)) { if (e.repeat) return true; taken.delete(e.code); }
   const entries = (lookup = lookup || index()).get(`${e.mods}:${keyName(e).toLowerCase()}`);
   const entry = entries?.find((x) => !x.when || x.when(e));
-  if (!entry) return false;
+  if (!entry) {
+    // a key nobody took: the person's own app shortcuts (sdk/appshortcuts.js), asked last so that a theme's key and
+    // LordOS's always win. Its repeats and release are taken with it.
+    if (!lastShortcut || e.repeat || !lastShortcut(e)) return false;
+    taken.add(e.code);
+    return true;
+  }
   (entry.repeat ? repeating : taken).add(e.code);
   entry.run(e);
   return true;
@@ -278,6 +292,20 @@ export function comboLabel(combo) {
   const key = parts.pop();
   const name = key === 'Space' ? t('shell.shortcuts.space') : key === 'PrintScreen' ? t('shell.shortcuts.printScreen') : KEY_LABELS[key] || key;
   return parts.map((m) => SYMBOLS[m]).join('') + name;
+}
+
+// The same in words, as hints write them ("Super+Alt+Space", never "❖⌥Space": ⌥Space was read as Alt+Space, the
+// window menu, #348). shortcutWords(id) gives a BASE entry's keys this way, so a hint names the keys it really has.
+const WORDS = { Meta: 'Super', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
+export function comboWords(combo) {
+  const parts = combo.split('+');
+  const key = parts.pop();
+  const name = key === 'Space' ? t('shell.shortcuts.space') : key === 'Escape' ? 'Esc' : key;
+  return [...parts.map((m) => WORDS[m] || m), name].join('+');
+}
+export function shortcutWords(id) {
+  const entry = BASE.find((e) => e.id === id);
+  return entry ? entry.keys.map(comboWords) : [];
 }
 
 // [{ group, items: [{ id, label, keys: '❖Space · ⌃Space' }] }], groups in a fixed order. Entries with

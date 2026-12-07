@@ -15,7 +15,9 @@
 //     input: then it stays in headset mode, the only one with both);
 //   - choosing its microphone (micChoices) switches it to headset mode; choosing another microphone gives the
 //     headsets in headset mode their high fidelity profile back;
-//   - a headset that shows up in headset mode (WirePlumber restored that profile) is moved to high fidelity.
+//   - a headset that shows up in headset mode (WirePlumber restored that profile) is moved to high fidelity, and so
+//     is one that shows up "off" (issue #332: it played nowhere and nothing said why), which gets headset mode when
+//     that is all it can do.
 // Profiles are chosen like WirePlumber does: the highest priority among the available ones.
 
 const HIFI = /^(a2dp|bap|asha)-(sink|duplex)/;
@@ -54,8 +56,11 @@ export function inputProfile(card) {
   return p ? p.name : null;
 }
 
-// A card that has just appeared: out of headset mode if it can play in high fidelity.
+// A card that has just appeared: out of headset mode if it can play in high fidelity; out of "off" to high fidelity,
+// or to whatever it can play with.
+export const arrivedOff = (card) => isBluetoothCard(card) && card.activeProfile === 'off';
 export function arrivalProfile(card) {
+  if (arrivedOff(card)) return outputProfile(card);
   if (!inHeadsetMode(card)) return null;
   const hifi = hifiOf(card);
   return hifi ? hifi.name : null;
@@ -121,16 +126,18 @@ export function pendingTarget(st, pending) {
   return dev ? dev.name : null;
 }
 
-// Cards seen for the first time (by name) that arrived in headset mode. seen: the names already handled.
-// Returns { profiles: [[card, profile], …], seen: the names of the Bluetooth cards there now }.
+// Cards seen for the first time (by name) that arrived in headset mode or "off". seen: the names already handled.
+// Returns { profiles: [[card, profile], …], seen: the names of the Bluetooth cards there now }. A card that is "off"
+// with nothing to play with yet (still connecting: its profiles come a moment later) is not counted as seen.
 export function arrivals(st, seen) {
   const now = new Set();
   const profiles = [];
   for (const c of cardsOf(st)) {
     if (!isBluetoothCard(c)) continue;
+    const known = !!seen && seen.has(c.name);
+    const p = known ? null : arrivalProfile(c);
+    if (!known && !p && arrivedOff(c)) continue;
     now.add(c.name);
-    if (seen && seen.has(c.name)) continue;
-    const p = arrivalProfile(c);
     if (p) profiles.push([c.index, p]);
   }
   return { profiles, seen: now };

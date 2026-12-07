@@ -82,5 +82,6 @@
   "untitled": "새 이벤트",
   "view.day": "일",
   "view.month": "월",
-  "view.week": "주"
+  "view.week": "주",
+  "acctLabel": "{name} – 캘린더"
 }

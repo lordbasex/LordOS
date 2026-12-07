@@ -1,5 +1,7 @@
 /* uevent_test.c — uevent_parse (src/hw/uevent.c) on synthetic kernel datagrams: the subsystems, udev's own messages,
- * and drm uevents of a card lord-server doesn't drive (an Intel iGPU sending hotplugs as a GVT-g machine starts). */
+ * and drm uevents of a card lord-server doesn't drive (an Intel iGPU sending hotplugs as a GVT-g machine starts);
+ * and uevent_displays, what each asks of the displays: a drm uevent probes the monitors, a backlight change only
+ * sends the list again, the lid and the battery touch nothing. */
 #include "hw/uevent.h"
 
 #include <fcntl.h>
@@ -7,8 +9,8 @@
 #include <string.h>
 #include <unistd.h>
 
-static int fails;
-#define CHECK(c, ...) do { if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static int fails, total;
+#define CHECK(c, ...) do { total++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
 
 /* "a|b|c" → "a\0b\0c\0", as the kernel sends it */
 static int parse(const char *text) {
@@ -30,7 +32,75 @@ static int parse(const char *text) {
 #define CARD10 "change@/devices/platform/x/drm/card10|ACTION=change|DEVPATH=/devices/platform/x/drm/card10|SUBSYSTEM=drm|HOTPLUG=1|DEVNAME=dri/card10|SEQNUM=5008"
 #define LOOKALIKE "change@/devices/platform/x/drm/card1x|ACTION=change|DEVPATH=/devices/platform/x/drm/card1x|SUBSYSTEM=drm|SEQNUM=5009"
 
+/* as the kernel sends them on a laptop with an HDMI monitor (udevadm monitor --kernel --property) */
+#define BL_CHANGE "change@/devices/pci0000:00/0000:00:02.0/drm/card1/card1-eDP-1/intel_backlight|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1/card1-eDP-1/intel_backlight|SUBSYSTEM=backlight|SOURCE=sysfs|SEQNUM=6101"
+#define BL_HOTKEY "change@/devices/pci0000:00/0000:00:02.0/drm/card1/card1-eDP-1/intel_backlight|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1/card1-eDP-1/intel_backlight|SUBSYSTEM=backlight|SOURCE=hotkey|SEQNUM=6102"
+#define BL_ACPI "change@/devices/pci0000:00/0000:00:08.1/0000:05:00.0/backlight/amdgpu_bl1|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:08.1/0000:05:00.0/backlight/amdgpu_bl1|SUBSYSTEM=backlight|SOURCE=sysfs|SEQNUM=6103"
+#define DRM_HOTPLUG "change@/devices/pci0000:00/0000:00:02.0/drm/card1|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1|SUBSYSTEM=drm|HOTPLUG=1|CONNECTOR=263|DEVNAME=dri/card1|DEVTYPE=drm_minor|SEQNUM=6104|MAJOR=226|MINOR=1"
+#define DRM_HOTPLUG_ALL "change@/devices/pci0000:00/0000:00:02.0/drm/card1|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1|SUBSYSTEM=drm|HOTPLUG=1|DEVNAME=dri/card1|DEVTYPE=drm_minor|SEQNUM=6105|MAJOR=226|MINOR=1"
+#define DRM_CHANGE "change@/devices/pci0000:00/0000:00:02.0/drm/card1|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1|SUBSYSTEM=drm|DEVNAME=dri/card1|DEVTYPE=drm_minor|SEQNUM=6106|MAJOR=226|MINOR=1"
+#define DRM_CONN_ADD "add@/devices/pci0000:00/0000:00:02.0/drm/card1/card1-DP-3|ACTION=add|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1/card1-DP-3|SUBSYSTEM=drm|DEVTYPE=drm_connector|SEQNUM=6107"
+#define DRM_LEASE "change@/devices/pci0000:00/0000:00:02.0/drm/card1|ACTION=change|DEVPATH=/devices/pci0000:00/0000:00:02.0/drm/card1|SUBSYSTEM=drm|LEASE=1|DEVNAME=dri/card1|DEVTYPE=drm_minor|SEQNUM=6108|MAJOR=226|MINOR=1"
+#define DRM_CUT "change@/devices/pci0000:00/0000:00:02.0/drm/card1|ACTION=change"
+#define DRM_CUT_CONN "change@/devices/pci0000:00/0000:00:02.0/drm/card1/card1-HDMI-A-1"
+#define LID_BUTTON "change@/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0D:00|ACTION=change|DEVPATH=/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0D:00|SUBSYSTEM=acpi|MODALIAS=acpi:PNP0C0D:|DRIVER=button|SEQNUM=6109"
+#define LID_INPUT "change@/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0D:00/input/input0|ACTION=change|DEVPATH=/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0D:00/input/input0|SUBSYSTEM=input|PRODUCT=19/0/5/0|NAME=\"Lid Switch\"|SW=1|SEQNUM=6110"
+#define BATTERY "change@/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0A:00/power_supply/BAT0|ACTION=change|DEVPATH=/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0A:00/power_supply/BAT0|SUBSYSTEM=power_supply|POWER_SUPPLY_NAME=BAT0|POWER_SUPPLY_TYPE=Battery|POWER_SUPPLY_STATUS=Discharging|POWER_SUPPLY_CAPACITY=71|SEQNUM=6111"
+#define CHARGER "change@/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0003:00/power_supply/AC|ACTION=change|DEVPATH=/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0003:00/power_supply/AC|SUBSYSTEM=power_supply|POWER_SUPPLY_NAME=AC|POWER_SUPPLY_TYPE=Mains|POWER_SUPPLY_ONLINE=1|SEQNUM=6112"
+#define USB_ADD "add@/devices/pci0000:00/0000:00:14.0/usb1/1-3|ACTION=add|DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-3|SUBSYSTEM=usb|DEVTYPE=usb_device|SEQNUM=6113"
+
+/* what one datagram asks of the displays */
+static int displays(const char *text) { return uevent_displays(parse(text)); }
+
+static void test_displays(void) {
+    uevent_set_card(1);
+    /* a brightness step (the slider, a key, another program): the list again, never a probe */
+    CHECK(parse(BL_CHANGE) == UEV_BACKLIGHT && displays(BL_CHANGE) == UEV_DISPLAYS_LIST, "backlight change (sysfs): the list only");
+    CHECK(displays(BL_HOTKEY) == UEV_DISPLAYS_LIST, "backlight change (hotkey): the list only");
+    CHECK(displays(BL_ACPI) == UEV_DISPLAYS_LIST, "a backlight outside the drm folder: the list only");
+    uevent_set_card(0);                 /* its path names card1 and another card is driven: still the backlight */
+    CHECK(displays(BL_CHANGE) == UEV_DISPLAYS_LIST, "backlight under another card's connector: the list only");
+    uevent_set_card(1);
+
+    /* a monitor plugged in or out */
+    CHECK(parse(DRM_HOTPLUG) == UEV_DRM && displays(DRM_HOTPLUG) == UEV_DISPLAYS_PROBE, "drm hot-plug of one connector: probe");
+    CHECK(displays(DRM_HOTPLUG_ALL) == UEV_DISPLAYS_PROBE, "drm hot-plug that names no connector: probe");
+    CHECK(displays(DRM_CONN_ADD) == UEV_DISPLAYS_PROBE, "a connector added (a dock's DP-MST port): probe");
+    /* drm uevents that don't say HOTPLUG=1: nothing proves the monitors are the same, so they probe too */
+    CHECK(displays(DRM_CHANGE) == UEV_DISPLAYS_PROBE, "drm change without HOTPLUG: probe");
+    CHECK(displays(DRM_LEASE) == UEV_DISPLAYS_PROBE, "drm change with a property we don't use: probe");
+    CHECK(displays(AMD_CONN) == UEV_DISPLAYS_PROBE, "a connector's own change: probe");
+    /* cut short (no SUBSYSTEM), under a drm folder: probe; and still only the card driven */
+    CHECK(parse(DRM_CUT) == UEV_DRM && displays(DRM_CUT) == UEV_DISPLAYS_PROBE, "a drm datagram with no subsystem: probe");
+    CHECK(displays(DRM_CUT_CONN) == UEV_DISPLAYS_PROBE, "only the header, of a connector: probe");
+    uevent_set_card(0);
+    CHECK(displays(DRM_CUT) == UEV_DISPLAYS_NONE && displays(DRM_HOTPLUG) == UEV_DISPLAYS_NONE, "another card's: nothing");
+    uevent_set_card(-1);
+    CHECK(displays(DRM_CUT) == UEV_DISPLAYS_PROBE, "every card accepted: probe");
+    CHECK(displays("change@/devices/virtual/drm/ttm") == UEV_DISPLAYS_PROBE, "under a drm folder with no card: probe");
+    uevent_set_card(1);
+
+    /* not the displays' business */
+    CHECK(parse(LID_BUTTON) == 0 && displays(LID_BUTTON) == UEV_DISPLAYS_NONE, "the lid's ACPI button: nothing (logind tells hw/lid.c)");
+    CHECK(displays(LID_INPUT) == UEV_DISPLAYS_NONE, "the lid switch's input device: nothing");
+    CHECK(parse(BATTERY) == UEV_POWER && displays(BATTERY) == UEV_DISPLAYS_NONE, "the battery: power, nothing for the displays");
+    CHECK(parse(CHARGER) == UEV_POWER && displays(CHARGER) == UEV_DISPLAYS_NONE, "the charger: the same");
+    CHECK(displays(USB_ADD) == UEV_DISPLAYS_NONE, "a USB device: nothing");
+    CHECK(displays("change@/devices/x|ACTION=change") == UEV_DISPLAYS_NONE, "no subsystem and not under drm: nothing");
+    CHECK(displays("libudev|SUBSYSTEM=drm|HOTPLUG=1") == UEV_DISPLAYS_NONE, "udev's own message: nothing");
+
+    /* a batch read in one go (uevent_dispatch ors them): the probe wins, and the list goes with it */
+    CHECK(uevent_displays(0) == UEV_DISPLAYS_NONE, "nothing");
+    CHECK(uevent_displays(UEV_BACKLIGHT) == UEV_DISPLAYS_LIST, "backlight");
+    CHECK(uevent_displays(UEV_BACKLIGHT | UEV_POWER | UEV_VIDEO) == UEV_DISPLAYS_LIST, "backlight with the battery and a camera");
+    CHECK(uevent_displays(UEV_DRM | UEV_BACKLIGHT) == UEV_DISPLAYS_PROBE, "a hot-plug and a backlight change together: probe");
+    CHECK(uevent_displays(UEV_POWER | UEV_VIDEO) == UEV_DISPLAYS_NONE, "the battery and a camera");
+    CHECK(uevent_displays(parse(BL_CHANGE) | parse(BATTERY) | parse(BL_HOTKEY)) == UEV_DISPLAYS_LIST, "the slider while on battery: never a probe");
+    uevent_set_card(-1);
+}
+
 int main(void) {
+    test_displays();
     /* subsystems, every card accepted (the default) */
     CHECK(parse(AMD_HP) == UEV_DRM, "drm");
     CHECK(parse(INTEL_HP) == UEV_DRM, "drm of any card by default");
@@ -80,6 +150,6 @@ int main(void) {
     int r = open("/dev/dri/renderD128", O_RDONLY | O_CLOEXEC);
     if (r >= 0) { CHECK(uevent_card_of_fd(r) == -1, "a render node isn't a card"); close(r); }
 
-    printf("uevent-test: %s\n", fails ? "FAILED" : "all ok");
+    printf("uevent-test: %d/%d %s\n", total - fails, total, fails ? "FAILED" : "all ok");
     return fails ? 1 : 0;
 }

@@ -4,12 +4,20 @@
 import {
   View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, addressBooks, contacts, contactName,
   Button, TextInput, SearchField, Hairline, EmptyState, ToolbarButton, FilePicker, addListener, direction, formatNumber, t,
-  isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, davAccountBase, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startHandsEvents, sayList, sayLoadFailed, sayOpened, sayDraft } from './handsevents.js';
 import { RED, Sheet, Popover, MenuList, Layers, useLoad } from './ui.jsx';
 import { Card, Editor, blankContact } from './card.jsx';
 import { compareNames } from '../../sdk/collate.js';
+
+// a synced account's name as the sidebar shows it ("iCloud – Contacts", #241); two accounts of one provider get their addresses
+const bookTitle = (b, books) => {
+  const base = davAccountBase(b.acctName || b.acct);
+  const twice = books.some((x) => x.acct && x.acct !== b.acct && davAccountBase(x.acctName || x.acct).toLowerCase() === base.toLowerCase());
+  return twice && b.acctUser ? `${base} (${b.acctUser})` : base;
+};
 
 // ---- icon: an address-book card with a person silhouette ----
 
@@ -85,6 +93,19 @@ export default function ContactsApp() {
   }, [people, group, bookId, query]);
 
   const selected = all.find((c) => keyOf(c) === cur) || null;
+  // told to Hands' events bus (handsevents.js; docs/HANDS.md "App events"): the list by its source and its count (after
+  // a pause, so a search says its result once, not per letter), a card shown, the edit mode. Never a name or the search
+  useEffect(() => { startHandsEvents(); }, []);
+  const srcKind = src.startsWith('book:') ? 'book:' : src.startsWith('group:') ? 'group:' : 'all';
+  const searching = !!query.trim();
+  useEffect(() => {
+    if (!allQ.data) return undefined;
+    const id = setTimeout(() => sayList(srcKind, searching ? '1' : '', list), 300);
+    return () => clearTimeout(id);
+  }, [!!allQ.data, list.length, srcKind, searching]);
+  useEffect(() => { if (allQ.error && !allQ.data) sayLoadFailed(); }, [allQ.error]);
+  useEffect(() => { if (selected && !draft) sayOpened(); }, [cur, !!selected]);
+  useEffect(() => { sayDraft(draft); }, [draft]);
   const justSaved = useRef(null);         // a new contact: wait until the list has it
   useEffect(() => {
     if (draft) return;
@@ -229,7 +250,7 @@ function Sources({ books, groups, src, counts, onSrc, onNewGroup, onImport, onRe
         <SrcRow icon={<PersonGlyph size={14} />} label={t('contacts.allContacts')} count={counts.length} selected={src === 'all'} onClick={() => onSrc('all')} />
         {books.map((b) => (
           <View key={b.id} style={{ gap: 2, marginTop: 16 }}>
-            {b.acct ? <AccountHeader name={b.acctName || b.acct} acct={b.acct} />
+            {b.acct ? <AccountHeader name={t('contacts.acctLabel', { name: bookTitle(b, books) })} acct={b.acct} />
               : <Text style={{ fontSize: 11, fontWeight: 600, color: th.textDim, marginHorizontal: 8, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden' }}>{t('contacts.onThisComputer')}</Text>}
             <SrcRow icon="▤" label={b.name} count={counts.filter((c) => c.book === b.id).length} selected={src === `book:${b.id}`} onClick={() => onSrc(`book:${b.id}`)} />
             {groups.filter((g) => g.book === b.id).map((g) => (

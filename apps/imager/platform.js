@@ -94,7 +94,10 @@ export const platform = {
   },
 
   // ---- secrets: derived here, only the results go into the file ----
+  // (p: the text, or on LordOS a secret field's handle, which lord-server spends)
   async hashPassword(p) { return has() ? lord.imager.hashPassword(p) : null; },
+  // the same two at once, for a secret field's handle (LordOS): null where there is no lord.imager
+  deriveNow: { hash: (handle) => { try { return has() ? lord.imager.hashPassword(handle) : null; } catch (e) { return null; } }, psk: (ssid, handle) => { try { return has() ? lord.imager.wifiPsk(ssid, handle) : null; } catch (e) { return null; } } },
   async wifiPsk(ssid, p) { return has() ? lord.imager.wifiPsk(ssid, p) : null; },
 
   // ---- writing ----

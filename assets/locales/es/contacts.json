@@ -70,5 +70,6 @@
   "type.work": "trabajo",
   "unavailable": "Los contactos no están disponibles",
   "unavailableHint": "El servicio de correo y calendario (lord-maild) no está en marcha o no está instalado.",
-  "untitledGroup": "Grupo sin nombre"
+  "untitledGroup": "Grupo sin nombre",
+  "acctLabel": "{name} – Contactos"
 }

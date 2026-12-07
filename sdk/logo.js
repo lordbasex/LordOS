@@ -11,13 +11,13 @@
 //
 // The images are renders of assets/brand/*.svg in assets/icons/ (tools/gen-brand.py). The icon picks
 // the smallest render at least as big as it is drawn (twice as big above 32); 16 and 32 come from the pixel-grid variant.
-import { createElement as h } from 'react';
+import { createElement as h, memo } from 'react';
 import { View, Text, Image } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 
 const ICON_SIZES = [16, 32, 64, 128, 256, 512, 1024];
 
-export function LordOSLogo({ size: s = 64 }) {
+const LordOSLogoSame = memo(function LordOSLogo({ size: s = 64 }) {
   const px = ICON_SIZES.find((z) => z >= (s > 32 ? s * 2 : s)) || 1024;   // big ones stay sharp on 2x displays
   return h(View, {
     style: {
@@ -25,7 +25,9 @@ export function LordOSLogo({ size: s = 64 }) {
       boxShadow: s > 24 ? `0 ${s * 0.04}px ${s * 0.12}px rgba(0,0,0,0.3)` : 'none',
     },
   }, h(Image, { src: `asset:icons/lordos-icon-${px}.png`, style: { width: s, height: s } }));
-}
+});
+// a plain function for the theme facade (sdk/themeapi.js wraps functions as components); the memo inside draws again only for new props
+export function LordOSLogo(props) { return h(LordOSLogoSame, props); }
 
 // light ink (a dark bar) → the light glyph; anything else → the dark one
 function isLight(color) {

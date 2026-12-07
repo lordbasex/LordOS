@@ -14,6 +14,9 @@
  * screen, only the session's requests (lock, switch user, the login
  * screen), and it lends the monitor with RP_DISPLAY (the card and the input as fds).
  * Protocol: proto.h. */
+#include "../secret/secfield.h"
+#include "../cube/guard.h"
+#include "../secret/seckeep.h"
 #include "mirror.h"
 #include "proto.h"
 #include "share.h"
@@ -183,7 +186,7 @@ static void drop(Client *c) {
     int had = c->who[0] != 0;
     release_keys(c);
     /* lord-sessiond went away from the monitor's session: nobody vouches for who is at the screen */
-    if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); }
+    if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); cube_guard_session(NULL); }
     close_fds(c);
     close(c->fd);
     free(c->in);
@@ -327,7 +330,7 @@ static void handle(Client *c, int type, const unsigned char *d, uint32_t n) {
         }
         break;
     case RP_UNDISPLAY:
-        if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); }   /* before anything else is composed */
+        if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); cube_guard_session(NULL); }   /* before anything else is composed */
         if (c->seat && cb.undisplay) cb.undisplay();
         break;
     case RP_VIDEO:
@@ -379,6 +382,7 @@ static void handle(Client *c, int type, const unsigned char *d, uint32_t n) {
             p[n] = 0;
             vc_session_password(p);
             explicit_bzero(p, sizeof p);
+            if (cb.verified) cb.verified();
         }
         explicit_bzero((void *)d, n);
         break;
@@ -582,8 +586,9 @@ void mirror_session(const char *json) {
      * drawing behind the lock (docs/SESSIONS.md) */
     /* a text console (Ctrl+Alt+Fn) locks the session too (lord-sessiond, vt_away) */
     /* and every AI agent stops (Hands, hands.h): the lock screen is never an agent's */
-    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); hands_away(); }
-    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); hands_away(); }
+    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    cube_guard_session(json);          /* the cube closes and its snapshots are freed (cube/guard.h) */
     send_json(RP_SESSION, json, 0);
 }
 void mirror_greeter(const char *json) { send_json(RP_GREETER, json, 1); }

@@ -27,10 +27,14 @@ eq('tools/iso/lordos-themes.ids (the .deb builders) agrees', shellIds, PACKAGES[
 for (const keep of ['default', 'greeter']) ok(`${keep} stays in lordos`, !Object.values(PACKAGES).flat().includes(keep));
 const catalog = JSON.parse(fs.readFileSync(path.join(repo, 'themes/catalog.json'), 'utf8'));
 const official = new Set((catalog.themes || []).map((t) => t.id));
+// an id of the table is in the pinned catalog with its themes/<id>, or in neither yet: the Cube theme publishes after
+// 0.8.10 (its code ships inert), and tools/iso/mkdeb-themes.sh leaves out an id whose theme isn't in the tree
 for (const id of PACKAGES['lordos-themes']) {
-  ok(`${id} is an official theme of the pinned catalog`, official.has(id));
-  ok(`${id} has its theme.json in themes/`, fs.existsSync(path.join(repo, 'themes', id, 'theme.json')));
+  const inTree = fs.existsSync(path.join(repo, 'themes', id, 'theme.json'));
+  ok(`${id}: in the pinned catalog and in themes/, or in neither`, official.has(id) === inTree);
 }
+for (const id of ['classic', 'luna', 'workspaces']) ok(`${id} is an official theme of the pinned catalog, in themes/`,
+  official.has(id) && fs.existsSync(path.join(repo, 'themes', id, 'theme.json')));
 
 // the territory rule (codesig_pkg_owner)
 eq('owner: classic', ownerOf('themes/classic/theme.bundle.js'), 'lordos-themes');
@@ -57,6 +61,19 @@ eq('package manifest header', [pm.format, pm.kind, pm.package, pm.version, pm.lo
 const cm = JSON.parse(manifestText(t, '1.2'));
 ok('code-manifest.json has no package field', !('package' in cm) && !('lordos' in cm));
 eq('code-manifest.json lists the core files', cm.files.map((f) => f.path), core);
+// (the desktop cube) the Cube theme's aquarium models are listed in its package's manifest, nothing else of assets/:
+// only assets/aquarium/, only plain .glb names; a core theme's would go to code-manifest.json
+put('themes/cube/theme.json', '{}');
+put('themes/cube/theme.bundle.js', '// cube\n');
+for (const f of ['Clownfish.glb', 'Dock_Long_NoRope.glb', 'CREDITS.md', 'LICENSE', 'x.gltf', 'a b.glb', 'sub/Deep.glb', '..glb'])
+  put(`themes/cube/assets/aquarium/${f}`, 'glTF');
+put('themes/cube/assets/wallpapers/reef.glb', 'glTF');
+put('themes/default/assets/aquarium/Core.glb', 'glTF');
+const cubePkg = packageFiles(t, 'lordos-themes').filter((f) => f.startsWith('themes/cube/'));
+eq('cube: its bundle and its .glb models only', cubePkg,
+  ['themes/cube/assets/aquarium/Clownfish.glb', 'themes/cube/assets/aquarium/Dock_Long_NoRope.glb', 'themes/cube/theme.bundle.js']);
+ok('a core theme\'s models are core code', codeFiles(t).includes('themes/default/assets/aquarium/Core.glb'));
+eq('owner: the cube\'s model', ownerOf('themes/cube/assets/aquarium/Clownfish.glb'), 'lordos-themes');
 fs.rmSync(t, { recursive: true });
 
 // the package's version: lordos's, +t<N> from THEMES_SERIAL, kept from a manifest built with the same lordos
@@ -64,7 +81,7 @@ eq('version: plain', packageVersion('0.8.9.6.3', '', undefined), '0.8.9.6.3');
 eq('version: serial', packageVersion('0.8.9.6.3', '', '2'), '0.8.9.6.3+t2');
 eq('version: serial 0 is none', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', '0'), '0.8.9.6.3');
 eq('version: kept', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.3+t2');
-eq('version: a new lordos drops the serial', packageVersion('0.8.9.6.4', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.4');
+eq('version: a new lordos drops the serial', packageVersion('0.8.10', '{"version":"0.8.9.6.3+t2","lordos":"0.8.9.6.3"}', undefined), '0.8.10');
 eq('version: a foreign suffix is not kept', packageVersion('0.8.9.6.3', '{"version":"0.8.9.6.3+evil","lordos":"0.8.9.6.3"}', undefined), '0.8.9.6.3');
 let threw = false;
 try { packageVersion('1', '', 'x'); } catch { threw = true; }

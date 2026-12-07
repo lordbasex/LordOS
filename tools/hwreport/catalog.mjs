@@ -31,10 +31,18 @@ export const REPORTS_DIR = path.join(REPO, 'web/content/hardware/reports');
 export const SNAPSHOT_FILE = path.join(REPO, 'assets/hwreport/snapshot.json');
 export const loadSchema = () => JSON.parse(fs.readFileSync(SCHEMA_FILE, 'utf8'));
 
-const base = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+)?)/.exec(String(v || '')); return m ? m[1] : ''; };
-const cmpVer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+// A LordOS version without its suffix: three to five parts (five since 0.8.9.6.1).
+const base = (v) => { const m = /^(\d+\.\d+\.\d+(?:\.\d+){0,2})/.exec(String(v || '')); return m ? m[1] : ''; };
+// The version a report is filed under in the snapshot: its first four parts at most. lord-server's reader in LordOS
+// 0.8.9.6.3 and older (hwsnap.c is_version) takes three or four parts and refuses the whole snapshot otherwise, and
+// lordos-hwdata reaches those systems between releases; their Compatibility panel compares on four parts too
+// (apps/sysinfo/community.js), so a 0.8.9.6.3 report is counted with its release, 0.8.9.6. The site's catalogue
+// shows each report's full version. Five parts can be written once no supported release reads with the old check
+// (the reader takes them since 0.8.10; docs/HARDWARE-REPORT.md, "Version numbers").
+export const snapVersion = (v) => base(v).split('.').slice(0, 4).join('.');
+const cmpVer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 5; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
 const cpuShort = (s) => String(s || '').replace(/\(R\)|\(TM\)|\bCPU\b|\bProcessor\b/g, '').replace(/\s+/g, ' ').trim();
-const VERSION_RE = /^\d+\.\d+\.\d+(\.\d+)?$/;
+const VERSION_RE = /^\d+\.\d+\.\d+(\.\d+){0,2}$/;
 // Report text shown as a name: control characters (C0, DEL, C1) and bidi marks/overrides/isolates dropped,
 // spaces collapsed, at most `max` characters. The site escapes it as HTML on top of this.
 const NAME_MAX = 64;
@@ -77,7 +85,7 @@ export function buildSnapshot(entries, { toolkits = false } = {}) {
   let generated = '';
   for (const { report } of entries) {
     if (report.createdAt > generated) generated = report.createdAt;
-    const v = base(report.lordos);
+    const v = snapVersion(report.lordos);
     if (!v) continue;
     const states = Object.fromEntries((report.compatibility || []).map((c) => [c.id, c.state]));
     for (const d of deviceKeys(report.system)) {
@@ -106,7 +114,7 @@ export function buildSnapshot(entries, { toolkits = false } = {}) {
 export function toolkitSummary(entries) {
   const map = new Map();
   for (const { report } of entries) {
-    const v = base(report.lordos);
+    const v = snapVersion(report.lordos);
     if (!v) continue;
     for (const r of toolkitRows(report.toolkits)) {
       if (r.score == null) continue;

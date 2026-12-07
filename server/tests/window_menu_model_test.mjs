@@ -89,6 +89,15 @@ eq('a native app\'s window: no row toggle, no speech', keys(M.windowMenuModel({ 
   ['restore', 'move', 'size', 'minimize', 'maximize', '-', 'tiling', 'desktop', 'above', '-', 'close']);
 eq('tiling options off (Settings → Window options) and one display', keys(M.windowMenuModel({ has: true, tiling: false, displays: 0, desktops: false })),
   ['restore', 'move', 'size', 'minimize', 'maximize', '-', 'above', '-', 'close']);
+// (0.8.10) Enter / Exit Full Screen for a LordOS window (canFullscreen): after Zoom (mac) or Maximize (windows)
+{
+  const dis = (l, k) => l.find((e) => e !== '-' && e.key === k)?.disabled;
+  eq('mac: full screen after Zoom', keys(M.windowMenuModel({ has: true, flavor: 'mac', canFullscreen: true, desktops: false, close: false })).slice(0, 4), ['minimize', 'maximize', 'fullscreen', 'move']);
+  eq('windows: full screen after Maximize', keys(M.windowMenuModel({ has: true, flavor: 'windows', canFullscreen: true, desktops: false, close: false })).slice(4, 6), ['maximize', 'fullscreen']);
+  eq('no row without canFullscreen (a Linux app)', keys(M.windowMenuModel({ has: true, flavor: 'mac' })).includes('fullscreen'), false);
+  eq('full screen: the row stays enabled (Exit Full Screen)', dis(M.windowMenuModel({ has: true, flavor: 'mac', canFullscreen: true, fullscreen: true }), 'fullscreen'), false);
+  eq('locked or picture-in-picture: disabled', [dis(M.windowMenuModel({ has: true, canFullscreen: true, locked: true }), 'fullscreen'), dis(M.windowMenuModel({ has: true, canFullscreen: true, pip: true }), 'fullscreen')], [true, true]);
+}
 eq('the theme\'s own rows before Always on Top', keys(M.windowMenuModel({ has: true, extra: 2, desktops: false, close: false })),
   ['restore', 'move', 'size', 'minimize', 'maximize', '-', 'extra', 'extra', 'above']);
 eq('extra rows keep their index', M.windowMenuModel({ has: true, extra: 2 }).filter((e) => e.key === 'extra').map((e) => e.index), [0, 1]);

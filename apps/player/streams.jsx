@@ -1,10 +1,12 @@
 // streams.jsx — the Player's Streams (0.8.8.10; docs/MEDIA.md "Network streams"): cameras, streams and TV channels by
 // their address, played by lord-stream through useStream (reconnecting by itself), a list of saved ones and the channels
 // of an M3U list (an http(s) address read by lord-stream, or a file). A saved stream keeps its name, address and user;
-// its password is in the keyring (Passwords), never in settings.json.
+// its password is in the keyring (Passwords), never in settings.json. The address is asked for in three fields (Address,
+// User, Password: sdk/streamfields.jsx) and is never shown with its credentials (shownAddress): a list's channel may
+// carry them in its address, and plays with them as it is.
 import {
   View, Text, MediaView, ScrollView, Button, TextInput, ToolbarButton, useTheme, useStore, settings, media, t as tr,
-  useStream, saveStreamPassword, splitCredentials, streamUrlOk, protocolOf, parseM3U, askKeyringUnlock, fs, typeScale,
+  useStream, saveStreamPassword, splitCredentials, shownAddress, StreamAddressFields, streamFormValue, usePassword, streamUrlOk, protocolOf, parseM3U, askKeyringUnlock, fs, typeScale,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 
@@ -32,7 +34,7 @@ function Pane({ s, item, paused, setPaused, muted, setMuted, onSave, onClose, is
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 120 }}>
           <Text style={{ fontSize: 14, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{item.name || protocolOf(item.url)}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{`${protocolOf(item.url)} · ${item.url}`}</Text>
+          <Text style={{ fontSize: typeScale.caption, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{`${protocolOf(item.url)} · ${shownAddress(item.url)}`}</Text>
         </View>
         <Button small label={tr(paused ? 'shell.widgets.video.play' : 'shell.widgets.video.pause')} onClick={() => setPaused(!paused)} />
         <Button small label={tr(muted ? 'shell.widgets.video.unmute' : 'shell.widgets.video.mute')} onClick={() => setMuted(!muted)} />
@@ -49,16 +51,17 @@ export function StreamsView({ onStart }) {
   const [item, setItem] = useState(null);           // { name, url, user }
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [form, setForm] = useState(null);           // { name, addr } | { list }
+  const [form, setForm] = useState(null);           // { name, addr, user } | { list }
+  const pass = usePassword();                       // the stream's password: a secret field when it can be (sdk/streamfields.jsx)
   const [chans, setChans] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const s = useStream({ app: 'player', url: item?.url || '', user: item?.user || '', active: !!item, paused, muted, name: item?.name || '' });
   const play = (it) => { setItem(it); setPaused(false); onStart?.(); };
   const openAddr = async () => {
-    const sp = splitCredentials((form.addr || '').trim());
+    const sp = streamFormValue(form);
     if (!streamUrlOk(sp.url)) { setErr(tr('shell.widgets.video.failedAddress')); return; }
-    if (sp.pass) await saveStreamPassword(sp.url, sp.user, sp.pass);
+    await saveStreamPassword(sp.url, sp.user, pass);         // (the field is empty afterwards)
     setErr('');
     setForm(null);
     play({ name: (form.name || '').trim().slice(0, 60), url: sp.url, user: sp.user });
@@ -75,14 +78,22 @@ export function StreamsView({ onStart }) {
     setChans(r.items);
     setForm(null);
   };
-  const isSaved = !!item && list.some((x) => x.url === item.url && (x.user || '') === (item.user || ''));
-  const save = () => { if (item && !isSaved) settings.set({ playerStreams: [...list, { name: item.name || protocolOf(item.url), url: item.url, user: item.user || '' }].slice(-200) }); };
+  const isSaved = !!item && list.some((x) => x.url === shownAddress(item.url) && (x.user || '') === (item.user || splitCredentials(item.url).user));
+  // a channel of a list may carry its credentials in the address: saved like one typed here, the password to the keyring
+  const save = async () => {
+    if (!item || isSaved) return;
+    const sp = splitCredentials(item.url);
+    const user = sp.user || item.user || '';
+    if (sp.pass) await saveStreamPassword(sp.url, user, sp.pass);
+    settings.set({ playerStreams: [...saved(), { name: item.name || protocolOf(sp.url), url: sp.url, user }].slice(-200) });
+    if (sp.url !== item.url) setItem({ ...item, url: sp.url, user });
+  };
   const remove = (x) => settings.set({ playerStreams: list.filter((y) => y !== x) });
   const row = (x, i, extra) => (
-    <View key={`${x.url}#${i}`} onClick={() => play({ name: x.name, url: x.url, user: x.user || '' })}
+    <View key={`${x.url}#${i}`} onClick={() => play({ name: x.name && x.name !== x.url ? x.name : shownAddress(x.url), url: x.url, user: x.user || '' })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 36, paddingHorizontal: 10, borderRadius: 6, backgroundColor: item?.url === x.url ? th.hover : 'transparent' }}>
       <Text style={{ width: 52, fontSize: 10.5, fontWeight: 700, color: th.textDim }}>{protocolOf(x.url)}</Text>
-      <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{x.name || x.url}</Text>
+      <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{x.name && x.name !== x.url ? x.name : shownAddress(x.url)}</Text>
       {x.group ? <Text style={{ fontSize: typeScale.caption, color: th.textDim }}>{x.group}</Text> : null}
       {extra}
     </View>
@@ -90,13 +101,13 @@ export function StreamsView({ onStart }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 10, flexWrap: 'wrap' }}>
-        <Button small label={tr('player.streams.open')} onClick={() => { setErr(''); setForm({ name: '', addr: '' }); }} />
+        <Button small label={tr('player.streams.open')} onClick={() => { setErr(''); pass.clear(); setForm({ name: '', addr: '', user: '' }); }} />
         <Button small label={tr('player.streams.list')} onClick={() => { setErr(''); setForm({ list: '' }); }} />
       </View>
       {form && form.list === undefined ? (
         <View style={{ gap: 6, paddingHorizontal: 10 }}>
           <TextInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder={tr('shell.widgets.video.namePlaceholder')} />
-          <TextInput spellCheck={false} value={form.addr} onChange={(v) => setForm({ ...form, addr: v })} placeholder="rtsp://user:password@192.168.1.10:554/stream" onSubmit={openAddr} autoFocus />
+          <StreamAddressFields value={form} field={pass} onChange={(v) => setForm({ ...form, ...v })} onSubmit={openAddr} autoFocus />
           <Text style={{ fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' }}>{tr('shell.widgets.video.urlHint')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
             <Button small label={tr('clock.cancel')} onClick={() => setForm(null)} />

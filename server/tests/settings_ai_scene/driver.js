@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_ai_scene (0.8.9.6.2): Settings →
-// Artificial intelligence, the store around Lumo. Lumo with its five pieces and "Talk to Lumo" disabled, the search and
-// its filters with counts, "What Lumo can do" (Sentinela's card opens its page), the capabilities as cards, the Voice
+// Artificial intelligence, the store around Alma. Alma with its five pieces and "Talk to Alma" disabled, the search and
+// its filters with counts, "What Alma can do" (Sentinela's card opens its page), the capabilities as cards, the Voice
 // capability page (reading aloud, the language's models and voices, own voices), a model's sheet, the Brain page and
 // Image's sheet (Real-ESRGAN: install, Enhance a picture…, the before and after), a search. Screenshots of each; run it in Arabic too for right to
 // left. Lines start with "APP-SCENE".
@@ -36,12 +36,12 @@
     if (w) { sdk.wm.resize(w.id, 1180, 860); sdk.wm.center(w.id); }
     await sleep(2000);
     const all = shownTexts();
-    step('Lumo: its title', all.includes(t('lumo.title')));
-    step('Lumo: the five pieces', ['ear', 'brain', 'voice', 'eyes', 'hands'].every((p) => all.includes(t(`piece.${p}`))));
-    step('Lumo: Talk to Lumo, coming soon', all.includes(t('lumo.talk')) && all.includes(t('lumo.talkSoon')));
+    step('Alma: its title', all.includes(t('alma.title')));
+    step('Alma: the five pieces', ['ear', 'brain', 'voice', 'eyes', 'hands'].every((p) => all.includes(t(`piece.${p}`))));
+    step('Alma: Talk to Alma, coming soon', all.includes(t('alma.talk')) && all.includes(t('alma.talkSoon')));
     log(`pieces ready: ${all.find((s) => /\d/.test(s) && s.includes(String(5))) || '?'}`);
     step('the filters with counts', all.includes(t('filter.installed')) && all.includes(t('cap.eye')));
-    step('What Lumo can do', all.includes(t('functions')) && all.includes(sdk.t('sentinela.name')) && all.includes(t('fn.machines')));
+    step('What Alma can do', all.includes(t('functions')) && all.includes(sdk.t('sentinela.name')) && all.includes(t('fn.machines')));
     step('levels', all.includes(t('level.read')) && all.includes(t('level.ask')) && all.includes(t('level.admin')));
     step('the capabilities', all.includes(t('capabilities')) && all.includes(t('tech.img')));
     step('Whisper is listed', all.includes('Whisper Small'));
@@ -114,7 +114,7 @@
     // back: Esc on the page
     key('Escape', 1);
     await sleep(1200);
-    step('Esc goes back to the store', shownTexts().includes(t('lumo.title')));
+    step('Esc goes back to the store', shownTexts().includes(t('alma.title')));
 
     // the Brain page and a model's sheet
     sdk.wm.open('settings', { args: { section: 'ai', page: 'brain', nonce: Date.now() } });
@@ -163,15 +163,18 @@
       key('Escape', 1);
       await sleep(1000);
     } else step('Sentinela card', false);
-    // (0.8.9.6.2) Hands: each command has Copy, which puts exactly that command on the clipboard and says Copied
-    sdk.wm.open('settings', { args: { section: 'ai', page: 'hands', nonce: Date.now() } });
+    // Hands has pages of its own (apps/settings/HandsPage.jsx; tests/settings_hands_scene walks them all). Here: Alma's
+    // switch on Alma's page, and each command of Claude Code's page has Copy, which puts exactly that command on the
+    // clipboard and says Copied
+    sdk.wm.open('settings', { args: { section: 'ai', page: 'hands/alma', nonce: Date.now() } });
     await sleep(2000);
     {
+      // (2026-12-03) "Let Alma use this computer": the row and its hint are on the page (the switch is the grant's)
+      step('Hands: Let Alma use this computer is shown', !!textId(sdk.t('hands.settings.almaUse')) && !!textId(sdk.t('hands.settings.almaUseHint')));
+      await shot('hands-alma-switch');
+      sdk.wm.open('settings', { args: { section: 'ai', page: 'hands/claude', nonce: Date.now() } });
+      await sleep(1500);
       const CMD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
-      // to the bottom of the page, where the commands are
-      const title = textId(sdk.t('hands.settings.howTitle'));
-      if (title) { const b = box(title); for (let i = 0; i < 40; i++) { ev('wheel', title, b[0] + 5, b[1] + 5, -3); await sleep(30); } }
-      await sleep(600);
       const cmd = textId(CMD);
       step('Hands: the command with -s user is shown', !!cmd);
       step('Hands: the QA command is shown too', !!textId('lordos-mcp --headless notes'));

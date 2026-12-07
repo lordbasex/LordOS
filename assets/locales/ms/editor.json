@@ -81,5 +81,6 @@
   "find.case": "Padankan huruf besar/kecil",
   "recent.none": "Tiada fail terkini",
   "recent.clear": "Kosongkan menu",
-  "recent.gone": "{name} tiada lagi; dibuang daripada Buka terkini"
+  "recent.gone": "{name} tiada lagi; dibuang daripada Buka terkini",
+  "textArea": "Teks dokumen"
 }

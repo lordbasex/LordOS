@@ -54,6 +54,19 @@ export function parseDockId(id) {
 export const dockId = (kind, key) => (DOCK_KINDS.includes(kind) && typeof key === 'string' && validKey[kind](key) ? `${kind}:${key}` : null);
 export const isDockId = (id) => parseDockId(id) !== null;
 
+// The theme's defaults with the default browser (QA ws231: Chromium, the default browser, was in no one's Dock): its
+// .desktop id ("chromium.desktop", sdk/defaults.js defaultFor('browser')) as "desktop:chromium", right after the app
+// launcher (else at the end). Only defaults: a Dock the person arranged (settings.dockPinned) is never rewritten, and
+// an uninstalled browser isn't shown. A LordOS app (lordos-*.desktop), a bad id or one already there: unchanged.
+export function withDefaultBrowser(defaults, desktopId) {
+  if (typeof desktopId !== 'string' || !desktopId.endsWith('.desktop') || desktopId.startsWith('lordos-')) return defaults;
+  const id = dockId('desktop', desktopId.slice(0, -8));
+  if (!id || defaults.includes(id)) return defaults;
+  const out = [...defaults], at = out.indexOf(LAUNCHER);
+  out.splice(at >= 0 ? at + 1 : out.length, 0, id);
+  return out;
+}
+
 // One stored entry → a typed id, or null to drop it. classify(untypedId) says what an old untyped
 // id is now: 'app', 'lpk' or null (unknown: kept as a LordOS app id if it looks like one).
 export function toTypedId(id, classify = () => null) {
@@ -199,4 +212,23 @@ export function dockCovered(list, active, rect, { frameOf = (w) => w, displayOf 
     if (meets(w.fullscreen ? displayOf(w) : frameOf(w), rect)) return true;
   }
   return false;
+}
+
+// ---- minimized windows in their own section (GitHub #314, 0.8.10) ----
+// With Settings → Desktop & Dock → "Show minimized windows in their own section" on, each minimized window has an item
+// of its own between the apps and the Trash: [{ id: 'min:<window id>', win, entry }] in the Dock's order (the apps as
+// the Dock shows them, each app's windows oldest first), so two windows of one app are two items. entries:
+// useDockEntries()'s ({ id, windows }). Off (the default): none, and a window minimizes into its app's icon as always.
+// Picture in picture is never minimized into the Dock; a window is listed once even if two entries held it.
+export function minimizedSection(entries, on) {
+  if (on !== true || !Array.isArray(entries)) return [];
+  const out = [], seen = new Set();
+  for (const e of entries) {
+    for (const w of (e && Array.isArray(e.windows) ? e.windows : [])) {
+      if (!w || !w.minimized || w.pip || w.id == null || seen.has(w.id)) continue;
+      seen.add(w.id);
+      out.push({ id: `min:${w.id}`, win: w.id, entry: e.id });
+    }
+  }
+  return out;
 }

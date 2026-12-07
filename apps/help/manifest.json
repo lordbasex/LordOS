@@ -1,6 +1,6 @@
 {
   "id": "help",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Help",
   "description": "LordOS help and tips",
   "size": [
@@ -13,5 +13,29 @@
   ],
   "dock": false,
   "permissions": [],
-  "category": "System"
+  "category": "System",
+  "skills": [
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To look something up in the help: open_app help, then set_value the field \"{t:help.search}\" to the words asked for. Then done.",
+      "say": {
+        "en": [
+          "search the help",
+          "look up in the help",
+          "help about"
+        ],
+        "es": [
+          "buscar en la ayuda",
+          "ayuda sobre",
+          "consultar la ayuda"
+        ],
+        "pt": [
+          "buscar na ajuda",
+          "ajuda sobre",
+          "consultar a ajuda"
+        ]
+      }
+    }
+  ]
 }

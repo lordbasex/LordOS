@@ -189,27 +189,27 @@ const themeSrc = minJs(src('theme.js'));
 const themeUrl = hashed(Buffer.from(themeSrc), 'theme', 'js');
 
 // ---------- images ----------
-// Lumo, the 3D mascot (docs/LORDOS-BRAND.md "Lumo"): WebP of the OS renders (assets/mascot, 256 and 512, resized
-// with premultiplied alpha by tools/gen-mascot.py) and of the 1024 master, without resizing here. LUMO[pose] is the
-// 512 one (an `src`, and the picture in the /language/ SVG); LUMOSET[pose] the srcset, to go with a `sizes` of the
+// Alma, the 3D mascot (docs/LORDOS-BRAND.md "Alma"): WebP of the OS renders (assets/mascot, 256 and 512, resized
+// with premultiplied alpha by tools/gen-mascot.py) and of the 1024 master, without resizing here. ALMA[pose] is the
+// 512 one (an `src`, and the picture in the /language/ SVG); ALMASET[pose] the srcset, to go with a `sizes` of the
 // width the page draws it at, so a 64 px tip loads the 256 file and a hero on a 2x screen the 1024 one.
-const LUMO_POSES = ['wave', 'shield', 'run', 'sleep', 'celebrate', 'confused', 'front', 'three-quarter', 'back'];
-const lumoFile = (p, px) => (px < 1024 && fs.existsSync(r(`assets/mascot/lumo-${p}-${px}.png`)) ? r(`assets/mascot/lumo-${p}-${px}.png`) : r(`assets/brand/mascot/png/lumo-${p}-${px === 1024 ? 1024 : 512}.png`));
-const lumoWebp = (p, px) => webp(lumoFile(p, px), px, 86, `lumo-${p}`);
-const LUMO = {}, LUMOSET = {};
-for (const p of LUMO_POSES) {
-  if (!fs.existsSync(r(`assets/brand/mascot/png/lumo-${p}-1024.png`))) continue;
-  const set = [256, 512, 1024].map((px) => lumoWebp(p, px));
-  LUMO[p] = set[1].url;
-  LUMOSET[p] = set.map((x) => `${x.url} ${x.w}w`).join(', ');
+const ALMA_POSES = ['wave', 'shield', 'run', 'sleep', 'celebrate', 'confused', 'front', 'three-quarter', 'back'];
+const almaFile = (p, px) => (px < 1024 && fs.existsSync(r(`assets/mascot/alma-${p}-${px}.png`)) ? r(`assets/mascot/alma-${p}-${px}.png`) : r(`assets/brand/mascot/png/alma-${p}-${px === 1024 ? 1024 : 512}.png`));
+const almaWebp = (p, px) => webp(almaFile(p, px), px, 86, `alma-${p}`);
+const ALMA = {}, ALMASET = {};
+for (const p of ALMA_POSES) {
+  if (!fs.existsSync(r(`assets/brand/mascot/png/alma-${p}-1024.png`))) continue;
+  const set = [256, 512, 1024].map((px) => almaWebp(p, px));
+  ALMA[p] = set[1].url;
+  ALMASET[p] = set.map((x) => `${x.url} ${x.w}w`).join(', ');
 }
 const img = {
   logoLight: asset(r('assets/brand/logo-horizontal-light.svg'), 'logo-light'),
   logoDark: asset(r('assets/brand/logo-horizontal-dark.svg'), 'logo-dark'),
-  lumoWave: LUMO.wave, lumoWaveSet: LUMOSET.wave,
-  lumoShield: LUMO.shield, lumoShieldSet: LUMOSET.shield,
-  lumoCelebrate: LUMO.celebrate, lumoCelebrateSet: LUMOSET.celebrate,
-  lumoConfused: LUMO.confused, lumoConfusedSet: LUMOSET.confused,
+  almaWave: ALMA.wave, almaWaveSet: ALMASET.wave,
+  almaShield: ALMA.shield, almaShieldSet: ALMASET.shield,
+  almaCelebrate: ALMA.celebrate, almaCelebrateSet: ALMASET.celebrate,
+  almaConfused: ALMA.confused, almaConfusedSet: ALMASET.confused,
   federico: webp(path.join(WEB, 'src/team/federico-pereira.jpg'), 240, 82).url,
 };
 
@@ -960,7 +960,7 @@ ${shotList.join('\n')}
       shotsSection,
       benchSteps: P.benchSteps.map(([h, x], i) => `<li><h3>${esc(h)}</h3><p>${esc(x)}</p>${i === 1 ? '<pre class="pi-pre">lordos-sysreport bench --quick\nlordos-sysreport bench --full --json</pre>' : ''}</li>`).join('\n'),
       tools: P.tools.map(([c, x]) => `<article class="pi-tool"><h3><code>${esc(c)}</code></h3><p>${c === 'lordos-issue' || c === 'lordos-testbench' ? esc(x) : code(x)}</p></article>`).join('\n'),
-      lumo: LUMO.wave, lumoSet: LUMOSET.wave,
+      alma: ALMA.wave, almaSet: ALMASET.wave,
       browseLink: HAS_HW ? `<a class="pi-browse" href="${pageUrl(l, 'hardware')}">${esc(P.shareBrowse)}</a>` : '',
     }, t));
   }
@@ -1019,11 +1019,11 @@ ${shotList.join('\n')}
       ? `<li><a href="${pageUrl(l, 'features/' + prev.slug)}" rel="prev"><small>← ${esc(t.pages.prev)}</small><strong>${esc(loc(prev.title, l))}</strong></a></li>
 <li class="next"><a href="${pageUrl(l, 'features/' + next.slug)}" rel="next"><small>${esc(t.pages.next)} →</small><strong>${esc(loc(next.title, l))}</strong></a></li>`
       : '';
-    const pose = (m.lumo && m.lumo.pose) || 'front';
+    const pose = (m.alma && m.alma.pose) || 'front';
     write(path.join(pageUrl(l, page), 'index.html'), render(tpl.feature, {
       ...common(page, [`${title} · LordOS`, loc(m.tagline, l) || t.meta.description], true),
-      lumo: LUMO[pose] || LUMO.front, lumoSet: LUMOSET[pose] || LUMOSET.front,
-      title: esc(title), tagline: esc(loc(m.tagline, l)), intro: inline(loc(m.lumo && m.lumo.intro, l)),
+      alma: ALMA[pose] || ALMA.front, almaSet: ALMASET[pose] || ALMASET.front,
+      title: esc(title), tagline: esc(loc(m.tagline, l)), intro: inline(loc(m.alma && m.alma.intro, l)),
       body: bodyHtml, shots, sources, prevnext: pn,
     }, t));
   });
@@ -1436,7 +1436,7 @@ ${HAS_WLCONF ? `<p class="wc-also">${esc(t.pages.wlconf.fromTable)} <a href="${p
     const steps = L.steps.map(([h, p]) => `<li><strong>${esc(h)}</strong><span>${esc(p)}</span></li>`).join('\n');
     write(path.join(pageUrl(l, 'language'), 'index.html'), render(tpl.language, {
       ...common('language', [L.metaTitle, L.metaDescription], true),
-      embassy: embassy(img.lumoWave, esc(L.figAlt)),
+      embassy: embassy(img.almaWave, esc(L.figAlt)),
       status: langList.some((x) => x.next) ? esc(L.status.replace('{release}', `${PKG.version}${CHANNEL}`).replace('{next}', NEXT_LANG_VERSION)
         .replace('{count}', String(langList.filter((x) => !x.partial).length))) : '',
       // one list: every complete language, the next pre-release's ones tagged "new in <next>" (a language ships only when complete)
@@ -1473,7 +1473,7 @@ ${HAS_WLCONF ? `<p class="wc-also">${esc(t.pages.wlconf.fromTable)} <a href="${p
     const work = A.work.map(([title, text]) => `<article class="feat"><h3>${esc(title)}</h3><p>${esc(text)}</p></article>`).join('\n');
     write(path.join(pageUrl(l, 'about'), 'index.html'), render(tpl.about, {
       ...common('about', [A.metaTitle, A.metaDescription], true),
-      people, work, liIcon: li, lumoWave: img.lumoWave, lumoWaveSet: img.lumoWaveSet,
+      people, work, liIcon: li, almaWave: img.almaWave, almaWaveSet: img.almaWaveSet,
       siteUrl: esc(team.company.site.replace('{lang}', l)), companyLinkedin: esc(team.company.linkedin),
       contactUrl: esc(team.company.contact.replace('{lang}', l)), supportUrl: prefix(l) + '#support',
     }, t));
@@ -1484,7 +1484,7 @@ ${HAS_WLCONF ? `<p class="wc-also">${esc(t.pages.wlconf.fromTable)} <a href="${p
 if (HAS_GUIDE) {
   for (const l of LANGS) {
     const t = dict[l];
-    const { main, meta } = imagerGuide({ content: imagerDir, repo: REPO, lang: l, t, g: guideText[l], version: MEDIA_VERSION, esc, webp, hashed, read, lumo: LUMO, lumoSet: LUMOSET, pageUrl, prefix, links: imagerLinks(l), videoDir: IMAGER_VIDEO_DIR });
+    const { main, meta } = imagerGuide({ content: imagerDir, repo: REPO, lang: l, t, g: guideText[l], version: MEDIA_VERSION, esc, webp, hashed, read, alma: ALMA, almaSet: ALMASET, pageUrl, prefix, links: imagerLinks(l), videoDir: IMAGER_VIDEO_DIR });
     write(path.join(pageUrl(l, 'imager'), 'index.html'), render(tpl.imager, {
       js: jsUrl, header: header(t, 'imager'), footer: footer(t, 'imager'), head: head(t, 'imager', meta, 'imager'), lightbox: render(tpl.lightbox, {}, t), main,
     }, t));

@@ -52,5 +52,6 @@
   "sw.stop": "Arrêter",
   "sw.lap": "Tour",
   "sw.reset": "Réinitialiser",
-  "sw.lapN": "Tour {n}"
+  "sw.lapN": "Tour {n}",
+  "world.remove": "Supprimer {city}"
 }

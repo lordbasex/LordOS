@@ -20,6 +20,7 @@
 #include "errcode.h"
 
 #include "sec/brokerclip.h"
+#include "hands/handsev.h"
 #include <time.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -69,7 +70,20 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
 }
 void brokermail_sys_open(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)app; (void)payload; (void)len; brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); }
 void brokermail_conn_closed(int conn) { (void)conn; }
+void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)op; (void)payload; (void)len; }
+void brokerspell_conn_closed(int conn) { (void)conn; }
+void brokervoice_handle(int conn, int fd, uint32_t reqid, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)payload; (void)len; }
+void brokervoice_conn_closed(int conn) { (void)conn; }
 void brokermail_tick(void) {}
+/* secret fields (sec/brokersecret.c, tested by build/brokersecret-test) */
+static int secret_calls, secret_closed;
+void brokersecret_handle(int conn, int fd, uint32_t reqid, const char *app, int pid, unsigned vault_tag, char *payload, uint32_t len, int *fds, int nfds) {
+    (void)conn; (void)app; (void)pid; (void)vault_tag; (void)payload; (void)len;
+    secret_calls++;
+    for (int i = 0; i < nfds; i++) if (fds[i] >= 0) { close(fds[i]); fds[i] = -1; }
+    brokersrv_reply(fd, reqid, BST_OK, "1", 1, -1);
+}
+void brokersecret_conn_closed(int conn, int pid) { (void)conn; (void)pid; secret_closed++; }
 int brokermail_pollfd(void) { return -1; }
 int brokermail_wants_write(int conn) { (void)conn; return 0; }
 int lpk_valid_id(const char *id) { return id && id[0] && strlen(id) < 48; }
@@ -340,14 +354,14 @@ int main(void) {
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { perror("socketpair"); return 1; }
     app_end = sv[0]; srv_end = sv[1];
     brokersrv_add(srv_end, "game", 4242);
-    brokersrv_set_vault(srv_end);                    /* lets the test reach the FIDO op too */
+    brokersrv_set_vault(srv_end, 0);                    /* lets the test reach the FIDO op too */
     const char *perms_on[] = { "camera", "microphone", "clipboard", "usb", "files", "screen", "bluetooth", "notifications" };
     for (size_t i = 0; i < sizeof perms_on / sizeof *perms_on; i++) perm_set("game", (Perm)perm_from_name(perms_on[i]), PERM_ALLOW);
 
     /* ---- clipboard ---- */
     check(call(BOP_COMPANION, NULL, 0) && got_status == BST_DENIED && !spawned, "companion: an app from the home folder is refused, nothing started");
     check(call(BOP_STATUS, "{}", 2) && got_status == BST_DENIED, "status item: refused without the permission");
-    /* lord.fs.watch has no broker operation (docs/drafts/DESKTOP-ICONS.md 5.1): any op outside the closed list is an error */
+    /* lord.fs.watch has no broker operation (docs/DESKTOP-ICONS.md 5.1): any op outside the closed list is an error */
     check(call(99, "Desktop", 7) && got_status == BST_ERROR && got_len == 0, "fs.watch: an op outside the broker's list is refused");
     check(call(BOP_CLIP_GET, NULL, 0) && got_status == BST_OK && !strcmp(got, "clipboard text"), "clipboard: read with the permission");
     restrict_app("lpk:game", FW_R_NO_CLIPBOARD);
@@ -437,6 +451,32 @@ int main(void) {
     check(app_event(needle), "camera: the app gets \"closed … revoked\"");
     restrict_app("lpk:game", 0);
 
+    /* ---- Hands: the camera and the microphone are never turned on by an AI agent's input (2026-12-04) ---- */
+    {
+        agent_owns = 1;
+        int sp0 = studio_spawns;
+        check(CALLS(BOP_CAMERA, "open /dev/video9 640 480") && denied_with("hands.refused"), "hands: an agent's input opens no camera");
+        check(CALLS(BOP_CAMERA, "open studio 1280 720") && denied_with("hands.refused") && studio_spawns == sp0, "hands: nor LordOS Studio's camera");
+        check(call(BOP_MIC, "1", 1) && denied_with("hands.refused"), "hands: nor the microphone");
+        check(CALLS(BOP_CAMERA, "list") && strstr(got, "video9"), "hands: the list of cameras is still answered");
+        agent_owns = 0;
+        check(CALLS(BOP_CAMERA, "open /dev/video9 640 480") && got_status == BST_OK, "hands: the person's own input opens the camera");
+        int hsid = atoi(got);
+        char hc[64];
+        agent_owns = 1;
+        snprintf(hc, sizeof hc, "photo %d 0 shot.jpg", hsid);
+        check(CALLS(BOP_CAMERA, hc) && denied_with("hands.refused") && !has_event("shot.jpg"), "hands: an agent's input takes no photo of a camera the person opened");
+        snprintf(hc, sizeof hc, "record %d 0 1 clip.mp4", hsid);
+        check(CALLS(BOP_CAMERA, hc) && denied_with("hands.refused"), "hands: nor starts a video");
+        check(call(BOP_MIC, "0", 1) && got_status == BST_OK, "hands: letting go of the microphone is never refused");
+        snprintf(hc, sizeof hc, "close %d", hsid);
+        check(CALLS(BOP_CAMERA, hc) && got_status == BST_OK, "hands: nor closing a camera");
+        agent_owns = 0;
+        check(call(BOP_MIC, "1", 1) && got_status == BST_OK, "hands: the person's own input turns the microphone on");
+        call(BOP_MIC, "0", 1);
+        app_event("");
+    }
+
     /* ---- files: the picker and the camera's save dialog ---- */
     check(call(BOP_PICK, "0\0x.txt", 7) == 0 && has_event("pick"), "files: the picker opens without the restriction");
     unsigned pick = 0;
@@ -507,6 +547,55 @@ int main(void) {
         check(bclip_paste_take("mail", now + 0.1), "the person's Ctrl+V is one");
     }
     hands_settle_tests();
+
+    /* ---- Hands' events bus: what an app may tell it (BOP_HANDS_EVENT, hands/handsapp.c) ---- */
+    {
+        int old_app = app_end, old_srv = srv_end, hv[2];
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: an app that isn't a system app is refused");
+        brokersrv_set_system(srv_end);
+        handsev_enable(1);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: a system app with no vocabulary is refused");
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, hv)) { perror("socketpair"); return 1; }
+        app_end = hv[0]; srv_end = hv[1];
+        brokersrv_add(srv_end, "mail", 4343);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: \"mail\" from outside the system packages is refused");
+        brokersrv_set_system(srv_end);
+        handsev_enable(0);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_OK && got_len == 3 && !memcmp(got, "off", 3), "hands event: Hands not recording → \"off\", nothing kept");
+        check(call(BOP_HANDS_EVENT, "anything at all", 15) && got_status == BST_OK && got_len == 3, "hands event: while off nothing is even looked at");
+        handsev_enable(1);
+        unsigned long long before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_OK && got_len == 2 && !memcmp(got, "on", 2), "hands event: recorded → \"on\"");
+        char *js = handsev_since(before, 0);
+        check(js && strstr(js, "\"src\":\"mail\",\"kind\":\"sync-finished\",\"detail\":\"acct=0\""), "hands event: the source is the connection's own id");
+        free(js);
+        before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "sync-failed acct=ana@example.com", 32) && got_status == BST_DENIED, "hands event: an address where a number goes is refused");
+        check(call(BOP_HANDS_EVENT, "subject Hello", 13) && got_status == BST_DENIED, "hands event: a kind outside Mail's table is refused");
+        check(call(BOP_HANDS_EVENT, "folder-loaded count=1", 21) && got_status == BST_DENIED, "hands event: another app's kind is refused");
+        check(call(BOP_HANDS_EVENT, NULL, 0) && got_status == BST_DENIED, "hands event: an empty message is refused");
+        check(handsev_last() == before, "hands event: none of those reached the ring");
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=person", 34) && got_status == BST_OK, "hands event: by=person, the person's input last");
+        js = handsev_since(before, 0);
+        check(js && strstr(js, "count=2,by=person"), "hands event: recorded as the person's");
+        free(js);
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=hands", 33) && got_status == BST_DENIED, "hands event: an app that says by=hands is refused");
+        agent_owns = 1;
+        before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=3,by=person", 34) && got_status == BST_OK && call(BOP_HANDS_EVENT, "compose-opened mode=new", 23) && got_status == BST_OK,
+              "hands event: the agent's input last: taken");
+        js = handsev_since(before, 0);
+        check(js && strstr(js, "count=3,by=hands") && strstr(js, "mode=new,by=hands") && !strstr(js, "by=person"), "hands event: lord-server stamps by=hands, replacing person or adding it");
+        free(js);
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=hands", 33) && got_status == BST_DENIED, "hands event: still refused from the app under the agent's input");
+        agent_owns = 0;
+        int oks = 0, limited = 0;
+        for (int i = 0; i < 120; i++) { if (call(BOP_HANDS_EVENT, "draft-saved", 11) && got_status == BST_OK) oks++; else if (got_status == BST_ERROR) limited++; }
+        check(oks >= 30 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");
+        handsev_enable(0);
+        close(hv[0]);
+        app_end = old_app; srv_end = old_srv;
+    }
     printf("%d/%d %s\n", total - fails, total, fails ? "FAILED" : "passed");
     return fails ? 1 : 0;
 }

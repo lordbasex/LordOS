@@ -9,7 +9,12 @@
 // With a menu open, the pointer on another title opens that one (sdk/menunav.js barHover; #190). Every item takes the
 // bar's whole height, so the pointer pushed against the top of the display is on it (Fitts's law; #190: the 22 px
 // items, centered in the 28 px bar, left the top 3 px of the display on the bar itself, where a click did nothing).
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow } from '@lordos/sdk';
+// Hidden over a maximized window (Settings → Desktop & Dock → Menu Bar → "Hide the menu bar when a window is
+// maximized", settings.menuBar.hide, 'never' unless chosen): the SDK says which displays' bars are hidden
+// (sdk/windows.js useHiddenBars) and gives the maximized window the bar's strip; the bar stays mounted, out of view,
+// and comes back over the window at the top edge (sdk/barreveal.js useEdgeReveal).
+import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
+  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered, moveGrab, setBarInView, useBarInView, useCapturePanelOpen, useEdgeReveal, useBarsHeld, barHideMode, BAR_DWELL_MS, clipboardPanel, useFullscreenBars } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -63,14 +68,46 @@ function BellGlyph({ color, dot }) {
   );
 }
 
+// Watches whether a window is at this display's bar, only while "Usual look when a window reaches the bar" is on: it
+// is this small component that follows the windows, so the bar itself never redraws for a window that moves (and with
+// the option off, the default, nothing watches at all). Draws nothing.
+function BarCovered({ area, height, onChange }) {
+  const covered = useDockCovered(barStrip(area, height), true);
+  useEffect(() => { onChange(covered); }, [covered]);
+  return null;
+}
+
+// The bar hidden over a maximized window comes back when the pointer rests on the display's top edge (the SDK's
+// useEdgeReveal, the hook the Dock's auto-hide uses too): after BAR_DWELL_MS, longer than the Dock's, because the top
+// edge is where a maximized window has its buttons and a browser its tabs; never with a button down (a click or a tab
+// being dragged there) nor while a window is dragged to the top; a press begun on the edge and pulled down brings it
+// (a finger). OVER: the margin under the bar the pointer may stray into.
+const OVER = 8;
+
 // area: the display it is on (global coordinates; the main one, or each one with "menu bar on every display")
 // clockPanel / controlCenter: that panel is open from this bar; unread: a notification came since it was last opened
 // onClock(at) / onControlCenter(at): at is the clicked item's [x, width], for the panel to open under it
 // active: the app's menus are lit here (false: dimmed, and a click first calls onActivate to light this bar)
-export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, controlCenter, onClock, clockPanel, unread, area = { x: 0, y: 0, w: screen.width, h: screen.height }, active = true, onActivate }) {
+// hidden: a maximized window has this display's bar strip now (settings.menuBar.hide): the bar comes back at the edge
+export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, controlCenter, onClock, clockPanel, unread, area = { x: 0, y: 0, w: screen.width, h: screen.height }, active = true, onActivate, hidden = false }) {
   const clock = useStore(clockTicker);
   const [s] = useSettings();         // the active keyboard layout lives in the settings
   const bar = menuBarPrefs(s);
+  // (GitHub #313) the bar's opacity: Settings → Desktop & Dock → Menu Bar thins the fill and the blur (100 %, the
+  // default, is this theme's own look), puts the usual look back while a window reaches the bar when asked to, and
+  // lets the person pick light or dark text. With Transparency off the solid bar wins (sdk/menubarmodel.js barSurface).
+  const lookPrefs = barLookPrefs(s);
+  const [covered, setCovered] = useState(false);
+  const watch = lookPrefs.solidCovered && lookPrefs.opacity < 100 && t0.effects !== false;
+  const look = barSurface({ bg: t0.menuBg, blur: t0.blur, text: t0.menuText, textDim: t0.menuTextDim, hover: t0.menuHover }, lookPrefs, { effects: t0.effects !== false, covered: watch && covered });
+  // (a bar brought back over a maximized window is always the style's own look: a thinned one can't be read there)
+  // (0.8.10) a full-screen desktop on this display (sdk/windows.js useFullscreenBars): hidden there in any mode, and
+  // brought back over the window at the top edge like a bar hidden over a maximized window (its own look, too)
+  const full = useFullscreenBars().split(',').includes(String(area.id));
+  const t = look.clear && !hidden && !full ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
+  // (GitHub #311) the movable items in the person's order (settings.menuBar.order); without one the bar is as always
+  const statusList = useStore(statusItems);
+  const savedOrder = savedBarOrder(s);
   const [open, setOpen] = useState(null);
   const refs = { logo: useRef(null), app: useRef(null), window: useRef(null), help: useRef(null), cc: useRef(null), clock: useRef(null), bell: useRef(null) };
   const appRefs = useRef({});
@@ -110,6 +147,32 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
     can: () => live.current,
     run: () => setOpen((o) => (o ? null : { name: 'logo', x: anchorX(refs.logo), keys: true })),
   }), []);
+  const areaRef = useRef(area);
+  areaRef.current = area;
+  // It may hide (the mode) and does now (hidden: a maximized window has this display's bar strip). Shown and kept
+  // while one of its menus (the keyboard's too), its Control Center, its clock panel or the privacy panel is open;
+  // held, once in view, while any pop-up of the shell is (a status item's panel or menu, the clipboard's panel).
+  const hides = barHideMode(s) !== 'never';
+  const privacyPanel = useCapturePanelOpen();
+  const popups = useBarsHeld();
+  const clipPanel = !!useStore(clipboardPanel);
+  const reveal = useEdgeReveal({
+    enabled: hides || full, may: hidden || full, dwell: BAR_DWELL_MS, press: true, reduce: !!s.reduceMotion,
+    atEdge: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y <= A.y + 1; },
+    isOver: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y && y < A.y + height + OVER; },
+    blocked: () => !!moveGrab.get(),
+    show: !!open || !!controlCenter || !!clockPanel || privacyPanel,
+    hold: popups || clipPanel,
+  });
+  // The capture indicator must never leave the screen with the bar: the SDK draws its corner pill on a display whose
+  // bar is hidden (sdk/capturestatus.jsx CaptureCorner) until this bar says it is wholly in view, and again as soon as
+  // it starts to go (and when it is gone for good: a display unplugged).
+  const inView = reveal >= 1;
+  useEffect(() => { setBarInView(area.id, inView); return () => setBarInView(area.id, false); }, [area.id, inView]);
+  // going out of view, the bar is still drawn in full until the SDK has heard it (useBarInView): its own pill and the
+  // corner pill change places in the same pass, so there is no moment without an indicator (Reduce motion has no slide)
+  const told = useBarInView(area.id);
+  const shown = reveal < 1 && told ? 1 : reveal;
 
   const menus = {
     logo: { items: [
@@ -149,39 +212,53 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
 
   const cur = open && menus[open.name];
   const anchor = open && refOf(open.name);
-  return (
-    <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
-      <View style={{
-        position: 'absolute', left: area.x, top: area.y, width: area.w, height, flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: 8, backgroundColor: t.menuBg, backdropFilter: `blur(${t.blur}px)`,
-      }}>
-        <BarItem t={t} label="LordOS" active={open?.name === 'logo'} anchorRef={refs.logo} onClick={() => toggle('logo', refs.logo)} onEnter={() => slide('logo', refs.logo)}>
-          <LordOSGlyph size={16} color={t.menuText} />
-        </BarItem>
-        <BarItem t={t} active={open?.name === 'app'} anchorRef={refs.app} onClick={() => toggle('app', refs.app)} onEnter={() => slide('app', refs.app)}><Label t={t} bold dim={dim}>{app ? (app.builtin ? windowAppName(wm.get(focused)) : appName(app)) : 'LordOS'}</Label></BarItem>
-        {extra.map((m, i) => {
-          const key = `app${i}`;
-          const ref = { get current() { return appRefs.current[key]; } };
-          return (
-            <BarItem key={key} t={t} active={open?.name === key} anchorRef={(inst) => { appRefs.current[key] = inst; }}
-              onClick={() => toggle(key, ref)} onEnter={() => slide(key, ref)}><Label t={t} dim={dim}>{m.label}</Label></BarItem>
-          );
-        })}
-        <BarItem t={t} active={open?.name === 'window'} anchorRef={refs.window} onClick={() => toggle('window', refs.window)} onEnter={() => slide('window', refs.window)}><Label t={t} dim={dim}>{tr('shell.menu.window')}</Label></BarItem>
-        {linuxOnly ? null : <BarItem t={t} active={open?.name === 'help'} anchorRef={refs.help} onClick={() => toggle('help', refs.help)} onEnter={() => slide('help', refs.help)}><Label t={t} dim={dim}>{tr('shell.menu.help')}</Label></BarItem>}
-        <View style={{ flex: 1 }} />
-        {bar.keyboard ? (
-          <BarItem t={t} onClick={() => keyboard.next()}>
+  // while it may hide, the bar slides inside a box of its own size, so it never shows on a display above this one. Out
+  // of view it stays mounted (its items keep their state and places) but is not laid out or hit (display: none)
+  const clip = hides || full;
+  const away = clip && shown <= 0 && !cur;
+  const strip = (
+    <View style={{
+      position: 'absolute', left: clip ? 0 : area.x, top: clip ? -Math.round((1 - shown) * height) : area.y, width: area.w, height,
+      flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, backgroundColor: t.menuBg, backdropFilter: `blur(${t.blur}px)`,
+    }}>
+      <BarItem t={t} label="LordOS" active={open?.name === 'logo'} anchorRef={refs.logo} onClick={() => toggle('logo', refs.logo)} onEnter={() => slide('logo', refs.logo)}>
+        <LordOSGlyph size={16} color={t.menuText} />
+      </BarItem>
+      <BarItem t={t} active={open?.name === 'app'} anchorRef={refs.app} onClick={() => toggle('app', refs.app)} onEnter={() => slide('app', refs.app)}><Label t={t} bold dim={dim}>{app ? (app.builtin ? windowAppName(wm.get(focused)) : appName(app)) : 'LordOS'}</Label></BarItem>
+      {extra.map((m, i) => {
+        const key = `app${i}`;
+        const ref = { get current() { return appRefs.current[key]; } };
+        return (
+          <BarItem key={key} t={t} active={open?.name === key} anchorRef={(inst) => { appRefs.current[key] = inst; }}
+            onClick={() => toggle(key, ref)} onEnter={() => slide(key, ref)}><Label t={t} dim={dim}>{m.label}</Label></BarItem>
+        );
+      })}
+      <BarItem t={t} active={open?.name === 'window'} anchorRef={refs.window} onClick={() => toggle('window', refs.window)} onEnter={() => slide('window', refs.window)}><Label t={t} dim={dim}>{tr('shell.menu.window')}</Label></BarItem>
+      {linuxOnly ? null : <BarItem t={t} active={open?.name === 'help'} anchorRef={refs.help} onClick={() => toggle('help', refs.help)} onEnter={() => slide('help', refs.help)}><Label t={t} dim={dim}>{tr('shell.menu.help')}</Label></BarItem>}
+      <View style={{ flex: 1 }} />
+      {(() => {
+        const kb = bar.keyboard ? (
+          <BarItem key="keyboard" t={t} onClick={() => keyboard.next()}>
             <Label t={t}>{keyboard.label(keyboard.active())}</Label>
           </BarItem>
-        ) : null}
-        <StatusItems color={t.menuText} />
-        <PrivacyIndicators />
-        <BarItem t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></BarItem>
-        <BarItem t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>
-        {bar.bell ? <BarItem t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null}
-        <BarItem t={t} active={clockPanel} anchorRef={refs.clock} onClick={() => onClock(itemAt(refs.clock))}><Label t={t}>{clock}</Label></BarItem>
-      </View>
+        ) : null;
+        const search = bar.search ? <BarItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></BarItem> : null;
+        const bell = bar.bell ? <BarItem key="bell" t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null;
+        const cc = <BarItem key="cc" t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>;
+        // the bar's own order: the layout, the status items, the privacy indicators, search, Control Center, the bell
+        if (!savedOrder) return [kb, <StatusItems key="status" color={t.menuText} />, (away ? null : <PrivacyIndicators key="privacy" />), search, cc, bell];
+        // the person's order for what moves; the privacy indicators, the Control Center and the clock stay at the end
+        const own = { keyboard: kb, search, bell };
+        const ids = barOrder(['keyboard', ...shownStatusIds(statusList, s), 'search', 'bell'], savedOrder);
+        return [...ids.map((id) => (id in own ? own[id] : <StatusItems key={id} only={id} color={t.menuText} />)), (away ? null : <PrivacyIndicators key="privacy" />), cc];
+      })()}
+      <BarItem t={t} active={clockPanel} anchorRef={refs.clock} onClick={() => onClock(itemAt(refs.clock))}><Label t={t}>{clock}</Label></BarItem>
+    </View>
+  );
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
+      {watch ? <BarCovered area={area} height={height} onChange={setCovered} /> : null}
+      {clip ? <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height, overflow: 'hidden', display: away ? 'none' : 'flex' }}>{strip}</View> : strip}
       {cur && <Menu key={open.name} x={open.x} y={area.y + height + 2} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} />}
     </View>
   );
@@ -191,13 +268,16 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
 // screenDisplays(); every: menuBarEveryDisplay(settings); mirror: screen.mirror. control / clock: the display id
 // whose Control Center / clock panel is open. onControlCenter(display, at) and onClock(display, at) open them there.
 // Adding or removing a monitor re-renders the shell (startShell's screen revision): its bar comes and goes with it.
-function MenuBarsOf({ t, height, displays, every, mirror, focused, focusRect, control, clock, unread, onClock, onControlCenter, onLaunchpad }) {
+// hidden: the ids of the displays whose bar is hidden over a maximized window, joined by commas (sdk/windows.js
+// useHiddenBars; a string, so the memo below compares it by value)
+function MenuBarsOf({ t, height, displays, every, mirror, focused, focusRect, control, clock, unread, onClock, onControlCenter, onLaunchpad, hidden = '' }) {
   const [pin, setPin] = useState(null);       // the dimmed bar the user clicked (sdk/menubarmodel.js pinBar)
   const bars = barDisplays(displays, every, mirror);
+  const under = hidden ? hidden.split(',') : [];
   const focus = focused ? { id: focused, rect: focusRect || null } : null;
   const lit = activeBarId(displays, bars, focus, pin);
   return bars.map((d) => (
-    <MenuBar key={d.id + ':' + d.x} t={t} height={height} focused={focused} area={d} active={d.id === lit}
+    <MenuBar key={d.id + ':' + d.x} t={t} height={height} focused={focused} area={d} active={d.id === lit} hidden={under.includes(String(d.id))}
       onActivate={() => setPin(pinBar(displays, focus, d.id))}
       controlCenter={control === d.id} clockPanel={clock === d.id} unread={unread}
       onClock={(at) => onClock(d, at)} onControlCenter={(at) => onControlCenter(d, at)} onLaunchpad={onLaunchpad} />

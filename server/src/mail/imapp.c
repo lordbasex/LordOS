@@ -184,6 +184,24 @@ size_t iv_copy(const IVal *v, char *out, size_t cap) {
     return n;
 }
 
+static int iv_has_star(const IVal *v, int depth) {
+    for (; v; v = v->next) {
+        if (v->type == IV_ATOM && v->n >= 2 && memmem(v->s, v->n, "\\*", 2)) return 1;
+        if (v->type == IV_LIST && depth < 4 && iv_has_star(v->kid, depth + 1)) return 1;
+    }
+    return 0;
+}
+
+int imap_keywords_ok(const IResp *r) {
+    for (const IVal *v = r ? r->first : NULL; v; v = v->next) {
+        if (v->type != IV_ATOM || v->n < 15 || strncasecmp(v->s, "[PERMANENTFLAGS", 15)) continue;
+        /* the code is one atom up to its "]" on some paths and an atom followed by the list on others: both read */
+        if (memmem(v->s, v->n, "\\*", 2)) return 1;
+        return iv_has_star(v->next, 0);
+    }
+    return -1;
+}
+
 int imap_code_num(const IResp *r, const char *code, unsigned long long *out) {
     size_t cl = strlen(code);
     for (const IVal *v = r->first; v; v = v->next) {
@@ -345,4 +363,60 @@ size_t imap_parse_uidset(const char *s, uint32_t *out, size_t max) {
         if (*s == ',') s++;
     }
     return n;
+}
+
+int imap_search_uids(const char *buf, size_t len, uint32_t **u, size_t *n, size_t *cap, size_t max) {
+    if (len < 8 || strncasecmp(buf, "* SEARCH", 8)) return 0;
+    size_t i = 8;
+    if (i < len && buf[i] != ' ' && buf[i] != '\r' && buf[i] != '\n') return 0;        /* "* SEARCHRES…": not ours */
+    while (i < len) {
+        while (i < len && buf[i] == ' ') i++;
+        if (i >= len || buf[i] == '\r' || buf[i] == '\n' || buf[i] == '(') break;    /* the end, or "(MODSEQ n)" */
+        size_t a = i;
+        unsigned long long v = 0;
+        int num = 1;
+        while (i < len && buf[i] != ' ' && buf[i] != '\r' && buf[i] != '\n') {
+            if (!isdigit((unsigned char)buf[i]) || i - a >= 10) num = 0;
+            else v = v * 10 + (unsigned)(buf[i] - '0');
+            i++;
+        }
+        if (!num || !v || v > 4294967295ull) continue;
+        if (*n >= max) return -1;
+        if (*n == *cap) {
+            size_t nc = *cap ? *cap * 2 : 1024;
+            uint32_t *nu = realloc(*u, nc * sizeof *nu);
+            if (!nu) return -1;
+            *u = nu;
+            *cap = nc;
+        }
+        (*u)[(*n)++] = (uint32_t)v;
+    }
+    return 1;
+}
+
+int imap_list_item(const IResp *r, char *flags, size_t fcap, char *delim, char *name, size_t ncap) {
+    if (!r || (!iv_is(r->first, "LIST") && !iv_is(r->first, "XLIST"))) return 0;
+    IVal *fl = iv_at(r->first, 1), *d = iv_at(r->first, 2), *nm = iv_at(r->first, 3);
+    if (!fl || fl->type != IV_LIST || !nm || !fcap || !ncap) return 0;
+    size_t o = 0;
+    flags[0] = 0;
+    for (IVal *k = fl->kid; k; k = k->next) {
+        int w = snprintf(flags + o, fcap - o, "%.*s ", (int)(k->n < 256 ? k->n : 256), k->s);
+        if (w < 0 || (size_t)w >= fcap - o) { flags[o] = 0; break; }         /* no room for a whole flag: left out */
+        o += (size_t)w;
+    }
+    char dl[8] = "";
+    if (d && d->type != IV_NIL) iv_copy(d, dl, sizeof dl);
+    *delim = dl[0];
+    iv_copy(nm, name, ncap);
+    return name[0] != 0;
+}
+
+void imap_list_display(const char *name, char delim, char *out, size_t cap) {
+    if (!cap) return;
+    if (!strcasecmp(name, "INBOX")) { snprintf(out, cap, "INBOX"); return; }
+    char disp[512];
+    imap_utf7_decode(name, disp, sizeof disp);
+    const char *last = delim ? strrchr(disp, delim) : NULL;
+    snprintf(out, cap, "%s", last && last[1] ? last + 1 : disp);
 }

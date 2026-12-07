@@ -10,7 +10,9 @@ closed `admin.c` actions, with arguments validated on the root side and programs
 The LordOS disk utility, like GNOME Disks.
 
 - **On the left:** disks grouped into Internal, External (USB and cards) and Images (`loop`
-  devices backed by a file), each with its partitions. A dot marks the mounted ones.
+  devices backed by a file), each with its partitions. A dot marks the mounted ones. On open, a USB drive with
+  something in it is selected, else the first internal disk; never an empty drive such as a DVD drive without a disc
+  (`firstDisk`, `apps/disks/resizemodel.js`; 0.8.10, rc1 dual-boot test).
 - **On the right:**
   - a usage bar: the disk's partitions to scale, or used and free space of a mounted partition;
   - the actions;
@@ -69,7 +71,9 @@ All are in the closed table of `admin.c` (macro `DISK_ADMIN_ACTIONS` in `disk/di
 | `disk-unmount` | `device` or `disk` | Unmounts whatever is under `/media` or `/run/media` (`umount2`) and removes the empty folder. On the system disk, only one of its partitions, by an administrator |
 | `disk-eject` | `disk` | Unmounts everything, flushes caches (`BLKFLSBUF`) and sends `START STOP UNIT` (eject). Over USB it also powers the device off (`/sys/block/<d>/device/delete`), like "Power Off" in GNOME Disks. An optical drive gets its door unlocked and `CDROMEJECT` (the tray opens; in a virtual machine the image is removed) |
 | `disk-format` | `device\nfat32\|exfat\|ext4\|ntfs\nlabel` | **Whole disk:** wipes the signatures (first and last MiB) and writes our own MBR table with one partition from 1 MiB. A `loop` image without `partscan` gets it turned on. Then the fixed-path `mkfs` runs. On ext4 the root belongs to the user (`-E root_owner=uid:gid`) |
-| `disk-label` | `partition\nlabel` | `fatlabel`, `exfatlabel`, `e2label` or `ntfslabel`. FAT, exFAT and NTFS must be unmounted |
+| `disk-label` | `partition\nlabel` | `fatlabel`, `exfatlabel`, `e2label` or `ntfslabel`, run contained (0.8.10, see "Resize"). FAT, exFAT and NTFS must be unmounted. NTFS needs the Store's Disk Formats item (`disk.formatsNeeded`), as `disk-format … ntfs` does |
+| `disk-resize-probe` | `partition` | (0.8.10) Read-only: what the partition can become, as one JSON object (`OK {…}`), see "Resize" |
+| `disk-resize` | `partition\nbytes\ntag\napply\|dry` | (0.8.10) Shrinks or grows one partition and its file system, see "Resize" |
 | `disk-erase` | `device\nquick\|zero` | `quick`: wipes the signatures (first and last MiB) and rereads the table. `zero`: writes zeros everywhere, with progress, cancellable |
 | `disk-write-image` | `disk\npath` | Copies an ISO/IMG image to the whole disk and verifies it |
 | `disk-cancel` | `disk` | Stops a `zero` erase or a copy in progress. Only whoever started it, or an administrator |
@@ -144,7 +148,8 @@ and `disk-eject` or `disk-unmount` from its ⏏ (`FILES.md`).
   `disk-eject` does not eject with an erase or a copy in progress either.
 - **Fixed-path programs, no shell:**
   - `/usr/sbin/mkfs.fat`, `/usr/sbin/mkfs.exfat`, `/usr/sbin/mkfs.ext4` and `/usr/sbin/mkfs.ntfs`;
-  - `/usr/sbin/fatlabel`, `/usr/sbin/exfatlabel`, `/usr/sbin/e2label` and `/usr/sbin/ntfslabel`;
+  - `/usr/sbin/fatlabel`, `/usr/sbin/exfatlabel`, `/usr/sbin/e2label` and `/usr/sbin/ntfslabel` (contained since
+    0.8.10: never with root's powers, see "Resize");
   - `/usr/bin/udevadm settle`.
 
   Labels are validated per format and cannot start with `-`:
@@ -178,6 +183,59 @@ and `disk-eject` or `disk-unmount` from its ⏏ (`FILES.md`).
   - For a whole disk you have to type its name (`sdc`).
   - The red button does nothing until it matches.
   - Either way, the real validation is the one on the root side.
+
+### Resize (0.8.10, phase 1)
+
+"Make room for LordOS" beside Windows or another Linux, and growing a partition into free space after it.
+Root side: `server/src/disk/resize_admin.c` (the actions), `resize.c` (pure decisions, the GPT editor and its proof,
+`build/resize-test`), `fstool.c` + `sec/sandbox.c` `sandbox_exec_fs_tool()` (the contained tools). The app keeps a
+queue (agent U's `apps/disks/resizemodel.js`) and sends one `disk-resize` per queued step, probing again before each.
+
+- **Who:** an administrator, on every disk (removable ones too): `admin.notAdmin`.
+- **What:** GPT disks only (an MBR or hybrid table: `disk.resize.notGpt`, `disk.resize.hybridMbr`; MBR comes in
+  phase 2). ext2/3/4 and NTFS shrink and grow; btrfs on one device shrinks and grows; xfs only grows. Never the system
+  disk or the live medium, never a reserved entry (ESP, MSR, recovery…), never a mounted, held or swapped partition.
+  Only the end moves (no move of the start in phase 1).
+- **The probe** (`disk-resize-probe`) answers `{part, disk, num, fs, table, lsec, start, size, min, max, align, used,
+  canShrink, canGrow, tag, refuse, refuseParams, warn, power, program}`. `min` is the tool's minimum + 10 % (never
+  below 32 MiB) and `max` reaches the next partition or the end of the usable area, both with the end on 1 MiB.
+  `tag` is the table's identity (disk GUID + entries CRC32): `disk-resize` refuses `disk.resize.diskChanged` when the
+  table changed since. `refuse` is the reason it can't be resized at all (an `errors.*` code, with `refuseParams`).
+- **Windows:** BitLocker (any form) is always refused, with how to suspend or turn it off; hibernated / Fast Startup and
+  dirty NTFS are refused with what to do in Windows. The facts come from `winprobe` (fixed-offset signatures, blkid) and
+  the #122 read-only probe mount (`hiberfil.sys`'s 4 bytes, ntfs3's `volinfo`). After an NTFS shrink, Windows runs
+  chkdsk at its next start, and the volume stays refused (`disk.resize.ntfsDirty`) until it has.
+- **Order:** shrink = the file system first (checked afterwards against the fixed fields of its superblock or boot
+  sector, or the kernel's btrfs device size), then the table; grow = the table first, then the file system.
+- **The table:** saved first from the bytes just read and checked, in sgdisk's backup format (`rz_backup_file`; it loads
+  with `sgdisk --load-backup`), to `/run/lordos/disk-resize/` and to the app as `LOG backup <name> <base64>` so the
+  person can keep it. One entry's end LBA is changed by our own editor in both copies (backup copy written
+  first), with both CRCs; the result is read back and proven byte for byte, else written back by the same writer and proven. The kernel learns the size through `BLKPG_RESIZE_PARTITION` (works while
+  other partitions of the disk are mounted).
+- **The tools that parse a volume run contained** (`ntfsresize`, `resize2fs`, `e2fsck`, and since this version
+  `disk-label`'s `e2label`, `ntfslabel`, `fatlabel`, `exfatlabel`): uid 65534 with group `disk`, no capabilities,
+  `no_new_privs`; Landlock lets them write only the one partition and read the system folders; seccomp allows only the
+  block-size `ioctl`s and no socket, exec, fork, mount or ptrace. The partition is fd 3 and the tool is given
+  `/proc/self/fd/3`; root does its own `O_EXCL` check, closes it and passes a plain `O_RDWR` descriptor, so the tool's
+  `O_EXCL` reopen is the lock for the whole run. btrfs is resized by the kernel (`BTRFS_IOC_RESIZE`, its minimum from
+  `BTRFS_IOC_DEV_INFO`) and xfs grown by the kernel (`XFS_IOC_FSGROWFSDATA`), on a root-only probe mount
+  (`nosuid,nodev,noexec`). No program runs as root on the volume or the table: root only makes system calls.
+- **Power:** on battery below 50 % `disk-resize` refuses (`disk.resize.battery`); a dry run is still allowed.
+  `disk-cancel` stops only between phases, never in the middle of a tool or of the table write.
+- **The log:** `LOG progress phase=check|backup|fs|table|kernel|grow|verify|done`, `LOG cmd <argv>`, `LOG out <line>`,
+  `LOG exit <n>`, `LOG write {"op":"gpt","entry","copy":"backup"|"primary","from","to","entriesLba","headerLba"}` (each
+  table copy, backup first: `rz_table_writes`), `LOG cmd ioctl BLKPG_RESIZE_PARTITION <part> start= length=`, and status
+  codes (`disk.resize.writingTable`, `…tableRestored`). The app saves them as a report.
+- **Dry run** (`dry`): every check, then `ntfsresize --no-action` / `e2fsck -f -n` + `resize2fs -P`, and the table write
+  and the kernel call it would make, as the run's own `write` and `cmd` lines (0.8.10: the rc1 dual-boot test found the
+  dry run's list, which the app calls "every command it would run and every write it would make", without the table
+  write); nothing written.
+- **Packages:** `ntfs-3g` is on the live ISO (and the installed system) for `ntfsresize`. Making and renaming NTFS
+  still need the Store's Disk Formats item: `disk-format`, `disk-label` and `lord.disks.tools()` check its marker
+  (`/usr/lib/lordos/disk-formats.enabled`), not the program. No `fatresize` yet (FAT resize is phase 2).
+- **Tests:** `build/resize-test` (any machine), `build/disk-cli` + `tests/resize_loop.sh` as root on a throwaway VM
+  (loop devices: every file system, every refusal, the battery hook `RZ_TEST_POWER_ROOT`, power cuts `RZ_TEST_DIE=1|2`,
+  and `disk-cli fstool-probe` with `tests/fstool_probe.c` for what a contained tool can and can't do).
 
 ### SMART: our own reader over ioctl (not smartctl)
 
@@ -513,6 +571,25 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
   not wait for the user to type it.
 
+### The item in the menu bar (since 0.8.10)
+
+Backups → Settings → Schedule → **Show in the menu bar** (or Settings → Desktop & Dock → Menu Bar → Backups; the key is
+`settings.menuBar.backup`, **off by default**, so no migration) shows a Backups item by the clock
+in every theme that draws the SDK's `<StatusItems />` (`sdk/backupstatus.jsx`; its logic, with no screen, in
+`sdk/backupstatusmodel.js`, tested by `server/tests/backup_status_model_test.mjs`). It reads only the pushed status
+above (`backupStatus`); nothing new is asked of lord-server.
+
+- **Glyph:** a clock inside a circular arrow, in the bar's item colour. Still when idle (no timer). While `state` is
+  `running`, only the arrow's node turns (`lord.setStyle(node, 'rotate', …)` every 50 ms, one turn per 1.6 s,
+  backwards); with Reduce motion its opacity breathes every 125 ms instead. The timer stops when the run ends or
+  pauses. A frame repaints only the arrow's box (`--profile`: 0.1 % of 1280 × 800, one rectangle).
+- **Badge** (orange "!"): the last backup failed (`last.ok === 0`), the destination is set but not available, or the
+  encrypted backups are locked. No badge while a backup runs, is paused, or Backups restores or deletes.
+- **Menu** (click): "Backing Up… N %" or Paused, else the last backup and "Next: …", the reason when something is
+  wrong, Back Up Now (off when it can't start) or Stop Backing Up, Open Backups. Back Up Now and Stop Backing Up are
+  `handsFinal: true` (Hands never presses them). It is hidden when the Backups app is not installed.
+- **Seen:** `tests/app_scene_headless.sh backup_item_scene OUT [theme] en [dark|light]`.
+
 ### API (`lord.backup`, `server/src/ui/js_backup.c`; in the SDK, `backup` and `useBackup()`)
 
 | Call | |
@@ -626,6 +703,10 @@ LordOS's log viewer.
     `adm`) it is read like the user's own; otherwise an administrator gets it through the closed
     action `logs-system`; anyone else is told it needs an administrator;
   - **Kernel:** the kernel's messages (`_TRANSPORT=kernel`) from the readable journal;
+  - **Alma - Hands:** the audit trail of what AI agents did through Hands: one record per call, with its own
+    table, filters, time range, search, detail and export (`apps/logs/hands.jsx`; docs/HANDS.md "The audit
+    trail" has the record's fields and the exported file's schema). The row and the view are `handsDeny:
+    'never'`: no agent reads, opens or exports its own trail;
   - **LordOS:** the user's LordOS log files (see "Log files" below): the session's (`compositor`,
     `shell`, each with its previous session's `.prev`, then `xwayland`, `cloud`; a file's `.old`, the
     older part its 16 MB cap moved aside, is shown as "(older part)"), then **Apps** (`apps/<app>.log`),

@@ -6,6 +6,8 @@
  * `make build/brokermail-test && build/brokermail-test`. */
 #include "sec/broker_int.h"
 #include "mail/mailc.h"
+#include "mail/mailkeys.h"
+#include "mail/unsubgate.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -77,6 +79,22 @@ int mail_image_fd(int owner, int handle, int *w, int *h) { (void)owner; (void)ha
 void mail_image_release_as(int owner, int handle) { (void)owner; (void)handle; }
 int mail_save_config(const char *json, size_t len) { snprintf(saved, sizeof saved, "%.*s", (int)len, json); return strstr(saved, "password") ? 1 : 0; }
 void mail_allow_hosts(const char *const *urls, int n, int seconds) { (void)urls; (void)seconds; images_n = n; }
+/* Mail stage 7's jobs (mail/mailxjobs.c): what the broker hands them */
+static int cl_calls, cl_owner, sr_calls, drop_owner_seen;
+static char cl_args[512], sr_q[256];
+int mailx_cloud_start(int owner, int src, const char *acct, const char *folder, const char *name, const char *expire, char *code, size_t cn) {
+    (void)code; (void)cn;
+    cl_calls++; cl_owner = owner;
+    struct stat st;
+    int fl = fcntl(src, F_GETFL);
+    snprintf(cl_args, sizeof cl_args, "%s|%s|%s|%s|%d|%d", acct, folder, name, expire, (fl & O_ACCMODE) == O_RDONLY, !fstat(src, &st) && S_ISREG(st.st_mode));
+    close(src);
+    return 7;
+}
+int mailx_search_start(int owner, const char *q, char *code, size_t cn) { (void)owner; (void)code; (void)cn; sr_calls++; snprintf(sr_q, sizeof sr_q, "%s", q); return 8; }
+char *mailx_take(int owner, int id) { (void)owner; return id == 7 ? strdup("{\"url\":\"https://x.test/s\",\"expires\":null}") : NULL; }
+void mailx_drop_owner(int owner) { drop_owner_seen = owner; }
+char *mailx_cloud_accounts(void) { return strdup("[{\"name\":\"Drive\",\"links\":1}]"); }
 
 /* ---- helpers ---- */
 static uint32_t reqid;
@@ -173,6 +191,26 @@ int main(void) {
     check(req(1, "{\"op\":\"ev-import\"}", &f, 1) == BST_OK, "Calendar: import an .ics fd");
     f = file_fd("mail.txt", "x");
     check(req(1, "{\"op\":\"send\"}", &f, 1) == BST_DENIED, "Calendar cannot send a file as mail");
+    /* Mail stage 2: a picture for the compose window and a signature image take one picked file; Calendar neither */
+    f = file_fd("pic.png", "\x89PNG\r\n\x1a\n");
+    check(req(0, "{\"op\":\"image-file\",\"maxw\":800}", &f, 1) == BST_OK && req_nfds == 1, "Mail: image-file with a picked file");
+    f = file_fd("sig.png", "\x89PNG\r\n\x1a\n");
+    check(req(0, "{\"op\":\"sig-image-put\"}", &f, 1) == BST_OK && req_nfds == 1, "Mail: sig-image-put with a picked file");
+    f = file_fd("sig2.png", "x");
+    check(req(0, "{\"op\":\"sig-image\",\"id\":\"0123456789abcdef.png\"}", &f, 1) == BST_ERROR, "sig-image takes no file");
+    /* (QA ws226, E2) Settings → Security → Import Public Key…: the picked file's fd goes with key-import (docs/MAIL.md
+     * "Signatures"); it was answered fs.outsideHome. Mail's only, one file, a regular file */
+    f = file_fd("pablo.asc", "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxyz\n-----END PGP PUBLIC KEY BLOCK-----\n");
+    check(req(0, "{\"op\":\"key-import\",\"name\":\"pablo.asc\"}", &f, 1) == BST_OK && req_nfds == 1, "Mail: key-import with a picked file");
+    f = file_fd("pablo2.asc", "x");
+    check(req(3, "{\"op\":\"key-import\",\"name\":\"pablo2.asc\"}", &f, 1) == BST_DENIED, "Contacts cannot send key-import");
+    f = file_fd("k.asc", "x");
+    check(req(0, "{\"op\":\"key-remove\",\"id\":\"0123456789abcdef\"}", &f, 1) == BST_ERROR, "key-remove takes no file");
+    f = file_fd("pic2.png", "x");
+    check(req(1, "{\"op\":\"image-file\"}", &f, 1) == BST_DENIED, "Calendar cannot send image-file");
+    check(req(1, "{\"op\":\"outbox\"}", NULL, 0) == BST_DENIED && req(3, "{\"op\":\"replied\"}", NULL, 0) == BST_DENIED &&
+          req(2, "{\"op\":\"tz\"}", NULL, 0) == BST_DENIED, "the outbox, replied and tz are Mail's only");
+    check(req(0, "{\"op\":\"outbox-open\",\"id\":0}", NULL, 0) == BST_OK && req(0, "{\"op\":\"followups\"}", NULL, 0) == BST_OK, "Mail: outbox-open, followups");
 
     /* a large request in a memfd ("reqm") */
     {
@@ -222,6 +260,21 @@ int main(void) {
         check(brokermail_cfg_guarded(cur, strlen(cur), "{", 1) && brokermail_cfg_guarded("[", 1, cur, strlen(cur)), "guarded: anything unparseable");
         check(!brokermail_cfg_guarded(cur, strlen(cur), display, strlen(display)), "not guarded: signature, folders, notify (keys in any order)");
         check(!brokermail_cfg_guarded(cur, strlen(cur), cur, strlen(cur)), "not guarded: the same file again");
+        /* #241: which services and calendars an account syncs is the person's choice, never an agent's */
+        {
+            const char *dav0 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav1 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav2 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":false,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav3 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]},\"name\":\"Family\"}]}";
+            check(brokermail_cfg_guarded(dav0, strlen(dav0), dav1, strlen(dav1)), "guarded: a calendar unchecked (#241)");
+            check(brokermail_cfg_guarded(dav0, strlen(dav0), dav2, strlen(dav2)), "guarded: Contacts turned off (#241)");
+            check(!brokermail_cfg_guarded(dav0, strlen(dav0), dav3, strlen(dav3)), "not guarded: the calendars account's label");
+        }
+
         agent_owns = 1;
         saved[0] = 0;
         check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_ERROR && strstr(last_reply, "hands.refused") && !saved[0],
@@ -272,11 +325,117 @@ int main(void) {
     check(sysopen(0, "calendar", 0, "[1,2]") == BST_DENIED, "args must be an object");
     check(sysopen(5, "mail", 0, "{}") == BST_DENIED, "a user package cannot open them");
 
+    /* Mail stage 7 (mail/mailxjobs.h): a large attachment through the cloud, meeting prep's local search */
+    {
+        const char *cj = "{\"account\":\"Drive\",\"folder\":\"Mail attachments\",\"name\":\"big.zip\",\"expire\":\"7d\"}";
+        char pth[PATH_MAX + 64];
+        snprintf(pth, sizeof pth, "%s/big.zip", home);
+        { int w = open(pth, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (w >= 0) { if (write(w, "zip", 3) < 0) { /* checked below */ } close(w); } }
+        int ro = open(pth, O_RDONLY | O_CLOEXEC);
+        cl_calls = 0;
+        check(call(0, "cloudlink", cj, strlen(cj), &ro, 1) == BST_OK && cl_calls == 1 && cl_owner == 1 &&
+              !strcmp(cl_args, "Drive|Mail attachments|big.zip|7d|1|1") && !strcmp(last_reply, "7"), "cloud link: one read-only file the person picked");
+        int rw = open(pth, O_RDWR | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &rw, 1) == BST_ERROR && cl_calls == 1 && !strcmp(last_reply, "badFile"), "cloud link: a writable fd is refused");
+        int op = open(pth, O_PATH | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &op, 1) == BST_ERROR && cl_calls == 1, "cloud link: an O_PATH fd is refused");
+        int dirfd = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &dirfd, 1) == BST_ERROR && cl_calls == 1, "cloud link: a folder is refused");
+        int two[2] = { open(pth, O_RDONLY | O_CLOEXEC), open(pth, O_RDONLY | O_CLOEXEC) };
+        check(call(0, "cloudlink", cj, strlen(cj), two, 2) == BST_ERROR && cl_calls == 1, "cloud link: one file only");
+        check(call(0, "cloudlink", cj, strlen(cj), NULL, 0) == BST_ERROR && cl_calls == 1, "cloud link: no file, no link");
+        const char *aj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"report.pdf\",\"expire\":\"never\",\"att\":\"att/acct/7-1/report.pdf\"}";
+        check(call(0, "cloudlink", aj, strlen(aj), NULL, 0) == BST_OK && cl_calls == 2 && strstr(cl_args, "|1|1"), "cloud link: Mail's own cached attachment");
+        const char *lj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"x\",\"expire\":\"7d\",\"att\":\"att/acct/7-1/link\"}";
+        check(call(0, "cloudlink", lj, strlen(lj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: a symlink in the cache is refused");
+        const char *tj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"x\",\"expire\":\"7d\",\"att\":\"att/../../secret.txt\"}";
+        check(call(0, "cloudlink", tj, strlen(tj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: no path out of the cache");
+        {   /* a symlinked middle part that stays inside att/ (realpath accepts it): still refused, nothing is followed */
+            char mid[PATH_MAX + 64], tgt[PATH_MAX + 64];
+            snprintf(tgt, sizeof tgt, "%s/att/acct/7-1", cache);
+            snprintf(mid, sizeof mid, "%s/att/acct/mid", cache);
+            if (symlink(tgt, mid)) { /* the check below fails */ }
+            const char *mj = "{\"account\":\"c1\",\"folder\":\"\",\"name\":\"r.pdf\",\"expire\":\"7d\",\"att\":\"att/acct/mid/report.pdf\"}";
+            check(call(0, "cloudlink", mj, strlen(mj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: a symlinked middle part of the path is refused");
+        }
+        int ro2 = open(pth, O_RDONLY | O_CLOEXEC);
+        check(call(0, "cloudlink", aj, strlen(aj), &ro2, 1) == BST_ERROR && cl_calls == 2, "cloud link: att and a file together are refused");
+        int ro3 = open(pth, O_RDONLY | O_CLOEXEC);
+        agent_owns = 1;
+        check(call(0, "cloudlink", cj, strlen(cj), &ro3, 1) == BST_ERROR && cl_calls == 2 && strstr(last_reply, "hands"), "Hands: cloud link refused on an agent's input");
+        check(call(0, "localsearch", "budget", 6, NULL, 0) == BST_ERROR && sr_calls == 0, "Hands: local search refused on an agent's input");
+        agent_owns = 0;
+        int ro4 = open(pth, O_RDONLY | O_CLOEXEC);
+        check(call(1, "cloudlink", cj, strlen(cj), &ro4, 1) == BST_DENIED && cl_calls == 2, "cloud link: Mail only (not Calendar)");
+        check(call(1, "localsearch", "budget", 6, NULL, 0) == BST_DENIED && sr_calls == 0, "local search: Mail only");
+        check(call(0, "localsearch", "budget 2026", 11, NULL, 0) == BST_OK && sr_calls == 1 && !strcmp(sr_q, "budget 2026") && !strcmp(last_reply, "8"), "local search: the person's query");
+        check(call(0, "localsearch", "bud\0get", 7, NULL, 0) == BST_ERROR && sr_calls == 1, "local search: a NUL in the query is refused");
+        char longq[260];
+        memset(longq, 'a', 201);
+        check(call(0, "localsearch", longq, 201, NULL, 0) == BST_ERROR && sr_calls == 1, "local search: at most 200 bytes");
+        check(call(0, "xtake", "7", 1, NULL, 0) == BST_OK && strstr(last_reply, "\"url\""), "take: the job's answer");
+        check(call(0, "xtake", "9", 1, NULL, 0) == BST_OK && !last_reply[0], "take: \"\" while it runs");
+        check(call(0, "cloudaccounts", "", 0, NULL, 0) == BST_OK && strstr(last_reply, "Drive"), "cloud accounts: names only");
+        check(call(2, "cloudaccounts", "", 0, NULL, 0) == BST_DENIED, "cloud accounts: Mail only");
+    }
+
     brokermail_conn_closed(0);
+    check(drop_owner_seen == 1, "a closed connection drops its jobs");
     if (last_fd >= 0) close(last_fd);
     char cmd[PATH_MAX + 32];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", home);
     if (system(cmd)) { /* best effort */ }
+    /* Mail's keys (mail/mailgate.c): the person's Send / Decrypt / Create Key give one-job grants; an agent's input none */
+    {
+        int before2 = req_count;
+        agent_owns = 1;
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\"}}", NULL, 0) != BST_OK && req_count == before2,
+              "Hands: a signed send on an agent's input is refused");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) != BST_OK, "Hands: Decrypt refused");
+        check(req(0, "{\"op\":\"crypto-create\",\"acct\":\"a1\"}", NULL, 0) != BST_OK, "Hands: Create Key refused");
+        check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT), "Hands: and no grant was given");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: a plain send still goes (its own rules apply)");
+        agent_owns = 0;
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\",\"encrypt\":true}}", NULL, 0) == BST_OK, "the person's signed and encrypted send");
+        check(mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "gives one signing and one encrypting grant");
+        check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "used once");
+        check(!mailkeys_take_grant("a2", MAILKEYS_G_DECRYPT), "another account has none");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) == BST_OK && mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT),
+              "Decrypt gives a decrypting grant");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"../x\",\"uid\":3}", NULL, 0) != BST_OK, "a malformed account is refused");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"gpg\"}}", NULL, 0) == BST_OK && !mailkeys_take_grant("a1", MAILKEYS_G_SIGN),
+              "an unknown kind gives nothing");
+    }
+    /* Microsoft Graph (mail/graphgate.h): the mailbox's automatic replies and server rules are the person's own */
+    {
+        agent_owns = 1;
+        check(req(0, "{\"op\":\"ms-autoreply-set\",\"acct\":\"a1\",\"reply\":{}}", NULL, 0) != BST_OK, "Hands: automatic replies can't be changed");
+        check(req(0, "{\"op\":\"ms-rule-save\",\"acct\":\"a1\",\"rule\":{}}", NULL, 0) != BST_OK, "Hands: a server rule can't be saved");
+        check(req(0, "{\"op\":\"ms-rule-delete\",\"acct\":\"a1\",\"id\":\"R=\"}", NULL, 0) != BST_OK, "Hands: nor removed");
+        check(req(0, "{\"op\":\"ms-rule-enable\",\"acct\":\"a1\",\"id\":\"R=\",\"enabled\":true}", NULL, 0) != BST_OK, "Hands: nor switched on");
+        check(req(0, "{\"op\":\"ms-rules\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: reading them is fine");
+        agent_owns = 0;
+        check(req(0, "{\"op\":\"ms-rule-save\",\"acct\":\"a1\",\"rule\":{}}", NULL, 0) == BST_OK, "the person's own change goes to lord-maild");
+    }
+
+    /* (stage 6) one-click unsubscribe: the person's press grants that host once; an agent's input none */
+    agent_owns = 0;
+    int rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"lista.com\"}", NULL, 0) == BST_OK && req_count == rq + 1,
+          "unsubscribe: the person's request goes to lord-maild");
+    check(!unsub_take_grant("lista.com", 80) && !unsub_take_grant("otra.com", 443), "unsubscribe: no grant for another host or port");
+    check(unsub_take_grant("lista.com", 443), "unsubscribe: the granted host on 443");
+    check(!unsub_take_grant("lista.com", 443), "unsubscribe: used once");
+    agent_owns = 1;
+    rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"lista.com\"}", NULL, 0) != BST_OK && req_count == rq
+          && !unsub_take_grant("lista.com", 443), "unsubscribe: an AI agent's input is refused and grants nothing");
+    agent_owns = 0;
+    rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"Evil Host\"}", NULL, 0) != BST_OK && req_count == rq,
+          "unsubscribe: a malformed host is refused");
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"info\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5}", NULL, 0) == BST_OK && !unsub_take_grant("lista.com", 443),
+          "unsubscribe info: no grant");
     printf("brokermail-test: %d/%d ok\n", total - fails, total);
     return fails ? 1 : 0;
 }

@@ -27,8 +27,8 @@
 # Variables: RPI_KERNEL_REPO (default the Raspberry Pi GitHub tree), RPI_KERNEL_BRANCH (rpi-6.18.y),
 # RPI_KERNEL_REF (a commit to pin; default the branch head), LORDOS_KREV (package revision: 4 adds
 # v4l2loopback; 3 since 0.8.4, sock_diag SOCK_DESTROY; 2 was 0.8.1's, the BPF LSM and BTF; 1 was 0.8.0's),
-# V4L2LOOPBACK_REPO and V4L2LOOPBACK_REF (default the umlaeute/v4l2loopback tag v0.15.0, the version Debian 13
-# ships as v4l2loopback-dkms; GPL-2.0, its commit goes into SOURCE with the kernel's),
+# V4L2LOOPBACK_REPO and V4L2LOOPBACK_REF (default the umlaeute/v4l2loopback tag v0.15.4: v0.15.0, the version
+# Debian 13 ships as v4l2loopback-dkms, doesn't build against 6.18; GPL-2.0, its commit goes into SOURCE with the kernel's),
 # JOBS (default nproc). Building packages needs: build-essential bc bison flex libssl-dev
 # libelf-dev libdw-dev dwarves (pahole, for BTF) cpio kmod rsync dpkg-dev debhelper git.
 set -eu
@@ -40,7 +40,7 @@ BRANCH=${RPI_KERNEL_BRANCH:-rpi-6.18.y}
 REF=${RPI_KERNEL_REF:-}
 KREV=${LORDOS_KREV:-4}
 LB_REPO=${V4L2LOOPBACK_REPO:-https://github.com/umlaeute/v4l2loopback.git}
-LB_REF=${V4L2LOOPBACK_REF:-v0.15.0}
+LB_REF=${V4L2LOOPBACK_REF:-v0.15.4}
 LB="$WORK/v4l2loopback"
 JOBS=${JOBS:-$(nproc)}
 SRC="$WORK/linux"
@@ -58,6 +58,8 @@ case "$(uname -m)" in
        # build dependencies (libssl-dev:arm64, …); the kernel only needs the native ones, so -d
        CROSS="CROSS_COMPILE=aarch64-linux-gnu- DPKG_FLAGS=-d" ;;
 esac
+DEPMOD=$(command -v depmod || echo /usr/sbin/depmod)
+[ -x "$DEPMOD" ] || { echo "build-kernel.sh: missing depmod (kmod)" >&2; exit 1; }
 for t in git make gcc bc bison flex dpkg-deb dpkg-buildpackage dh rsync cpio pahole readelf; do
     command -v "$t" >/dev/null || { echo "build-kernel.sh: missing $t" >&2; exit 1; }
 done
@@ -91,7 +93,15 @@ add_v4l2loopback() {   # .deb, kernel release, build folder
     MD=$(cd "$R" && for d in lib/modules/"$2" usr/lib/modules/"$2"; do [ -d "$d" ] && echo "$d" && break; done)
     [ -n "$MD" ] || { echo "build-kernel.sh: no modules folder for $2 in $(basename "$1")" >&2; exit 1; }
     install -D -m 644 "$KO" "$R/$MD/updates/$(basename "$KO")"
-    [ -f "$R/DEBIAN/md5sums" ] && (cd "$R" && md5sum "$MD/updates/$(basename "$KO")" >> DEBIAN/md5sums)
+    # the package's modules.dep (and the rest of depmod's indexes) were made before the module was added: made
+    # again here, or `modprobe v4l2loopback` on the board finds nothing (no hook in the image runs depmod for it)
+    "$DEPMOD" -b "$R" -F "$3/System.map" "$2" ||
+        { echo "build-kernel.sh: depmod failed for $2" >&2; exit 1; }
+    grep -q "^updates/$(basename "$KO"):" "$R/$MD/modules.dep" ||
+        { echo "build-kernel.sh: v4l2loopback is not in modules.dep for $2" >&2; exit 1; }
+    # md5sums again for every file, since depmod rewrote its indexes
+    [ -f "$R/DEBIAN/md5sums" ] && (cd "$R" && find . -path ./DEBIAN -prune -o -type f -printf '%P\n' | LC_ALL=C sort |
+        xargs -d '\n' md5sum > DEBIAN/md5sums)
     dpkg-deb --root-owner-group -Zxz -b "$R" "$1" > /dev/null
     rm -rf "$R" "$I"
     make -s -C "$3" ARCH=arm64 $CROSS M="$LB" clean > /dev/null 2>&1 || true
@@ -226,14 +236,16 @@ printf 'source=%s\nbranch=%s\ncommit=%s\nversion=%s\ntar_sha256=%s\nv4l2loopback
     "$REPO" "$BRANCH" "$COMMIT" "$KV" "$TARSUM" "$LB_REPO" "$LB_REF" "$LB_COMMIT" "$LB_TARSUM" > "$OUT/SOURCE"
 # the corresponding source LordOS publishes next to these packages (GPL-2.0, docs/SOURCE-OFFER.md):
 # per flavour, the folder to commit as tools/rpi/kernel/<source package>_<version>/ (the exact .config,
-# this script, SOURCE), and the rpi-mirror.list "tarball" line (docs/RELEASING.md, "Source code")
+# this script, SOURCE), and the rpi-mirror.list "tarball" line (docs/RELEASING.md, "Source code"). Every
+# revision's files are published side by side in one pool folder, so each name carries the kernel release
+# (revision 3's SOURCE and build-kernel.sh, published before that rule, keep their names)
 for FL in $FLAVOURS; do
     LV="-lordos.$KREV-rpi-$FL"
     S="$OUT/source/linux-lordos-rpi-${FL}_$KV-$KREV+lordos"
     mkdir -p "$S"
     cp "$OUT/config-$KV$LV" "$S/"
-    cp "$0" "$S/build-kernel.sh"
-    cp "$OUT/SOURCE" "$S/SOURCE"
+    cp "$0" "$S/build-kernel-$KV$LV.sh"
+    cp "$OUT/SOURCE" "$S/SOURCE-$KV$LV"
     echo "   source: $S; its tarball: $(printf %s "${REPO%.git}" | sed 's#^https://github.com/#https://codeload.github.com/#')/tar.gz/$COMMIT (gzip -dc | sha256sum must be $TARSUM)"
 done
 ls -l "$OUT"/*.deb

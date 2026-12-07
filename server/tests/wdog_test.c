@@ -77,6 +77,7 @@ static int crash_child(int how, char *out, size_t n, int *sig) {
 int main(void) {
     setenv("LORD_WDOG_STALL_MS", "400", 1);
     setenv("LORD_WDOG_JS_MS", "1200", 1);
+    setenv("LORD_WDOG_GRACE_MS", "1500", 1);
     struct rlimit rl;
     int can_rt = !getrlimit(RLIMIT_RTPRIO, &rl) && rl.rlim_cur >= PAR_RT_PRIO;
     par_init(2);                                   /* real time if this process may have it, as lord-server */
@@ -128,10 +129,30 @@ int main(void) {
     CHECK(stopped && msg && strstr(msg, "interrupted"), "an endless JS loop (with a try/catch) is stopped: %s", msg ? msg : "-");
     CHECK(took > 1.0 && took < 4.0, "stopped after %.1f s (limit 1.2 s, then 0.5 s of its own)", took);
     CHECK(wdog_js_stopped() == 1, "one JS task stopped");
+    JSValue v0;
     CHECK(strstr(spin_stack, " at <eval> (<spin>:1:") != NULL, "the JS stack read from the interrupt handler, no JS run: %s", spin_stack);
     spin_ctx = NULL;
     if (msg) JS_FreeCString(ctx, msg);
     else JS_FreeValue(ctx, r);
+
+    /* the same stall goes on, and the shell puts back in order what the stopped task left (js.c after_stop) under
+     * the watchdog's grace: a second of JavaScript isn't stopped, an endless loop after the grace is */
+    wdog_busy(mono() - 1300000000ull);           /* away from poll() for 1.3 s already: past LORD_WDOG_JS_MS soon */
+    wdog_js_grace();
+    static const char fix[] = "const e = Date.now() + 1000; let k = 0; while (Date.now() < e) k++; k";
+    t0 = mono();
+    v0 = JS_Eval(ctx, fix, sizeof fix - 1, "<recovery>", JS_EVAL_TYPE_GLOBAL);
+    CHECK(!JS_IsException(v0) && (mono() - t0) / 1e9 > 0.9, "the recovery's second of JavaScript, in the same stall, runs to its end");
+    JS_FreeValue(ctx, v0);
+    t0 = mono();
+    static const char loop2[] = "{ let m = 0; for (;;) m++; }";
+    r = JS_Eval(ctx, loop2, sizeof loop2 - 1, "<spin2>", JS_EVAL_TYPE_GLOBAL);
+    took = (mono() - t0) / 1e9;
+    CHECK(JS_IsException(r) && took > 0.5 && took < 3.0, "an endless loop past the grace is stopped again (%.1f s)", took);
+    if (JS_IsException(r)) JS_FreeValue(ctx, JS_GetException(ctx));
+    else JS_FreeValue(ctx, r);
+    wdog_idle();
+    CHECK(wdog_js_stopped() == 2, "two JS tasks stopped (%d)", wdog_js_stopped());
     sleep_ms(450);
 
     /* after that, JavaScript runs normally again */

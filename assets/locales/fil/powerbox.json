@@ -6,5 +6,9 @@
   "cancel": "Kanselahin",
   "up": "Pataas",
   "name": "Pangalan",
-  "folder": "Folder"
+  "folder": "Folder",
+  "pick.title": "Hinanap ng {app} ang “{query}” sa iyong mga file",
+  "pick.body": "Lagyan ng tsek ang puwedeng basahin ng {app}. Ang makukuha lang nito ay ang mga pangalan at siping nilagyan mo ng tsek dito, wala nang iba.",
+  "pick.none": "Walang nakita. Wala nang iba pang sinasabi sa {app}.",
+  "pick.share": "Ibahagi ang Napili ({count})"
 }

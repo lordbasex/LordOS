@@ -207,6 +207,8 @@
  *                   Clone's guest got its own hostname and machine-id; b = 1: a Windows guest's computer name, from its next
  *                   restart; VMN_SHARE_LOST: a shared folder's virtiofsd ended while the machine runs, so the folder is
  *                   gone from the guest until it starts again, b = 1 for the transfer folder, 0 for one of the person's,
+ *                   2 for the transfer folder kept read-only at this start although the person allowed writing (its file
+ *                   system keeps no user xattrs, so the quarantine can't mark files: #292),
  *                   text = its tag), b = detail number (a signal or exit status),
  *                   text = detail.
  *                   Sent to every client, and again to one that connects later (VM_STATUS)

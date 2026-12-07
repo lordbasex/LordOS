@@ -8,8 +8,8 @@
 # notes_pick_scene (Notes: a note written elsewhere shows by itself, the catalog's pick, round checklists; 0.8.9.6.2),
 # ws_topbar_scene (Workspaces' top band in any language and size; run it with the workspaces theme),
 # settings_wallpaper_scene (Settings → Wallpaper's gallery: the cards, a collection, a sheet, a search; run it in ar too),
-# settings_ai_scene (Settings → Artificial intelligence, the store around Lumo: home, Voice, Brain, Image, Sentinela; ar too),
-# lumo_scene (the 3D Lumo in the tour, an empty state and About; it also takes docs/brand/mascot/screens),
+# settings_ai_scene (Settings → Artificial intelligence, the store around Alma: home, Voice, Brain, Image, Sentinela; ar too),
+# alma_scene (the 3D Alma in the tour, an empty state and About; it also takes docs/brand/mascot/screens),
 # about_labels_scene (About's list: no label cut, at its own size and narrow; run it in es, de, ar and fi),
 # files_conflict_headless_scene (Files asks on a taken name: Merge, then Replace; the Trash holds the old ones, #263), and
 # theme_tour_scene (any theme in themes/<id>, a community one too, the way a reviewer looks at it: the desktop, two
@@ -18,11 +18,70 @@
 # settings_flatpak_folders_scene (0.8.9.6.3: the folders a Flatpak app may change: Files' Open with sheet, the app picker,
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
+# mail_icloud_scene (#241: an iCloud-style account syncs Mail, Calendars and Contacts apart and only the calendars checked;
+# the sidebars read "iCloud – Calendar" / "iCloud – Contacts"; SCENE_SIZE=1440x900, run it in ar too).
+# mail_window_scene (Mail roadmap stage 1: the new window over a made-up lord-maild: Focused / Other, My Day, the reading pane at
+# the bottom, the Calendar view, Settings → Accounts; nothing real is read or sent) and mail_compose_scene (Mail roadmap stage 2: a reply in
+# the rich text editor, the From pop-up, schedule send, Undo send, the Scheduled folder, Settings → Signatures, Templates, Spelling).
 # clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
 # its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
+# mail_alma_scene (Mail roadmap stage 4: Alma in Mail over a made-up lord-maild and a made-up model: a mail translated, its summary,
+# suggested replies, Ask Alma's confirmation card, Undo, Alma activity, a refused order, a question, Settings → Alma; run it in es).
+# backup_item_scene (0.8.10: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
+# Hands, the arrow turning while a backup runs and nothing else repainted, the error badge, Reduce motion's pulse; every theme).
+# files_sidebar_headless_scene (#303: Files' sidebar and folder glyphs: the home folder in three views, a Favorite's and the
+# Trash's right-click menus, Settings → Sidebar; run it with every official theme, dark and light, and in ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
+# launcher_terminal_scene (0.8.10: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
+# App launcher's switch on; the System chip and a search for "term" both ways, and the switch; SCENE_SIZE=1920x1080).
+# menus_scene (0.8.10: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
+# window with a very long title: a real width, the SDK's cap, labels and shortcuts inside, the long title cut, Profiles'
+# tag submenu beside it; run it with every official theme, dark and light, ar too; SCENE_SIZE=1920x1080).
+# mail_html_scene (0.8.10: Mail opens the synthetic newsletters and receipts of tests/mail_html/ on a 900 and a 600 px
+# paper, a screenshot each, with how long each took to show and the longest the app stayed busy; SCENE_SIZE=1600x2400).
+# hands_banner_headless_scene (2026-12-04: Hands' banner whole, its idle pill, the "Hands is paused" notice and its small pill,
+# the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
+# settings_sound_scene (#332: Settings → Sound over a made-up sound server: a card left on Pro Audio has a row that says
+# so, its pop-up names the modes, the choice sends the card's own profile and is remembered; nothing real is changed).
+# settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
+# the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
+# style, dark and light, ar too).
+# greeter_scene (0.8.10, #337 and #341: the login and lock screen over a made-up lord-sessiond: the language list fits
+# the display and scrolls, every key, Arabic, the keyboard list; a saved English gives way to the computer's language,
+# a pick stays; run it with the greeter theme at SCENE_SIZE=1024x768, 1366x768 and 1920x1080; GREETER_LANG=pt_BR.UTF-8).
+# settings_appearance_narrow_scene (0.8.10, #328: Settings → Appearance with its page 760, 880 and 1000 px wide: the
+# panel's buttons end inside it and the search row starts under it; then the bar under the page in a narrow window;
+# SCENE_SIZE=1600x1000, run it in fr too).
+# settings_language_scene (0.8.10: Settings → Language & Region → Preferred languages: the count in the header, the
+# rows' places, the buttons by name as an agent reads them, a language added through the pop-up, moved, made primary and
+# removed, the whole list, "Ask for a language" (the address only recorded), the bar from 1000 to 540 px of window; all in
+# the private home, no region changed; SCENE_SIZE=1440x900, run it in es, en, ar, fr and de).
+# settings_region_follow_scene (QA 228: Appearance's categories two to a row where two fit, at six window widths; with
+# LANG=es_AR and no region chosen, French added moves LANG and the region to fr_FR and Spanish first again brings es_AR
+# back, nothing saved; a region picked with Change… stays; Settings stays on Language & Region after each change; needs
+# fr_FR, es_AR and es_MX generated; run it in es at SCENE_SIZE=1600x1700).
+# desk_icons_scene (#307: the desktop's icons, sdk/deskicons.jsx, mounted through a widget type when the theme
+# doesn't draw them), desk_icons_flow_scene (Flow's icons round widgets, the menu bar and the Dock), classic_deskicons_scene
+# (Classic's icons; run it with classic), ws_desk_icons_scene (the icons in Workspaces round its empty-activity card and a
+# widget; run it with workspaces), desk_dnd_scene (their drag and drop: the grid, folders, Trash, Files, LordOS and Linux
+# apps, a Linux app's .eml), desk_icons_all_scene (the same icon checks in every official theme: drawn, clear of a widget,
+# F2 rename, opening) and desk_icons_switch_scene (Settings → Desktop & Dock → Desktop icons' switch: on, off and on again
+# in every official theme, the icons following it; run it in es and ar too).
+# settings_wifi_held_scene (#350: Settings → Network → Wi-Fi while ifupdown holds the card: the kernel's view read-only, no
+# scan, no "not in range", the hand-over button; then net-manage and the scan; over a made-up lord.net; run it in es too).
+# fullscreen_desktops_headless_scene (0.8.10: full screen in its own desktop: the Text Editor's own desktop, the bars away and
+# back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
+# default, classic and luna, and with workspaces, which keeps full screen in place).
+# disks_resize_scene (0.8.10: Disks' resize over a made-up helper answering disk-resize-probe and disk-resize: free space
+# where it is, the Resize dialog, the pending list with Undo, the dry run, the confirmation, the run's log, the report and
+# the table backup in the home folder, the refusals with what to do; SCENE_SIZE=1440x1000, run it in es and ar too).
+# cube_flat_scene (the desktop cube on the CPU path, sdk/cubeflat.js: a switch held at a quarter, half and three quarters
+# of the turn, both faces drawn, then at rest; a device too slow for it gets the slide; run it in en, es and ar).
+# cube_shell_scene (the desktop cube: the Cube theme's own shell, its pills with four desktops in the pager, the reef, glass
+# windows, a switch with Cube chosen but no lord.cube, and Settings → Desktop & Dock's Desktop cube rows; needs
+# LordOS-themes-official's cube/ in themes/cube; run it in en dark and light, es and ar).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
@@ -32,12 +91,16 @@
 #   SCENE_TIMEOUT (seconds, default 170): how long the server runs, for a longer scene.
 #   SCENE_SIZE (WxH, default 1280x800): the headless screen's size.
 #   SCENE_GPU (default 0): LORD_GPU for the server.
+#   SCENE_ARGS: more lord-server arguments (e.g. --profile, which logs each frame's repainted share); SCENE_LOG=1 keeps
+#   the server's log (and its compositor.log) as OUT_DIR/<scene>-<theme>-<language>-<mode>-server.log.
 #   SCENE_COMMUNITY (an installed community style's folder, e.g. ~/.local/share/lordos/themes/celeste): copied into the
 #   private home and chosen (its crash count and watchdog stop cleared in the copy), run from the theme given.
 #   window_corners_scene (0.8.9.6.3, 2026-11-29: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
 #   maximize and restore, rounded in both; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
 #   restart: the server is started a second time on the same home (the scene's driver is told RESTART=1), to check what
 #   persists across a new session.
+# flow_green_glyph_scene (0.8.10, Flow: the green light's tiling glyph at the four button sizes, at rest and with the
+# pointer on the lights, focused and unfocused, then the tiling menu from it; run it with default, dark and light, and ar).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
@@ -93,7 +156,7 @@ run() {
     rm -f "$D/home/.cache/lordos/shell.log"
     env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
         XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU="${SCENE_GPU:-0}" LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
-        ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" >"$D/server.log" 2>&1 &
+        ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" ${SCENE_ARGS:-} >"$D/server.log" 2>&1 &
     P=$!
     # the scene's client.sh, when there is one, starts its own Wayland clients once the socket is there (`client.sh RUNTIME`)
     C=
@@ -109,6 +172,7 @@ run() {
     cat "$D/home/.cache/lordos/shell.log" >>"$D/all.log" 2>/dev/null
     [ -n "$C" ] && kill "$C" 2>/dev/null
     kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null; P=
+    [ -n "$SCENE_LOG" ] && cat "$D/server.log" "$D/home/.cache/lordos/compositor.log" >"$OUT/$SCENE-$THEME-$LANGID-$MODE-$2server.log" 2>/dev/null
     for k in $(seq 1 40); do [ -f "$D/home/shot-$k.png" ] && mv "$D/home/shot-$k.png" "$OUT/$SCENE-$THEME-$LANGID-$MODE-$2$k.png"; done
 }
 bundle 0

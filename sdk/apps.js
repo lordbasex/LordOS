@@ -24,9 +24,10 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
-import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed } from './windows.js';
+import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
+import { launcherGrid } from './launchergridmodel.js';
 import { refreshOptionalApps } from './optionalapps.js';
 import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps.js';
 import { isGuestAppId } from './guestappsmodel.js';
@@ -158,17 +159,22 @@ locale.subscribe(refreshApps);
 
 // Deactivated built-in apps (Store → Installed, sdk/appsoffmodel.js) are left out; { all: true } keeps
 // them, marked off: true (the Store's Installed page, which turns them back on).
-export function useLauncherApps({ all = false } = {}) {
+// { grid: true } (0.8.10): the list an app launcher's grid, its category chips and its own search box show, every
+// theme's: terminal programs (Terminal=true entries, other terminal emulators; sdk/launchergridmodel.js) are left out
+// unless Settings → Desktop & Dock → App launcher turns them on (settings.launcherTerminalApps). They still launch, and
+// the system search still finds them (it is given the whole list).
+export function useLauncherApps({ all = false, grid = false } = {}) {
   const lin = useStore(linux);
   const fps = useStore(flatpak);
   useStore(settings, (s) => s.appsOff);
+  const showTerminal = useStore(settings, (s) => s.launcherTerminalApps === true);
   useEffect(refreshApps, []);    // an app installed outside the Store (a terminal, another app's installer) shows the next time a list opens
   useStore(locale);
   useStore(appRegistry);
   const web = useStore(webApps);
   useEffect(refreshWebApps, []);
   useStore(guestLauncherApps);
-  return launcherList(lin, fps, web, all);
+  return launcherList(lin, fps, web, all, grid && !showTerminal);
 }
 
 // An installed Flatpak app the shell lists (its id, without "flatpak:"), from the list already read: no native call
@@ -185,7 +191,7 @@ export function launcherAppsNow() {
 // cards (each one asked) and the start menu used to make and sort it on every render, ~1600 names with Linux
 // apps installed. Kept: the inputs it was made from (stores' values, which change identity when they change).
 let made = { deps: null, every: [], views: new Map() };
-function launcherList(lin, fps, web, all) {
+function launcherList(lin, fps, web, all, noTerminal = false) {
   const deps = [lin, fps, web, appRegistry.get(), locale.get(), guestLauncherApps.get()];
   if (!made.deps || deps.some((d, i) => d !== made.deps[i])) {
     const own = listApps().map((a) => ({ ...a, kind: a.package ? 'package' : 'lordos', name: appName(a) }));
@@ -193,11 +199,12 @@ function launcherList(lin, fps, web, all) {
     made = { deps, every: sortByName([...own, ...lin, ...fps, ...webItems(web), ...guestItems(guestLauncherApps.get())], (a) => a.name), views: new Map() };
   }
   const off = appsOff();
-  const key = `${all ? 1 : 0}\n${off.join('\n')}`;
+  const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}\n${off.join('\n')}`;
   let out = made.views.get(key);
   if (!out) {
     const every = made.every;
     out = all ? (off.length ? every.map((a) => (a.kind === 'lordos' && off.includes(a.id) ? { ...a, off: true } : a)) : every) : launchable(every, off);
+    if (noTerminal) out = launcherGrid(out, false);
     if (made.views.size > 8) made.views.clear();
     made.views.set(key, out);
   }
@@ -359,6 +366,8 @@ function linuxOwnIcon(w, name) {
   return C;
 }
 
+// a Linux window full screen in its own desktop: that desktop is named after its app (sdk/windows.js desktopName)
+setTransientNamer(windowAppName);
 export function windowAppName(w) {
   if (!w) return '';
   // a guest's window (Machines' apps mode): its app's name as the guest said it, and the machine's

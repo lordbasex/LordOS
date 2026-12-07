@@ -5,7 +5,7 @@
   "lead": "Write LordOS to an SD card or a USB stick from your computer and set up the Raspberry Pi 5's first boot. Screen by screen, in about ten minutes.",
   "version": "Version {v} · free and open source · collects nothing",
   "alsoIn": "Already on LordOS? It’s in App Launcher → System.",
-  "hello": "Hi, I'm Lumo! I'll walk you through every screen.",
+  "hello": "Hi, I'm Alma! I'll walk you through every screen.",
   "heroAlt": "LordOS Imager: choose your device",
   "needTitle": "What you need",
   "need": [
@@ -22,7 +22,7 @@
   "videoFallback": "Your browser can't play this video. Download it:",
   "tocLabel": "Steps",
   "stepWord": "Step",
-  "tipFrom": "Lumo's tip",
+  "tipFrom": "Alma's tip",
   "open": "Open larger",
   "steps": [
     {
@@ -71,7 +71,7 @@
     },
     {
       "id": "done", "title": "Done!",
-      "text": "Lumo celebrates and lists what comes next, with the exact name of your board on the network and the commands for remote login and remote desktop. A sound and a notification tell you it's finished.",
+      "text": "Alma celebrates and lists what comes next, with the exact name of your board on the network and the commands for remote login and remote desktop. A sound and a notification tell you it's finished.",
       "shots": [["19-done", "Done: written, verified and ejected, with the next steps"]]
     },
     {

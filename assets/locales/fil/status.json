@@ -10,6 +10,19 @@
   "disk.unmounted": "Na-unmount",
   "disk.unmountedPath": "Na-unmount ang {path}",
   "disk.verified": "Na-verify (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Susuriin ng ibang operating system ang partition na ito (chkdsk) sa susunod na pagsisimula nito. Normal iyon",
+  "disk.resize.plugIn": "Nasa baterya ang computer: isaksak ito bago mag-apply",
+  "disk.resize.batteryLow": "Mas mababa sa 50% ang baterya: isaksak ang computer, o tatanggihan ang pag-apply",
+  "disk.resize.xfsGrowOnly": "Puwedeng palakihin ang XFS, pero hindi paliitin",
+  "disk.resize.backupFirst": "I-back up ang mahahalagang file bago paliitin ang isang partition",
+  "disk.resize.restoringTable": "Ibinabalik ang dating partition table",
+  "disk.resize.tableRestored": "Bumalik na ang dating partition table, eksakto gaya ng dati",
+  "disk.resize.writingTable": "Isinusulat ang partition table",
+  "disk.resize.shrinkingFs": "Pinaliliit ang file system",
+  "disk.resize.growingFs": "Pinalalaki ang file system",
+  "disk.resize.kernelRefused": "Hindi tinanggap ng system ang bagong laki ({errno})",
+  "disk.resize.sandboxFailed": "Hindi mapatakbo ang tool ng file system sa protected mode nito",
+  "disk.resize.tableSaved": "Na-save ang partition table sa {path}",
   "hw.caseSet": "Case: {case}",
   "hw.firmwareChecked": "Nasuri ang firmware",
   "hw.memoryNoTables": "Walang nakalistang memory module ang firmware",
@@ -32,6 +45,7 @@
   "install.stepFailed": "Pumalya ang {program} (code {code})",
   "install.timezoneWarning": "Babala: hindi maitakda ang time zone",
   "install.tabletPowerWarning": "Babala: hindi maitakda ang power button para sa tablet",
+  "install.grubMetaWarning": "Babala: hindi ma-set up ang package na {package} ng GRUB. Nagsisimula ang system, pero hindi ire-renew ng mga update ng GRUB ang boot loader nito",
   "lang.installed": {
     "one": "{count} package ang na-install para sa “{lang}”",
     "other": "{count} package ang na-install para sa “{lang}”"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Na-save ang memory na puwedeng i-lock ng mga makina",
   "vm.memlockSet": "Na-lock ang memory ng makina",
   "dkms.mokState": "Susi ng Secure Boot: {state}",
-  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart."
+  "dkms.mokPassword": "Ie-enroll ang susi sa susunod na restart.",
+  "net.managedWifi": "Pinamamahalaan na ng LordOS ang {name}. Piliin ang Wi-Fi network mo at i-type ang password nito.",
+  "install.dryRun": "Pagsubok lang: walang naisulat; {count} pagsulat ang gagawin",
+  "install.bios.restoring": "Ibinabalik ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restored": "Nasa dati na ang simula ng disk at ang BIOS boot partition",
+  "install.bios.restoreFailed": "Hindi maibalik ang simula ng disk. Nasa {sector0} at {biosgrub} ang mga kopya",
+  "install.bios.notRestored": "Hindi naibalik ang simula ng disk"
 }

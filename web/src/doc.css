@@ -79,7 +79,7 @@
 
 /* feature page */
 .fhero{display:flex;flex-wrap:wrap;gap:28px 48px;align-items:center;padding-top:56px;padding-bottom:24px}
-.fhero-lumo{flex:0 0 auto;width:min(300px,70vw);height:auto;margin:0 auto}
+.fhero-alma{flex:0 0 auto;width:min(300px,70vw);height:auto;margin:0 auto}
 .fhero-txt{flex:1 1 420px;min-width:0}
 .fhero h1{margin:0;font-size:clamp(36px,5vw,60px);line-height:1.05;letter-spacing:-.03em;font-weight:800}
 .ftag{margin:12px 0 0;font-size:19px;color:var(--muted);line-height:1.5}
@@ -152,7 +152,7 @@
   .dia-flow .de-label{max-width:none}
   .bubble::before{left:40px;top:-12px;border-left:1.5px solid var(--chip-line);border-bottom:0;border-top:1.5px solid var(--chip-line)}
   .pn{grid-template-columns:1fr}.pn .next{grid-column:1}
-  .fhero-lumo{width:200px}
+  .fhero-alma{width:200px}
 }
 @media print{
   :root{color-scheme:light}

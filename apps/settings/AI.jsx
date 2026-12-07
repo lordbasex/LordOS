@@ -1,7 +1,7 @@
-// Settings → Artificial intelligence (0.8.9.6.2): a store around Lumo (docs/AI.md). At the top Lumo with the chain of
+// Settings → Artificial intelligence (0.8.9.6.2): a store around Alma (docs/AI.md). At the top Alma with the chain of
 // its pieces (Ear → Brain → Voice → Eyes → Hands, each ✓ when installed; the Hands when they are turned on) and "Talk
-// to Lumo", disabled until the Ear and Lumo's own agent exist (Hands serves outside agents such as Claude Code); then a
-// search with the filters All, Installed and one per capability (each with its count); "What Lumo can do": the
+// to Alma", disabled until the Ear and Alma's own agent exist (Hands serves outside agents such as Claude Code); then a
+// search with the filters All, Installed and one per capability (each with its count); "What Alma can do": the
 // functions of the one brain with their level (✨ Writing, Sentinela and Hands work today and open their own pages; the
 // others are "coming soon"); the capabilities as cards (Brain, Ear, Voice, Vision, Image; Vision counts its reading
 // languages, Tesseract's OCR data, not models) and one row of each; a
@@ -17,28 +17,32 @@
 // 'sentinela' }. Vision is Tesseract (the confined lord-ocr helper) with Debian's language data. Image is Real-ESRGAN in
 // the confined lord-upscale helper (sdk/upscale.js), its two models installed and removed as the lordos-ai-esrgan-*
 // packages, tried on the sheet with "Enhance a picture…" (opened with { section: 'ai', page: 'img' }, as Files' "Get AI
-// image tools…" does). The Ear (Whisper) is not inside LordOS yet: its cards show their facts and "coming soon". The pure
-// parts are sdk/aistore.js.
+// image tools…" does). The Ear is Whisper in the confined lord-stt helper (0.8.10; docs/VOICE.md "Dictation"), its
+// three models installed and removed as the lordos-ai-whisper-* packages; Mail's Dictate uses the first installed of
+// small, turbo and base. The pure parts are sdk/aistore.js.
 import {
-  View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Lumo, useTheme, useLocale,
+  View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Alma, useTheme, useLocale,
   tOptional, useSettings, useStore, useKeyboard, direction, media, admin, formatBytes, spacing, typeScale, settings,
   VOICE_DEFAULTS, speakAvailable, previewVoice, tryVoice, player as voicePlayer, VOICE_LANGS, voiceLabel, voicePackage, modelPackage, hasVoice,
   PREVIEWS_PACKAGE, scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName,
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
-  removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
-  upscaleModels, enhanceImage, openFileWithApps,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands,
+  removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
+  upscaleModels, enhanceImage, openFileWithApps, dictationModels,
+  handsStatus,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
-  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
-  eyeEntries, earEntries, imageEntries, lumoState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
+  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, earPackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
+  eyeEntries, earEntries, imageEntries, almaState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
   BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainCores,
 } from '../../sdk/aistore.js';
 import { Stack, Section, SettingRow, Note, Actions, tint } from './ui.jsx';
 import { PersonalVoiceSheet } from './PersonalVoice.jsx';
 import { SentinelaSettings } from './Sentinela.jsx';
 import { subPage } from './subpage.js';
+import { HandsDetail } from './HandsPage.jsx';
+import { handsPlaceFor } from './handsnav.js';
+import { isHandsPlace } from './handspagemodel.js';
 
 const BACKENDS = ['auto', 'cpu', 'gpu'];
 const QUALITIES = ['auto', 'standard', 'hd'];
@@ -65,6 +69,10 @@ const removeOcr = (list) => admin.run('pkg-remove', ocrNames(list));
 const imageNames = (list) => { if (!list.length || !list.every(imagePackageOk)) throw new Error('not an image model package'); return list.join(' '); };
 const installImage = (list, onP) => admin.run('pkg-install', imageNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
 const removeImage = (list) => admin.run('pkg-remove', imageNames(list));
+// the Ear's models (lordos-ai-whisper-*), the same way: only those packages
+const earNames = (list) => { if (!list.length || !list.every(earPackageOk)) throw new Error('not a dictation model package'); return list.join(' '); };
+const installEar = (list, onP) => admin.run('pkg-install', earNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
+const removeEar = (list) => admin.run('pkg-remove', earNames(list));
 
 // The width of a box after layout (the page column narrows with the window), as the wallpaper gallery does.
 function useWidth(ref, fallback) {
@@ -153,6 +161,8 @@ function ModelCard({ e, w, ctx }) {
   const percent = ctx.percentOf(e.id);
   const facts = [e.bytes ? formatBytes(e.bytes) : null, e.ramMb ? tr('settings.aiStore.ram', { size: formatBytes(e.ramMb * 1048576) }) : null, e.license || null].filter(Boolean);
   const dim = e.state === 'soon';
+  // the model measured for Alma to act on the computer (sdk/llmcatalog.js `hands: 'recommended'`)
+  const handsMark = e.kind === 'llm' && e.model && e.model.hands === 'recommended';
   return (
     <View focusable onClick={() => ctx.open(e)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') ctx.open(e); }}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
@@ -162,6 +172,7 @@ function ModelCard({ e, w, ctx }) {
         <View style={{ position: 'absolute', top: 7, insetInlineEnd: 7, flexDirection: 'row', gap: 4 }}>
           {e.inUse ? <Tag tone="dark" label={tr('settings.aiStore.tag.inUse')} /> : null}
           {e.recommended && !e.inUse ? <Tag tone="dark" label={tr('settings.aiStore.tag.recommended')} /> : null}
+          {handsMark ? <Tag tone="dark" label={tr('settings.aiStore.tag.hands')} /> : null}
           {e.state === 'soon' ? <Tag tone="dark" label={tr('settings.aiStore.tag.soon')} /> : null}
         </View>
         {e.state === 'soon' || percent != null ? null : (
@@ -200,9 +211,9 @@ function Grid({ list, avail, ctx }) {
   );
 }
 
-// ---- the top: Lumo and its pieces ----
+// ---- the top: Alma and its pieces ----
 
-function LumoHero({ st, width }) {
+function AlmaHero({ st, width }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const narrow = width < 560;
@@ -210,10 +221,12 @@ function LumoHero({ st, width }) {
   return (
     <View style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: 20, padding: 18, borderRadius: 14,
       border: `1px solid ${t.separator}`, background: t.mode === 'dark' ? 'linear-gradient(135deg, #2c2148, #241d33 55%, #2d1b2b)' : 'linear-gradient(135deg, #ece6ff, #f6f2fb 55%, #fbe9f1)' }}>
-      <Lumo pose={st.pose} size={140} />
+      <Alma pose={st.pose} size={140} />
       <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.lumo.title')}</Text>
-        <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.lumo.sub')}</Text>
+        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.title')}</Text>
+        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.tagline')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.acronym')}</Text>
+        <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.alma.sub')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
           {st.pieces.map((p, i) => (
             <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -229,17 +242,17 @@ function LumoHero({ st, width }) {
             </View>
           ))}
         </View>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.lumo.ready', { ready: st.ready, total: st.total })}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.ready', { ready: st.ready, total: st.total })}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: 2 }}>
-          <Button primary small disabled={!st.canTalk} label={tr('settings.aiStore.lumo.talk')} onClick={() => {}} />
-          {!st.canTalk ? <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.lumo.talkSoon')}</Text> : null}
+          <Button primary small disabled={!st.canTalk} label={tr('settings.aiStore.alma.talk')} onClick={() => {}} />
+          {!st.canTalk ? <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.alma.talkSoon')}</Text> : null}
         </View>
       </View>
     </View>
   );
 }
 
-// ---- what Lumo can do: the one brain's functions ----
+// ---- what Alma can do: the one brain's functions ----
 
 const fnName = (f, tr) => (f.id === 'sentinela' ? tr('sentinela.name') : f.id === 'writing' ? tr('writing.name') : f.id === 'hands' ? tr('hands.name') : tr(`settings.aiStore.fn.${f.id}`));
 const fnExample = (f, tr) => (f.id === 'writing' ? tr('writing.example') : f.id === 'hands' ? tr('hands.example') : tr(`settings.aiStore.fnExample.${f.id}`));
@@ -316,7 +329,6 @@ function CapHeader({ cap }) {
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text style={{ fontSize: typeScale.largeTitle, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr(`settings.aiStore.cap.${cap}`)}</Text>
-          {cap === 'ear' ? <Tag label={tr('settings.aiStore.tag.soon')} /> : null}
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr(`settings.aiStore.tech.${cap}`)}</Text>
         <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr(`settings.aiStore.capDesc.${cap}`)}</Text>
@@ -383,7 +395,7 @@ function TryBox({ e, ctx }) {
       if (!text.trim() || busy) return;
       setBusy(true);
       setOut('');
-      const r = await translateWithLumo(text.trim(), { model: e.model.id });
+      const r = await translateWithAlma(text.trim(), { model: e.model.id });
       setBusy(false);
       setOut(r.ok ? r.text : errorText(r.error));
     };
@@ -535,7 +547,8 @@ function Sheet({ e, ctx, onClose }) {
   const percent = ctx.percentOf(e.id);
   const busy = !!ctx.job;
   const installed = e.state === 'installed', soon = e.state === 'soon';
-  const sub = [tr(`settings.aiStore.cap.${e.cap}`), tr(`settings.aiStore.tech.${e.cap}`), e.recommended ? tr('settings.aiStore.recommended') : null].filter(Boolean).join(' · ');
+  const sub = [tr(`settings.aiStore.cap.${e.cap}`), tr(`settings.aiStore.tech.${e.cap}`), e.recommended ? tr('settings.aiStore.recommended') : null,
+    e.kind === 'llm' && e.model && e.model.hands === 'recommended' ? tr('settings.aiStore.hands') : null].filter(Boolean).join(' · ');
   // the brain's models: the functions that really use the model, from the list of functions, and Monitor's Investigate
   const used = e.cap === 'brain' && e.kind !== 'engine'
     ? tr('writing.brain.usedBy', { list: llmFunctions().map((f) => fnName(f, tr)).join(', ') })
@@ -780,88 +793,7 @@ function WritingPage({ ready, onBrain }) {
   );
 }
 
-// ---- Hands: an AI agent using this computer (docs/HANDS.md) ----
-// The whole page is handsDeny: an agent never reads it, clicks it or sees it in a screenshot, so it can't turn itself on,
-// widen its allowlist or answer for the person. On is for this session only (lord-server forgets it at the next login).
-
-// the commands the Hands page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project, not only
-// the folder the command runs in
-export const HANDS_MCP_ADD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
-export const HANDS_MCP_QA = 'lordos-mcp --headless notes';
-
-function HandsPage() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  useStore(settings);
-  const st = useStore(handsStatus);
-  useEffect(() => { refreshHands(); }, []);
-  const allow = handsAllowSaved();
-  const motion = handsMotionSaved();
-  const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
-  const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
-  const clients = (st.clients || []).filter((c) => c.state !== 'free');
-  const line = (k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>;
-  return (
-    <View handsDeny style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, border: `1px solid ${t.separator}`, backgroundColor: t.control }}>
-        <Text style={{ fontSize: 24 }}>🖐</Text>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.toggle')}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.what')}</Text>
-        </View>
-        <Toggle on={!!st.on} onChange={(v) => setHandsOn(v)} />
-      </View>
-      <Note>{tr('hands.settings.session')}</Note>
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.can')}</Text>
-        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'].map(line)}
-      </View>
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.never')}</Text>
-        {['hands.settings.never1', 'hands.settings.never2', 'hands.settings.never3', 'hands.settings.never4'].map(line)}
-      </View>
-      <Note>{tr('hands.settings.stop')}</Note>
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.allowTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>
-          {allow.length ? tr('hands.settings.allowSome', { count: allow.length }) : tr('hands.settings.allowAll')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {apps.map((a) => <View key={a.id} style={{ width: 180 }}><Checkbox checked={allow.includes(a.id)} label={a.name} onChange={(v) => toggleApp(a.id, v)} /></View>)}
-        </View>
-      </View>
-      {/* how the agent's cursor moves (docs/HANDS.md "The agent's cursor"): like a person, or at once */}
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.motionTitle')}</Text>
-        <View style={{ flexDirection: 'row' }}>
-          <Segmented small value={motion} onChange={setHandsMotion}
-            options={[['human', tr('hands.settings.motionHuman')], ['machine', tr('hands.settings.motionMachine')]]} />
-        </View>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>
-          {tr(motion === 'machine' ? 'hands.settings.motionMachineHint' : 'hands.settings.motionHumanHint')}</Text>
-      </View>
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ flex: 1, fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.clients')}</Text>
-          {clients.length ? <Button small destructive label={tr('hands.banner.stop')} onClick={stopHands} /> : null}
-        </View>
-        {clients.length ? clients.map((c) => (
-          <View key={c.bus} style={{ padding: 10, gap: 2, borderRadius: 10, backgroundColor: t.control }}>
-            <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{`${c.name} · ${tr(`hands.state.${c.state}`)}`}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', direction: 'ltr' }}>{c.exe || tr('hands.prompt.unknownProgram')}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.actions', { count: c.actions || 0 })}</Text>
-          </View>
-        )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.noClients')}</Text>}
-      </View>
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.howTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.how')}</Text>
-        <CommandBlock text={HANDS_MCP_ADD} />
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.qa')}</Text>
-        <CommandBlock text={HANDS_MCP_QA} />
-      </View>
-    </View>
-  );
-}
+// ---- Hands: an AI agent using this computer (docs/HANDS.md): HandsPage.jsx, a column of its own and one page per entry ----
 
 // ---- the page ----
 
@@ -870,14 +802,15 @@ export function AISettings({ alert }) {
   const { t: tr, lang: uiLang } = useLocale();
   const t = useTheme();
   useStore(settings);
-  const view = useStore(subPage);                      // a capability's page, 'sentinela', or null: the store
-  const setView = (v) => subPage.set(v || null);
+  const view = useStore(subPage);                      // a capability's page, 'sentinela', a Hands place ('hands/alma'), or null: the store
+  const setView = (v) => subPage.set(handsPlaceFor(v) || null);   // 'hands' opens one of Hands' own pages (handsnav.js)
   const eng = useStore(sentinelaEngine);
   const [conf, setConf] = useState(voiceConf);
   const [scan, setScan] = useState(scanVoices);
   const [previews, setPreviews] = useState(hasPreviews);
   const [tess, setTess] = useState(readTess);
   const [ups, setUps] = useState(upscaleModels);   // Image's models lord-upscale finds
+  const [ears, setEars] = useState(dictationModels);   // the Ear's models lord-stt finds
   const [sizes, setSizes] = useState(null);
   const [lang, setLang] = useState(() => (VOICE_LANGS.some((l) => l.id === uiLang) ? uiLang : 'es'));
   const [job, setJob] = useState(null);            // { key, done, total } while a package downloads
@@ -898,7 +831,7 @@ export function AISettings({ alert }) {
   const p = sentinelaPrefs();
   const installedLlm = new Set((eng.models || []).map((m) => m.id));
   const chosen = p.model && installedLlm.has(p.model) ? p.model : null;
-  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); setUps(upscaleModels()); refreshSentinelaEngine(); measure(); };
+  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); setUps(upscaleModels()); setEars(dictationModels()); refreshSentinelaEngine(); measure(); };
   const saveConf = (patch) => { try { setConf(setVoiceConf(patch)); } catch (e) { setMsg({ ok: false, text: e.message }); } };
   const run = async (key, fn) => {
     if (job) return;
@@ -932,13 +865,13 @@ export function AISettings({ alert }) {
 
   const entries = [
     ...brainEntries(LLM_MODELS, eng, chosen),
-    ...earEntries(),
+    ...earEntries(ears),
     ...voiceEntries(VOICE_LANGS, scan, conf.voices || {}),
     ...eyeEntries(tess.ready, tess.codes),
     ...imageEntries(ups),
   ];
   const handsOn = !!useStore(handsStatus).on;
-  const lumo = lumoState(entries, { handsOn });
+  const alma = almaState(entries, { handsOn });
 
   // what each sheet offers; a voice of the page's language, model or own voice as the old Voice page did
   const voiceReady = (e) => {
@@ -1006,6 +939,9 @@ export function AISettings({ alert }) {
           rescan();
         } catch (err) { setMsg({ ok: false, text: err.message }); }
       }, { destructive: true, needsIdle: false });
+    } else if (e.kind === 'stt') {
+      if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeEar([e.package])), { destructive: true });
+      else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installEar([e.package], onP)), { primary: true });
     } else if (e.kind === 'upscale') {
       if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeImage([e.package])), { destructive: true });
       else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installImage([e.package], onP)), { primary: true });
@@ -1032,13 +968,9 @@ export function AISettings({ alert }) {
   const avail = width;
 
   let body;
-  if (view === 'hands') {
-    body = (
-      <View style={{ gap: 20 }}>
-        <Crumb here={tr('hands.name')} onBack={() => setView(null)} />
-        <HandsPage />
-      </View>
-    );
+  if (isHandsPlace(view)) {
+    // Hands: its own column (index.jsx draws it) and one short page per entry; a bare 'hands' shows what it stands for
+    body = <HandsDetail place={handsPlaceFor(view)} onBrain={() => setView('brain')} />;
   } else if (view === 'writing') {
     body = (
       <View style={{ gap: 20 }}>
@@ -1082,7 +1014,7 @@ export function AISettings({ alert }) {
     const fnFound = filter === 'all' ? matchFunctions(FUNCTIONS, query, (f) => fnName(f, tr), (f) => fnExample(f, tr)) : [];
     body = (
       <View style={{ gap: 20 }}>
-        <LumoHero st={lumo} width={width} />
+        <AlmaHero st={alma} width={width} />
         <View style={{ gap: 10 }}>
           <SearchField value={query} onChange={setQuery} placeholder={tr('settings.aiStore.search')} style={{ width: '100%' }} />
           <Chips value={filter} onChange={setFilter}

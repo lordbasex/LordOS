@@ -1,6 +1,6 @@
 {
   "id": "sysinfo",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "System Information",
   "description": "Every piece of hardware detected and what LordOS makes of it",
   "size": [
@@ -15,5 +15,51 @@
   "permissions": [
     "system:read"
   ],
-  "category": "System"
+  "category": "System",
+  "skills": [
+    {
+      "id": "show",
+      "risk": "write",
+      "how": "Its tabs are \"{t:sysinfo.tab.overview}\", \"{t:sysinfo.tab.hardware}\", \"{t:sysinfo.tab.compat}\", \"{t:sysinfo.tab.checks}\", \"{t:sysinfo.tab.perf}\" and \"{t:sysinfo.tab.report}\": open_app sysinfo, then click the tab the order names. Then done.",
+      "say": {
+        "en": [
+          "hardware information",
+          "hardware details",
+          "hardware compatibility",
+          "system checks"
+        ],
+        "es": [
+          "información del hardware",
+          "detalles del hardware",
+          "compatibilidad del hardware",
+          "comprobaciones del sistema"
+        ],
+        "pt": [
+          "informações do hardware",
+          "detalhes do hardware",
+          "compatibilidade do hardware",
+          "verificações do sistema"
+        ]
+      }
+    },
+    {
+      "id": "refresh",
+      "risk": "write",
+      "how": "To read the hardware again: click the button \"{t:sysinfo.refresh}\". Then done.",
+      "say": {
+        "en": [
+          "refresh the hardware",
+          "detect the hardware again"
+        ],
+        "es": [
+          "actualizar el hardware",
+          "detectar el hardware de nuevo"
+        ],
+        "pt": [
+          "atualizar o hardware",
+          "detectar o hardware de novo"
+        ]
+      }
+    }
+  ]
 }

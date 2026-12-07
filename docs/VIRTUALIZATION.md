@@ -5,7 +5,7 @@ LordOS desktop, on the machine you have, at native speed where the hardware allo
 This is the design, and it follows the Virtual machines item in [ROADMAP.md](ROADMAP.md). Phases 0 to 2, most of Phase 3 and part
 of Phase 4 are built and released (latest release 0.8.9.6.3-beta); see the "Status checklist" below, audited against the code.
 
-**An optional app since 0.8.9.6.3 (in development).** Machines' programs and data (lord-vm, lord-vmdisplay, lord-vmunpack,
+**An optional app since 0.8.9.6.3.** Machines' programs and data (lord-vm, lord-vmdisplay, lord-vmunpack,
 lord-pgpv, the `machines` command, the guest tools discs, the GVT-g ROM, `assets/machines`) are the `lordos-machines`
 package (`tools/iso/mkdeb-machines.sh`), at the same paths and under the same rules as before. A new system doesn't have
 it: Store → LordOS apps installs it, and a system updated from 0.8.9.6.2 keeps it (`lordos` recommends it). Without it
@@ -971,6 +971,18 @@ QEMU parses guest-controlled data all day, so **assume it can be compromised**. 
 `/dev/kvm` is `root:kvm 0660` and our session user isn't in `kvm` (**Measured**). Options: add the user to `kvm` (a closed admin action,
 `vm-enable`, asked once, new login needed) or let the seat rule grant it. Our sessions come from `lord-sessiond`, so seat rules must be
 checked. Decision: `vm-enable`, asked the first time, one question with one sentence of explanation.
+
+**Since 0.8.10** (GitHub #308, the maintainer's decision of 2026-12-02): nothing is asked for inside the app at a first machine.
+The package `lordos-machines` Depends on what a machine of the computer's own architecture runs on (`tools/iso/mkdeb-machines.sh`:
+`qemu-system-x86`, `ovmf`, `qemu-system-modules-opengl`, `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, `virgl-server` on amd64;
+`qemu-system-arm`, `qemu-efi-aarch64` and the same common ones on arm64), so the Store, `apt` and `install.sh` bring them with
+Machines; `vm-enable` stays, unchanged, as the repair for a system that lost one and as the way to add the *other* architecture's
+emulator (optional, for an emulated machine). `/dev/kvm` is allowed to the account as soon as Machines is installed
+(`apps/machines/kvmready.js`: once per session the same `vm-kvm` action is asked for quietly when `/dev/kvm` is there and the
+account can't open it; only an administrator's request is answered), and wherever that didn't happen the app asks before it is
+needed rather than failing after: the assistant's summary holds Create (`createNeeds`), What Machines Needs allows it with its
+button, and a machine's window offers Allow before a start (`kvmGate`). What is not a package stays a download for the machine that
+needs it (installer images, the Windows drivers disc, WinFsp), shown as a download, never as a missing part.
 
 **Built in the alpha** (3.9, The app): the closed admin action is `vm-kvm` (`vm-enable` installs the packages). It adds the session
 user to `kvm` for the next sessions *and* gives them `rw` on `/dev/kvm` now with a POSIX access-list entry written by the helper
@@ -2464,7 +2476,8 @@ the ESP), Ubuntu Server 26.04.1, LordOS 0.8.9 live, virtio-win 0.1.271 (no boot 
 An `.iso` dragged from Files onto the "Use an ISO" tile is picked as if chosen in its file picker (`useFilesDrop`); another
 file says only an .iso goes there. Automatic setup of a Windows guest is **on** by default, and the person may type a
 product key (else the edition's KMS client key, 4.3.1). The requirements check is the app's **What's Missing** page with the admin
-action `vm-enable`, not the Store. The design was:
+action `vm-enable`, not the Store. (Since 0.8.10 the native engine comes as dependencies of `lordos-machines`, and that page is
+the repair path and the other architecture's emulator: 3.4.) The design was:
 
 1. **Choose:** cards.
    - Download: Debian, Ubuntu, Fedora, Kali (built 2026-11-06, 3.9, "The Linux download cards"); LordOS (its live ISO, signed with the release key; since 0.8.9.5, 3.9, "The LordOS card").
@@ -3272,7 +3285,8 @@ working…". A virtiofsd that ends because QEMU closed the connection (a suspend
 **Built (since 0.8.9.5; maintainer's goal 2026-11-20: moving files between this computer and a machine must
 be near-instant, both ways).** Every machine can have one folder of this computer that is only for moving files:
 `<library>/Transfer/<machine folder's name without .lordvm>`, so `~/Machines/Transfer/Ubuntu 26.04/`, shown in Files like any
-folder. It's a shared folder with the fixed tag `LordOS`, writable, served by its own virtiofsd exactly as 6.7's (same arguments,
+folder. It's a shared folder with the fixed tag `LordOS`, writable only for a machine the person allowed (below, "Writing from the
+machine"; read-only otherwise), served by its own virtiofsd exactly as 6.7's (same arguments,
 same sandbox, same cgroup leaf, the descriptor and not the path), and its device is always on PCI slot `0xf` whatever the
 person's own shares are.
 
@@ -3301,6 +3315,90 @@ person's own shares are.
   fixed path is the exception, and it holds no machine folder (the library lists only `<name>.lordvm` directly in it), so the
   guest can't reach a `machine.json`. lord-server refuses a start when the folder is one `fsops_protected` covers, as for a
   writable share.
+- **Writing from the machine** (GitHub #292, approved by the maintainer on 2026-11-29; *in development* after 0.8.9.6.3):
+  a machine writes into its own transfer folder only after the person allows it. Until 0.8.9.6.3 the folder was always
+  writable; now its virtiofsd gets `--readonly` unless the machine is allowed.
+  - **The question:** the first time a machine with the transfer folder starts from its window (`vmwindow.jsx` `begin`),
+    a person-only dialog naming the machine asks "Let "<name>" write into its transfer folder?" with **Read Only** (the
+    default) and **Allow Writing**; Cancel starts nothing and asks again next time. It is `handsDeny` (an AI agent working
+    through Hands can't press it, it hands the turn to the person) and `lord.vm.setTransferWrite`, the only writer of the
+    answer, is in `hands_native_guard` (refused while an agent's input set it off). Configure → Sharing → "The machine may
+    write in it" (Ask, Read only, Read and write; also `handsDeny`) changes it later; it applies from the next start.
+  - **The list:** `~/.config/lordos/machines-transfer.json` (`src/vm/xferwrite.c`), version 3: an array of
+    `{ "id", "dir", "dev", "ino", "nonce", "state": "write" | "read" }` (`dir` only for the log). In `fsops_protected`
+    with its `.tmp`, written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a descriptor of its folder, fsync,
+    rename; one audit line per answer in the compositor log). A list that is a link, another user's, group- or
+    world-writable, larger than 1 MB, not JSON or of another version is never read (every machine is "ask", so read-only)
+    nor overwritten; a malformed entry is left out; past 1,024 answers the oldest is forgotten (that machine is asked
+    again). lord-vm reads it at each start, before its own Landlock: only `"write"` starts the folder writable; a machine
+    that isn't listed, or a start that doesn't come from the window (the CLI, a group's Gateway, autostart), is
+    read-only until the person answers.
+  - **Whose answer it is** (security reviews of 06c607c48 and abad153d4): a machine's id is in its `machine.json`, so
+    an imported machine or a crafted export can carry the id of a machine the person allowed. An answer therefore counts
+    only for the same id in the same machine folder on this computer: its device and inode, and a random nonce
+    lord-server writes into the folder when the person answers (`transfer-grant`, 32 random bytes as 64 hex digits,
+    0600, read without following a link and only when it is this account's and nobody else may write it). The nonce is
+    what a reused inode number can't bring back, on file systems with or without birth times; and no import carries it:
+    Export copies only the machine's own files, and an import refuses any file its manifest doesn't list from
+    `vmx_path_ok`'s names, which `transfer-grant` isn't. A folder without a valid nonce matches nothing. So an import
+    is never answered and starts read-only (even with an allowed folder's nonce copied in: another inode); a Duplicate
+    (same id, its own folder) is asked again and its answer is its own; a machine renamed with the machine off (6.26,
+    the same folder with its nonce) keeps its answer; a folder deleted and made again at the same path is asked again.
+  - **The quarantine** (`src/vm/xferquar.c`): while an allowed machine runs, one child of lord-vm, forked before the
+    folder's writable `virtiofsd` (and before QEMU) and applying lord-vm's own Landlock itself, the same rules lord-vm
+    applies to itself later (so it has exactly lord-vm's rights in the folder and nothing more; a kernel with Landlock
+    that refuses them fails closed), watches the folder and
+    each folder in it with inotify, keeping an `O_PATH` descriptor of each watched folder. The writable `virtiofsd`
+    starts only after the child's first walk (a byte on a pipe, up to 15 s; without it the folder is read-only at that
+    start), so there is no moment at boot when the machine can write unwatched (until 0.8.10's test builds the child
+    started after QEMU, a short window of a second or two). **Each event is acted on at
+    once** (security review of 06c607c48: before, a file could stay executable and unmarked for up to 2 s): a file made,
+    written, whose mode changed or that was moved in is put in quarantine through its own folder's descriptor, and a
+    folder made or moved in is walked and watched at once. The whole folder is still walked again 250 ms after the last
+    change (at most 2 s after the first) and after an inotify overflow, as a safety net. Every regular file loses its
+    exec, set-user-ID, set-group-ID and sticky bits (`07111`) and gets the marks a file sent with Send to LordOS has
+    (6.21): `user.lordos.quarantine`, `user.lordos.from` (the machine's name), `user.lordos.machine` (its id) and
+    `user.xdg.origin.url` (`lordos-machine:<id>`). A file already marked keeps its marks (found by name with
+    `listxattr`, so a file of mode 000 isn't changed again at every walk). Files shows "From <machine>" and never opens a
+    program, an installer, a package or a desktop entry from there with a double click (`apps/files/quarantine.js`); a
+    copy keeps the marks (`fsops_copy_marks`). The folder is in `~/Machines/Transfer`, never an autostart or applications
+    folder, so a desktop entry there has no effect either. The guest can't remove or change the marks: the folder's
+    virtiofsd runs without `--xattr`. virtiofsd 1.13 has no option that masks the guest's mode bits (no umask option;
+    `--translate-uid`/`--translate-gid` only map ids), so the quarantine is what takes them. Anything in a writable
+    transfer folder is treated as the machine's, a file the person put there too (the machine could change it). The walk
+    never follows a link and never leaves the folder: `openat` from the folder's descriptor with `O_NOFOLLOW` at each
+    step; links, FIFOs, sockets and devices are left alone; a file's mode and marks change through an `O_PATH`
+    descriptor of exactly the file that was checked (`/proc/self/fd/N`), never through its name. Nothing is deleted,
+    moved or read. A folder the guest made unreadable (mode 000, 0300…) gets u+rx back through an `O_PATH` descriptor of
+    exactly that folder and is walked at once (also on each attribute change of a folder), so what it holds can't hide
+    from the quarantine. A watched folder moved elsewhere in the tree is walked again where it lands, and each folder's
+    depth is the one that walk finds (security review of abad153d4: a known folder kept its old depth).
+  - **Fail closed** (security reviews of 06c607c48 and abad153d4): the folder is never writable without its
+    quarantine. Before a writable start lord-vm makes and removes a probe file to check that the folder's file system
+    keeps user xattrs; where it doesn't, the folder stays read-only for that start (logged) and the machine's window says
+    why ("The transfer folder is read-only in this machine although you allowed writing…", `VMN_SHARE_LOST` code 2),
+    since taking the exec bits alone isn't enough. While it runs, the child ends with status 3 (`XQ_FAIL`) as soon as a
+    walk reaches a limit (more than 200,000 entries, folders deeper than 64 levels, a folder that can't be read even
+    after u+rx was given back) or a folder can't be watched (more than 4,096 folders, inotify's own limit, out of
+    descriptors), also when inotify can't be used or it can't have `RLIMIT_NOFILE` for 4,096 watches, two descriptors
+    per level and some more; it logs why. **The guest's write is always taken away before the last walk:** when the
+    child ends while the machine runs (a limit, a crash, a fork that failed), lord-vm kills *and reaps* the folder's
+    virtiofsd first, says so in the window ("The transfer folder stopped working in this machine…", `VMN_SHARE_LOST`
+    code 1; the log says why), and only then runs one last walk in a new child of the same rights; when the machine
+    stops, lord-vm likewise kills and reaps that virtiofsd before it asks the child (SIGTERM) for its last walk. The
+    folder comes back at the next start.
+  - **Tests:** `build/xferwrite-test` (124 checks, built with smaller limits: the list and its refusals; an import
+    carrying an allowed id read-only, also with the allowed nonce copied in; a folder made again at the same path asked
+    again; a Duplicate asked again; a rename kept; the nonce changed, removed, a link or writable by others no longer
+    counting; `transfer-grant` not one of `vmx_path_ok`'s names; the quarantine of one file, links in and out, `..` and
+    names with `/` refused; a new file and an exec bit set again quarantined within 150 ms, before the safety-net walk;
+    folders of mode 000 and 0300 read after u+rx, and one shut while watched; each limit failing closed, at start and
+    while running, a watched folder moved past the depth limit, `RLIMIT_NOFILE` too low; the xattr probe; the watcher
+    under lord-vm's own Landlock ruleset with lord-vm's `O_PATH` descriptor), `build/hands-test`
+    (`vm.setTransferWrite` refused to an agent), `build/fsops-test` (the list protected), and `tests/vm_share_boot.sh`
+    with a real Debian 13 guest (2026-11-30, amd64, KVM, in the harness's namespaces: allowed, a set-user-ID script and a
+    desktop entry the guest made executable were here 0644 and marked as the machine's; with the answer "read", the
+    guest's write was refused with "Read-only file system").
 - **Cost:** the shared memory backend (6.7) for every machine that has it: the guest's memory counts in full once touched.
 - **Linux guests:** at each connection of the agent one fixed script (`XFER_MOUNT_SH`, `src/vm/xferguest.h`), as root,
   mounts the tag at `/media/<person>/LordOS` for each person with a home (uid 1000 to 59999, a login shell) with

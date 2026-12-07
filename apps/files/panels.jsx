@@ -4,6 +4,7 @@ import { View, Text, TextInput, Button, ToolbarButton, Hairline, ScrollView, use
 export { ContextMenu } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Preview, kindLabel } from './views.jsx';
+import { shownFileName } from './names.js';
 import { EntryIcon, TagDots, tagTint } from './glyphs.jsx';
 import { tagsOf, commentOf, setComment } from './ops.js';
 import { QuickContent } from './quicklook.jsx';
@@ -22,7 +23,7 @@ export function QuickLook({ e, onClose, index, count }) {
           <Hairline edge="bottom" />
           <ToolbarButton icon="✕" iconSize={12} small title={tr('files.close')} onClick={onClose} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ textAlign: 'center', fontSize: typeScale.headline, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{e.name}</Text>
+            <Text style={{ textAlign: 'center', fontSize: typeScale.headline, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{shownFileName(e)}</Text>
           </View>
           <Text style={{ minWidth: 22, fontSize: typeScale.caption, color: t.textDim, textAlign: 'end' }}>{count > 1 ? `${index + 1} / ${count}` : ''}</Text>
           {markup ? <ToolbarButton icon="✐" small label={tr('files.markup')} title={tr('files.markupHint')} onClick={() => { openMarkup(e.path); onClose(); }} /> : null}
@@ -84,7 +85,7 @@ export function InfoPanel({ e, onClose, openers, extra }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
         <EntryIcon e={e} size={48} dark={t.mode === 'dark'} tint={tagTint(tagsOf(e.path))} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{e.name}</Text>
+          <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{shownFileName(e)}</Text>
           <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{`${kindLabel(e)} · ${size}`}</Text>
         </View>
         <ToolbarButton icon="✕" iconSize={12} small title={tr('files.close')} onClick={onClose} />

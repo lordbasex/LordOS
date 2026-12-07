@@ -6,6 +6,8 @@
   "confirmRestart": "Es sind Sitzungen geöffnet: Nicht gespeicherte Arbeit geht verloren. Trotzdem neu starten?",
   "confirmShutdown": "Es sind Sitzungen geöffnet: Nicht gespeicherte Arbeit geht verloren. Trotzdem ausschalten?",
   "error": "Die Sitzung konnte nicht geöffnet werden.",
+  "langNone": "Keine Sprache gefunden",
+  "langSearch": "Sprachen suchen",
   "locked": "Bildschirm gesperrt",
   "noUsers": "Keine Benutzer",
   "password": "Passwort",

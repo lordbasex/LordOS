@@ -8,7 +8,8 @@
 //
 // The animation: the windows arriving slide a little and fade in, on their cached raster, by setting
 // the transform of each one's node (lord.setStyle: no React render per frame). A short timer loop runs
-// only during a switch, and none at all with Reduce motion.
+// only during a switch, and none at all with Reduce motion. With the cube chosen and no GPU cube, the
+// switch is the 2D cube instead (sdk/cubeflat.js), which falls back to this slide when it is too slow.
 import { createElement as h } from 'react';
 import { View, Text, mainDisplay } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -16,29 +17,36 @@ import { t, direction } from './i18n.js';
 import { settings } from './settings.js';
 import { useTheme } from './theme.js';
 import { Layer } from './layers.js';
-import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, setActiveDesktop, setDesktops, createDesktop, closeDesktop, fxNodes, overviewShowing } from './windows.js';
-import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition } from './desktopmodel.js';
+import { windows, wm, activeDesktop, desktopList, desktopNames, desktopName, setActiveDesktop, setDesktops, createDesktop, closeDesktop, fxNodes, overviewShowing,
+  desktopStrip, homeDesktop, transientOf, transientDesktops } from './windows.js';
+import { MAX_DESKTOPS, visibleOn, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, cleanNames, namesByPosition, keptIndex } from './desktopmodel.js';
 import { cycleWindows } from './trackpad.js';
 import { toggleOverview, toggleAppWindows } from './overview.jsx';
+import { runSqueeze, stopSqueeze } from './cubeflat.js';
+import { cubeSwitch, cubeLeaving, takeCubeSwitched, cubeOn, cubeSwitchEffect } from './cube.js';
 
 const FX_MS = 170, FX_SLIDE = 56, HUD_MS = 800;
 
 // ---- names and positions ----
 
-const positionOf = (id) => desktopList.get().indexOf(id);
+// a kept desktop's position (a transient desktop, full screen in its own desktop: its home's)
+const positionOf = (id) => keptIndex(desktopList.get(), transientDesktops.get(), id);
 export { desktopName };
 // " · Desktop 2" for a window on another desktop, in lists that show every desktop.
 export function desktopSuffix(w) {
-  const list = desktopList.get();
+  const list = desktopStrip.get();
   if (list.length < 2 || !w || w.pip || w.desktop === activeDesktop.get()) return '';
   return ` · ${desktopName(w.desktop)}`;
 }
 
 // ---- switching ----
 
-export function switchDesktop(id) { setActiveDesktop(id); }
+// (the desktop cube, sdk/cube.js) with a theme that lists it and Switch effect → Cube, the cube turns to the
+// desktop and switches when it gets there; otherwise, and whenever the cube can't, the switch is immediate as always
+export function switchDesktop(id) { if (!cubeSwitch(activeDesktop.get(), id)) setActiveDesktop(id); }
+// along the strip: full-screen desktops are stepped through like the others
 export function nextDesktopBy(step) {
-  const id = neighbor(desktopList.get(), activeDesktop.get(), step);
+  const id = neighbor(desktopStrip.get(), activeDesktop.get(), step);
   if (id != null) switchDesktop(id);
   else showHud();                                     // the end of the strip: at least say where we are
 }
@@ -57,7 +65,12 @@ export function setDesktopCount(n) {
   while (desktopList.get().length > want) { const l = desktopList.get(); if (!closeDesktop(l[l.length - 1])) break; }
 }
 export function removeDesktopById(id) { return closeDesktop(id); }
-export const closeActiveDesktop = () => closeDesktop(activeDesktop.get());
+// a full-screen desktop "closes" by leaving full screen: its window goes back to its desktop
+export function closeActiveDesktop() {
+  const r = transientOf(activeDesktop.get());
+  if (r) { wm.setFullscreen(r.win, false); return true; }
+  return closeDesktop(activeDesktop.get());
+}
 
 // The window menu's Move to Desktop.
 export function moveToDesktopItems(id) {
@@ -96,7 +109,7 @@ export const classicDesktopKeys = [
 
 // Trackpad (registerGestureActions): with one desktop a sideways swipe still switches windows.
 export const desktopSwipe = (dir) => () => {
-  if (desktopList.get().length > 1) nextDesktopBy(swipeStep(dir, direction() === 'rtl'));
+  if (desktopStrip.get().length > 1) nextDesktopBy(swipeStep(dir, direction() === 'rtl'));
   else cycleWindows(dir);
 };
 
@@ -159,7 +172,7 @@ desktopNames.subscribe(saveDesktops);
 const hudState = createStore(false);
 let hudTimer = 0;
 function showHud() {
-  if (desktopList.get().length < 2 || overviewShowing.get()) return;
+  if (desktopStrip.get().length < 2 || overviewShowing.get()) return;
   hudState.set(true);
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => hudState.set(false), HUD_MS);
@@ -177,9 +190,18 @@ function endFx(nodes) {
   for (const n of nodes) { style(n, 'translateX', undefined); style(n, 'opacity', undefined); }
   desktopFx.set(null);
 }
-function animate(step) {
+function animate(step, from, to) {
   endFx([]);
+  stopSqueeze();
   if (settings.get().reduceMotion || overviewShowing.get() || typeof lord === 'undefined') return;
+  // the cube on the CPU path (cubemodel.js cubeEffect, through cube.js: the person chose the cube, the theme supports
+  // it, the 3D one can't open for a reason that is the CPU's, the squeeze not too slow here): the arriving windows start
+  // hidden until its first frame places them, and it tells when it is over
+  if (cubeSwitchEffect(desktopList.get().length) === 'squeeze') {
+    desktopFx.set({ opacity: 0 });
+    if (runSqueeze({ from, to, step, rtl: direction() === 'rtl', done: () => desktopFx.set(null) })) return;
+    desktopFx.set(null);
+  }
   const dx = step * FX_SLIDE * (direction() === 'rtl' ? -1 : 1);
   const t0 = Date.now();
   desktopFx.set({ transform: `translate(${dx}px, 0px)`, opacity: 0 });
@@ -202,15 +224,20 @@ activeDesktop.subscribe(() => {
   const to = activeDesktop.get(), from = shown;
   shown = to;
   if (!started || to === from) return;
-  const list = desktopList.get();
-  animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1);
+  // the screen still shows `from` until the next paint: the cube keeps it as that desktop's face (only with the cube on)
+  if (cubeOn()) cubeLeaving(from);
+  // the cube already showed this switch turning: no slide after it
+  if (takeCubeSwitched()) { showHud(); return; }
+  const list = desktopStrip.get();
+  // into or out of a full-screen desktop from its own home: the windows that stay in view (other displays) don't move
+  if (homeDesktop(to) !== homeDesktop(from) || to === homeDesktop(to) && from === homeDesktop(from)) animate(list.indexOf(to) >= list.indexOf(from) ? 1 : -1, from, to);
   showHud();
 });
 
 export function DesktopHud() {
   const on = useStore(hudState);
   const active = useStore(activeDesktop);
-  const list = useStore(desktopList);
+  const list = useStore(desktopStrip);
   useStore(desktopNames);
   const th = useTheme();
   if (!on) return null;

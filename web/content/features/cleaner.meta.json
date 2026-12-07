@@ -11,7 +11,7 @@
     "es": "Mirá qué ocupa el disco y quitá lo que se puede quitar con seguridad. Un análisis solo lee; nada cambia hasta que confirmás. Desde la 0.8.7.",
     "pt": "Veja o que ocupa o disco e remova o que pode sair com segurança. Uma análise só lê; nada muda até você confirmar. Desde a 0.8.7."
   },
-  "lumo": {
+  "alma": {
     "pose": "front",
     "intro": {
       "en": "I only read while I look around. I'll show you what I found, you choose, and I check everything again before touching it.",

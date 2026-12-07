@@ -27,8 +27,11 @@ G="$D/home/Machines/Whonix.lordgroup"
 cleanup() { for m in Workstation Gateway; do ns $E ./build/lord-vm-testpaths --poweroff "$G/$m.lordvm" >/dev/null 2>&1; done; rm -rf "$D"; }
 trap cleanup EXIT
 R=0
+# the catalog goes in with a copy outside the home folder: the namespace mounts an empty folder over the real home, so a
+# tree built under it (a runner's /home/ci/work/...) would leave lord-vm without a catalog ("whonix isn't a machine group")
+cp ../assets/machines/systems.json "$D/systems.json" || { echo "FAIL: the catalog"; exit 1; }
 qemu-img create -q -f qcow2 "$D/gw.qcow2" 1G && qemu-img create -q -f qcow2 "$D/ws.qcow2" 1G || { echo "FAIL: qemu-img create"; exit 1; }
-ns $E LORDVM_TEST_CATALOG="$(realpath ../assets/machines/systems.json)" ./build/lord-vm-testpaths --group-create "$G" --catalog-id whonix \
+ns $E LORDVM_TEST_CATALOG="$D/systems.json" ./build/lord-vm-testpaths --group-create "$G" --catalog-id whonix \
     --dev-gateway "$D/gw.qcow2" --dev-workstation "$D/ws.qcow2" >"$D/create.log" 2>&1 || { echo "FAIL: lord-vm --group-create"; cat "$D/create.log"; exit 1; }
 for m in Gateway Workstation; do
     role=$(echo "$m" | tr 'A-Z' 'a-z')

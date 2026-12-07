@@ -366,9 +366,9 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
             </View>
             <View style={[{ height: 30, flexDirection: 'row', alignItems: 'center', gap: 12 }, wrapRow]}>
               <Text style={{ fontSize: 12, color: '#ccc' }}>{tr('photos.brightness')}</Text>
-              <Slider value={edit.bright} min={-100} max={100} width={slim ? 100 : 130} onChange={(v) => setEdit({ ...edit, bright: Math.round(v) })} />
+              <Slider accessibilityLabel={tr('photos.brightness')} value={edit.bright} min={-100} max={100} width={slim ? 100 : 130} onChange={(v) => setEdit({ ...edit, bright: Math.round(v) })} />
               <Text style={{ fontSize: 12, color: '#ccc', marginLeft: 8 }}>{tr('photos.contrast')}</Text>
-              <Slider value={edit.contrast} min={-100} max={100} width={slim ? 100 : 130} onChange={(v) => setEdit({ ...edit, contrast: Math.round(v) })} />
+              <Slider accessibilityLabel={tr('photos.contrast')} value={edit.contrast} min={-100} max={100} width={slim ? 100 : 130} onChange={(v) => setEdit({ ...edit, contrast: Math.round(v) })} />
               <Text style={{ fontSize: 11, color: '#999', flex: 1, minWidth: slim ? 160 : undefined }}>{edit.crop ? tr('photos.cropReady') : tr('photos.cropHint')}</Text>
               <Button label={tr('photos.reset')} onClick={() => { setEdit({ bright: 0, contrast: 0, crop: null, preset: 'free', size: null }); setRot(0); }} />
               <Button primary label={tr('photos.saveCopy')} onClick={saveCopy} />
@@ -634,7 +634,7 @@ export default function Photos() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, direction: 'ltr' }}>
             {!narrow && <View style={{ width: 8, height: 8, borderRadius: 2, border: `1.5px solid ${th.textDim}` }} />}
-            <Slider value={size} min={80} max={240} width={narrow ? 72 : 96} onChange={(v) => setSize(Math.round(v))} />
+            <Slider accessibilityLabel={tr('photos.size')} value={size} min={80} max={240} width={narrow ? 72 : 96} onChange={(v) => setSize(Math.round(v))} />
             {!narrow && <View style={{ width: 13, height: 13, borderRadius: 3, border: `1.5px solid ${th.textDim}` }} />}
           </View>
           <ToolbarButton icon="↻" title={tr('photos.refresh')} onClick={() => setRev((r) => r + 1)} />

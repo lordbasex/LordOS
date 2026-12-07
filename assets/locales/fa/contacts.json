@@ -70,5 +70,6 @@
   "type.work": "کار",
   "unavailable": "مخاطبان در دسترس نیستند",
   "unavailableHint": "سرویس ایمیل و تقویم (lord-maild) در حال اجرا نیست یا نصب نشده است.",
-  "untitledGroup": "گروه بی‌نام"
+  "untitledGroup": "گروه بی‌نام",
+  "acctLabel": "{name} – مخاطبان"
 }

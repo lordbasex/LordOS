@@ -155,7 +155,7 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   Workspaces' `theme.json` uses the first three.
 - (0.8.9.6.3) `"supports"`: which of LordOS's own appearance settings the theme follows. A style's General and Windows
   tabs (Settings → Appearance → Style settings) and Desktop & Dock show only these, so a switch never sits there doing
-  nothing (Meridian's title bar has one height: "Window buttons: Normal / Large / Extra large" isn't offered for it).
+  nothing (Meridian's title bar has one height: "Window buttons: Small / Normal / Large / Extra large" isn't offered for it).
   `cleanThemeMeta` keeps the known names in this order and drops the rest (`themeSupports`, `sdk/thememeta.js`;
   `server/tests/theme_supports_test.mjs`); lord-themec refuses anything but a list of names and warns about a name it
   doesn't know (a theme made for a newer LordOS still installs). List only what the code does:
@@ -164,15 +164,18 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   |---|---|---|
   | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
   | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
-  | `windowButtonSize` | Window buttons Normal / Large / Extra large (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)` |
+  | `windowButtonSize` | Window buttons Small / Normal / Large / Extra large and Title bar height (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)`. Since 0.8.10 `px(TITLE_H)` (the same number the chrome gives `titleBarPx`) is the bar's height now: 24 px at Small, or what Title bar height says, down to 20 px. Keep each button's box inside the bar (`useWindowButtons().fit(n)`; a button drawn as tall as the bar uses the bar's height) and use `font(n)` for the title, one notch smaller at Small |
   | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
-  | `windowMenuTiling` | Show tiling options in the window menu (Windows) | its window menu is `windowMenuItems(id)` |
+  | `windowMenuTiling` | Show tiling options in the window menu and (0.8.10) Tiling menu on the maximize button (Windows) | its window menu is `windowMenuItems(id)`. The official themes also put the SDK's `<MaximizeHover win={w} />` inside their maximize button (`sdk/maximizemenu.jsx`: resting the pointer, a long press or a right click opens the tiling menu, a plain click stays the theme's own). A community theme doesn't have it: `MaximizeHover` is not in the theme API (`sdk/themeapi.js`), and its window menu keeps offering the same choices |
   | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
   | `browserTabs` | Browsers: tabs in the title bar (Windows) | a window with `win.args.csd` gets only its `<AppHost>` |
   | `dock` | Dock position, size, magnification, hiding, recent apps, Reset (Desktop & Dock) | Flow's Dock, following `dockPrefs` |
   | `taskbar` | Taskbar position and alignment (Desktop & Dock) | Classic's taskbar, following `taskbarPosition`, `taskbarAlign` |
   | `menuBar` | Menu Bar items (Desktop & Dock) | its bar follows `menuBarPrefs` |
   | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
+  | `barOpacity` | Bar opacity, usual look under a window, bar text (Desktop & Dock → Menu Bar, 0.8.10) | its bar draws with `barSurface(base, barLookPrefs(settings), { effects, covered })` |
+  | `dockMinimized` | Show minimized windows in their own section (Desktop & Dock, 0.8.10) | its Dock adds `minimizedSection(entries, dockPrefs(s).dockMinimized)` before the Trash |
+  | `fullscreenDesktops` | Full screen in its own desktop (Desktop & Dock → Desktops, 0.8.10; official themes only for now) | its bars hide over a full-screen desktop and come back at their edge: `useFullscreenBars()` passed to `useEdgeReveal` (Flow), or the bar wrapped in `<FullscreenEdge display edge size show>` (Classic, Luna) |
   | `windowMenu` | (no row: a behaviour, 0.8.9.6.3) | it opens the SDK's window menu for every window, so a Linux app gets no LordOS menu row (below) |
 
   Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
@@ -377,7 +380,10 @@ startShell(<App />);
 - `workArea`: a function `display → { x, y, w, h }`, the free area for windows on that display
   (without the bar and the Dock). Maximize, snapping, new windows and `wm.beginMove`'s top limit use
   it. An object is still accepted and means the main display's area. Call it again when the bar or
-  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size).
+  Dock changes (both themes do it in a `useEffect` on the Dock settings and the screen size). A bar
+  that hides over a maximized window (Flow's menu bar) doesn't change this area: the theme passes `barStrip`
+  (display → `{ edge, size }` or `null`) and the SDK adds the strip to a maximized window's frame alone and says which
+  bars are hidden (`useHiddenBars`); `barStrip` is LordOS's own themes' for now, not in the community facade.
 - `chrome: { w, h }`: how much the frame adds around the content (borders plus title bar), so a
   Linux window opens at the size it asked for.
 - `snap: true`: window snapping (drag to the edges, `wm.snap`, `wm.snapKey`, the `snapPreview`
@@ -494,7 +500,12 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
-  system-wide search results from `searchEverything` (Classic's start menu).
+  system-wide search results from `searchEverything` (Classic's start menu). Since 0.8.10, the
+  grid of all apps, its categories and its own filter box use `useLauncherApps({ grid: true })`: the same list without
+  terminal programs (`Terminal=true` entries such as htop and mc, other terminal emulators such as XTerm and Foot;
+  `sdk/launchergridmodel.js`) unless the person turns on Settings → Desktop & Dock → App launcher → "Show terminal
+  programs in the launcher". Keep the full list for pins, the Dock and `searchEverything`, so a hidden entry still
+  opens and the system search still finds it.
 - **The person's account:** `useSelfAccount()` (`selfAccount()` outside React) gives their own entry as Settings →
   Users shows it: `name`, `full`, `color` and `image`, the photo's path or `null`; draw `<Image src={image}>` when there
   is one, else initials (Classic's start menu). Official themes only for now.
@@ -569,7 +580,8 @@ Flow draws a menu bar on every display (`<MenuBars>` in `themes/default/componen
 off with `settings.menuBarAllDisplays === false`, read it with `menuBarEveryDisplay(settings)`):
 `barDisplays`, `hasBar`, `activeBarId`, `pinBar` and `panelLeft` (`sdk/menubarmodel.js`) say which
 displays get a bar, which work areas reserve it, which bar has the app's menus lit and where a panel
-opens; `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
+opens; with `settings.menuBar.hide` (Flow's "Hide the menu bar when a window is maximized"), `useHiddenBars()` says
+which bars are hidden now and `useEdgeReveal` (`sdk/barreveal.js`) brings one back at its edge ([DOCK.md](DOCK.md#the-menu-bar-over-a-maximized-window)); `sharedTicker` (`sdk/ticker.js`) gives every bar's clock one timer; `spotlight.toggle(display)`
 opens Search on that display. Classic draws a taskbar on every display under the same setting
 (`themes/classic/placement.js`; each bar registers its own `registerDockTarget`, and a drop goes to the first
 bar that is hit). Your `workArea` function receives each display; `workAreaOf(d)` and
@@ -661,7 +673,7 @@ registerStylePack({
 | Part | What it is | Where it shows |
 |---|---|---|
 | `icons.apps` | a component `({ size }) => …` or an image the theme carries (`"assets/….png"` or `.svg`, never `..`, an absolute path or a URL), by app id | every native app's icon (`getApp(id).Icon`: the Dock, the taskbar, the launcher, the title bars) |
-| `icons.files` | the same, for `folder` and each kind: `text`, `code`, `pdf`, `archive`, `audio`, `video`, `image`, `doc`, `deb`, `lpk`, `other` | Files and the file dialog (`EntryIcon` in `sdk/fileglyphs.jsx`); thumbnails of pictures and videos stay |
+| `icons.files` | the same, for `folder` and each kind: `text`, `code`, `pdf`, `archive`, `audio`, `video`, `image`, `doc`, `deb`, `lpk`, `other`; and (#303) a special folder's own, `folder-<kind>` for the kinds of `sdk/folderkinds.js` (`folder-home`, `folder-desktop`, `folder-documents`, `folder-downloads`, `folder-music`, `folder-pictures`, `folder-videos`, `folder-templates`, `folder-public`, `folder-cloud`, `folder-machines`, `folder-notes`). Without one, a component `folder` gets `{ size, color, folderKind }` (`folderKind` null for an ordinary folder) and may draw the kind itself | Files and the file dialog (`EntryIcon` in `sdk/fileglyphs.jsx`); thumbnails of pictures and videos stay |
 | `icons.toolbar` | the same, for our names: `back`, `forward`, `up`, `newFolder`, `search`, `views`, `icons`, `list`, `columns`, `gallery`, `sort`, `tags`, `refresh`, `terminal`, `more`, `go`, `copy`, `cut`, `paste`, `trash`, `info`, `sidebar` | a `ToolbarButton` with that `iconName` (Files' toolbar names all of its buttons) |
 | `cursors` | `fill` and `outline`, two `#rrggbb` colours | every pointer shape lord-server draws (`lord.input.pointerScheme`, `cursor_set_scheme` in `server/src/cursor.c`); the shapes and the shadow stay ours |
 | `sounds` | for `startup`, `notify`, `error`, `emptyTrash`: up to 8 notes `[Hz, ms]` (60–5000 Hz, or 0 for a rest; 10–1000 ms; 2.5 s in all) | synthesized by lord-server like LordOS's own sounds (`lord.sound.scheme`, `snd_set_scheme` in `server/src/sound/snd.c`): the default notification sound, errors, emptying the Trash, and the startup tune once per session (not again after a theme switch). A notification sound chosen per app in Settings stays that sound |
@@ -713,12 +725,13 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   `dir`, `recent`, `trash`, `network`, `apps`, `tag`, `search` or `archive`; `path` only for a folder);
 - `history`: `{ back, forward, up }`, booleans;
 - `view` (`icons`, `list`, `columns`, `gallery`), `views`, `sort: { by, desc }`, `zoom`, `query`;
-- `items`: `[{ key, name, label, dir, size, mtime, kind, ext, selected, cut, renaming }]`, fresh copies (`key` is what
+- `items`: `[{ key, name, label, dir, size, mtime, kind, folder, ext, selected, cut, renaming }]`, fresh copies (`folder`:
+  a special folder's kind, `home`, `desktop`, `documents`… as in `sdk/folderkinds.js`, else null; #303) (`key` is what
   the actions take; `mtime` in milliseconds, as `new Date(mtime)` takes it, 0 when unknown: Files' own list shows
   `formatDate(d, 'numeric')` and `formatTime(d)`);
 - `selection`: `{ count, keys, first }`; `renaming`: `{ key, value }` or null; `details`: the first selected item or the
   folder shown (`{ name, kind, dir, size, mtime, count }`), for a "Details" box;
-- `places`: `[{ id, label, kind, selected }]` for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
+- `places`: `[{ id, label, kind, folder, selected }]` (`folder` as in `items`) for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
   `videos`, `computer`, `network`, `recent`, `trash` (those that exist here);
 - `status`: `{ text, message, job: { label, fraction } | null }`; `empty` (the text for an empty folder), `loading`,
   `canPaste`;

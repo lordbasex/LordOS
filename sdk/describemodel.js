@@ -45,26 +45,26 @@ export const translationKey = (d) => (d && d.src && d.of ? `${d.src}:${d.of}` : 
 export const lordosHelpers = () => Object.keys(DESC.lordos);
 export const curatedPrograms = () => Object.keys(DESC.programs);
 
-// ---- Lumo's translations, kept per language ----
+// ---- Alma's translations, kept per language ----
 
 // deps: { native(kind, arg, lang) → object | false | null, getApp(id), webAppEntry(id), readCache(lang) → text,
 // writeCache(lang, text) }: lord-server's lookups, the app registry and the translation cache (sdk/describe.js gives the
 // real ones; server/tests/describe_model_test.mjs made-up ones)
 export function createDescriber(deps) {
 const { native, getApp, webAppEntry } = deps;
-const lumoCache = new Map();             // lang → { key: text }
-function lumoTranslation(key, lang) {
-  if (!lumoCache.has(lang)) {
+const almaCache = new Map();             // lang → { key: text }
+function almaTranslation(key, lang) {
+  if (!almaCache.has(lang)) {
     let m = {};
     try { m = JSON.parse(deps.readCache(lang)) || {}; } catch (e) { m = {}; }
-    lumoCache.set(lang, m && typeof m === 'object' && !Array.isArray(m) ? m : {});
+    almaCache.set(lang, m && typeof m === 'object' && !Array.isArray(m) ? m : {});
   }
-  const v = lumoCache.get(lang)[key];
+  const v = almaCache.get(lang)[key];
   return typeof v === 'string' && v ? v : null;
 }
-function saveLumoTranslation(key, lang, text) {
-  lumoTranslation(key, lang);
-  const m = lumoCache.get(lang);
+function saveAlmaTranslation(key, lang, text) {
+  almaTranslation(key, lang);
+  const m = almaCache.get(lang);
   m[key] = String(text).slice(0, 600);
   const keys = Object.keys(m);
   if (keys.length > 2000) delete m[keys[0]];
@@ -77,8 +77,8 @@ function finish(d, lang) {
   const out = { long: '', pkg: null, pkgText: null, ...d, english };
   if (english) {
     const k = translationKey(out);
-    const tr = k ? lumoTranslation(k, lang) : null;
-    if (tr) return { ...out, text: tr, english: false, lang, src: 'lumo', from: out.src, original: out.text };
+    const tr = k ? almaTranslation(k, lang) : null;
+    if (tr) return { ...out, text: tr, english: false, lang, src: 'alma', from: out.src, original: out.text };
   }
   return out;
 }
@@ -143,5 +143,5 @@ function describeApp(item, { lang = 'en' } = {}) {
   if (it.comment) return finish({ src: it.kind === 'flatpak' ? 'flatpak' : it.kind === 'web' ? 'web' : 'desktop', of: it.id, text: it.comment, lang: it.kind === 'web' || it.commentLocal ? lang : 'en' }, lang);
   return { unknown: true };
 }
-return { describeProgram, describeApp, lumoTranslation, saveLumoTranslation };
+return { describeProgram, describeApp, almaTranslation, saveAlmaTranslation };
 }

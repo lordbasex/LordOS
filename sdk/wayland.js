@@ -8,7 +8,8 @@
 // menu from the app's own bar arrive as requests from the compositor.
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
-import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks } from './windows.js';
+import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopFocus,
+  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -88,6 +89,19 @@ addListener('pointermove', (e) => {
   wm.setFrame(drag.id, { x, y, w: ww, h: hh });
 });
 addListener('pointerup', () => { drag = null; });
+// A Linux app's drag released over a LordOS app's view that takes files or text (its onFilesDrop(paths, how) and
+// onTextDrop(text, how), as for a drag from Files: Terminal pastes a browser's link). Files and the desktop claim
+// their own (folders); the first to claim takes it, and a drop nobody takes is cancelled (wayland.takeDrop).
+addListener('pointerup', (e) => {
+  let files = null, text = null;
+  for (let n = e.target; n && !files && !text; n = n.parent) {
+    if (typeof n.props?.onFilesDrop === 'function') files = n.props.onFilesDrop;
+    if (typeof n.props?.onTextDrop === 'function') text = n.props.onTextDrop;
+  }
+  if (!files && !text) return;
+  const how = { x: e.x, y: e.y, linux: true };
+  wayland.takeDrop(files ? (paths) => files(paths, how) : null, { text: text ? (s) => text(s, how) : null });
+});
 
 // xdg-toplevel-drag (server/src/wl/tldrag.c): a window that follows a drag, a browser tab torn off. Its geometry's
 // (ox, oy) point stays under the pointer; lord-server skips its frame when choosing where the drag goes.
@@ -105,8 +119,8 @@ function followDrag(px, py) {
 }
 addListener('pointermove', (e) => { if (tdrag) followDrag(e.x, e.y); });
 
-// a Linux app's drag of files released over LordOS: who claimed it at the release (wayland.takeDrop) gets the
-// paths once lord-server has read them ('filesdrop' on window 0)
+// a Linux app's drag released over LordOS: who claimed it at the release (wayland.takeDrop) gets what it gave once
+// lord-server has read it ('filesdrop' on window 0, { kind }): files' paths, a link or text, or one file's bytes
 let dropTaker = null;
 // when each Linux window showed and where: a dialog told its parent late goes over it (case 'parent')
 const mappedAt = new Map();
@@ -136,10 +150,20 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'bell') { ringBell(null); return; }   // xdg-system-bell with no window
   if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
   if (sid === 0 && type === 'filesdrop') {
-    const fn = dropTaker;
+    const tk = dropTaker;
     dropTaker = null;
-    const paths = typeof lord.wayland.droppedFiles === 'function' ? lord.wayland.droppedFiles() : [];
-    if (fn && paths.length) { try { fn(paths); } catch (e) { console.warn('files drop:', e); } }
+    try {
+      if (d.kind === 'text') {
+        const text = typeof lord.wayland.droppedText === 'function' ? lord.wayland.droppedText() : '';
+        if (tk && tk.text && text) tk.text(text);
+      } else if (d.kind === 'data') {
+        const got = typeof lord.wayland.droppedData === 'function' ? lord.wayland.droppedData() : null;
+        if (tk && tk.data && got && got.name && got.data) tk.data(got);
+      } else {
+        const paths = typeof lord.wayland.droppedFiles === 'function' ? lord.wayland.droppedFiles() : [];
+        if (tk && tk.files && paths.length) tk.files(paths);
+      }
+    } catch (e) { console.warn('drop:', e); }
     return;
   }
   const id = idOf(sid);
@@ -166,7 +190,10 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });
         break;
       }
-      const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)) };
+      const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, flatpak: !!d.flatpak, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)),
+        // own: the isolated LordOS app lord-server itself started for this client (its broker connection's pid), '' for any
+        // other client. Security decisions read this, never pkg, which comes from the app_id the client chose
+        own: typeof d.own === 'string' && d.own && getApp(d.own)?.isolated ? d.own : '' };
       // a web app's window (lordos-web.<app>.<profile>): lord-server says whether its process is that lord-web
       const web = d.x11 ? null : webOwnerOf(sid, d.appId);
       if (web) args.web = web;
@@ -187,6 +214,12 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       const restored = linuxRestored(sid, c);
       // a dialog goes where its app asks and isn't remembered; a fixed window keeps its size
       if (d.dialog) args.dialog = true;
+      // which GTK draws it (lord-server reads its process's libraries, src/wl/tkdetect.h): a drawing hint only, for a style's
+      // lights over a libadwaita window's (sdk/csdlights.js); never read for anything that matters to security
+      if (d.toolkit === 'adw' || d.toolkit === 'gtk4' || d.toolkit === 'gtk3') args.toolkit = d.toolkit;
+      // the window-controls sheet its GTK 4 loads from LordOS's user style sheet: '' when that file is the person's own
+      // or the app can't read it (a Flatpak app): its own buttons are then Adwaita's, and no style draws over them
+      if (d.gtkSheet === 'round' || d.gtkSheet === 'flat') args.gtkSheet = d.gtkSheet;
       if (d.fixed) args.fixedLinux = true;
       if (d.skipTaskbar) args.skipTaskbar = true;      // X11 _NET_WM_STATE_SKIP_TASKBAR: no Dock entry of its own
       if (d.skipPager) args.skipPager = true;          // X11 _NET_WM_STATE_SKIP_PAGER: not in the Overview
@@ -225,7 +258,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     // the window it belongs to changed, or it became modal or not (xdg-foreign, xdg-dialog-v1)
     case 'parent': {
       if (!win) break;
-      wm.setArgs(id, { parent: d.parent ? idOf(d.parent) : null, modal: !!d.parent && !!d.modal, dialog: win.args?.dialog || !!d.parent });
+      wm.setArgs(id, { parent: d.parent ? idOf(d.parent) : null, modal: !!d.parent && !!d.modal, dialog: win.args?.dialog || !!d.parent || !!d.modal });
       // told only after it showed (X11's WM_TRANSIENT_FOR read late, a GTK dialog's xdg-foreign parent): over its parent
       // now, on the parent's display and desktop, unless the person already moved it (dialogmodel.js lateParentFrame)
       const owner = d.parent ? wm.get(idOf(d.parent)) : null;
@@ -258,8 +291,18 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     case 'resize': if (acceptsAppRequest(win, activeDesktop.get())) { wm.focus(id); if (!wm.beginResize(id, d.edges || 10)) drag = { id, edges: d.edges || 10, start: { x: d.x, y: d.y, f: wm.frame(wm.get(id)) } }; } break;
     // lord-server shows it over a whole display (its own frame stays the size it comes back to): the display's box, for
     // whoever needs where it really is (Hands' windows_context, BUG-30b of the ws170 QA)
-    case 'fullscreen': if (win) wm.setArgs(id, { fullscreenRect: fullscreenRectOf(d) }); break;
-    case 'unfullscreen': if (win && win.args?.fullscreenRect) wm.setArgs(id, { fullscreenRect: null }); break;
+    // (0.8.10, phase C) with Settings' "Full screen in its own desktop" on, it gets a desktop of its own
+    // (sdk/windows.js linuxFullscreenDesktop); back from a desktop it was parked on, it is on that one already
+    case 'fullscreen': if (win) { wm.setArgs(id, { fullscreenRect: fullscreenRectOf(d), fsAway: false }); linuxFullscreenDesktop(id); } break;
+    // away (lord-server): it only waits, parked on a desktop not in view, under the Overview or minimized, and comes back
+    // full screen with the window: its desktop of its own stays (fsAway); otherwise the app left full screen
+    case 'unfullscreen': {
+      if (!win) break;
+      const own = transientDesktops.get().some((r) => r.win === id);
+      if (d && d.away === true && own) wm.setArgs(id, { fullscreenRect: null, fsAway: true });
+      else if (win.args?.fullscreenRect || win.args?.fsAway) wm.setArgs(id, { fullscreenRect: null, fsAway: false });
+      break;
+    }
     case 'maximize': if (win && !win.maximized) wm.toggleMaximize(id); break;
     case 'unmaximize': if (win && win.maximized) wm.toggleMaximize(id); break;
     case 'minimize':        // a move still under way ends with it: a minimized window never follows the pointer (#189)
@@ -315,6 +358,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         done: (how) => lord.wayland.leaseAnswer(d.app, how) });
       break;
     }
+    // the person pressed on the window lord-server shows full screen (wl.c fs_pressed): no node of the shell's is under
+    // it, so this is the click the theme's window never got; it comes forward and takes the keys, as a click would
+    case 'pressed': if (acceptsAppRequest(win, activeDesktop.get())) wm.focus(id); break;
     case 'activate': case 'attention': {
       const how = activationOutcome(win, wm.focused(), type === 'activate');
       if (how === 'focus') wm.focus(id); else if (how === 'attention' && !win.attention) wm.setAttention(id, true);
@@ -385,6 +431,7 @@ windows.subscribe(() => {
 // takes the keyboard and fullscreen from a window that just left the desktop in view, so the focus
 // below lands on a compositor that agrees.
 let lastFocus = -1;
+let focusForced = false;                // a window was asked for since the last send (focusAsked below)
 const lastState = new Map();
 // Each display's work area (menu bar and Dock out): a new Linux window is told it as the most it can fill
 // (xdg_toplevel.configure_bounds). Sent when it changes.
@@ -397,7 +444,7 @@ function sendWorkAreas() {
 }
 function sync() {
   if (typeof lord.wayland === 'undefined') return;
-  const list = windows.get(), active = activeDesktop.get();
+  const list = windows.get(), active = activeDesktop.get(), overview = overviewShowing.get();
   // wholly under an opaque window: lord-server paces it once a second (desktopmodel.js coveredIds)
   const covered = coveredIds(list, active, overviewShowing.get(), (w) => wm.frame(w),
     (w) => !!w.args?.web || (!w.args?.surface && !getApp(w.id)?.transparent));
@@ -405,6 +452,9 @@ function sync() {
     const s = surfaceOf(w.id);
     if (!s) continue;
     const st = surfaceState(w, active);
+    // (phase C) under the Overview a Linux window full screen in its own desktop is put aside like one on a hidden
+    // desktop: lord-server stops showing it over the Overview and gives it back its full screen after (wl_set_parked)
+    if (overview && !st.parked && ownDesktop.has(w.id) && w.desktop === active) { st.parked = true; st.iconic = true; }
     const cov = covered.has(w.id);
     // locked (the theme's padlock, isWindowLocked): the app is told it can't maximize (minimize stays), and its own buttons go
     const fixed = isWindowLocked(w.id);
@@ -417,14 +467,39 @@ function sync() {
   }
   sendWorkAreas();
   // search, the launcher, a sheet or a system prompt is open: the keys are LordOS's, not the app's
-  const f = keyboardSurface(list, active, shellHasKeyboard(), surfaceOf);
-  if (f !== lastFocus) { lastFocus = f; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
+  // the desktop's icons have the keyboard (windows.js desktopFocus): no Linux app does
+  const f = keyboardSurface(list, active, shellHasKeyboard() || desktopFocus.get(), surfaceOf);
+  if (f !== lastFocus || focusForced) { lastFocus = f; focusForced = false; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
   // the window in front no longer wants attention, however it got there (the one above it closed)
   const top = focusedOn(list, active);
   if (top?.attention) setTimeout(() => wm.setAttention(top.id, false), 0);
 }
 windows.subscribe(sync);
+// a window asked for (a click, wm.focus) tells lord-server again even when it was already in front here: lord-server may
+// have moved the keys by itself meanwhile (a press on a full-screen window, which the shell may not have heard of, or the
+// full screen taking them back from a window hidden under it), and the remembered choice above would keep the click from
+// ever reaching it (the full-screen video kept the keys after a click into a terminal on another display). Once: the
+// sync the window's raise causes sends it; when nothing changed here, the one queued here does.
+focusAsked.subscribe(() => { focusForced = true; Promise.resolve().then(() => { if (focusForced) sync(); }); });
 windowLocks.subscribe(sync);
+desktopFocus.subscribe(sync);
+
+// (0.8.10, phase C) The Linux windows whose full screen has a desktop of its own: lord-server draws the shell's
+// bars, menus, search and launcher over them there and lets the shell keep the keys it takes (lord.wayland
+// .fullscreenDesktop, wl.c wl_set_fs_desktop). Told when a record comes and goes.
+const ownDesktop = new Set();
+function syncOwnDesktops() {
+  if (typeof lord.wayland?.fullscreenDesktop !== 'function') return;
+  const now = new Set(transientDesktops.get().filter((r) => r.linux).map((r) => r.win));
+  for (const id of now) if (!ownDesktop.has(id)) { const s = surfaceOf(id); if (s) lord.wayland.fullscreenDesktop(s, true); }
+  for (const id of ownDesktop) if (!now.has(id)) { const s = surfaceOf(id); if (s) lord.wayland.fullscreenDesktop(s, false); }
+  ownDesktop.clear();
+  for (const id of now) ownDesktop.add(id);
+  sync();
+}
+transientDesktops.subscribe(syncOwnDesktops);
+// the Overview card's ×: LordOS takes the window out of full screen (wl.c wl_exit_fullscreen), as the app's own request
+setLinuxFullscreenExit((id) => { const s = surfaceOf(id); if (s && typeof lord.wayland?.exitFullscreen === 'function') lord.wayland.exitFullscreen(s); });
 // (after the theme set its work area, configureWindows; again when the displays change)
 setTimeout(sendWorkAreas, 0);
 onScreenChange(() => setTimeout(sendWorkAreas, 0));
@@ -456,11 +531,17 @@ export const wayland = {
   dragFiles: (paths) => typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragFiles === 'function' && lord.wayland.dragFiles(paths),
   dragTaken: () => (typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragTaken === 'function' ? lord.wayland.dragTaken() : ''),
   endDrag: () => { if (typeof lord.wayland !== 'undefined' && typeof lord.wayland.dragFiles === 'function') lord.wayland.dragFiles(null); },
-  // the other way: called on the release, true if a Linux app's drag of files was just dropped here and this
-  // caller is the first to take it; fn(paths) runs once they are read (a drop nobody takes is cancelled)
-  takeDrop: (fn) => {
-    if (typeof lord.wayland === 'undefined' || typeof lord.wayland.takeDrop !== 'function' || !lord.wayland.takeDrop()) return false;
-    dropTaker = fn;
+  // the other way: called on the release, true if a Linux app's drag was just dropped here and this caller is the
+  // first to take it; fn(paths) runs once its files are read (a drop nobody takes is cancelled). more.text(text): a
+  // link or text it carries instead (a browser's link: Terminal); more.data({ name, data }): one file's bytes (a
+  // browser's image: Files saves it). lord-server picks what to read from what the caller takes (dndgate.c dndg_pick).
+  takeDrop: (fn, more = {}) => {
+    if (typeof lord.wayland === 'undefined' || typeof lord.wayland.takeDrop !== 'function') return false;
+    const tk = { files: typeof fn === 'function' ? fn : null, text: typeof more.text === 'function' ? more.text : null,
+      data: typeof more.data === 'function' ? more.data : null };
+    const want = (tk.files ? 1 : 0) | (tk.text ? 2 : 0) | (tk.data ? 4 : 0);
+    if (!want || !lord.wayland.takeDrop(want)) return false;
+    dropTaker = tk;
     return true;
   },
 };

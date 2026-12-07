@@ -251,6 +251,14 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   const [exporting, setExporting] = useState(false);
   const [disk, setDisk] = useState(null);
   const [sndDraft, setSndDraft] = useState({});
+  // may the machine write into its transfer folder (#292, lord.vm.transferWrite): 'ask' (never answered: read-only),
+  // 'read', 'write'. The person's own answer (handsDeny; the native refuses an agent's input), from the next start
+  const [xw, setXw] = useState(() => { try { return (has() && lord.vm.transferWrite && lord.vm.transferWrite(dir)) || 'ask'; } catch (e) { return 'ask'; } });
+  const setTransferWrite = (x) => {
+    let ok = false;
+    try { ok = !!lord.vm.setTransferWrite(dir, x); } catch (e) { ok = false; }
+    if (ok) setXw(x); else setMsg({ ok: false, text: tr('machines.cfg.refused') });
+  };
   const sndSt = useSound();                          // the outputs and inputs, as Settings → Sound lists them
   const volTimer = useRef(0);
   useEffect(() => () => clearTimeout(volTimer.current), []);
@@ -683,6 +691,11 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
       <Row label={tr('machines.cfg.transfer')} note={tr('machines.cfg.transferNote') + (m.windowsDevices ? ` ${tr('machines.win.transferNote')}` : '') + (offNote ? ` ${offNote}` : '')}>
         <Off off={running}><Toggle on={!!cur.transfer} onChange={(x) => set({ transfer: x })} /></Off>
       </Row>
+      <Row label={tr('machines.cfg.transferWrite')} note={tr('machines.cfg.transferWriteNote')}>
+        <View handsDeny="never">
+          <Segmented small value={xw} onChange={setTransferWrite} options={['ask', 'read', 'write'].map((k) => [k, tr(`machines.cfg.xferw.${k}`)])} />
+        </View>
+      </Row>
       <Row label={tr('machines.cfg.transferWhere')} last>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={{ flex: 1, fontSize: 12, color: p.dim, textAlign: 'start', direction: 'ltr', whiteSpace: 'nowrap', overflow: 'hidden' }}>{m.transferPath || ''}</Text>
@@ -759,7 +772,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
       <Row label={tr('machines.cfg.automation')} note={[tr('machines.cfg.automationNote'), offNote].filter(Boolean).join(' ')}>
         <Off off={running || !cur.agent}><Toggle on={!!cur.automation} onChange={(x) => (x ? setAskAuto(true) : set({ automation: false }))} /></Off>
       </Row>
-      {askAuto ? <ConfirmDialog handsDeny title={tr('machines.cfg.automationAsk')} detail={tr('machines.cfg.automationAskDetail', { name: m.name })} okLabel={tr('machines.cfg.automationAllow')}
+      {askAuto ? <ConfirmDialog handsDeny="never" title={tr('machines.cfg.automationAsk')} detail={tr('machines.cfg.automationAskDetail', { name: m.name })} okLabel={tr('machines.cfg.automationAllow')}
         cancelLabel={tr('machines.cancel')} onOk={() => { setAskAuto(false); set({ automation: true }); }} onCancel={() => setAskAuto(false)} /> : null}
       {/* the LordOS tools brought up to date by themselves (model.js toolsAutoStep): app.json, at once, also while it runs */}
       <Row label={tr('machines.cfg.toolsAuto')} last note={tr('machines.cfg.toolsAutoNote')}>
@@ -827,7 +840,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   </>;
   else if (sec === 'security') pane = <><GuestCanSee rows={guestChannels(cur, m, { running, agentState: m.agentState })} running={running} cur={cur}
     onSet={(id, on) => (id === 'automation' && on ? setAskAuto(true) : set(channelSet(id, on, cur)))} onShow={setSec} />
-  {askAuto ? <ConfirmDialog handsDeny title={tr('machines.cfg.automationAsk')} detail={tr('machines.cfg.automationAskDetail', { name: m.name })} okLabel={tr('machines.cfg.automationAllow')}
+  {askAuto ? <ConfirmDialog handsDeny="never" title={tr('machines.cfg.automationAsk')} detail={tr('machines.cfg.automationAskDetail', { name: m.name })} okLabel={tr('machines.cfg.automationAllow')}
     cancelLabel={tr('machines.cancel')} onOk={() => { setAskAuto(false); set({ automation: true }); }} onCancel={() => setAskAuto(false)} /> : null}
   <Group>
     {/* encrypted machines (8): whole (disks, UEFI variables, TPM, snapshots' memory), the key in Passwords; host swap */}

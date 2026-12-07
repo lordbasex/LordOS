@@ -22,7 +22,7 @@ const DEFAULTS = {
   motionBattery: 'pause',  // on battery: 'pause' | 'lower' (15 fps, pause at 20 %) | 'keep'; new key, no migration
   motionCacheMb: 1024,   // GPU memory for the loop cache (docs/MOVING-WALLPAPERS.md), 0 off; new key, no migration
   wallpaperImages: [],   // the user's own pictures, newest first: ids 'image:<name>' (sdk/wallpapers.js)
-  wallpaper: null,       // 0.8.9: null = the theme's default (Lumo Celestial; Workspaces: Cyberpunk City HD's panorama),
+  wallpaper: null,       // 0.8.9: null = the theme's default (Alma Celestial; Workspaces: Cyberpunk City HD's panorama),
                          // migration 5. 0.8.2–0.8.8: 'lumo-celestial' saved for everyone; before: 'aurora', still available
   slideshow: null,       // 0.8.9, Settings → Wallpaper in Workspaces: { on, category, every, perDisplay } (sdk/slideshowmodel.js); new key, no migration
   weather: { on: false },  // { on, unit, city }: city is the default (0.8.9.1: each widget has its own, opts.city; weathermodel.js)
@@ -35,12 +35,17 @@ const DEFAULTS = {
   keyboards: null,       // [{ layout, variant }] from xkb-data
   keyboardIndex: 0,
   language: null,        // interface language ('es', 'en', 'pt', 'fr', 'it', 'zh-Hant'…); null = the region's
+  loginLanguage: null,   // the login screen's own settings only (themes/greeter/language.js, #341): the language picked in its menu; null = the computer's
   languages: null,       // preferred languages in order, the first is `language` (Settings → Language & Region); null = en, es, pt
   region: '',            // formats region ('es_AR'…); '' = the language's
   theme: null,           // id of the chosen theme (folder in themes/)
   desktopCount: 1,            // 0.8.7, how many desktops (sdk/desktops.js)
   desktopNames: null,         // 0.8.8.3, their names by position, '' for the default (sdk/desktops.js)
+  fullscreenDesktops: true,   // 0.8.10, full screen gets a desktop of its own where the style supports it (sdk/windows.js)
   desktopArrows: false,       // 0.8.7, Settings → Desktop & Dock: Flow's ⌃ arrows are the Desktops keys; off by default
+  desktopEffect: 'slide',     // the desktop cube: Settings → Desktop & Dock → Switch effect, 'slide' | 'cube' (sdk/cubemodel.js;
+                              // only a theme that lists "cube" offers it; with any other theme it is never read)
+  cube: null,                 // the cube's own values { quality, glass, fish } (sdk/cubemodel.js cubePrefs; null: the defaults)
                               // since 0.8.9.1 (#201: apps keep them for moving by word), migration 8
   switcher: null,             // 0.8.7.1, Settings → Keyboard: the app switcher (switchermodel.js)
   sessionRestore: 'always',   // 0.8.7, Settings → Session: 'off' | 'ask' | 'always' (sessionrestore.jsx)
@@ -48,6 +53,8 @@ const DEFAULTS = {
   remoteDesks: null,          // 0.8.7, the RDP and VNC apps' saved computers (no passwords)
   databases: null,            // 0.8.8.7, Databases: { history, recent, safeMode, servers, importOffered } (apps/databases)
   logs: null,                 // 0.8.9.1 (#199), Logs: { collapsed } the sidebar groups folded (sdk/logfile.js toggleGroup); new key, no migration
+  mailView: null,             // Mail roadmap stage 1: Mail's view choices when it runs in the theme's process (a test scene; apps/mail/prefs.js);
+                              // isolated, Mail keeps them in its own data folder instead; new key, no migration
   editor: null,               // 0.8.8.8 (#113), Text Editor: { recent } File → Open Recent (apps/editor/recent.js); new key, no migration
   machinesView: null,         // 0.8.8.7, Machines' library: { view, sort, show } (apps/machines/model.js libView)
   machinesSeen: null,         // after 0.8.9.5, what that library showed last: { count, shown } (model.js libSeen): its first frame's placeholders
@@ -58,11 +65,19 @@ const DEFAULTS = {
   bluetoothOff: false,        // 0.8.8.6 (#75), the user's last Bluetooth switch: applied again at login (btpowermodel.js)
   windowButtons: 'auto',      // 0.8.8.7 (#58), Settings → Desktop & Dock → Title bars: 'auto' | 'left' | 'right' (windowbuttons.js); since 0.8.9.6.3 the side of a style with no choice of its own
   windowButtonsByTheme: {},   // 0.8.9.6.3, Style settings → Windows → Window buttons: 'left' | 'right' by theme id (windowbuttons.js windowButtonsFor); new key, no migration
-  windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration
+  launcherTerminalApps: false, // 0.8.10, Settings → Desktop & Dock → App launcher: terminal programs (Terminal=true entries, other
+                              // terminal emulators) in the launcher's grid (sdk/launchergridmodel.js); off by default; new key, no migration
+  appShortcuts: [],           // 0.8.10 (#310), Settings → Keyboard → App shortcuts: [{ id, kind, name, keys, focus }] (sdk/appshortcutsmodel.js);
+                              // none until the person adds one; new key, no migration
+  windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'small' (0.8.10) | 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration (an older LordOS reads 'small' as 'normal')
+  titleBarHeightByTheme: {},  // 0.8.10, Style settings → Windows → Title bar height: px by theme id, none = the size's default (windowbuttons.js titleBarHeight); new key, no migration
+  windowMaximizeMenu: true,   // 0.8.10, Style settings → Windows: the tiling menu on the maximize button (sdk/maximizemenu.jsx); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration
   linuxMenuRow: {},           // 0.8.9.6.3, the window menu's "Show LordOS's menu row in this app": { <app key>: true } for the Linux apps
                               // that keep LordOS's row in a theme that declares "windowMenu" (windowmenumodel.js); new key, no migration
+  gtkAppMenus: true,          // 0.8.10, Settings → Appearance → Window options "Menus for GNOME apps in the menu bar": GTK apps' menus in
+                              // Flow's bar from LordOS's curated map (gtkmenus.js); migration 11 turns the prototype's saved false on
   windowSnap: true,           // 0.8.8.10 (#182), Settings → Desktop & Dock → Windows: dragging a window to an edge snaps it (snap.js snapAllowed); new key, no migration
   x11Scaling: 'self',         // 0.8.8.8, Settings → Displays → X11 apps: 'self' (they scale themselves, sharp) | 'lordos' (wayland.js)
   appsOff: [],                // 0.8.8.8, Store → Installed → Deactivate: built-in apps turned off (appsoff.js, appsoffmodel.js)
@@ -74,6 +89,7 @@ const DEFAULTS = {
   storeSideWidth: null,       // 0.8.9.5, the Store's sidebar width (dragged at its edge; null: the default); new key, no migration
   cloudColors: {},            // 0.8.8.10 (#184), Settings → Cloud: a color chosen per account id (cloudmodel.js accountColor); new key, no migration
   themeOptions: {},           // 0.8.9, a theme's own choices from its theme.json "options", by theme id (thememeta.js); new key, no migration
+  desktopIcons: null,         // icons on the desktop: { on: { [theme]: bool }, size, arrange, sortBy, places, display, previews, launchers, cells } (sdk/deskiconsmodel.js cleanDeskPrefs; theme.json "desktopIcons" gives the defaults); new key, no migration
   displayApps: null,          // 0.8.9.5, the apps used on each display, by connector: { v, off, displays } (sdk/displayappsmodel.js); new key, no migration
   workspaces: null,           // 0.8.9, Workspaces' activities: { v, activities } (themes/workspaces/model/activities.js); new key, no migration
   desktopChosen: false,       // 0.8.9, the first-start desktop chooser was finished (sdk/firststart.jsx); migration 5 sets it for existing users
@@ -84,7 +100,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 10;
+export const SETTINGS_SCHEMA = 11;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -122,7 +138,7 @@ const MIGRATIONS = [
     return { ...s, keyboard: null };
   }],
   [5, (s) => {            // 0.8.9: the default wallpaper became the theme's (null), so Workspaces can have its own
-    // (Cyberpunk City HD's panorama). Lumo Celestial was every user's default since 0.8.2 and was saved with the rest
+    // (Cyberpunk City HD's panorama). Alma Celestial was every user's default since 0.8.2 and was saved with the rest
     // of the settings, so it reads as a choice; nobody can tell it from one. Flow and Classic show it all the
     // same (their default); only Workspaces, new in 0.8.9, shows its own. Any other picture stays.
     return s.wallpaper === 'lumo-celestial' ? { ...s, wallpaper: null } : s;
@@ -143,6 +159,11 @@ const MIGRATIONS = [
   [10, (s) => moveRetiredTheme(s, userThemeInstalled)], // 0.8.9.6.3: Celeste left LordOS (a community theme now): its
                           // users get Flow, everything else kept, and one notification (themesmovedmodel.js,
                           // themeswitch.jsx noticeMovedTheme); not someone who installed the community Celeste already
+  [11, (s) => {           // 0.8.10: GTK apps' menus in Flow's bar became on by default (approved 2026-12-06). The prototype
+    // before it kept gtkAppMenus false, saved with the rest of the settings, and nothing in the UI could change it, so
+    // a saved false is never a choice: it turns on. The switch in Settings → Appearance → Window options is the choice.
+    return s.gtkAppMenus === false ? { ...s, gtkAppMenus: true } : s;
+  }],
 ];
 // a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
 function userThemeInstalled(id) {

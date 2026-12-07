@@ -6,5 +6,9 @@
   "cancel": "Cancelar",
   "up": "Subir",
   "name": "Nome",
-  "folder": "Pasta"
+  "folder": "Pasta",
+  "pick.title": "{app} buscou “{query}” nos seus arquivos",
+  "pick.body": "Marque o que {app} pode ler. Ele recebe só os nomes e trechos que você marcar aqui, nada do resto.",
+  "pick.none": "Nada foi encontrado. {app} não recebe mais nenhuma informação.",
+  "pick.share": "Compartilhar selecionados ({count})"
 }

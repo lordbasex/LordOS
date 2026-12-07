@@ -9,11 +9,15 @@ desktop-color: "#0B0B1C"
 # is a character grid, and with Inter (proportional) it corrupted GRUB's memory at 640x480 on legacy
 # BIOS (0.8.0: triple fault on VMware, hang on QEMU's VMware-compatible display). docs/ISO.md,
 # "Firmware and displays". Loaded by "loadfont unicode" (ISO) or GRUB_FONT (installed system).
+# The terminal fills the screen (0.8.10, rc1 dual-boot test): GRUB shows it while it loads the chosen entry, and as a
+# box over the menu it was a big black rectangle over the entries for the seconds the kernel and initrd take to load.
+# Full screen, that moment is a plain text screen (installed system) or the menu's backdrop (ISO: background_image in
+# tools/iso/build.sh, whose black text background then shows the picture).
 terminal-font: "GNU Unifont Regular 16"
-terminal-left: "10%"
-terminal-top: "10%"
-terminal-width: "80%"
-terminal-height: "80%"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
 terminal-box: "terminal_box_*.png"
 
 # the crown, small, above the menu

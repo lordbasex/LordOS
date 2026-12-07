@@ -21,6 +21,18 @@ export function noteLaunch(x, y) { launchOrigin.x = x; launchOrigin.y = y; launc
 // The suggestion of a display's usual apps (sdk/displayapps.js) is offered once per activity and display in a session:
 // when the session starts or a new activity shows there with nothing open. Answered (opened, "Not now", "Don't
 // suggest"), or the display got a window: not again. `${desk}|${display key}`
+// The empty-activity card of each display as an obstacle for the desktop's icons (GroupFrame.jsx measures it):
+// display id → [rect], absent while no card shows there (model/deskicons.js)
+export const cardRects = createStore({});
+export function setCardRect(id, r) {
+  cardRects.set((m) => {
+    const o = m[id]?.[0];
+    if (r ? o && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h : !o) return m;
+    const n = { ...m };
+    if (r) n[id] = [r]; else delete n[id];
+    return n;
+  });
+}
 export const offered = createStore(new Set());
 export function markOffered(desk, dk) {
   const k = `${desk}|${dk}`;

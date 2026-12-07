@@ -6,7 +6,7 @@
 //   variants  [{ w, h, src }] from small to large: wallpaperSrc() picks the one that fits a screen
 import index from '../assets/wallpapers/index.json';
 import catalog from '../assets/wallpapers/motion.json';
-import { DEFAULT_WALLPAPER } from './wallpapermodel.js';
+import { DEFAULT_WALLPAPER, wallpaperEnglishName } from './wallpapermodel.js';
 import { catalogOnly, twinMap, stillOf, stillWallpaper, storeIndex, withTwin } from './wallpapergallery.js';
 import { settings } from './settings.js';
 import { createStore } from './store.js';
@@ -24,15 +24,11 @@ export const GREETER_WALLPAPER = 'crystal-crown';
 // Categories in the order Settings shows them; a theme's own wallpapers come after.
 export const WALLPAPER_CATEGORIES = ['signature', 'lumo', 'cosmos', 'cyberpunk', 'gradients'];
 
-// English fallback for an id: "crystal-crown" → "Crystal Crown", "lumo-celestial" → "Celestial",
-// "cyberpunk-sky-terrace" → "Sky Terrace"
-const englishName = (id) => id.replace(/^(lumo|cyberpunk)-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
-
 export const lordosWallpapers = index.map((e) => ({
   id: e.id,
   category: e.category,
   nameKey: `shell.wallpaper.${e.id}`,
-  name: englishName(e.id),
+  name: wallpaperEnglishName(e.id),
   src: `asset:wallpapers/${e.file}`,
   thumb: `asset:wallpapers/${e.thumb}`,
   variants: e.variants.map((v) => ({ w: v.w, h: v.h, src: `asset:wallpapers/${v.file}` })),
@@ -132,7 +128,7 @@ export const findWallpaper = (list, id, def = themeDefaultWallpaper()) => builti
 // The small image for a picker (falls back to the full one for theme wallpapers without a thumb).
 export const wallpaperThumb = (w) => (w && (w.thumb || w.src)) || null;
 
-// (0.8.9.6.3) Each theme's own picture for someone who never chose one: theme.json "wallpaper": { "id" } (Flow's Lumo
+// (0.8.9.6.3) Each theme's own picture for someone who never chose one: theme.json "wallpaper": { "id" } (Flow's Alma
 // Celestial, Classic's Royal Waves, Workspaces' Cyberpunk City HD panorama, Luna's Paper hills; a community theme's
 // too). A built-in picture by its id; a picture of the catalog (Settings → Wallpaper's collections) as cat:<id>, which
 // shows once it is on this computer (findWallpaper falls back to LordOS's default until then); anything else: none.

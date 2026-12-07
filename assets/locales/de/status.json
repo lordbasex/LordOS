@@ -10,6 +10,19 @@
   "disk.unmounted": "Ausgehängt",
   "disk.unmountedPath": "{path} ausgehängt",
   "disk.verified": "Überprüft (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Das andere Betriebssystem prüft diese Partition (chkdsk) beim nächsten Start. Das ist normal",
+  "disk.resize.plugIn": "Der Computer läuft im Akkubetrieb: Schließe ihn vor dem Anwenden an das Stromnetz an",
+  "disk.resize.batteryLow": "Der Akku ist unter 50%: Schließe den Computer an das Stromnetz an, sonst wird das Anwenden verweigert",
+  "disk.resize.xfsGrowOnly": "XFS kann wachsen, aber nicht schrumpfen",
+  "disk.resize.backupFirst": "Sichere wichtige Dateien, bevor du eine Partition verkleinerst",
+  "disk.resize.restoringTable": "Die vorherige Partitionstabelle wird wiederhergestellt",
+  "disk.resize.tableRestored": "Die vorherige Partitionstabelle ist wieder da, genau so, wie sie war",
+  "disk.resize.writingTable": "Partitionstabelle wird geschrieben",
+  "disk.resize.shrinkingFs": "Dateisystem wird verkleinert",
+  "disk.resize.growingFs": "Dateisystem wird vergrößert",
+  "disk.resize.kernelRefused": "Das System hat die neue Größe nicht übernommen ({errno})",
+  "disk.resize.sandboxFailed": "Das Dateisystemwerkzeug konnte nicht in seinem geschützten Modus ausgeführt werden",
+  "disk.resize.tableSaved": "Die Partitionstabelle wurde in {path} gesichert",
   "hw.caseSet": "Gehäuse: {case}",
   "hw.firmwareChecked": "Firmware geprüft",
   "hw.memoryNoTables": "Die Firmware listet keine Speichermodule auf",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} ist fehlgeschlagen (Code {code})",
   "install.timezoneWarning": "Warnung: Die Zeitzone konnte nicht festgelegt werden",
   "install.tabletPowerWarning": "Warnung: Der Ein-/Aus-Schalter konnte nicht für ein Tablet eingestellt werden",
+  "install.grubMetaWarning": "Warnung: GRUBs Paket {package} konnte nicht eingerichtet werden. Das System startet, aber GRUB-Updates erneuern den Bootloader nicht",
   "lang.installed": {
     "one": "{count} Paket für „{lang}“ installiert",
     "other": "{count} Pakete für „{lang}“ installiert"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Sperrbarer Speicher für Maschinen gespeichert",
   "vm.memlockSet": "Arbeitsspeicher der Maschine gesperrt",
   "dkms.mokState": "Secure-Boot-Schlüssel: {state}",
-  "dkms.mokPassword": "Der Schlüssel wird beim nächsten Neustart registriert."
+  "dkms.mokPassword": "Der Schlüssel wird beim nächsten Neustart registriert.",
+  "net.managedWifi": "{name} wird jetzt von LordOS verwaltet. Wähle dein WLAN und gib sein Passwort ein.",
+  "install.dryRun": "Probelauf: nichts wurde geschrieben; {count} Schreibvorgänge würden erfolgen",
+  "install.bios.restoring": "Der Anfang des Datenträgers und die BIOS-Boot-Partition werden wiederhergestellt",
+  "install.bios.restored": "Der Anfang des Datenträgers und die BIOS-Boot-Partition sind wieder wie zuvor",
+  "install.bios.restoreFailed": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden. Kopien liegen in {sector0} und {biosgrub}",
+  "install.bios.notRestored": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden"
 }

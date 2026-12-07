@@ -10,6 +10,19 @@
   "disk.unmounted": "अनमाउंट किया गया",
   "disk.unmountedPath": "{path} अनमाउंट किया गया",
   "disk.verified": "सत्यापित (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "दूसरा ऑपरेटिंग सिस्टम अगली बार शुरू होने पर इस पार्टीशन की जाँच करेगा (chkdsk)। यह सामान्य है",
+  "disk.resize.plugIn": "कंप्यूटर बैटरी पर चल रहा है: लागू करने से पहले इसे बिजली से जोड़ें",
+  "disk.resize.batteryLow": "बैटरी 50% से कम है: कंप्यूटर को बिजली से जोड़ें, वरना लागू करना अस्वीकार कर दिया जाएगा",
+  "disk.resize.xfsGrowOnly": "XFS बढ़ सकता है, लेकिन छोटा नहीं हो सकता",
+  "disk.resize.backupFirst": "पार्टीशन छोटा करने से पहले ज़रूरी फ़ाइलों का बैकअप लें",
+  "disk.resize.restoringTable": "पिछली पार्टीशन टेबल वापस रखी जा रही है",
+  "disk.resize.tableRestored": "पिछली पार्टीशन टेबल ठीक वैसी ही वापस आ गई है जैसी थी",
+  "disk.resize.writingTable": "पार्टीशन टेबल लिखी जा रही है",
+  "disk.resize.shrinkingFs": "फ़ाइल सिस्टम छोटा किया जा रहा है",
+  "disk.resize.growingFs": "फ़ाइल सिस्टम बढ़ाया जा रहा है",
+  "disk.resize.kernelRefused": "सिस्टम ने नया आकार स्वीकार नहीं किया ({errno})",
+  "disk.resize.sandboxFailed": "फ़ाइल सिस्टम टूल अपने सुरक्षित मोड में नहीं चल सका",
+  "disk.resize.tableSaved": "पार्टीशन टेबल {path} में सहेजी गई",
   "hw.caseSet": "केस: {case}",
   "hw.firmwareChecked": "फ़र्मवेयर जाँचा गया",
   "hw.memoryNoTables": "फ़र्मवेयर कोई मेमोरी मॉड्यूल सूचीबद्ध नहीं करता",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} विफल रहा (कोड {code})",
   "install.timezoneWarning": "चेतावनी: समय क्षेत्र सेट नहीं किया जा सका",
   "install.tabletPowerWarning": "चेतावनी: टैबलेट के लिए पावर बटन सेट नहीं किया जा सका",
+  "install.grubMetaWarning": "चेतावनी: GRUB का {package} पैकेज सेट नहीं हो सका। सिस्टम शुरू होता है, लेकिन GRUB के अपडेट बूट लोडर को नवीनीकृत नहीं करेंगे",
   "lang.installed": {
     "one": "“{lang}” के लिए {count} पैकेज इंस्टॉल किया गया",
     "other": "“{lang}” के लिए {count} पैकेज इंस्टॉल किए गए"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "मशीनों द्वारा लॉक की जा सकने वाली मेमोरी सहेजी गई",
   "vm.memlockSet": "मशीन की मेमोरी लॉक की गई",
   "dkms.mokState": "Secure Boot कुंजी: {state}",
-  "dkms.mokPassword": "अगले रीस्टार्ट पर कुंजी नामांकित हो जाएगी।"
+  "dkms.mokPassword": "अगले रीस्टार्ट पर कुंजी नामांकित हो जाएगी।",
+  "net.managedWifi": "अब {name} को LordOS प्रबंधित करता है। अपना Wi-Fi नेटवर्क चुनें और उसका पासवर्ड टाइप करें।",
+  "install.dryRun": "परीक्षण रन: कुछ भी नहीं लिखा गया; {count} लेखन किए जाते",
+  "install.bios.restoring": "डिस्क की शुरुआत और BIOS बूट पार्टीशन वापस रखे जा रहे हैं",
+  "install.bios.restored": "डिस्क की शुरुआत और BIOS बूट पार्टीशन पहले जैसे हैं",
+  "install.bios.restoreFailed": "डिस्क की शुरुआत वापस नहीं रखी जा सकी। प्रतियाँ {sector0} और {biosgrub} में हैं",
+  "install.bios.notRestored": "डिस्क की शुरुआत वापस नहीं रखी जा सकी"
 }

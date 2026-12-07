@@ -26,11 +26,15 @@ chmod 700 "$D"
 E="env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR=$D HOME=$D/home LANG=C.UTF-8"
 $E ./build/lord-vm --create "$M" --name "CLI Test" --memory 256 --disk 1 --vcpus 1 --network isolated --display none --firmware bios >/dev/null || { echo "lord-vm --create failed"; exit 77; }
 $E ./build/lord-vm --set "$M" --transfer off >/dev/null || exit 1
-$E LORD_GPU=0 ./build/lord-server --headless 1024x768 --theme "$THEME" --timeout 120 >"$D/server.log" 2>&1 &
+$E LORD_GPU=0 ./build/lord-server --headless 1024x768 --theme "$THEME" --timeout 400 >"$D/server.log" 2>&1 &
 P=$!
 R=0
 i=0
-while [ ! -S "$D/lordos-machines.sock" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+# the channel opens once the desktop has started and the Machines app's poller asked for it (apps/machines/cli.js, a
+# second after the theme): about 5 s on an idle machine, well over 10 s on a CI runner busy with another suite, so up to
+# 90 s (every run before this only failed here, then on each step that needs the session)
+while [ ! -S "$D/lordos-machines.sock" ] && [ $i -lt 900 ] && kill -0 $P 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+echo "the socket after about $((i / 10)) s"
 [ -S "$D/lordos-machines.sock" ] && [ "$(stat -c %a "$D/lordos-machines.sock")" = 600 ] && echo "ok: the socket is there, 0600" || { echo "FAIL: no 0600 socket"; R=1; }
 sleep 1.5                                       # the Machines app's poller starts a moment after the desktop
 expect() {                                      # expect <exit status> <what> <command...>

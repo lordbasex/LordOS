@@ -5,13 +5,18 @@
 import { settingsPageDeny } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
-  View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
-  reloadCatalogs, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
-  spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk,
-  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, Overlay, ToolbarButton, regionOf, localeOf, regionLabel, compareNames,
-  useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned,
+  View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
+  reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
+  spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
+  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
+  useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
+import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
+import { pageEvent, searchEvent } from './handseventsmodel.js';
+import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
+import { handsLast, handsPlaceFor } from './handsnav.js';
+import { isHandsPlace, handsPlace } from './handspagemodel.js';
 import { useEffect, useRef, useState } from 'react';
 import { SoundSettings } from './Sound.jsx';
 import { SharingSettings } from './Sharing.jsx';
@@ -24,11 +29,12 @@ import { PrivacySettings } from './Privacy.jsx';
 import { PrintersSettings } from './Printers.jsx';
 import { TrackpadSettings } from './Trackpad.jsx';
 import { DockSettings } from './Dock.jsx';
-import { Appearance } from './Appearance.jsx';   // (0.8.9.6.3) Appearance: the styles gallery, the catalog, each style's page
+import { Appearance, AppearanceBar } from './Appearance.jsx';   // (0.8.9.6.3) Appearance: the styles gallery, the catalog, each style's page
 import { WallpaperGallery } from './WallpaperGallery.jsx';
 import { subPage, placeOf, splitPlace } from './subpage.js';   // Wallpaper: the gallery (0.8.9.6.2)
 import { SwitcherSettings } from './Switcher.jsx';
 import { GlobalShortcutsSettings } from './GlobalShortcuts.jsx';
+import { AppShortcutsSettings } from './AppShortcuts.jsx';
 // hardware pages (docs/SETTINGS.md)
 import { DisplaysSettings } from './Displays.jsx';
 import { BluetoothSettings } from './Bluetooth.jsx';
@@ -44,7 +50,7 @@ import { FlatpakSettings } from './Flatpak.jsx';
 import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
-import { foldSearch, sectionWords } from './searchmodel.js';
+import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
 
 export function Icon({ size: s }) {
   const dark = '#3b3e46';
@@ -124,22 +130,31 @@ function LanguageRegion() {
   // Region for formats and for programs (LANG): generated with glibc if needed.
   const regionName = region || langs.find((l) => l.id === lang)?.region || '';
   const generated = (r) => locales.find((l) => regionOf(l.name) === r)?.generated;
-  async function useRegion(r) {
+  // LANG moves to a region (glibc generates it first if needed); false when it could not be generated
+  async function moveLang(r) {
     const name = localeOf(r);
     if (!generated(r)) {
       const ok = await report(admin.run('locale-gen', name), tr('settings.region.generated', { name: r }));
-      if (!ok) return;
+      if (!ok) return false;
       const l = locales.find((x) => regionOf(x.name) === r);
       if (l) l.generated = true;
     }
     lord.locale.set({ LANG: name });
     lord.keyboard?.reloadCompose?.();
-    set({ region: r });
+    refreshRegion();
+    return true;
   }
-  // the first preferred language changed: its region too, if none was chosen
+  // a region the person chose with Change…: the only one saved
+  async function useRegion(r) {
+    if (await moveLang(r)) set({ region: r });
+  }
+  // the first preferred language changed: a region the person never chose follows it (langmodel.js followRegion), and
+  // following is not saved, so it goes on following (QA 228: adding Italian used to keep it_IT after Spanish came back)
   const primaryChanged = (id) => {
-    const r = langs.find((l) => l.id === id)?.region;
-    if (r && !s.region) useRegion(r);
+    let env = {};
+    try { env = lord.locale.get() || {}; } catch (e) { /* no locale */ }
+    const r = followRegion({ explicit: s.region, current: env.user?.LANG, lang: id, langRegion: langs.find((l) => l.id === id)?.region, system: env.system?.LANG });
+    if (r) moveLang(r);
   };
 
   const now = new Date();
@@ -193,104 +208,121 @@ function LanguageRegion() {
 }
 
 // Preferred languages (docs/LANGUAGES.md): the first one is LordOS's language (its apps too; the
-// login screen keeps its own); when a text isn't translated the next ones are used, in order, then English. A row is
-// selected by clicking it; + adds a language (it becomes the first), − removes the selected one,
-// ↑ ↓ move it. Without a saved list: the current language, then English, Spanish and Portuguese.
+// login screen keeps its own); when a text isn't translated the next ones are used, in order, then English. The header
+// says how many languages LordOS is in, counted from the list itself. A row is selected by clicking it and says its
+// place (Primary, Second, Third). Under the rows, buttons with their names: Add language… opens the pop-up (the one
+// picked becomes the first), Remove takes the selected one out, Use as primary puts it first, ↑ ↓ move it; the bar
+// wraps in a narrow window. Without a saved list: the current language, then English, Spanish and Portuguese.
+// The card under it is for who doesn't find a language: the whole list (the same pop-up, with the ones already in the
+// list too) and the site's page to ask for one. The rules are ./langmodel.js.
 function PreferredLanguages({ langs, onPrimary }) {
   const t = useTheme();
   const { t: tr, lang } = useLocale();
   useSettings();
   const list = preferredLanguages().filter((id) => langs.some((l) => l.id === id));
   const [sel, setSel] = useState(lang);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(null);     // null, 'add' (the ones not in the list yet) or 'all'
+  const escCleared = useRef(false);               // the Escape that only cleared Add language…'s search (AddLanguage)
+  const [noBrowser, setNoBrowser] = useState(false);
   const plus = useRef(null);
+  const count = shippedCount(langs);
   const save = (next) => {
+    if (next === list) return;
     const first = list[0];
     setPreferredLanguages(next);
     if (next[0] !== first) onPrimary(next[0]);
   };
-  const at = list.indexOf(sel);
-  const move = (d) => {
-    const j = at + d;
-    if (at < 0 || j < 0 || j >= list.length) return;
-    const next = [...list];
-    [next[at], next[j]] = [next[j], next[at]];
-    save(next);
-  };
-  const remove = () => {
-    if (at < 0 || list.length < 2) return;
-    const next = list.filter((x) => x !== sel);
-    save(next);
-    setSel(next[Math.max(0, at - 1)]);
-  };
-  const add = (id) => { setAdding(false); setSel(id); save([id, ...list.filter((x) => x !== id)]); };
+  const remove = () => { const r = removed(list, sel); save(r.list); setSel(r.sel); };
+  const add = (id) => { setAdding(null); setSel(id); save(added(list, id)); };
+  const place = (i) => { const p = positionOf(i); return p === 'primary' ? tr('settings.lang.primary') : p === 'second' ? tr('settings.lang.second') : p === 'third' ? tr('settings.lang.third') : ''; };
+  const group = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.s };
   return (
-    <Section title={tr('settings.lang.preferred')} footer={tr('settings.lang.preferredHint')}>
-      {list.map((id, i) => {
-        const l = langs.find((x) => x.id === id);
-        const on = id === sel;
-        return (
-          <View key={id} onClick={() => setSel(id)} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.m,
-            marginHorizontal: -6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: on ? (t.mode === 'dark' ? 'rgba(10,132,255,0.22)' : 'rgba(10,132,255,0.12)') : 'transparent' }}>
-            <Text style={{ width: 130, fontSize: typeScale.body, fontWeight: i === 0 ? 600 : 400, color: t.text, textAlign: 'start' }}>{l.name}</Text>
-            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
-              {`${l.english}${l.user ? ` · ${tr('settings.lang.pack')}` : ''}${l.partial ? ` · ${tr('settings.lang.partial')}` : ''}`}</Text>
-            {i === 0 ? <Text style={{ fontSize: typeScale.caption, fontWeight: 600, color: t.accent }}>{tr('settings.lang.primary')}</Text> : null}
+    <View style={{ gap: 20 }}>
+      <Section title={tr('settings.lang.preferred')} footer={tr('settings.lang.preferredHint')}
+        accessory={<Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'end' }}>{tr('settings.lang.count', { count })}</Text>}>
+        {list.map((id, i) => {
+          const l = langs.find((x) => x.id === id);
+          const on = id === sel;
+          return (
+            <View key={id} onClick={() => setSel(id)} accessibilityRole="row" accessibilityState={{ selected: on }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.m,
+              marginHorizontal: -6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: on ? (t.mode === 'dark' ? 'rgba(10,132,255,0.22)' : 'rgba(10,132,255,0.12)') : 'transparent' }}>
+              <Text style={{ width: 130, fontSize: typeScale.body, fontWeight: i === 0 ? 600 : 400, color: t.text, textAlign: 'start' }}>{l.name}</Text>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
+                {`${l.english}${l.user ? ` · ${tr('settings.lang.pack')}` : ''}${l.partial ? ` · ${tr('settings.lang.partial')}` : ''}`}</Text>
+              {place(i) ? <Text style={{ fontSize: typeScale.caption, fontWeight: i === 0 ? 600 : 400, color: i === 0 ? t.accent : t.textDim }}>{place(i)}</Text> : null}
+            </View>
+          );
+        })}
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.s, paddingVertical: 6 }}>
+          <View style={group}>
+            <View ref={plus}><Button primary final={false} icon="+" label={tr('settings.lang.addButton')} accessibilityLabel={tr('settings.lang.addButton')} onClick={() => setAdding(adding ? null : 'add')} /></View>
+            <Button label={tr('settings.lang.removeButton')} disabled={!canRemove(list, sel)} onClick={remove} />
           </View>
-        );
-      })}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 }}>
-        <View ref={plus}><ToolbarButton small icon="+" title={tr('settings.lang.add')} onClick={() => setAdding(!adding)} /></View>
-        <ToolbarButton small icon="−" title={tr('settings.lang.remove')} disabled={list.length < 2 || at < 0} onClick={remove} />
-        <View style={{ flex: 1 }} />
-        <ToolbarButton small icon="↑" title={tr('settings.lang.up')} disabled={at <= 0} onClick={() => move(-1)} />
-        <ToolbarButton small icon="↓" title={tr('settings.lang.down')} disabled={at < 0 || at >= list.length - 1} onClick={() => move(1)} />
-      </View>
-      {adding ? (
-        <Overlay anchor={plus} onClose={() => setAdding(false)}>
-          <AddLanguage langs={langs} have={list} onAdd={add} />
-        </Overlay>
-      ) : null}
-    </Section>
+          <View style={group}>
+            <Button label={tr('settings.lang.makePrimary')} disabled={!canPromote(list, sel)} onClick={() => save(promoted(list, sel))} />
+            <Button icon="↑" accessibilityLabel={tr('settings.lang.up')} disabled={!canMove(list, sel, -1)} onClick={() => save(moved(list, sel, -1))} />
+            <Button icon="↓" accessibilityLabel={tr('settings.lang.down')} disabled={!canMove(list, sel, 1)} onClick={() => save(moved(list, sel, 1))} />
+          </View>
+        </View>
+        {adding ? (
+          <Overlay anchor={plus} onClose={() => { if (escCleared.current) { escCleared.current = false; return; } setAdding(null); }}>
+            <AddLanguage langs={langs} have={list} all={adding === 'all'} count={count} onAdd={add} onPick={(id) => { setAdding(null); setSel(id); }} escCleared={escCleared} />
+          </Overlay>
+        ) : null}
+      </Section>
+      <Section>
+        <View style={{ paddingVertical: spacing.m, gap: 4 }}>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.lang.missing.title')}</Text>
+          <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.lang.missing.text')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.l }}>
+            <TextLink label={tr('settings.lang.missing.all', { count })} onClick={() => setAdding('all')} />
+            <TextLink label={tr('settings.lang.missing.ask')} onClick={() => setNoBrowser(!openUrl(LANGUAGE_REQUEST_URL))} />
+          </View>
+          {noBrowser ? <Note tone="warn" style={{ marginHorizontal: 0 }}>{tr('settings.lang.missing.noBrowser')}</Note> : null}
+        </View>
+      </Section>
+    </View>
   );
 }
 
-// The + popover: a search field, the languages ready to use (bundled or installed packs not in the
-// list yet) and the ones LordOS isn't translated into, which can't be added: picking one says so and
-// how to ask for it.
-function AddLanguage({ langs, have, onAdd }) {
+// A link in a card's text: the accent color, a Tab stop, 28 px high to press.
+function TextLink({ label, onClick }) {
   const t = useTheme();
-  const { t: tr } = useLocale();
-  const [q, setQ] = useState('');
-  const [missing, setMissing] = useState(null);
-  const fold = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const needle = fold(q.trim());
-  const match = (...xs) => !needle || xs.some((x) => fold(x).includes(needle));
-  const ready = langs.filter((l) => !have.includes(l.id) && match(l.name, l.english, l.id));
-  // zh is listed while neither zh-Hans nor zh-Hant is installed
-  const later = LANGUAGE_NAMES.filter(([id, name, en]) => !langs.some((l) => l.id === id || l.id.startsWith(`${id}-`)) && match(name, en, id));
-  const head = (text) => <Text style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 3, fontSize: 11, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{text}</Text>;
-  const row = (key, name, en, right, onClick) => (
-    <View key={key} onClick={onClick} style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: 8, borderRadius: 5 }}>
-      <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{name}</Text>
-      <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{`— ${en}`}</Text>
-      {right ? <Text style={{ fontSize: typeScale.caption, color: t.textDim }}>{right}</Text> : null}
+  return (
+    <View onClick={onClick} focusable accessibilityRole="link" style={{ minHeight: 28, justifyContent: 'center' }}>
+      <Text style={{ fontSize: typeScale.callout, fontWeight: 500, color: t.accent, textAlign: 'start' }}>{label}</Text>
     </View>
   );
+}
+
+// The Add language… pop-up: the SDK's language list with its search field (sdk/langpicker.jsx, as on the login screen
+// and in the installer): the languages ready to use (bundled or installed packs not in the list yet) and the ones
+// LordOS isn't translated into, which can't be added: picking one says so and how to ask for it. all ("See all N
+// languages"): the ones already in the list are shown too, marked; picking one of those only selects its row.
+// Escape clears the search, then closes (escCleared: the Overlay hears the first Escape too).
+function AddLanguage({ langs, have, all, count, onAdd, onPick, escCleared }) {
+  const t = useTheme();
+  const { t: tr, lang } = useLocale();
+  const [missing, setMissing] = useState(null);
+  const local = (id) => tOptional(`languages.${id.split('-')[0]}`);
+  const ready = langs.filter((l) => all || !have.includes(l.id)).map((l) => ({ id: l.id, name: l.name, english: l.english, local: local(l.id),
+    right: have.includes(l.id) ? tr('settings.lang.inList') : l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '' }));
+  // zh is listed while neither zh-Hans nor zh-Hant is installed
+  const later = LANGUAGE_NAMES.filter(([id]) => !langs.some((l) => l.id === id || l.id.startsWith(`${id}-`)))
+    .map(([id, name, en]) => ({ id: `later:${id}`, name, english: en, local: local(id), later: true }));
+  const pick = (id, item) => {
+    if (item.later) setMissing(item.name);
+    else if (have.includes(id)) onPick(id);
+    else onAdd(id);
+  };
   return (
-    <View style={{ position: 'absolute', left: 0, top: 30, width: 380, padding: 10, gap: 8, borderRadius: 10, backgroundColor: t.mode === 'dark' ? '#2a2b30' : '#ffffff',
+    <View style={{ position: 'absolute', ...(direction() === 'rtl' ? { right: 0 } : { left: 0 }), top: 34, width: 380, padding: 10, gap: 8, borderRadius: 10, backgroundColor: t.mode === 'dark' ? '#2a2b30' : '#ffffff',
       border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.35)' }}>
-      <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.lang.add')}</Text>
-      <SearchField value={q} onChange={(v) => { setQ(v); setMissing(null); }} placeholder={tr('settings.lang.search')} autoFocus />
-      <View style={{ height: 260, borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.15)' : '#fafafb' }}>
-        <ScrollView style={{ padding: 4 }}>
-          {ready.length ? head(tr('settings.lang.ready')) : null}
-          {ready.map((l) => row(l.id, l.name, l.english, l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '', () => onAdd(l.id)))}
-          {later.length ? head(tr('settings.lang.notYet')) : null}
-          {later.map(([id, name, en]) => row(id, name, en, '', () => setMissing(name)))}
-          {!ready.length && !later.length ? <Text style={{ padding: 10, fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('settings.lang.none')}</Text> : null}
-        </ScrollView>
-      </View>
+      <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{all ? tr('settings.lang.count', { count }) : tr('settings.lang.add')}</Text>
+      <LanguagePicker groups={[{ key: 'ready', title: tr('settings.lang.ready'), items: ready }, { key: 'later', title: tr('settings.lang.notYet'), items: later }]}
+        uiLang={lang} height={260} rowHeight={28} checkMarks={false} placeholder={tr('settings.lang.search')} emptyText={tr('settings.lang.none')}
+        onQuery={(v, how) => { setMissing(null); if (how === 'escape') escCleared.current = true; }} onPick={pick}
+        listStyle={{ borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(0,0,0,0.15)' : '#fafafb' }} />
       {missing ? <Note>{tr('settings.lang.notYetHint', { name: missing })}</Note> : null}
     </View>
   );
@@ -381,9 +413,13 @@ function Keyboard() {
   // Input method: it goes on top of the Latin keyboard (us) and is chosen like any layout.
   const addIme = (id) => { if (!mine.some((x) => x.ime === id)) keyboard.set([...mine, { layout: 'us', variant: '', ime: id }].slice(0, 6)); };
   const active = s.keyboardIndex || 0;
+  // the keys that switch layouts and methods, named in words from sdk/shortcuts.js (#348); with two or more the
+  // layouts' footer says them too, not only the input methods'
+  const [keyA, keyB] = shortcutWords('nextKeyboard');
+  const switchKeys = { a: keyA, b: keyB };
   return (
     <Stack>
-      <Section title={tr('settings.kb.layouts')} footer={tr('settings.kb.hint')}>
+      <Section title={tr('settings.kb.layouts')} footer={mine.length > 1 ? tr('settings.kb.hintSeveral', switchKeys) : tr('settings.kb.hint')}>
         {mine.map((k, i) => (
           <SettingRow key={`${k.layout}${k.variant}${k.ime || ''}`} icon={<KeyCap label={keyboard.label(k)} active={i === active} />} label={nameOf(k)}>
             {i !== active && <Button small label={tr('settings.kb.use')} onClick={() => set({ keyboardIndex: i })} />}
@@ -396,7 +432,7 @@ function Keyboard() {
         </Actions>
       </Section>
       {!all.length && <Note tone="warn">{tr('settings.kb.noxkb')}</Note>}
-      <Section title={tr('settings.ime.title')} footer={tr('settings.ime.hint')}>
+      <Section title={tr('settings.ime.title')} footer={tr('settings.ime.hint', switchKeys)}>
         {keyboard.engines.map((e) => (
           <SettingRow key={e.id} icon={<KeyCap label={e.label} />} label={tr(`settings.ime.${e.id}`)}>
             {!mine.some((x) => x.ime === e.id) && <Button small label={tr('settings.ime.add')} onClick={() => addIme(e.id)} />}
@@ -417,6 +453,7 @@ function Keyboard() {
       <SpellingSettings />
       <SwitcherSettings tr={tr} />
       <ShortcutsList />
+      <AppShortcutsSettings tr={tr} />
       <GlobalShortcutsSettings tr={tr} />
     </Stack>
   );
@@ -570,6 +607,12 @@ function UserCard({ onClick, selected }) {
 
 // The open section survives the interface being remounted when the language changes.
 let lastSection = 'general';
+// the request (wm.open's args.nonce) already followed: a remount after a language change finds the same args, and
+// following them again opened the section the window was first opened on (QA 228: Appearance instead of Language)
+let lastNonce = null;
+// the theme's page of categories (home skin) shown or left in which window, kept across that remount too (a window
+// opened again starts as before)
+let lastHome = { win: null, at: true };
 // a small window (a Workspaces tile): below SIDE_AT the sections hide behind a button in the title bar
 const SIDE_AT = 700;
 
@@ -577,14 +620,15 @@ const SIDE_AT = 700;
 export default function Settings() {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const { args } = useAppWindow();
+  const { args, id: winId } = useAppWindow();
   const [section, setSectionState] = useState(lastSection);
   const [query, setQuery] = useState('');
   const side = useSidebar(SIDE_AT);
   // (0.8.9.6.2) a theme's `home` skin (docs/THEMES-GUIDE.md, "App skins → Settings"): a page of categories before a
   // section is open; Settings opens on it unless another app asked for a section
   const homeSkin = useSkin('settings', 'home');
-  const [atHomeState, setAtHome] = useState(() => !args?.section);
+  const [atHomeState, setAtHomeState] = useState(() => (winId != null && lastHome.win === winId ? lastHome.at : !args?.section));
+  const setAtHome = (v) => { lastHome = { win: winId, at: v }; setAtHomeState(v); };
   const atHome = !!homeSkin && atHomeState;
   // a person-only page: out of an AI agent's reach (sdk/handsdeny.js); 'person' when the person may lend it to one agent
   const denied = settingsPageDeny(section);
@@ -596,12 +640,24 @@ export default function Settings() {
   // (0.8.9.6.2) AI's pages are sub-pages: { section: 'ai', page: 'sentinela' } opens Sentinela's (set after setSection clears it)
   useEffect(() => {
     const sec = args?.section === 'themes' ? 'appearance' : args?.section;
-    if (!sec || !SECTIONS.some(([id]) => id === sec)) return;
+    if (!sec || !SECTIONS.some(([id]) => id === sec) || args.nonce === lastNonce) return;
+    lastNonce = args.nonce;
     setSection(sec);
-    if (sec === 'ai' && typeof args?.page === 'string' && /^[a-z]+$/.test(args.page)) subPage.set(args.page);
+    // Hands' pages are places of their own: 'hands/alma' opens Alma's, a bare 'hands' the one handsnav.js picks (General →
+    // Settings while Hands is paused)
+    if (sec === 'ai' && typeof args?.page === 'string' && /^[a-z]+(\/[a-z]+)?$/.test(args.page)) subPage.set(handsPlaceFor(args.page));
   }, [args?.nonce]);
+  // the Hands page chosen last is remembered while this window is open: closed, it is forgotten, and a Hands page left
+  // open is not where Settings comes back (the next visit opens the page that fits then: paused, an agent connected)
+  useEffect(() => () => { handsLast.set(null); if (isHandsPlace(subPage.get())) subPage.set(null); }, []);
+  // Hands' own column (HandsPage.jsx), beside the sidebar while one of its pages is shown in a window wide enough
+  const handsWide = useHandsColumn();
+  const handsColumn = section === 'ai' && isHandsPlace(sub) && !atHome && handsWide && !side.narrow;
   const [, Body] = SECTIONS.find(([id]) => id === section) || SECTIONS[0];
   const q = foldSearch(query.trim());
+  // a section picked from a search: a query that only one of Hands' pages answers ("audit", "agent motion") opens that
+  // page (searchmodel.js handsSearchFor); anything else opens the section as always
+  const pick = (id) => { const hp = id === 'ai' ? handsSearchFor(query, tr) : null; setSection(id); if (hp) subPage.set(handsPlace(hp)); };
   // Mouse & Trackpad always shows (its touchpad rows need a touchpad, which lord-sessiond lends with the monitor);
   // hasPad is still passed to sectionShown, which only hides Board firmware off a Raspberry Pi 5
   const hasPad = useTrackpads().some((d) => d.kind === 'touchpad');
@@ -610,6 +666,16 @@ export default function Settings() {
   const visible = (id) => sectionShown(id, hasPad, pi5, gpus) && foldSearch(sectionWords(id, tr)).includes(q);
   const groupIndex = GROUPS.map((g, i) => (g.some(([id]) => visible(id)) ? i : -1)).filter((i) => i >= 0);
   const groups = GROUPS.map((g) => g.filter(([id]) => visible(id))).filter((g) => g.length);
+  // told to Hands' events bus (handseventsmodel.js; docs/HANDS.md "App events"): the page shown, never a person-only one
+  // (those have no word, here or in lord-server's table), and how many pages a search left (after a pause, never its text)
+  useEffect(() => { const e = atHome ? null : pageEvent(section, !!denied); if (e) handsEvent('settings', e.kind, e.detail); }, [section, atHome]);
+  const found = groups.reduce((n, g) => n + g.length, 0);
+  useEffect(() => {
+    const e = searchEvent(q, found);
+    if (!e) return undefined;
+    const id = setTimeout(() => handsEvent('settings', e.kind, e.detail), 300);
+    return () => clearTimeout(id);
+  }, [q, found]);
   const pad = side.narrow ? spacing.l : spacing.xxl;
   // the view model a theme's skin gets: the sections and Settings' own ways to move between them
   const skinned = useSkinned('settings');
@@ -625,7 +691,7 @@ export default function Settings() {
         <Hairline edge="end" />
         <View style={{ paddingHorizontal: 10, gap: spacing.s }}>
           <SearchField value={query} onChange={setQuery} placeholder={tr('settings.search')}
-            onSubmit={() => groups[0] && setSection(groups[0][0][0])} />
+            onSubmit={() => groups[0] && pick(groups[0][0][0])} />
           <UserCard onClick={() => setSection('users')} selected={section === 'users'} />
         </View>
         <ScrollView style={{ flex: 1, marginTop: spacing.xs }}>
@@ -633,7 +699,7 @@ export default function Settings() {
             {groups.map((g, i) => (
               <View key={i} style={{ gap: 1, marginTop: i ? spacing.m : 0 }}>
                 {g.map(([id, , color, glyph]) => (
-                  <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => setSection(id)}
+                  <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => pick(id)}
                     icon={<SectionIcon color={color} glyph={glyph} />} />
                 ))}
               </View>
@@ -646,6 +712,8 @@ export default function Settings() {
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="settings" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
+      {/* Hands' column is the person's own like its pages (handsDeny 'never', set in HandsColumn) */}
+      {handsColumn ? <HandsColumn /> : null}
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
@@ -667,6 +735,8 @@ export default function Settings() {
             </View>
           </View>
         </ScrollView>
+        {/* Appearance: the picked style and its Apply stay in view under the page, however far down it is scrolled */}
+        {section === 'appearance' ? <AppearanceBar /> : null}
       </View>)}
       {side.narrow && side.shown ? <SidebarOverlay width={220} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {/* Cloud's sheets: inside this window, over its content, never in the shell's modal layer (docs/CLOUD.md 18.2) */}

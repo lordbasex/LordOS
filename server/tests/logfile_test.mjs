@@ -133,5 +133,5 @@ eq('unfold', toggleGroup(['journal', 'apps'], 'apps'), ['journal']);
 eq('in the sidebar\'s order', toggleGroup(['web'], 'journal'), ['journal', 'web']);
 eq('not a group', toggleGroup(['x', 'web', 'web'], 'nope'), ['web']);
 eq('nothing saved', toggleGroup(null, 'old'), ['old']);
-eq('groups', SOURCE_GROUPS, ['journal', 'session', 'apps', 'web', 'old']);
+eq('groups', SOURCE_GROUPS, ['journal', 'alma', 'session', 'apps', 'web', 'old']);
 console.log(`logfile-test: ${ok} ok`);

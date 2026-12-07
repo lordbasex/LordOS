@@ -69,5 +69,6 @@
   "color.green": "Vihreä",
   "color.blue": "Sininen",
   "color.purple": "Violetti",
-  "color.gray": "Harmaa"
+  "color.gray": "Harmaa",
+  "textArea": "Muistiinpanon teksti"
 }

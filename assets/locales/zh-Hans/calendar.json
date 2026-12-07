@@ -82,5 +82,6 @@
   "untitled": "新日程",
   "view.day": "日",
   "view.month": "月",
-  "view.week": "周"
+  "view.week": "周",
+  "acctLabel": "{name} – 日历"
 }

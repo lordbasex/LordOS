@@ -134,6 +134,9 @@ typedef struct {
 } DiskTarget;
 /* A whole disk that is not the system disk (after admin_err on failure: -1). */
 int  disk_admin_whole(const AdminReq *r, const char *name, DiskTarget *t);
+/* A partition of a disk that is not the system disk (disk-resize-*): same rules plus an administrator on every disk,
+ * after admin_err on failure: -1. */
+int  disk_admin_partition(const AdminReq *r, const char *name, DiskTarget *t);
 /* Unmounts its partitions under /media or /run/media; refuses anything mounted elsewhere. */
 int  disk_admin_unmount(const DiskTarget *t);
 /* O_RDWR | O_EXCL | extra, with admin_err on failure. */
@@ -158,6 +161,12 @@ void disk_act_label(const AdminReq *r, const char *arg, size_t len);
 void disk_act_erase(const AdminReq *r, const char *arg, size_t len);
 void disk_act_write_image(const AdminReq *r, const char *arg, size_t len);
 void disk_act_cancel(const AdminReq *r, const char *arg, size_t len);
+/* resize_admin.c (phase 1: GPT, ext2/3/4, NTFS, btrfs; xfs grow only) */
+void disk_act_resize_probe(const AdminReq *r, const char *arg, size_t len);
+void disk_act_resize(const AdminReq *r, const char *arg, size_t len);
+
+/* The Store's Disk Formats item: FAT, exFAT, NTFS, HFS+ and APFS on the desktop (mount; making and renaming NTFS). */
+#define DISK_FORMATS_MARK "/usr/lib/lordos/disk-formats.enabled"
 
 /* All are A_ANYONE: each one requires an administrator for internal disks (removable ones are
  * open to any session user, like udisks) and refuses the system disk. The smart-* ones
@@ -173,6 +182,8 @@ void disk_act_cancel(const AdminReq *r, const char *arg, size_t len);
     { "disk-erase", disk_act_erase, A_FORK | A_ANYONE }, \
     { "disk-write-image", disk_act_write_image, A_FORK | A_ANYONE }, \
     { "disk-cancel", disk_act_cancel, A_ANYONE }, \
+    { "disk-resize-probe", disk_act_resize_probe, A_FORK | A_ANYONE }, \
+    { "disk-resize", disk_act_resize, A_FORK | A_ANYONE }, \
     { "smart-info", smart_act_info, A_FORK | A_ANYONE }, \
     { "smart-health", smart_act_health, A_FORK | A_ANYONE }, \
     { "smart-test", smart_act_test, A_FORK | A_ANYONE }, \

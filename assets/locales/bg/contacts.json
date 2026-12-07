@@ -70,5 +70,6 @@
   "type.work": "служебен",
   "unavailable": "Контактите не са налични",
   "unavailableHint": "Услугата за поща и календар (lord-maild) не работи или не е инсталирана.",
-  "untitledGroup": "Група без име"
+  "untitledGroup": "Група без име",
+  "acctLabel": "{name} – Контакти"
 }

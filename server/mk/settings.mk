@@ -2,7 +2,7 @@
 # Bluetooth (BlueZ over our own D-Bus client), battery and power, date and time, default apps.
 # Objects are added to lord-server as extra prerequisites ($^ in its link rule takes them).
 HW_SRC := src/hw/tabletpower.c src/hw/edid.c src/hw/modes.c src/hw/night.c src/hw/mimeapps.c src/hw/power.c src/hw/jbuf.c src/hw/display.c src/hw/accel.c \
-          src/hw/uevent.c src/hw/sysbus.c src/hw/bt.c src/hw/ppd.c src/hw/hw.c src/hw/hw_admin.c src/hw/battery_admin.c src/hw/batthist.c src/bench/boottest.c src/hw/defaults.c src/hw/notifyd.c src/hw/mpris.c src/hw/mprismeta.c src/hw/hwscan.c src/hw/brframe.c src/hw/pkagent.c src/hw/pkfield.c src/hw/pkclient.c src/hw/sleeplock.c src/hw/lockstate.c src/hw/logindlock.c src/hw/lid.c src/hw/camuse.c src/ui/js_hw.c \
+          src/hw/uevent.c src/hw/sysbus.c src/hw/bt.c src/hw/ppd.c src/hw/hw.c src/hw/hw_admin.c src/hw/battery_admin.c src/hw/batthist.c src/bench/boottest.c src/hw/defaults.c src/hw/notifyd.c src/hw/mpris.c src/hw/mprismeta.c src/hw/gtkact.c src/hw/hwscan.c src/hw/brframe.c src/hw/pkagent.c src/hw/pkfield.c src/hw/pkclient.c src/hw/sleeplock.c src/hw/lockstate.c src/hw/logindlock.c src/hw/lid.c src/hw/camuse.c src/ui/js_hw.c \
           src/sysreport/sysreport.c src/sysreport/sysreport_out.c src/sysreport/periph.c src/sysreport/ids.c src/sysreport/smbios.c src/sysreport/facts.c src/sysreport/hwsnap.c src/sysreport/gpureport.c src/hw/rpifw.c \
           src/ui/js_fan.c src/fan/fancurve.c
 HW_HDR := $(wildcard src/hw/*.h) src/apps.h $(wildcard src/sysreport/*.h) $(wildcard src/fan/*.h) src/ui/js_hw.h src/ui/js_fan.h src/kms.h src/vault/dbus.h
@@ -121,3 +121,15 @@ build/batthist-test: tests/batthist_test.c src/hw/batthist.c src/hw/batthist.h s
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/batthist_test.c src/hw/batthist.c
 	./$@ || (rm -f $@; exit 1)
+# the closed tables behind a GTK app's menus in LordOS's menu bar (src/hw/gtkmenu.h): object paths, actions, shortcuts
+test: build/gtkmenu-test build/gtkact-test
+build/gtkmenu-test: tests/gtkmenu_test.c src/hw/gtkmenu.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gtkmenu_test.c
+	./$@ || { rm -f $@; exit 1; }
+# an application action over D-Bus against a fake session bus (src/hw/gtkact.c): owner and pid checks, forged answers,
+# the window gone or its process changed in between, the rate limit
+build/gtkact-test: tests/gtkact_test.c src/hw/gtkact.c src/vault/dbus.c src/hw/gtkact.h src/hw/gtkmenu.h src/vault/dbus.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gtkact_test.c src/hw/gtkact.c src/vault/dbus.c
+	./$@ || { rm -f $@; exit 1; }

@@ -14,6 +14,7 @@
 #define LORD_LLM_ENGINE_H
 
 #include <stddef.h>
+#include "agent.h"
 
 #define LLM_MODEL_DIR "/usr/share/lordos/llm"     /* the lordos-llm-* packages (tools/llm/mkdeb-llm.mjs) */
 #define LLM_ENGINE "/usr/bin/llama-server"        /* LordOS's llama.cpp package (Store → Artificial Intelligence) */
@@ -38,7 +39,7 @@ int llm_model_id_ok(const char *id);
 /* Queue an analysis or a facts reading; a job id (> 0), or -1 (errno: EINVAL, EBUSY when 8 are queued). */
 int llm_submit_analyze(const char *model, const char *system, const char *user);
 int llm_submit_facts(int pid, unsigned long long start);
-/* (0.8.9.6) "Investigate with Lumo", on the person's click only: user (the facts JS may send) followed by what
+/* (0.8.9.6) "Investigate with Alma", on the person's click only: user (the facts JS may send) followed by what
  * evidence.c reads of the program (a script's text or a binary's metadata, fenced as data), answered with the
  * investigation's schema (what, why, risk, action of the closed list); the result also carries "evidence": what was
  * read. And a description translated (its schema: one "text"). */
@@ -52,6 +53,13 @@ int llm_submit_translate(const char *model, const char *system, const char *text
  * -1 (EINVAL, EBUSY). Its answer is streamed: llm_peek gives the text so far while it runs, llm_take the whole of it at
  * the end: {"ok":true,"content":"…","truncated":b,"ms":N,"startMs":N} or {"ok":false,"error":"llm.<code>"}. */
 int llm_submit_write(const char *model, const char *action, const char *target, const char *text);
+/* (2026-12-03, approved by the maintainer) Alma as a Hands client: the one job whose user text is a free order of the
+ * person's (agent.h holds everything else of the request, fixed). A job id, or -1 (EINVAL: the model id, the order or a
+ * turn is not what it must be; EBUSY). The result as an analysis's; its content is only ever read by the strict step
+ * reader (sdk/almahandsmodel.js). */
+int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts, const LlmAgentCtx *ctx);
+/* 1 while that job is queued or being answered (its result not there yet) */
+int llm_running(int id);
 /* {"state":"writing","text":"…"} while it streams, {"state":"queued"|"starting"} before; NULL otherwise (malloc'd) */
 char *llm_peek(int id);
 /* Drops a queued job or stops the one streaming (its result: llm.cancelled). */

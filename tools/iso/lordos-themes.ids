@@ -3,5 +3,6 @@
 # in tools/code-manifest.mjs; server/tests/codesig_pkgs_test.mjs checks the three agree. Flow (default) and the login
 # screen (greeter) always stay in lordos.
 classic
+cube
 luna
 workspaces

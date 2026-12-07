@@ -47,7 +47,7 @@ Cada programa descobre a qual app pertence o processo que chamou (pelo ancestral
 
 Desde a 0.8.3, desligar a regra de um app, adicionar uma regra que nega um destino ou uma restrição como "sem internet" não só impede conexões novas: um vídeo que já estava tocando também para. O kernel descarta os pacotes das conexões que a regra nova nega, e o `lord-netperm` fecha esses sockets, então o app vê a conexão terminar em vez de ficar travado. Só é cortado o que a regra nova nega: outros destinos, a rede local com "sem internet" e os clientes de um servidor que o app roda continuam funcionando. Voltar a permitir funciona na hora, e o Monitor mostra os bytes descartados como "Tráfego bloqueado".
 
-No Raspberry Pi 5, o fechamento precisa do kernel do LordOS compilado com a destruição de sockets (`6.18.57-lordos.3`); com um anterior os pacotes continuam sendo descartados, mas o app só vê a conexão terminar quando expira o seu próprio tempo limite.
+No Raspberry Pi 5, o fechamento precisa do kernel do LordOS compilado com a destruição de sockets (`6.18.57-lordos.3` ou posterior); com um anterior os pacotes continuam sendo descartados, mas o app só vê a conexão terminar quando expira o seu próprio tempo limite.
 
 ## Funciona por domínio?
 

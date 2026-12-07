@@ -117,5 +117,19 @@ for (const l of fs.readdirSync(locales)) {
 }
 eq('every category has its title in every language', noCat, []);
 
+// (ws216 QA) Installed counts what its page lists: an optional app and the packaged .lpk its package brings are one row
+{
+  const all = () => true;
+  const s1 = M.installedSplit(items, all, [{ id: 'machines', packaged: true }]);
+  eq('all seven installed with Machines\' packaged app: seven, not eight', [s1.count, s1.rest.length, items.length], [7, 0, 7]);
+  eq('the packaged app goes under its own entry', s1.owned.filter((x) => x.pkg).map((x) => [x.item.id, x.pkg.id]), [['machines', 'machines']]);
+  const s2 = M.installedSplit(items, all, [{ id: 'machines' }, { id: 'databases' }, { id: 'someapp' }]);
+  eq('an .lpk that is no entry\'s is its own row', [s2.count, s2.rest.map((p) => p.id)], [8, ['someapp']]);
+  const s3 = M.installedSplit(items, (a) => a.id === 'voices', [{ id: 'machines' }]);
+  eq('a packaged app whose entry is not installed still counts once', [s3.count, s3.owned.length, s3.rest.length], [2, 1, 1]);
+  eq('only an entry a package installs (kind deb) owns a packaged app', M.installedSplit(items, all, [{ id: 'settings' }, { id: 'disks' }]).count, 9);
+  eq('nothing installed', M.installedSplit(items, () => false, null), { owned: [], rest: [], count: 0 });
+}
+
 console.log(`store-lordos-test: ${n} checks, ${bad} failures`);
 process.exit(bad ? 1 : 0);

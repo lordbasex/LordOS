@@ -259,6 +259,11 @@ int admin_run_capture(const char *const argv[], char *out, size_t cap) {
     return wait_code(pid);
 }
 
+int admin_run_quiet(const char *const argv[]) {
+    pid_t pid = spawn(argv, NULL, -1, 0);
+    return pid < 0 ? -1 : wait_code(pid);
+}
+
 /* ---- child processes: long and resident actions ---- */
 
 #define MAX_KIDS 32
@@ -643,11 +648,15 @@ static void parse_requests(char *in, size_t *inlen, ReqFn fn, void *ctx) {
         int ok = sscanf(in, "%d %63s %lu", &id, action, &len) == 3 && id > 0 && len <= ADMIN_ARG_MAX;
         size_t head = (size_t)(nl - in) + 1;
         if (!ok) { memmove(in, in + head, *inlen - head); *inlen -= head; continue; }
+        size_t was = *inlen;
         if (*inlen < head + len) { *nl = '\n'; break; }          /* argument not complete yet */
         char *arg = malloc(len + 1);
         if (arg) { memcpy(arg, in + head, len); arg[len] = 0; }
         memmove(in, in + head + len, *inlen - head - len);
         *inlen -= head + len;
+        /* what the request left behind in the buffer's tail (an argument may be a password: user-add, user-passwd,
+         * user-verify, Wi-Fi): wiped, for every action */
+        explicit_bzero(in + *inlen, was - *inlen);
         if (!arg) continue;
         fn(id, action, arg, len, ctx);
         explicit_bzero(arg, len);           /* may carry a password (user-add, user-passwd, Wi-Fi) */

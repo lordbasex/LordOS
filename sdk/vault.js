@@ -19,7 +19,9 @@ import { View, Text, mainBox } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t } from './i18n.js';
-import { TextInput, Button } from './components.jsx';
+import { Button } from './components.jsx';
+import { PasswordField, usePassword } from './passwordfield.jsx';
+import { saveKept } from './secretfield.jsx';
 import { Overlay } from './layers.js';
 import { launchApp } from './apps.js';
 import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel.js';
@@ -59,6 +61,27 @@ function pump() {
 // Events (auto-lock, Secret Service notices) arrive even when nobody is waiting for anything.
 function startSlow() { if (!slow && has()) slow = setInterval(pump, 600); }
 
+// A request whose secret members are typed into secret fields (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated
+// apps"), in the Passwords app: `verb` is one of the session's closed table ('vault.unlock', 'vault.create',
+// 'vault.password-change', 'vault.slot-add', 'vault.import', 'vault.import-vault', 'vault.mailkey-backup',
+// 'vault.mailkey-import'), `fields` { member: handle } (pass.take(); 0 or missing: not given; `repeat` is compared by
+// the session and never sent), `args` the plain members the verb allows. The session builds the request from the
+// fields and gives it to lord-vault as this app's own; the answer arrives like vaultRequest's. Rejects with code
+// 'mismatch' when a repeat differs (nothing was sent). Every field named is spent whatever happens.
+export const secretFields = (fields) => Object.entries(fields || {}).filter(([, h]) => h > 0).map(([k, h]) => `${k}=${h}`).join(',');
+export function vaultRequestSecret(verb, fields, args = {}, { fds } = {}) {
+  if (!has() || typeof lord.vault.requestSecret !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  let id;
+  try { id = lord.vault.requestSecret(verb, secretFields(fields), JSON.stringify(args), fds ? { fds } : undefined); }
+  catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : e.code === 'hands.refused' ? 'hands.refused' : 'bad-request' })); }
+  if (id === -2) return Promise.reject(Object.assign(new Error('mismatch'), { code: 'mismatch' }));
+  startSlow();
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    if (!fast) fast = setInterval(pump, 8);
+  });
+}
+
 export function vaultRequest(op, args = {}, { files, fds } = {}) {
   if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;
@@ -66,6 +89,19 @@ export function vaultRequest(op, args = {}, { files, fds } = {}) {
   try { id = lord.vault.request(JSON.stringify({ op, ...args }), files || fds ? { files, fds } : undefined); }
   // lord.vault.request throws translated errors with a code (server/src/ui/js_err.h)
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : 'file' })); }
+  startSlow();
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    if (!fast) fast = setInterval(pump, 8);
+  });
+}
+
+// The keyring's unlock with the password typed into a secret field (passwordfield.jsx): lord-server builds the request
+// from the field's buffer and wipes it; the password never is in JavaScript. handle: the field's (pass.take()).
+function unlockLoginSecret(handle) {
+  let id = 0;
+  try { id = has() && typeof lord.vault.unlockLogin === 'function' ? lord.vault.unlockLogin(handle) : 0; } catch (e) { id = 0; }
+  if (!(id > 0)) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
@@ -174,18 +210,20 @@ if (has()) {
 export function KeyringPrompt() {
   const th = useTheme();
   const q = useStore(prompts);
-  const [pw, setPw] = useState('');
+  // the password is typed into a secret field when it can be (passwordfield.jsx): then it never is in JavaScript
+  const pw = usePassword();
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const cur = q[0];
   // a new prompt clears the field; more of them queuing up behind it doesn't (they used to wipe what
   // was being typed)
-  useEffect(() => { setPw(''); setErr(''); }, [cur?.prompt, cur?.local]);
+  useEffect(() => { pw.clear(); setErr(''); }, [cur?.prompt, cur?.local]);
   if (!q.length) return null;
   // every queued prompt asks for the same keyring: one answer goes to all of them, so Cancel doesn't
   // bring the same box back once per request an app made
   const done = (ok) => {
     const all = prompts.get();
+    pw.clear();
     for (const p of all) {
       if (p.local) { p.local(!!ok); continue; }
       try { lord.vault.promptDone(p.prompt, ok); } catch (e) { /* */ }
@@ -193,9 +231,13 @@ export function KeyringPrompt() {
     prompts.set((l) => l.filter((p) => !all.includes(p)));
   };
   const submit = async () => {
+    if (busy) return;
     setBusy(true);
-    try { await vaultRequest('unlock', { v: 'login', method: 'session', password: pw }); setBusy(false); done(true); }
-    catch (e) { setBusy(false); setErr(t('passwords.keyring.wrong')); }
+    try {
+      if (pw.native) await unlockLoginSecret(pw.take());
+      else await vaultRequest('unlock', { v: 'login', method: 'session', password: pw.text });
+      setBusy(false); done(true);
+    } catch (e) { setBusy(false); pw.clear(); setErr(t('passwords.keyring.wrong')); }
   };
   return h(View, { style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100001 } },
@@ -204,7 +246,7 @@ export function KeyringPrompt() {
     boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
   h(Text, { style: { fontSize: 15, fontWeight: 700, color: th.text } }, t('passwords.keyring.title')),
   h(Text, { style: { fontSize: 12, color: th.textDim } }, t('passwords.keyring.body')),
-  h(TextInput, { value: pw, onChange: setPw, secure: true, autoFocus: true, placeholder: t('passwords.keyring.placeholder'), onSubmit: submit, onCancel: () => done(false) }),
+  h(PasswordField, { field: pw, autoFocus: true, placeholder: t('passwords.keyring.placeholder'), onSubmit: submit, onCancel: () => done(false) }),
   err ? h(Text, { style: { fontSize: 12, color: '#ff453a' } }, err) : null,
   h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
     h(Button, { label: t('passwords.cancel'), onClick: () => done(false) }),
@@ -218,13 +260,20 @@ export function KeyringPrompt() {
 // The secret leaves lord-vault only when the user picks one.
 // urls: several sites the login may be kept under (a cloud provider's own and its maker's); entries found under any
 // host / hosts: exact matches only (a server reached by its address), see autofill; with urls, both.
-export function AutofillButton({ app, service, account = '', url, urls, ssid, host, hosts, onFill }) {
+// field: the form's password field (usePassword, passwordfield.jsx). When it is a secret field, the password picked is
+// read from lord-vault INTO the field by lord-server (field.fill) and never comes here: this button only lists titles
+// and user names, and onFill is given the user name alone. Without `field`, or with an ordinary one, as before.
+export function AutofillButton({ app, service, account = '', url, urls, ssid, host, hosts, onFill, field }) {
   const th = useTheme();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
+  const native = () => !!(field && field.native);
   const load = async () => {
     const out = [];
-    if (service) { try { const k = await keyring.get(app, { service, account }); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, secret: k.secret }); } catch (e) { /* locked */ } }
+    if (service && native()) {
+      // only that it is there, and under which name: the keyring's list carries no secret
+      try { const k = (await keyring.list(app)).find((x) => x.service === service && (!account || x.account === account)); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, account: k.account || '' }); } catch (e) { /* locked */ }
+    } else if (service) { try { const k = await keyring.get(app, { service, account }); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, secret: k.secret }); } catch (e) { /* locked */ } }
     if (urls && urls.length || (urls && hosts)) {
       // a provider's own sites loosely, the servers typed exactly
       const seen = new Set();
@@ -236,6 +285,11 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
   };
   const pick = async (it) => {
     setOpen(false);
+    if (native()) {
+      // lord-server reads it into the field; the form is told who it is for
+      if (field.fill(it.kind === 'kr' ? { owner: app, service, account: it.account } : { entry: it.id }) === 'ok') onFill({ username: it.username || '', filled: true });
+      return;
+    }
     if (it.kind === 'kr') { onFill({ username: it.username, password: it.secret }); return; }
     try { onFill(await autofillReveal(it.id)); } catch (e) { /* locked */ }
   };
@@ -287,7 +341,7 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
     (async () => {
       const s = await passwordsState();
       if (!live) return;
-      if (!s || !loginEntry(login)) { finish('skip'); return; }
+      if (!s || !loginEntry(login.kept ? { ...login, kept: true } : login)) { finish('skip'); return; }
       if (s === 'locked') { setSt('locked'); return; }
       let list = [];
       try { list = (await vaultRequest('list')).entries || []; } catch (e) { /* locked meanwhile: asked below */ }
@@ -299,10 +353,16 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
   if (!st) return null;
   const save = async () => {
     setSt('busy');
+    // login.kept ({ token, tag, target }): the password is a kept one in lord-server, which writes the entry itself
+    if (login.kept) {
+      const r = saveKept(login.kept.token, login.kept.tag, login.kept.target, loginEntry({ ...login, kept: true }));
+      if (r === 'ok') finish('saved'); else setSt(r === 'locked' ? 'locked' : 'failed');
+      return;
+    }
     try { await saveLogin(login); finish('saved'); }
     catch (e) { setSt(e.code === 'locked' ? 'locked' : 'failed'); }
   };
-  const entry = loginEntry(login);
+  const entry = loginEntry(login.kept ? { ...login, kept: true } : login);
   return h(View, { style: { gap: 6, ...style } },
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
       h(Text, { style: { fontSize: 14 } }, '🔑'),

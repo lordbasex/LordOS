@@ -28,7 +28,7 @@ ships almost completely:
   settings survive every update and every rollback.
 - The images are still **built from Debian packages** (the same `.deb`s and package list as the ISO),
   so Debian security updates reach users as new images. Users keep installing apps: `.lpk` apps in
-  the home folder as today, and Debian packages as **system extension images** layered over `/usr`
+  the home folder as today (for now only LordOS's own; apps from other authors are planned for 1.0), and Debian packages as **system extension images** layered over `/usr`
   (later phase).
 - The updater is **LordOS's own code** in the package engine (it already has HTTP, OpenPGP
   signatures and SHA-256), following systemd-sysupdate's on-disk conventions, because

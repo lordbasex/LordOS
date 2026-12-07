@@ -32,6 +32,9 @@
 
 void term_set_clipboard(const char *s, size_t n) { (void)s; (void)n; }
 int cgroup_enter(const char *name, const CgroupLimits *lim) { (void)name; (void)lim; return -1; }   /* pty.c: never spawns here */
+long cgroup_mem_total_mb(void) { return 0; }
+long cgroup_swap_total_mb(void) { return 0; }
+void cgroup_app_mem_limits(long total_mb, long swap_mb, CgroupLimits *lim) { (void)total_mb; (void)swap_mb; (void)lim; }
 static void respond(Term *t, const char *s, size_t n) { (void)t; (void)s; (void)n; }
 
 static int fails, checks;

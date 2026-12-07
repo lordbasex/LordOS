@@ -69,5 +69,6 @@
   "color.green": "Πράσινο",
   "color.blue": "Μπλε",
   "color.purple": "Μωβ",
-  "color.gray": "Γκρι"
+  "color.gray": "Γκρι",
+  "textArea": "Κείμενο σημείωσης"
 }

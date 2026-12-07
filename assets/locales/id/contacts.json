@@ -68,5 +68,6 @@
   "type.work": "kantor",
   "unavailable": "Kontak tidak tersedia",
   "unavailableHint": "Layanan email dan kalender (lord-maild) tidak berjalan atau tidak terpasang.",
-  "untitledGroup": "Grup tanpa judul"
+  "untitledGroup": "Grup tanpa judul",
+  "acctLabel": "{name} – Kontak"
 }

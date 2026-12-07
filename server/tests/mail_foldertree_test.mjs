@@ -32,6 +32,23 @@ const gmail = [
 assert.deepEqual(show(folderTree(gmail)), ['inbox', 'sent', 'trash', 'Lists', '  Dev']);
 assert.equal(folderTree(gmail).find((x) => x.f.name === 'Lists').f.noselect, true);
 
+// Gmail in Spanish in a mailbox another mail program used before (QA ws216). "[Gmail]Papelera" has no "/": it is a folder of the
+// person at the top level, not "Papelera" under "[Gmail]"; so are that program's "Borradores" and "Elementos enviados".
+// The \Noselect "[Gmail]" shows because an ordinary folder ("Importantes") hangs under it, and has no mail of its own.
+const gmailEs = [
+  F('INBOX', 'inbox', '/'), F('[Gmail]/Borradores', 'drafts', '/'), F('[Gmail]/Enviados', 'sent', '/'), F('[Gmail]/Spam', 'junk', '/'),
+  F('[Gmail]/Papelera', 'trash', '/'), F('[Gmail]/Todos', 'all', '/'), F('[Gmail]/Destacados', 'flagged', '/'),
+  F('[Gmail]', '', '/', { noselect: true }), F('[Gmail]/Importantes', '', '/', { unread: 271 }), F('[Gmail]Papelera', '', '/'),
+  F('Borradores', '', '/'), F('Correo electrónico no deseado', '', '/'), F('Elementos enviados', '', '/'),
+];
+assert.deepEqual(show(folderTree(gmailEs)), ['inbox', 'drafts', 'sent', 'junk', 'trash', 'all', 'flagged',
+  '[Gmail]', '  Importantes', '[Gmail]Papelera', 'Borradores', 'Correo electrónico no deseado', 'Elementos enviados']);
+// closed, the container's row carries what hangs under it: the number beside "[Gmail]" is the unread mail of the
+// folders it hides, not mail of a folder that cannot hold any
+const shutG = folderTree(gmailEs, 8, ['[Gmail]']).find((x) => x.f.name === '[Gmail]');
+assert.equal(shutG.f.noselect, true);
+assert.deepEqual(shutG.hidden.map((f) => [f.name, f.unread]), [['[Gmail]/Importantes', 271]]);
+
 // no delimiter (NIL), same name twice, junk input
 assert.deepEqual(show(folderTree([F('INBOX', 'inbox', ''), F('a.b', '', ''), F('a.b', '', '')])), ['inbox', 'a.b']);
 assert.deepEqual(folderTree(null), []);

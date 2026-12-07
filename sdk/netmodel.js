@@ -350,3 +350,17 @@ export function normView(v) {
     sort: SORTS.includes(o.sort) ? o.sort : 'most',
   };
 }
+
+// ---- who manages an interface (Settings → Network; issues #325, #350) ----
+// lord-netd's state says `managed: 'system'` and, since 0.8.10, `manager`: which of the system's network managers
+// holds it (since 0.8.10 also a wpa_supplicant or DHCP client of root's running for it). Their names are proper nouns,
+// the same in every language. An older lord-netd says nothing: systemd-networkd, the only one it could hand over.
+const IF_MANAGERS = {
+  networkd: 'systemd-networkd', networkmanager: 'NetworkManager', ifupdown: 'ifupdown',
+  wpa_supplicant: 'wpa_supplicant', dhclient: 'dhclient', dhcpcd: 'dhcpcd',
+};
+export const ifManagerName = (i) => (i && Object.hasOwn(IF_MANAGERS, String(i.manager)) ? IF_MANAGERS[i.manager] : IF_MANAGERS.networkd);
+// The text key (network.<key>) under the hand-over button: what handing the interface over does with that manager.
+// net-manage takes it from every one of them (ifupdown since #350: its lines are commented out, with a copy kept).
+const HINTS = { networkmanager: 'nmHolds', ifupdown: 'ifupdownHolds', wpa_supplicant: 'procHolds', dhclient: 'procHolds', dhcpcd: 'procHolds' };
+export const ifManagedHint = (i) => (i && Object.hasOwn(HINTS, String(i.manager)) ? HINTS[i.manager] : 'systemManaged');

@@ -39,6 +39,16 @@ int main(void) {
     /* one display: as before 0.8.8.10, the fullscreen window always has the keys */
     is(fsf_take(0, 0, fsf_hidden(editor, left, 1), 0), 1, "one display: any other window gives way");
 
+    /* (0.8.10) full screen in its own desktop: the shell's surfaces (search, the launcher, a menu of the bar brought
+     * back) are drawn over the video there, so "no window" chosen by the shell keeps the keys wherever the pointer was;
+     * the rest is as before */
+    is(fsf_take_own(0, 1, 0, 1, 1), 0, "own desktop: search over the video keeps the keys, the pointer on the video");
+    is(fsf_take_own(0, 1, 0, fsf_none_ptr(-1, 1), 1), 0, "own desktop: nothing chosen since, still the shell's");
+    is(fsf_take_own(0, 0, 1, 0, 1), 1, "own desktop: a window hidden under it still never takes them");
+    is(fsf_take_own(1, 0, 0, 1, 1), 0, "own desktop: itself, itself");
+    is(fsf_take_own(0, 1, 0, 1, 0), 1, "not its own desktop: as before, the video takes them back");
+    is(fsf_take_own(0, 0, fsf_hidden(editor, left, 1), 0, 0), 1, "not its own desktop, one display: as before");
+
     printf("fsfocus: %d/%d ok\n", total - fails, total);
     return fails != 0;
 }

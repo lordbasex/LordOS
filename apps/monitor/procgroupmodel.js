@@ -18,7 +18,6 @@
 // pointer leaves) holdOrder keeps each row where it was: values change in place, a new process goes at the end of
 // its group (a new group at the end), and one that exited stays, greyed ("gone"), until the order is released.
 // A process is always known by its PID and start time (procKey), never by its place, so a reused PID is another one.
-import { memOf } from './memtop.js';
 
 export const HOLD_MS = 2000;
 export const procKey = (p) => (p ? `${p.pid}:${p.st}` : '');
@@ -26,7 +25,19 @@ export const groupRowKey = (key) => `g|${key}`;
 
 const WRAPPERS = new Set(['bwrap']);
 const MANAGERS = new Set(['systemd', '(sd-pam)', 'init']);
-const baseName = (s) => String(s || '').split('/').pop().replace(/ \(deleted\)$/, '');
+// (0.8.10) Kept per path: the list is grouped again every second (the rolling statistics, Processes.jsx), and on a
+// machine with a few thousand processes the split and replace of every path were most of the Monitor's stall lines.
+const baseNames = new Map();
+const baseName = (s) => {
+  const k = String(s || '');
+  let v = baseNames.get(k);
+  if (v === undefined) {
+    if (baseNames.size > 4096) baseNames.clear();
+    v = k.split('/').pop().replace(/ \(deleted\)$/, '');
+    baseNames.set(k, v);
+  }
+  return v;
+};
 export const programOf = (p) => baseName(p.exe) || p.name || String(p.pid);
 const isLordOS = (p) => p.app === 'lordos' || (!p.app && (/^lord-/.test(p.name || '') || /^lord-/.test(baseName(p.exe))));
 
@@ -36,63 +47,169 @@ export function isPaused({ hover = false, overlay = false, leftAt = 0, now = Dat
   return !!hover || !!overlay || (leftAt > 0 && now - leftAt < holdMs);
 }
 
-// The group key of every process of list: Map pid → { key, kind }. kind: 'kernel', 'app', 'lordos' or 'tree'.
+// The group key of every process of list: Map pid → { key, kind, top }. kind: 'kernel', 'app', 'lordos' or 'tree'.
 export function groupKeys(list) {
-  const byPid = new Map();
-  for (const p of list || []) byPid.set(p.pid, p);
+  const r = groupTracker()(list);
   const out = new Map();
-  const boundary = (q, p) => !q || q.pid <= 1 || q.prot === 'kernel' || !!q.app || isLordOS(q) || q.uid !== p.uid || MANAGERS.has(q.name) || MANAGERS.has(programOf(q));
-  for (const p of list || []) {
-    let key, kind;
-    if (p.prot === 'kernel') { kind = 'kernel'; key = 'kernel'; }
-    else if (p.app && p.app !== 'lordos') { kind = 'app'; key = `app:${p.uid}:${p.app}`; }
-    else if (isLordOS(p)) { kind = 'lordos'; key = `lordos:${p.uid}`; }
-    else {
-      let top = p;
-      for (let i = 0; i < 64; i++) {
-        const up = byPid.get(top.ppid);
-        if (boundary(up, p) || up === top) break;
-        top = up;
-      }
-      kind = 'tree';
-      key = `tree:${p.uid}:${programOf(top)}`;
-      out.set(p.pid, { key, kind, top });
-      continue;
-    }
-    out.set(p.pid, { key, kind, top: null });
-  }
+  for (const p of list || []) out.set(p.pid, r.keyOf(p.pid));
   return out;
 }
 
 // The groups of list (the whole process list: the tree needs every parent), each:
 //   { key, kind, uid, user, procs: [process], item (the one whose name and icon the group shows), lead (its main
 //     process: a tree's top, else the oldest that isn't a wrapper), cpu, mem, threads, count, stoppable }
-export function buildGroups(list) {
-  const keys = groupKeys(list);
-  const groups = new Map();
-  for (const p of list || []) {
-    const k = keys.get(p.pid);
-    let g = groups.get(k.key);
-    if (!g) groups.set(k.key, (g = { key: k.key, kind: k.kind, uid: p.uid, user: p.user, procs: [], item: null, lead: null, cpu: 0, mem: 0, threads: 0, count: 0, tops: [] }));
-    g.procs.push(p);
-    g.cpu += p.cpu || 0;
-    g.mem += memOf(p);
-    g.threads += p.threads || 0;
-    g.count++;
-    if (k.top === p) g.tops.push(p);
-  }
-  for (const g of groups.values()) {
-    const real = g.procs.filter((p) => !WRAPPERS.has(p.name));
-    const pool = real.length ? real : g.procs;
-    const oldest = (arr) => arr.reduce((a, b) => ((b.start ?? b.st) < (a.start ?? a.st) || ((b.start ?? b.st) === (a.start ?? a.st) && b.pid < a.pid) ? b : a));
-    g.lead = g.tops.length ? oldest(g.tops) : oldest(pool);
-    // the name and icon: the app's (any member that carries the app's name), else the lead's
-    g.item = (g.kind === 'app' && pool.find((p) => p.appName)) || g.lead;
-    g.stoppable = g.kind === 'app' || g.kind === 'tree';
-    delete g.tops;
-  }
-  return [...groups.values()];
+export const buildGroups = (list) => groupTracker()(list).groups;
+
+// (0.8.10) The grouping kept from one process list to the next. lord-server sends a new list once a second while
+// Monitor shows Processes or Memory, and with a few thousand processes grouping it from scratch (twice: for the rolling
+// statistics and for the table) was most of the Memory and Processes tabs' 60–75 ms stall lines. A tracker keeps what
+// each process (PID and start time) is while its name, executable, app, user and protection stay the same: its key,
+// its program, whether it is LordOS, a service manager or a wrapper, its group's key and that group's running totals;
+// each parent chain is walked once per list (a process's top is its parent's, kept for the list), and nothing is made
+// per process. track(list) gives the same groups as buildGroups did, and the same answer again for the same list:
+//   { groups, pkeys: [procKey of list[i]], byPid: Map pid → process (made when first asked for), keyOf(pid):
+//     { key, kind, top } as groupKeys }
+const DEPTH = 64;
+const SWEEP_EVERY = 30;                     // lists between two clean-ups of the processes no longer there
+export function groupTracker() {
+  const known = new Map();                  // pid → fact: what the process is
+  const accs = new Map();                   // group key → its running totals
+  const path = [];
+  let gen = 0, lastList = null, lastOut = null;
+  const factOf = (p) => {
+    let f = known.get(p.pid);
+    if (f && f.st === p.st && f.name === p.name && f.exe === p.exe && f.app === p.app && f.uid === p.uid && f.prot === p.prot) return f;
+    const program = programOf(p);
+    const lordos = isLordOS(p);
+    let kind = 'tree', gkey = null;
+    if (p.prot === 'kernel') { kind = 'kernel'; gkey = 'kernel'; }
+    else if (p.app && p.app !== 'lordos') { kind = 'app'; gkey = `app:${p.uid}:${p.app}`; }
+    else if (lordos) { kind = 'lordos'; gkey = `lordos:${p.uid}`; }
+    f = { pid: p.pid, st: p.st, name: p.name, exe: p.exe, app: p.app, uid: p.uid, prot: p.prot, ppid: 0, p, gen: 0, key: procKey(p), program,
+      start: p.start ?? p.st, wrapper: WRAPPERS.has(p.name), kind, gkey,
+      // a boundary for the processes below it, whoever they are (another user is one too: checked on the way up)
+      hard: p.pid <= 1 || p.prot === 'kernel' || !!p.app || lordos || MANAGERS.has(p.name) || MANAGERS.has(program),
+      tgen: 0, top: null, tdist: 0, gtop: null, acc: null };
+    known.set(p.pid, f);
+    return f;
+  };
+  // the fact of a tree process's top for this list: the walk up to a boundary (another user's process, one of the
+  // hard ones above, none or itself as its own parent), at most DEPTH steps; every fact on the way keeps it
+  const topOf = (f) => {
+    if (f.tgen === gen) return f.top;
+    path.length = 0;
+    let cur = f, top = null, dist = 0;
+    for (let i = 0; i < DEPTH; i++) {
+      if (cur.tgen === gen) {
+        if (path.length + cur.tdist > DEPTH) break;
+        top = cur.top; dist = cur.tdist;
+        break;
+      }
+      path.push(cur);
+      const up = known.get(cur.ppid);
+      if (!up || up.gen !== gen || up.hard || up.uid !== f.uid || up === cur) {
+        path.pop();
+        cur.tgen = gen; cur.top = cur; cur.tdist = 0;
+        top = cur;
+        break;
+      }
+      cur = up;
+    }
+    if (!top) {
+      // a chain deeper than DEPTH (or a loop): the plain walk, DEPTH steps at most from f, nothing kept on the way
+      let t = f;
+      for (let i = 0; i < DEPTH; i++) {
+        const up = known.get(t.ppid);
+        if (!up || up.gen !== gen || up.hard || up.uid !== f.uid || up === t) break;
+        t = up;
+      }
+      return t;
+    }
+    for (let k = path.length - 1; k >= 0; k--) { const x = path[k]; x.tgen = gen; x.top = top; x.tdist = dist + path.length - k; }
+    return top;
+  };
+  return function track(list) {
+    if (list && list === lastList) return lastOut;
+    gen++;
+    const arr = list || [];
+    const n = arr.length;
+    const facts = new Array(n), pkeys = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = arr[i];
+      const f = factOf(p);
+      f.p = p; f.ppid = p.ppid; f.gen = gen;
+      facts[i] = f;
+      pkeys[i] = f.key;
+    }
+    if (gen % SWEEP_EVERY === 0) {
+      for (const [pid, f] of known) if (f.gen !== gen) known.delete(pid);
+      for (const [key, g] of accs) if (g.gen !== gen - 1) { g.dead = true; accs.delete(key); }
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const p = arr[i], f = facts[i];
+      let top = null;
+      if (f.kind === 'tree') {
+        top = topOf(f);
+        if (f.gtop !== top || !f.gkey) { f.gtop = top; f.gkey = `tree:${p.uid}:${top.program}`; f.acc = null; }
+      }
+      let g = f.acc;
+      if (!g || g.dead || g.key !== f.gkey) {
+        g = accs.get(f.gkey);
+        if (!g) accs.set(f.gkey, (g = { key: f.gkey, kind: f.kind, gen: 0, dead: false, at: 0, uid: 0, user: '', procs: null, cpu: 0, mem: 0, threads: 0, count: 0,
+          oldTop: null, oldReal: null, oldAny: null, nameReal: null, nameAny: null }));
+        f.acc = g;
+      }
+      if (g.gen !== gen) {
+        g.gen = gen; g.at = out.length; g.uid = p.uid; g.user = p.user; g.procs = [];
+        g.cpu = 0; g.mem = 0; g.threads = 0; g.count = 0;
+        g.oldTop = g.oldReal = g.oldAny = g.nameReal = g.nameAny = null;
+        out.push(g);
+      }
+      g.procs.push(p);
+      g.cpu += p.cpu || 0;
+      g.mem += p.pss > 0 ? p.pss : p.rss > 0 ? p.rss : 0;          // memtop.js memOf
+      g.threads += p.threads || 0;
+      g.count++;
+      // the oldest (start time, then PID) of the group's tops, of its processes that aren't a wrapper and of all; the
+      // first that carries an app's name among each of those last two
+      if (top === f && (!g.oldTop || f.start < g.oldTop.start || (f.start === g.oldTop.start && p.pid < g.oldTop.pid))) g.oldTop = f;
+      if (!g.oldAny || f.start < g.oldAny.start || (f.start === g.oldAny.start && p.pid < g.oldAny.pid)) g.oldAny = f;
+      if (!g.nameAny && p.appName) g.nameAny = p;
+      if (!f.wrapper) {
+        if (!g.oldReal || f.start < g.oldReal.start || (f.start === g.oldReal.start && p.pid < g.oldReal.pid)) g.oldReal = f;
+        if (!g.nameReal && p.appName) g.nameReal = p;
+      }
+    }
+    const groups = new Array(out.length);
+    for (let i = 0; i < out.length; i++) {
+      const g = out[i];
+      const lead = (g.oldTop || g.oldReal || g.oldAny).p;
+      // the name and icon: the app's (any member that carries the app's name), else the lead's
+      const item = (g.kind === 'app' && (g.oldReal ? g.nameReal : g.nameAny)) || lead;
+      groups[i] = { key: g.key, kind: g.kind, uid: g.uid, user: g.user, procs: g.procs, item, lead, cpu: g.cpu, mem: g.mem, threads: g.threads, count: g.count,
+        stoppable: g.kind === 'app' || g.kind === 'tree' };
+    }
+    let byPid = null;
+    const g0 = gen;
+    lastList = list;
+    lastOut = {
+      groups, pkeys,
+      get byPid() {
+        if (!byPid) { byPid = new Map(); for (const p of arr) byPid.set(p.pid, p); }
+        return byPid;
+      },
+      // a process's group key while this is the latest list (null for a PID not in it)
+      keyOf(pid) {
+        const f = known.get(pid);
+        if (!f || f.gen !== g0 || gen !== g0) return null;
+        return { key: f.gkey, kind: f.kind, top: f.kind === 'tree' ? f.gtop.p : null };
+      },
+    };
+    return lastOut;
+  };
 }
+
 
 // The text a search matches: a process's names, command and PID.
 export const procText = (p) => `${p.name} ${p.cmd || ''} ${p.appName || ''} ${p.pid}`.toLowerCase();
@@ -115,11 +232,31 @@ export function filterGroups(groups, { uid = null, needle = '', label = (g) => g
 // Sorting: by key ('name', 'cpu', 'rss', 'threads', 'pid', 'user') and dir (1 or -1). For a group, 'rss' is its
 // memory and 'pid' its lead's PID; ties go by key, then PID, so the order is always the same for the same values.
 const cmp = (va, vb, dir, tie) => (va < vb ? -1 : va > vb ? 1 : tie) * dir;
-export function sortProcs(list, { key, dir }, label) {
-  return [...list].sort((a, b) => {
-    const va = key === 'name' ? String(label(a)).toLowerCase() : a[key], vb = key === 'name' ? String(label(b)).toLowerCase() : b[key];
-    return cmp(va ?? 0, vb ?? 0, dir, a.pid - b.pid);
-  });
+const procCmp = ({ key, dir }, label) => (a, b) => {
+  const va = key === 'name' ? String(label(a)).toLowerCase() : a[key], vb = key === 'name' ? String(label(b)).toLowerCase() : b[key];
+  return cmp(va ?? 0, vb ?? 0, dir, a.pid - b.pid);
+};
+export function sortProcs(list, sort, label) {
+  return [...list].sort(procCmp(sort, label));
+}
+// (0.8.10) The first n of sortProcs(list, sort, label), without sorting the rest: the flat table shows 150 rows of a
+// few thousand processes. The order is total (ties go by PID), so the rows are the same ones in the same order.
+export function topProcs(list, sort, label, n) {
+  if (list.length <= n) return sortProcs(list, sort, label);
+  const c = procCmp(sort, label);
+  const best = [];
+  // lord-server lists the processes by PID; ties go by PID in the order's direction, so walking the list that way
+  // turns away most of a crowd of idle processes (0 % CPU) with one comparison each (the result doesn't depend on it)
+  const back = sort.dir < 0, len = list.length;
+  for (let i = 0; i < len; i++) {
+    const p = list[back ? len - 1 - i : i];
+    if (best.length === n && c(p, best[n - 1]) >= 0) continue;
+    let lo = 0, hi = best.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (c(p, best[mid]) < 0) hi = mid; else lo = mid + 1; }
+    best.splice(lo, 0, p);
+    if (best.length > n) best.pop();
+  }
+  return best;
 }
 export function sortGroups(list, { key, dir }, label) {
   const val = (g) => (key === 'name' ? String(label(g)).toLowerCase() : key === 'rss' ? g.mem : key === 'pid' ? g.lead?.pid ?? 0 : key === 'user' ? g.user || '' : g[key] ?? 0);
@@ -145,8 +282,30 @@ export function holdOrder(prev, fresh, keyOf, paused) {
   return out;
 }
 
+// (0.8.10) The first n rows of holdOrder(prev, fresh, keyOf, paused) when only those are shown: prev is the last n rows
+// shown, top the first n of the fresh sorted rows (topProcs) and all every fresh row (any order), by which a held row
+// is still there or gone. The same rows as holdOrder over the whole lists, cut to n.
+export function holdTop(prev, top, all, keyOf, paused, n) {
+  if (!paused || !prev || !prev.length) return top;
+  const now = new Map();
+  for (const r of all) now.set(keyOf(r), r);
+  const out = [];
+  const seen = new Set();
+  for (const r of prev) {
+    const k = keyOf(r);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const v = now.get(k);
+    out.push(v || (r.gone ? r : { ...r, gone: true, cpu: 0 }));
+  }
+  for (const r of top) if (!seen.has(keyOf(r))) out.push(r);
+  return out.length > n ? out.slice(0, n) : out;
+}
+
 // The grouped view's groups in a held order, each with its processes (rows) in a held order too. prev: the last
-// result (or null); fresh: filtered and sorted groups whose `shown` processes are sorted.
+// result (or null); fresh: filtered and sorted groups whose `shown` processes are sorted. (0.8.10) A group marked
+// sorted: false (closed: its processes aren't shown, so they weren't sorted) holds no order: when it opens while the
+// order is held, its rows start from the fresh, sorted ones.
 export function holdGroups(prev, fresh, paused) {
   if (!paused || !prev) return fresh.map((g) => ({ ...g, rows: g.shown }));
   const before = new Map(prev.map((g) => [g.key, g]));
@@ -154,6 +313,7 @@ export function holdGroups(prev, fresh, paused) {
   return groups.map((g) => {
     const old = before.get(g.key);
     if (g.gone) return { ...g, cpu: 0, rows: (old?.rows || []).map((p) => (p.gone ? p : { ...p, gone: true, cpu: 0 })) };
+    if (old && old.sorted === false && g.sorted !== false) return { ...g, rows: g.shown };
     return { ...g, rows: holdOrder(old?.rows || [], g.shown, procKey, true) };
   });
 }

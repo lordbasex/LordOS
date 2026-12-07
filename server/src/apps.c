@@ -367,6 +367,33 @@ static int seen(const char *id, char (*ids)[160], int n) {
 
 static int terminal_program_ok(const Entry *e, int user);
 
+/* The files apps_list reads, read on startwarm.c's thread at the start of the session and thrown away: every
+ * .desktop file and the icon each names, looked up as find_icon does (QA ws229: "call apps.linux" waited seconds
+ * for a cold, busy disk). Nothing shared with apps_list; home is the caller's copy (no getenv on that thread). */
+void apps_warm(const char *home) {
+    char dirs[2][PATH_MAX];
+    snprintf(dirs[0], PATH_MAX, "%s/.local/share/applications", home && *home ? home : "/nonexistent");
+    snprintf(dirs[1], PATH_MAX, "%s/usr/share/applications", defaults_root());
+    Entry *e = malloc(sizeof *e);
+    IconRoots r;
+    iconfind_roots(&r, home, "");
+    for (int d = 0; d < 2 && e; d++) {
+        DIR *dir = opendir(dirs[d]);
+        if (!dir) continue;
+        struct dirent *de;
+        for (int n = 0; (de = readdir(dir)) && n < MAX_APPS; n++) {
+            size_t len = strlen(de->d_name);
+            if (len < 9 || strcmp(de->d_name + len - 8, ".desktop")) continue;
+            char file[PATH_MAX * 2], icon[PATH_MAX];
+            int flen = snprintf(file, sizeof file, "%s/%s", dirs[d], de->d_name);
+            if (flen < 0 || flen >= PATH_MAX) continue;
+            if (!parse_desktop(file, "en", e) && e->is_app && !e->hidden && !e->nodisplay) iconfind_app(&r, e->icon_name, icon, sizeof icon);
+        }
+        closedir(dir);
+    }
+    free(e);
+}
+
 int apps_list(const char *lang, const DesktopApp **out) {
     char dirs[2][PATH_MAX];
     app_dirs(dirs);
@@ -936,6 +963,9 @@ int apps_launch_with(const char *id, const char *path) {
         def[strlen(def) - 8] = 0;                       /* without ".desktop" */
         id = def;
     }
+    /* never one of LordOS's own handlers (lordos-<app>.desktop, Exec=lord-open): they hand the file back to the shell,
+     * which would land here again; a person's copy of one without NoDisplay included */
+    if (!id || !strncmp(id, "lordos-", 7)) return -1;
     return launch(id, real, NULL, NULL);
 }
 

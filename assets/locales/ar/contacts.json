@@ -78,5 +78,6 @@
   "type.work": "العمل",
   "unavailable": "جهات الاتصال غير متاحة",
   "unavailableHint": "خدمة البريد والتقويم (lord-maild) لا تعمل أو غير مثبّتة.",
-  "untitledGroup": "مجموعة بلا عنوان"
+  "untitledGroup": "مجموعة بلا عنوان",
+  "acctLabel": "{name} – جهات الاتصال"
 }

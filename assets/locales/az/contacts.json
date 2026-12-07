@@ -70,5 +70,6 @@
   "type.work": "iş",
   "unavailable": "Kontaktlar mövcud deyil",
   "unavailableHint": "Poçt və təqvim xidməti (lord-maild) işləmir və ya quraşdırılmayıb.",
-  "untitledGroup": "Adsız qrup"
+  "untitledGroup": "Adsız qrup",
+  "acctLabel": "{name} – Kontaktlar"
 }

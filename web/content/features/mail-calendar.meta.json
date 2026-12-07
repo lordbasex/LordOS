@@ -11,7 +11,7 @@
     "es": "Apps nativas para tus cuentas, con cada lector riesgoso encerrado en un ayudante que no puede abrir una conexión por su cuenta.",
     "pt": "Apps nativos para suas contas, com cada leitor arriscado trancado num ajudante que não consegue abrir uma conexão sozinho."
   },
-  "lumo": {
+  "alma": {
     "pose": "run",
     "intro": {
       "en": "Mail keeps me running! Every message is a parcel from a stranger, so I open it in a sealed room, keep the pictures hidden until you say so, and point out links that aren't what they seem.",
@@ -74,6 +74,14 @@
         "en": "Contacts, local or synced, with groups and photos.",
         "es": "Contactos, locales o sincronizados, con grupos y fotos.",
         "pt": "Contatos, locais ou sincronizados, com grupos e fotos."
+      }
+    },
+    {
+      "file": "docs/mail-window-myday.png",
+      "caption": {
+        "en": "Since 0.8.10: Mail's new window with Focused and Other, date sections and My Day (made-up messages).",
+        "es": "Desde la 0.8.10: la nueva ventana de Correo con Prioritarios y Otros, secciones por fecha y Mi día (mensajes de ejemplo).",
+        "pt": "Desde a 0.8.10: a nova janela do E-mail com Destaques e Outros, seções por data e Meu dia (mensagens de exemplo)."
       }
     }
   ],

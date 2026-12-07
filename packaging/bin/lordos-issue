@@ -388,6 +388,20 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
     section "Sound"
     if [ -r /proc/asound/cards ]; then cat /proc/asound/cards; else echo "no sound cards"; fi
+    # (#332, #345) the pieces a card needs to show its outputs: the sound server, ALSA's use case files, the DSP firmware
+    for p in pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf libspa-0.2-bluetooth firmware-sof-signed firmware-intel-sound; do
+        v=$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null)
+        echo "$p: ${v:-not installed}"
+    done
+    # what WirePlumber saved for each card and as the default devices (a card left on "pro-audio" or "off" shows here);
+    # Bluetooth entries are left out: their names are the devices' addresses
+    wpstate=$(getent passwd "$user" 2>/dev/null | cut -d: -f6)/.local/state/wireplumber
+    for f in default-profile default-nodes; do
+        if as_user test -f "$wpstate/$f" && ! as_user test -L "$wpstate/$f"; then
+            echo "saved $f:"
+            as_user head -c 8000 -- "$wpstate/$f" | grep -v -i -E 'bluez|^\[|^[[:space:]]*$' | head -n 30
+        fi
+    done
     end
 
     section "Drivers loaded"
@@ -467,6 +481,16 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
     section "System errors in this boot (last 80)"
     if have journalctl; then journalctl -b -p warning --no-pager -o short-monotonic 2>/dev/null | tail -n 80; else echo "no journal"; fi
+    end
+
+    # (#329) a computer that didn't come back from a dark screen or from sleep was restarted since: how it sleeps, and
+    # the kernel's last words before that restart
+    section "Sleep and the previous boot's kernel log (last 40)"
+    if [ -r /sys/power/mem_sleep ]; then echo "mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null)"; fi
+    if have systemctl; then
+        for u in nvidia-suspend nvidia-resume nvidia-hibernate; do s=$(systemctl is-enabled "$u.service" 2>/dev/null | head -n 1); echo "$u.service: ${s:-absent}"; done
+    fi
+    if have journalctl; then journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null | tail -n 40; else echo "no journal"; fi
     end
 
     section "Kernel errors in this boot (last 40)"

@@ -8,9 +8,22 @@
  *
  * The LordOS Imager's imager-* actions too (docs/IMAGER.md), with the real release key.
  *
+ * Disks' resize (built with -DRZ_TEST; tests/resize_loop.sh drives it):
+ *   sudo build/disk-cli disk-resize-probe loop0p2
+ *   sudo build/disk-cli disk-resize 'loop0p2\n<bytes>\n<tag>\napply'
+ *   RZ_TEST_POWER_ROOT=<dir>  a fake sys/class/power_supply under <dir> (the battery rule)
+ *   RZ_TEST_DIE=1|2           a power cut: 1 right after the table's backup copy was written, 2 in the middle of the tool
+ *   sudo build/disk-cli fstool-probe <part> <program> [excl]
+ *        runs <program> (root-owned, any path) exactly as the resize tools run (sandbox_exec_fs_tool), with the
+ *        partition on fd 3; excl: root keeps an O_EXCL descriptor on the partition meanwhile (the EBUSY question)
+ *
  * admin_say/admin_run are minimal versions of the ones in admin.c (they print to stdout). */
 #include "disk/disk.h"
 #include "imager/imager_admin.h"
+#include "disk/fstool.h"
+
+extern const char *rz_test_power_root;
+extern int rz_test_die;
 
 #include <errno.h>
 #include <fcntl.h>
@@ -83,6 +96,26 @@ int main(int argc, char **argv) {
     if (i >= argc) { fprintf(stderr, "usage: disk-cli list | system <disk> | [-u user] [-n] <action> [arg]\n"); return 2; }
     if (!strcmp(argv[i], "list")) { char *j = disk_list_json(); puts(j ? j : "null"); free(j); return 0; }
     if (!strcmp(argv[i], "system") && i + 1 < argc) { printf("%d\n", disk_is_system(argv[i + 1])); return 0; }
+    if (getenv("RZ_TEST_POWER_ROOT")) rz_test_power_root = getenv("RZ_TEST_POWER_ROOT");
+    if (getenv("RZ_TEST_DIE")) rz_test_die = atoi(getenv("RZ_TEST_DIE"));
+    if (getenv("RZ_TEST_PLAIN")) fstool_test_plain = 1;
+    if (!strcmp(argv[i], "fstool-probe") && i + 2 < argc) {
+        int hold = -1;
+        if (i + 3 < argc && !strcmp(argv[i + 3], "excl")) {
+            char dev[64];
+            snprintf(dev, sizeof dev, "/dev/%s", argv[i + 1]);
+            hold = open(dev, O_RDONLY | O_EXCL | O_CLOEXEC);
+            printf("root holds O_EXCL: %s\n", hold >= 0 ? "yes" : strerror(errno));
+        }
+        fstool_test_any = 1;
+        char out[65536];
+        const char *const a[] = { FSTOOL_FD_PATH, NULL };
+        int rc = fstool_run(argv[i + 2], a, argv[i + 1], NULL, out, sizeof out, 1);
+        fputs(out, stdout);
+        printf("rc %d\n", rc);
+        if (hold >= 0) close(hold);
+        return rc == 0 ? 0 : 1;
+    }
     struct passwd *pw = getpwnam(user ? user : "root");
     if (!pw) { fprintf(stderr, "unknown user\n"); return 2; }
     AdminReq r = { .id = 1, .user = pw->pw_name, .home = pw->pw_dir, .uid = pw->pw_uid, .gid = pw->pw_gid, .admin = admin };
@@ -95,6 +128,7 @@ int main(int argc, char **argv) {
         { "smart-info", smart_act_info }, { "smart-health", smart_act_health }, { "smart-test", smart_act_test }, { "smart-abort", smart_act_abort },
         { "imager-fetch", imager_act_fetch }, { "imager-fetch-cancel", imager_act_fetch_cancel },
         { "imager-cache-clear", imager_act_cache_clear }, { "imager-write", imager_act_write },
+        { "disk-resize-probe", disk_act_resize_probe }, { "disk-resize", disk_act_resize },
     };
     for (size_t k = 0; k < sizeof acts / sizeof *acts; k++)
         if (!strcmp(acts[k].n, argv[i])) { acts[k].fn(&r, arg, strlen(arg)); free(arg); return 0; }

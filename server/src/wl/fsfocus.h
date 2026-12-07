@@ -31,6 +31,14 @@ static inline int fsf_take(int want_is_fs, int want_none, int want_hidden, int p
     if (want_is_fs) return 0;
     return want_none ? ptr_on_fs : want_hidden;
 }
+/* (0.8.10, full screen in its own desktop) The same when the fullscreen window has a desktop of its own: the shell's
+ * own surfaces (the menu bar and Dock brought back at their edge, search, the launcher, a menu) are drawn over it there
+ * (ui.h paint_safety_from), so "no window" chosen by the shell keeps the keys wherever the pointer was; a window hidden
+ * under it still never takes them. */
+static inline int fsf_take_own(int want_is_fs, int want_none, int want_hidden, int ptr_on_fs, int own_desktop) {
+    if (own_desktop && want_none) return 0;
+    return fsf_take(want_is_fs, want_none, want_hidden, ptr_on_fs);
+}
 
 /* The pointer side for "no window": where it was when that was chosen (chosen: 1 on the fullscreen display, 0 on
  * another, -1 not chosen since this fullscreen began), else where it is now. */

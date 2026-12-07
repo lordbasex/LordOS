@@ -38,7 +38,7 @@ build/vault-test: tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o 
 	./$@ || { rm -f $@; exit 1; }
 test: build/vault-test
 # lord-vault: the confined Passwords and keyring helper (src/vault/vault.c)
-LV_SRC := $(VAULT_CORE) src/vault/vault.c src/vault/keyring.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/xmlmini.c \
+LV_SRC := $(VAULT_CORE) src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/xmlmini.c \
           src/vault/qr.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c src/vault/secretsvc.c src/vault/dbus.c \
           src/sec/sandbox.c src/sec/cgroup.c
 build/lord-vault: $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
@@ -56,8 +56,8 @@ VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vwire.o build/obj/vault/fido
 build/lord-server: $(VC_OBJ)
 $(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h)
 # lord-vault end to end with lord-server's client (needs build/lord-vault; does not run by itself)
-build/vault-e2e: tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c $(VAULT_HDR) build/lord-vault
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c -lpthread
+build/vault-e2e: tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secuse_app.h src/secret/secvault.c src/secret/secvault.h src/secret/secuse.c src/sec/json.c $(VAULT_HDR) build/lord-vault
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secvault.c src/secret/secuse.c src/sec/json.c -lpthread
 # the keyring op of isolated .lpk apps (src/sec/brokerkr.c) against lord-vault (needs build/lord-vault)
 build/brokerkr-e2e: tests/brokerkr_e2e.c src/sec/brokerkr.c src/sec/json.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/sec/broker_int.h src/sec/broker.h $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokerkr_e2e.c src/sec/brokerkr.c src/sec/json.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c -lpthread

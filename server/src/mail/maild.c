@@ -13,6 +13,7 @@
 #include "maild.h"
 #include "oauth.h"
 #include "proto.h"
+#include "graph.h"
 #include "ical.h"
 #include "mime.h"
 #include "../doc/proto.h"
@@ -82,6 +83,7 @@ void reply_err(uint32_t id, const char *code, const char *detail) {
 }
 
 void channel_send(uint32_t op, const char *json, size_t len) { send_raw(op, 0, json, len, NULL, 0); }
+void channel_send_fds(uint32_t op, uint32_t id, const char *json, size_t len, const int *fds, int nfds) { send_raw(op, id, json, len, fds, nfds); }
 
 void send_event(JBuf *b) {
     if (!b->oom && b->p) send_raw(MR_EVT, 0, b->p, b->n, NULL, 0);
@@ -190,12 +192,15 @@ int fs_mkdirs(const char *rel) {
     return mkdirat(cache_fd, tmp, 0700) && errno != EEXIST ? -1 : 0;
 }
 
+static pthread_mutex_t fs_mu = PTHREAD_MUTEX_INITIALIZER;     /* fs_write and the sealing of an older plain file */
+static int fs_write_raw(const char *rel, const void *data, size_t len);
+
 char *fs_read(const char *rel, size_t *len, size_t max) {
     *len = 0;
     int fd = openat(cache_fd, rel, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) return NULL;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (size_t)st.st_size > max) { close(fd); return NULL; }
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (size_t)st.st_size > max + CC_OVERHEAD) { close(fd); return NULL; }
     char *b = malloc((size_t)st.st_size + 1);
     if (!b) { close(fd); return NULL; }
     size_t got = 0;
@@ -206,11 +211,41 @@ char *fs_read(const char *rel, size_t *len, size_t max) {
     }
     close(fd);
     b[got] = 0;
+    if (!cc_excluded(rel) && cc_is_sealed(b, got)) {
+        /* sealed (cachecrypt.c): opens only with this session's key, and only under its own name */
+        size_t pl;
+        if (cc_open(rel, b, got, &pl)) { free(b); return NULL; }
+        got = pl;
+    } else if (!cc_excluded(rel) && cc_mode() == CC_KEY && got) {
+        /* written in plain text by an older version: sealed now, unless something wrote it meanwhile */
+        pthread_mutex_lock(&fs_mu);
+        struct stat now;
+        if (!fstatat(cache_fd, rel, &now, AT_SYMLINK_NOFOLLOW) && now.st_ino == st.st_ino && now.st_dev == st.st_dev) fs_write_raw(rel, b, got);
+        pthread_mutex_unlock(&fs_mu);
+    }
+    if (got > max) { explicit_bzero(b, got); free(b); return NULL; }
     *len = got;
     return b;
 }
 
 int fs_write(const char *rel, const void *data, size_t len) {
+    pthread_mutex_lock(&fs_mu);
+    int r = fs_write_raw(rel, data, len);
+    pthread_mutex_unlock(&fs_mu);
+    return r;
+}
+
+static int fs_write_raw(const char *rel, const void *data, size_t len) {
+    char *sealed = NULL;
+    if (!cc_excluded(rel)) {
+        if (cc_mode() == CC_LOCKED) return -1;      /* never plain text while the keyring is locked */
+        if (cc_mode() == CC_KEY) {
+            size_t sl;
+            if (!(sealed = cc_seal(rel, data, len, &sl))) return -1;
+            data = sealed;
+            len = sl;
+        }
+    }
     char tmp[1100];
     static unsigned seq;
     snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", rel, (unsigned)getpid(), __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
@@ -222,22 +257,24 @@ int fs_write(const char *rel, const void *data, size_t len) {
         char *sl = strrchr(dir, '/');
         if (sl) { *sl = 0; fs_mkdirs(dir); }
         fd = openat(cache_fd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-        if (fd < 0) return -1;
+        if (fd < 0) { free(sealed); return -1; }
     }
     const char *p = data;
     size_t off = 0;
     while (off < len) {
         ssize_t w = write(fd, p + off, len - off);
-        if (w <= 0) { if (w < 0 && errno == EINTR) continue; close(fd); unlinkat(cache_fd, tmp, 0); return -1; }
+        if (w <= 0) { if (w < 0 && errno == EINTR) continue; close(fd); unlinkat(cache_fd, tmp, 0); free(sealed); return -1; }
         off += (size_t)w;
     }
     close(fd);
+    free(sealed);
     if (renameat(cache_fd, tmp, cache_fd, rel)) { unlinkat(cache_fd, tmp, 0); return -1; }
     return 0;
 }
 
 int fs_exists(const char *rel) { struct stat st; return fstatat(cache_fd, rel, &st, AT_SYMLINK_NOFOLLOW) == 0; }
 int fs_unlink(const char *rel) { return unlinkat(cache_fd, rel, 0); }
+int fs_open_dir(const char *rel) { return openat(cache_fd, rel, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW); }
 
 /* Files only: the sandbox lets us create folders but not remove them (no REMOVE_DIR). */
 int fs_rmtree(const char *rel) {
@@ -273,8 +310,49 @@ Job *job_new(int kind, uint32_t req, int prio) {
     return j;
 }
 
+static void changed_event(Account *a, const char *folder) {
+    JBuf e;
+    jb_init(&e);
+    jb_raw(&e, "{\"ev\":\"changed\",\"acct\":"); jb_str(&e, a->id);
+    jb_raw(&e, ",\"folder\":"); jb_str(&e, folder);
+    jb_raw(&e, "}");
+    send_event(&e);
+}
+
+/* The server did what the job asked: what the request changed in the cache stays. */
+void job_done(Job *j) { if (j) j->pending = JP_NONE; }
+
+/* A job that ends without the server having done it (refused, offline, dropped from the queue): the cache goes back
+ * to what it was, so a message that left the list returns and a flag that changed changes back. G not held. */
+static void job_undo(Job *j) {
+    Account *a = j->acct;
+    if (!j->pending || !a) return;
+    pthread_mutex_lock(&G);
+    Folder *f = a->stop ? NULL : store_folder(a, j->folder, 0);
+    int changed = 0;
+    if (f && j->pending == JP_LEAVING) changed = store_leaving(f, j->uids, j->nuids, 0);
+    else if (f && j->pending == JP_FLAGS && j->fold) {
+        for (int k = 0; k < j->nuids; k++) {
+            Msg *m = store_msg(f, j->uids[k]);
+            if (!m) continue;
+            uint64_t nf = (m->flags & ~j->fmask) | (j->fold[k] & j->fmask);
+            if (nf == m->flags) continue;
+            if (((nf ^ m->flags) & F_SEEN) && !(m->flags & F_LEAVING)) f->unread += (nf & F_SEEN) ? -1 : 1;
+            m->flags = nf;
+            f->dirty = 1; f->version++;
+            changed++;
+        }
+        if (changed) store_save(a, f);
+    }
+    pthread_mutex_unlock(&G);
+    j->pending = JP_NONE;
+    if (changed) changed_event(a, j->folder);
+}
+
 void job_free(Job *j) {
     if (!j) return;
+    job_undo(j);
+    free(j->fold);
     for (int i = 0; i < j->nfds; i++) if (j->fds[i] >= 0) close(j->fds[i]);
     free(j->uids);
     free(j->arg);
@@ -291,6 +369,15 @@ void job_push(Account *a, Job *j) {
     pthread_mutex_unlock(&a->qmu);
     uint64_t one = 1;
     if (write(a->wake, &one, sizeof one) < 0) { /* already signalled */ }
+}
+
+/* ---- what a long sync lets through (the rule: jobq.c) ---- */
+
+Job *job_take_urgent(Account *a, int min_prio, int with_sync) {
+    pthread_mutex_lock(&a->qmu);
+    Job *j = job_take(&a->jobs, min_prio, with_sync);
+    pthread_mutex_unlock(&a->qmu);
+    return j;
 }
 
 Job *job_pop(Account *a) {
@@ -311,9 +398,15 @@ Account *acct_get(const char *id) {
 
 void acct_status(Account *a, const char *status, const char *err) {
     pthread_mutex_lock(&G);
+    /* the status it already had, said again with the same error (the worker says "idle" each time it goes back to
+     * rest, after every job): not an event, so nobody reads or draws anything again for it (QA ws219, EV-1 and L) */
+    int same = acct_status_same(a->status, a->told_error, a->status_told, status, err ? err : "");
     snprintf(a->status, sizeof a->status, "%s", status);
     if (err) snprintf(a->last_error, sizeof a->last_error, "%s", err);
+    snprintf(a->told_error, sizeof a->told_error, "%s", err ? err : "");
+    a->status_told = 1;
     pthread_mutex_unlock(&G);
+    if (same) return;
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"ev\":\"status\",\"acct\":"); jb_str(&b, a->id);
@@ -329,6 +422,7 @@ void acct_set_password(Account *a, const char *pw) {
     a->password = pw ? strdup(pw) : NULL;
     a->need_auth_sent = 0;
     pthread_mutex_unlock(&G);
+    sender_wake();                  /* mail kept in the outbox for want of the password */
     Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : J_SYNC_ALL, 0, 1);
     if (j) job_push(a, j);
 }
@@ -352,7 +446,39 @@ static void server_from(const JVal *o, Server *s, int defport) {
 
 #define CPY(dst, src) snprintf(dst, sizeof dst, "%s", (src) ? (src) : "")
 
+/* calendars: { mode: "pick", on: ["0123456789abcdef", …] } (#241). Anything else, or no such object, keeps the old
+ * meaning: every calendar. Keys that are not 16 lower-case hex digits are skipped, at most MAIL_CAL_PICK_MAX. */
+static void cal_pick_from(const JVal *o, Account *a) {
+    a->calpick = 0;
+    a->ncalon = 0;
+    memset(a->calon, 0, sizeof a->calon);
+    const char *mode = o && o->type == J_OBJ ? json_str(o, "mode") : NULL;
+    if (!mode || strcmp(mode, "pick")) return;
+    a->calpick = 1;
+    const JVal *on = json_get(o, "on");
+    for (const JVal *k = on && on->type == J_ARR ? on->kid : NULL; k && a->ncalon < MAIL_CAL_PICK_MAX; k = k->next) {
+        if (k->type != J_STR || k->len != 16 || strspn(k->str, "0123456789abcdef") != 16) continue;
+        memcpy(a->calon[a->ncalon], k->str, 16);
+        a->calon[a->ncalon++][16] = 0;
+    }
+}
+
+FocusSet blocked_senders;
+
 void accounts_apply_config(const JVal *cfg) {
+    rdap_on = json_bool(cfg, "rdapLookups", 0);
+    rules_on_config(cfg);              /* (stage 6) rulesd.c */
+    autoreply_on_config(cfg);          /* (stage 6) autoreplyd.c */
+    {
+        const JVal *bl = json_get(cfg, "blockedSenders");
+        pthread_mutex_lock(&G);
+        focus_set_free(&blocked_senders);
+        focus_set_init(&blocked_senders);
+        int k = 0;
+        for (const JVal *e = bl && bl->type == J_ARR ? bl->kid : NULL; e && k < MAIL_BLOCKED_MAX; e = e->next, k++)
+            if (e->type == J_STR && e->len < 256) focus_set_add(&blocked_senders, e->str);
+        pthread_mutex_unlock(&G);
+    }
     const JVal *acc = json_get(cfg, "accounts");
     int seen[MAIL_MAX_ACCOUNTS * 2] = { 0 };
     /* Mail deactivated (Store → Installed, sdk/appsoffactions.js): its accounts' workers stop, but the
@@ -397,6 +523,17 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.name, json_str(a, "name"));
         CPY(tmp.email, json_str(a, "email"));
         CPY(tmp.full_name, json_str(a, "fullName"));
+        {
+            /* identities: other From addresses of this account, each a name and a plain address */
+            const JVal *al = json_get(a, "aliases");
+            size_t o = 0;
+            for (const JVal *k = al && al->type == J_ARR ? al->kid : NULL; k && o < sizeof tmp.aliases - 600; k = k->next) {
+                const char *an = json_str(k, "name"), *ae = json_str(k, "email");
+                if (!ae || !*ae || strlen(ae) > 254 || strpbrk(ae, " \t\r\n<>\"(),;:\\") || !strchr(ae, '@')) continue;
+                if (an && (strlen(an) > 150 || strpbrk(an, "\t\r\n"))) an = "";
+                o += (size_t)snprintf(tmp.aliases + o, sizeof tmp.aliases - o, "%s\t%s\n", an ? an : "", ae);
+            }
+        }
         CPY(tmp.user, json_str(a, "user"));
         CPY(tmp.auth, json_str(a, "auth") ? json_str(a, "auth") : "password");
         CPY(tmp.oauth, !strcmp(tmp.auth, "oauth2") ? json_str(a, "oauth") : NULL);
@@ -411,6 +548,10 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.card_url, !strcmp(tmp.kind, "dav") ? json_str(a, "carddav") : NULL);
         tmp.cal = json_bool(a, "cal", 1);
         tmp.card = json_bool(a, "card", 1);
+        /* Microsoft Graph (graph.c): only a Microsoft sign-in mail account (oauth_account_ok checked its servers above) */
+        tmp.graph = !strcmp(tmp.kind, "mail") && !strcmp(tmp.auth, "oauth2") && tmp.oauth[0] && !strcmp(tmp.oauth, "microsoft") && json_bool(a, "graph", 0);
+        tmp.tasks = json_bool(a, "tasks", 1);
+        cal_pick_from(json_get(a, "calendars"), &tmp);
         Account *cur = acct_get(id);
         int same = cur && !strcmp(cur->kind, tmp.kind) && !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) &&
                    cur->imap.port == tmp.imap.port && cur->imap.sec == tmp.imap.sec && !strcmp(cur->url, tmp.url) &&
@@ -422,10 +563,28 @@ void accounts_apply_config(const JVal *cfg) {
         if (cur && same) {
             /* light changes (name, signature, SMTP): in place */
             pthread_mutex_lock(&G);
-            CPY(cur->name, tmp.name); CPY(cur->email, tmp.email); CPY(cur->full_name, tmp.full_name);
+            CPY(cur->name, tmp.name); CPY(cur->email, tmp.email); CPY(cur->full_name, tmp.full_name); CPY(cur->aliases, tmp.aliases);
             cur->smtp = tmp.smtp; cur->sent_saved = tmp.sent_saved; CPY(cur->pin_smtp, tmp.pin_smtp);
+            /* the services or the calendars chosen changed (#241): a sync applies them now, not in 15 minutes */
+            int resync = !strcmp(cur->kind, "dav") && (cur->cal != tmp.cal || cur->card != tmp.card || cur->calpick != tmp.calpick ||
+                                                       cur->ncalon != tmp.ncalon || memcmp(cur->calon, tmp.calon, sizeof tmp.calon));
+            int gresync = cur->graph != tmp.graph || (tmp.graph && (cur->cal != tmp.cal || cur->card != tmp.card || cur->tasks != tmp.tasks ||
+                                                                     cur->calpick != tmp.calpick || cur->ncalon != tmp.ncalon ||
+                                                                     memcmp(cur->calon, tmp.calon, sizeof tmp.calon)));
+            if (cur->graph && !tmp.graph) {
+                char *ga = cur->graph_access;
+                cur->graph_access = NULL;
+                cur->graph_exp = 0;
+                if (ga) { explicit_bzero(ga, strlen(ga)); free(ga); }
+                pim_g_drop_all(cur->id);              /* G held, as pim.c's glue wants */
+            }
             cur->cal = tmp.cal; cur->card = tmp.card;
+            cur->graph = tmp.graph; cur->tasks = tmp.tasks;
+            cur->calpick = tmp.calpick; cur->ncalon = tmp.ncalon;
+            memcpy(cur->calon, tmp.calon, sizeof tmp.calon);
             pthread_mutex_unlock(&G);
+            if (resync) { Job *j = job_new(J_DAV_SYNC, 0, 1); if (j) job_push(cur, j); }
+            if (gresync) graph_wake();
             for (int i = 0; i < naccounts; i++) if (accounts[i] == cur) seen[i] = 1;
             continue;
         }
@@ -478,6 +637,7 @@ void accounts_apply_config(const JVal *cfg) {
         pthread_mutex_unlock(&G);
         store_drop_account(a->id);
         pim_account_removed(a->id);
+        outbox_drop_account(a->id);
     }
 }
 
@@ -497,7 +657,9 @@ static void status_json(JBuf *b) {
         jb_printf(b, ",\"hasPassword\":%s,\"lastSync\":%lld}", a->password || a->refresh ? "true" : "false", (long long)a->last_sync * 1000);
     }
     pthread_mutex_unlock(&G);
-    jb_raw(b, "]}");
+    jb_raw(b, "],\"cache\":");
+    jb_str(b, cc_state());
+    jb_raw(b, "}");
 }
 
 /* ---- requests ---- */
@@ -520,12 +682,61 @@ static uint32_t *uids_of(const JVal *args, int *n) {
 
 /* Requests that may wait on the network run on their own thread: the main thread is the one
  * that receives lord-server's answers (connections included), so it must never block. */
-typedef struct { uint32_t id; char *json; size_t len; } Bg;
+typedef struct { uint32_t id; char *json; size_t len; int *running; } Bg;
 static void *bg_image(void *arg) {
     Bg *b = arg;
     JDoc d;
     if (!json_parse(b->json, b->len, &d, NULL, 0)) { msg_image(b->id, d.root); json_free(&d); }
     else reply_err(b->id, "bad-json", "");
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+static void *bg_sig(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { sig_verify_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+/* signing and encrypting (cryptod.c): they wait for lord-server */
+static void *bg_crypto(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) {
+        const char *op = json_str(d.root, "op");
+        if (op && !strcmp(op, "decrypt")) msg_decrypt(b->id, d.root);
+        else crypto_request(b->id, op ? op : "", d.root);
+        json_free(&d);
+    } else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+static void *bg_rdap(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { rdap_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+static void *bg_unsub(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { unsub_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
     free(b->json);
     free(b);
     return NULL;
@@ -565,6 +776,67 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             else { free(bg->json); free(bg); reply_err(id, "busy", ""); }
         } else { free(bg); reply_err(id, "memory", ""); }
     }
+    else if (!strcmp(op, "rdap")) {
+        /* domain age (rdapd.c): on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_rdap, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "sig-verify")) {
+        /* signatures (mailsigd.c): waits for lord-server, so on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_sig, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "crypto-keys") || !strcmp(op, "crypto-create") || !strcmp(op, "crypto-lookup") || !strcmp(op, "decrypt")) {
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 3 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_crypto, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "unsubscribe")) {
+        /* (stage 6) unsubd.c: the POST waits for the network, so on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_unsub, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "unsub-suggest")) unsub_suggest_request(id, args);
+    else if (!strcmp(op, "rules-test")) rules_test_request(id, args);
+    else if (!strcmp(op, "rules-run")) rules_run_request(id, args);
+    else if (!strcmp(op, "key-import")) key_import(id, args, fds, nfds);
+    else if (!strcmp(op, "key-list")) key_list(id);
+    else if (!strcmp(op, "key-remove")) key_remove(id, args);
     else if (!strcmp(op, "invite")) msg_invite(id, args);
     else if (!strcmp(op, "invite-respond")) msg_invite_respond(id, args);
     else if (!strcmp(op, "autocomplete")) {
@@ -583,7 +855,22 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
         for (int i = 0; i < naccounts; i++) {
             Account *a = accounts[i];
             if (!a || a->stop || (acct && strcmp(acct, a->id))) continue;
-            Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : folder ? J_SYNC_FOLDER : J_SYNC_ALL, 0, folder ? 5 : 1);
+            if (folder && a->kind[0] != 'd') {
+                /* a folder the person opened: read now, between two batches of whatever syncs (JOB_URGENT), and from now
+                 * on with the others (the "all mail" archive is only read once opened: jobq.c sync_all_takes). Asked
+                 * again while it waits: once is enough. */
+                pthread_mutex_lock(&G);
+                Folder *f = store_folder(a, folder, 0);
+                if (f) f->opened = 1;
+                pthread_mutex_unlock(&G);
+                if (!f) continue;
+                pthread_mutex_lock(&a->qmu);
+                int queued = 0;
+                for (Job *q = a->jobs; q && !queued; q = q->next) queued = q->kind == J_SYNC_FOLDER && q->prio >= JOB_URGENT && !strcmp(q->folder, folder);
+                pthread_mutex_unlock(&a->qmu);
+                if (queued) continue;
+            }
+            Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : folder ? J_SYNC_FOLDER : J_SYNC_ALL, 0, folder ? JOB_URGENT : 1);
             if (!j) continue;
             if (folder) snprintf(j->folder, sizeof j->folder, "%s", folder);
             job_push(a, j);
@@ -604,33 +891,51 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             j->nuids = n;
             j->arg = strndup(json, len);
             j->arglen = len;
+            /* a move or a delete: the messages leave every list right away (F_LEAVING); the server does it after, and
+             * if it doesn't, job_free puts them back */
+            if (j->kind != J_FLAGS) {
+                pthread_mutex_lock(&G);
+                Folder *f = store_folder(a, folder, 0);
+                int left = f ? store_leaving(f, uids, n, 1) : 0;
+                pthread_mutex_unlock(&G);
+                if (left) { j->acct = a; j->pending = JP_LEAVING; changed_event(a, folder); }
+            }
             /* flags change locally right away: the list updates without waiting for the server */
             if (j->kind == J_FLAGS) {
                 pthread_mutex_lock(&G);
                 Folder *f = store_folder(a, folder, 0);
+                j->fold = f ? calloc((size_t)n, sizeof *j->fold) : NULL;
                 const JVal *add = json_get(args, "add"), *rem = json_get(args, "remove");
                 static const struct { const char *n; uint32_t bit; } fl[] = {
                     { "seen", F_SEEN }, { "flagged", F_FLAGGED }, { "answered", F_ANSWERED }, { "forwarded", F_FORWARDED }, { "junk", F_JUNK },
-                    { "label1", F_LABEL1 }, { "label2", F_LABEL1 << 1 }, { "label3", F_LABEL1 << 2 }, { "label4", F_LABEL1 << 3 }, { "label5", F_LABEL1 << 4 }, { "label6", F_LABEL1 << 5 } };
+                    { "pinned", F_PINNED } };
                 for (int k = 0; f && k < n; k++) {
                     Msg *m = store_msg(f, uids[k]);
                     if (!m) continue;
-                    uint32_t old = m->flags;
-                    for (const JVal *x = add && add->type == J_ARR ? add->kid : NULL; x; x = x->next)
-                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (x->type == J_STR && !strcmp(x->str, fl[q].n)) m->flags |= fl[q].bit;
-                    for (const JVal *x = rem && rem->type == J_ARR ? rem->kid : NULL; x; x = x->next)
-                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (x->type == J_STR && !strcmp(x->str, fl[q].n)) m->flags &= ~fl[q].bit;
-                    if ((old ^ m->flags) & F_SEEN) f->unread += (m->flags & F_SEEN) ? -1 : 1;
-                    if (old != m->flags) { f->dirty = 1; f->version++; }
+                    uint64_t old = m->flags;
+                    if (j->fold) j->fold[k] = old;
+                    /* "label1".."label38": the labels (labels.h) */
+                    for (const JVal *x = add && add->type == J_ARR ? add->kid : NULL; x; x = x->next) {
+                        if (x->type != J_STR) continue;
+                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (!strcmp(x->str, fl[q].n)) m->flags |= fl[q].bit;
+                        m->flags |= label_bit(label_slot(x->str, strlen(x->str)));
+                    }
+                    for (const JVal *x = rem && rem->type == J_ARR ? rem->kid : NULL; x; x = x->next) {
+                        if (x->type != J_STR) continue;
+                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (!strcmp(x->str, fl[q].n)) m->flags &= ~(uint64_t)fl[q].bit;
+                        m->flags &= ~label_bit(label_slot(x->str, strlen(x->str)));
+                    }
+                    if (((old ^ m->flags) & F_SEEN) && !(old & F_LEAVING)) f->unread += (m->flags & F_SEEN) ? -1 : 1;
+                    if (old != m->flags) { f->dirty = 1; f->version++; j->fmask |= old ^ m->flags; }
                 }
                 if (f) store_save(a, f);
                 pthread_mutex_unlock(&G);
-                JBuf e;
-                jb_init(&e);
-                jb_raw(&e, "{\"ev\":\"changed\",\"acct\":"); jb_str(&e, a->id);
-                jb_raw(&e, ",\"folder\":"); jb_str(&e, folder);
-                jb_raw(&e, "}");
-                send_event(&e);
+                /* undone by job_free if the server never takes it (refused, offline). Not the labels and the pin: where
+                 * the mailbox keeps no keywords they are this computer's own and need no server (imap.c
+                 * server_flags_mask), and that is only known with the mailbox selected */
+                j->fmask &= F_SEEN | F_FLAGGED | F_ANSWERED | F_FORWARDED | F_JUNK;
+                if (j->fold && j->fmask) { j->acct = a; j->pending = JP_FLAGS; }
+                changed_event(a, folder);
             }
             job_push(a, j);
         } else if (a) reply_err(id, "no-folder", "");
@@ -654,10 +959,44 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             Job *j = job_new(J_CREATE_FOLDER, id, 7);
             if (j) { snprintf(j->folder, sizeof j->folder, "%s", name); job_push(a, j); }
         } else if (a) reply_err(id, "bad-name", "");
+    } else if (!strcmp(op, "tools-set")) {
+        tools_set(id, args);                       /* Mail stage 7: its screener, receipts and Snooze lists (toolsd.c) */
+    } else if (!strcmp(op, "attachments")) {
+        /* Mail stage 7: the attachments browser, from the cache */
+        pthread_mutex_lock(&G);
+        att_list_json(&b, json_str(args, "q"), (int)json_num(args, "count", 200));
+        pthread_mutex_unlock(&G);
+        reply_done(id, &b);
+    } else if (!strcmp(op, "import") || !strcmp(op, "export")) {
+        /* Mail stage 7 (mailimpd.c): the person's file comes as the one fd; import reads it only through lord-mailimport */
+        Account *a = req_acct(id, args);
+        const char *folder = json_str(args, "folder");
+        int imp = !strcmp(op, "import");
+        const char *fmt = json_str(args, "format");
+        int ok = a && folder && *folder && strlen(folder) < 500 && nfds == 1 && fds[0] >= 0 &&
+                 (imp ? imp_format(fmt) != 0 : (!fmt || !strcmp(fmt, "mbox") || !strcmp(fmt, "eml")));
+        int nu = 0;
+        uint32_t *uids = ok && !imp ? uids_of(args, &nu) : NULL;
+        Job *j = ok ? job_new(imp ? J_IMPORT : J_EXPORT, id, 2) : NULL;
+        if (!j) { free(uids); if (a) reply_err(id, ok ? "memory" : "bad-request", ""); }
+        else {
+            j->arg = strndup(json, len);
+            j->arglen = len;
+            j->fds[j->nfds++] = fds[0];
+            fds[0] = -1;
+            j->uids = uids;
+            j->nuids = nu;
+            snprintf(j->folder, sizeof j->folder, "%s", folder);
+            job_push(a, j);
+        }
     } else if (!strcmp(op, "alarms")) {
         double from = json_num(args, "from", 0) / 1000, to = json_num(args, "to", 0) / 1000;
         pim_alarms_json(&b, (int64_t)from, (int64_t)to);
         reply_done(id, &b);
+    } else if (graph_handle(id, op, args)) {
+        /* Microsoft Graph (graph.c): on its own thread */
+    } else if (outbox_handle(id, op, args, fds, nfds)) {
+        /* answered there (images on their own thread) */
     } else if (!strncmp(op, "cal-", 4) || !strncmp(op, "ev-", 3) || !strncmp(op, "todo-", 5) || !strncmp(op, "book-", 5) || !strncmp(op, "contact-", 8)) {
         pim_handle(id, op, args, fds, nfds);
     } else reply_err(id, "unknown-op", op);
@@ -700,20 +1039,37 @@ int main(void) {
     if (net_init()) { fprintf(stderr, "lord-maild: TLS init failed\n"); return 3; }
     tzset();
     DocMsg m;
-    if (doc_recv(SOCK, &m) || m.h.op != MQ_INIT || m.nfds != 1) { fprintf(stderr, "lord-maild: bad start\n"); return 4; }
+    if (doc_recv(SOCK, &m) || m.h.op != MQ_INIT || m.nfds < 1 || m.nfds > 2) { fprintf(stderr, "lord-maild: bad start\n"); return 4; }
     cache_fd = m.fds[0];
     m.fds[0] = -1;
     JDoc init;
     int have_init = m.json && !json_parse(m.json, m.len, &init, NULL, 0);
     if (have_init) ic_set_local_zone(json_str(init.root, "zone"));
+    {
+        /* the cache key (cachecrypt.c): 32 bytes in a sealed memfd, or "cacheKey":"locked"|"none" */
+        uint8_t key[32];
+        int got = 0;
+        if (m.nfds == 2 && m.fds[1] >= 0) {
+            ssize_t r = pread(m.fds[1], key, sizeof key, 0);
+            got = r == (ssize_t)sizeof key;
+            close(m.fds[1]);
+            m.fds[1] = -1;
+        }
+        const char *ck = have_init ? json_str(init.root, "cacheKey") : NULL;
+        cc_init(got ? CC_KEY : ck && !strcmp(ck, "none") ? CC_PLAIN : CC_LOCKED, got ? key : NULL);
+        explicit_bzero(key, sizeof key);
+    }
     enter_sandbox();
     pim_init();
-    sender_start();
     if (have_init) {
         const JVal *cfg = json_get(init.root, "config");
         if (cfg) accounts_apply_config(cfg);
         json_free(&init);
     }
+    sender_start();                 /* after the accounts: it runs the outbox right away */
+    graph_start();                  /* Microsoft Graph (graph.c): syncs the accounts that have it */
+    cc_migrate_start();             /* seals what an older version left in plain text */
+    tools_start();                  /* Mail stage 7: the screener, receipts and Snooze while Mail is closed */
     doc_msg_free(&m);
     JBuf ready;
     jb_init(&ready);
@@ -726,6 +1082,9 @@ int main(void) {
         switch (q.h.op) {
         case MQ_REQ: handle_request(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_SOCK: on_sock(&q); break;
+        case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len, q.nfds >= 1 ? &q.fds[0] : NULL); break;
+        case MQ_CRYPTORES: crypto_on_result(q.h.id, q.json, q.len, q.fds, q.nfds); break;
+        case MQ_IMPORTRES: imp_on_result(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_OAUTH: case MQ_TOKEN: {
             /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
             JDoc d;
@@ -734,6 +1093,35 @@ int main(void) {
                 json_free(&d);
             }
             if (q.json) explicit_bzero(q.json, q.len);
+            break;
+        }
+        case MQ_CACHEKEY: {
+            /* from lord-server's own code only (mailc.c): the cache key that wasn't there at the start. Until it comes
+             * nothing is written, so no message body can be kept; with it every account syncs again. */
+            uint8_t key[32];
+            int got = q.nfds == 1 && q.fds[0] >= 0 && pread(q.fds[0], key, sizeof key, 0) == (ssize_t)sizeof key, none = 0;
+            JDoc d;
+            if (!got && q.json && !json_parse(q.json, q.len, &d, NULL, 0)) {
+                const char *ck = json_str(d.root, "cacheKey");
+                none = ck && !strcmp(ck, "none");
+                json_free(&d);
+            }
+            if ((got || none) && !cc_unlock(got ? CC_KEY : CC_PLAIN, got ? key : NULL)) {
+                pthread_mutex_lock(&G);
+                for (int i = 0; i < naccounts; i++) {
+                    Account *a = accounts[i];
+                    if (!a || a->stop) continue;
+                    Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : J_SYNC_ALL, 0, 1);
+                    if (j) job_push(a, j);
+                }
+                pthread_mutex_unlock(&G);
+                JBuf b;
+                jb_init(&b);
+                jb_raw(&b, "{\"ev\":\"cache\",\"state\":"); jb_str(&b, cc_state());
+                jb_raw(&b, "}");
+                send_event(&b);
+            }
+            explicit_bzero(key, sizeof key);
             break;
         }
         case MQ_CONFIG: {

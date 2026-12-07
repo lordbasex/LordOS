@@ -119,5 +119,14 @@
   "encLock": "Kunci",
   "encWorking": "Menyemak frasa laluan…",
   "notify.lockedTitle": "Sandaran disulitkan",
-  "notify.lockedBody": "Masukkan frasa laluan supaya sandaran berjadual boleh diteruskan."
+  "notify.lockedBody": "Masukkan frasa laluan supaya sandaran berjadual boleh diteruskan.",
+  "menuBar": "Tunjukkan dalam bar menu",
+  "menuBarHint": "Jam dengan anak panah bulat di sebelah jam: sandaran terakhir dan seterusnya, Sandarkan Sekarang dan Henti. Mati sehingga anda menghidupkannya.",
+  "item.backingUp": "Menyandarkan…",
+  "item.backingUpPct": "Menyandarkan… {pct} %",
+  "item.stop": "Hentikan Sandaran",
+  "item.open": "Buka Sandaran",
+  "item.failed": "Sandaran terakhir gagal",
+  "item.locked": "Sandaran tersulit dikunci",
+  "item.noDest": "Tiada cakera sandaran dipilih"
 }

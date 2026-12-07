@@ -1,7 +1,7 @@
-// aistore.js — Settings → Artificial intelligence (0.8.9.6.2): a store around Lumo, the pure part (apps/settings/AI.jsx,
+// aistore.js — Settings → Artificial intelligence (0.8.9.6.2): a store around Alma, the pure part (apps/settings/AI.jsx,
 // docs/AI.md; tested by server/tests/ai_store_test.mjs).
 //
-// Lumo is the sum of five pieces: the Ear (speech to text), the Brain (the language model), the Voice (reading aloud),
+// Alma is the sum of five pieces: the Ear (speech to text), the Brain (the language model), the Voice (reading aloud),
 // the Eyes (reading text in pictures) and the Hands (doing things in LordOS with your permission). Each piece is a
 // capability with its models, shown as the wallpaper gallery shows its collections: a card per model with its size,
 // memory, license and state (installed ✓, downloadable ☁, coming soon), filters with counts and a search.
@@ -13,10 +13,11 @@
 //   brain  the lordos-llm-* packages and the llama.cpp engine (sdk/llmcatalog.js), installed and chosen
 //   voice  the lordos-voice-* packages (sdk/voicecatalog.js), per language
 //   eye    Tesseract (the confined lord-ocr helper) and Debian's tesseract-ocr-<lang> language data
-//   ear    Whisper (whisper.cpp): coming soon, its facts only
+//   ear    Whisper (whisper.cpp) in the confined lord-stt helper (0.8.10; docs/VOICE.md "Dictation"), its three
+//          models as the lordos-ai-whisper-base/-small/-turbo packages; Mail's Dictate uses them
 //   img    Real-ESRGAN in the confined lord-upscale helper (sdk/upscale.js; 0.8.9.6.3), its two models as the
-//          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Lumo → Enhance image uses them
-//   hands  the agent's tools (Hands, docs/HANDS.md): lordos-mcp and org.lordos.Hands1, for Claude Code today and Lumo's
+//          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Alma → Enhance image uses them
+//   hands  the agent's tools (Hands, docs/HANDS.md): lordos-mcp and org.lordos.Hands1, for Claude Code today and Alma's
 //          own agent later; always there, on only when the person turns it on for a session
 
 import { VOICES, SOURCE_LICENSES, hasVoice } from './voicecatalog.js';
@@ -26,15 +27,15 @@ export const CAPS = ['brain', 'ear', 'voice', 'eye', 'img'];
 // each capability's colour (the mockup's tokens) and its icon in assets/ai/icons/ (<name>-96.png, white)
 export const CAP_COLOR = { brain: '#e04f86', ear: '#2bb3c0', voice: '#7c5cff', eye: '#f2994a', img: '#3ccf8e' };
 export const CAP_ICON = { brain: 'brain', ear: 'ear', voice: 'voice', eye: 'eye', img: 'image', hands: 'hand' };
-// capabilities with nothing inside LordOS yet
-export const CAP_SOON = new Set(['ear']);
+// capabilities with nothing inside LordOS yet (the Ear came with 0.8.10)
+export const CAP_SOON = new Set([]);
 
-// Lumo's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
+// Alma's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
 export const PIECES = [
   { id: 'ear', cap: 'ear' }, { id: 'brain', cap: 'brain' }, { id: 'voice', cap: 'voice' }, { id: 'eyes', cap: 'eye' }, { id: 'hands', cap: null },
 ];
 
-// What Lumo can do: one brain, many functions (groups of LordOS tools, MCP later). level: 0 read only, 1 with your
+// What Alma can do: one brain, many functions (groups of LordOS tools, MCP later). level: 0 read only, 1 with your
 // permission, 2 administrator (the password always in the system's dialog, never in a chat). Sentinela and Writing
 // (✨ AI on selected text, 0.8.9.6.2; docs/AI.md "Writing") work.
 export const LEVELS = ['read', 'ask', 'admin'];
@@ -45,14 +46,21 @@ export const FUNCTIONS = [
   { id: 'files', level: 0 }, { id: 'apps', level: 1 }, { id: 'machines', level: 1 }, { id: 'settings', level: 1 }, { id: 'system', level: 2 },
 ];
 
-// ---- the Ear's models are not inside LordOS yet: their real facts, no install ----
+// ---- the Ear: Whisper's models for lord-stt (server/src/stt/sttproto.c STT_MODELS, tools/stt/build-model-debs.sh) ----
 
-// whisper.cpp's ggml models (huggingface.co/ggerganov/whisper.cpp), MIT; memory as whisper.cpp's README lists it
+// whisper.cpp's ggml models (huggingface.co/ggerganov/whisper.cpp), MIT; memory as whisper.cpp's README lists it.
+// package: the Debian package that installs it into /usr/share/lordos/ai/whisper. When several are installed, lord-stt
+// uses the first of small, turbo, base (STT_MODELS' order).
 export const EAR_MODELS = [
-  { id: 'whisper-base', name: 'Whisper Base', bytes: 147951465, ramMb: 388, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-base.bin' },
-  { id: 'whisper-small', name: 'Whisper Small', bytes: 487601967, ramMb: 852, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-small.bin', recommended: true },
-  { id: 'whisper-turbo', name: 'Whisper Large v3 Turbo', bytes: 574041195, ramMb: 0, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-large-v3-turbo-q5_0.bin' },
+  { id: 'whisper-base', name: 'Whisper Base', bytes: 147951465, ramMb: 388, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-base.bin', package: 'lordos-ai-whisper-base' },
+  { id: 'whisper-small', name: 'Whisper Small', bytes: 487601967, ramMb: 852, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-small.bin', recommended: true, package: 'lordos-ai-whisper-small' },
+  { id: 'whisper-turbo', name: 'Whisper Large v3 Turbo', bytes: 574041195, ramMb: 1600, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-large-v3-turbo-q5_0.bin', package: 'lordos-ai-whisper-turbo' },
 ];
+// the order lord-stt picks the one it uses (sttproto.c STT_MODELS)
+export const EAR_PICK = ['whisper-small', 'whisper-turbo', 'whisper-base'];
+export const earInUse = (installed = []) => EAR_PICK.find((id) => (installed || []).includes(id)) || null;
+// a package Settings may ask pkg-install / pkg-remove for on the Ear page: one of these, nothing else
+export const earPackageOk = (name) => EAR_MODELS.some((m) => m.package === name);
 // Real-ESRGAN (github.com/xinntao/Real-ESRGAN, BSD-3-Clause); the x4 model made LordOS's 4K wallpapers. model: the id
 // lord-upscale knows (sdk/upscalemodel.js), package: the Debian package that installs it; bytes: its installed size
 // (the ncnn conversion in half precision, tools/upscale/build-model-debs.sh)
@@ -157,9 +165,13 @@ export function eyeEntries(ocrReady, installed) {
   ];
 }
 
-const soonEntry = (cap) => (m) => ({ id: `${cap}:${m.id}`, cap, kind: 'soon', name: m.name, bytes: m.bytes, ramMb: m.ramMb, license: m.license,
-  source: m.source, state: 'soon', recommended: !!m.recommended, compare: !!m.compare });
-export const earEntries = () => EAR_MODELS.map(soonEntry('ear'));
+// installed: the model ids lord-stt finds (lord.voice.dictateModels(): their files in /usr/share/lordos/ai/whisper)
+export const earEntries = (installed = []) => {
+  const have = new Set(installed || []);
+  const using = earInUse(installed);
+  return EAR_MODELS.map((m) => ({ id: `ear:${m.id}`, cap: 'ear', kind: 'stt', name: m.name, model: m.id, package: m.package, bytes: m.bytes,
+    ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.id) ? 'installed' : 'cloud', recommended: !!m.recommended, inUse: using === m.id }));
+};
 // installed: the model ids lord-upscale finds (upscaleModels(): their files in /usr/share/lordos/ai/esrgan)
 export const imageEntries = (installed = []) => {
   const have = new Set(installed || []);
@@ -167,26 +179,25 @@ export const imageEntries = (installed = []) => {
     ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.model) ? 'installed' : 'cloud', recommended: !!m.recommended, compare: !!m.compare }));
 };
 
-// ---- Lumo's pieces ----
+// ---- Alma's pieces ----
 
-// Image (Real-ESRGAN) is a capability but not one of Lumo's pieces: it never counts for the pieces or the pose.
+// Image (Real-ESRGAN) is a capability but not one of Alma's pieces: it never counts for the pieces or the pose.
 // entries: every entry; a piece is ready when a model of its capability is installed (the brain: a model and the
 // engine); the Hands when they are turned on (Settings → AI → Hands, docs/HANDS.md: opts.handsOn; before 0.8.9.6.2 they
-// were ✓ even when off, BUG-3 of the QA); the Ear doesn't exist yet
+// were ✓ even when off, BUG-3 of the QA); the Ear when a Whisper model is installed (0.8.10)
 export function pieceReady(id, entries, opts = {}) {
   const of = (cap) => (entries || []).filter((e) => e.cap === cap);
   if (id === 'hands') return !!opts.handsOn;
-  if (id === 'ear') return false;
   if (id === 'brain') return of('brain').some((e) => e.kind === 'llm' && e.state === 'installed') && of('brain').some((e) => e.kind === 'engine' && e.state === 'installed');
   const cap = PIECES.find((p) => p.id === id)?.cap;
   return !!cap && of(cap).some((e) => e.state === 'installed');
 }
-export function lumoState(entries, opts = {}) {
-  const pieces = PIECES.map((p) => ({ ...p, ready: pieceReady(p.id, entries, opts), soon: p.id === 'ear' }));
+export function almaState(entries, opts = {}) {
+  const pieces = PIECES.map((p) => ({ ...p, ready: pieceReady(p.id, entries, opts), soon: false }));
   const ready = pieces.filter((p) => p.ready).length;
   // waving when every piece that exists today is installed; asleep while one you could download is missing
   const missing = pieces.filter((p) => !p.ready && !p.soon).map((p) => p.id);
-  // talking needs the Ear, the Brain, the Voice and the Hands: the Ear isn't there yet
+  // talking needs the Ear, the Brain, the Voice and the Hands
   const canTalk = pieces.filter((p) => ['ear', 'brain', 'voice', 'hands'].includes(p.id)).every((p) => p.ready);
   return { pieces, ready, total: pieces.length, missing, pose: missing.length ? 'sleep' : 'wave', canTalk };
 }
@@ -202,7 +213,7 @@ export function matchesQuery(e, query, label = (x) => x.name || '', capName = (c
   const hay = foldText([label(e), e.id, e.source, e.cap, capName(e.cap)].join(' '));
   return words.every((w) => hay.includes(w));
 }
-// The functions ("What Lumo can do") a search finds, by their name and description in the person's language (and
+// The functions ("What Alma can do") a search finds, by their name and description in the person's language (and
 // their id): Sentinela, Writing… name(f), desc(f) → text. Every word of the query must be in one of them.
 // The functions that use the language model (the brain's sheet, "Used by"), from FUNCTIONS: name(f) → text
 export const llmFunctions = (list = FUNCTIONS) => (list || []).filter((f) => f.ready && f.llm);

@@ -6,6 +6,8 @@
   "confirmRestart": "Vannak nyitott munkamenetek: a nem mentett munka elvész. Mégis újraindítja?",
   "confirmShutdown": "Vannak nyitott munkamenetek: a nem mentett munka elvész. Mégis leállítja?",
   "error": "A munkamenetet nem sikerült megnyitni.",
+  "langNone": "Nem található nyelv",
+  "langSearch": "Nyelvek keresése",
   "locked": "A képernyő zárolva",
   "noUsers": "Nincsenek felhasználók",
   "password": "Jelszó",

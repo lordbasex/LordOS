@@ -87,6 +87,13 @@ for P in "$MA" "$DB"; do
 done
 check "lordos-databases Depends on OpenSSL (lord-sql links it)" eval "f '$DB' Depends | grep -q 'libssl3t64 | libssl3'"
 check "lordos-machines Depends on libsystemd0 (lord-vm and lord-vmdisplay link it)" eval "f '$MA' Depends | grep -q libsystemd0"
+# what a machine runs on comes with the package (GitHub #308): the native engine's names are vm-enable's own list
+case "$A" in amd64) ENG="qemu-system-x86 ovmf qemu-system-modules-opengl qemu-utils passt virtiofsd swtpm virgl-server" ;; *) ENG="qemu-system-arm qemu-efi-aarch64 qemu-system-modules-opengl qemu-utils passt virtiofsd swtpm" ;; esac
+for e in $ENG; do
+    check "lordos-machines Depends on $e" eval "f '$MA' Depends | tr -d ' ' | tr ',' '\n' | grep -qx '$e'"
+    check "$e is a name of vm-enable's list" grep -q "\"$e\"" server/src/vm/vm_admin.c
+done
+check "the other architecture's emulator stays optional" eval "! f '$MA' Depends | grep -q '$( [ "$A" = amd64 ] && echo qemu-system-arm || echo qemu-system-x86 )'"
 check "lordos is still Protected, the optional packages are not" eval "test '$(f "$T/lordos.deb" Protected)' = yes && test '$(f "$MA" Protected)$(f "$DB" Protected)' != yesyes && ! dpkg-deb -I '$MA' control | grep -q '^Protected:' && ! dpkg-deb -I '$DB' control | grep -q '^Protected:'"
 
 # ---- dpkg, unprivileged in a scratch root, without the maintainer scripts (lordos's start services; lordos-machines' would

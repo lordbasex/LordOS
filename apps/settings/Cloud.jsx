@@ -7,7 +7,7 @@ import {
   View, Text, Button, Toggle, TextInput, SearchField, Segmented, ScrollView, useTheme, useLocale, useStore, useCloud, cloud, cloudModel, createStore,
   formatBytes, formatDate, formatTime, tOptional, spacing, typeScale, wm, useAppWindow, FilePicker, openUrl, clipboard, toast, addListener, direction, errorText,
   AccountBadge, UsageRing, SpaceBar, CloudGlyph, useSettings, hasTextFocus, cloudState, askKeyringUnlock, systemInfo, lordosVersion, AutofillButton, fs,
-  ConfirmDialog,
+  ConfirmDialog, PasswordField, usePassword, samePasswords,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, Note, Actions, PopUp, tint } from './ui.jsx';
@@ -691,6 +691,10 @@ function OwnAppChoice({ p, value, onChange, row }) {
   const { t: tr } = useLocale();
   const v = value || { own: false, id: '', secret: '' };
   const set = (o) => onChange({ ...v, ...o });
+  // the client secret: a secret field when it can be; ownOpts gives lord.cloud.beginSignIn its handle (stage 4 of
+  // docs/TEXT-INPUT-SECRET.md). The choice's value carries the holder, never the text.
+  const secret = usePassword();
+  useEffect(() => { if (v.field !== secret) onChange({ ...v, field: secret }); });
   const label = (p && p.label) || (p && p.kind) || '';
   // radio keys: ↑ ↓ (or 1, 2) choose while no text field has the keys
   useEffect(() => addListener('keydown', (e) => {
@@ -731,7 +735,7 @@ function OwnAppChoice({ p, value, onChange, row }) {
       {card(true, tr('cloud.ownApp.own'), tr('cloud.ownApp.ownLine', { provider: label }), null, (
         <>
           <TextInput value={v.id} onChange={(x) => set({ id: x.trim() })} placeholder={tr('cloud.ownClient.id')} style={{ direction: 'ltr' }} />
-          <TextInput secure value={v.secret} onChange={(x) => set({ secret: x })} placeholder={tr('cloud.ownClient.secret')} style={{ direction: 'ltr' }} />
+          <PasswordField field={secret} placeholder={tr('cloud.ownClient.secret')} style={{ direction: 'ltr' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('cloud.ownApp.redirect', { redirect: M.OAUTH_REDIRECT })}</Text>
             <Button small label={tr('cloud.copy')} onClick={() => { clipboard.set(M.OAUTH_REDIRECT); toast.set(tr('cloud.ownApp.copied')); }} />
@@ -742,7 +746,9 @@ function OwnAppChoice({ p, value, onChange, row }) {
     </View>
   );
 }
-const ownOpts = (c) => (c && c.own && c.id ? { clientId: c.id, clientSecret: c.secret || '' } : {});
+// (the secret: the field's handle, spent by lord-server; an ordinary field's text; '' when none was typed)
+const ownSecret = (c) => { const f = c.field; if (!f) return c.secret || ''; if (f.native) return f.filled ? f.take() : ''; const x = f.text; f.clear(); return x; };
+const ownOpts = (c) => (c && c.own && c.id ? { clientId: c.id, clientSecret: ownSecret(c) } : {});
 
 // Check This Account (docs/CLOUD.md 19): its steps, then a report with nothing personal, to copy or send.
 const checks = new Map();          // account id → { running, steps, report } (survives leaving the page)
@@ -1312,9 +1318,33 @@ const fieldLabel = (f) => tOptional(`cloud.field.${f.name}`) || M.shortLabel(f.h
 // One field of a provider's form, by its kind (M.fieldInput): a masked field for every secret (a password, a key, a
 // token: also out of Hands' reader and screenshots; a server or a user name stays plain), a switch for a yes/no, a menu
 // for rclone's choices, else text
-function FieldControl({ f, value, onChange, onSubmit, kept }) {
+// A field the provider marks secret, typed into a secret field (stage 4 of docs/TEXT-INPUT-SECRET.md): its holder is
+// registered in the form's `secrets` (name → holder); Connect gives lord.cloud.add the handles, and lord-server writes
+// the texts into the fields itself. Nothing typed is in the form's values.
+function SecretControl({ name, secrets, placeholder, onSubmit, onTyped }) {
+  const field = usePassword();
+  useEffect(() => { secrets.set(name, field); onTyped?.(); return () => { if (secrets.get(name) === field) secrets.delete(name); }; }, [name]);
+  useEffect(() => { if (field.filled) onTyped?.(); }, [field.filled]);
+  return <PasswordField field={field} placeholder={placeholder} onSubmit={onSubmit} style={{ direction: 'ltr' }} />;
+}
+// what Connect sends for the secrets: { values (ordinary fields' text, and a mark for a typed secret so that a required
+// one is not "missing"), take() → { secrets: { name: handle } } and the values without the marks }
+const SECRET_MARK = '\u2022';
+function secretsOf(secrets, v, skip) {
+  const names = [];
+  for (const [name, f] of secrets) {
+    if (skip.includes(name)) { f.clear(); continue; }
+    if (f.native) { if (f.filled) { v[name] = SECRET_MARK; names.push(name); } } else if (f.text) v[name] = f.text;
+  }
+  return () => { const out = {}; for (const name of names) { out[name] = secrets.get(name).take(); delete v[name]; } for (const [, f] of secrets) if (!f.native) f.clear(); return out; };
+}
+
+function FieldControl({ f, value, onChange, onSubmit, kept, secrets }) {
   const { t: tr } = useLocale();
   const how = M.fieldInput(f);
+  if (secrets && how.input === 'password' && f.secret) {
+    return <SecretControl name={f.name} secrets={secrets} placeholder={kept ? tr('cloud.cred.keptInKeyring') : ''} onSubmit={onSubmit} onTyped={() => onChange('')} />;
+  }
   if (how.input === 'bool') {
     const on = String(value || f.default || 'false') === 'true';
     return <Toggle small final={false} on={on} onChange={(v) => onChange(v ? 'true' : 'false')} />;
@@ -1351,6 +1381,7 @@ function CredSheet({ st, sheet }) {
   const [keyFile, setKeyFile] = useState('');
   const [picking, setPicking] = useState(false);
   const set = (k, v) => { setVals((o) => ({ ...o, [k]: v })); setErr(null); };
+  const secrets = useRef(new Map()).current;           // name → the secret field's holder (SecretControl)
   const back = () => setView({ sheet: sheet.again ? null : { kind: 'add' } });
   const pickKey = (path) => {
     setPicking(false);
@@ -1367,12 +1398,15 @@ function CredSheet({ st, sheet }) {
       if (auth === 'password') { delete v[layout.auth.key]; delete v[layout.auth.passphrase]; }
       else { delete v[layout.auth.password]; if (!v[layout.auth.key]) { setErr({ text: tr('cloud.sftp.chooseKey'), field: '__key' }); return; } }
     }
+    // the secrets typed into secret fields (not the ones of the sign-in way that was not chosen)
+    const take = secretsOf(secrets, v, layout.auth ? (auth === 'password' ? [layout.auth.passphrase] : [layout.auth.password]) : []);
     const miss = M.missingField(p, v, { again: !!sheet.again });
     if (miss && !(layout.auth && Object.values(layout.auth).includes(miss))) { setErr({ text: tr('cloud.field.required'), field: miss }); if (layout.advanced.some((f) => f.name === miss)) setAdv(true); return; }
     const bad = sheet.again ? null : M.nameProblem(name, st.accounts);
     if (bad) { setErr({ text: tr(`cloud.name.${bad}`), field: '__name' }); return; }
     setBusy(true);
-    Promise.resolve(cloud.add(p.kind, name.trim(), M.cleanFields(p, v), sheet.accountId ? { accountId: sheet.accountId } : {})).then((r) => {
+    const typedSecrets = take();
+    Promise.resolve(cloud.add(p.kind, name.trim(), M.cleanFields(p, v), { ...(sheet.accountId ? { accountId: sheet.accountId } : {}), secrets: typedSecrets })).then((r) => {
       setBusy(false);
       const field = r && r.error ? M.errorField(r, p) : null;
       if (r && r.error) { setErr({ text: errText(r), field, prints: M.changedPrints(r) }); if (field && layout.advanced.some((f) => f.name === field)) setAdv(true); return; }
@@ -1392,19 +1426,22 @@ function CredSheet({ st, sheet }) {
       {help ? <Text style={{ marginInlineStart: 140, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{help}</Text> : null}
     </View>
   );
-  const control = (f) => <FieldControl f={f} value={vals[f.name]} onChange={(x) => set(f.name, x)} onSubmit={connect} kept={!!sheet.again} />;
+  const control = (f) => <FieldControl f={f} value={vals[f.name]} onChange={(x) => set(f.name, x)} onSubmit={connect} kept={!!sheet.again} secrets={secrets} />;
   // the password: the 🔑 fills it, and the user beside it, from Passwords (the entries kept under the provider's sites or
   // the server typed here), like Databases' favorites
   const login = M.loginFields(p);
   const sites = M.loginSites(p.kind), typed = M.typedHosts(vals);
-  const fill = ({ username, password }) => {
-    setVals((o) => ({ ...o, ...(login.user && username ? { [login.user]: username } : {}), ...(password ? { [login.pass]: password } : {}) }));
+  // (a secret field is filled by lord-server itself, `filled`; an ordinary one gets the text, as before)
+  const passField = secrets.get(login.pass) || null;
+  const fill = ({ username, password, filled }) => {
+    if (!filled && password && passField) passField.setText(password);
+    setVals((o) => ({ ...o, ...(login.user && username ? { [login.user]: username } : {}), ...(password && !filled && !passField ? { [login.pass]: password } : {}) }));
     setErr(null);
   };
   const fieldRow = (f) => row(f.name, fieldLabel(f), (
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={{ flex: 1, minWidth: 0 }}>{control(f)}</View>
-      {f.name === login.pass && (sites.length || typed.length) ? <AutofillButton app="settings" urls={sites} hosts={typed} onFill={fill} /> : null}
+      {f.name === login.pass && (sites.length || typed.length) ? <AutofillButton app="settings" urls={sites} hosts={typed} field={passField} onFill={fill} /> : null}
     </View>
   ));
   // an advanced option: its short label (a switch beside it), the control under it, rclone's whole help dimmed below
@@ -1461,7 +1498,7 @@ function CredSheet({ st, sheet }) {
                         </View>
                       ), tr('cloud.sftp.keyHint'))}
                       {byName(layout.auth.passphrase) ? row(layout.auth.passphrase, tr('cloud.sftp.passphrase'),
-                        <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={vals[layout.auth.passphrase] || ''} onChange={(x) => set(layout.auth.passphrase, x)} onSubmit={connect} /></View>) : null}
+                        <View style={{ flex: 1, minWidth: 0 }}>{control(byName(layout.auth.passphrase))}</View>) : null}
                     </>
                   )}
               </>
@@ -1512,12 +1549,21 @@ function QuestionSheet({ sheet }) {
   const q = sheet.question || null;
   const how = M.questionInput(q);
   const [value, setValue] = useState(how.value);
+  const answer = usePassword();                // what rclone asks for as a password: a secret field when it can be
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(sheet.error ? errorMessage(sheet.error) : '');
   useEffect(() => { setValue(M.questionInput(sheet.question).value); setErr(sheet.error ? errorMessage(sheet.error) : ''); }, [sheet.question && sheet.question.state, sheet.error]);
   const close = () => setView({ sheet: sheet.back ? { ...sheet.back, error: null } : null });
   const go = () => {
-    const ans = M.questionAnswer(q, value);
+    if (how.input === 'password' && answer.native) {
+      // lord.cloud.answer is given the field's handle: the answer is never a text here
+      if (!answer.filled) { setErr(tr('cloud.field.required')); return; }
+      setBusy(true);
+      cloud.answerSecret(q.state, answer.take()).then((r) => { setBusy(false); afterAdd(r, sheet.provider, sheet.name, sheet.back); });
+      return;
+    }
+    const ans = M.questionAnswer(q, how.input === 'password' ? answer.text : value);
+    if (how.input === 'password') answer.clear();
     if (ans == null) { setErr(tr('cloud.field.required')); return; }
     setBusy(true);
     cloud.answer(q.state, ans).then((r) => { setBusy(false); afterAdd(r, sheet.provider, sheet.name, sheet.back); });
@@ -1575,7 +1621,8 @@ function QuestionSheet({ sheet }) {
         <View key={v} onClick={() => setValue(v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26, paddingHorizontal: 8, borderRadius: 6, backgroundColor: value === v ? t.accent : 'transparent' }}>
           <Text style={{ flex: 1, fontSize: typeScale.body, color: value === v ? '#fff' : t.text, textAlign: 'start' }}>{label}</Text>
         </View>))}</View>
-      : <TextInput autoFocus secure={how.input === 'password'} value={value} onChange={setValue} onSubmit={go} style={{ direction: 'ltr' }} />;
+      : how.input === 'password' ? <PasswordField autoFocus field={answer} onSubmit={go} style={{ direction: 'ltr' }} />
+        : <TextInput autoFocus value={value} onChange={setValue} onSubmit={go} style={{ direction: 'ltr' }} />;
   return (
     <Sheet width={460} top={60} onClose={close} label={(sheet.provider || {}).label}>
       <View style={{ padding: spacing.xl, gap: spacing.m }}>
@@ -1764,9 +1811,9 @@ function EncryptSheet({ st, sheet }) {
   const [name, setName] = useState(() => M.cryptDefaultName(parent, accs, tr));
   const [named, setNamed] = useState(false);
   const [key, setKey] = useState('make');                 // 'make' | 'own'
-  const [pass, setPass] = useState('');
-  const [again, setAgain] = useState('');
-  const [salt, setSalt] = useState('');
+  // the passphrase, its repeat and an existing folder's salt: secret fields when they can be (stage 4 of docs/
+  // TEXT-INPUT-SECRET.md). lord.cloud.cryptDraft is given their handles; the repeat is compared in lord-server.
+  const pass = usePassword(), again = usePassword(), salt = usePassword();
   const [existing, setExisting] = useState(false);       // the folder is an encrypted folder already: its own key
   const [names, setNames] = useState('standard');
   const [adv, setAdv] = useState(false);
@@ -1786,10 +1833,19 @@ function EncryptSheet({ st, sheet }) {
     if (fp) { setErr(tr('cloud.crypt.folderBad')); return; }
     const bad = M.nameProblem(name, accs);
     if (bad) { setErr(tr(`cloud.name.${bad}`)); return; }
-    if (own && !existing) { const pp = M.passProblem(pass, again); if (pp) { setErr(tr(pp === 'short' ? 'cloud.crypt.passShort' : 'cloud.crypt.passMismatch', { n: M.CRYPT_PASS_MIN })); return; } }
-    if (existing && !pass) { setErr(tr('cloud.crypt.passNeeded')); return; }
+    if (own && !existing) {
+      const pp = pass.chars < M.CRYPT_PASS_MIN ? 'short' : !samePasswords(pass, again) ? 'mismatch' : null;
+      if (pp) { setErr(tr(pp === 'short' ? 'cloud.crypt.passShort' : 'cloud.crypt.passMismatch', { n: M.CRYPT_PASS_MIN })); return; }
+    }
+    if (existing && !pass.filled) { setErr(tr('cloud.crypt.passNeeded')); return; }
     setBusy(true); setErr('');
-    cloud.cryptDraft(parent.id, folder.trim(), { names, ...(own ? { passphrase: pass } : {}), ...(existing && salt ? { salt } : {}) }).then((r) => {
+    // secret fields: their handles, spent by lord-server; ordinary ones: their text, as before
+    const native = own && pass.native;
+    const opts = { names };
+    if (own && !native) { opts.passphrase = pass.text; if (existing && salt.text) opts.salt = salt.text; }
+    if (native) opts.secrets = { passphrase: pass.take(), ...(existing ? (salt.filled ? { salt: salt.take() } : {}) : { again: again.take() }) };
+    if (own) { pass.clear(); again.clear(); salt.clear(); }
+    cloud.cryptDraft(parent.id, folder.trim(), opts).then((r) => {
       setBusy(false);
       if (r && r.error === 'cloud.cryptExisting') { setExisting(true); setKey('own'); setErr(tr('cloud.crypt.existingFound')); return; }
       if (!r || r.error) { setErr(errorMessage(r)); return; }
@@ -1809,7 +1865,7 @@ function EncryptSheet({ st, sheet }) {
     cloud.addCrypt(name.trim(), { confirmed: wrote }).then((r) => {
       setBusy(false);
       if (!r || r.error) { setErr(errorMessage(r)); return; }
-      setPass(''); setAgain(''); setSalt('');
+      pass.clear(); again.clear(); salt.clear();
       setView({ page: null, sheet: { kind: 'ready', id: r.id } });
     });
   };
@@ -1824,7 +1880,9 @@ function EncryptSheet({ st, sheet }) {
       {help ? <Text style={{ marginInlineStart: 150, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{help}</Text> : null}
     </View>
   );
-  const strength = M.passStrength(pass);
+  // a secret field's strength is lord-vault's estimate of what it holds (numbers only); too short is always 0
+  const est = pass.native ? pass.strength() : null;
+  const strength = pass.native ? (pass.chars < M.CRYPT_PASS_MIN ? 0 : Math.max(1, Math.min(4, est ? est.score : 1))) : M.passStrength(pass.text);
   const form = (
     <View style={{ paddingHorizontal: 20, paddingVertical: 12, gap: 10 }}>
       {row(tr('cloud.crypt.account'), choices.length
@@ -1841,11 +1899,11 @@ function EncryptSheet({ st, sheet }) {
         options={[['make', tr('cloud.crypt.keyMake')], ['own', tr('cloud.crypt.keyOwn')]]} />, tr(key === 'make' ? 'cloud.crypt.keyMakeHelp' : 'cloud.crypt.keyOwnHelp', { n: M.CRYPT_PASS_MIN }))}
       {own ? (
         <>
-          {row(tr('cloud.crypt.passphrase'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={pass} onChange={(v) => { setPass(v); setErr(''); }} onSubmit={next} /></View>,
+          {row(tr('cloud.crypt.passphrase'), <View style={{ flex: 1, minWidth: 0 }}><PasswordField field={pass} onSubmit={next} /></View>,
             existing ? null : tr(`cloud.crypt.strength.${strength}`))}
           {existing
-            ? row(tr('cloud.crypt.salt'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={salt} onChange={(v) => { setSalt(v); setErr(''); }} onSubmit={next} /></View>, tr('cloud.crypt.saltHelp'))
-            : row(tr('cloud.crypt.passAgain'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={again} onChange={(v) => { setAgain(v); setErr(''); }} onSubmit={next} /></View>)}
+            ? row(tr('cloud.crypt.salt'), <View style={{ flex: 1, minWidth: 0 }}><PasswordField field={salt} onSubmit={next} /></View>, tr('cloud.crypt.saltHelp'))
+            : row(tr('cloud.crypt.passAgain'), <View style={{ flex: 1, minWidth: 0 }}><PasswordField field={again} onSubmit={next} /></View>)}
         </>
       ) : null}
       {existing ? null : (
@@ -2091,8 +2149,9 @@ export function CloudSheets({ handsDeny = false }) {
   const sh = v.sheet;
   if (!sh || !st) return null;
   const a = sh.id ? (st.accounts || []).find((x) => x.id === sh.id) : null;
+  // 'never': adding an account is a sign-in and the recovery kit is a secret, which no Hands level opens
   return (
-    <View handsDeny={handsDeny || undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
+    <View handsDeny={handsDeny ? 'never' : undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
       {sh.kind === 'add' ? <AddSheet st={st} /> : null}
       {sh.kind === 'cred' ? <CredSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'remove' ? <RemoveSheet st={st} sheet={sh} /> : null}

@@ -12,12 +12,15 @@ import * as fs from './fs.js';
 // Source-list row: 28 px, accent-colored icon, a soft highlight when selected and the
 // accent when something is dragged over it.
 // accessory: always at the end of the row (Cloud's small usage ring); trail: only on hover or when selected (⏏)
-export function SideItem({ label, icon, selected, onClick, t, drop, hot, dim, trail, onContext, onPress, accessory }) {
+// mark: 'before' | 'after', a line where a dragged Favorites item will go (Files' sidebar, #303)
+export function SideItem({ label, icon, selected, onClick, t, drop, hot, dim, trail, onContext, onPress, accessory, mark }) {
   const [hover, setHover] = useState(false);
   return (
     <View onClick={onClick} onMouseDown={onPress} onContextMenu={onContext} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} {...drop}
+      accessibilityRole="row" accessibilityLabel={typeof label === 'string' && label ? label : undefined} accessibilityState={{ selected: !!selected }}
       style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 6,
         backgroundColor: hot ? t.accent : selected ? (t.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)') : hover ? t.hover : 'transparent' }}>
+      {mark ? <View style={{ position: 'absolute', left: 4, right: 4, height: 2, borderRadius: 1, backgroundColor: t.accent, ...(mark === 'before' ? { top: -1 } : { bottom: -1 }) }} /> : null}
       <View style={{ width: 18, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
       <Text style={{ flex: 1, fontSize: typeScale.body, color: hot ? '#fff' : dim ? t.textDim : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{label}</Text>
       {accessory || null}
@@ -101,7 +104,7 @@ export function ZoomControl({ t, zoom, slider = true, onStep, onSet, style }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, direction: 'ltr', ...style }}>
       {glyph(7, -1, tr('files.zoom.out'), zoom <= ZOOM_MIN)}
-      {slider ? <View title={tr('files.zoom.label')} onDoubleClick={() => onSet(0)}><Slider value={zoom} min={ZOOM_MIN} max={ZOOM_MAX} width={84} onChange={onSet} /></View> : null}
+      {slider ? <View accessibilityRole="none" title={tr('files.zoom.label')} onDoubleClick={() => onSet(0)}><Slider value={zoom} min={ZOOM_MIN} max={ZOOM_MAX} width={84} onChange={onSet} accessibilityLabel={tr('files.zoom.label')} /></View> : null}
       {glyph(12, 1, tr('files.zoom.in'), zoom >= ZOOM_MAX)}
     </View>
   );

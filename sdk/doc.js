@@ -79,9 +79,11 @@ export function cancelRequest(sid, req) {
 }
 
 // Request to a PDF/archive session (op: open render select find outline pageinfo setfield annot undo blob sizes list).
-export function request(sid, op, args, { prio = 0, timeout, onPart, onProgress } = {}) {
+// secret: a password's source for `open` (a secret field's handle or a kept one, { k }): lord-server writes it into the
+// request itself (docs/TEXT-INPUT-SECRET.md)
+export function request(sid, op, args, { prio = 0, timeout, onPart, onProgress, secret } = {}) {
   let req;
-  try { req = lord.doc.request(sid, op, args ? JSON.stringify(args) : '', prio, timeout ?? -1); } catch (e) { return Promise.reject(e); }
+  try { req = secret ? lord.doc.request(sid, op, args ? JSON.stringify(args) : '', prio, timeout ?? -1, secret) : lord.doc.request(sid, op, args ? JSON.stringify(args) : '', prio, timeout ?? -1); } catch (e) { return Promise.reject(e); }
   const p = waitFor(sid, req, { onPart, onProgress });
   p.req = req;
   return p;

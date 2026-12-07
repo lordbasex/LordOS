@@ -301,7 +301,7 @@
   "tip.customise.text": "现在设置好，主板启动时就会带有你的账户、网络和外观。不会以明文存储任何机密信息。",
   "tip.customise.title": "首次启动即可使用",
   "tip.device.text": "我会一步步带你完成。选择这张存储卡要用于哪台电脑；我只会提供 LordOS 真正支持的选项。",
-  "tip.device.title": "你好，我是 Lumo！",
+  "tip.device.title": "你好，我是 Alma！",
   "tip.erase.text": "请先拷贝你想保留的内容。写入会抹掉整个驱动器。",
   "tip.erase.title": "上面的一切都会被清除",
   "tip.failed.text": "驱动器已被清空，以免看起来像写了一半。你可以重试。",

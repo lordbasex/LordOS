@@ -18,6 +18,8 @@ import { DisksIcon, DriveGlyph, PartGlyph, fsColor } from './icons.jsx';
 import { DiskDialog } from './dialogs.jsx';
 import { HealthCard } from './health.jsx';
 import { compareNames } from '../../sdk/collate.js';
+import { layout, freeBytes, apply as applyQueue, opsFor, firstDisk } from './resizemodel.js';
+import { ResizeDialog, QueuePanel, ApplyDialog } from './resize.jsx';
 
 export function Icon({ size }) { return <DisksIcon size={size} />; }
 
@@ -81,28 +83,32 @@ function UsageBar({ disk, part }) {
       </View>
     );
   }
+  // (0.8.10) each partition and each free region where it really is on the disk, by start (resizemodel.js layout);
+  // a partition with a pending resize shows its new size, striped
   const total = disk.size || 1;
+  const pieces = layout(disk);
+  const free = freeBytes(pieces);
   const parts = disk.partitions;
-  const covered = parts.reduce((a, p) => a + p.size, 0);
   return (
     <View style={{ gap: spacing.s }}>
       <View style={[track, { gap: 1 }]}>
-        {parts.length ? parts.map((p) => <View key={p.name} style={{ flexGrow: p.size / total, backgroundColor: fsColor(p.fstype) }} />)
+        {pieces.length ? pieces.map((x) => x.kind === 'part'
+          ? <View key={x.part.name} style={{ flexGrow: x.size / total, backgroundColor: fsColor(x.part.fstype), opacity: x.part.pending ? 0.55 : 1, border: x.part.pending ? `1px dashed ${t.text}` : undefined }} />
+          : <View key={`free-${x.start}`} style={{ flexGrow: x.size / total }} />)
           : disk.fstype ? <View style={{ flexGrow: 1, backgroundColor: fsColor(disk.fstype) }} /> : null}
-        {parts.length && covered < total ? <View style={{ flexGrow: (total - covered) / total }} /> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.m }}>
         {parts.map((p) => (
           <View key={p.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <PartGlyph fstype={p.fstype} size={8} />
             <Text style={{ fontSize: typeScale.caption, color: t.text, whiteSpace: 'nowrap' }}>{partTitle(p, tr)}</Text>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{formatBytes(p.size)}</Text>
+            <Text style={{ fontSize: typeScale.caption, color: p.pending ? t.accent : t.textDim, whiteSpace: 'nowrap' }}>{p.pending ? tr('disks.pendingSize', { size: formatBytes(p.size) }) : formatBytes(p.size)}</Text>
           </View>
         ))}
-        {parts.length && total - covered > 16 * 1048576 ? (
+        {parts.length && free >= 16 * 1048576 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: t.control }} />
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('disks.unallocated', { size: formatBytes(total - covered) })}</Text>
+            <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('disks.unallocated', { size: formatBytes(free) })}</Text>
           </View>
         ) : null}
       </View>
@@ -182,6 +188,9 @@ function DiskToolbar({ disk, part, onDialog, run, busy, side }) {
   if (io && !part && disk.removable) actions.push(['eject', tr('disks.eject'), () => run('disk-eject', disk.name, tr('disks.ejected')), true]);
   if (ok) actions.push(['format', tr('disks.format'), () => onDialog({ kind: 'format' })]);
   if (ok && part && ['vfat', 'exfat', 'ext2', 'ext3', 'ext4', 'ntfs'].includes(part.fstype)) actions.push(['label', tr('disks.rename'), () => onDialog({ kind: 'label' })]);
+  // (0.8.10) Resize: a partition; on the system disk too, where the dialog only says why it can't (the root side
+  // refuses it anyway). It only adds a pending operation: nothing is written until Apply
+  if (part && (ok || (disk.system && isAdmin))) actions.push(['resize', tr('disks.resize.action'), () => onDialog({ kind: 'resize' })]);
   if (ok) actions.push(['erase', tr('disks.erase'), () => onDialog({ kind: 'erase' })]);
   if (ok && !part) actions.push(['image', tr('disks.makeBootable'), () => onDialog({ kind: 'image' })]);
   // the fourth element (Hands): true = the action runs at once (final, the person presses it); the others only
@@ -213,7 +222,7 @@ function DiskToolbar({ disk, part, onDialog, run, busy, side }) {
   );
 }
 
-function Details({ disk, part, onDialog, autoCheck, side }) {
+function Details({ disk, part, onDialog, autoCheck, side, queue, onQueue }) {
   const t = useTheme();
   const { isAdmin } = useCanTouch();
   const { t: tr } = useLocale();
@@ -248,7 +257,8 @@ function Details({ disk, part, onDialog, autoCheck, side }) {
             {disk.system ? <View style={{ paddingHorizontal: spacing.s, height: 22, justifyContent: 'center', borderRadius: 6, backgroundColor: t.control }}>
               <Text style={{ fontSize: typeScale.caption, fontWeight: 500, color: t.text }}>{tr('disks.systemBadge')}</Text></View> : null}
           </View>
-          <UsageBar disk={disk} part={part} />
+          <UsageBar disk={part ? disk : applyQueue(disk, queue)} part={part} />
+          <QueuePanel queue={queue} onQueue={onQueue} onApply={() => onDialog({ kind: 'apply' })} />
           {busy || msg ? (
             <Text style={{ fontSize: typeScale.callout, color: busy ? t.textDim : msg.ok ? '#30d158' : '#ff453a', textAlign: 'start' }}>
               {busy ? tr('disks.working') : msg.text}</Text>
@@ -291,11 +301,14 @@ export default function Disks() {
   const { args } = useAppWindow() || {};
   useEffect(() => { if (args?.disk) setSel({ disk: args.disk, part: null }); }, [args?.disk, args?.nonce]);
   const [dialog, setDialog] = useState(null);
+  // (0.8.10) the pending resizes, of every disk (resizemodel.js); kept while the window is open
+  const [queue, setQueue] = useState({ ops: [] });
   // a small window: the list of disks hides behind a toolbar button and opens over the details
   const side = useSidebar(640, 'disks');
   const tools = useMemo(() => disks.tools(), []);
-  // pick something on open (the first removable, if any) and keep a valid selection if it disappears
-  const disk = list.find((d) => d.name === sel.disk) || list.find((d) => d.removable) || list[0];
+  // pick something on open (a USB drive with media, else the first internal disk; never an empty DVD drive) and keep a
+  // valid selection if it disappears
+  const disk = list.find((d) => d.name === sel.disk) || firstDisk(list);
   const part = disk && sel.part ? disk.partitions.find((p) => p.name === sel.part) || null : null;
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the disks and their partitions as a list
   // pane; the details, every disk action and the administrator's prompt stay Disks'
@@ -309,14 +322,18 @@ export default function Disks() {
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="disks" region="sidebar" model={vm}><Sidebar list={list} sel={{ disk: disk && disk.name, part: part && part.name }} onSel={setSel} /></SkinRegion>}
-      {disk ? <Details key={disk.name} disk={disk} part={part} onDialog={(d) => setDialog({ ...d, disk, part })} autoCheck={args?.disk === disk.name ? args.nonce || 1 : null} side={side.narrow ? side : null} />
+      {disk ? <Details key={disk.name} disk={disk} part={part} onDialog={(d) => setDialog({ ...d, disk, part })} autoCheck={args?.disk === disk.name ? args.nonce || 1 : null} side={side.narrow ? side : null}
+          queue={{ ops: opsFor(queue, disk.name) }} onQueue={(q) => setQueue({ ops: [...queue.ops.filter((o) => o.disk !== disk.name), ...q.ops] })} />
         : <EmptyState icon={<DisksIcon size={56} />} title={tr('disks.none')} />}
       {side.narrow && side.shown ? (
         <SidebarOverlay width={240} onClose={side.close}>
           <Sidebar list={list} sel={{ disk: disk && disk.name, part: part && part.name }} onSel={(s) => { setSel(s); side.close(); }} />
         </SidebarOverlay>
       ) : null}
-      {dialog ? <DiskDialog {...dialog} tools={tools} onClose={() => { setDialog(null); reload(); }} /> : null}
+      {dialog && dialog.kind === 'resize' ? <ResizeDialog disk={dialog.disk} part={dialog.part} queue={queue} onQueue={setQueue} onClose={() => setDialog(null)} />
+        : dialog && dialog.kind === 'apply' ? <ApplyDialog queue={{ ops: opsFor(queue, dialog.disk.name) }}
+          onQueue={(q) => setQueue((cur) => ({ ops: [...cur.ops.filter((o) => o.disk !== dialog.disk.name), ...q.ops] }))} onClose={() => { setDialog(null); reload(); }} />
+        : dialog ? <DiskDialog {...dialog} tools={tools} onClose={() => { setDialog(null); reload(); }} /> : null}
     </View>
   );
 }

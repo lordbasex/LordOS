@@ -1,11 +1,63 @@
 {
   "id": "characters",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "Emoji & Symbols",
   "description": "Emoji by category with search and skin tones, and Unicode symbols by block (quick picker with ❖.)",
-  "size": [860, 560],
-  "minSize": [480, 360],
+  "size": [
+    860,
+    560
+  ],
+  "minSize": [
+    480,
+    360
+  ],
   "dock": false,
   "category": "Utility",
-  "permissions": []
+  "permissions": [],
+  "skills": [
+    {
+      "id": "search-emoji",
+      "risk": "write",
+      "how": "To find an emoji: open_app characters, then set_value the field \"{t:emoji.search}\" to the word asked for. Then done.",
+      "say": {
+        "en": [
+          "search emoji",
+          "find an emoji",
+          "look for an emoji"
+        ],
+        "es": [
+          "buscar emoji",
+          "buscar un emoji",
+          "encontrar un emoji"
+        ],
+        "pt": [
+          "buscar emoji",
+          "procurar um emoji",
+          "encontrar um emoji"
+        ]
+      }
+    },
+    {
+      "id": "tab",
+      "risk": "write",
+      "how": "Its tabs are \"{t:characters.tab.emoji}\" and \"{t:characters.tab.symbols}\": open_app characters, then click the tab the order names. Then done.",
+      "say": {
+        "en": [
+          "symbols tab",
+          "special symbols",
+          "unicode symbols"
+        ],
+        "es": [
+          "pestaña símbolos",
+          "símbolos especiales",
+          "símbolos unicode"
+        ],
+        "pt": [
+          "aba símbolos",
+          "símbolos especiais",
+          "símbolos unicode"
+        ]
+      }
+    }
+  ]
 }

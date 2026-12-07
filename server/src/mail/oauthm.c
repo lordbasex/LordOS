@@ -8,6 +8,7 @@
 #include "oauth.h"
 #include "oauthnet.h"
 #include "proto.h"
+#include "graph.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,8 +56,9 @@ static void oauth_event(const char *acct, const char *phase, const char *error, 
 void oauth_forget(Account *a) {
     wipe_free(a->refresh);
     wipe_free(a->access);
-    a->refresh = a->access = NULL;
-    a->access_exp = 0;
+    wipe_free(a->graph_access);
+    a->refresh = a->access = a->graph_access = NULL;
+    a->access_exp = a->graph_exp = 0;
 }
 
 /* POST body to the token endpoint: 0 tokens, 1 an error answer, -1 network */
@@ -144,6 +146,83 @@ int oauth_access(Account *a, const char *failed, char **tok, char *err, size_t e
     return out;
 }
 
+/* ---- Microsoft Graph (graph.c, Mail roadmap stage 5): the same refresh token, Graph's scopes ---- */
+
+static void graph_event(Account *a, const char *state, const char *code) {
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "{\"ev\":\"graph\",\"acct\":"); jb_str(&b, a->id);
+    jb_raw(&b, ",\"state\":"); jb_str(&b, state);
+    jb_raw(&b, ",\"code\":"); jb_str(&b, code ? code : "");
+    jb_raw(&b, "}");
+    send_event(&b);
+}
+
+static char *graph_usable(Account *a, const char *failed) {
+    if (!a->graph_access || a->graph_exp <= now_s() + 60 || (failed && !strcmp(a->graph_access, failed))) return NULL;
+    return strdup(a->graph_access);
+}
+
+int oauth_graph_access(Account *a, const char *failed, char **tok, char *err, size_t ecap) {
+    *tok = NULL;
+    pthread_mutex_lock(&G);
+    char *t = graph_usable(a, failed);
+    char *rt = a->refresh ? strdup(a->refresh) : NULL;
+    int st = a->token_state, gs = a->graph_state;
+    if (!t && !rt && st == OT_NONE) a->token_state = OT_ASKED;
+    pthread_mutex_unlock(&G);
+    if (t) { wipe_free(rt); *tok = t; return 0; }
+    if (!rt) {
+        if (st == OT_NONE) ask_token(a);
+        snprintf(err, ecap, st == OT_MISSING ? "oauth-signin" : "oauth-wait");
+        return st == OT_MISSING ? -2 : -4;
+    }
+    /* the person hasn't consented to Graph yet (or the organization didn't approve it): no request until a new sign-in,
+     * which brings a new refresh token (oauth_on_code clears the state) */
+    if (gs != GRAPH_OK) { wipe_free(rt); snprintf(err, ecap, gs == GRAPH_ADMIN ? "graph-admin" : "graph-consent"); return -2; }
+    pthread_mutex_lock(&omu);
+    pthread_mutex_lock(&G);
+    t = graph_usable(a, failed);
+    pthread_mutex_unlock(&G);
+    if (t) { pthread_mutex_unlock(&omu); wipe_free(rt); *tok = t; return 0; }
+    size_t bl;
+    char *body = oauth_form_refresh_graph(rt, &bl);
+    OauthTok tk;
+    int r = body ? token_call(body, bl, &tk, err, ecap) : -1;
+    if (!body) memset(&tk, 0, sizeof tk);
+    if (body) { explicit_bzero(body, bl); free(body); }
+    int out = -1;
+    if (r == 0) {
+        pthread_mutex_lock(&G);
+        wipe_free(a->graph_access);
+        a->graph_access = tk.access;
+        tk.access = NULL;
+        a->graph_exp = now_s() + tk.expires_in;
+        int rotated = tk.refresh && a->refresh && strcmp(tk.refresh, a->refresh);
+        if (rotated) { wipe_free(a->refresh); a->refresh = strdup(tk.refresh); }
+        *tok = a->graph_access ? strdup(a->graph_access) : NULL;
+        pthread_mutex_unlock(&G);
+        if (rotated) keep_refresh(a, tk.refresh);
+        out = *tok ? 0 : -1;
+    } else if (r == 1) {
+        const char *kind = oauth_error_kind(tk.error, tk.aadsts);
+        if (!strcmp(kind, "signin") || !strcmp(kind, "admin") || !strcmp(kind, "denied")) {
+            /* Graph only: the mailbox's own token is untouched (IMAP and SMTP say for themselves when the grant is gone) */
+            int admin = !strcmp(kind, "admin") && strcmp(tk.error, "consent_required") && strcmp(tk.aadsts, "AADSTS65001");
+            pthread_mutex_lock(&G);
+            a->graph_state = admin ? GRAPH_ADMIN : GRAPH_CONSENT;
+            pthread_mutex_unlock(&G);
+            graph_event(a, admin ? "admin" : "consent", tk.aadsts);
+            snprintf(err, ecap, admin ? "graph-admin" : "graph-consent");
+            out = -2;
+        } else snprintf(err, ecap, "oauth: %s", tk.error);
+    }
+    oauth_tok_free(&tk);
+    pthread_mutex_unlock(&omu);
+    wipe_free(rt);
+    return out;
+}
+
 void oauth_mailbox_refused(Account *a, const char *what, const char *text) {
     JBuf b;
     jb_init(&b);
@@ -165,6 +244,7 @@ void oauth_on_token(const JVal *args) {
         pthread_mutex_unlock(&G);
         Job *j = job_new(J_SYNC_ALL, 0, 1);
         if (j) job_push(a, j);
+        graph_wake();
         return;
     }
     const char *k = kr && (!strcmp(kr, "locked") || !strcmp(kr, "missing") || !strcmp(kr, "error")) ? kr : "none";
@@ -203,12 +283,14 @@ static void *exchange(void *arg) {
         tk.access = tk.refresh = NULL;
         a->access_exp = now_s() + tk.expires_in;
         a->token_state = OT_NONE;
+        a->graph_state = GRAPH_OK;               /* a new sign-in: Graph is asked again (the person may have consented now) */
         char *keep = strdup(a->refresh);
         pthread_mutex_unlock(&G);
         if (keep) { keep_refresh(a, keep); wipe_free(keep); }
         oauth_event(x->acct, "done", NULL, NULL);
         Job *j = job_new(J_SYNC_ALL, 0, 1);
         if (j) job_push(a, j);
+        graph_wake();                            /* Graph too, with the new consent */
     } else if (r == 1) oauth_event(x->acct, "error", oauth_error_kind(tk.error, tk.aadsts), tk.aadsts);
     else oauth_event(x->acct, "error", r == -3 ? "error" : "network", NULL);
     oauth_tok_free(&tk);

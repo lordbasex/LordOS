@@ -525,7 +525,7 @@ without root, so `lord-sessiond` **delegates** a subtree to it:
 lordos.service
 ├─supervisor                 lord-sessiond, login screen, web connections
 ├─lordos-session-1000        (lord's)
-│ ├─server                   its lord-server and its helper
+│ ├─server                   its lord-server and its helper (memory.low, see "Memory" below)
 │ ├─app-lordos-lpk-evil.scope
 │ └─app-lordos-featherpad.scope
 └─lordos-session-1001        (bob's)
@@ -539,6 +539,59 @@ alive. With `KillMode=process`, a service restart leaves the sessions in their s
 
 Without `Delegate=yes` (or `lord-server` run standalone with sudo, as in development) everything
 works as before: apps run without a scope and a warning goes to the log.
+
+## Memory: the desktop is reclaimed last, a runaway app first
+
+QA of 0.8.10 (VM 146: 5.7 GB, no swap): GNOME Web opening a 20000x20000 PNG grew its web process past 4 GB, the whole
+system went into reclaim, and lord-server's main thread waited in page faults (the stall watchdog's "waiting
+(uninterruptible)") until the kernel's global OOM killer ended the web process. Linux apps had no memory limit and
+nothing protected the compositor. Three fixed rules now (`server/src/sec/cgroup.h`, "Memory protection of the
+desktop"); none takes a value from a user or an app:
+
+- **memory.low for the compositor and the login screen.** `cgroup_delegate_session` writes memory.low on the session
+  folder and its `server` leaf: RAM/12, from 128 MB to 512 MB (`cgroup_server_low_mb`). `cgroup_service_init` writes
+  RAM/24, from 64 MB to 256 MB, on `supervisor`, where the login and lock screen runs beside lord-sessiond
+  (`cgroup_supervisor_low_mb`), and writes the sessions' values again after a restart (#140 turns the memory
+  controller off for a moment, which drops them). The kernel honours memory.low only as far as every parent carries
+  as much, so `lordos.service` has `MemoryLow=12.5%` and the package adds
+  `/usr/lib/systemd/system/system.slice.d/lordos-memory.conf` with the same. memory.low only keeps the kernel from
+  reclaiming those pages while others can be reclaimed; nothing is set aside, and with `memory_recursiveprot` (Debian's
+  default) what the leaves don't use goes to their siblings.
+- **The OOM score.** lord-sessiond starts each lord-server, the session's and the login screen's, with
+  `oom_score_adj` -800 (`CG_SERVER_OOM_ADJ`, `cgroup_oom_protect_self` in `sess.c`), so the global OOM killer takes an
+  app first. A write by a process with `CAP_SYS_RESOURCE` also sets the target's floor (`oom_score_adj_min`), and the
+  value and the floor are inherited by everything lord-server starts, whatever the path (fork, posix_spawn, vfork,
+  clone): any child could otherwise put itself back to -800 after raising it. Only root can lift that floor, so root
+  does it, and nothing relies on the child resetting itself:
+  - lord-sessiond writes 0 for every process it places in a scope and reads it back before it answers; if that fails
+    the placement is refused (`cgroup_place_serve`, `cgroup_oom_zero`). Linux and Flatpak apps, the Terminal's shell,
+    the helpers with a scope, Xwayland, web apps and machines all go through it.
+  - For whatever is never placed (lord-server's log writer and administration helper, a helper started without a
+    scope, a Terminal whose placement failed), lord-sessiond's placement child sweeps the whole `lordos.service` tree
+    after each request and every second, and puts back to 0 every process with a negative score besides the
+    lord-server pids it started itself (`rd_shared` sessions and `greeter_pid`, and only while that pid still runs
+    lord-server or, before its exec, lord-sessiond's binary; `cgroup_oom_sweep`, `remote/cgsup.c`). No process can
+    leave the tree (its `cgroup.procs` are root's), so nothing is missed; a child keeps the inherited value for at most
+    about a second.
+  - `build/cgmem-test` (as root) starts children of a stand-in compositor by fork, posix_spawn, vfork + exec and a
+    shell on a pseudo-terminal: before the sweep each can put itself back to -800, after it each is at 0 and refused
+    -1, and the stand-in keeps -800.
+- **Limits for Linux apps and the Terminal.** `app_scope_enter` (Linux and Flatpak apps) and the Terminal's
+  `lordos-net-terminal.scope` ask for memory.max = RAM less a reserve of a third (1.5 GB to 4 GB), never under half the
+  RAM (`cgroup_app_mem_limits`): 3.8 GB on 5.7 GB, 5.1 GB on 8 GB, 11.4 GB on 16 GB. At memory.max the kernel's OOM
+  killer ends a process of that scope only (GNOME Web's web process, not the browser), while the rest of the desktop
+  still has memory. memory.high (a tenth under memory.max) is set only when the machine has swap, where it sends the
+  app's pages to swap first. Without swap an app's anonymous memory can't be reclaimed, so memory.high only throttles
+  it: on VM 146 GNOME Web sat frozen for more than 8 minutes between memory.high and memory.max (a memory.high 1/32
+  under memory.max), and a test app for over 5 minutes (a tenth under). Each app has its own scope, so two large apps
+  together can still fill the RAM; then the OOM score above decides. lord-sessiond's largest accepted value went from
+  64 GB to 4 TB (`CG_LIMIT_MAX_MB`) so a large machine's limit is not dropped.
+
+Not done: a userspace OOM daemon on pressure (PSI, as systemd-oomd). The limits above end a single runaway app; a
+lord-sessiond that kills app scopes on the compositor's memory pressure would be new root behaviour and needs its own
+review.
+
+Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the CHANGELOG entry).
 
 ## Autologin
 

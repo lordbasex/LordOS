@@ -35,6 +35,13 @@ changed since the previous release while its version stayed the same (`node tool
 Optional fields: `"transparent": true` (the theme paints no background under the content; the
 app draws its own, e.g. the Terminal with transparency) and `"minSize": [width, height]`.
 
+`"skills"` (system apps; `sdk/almaskills.js`, docs/HANDS.md "App skills"): what the app can do, declared as data for
+Alma's small local model, which cannot work it out from a tree of controls. Each is `{ "id", "risk": "read" | "write",
+"how": one English sentence in terms of Alma's tools, "say": { "en": [...], "es": [...], "pt": [...] } }`. A control is
+named in `how` by the locale key the app draws it with (`{t:notes.new}`), so it cannot drift from the app; `say` holds a
+few ways people ask for it, in each language. It is knowledge only: it adds no tool and runs nothing.
+`tests/alma_hands_model_test.mjs` checks every declared skill in every language.
+
 An app built into the theme may also export `available()` from its `index.jsx`: where it returns false the app is
 left out of every launcher, start menu and search (`sdk/windows.js` `listApps`). LordOS Studio (`apps/studio`) uses it
 to show only where `lord-studio` is installed.

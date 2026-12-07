@@ -85,5 +85,6 @@
   "untitled": "Uusi tapahtuma",
   "view.day": "Päivä",
   "view.month": "Kuukausi",
-  "view.week": "Viikko"
+  "view.week": "Viikko",
+  "acctLabel": "{name} – Kalenteri"
 }

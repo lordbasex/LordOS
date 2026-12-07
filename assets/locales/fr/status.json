@@ -10,6 +10,19 @@
   "disk.unmounted": "Démonté",
   "disk.unmountedPath": "{path} démonté",
   "disk.verified": "Vérifié (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "L’autre système d’exploitation vérifiera cette partition (chkdsk) à son prochain démarrage. C’est normal",
+  "disk.resize.plugIn": "L’ordinateur fonctionne sur batterie : branchez-le avant d’appliquer",
+  "disk.resize.batteryLow": "La batterie est sous 50% : branchez l’ordinateur, sinon l’application sera refusée",
+  "disk.resize.xfsGrowOnly": "XFS peut s’agrandir, mais pas rétrécir",
+  "disk.resize.backupFirst": "Sauvegardez les fichiers importants avant de réduire une partition",
+  "disk.resize.restoringTable": "Remise en place de la table de partitions précédente",
+  "disk.resize.tableRestored": "La table de partitions précédente est de retour, exactement comme elle était",
+  "disk.resize.writingTable": "Écriture de la table de partitions",
+  "disk.resize.shrinkingFs": "Réduction du système de fichiers",
+  "disk.resize.growingFs": "Agrandissement du système de fichiers",
+  "disk.resize.kernelRefused": "Le système n’a pas accepté la nouvelle taille ({errno})",
+  "disk.resize.sandboxFailed": "L’outil du système de fichiers n’a pas pu s’exécuter dans son mode protégé",
+  "disk.resize.tableSaved": "La table de partitions a été sauvegardée dans {path}",
   "hw.caseSet": "Boîtier : {case}",
   "hw.firmwareChecked": "Firmware vérifié",
   "hw.memoryNoTables": "Le firmware ne répertorie aucun module de mémoire",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} a échoué (code {code})",
   "install.timezoneWarning": "Avertissement : impossible de définir le fuseau horaire",
   "install.tabletPowerWarning": "Avertissement : impossible de régler le bouton d’alimentation pour une tablette",
+  "install.grubMetaWarning": "Avertissement : le paquet {package} de GRUB n'a pas pu être configuré. Le système démarre, mais les mises à jour de GRUB ne renouvelleront pas son chargeur d'amorçage",
   "lang.installed": {
     "one": "{count} paquet installé pour « {lang} »",
     "other": "{count} paquets installés pour « {lang} »"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Mémoire verrouillable par les machines enregistrée",
   "vm.memlockSet": "Mémoire de la machine verrouillée",
   "dkms.mokState": "Clé Secure Boot : {state}",
-  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage."
+  "dkms.mokPassword": "La clé sera inscrite au prochain redémarrage.",
+  "net.managedWifi": "{name} est maintenant gérée par LordOS. Choisissez votre réseau Wi-Fi et saisissez son mot de passe.",
+  "install.dryRun": "Essai à blanc : rien n'a été écrit ; {count} écritures seraient faites",
+  "install.bios.restoring": "Rétablissement du début du disque et de la partition de démarrage BIOS",
+  "install.bios.restored": "Le début du disque et la partition de démarrage BIOS sont tels qu’ils étaient",
+  "install.bios.restoreFailed": "Impossible de rétablir le début du disque. Des copies se trouvent dans {sector0} et {biosgrub}",
+  "install.bios.notRestored": "Impossible de rétablir le début du disque"
 }

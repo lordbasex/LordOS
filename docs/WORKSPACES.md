@@ -238,7 +238,7 @@ checked, "–" for a minimized one. A title is the app's, so a window that names
 brings itself forward. **❖`** cycles the windows of the app in front within the activity (`cycleAppWindows`, listed in
 Settings → Keyboard).
 
-**Browser profiles** (in development; the profile launch approved by the maintainer 2026-11-24). The SDK reads a
+**Browser profiles** (since 0.8.9.6; the profile launch approved by the maintainer 2026-11-24). The SDK reads a
 Chromium-family browser's profiles (Google Chrome, Chromium, Brave, Edge: a fixed table in `sdk/browserprofilemodel.js`)
 from the browser's own `Local State` as untrusted data: at most 1 MiB, a regular file and not a link, `JSON.parse`,
 only `profile.info_cache`, 32 profiles, folder names only of the browser's form (`Default`, `Profile N`), names
@@ -364,7 +364,7 @@ jumps to its end, and the SDK's own desktop slide is off too.
 LordOS; `assets/wallpapers/README.md`). Since 0.8.9 `settings.wallpaper` is `null` until the person chooses one, and
 `null` means the theme's default: theme.json says `"wallpaper": { "default": "cyberpunk-panorama" }` for Settings
 (`sdk/thememeta.js`) and the theme's tokens say the same to the SDK (`defaultWallpaper`; `wallpaperIdFor(s, d, def)`
-and `findWallpaper(list, id, def)` take it). Flow and Classic pass none and keep Lumo Celestial.
+and `findWallpaper(list, id, def)` take it). Flow and Classic pass none and keep Alma Celestial.
 
 - **Migration 5** (`sdk/settings.js`): until 0.8.8 everyone's settings file held `"wallpaper": "lumo-celestial"` (the
   default was saved with the other settings), so a user who never chose cannot be told from one who chose Celestial.

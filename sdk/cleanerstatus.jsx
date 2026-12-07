@@ -99,7 +99,7 @@ function CleanerItem({ height, color }) {
   }, [open]);
   if (!on) return null;
   const p = shellPalette(th);           // the bar's panels look like the theme, not like Cleaner's own window
-  return h(View, { ref: btn, onClick: () => setOpen((o) => !o), style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
+  return h(View, { ref: btn, onClick: () => setOpen((o) => !o), accessibilityRole: 'button', accessibilityLabel: t('apps.cleaner'), style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
     // the bar's colour when the theme gives one (a dark bar in a light mode), else the theme's mode
     h(Image, { src: `asset:cleaner/status-${(lightColor(color) ?? th.mode !== 'light') ? 'light' : 'dark'}.png`, style: { width: 16, height: 16 } }),
     open ? h(Overlay, { anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Panel, { p, onClose: () => setOpen(false) }))) : null);

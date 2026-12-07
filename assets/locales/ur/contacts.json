@@ -70,5 +70,6 @@
   "type.work": "دفتر",
   "unavailable": "رابطے دستیاب نہیں ہیں",
   "unavailableHint": "میل اور کیلنڈر سروس (lord-maild) نہیں چل رہی یا انسٹال نہیں ہے۔",
-  "untitledGroup": "بے عنوان گروپ"
+  "untitledGroup": "بے عنوان گروپ",
+  "acctLabel": "{name} – روابط"
 }

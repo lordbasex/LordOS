@@ -53,9 +53,106 @@ Use the feature form, and say what problem it solves. Check [the open issues](ht
 
 ## Pull requests
 
-1. Fork the repository and create a branch from `main`.
-2. Keep each pull request to one change, with tests when it changes behaviour.
-3. Sign off every commit (see below) and open the pull request against `main`.
+We want to merge what you send. This is what makes that possible. It is long because LordOS is a whole desktop:
+one change can behave differently on every graphics card, and the same build goes to everyone.
+
+### Before you write the code
+
+- **A small fix** (a crash, a wrong text, a build error, a clear bug with a clear cause): send it.
+- **Anything else**: open an [issue](https://github.com/lordbasex/LordOS/issues/new/choose) first and wait for an
+  answer. A change in how something behaves is decided for every person who uses LordOS, so we would rather agree
+  on it before you spend your time.
+- The work for the next pre-release is not public until it is released. A pull request that touches the same code
+  may not apply by then, through no fault of yours. Asking first lets us tell you.
+
+### What we don't take
+
+- Changes to the security rules without their own request: a new root action, sandboxed helper, library, native
+  call (`lord.*`) or broker verb, or more access for an existing one. Each of those is approved by the maintainer,
+  one by one. Open an issue that says what you need and why; don't put it inside another change.
+- Dependencies outside the policy table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- A feature that an issue already decided against.
+- A change of behaviour for everyone with no option to keep the old one.
+- Several unrelated changes in one pull request. One change each; they are reviewed and merged faster.
+
+### The checklist
+
+Copy it into the pull request (the template has it) and tick what you did. An empty box with a reason is fine;
+a ticked box that isn't true is not.
+
+- [ ] One change, on a branch from `main`, opened against `main`.
+- [ ] It builds with no warnings on Debian 13, with and without the GPU path:
+      `make -C server -j4` and `GPU=0 make -C server` (packages: [docs/VM-SETUP.md](docs/VM-SETUP.md)).
+- [ ] `make -C server test` passes, and its totals are pasted in the pull request (`make -C server test-full` too
+      when you touch a helper or the sandbox). A suite that prints "skipped: needs X" is fine; say which.
+- [ ] `npm install && npm run build` passes when you touch `sdk/`, `runtime/`, `apps/` or the login screen.
+- [ ] `node tools/i18n-check.mjs` passes. If you added or changed an interface text, it is in **every** language
+      under `assets/locales/`, not only English.
+- [ ] There is a test for the change, and it fails without it. A change to a parser (mail, the remote desktop,
+      uevents, any file format) adds a case with the input that broke it.
+- [ ] English only in code, comments, commit messages and docs.
+- [ ] Every commit is signed off (`git commit -s`, see below).
+- [ ] `CHANGELOG.md` has an entry under `[Unreleased]`: what was wrong, what changes, how it was checked.
+- [ ] The document of that part in `docs/` says what the code now does ([docs/README.md](docs/README.md) lists them).
+- [ ] No edits to pinned or generated files:
+  - `themes/default`, `themes/classic`, `themes/workspaces` and `themes/luna` are a pinned copy of
+    [LordOS-themes-official](https://github.com/lordbasex/LordOS-themes-official) ([themes/README.md](themes/README.md)).
+    A change to a desktop style goes to that repository; it reaches LordOS when the pin moves.
+  - `server/src/ui/unidata.h` is written by `tools/gen-unicode.mjs`.
+  - the code manifests and signatures are made at release time (`tools/code-manifest.mjs`).
+- [ ] Security: no new root action, helper, library, native call or broker verb, and no wider access for one that
+      exists. Files are written only where they already are (the home folder and the user's mounts), and nothing
+      gives the interface's JavaScript a way to run a command.
+- [ ] The "Tested by hand" section below is filled in.
+
+### Tested by hand
+
+Tests pass on code that is wrong on real hardware, so every pull request says what a person saw. Put this in the
+pull request:
+
+- **What you tried**, step by step, and what happened.
+- **On what**: laptop, desktop, Raspberry Pi or virtual machine; the graphics card (Intel, AMD, NVIDIA and which
+  driver, or the VM's); how many monitors and how they are connected.
+- **The LordOS version** and how it was installed, and that it ran your build (not only that it compiled).
+- **Screenshots** of before and after, or the lines of the session's log, when there is something to see.
+- **What you did not test.** This is the part we need most. "Plugging the monitor in and out was not tried after
+  the change" tells us where to look; silence makes us find it after the release.
+
+Never write that something works where you haven't run it.
+
+The least we ask for, by area:
+
+- **Displays and mode setting** (`server/src/kms.c`, `server/src/hw/display.c`, `server/src/outputs.c`, uevents):
+  a monitor plugged in and out while the session runs; suspend and wake, also with a monitor plugged in or out
+  while asleep; on a laptop, the lid closed and opened with and without an external monitor; two monitors or more,
+  with one turned and one at another scale; switching to a text console and back; the login screen. Say which of
+  Intel, AMD, NVIDIA, Raspberry Pi and a virtual machine you ran it on. One is enough to send it, but we merge
+  only when the others are covered, by you or by us.
+- **Focus and keyboard routing** (who gets the keys and the pointer): a full-screen app and leaving it; a window
+  on each monitor; changing the virtual desktop or the activity with windows on several; a Linux app (Wayland and
+  X11) next to a LordOS app; menus and dialogs that open over a window; the shortcuts that must still reach the
+  desktop.
+- **Sessions and input** (`lord-sessiond`, the login screen, the lock, evdev): signing in and out twice in a row;
+  locking and unlocking; a second user; suspend and wake at the lock screen; a keyboard and a mouse plugged in
+  while it runs; a touchpad or a touch screen if you have one; restarting and shutting down from the desktop.
+
+For anything else: say what the change can reach, try that, and list the rest as not tested.
+
+### Review
+
+A maintainer reads the code, runs the suites and tries it on our own machines. We may ask for changes or for one
+more test. When it is ready it is merged, and the changelog names you.
+
+Sometimes we can't merge a pull request as it is: it no longer applies to the code of the next pre-release, it
+breaks a case you could not test, or it needs a part only we can do (a security review, a signature, a
+migration). Then one of these happens, and we tell you which:
+
+- we land the fix ourselves, **as your commit, with your name and sign-off**, and add ours on top for what was
+  missing;
+- we keep the idea for a later release and say so in the issue, with credit when it ships;
+- we close it and explain why.
+
+A closed pull request is not a judgement of your work. Finding the cause is most of a fix, and it is yours.
 
 ## License and sign-off (DCO)
 
@@ -84,7 +181,7 @@ Pull requests with unsigned commits can't be merged.
   helpers or the sandbox), plus `node tools/i18n-check.mjs`, which also runs
   `tools/brand-check.mjs` and `tools/err-check.mjs`.
 - **Follow AGENTS.md** for the architecture and code rules of each part.
-- **Brand rules:** use the LordOS name, the crown logo and Lumo as described in
+- **Brand rules:** use the LordOS name, the crown logo and Alma as described in
   [docs/LORDOS-BRAND.md](docs/LORDOS-BRAND.md), and don't use third-party brand or product names in
   the interface.
 - Be kind: everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).

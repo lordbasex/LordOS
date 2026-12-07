@@ -2,7 +2,7 @@
 // one caret with selection, undo, and markdown shortcuts (Ctrl+B, Ctrl+I, Ctrl+K, lists). It is
 // the editor of the Notes app (apps/notes/NoteEditor.jsx), kept as a copy because apps cannot
 // import each other; the font is monospaced so every width is measured once per character.
-import { View, Text, ime, clipboard, takeTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, handsEditorValue, handsEditorText } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { richStyles, richWeight, B, I, S, C, M, L, H, Q } from './richmodel.js';
 
@@ -66,7 +66,7 @@ function lineStyle(s, inCode) {
 
 // rich: one proportional-font area with the formatting drawn in place (bold, italic, strike, code, links, headings,
 // quotes) and the markdown marks faint (richmodel.js); else the monospace markdown editor.
-export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null, rich = false }) {
+export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null, rich = false, label }) {
   const area = useRef(null);
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200 });
@@ -274,6 +274,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
       if (k === 'ArrowUp' || k === 'Home') return moveTo(0, e.shift);
       if (k === 'ArrowDown' || k === 'End') return moveTo(text.length, e.shift);
       if (k === 'Backspace') return lo === hi ? replace(wordLeft(lo), lo, '', 'edit') : replace(lo, hi, '', 'edit');
+      if (k === 'Enter') { onCommand?.('enter', e.shift); return undefined; }      // Ctrl+Enter: the window's (Mail sends)
       if (b) onCommand?.(b, e.shift);
       return undefined;
     }
@@ -321,7 +322,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   st.current.caret = caretRect;
   if (apiRef) apiRef.current = {
     // spelling and ✨ AI (sdk/editorextras.jsx): the misspelled word under a right click, the selection's offsets, a range replaced
-    spellHit: (e) => { try { return spellHitAt(spellR, text, posFromEvent(e)); } catch (err) { return null; } }, selRange: () => [lo, hi], textNow: () => text,
+    spellHit: (e) => { try { return spellHitAt(spellR, text, posFromEvent(e)); } catch (err) { return null; } }, spellCount: () => spellR.length, selRange: () => [lo, hi], textNow: () => text,
     replaceRange: (a, b, s) => replace(a, b, s, 'edit'),
     insert: (txt) => insert(txt, 'edit'), focus: () => take(),
     hasSelection: () => hi > lo, cut, copy, paste: () => paste(true), selectAll: () => { take(); setSel({ a: 0, b: text.length }); },
@@ -330,7 +331,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
     link: () => { if (hi > lo) { const s = text.slice(lo, hi); replace(lo, hi, `[${s}](https://)`, 'edit', lo + s.length + 3); } else replace(lo, hi, '[](https://)', 'edit', lo + 1); },
   };
   const take = () => {
-    if (textFocusOwner() === token) return;
+    if (textFocusOwner() === token) { keepTextFocus(token); return; }      // a press on the field that has the keys keeps them
     takeTextFocus(token, (e) => st.current.onKey(e), () => setFocusState(textFocusOwner() === token));
     setFocusState(true);
   };
@@ -438,7 +439,11 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   }
   const caretRow = rowOf(sel.b);
   return (
-    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}>
+    // for a screen reader and Hands (docs/HANDS.md "Reading"): a text area with its name, the beginning of its text and a
+    // setter that replaces the text through commit (one undo step, the draft changed like any edit); its rows stay readable
+    <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu} style={{ flex: 1, overflow: 'hidden', direction: 'ltr' }}
+      accessibilityRole="textarea" accessibilityLabel={label || undefined} accessibilityValue={handsEditorValue(text)} handsLines
+      handsSetValue={(v) => { const next = handsEditorText(v); if (next !== text) commit(next, next.length, next.length, 'edit'); return true; }}>
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}

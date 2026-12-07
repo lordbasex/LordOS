@@ -1,6 +1,6 @@
 // How a menu answers the keyboard and the pointer (sdk/menunav.js): the highlight's moves, the keys, type-ahead,
 // the submenu's side and the safe triangle. node server/tests/menu_nav_test.mjs
-import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS } from '../../sdk/menunav.js';
+import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS, MENU_MAX_W, menuWidth } from '../../sdk/menunav.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -111,5 +111,25 @@ eq('hover: another title while one is open', barHover('logo', 'window'), 'window
 eq('hover: the open one\'s own title', barHover('window', 'window'), null);
 eq('hover: nothing open', barHover(null, 'window'), null);
 eq('hover: no title', barHover('logo', null), null);
+
+
+// (0.8.10) a menu's width: its widest row, at least min, never wider than the cap or the display (a window's long
+// title in the Window menu is cut, not stretching the menu across the screen)
+{
+  const row = (it) => 40 + it.label.length * 7 + (it.hint ? 10 + it.hint.length * 6 : 0);
+  const short = [{ label: 'New Tab', hint: 'Ctrl+T' }, '-', { label: 'Close' }, null, { header: 'Recent' }];
+  eq('width: short rows get the minimum', menuWidth(short, { min: 220, row }), 220);
+  const mid = [{ label: 'Alert When Command Finishes', hint: '❖⌥A' }];
+  eq('width: as wide as the widest row', menuWidth(mid, { min: 220, row }), Math.ceil(row(mid[0])));
+  const long = [{ label: 'x'.repeat(200) }, { label: 'Minimize', hint: '❖M' }];
+  eq('width: a long title is capped', menuWidth(long, { min: 220, row }), MENU_MAX_W);
+  eq('width: the cap is a sane menu width', MENU_MAX_W >= 320 && MENU_MAX_W <= 480, true);
+  eq('width: inside a narrow display', menuWidth(long, { min: 220, row, area: 300 }), 284);
+  eq('width: min beyond the display', menuWidth(short, { min: 400, row, area: 300 }), 284);
+  eq('width: a theme cap below the SDK cap', menuWidth(long, { min: 200, max: 320, row }), 320);
+  eq('width: separators and headers only', menuWidth(['-', { header: 'x' }], { min: 180, row }), 180);
+  eq('width: a row that measures nothing', menuWidth([{ label: 'a' }], { min: 180, row: () => NaN }), 180);
+  eq('width: whole pixels', Number.isInteger(menuWidth([{ label: 'ab' }], { min: 0, row: () => 201.3 })), true);
+}
 
 console.log(`menu-nav: ${ok} ok`);

@@ -103,8 +103,8 @@ in a `Text` for this.
   `textDim`), centered. At most one primary button.
   For an outcome worth a little warmth (an error or an unavailable service, "everything is up to
   date") pass `mascot` instead of the icon: `mascot="confused"`, `"celebrate"`, `"shield"` or
-  `"wave"` draws the 3D Lumo at 112 px (`sdk/mascot.js` picks the 128 or 256 px render for the
-  display scale; docs/LORDOS-BRAND.md). Not in "nothing selected" panes, and never more than one Lumo
+  `"wave"` draws the 3D Alma at 112 px (`sdk/mascot.js` picks the 128 or 256 px render for the
+  display scale; docs/LORDOS-BRAND.md). Not in "nothing selected" panes, and never more than one Alma
   per view; under 48 px use the avatar, not a pose.
 - **Dialogs and sheets:** 20 px padding, title 15/600, body 13 with `lineHeight: 1.4`, buttons at
   the end of the last row with 12 px above them. The default action is `primary`.
@@ -330,7 +330,8 @@ with the `modal` prop while it is shown. Ctrl+Tab and ⌥Tab stay the apps' and 
 - **Text fields:** a `TextInput` reached with Tab has its text selected (the first key replaces it), a `TextArea`
   keeps its caret; both take every key while they have them and let Tab go to the next control, unless they are in
   a `FormFields` (Tab then goes round its fields, as before) or the field's own `onKeyDown` used Tab (completing an
-  address). An app's own text field (`takeTextFocus`: Notes, Mail's body) keeps Tab.
+  address). An app's own text field (`takeTextFocus`: Notes, Mail's body) keeps Tab; on a press while it already
+  has the keys it calls `keepTextFocus(token)`, or the press counts as a click elsewhere and takes the keys from it.
 - **Apps that want Tab** call `e.preventDefault()` in their key handler: the Terminal (the shell completes), the Text
   Editor (it indents), a virtual machine's screen and console, the remote desktop, the Databases completion list, the
   Imager's own focus and the Overview do. Tab moves the focus only after every listener had the key.
@@ -395,6 +396,20 @@ Check every pass on the VM with:
 - **`flex: 0`** is React Native's: the box keeps its `width`/`height` and doesn't grow or shrink (it
   used to mean a zero basis, which collapsed a box with a `width`). `flex: 1` and a `width` on the same
   box still mean "grow from 0" (the `width` is ignored): pass one or the other.
+- **A wrapping row with a growing child** (`flexDirection: 'row', flexWrap: 'wrap'` and a child of
+  `flex: 1, minWidth: N`: a picture with a column of text beside it, a name between a picture and
+  buttons). Since 0.8.10 (GitHub #328) the row is as tall as the child's text at the width the child
+  really gets, and lines are broken on `max(flexBasis, minWidth)` (within `maxWidth`), as CSS does: when
+  the `minWidth` doesn't fit beside what comes before, the child goes to the next line and takes it whole.
+  Before, the child counted as 0 px wide, never left its line, and its height was measured at the whole
+  row's width, so the row came out too short and what followed was painted over its last lines. What is
+  still not CSS: (1) only growing children are measured again; a child with a `flexBasis` and no
+  `flexGrow` whose text is wider than the basis still gives its line the height of the unwrapped text,
+  so give such a card a `width` instead; (2) on a line with several growing children, one that hits its
+  `minWidth` doesn't hand the difference back to the others (no second pass), so that line can end past
+  the row's edge: give those children the same `minWidth` or put them in a row of their own; (3) a
+  wrapping column (`flexDirection: 'column'` with `flexWrap`) breaks on the same sizes but is not
+  measured again.
 
 ## Pending (engine)
 

@@ -17,6 +17,8 @@
     "community-230-asus-k72f.json": { "issue": 230, "fixedIn": {} },
     "community-245-acer-aspire-r3-131t.json": { "issue": 245, "fixedIn": {} },
     "community-249-huawei-crefg-xx.json": { "issue": 249, "fixedIn": {} },
-    "community-272-dell-inspiron-15-3511.json": { "issue": 272, "fixedIn": {} }
+    "community-272-dell-inspiron-15-3511.json": { "issue": 272, "fixedIn": {} },
+    "community-343-zebronics-g41.json": { "issue": 343, "fixedIn": {} },
+    "community-351-hampoo-d2d3-vi8a1.json": { "issue": 351, "fixedIn": { "display": "0.8.10" } }
   }
 }

@@ -52,7 +52,14 @@ assert.equal(inputProfile(speakerCard('a2dp-sink')), null);                     
 // ---- a card that shows up ----
 assert.equal(arrivalProfile(headsetCard('headset-head-unit')), 'a2dp-sink');
 assert.equal(arrivalProfile(headsetCard('a2dp-sink')), null);
-assert.equal(arrivalProfile(headsetCard('off')), null);                            // off is left alone
+// (#332) a headset that shows up "off" (WirePlumber restored that, or nothing chose a profile) plays nowhere: it gets
+// what a headset that shows up in headset mode gets, and headset mode when that is all it can do
+assert.equal(arrivalProfile(headsetCard('off')), 'a2dp-sink');
+assert.equal(arrivalProfile(speakerCard('off')), 'a2dp-sink');
+assert.equal(arrivalProfile({ ...noA2dp, activeProfile: 'off' }), 'headset-head-unit');
+const connecting = headsetCard('off', { profiles: [P('off', 0, 0, 0), P('a2dp-sink', 1, 0, 19, false), P('headset-head-unit', 1, 1, 2, false)] });
+assert.equal(arrivalProfile(connecting), null);                                   // nothing it can play with yet
+assert.equal(arrivalProfile({ index: 46, name: 'alsa_card.x', api: 'alsa', activeProfile: 'off', profiles: [P('off', 0, 0, 0), P('output:analog-stereo', 1, 0, 9)] }), null);
 assert.equal(arrivalProfile(noA2dp), null);
 
 let r = arrivals({ cards: [headsetCard('headset-head-unit'), speakerCard('a2dp-sink'), { index: 46, name: 'alsa_card.x', api: 'alsa' }] }, null);
@@ -116,5 +123,19 @@ assert.deepEqual(planDefault(st, 'source', hfpMic.name).profiles, []);
 // a headset whose high fidelity is not available stays as it is
 st = { cards: [noA2dp], sinks: [builtinOut, hfpOut], sources: [builtinMic, hfpMic] };
 assert.deepEqual(planDefault(st, 'source', builtinMic.name).profiles, []);
+
+// ---- (#332) a headset that arrives "off" ----
+// still connecting (no profile usable yet): not handled, and not counted as seen, so the state in which its profiles
+// are there is the one that switches it
+r = arrivals({ cards: [connecting] }, null);
+assert.deepEqual(r.profiles, []);
+assert.equal(r.seen.has(connecting.name), false);
+r = arrivals({ cards: [headsetCard('off')] }, r.seen);
+assert.deepEqual(r.profiles, [[57, 'a2dp-sink']]);
+assert.equal(r.seen.has(connecting.name), true);
+// turned off by the person later, while connected: it was seen, it stays off
+r = arrivals({ cards: [headsetCard('a2dp-sink')] }, r.seen);
+r = arrivals({ cards: [headsetCard('off')] }, r.seen);
+assert.deepEqual(r.profiles, []);
 
 console.log('bt_audio_model_test: ok');

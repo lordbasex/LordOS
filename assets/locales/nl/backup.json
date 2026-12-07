@@ -125,5 +125,14 @@
   "encLock": "Vergrendel",
   "encWorking": "Wachtzin controleren…",
   "notify.lockedTitle": "Reservekopieën zijn versleuteld",
-  "notify.lockedBody": "Voer de wachtzin in zodat geplande reservekopieën kunnen doorgaan."
+  "notify.lockedBody": "Voer de wachtzin in zodat geplande reservekopieën kunnen doorgaan.",
+  "menuBar": "Toon in de menubalk",
+  "menuBarHint": "Een klok met een ronde pijl naast de tijd: de laatste en volgende reservekopie, Maak nu een reservekopie en Stop. Uit tot je het aanzet.",
+  "item.backingUp": "Reservekopie maken…",
+  "item.backingUpPct": "Reservekopie maken… {pct} %",
+  "item.stop": "Reservekopie stoppen",
+  "item.open": "Reservekopieën openen",
+  "item.failed": "De laatste reservekopie is mislukt",
+  "item.locked": "Versleutelde reservekopieën zijn vergrendeld",
+  "item.noDest": "Geen schijf voor reservekopieën gekozen"
 }

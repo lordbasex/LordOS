@@ -16,12 +16,12 @@
 // Windows 11 (windows.js, 4.3): the person's own multi-edition ISO from Microsoft's page (found in Downloads and checked
 // against Microsoft's published SHA-256) or Microsoft's 90-day evaluation (downloaded by the helper); the machine is
 // made ready for it (secure boot, TPM 2.0, virtio-win drivers) and installs without questions or with Windows' own.
-import { View, Text, TextInput, FilePicker, Toggle, ScrollView, admin, fs, openUrl, userDirs, settings, locale, useFilesDrop, FilesDropHint, t as tr } from '@lordos/sdk';
+import { View, Text, TextInput, PasswordField, usePassword, FilePicker, Toggle, ScrollView, admin, fs, openUrl, userDirs, settings, locale, useFilesDrop, FilesDropHint, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import CATALOG from '../../assets/machines/systems.json';
 import { systemsFor, entryOf, listingNames, newest, pickImage, pinnedImage, cardSize, versionIn, progressOf, resumedOf, unattendedOf, checkSetup, hostnameNext, userFor, lordosLang } from './catalog.js';
 import { newKey } from './keyflow.js';
-import { validateDraft, createRequest, missingFor, systemOf, versionOf, archOf, isoArch, suggestName, gfxFor, no3dReason, winfspFor, gvtGpu, defaultCard, detectPlan, dropSource } from './model.js';
+import { validateDraft, createRequest, missingFor, createNeeds, systemOf, versionOf, archOf, isoArch, suggestName, gfxFor, no3dReason, winfspFor, gvtGpu, defaultCard, detectPlan, dropSource } from './model.js';
 import { allProfiles, profileById, builtinProfile, defaultProfileId, onHost, setPatch, shareAbs, DEFAULT_PROFILE } from './profiles.js';
 import { customUnattended, systemState } from './systems.js';
 import { loadProfiles, loadSystems, defaultsOf, profileTitle } from './store.js';
@@ -78,7 +78,14 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
   const [encrypt, setEncrypt] = useState(false);   // an encrypted machine (docs/VIRTUALIZATION.md 8), asked in the review   // the profile's shared folder, confirmed in the review
   const [gpuReady] = useState(() => { try { return !!gvtGpu(typeof lord !== 'undefined' && lord.vm?.gpus ? lord.vm.gpus() : null); } catch (e) { return false; } });
   const [name, setName] = useState('');
-  const [rootPassword, setRootPassword] = useState('');
+  // the guest's passwords (an imported disk's root password, the account of an install without questions): secret
+  // fields when they can be (stage 4 of docs/TEXT-INPUT-SECRET.md). lord.vm.create is given their handles and keeps only
+  // a hash; the request JavaScript builds never holds the text.
+  const rootPass = usePassword(), unPass = usePassword();
+  // what the checks of the form see of a password: is there one, and how long (never its text)
+  const passShape = (f) => (f.native ? '\u2022'.repeat(f.chars ? Math.max(1, f.bytes()) : 0) : f.text);
+  // the source for lord.vm.create: the field's handle (spent there), or an ordinary field's text
+  const passSource = (f) => { if (f.native) return f.filled ? f.take() : ''; const x = f.text; f.clear(); return x; };
   const [customize, setCustomize] = useState(false);
   const [shareClip, setShareClip] = useState(false);
   // the Detect step (an installer disc): shown after Choose; detect = { path, phase: 'reading' | 'done' | 'error', info }
@@ -128,11 +135,13 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
   const winPath = windows ? (win?.mode === 'eval' ? evalFile?.name || '' : win?.phase === 'ready' ? win.iso.path : '') : '';
   // a download is checked as the ISO it will be (its file name), and made from the downloaded path
   const d = { name, arch, vcpus: size.vcpus, memoryMb: size.memoryMb, diskGb: size.diskGb, network: size.network, source: source === 'iso' || source === 'custom' || downloading || windows ? 'iso' : 'import',
-    path: downloading ? (dl?.image?.name || '') : windows ? winPath : path, rootPassword, shareClipboard: shareClip,
+    path: downloading ? (dl?.image?.name || '') : windows ? winPath : path, rootPassword: rootPass.filled ? '\u2022' : '', shareClipboard: shareClip,
     // Design's 3D (6.10): Linux machines of this computer's architecture, where it can give them
     graphics: arch === host.arch ? gfxFor(size.gfx, host, windows, arch) : '2d' };
   const v = validateDraft(d, host, names);
   const missing = missingFor(host, [arch], { windows });
+  // KVM here but not allowed to this account yet: asked for with the packages, before Create (GitHub #308)
+  const needKvm = createNeeds(host, missing, v.emulated).kvm;
   // a virtio-win guest on arm64 needs a GICv3: on a GICv2 computer (the Pi 5) it is emulated too (4.3, windows.js)
   const winEmu = windows ? windowsEmulatedWhy(host, arch) : '';
   const emulated = arch !== host.arch || !!winEmu;
@@ -291,7 +300,9 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
       return { ...u, hostname };
     });
   }, [name, windows]);
-  const setup = windows ? checkWindowsSetup(un) : checkSetup(un);
+  // (the password's rules are its presence and its length: checked on its shape)
+  const unShape = { ...un, password: passShape(unPass) };
+  const setup = windows ? checkWindowsSetup(unShape) : checkSetup(unShape);
   const plan = windows ? editionPlan(winE, win?.mode, edition, winKey) : null;
   // what is downloaded and installed: the card's image, or the unattended install's own
   const inst = needAlt ? (alt?.phase === 'ready' ? { id: alt.id, image: alt.image } : null) : downloading && dl?.image ? { id: dl.id, image: dl.image } : null;
@@ -357,10 +368,10 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     const req = createRequest({ ...d, path: iso });
     req.windows = { drivers };
     if (encrypt) { try { req.keyId = await newKey(d.name); } catch (e) { setFail(e.message); return; } }
-    req.unattended = { kind: 'windows', guided: !un.on, user: un.user, password: un.password, fullname: '', hostname: un.hostname,
+    req.unattended = { kind: 'windows', guided: !un.on, user: un.user, password: passSource(unPass), fullname: '', hostname: un.hostname,
       edition: plan.name, key: plan.key, uilang: lang, inputloc: inputLocale(un.keymap, '', lang), userloc: userLocale(hd.locale), wtz: windowsZone(ZONES, un.timezone) };
     const id = lord.vm.create(req);
-    req.unattended.password = ''; setUn((u) => ({ ...u, password: '' }));
+    req.unattended.password = ''; unPass.clear(); rootPass.clear();
     if (!id) { setFail(tr('machines.new.refused')); return; }
     setJob(id);
   };
@@ -409,13 +420,15 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     const req = createRequest(iso ? { ...d, path: iso } : d);
     if (encrypt) { try { req.keyId = await newKey(d.name); } catch (e) { setFail(e.message); setStep(4); return; } }
     if (iso && unOn) {
-      req.unattended = { kind: uo.kind, user: un.user, password: un.password, fullname: '', hostname: un.hostname, timezone: un.timezone,
+      req.unattended = { kind: uo.kind, user: un.user, password: passSource(unPass), fullname: '', hostname: un.hostname, timezone: un.timezone,
         keymap: un.keymap, variant: '', locale: hd.locale || 'en_US.UTF-8', release: uo.release, kernel: uo.kernel, initrd: uo.initrd, append: uo.append, desktop: true };
       // a LordOS machine starts in this LordOS's language
       if (uo.kind === 'lordos') req.unattended.lang = lordosLang(locale.get().lang);
     }
+    if (req.rootPassword) req.rootPassword = passSource(rootPass);      // (createRequest keeps it only for an imported disk)
     const id = lord.vm.create(req);
-    if (req.unattended) { req.unattended.password = ''; setUn((u) => ({ ...u, password: '' })); }
+    if (req.unattended) req.unattended.password = '';
+    req.rootPassword = ''; rootPass.clear(); unPass.clear();
     if (!id) { setFail(tr('machines.new.refused')); setStep(4); return; }
     setJob(id);
     setStep(4);
@@ -436,9 +449,9 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     onCancel={onClose} onGroup={(dir) => onGroup?.(dir)} />;
   if (source === 'migrate' && path && !picking) return <Migrate host={host} path={path} names={names} onClose={onClose} onDone={() => onClose()} onStart={(m) => onCreated(m)} />;
   const can = grp ? [dl?.phase === 'ready', false, false, false, false][step] : windows ? [win?.mode === 'eval' ? !!evalFile : win?.phase === 'ready', true, !v.errors.name && (!un.on || (setup.ok && plan.ok)),
-    v.ok && !missing.length, false][step]
+    v.ok && !missing.length && !needKvm, false][step]
     : [downloading ? dl?.phase === 'ready' : !!source && !!path && !v.errors.path, true, !v.errors.name && (!unOn || (setup.ok && !!inst)),
-      v.ok && !missing.length && (!downloading || !!inst), false][step];
+      v.ok && !missing.length && !needKvm && (!downloading || !!inst), false][step];
   // the Detect step: only for an installer disc of the person's (a card's image and a disk image know their system)
   const needsDetect = source === 'iso' && !!path && detect?.path === path;
   const onDetect = step === 0 && detectPage && needsDetect;
@@ -562,7 +575,7 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     {source === 'import' ? (
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 12, fontWeight: 600, color: p.dim, textAlign: 'start' }}>{tr('machines.new.rootPassword')}</Text>
-        <TextInput secure value={rootPassword} onChange={setRootPassword} />
+        <PasswordField field={rootPass} />
         <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start', lineHeight: 1.4 }}>{tr('machines.new.rootPasswordHint')}</Text>
       </View>
     ) : null}
@@ -570,7 +583,7 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
       <Toggle on={customize} onChange={setCustomize} />
       <Text style={{ fontSize: 13, color: p.text }}>{tr('machines.as.customize')}</Text>
     </View>
-    {windows ? <WinSetup un={un} setUn={setUn} setup={setup} plan={plan} entry={winE} mode={win?.mode} edition={edition} setEdition={setEdition}
+    {windows ? <WinSetup un={un} setUn={setUn} unPass={unPass} setup={setup} plan={plan} entry={winE} mode={win?.mode} edition={edition} setEdition={setEdition}
       winKey={winKey} setWinKey={setWinKey} lang={win?.mode === 'eval' ? evalFile?.lang : win?.iso?.lang} /> : null}
     {uo ? <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: p.dark ? '#1d3049' : '#e6f1ff', border: `1px solid ${p.dark ? '#2f5580' : '#9cc6f5'}` }}>
@@ -589,8 +602,8 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 12, fontWeight: 600, color: p.dim, textAlign: 'start' }}>{tr('machines.un.password')}</Text>
-            <TextInput secure value={un.password} onChange={(password) => setUn((u) => ({ ...u, password }))} />
-            {setup.errors.password && un.password ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{tr(`machines.un.err.${setup.errors.password}`)}</Text> : null}
+            <PasswordField field={unPass} />
+            {setup.errors.password && unPass.filled ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{tr(`machines.un.err.${setup.errors.password}`)}</Text> : null}
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -681,9 +694,9 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
           </View>
         </View>
       ) : null}
-      {missing.length ? (
+      {missing.length || needKvm ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: p.warnBg }}>
-          <Text style={{ flex: 1, fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.new.needs', { list: missing.join(', ') })}</Text>
+          <Text style={{ flex: 1, fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.new.needs', { list: [...missing, ...(needKvm ? [tr('machines.req.row.kvm')] : [])].join(', ') })}</Text>
           <Btn label={tr('machines.req.button')} onClick={() => onNeeds({ arch, windows, unattended: windows ? !!un.on : !!(uo && un.on), name: [sys.name, ver].filter(Boolean).join(' ') })} />
         </View>
       ) : null}
@@ -851,13 +864,13 @@ function WinChoose({ win, setWin, entry, arch, lang, onPick }) {
 }
 
 // Windows, step 3: without questions (account, computer, edition and key) or Windows' own installer
-function WinSetup({ un, setUn, setup, plan, entry, mode, edition, setEdition, winKey, setWinKey, lang }) {
+function WinSetup({ un, setUn, unPass, setup, plan, entry, mode, edition, setEdition, winKey, setWinKey, lang }) {
   const p = usePal();
   const field = (k, l, secure) => (
     <View style={{ flex: 1, gap: 4 }}>
       <Text style={{ fontSize: 12, fontWeight: 600, color: p.dim, textAlign: 'start' }}>{tr(l)}</Text>
-      <TextInput secure={secure} value={un[k]} onChange={(val) => setUn((u) => ({ ...u, [k]: val }))} />
-      {setup.errors[k] && (k !== 'password' || un.password) ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{tr(`machines.un.err.${setup.errors[k]}`)}</Text> : null}
+      {secure ? <PasswordField field={unPass} /> : <TextInput value={un[k]} onChange={(val) => setUn((u) => ({ ...u, [k]: val }))} />}
+      {setup.errors[k] && (k !== 'password' || unPass.filled) ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{tr(`machines.un.err.${setup.errors[k]}`)}</Text> : null}
     </View>
   );
   return <>

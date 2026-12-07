@@ -10,6 +10,11 @@ export function shellQuote(p) {
 
 export const pathsText = (paths) => (paths || []).filter(Boolean).map(shellQuote).join(' ') + ' ';
 
+// A Linux app's dropped text goes in as one line (as Paste as one line does): a page decides what a drag of its text or
+// link carries, and a line end in it is Enter for a program that doesn't take bracketed paste (a `read`, a REPL), which
+// would run each line (QA ws232).
+export const dropLine = (text) => String(text ?? '').replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+
 // The clipboard's image file (lord.clipboard.state(): the compositor keeps it as a PNG under
 // $XDG_RUNTIME_DIR/lordos), or null when the clipboard holds text.
 export const clipboardImage = (st) => (st && st.kind === 'image' && st.image ? st.image : null);

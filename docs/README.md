@@ -17,7 +17,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ROADMAP.md](ROADMAP.md) | Milestones, what is done and what comes next |
 | [DESKTOP-PARITY.md](DESKTOP-PARITY.md) | What KDE Plasma and GNOME have that LordOS still lacks, in phases by priority, with what needs approval |
 | [DESIGN.md](DESIGN.md) | Design guide for LordOS apps |
-| [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Lumo mascot |
+| [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Alma mascot |
 
 ## Install and build
 
@@ -49,6 +49,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [GPU.md](GPU.md) | GPU composition, dmabuf and the CPU path |
 | [DOCK.md](DOCK.md) | Dock and taskbar |
 | [DESKTOPS.md](DESKTOPS.md) | Desktops and Overview |
+| [DESKTOP-ICONS.md](DESKTOP-ICONS.md) | Icons and files on the desktop in every theme: design, decisions D1–D13, `lord.fs.watch`, what was built (since 0.8.10) |
 | [DEVICES.md](DEVICES.md) | The battery of the computer and of mice, keyboards and headphones; lord-hidpp |
 | [BATTERY.md](BATTERY.md) | Settings → Battery and Monitor → Battery: charge control, history, condition |
 | [WALLPAPERS.md](WALLPAPERS.md) | Moving wallpapers on the desktop and the login screen |
@@ -57,6 +58,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [THEMES-GUIDE.md](THEMES-GUIDE.md) | How to build a LordOS appearance (theme): anatomy, tokens, frames, building, verified code, testing |
 | [THEMES-PLAN.md](THEMES-PLAN.md) | Plan: many appearances, community themes from a file, a theme store with review and signing |
 | [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md) | Design: the one signed catalog of desktop styles (lordos.org/themes/catalog.json), its schema, signing, publishing, the `lordos-themes` package plan |
+| [EXTENSIONS.md](EXTENSIONS.md) | Study (2026-12-03, nothing built, not scheduled): JS-only desktop extensions, which extension points are realistic, the stage 1 design and its security analysis |
 | [WORKSPACES.md](WORKSPACES.md) | Workspaces (since 0.8.9): activities, tiling per display, effects styles, performance, what is deferred |
 | [LAYERS.md](LAYERS.md) | The desktop's stacking order: what is drawn and clicked above what |
 | [SPOTLIGHT.md](SPOTLIGHT.md) | Search and the advanced clipboard |
@@ -86,7 +88,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 
 | Document | What it covers |
 |---|---|
-| [NATIVE-APPS.md](NATIVE-APPS.md) | Installable native apps (`.lpk`) |
+| [NATIVE-APPS.md](NATIVE-APPS.md) | Native app packages (`.lpk`): only LordOS's own install for now; apps from other authors are planned for 1.0 |
 | [PACKAGED-APPS.md](PACKAGED-APPS.md) | Native apps a signed `.deb` installs in `/usr/lib/lordos-apps/<id>/`, with one sandboxed companion program (0.8.8) |
 | [PACKAGES.md](PACKAGES.md) | Debian packages and the Store: our package engine, HTTPS downloads (0.8.5), the AI and Commercial catalogs |
 | [WASM.md](WASM.md) | WebAssembly apps |
@@ -102,8 +104,9 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [MAIL.md](MAIL.md) | Mail, Calendar, Contacts and Reminders |
 | [CLOUD.md](CLOUD.md) | Cloud: the person's cloud storage accounts (rclone) in Files, Settings and Backups (0.8.8.5) |
 | [DATABASES.md](DATABASES.md) | Databases, the MySQL / MariaDB client: connections, structure, content, queries, import and export |
-| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Lumo) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; since 0.8.9.6.2 |
-| [AI.md](AI.md) | Settings → Artificial intelligence: the store around Lumo (its pieces, the brain's functions, the models of each capability) |
+| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Alma) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; since 0.8.9.6.2 |
+| [TEXT-INPUT-SECRET.md](TEXT-INPUT-SECRET.md) | Secret fields: a password typed into lord-server's own locked buffer, never into JavaScript (`lord.secret`, `<SecretField>`, a form's `<PasswordField>`); who uses one (Hands' prompt, Users, the keyring's prompt, Backups), what it guarantees, when it is an ordinary field, and which fields still use `TextInput secure` |
+| [AI.md](AI.md) | Settings → Artificial intelligence: the store around Alma (its pieces, the brain's functions, the models of each capability) |
 | [VOICE.md](VOICE.md) | Text to speech without the internet (`lord-tts`): voice packages, reading aloud from the desktop |
 | [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; since 0.8.9.6 |
 | [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |

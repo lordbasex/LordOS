@@ -90,6 +90,9 @@ static void woke(void) {
     double slept = asleep_at > 0 ? clock_ms(CLOCK_BOOTTIME) - asleep_at + dark_before : 0;
     asleep_at = dark_before = 0;
     release(NULL);
+    /* a monitor plugged in or out while asleep may send no uevent: the connectors are probed again. Before the
+     * theme hears "resume", so what it does then is on the displays that are there. */
+    display_resumed();
     if (display_on_monitor()) {
         char j[64];
         snprintf(j, sizeof j, "{\"stage\":\"resume\",\"slept\":%.0f}", slept > 0 ? slept / 1000.0 : 0.0);

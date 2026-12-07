@@ -6,6 +6,8 @@
   "confirmRestart": "Det finns öppna sessioner: osparat arbete går förlorat. Starta om ändå?",
   "confirmShutdown": "Det finns öppna sessioner: osparat arbete går förlorat. Stänga av ändå?",
   "error": "Sessionen kunde inte öppnas.",
+  "langNone": "Inget språk hittades",
+  "langSearch": "Sök språk",
   "locked": "Skärmen är låst",
   "noUsers": "Inga användare",
   "password": "Lösenord",

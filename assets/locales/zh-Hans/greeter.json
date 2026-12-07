@@ -6,6 +6,8 @@
   "confirmRestart": "还有打开的会话：未保存的工作将会丢失。仍要重新启动吗？",
   "confirmShutdown": "还有打开的会话：未保存的工作将会丢失。仍要关机吗？",
   "error": "无法打开会话。",
+  "langNone": "未找到语言",
+  "langSearch": "搜索语言",
   "locked": "屏幕已锁定",
   "noUsers": "没有用户",
   "password": "密码",

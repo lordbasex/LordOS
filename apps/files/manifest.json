@@ -1,6 +1,6 @@
 {
   "id": "files",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "name": "Files",
   "description": "File browser: tabs, views, Trash and Quick Preview",
   "size": [
@@ -18,5 +18,105 @@
   "minSize": [
     480,
     360
+  ],
+  "skills": [
+    {
+      "id": "open-place",
+      "risk": "write",
+      "how": "Its places are buttons on the left (\"{t:files.place.home}\", \"{t:files.place.documents}\", \"{t:files.place.downloads}\", \"{t:files.place.trash}\"): open_app files, then click the place the order names. Then done.",
+      "say": {
+        "en": [
+          "documents folder",
+          "downloads folder",
+          "trash",
+          "home folder",
+          "open folder"
+        ],
+        "es": [
+          "carpeta documentos",
+          "carpeta descargas",
+          "papelera",
+          "carpeta de inicio",
+          "abrir carpeta"
+        ],
+        "pt": [
+          "pasta documentos",
+          "pasta downloads",
+          "lixeira",
+          "pasta inicial",
+          "abrir pasta",
+          "abre pasta"
+        ]
+      }
+    },
+    {
+      "id": "search",
+      "risk": "write",
+      "how": "To search the files of the folder shown: set_value the field \"{t:files.search}\" to the name asked for. Then done.",
+      "say": {
+        "en": [
+          "search files",
+          "find a file",
+          "look for a file"
+        ],
+        "es": [
+          "buscar un archivo",
+          "buscar archivos",
+          "encontrar un archivo"
+        ],
+        "pt": [
+          "buscar um arquivo",
+          "procurar arquivos",
+          "encontrar um arquivo"
+        ]
+      }
+    },
+    {
+      "id": "new-folder",
+      "risk": "write",
+      "how": "To make a new folder in the folder shown: click the button \"{t:files.menu.newFolder}\". Then done: the person names it.",
+      "say": {
+        "en": [
+          "new folder",
+          "create a folder",
+          "make a folder"
+        ],
+        "es": [
+          "carpeta nueva",
+          "crear una carpeta",
+          "hacer una carpeta"
+        ],
+        "pt": [
+          "nova pasta",
+          "criar uma pasta",
+          "fazer uma pasta"
+        ]
+      }
+    },
+    {
+      "id": "view",
+      "risk": "write",
+      "how": "Its views are the buttons \"{t:files.view.icons}\", \"{t:files.view.list}\", \"{t:files.view.columns}\" and \"{t:files.view.gallery}\": click the one the order names. Then done.",
+      "say": {
+        "en": [
+          "files as a list",
+          "files as icons",
+          "list view",
+          "column view"
+        ],
+        "es": [
+          "archivos como lista",
+          "archivos como iconos",
+          "vista de lista",
+          "vista de columnas"
+        ],
+        "pt": [
+          "arquivos como lista",
+          "arquivos como ícones",
+          "vista de lista",
+          "vista de colunas"
+        ]
+      }
+    }
   ]
 }

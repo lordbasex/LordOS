@@ -19,7 +19,7 @@ We write the content of this website carefully, but we can't guarantee that it i
 
 ## Copyright
 
-The text, images and code of this website are part of the LordOS project and, unless stated otherwise, are released under the [MIT license](https://github.com/lordbasex/LordOS/blob/main/LICENSE). The LordOS name, the crown logo and Lumo are covered by the [Trademark and brand policy](/legal/trademark/).
+The text, images and code of this website are part of the LordOS project and, unless stated otherwise, are released under the [MIT license](https://github.com/lordbasex/LordOS/blob/main/LICENSE). The LordOS name, the crown logo and Alma are covered by the [Trademark and brand policy](/legal/trademark/).
 
 ## Other legal pages
 

@@ -121,12 +121,12 @@
   "payMp": "Mercado Pago",
   "payBinance": "Binance (em breve)",
   "payNote": "No Mercado Pago você escolhe o valor na próxima página.",
-  "altLumoCelebrate": "Lumo comemorando com confete",
-  "lumoKicker": "Conheça o Lumo",
-  "lumoTitle": "O guardião do LordOS",
-  "lumoText": "Lumo é uma pequena raposa celestial de pelo branco e reflexos violeta. Sua coroa e sua capa simbolizam proteção, liberdade e controle, e ele aparece quando algo precisa da sua atenção.",
-  "altLumoWave": "Lumo acenando",
-  "altLumoShield": "Lumo segurando um escudo",
+  "altAlmaCelebrate": "Alma comemorando com confete",
+  "almaKicker": "Conheça o Alma",
+  "almaTitle": "O guardião do LordOS",
+  "almaText": "Alma é uma pequena raposa celestial de pelo branco e reflexos violeta. Sua coroa e sua capa simbolizam proteção, liberdade e controle, e ele aparece quando algo precisa da sua atenção.",
+  "altAlmaWave": "Alma acenando",
+  "altAlmaShield": "Alma segurando um escudo",
   "aboutTitle": "Feito pela iPERFEX",
   "aboutLead": "O LordOS é criado pelo grupo iPERFEX, por Pablo Miranda e Federico Pereira.",
   "aboutGithub": "Acompanhe o projeto no GitHub",
@@ -387,7 +387,7 @@
         "Publique uma captura da aba Desempenho no r/LordOS, ou cole o JSON num relatório de hardware, com a sua placa, o seu case e a sua fonte. Assim vemos onde o LordOS é rápido e onde ainda não é."
       ]
     ],
-    "lumoAlt": "Lumo, o mascote do LordOS, acenando"
+    "almaAlt": "Alma, o mascote do LordOS, acenando"
   },
   "search": {
     "label": "Buscar",

@@ -3,10 +3,11 @@
 // promise and usePim() changes whenever something changes, so views re-query on it.
 import {
   View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, calendars, calendarEvents,
-  Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts,
+  Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts, davAccountBase,
   SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startHandsEvents, sayView, sayLoaded, sayLoadFailed, saySheet } from './handsevents.js';
 import {
   RED, sod, addDays, addMonths, sameDay, startOfWeek, ymd, parseYmd, minutesOf, monthYear, MiniMonth, ColorCheck, Layers, Popover, MenuList,
   useLoad, useNow,
@@ -111,6 +112,13 @@ export default function CalendarApp() {
   const eventCals = cals.filter((c) => c.events);
   const events = evQ.data || [];
   const days = useMemo(() => byDay(events), [events]);
+  // told to Hands' events bus (handsevents.js; docs/HANDS.md "App events"): the view, how many events the grid read, the
+  // editor's sheet. Closed words and a count, never a title or a date
+  useEffect(() => { startHandsEvents(); }, []);
+  useEffect(() => { sayView(view); }, [view]);
+  useEffect(() => { if (evQ.data) sayLoaded(view, evQ.data, rangeFrom.getTime(), rangeTo.getTime()); }, [evQ.data]);
+  useEffect(() => { if (evQ.error) sayLoadFailed(); }, [evQ.error]);
+  useEffect(() => { saySheet(sheet); }, [sheet]);
 
   // window args from an alarm's "Open": { at, uid, cal, nonce }
   const pending = useRef(null);
@@ -218,8 +226,14 @@ function Sidebar({ cals, cursor, days, onPick, onNew, onEdit }) {
   for (const c of cals) {
     const key = c.acct || '';
     let g = groups.find((x) => x.key === key);
-    if (!g) { g = { key, name: key ? c.acctName || key : t('calendar.onThisComputer'), list: [] }; groups.push(g); }
+    // a synced account reads as what it brings here: "iCloud – Calendar" (#241)
+    if (!g) { g = { key, base: davAccountBase(c.acctName || key), user: c.acctUser || '', list: [] }; groups.push(g); }
     g.list.push(c);
+  }
+  // two accounts of one provider ("iCloud" twice) get their addresses
+  for (const g of groups) {
+    const twice = g.key && groups.some((x) => x !== g && x.key && x.base.toLowerCase() === g.base.toLowerCase());
+    g.name = g.key ? t('calendar.acctLabel', { name: twice && g.user ? `${g.base} (${g.user})` : g.base }) : t('calendar.onThisComputer');
   }
   groups.sort((a, b) => (a.key === '' ? -1 : b.key === '' ? 1 : compareNames(a.name, b.name)));
   const marks = useMemo(() => new Set(days.keys()), [days]);
@@ -356,7 +370,7 @@ function TimeGrid({ dates, days, cals, now, onOpen, onSlot, onDay }) {
           <Text style={{ fontSize: 10, lineHeight: 12, color: th.textDim, textAlign: 'end', marginHorizontal: 8 }}>{t('calendar.allDay')}</Text>
         </View>
         {dates.map((d, i) => (
-          <View key={ymd(d)} onClick={() => onSlot(d, null)} style={{ flex: 1, padding: 2, gap: 2, overflow: 'hidden' }}>
+          <View key={ymd(d)} onClick={() => onSlot(d, null)} accessibilityLabel={`${t('calendar.newEvent')}: ${t('calendar.allDay')}, ${formatDate(d)}`} style={{ flex: 1, padding: 2, gap: 2, overflow: 'hidden' }}>
             {sep('s')}
             {allDay[i].slice(0, 4).map((ev) => <AllDayChip key={`${ev.cal}${ev.uid}${ev.start}`} ev={ev} color={colorOf(ev, cals)} onOpen={onOpen} />)}
             {allDay[i].length > 4 ? <Text style={{ fontSize: 10, color: th.textDim, marginHorizontal: 4 }}>{t('calendar.more', { count: allDay[i].length - 4 })}</Text> : null}
@@ -383,7 +397,7 @@ function TimeGrid({ dates, days, cals, now, onOpen, onSlot, onDay }) {
               const segs = layoutDay(d, days.get(ymd(d)) || []);
               const today = sameDay(d, nowD);
               return (
-                <View key={ymd(d)} ref={i === 0 ? colRef : undefined} style={{ flex: 1 }}
+                <View key={ymd(d)} ref={i === 0 ? colRef : undefined} style={{ flex: 1 }} accessibilityLabel={`${t('calendar.newEvent')}: ${formatDate(d)}`}
                   onClick={(e) => { const y = e.local(e.currentTarget).y; onSlot(d, Math.max(0, Math.min(23 * 60 + 30, Math.floor(y / (HOUR / 2)) * 30))); }}>
                   {sep('s')}
                   {segs.map((s) => {

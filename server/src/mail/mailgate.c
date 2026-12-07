@@ -1,0 +1,74 @@
+/* mailgate.c — the grants of Mail's key jobs (mailkeys.h): the pure part, linked into lord-server and the broker's tests.
+ * Mail's own request for Send (signed or encrypted), Decrypt or Create Key gives its account one grant per job, for two
+ * minutes, used once; an AI agent's input (Hands) gives none and the request is refused. */
+#include "mailkeys.h"
+#include "../sec/json.h"
+
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#define GRANT_S 120
+
+enum { G_SIGN = MAILKEYS_G_SIGN, G_ENCRYPT = MAILKEYS_G_ENCRYPT, G_DECRYPT = MAILKEYS_G_DECRYPT, G_CREATE = MAILKEYS_G_CREATE };
+typedef struct { char acct[40]; int what; time_t until; } Grant;
+static Grant grants[16];
+static pthread_mutex_t gmu = PTHREAD_MUTEX_INITIALIZER;
+
+static void grant(const char *acct, int what) {
+    time_t now = time(NULL);
+    pthread_mutex_lock(&gmu);
+    for (int bit = 1; bit <= G_CREATE; bit <<= 1) {
+        if (!(what & bit)) continue;
+        int slot = -1;
+        for (int i = 0; i < 16 && slot < 0; i++) if (!grants[i].what || grants[i].until < now) slot = i;
+        if (slot < 0) slot = 0;
+        snprintf(grants[slot].acct, sizeof grants[slot].acct, "%s", acct);
+        grants[slot].what = bit;
+        grants[slot].until = now + GRANT_S;
+    }
+    pthread_mutex_unlock(&gmu);
+}
+
+int mailkeys_take_grant(const char *acct, int what) {
+    time_t now = time(NULL);
+    int ok = 0;
+    pthread_mutex_lock(&gmu);
+    for (int i = 0; i < 16 && !ok; i++)
+        if (grants[i].what == what && grants[i].until >= now && !strcmp(grants[i].acct, acct)) { grants[i].what = 0; ok = 1; }
+    pthread_mutex_unlock(&gmu);
+    return ok;
+}
+
+int mailkeys_acct_ok(const char *a) {
+    if (!a || !*a || strlen(a) >= 40) return 0;
+    for (const char *p = a; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_')) return 0;
+    return 1;
+}
+
+int mailkeys_gate(const char *json, size_t len, int agent_input, const char **code) {
+    *code = NULL;
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
+    const char *op = json_str(d.root, "op"), *acct = json_str(d.root, "acct");
+    int what = 0;
+    if (op && !strcmp(op, "send")) {
+        const JVal *c = json_get(d.root, "crypto");
+        if (c && c->type == J_OBJ) {
+            const char *sg = json_str(c, "sign");
+            if (sg && (!strcmp(sg, "pgp") || !strcmp(sg, "smime"))) what |= G_SIGN;
+            if (json_bool(c, "encrypt", 0)) what |= G_ENCRYPT;
+        }
+    } else if (op && !strcmp(op, "decrypt")) what = G_DECRYPT;
+    else if (op && !strcmp(op, "crypto-create")) what = G_CREATE;
+    int r = 0;
+    if (what) {
+        if (agent_input) { *code = "hands"; r = -1; }
+        else if (!mailkeys_acct_ok(acct)) { *code = "sys.badArgument"; r = -1; }
+        else grant(acct, what);
+    }
+    json_free(&d);
+    return r;
+}
+

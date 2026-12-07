@@ -12,6 +12,7 @@ import { ROW_BUDGET } from '../../sdk/lists.jsx';
 import { AppWindowContext } from '../../sdk/components.jsx';
 import { ProcessesTab, ProcessLayers, procSight } from '../../apps/monitor/Processes.jsx';
 import monitorEn from '../../assets/locales/en/monitor.json';
+import { testTimeScale } from './timescale.mjs';
 
 const { parents, texts, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -60,6 +61,8 @@ await flush();
 procSight.set({ y: 0, h: 600 });
 await flush();
 
+// the time bounds were set on the development machine; a slower or loaded runner gets them scaled (tests/timescale.mjs)
+const SCALE = testTimeScale();
 const rowsShown = () => textIds(/^\d{4}$/).length;          // a process row shows its PID
 await click(monitorEn['comp.terminal']);
 created = 0;
@@ -68,7 +71,7 @@ __lordKey(0, 1, 'ArrowRight', '', 'arrowright', 0); __lordKey(0, 0, 'ArrowRight'
 for (let i = 0; i < 20; i++) await Promise.resolve();        // the event's own render and commit, before any later pass
 const firstMs = performance.now() - t0, firstRows = rowsShown();
 check('the first pass after opening a group of 300 programs draws at most ROW_BUDGET rows', firstRows > 0 && firstRows <= ROW_BUDGET, `${firstRows} rows`);
-check('and stays within a frame\'s budget (node: under 50 ms; it took about 500 ms before, a row at a time is about 2 ms)', firstMs < 50, `${firstMs.toFixed(1)} ms`);
+check('and stays within a frame\'s budget (node: under 50 ms; it took about 500 ms before, a row at a time is about 2 ms)', firstMs < 50 * SCALE, `${firstMs.toFixed(1)} ms (limit ${(50 * SCALE).toFixed(0)} ms)`);
 await settle();
 const shown = rowsShown();
 check('then only the rows in sight and a margin are drawn', shown > 20 && shown <= 45, `${shown} rows`);
@@ -79,7 +82,7 @@ t0 = performance.now();
 publish(2);
 await flush();
 const redrawMs = performance.now() - t0;
-check('the list redrawn with the group open stays within a frame\'s work (node: 60 ms)', redrawMs < 60, `${redrawMs.toFixed(1)} ms`);
+check('the list redrawn with the group open stays within a frame\'s work (node: 60 ms)', redrawMs < 60 * SCALE, `${redrawMs.toFixed(1)} ms (limit ${(60 * SCALE).toFixed(0)} ms)`);
 check('a redraw makes few new nodes (rows whose values did not change are kept)', created < 600, `${created} nodes`);
 
 // the order is stable: by PID, the rows drawn are the first ones, the same after a redraw

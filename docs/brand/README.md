@@ -161,15 +161,15 @@ The files are generated, never edited by hand: `python3 tools/boot/gen-boot-asse
 `assets/brand/crown.svg` and `logo-horizontal-dark.svg` with rsvg-convert; `--preview` writes the
 previews above. The script lays the theme out at run time (`lordos.script`).
 
-## Lumo, the mascot
+## Alma, the mascot
 
-Lumo, the guardian of LordOS: a small celestial fox with white fur and violet highlights, who wears
+Alma, the guardian of LordOS: a small celestial fox with white fur and violet highlights, who wears
 the LordOS crown and a violet cape as symbols of protection, freedom and control. Since 0.8.9.6.2 it
-is the 3D Lumo: AI-generated raster art made from the Lumo on the LordOS 0.8.8.9 cover. The story,
+is the 3D Alma: AI-generated raster art made from the Alma on the LordOS 0.8.8.9 cover. The story,
 the pose table, the size rules, the palette and the do's and don'ts are in
-[LORDOS-BRAND.md](../LORDOS-BRAND.md#6-lumo-the-guardian-of-lordos).
+[LORDOS-BRAND.md](../LORDOS-BRAND.md#6-alma-the-guardian-of-lordos).
 
-- `../../assets/brand/mascot/png/lumo-<name>-1024.png` and `-512.png`: the masters, as delivered
+- `../../assets/brand/mascot/png/alma-<name>-1024.png` and `-512.png`: the masters, as delivered
   (RGBA, transparent background). 1024 is the high-quality master, 512 the standard one. Names: the
   views `front`, `three-quarter`, `back`, `avatar`; the poses `wave`, `shield`, `run`, `sleep`,
   `celebrate`, `confused`.
@@ -178,10 +178,10 @@ the pose table, the size rules, the palette and the do's and don'ts are in
   64. `python3 tools/gen-mascot.py` makes them from the 1024 masters (premultiplied Lanczos);
   `--check` verifies them, `--import DIR` takes a new set of masters, `--preview OUT` writes a sheet
   of every render on dark and light.
-- `mascot/screens/`: Lumo inside LordOS, taken by the headless scene: from `server/`,
+- `mascot/screens/`: Alma inside LordOS, taken by the headless scene: from `server/`,
   `chmod u-x build/lord-maild` (so Calendar's service is missing), then
-  `tests/app_scene_headless.sh lumo_scene OUT default en dark` and `light` (shots 1, 3 and 4), the same with
+  `tests/app_scene_headless.sh alma_scene OUT default en dark` and `light` (shots 1, 3 and 4), the same with
   `SCENE_SIZE=1280x1000` for About (shot 5, the avatar at the bottom), and `chmod u+x build/lord-maild` again.
 
-The flat, outlined vector Lumo of earlier versions (its SVGs, the parts file and the SVG renders)
+The flat, outlined vector Alma of earlier versions (its SVGs, the parts file and the SVG renders)
 was retired in 0.8.9.6.2; it is in the git history.

@@ -30,6 +30,7 @@ desktop/imager/src-tauri/gen/
 HANDOFF.md
 themes/*/theme.vm-e2e.bundle.js
 themes/*/code-manifest.vm-e2e.json
-third_party/audiocpp/
+third_party/audiocpp
 third_party/ncnn/
+third_party/whispercpp/
 themes/*/theme.bundle.js.map

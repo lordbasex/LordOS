@@ -60,7 +60,7 @@ export function SentinelaSettings({ alertId }) {
   const modelRow = (m) => {
     const has = installed.has(m.id), inUse = chosen === m.id;
     const hint = [m.quant, formatBytes(m.bytes), tr('sentinela.settings.ram', { size: formatBytes(m.ramMb * 1048576) }),
-      m.recommended ? tr('sentinela.settings.recommended') : null, inUse ? tr('sentinela.settings.inUse') : null].filter(Boolean).join(' · ');
+      m.recommended ? tr('sentinela.settings.recommended') : null, m.hands === 'recommended' ? tr('settings.aiStore.hands') : null, inUse ? tr('sentinela.settings.inUse') : null].filter(Boolean).join(' · ');
     return (
       <SettingRow key={m.id} label={m.name} hint={hint}>
         {job && job.id === m.id ? <Text style={{ fontSize: typeScale.caption, color: th.textDim }}>{tr('sentinela.settings.downloading', { pct })}</Text>
@@ -160,7 +160,7 @@ function BlocklistSection({ list }) {
           hint={[x.kind === 'script' ? tr('sentinela.block.script', { interp: x.interp || '' }) : tr('sentinela.block.binary'), x.path,
             x.pkg ? tr('sentinela.block.pkg', { pkg: x.pkg }) : null, `SHA-256 ${String(x.id).slice(0, 16)}…`,
             x.at ? tr('sentinela.block.added', { date: formatDate(new Date(x.at)) }) : null].filter(Boolean).join(' · ')}>
-          <Button small handsDeny label={tr('sentinela.block.remove')} disabled={busy === x.id} onClick={() => remove(x)} />
+          <Button small handsDeny="never" label={tr('sentinela.block.remove')} disabled={busy === x.id} onClick={() => remove(x)} />
         </SettingRow>
       )) : <SettingRow label={tr('sentinela.block.empty')} />}
       {err ? <Note tone="error">{err}</Note> : null}

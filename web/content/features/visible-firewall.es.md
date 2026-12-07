@@ -47,7 +47,7 @@ Cada programa averigua a qué app pertenece el proceso que llama (por el cgroup 
 
 Desde 0.8.3, apagar la regla de una app, agregar una regla que deniega un destino o una restricción como "sin internet" no solo frena las conexiones nuevas: un video que ya se estaba reproduciendo también se corta. El kernel descarta los paquetes de las conexiones que la regla nueva deniega, y `lord-netperm` cierra esos sockets, así que la app ve que la conexión terminó en lugar de quedarse colgada. Solo se corta lo que la regla nueva deniega: los otros destinos, la red local con "sin internet" y los clientes de un servidor que corre la app siguen funcionando. Volver a permitir funciona al instante, y el Monitor muestra los bytes descartados como "Tráfico bloqueado".
 
-En una Raspberry Pi 5, el cierre necesita el kernel de LordOS compilado con la destrucción de sockets (`6.18.57-lordos.3`); con uno anterior los paquetes se descartan igual, pero la app recién ve que la conexión terminó cuando vence su propio tiempo de espera.
+En una Raspberry Pi 5, el cierre necesita el kernel de LordOS compilado con la destrucción de sockets (`6.18.57-lordos.3` o posterior); con uno anterior los paquetes se descartan igual, pero la app recién ve que la conexión terminó cuando vence su propio tiempo de espera.
 
 ## ¿Funciona por dominio?
 

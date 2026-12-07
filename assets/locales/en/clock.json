@@ -52,5 +52,6 @@
   "sw.stop": "Stop",
   "sw.lap": "Lap",
   "sw.reset": "Reset",
-  "sw.lapN": "Lap {n}"
+  "sw.lapN": "Lap {n}",
+  "world.remove": "Remove {city}"
 }

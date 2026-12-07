@@ -10,6 +10,19 @@
   "disk.unmounted": "Irrotettu",
   "disk.unmountedPath": "{path} irrotettu",
   "disk.verified": "Tarkistettu (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Toinen käyttöjärjestelmä tarkistaa tämän osion (chkdsk), kun se seuraavan kerran käynnistyy. Se on normaalia",
+  "disk.resize.plugIn": "Tietokone on akkukäytössä: kytke se verkkovirtaan ennen käyttöönottoa",
+  "disk.resize.batteryLow": "Akun varaus on alle 50%: kytke tietokone verkkovirtaan, tai käyttöönotto estetään",
+  "disk.resize.xfsGrowOnly": "XFS:ää voi kasvattaa, mutta ei pienentää",
+  "disk.resize.backupFirst": "Varmuuskopioi tärkeät tiedostot ennen osion pienentämistä",
+  "disk.resize.restoringTable": "Palautetaan edellistä osiotaulua",
+  "disk.resize.tableRestored": "Edellinen osiotaulu on palautettu täsmälleen sellaisena kuin se oli",
+  "disk.resize.writingTable": "Kirjoitetaan osiotaulua",
+  "disk.resize.shrinkingFs": "Pienennetään tiedostojärjestelmää",
+  "disk.resize.growingFs": "Kasvatetaan tiedostojärjestelmää",
+  "disk.resize.kernelRefused": "Järjestelmä ei hyväksynyt uutta kokoa ({errno})",
+  "disk.resize.sandboxFailed": "Tiedostojärjestelmätyökalua ei voitu suorittaa suojatussa tilassaan",
+  "disk.resize.tableSaved": "Osiotaulu tallennettiin sijaintiin {path}",
   "hw.caseSet": "Kotelo: {case}",
   "hw.firmwareChecked": "Laiteohjelmisto tarkistettu",
   "hw.memoryNoTables": "Laiteohjelmisto ei luettele muistimoduuleja",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} epäonnistui (koodi {code})",
   "install.timezoneWarning": "Varoitus: aikavyöhykettä ei voitu asettaa",
   "install.tabletPowerWarning": "Varoitus: virtapainiketta ei voitu asettaa tabletille",
+  "install.grubMetaWarning": "Varoitus: GRUBin pakettia {package} ei voitu ottaa käyttöön. Järjestelmä käynnistyy, mutta GRUBin päivitykset eivät uusi käynnistyslatainta",
   "lang.installed": {
     "one": "{count} paketti asennettu kielelle ”{lang}”",
     "other": "{count} pakettia asennettu kielelle ”{lang}”"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Koneiden lukittavissa oleva muisti tallennettu",
   "vm.memlockSet": "Koneen muisti lukittu",
   "dkms.mokState": "Secure Boot -avain: {state}",
-  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä."
+  "dkms.mokPassword": "Avain rekisteröidään seuraavassa uudelleenkäynnistyksessä.",
+  "net.managedWifi": "LordOS hallitsee nyt liitäntää {name}. Valitse Wi-Fi-verkkosi ja kirjoita sen salasana.",
+  "install.dryRun": "Kuivaharjoitus: mitään ei kirjoitettu; {count} kirjoitusta tehtäisiin",
+  "install.bios.restoring": "Palautetaan levyn alkua ja BIOS-käynnistysosiota",
+  "install.bios.restored": "Levyn alku ja BIOS-käynnistysosio ovat ennallaan",
+  "install.bios.restoreFailed": "Levyn alkua ei voitu palauttaa. Kopiot ovat tiedostoissa {sector0} ja {biosgrub}",
+  "install.bios.notRestored": "Levyn alkua ei voitu palauttaa"
 }

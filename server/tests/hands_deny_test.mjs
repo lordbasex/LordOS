@@ -1,9 +1,9 @@
 // hands_deny_test.mjs — the surfaces an AI agent never reaches (sdk/handsdeny.js, docs/HANDS.md "Never"): every key names
 // a real Settings page or app (a dead key fails), the pages and apps that must be there are, and the places that use
 // the lists really use them (no local copy that could drift).
-import { readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny } from '../../sdk/handsdeny.js';
+import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny, NEVER_APPS, appNever } from '../../sdk/handsdeny.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let pass = 0, fail = 0;
@@ -28,13 +28,92 @@ yes('Settings uses settingsPageDeny', /const denied = settingsPageDeny\(section\
 // other person-only pages and apps never
 yes('lendable pages are person-only pages', LENDABLE_SETTINGS.every((id) => PERSON_ONLY_SETTINGS.includes(id) && settingsPageDeny(id) === 'person'));
 yes('lendable apps are person-only apps', LENDABLE_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && appDeny(id) === 'person' && appDeny(`${id}#2`) === 'person'));
-yes('Passwords, the Store, the installer, Remote Desktop and Imager are never lent', ['passwords', 'store', 'installer', 'remote-desk', 'imager'].every((id) => appDeny(id) === true));
-yes('Sharing, Flatpak, Updates and Session are never lent', ['sharing', 'flatpak', 'updates', 'session'].every((id) => settingsPageDeny(id) === true));
+yes('the Store, the installer, Remote Desktop and Imager are never lent', ['store', 'installer', 'remote-desk', 'imager'].every((id) => appDeny(id) === true));
+// (levels, docs/HANDS.md) what no level opens, `full` included
+yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'never' && appDeny('passwords#2') === 'never' && appNever('passwords') && NEVER_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
+{
+  // (maintainer, 2026-12-04) the camera and the microphone are the person's at every level: the Camera, LordOS Studio and
+  // the Voice Recorder are 'never' like Passwords (not opened, read, clicked or lent; black in a screenshot), and the
+  // natives that start a camera or a microphone or take a capture are refused to an agent's input (hands.c)
+  const { CAPTURE_APPS } = await import('../../sdk/handsdeny.js');
+  yes('the three capture apps', [...CAPTURE_APPS].sort().join() === 'camera,recorder,studio');
+  yes('Camera, LordOS Studio and the Voice Recorder are never an agent\'s, at any level',
+    CAPTURE_APPS.every((id) => appDenied(id) && appNever(id) && appDeny(id) === 'never' && appDeny(`${id}#2`) === 'never' && PERSON_ONLY_APPS.includes(id) && NEVER_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
+  yes('each declares the camera or the microphone', CAPTURE_APPS.every((id) => { const m = JSON.parse(readFileSync(`${root}apps/${id}/manifest.json`, 'utf8')); return (m.permissions || []).some((p) => p === 'camera' || p === 'microphone'); }));
+  // every LordOS app whose manifest asks for the camera is one of them (a new camera app must be decided here)
+  const camApps = readdirSync(`${root}apps`).filter((id) => { try { return (JSON.parse(readFileSync(`${root}apps/${id}/manifest.json`, 'utf8')).permissions || []).includes('camera'); } catch (e) { return false; } });
+  yes(`an app that asks for the camera is a capture app (${camApps.join(', ')})`, camApps.length >= 2 && camApps.every((id) => CAPTURE_APPS.includes(id)));
+  yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => id !== 'passwords' && !CAPTURE_APPS.includes(id)).every((id) => !appNever(id) && appDeny(id) !== 'never'));
+  yes('what no level opens', [...NEVER_APPS].sort().join() === 'camera,passwords,recorder,studio');
+  const hc = readFileSync(`${root}server/src/hands/hands.c`, 'utf8'), jm = readFileSync(`${root}server/src/ui/js_media.c`, 'utf8'), jv = readFileSync(`${root}server/src/ui/js_voice.c`, 'utf8');
+  yes('the capture natives are on the closed list an agent\'s input never sets off', /"media\.camera", "media\.photo", "media\.audioRecord", "studio\.preview",/.test(hc) && /"media\.screenshot", "media\.screenRecord",/.test(hc));
+  yes('a video\'s start is refused in the native, its end never',
+    /static JSValue f_camera_record\([\s\S]{0,500}?MM_RECORD, 2, NULL, NULL, 0, NULL, 0\);\s*return JS_NewBool\(c, r == 0\);\s*\}\s*if \(tmp\[0\]\) return JS_FALSE;[\s\S]{0,400}?if \(hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(jm));
+  yes('Dictation is refused in the native too', /if \(hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone \*\//.test(jv));
+  // Machines: a machine's microphone, a USB camera or sound device, a rule that gives one by itself (one place: hands.c)
+  const vmc = readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8');
+  yes('a machine\'s microphone is not turned on by an agent\'s input', /int was = hands_capture_same\(m\.microphone, m\.sound_in, in\), live_n = 0;/.test(vmc) &&
+    /int same = hands_capture_same\(s->mic_allowed, s->snd_in, in\);\s*was = live_n\+\+ \? \(was && same\) : same;\s*\}\s*if \(hands_capture_on_refused\(was, mi, js_run_origin\(\)\)\) return JS_NULL;/.test(vmc));
+  yes('nor is another input device chosen for it: the running session\'s word, not only the file\'s', !/hands_capture_on_refused\(m\.microphone, mi\)/.test(vmc));
+  {
+    const stc = readFileSync(`${root}server/src/ui/js_studio.c`, 'utf8');
+    yes('LordOS Studio\'s camera for every app, and another camera for it, are not an agent\'s input',
+      /hands_capture_on_refused\(hands_capture_same\(on_now, cam_now, have_cam \? camera : cam_now\), s\.on != 0, js_run_origin\(\)\)/.test(stc) && /have_cam && strcmp\(cam_now, camera\) && hands_capture_on_refused\(0, 1, js_run_origin\(\)\)/.test(stc));
+  }
+  yes('nor a USB camera or sound device given to it', /if \(usb_capture_refused\(s, bus, dev\)\) return JS_NewString\(c, "hands\.refused"\);/.test(vmc) &&
+    /int capture = vmusb_find\(VMUSB_SYS, bus, dev, &d\) \? 1 : \(d\.flags & \(VMUSB_F_VIDEO \| VMUSB_F_AUDIO\)\) != 0;\s*return capture && hands_capture_on_refused\(0, 1, js_run_origin\(\)\);/.test(vmc));
+  yes('nor a rule that gives a device by itself, with the machine running or off', /if \(hands_capture_on_refused\(0, JS_ToBool\(c, argv\[2\]\), js_run_origin\(\)\)\) return JS_FALSE;/.test(vmc) &&
+    /if \(ok && !usb_rule_known\(dir, ua\[i\]\) && hands_capture_on_refused\(0, 1, js_run_origin\(\)\)\) ok = 0;/.test(vmc));
+  const sndc = readFileSync(`${root}server/src/ui/js_sound.c`, 'utf8');
+  yes('the input level meter and a microphone\'s wave are not turned on by an agent\'s input', /if \(hands_capture_on_refused\(0, idx != 0xffffffffu, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc) && /if \(hands_capture_on_refused\(0, kind == SND_SOURCE, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc));
+  yes('a microphone un-muted, another default microphone or port, a recording moved to another microphone: not an agent\'s input',
+    /hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && !JS_ToBool\(c, argv\[2\]\), js_run_origin\(\)\)/.test(sndc) && (sndc.match(/if \(hands_capture_on_refused\(0, kind == SND_SOURCE, js_run_origin\(\)\)\) return JS_FALSE;/g) || []).length === 3 &&
+    /if \(hands_capture_on_refused\(0, kind == SND_OUTPUT, js_run_origin\(\)\)\) return JS_FALSE;/.test(sndc));
+  // (review 2026-12-05) a card's profile with more inputs than its active one (a headset's microphone mode) is a
+  // microphone brought up: refused by the card's own profile data, before it is sent
+  yes('a profile that adds inputs is not an agent\'s input', /if \(hands_capture_on_refused\(0, snd_profile_adds_inputs\(idx, profile\), js_run_origin\(\)\)\) \{ JS_FreeCString\(c, profile\); return JS_FALSE; \}\s*int ok = snd_set_profile\(idx, profile\) == 0;/.test(sndc));
+  // a microphone, or an app's recording, raised from silence is turned on like un-muting; lowering and outputs never
+  yes('a microphone raised from silence is not an agent\'s input', (sndc.match(/if \(hands_capture_on_refused\(0, \(kind == SND_SOURCE \|\| kind == SND_OUTPUT\) && snd_level_from_zero\(kind, idx, (?:&v, 1|vol, n)\), js_run_origin\(\)\)\) return JS_FALSE;\s*return JS_NewBool\(c, snd_set_(?:level|volume)\(/g) || []).length === 2);
+  yes('a web app\'s permission question is answered by the person only', /"webapps\.answer",/.test(hc));
+  yes('one place decides it', (hc.match(/int hands_capture_on_refused\(int was_on, int now_on, int origin\) \{\s*if \(!now_on \|\| was_on\) return 0;/g) || []).length === 1);
+  // (review 2026-12-05) by the run's origin too: a timer or a promise the agent's click started stays refused after the
+  // person's key, as the named list (hands_origin_refused); and every capture native passes the run's origin
+  yes('an agent-origin run is refused, the sticky check kept for every origin',
+    /int hands_capture_on_refused\(int was_on, int now_on, int origin\) \{\s*if \(!now_on \|\| was_on\) return 0;[^\n]*\n\s*return S\.injecting \|\| S\.shell_depth > 0 \|\| origin >= HANDS_ORIGIN_AGENT \|\| hands_agent_owns_input\(\);/.test(hc));
+  {
+    const js = readFileSync(`${root}server/src/ui/js.c`, 'utf8');
+    yes('js_run_origin is the run\'s origin, the agent\'s while its input is delivered', /int js_run_origin\(void\) \{ return hands_delivering\(\) \? HANDS_ORIGIN_AGENT : run_origin; \}/.test(js));
+    const files = ['js_sound.c', 'js_vm.c', 'js_studio.c', 'js_media.c', 'js_voice.c'].map((f) => [f, readFileSync(`${root}server/src/ui/${f}`, 'utf8')]);
+    const calls = files.flatMap(([f, src]) => [...src.matchAll(/hands_capture_on_refused\((.*)$/gm)].map((m) => [f, m[1]]));
+    yes(`every capture check passes the run's origin (${calls.length})`, calls.length >= 14 && calls.every(([, rest]) => /js_run_origin\(\)\)/.test(rest)));
+    yes('a video\'s start and dictation no longer look only at the sticky input', !/hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);\s*\/\* an agent never turns on a microphone/.test(files[4][1]));
+  }
+  const bc = readFileSync(`${root}server/src/sec/brokercam.c`, 'utf8'), bs = readFileSync(`${root}server/src/sec/brokersrv.c`, 'utf8');
+  yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
+  // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)
+  const sj = readFileSync(`${root}sdk/studio.jsx`, 'utf8');
+  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<View handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
+    !/<View style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/.test(sj));
+  // Settings → Hands: the list of apps an agent may be kept to offers none that no level opens, and says so
+  const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8');
+  yes('"Only these apps" offers no app that no level opens', /const apps = listApps\(\)\.filter\(\(a\) => !appNever\(a\.id\)\)/.test(hp));
+  yes('the page says the camera and the microphone are never an agent\'s', /'hands\.settings\.never5'/.test(hp) && (hp.match(/tr\('hands\.settings\.fullWarnCapture', captureNames\(tr\)\)/g) || []).length === 2);
+  // a QA desktop has no camera and no microphone (server/src/sec/capgate.h; build/capgate-test has the rest)
+  const mainc = readFileSync(`${root}server/src/main.c`, 'utf8');
+  yes('--hands-qa closes the capture gate', /if \(hands_qa_flag\) \{\s*capgate_close\(\);\s*mstudio_hub_off\(\);/.test(mainc));
+}
+yes('Flatpak, Updates and Session are never lent', ['flatpak', 'updates', 'session'].every((id) => settingsPageDeny(id) === true));
+{
+  const { NEVER_SETTINGS, settingsPageNever } = await import('../../sdk/handsdeny.js');
+  yes('Privacy and Sharing are never an agent\'s, at any level: not lendable, not opened at full',
+    ['privacy', 'sharing'].every((id) => settingsPageDeny(id) === 'never' && settingsPageNever(id) && !LENDABLE_SETTINGS.includes(id) && PERSON_ONLY_SETTINGS.includes(id)) &&
+    NEVER_SETTINGS.length === 2 && !settingsPageNever('network'));
+}
 yes('an ordinary page and app: no handsDeny', settingsPageDeny('appearance') === undefined && appDeny('notes') === undefined);
 // (security scan 0.8.9.6.2, F4) the whole content column of a person-only page, its header included, and Cloud's sheets
 yes('a person-only page: the whole content column is handsDeny (header too)', /<View handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
-yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
-  /<View handsDeny=\{handsDeny \|\| undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
+yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery kit)', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
+  /<View handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
 {
   const cloudSrc = readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8');
   const fn = (name) => cloudSrc.slice(cloudSrc.indexOf(`function ${name}(`), cloudSrc.indexOf('\n}\n', cloudSrc.indexOf(`function ${name}(`)));
@@ -46,26 +125,162 @@ yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{den
 // (F3) Mail's account setup, certificate and password sheets
 {   // every sheet in Mail's setup (account, certificate, password, Microsoft sign-in…) is handsDeny, and there are at least 7
   const src = readFileSync(`${root}apps/mail/Setup.jsx`, 'utf8');
-  const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length;
-  yes('Mail\'s setup sheets are handsDeny', all >= 7 && denied === all);
+  const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny="never">/g) || []).length;
+  yes('Mail\'s setup sheets are handsDeny never (a sign-in: no Hands level opens them)', all >= 7 && denied === all);
+}
+{   // (Mail roadmap stage 1) Mail's Settings window: Accounts and Privacy & security are the person's own, as the accounts panel
+  const src = readFileSync(`${root}apps/mail/Settings.jsx`, 'utf8');
+  yes('Mail Settings → Accounts, Microsoft and Security are handsDeny never (sign-ins, keys: no Hands level opens them)',
+    /\{ id: 'accounts', Comp: Accounts, handsDeny: 'never'[,} ]/.test(src) && /\{ id: 'microsoft', Comp: MsSettings, handsDeny: 'never'[,} ]/.test(src) &&
+    /\{ id: 'security', Comp: Security, handsDeny: 'never'[,} ]/.test(src) && /<Button small primary handsDeny="never" final disabled=\{busy\} label=\{busy \? t\('mail\.crypto\.creating'\)/.test(src));
+  yes('Mail Settings → Privacy & security is handsDeny', /\{ id: 'privacy', Comp: Privacy, handsDeny: true[,} ]/.test(src));
+  yes('Mail Settings applies a section\'s handsDeny', /<View handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
 }
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
 yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
-yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
+yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
-yes('Settings → AI → Hands is handsDeny', /<View handsDeny style/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
+{
+  // (2026-12-04) Hands' settings are a column and one page per entry (apps/settings/HandsPage.jsx): every one of them is
+  // drawn under one of two roots, the column's and the pages', both handsDeny never; nothing of Hands is drawn elsewhere
+  const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8'), ai = readFileSync(`${root}apps/settings/AI.jsx`, 'utf8');
+  const fn = (name) => { const at = hp.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : hp.slice(at, hp.indexOf('\n}\n', at)); };
+  const root1 = (name) => /\n  return \(\n    <View handsDeny="never" style=/.test(fn(name));
+  yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
+  yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
+  const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
+  yes('every Hands page, the chips and the confirm box exist', pages.every((n) => fn(n).length > 0));
+  // only HandsDetail and HandsColumn are exported components: a page can't be drawn outside the never root
+  yes('only the two never roots are exported', (hp.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsColumn,HandsDetail');
+  for (const n of pages) yes(`${n} is drawn only inside HandsDetail's tree`, !new RegExp(`<${n}\\b`).test(ai) && !new RegExp(`<${n}\\b`).test(settingsSrc) && !new RegExp(`<${n}\\b`).test(fn('HandsColumn')));
+  yes('Settings draws the column itself and the AI page draws the pages', /\{handsColumn \? <HandsColumn \/> : null\}/.test(settingsSrc) && /body = <HandsDetail place=\{handsPlaceFor\(view\)\}/.test(ai) && (ai.match(/<HandsDetail\b/g) || []).length === 1);
+  // Skills' two pages are in a file of their own (HandsSkills.jsx): drawn by HandsDetail only, and each a never root
+  // itself, so neither could be read by an agent wherever it were drawn; nothing in them is a weaker deny
+  const hs = readFileSync(`${root}apps/settings/HandsSkills.jsx`, 'utf8');
+  const others = readdirSync(`${root}apps/settings`).filter((f) => /\.jsx?$/.test(f) && f !== 'HandsPage.jsx' && f !== 'HandsSkills.jsx').map((f) => readFileSync(`${root}apps/settings/${f}`, 'utf8')).join('\n');
+  for (const n of ['HandsInstalled', 'HandsAvailable']) {
+    const at = hs.search(new RegExp(`^export function ${n}\\(`, 'm')), body = at < 0 ? '' : hs.slice(at, hs.indexOf('\n}\n', at));
+    const returns = body.match(/\n\s+return \(\n\s+<[^\n]*/g) || [];
+    yes(`${n} is a never root at every return`, returns.length > 0 && returns.every((r) => /<View handsDeny="never" style=/.test(r)) && !/\n\s+return (?!\()/.test(body.replace(/\n\s+return;?\s*\}/g, '')));
+    yes(`${n} is drawn only inside HandsDetail's tree`, new RegExp(`<${n} />`).test(fn('HandsDetail')) && (hp.match(new RegExp(`<${n}\\b`, 'g')) || []).length === 1 && !new RegExp(`\\b${n}\\b`).test(others) && !new RegExp(`<${n}\\b`).test(hs));
+  }
+  yes('Skills\' pages export only their two pages as components', (hs.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsAvailable,HandsInstalled'
+    && !/handsDeny(=\{true\}| style|="person")/.test(hs));
+  yes('the trail\'s Clear is asked in a never dialog', /<ConfirmDialog destructive handsDeny="never" title=\{tr\('hands\.settings\.auditClearTitle'\)\}/.test(hp));
+}
+{
+  const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8');
+  yes('Hands\' own prompt, approval, banner and turn card are never', !/handsDeny: true/.test(hj) && (hj.match(/handsDeny: 'never'/g) || []).length >= 6);
+  yes('the approval prompt is in the system band', /at\('system', HandsPrompt, HandsApprove,/.test(readFileSync(`${root}sdk/index.js`, 'utf8')));
+  yes('the permission sheets are never: Flatpak folders, Mail\'s file pick, a style\'s trust, a machine\'s recovery key',
+    (readFileSync(`${root}sdk/flatpakfolders.jsx`, 'utf8').match(/handsDeny="never"/g) || []).length === 3 && !/handsDeny: true/.test(readFileSync(`${root}sdk/mailpick.jsx`, 'utf8')) &&
+    /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<View handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
+  yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
+  yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+    // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
+    // the native) and applied by their password on the login screen
+    /"hands\.confirm",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) && !/JS_CFUNC_DEF\("levels"/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /static JSValue f_confirm\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /if \(on && !hands_qa_mode\(\) && handsgrant_lockable\(\) && !handsgrant_get\(\)->on\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+  // (option B, 2026-12-02) the in-place password prompt: LordOS's own, never an agent's; the password goes only from
+  // lord.hands.confirmPassword to the root helper's user-verify, which JavaScript can't ask by itself
+  yes('the password prompt is never an agent\'s and black in captures', /export function HandsConfirm\(\) \{[\s\S]*?h\(View, \{ handsDeny: 'never'[\s\S]*?h\(View, \{ protected: true[\s\S]*?h\(SecretField, \{/.test(hj) &&
+    /at\('system', HandsPrompt, HandsApprove, HandsConfirm,/.test(readFileSync(`${root}sdk/index.js`, 'utf8')));
+  // the login password never exists in JavaScript: the prompt has no text field of JS's, the SDK's secret field keeps a
+  // count and a handle only, and lord.secret has no native that returns text
+  {
+    const body = hj.slice(hj.indexOf('export function HandsConfirm()'), hj.indexOf('export function HandsApprove()'));
+    const sf = readFileSync(`${root}sdk/secretfield.jsx`, 'utf8');
+    const js = readFileSync(`${root}server/src/ui/js_secfield.c`, 'utf8');
+    const mainc = readFileSync(`${root}server/src/main.c`, 'utf8');
+    yes('the prompt has no JavaScript text field and no password state', !/TextInput/.test(body) && !/setPw|value: pw|useState\(''\)/.test(body) && !/import \{[^}]*TextInput/.test(hj));
+    yes('the password is sent as the field\'s handle', /a\.confirmPassword\(handle\) === true/.test(hj) && /secfield_take\(h, verify_send, &id\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+      !/JS_ToCString|JS_GetArrayBuffer|JS_GetTypedArrayBuffer/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8').split('static JSValue f_confirm_password')[1].split('\n}')[0]));
+    yes('the SDK\'s secret field holds a count and a handle, never text', /const \[chars, setChars\] = useState\(0\);/.test(sf) && !/\bvalue\b|onChange|clipboard|selection/i.test(sf.replace(/\/\/.*$/gm, '')));
+    // a closed list: handles, counts and yes or no. No native returns what was typed (no string is ever made here)
+    yes('lord.secret is a closed list of natives and nothing returns what was typed',
+      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,check,fill,keep,keepDrop,store,keepSave,keepSaved,paste,caps,usable' && !/JS_NewStringLen|JS_NewAtom|JS_NewArrayBuffer/.test(js)
+      // (stage 3) the only texts made here are closed words: a literal, a choice of literals, or the wifi rule's word
+      && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
+    yes('(stage 3) reading lord-vault into a field, keeping, storing and saving are the person\'s only', /"secret\.open", "secret\.paste", "secret\.fill", "secret\.keep", "secret\.store", "secret\.keepSave",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
+      && ['f_fill', 'f_store', 'f_keep_save'].every((f) => /if \(refused\(\)\)/.test(js.split(`static JSValue ${f}(`)[1].split('\n}')[0])) && /if \(refused\(\)\) \{ if \(h > 0\) secfield_close\(h\);/.test(js.split('static JSValue f_keep(')[1])
+      && /"net\.wifiConnect", "net\.vpnSave", "net\.vpnCredentials", "lan\.mount",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+    // (stage 1) a check answers yes or no from a closed table of rules, and the handle natives are the person's only
+    yes('lord.secret.check answers a yes or no of a closed rule, never text', /return JS_NewBool\(c, rule && secfield_check\(h, rule\) == 1\);/.test(js.split('static JSValue f_check(')[1].split('\n}')[0])
+      && /static const struct \{ const char \*name; SecCheck fn; \} rules\[\] = \{\n        \{ "hex64", seccheck_hex64 \},\n    \};/.test(readFileSync(`${root}server/src/secret/seccheck.c`, 'utf8')));
+    yes('the stage 1 handle natives are refused on an agent\'s input', /"greeter\.login", "users\.rescue", "sshroot\.", "remote\.setIce", "install\.start", "vm\.keyEnterSecret", "sftp\.openRoot",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
+      && ['f_users_rescue', 'f_sshroot_set', 'f_sshroot_key', 'f_sshroot_password', 'f_remote_set_ice', 'f_install_start'].every((f) => /if \(secret_refused\(\)\) \{ users_secret_close\([^)]*\); return js_throw_code\(c, "hands\.refused", NULL\); \}/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8').split(`static JSValue ${f}(`).pop()))
+      && /if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8').split('static JSValue f_greeter_login(')[1])
+      && /hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_vm.c`, 'utf8').split('static JSValue f_key_enter_secret(')[1])
+      && /hands_agent_owns_input\(\)\) \{ if \(h > 0\) secfield_close\(h\); return js_throw_code/.test(readFileSync(`${root}server/src/ui/js_sftp.c`, 'utf8').split('static JSValue f_open_root(')[1]));
+    {
+      const fn = (name) => js.split(`static JSValue ${name}(`)[1].split('\n}')[0];
+      yes('a secret field takes the keyboard, or the clipboard, only on the person\'s own input',
+        /if \(h == 0\) \{ secfield_focus\(0\); return JS_TRUE; \}[^\n]*\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(fn('f_focus')) &&
+        /if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(fn('f_paste')) && /"secret\.open", "secret\.paste",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+      // the natives that use a field take its handle: none of them reads a password from a JavaScript string
+      const sys = readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8'), vault = readFileSync(`${root}server/src/ui/js_vault.c`, 'utf8'), bk = readFileSync(`${root}server/src/ui/js_backup.c`, 'utf8');
+      const body = (src, name) => src.split(`static JSValue ${name}(`)[1].split('\n}')[0];
+      yes('Users\' password natives take handles, are the person\'s only and compare the repeat natively',
+        /secfield_same\(hn, hr\)/.test(body(sys, 'f_users_set_password')) && /secfield_take_all\(hs, hc > 0 \? 2 : 1, users_secret_send, &u\)/.test(body(sys, 'f_users_set_password')) &&
+        /secfield_same\(hp, hr\)/.test(body(sys, 'f_users_create')) && [body(sys, 'f_users_set_password'), body(sys, 'f_users_create')].every((b) => /hands_delivering\(\) \|\| hands_agent_owns_input\(\)/.test(b)) &&
+        /"users\.setPassword", "users\.create", "vault\.unlockLogin",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+      yes('…and send only the two actions they stand for', (sys.split('static void users_secret_send')[1].split('\n}')[0].match(/"user-[a-z]+"/g) || []).join() === '"user-add","user-passwd"');
+      yes('the keyring\'s unlock takes a handle and is the person\'s only', /secfield_take\(h, unlock_send, &id\)/.test(body(vault, 'f_unlock_login')) &&
+        /hands_delivering\(\) \|\| hands_agent_owns_input\(\)/.test(body(vault, 'f_unlock_login')) && !/JS_ToCString/.test(body(vault, 'f_unlock_login')));
+      yes('Backups\' unlock takes handles', /secfield_take\(h, unlock_use, &u\)/.test(body(bk, 'f_unlock_secret')) && /secfield_same\(h, rep\)/.test(body(bk, 'f_unlock_secret')) && !/JS_ToCString/.test(body(bk, 'f_unlock_secret')));
+      // the SDK's form field: a count and a handle on the secret side; an agent sees a password field with no value
+      const pf = readFileSync(`${root}sdk/passwordfield.jsx`, 'utf8');
+      yes('the form\'s password field is protected, secure and without a value or a way to set one',
+        /protected: true, accessibilityRole: 'textfield', accessibilityLabel: placeholder \|\| undefined, accessibilityState: \{ secure: true \}/.test(pf) && !/handsSetValue|accessibilityValue/.test(pf));
+    }
+    yes('opening a secret field is the person\'s only', /"secret\.open",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+      /static JSValue f_open\([^)]*\) \{\n    \(void\)t; \(void\)argc; \(void\)argv;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(js));
+    yes('this computer\'s keys reach a secret field before JavaScript; injected ones are dropped',
+      /if \(pkagent_key\(ev->code, ev->value\)\) break;[^\n]*\n            if \(secfield_key\(ev->code, ev->value\)\) break;[^\n]*\n[\s\S]{0,200}js_key\(ev->code, ev->value\);/.test(mainc) &&
+      /static int prompt_blocks_injected\(int value\) \{ return pkagent_blocks_injected\(value\) \|\| secfield_blocks_injected\(value\); \}/.test(mainc) &&
+      (mainc.match(/prompt_blocks_injected\(/g) || []).length >= 8 && !/[^_]pkagent_blocks_injected\(1\)/.test(mainc.replace(/static int prompt_blocks_injected[^\n]*/, '')));
+    yes('the event to the shell carries a handle, a closed word and a number', /JSValueConst args\[3\] = \{ JS_NewInt32\(ctx, handle\), JS_NewString\(ctx, what\), JS_NewInt32\(ctx, chars > 1024 \? 1024 : \(int\)chars\) \};/.test(readFileSync(`${root}server/src/ui/js.c`, 'utf8')));
+    yes('the lock and the shell\'s end wipe it', (readFileSync(`${root}server/src/remote/mirror.c`, 'utf8').match(/hands_away\(\); secfield_wipe_all\(\);/g) || []).length >= 3 &&
+      /void js_shutdown\(void\) \{\n    secfield_wipe_all\(\);/.test(readFileSync(`${root}server/src/ui/js.c`, 'utf8')));
+  }
+  yes('typing the password for a change is the person\'s only', /"hands\.confirm", "hands\.confirmPassword",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+    /static JSValue f_confirm_password\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+  yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && strcmp\(a, "user-verify"\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
+    !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
+  yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsops.c`, 'utf8')));
+}
 // the person-only controls outside the denied pages and apps (security scan F1, F5)
 const has = (f, re) => re.test(readFileSync(`${root}${f}`, 'utf8'));
-yes('the Terminal\'s Passwords bar is handsDeny', has('apps/terminal/SecretBar.jsx', /<View handsDeny style/));
-yes('the Terminal\'s save-to-Passwords bar is handsDeny', has('apps/terminal/SaveBar.jsx', /<View handsDeny style/));
-yes('Monitor\'s per-app firewall switch is handsDeny', has('apps/monitor/Network.jsx', /<View handsDeny onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
-yes('the firewall rule sheet is handsDeny', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<View handsDeny/g) || []).length === 2);
-yes('the blocklists are handsDeny', has('apps/monitor/Blocklists.jsx', /<View handsDeny style/));
-yes('Sentinela\'s blocklist Remove is handsDeny', has('apps/settings/Sentinela.jsx', /<Button small handsDeny label=\{tr\('sentinela\.block\.remove'\)\}/));
+yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/SecretBar.jsx', /<View handsDeny="never" style/));
+yes('the Terminal\'s save-to-Passwords bar is handsDeny never', has('apps/terminal/SaveBar.jsx', /<View handsDeny="never" style/));
+yes('Monitor\'s per-app firewall switch is handsDeny never', has('apps/monitor/Network.jsx', /<View handsDeny="never" onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
+yes('the firewall rule sheet is handsDeny never', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<View handsDeny="never"/g) || []).length === 2 &&
+  !/<View handsDeny style/.test(readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8')));
+yes('the blocklists are handsDeny never', has('apps/monitor/Blocklists.jsx', /<View handsDeny="never" style/));
+yes('Sentinela\'s blocklist Remove is handsDeny never', has('apps/settings/Sentinela.jsx', /<Button small handsDeny="never" label=\{tr\('sentinela\.block\.remove'\)\}/));
+
+// (security review of the levels) what grants a permission or shows a secret is 'never', whatever the level
+yes('a machine\'s automation consent and its transfer-folder answers are handsDeny never',
+  (readFileSync(`${root}apps/machines/configure.jsx`, 'utf8').match(/\{askAuto \? <ConfirmDialog handsDeny="never" /g) || []).length === 2 &&
+  /<View handsDeny="never">\s*<Segmented small value=\{xw\}/.test(readFileSync(`${root}apps/machines/configure.jsx`, 'utf8')) &&
+  /<ChoiceDialog handsDeny="never" title=\{tr\('machines\.xferAsk\.title'/.test(readFileSync(`${root}apps/machines/vmwindow.jsx`, 'utf8')));
+yes('removing a Flatpak app\'s folder permission is handsDeny never', has('apps/settings/Flatpak.jsx', /<ConfirmDialog area=\{area\} handsDeny="never" title=/));
+yes('a password field stays a secret for an agent while its app shows it (TextInput secret)',
+  /protected=\{!!secure \|\| !!secret\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')) && /accessibilityState=\{\{ secure: !!secure \|\| !!secret \}\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')) &&
+  /accessibilityValue=\{secure \|\| secret \? undefined/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')) && /handsSetValue=\{secure \|\| secret \? undefined/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')) &&
+  (readFileSync(`${root}apps/imager/ui/StepCustomise.jsx`, 'utf8').match(/secure=\{!show\} secret /g) || []).length === 3 && !/secure=\{!show\}(?! secret)/.test(readFileSync(`${root}apps/imager/ui/StepCustomise.jsx`, 'utf8')));
+{ // no field anywhere turns `secure` off from its app's own state without `secret` (a reveal toggle an agent could press at `full`)
+  const bad = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) { if (!/node_modules|dist|build/.test(e.name)) walk(f); } else if (/\.jsx$/.test(e.name)) { const t = readFileSync(f, 'utf8'); for (const m of t.matchAll(/secure=\{!\w+\}(?! secret)/g)) bad.push(`${f}: ${m[0]}`); } } };
+  walk(`${root}apps`); walk(`${root}sdk`); walk(`${root}themes`);
+  yes(`no reveal toggle without secret${bad.length ? `: ${bad.join(', ')}` : ''}`, bad.length === 0);
+}
 yes('Tab skips person-only controls for an agent', has('sdk/focus.js', /agentKey\(\) && to && deniedUp\(to\)/));
 yes('a person-only control swallows an agent\'s key', has('sdk/focus.js', /if \(agentKey\(\) && deniedUp\(n\)\) return true;/));
-yes('a person-only app is never opened by an agent', has('sdk/hands.jsx', /if \(appDenied\(app\.id\)\) return \{ error: 'hidden-from-agent' \}/));
-yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /frontDenied = !!\(f && appDenied\(appOfId\(f\)\) && !lentFront\)/));
+yes('a person-only app is never opened by an agent', has('sdk/hands.jsx', /if \(appClosed\(app\.id\)\) return \{ error: appNever\(app\.id\) \? 'person-only' : 'hidden-from-agent' \}/) &&
+  has('sdk/hands.jsx', /const appClosed = \(id\) => \(openLevel\(\) \? appNever\(id\) : appDenied\(id\)\);/));
+yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /frontDenied = !!\(f && appClosed\(appOfId\(f\)\) && !lentFront\)/));
 // final steps outside a lent window (security review of handoff v2): Backups' pick saves at once, the Trash for good
 {
   const rd = (f) => readFileSync(`${root}${f}`, 'utf8');
@@ -77,6 +292,22 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Backups: Pause/Resume final', /<Button final label=\{st\.userPause/.test(rd('apps/backup/index.jsx')));
   yes('Network: VPN sign-in Cancel final', /<Button final label=\{tr\('network\.cancel'\)\} onClick=\{onCancel\}/.test(rd('apps/settings/Network.jsx')));
   yes('Cloud and Web apps: the colour pickers final', /onClick=\{\(\) => pick\(c\)\} handsFinal/.test(rd('apps/settings/Cloud.jsx')) && /onClick=\{\(\) => onPick\(id\)\} handsFinal/.test(rd('apps/settings/WebApps.jsx')));
+}
+
+{
+  // (0.8.10) Disks' resize: Disks is lendable, so an agent may look at a lent window, but nothing that writes a
+  // partition table or a file system is an agent's: Apply (the pending list's and the one after the dry run) is a final
+  // button, the confirmation is destructive and person-only, and lord-server refuses disk-resize / disk-resize-probe
+  // (every disk-* action) from an agent's input: hands.c's closed admin list has none of them
+  const rz = readFileSync(`${root}apps/disks/resize.jsx`, 'utf8');
+  const okList = (/static const char \*const ADMIN_OK\[\] = \{([^}]*)\}/.exec(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) || [])[1] || '';
+  yes('the agents\' admin list is found', /"wallpaper-get"/.test(okList));
+  yes('no disk action is on the agents\' admin list', !/"disk-/.test(okList));
+  yes('Disks: Apply in the pending list is final', /<Button small primary final label=\{tr\('disks\.queue\.apply'\)\}/.test(rz));
+  yes('Disks: Apply after the dry run is final', /<Button primary final destructive label=\{tr\('disks\.apply\.go'\)\}/.test(rz));
+  yes('Disks: the resize confirmation is destructive, handsDeny and final', /<ConfirmDialog destructive handsDeny final /.test(rz));
+  yes('Disks: the real run happens only from the confirmation', /onOk=\{run\}/.test(rz) && (rz.match(/resizeArg\(op, false\)/g) || []).length === 1);
+  yes('Disks stays lendable and person-only', appDeny('disks') === 'person' && LENDABLE_APPS.includes('disks'));
 }
 
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

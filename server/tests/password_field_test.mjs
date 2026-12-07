@@ -1,5 +1,5 @@
 // password_field_test.mjs — the eye and the Caps Lock hint of a password field (sdk/passwordfieldmodel.js).
-import { revealAfter, eyeShown, maskedText, eyeLabel, capsAfter, capsHint, capsFits } from '../../sdk/passwordfieldmodel.js';
+import { revealAfter, eyeShown, maskedText, eyeLabel, capsAfter, capsHint, capsFits, fieldKind, nativeDots, tabTarget } from '../../sdk/passwordfieldmodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -49,6 +49,25 @@ eq('no props: no hint', capsHint(), false);
 eq('the words fit', capsFits(200, 40, 90), true);
 eq('the words do not fit beside a long password', capsFits(200, 120, 90), false);
 eq('no layout yet: only the glyph', capsFits(0, 0, 90), false);
+
+// the field typed outside JavaScript (sdk/passwordfield.jsx): which kind it is, its dots, Tab inside a form
+eq('a keyboard of this computer and nobody remote: a secret field', fieldKind({ usable: true, osk: false }), 'secret');
+eq('it can not be typed into: an ordinary field', fieldKind({ usable: false, osk: false }), 'text');
+eq('the on-screen keyboard is open: an ordinary field', fieldKind({ usable: true, osk: true }), 'text');
+eq('nothing known: an ordinary field', fieldKind(), 'text');
+eq('the dots of a count', nativeDots(3), '•••');
+eq('no dots for nothing, a negative or a non-number', [nativeDots(0), nativeDots(-2), nativeDots(NaN), nativeDots('x')], ['', '', '', '']);
+eq('a part of a character is not drawn', nativeDots(2.9), '••');
+eq('never more dots than a field holds', nativeDots(1e9).length, 512);
+{
+  const a = {}, b = {}, c = {};
+  eq('Tab goes to the next field of the form', tabTarget([a, b, c], a, false) === b, true);
+  eq('and round from the last', tabTarget([a, b, c], c, false) === a, true);
+  eq('Shift+Tab goes back, round from the first', tabTarget([a, b, c], a, true) === c, true);
+  eq('a form of one field: on to the next control', tabTarget([a], a, false), null);
+  eq('no form: on to the next control', tabTarget(null, a, false), null);
+  eq('a field that is not of the form', tabTarget([a, b], c, false), null);
+}
 
 console.log(`password_field_test: ${ok}/${ok + bad} checks`);
 if (bad) process.exit(1);

@@ -19,7 +19,7 @@ Escrevemos o conteúdo deste site com cuidado, mas não podemos garantir que ele
 
 ## Direitos autorais
 
-Os textos, as imagens e o código deste site fazem parte do projeto LordOS e, salvo indicação em contrário, são publicados sob a [licença MIT](https://github.com/lordbasex/LordOS/blob/main/LICENSE). O nome LordOS, o logo da coroa e o Lumo seguem a [Política de marca](/legal/trademark/).
+Os textos, as imagens e o código deste site fazem parte do projeto LordOS e, salvo indicação em contrário, são publicados sob a [licença MIT](https://github.com/lordbasex/LordOS/blob/main/LICENSE). O nome LordOS, o logo da coroa e a Alma seguem a [Política de marca](/legal/trademark/).
 
 ## Outras páginas legais
 

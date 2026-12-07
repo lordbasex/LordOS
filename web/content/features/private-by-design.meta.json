@@ -11,7 +11,7 @@
     "es": "Las apps instalables corren encerradas en su propio proceso y piden permiso antes de tocar tu cámara, micrófono o archivos.",
     "pt": "Apps instaláveis rodam trancados no próprio processo e pedem permissão antes de tocar na câmera, no microfone ou nos arquivos."
   },
-  "lumo": {
+  "alma": {
     "pose": "front",
     "intro": {
       "en": "I'm the one standing at the door. Apps you install get a room of their own, and when they want your camera, your microphone or a file, they have to ask me first, and I ask you.",

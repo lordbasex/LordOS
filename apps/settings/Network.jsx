@@ -1,14 +1,14 @@
 // Settings → Network: interfaces, Wi-Fi and VPN (our own WireGuard, OpenVPN). Reads the state without root
 // (lord.net, netlink) and makes changes through the administration helper (net-* actions). See docs/NETWORK.md.
 import {
-  View, Text, useTheme, useLocale, Button, Toggle, Segmented, TextInput,
+  View, Text, useTheme, useLocale, Button, Toggle, Segmented, TextInput, PasswordField, usePassword,
   admin, fs, formatBytes, keyring, AutofillButton, spacing, typeScale, errorText, statusText,
-  ToolbarButton, MenuButton, openUrl, FilePicker, WindowSheet, SignalGlyph, wifiBars,
+  ToolbarButton, MenuButton, openUrl, FilePicker, WindowSheet, SignalGlyph, wifiBars, netModel,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, FieldRow, Badge, Note, Message, Actions, StatusDot, tint } from './ui.jsx';
 import { pemBlock, PEM_CERT, PEM_KEY, formFromConfig, configLines, fingerprint } from './vpnform.js';
-import { wifiRows, markCurrent, savedRows, hiddenError, connectArg, HIDDEN_SECURITY } from './wifimodel.js';
+import { wifiRows, markCurrent, savedRows, hiddenError, connectArg, connectWords, HIDDEN_SECURITY, heldRadio, heldSavedRows } from './wifimodel.js';
 
 // VPN interfaces (WireGuard, OpenVPN, IPsec, PPTP, OpenConnect, Fortinet): shown under VPN.
 const isVpnIf = (i) => ['wireguard', 'tun', 'xfrm', 'ppp'].includes(i.type) || /^(wg|ovpn|ips|ppp|oc|fvpn)-/.test(i.name);
@@ -83,8 +83,17 @@ const run = (setMsg, action, arg, okText) => admin.run(action, arg, undefined, {
   (r) => { setMsg({ ok: true, text: okText || statusText(r) }); return r; },
   (e) => { setMsg({ ok: false, text: e.message }); return null; });
 
+// A request lord-server built and sent itself from a secret field (lord.net.wifiConnect and the like, docs/
+// TEXT-INPUT-SECRET.md): its id; the answer is shown as run's.
+const sent = (setMsg, id, action, okText) => admin.sent(id, action).then(
+  (r) => { setMsg({ ok: true, text: okText || statusText(r) }); return r; },
+  (e) => { setMsg({ ok: false, text: e.message }); return null; });
+
 const TYPES = ['ethernet', 'wifi', 'wireguard', 'tun', 'bridge', 'veth', 'vlan', 'bond', 'dummy'];
 const typeLabel = (type, tr) => (TYPES.includes(type) ? tr(`network.type.${type}`) : type);
+
+// who holds an interface the system manages, and what handing it over does (sdk/netmodel.js; issues #325, #350)
+const { ifManagerName: managerName, ifManagedHint: managedHint } = netModel;
 
 const statusOf = (i, tr) => (!i.up ? tr('network.status.off') : !i.carrier && i.type !== 'wireguard' && i.type !== 'tun' ? tr('network.status.noCable')
   : i.addresses.some((a) => a.scope === 'global') ? tr('network.status.connected') : tr('network.status.noAddress'));
@@ -135,7 +144,7 @@ function InterfacePage({ name, net }) {
         <ValueRow label={tr('network.traffic')} value={tr('network.trafficValue', { rx: formatBytes(i.rxBytes), tx: formatBytes(i.txBytes) })} />
       </Section>
       {sys ? (
-        <Section title={tr('network.config')} footer={tr('network.systemManaged')}>
+        <Section title={tr('network.config')} footer={tr(`network.${managedHint(i)}`, { manager: managerName(i), name })}>
           {isAdmin && <SettingRow label={tr('network.manage')}><Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
         </Section>
       ) : i.type === 'wireguard' || i.type === 'tun' ? (
@@ -170,6 +179,10 @@ function InterfacePage({ name, net }) {
 // the security and types the password; net-wifi-connect gets a fourth line ("hidden security=…", wifimodel.js
 // connectArg) that lord-netd validates again (wifi_parse_opts). A saved hidden network is marked as such and always
 // offers Connect, since a scan never shows its name.
+// A radio another manager holds (issue #350: ifupdown's, from the Debian installer) is never scanned or joined from
+// here: LordOS's wpa_supplicant would fight the system's for the card, and DHCP on it is the system's. The page shows
+// what the kernel says the card is doing (wifimodel.js heldRadio: nl80211's SSID, the addresses) and offers the same
+// hand-over as the interface's own page.
 const SEC_LABEL = { open: 'network.wifi.secNone', wpa2: 'network.wifi.secWpa2', wpa3: 'network.wifi.secWpa3', 'wpa2-wpa3': 'network.wifi.secMixed' };
 
 function WifiPage({ net }) {
@@ -182,19 +195,30 @@ function WifiPage({ net }) {
   const [list, setList] = useState([]);
   const [scanning, setScanning] = useState(false);
   const [pick, setPick] = useState(null);
-  const [pass, setPass] = useState('');
+  // the passwords are typed into secret fields when they can be (PasswordField): lord-server keeps the password in the
+  // keyring and builds net-wifi-connect itself (lord.net.wifiConnect); it never is in JavaScript
+  const pass = usePassword();
+  const hpass = usePassword();
   const [msg, setMsg] = useState(null);
-  const [hidden, setHidden] = useState(null);         // "Join hidden network…": { ssid, security, password } while open
+  const [hidden, setHidden] = useState(null);         // "Join hidden network…": { ssid, security } while open (its password: hpass)
+  // a scan refused because the system holds the card (an older state that didn't say so): the manager it named
+  const [scanHeld, setScanHeld] = useState(null);
   const known = has() ? lord.net.wifiKnown() : [];
+  const radio = radios.find((r) => r.name === dev) || null;
+  const held = heldRadio(radio, scanHeld);
+  const sysHeld = radio?.managed === 'system';
   const scan = () => {
-    if (!dev) return;
+    if (!dev || sysHeld) return;
     setScanning(true);
     const found = [];
     admin.run('net-wifi-scan', dev, (line) => { try { found.push(JSON.parse(line)); } catch (e) { /* text */ } }, { quiet: true })
-      .then(() => setList(wifiRows(found)), (e) => setMsg({ ok: false, text: e.message }))
+      .then(() => { setScanHeld(null); setList(wifiRows(found)); }, (e) => {
+        if (e.code === 'net.systemManaged') { setScanHeld(String(e.params?.manager || '')); setList([]); } else setMsg({ ok: false, text: e.message });
+      })
       .finally(() => setScanning(false));
   };
-  useEffect(() => { scan(); }, [dev]);
+  // again when the radio changes hands (after "Hand over to LordOS" it is LordOS's: scan at once)
+  useEffect(() => { setScanHeld(null); setList([]); scan(); }, [dev, sysHeld]);
   useNetEvent((text) => {
     const m = /^net wifi (\S+) (connected|disconnected|wrong-key|no-sae)\s?(.*)$/.exec(text);
     if (!m || m[1] !== devRef.current) return;
@@ -204,19 +228,30 @@ function WifiPage({ net }) {
     else if (m[2] === 'no-sae') setMsg({ ok: false, text: tr('network.wifi.noSae') });
   });
   if (!radios.length) return <Stack><Section title={tr('network.wifi.available')} footer={tr('network.wifi.none')} /></Stack>;
+  // password: its text ('' for none), or a password field's holder (usePassword)
   const connect = (n, password, opts) => {
     setPick(null);
-    setPass('');
+    const okText = tr('network.wifi.connecting', { ssid: n.ssid });
+    if (password && typeof password === 'object') {
+      const f = password;
+      if (f.native) return sent(setMsg, lord.net.wifiConnect(dev, n.ssid, f.take(), connectWords(opts)), 'net-wifi-connect', okText);
+      password = f.text;
+      f.clear();
+    }
+    pass.clear();
     // the password also goes to the session keyring (Passwords → Session keyring; docs/PASSWORDS.md)
     if (password && n.ssid) keyring.set('settings', { service: `wifi:${n.ssid}`, secret: password, label: `Wi-Fi ${n.ssid}` }).catch(() => {});
-    return run(setMsg, 'net-wifi-connect', connectArg(dev, n.ssid, password, opts), tr('network.wifi.connecting', { ssid: n.ssid }));
+    return run(setMsg, 'net-wifi-connect', connectArg(dev, n.ssid, password, opts), okText);
   };
   const joinHidden = () => {
-    const err = hiddenError(hidden);
+    const open = hidden.security === 'open';
+    // a secret field's password is checked by lord-server (the same rule: lord.secret.check 'wifi')
+    const err = hpass.native && !open ? hiddenError(hidden, hpass.wifi(hidden.security)) : hiddenError({ ...hidden, password: hpass.text });
     if (err) { setMsg({ ok: false, text: tr(err) }); return; }
-    const { ssid, security, password } = hidden;
+    const { ssid, security } = hidden;
     setHidden(null);
-    connect({ ssid }, security === 'open' ? '' : password, { hidden: true, security });
+    if (open) hpass.clear();
+    connect({ ssid }, open ? '' : hpass, { hidden: true, security });
   };
   const disconnect = () => run(setMsg, 'net-wifi-disconnect', dev).then((r) => { if (r) setList((l) => markCurrent(l, null)); });
   const forget = (ssid) => run(setMsg, 'net-wifi-forget', ssid).then((r) => { if (r) setList((l) => l.map((n) => (n.ssid === ssid ? { ...n, known: false } : n))); });
@@ -226,9 +261,45 @@ function WifiPage({ net }) {
   const join = (n) => {
     if (!n || n.current) return;
     if (n.security === 'open' || (n.known && !savedOpen(n))) connect(n, '');
-    else setPick(n);
+    else { pass.clear(); setPick(n); }
   };
   const dim = { fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' };
+  if (held) {
+    const mgr = { manager: held.manager || 'networkd' };
+    const mname = managerName(mgr);
+    const heldSaved = heldSavedRows(known, held.ssid);
+    return (
+      <Stack>
+        {radios.length > 1 && (
+          <Section accessory={<Segmented small value={dev} onChange={setDev} options={radios.map((r) => [r.name, r.name])} />} />
+        )}
+        <Section title={tr('network.wifi.heldTitle', { name: held.name, manager: mname })}
+          footer={tr(`network.${managedHint(mgr)}`, { manager: mname, name: held.name })}>
+          <ValueRow label={tr('network.wifi.network')} value={held.ssid || tr('network.wifi.notJoined')} />
+          {held.ipv4.map((a) => <ValueRow key={a} label="IPv4" value={a} />)}
+          {held.signal != null && <ValueRow label={tr('network.wifi.signal')} value={`${held.signal} dBm`} />}
+          {admin.available() && (
+            <SettingRow label={tr('network.manage')}>
+              <Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', held.name).then((r) => { if (r) setScanHeld(null); })} />
+            </SettingRow>
+          )}
+        </Section>
+        <Note>{tr('network.wifi.heldNote', { name: held.name, manager: mname })}</Note>
+        <Message msg={msg} />
+        {heldSaved.length > 0 && (
+          <Section title={tr('network.wifi.known')}>
+            {heldSaved.map((k) => (
+              <SettingRow key={k.ssid} label={k.current ? tr('network.wifi.currentLabel', { ssid: k.ssid }) : k.ssid}
+                labelStyle={k.current ? { fontWeight: 600 } : undefined}>
+                {k.hidden ? <Text style={dim}>{tr('network.wifi.hiddenTag')}</Text> : null}
+                {admin.available() ? <Button small final label={tr('network.wifi.forget')} onClick={() => forget(k.ssid)} /> : null}
+              </SettingRow>
+            ))}
+          </Section>
+        )}
+      </Stack>
+    );
+  }
   const saved = savedRows(known, list);
   return (
     <Stack>
@@ -252,16 +323,16 @@ function WifiPage({ net }) {
             </SettingRow>
             {pick === n && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingBottom: spacing.m }}>
-                <TextInput secure autoFocus value={pass} onChange={setPass} placeholder={tr('network.wifi.password')} onSubmit={() => connect(n, pass)}
+                <PasswordField field={pass} autoFocus placeholder={tr('network.wifi.password')} onSubmit={() => connect(n, pass)}
                   onCancel={() => setPick(null)} style={{ flex: 1 }} />
-                <AutofillButton app="settings" service={`wifi:${n.ssid}`} ssid={n.ssid} onFill={({ password }) => setPass(password || '')} />
+                <AutofillButton app="settings" service={`wifi:${n.ssid}`} ssid={n.ssid} field={pass} onFill={({ password, filled }) => { if (!filled) pass.setText(password || ''); }} />
                 <Button primary label={tr('network.wifi.join')} onClick={() => connect(n, pass)} />
               </View>
             )}
           </View>
         ))}
         {admin.available() && !hidden ? (
-          <SettingRow onClick={() => { setPick(null); setHidden({ ssid: '', security: 'wpa2-wpa3', password: '' }); }}
+          <SettingRow onClick={() => { setPick(null); hpass.clear(); setHidden({ ssid: '', security: 'wpa2-wpa3' }); }}
             icon={<View style={{ width: 30, alignItems: 'center' }}><Text style={{ fontSize: 16, color: t.textDim }}>+</Text></View>}
             label={tr('network.wifi.joinHidden')} labelStyle={{ color: t.accent }} />
         ) : null}
@@ -279,8 +350,7 @@ function WifiPage({ net }) {
             </FieldRow>
             {hidden.security !== 'open' ? (
               <FieldRow label={tr('network.wifi.password')} width={300}>
-                <TextInput secure value={hidden.password} onChange={(password) => setHidden({ ...hidden, password: password.replace(/[\r\n]/g, '') })}
-                  onSubmit={joinHidden} onCancel={() => setHidden(null)} style={{ flex: 1 }} />
+                <PasswordField field={hpass} onSubmit={joinHidden} onCancel={() => setHidden(null)} style={{ flex: 1 }} />
               </FieldRow>
             ) : null}
             <Actions>
@@ -379,11 +449,15 @@ function VpnImport({ onDone, edit }) {
   const [file, setFile] = useState(null);
   const [name, setName] = useState(edit ? edit.name : '');
   const [form, setForm] = useState(edit ? formFromConfig(edit, FORM_DEFAULTS[edit.type]) : {});
+  // the form's secrets are typed into secret fields when they can be (PasswordField): each one's line of the
+  // configuration is left for lord-server to complete (configLines' secretKeys, lord.net.vpnSave)
+  const sec = { password: usePassword(), psk: usePassword(), 'key-password': usePassword() };
+  const secFilled = (k) => (sec[k] ? sec[k].filled && (sec[k].native || !!sec[k].text.trim()) : !!String(form[k] || '').trim());
   const [picking, setPicking] = useState(false);
   const [msg, setMsg] = useState(null);
   const [enabling, setEnabling] = useState(null);
   const [, setTick] = useState(0);
-  const pick = (tp) => { setType(tp.type); setForm({ ...(FORM_DEFAULTS[tp.type] || {}) }); setFile(null); setMsg(null); setName(''); };
+  const pick = (tp) => { setType(tp.type); setForm({ ...(FORM_DEFAULTS[tp.type] || {}) }); for (const f of Object.values(sec)) f.clear(); setFile(null); setMsg(null); setName(''); };
   const enable = (tp) => {
     setEnabling(tp.type);
     admin.run('net-vpn-enable', tp.type, undefined, { quiet: true }).then(
@@ -445,6 +519,7 @@ function VpnImport({ onDone, edit }) {
       );
     }
     if (options) return <Segmented small value={form[k]} onChange={(v) => setForm({ ...form, [k]: v })} options={options.map((o) => [o, tr(`network.vpn.opt.${o}`)])} />;
+    if (secret && sec[k]) return <PasswordField field={sec[k]} placeholder={kept(k) ? tr('network.vpn.unchanged') : PLACEHOLDER[k] || ''} style={field} />;
     return <TextInput secure={secret} value={form[k] || ''} onChange={(v) => setForm({ ...form, [k]: v.replace(/[\r\n]/g, '') })}
       placeholder={kept(k) ? tr('network.vpn.unchanged') : PLACEHOLDER[k] || ''} style={field} />;
   };
@@ -455,9 +530,22 @@ function VpnImport({ onDone, edit }) {
       try { config = type === 'openvpn' ? lord.net.prepareOvpn(`${fs.home()}/${file.rel}`) : fs.read(file.rel); } catch (e) { setMsg({ ok: false, text: e.message }); return; }
     } else {
       const fields = FORM[type].filter(([k, , , show]) => !show || show(form));
-      const missing = fields.find(([k, , , , , optional]) => !optional && !kept(k) && !String(form[k] || '').trim());
+      const missing = fields.find(([k, , , , , optional]) => !optional && !kept(k) && !secFilled(k));
       if (missing) { setMsg({ ok: false, text: tr('network.vpn.missing', { field: tr(`network.vpn.field.${missing[0]}`) }) }); return; }
-      config = configLines(fields, form, edit);
+      const secrets = fields.filter(([k, , , , secret]) => secret && sec[k]).map(([k]) => k);
+      const given = secrets.filter((k) => sec[k].native && sec[k].filled);
+      if (given.length) {
+        // their lines are places ("<key>="); lord-server writes each field's text there and sends the request
+        const lines = configLines(fields, form, edit, given);
+        const handles = Object.fromEntries(given.map((k) => [k, sec[k].take()]));
+        const action = edit ? 'net-vpn-edit' : 'net-vpn-import';
+        sent(setMsg, lord.net.vpnSave(edit ? 'edit' : 'import', type, vpnName, lines, handles), action, tr(edit ? 'network.vpn.saved' : 'network.vpn.imported')).then((r) => r != null && onDone());
+        return;
+      }
+      // ordinary fields (or no secret typed): the text goes in the configuration, as before
+      const texts = Object.fromEntries(secrets.map((k) => [k, sec[k].native ? '' : sec[k].text.replace(/[\r\n]/g, '')]));
+      config = configLines(fields, { ...form, ...texts }, edit);
+      for (const k of secrets) sec[k].clear();
     }
     if (edit) run(setMsg, 'net-vpn-edit', `${type}\n${vpnName}\n${config}`, tr('network.vpn.saved')).then((r) => r != null && onDone());
     else run(setMsg, 'net-vpn-import', `${type}\n${vpnName}\n${config}`, tr('network.vpn.imported')).then((r) => r != null && onDone());
@@ -604,7 +692,8 @@ function VpnPage({ net }) {
   const [editing, setEditing] = useState(null);   // net-vpn-config of the VPN being edited
   const [msg, setMsg] = useState(null);
   const [status, setStatus] = useState({});
-  const [auth, setAuth] = useState(null);         // { name, user, pass }
+  const [auth, setAuth] = useState(null);         // { name, user } (its password: apass)
+  const apass = usePassword();                    // a secret field when it can be: lord.net.vpnCredentials sends it
   const [, setTick] = useState(0);
   const list = has() ? lord.net.vpnList() : [];
   const refresh = () => {
@@ -617,7 +706,7 @@ function VpnPage({ net }) {
     const m = /^net vpn (\S+) (\S+)\s?(.*)$/.exec(text);
     if (!m) return;
     if (m[2] === 'connected') setMsg({ ok: true, text: tr('network.vpn.connectedMsg', { name: m[1] }) });
-    else if (m[2] === 'need-auth') setAuth({ name: m[1], user: '', pass: '' });
+    else if (m[2] === 'need-auth') { apass.clear(); setAuth({ name: m[1], user: '' }); }
     else if (m[2] === 'auth-failed') setMsg({ ok: false, text: tr('network.vpn.authFailed', { name: m[1] }) });
     else if (m[2] === 'untrusted-cert' || m[2] === 'sso') setMsg(null);
     else if (m[2] === 'error' || m[2] === 'log') {
@@ -657,17 +746,25 @@ function VpnPage({ net }) {
               <TextInput spellCheck={false} value={auth.user} onChange={(user) => setAuth({ ...auth, user })} placeholder={tr('network.vpn.user')} style={field} />
             </FieldRow>
             <FieldRow label={tr('network.vpn.password')}>
-              <TextInput secure value={auth.pass} onChange={(pass) => setAuth({ ...auth, pass })} placeholder={tr('network.vpn.password')} style={field} />
-              <AutofillButton app="settings" service={`vpn:${auth.name}`} onFill={({ username, password }) => setAuth({ ...auth, user: username || auth.user, pass: password || '' })} />
+              <PasswordField field={apass} placeholder={tr('network.vpn.password')} style={field} />
+              <AutofillButton app="settings" service={`vpn:${auth.name}`} field={apass}
+                onFill={({ username, password, filled }) => { if (!filled) apass.setText(password || ''); setAuth({ ...auth, user: username || auth.user }); }} />
             </FieldRow>
           </Section>
           <Actions>
-            <Button label={tr('network.cancel')} onClick={() => setAuth(null)} />
+            <Button label={tr('network.cancel')} onClick={() => { apass.clear(); setAuth(null); }} />
             <Button primary label={tr('network.vpn.saveConnect')} onClick={() => {
               const a = auth;
               setAuth(null);
-              if (a.pass) keyring.set('settings', { service: `vpn:${a.name}`, account: a.user, secret: a.pass, label: `VPN ${a.name}` }).catch(() => {});
-              run(setMsg, 'net-vpn-credentials', `${a.name}\n${a.user}\n${a.pass}`).then((r) => r != null && up({ name: a.name }));
+              if (apass.native && apass.filled) {
+                // lord-server keeps it in the keyring and sends net-vpn-credentials itself
+                sent(setMsg, lord.net.vpnCredentials(a.name, a.user, apass.take()), 'net-vpn-credentials').then((r) => r != null && up({ name: a.name }));
+                return;
+              }
+              const pw = apass.native ? '' : apass.text;
+              apass.clear();
+              if (pw) keyring.set('settings', { service: `vpn:${a.name}`, account: a.user, secret: pw, label: `VPN ${a.name}` }).catch(() => {});
+              run(setMsg, 'net-vpn-credentials', `${a.name}\n${a.user}\n${pw}`).then((r) => r != null && up({ name: a.name }));
             }} />
           </Actions>
         </View>
@@ -695,7 +792,7 @@ function VpnPage({ net }) {
           return (
             <SettingRow key={v.name} minHeight={52} icon={<StatusDot color={on ? tint.ok : st.running ? tint.warn : tint.off} />}
               label={v.name} labelStyle={{ fontWeight: 600 }} hint={lines.join('\n')}>
-              {isAdmin && v.type === 'openvpn' && v.needsAuth && <Button small label={tr('network.vpn.credentials')} onClick={() => setAuth({ name: v.name, user: '', pass: '' })} />}
+              {isAdmin && v.type === 'openvpn' && v.needsAuth && <Button small label={tr('network.vpn.credentials')} onClick={() => { apass.clear(); setAuth({ name: v.name, user: '' }); }} />}
               {editable && (
                 <MenuButton small title={tr('network.vpn.more')}
                   items={[{ label: tr('network.vpn.edit'), disabled: busy, onClick: () => startEdit(v) }]} />

@@ -11,7 +11,7 @@
     "es": "Otros sistemas en ventanas de tu escritorio, a velocidad nativa: Linux desde la 0.8.8.5, desde la 0.8.9.5 Windows 11, sonido, redes de verdad, 3D para Linux y un portapapeles que solo se mueve cuando pegás, y desde la 0.8.9.6 máquinas cifradas, dispositivos USB y Whonix.",
     "pt": "Outros sistemas em janelas do seu desktop, em velocidade nativa: Linux desde a 0.8.8.5, desde a 0.8.9.5 Windows 11, som, redes de verdade, 3D para Linux e uma área de transferência que só se move quando você cola, e desde a 0.8.9.6 máquinas criptografadas, dispositivos USB e Whonix."
   },
-  "lumo": {
+  "alma": {
     "pose": "three-quarter",
     "intro": {
       "en": "I keep every machine in a room of its own. What you copy here goes in only when something there pastes, and what it copies comes out only while you are using it.",

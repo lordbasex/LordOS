@@ -6,5 +6,9 @@
   "cancel": "Anulează",
   "up": "Sus",
   "name": "Nume",
-  "folder": "Dosar"
+  "folder": "Dosar",
+  "pick.title": "{app} a căutat „{query}” în fișierele tale",
+  "pick.body": "Bifează ce poate citi {app}. Primește doar numele și fragmentele bifate aici, nimic din rest.",
+  "pick.none": "Nu s-a găsit nimic. {app} nu află nimic în plus.",
+  "pick.share": "Partajează selecția ({count})"
 }

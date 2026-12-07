@@ -57,9 +57,17 @@ function barPrint() {
 }
 // (0.8.9.6.3) Classic and Workspaces: the app's icon is a button that opens the window menu ("Linux apps: one menu bar")
 const BEFORE = { default: '256f8f7c', classic: '8d347b5', workspaces: 'e44494a9' }[theme];
+// (0.8.10) the maximize button holds what watches the pointer for the SDK's tiling menu (sdk/maximizemenu.jsx
+// MaximizeHover: one node inside it, nothing drawn); with that menu switched off the bar is node for node the one above
+const NOW = { default: 'd3cc85c3', classic: 'cb6279d0', workspaces: 'a1f0fbf8' }[theme];
 const print0 = barPrint();
-if (process.env.VERBOSE || BEFORE === 'TBD') console.log(`ok bar fingerprint ${theme} ${print0}`);
-check('nothing saved: the title bar is drawn exactly as before the setting existed', print0, BEFORE);
+if (process.env.VERBOSE || NOW === 'TBD') console.log(`ok bar fingerprint ${theme} ${print0}`);
+check('nothing saved: the title bar is drawn as before, plus the maximize button\'s watcher', print0, NOW);
+sdk.settings.set({ windowMaximizeMenu: false });
+await flush();
+check('...and with the maximize button\'s menu off, exactly as before the settings existed', barPrint(), BEFORE);
+sdk.settings.set({ windowMaximizeMenu: true });
+await flush();
 const sizes = { normal: 1, large: 1.25, xlarge: 1.5 };
 for (const [size, k] of Object.entries(sizes)) {
   sdk.settings.set({ windowButtonSize: size });

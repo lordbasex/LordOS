@@ -17,7 +17,7 @@
 #include "webask.h"
 #include "writebus.h"
 #include "handsbus.h"
-#include "../llm/lumo.h"
+#include "../llm/alma.h"
 #include "webalive.h"
 #include "../hw/hw.h"
 #include "../hw/jbuf.h"
@@ -55,6 +55,7 @@
 static DConn conn;
 static int up;
 static int only_web;                        /* another program serves the portal: only org.lordos.WebApps1 here */
+static int fm_up;                           /* org.freedesktop.FileManager1 is ours ("Show in folder", fm_call) */
 
 /* valores actuales */
 static int dark = 1;
@@ -489,7 +490,9 @@ void portal_file_chosen(int id, const char *const *paths, int n) {
 enum { O_URI = PORTAL_URI, O_FILE = PORTAL_FILE, O_FOLDER = PORTAL_FOLDER, O_REVEAL = PORTAL_REVEAL };
 static const char *const open_kinds[] = { "uri", "file", "folder", "reveal" };
 /* seen: the local file as it was when the app asked, checked again before the shell opens it (portal_open_still) */
-typedef struct { int id, kind, shown; uint32_t serial; char sender[256], handle[400]; char *target; PortalSeen seen; } Open;
+/* fm: asked through org.freedesktop.FileManager1, which has no Request object: nothing is answered when it is done.
+ * Every caller is asked of the bus with GetConnectionCredentials (ProcessID and ProcessFD) */
+typedef struct { int id, kind, shown, fm; uint32_t serial; char sender[256], handle[400]; char *target; PortalSeen seen; } Open;
 static Open opens[MAX_OPENS];
 static int nopens, open_seq;
 
@@ -508,8 +511,9 @@ static int hexval(char c) {
     return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
 }
 
-/* file:///path or file://localhost/path, %XX decoded (a NUL is refused) */
-static int file_uri_kind(const char *uri, char *real, PortalSeen *seen) {
+/* file:///path or file://localhost/path, %XX decoded (a NUL is refused); kind O_FILE (a file or a folder to open)
+ * or O_REVEAL (anything lord.fs may show, to select in Files) */
+static int file_uri_kind(const char *uri, int kind, char *real, PortalSeen *seen) {
     const char *p = uri + 7;
     if (!strncasecmp(p, "localhost/", 10)) p += 9;
     if (*p != '/') return -1;
@@ -524,7 +528,7 @@ static int file_uri_kind(const char *uri, char *real, PortalSeen *seen) {
         p += 2;
     }
     name[o] = 0;
-    return portal_file_kind(name, O_FILE, real, seen);
+    return portal_file_kind(name, kind, real, seen);
 }
 
 /* a{sv} options: only handle_token is read (writable, ask and activation_token are not needed here) */
@@ -554,13 +558,136 @@ static void comm_of(unsigned pid, char *comm, size_t n) {
     comm[strcspn(comm, "\n")] = 0;
 }
 
-static void open_show(Open *o, unsigned pid) {
+static int fm_sandboxed(unsigned pid, const char *who);
+
+int portal_pidfd_is(int pidfd, unsigned pid) {
+    if (pidfd < 0 || !pid) return 0;
+    char p[64], line[128];
+    snprintf(p, sizeof p, "/proc/self/fdinfo/%d", pidfd);
+    FILE *f = fopen(p, "re");
+    long got = 0;
+    int seen = 0;
+    while (f && fgets(line, sizeof line, f)) if (!strncmp(line, "Pid:", 4)) { got = strtol(line + 4, NULL, 10); seen = 1; }
+    if (f) fclose(f);
+    return seen && got > 0 && (unsigned long)got == pid;
+}
+
+/* GetConnectionCredentials' a{sv}: ProcessID (u) and ProcessFD (h, the message's own fd, not dup'd); anything else
+ * skipped. An error or a malformed answer gives neither. */
+static void open_creds(const DMsg *m, uint32_t *pid, int *pidfd) {
+    *pid = 0;
+    *pidfd = -1;
+    if (m->type != DBUS_RETURN || !m->sig || strcmp(m->sig, "a{sv}")) return;
+    DRd r;
+    dr_init(&r, m);
+    size_t end = dr_arr(&r, 8);
+    while (!r.err && dr_more(&r, end)) {
+        dr_struct(&r);
+        const char *key = dr_str(&r, NULL), *vs = dr_variant(&r);
+        if (r.err || !key || !vs) break;
+        if (!strcmp(key, "ProcessID") && !strcmp(vs, "u")) *pid = dr_u32(&r);
+        else if (!strcmp(key, "ProcessFD") && !strcmp(vs, "h")) {
+            uint32_t i = dr_u32(&r);
+            if (!r.err && i < (uint32_t)m->n_fds && m->fds[i] >= 0) *pidfd = m->fds[i];
+        } else dr_skip(&r, vs);
+    }
+    if (r.err) { *pid = 0; *pidfd = -1; }
+}
+
+/* A process's parent and owner from /proc/<pid>/status: 0 ok */
+static int proc_parent(unsigned pid, unsigned *ppid, unsigned *uid) {
+    char path[48], line[256];
+    snprintf(path, sizeof path, "/proc/%u/status", pid);
+    FILE *f = fopen(path, "re");
+    if (!f) return -1;
+    int got = 0;
+    while (got != 3 && fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "PPid:", 5)) { *ppid = (unsigned)strtoul(line + 5, NULL, 10); got |= 1; }
+        else if (!strncmp(line, "Uid:", 4)) { *uid = (unsigned)strtoul(line + 4, NULL, 10); got |= 2; }
+    }
+    fclose(f);
+    return got == 3 ? 0 : -1;
+}
+
+/* Whether anc is pid's parent, grandparent… (at most max steps), every step a process of this user. */
+static int proc_descends(unsigned pid, unsigned anc, int max) {
+    for (int depth = 0; depth < max && pid > 1; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(pid, &pp, &uid) || uid != (unsigned)getuid()) return 0;
+        if (pp == anc) return 1;
+        if (pp <= 1 || pp == pid || pp == (unsigned)getpid()) return 0;
+        pid = pp;
+    }
+    return 0;
+}
+
+/* The one program the descent rule trusts (tests point it at their own build). */
+const char *portal_lord_open_path = "/usr/lib/lordos/bin/lord-open";
+
+/* pid runs lord-open: the kernel's /proc/<pid>/exe is the same file (device and inode) as the installed one, read
+ * while the bus's pidfd of the caller (ProcessFD) still names that pid before and after (portal_pidfd_is), so a pid
+ * reused meanwhile is caught; no pidfd, no match. A copy elsewhere, another program or a comm set to "lord-open"
+ * never matches. */
+static int runs_lord_open(unsigned pid, int pidfd) {
+    if (!portal_pidfd_is(pidfd, pid)) return 0;
+    char exe[48];
+    struct stat a, b;
+    snprintf(exe, sizeof exe, "/proc/%u/exe", pid);
+    int same = !stat(exe, &a) && !stat(portal_lord_open_path, &b) && S_ISREG(a.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+    return same && portal_pidfd_is(pidfd, pid);
+}
+
+/* lord-open started by the app with the keyboard (ws231 QA): Chromium opens a download with xdg-open, which runs
+ * lord-open, and Chromium's browser process has moved out of its launcher scope into the user's own service manager
+ * (sec/appid.h), so neither the pid nor the scope matches. A process is created as its parent's child and no other app
+ * can put one under the app in front. Only for lord-open itself (runs_lord_open), with no app scope of its own (an app
+ * with a scope is judged by it: a different app is never the front one by descent), outside any sandbox
+ * (/.flatpak-info), at most 4 steps up (lord-open ← xdg-open's shell ← the app), and never when the focused pid is
+ * lord-server or one of its ancestors: every app is lord-server's child. who: the caller's app (appid_of_pid), "" none; pidfd: the bus's of pid (ProcessFD). */
+int portal_started_by_front(unsigned pid, int pidfd, int fp, const char *who) {
+    if (!pid || fp <= 1 || (unsigned)fp == pid || fp == (int)getpid() || (who && who[0])) return 0;
+    char f[64];
+    snprintf(f, sizeof f, "/proc/%u/root/.flatpak-info", pid);
+    if (access(f, F_OK) == 0) return 0;
+    for (unsigned me = (unsigned)getpid(), depth = 0; me > 1 && depth < 64; depth++) {
+        unsigned pp = 0, uid = 0;
+        if (proc_parent(me, &pp, &uid)) break;
+        if (pp == (unsigned)fp) return 0;
+        if (pp == me) break;
+        me = pp;
+    }
+    return runs_lord_open(pid, pidfd) && proc_descends(pid, (unsigned)fp, 4) && portal_pidfd_is(pidfd, pid);
+}
+
+/* pidfd: the caller's, from the bus (GetConnectionCredentials' ProcessFD), -1 when it gave none. Every check made through
+ * the pid (its scope, its root, lord-open's file and parents) is held to it: the process must still be the one the bus
+ * named afterwards (portal_pidfd_is), so a caller that exited and whose pid was taken meanwhile is never trusted. A
+ * FileManager1 caller without that is refused (as an unknown caller); an OpenURI one is not in front (the person is
+ * asked). */
+static void open_show(Open *o, unsigned pid, int pidfd) {
+    if (o->fm && !portal_pidfd_is(pidfd, pid)) pid = 0;
     int fp = wl_focus_pid();
     char who[128] = "", front_app[128] = "", comm[32] = "";
     int front = pid && fp > 0 && (int)pid == fp;
     if (pid && appid_of_pid(pid, who, sizeof who) != 0) who[0] = 0;
     if (!front && who[0] && fp > 0 && appid_of_pid((unsigned)fp, front_app, sizeof front_app) == 0) front = !strcmp(who, front_app);
+    if (!front) front = portal_started_by_front(pid, pidfd, fp, who);
+    if (o->fm && fm_sandboxed(pid, who)) {        /* nothing reaches the shell; the call was answered already */
+        fprintf(stderr, "portal: FileManager1 from a sandboxed or unknown caller (%s): not shown\n", who[0] ? who : "?");
+        open_drop((int)(o - opens), 0);
+        return;
+    }
     comm_of(pid, comm, sizeof comm);
+    if (!portal_pidfd_is(pidfd, pid)) {            /* gone while being checked, or no pidfd: its pid may be another's */
+        if (o->fm) {
+            fprintf(stderr, "portal: FileManager1 caller left while being checked: not shown\n");
+            open_drop((int)(o - opens), 0);
+            return;
+        }
+        front = 0;
+        who[0] = 0;
+        comm[0] = 0;
+    }
     HBuf j = { 0 };
     hb_printf(&j, "{\"id\":%d,\"kind\":\"%s\",\"front\":%s,\"target\":", o->id, open_kinds[o->kind], front ? "true" : "false");
     hb_str(&j, o->target);
@@ -570,9 +697,11 @@ static void open_show(Open *o, unsigned pid) {
     char *json = hb_take(&j);
     o->shown = 1;
     if (json) hw_emit("portal-open", json);
-    else { respond(o->sender, o->handle, 2); open_drop((int)(o - opens), 0); }
+    else { if (!o->fm) respond(o->sender, o->handle, 2); open_drop((int)(o - opens), 0); }
     free(json);
 }
+
+static void open_add(const DMsg *m, int kind, const char *target, const PortalSeen *seen, const char *token);
 
 static void open_call(const DMsg *m, int by_fd, int reveal) {
     if (!m->sig || strcmp(m->sig, by_fd ? "sha{sv}" : "ssa{sv}") || !m->sender) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments"); return; }
@@ -594,35 +723,42 @@ static void open_call(const DMsg *m, int by_fd, int reveal) {
         int ok = !r.err && n > 0 && n <= URI_MAX;
         for (uint32_t i = 0; ok && i < n; i++) ok = (unsigned char)uri[i] > 0x20 && uri[i] != 0x7f;
         if (!ok) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "uri"); return; }
-        if (!strncasecmp(uri, "file://", 7)) kind = file_uri_kind(uri, real, &seen);
+        if (!strncasecmp(uri, "file://", 7)) kind = file_uri_kind(uri, O_FILE, real, &seen);
         else if (portal_web_host(uri, host, sizeof host)) { dbus_error(&conn, m, "org.freedesktop.portal.Error.NotAllowed", "not a web address apps may open"); return; }
         else target = uri;
     }
     const char *token = opt_token(&r);
     if (r.err) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "options"); return; }
     if (kind < 0) { dbus_error(&conn, m, "org.freedesktop.portal.Error.NotAllowed", "not a file apps may open"); return; }
+    open_add(m, kind, target, &seen, token);
+}
+
+/* A checked request becomes one the shell hears of once the bus says who asked. token NULL: asked through
+ * FileManager1, answered now with nothing (no Request object, no Response later). */
+static void open_add(const DMsg *m, int kind, const char *target, const PortalSeen *seen, const char *token) {
     Open *o = &opens[nopens];
     memset(o, 0, sizeof *o);
     o->id = ++open_seq;
     o->kind = kind;
-    o->seen = seen;
+    o->seen = *seen;
+    o->fm = !token;
     snprintf(o->sender, sizeof o->sender, "%s", m->sender);
-    request_path(m->sender, token, o->id, o->handle, sizeof o->handle);
+    if (token) request_path(m->sender, token, o->id, o->handle, sizeof o->handle);
     if (!(o->target = strdup(target))) { dbus_error(&conn, m, "org.freedesktop.portal.Error.Failed", "memory"); return; }
     nopens++;
     DBuf b;
     dw_init(&b);
-    dw_str(&b, o->handle);
-    dbus_reply(&conn, m, "o", &b);
+    if (token) dw_str(&b, o->handle);
+    dbus_reply(&conn, m, token ? "o" : NULL, token ? &b : NULL);
     dw_free(&b);
-    /* who asked: the bus answers from the socket's credentials, never the app */
+    /* who asked: the bus answers from the socket's credentials (its pid and a pidfd of it), never the app */
     dw_init(&b);
     dw_str(&b, m->sender);
     DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus",
-               .member = "GetConnectionUnixProcessID", .dest = "org.freedesktop.DBus", .sig = "s" };
+               .member = "GetConnectionCredentials", .dest = "org.freedesktop.DBus", .sig = "s" };
     o->serial = dbus_send(&conn, &h, &b);
     dw_free(&b);
-    if (!o->serial) open_show(o, 0);        /* unknown: treated as an app in the background */
+    if (!o->serial) open_show(o, 0, -1);    /* unknown: treated as an app in the background (FileManager1: refused) */
 }
 
 int portal_open_still(int id) {
@@ -635,10 +771,87 @@ int portal_open_still(int id) {
 void portal_open_done(int id, int code) {
     for (int i = 0; i < nopens; i++)
         if (opens[i].id == id && opens[i].shown) {
-            respond(opens[i].sender, opens[i].handle, code == 0 ? 0 : code == 1 ? 1 : 2);
+            if (!opens[i].fm) respond(opens[i].sender, opens[i].handle, code == 0 ? 0 : code == 1 ? 1 : 2);
             open_drop(i, 0);
             return;
         }
+}
+
+/* ---- org.freedesktop.FileManager1 ----
+ * "Show in folder" from Linux apps that are not in a sandbox: Chromium, Firefox, Electron apps and GTK 4's
+ * GtkFileLauncher call ShowItems on the session bus (GNOME's Files serves it there), and without an owner they
+ * fall back to nothing or to an app LordOS doesn't have. Here it is OpenURI's OpenDirectory under another name:
+ * the same checks (portal_file_kind: inside the home folder or the user's disks, not a protected folder), the same
+ * shell code (hw event "portal-open": Files on the folder with the item selected, or Files in the folder), and the
+ * same rule that an app in the background makes the person confirm it (open_show). Only the first URI is used
+ * (a request is one Files window), only file:// URIs; ShowFolders on a file shows the file instead of opening it,
+ * so nothing here ever opens a file with an app. ShowItemProperties shows the item, as LordOS has no other
+ * properties window to open from here. The method answers at once with nothing, and the same for a path that is
+ * missing or not allowed (no existence oracle: such a request just never reaches the shell); an app that leaves the
+ * bus takes its request with it, as an OpenURI one. Only for apps outside a sandbox: a Flatpak caller (or any whose
+ * pid the bus can't give) is never shown anything (fm_sandboxed); it has OpenURI.OpenDirectory with an fd. */
+#define FM_NAME  "org.freedesktop.FileManager1"
+#define FM_PATH  "/org/freedesktop/FileManager1"
+#define FM_IFACE "org.freedesktop.FileManager1"
+#define FM_URIS  64                         /* more URIs than this in one call is no person's selection */
+
+static const char fm_xml[] =
+    "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\"\n"
+    " \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n"
+    "<node>\n"
+    " <interface name=\"org.freedesktop.FileManager1\">\n"
+    "  <method name=\"ShowFolders\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    "  <method name=\"ShowItems\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    "  <method name=\"ShowItemProperties\"><arg type=\"as\" name=\"URIs\" direction=\"in\"/><arg type=\"s\" name=\"StartupId\" direction=\"in\"/></method>\n"
+    " </interface>\n"
+    "</node>\n";
+
+/* folders: ShowFolders (a folder opens in Files, a file is shown in its folder); else the item is shown */
+static void fm_call(const DMsg *m, int folders) {
+    if (!m->sig || strcmp(m->sig, "ass") || !m->sender) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments"); return; }
+    if (nopens >= MAX_OPENS) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.LimitsExceeded", "too many requests"); return; }
+    DRd r;
+    dr_init(&r, m);
+    size_t end = dr_arr(&r, 4);
+    const char *first = NULL;
+    uint32_t n = 0, count = 0;
+    while (!r.err && dr_more(&r, end)) {
+        uint32_t l = 0;
+        const char *u = dr_str(&r, &l);
+        if (!first && !r.err) { first = u; n = l; }
+        count++;
+    }
+    dr_str(&r, NULL);                       /* the startup id: the window that opens is the shell's */
+    int ok = !r.err && first && count <= FM_URIS && n > 7 && n <= URI_MAX && !strncasecmp(first, "file://", 7);
+    for (uint32_t i = 0; ok && i < n; i++) ok = (unsigned char)first[i] > 0x20 && first[i] != 0x7f;
+    /* the URI's form alone (never what is on disk) decides InvalidArgs: no host but localhost, every %XX two hex
+     * digits and never %00 */
+    const char *p = ok ? first + 7 : "";
+    if (!strncasecmp(p, "localhost/", 10)) p += 9;
+    ok = ok && *p == '/';
+    for (const char *q = p; ok && *q; q++)
+        if (*q == '%') { ok = hexval(q[1]) >= 0 && hexval(q[2]) >= 0 && (q[1] != '0' || q[2] != '0'); q += ok ? 2 : 0; }
+    if (!ok) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "one or more file:// URIs"); return; }
+    char real[PATH_MAX] = "";
+    PortalSeen seen = { 0 };
+    int kind = folders ? file_uri_kind(first, O_FILE, real, &seen) : -1;
+    if (kind != O_FOLDER) kind = file_uri_kind(first, O_REVEAL, real, &seen);
+    /* No existence oracle: a well-formed request is answered the same whether the path is there, allowed or not;
+     * one that isn't simply never reaches the shell. */
+    if (kind < 0) { dbus_reply(&conn, m, NULL, NULL); return; }
+    open_add(m, kind, real, &seen, NULL);
+}
+
+/* A FileManager1 caller in a sandbox (a Flatpak app with the name allowed through its bus proxy): its paths are not
+ * the host's, and showing host files on its word would let it point the person at, or probe, folders outside its
+ * sandbox. It has OpenURI.OpenDirectory with an fd instead. Its root-owned app-lordos-fp-<id>.scope says so, and so
+ * does a /.flatpak-info in its root (an app started some other way). An unknown caller is refused as well. */
+static int fm_sandboxed(unsigned pid, const char *who) {
+    if (!pid) return 1;
+    if (!strncmp(who, "flatpak:", 8)) return 1;
+    char f[64];
+    snprintf(f, sizeof f, "/proc/%u/root/.flatpak-info", pid);
+    return access(f, F_OK) == 0;
 }
 
 /* ---- org.freedesktop.portal.Inhibit and org.freedesktop.ScreenSaver ----
@@ -1755,6 +1968,8 @@ void portal_cast_away(int away) {
     if (away) csm_token_drop(&csm, NULL);
 }
 
+int portal_session_away(void) { return cast_away; }
+
 void portal_cast_tokens_drop(void) { csm_token_drop(&csm, NULL); }
 
 void portal_cast_stop(int id) {
@@ -2211,7 +2426,7 @@ static void on_reply(const DMsg *m) {
     if (webalive_reply(m)) return;          /* a lord-web's answer to lord-server's Ping (webalive.h) */
     if (!m->sender || strcmp(m->sender, "org.freedesktop.DBus")) return;
     if (webask_reply(&conn, m)) return;
-    if (writebus_reply(&conn, m)) return;      /* the uid of a `lumo` command's caller (writebus.h) */
+    if (writebus_reply(&conn, m)) return;      /* the uid of a `alma` command's caller (writebus.h) */
     if (handsbus_reply(&conn, m)) return;      /* the uid of an agent's caller (lordos-mcp, handsbus.h) */
     for (int i = 0; i < ngsess; i++) {
         if (gsess[i].known || gsess[i].serial != m->reply_serial) continue;
@@ -2245,8 +2460,9 @@ static void on_reply(const DMsg *m) {
     for (int i = 0; i < nopens; i++) {
         if (opens[i].shown || opens[i].serial != m->reply_serial) continue;
         uint32_t pid = 0;
-        if (m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u")) { DRd r; dr_init(&r, m); pid = dr_u32(&r); if (r.err) pid = 0; }
-        open_show(&opens[i], pid);
+        int pidfd = -1;
+        open_creds(m, &pid, &pidfd);
+        open_show(&opens[i], pid, pidfd);   /* pidfd is the message's: closed with it */
         return;
     }
 }
@@ -2347,9 +2563,9 @@ static void handle(const DMsg *m) {
         webask_call(&conn, m);
         return;
     }
-    /* ✨ AI Writing for the `lumo` command (writebus.h) */
-    if (m->path && !strcmp(m->path, LUMO_BUS_PATH)) {
-        if (!m->dest || strcmp(m->dest, LUMO_BUS_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+    /* ✨ AI Writing for the `alma` command (writebus.h) */
+    if (m->path && !strcmp(m->path, ALMA_BUS_PATH)) {
+        if (!m->dest || strcmp(m->dest, ALMA_BUS_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
         writebus_call(&conn, m);
         return;
     }
@@ -2360,6 +2576,20 @@ static void handle(const DMsg *m) {
         return;
     }
     if (only_web) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+    /* FileManager1: only on its own path and name */
+    if (m->path && !strcmp(m->path, FM_PATH)) {
+        if (!fm_up || !m->dest || strcmp(m->dest, FM_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+        if (!strcmp(mem, "Introspect")) {
+            DBuf b;
+            dw_init(&b);
+            dw_str(&b, fm_xml);
+            dbus_reply(&conn, m, "s", &b);
+            dw_free(&b);
+        } else if (!strcmp(iface, FM_IFACE) && !strcmp(mem, "ShowFolders")) fm_call(m, 1);
+        else if (!strcmp(iface, FM_IFACE) && (!strcmp(mem, "ShowItems") || !strcmp(mem, "ShowItemProperties"))) fm_call(m, 0);
+        else dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownMethod", "unknown method");
+        return;
+    }
     if (!strcmp(mem, "Introspect")) {
         DBuf b;
         dw_init(&b);
@@ -2456,7 +2686,7 @@ int portal_start(void) {
     /* with fds: OpenFile and OpenDirectory hand the file over as one */
     if (fd < 0 || dbus_open_fds(&conn, fd, 2000)) { if (fd >= 0) dbus_close(&conn); return -1; }
     int web = own_name(WEBASK_NAME);
-    int writing = own_name(LUMO_BUS_NAME);
+    int writing = own_name(ALMA_BUS_NAME);
     int hands = own_name(HANDS_BUS_NAME);
     if (!own_name(BUS_NAME)) {
         fprintf(stderr, "portal: %s is already served by another program (xdg-desktop-portal); not serving Settings\n", BUS_NAME);
@@ -2464,6 +2694,7 @@ int portal_start(void) {
         only_web = 1;                       /* web apps still ask their questions here */
     }
     int ss = !only_web && own_name(SS_NAME);
+    fm_up = !only_web && own_name(FM_NAME);
     gs_load();
     /* the connections that leave the bus: their holds and requests go with them */
     DBuf b;
@@ -2478,10 +2709,11 @@ int portal_start(void) {
     webask_attach(&conn);                   /* lord-server's own calls to web apps (Show) */
     webalive_attach(&conn);                 /* and their Ping: a lord-web that stopped answering is started again */
     if (!only_web)
-        fprintf(stderr, "portal: Settings, FileChooser, OpenURI, Inhibit, GlobalShortcuts, ScreenCast, Screenshot and Notification on the session bus%s\n",
-                ss ? ", and " SS_NAME : " (" SS_NAME " is another program's)");
+        fprintf(stderr, "portal: Settings, FileChooser, OpenURI, Inhibit, GlobalShortcuts, ScreenCast, Screenshot and Notification on the session bus%s%s\n",
+                ss ? ", and " SS_NAME : " (" SS_NAME " is another program's)", fm_up ? ", and " FM_NAME : "");
+    if (!only_web && !fm_up) fprintf(stderr, "portal: %s is another program's: Show in folder goes there\n", FM_NAME);
     if (!web) fprintf(stderr, "portal: %s is another program's: web apps can't ask for permissions\n", WEBASK_NAME);
-    if (!writing) fprintf(stderr, "portal: %s is another program's: the lumo command can't write here\n", LUMO_BUS_NAME);
+    if (!writing) fprintf(stderr, "portal: %s is another program's: the alma command can't write here\n", ALMA_BUS_NAME);
     if (!hands) fprintf(stderr, "portal: %s is another program's: no agent can use this desktop (Hands)\n", HANDS_BUS_NAME);
     return 0;
 }
@@ -2629,6 +2861,39 @@ static void keyfile_write(void) {
         fprintf(stderr, "lord-server: %s not saved: %s\n", path, strerror(errno));
 }
 
+/* GTK 4's user style sheet with LordOS's window buttons (gtktheme.h, GTK4_CSS_MARK): on bgsave's worker, the file's
+ * current text decides (no link followed); NULL leaves it as it is. bgsave hands over "" both for no file and for one
+ * it didn't read (a link, a FIFO, one too big or not readable): what is there now must be nothing, or the regular file
+ * of the size read (gtk4_css_may_replace), or a person's file would be replaced by the rename. */
+static char *gtk4css_edit(const char *dst, const char *old, size_t oldlen, const char *data, size_t len, size_t *outlen) {
+    if (!gtk4_css_should_write(old, oldlen, data)) return NULL;
+    struct stat st;
+    int exists = !lstat(dst, &st);
+    if (!exists && errno != ENOENT) return NULL;        /* can't tell (the folder is a file, no access): left alone */
+    if (!gtk4_css_may_replace(exists, exists && S_ISREG(st.st_mode), exists ? (long long)st.st_size : 0, oldlen)) return NULL;
+    keyfile_dirs(dst);
+    char *buf = malloc(len + 1);
+    if (!buf) return NULL;
+    memcpy(buf, data, len);
+    buf[len] = 0;
+    *outlen = len;
+    return buf;
+}
+
+static void gtk4css_write(int style) {
+    const char *home = getenv("HOME");
+    if (!home) return;
+    char path[600], tmp[620], text[512];
+    snprintf(path, sizeof path, "%s/.config/gtk-4.0/gtk.css", home);
+    /* a new name each time (mkstemp, 0600) next to it: nothing of someone else's is opened if the folder is a link */
+    snprintf(tmp, sizeof tmp, "%s/.config/gtk-4.0/.gtk.css-lordos.XXXXXX", home);
+    const char *sheet = gtk4_css_sheet(style);
+    struct stat st;
+    gtk4_css_text(text, sizeof text, sheet, !stat(sheet, &st) && S_ISREG(st.st_mode));
+    if (bgsave_edit(path, tmp, gtk4css_edit, text, strlen(text), BGS_UNIQUE))
+        fprintf(stderr, "lord-server: %s not saved: %s\n", path, strerror(errno));
+}
+
 static int theme_installed(const char *name) {
     char p[256];
     struct stat st;
@@ -2701,4 +2966,9 @@ void portal_set(int is_dark, const double rgb[3], const char *accent_name, const
         written = 1;
         keyfile_write();
     }
+    /* GTK 4's user style sheet follows the look of the style's buttons (round or flat), not the mode: the sheet's
+     * colors follow the app's own */
+    static int css_style = -1;
+    int style = gtk_button_style(button_style);
+    if (style != css_style) { css_style = style; gtk4css_write(style); }
 }

@@ -6,11 +6,11 @@
 import {
   View, Text, Image, MediaView, Segmented, ScrollView, fs, FilePicker, Toggle, Terminal, Overlay, term, addListener, media, screen, openFileWithApps, useAppWindow, useWindowState, useStore, wm, windows, clipboard, notify, revealPath, openFolder,
   inhibitShortcuts, useNarrow, requestPermission, markDeviceUse, useFilesDrop, FilesDropHint, admin, t as tr, useSound, microphones,
-  hasTextFocus, settings, useWindowsOutOfSight, displayFor, workAreaOf, direction,
+  hasTextFocus, settings, useWindowsOutOfSight, displayFor, workAreaOf, direction, ChoiceDialog, statusText,
 } from '@lordos/sdk';
 import CATALOG from '../../assets/machines/systems.json';
 import { useEffect, useRef, useState } from 'react';
-import { installError, startPhase, playStarts, stateView, offers2d, restartsAgain, closesOnStop, offHint, actionsFor, toPicture, guestSize, refreshRate, wheelSteps, budgetPlan, failCause, failActions, pipFrame, actualFrame, infoLines, isolationGaps, usage, CTRL_ALT_DEL, windowTitle, closeChoice, resolutions, agentLines, agentTone, clipNeedsTool, clipTo, clipFrom, clipInUse, clipBlocked, unreadableOf, clipAskEmpty, clipAskRequest, clipAskPush, clipAskCopied, clipAskAnswer, clipAskTick, clipAskShown, thumbSrc, AGENT_CAPS, guestWindows, mountCommand, noSuspend, soundOf, soundDevs, audible, muteToggle, micLive, micAsk, dropBlocker, copyLine, midName, guestFolder, followStuck, appsBlocker, transferState, dropWay, winfspFor, autoTransferSetup, toolsOutdated, runningWindows, runningKey, launcherApps, latchToggle, latchKeyUp, comboSend, familyOf, guestKeys, toolsWant, toolsLine, toolsAutoStep, toolsAutoOn, toolsAutoFailed, TOOLS_TRIES, launchPending, discOffer, discCommands, discCanCopy, scaleFrame, shapeFrame, SCALES, deviceDots, cableOffered, usbRows, usbCamLive, usbMicLive, usbNeedsPerm, toolsSnapOk, APPS_GUEST_LORDOS } from './model.js';
+import { kvmGate, kvmNotAllowed, installError, startPhase, playStarts, stateView, offers2d, restartsAgain, closesOnStop, offHint, actionsFor, toPicture, guestSize, refreshRate, wheelSteps, budgetPlan, failCause, failActions, pipFrame, actualFrame, infoLines, isolationGaps, usage, CTRL_ALT_DEL, windowTitle, closeChoice, resolutions, agentLines, agentTone, clipNeedsTool, clipTo, clipFrom, clipInUse, clipBlocked, unreadableOf, clipAskEmpty, clipAskRequest, clipAskPush, clipAskCopied, clipAskAnswer, clipAskTick, clipAskShown, thumbSrc, AGENT_CAPS, guestWindows, mountCommand, noSuspend, soundOf, soundDevs, audible, muteToggle, micLive, micAsk, dropBlocker, copyLine, midName, guestFolder, followStuck, appsBlocker, transferState, dropWay, winfspFor, autoTransferSetup, toolsOutdated, runningWindows, runningKey, launcherApps, latchToggle, latchKeyUp, comboSend, familyOf, guestKeys, toolsWant, toolsLine, toolsAutoStep, toolsAutoOn, toolsAutoFailed, TOOLS_TRIES, launchPending, discOffer, discCommands, discCanCopy, scaleFrame, shapeFrame, SCALES, deviceDots, cableOffered, usbRows, usbCamLive, usbMicLive, usbNeedsPerm, toolsSnapOk, APPS_GUEST_LORDOS } from './model.js';
 import { useAppsMode, appsMenuItems, guests, guestFocus, CLIP_HOLD_MS, launchGuest } from './appsmode.jsx';
 import { launchAsks, dropLaunchAsk } from './guestlaunch.js';
 import { launchAskStep } from '../../sdk/guestappsmodel.js';
@@ -620,6 +620,13 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     setName(m.name); setIso(m.iso || '');
     setLog('');
     const active = stateView(m.state, m.reason).active;
+    // hardware virtualization (GitHub #308): a KVM machine whose /dev/kvm this account can't open yet is not handed to
+    // lord-vm to fail there; the window offers the closed admin action that allows it, and says so when the computer's
+    // virtualization is off
+    const kg = active ? null : kvmGate(m, lord.vm.host());
+    if (kg === 'allow') { setKvmAsk({ opts, busy: false, msg: '' }); return; }
+    if (kg === 'off') { setKvmAsk(null); setErr(tr('machines.first.offText')); return; }
+    setKvmAsk(null);
     // the resource budget (3.7): lord-server decides it for every start (lord.vm.budget, the same check lord.vm.start
     // makes); when it doesn't fit, the window offers to suspend a running machine or to start with less memory
     if (!active && lord.vm.budget) {
@@ -627,6 +634,10 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       if (b && !b.ok) { setOver({ b, m, plan: budgetPlan(b, lord.vm.list(), m), waiting: '' }); return; }
     }
     setOver(null);
+    // the transfer folder (6.7.1, #292): may this machine write into it? Asked the first time it starts from its window,
+    // a person-only question (handsDeny; lord.vm.setTransferWrite is refused to an agent's input). Not answered: read-only
+    if (!active && m.transfer && lord.vm.transferWrite && lord.vm.transferWrite(dir) === 'ask') { setXferAsk({ name: m.name, opts }); return; }
+    setXferAsk(null);
     // a Whonix Workstation's ▶ starts its Gateway first and waits for it, as the library and the CLI do (BUG-N: started
     // alone and its Gateway after, the link came up with no traffic)
     const gwDone = gatewayUp.delete(dir);
@@ -667,6 +678,28 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   beginRef.current = begin;
   // a start the budget refused: { b, m, plan, waiting } (waiting: the name of the machine being suspended for it)
   const [over, setOver] = useState(null);
+  // KVM is here but not allowed to this account: { opts, busy, msg } while the window asks (begin)
+  const [kvmAsk, setKvmAsk] = useState(null);
+  const allowKvm = async () => {
+    const opts = kvmAsk?.opts;
+    setKvmAsk((k) => (k ? { ...k, busy: true, msg: '' } : k));
+    let said = '';
+    try { said = statusText(await admin.run('vm-kvm', '')); } catch (e) { setKvmAsk((k) => (k ? { ...k, busy: false, msg: e?.code === 'admin.unavailable' ? tr('machines.req.notAdmin') : e?.message || '' } : k)); return; }
+    // allowed now (an access list on /dev/kvm) or only from the next login (the group): begin() finds out which
+    if (kvmNotAllowed(lord.vm.host())) { setKvmAsk((k) => (k ? { ...k, busy: false, msg: said } : k)); return; }
+    setKvmAsk(null);
+    beginRef.current(opts);
+  };
+  // the transfer folder's first question (#292): { name, opts } until the person answers; Cancel starts nothing
+  const [xferAsk, setXferAsk] = useState(null);
+  const xferAnswer = (state) => {
+    const a = xferAsk;
+    let ok = false;
+    try { ok = !!lord.vm.setTransferWrite(dir, state); } catch (e) { ok = false; }
+    setXferAsk(null);
+    if (!ok) { setErr(vmRefusal(tr('machines.cfg.refused'))); return; }
+    beginRef.current(a?.opts);
+  };
   useEffect(() => {
     if (!over?.waiting) return undefined;
     // the start goes on once the suspend freed enough; a suspend that fails or takes longer than BUDGET_WAIT_MS says so
@@ -884,7 +917,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const noticeText = !st?.notice ? '' : st.notice === 'recovered' ? tr('machines.win.recovered')
     : st.notice === 'network-back' ? tr('machines.win.netBack', { s: (Math.max(0, st.noticeCode || 0) / 1000).toFixed(1) })
     : st.notice === 'identity' ? tr(st.noticeCode === 1 ? 'machines.win.identityName' : 'machines.win.identityDone')
-    : st.notice === 'share-lost' ? (st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
+    : st.notice === 'share-lost' ? (st.noticeCode === 2 ? tr('machines.win.transferNoMarks') : st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
     : /reconnecting/.test(st.noticeText || '') ? tr('machines.win.netReconnecting') : tr('machines.win.netLost');
   const v = startPhase(sid, st, starting) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
   const a0 = actionsFor(sid ? st?.state : 'stopped');
@@ -1592,6 +1625,9 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   let card = null;
   let failed = null;
   if (err) card = <Card title={tr('machines.win.problem')} text={err} actions={[<Btn key="r" primary label={tr('machines.win.tryAgain')} onClick={() => { setErr(''); begin(); }} />]} />;
+  else if (kvmAsk) card = <Card title={tr('machines.req.kvmTitle')} text={kvmAsk.msg || tr('machines.req.kvm')} actions={[
+    <Btn key="c" label={tr('machines.cancel')} disabled={kvmAsk.busy} onClick={() => setKvmAsk(null)} />,
+    <Btn key="a" primary label={kvmAsk.busy ? tr('machines.req.allowing') : tr('machines.req.kvmAllow')} disabled={kvmAsk.busy || !admin.available()} onClick={allowKvm} />]} />;
   else if (over) card = <Card width={560} title={tr('machines.budget.title', { name: over.m.name })}
     text={over.waiting ? tr('machines.budget.waiting', { name: over.waiting }) : tr('machines.budget.text', { need: over.b.needMb, free: over.b.freeMb })}
     actions={over.waiting ? [<Btn key="c" label={tr('machines.cancel')} onClick={() => setOver(null)} />] : [
@@ -1682,6 +1718,11 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       ) : null}
       {card}
       {failed}
+      {xferAsk && !card ? (
+        <ChoiceDialog handsDeny="never" title={tr('machines.xferAsk.title', { name: xferAsk.name })} detail={tr('machines.xferAsk.text', { name: xferAsk.name })}
+          choices={[{ id: 'read', label: tr('machines.xferAsk.read') }, { id: 'write', label: tr('machines.xferAsk.write'), primary: true }]} dflt="read"
+          onChoose={xferAnswer} onCancel={() => setXferAsk(null)} cancelLabel={tr('machines.cancel')} />
+      ) : null}
       {!card && !failed && !appsActive ? <ClipAskBar ask={askBar} onAnswer={askAnswer} top={(full ? 0 : BAR) + 12} /> : null}
       {!card && !failed && gwBar?.bar ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: (full ? 0 : BAR) + 12, alignItems: 'center' }}>

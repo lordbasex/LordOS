@@ -8,7 +8,7 @@
   "sketch": { "rail": true, "pills": true, "frame": true },
   "desktopArrows": true,
   "displayApps": true,
-  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "windowMenu"],
+  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "windowMenu", "desktopIcons"],
   "windowMenu": { "opener": ["icon", "button", "titlebarRightClick", "altSpace"], "linuxMenuRow": false },
   "windowButtonsDefault": "right",
   "wallpaper": { "id": "cyberpunk-panorama", "slideshow": true },
@@ -19,5 +19,6 @@
       "choices": [["auto", "shell.ws.opt.spineAuto"], ["expanded", "shell.ws.opt.spineExpanded"], ["collapsed", "shell.ws.opt.spineCollapsed"]] },
     { "key": "spineEvery", "label": "shell.ws.opt.spineEvery", "hint": "shell.ws.opt.spineEveryHint", "toggle": true, "default": false },
     { "key": "contrast", "label": "shell.ws.opt.contrast", "hint": "shell.ws.opt.contrastHint", "toggle": true, "default": false }
-  ]
+  ],
+  "desktopIcons": {"default": false}
 }

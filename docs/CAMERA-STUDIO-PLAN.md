@@ -666,15 +666,17 @@ The effort is for one developer with the existing patterns. These are **estimate
 - **LordOS apps** read the device through lord-media while the hub serves (`STUDIO_SRC_LOOP`); the popover previews the
   hub's own ring (`lord.studio.preview` → the hub's id, `lord.studio.endPreview()`). Without the device, phase 1's own
   lord-studio per source remains.
-- **E-S3**: `tools/rpi/build-kernel.sh` builds v4l2loopback v0.15.0 out of tree into the image package
-  (`updates/v4l2loopback.ko`), records its commit in `SOURCE`, and defaults to package revision 4.
+- **E-S3**: `tools/rpi/build-kernel.sh` builds v4l2loopback out of tree into the image package
+  (`updates/v4l2loopback.ko`), records its commit in `SOURCE`, and defaults to package revision 4. Built for 0.8.10
+  (2026-12-07): `6.18.57-lordos.4-rpi-2712` with v4l2loopback v0.15.4, since v0.15.0 doesn't build against 6.18; the
+  script now runs `depmod` on the package after adding the module.
 - **Tested here**: `build/studio-hub-test`, `studio_package_test.sh`, `studio_model_test.mjs`, `suggest_engine_test.mjs`,
   the full build with and without the GPU. **To verify on a VM** (never on the maintainer's PC, which must not load
   modules): installing the package and loading the module, with and without Secure Boot; Chromium, Google's browser,
   Firefox ESR and Flatpak OBS listing "LordOS Studio" and Meet showing the effects; the idle card keeping the device
   listed; the camera light off with no reader; the indicator naming the app; `tests/fwlinux/devices.sh` step 6; whether a
-  sandboxed browser's reader process is visible in `/proc` to the same uid; the Pi kernel with the module (v0.15.0 against
-  6.18: if it doesn't build, a later 0.15.x tag).
+  sandboxed browser's reader process is visible in `/proc` to the same uid; the Pi kernel's module loading on a board
+  (built and in the 0.8.10 image with v0.15.4; v0.15.0 didn't build against 6.18).
 - **Known limits**: one streaming reader at a time (v4l2loopback 0.15's tokens), so a LordOS app and a browser can't read
   LordOS Studio together; OBS's own virtual camera found the module already loaded with our single device (fixed in 11.4
   with a second device); a same-uid process could still open `/dev/video50` as a

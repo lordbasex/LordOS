@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -117,7 +118,7 @@ int main(void) {
     int slow_trash = submit(FSA_TRASH, "slow2/c.txt");
     double took = now_ms() - t0;
     CHECK(slow_list > 0 && slow_trash > 0);
-    CHECK(took < 50);                                /* the interface's thread didn't wait for the file system */
+    CHECK(took < 50 * test_time_scale());            /* the interface's thread didn't wait for the file system */
     for (int k = 0; k < 200 && held_now() < 2; k++) usleep(5000);
     CHECK(held_now() == 2);
     CHECK(fsasync_fd() >= 0);
@@ -140,6 +141,23 @@ int main(void) {
     st = submit(FSA_STAT, "/etc/hostname");                    /* readable, never writable */
     j = wait_for(st, 3000);
     CHECK(has(j, "\"writable\":false") || has(j, "\"error\":\"sys.errno"));
+    /* `protected`, as lord.fs.stat's: the desktop resolves its folder with statAsync and shows nothing for one that is,
+     * or is a link to, a folder lord.fs never writes */
+    CHECK(has(j, "\"protected\":false") || has(j, "\"error\":\"sys.errno"));
+    st = submit(FSA_STAT, "fast/a.txt");
+    CHECK(has(wait_for(st, 3000), "\"protected\":false"));
+    {
+        char ap[512], ln[512];
+        snprintf(ap, sizeof ap, "%s/.config/autostart", H);
+        snprintf(ln, sizeof ln, "%s/fast/deskln", H);
+        CHECK(!mkdir(ap, 0700) || errno == EEXIST);
+        CHECK(!symlink(ap, ln));
+        st = submit(FSA_STAT, ".config/autostart");
+        CHECK(has(wait_for(st, 3000), "\"protected\":true"));
+        st = submit(FSA_STAT, "fast/deskln");                  /* the link itself: followed for this question */
+        CHECK(has(wait_for(st, 3000), "\"protected\":true"));
+        unlink(ln);
+    }
 
     int fr = submit(FSA_FREE, "fast");
     j = wait_for(fr, 3000);
@@ -228,7 +246,7 @@ int main(void) {
         int id = fsasync_submit(FSA_STAT, p, e2, sizeof e2);
         if (id > 0) ids[n++] = id; else if (!strncmp(e2, "fs.busy", 7)) busy++;
     }
-    CHECK(now_ms() - t0 < 200);
+    CHECK(now_ms() - t0 < 200 * test_time_scale());
     CHECK(busy >= 4);
     CHECK(n + 2 <= FSA_QUEUE);                        /* the two held at the start count */
 
@@ -288,7 +306,7 @@ int main(void) {
         CHECK(has(wait_for(ws, 3000), "\"ok\":true"));
         t1 = now_ms();
         fsasync_wait_write(path);                      /* nothing on a worker: at once */
-        CHECK(now_ms() - t1 < 50);
+        CHECK(now_ms() - t1 < 50 * test_time_scale());
     }
 
     char cmd[600];

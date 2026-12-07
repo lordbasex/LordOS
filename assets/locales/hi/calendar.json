@@ -85,5 +85,6 @@
   "untitled": "नया इवेंट",
   "view.day": "दिन",
   "view.month": "महीना",
-  "view.week": "हफ़्ता"
+  "view.week": "हफ़्ता",
+  "acctLabel": "{name} – कैलेंडर"
 }

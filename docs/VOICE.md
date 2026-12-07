@@ -1,4 +1,4 @@
-# Voice: text to speech (since 0.8.8.6)
+# Voice: text to speech (since 0.8.8.6) and dictation (0.8.10)
 
 LordOS reads text aloud on the computer, without the internet. Speech comes from **Pocket TTS** (Kyutai; code MIT,
 model weights **CC-BY-4.0**: use, redistribution and commercial use allowed, crediting Kyutai), run by **audio.cpp**
@@ -200,7 +200,7 @@ Every place with text has **Speech** (`sdk/voice.js`, `speechMenu`):
   menu strip), as its own menus aren't the desktop's (`useMenusWithSpeech`). Since 0.8.9.6.3, in a theme that declares
   `windowMenu` (every official one), Speech is in the Linux app's window menu instead and LordOS adds no row of its own
   (docs/WINDOWS.md, "The window menu"); the menu's "Show LordOS's menu row in this app" brings the Edit menu back. It reads the app's **primary selection**.
-- **A web app** (`lord-web`, in development) is such a Linux app: it makes the page's selection the primary selection
+- **A web app** (`lord-web`, since 0.8.9.6.2) is such a Linux app: it makes the page's selection the primary selection
   (never a password field's), so Edit → Speech, ❖Esc and its right-click menu's Speech ▸ read it the same way
   (`docs/WEBAPPS.md`, "Editing"). With nothing selected there is nothing to read: the page's whole text is not read.
 - **❖Esc** reads what the window in front has selected; pressed again while reading, it stops (`sdk/shortcuts.js`).
@@ -354,6 +354,102 @@ GPU, the confinement in both, a voice file that isn't audio, a voice name that i
 is installed).
 
 Not yet tested: the Raspberry Pi (aarch64: ggml's CPU variants and the Pi 5's Vulkan driver).
+
+## Dictation (speech to text, 0.8.10)
+
+Approved by the maintainer on 2026-11-30: the microphone for dictation, **lord-stt** (Whisper through whisper.cpp in a
+sandboxed helper), and reading aloud for the isolated system apps over the broker. Mail's compose window is the first
+place with a **Dictate** button (`apps/mail/Dictate.jsx`).
+
+**How it goes.** Dictate asks for the app's microphone permission with the system's prompt (`sdk/privacy.js`
+`requestPermission`; an isolated app's goes over the broker, `BOP_PERM`). Then lord-server opens **its own** microphone
+stream (`media/maudio.c`, as every recording; the privacy indicator shows it) and keeps what it hears in its own memory,
+resampled to 16 kHz (`src/stt/dictate.c`). The app never gets audio, only the text (`lord.voice.dictateTake()`), which
+`sdk/dictatemodel.js insertDictation` puts at the caret with the spaces and the capital letter a sentence needs. One
+dictation at a time in the whole session.
+
+**Piece by piece.** The text appears while the person speaks, not at Stop: lord-server cuts what it hears at the pauses
+(`src/stt/sttseg.c`, plain C over the samples it already holds; JS never sees audio) and a worker thread has lord-stt
+write each piece down, in order, while the microphone goes on listening. Nothing is lost while a piece is being
+written: the pieces wait in a queue.
+
+- A piece ends when speech is followed by **1.2 s of quiet** (`STT_SEG_PAUSE_MS`). It keeps 0.3 s before its first word
+  and after its last.
+- Speech is a 20 ms frame whose energy is over 3 times the room's noise floor (and never under about −49 dBFS). The
+  floor is measured in the first 0.3 s, falls fast when the room gets quieter, rises slowly with it, and rises fast
+  under a loud sound that has no gap for 2 s (a fan that just started: speech has gaps).
+- A stretch with no pause is cut at **28 s** (`STT_SEG_MAX_SECONDS`; Whisper's window is 30 s), at the quietest point of
+  its last 6 s, and what follows starts the next piece.
+- Quiet, noise and anything with less than 0.2 s of speech never make a piece. A piece whose whole text is one of the
+  lines Whisper writes for audio with no words (subtitle credits, "Thank you for watching") is dropped
+  (`stt_text_is_filler`).
+- `dictateState()` says `working` while a piece is being written and `ready` when text waits; `dictateTake()` then gives
+  `{ text, lang, final }` with the pieces since the last take. Mail's button shows "Listening… · Writing it down…".
+- **Stop** closes the microphone; what was said since the last pause is the last piece (`final`). Listening also stops
+  by itself after **two minutes** (`DICTATE_MAX_SECONDS`, the limit the microphone was approved with: Dictate is
+  pressed again to go on), after 90 s without a word (`DICTATE_SILENCE_STOP_MS`), or when 8 pieces wait (a processor
+  that can't keep up). Each piece's audio is wiped as soon as
+  lord-stt has answered, its text when the app has taken it; Cancel drops everything.
+
+- **The language** is the interface's (`dictateLang`: es, pt-BR → pt, zh-Hant → zh, fil → tl), so Whisper doesn't
+  have to guess it from a short phrase; "auto" when the interface's isn't one Whisper knows.
+- **Never an AI agent:** lord-server refuses `dictateStart` while an agent owns the input (Hands), and the buttons are
+  handsDeny. A firewall restriction on the microphone (`FW_R_NO_MIC`) refuses it, and stops one that is listening
+  within half a second.
+- **The models** are packages, none ships with LordOS: Settings → AI → Ear installs **Whisper Base** (148 MB), **Small**
+  (488 MB, recommended) or **Large v3 Turbo** (574 MB, about 1.6 GB of memory at work) as `lordos-ai-whisper-base`,
+  `-small` and `-turbo`, files in `/usr/share/lordos/ai/whisper` (`tools/stt/build-model-debs.sh`: whisper.cpp's own
+  ggml files from Hugging Face at a pinned revision, checked by size and SHA-256 and by running each through lord-stt on
+  whisper.cpp's sample). With more than one, lord-stt uses small, then turbo, then base.
+
+### lord-stt
+
+`src/stt/lordstt.c`, the only binary that links whisper.cpp and its ggml (MIT), kept in `/usr/lib/lordos/lib/stt` with
+ggml's CPU backend modules for every x86-64 generation (`GGML_BACKEND_DL`, `GGML_CPU_ALL_VARIANTS`; the best one for
+the processor is picked). lord-server starts it for one job (`src/stt/sttrun.c`) from the fixed path next to it (owned
+by root or the user, not group/other-writable), no arguments, an empty environment, and gives it only descriptors
+(`src/stt/sttproto.h`):
+
+| fd | |
+|---|---|
+| 0 | the request line `stt <lang\|auto> <threads> <samples>\n` |
+| 1 | one answer line: `ok <bytes> <lang>\n` or `error <code>\n` |
+| 2 | `/dev/null` |
+| 3 | the model, opened read-only by lord-server (a regular file, root's, not writable by others) |
+| 4 | the audio: a sealed memfd of exactly `<samples>` floats, 16 kHz mono (≤ 120 s) |
+| 5 | an empty memfd for the text (≤ 64 KB) |
+
+It loads ggml's CPU modules (the only files it opens), then applies the helpers' sandbox (`sandbox_apply_helper`, scope
+`lordos-stt`, 3 GB, no extra syscalls: no network, no files, no exec, no fork, threads only) and `alarm(300)` before it
+reads anything. The model is read through whisper.cpp's loader from fd 3 (`read()`, never a path), the audio is mapped
+read-only after checking its seals and size, and every sample must be a finite number in range. lord-server reads the
+answer strictly (`stt_answer_parse`), takes exactly that many bytes from fd 5, cleans them again (`stt_text_clean`:
+valid UTF-8, no control bytes, Whisper's "[BLANK_AUDIO]"-style marks removed), kills and reaps the helper, and runs at
+most one job at a time. Measured with the tiny model on this repository's test sample: 11 s of speech written down in
+about 1 s on an i9-10900 (4 threads).
+
+Tests: `server/tests/stt_proto_test.c` (the lines fuzzed, resampling, level, cleaning, under ASan/UBSan),
+`server/tests/stt_seg_test.c` (the pieces: made-up speech and pauses, a noisy room, a noise that starts later, a click,
+no pause for 65 s, Stop while speaking, any chunk size, samples that aren't numbers, the filler lines),
+`server/tests/brokervoice_test.c` (who is served, each connection's own reading and dictation, the permission,
+restrictions, Hands), `server/tests/dictate_model_test.mjs`, `server/tests/ai_store_test.mjs` (the Ear's cards) and
+`server/tests/stt_test.sh` (whisper.cpp's sample heard through the real helper, whole and then twice with a pause
+between through the segmenter as a dictation is, `stt-run --pieces`, when a model is installed or
+`LORDOS_STT_MODEL` names one; every refusal; the sandbox of a running lord-stt: seccomp, no new privileges, no
+capabilities, not dumpable). Build: `sh tools/stt/fetch-whispercpp.sh`, then `make -C server` (`server/mk/stt.mk`;
+needs `cmake`).
+
+Not yet: a dictation longer than two minutes (the approved limit; raising `DICTATE_MAX_SECONDS` needs the maintainer),
+words appearing before a pause (a piece is written when its pause comes), the pause's length as a setting, dictation
+outside Mail, the GPU, and the Raspberry Pi. Not tested yet in a real Mail session with a microphone.
+
+### Reading aloud in isolated system apps
+
+`lord.voice` exists in an isolated **system** app too (`ui/js_brokervoice.c` → `BOP_VOICE`, `sec/brokervoice.c`):
+`available`, `speak(text, lang)` (≤ 256 KB, no NUL, a language of `speak_lang_ok` or none), `stop`, `pause`, `replay`,
+`state` and `levels`, each about the reading **that app** started only. Never a voice of the app's choosing, a file to
+save speech to, another app's selection or a preview. A third-party app (.lpk) has no `lord.voice` and is refused. So
+Mail's Read Aloud works in the isolated Mail too.
 
 ## Credits
 

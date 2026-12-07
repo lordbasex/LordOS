@@ -1,0 +1,58 @@
+**Desde a 0.8.0; o modo Avançado e o redimensionamento no Discos, desde a 0.8.10.**
+
+## Em poucas palavras
+
+A ISO live inicia o LordOS de um pendrive sem mexer nos seus discos, e o instalador dela o coloca num disco quando você estiver pronto. Você escolhe como: apagar um disco inteiro, adicionar o LordOS ao lado do que já existe ou, desde a 0.8.10, abrir **Avançado** e decidir cada partição. Seja qual for a escolha, o instalador primeiro mostra a lista exata do que vai escrever, em ordem, e não escreve nada até você tocar Instalar e confirmar.
+
+Pense numa empresa de mudanças que primeiro percorre a casa com você: anota quais cômodos ficam como estão, quais são esvaziados e o que vai para onde, e você assina essa lista antes que uma única caixa saia do lugar.
+
+## Três formas de instalar
+
+- **Apagar o disco.** O LordOS ocupa o disco inteiro. Você confirma, com o disco nomeado, antes que qualquer coisa seja escrita.
+- **Ao lado do que existe.** O LordOS vai para o maior espaço livre do disco como uma partição nova, e cada partição existente fica exatamente como estava. Desde a 0.8.8 num computador iniciado por UEFI; desde a 0.8.10, também num iniciado em modo **BIOS legada**, num disco GPT: o GRUB vai então para o primeiro setor do disco e para uma partição de boot BIOS de 1 MB, e os dois são salvos antes e restaurados se algo falhar.
+- **Avançado** (desde a 0.8.10). Você escolhe quais partições o LordOS usa, apaga, formata ou cria.
+
+## Avançado: comece de um modelo e mude o que quiser
+
+O Avançado pode começar de um modelo que preenche a lista para o espaço que você escolheu (uma área livre, uma partição ou o disco inteiro):
+
+- **Simples**: `/` usa todo o espaço, com um arquivo de swap.
+- **/home separado**: `/` para o sistema, `/home` para os seus arquivos, e swap.
+- **Servidor**: `/`, swap, `/var/log`, `/home` e `/var/lib` em partições próprias.
+
+Ou comece com a lista vazia. Nos dois casos, depois cada linha pode ser mudada: o tamanho, o ponto de montagem (de uma lista fixa: `/`, `/boot`, `/boot/efi`, `/home`, `/var`, `/var/lib`, `/var/log`, `/srv`, `/opt`, swap e boot BIOS), o sistema de arquivos (**ext4**, **XFS** ou **Btrfs**, cada um com uma nota de uma linha), se uma `/home` existente mantém os arquivos. Um modelo é só uma forma de preencher a lista: o que é enviado é um plano comum, e a parte do instalador que roda como root o verifica como qualquer outro.
+
+## Windows no mesmo disco
+
+Antes de você escolher, o instalador lê o disco, sem escrever nele, e avisa sobre o que poderia custar dados ou impedir o Windows de iniciar:
+
+- uma partição criptografada com **BitLocker** (tenha a sua chave de recuperação);
+- um Windows que pode **ligar a criptografia sozinho**;
+- o Windows **hibernado ou fechado com Inicialização rápida** (inicie e desligue por completo antes);
+- um volume NTFS que **precisa de verificação de disco** (rode `chkdsk` no Windows antes).
+
+Cada aviso nomeia as suas partições e tem a sua própria chave, e Instalar fica desligado até você ler todos. Um estado que o instalador não consegue verificar conta como o aviso, nunca como “está tudo bem”.
+
+## Nada é escrito antes de você ver
+
+- **Um teste a seco.** O lado root verifica o seu plano com cada verificação de uma instalação real e lista cada escrita: a tabela de partições, cada formatação, a cópia, os pontos de montagem, o código de boot, o GRUB e a entrada de boot. Nesse momento nada foi escrito.
+- **Nomes digitados.** Cada partição existente que o plano apaga, excluída ou formatada, tem de ser digitada pelo nome, como `sda3`, antes de Instalar ligar.
+- **O mesmo disco.** O plano fica preso à tabela de partições que você viu: se algo mudou a tabela desde então, a instalação para antes de escrever.
+- **Restaurado se falhar.** A tabela de partições, o primeiro setor do disco e a partição de boot BIOS são salvos antes e restaurados se um passo falhar.
+
+Um USB live feito com o **Ventoy** funciona: o disco que está embaixo do sistema live fica fora dos destinos, e quando um disco está ocupado o instalador diz qual partição e o que a segura (GitHub #333). O sistema instalado também recebe o pacote próprio do GRUB do Debian para o seu firmware, assim as atualizações de segurança do GRUB chegam ao carregador de boot do disco.
+
+## Abra espaço com o Discos
+
+Desde a 0.8.10, o **Discos** pode redimensionar partições em discos GPT: ext4 e NTFS diminuem e aumentam, Btrfs de um só dispositivo diminui e aumenta, e XFS aumenta. **Redimensionar…** mostra o tamanho mínimo e máximo e o que vai acontecer; as mudanças esperam numa lista de mudanças pendentes, e **Aplicar…** primeiro faz um teste a seco que mostra cada comando e cada escrita. Partições com BitLocker são sempre recusadas, e uma partição do Windows hibernada ou não fechada corretamente é recusada dizendo o que fazer no Windows. A tabela de partições é salva antes, e os programas que leem a partição nunca rodam com os poderes do root. Depois de diminuir uma partição do Windows, rode `chkdsk C: /f` uma vez no Windows antes de redimensioná-la de novo.
+
+## Instalações desassistidas
+
+As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lordos-auto.conf`: um plano `manual`, `boot`, `dry_run = yes` para parar depois do teste a seco, e `accept_warnings`, que tem de listar exatamente os avisos do Windows que o disco tem (veja `docs/UNATTENDED.md`).
+
+## O que ainda falta
+
+- O modo Avançado foi verificado pelos seus testes e por uma bancada de testes do instalador em máquinas virtuais (uma BIOS, uma UEFI com Windows, BitLocker e um NTFS hibernado montados para o teste); uma instalação ao lado de um Windows real num computador real ainda não foi relatada. Faça um backup antes.
+- O Btrfs é instalado sem subvolumes, e ainda não há criptografia do sistema instalado.
+- O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
+- Por enquanto o Secure Boot precisa estar desligado.

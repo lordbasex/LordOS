@@ -6,5 +6,9 @@
   "cancel": "Cancel",
   "up": "Up",
   "name": "Name",
-  "folder": "Folder"
+  "folder": "Folder",
+  "pick.title": "{app} searched your files for “{query}”",
+  "pick.body": "Tick what {app} may read. It gets only the names and excerpts you tick here, nothing of the rest.",
+  "pick.none": "Nothing was found. {app} is told nothing more.",
+  "pick.share": "Share Selected ({count})"
 }

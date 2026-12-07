@@ -71,11 +71,14 @@ static int cjk_font(int bold, int mono) {
     return -1;
 }
 
-static int script_font(int sc, int bold) {
+/* wait 0 (text layout): while the first font catalog is still being built (fonts.h fonts_ready), -1 now and nothing
+ * remembered, so the same text finds its font once the catalog is there (fonts_bg_dispatch, text_layout_flush) */
+static int script_font(int sc, int bold, int wait) {
     init_fonts();
     if (sc < 0 || sc >= SCRIPT_COUNT) return -1;
     int *slot = &script_fonts[sc][bold];
     if (*slot != -2) return *slot;
+    if (!wait && !fonts_ready()) return -1;
     int f = -1;
     if (is_cjk(sc)) f = cjk_font(bold, 0);
     else if (sc == SCRIPT_ARAB) {
@@ -100,8 +103,9 @@ static int script_font(int sc, int bold) {
     return f;
 }
 
-static int generic_font(int k, int bold) {
+static int generic_font(int k, int bold, int wait) {
     if (ngeneric[bold] < 0) {
+        if (!wait && !fonts_ready()) return -1;
         ngeneric[bold] = 0;
         static const char *const fams[] = { "Noto Sans", "DejaVu Sans", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Sans Math", "FreeSerif" };
         for (size_t i = 0; i < sizeof fams / sizeof *fams; i++) {
@@ -112,8 +116,9 @@ static int generic_font(int k, int bold) {
     return k < ngeneric[bold] ? generic[bold][k] : -1;
 }
 
-static int emoji_font(void) {
+static int emoji_font(int wait) {
     if (color_font == -2) {
+        if (!wait && !fonts_ready()) return -1;
         const FontEntry *e = fonts_color();
         color_font = e ? text_font_load(e->path, e->index) : -1;
     }
@@ -144,9 +149,9 @@ int text_script_fallback(uint32_t cp, int bold) {
     if (is_cjk(sc)) {
         if (mono_cjk[bold] == -2) mono_cjk[bold] = cjk_font(bold, 1);
         f = mono_cjk[bold];
-    } else f = script_font(sc, bold);
+    } else f = script_font(sc, bold, 1);
     if (f >= 0 && text_font_has(f, cp)) return f;
-    for (int k = 0; (f = generic_font(k, bold)) >= 0; k++) if (text_font_has(f, cp)) return f;
+    for (int k = 0; (f = generic_font(k, bold, 1)) >= 0; k++) if (text_font_has(f, cp)) return f;
     return -1;
 }
 
@@ -156,12 +161,12 @@ static int emoji_presentation(uint32_t cp, uint32_t next) {
 
 /* Font for a character: the interface one, its script's, the generic ones and the emoji one. */
 static int font_for_cp(uint32_t cp, uint32_t next, int sc, int primary, int bold) {
-    if (emoji_presentation(cp, next)) { int e = emoji_font(); if (e >= 0 && text_font_has(e, cp)) return e; }
+    if (emoji_presentation(cp, next)) { int e = emoji_font(0); if (e >= 0 && text_font_has(e, cp)) return e; }
     if (text_font_has(primary, cp)) return primary;
-    int f = script_font(cjk_common(cp) ? SCRIPT_HANI : sc, bold);
+    int f = script_font(cjk_common(cp) ? SCRIPT_HANI : sc, bold, 0);
     if (f >= 0 && text_font_has(f, cp)) return f;
-    for (int k = 0; (f = generic_font(k, bold)) >= 0; k++) if (text_font_has(f, cp)) return f;
-    int e = emoji_font();
+    for (int k = 0; (f = generic_font(k, bold, 0)) >= 0; k++) if (text_font_has(f, cp)) return f;
+    int e = emoji_font(0);
     if (e >= 0 && text_font_has(e, cp)) return e;
     return primary;
 }
@@ -195,7 +200,7 @@ int text_covered(const char *s) {
         if (cp == 0x200D || (cp >= 0xFE00 && cp <= 0xFE0F)) continue;
         any = 1;
         if (text_font_has(0, cp) || text_script_fallback(cp, 0) >= 0) continue;
-        int e = emoji_font();
+        int e = emoji_font(1);
         if (e < 0 || !text_font_has(e, cp)) return 0;
     }
     return any;

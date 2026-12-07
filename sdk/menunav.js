@@ -16,6 +16,10 @@
 //                                          the bar
 //   barHover(open, name)                   the pointer came onto a bar's menu title: the menu to open now (that
 //                                          one, when another of the bar's menus is open; #190), or null
+//   MENU_MAX_W                             (0.8.10) no menu is wider than this: a longer label (a window's title in
+//                                          the Window menu) is cut with an ellipsis at its end, its shortcut stays
+//   menuWidth(items, { min, max, area, row })  a menu's width: its widest row (row(item) → px, a theme's own
+//                                          paddings), at least min, at most max and the display's width less a margin
 //
 // Directions follow the reading order: in Arabic and Hebrew → goes back and ← opens a submenu, because the menus
 // and their submenus are mirrored.
@@ -119,3 +123,20 @@ export const barIndex = (count, at, dir) => (count > 0 ? (((at + dir) % count) +
 // every menu bar does. With none open, or on the open one's own title, nothing changes: a click opens and closes.
 // open: the open menu's name or null; name: the title under the pointer.
 export const barHover = (open, name) => (open && name && open !== name ? name : null);
+
+// (0.8.10) How wide a menu is. A menu as wide as its longest row stretched across the whole screen for a window
+// with a long title (a browser tab's) in the Window menu; and a fixed width cut labels a translation makes longer.
+// The menu is as wide as its widest row, between min and MENU_MAX_W (and inside the display, less 8 px on each
+// side); a row wider than that cuts its label with an ellipsis at its end and keeps its shortcut (each theme's row
+// gives its label flex: 1 and textOverflow: 'ellipsis', the shortcut and the submenu's arrow after it).
+export const MENU_MAX_W = 420;
+export function menuWidth(items, { min = 0, max = MENU_MAX_W, area = 0, row } = {}) {
+  let w = min;
+  for (const it of items || []) {
+    if (!it || it === '-' || typeof it !== 'object' || it.label == null) continue;
+    const need = row(it);
+    if (Number.isFinite(need) && need > w) w = need;
+  }
+  const cap = Math.max(0, area > 0 ? Math.min(max, area - 16) : max);
+  return Math.ceil(Math.min(Math.max(w, Math.min(min, cap)), cap));
+}

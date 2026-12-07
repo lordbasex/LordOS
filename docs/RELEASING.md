@@ -254,7 +254,10 @@ it contains and where each source is, under the written offer in [SOURCE-OFFER.m
    kernel". LordOS keeps each kernel's source itself (`image-sources.sh` warns when it doesn't):
    `build-kernel.sh` leaves `out/source/linux-lordos-rpi-<flavour>_<version>/` (the exact `.config`, the script,
    `SOURCE` with the tree's `tar_sha256`); commit it as `tools/rpi/kernel/linux-lordos-rpi-<flavour>_<version>/`
-   and add the `tarball` line, with the SHA-256 of GitHub's tarball of the commit after checking it is that tree:
+   and add the `tarball` line, with the SHA-256 of GitHub's tarball of the commit after checking it is that tree.
+   Every revision's files are published in one pool folder, so since revision 4 (0.8.10) their names carry the
+   kernel release (`SOURCE-<release>`, `build-kernel-<release>.sh`, `config-<release>`); `apt-repo.sh` refuses
+   two revisions that name one file with different contents. Revision 3 keeps its `SOURCE` and `build-kernel.sh`.
 
    ```sh
    curl -fsSL -o tree.tar.gz https://codeload.github.com/raspberrypi/linux/tar.gz/<commit>
@@ -345,7 +348,7 @@ sh tools/upscale/fetch-ncnn.sh && make -C server build/lord-upscale build/upscal
 sh tools/upscale/build-model-debs.sh <work> <out> <YYYY.MM.DD>   # upstream's .pth (SHA-256 pinned), converted, checked
 tools/release/apt-repo.sh build staging <out>/lordos-ai-esrgan-x4_<YYYY.MM.DD>_all.deb <out>/lordos-ai-esrgan-x4-anime_<YYYY.MM.DD>_all.deb
 tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify staging
-# on the VM: Settings → AI → Image → Install for each (an administrator), Files → right-click a picture → ✨ Lumo →
+# on the VM: Settings → AI → Image → Install for each (an administrator), Files → right-click a picture → ✨ Alma →
 # Enhance image (×4); then the same three commands with live
 ```
 
@@ -354,6 +357,31 @@ NumPy forward pass of the original weights (`server/tests/upscale_model_check.py
 version's date is `SOURCE_DATE_EPOCH`). It needs `curl`, `python3-numpy` and `dpkg-deb`; no PyTorch. The packages are
 signed only by the repository's index, like every LordOS package, on the maintainer's LordOS. Until they are in the
 live repository, Settings → AI → Image's Install says the package isn't available.
+
+## AI dictation models (Whisper)
+
+(Since 0.8.10, approved 2026-11-30; [VOICE.md](VOICE.md), "Dictation".) `lord-stt` itself ships inside `lordos`; the
+three Whisper models are their own `Architecture: all` packages, published once and again only when the pinned files
+change:
+
+| Package | Installs | Size installed |
+|---|---|---|
+| `lordos-ai-whisper-base` | `/usr/share/lordos/ai/whisper/ggml-base.bin` | 148 MB |
+| `lordos-ai-whisper-small` | `/usr/share/lordos/ai/whisper/ggml-small.bin` (recommended) | 488 MB |
+| `lordos-ai-whisper-turbo` | `/usr/share/lordos/ai/whisper/ggml-large-v3-turbo-q5_0.bin` | 574 MB |
+
+```sh
+sh tools/stt/fetch-whispercpp.sh && make -C server build/lord-stt build/stt-run   # the check needs the helper
+sh tools/stt/build-model-debs.sh <work> <out> <YYYY.MM.DD>   # whisper.cpp's files (size and SHA-256 pinned), checked
+tools/release/apt-repo.sh build staging <out>/lordos-ai-whisper-*_<YYYY.MM.DD>_all.deb
+tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify staging
+# on the VM: Settings → AI → Ear → Install (an administrator), Mail → New → Dictate; then the same with live
+```
+
+`build-model-debs.sh` downloads from huggingface.co/ggerganov/whisper.cpp at a pinned revision, refuses a file whose size
+or SHA-256 isn't the pinned one, runs each through the real lord-stt on whisper.cpp's sample (it must hear "ask not what
+your country"), and builds reproducibly. It needs `curl` and `dpkg-deb`. Until the packages are in the live repository,
+Settings → AI → Ear's Install says the package isn't available.
 
 ## WPE WebKit (LordOS's backport)
 

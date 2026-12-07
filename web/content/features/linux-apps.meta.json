@@ -11,7 +11,7 @@
     "es": "Las apps de Debian, GTK, Qt y los grandes navegadores se abren como ventanas de LordOS, con el mismo marco y el modo oscuro.",
     "pt": "Os apps do Debian, GTK, Qt e os grandes navegadores abrem como janelas do LordOS, com a mesma moldura e o modo escuro."
   },
-  "lumo": {
+  "alma": {
     "pose": "celebrate",
     "intro": {
       "en": "Good news: you don't have to leave your favourite apps behind! They speak Wayland, and so do I, so they move right in, wear our window frame and follow light or dark mode.",
@@ -66,6 +66,14 @@
         "en": "The system file dialog (0.8.8). Linux apps without a dialog of their own get this same one through the file chooser portal.",
         "es": "El diálogo de archivos del sistema (0.8.8). Las apps de Linux sin diálogo propio reciben este mismo a través del portal de selección de archivos.",
         "pt": "O diálogo de arquivos do sistema (0.8.8). Os apps Linux sem diálogo próprio recebem este mesmo pelo portal de seleção de arquivos."
+      }
+    },
+    {
+      "file": "docs/gtk-app-menus.png",
+      "caption": {
+        "en": "GNOME Web with File, Edit, View, History and Bookmarks in Flow's menu bar (since 0.8.10).",
+        "es": "GNOME Web con Archivo, Edición, Ver, Historial y Marcadores en la barra de menús de Flow (desde la 0.8.10).",
+        "pt": "O GNOME Web com Arquivo, Editar, Visualizar, Histórico e Favoritos na barra de menus do Flow (desde a 0.8.10)."
       }
     }
   ],

@@ -52,5 +52,6 @@
   "sw.stop": "रोकें",
   "sw.lap": "लैप",
   "sw.reset": "रीसेट करें",
-  "sw.lapN": "लैप {n}"
+  "sw.lapN": "लैप {n}",
+  "world.remove": "{city} हटाएँ"
 }

@@ -1,5 +1,5 @@
 /* blockwatch.h — Sentinela's blocklist (docs/SENTINELA.md, "Blocklist"; approved by the maintainer on 2026-11-24): a
- * program the person chose to block, after "Investigate with Lumo" or from Get Info, is ended whenever it starts, as the
+ * program the person chose to block, after "Investigate with Alma" or from Get Info, is ended whenever it starts, as the
  * person's own user, with what LordOS already has: no new privilege, no root part.
  *
  * The list is ~/.config/lordos/sentinela/blocked.json, which only lord-server writes (fsops_protected: no app, no

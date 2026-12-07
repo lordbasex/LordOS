@@ -30,7 +30,7 @@
       "authors": "Authors",
       "kicker": "Paper"
     },
-    "lumoSays": "Lumo says",
+    "almaSays": "Alma says",
     "guides": {
       "nav": "Guides"
     },
@@ -220,7 +220,7 @@
       "title": "LordOS speaks your language",
       "welcome": "Welcome to the LordOS embassy. People from {countries} countries have already visited us, and we want LordOS to speak their language: from {next} it ships {count} languages, complete.",
       "lead": "LordOS translates its whole interface, not just a few menus: every app, window and message, with the plurals, dates and numbers of each language. Here are the languages it ships, how new ones are chosen, and how you can bring yours.",
-      "figAlt": "Lumo, the LordOS mascot, waving in front of an embassy with the flags of several countries",
+      "figAlt": "Alma, the LordOS mascot, waving in front of an embassy with the flags of several countries",
       "status": "{next} is in development, the next pre-release. The latest release is {release}.",
       "siteOnly": "These are the languages of LordOS, the system. This website, lordos.org, is only in English, Spanish and Portuguese.",
       "visitsTitle": "Where our visitors come from",
@@ -611,7 +611,7 @@
       "authors": "Autores",
       "kicker": "Paper"
     },
-    "lumoSays": "Lumo cuenta",
+    "almaSays": "Alma cuenta",
     "guides": {
       "nav": "Guías"
     },
@@ -801,7 +801,7 @@
       "title": "LordOS habla tu idioma",
       "welcome": "Bienvenido a la embajada de LordOS. Ya nos visitaron personas de {countries} países, y queremos que LordOS hable su idioma: desde la {next} trae {count} idiomas, completos.",
       "lead": "LordOS traduce toda su interfaz, no solo algunos menús: cada app, ventana y mensaje, con los plurales, las fechas y los números de cada idioma. Acá están los idiomas que trae, cómo se eligen los nuevos y cómo podés sumar el tuyo.",
-      "figAlt": "Lumo, la mascota de LordOS, saludando frente a una embajada con banderas de varios países",
+      "figAlt": "Alma, la mascota de LordOS, saludando frente a una embajada con banderas de varios países",
       "status": "La {next} está en desarrollo y es la próxima pre-release. La última versión publicada es la {release}.",
       "siteOnly": "Estos son los idiomas de LordOS, el sistema. Este sitio, lordos.org, está solo en inglés, español y portugués.",
       "visitsTitle": "De dónde nos visitan",
@@ -1192,7 +1192,7 @@
       "authors": "Autores",
       "kicker": "Paper"
     },
-    "lumoSays": "Lumo conta",
+    "almaSays": "Alma conta",
     "guides": {
       "nav": "Guias"
     },
@@ -1382,7 +1382,7 @@
       "title": "O LordOS fala o seu idioma",
       "welcome": "Bem-vindo à embaixada do LordOS. Pessoas de {countries} países já nos visitaram, e queremos que o LordOS fale a língua delas: a partir da {next} ele traz {count} idiomas, completos.",
       "lead": "O LordOS traduz toda a sua interface, não só alguns menus: cada app, janela e mensagem, com os plurais, as datas e os números de cada idioma. Aqui estão os idiomas que ele traz, como os novos são escolhidos e como você pode trazer o seu.",
-      "figAlt": "Lumo, a mascote do LordOS, acenando diante de uma embaixada com bandeiras de vários países",
+      "figAlt": "Alma, a mascote do LordOS, acenando diante de uma embaixada com bandeiras de vários países",
       "status": "A {next} está em desenvolvimento e é o próximo pré-lançamento. A versão mais recente é a {release}.",
       "siteOnly": "Estes são os idiomas do LordOS, o sistema. Este site, lordos.org, está só em inglês, espanhol e português.",
       "visitsTitle": "De onde vêm nossas visitas",

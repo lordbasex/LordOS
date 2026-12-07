@@ -34,10 +34,13 @@ export function offers2d(why) { return why === 'qemu-3d-crash'; }
 // vmlog_3d_abort_end). A restart that aborts again right after the start comes back as 'qemu-3d-crash' instead
 export function restartsAgain(state, reason) { return state === 'stopped' && reason === 'reset'; }
 
-// "Close the window when the machine stops" (Configure → Startup, app.json closeOnStop, off by default; GitHub #267): only
-// after a clean stop (the guest shut down, LordOS shut down, Shut Down or Turn Off), never after a failure, so its error
-// stays on screen, and not after the installer's restart (the installed system starts next)
-const CLEAN_STOPS = ['guest-shutdown', 'host-shutdown', 'poweroff'];
+// "Close the window when the machine stops" (Configure → Startup, app.json closeOnStop, off by default; GitHub #267): after
+// every stop the person or the system inside asked for, however it ended: the guest shut down, LordOS shut down, Shut
+// Down or Turn Off, a Shut Down the guest ignored until lord-vm turned it off ('forced': the machines list still says
+// so), and a guest with 3D graphics and no LordOS tools that shut down from inside, where QEMU aborts ('qemu-3d-stop').
+// Never after a failure (a crash, a lost supervisor), so its error stays on screen; not after the installer's restart
+// or the guest's own (the system starts next), and not for a suspended machine, which isn't stopped
+const CLEAN_STOPS = ['guest-shutdown', 'host-shutdown', 'poweroff', 'forced', 'qemu-3d-stop'];
 export function closesOnStop(meta, state, reason) {
   return meta?.closeOnStop === true && state === 'stopped' && CLEAN_STOPS.includes(reason);
 }
@@ -124,6 +127,17 @@ export function validateDraft(d, host, names = []) {
   else if (host && !host.kvm) warnings.push('noKvm');
   return { ok: Object.keys(errors).length === 0, errors, warnings, emulated };
 }
+
+// Hardware virtualization is here, but this account may not use it yet: the closed admin action vm-kvm allows it
+// (GitHub #308: a first machine was created for KVM and then couldn't start, with nothing in the app to allow it)
+export const kvmNotAllowed = (host) => !!host && !!host.kvmDevice && !host.kvm;
+// What stands between a machine and its start, asked before lord-vm is: 'allow' (a KVM machine, and the account isn't
+// allowed yet: the window offers Allow), 'off' (a KVM machine on a computer whose virtualization is off or missing),
+// null (nothing: an emulated machine, or KVM usable)
+export const kvmGate = (m, host) => (!m || m.accel !== 'kvm' || !host || host.kvm ? null : host.kvmDevice ? 'allow' : 'off');
+// What the assistant's summary asks for before Create: the missing packages, and KVM's permission for a machine that
+// would run on it (never for an emulated one)
+export const createNeeds = (host, missing, emulated) => ({ packages: missing || [], kvm: !emulated && kvmNotAllowed(host) });
 
 // QEMU's own memory beside the guest's (machine.h, VM_OVERHEAD_*): what a machine's cgroup limit adds
 export const OVERHEAD_MB = { kvm: 384, tcg: 640 };
@@ -517,7 +531,7 @@ const SYSTEMS = [
   ['lordos', /lordos/i, 'LordOS'], ['debian', /debian|\bd-i\b/i, 'Debian'], ['ubuntu', /ubuntu|kubuntu|xubuntu|lubuntu/i, 'Ubuntu'],
   ['fedora', /fedora/i, 'Fedora'], ['mint', /\bmint\b|linuxmint/i, 'Mint'], ['arch', /\barch(linux)?\b|archlinux/i, 'Arch'],
   ['alpine', /alpine/i, 'Alpine'], ['opensuse', /suse/i, 'openSUSE'], ['kali', /kali/i, 'Kali'], ['rocky', /rocky/i, 'Rocky'],
-  ['alma', /alma/i, 'Alma'], ['centos', /centos/i, 'CentOS'], ['freebsd', /freebsd/i, 'FreeBSD'], ['raspios', /raspios|raspberry/i, 'Pi OS'],
+  ['alma', /alma/i, 'AlmaLinux'], ['centos', /centos/i, 'CentOS'], ['freebsd', /freebsd/i, 'FreeBSD'], ['raspios', /raspios|raspberry/i, 'Pi OS'],
   // a person's own Android ISO for PCs (Bliss OS, Android-x86, LineageOS): named only
   ['android', /android|blissos|\bbliss-v\d|lineage/i, 'Android'],
   // Microsoft's own volume labels (CCCOMA_X64FRE_…, CENA_X64FREE_…, CPBA_A64FRE_…) and its file names (Win11_…)

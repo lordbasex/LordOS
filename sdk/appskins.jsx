@@ -65,12 +65,13 @@ export function useThemeFont() {
 
 // An icon of the pack (group 'apps' | 'files' | 'toolbar', by our name), or `fallback` (LordOS's own) when the pack has
 // none or the person turned icons off. A component is drawn with { size, color }; an image fills the size.
-export function PackIcon({ group, name, size = 16, color, fallback = null }) {
+// props: more for a component icon (Files' 'folder' gets { folderKind }: sdk/folderkinds.js)
+export function PackIcon({ group, name, size = 16, color, fallback = null, props }) {
   const p = useStore(packStore);
   const on = useStore(settings, (s) => partOn(s, 'icons'));
   const v = on ? packIcon(p, { themeParts: { icons: true } }, group, name) : null;
   if (!v) return fallback;
-  if (typeof v === 'function') return createElement(v, { size, color });
+  if (typeof v === 'function') return createElement(v, { ...props, size, color });
   return createElement(Image, { src: v, style: { width: size, height: size, objectFit: 'contain' } });
 }
 // Does the pack have that icon now (to choose between a glyph and a drawn icon without rendering)?

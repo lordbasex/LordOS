@@ -10,6 +10,19 @@
   "disk.unmounted": "Unmounted",
   "disk.unmountedPath": "Unmounted {path}",
   "disk.verified": "Verified (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "The other operating system will check this partition (chkdsk) the next time it starts. That is normal",
+  "disk.resize.plugIn": "The computer is on battery: plug it in before applying",
+  "disk.resize.batteryLow": "The battery is below 50%: plug in the computer, or applying will be refused",
+  "disk.resize.xfsGrowOnly": "XFS can grow, but not shrink",
+  "disk.resize.backupFirst": "Back up important files before shrinking a partition",
+  "disk.resize.restoringTable": "Putting back the previous partition table",
+  "disk.resize.tableRestored": "The previous partition table is back, exactly as it was",
+  "disk.resize.writingTable": "Writing the partition table",
+  "disk.resize.shrinkingFs": "Shrinking the file system",
+  "disk.resize.growingFs": "Growing the file system",
+  "disk.resize.kernelRefused": "The system did not accept the new size ({errno})",
+  "disk.resize.sandboxFailed": "The file system tool could not be run in its protected mode",
+  "disk.resize.tableSaved": "The partition table was saved in {path}",
   "hw.caseSet": "Case: {case}",
   "hw.firmwareChecked": "Firmware checked",
   "hw.memoryNoTables": "The firmware lists no memory modules",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} failed (code {code})",
   "install.timezoneWarning": "Warning: could not set the time zone",
   "install.tabletPowerWarning": "Warning: could not set the power button for a tablet",
+  "install.grubMetaWarning": "Warning: GRUB's package {package} could not be set up. The system starts, but GRUB updates won't renew its boot loader",
   "lang.installed": {
     "one": "{count} package installed for “{lang}”",
     "other": "{count} packages installed for “{lang}”"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Memory machines may lock saved",
   "vm.memlockSet": "Machine's memory locked",
   "dkms.mokState": "Secure Boot key: {state}",
-  "dkms.mokPassword": "The key will be enrolled at the next restart."
+  "dkms.mokPassword": "The key will be enrolled at the next restart.",
+  "net.managedWifi": "{name} is now managed by LordOS. Choose your Wi-Fi network and type its password.",
+  "install.dryRun": "Dry run: nothing was written; {count} writes would be made",
+  "install.bios.restoring": "Putting back the start of the disk and the BIOS boot partition",
+  "install.bios.restored": "The start of the disk and the BIOS boot partition are as they were",
+  "install.bios.restoreFailed": "Could not put back the start of the disk. Copies are in {sector0} and {biosgrub}",
+  "install.bios.notRestored": "The start of the disk could not be put back"
 }

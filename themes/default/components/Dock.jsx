@@ -9,13 +9,12 @@
 // this file only draws it and says where things are. The Trash is always the last item.
 import {
   View, Text, Image, screen, appName, useLocale, addListener, t as tr, useStore, settings, dockDrag, dockPoof, beginDockDrag,
-  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics,
+  registerDockTarget, dockDragJustEnded, refreshTrash, Layer, useDockCovered, dockBadgeMetrics, useEdgeReveal, useFullscreenBars,
 } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 
 const GAP = 8, PAD = 9, MARGIN = 6;
 const SEP = GAP + 1;          // separator before the recent apps and before the Trash
-const SLIDE_MS = 180;
 const REORDER_MS = 150;       // neighbours sliding aside while dragging
 const POOF_MS = 320;
 const NEAR = 60;              // dragged farther than this from the Dock: the remove cue (after a hold)
@@ -56,73 +55,19 @@ export function TrashIcon({ size: s, full }) {
 // mode (sdk/dockmodel.js, issue #46): 'never' hides nothing; 'always' as above; 'overlap' hides only
 // while `covered` (a window is where the Dock is) and comes back as soon as nothing covers it; the
 // pointer at the edge still brings it over the windows, and it goes again when the pointer leaves.
-const COVER_MS = 300;         // a window just covered the Dock: it slides away after this
-function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered) {
-  const enabled = mode !== 'never';
-  const may = enabled && (mode === 'always' || !!covered);          // may it hide now
-  const [p, setP] = useState(may ? 0 : 1);     // 0 hidden … 1 in view
-  const want = useRef(!may);
-  const keep = useRef(keepOpen);
-  keep.current = keepOpen;
-  const mayHide = useRef(may);
-  mayHide.current = may;
-  const api = useRef(null);
-  useEffect(() => {
-    if (!enabled) { want.current = true; setP(1); return undefined; }
-    want.current = !mayHide.current;
-    setP(want.current ? 1 : 0);
-    let timer = 0, raf = 0, from = 0, t0 = 0, px = -1, py = -1;
-    const animate = (to) => {
-      cancelAnimationFrame(raf);
-      t0 = performance.now();
-      const step = (now) => {
-        const k = Math.min(1, (now - t0) / SLIDE_MS), e = 1 - (1 - k) * (1 - k);
-        setP(from + (to - from) * e);
-        if (k < 1) raf = requestAnimationFrame(step);
-        else from = to;
-      };
-      raf = requestAnimationFrame(step);
-    };
-    const set = (on) => {
-      if (want.current === on) return;
-      want.current = on;
-      from = on ? 0 : 1;
-      animate(on ? 1 : 0);
-    };
-    const stop = () => { if (timer) { clearTimeout(timer); timer = 0; } };
-    const isOver = () => {
-      const r = rectRef.current;
-      return !!r && px >= r.x0 - 8 && px < r.x1 + 8 && py >= r.y0 - 8 && py < r.y1 + 8;
-    };
-    // hides after ms unless, by then, the pointer is on it, a menu of it is open or nothing covers it
-    const hideSoon = (ms) => {
-      if (!timer) timer = setTimeout(() => { timer = 0; if (!keep.current && mayHide.current && !isOver()) set(false); }, ms);
-    };
-    api.current = {
-      show: () => { stop(); set(true); },
-      // 'overlap': a window started or stopped covering the Dock ('always' ↔ 'overlap' too)
-      cover: (on) => {
-        stop();
-        if (!on) set(true);
-        else if (want.current && !keep.current && !isOver()) hideSoon(COVER_MS);
-      },
-    };
-    const off = addListener('pointermove', (e) => {
-      px = e.x; py = e.y;
-      // the edge of the display the Dock is on (the main one: docs/DISPLAYS.md)
-      const A = areaRef.current, inX = e.x >= A.x && e.x < A.x + A.w, inY = e.y >= A.y && e.y < A.y + A.h;
-      const edge = position === 'bottom' ? inX && e.y >= A.y + A.h - 2 : position === 'left' ? inY && e.x <= A.x + 1 : inY && e.x >= A.x + A.w - 2;
-      if (!want.current) {
-        if (edge && !timer) timer = setTimeout(() => { timer = 0; set(true); }, 120);
-        else if (!edge) stop();
-      } else if (!isOver() && !keep.current && mayHide.current) hideSoon(500);
-      else stop();
-    });
-    return () => { off(); stop(); cancelAnimationFrame(raf); api.current = null; };
-  }, [enabled, position]);
-  useEffect(() => { if (force && enabled) api.current?.show(); }, [force, enabled]);
-  useEffect(() => { if (enabled) api.current?.cover(may); }, [may, enabled]);
-  return p;
+// The hook is the SDK's (sdk/barreveal.js useEdgeReveal), shared with the menu bar hidden over a maximized window.
+// full (0.8.10): a full-screen desktop covers the Dock's display (sdk/windows.js useFullscreenBars): it hides there
+// whatever the mode, and the pointer at the edge brings it over the window.
+function useAutohide(mode, position, rectRef, keepOpen, areaRef, force, covered, full) {
+  return useEdgeReveal({
+    enabled: mode !== 'never' || !!full, may: mode === 'always' || !!covered || !!full, key: position, dwell: 120, hold: keepOpen, force,
+    // the edge of the display the Dock is on (the main one: docs/DISPLAYS.md)
+    atEdge: (x, y) => {
+      const A = areaRef.current, inX = x >= A.x && x < A.x + A.w, inY = y >= A.y && y < A.y + A.h;
+      return position === 'bottom' ? inX && y >= A.y + A.h - 2 : position === 'left' ? inY && x <= A.x + 1 : inY && x >= A.x + A.w - 2;
+    },
+    isOver: (x, y) => { const r = rectRef.current; return !!r && x >= r.x0 - 8 && x < r.x1 + 8 && y >= r.y0 - 8 && y < r.y1 + 8; },
+  });
 }
 
 // Positions that glide to their new value in `ms` (ease-out) while `active`; otherwise they jump.
@@ -193,8 +138,10 @@ function Poof({ poof, size, reduce }) {
   );
 }
 
+// minimized (GitHub #314): [{ id, win, Icon, name }], the minimized windows that get an item of their own between the apps
+// and the Trash (Settings → Desktop & Dock, off by default: then the list is empty); onRestore(win) brings one back.
 export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTrashContext, trashFull = false, position = 'bottom', size = 54,
-  magnify = true, maxSize = 86, hideMode = 'never', top = 0, keepOpen = false, area = { x: 0, y: 0, w: screen.width, h: screen.height } }) {
+  magnify = true, maxSize = 86, hideMode = 'never', top = 0, keepOpen = false, minimized = [], onRestore, area = { x: 0, y: 0, w: screen.width, h: screen.height } }) {
   // area: the display it is on (global coordinates); everything below is placed inside it
   const vert = position !== 'bottom';
   const [m, setM] = useState(null);             // mouse position along the Dock's axis
@@ -223,6 +170,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
       out.push({ item: it });
     }
     if (!gapDone) out.push({ gap: true });
+    if (minimized.length) { out.push({ sep: true }); for (const w of minimized) out.push({ item: { ...w, min: true } }); }
     out.push({ sep: true }, { item: trashItem });
     return flip ? out.reverse() : out;
   };
@@ -294,7 +242,8 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
     : position === 'left' ? { x0: AX, x1: AX + MARGIN + bar, y0: restStart, y1: restStart + base.len }
       : { x0: AR - MARGIN - bar, x1: AR, y0: restStart, y1: restStart + base.len };
   const covered = useDockCovered(restRect, hideMode === 'overlap');
-  const shown = useAutohide(hideMode, position, rect, keepOpen || hovered >= 0 || dragging, areaRef, external, covered);
+  const full = useFullscreenBars().split(',').includes(String(area.id));
+  const shown = useAutohide(hideMode, position, rect, keepOpen || hovered >= 0 || dragging, areaRef, external, covered, full);
   const hide = Math.round((1 - shown) * (bar + MARGIN + 2));
 
   // Drop target (sdk/dock.js): the index among the shown pinned items, or the Trash. Computed from
@@ -353,7 +302,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
     : position === 'left' ? { x: AX + MARGIN + bar + 8, y: start + iconC[i] } : { x: AR - MARGIN - bar - 8, y: start + iconC[i] });
   const hit = hovered >= 0 ? items[hovered] : null;
   const showTip = hovered >= 0 && !keepOpen;
-  const label = !hit ? '' : hit.trash ? tr('shell.trash.name') : hit.launcher ? tr('shell.menu.apps') : appName(hit);
+  const label = !hit ? '' : hit.trash ? tr('shell.trash.name') : hit.launcher ? tr('shell.menu.apps') : hit.min ? hit.name : appName(hit);
   const tip = (
     <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 7, backgroundColor: t.panelBg,
       backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}` }}>
@@ -410,6 +359,17 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
             style={{ position: 'absolute', ...place(i), width: sizes[i], height: sizes[i], borderRadius: sizes[i] * 0.22,
               backgroundColor: trashLit ? 'rgba(255,255,255,0.22)' : 'transparent' }}>
             <TrashIcon size={sizes[i]} full={trashFull} />
+          </View>
+        ) : app.min ? (
+          // a minimized window's own item: its app's icon, a little smaller, with the minimize mark; a click restores it
+          <View key={app.id} accessibilityRole="button" accessibilityLabel={app.name} onClick={() => onRestore?.(app.win)}
+            style={{ position: 'absolute', ...place(i), width: sizes[i], height: sizes[i], alignItems: 'center', justifyContent: 'center' }}>
+            <DockGlyph Icon={app.Icon} size={Math.round(sizes[i] * 0.78)} />
+            <View style={{ position: 'absolute', right: Math.round(sizes[i] * 0.04), bottom: Math.round(sizes[i] * 0.04), width: Math.round(sizes[i] * 0.34), height: Math.round(sizes[i] * 0.34),
+              borderRadius: Math.round(sizes[i] * 0.17), backgroundColor: t.mode === 'dark' ? '#3a3a42' : '#ffffff', border: `1px solid ${t.dockBorder}`,
+              alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', pointerEvents: 'none' }}>
+              <View style={{ width: Math.round(sizes[i] * 0.16), height: 2, borderRadius: 1, backgroundColor: t.text }} />
+            </View>
           </View>
         ) : (
           <View key={app.id} accessibilityLabel={app.launcher ? tr('shell.menu.apps') : appName(app)}

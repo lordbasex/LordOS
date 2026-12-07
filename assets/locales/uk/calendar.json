@@ -88,5 +88,6 @@
   "untitled": "Нова подія",
   "view.day": "День",
   "view.month": "Місяць",
-  "view.week": "Тиждень"
+  "view.week": "Тиждень",
+  "acctLabel": "{name} – Календар"
 }

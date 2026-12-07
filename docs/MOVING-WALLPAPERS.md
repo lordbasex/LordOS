@@ -5,7 +5,7 @@ A moving wallpaper is a short loop (6–10 s) played forever behind the desktop,
 every frame it costs is overhead. This document is how LordOS keeps that overhead small, what was measured, the security
 rules of the zero-copy input, and how other desktops handle the same problem.
 
-**Status: in development** (after 0.8.9.6.1-beta, the latest release). Code: `server/src/media/mambient.c` (lord-server),
+**Status: shipped** (since 0.8.9.6.2). Code: `server/src/media/mambient.c` (lord-server),
 `server/src/media/mloop.c` (the rules, tested alone), `server/src/media/helper/lm_out.c` (lord-media's side),
 `server/src/gpu/gpu.c` (`gpu_yuv_*`, `gpu_pack_*`), `sdk/motion.jsx` and `sdk/motionmodel.js`.
 

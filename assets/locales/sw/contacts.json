@@ -70,5 +70,6 @@
   "type.work": "kazini",
   "unavailable": "Anwani hazipatikani",
   "unavailableHint": "Huduma ya barua na kalenda (lord-maild) haifanyi kazi au haijasakinishwa.",
-  "untitledGroup": "Kikundi bila jina"
+  "untitledGroup": "Kikundi bila jina",
+  "acctLabel": "{name} – Anwani"
 }

@@ -1,0 +1,106 @@
+# Words of a scam: urgency or a threat ("urgent", "suspended") together with a request for data or money
+# ("password", "card number", "transfer"). Folded (lower case, no accents); matched as words or phrases in the subject and
+# the text. Both groups must match. One phrase per line after its group and language.
+[urgent en]
+urgent
+immediately
+immediate action
+within 24 hours
+within 48 hours
+final notice
+last warning
+suspended
+will be suspended
+has been locked
+has been blocked
+unusual activity
+unauthorized access
+security alert
+account will be closed
+legal action
+expire today
+[ask en]
+password
+verify your account
+confirm your identity
+update your payment
+card number
+security code
+cvv
+pin
+social security number
+bank details
+wire transfer
+gift card
+payment
+login details
+[urgent es]
+urgente
+inmediato
+inmediatamente
+dentro de 24 horas
+en 24 horas
+en 48 horas
+ultimo aviso
+aviso final
+suspendida
+suspendido
+sera suspendida
+ha sido bloqueada
+bloqueada
+actividad inusual
+acceso no autorizado
+alerta de seguridad
+acciones legales
+vence hoy
+[ask es]
+contrasena
+clave
+verifique su cuenta
+verificar su cuenta
+confirme su identidad
+confirmar sus datos
+actualice sus datos
+datos de su tarjeta
+numero de tarjeta
+codigo de seguridad
+cvv
+pin
+token
+transferencia
+tarjeta de regalo
+pago
+abonar
+cbu
+[urgent pt]
+urgente
+imediatamente
+em 24 horas
+em 48 horas
+ultimo aviso
+aviso final
+suspensa
+suspenso
+sera suspensa
+foi bloqueada
+bloqueada
+atividade incomum
+acesso nao autorizado
+alerta de seguranca
+acao judicial
+vence hoje
+[ask pt]
+senha
+verifique sua conta
+confirme sua identidade
+atualize seus dados
+dados do cartao
+numero do cartao
+codigo de seguranca
+cvv
+pin
+pix
+transferencia
+cartao presente
+pagamento
+boleto

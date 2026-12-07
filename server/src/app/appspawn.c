@@ -72,7 +72,8 @@ int app_spawn(const char *id) {
     int pp[2];
     if (pipe2(pp, O_CLOEXEC)) { close(sv[0]); close(sv[1]); return -1; }
     /* Passwords talks to lord-vault on its own channel: decrypted data never passes through here */
-    int vfd = wants_vault(id, sys) ? vc_attach_app() : -1;
+    unsigned vtag = 0;
+    int vfd = wants_vault(id, sys) ? vc_attach_app(&vtag) : -1;
     int bcfd = apphost_bc_dup_ro();
     /* its own log, apps/<id>.log (lordlog.h), opened here: the child only dup2s it */
     char logp[PATH_MAX];
@@ -124,7 +125,7 @@ int app_spawn(const char *id) {
     if (read(pp[0], &app, sizeof app) != (ssize_t)sizeof app || app <= 0) app = -1;
     close(pp[0]);
     if (brokersrv_add(sv[0], id, (int)app)) { close(sv[0]); return -1; }
-    if (vfd >= 0) brokersrv_set_vault(sv[0]);   /* this app may also ask for the FIDO2 device */
+    if (vfd >= 0) brokersrv_set_vault(sv[0], vtag);   /* this app may also ask for the FIDO2 device */
     if (sys == 2) brokersrv_set_packaged(sv[0]);  /* may ask for its companion; the app process itself proves nothing */
     if (sys == 1) brokersrv_set_system(sv[0]);  /* a system package: its keyring owner, lord-maild (brokermail.c) */
     fprintf(stderr, "lord-server: app '%s' started as an isolated process (pid %d)\n", id, (int)app);

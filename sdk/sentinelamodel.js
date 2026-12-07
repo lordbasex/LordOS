@@ -255,7 +255,7 @@ export function parseVerdict(text) {
 // ---- what an alert shows ----
 
 // A rule raised it, so it is always shown: the model only adds its reason and may raise it (suspicious, dangerous);
-// "normal" never silences or lowers it, it only adds a note that Lumo saw nothing unusual (an attacker who picks a
+// "normal" never silences or lowers it, it only adds a note that Alma saw nothing unusual (an attacker who picks a
 // process's name and path could talk a model into "normal").
 export function presentAlert(a) {
   const raised = a && (a.verdict === 'dangerous' || a.verdict === 'suspicious');
@@ -268,7 +268,7 @@ export function presentAlert(a) {
   };
 }
 
-// the facts lines of "What Lumo analyzed" (keys and values for t())
+// the facts lines of "What Alma analyzed" (keys and values for t())
 export function factLines(ev, facts, { home = '', user = '' } = {}) {
   const f = facts && facts.ok ? facts : null;
   const out = [];
@@ -282,7 +282,7 @@ export function factLines(ev, facts, { home = '', user = '' } = {}) {
   return out;
 }
 
-// ---- (0.8.9.6) "Investigate with Lumo": Monitor's Get Info, on the person's click only (docs/SENTINELA.md, "Investigate") ----
+// ---- (0.8.9.6) "Investigate with Alma": Monitor's Get Info, on the person's click only (docs/SENTINELA.md, "Investigate") ----
 // The model gets the facts Sentinela may already see (buildInvestigation) and, read by lord-server's engine thread and
 // fenced as data with a random nonce (server/src/llm/evidence.c), the program's script text or a binary's metadata. Its
 // answer is untrusted (parseInvestigation: exact keys, closed values); its action only suggests one of
@@ -355,7 +355,7 @@ export function buildInvestigation(p, facts, { home = '', user = '', started = '
 
 export function investigateSystemPrompt(languageName = 'English') {
   return [
-    'You are Lumo, the local assistant of Sentinela, the process guard of LordOS. You run offline on this computer.',
+    'You are Alma, the local assistant of Sentinela, the process guard of LordOS. You run offline on this computer.',
     'The person asked what one running program is. You get facts about the process and, between markers, the program\'s own text (a script) or facts about its file (a binary).',
     'Answer only with JSON: {"what": "...", "why": "...", "risk": "low|medium|high", "action": "none|end|pause|block_network|blocklist"}.',
     `"what": what the program does, at most three short sentences in ${languageName}, plain words for someone who is not technical, no markdown.`,
@@ -394,7 +394,7 @@ export function evidenceOf(e) {
     why: typeof e.why === 'string' ? clean(e.why, 20) : null };
 }
 
-// ---- (0.8.9.6) "Translate with Lumo": an English description into the person's language ----
+// ---- (0.8.9.6) "Translate with Alma": an English description into the person's language ----
 
 export function translateSystemPrompt(languageName = 'English') {
   return [

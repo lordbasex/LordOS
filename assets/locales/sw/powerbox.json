@@ -6,5 +6,9 @@
   "cancel": "Ghairi",
   "up": "Juu",
   "name": "Jina",
-  "folder": "Folda"
+  "folder": "Folda",
+  "pick.title": "{app} ilitafuta “{query}” katika faili zako",
+  "pick.body": "Weka alama kwa kile {app} inaweza kusoma. Inapata tu majina na dondoo ulizoweka alama hapa, si vingine.",
+  "pick.none": "Hakuna kilichopatikana. {app} haiambiwi lolote zaidi.",
+  "pick.share": "Shiriki Vilivyochaguliwa ({count})"
 }

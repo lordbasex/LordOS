@@ -18,7 +18,7 @@ import { isMine, isSettings, installedFilters, filterInstalled, filterOk, system
 import { DebianSettings, LordOSSettings, refreshLists } from './sectionsettings.js';
 import { FilterChips, OriginChips, OriginColumn } from './origincol.js';
 import { NativeDetail, NativeResults, NativeShop, nativeHits, nativeItem, nativeRows, openNative, useNative } from './lordospages.js';
-import { nameKey, nativeCats } from './lordosmodel.js';
+import { nameKey, nativeCats, installedSplit } from './lordosmodel.js';
 import { EndsContext, MoreButton, makeEnds, usePaged } from './endless.js';
 import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSettings, webCatalog, webHits, webCategoryCounts } from './webapps.js';
 import { WebAppDetail } from './webdetail.js';
@@ -140,18 +140,8 @@ export function Message({ msg }) {
 
 // ---- LordOS apps (.lpk) ----
 
-// Packages found in the home folder (Downloads, Desktop and the top level).
-function findPackageFiles() {
-  const out = [];
-  for (const dir of ['', 'Descargas', 'Downloads', 'Escritorio', 'Desktop']) {
-    let list = [];
-    try { list = fs.list(dir || '.'); } catch (e) { continue; }
-    for (const e of list) if (!e.dir && /\.(lpk|deb)$/i.test(e.name)) out.push({ path: `${fs.home()}/${dir ? `${dir}/` : ''}${e.name}`, name: e.name, size: e.size });
-  }
-  return out;
-}
-
-// Confirmation before installing a file: what the package says and what it asks for.
+// Confirmation before installing a file: what the package says and what it asks for. An .lpk that isn't LordOS's own
+// (lpk_check's `installable`, decided in C) shows why and has no Install: apps from other authors are planned for 1.0.
 function InstallFile({ path, onDone }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -168,6 +158,7 @@ function InstallFile({ path, onDone }) {
   const lang = useLocale().lang;
   const loc = (v) => (v && typeof v === 'object' ? v[lang] || v[lang.split('-')[0]] || v.en || Object.values(v)[0] : v) || '';
   const installed = m && packageList.get().find((p) => p.id === m.id);
+  const refused = !isDeb && info && info.installable === false;
   const install = () => {
     if (isDeb) {
       setBusy(true);
@@ -203,35 +194,13 @@ function InstallFile({ path, onDone }) {
         </View>
       )}
       {isDeb && <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('store.file.deb')}</Text>}
+      {refused && <Message msg={{ ok: false, text: tr('errors.lpk.notLordOS') }} />}
       <Message msg={msg} />
       {!msg?.ok && <debian.Refused />}
       <View style={{ flexDirection: 'row', gap: spacing.s, justifyContent: 'flex-end' }}>
         <Button label={tr('store.close')} onClick={() => onDone?.(true)} />
-        {(m || isDeb) && !msg?.ok && <Button primary busy={busy} label={busy ? tr('store.working') : tr('store.install')} onClick={() => !busy && install()} />}
+        {(m || isDeb) && !refused && !msg?.ok && <Button primary busy={busy} label={busy ? tr('store.working') : tr('store.install')} onClick={() => !busy && install()} />}
       </View>
-    </View>
-  );
-}
-
-// Apps LordOS's .lpk part, under the shop's cards: what .lpk packages are, the one being installed and the packages found
-// in the home folder (Downloads, Desktop and the top level).
-function LpkFiles() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  const [files, setFiles] = useState(() => findPackageFiles().filter((f) => /\.lpk$/i.test(f.name)));
-  const [pick, setPick] = useState(null);
-  return (
-    <View style={{ marginTop: spacing.xl }}>
-      <Text style={{ fontSize: 17, fontWeight: 700, color: t.text, marginBottom: spacing.xs, textAlign: 'start' }}>{tr('store.lordos.lpkTitle')}</Text>
-      <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.45, maxWidth: 680, marginBottom: spacing.l, textAlign: 'start' }}>{tr('store.lordos.subtitle')}</Text>
-      {pick && <InstallFile path={pick} onDone={(cancel) => { if (cancel) setPick(null); setFiles(findPackageFiles().filter((f) => /\.lpk$/i.test(f.name))); }} />}
-      <List title={tr('store.lordos.filesTitle')} count={files.length || null} empty={tr('store.lordos.noFiles')}>
-        {files.map((f) => (
-          <AppRow key={f.path} icon={<Icon size={32} />} name={f.name} detail={`${f.path.replace(fs.home(), '~')} · ${formatBytes(f.size)}`}>
-            <Button small label={tr('store.install')} onClick={() => setPick(f.path)} />
-          </AppRow>
-        ))}
-      </List>
     </View>
   );
 }
@@ -244,21 +213,26 @@ function LordOSInstalled({ query, onOpen, go }) {
   const { items, installed } = useNative();
   const [msg, setMsg] = useState(null);
   const [asking, setAsking] = useState(null);       // Remove asks first (ConfirmRemove)
+  // one row per app: an optional LordOS app's packaged .lpk goes under its own entry's row (lordosmodel.js installedSplit)
+  const split = installedSplit(items, (a) => installed.has(a.id), list);
+  const pkgOf = new Map(split.owned.filter((x) => x.pkg).map((x) => [x.item.id, x.pkg]));
   const rows = nativeRows(items, installed).filter((a) => matches(query, [a.name, a.native.id, a.native.package], [a.comment]));
-  const shown = list.filter((p) => matches(query, [p.name, p.id], [p.description]));
+  const shown = split.rest.filter((p) => matches(query, [p.name, p.id], [p.description]));
   return (
     <View>
       <debian.Progress />
       <Message msg={msg} />
       <List title={tr('store.lordos.catalogTitle')} count={rows.length || null} empty={tr('store.lordos.noneNative')}>
         {rows.map((a) => (
-          <AppRow key={a.id} icon={<a.Icon size={40} />} name={a.name} detail={a.comment} extra={tr('store.kind.native')}>
+          <AppRow key={a.id} icon={<a.Icon size={40} />} name={a.name} detail={a.comment} extra={tr('store.kind.native')}
+            below={pkgOf.get(a.native.id) ? <PkgManage pkg={pkgOf.get(a.native.id)} onMsg={setMsg} /> : undefined}>
             <Button small label={tr('store.ai.view')} onClick={() => onOpen(a.native.id)} />
             {a.native.open ? <Button small label={tr('store.open')} onClick={() => openNative(a.native, go)} /> : null}
           </AppRow>
         ))}
       </List>
-      <List title={tr('store.lordos.lpkTitle')} count={shown.length || null} empty={tr('store.lordos.noneLpk')}>
+      {/* .lpk apps already installed still show here (to open or remove them); the list is hidden while there are none */}
+      {shown.length ? <List title={tr('store.lordos.lpkTitle')} count={shown.length}>
         {shown.map((p) => (
           <AppRow key={p.id} icon={<p.Icon size={40} />} name={p.name} detail={p.description} extra={tr('store.version', { version: p.version })}
             below={asking === p.id
@@ -268,7 +242,7 @@ function LordOSInstalled({ query, onOpen, go }) {
             <Button small label={tr('store.open')} onClick={() => launchApp(p.id)} />
           </AppRow>
         ))}
-      </List>
+      </List> : null}
     </View>
   );
 }
@@ -488,8 +462,10 @@ export default function Store() {
   const webInstalled = useWebApps().length;
   const allApps = useLauncherApps({ all: true });
   const debInstalled = useMemo(() => allApps.filter((a) => systemOf(a) === 'debian').length, [allApps]);
-  const lpkInstalled = useStore(packageList).length;
-  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? nat.installed.size + lpkInstalled : 0;
+  // LordOS's: the rows its Installed page lists (an optional app and its packaged .lpk are one: lordosmodel.js installedSplit)
+  const lpkList = useStore(packageList);
+  const lordosInstalled = useMemo(() => installedSplit(nat.items, (a) => nat.installed.has(a.id), lpkList).count, [nat.items, nat.installed, lpkList]);
+  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? lordosInstalled : 0;
   const remember = () => { if (!app) listAt.current = { key: listKey, y: scroll.current?.offset() || 0 }; };
   const openDeb = (name) => { remember(); setApp({ name, ai: false }); };
   const openAi = (name) => { remember(); setApp({ name, ai: true }); };
@@ -533,13 +509,9 @@ export default function Store() {
       : <InstalledPage query={query} only="debian" empty={tr('store.installed.noneDebian')} />;
   }
   else if (src === 'lordos') {
-    // LordOS's own store: its items' cards, then the .lpk packages found in the home folder
-    body = (
-      <View>
-        <NativeShop query={query} cat={sub} onOpen={openNativeItem} go={go} />
-        {sub ? null : <LpkFiles />}
-      </View>
-    );
+    // LordOS's own store: its items' cards. Third-party .lpk apps aren't offered for now (maintainer, 2026-11-30), so
+    // the page no longer lists .lpk files found in the home folder
+    body = <NativeShop query={query} cat={sub} onOpen={openNativeItem} go={go} />;
   }
   else if (src === 'debian') {
     body = sub ? (

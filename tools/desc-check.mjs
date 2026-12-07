@@ -6,7 +6,7 @@
 // Fails (exit 1) when an app in apps/<id>/manifest.json has no "description", or a LordOS program has no text in
 // sdk/programdesc.json "lordos": every build/lord-* that server/Makefile or server/mk/*.mk builds (but the test builds)
 // and every lord-* that tools/iso/mkdeb.sh (and mkdeb-machines.sh, mkdeb-databases.sh) ships. The texts are English; other languages come for free when the system
-// has them (Debian's translations, Comment[lang]) or from "Translate with Lumo".
+// has them (Debian's translations, Comment[lang]) or from "Translate with Alma".
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

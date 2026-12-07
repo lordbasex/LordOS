@@ -9,6 +9,7 @@
 #include "../src/ui/webalive.h"
 #include "../src/wl/keygrab.h"
 #include "../src/vault/dbus.h"
+#include <dirent.h>
 #include <linux/input-event-codes.h>
 #include <poll.h>
 #include <stdio.h>
@@ -56,7 +57,7 @@ int webalive_reply(const DMsg *m) { (void)m; return 0; }
 void webask_gone(const char *name) { (void)name; }
 void webask_appeared(const char *name) { (void)name; }
 void webask_lost(void) {}
-/* lumo's org.lordos.Writing1 (ui/writebus.c) is not under test here */
+/* alma's org.lordos.Writing1 (ui/writebus.c) is not under test here */
 void writebus_call(DConn *c, const DMsg *m) { (void)c; (void)m; }
 int writebus_reply(DConn *c, const DMsg *m) { (void)c; (void)m; return 0; }
 void writebus_gone(const char *name) { (void)name; }
@@ -426,6 +427,92 @@ int main(void) {
         portal_gtk_values(&gt, &bl, &fo, &ic);
         CHECK(!strcmp(gt, lflat));
         bgsave_flush(NULL);
+
+        /* GTK 4's user style sheet (gtktheme.h GTK4_CSS_MARK): LordOS's while its first line is the mark, following the
+         * look (the last call was flat); a style of the person's own is never touched */
+        char css[600];
+        snprintf(css, sizeof css, "%s/.config/gtk-4.0/gtk.css", home);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strncmp(text, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)));
+        struct stat cst;
+        if (!stat(GTK4_CSS_FLAT, &cst)) CHECK(strstr(text, "@import url(\"file://" GTK4_CSS_FLAT "\");") != NULL);
+        else CHECK(!strstr(text, "@import"));
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", NULL);          /* round */
+        bgsave_flush(NULL);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strncmp(text, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)) && !strstr(text, GTK4_CSS_FLAT));
+        f = fopen(css, "w");
+        if (f) { fputs("/* mine */\nwindow { background: red; }\n", f); fclose(f); }
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+        bgsave_flush(NULL);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strcmp(text, "/* mine */\nwindow { background: red; }\n"));
+        /* a person's file LordOS can't read is not "no file": a link (their dotfiles), one they made unreadable, one
+         * bigger than bgsave reads: each stays as it was (the rename would have replaced it) */
+        char target[640], lk[700];
+        struct stat lst;
+        snprintf(target, sizeof target, "%s/.config/gtk-4.0/dotfiles.css", home);
+        f = fopen(target, "w");
+        if (f) { fputs("/* dotfiles */\n", f); fclose(f); }
+        unlink(css);
+        CHECK(!symlink(target, css));
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", NULL);          /* round */
+        bgsave_flush(NULL);
+        CHECK(!lstat(css, &lst) && S_ISLNK(lst.st_mode));
+        ssize_t ln = readlink(css, lk, sizeof lk - 1);
+        CHECK(ln > 0 && (lk[ln] = 0, !strcmp(lk, target)));
+        f = fopen(target, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strcmp(text, "/* dotfiles */\n"));
+        unlink(css);
+        unlink(target);
+        if (geteuid() != 0) {                       /* root reads a 000 file */
+            f = fopen(css, "w");
+            if (f) { fputs("/* mine, private */\n", f); fclose(f); }
+            chmod(css, 0);
+            portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+            bgsave_flush(NULL);
+            CHECK(!stat(css, &lst) && lst.st_size == (off_t)strlen("/* mine, private */\n") && (lst.st_mode & 0777) == 0);
+            chmod(css, 0600);
+            unlink(css);
+        } else {
+            portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+            bgsave_flush(NULL);
+        }
+        f = fopen(css, "w");                        /* 2 MB, starting with the mark: more than bgsave reads */
+        if (f) { fputs(GTK4_CSS_MARK "\n", f); for (int i = 0; i < 2 << 10; i++) fprintf(f, "/* %01020d */\n", i); fclose(f); }
+        off_t big = !stat(css, &lst) ? lst.st_size : 0;
+        CHECK(big > (1 << 20));
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", NULL);          /* round */
+        bgsave_flush(NULL);
+        CHECK(!stat(css, &lst) && lst.st_size == big);
+        unlink(css);
+        /* and a missing one is created again, with no temporary file left beside it */
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+        bgsave_flush(NULL);
+        f = fopen(css, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        CHECK(!strncmp(text, GTK4_CSS_MARK, strlen(GTK4_CSS_MARK)));
+        {
+            char dir[620];
+            snprintf(dir, sizeof dir, "%s/.config/gtk-4.0", home);
+            DIR *dd = opendir(dir);
+            int others = 0;
+            for (struct dirent *de; dd && (de = readdir(dd));) if (strcmp(de->d_name, ".") && strcmp(de->d_name, "..") && strcmp(de->d_name, "gtk.css")) others++;
+            if (dd) closedir(dd);
+            CHECK(others == 0);
+        }
+        unlink(css);
+        snprintf(css, sizeof css, "%s/.config/gtk-4.0", home);
+        rmdir(css);
         unlink(th);
         unlink(idx);
         for (size_t i = sizeof made / sizeof made[0]; i-- > 0;) {

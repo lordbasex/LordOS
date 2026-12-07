@@ -1,6 +1,6 @@
 {
   "id": "calculator",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Calculator",
   "description": "Calculator with keyboard input",
   "size": [
@@ -13,5 +13,57 @@
   "minSize": [
     260,
     420
+  ],
+  "skills": [
+    {
+      "id": "compute",
+      "risk": "write",
+      "how": "To calculate: open_app calculator, then ONE type step with the whole expression and =, written with digits and + - * / (times is *, divided by is /), like 12*8= . Then done: the result is the text shown.",
+      "say": {
+        "en": [
+          "calculate",
+          "how much is",
+          "times",
+          "plus",
+          "minus",
+          "divided by"
+        ],
+        "es": [
+          "calcular",
+          "cuanto es",
+          "por",
+          "mas",
+          "menos",
+          "dividido"
+        ],
+        "pt": [
+          "calcular",
+          "quanto e",
+          "vezes",
+          "mais",
+          "menos",
+          "dividido"
+        ]
+      }
+    },
+    {
+      "id": "key",
+      "risk": "write",
+      "how": "Each key is a button named by what it shows (7, +, =): to press one key, read_window and click it. Then done.",
+      "say": {
+        "en": [
+          "press the key",
+          "key"
+        ],
+        "es": [
+          "tecla",
+          "apretar la tecla"
+        ],
+        "pt": [
+          "tecla",
+          "apertar a tecla"
+        ]
+      }
+    }
   ]
 }

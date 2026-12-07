@@ -16,7 +16,7 @@
  * When the loop is back in poll() it logs how long it was away. A theme being loaded (wdog_expect(1)
  * ... wdog_expect(0)) is long by design: none of this happens meanwhile.
  *
- * Test-only overrides: LORD_WDOG_STALL_MS and LORD_WDOG_JS_MS (milliseconds), LORD_WDOG=0 (off). */
+ * Test-only overrides: LORD_WDOG_STALL_MS, LORD_WDOG_JS_MS and LORD_WDOG_GRACE_MS (milliseconds), LORD_WDOG=0 (off). */
 #ifndef LORD_WDOG_H
 #define LORD_WDOG_H
 
@@ -46,6 +46,13 @@ static inline int wdog_js_poll(void) {
     int r = atomic_load_explicit(&wdog_js_req, memory_order_relaxed);
     return r ? wdog_js_slow(r) : 0;
 }
+
+/* After a stopped task the shell puts what it left halfway back in order (js.c after_stop, runtime/index.js
+ * __lordStopped): it may mount the whole desktop again, more than WDOG_JS_OWN_MS on a Raspberry Pi. For
+ * WDOG_JS_GRACE_MS from this call no task is stopped for the stall still going on; one that outlasts that is.
+ * Main thread only. */
+#define WDOG_JS_GRACE_MS 5000
+void wdog_js_grace(void);
 
 /* A crash (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) leaves a line in the log before the process dies: the
  * version and build, the signal and the faulting address, and the C stack (backtrace_symbols_fd: for a

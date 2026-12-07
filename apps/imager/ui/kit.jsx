@@ -1,12 +1,12 @@
 // kit.jsx — the LordOS Imager's small building blocks, shared by the native app and the desktop
 // app (desktop/imager builds the same files against a DOM version of the few SDK primitives used).
-// Only View, Text, Image, ScrollView, TextInput, Button, Toggle, Segmented, SearchField, Lumo,
+// Only View, Text, Image, ScrollView, TextInput, Button, Toggle, Segmented, SearchField, Alma,
 // useTheme, useKeyboard, t, typeScale and spacing come from the SDK.
 //
 // Keyboard: Tab / Shift+Tab move a focus ring through every Press and Field of the visible step,
 // Enter or Space activates, Escape goes back (docs/IMAGER.md, "Accessibility"). The desktop app
 // uses the browser's own focus instead (platform.domFocus) and gets real screen-reader labels.
-import { View, Text, ScrollView, TextInput, Lumo, useTheme, useKeyboard, typeScale, spacing, createStore, useStore } from '@lordos/sdk';
+import { View, Text, ScrollView, TextInput, PasswordField, Alma, useTheme, useKeyboard, typeScale, spacing, createStore, useStore } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { platform } from '../platform.js';
 
@@ -68,7 +68,8 @@ export function Press({ id, label, role = 'button', onClick, disabled, selected,
 }
 
 // A labelled text field (with its error or hint underneath)
-export function Field({ id, label, value, onChange, placeholder, secure, error, hint, width, suffix, onSubmit, mono }) {
+// field: a usePassword holder (a secret field where LordOS has one: the text is never here; docs/TEXT-INPUT-SECRET.md)
+export function Field({ id, label, value, onChange, placeholder, secure, secret, error, hint, width, suffix, onSubmit, mono, field }) {
   const t = useTheme();
   const fid = useId(id);
   const f = useFocused(fid);
@@ -79,8 +80,8 @@ export function Field({ id, label, value, onChange, placeholder, secure, error, 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
         <View style={{ width: width || undefined, flex: width ? 0 : 1, borderRadius: t.controlRadius + 2,
           boxShadow: f && !platform.domFocus ? `0 0 0 2px ${t.accent}` : 'none' }}>
-          <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} eye={false}
-            onSubmit={onSubmit} style={mono ? { fontFamily: 'monospace' } : undefined} {...platform.a11y({ label: label || placeholder, role: 'textbox', invalid: !!error })} />
+          {field ? <PasswordField key={f ? `f${f}` : 'n'} autoFocus={!!f} field={field} placeholder={placeholder} onSubmit={onSubmit} /> : <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} secret={secret} eye={false}
+            onSubmit={onSubmit} style={mono ? { fontFamily: 'monospace' } : undefined} {...platform.a11y({ label: label || placeholder, role: 'textbox', invalid: !!error })} />}
         </View>
         {suffix ? <Text style={{ fontSize: typeScale.body, color: t.textDim }}>{suffix}</Text> : null}
       </View>
@@ -212,13 +213,13 @@ export function ProgressBar({ value, height = 8, tone }) {
   );
 }
 
-// Lumo's tip next to the step: a pose and a short sentence in a bubble (one Lumo per view)
+// Alma's tip next to the step: a pose and a short sentence in a bubble (one Alma per view)
 export function Helper({ pose = 'wave', title, text, compact }) {
   const t = useTheme();
   const bubble = t.mode === 'dark' ? 'rgba(180,108,255,0.12)' : 'rgba(110,75,255,0.07)';
   return (
     <View {...platform.a11y({ role: 'note', label: title || text })} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.s }}>
-      <Lumo pose={pose} size={compact ? 52 : 64} />
+      <Alma pose={pose} size={compact ? 52 : 64} />
       <View style={{ flex: 1, padding: spacing.m, borderRadius: 12, borderBottomStartRadius: 3, backgroundColor: bubble, border: `1px solid ${t.mode === 'dark' ? 'rgba(180,108,255,0.28)' : 'rgba(110,75,255,0.18)'}`, gap: 3 }}>
         {title ? <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text }}>{title}</Text> : null}
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45 }}>{text}</Text>

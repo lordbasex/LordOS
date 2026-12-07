@@ -1,4 +1,4 @@
-/* evidence.c — what "Investigate with Lumo" adds to a process's facts, on the person's click only (docs/SENTINELA.md,
+/* evidence.c — what "Investigate with Alma" adds to a process's facts, on the person's click only (docs/SENTINELA.md,
  * "Investigate"; approved by the maintainer on 2026-11-24): a script's own text, or a program's safe metadata. Runs in
  * the engine's thread (engine.c), never on the screen's, and only for the user's own processes.
  *

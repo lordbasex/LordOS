@@ -10,6 +10,19 @@
   "disk.unmounted": "マウント解除しました",
   "disk.unmountedPath": "{path} をマウント解除しました",
   "disk.verified": "検証済み (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "もう一方のオペレーティングシステムが次回の起動時にこのパーティションをチェックします（chkdsk）。これは正常です",
+  "disk.resize.plugIn": "コンピュータはバッテリーで動作しています：適用する前に電源につないでください",
+  "disk.resize.batteryLow": "バッテリー残量が 50% 未満です：コンピュータを電源につながないと、適用は拒否されます",
+  "disk.resize.xfsGrowOnly": "XFS は拡大できますが、縮小はできません",
+  "disk.resize.backupFirst": "パーティションを縮小する前に、大切なファイルをバックアップしてください",
+  "disk.resize.restoringTable": "以前のパーティションテーブルを元に戻しています",
+  "disk.resize.tableRestored": "以前のパーティションテーブルが元のとおりに戻りました",
+  "disk.resize.writingTable": "パーティションテーブルを書き込んでいます",
+  "disk.resize.shrinkingFs": "ファイルシステムを縮小しています",
+  "disk.resize.growingFs": "ファイルシステムを拡大しています",
+  "disk.resize.kernelRefused": "システムが新しいサイズを受け付けませんでした（{errno}）",
+  "disk.resize.sandboxFailed": "ファイルシステムのツールを保護モードで実行できませんでした",
+  "disk.resize.tableSaved": "パーティションテーブルを {path} に保存しました",
   "hw.caseSet": "ケース: {case}",
   "hw.firmwareChecked": "ファームウェアを確認しました",
   "hw.memoryNoTables": "ファームウェアにメモリモジュールの情報がありません",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} が失敗しました (コード {code})",
   "install.timezoneWarning": "警告: タイムゾーンを設定できませんでした",
   "install.tabletPowerWarning": "警告: タブレット用に電源ボタンを設定できませんでした",
+  "install.grubMetaWarning": "警告: GRUB のパッケージ {package} を設定できませんでした。システムは起動しますが、GRUB の更新でブートローダーは更新されません",
   "lang.installed": {
     "other": "「{lang}」用に {count} 個のパッケージをインストールしました"
   },
@@ -165,5 +179,11 @@
   "gpu.memlockSet": "マシンがロックできるメモリを保存しました",
   "vm.memlockSet": "マシンのメモリをロックしました",
   "dkms.mokState": "Secure Boot キー: {state}",
-  "dkms.mokPassword": "キーは次回の再起動時に登録されます。"
+  "dkms.mokPassword": "キーは次回の再起動時に登録されます。",
+  "net.managedWifi": "{name} は LordOS が管理するようになりました。Wi-Fi ネットワークを選び、パスワードを入力してください。",
+  "install.dryRun": "テスト実行: 何も書き込まれていません。{count} 件の書き込みが行われます",
+  "install.bios.restoring": "ディスクの先頭部分と BIOS boot パーティションを元に戻しています",
+  "install.bios.restored": "ディスクの先頭部分と BIOS boot パーティションは元の状態です",
+  "install.bios.restoreFailed": "ディスクの先頭部分を元に戻せませんでした。コピーは {sector0} と {biosgrub} にあります",
+  "install.bios.notRestored": "ディスクの先頭部分を元に戻せませんでした"
 }

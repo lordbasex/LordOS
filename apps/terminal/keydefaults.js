@@ -1,0 +1,86 @@
+// keydefaults.js — the Terminal's actions and their factory shortcuts (pure: keys.js gives them out again), and which
+// of them a key mapping from a file may be trusted to carry (server/tests/terminal_profilexport_test.mjs).
+export const DEFAULT_BINDINGS = {
+  newTab: ['Super+t', 'Ctrl+Shift+t'],
+  newWindow: ['Super+n', 'Ctrl+Shift+n'],
+  duplicate: ['Super+Shift+t'],
+  closePane: ['Super+w', 'Ctrl+Shift+w'],
+  closeTab: ['Super+Shift+w'],
+  splitRight: ['Super+d', 'Ctrl+Shift+d'],
+  splitDown: ['Super+Shift+d', 'Ctrl+Shift+e'],
+  nextPane: ['Super+]', 'Ctrl+Alt+]'],
+  prevPane: ['Super+[', 'Ctrl+Alt+['],
+  paneLeft: ['Super+Alt+ArrowLeft', 'Ctrl+Alt+ArrowLeft'],
+  paneRight: ['Super+Alt+ArrowRight', 'Ctrl+Alt+ArrowRight'],
+  paneUp: ['Super+Alt+ArrowUp', 'Ctrl+Alt+ArrowUp'],
+  paneDown: ['Super+Alt+ArrowDown', 'Ctrl+Alt+ArrowDown'],
+  nextTab: ['Super+Shift+]', 'Ctrl+Tab', 'Ctrl+PageDown'],
+  prevTab: ['Super+Shift+[', 'Ctrl+Shift+Tab', 'Ctrl+PageUp'],
+  find: ['Super+f', 'Ctrl+Shift+f'],
+  findNext: ['Super+g'],
+  findPrev: ['Super+Shift+g'],
+  copy: ['Super+c', 'Ctrl+Shift+c'],
+  paste: ['Super+v', 'Ctrl+Shift+v', 'Shift+Insert'],
+  pasteHistory: ['Super+Shift+h'],
+  selectAll: ['Super+a', 'Ctrl+Shift+a'],
+  selectOutput: ['Super+Shift+a'],
+  clearBuffer: ['Super+k', 'Ctrl+Shift+k'],
+  zoomIn: ['Super+=', 'Super+Shift+=', 'Ctrl+Shift+='],
+  zoomOut: ['Super+-', 'Ctrl+Shift+-'],
+  zoomReset: ['Super+0', 'Ctrl+Shift+0'],
+  maximizePane: ['Super+Shift+Enter'],
+  fullscreen: ['Super+Enter'],
+  prevMark: ['Super+Shift+ArrowUp'],
+  nextMark: ['Super+Shift+ArrowDown'],
+  setMark: ['Super+Shift+m'],
+  scrollTop: ['Super+Home', 'Shift+Home'],
+  scrollBottom: ['Super+End', 'Shift+End'],
+  scrollPageUp: ['Super+PageUp', 'Shift+PageUp'],
+  scrollPageDown: ['Super+PageDown', 'Shift+PageDown'],
+  scrollLineUp: ['Super+ArrowUp', 'Ctrl+Shift+ArrowUp'],
+  scrollLineDown: ['Super+ArrowDown', 'Ctrl+Shift+ArrowDown'],
+  broadcast: ['Super+Alt+i'],
+  autocomplete: ['Super+;'],
+  composer: ['Super+Shift+.'],
+  openQuickly: ['Super+Shift+o'],
+  openProfiles: ['Super+o'],
+  filesMode: ['Super+Shift+f'],
+  preferences: ['Super+,'],
+  toolbelt: ['Super+Shift+b'],
+  timestamps: ['Super+Shift+e'],
+  editTitle: ['Super+i'],
+  reset: ['Super+r'],
+  copyMode: ['Super+Shift+c'],
+  instantReplay: ['Super+Alt+b'],
+  commandHistory: ['Super+Shift+;'],
+  undoClose: ['Super+z'],
+  alertNextMark: ['Super+Alt+a'],
+  equalize: ['Super+Alt+='],
+  paneToTab: ['Super+Alt+t'],
+  moveTabLeft: ['Super+Shift+ArrowLeft'],
+  moveTabRight: ['Super+Shift+ArrowRight'],
+  logSession: ['Super+Alt+l'],
+  exportText: ['Super+s'],
+  pasteOneLine: ['Super+Alt+v'],
+  pasteEscaped: ['Super+Shift+v'],
+  saveArrangement: ['Super+Shift+s'],
+  restoreArrangement: ['Super+Shift+r'],
+};
+
+export const ACTION_IDS = Object.keys(DEFAULT_BINDINGS);
+// what a key mapping can be besides an action: text typed into the shell (three spellings), or nothing
+export const KEY_KINDS = ['text', 'escape', 'hex', 'ignore'];
+
+// A key mapping's actions that only look, move or select: nothing reaches the shell, no session opens or closes, no
+// file is written, nothing is lost. EVERY other action, the three typing kinds, and any action added later, is active
+// until someone puts it here on purpose (the test lists every action on one side or the other).
+export const INERT_KEY_ACTIONS = new Set(['ignore',
+  'nextPane', 'prevPane', 'paneLeft', 'paneRight', 'paneUp', 'paneDown', 'nextTab', 'prevTab', 'moveTabLeft', 'moveTabRight',
+  'find', 'findNext', 'findPrev', 'copy', 'copyMode', 'selectAll', 'selectOutput',
+  'zoomIn', 'zoomOut', 'zoomReset', 'maximizePane', 'fullscreen', 'equalize',
+  'prevMark', 'nextMark', 'setMark', 'alertNextMark',
+  'scrollTop', 'scrollBottom', 'scrollPageUp', 'scrollPageDown', 'scrollLineUp', 'scrollLineDown',
+  'timestamps', 'toolbelt', 'editTitle', 'instantReplay', 'openProfiles', 'preferences']);
+export const knownKeyAction = (a) => typeof a === 'string' && (KEY_KINDS.includes(a) || ACTION_IDS.includes(a));
+// whether a key mapping does something by itself when its key is pressed: types, pastes, opens, closes, writes…
+export const activeKey = (m) => !!m && !INERT_KEY_ACTIONS.has(m.action);

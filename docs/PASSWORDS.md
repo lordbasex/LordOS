@@ -607,3 +607,14 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `apps/passwords/` | the app |
 | `assets/locales/<lang>/passwords.json` (35 languages) | texts |
 | `tests/fido-soft/` | software FIDO2 authenticator |
+
+## Mail keys (0.8.10)
+
+The system category **Mail keys** holds Mail's OpenPGP and S/MIME private keys (`docs/MAIL-SIGN-ENCRYPT.md`, approved on
+2026-11-30; `server/src/vault/mailkeys.c`). Only lord-vault's closed `mailkey-*` verbs make them: `get` shows their private
+key as present only, `reveal`, `save`, the search, the CSV export and a vault import never reach it. lord-server's own C code
+stores a key Mail created (`mailkey-put`) and hands one to `lord-mailpriv` through a pipe for one job (`mailkey-take`); the
+Passwords app imports a key file, exports an encrypted backup and revokes (`mailkey-import`, `mailkey-backup`,
+`mailkey-revoke`), each through a `lord-mailpriv` job the vault asks lord-server for on its system channel
+(`{"ev":"mailpriv-job"}` with the descriptors), answered by `VW_CTL mailpriv-done`. The vault never parses or builds a key
+format.

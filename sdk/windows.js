@@ -10,11 +10,15 @@ import { createStore, useStore } from './store.js';
 import { appName, t } from './i18n.js';
 import { webAppOfWindow } from './webapps.js';
 import { webWindowTitles, profileHex } from './webappsmodel.js';
-import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed } from './snap.js';
+import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed, ARRANGE_ZONES } from './snap.js';
 import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js';
 import { settings } from './settings.js';
+import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
 import { packAppIcon } from './appskins.jsx';
-import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight } from './desktopmodel.js';
+import { hiddenBars, withBarStrip, fullscreenBars } from './menubarmodel.js';
+import { runningTheme } from './runningtheme.js';
+import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight,
+  isTransient, nextTransientId, homeOf, stripOrder, rehome, setTransientViews, MAX_TRANSIENT } from './desktopmodel.js';
 
 export { SNAP_ZONES, snapRect };
 
@@ -49,6 +53,45 @@ export function workAreaOf(d) {
 export const pointerDisplay = () => (pointer.x >= 0 ? displayAt(pointer.x, pointer.y) : mainDisplay());
 // Work area of the display under the pointer (where a new window opens).
 export const pointerWorkArea = () => workAreaOf(pointerDisplay());
+// A bar that hides over a maximized window (Flow's menu bar, settings.menuBar.hide; sdk/menubarmodel.js). The theme
+// says which strip of a display its bar gives up while hidden (configureWindows({ barStrip }): display → { edge, size },
+// or null where there is no bar or it never hides). The work area above never changes for it: only a maximized
+// window's frame takes the strip (maxAreaOf, used by wm.frame), so nothing else moves when a bar hides or returns.
+// The SDK, not the theme, decides which bars are hidden now (hiddenBarIds): the capture indicator's corner pill
+// (sdk/capturestatus.jsx) and the theme's bar both read it from here.
+let barStripFn = null;
+export function barStripOf(d) {
+  if (!barStripFn) return null;
+  let k = null;
+  try { k = barStripFn(d || mainDisplay()); } catch (e) { k = null; }
+  return k && k.size > 0 && ['top', 'bottom', 'left', 'right'].includes(k.edge) ? { edge: k.edge, size: k.size } : null;
+}
+export const maxAreaOf = (d) => withBarStrip(workAreaOf(d), barStripOf(d || mainDisplay()));
+export function hiddenBarIds(list) {
+  if (!barStripFn) return [];
+  return hiddenBars(screen.displays, barStripOf, list || windows.get(), activeDesktop.get(), overviewShowing.get());
+}
+// (a hook) the ids of the displays whose bar is hidden now, joined by commas: redraws only when the answer changes
+export function useHiddenBars() {
+  useStore(settings, (s) => JSON.stringify([s && s.menuBar && s.menuBar.hide, s && s.menuBarAllDisplays]));
+  useStore(activeDesktop);
+  useStore(overviewShowing);
+  return useStore(windows, (l) => hiddenBarIds(l).join(','));
+}
+// (full screen in its own desktop) The ids of the displays a full-screen desktop covers now: the desktop in view is a
+// transient one and its window is there, so that display's bars (the menu bar, the Dock, a taskbar) hide and come back
+// over it at their edge (sdk/barreveal.js useEdgeReveal; a theme that declares "fullscreenDesktops" does this). Empty in
+// the Overview, which shows every bar, and for a window full screen in place (drawn above every bar anyway).
+export function fullscreenBarIds(list) {
+  return fullscreenBars(screen.displays, list || windows.get(), activeDesktop.get(), transientDesktops.get(), overviewShowing.get());
+}
+// (a hook) the same, joined by commas: redraws only when the answer changes
+export function useFullscreenBars() {
+  useStore(activeDesktop);
+  useStore(overviewShowing);
+  useStore(transientDesktops);
+  return useStore(windows, (l) => fullscreenBarIds(l).join(','));
+}
 // The display an app's new windows open on: the one the user assigned it to in the Dock (Options ›
 // Assign to, sdk/dock.js sets the hook), else the one under the pointer.
 let assignHook = null;
@@ -93,6 +136,30 @@ export const windows = createStore([]);
 // the windows of activeDesktop show, take the front place and get the keyboard. All displays switch
 // together. desktopList is the order on screen; sdk/desktops.js switches, persists and animates.
 export const activeDesktop = createStore(FIRST_DESKTOP);
+
+// The desktop itself has the keyboard (its icons, sdk/deskicons.jsx: a click on the wallpaper or an icon, Show Desktop).
+// While it does no window is the focused one: wm.focused() is null, no window is drawn focused, and neither a LordOS
+// app nor a Linux app gets keys (the compositor's keyboard focus goes as for a shell surface, sdk/wayland.js). Any
+// window brought forward, clicked or opened takes it back. It gives nothing to anyone: it only takes the keys away
+// from the windows.
+export const desktopFocus = createStore(false);
+// Counts wm.focus calls: each one is a window asked for, even one already in front (sdk/wayland.js tells lord-server again).
+export const focusAsked = createStore(0);
+let frontWhenTaken = null;
+export function setDesktopFocus(on) {
+  const v = !!on;
+  if (v === desktopFocus.get()) return;
+  frontWhenTaken = v ? focusedOn(windows.get(), activeDesktop.get())?.id ?? null : null;
+  desktopFocus.set(v);
+  windows.set((ws) => [...ws]);           // what reads wm.focused() from the windows' store looks again
+}
+// a window opened, raised or closed (a new front window), or the desktop in view changed: the desktop lets go
+windows.subscribe(() => {
+  if (!desktopFocus.get()) return;
+  const top = focusedOn(windows.get(), activeDesktop.get())?.id ?? null;
+  if (top !== frontWhenTaken) setDesktopFocus(false);
+});
+activeDesktop.subscribe(() => setDesktopFocus(false));
 export const desktopList = createStore([FIRST_DESKTOP]);
 // The names given to desktops: id → name, none for a desktop with its default name ("Desktop 2", by position).
 export const desktopNames = createStore({});
@@ -100,8 +167,47 @@ export const onActiveDesktop = (w) => onDesktop(w, activeDesktop.get());
 const desktopState = () => ({ list: desktopList.get(), active: activeDesktop.get() });
 // The overview shows this desktop's minimized windows too (sdk/overview.jsx sets it).
 export const overviewShowing = createStore(false);
+
+// Full screen in its own desktop (docs/DESKTOPS.md "Full screen"; the rules are desktopmodel.js "transient desktops"):
+// [{ id, win, home }] in the order they were made. desktopList keeps only the kept desktops, so the count, the names,
+// session restore, a theme switch and Settings never see these; desktopStrip is the order on screen with them.
+export const transientDesktops = createStore([]);
+export const desktopStrip = createStore([FIRST_DESKTOP]);
+export const homeDesktop = (id) => homeOf(transientDesktops.get(), id);
+export const transientOf = (id) => transientDesktops.get().find((r) => r.id === id) || null;
+export const isTransientDesktop = (id) => isTransient(id) && !!transientOf(id);
+function syncStrip() {
+  const s = stripOrder(desktopList.get(), transientDesktops.get());
+  const cur = desktopStrip.get();
+  if (s.length !== cur.length || s.some((x, i) => x !== cur[i])) desktopStrip.set(s === desktopList.get() ? [...s] : s);
+}
+// what each transient desktop shows on the other displays (desktopmodel.js views): its home's windows there
+function syncViews() {
+  const m = new Map();
+  for (const r of transientDesktops.get()) {
+    const w = windows.get().find((x) => x.id === r.win);
+    const d = w ? displayFor(w) : null;
+    // a Linux window's full screen covers the display lord-server put it on (args.fullscreenRect)
+    const fr = r.linux && w?.args?.fullscreenRect;
+    const rect = fr ? { x: fr.x, y: fr.y, w: fr.w, h: fr.h } : d ? { x: d.x, y: d.y, w: d.w, h: d.h } : null;
+    m.set(r.id, { home: r.home, rect, win: r.win });
+  }
+  setTransientViews(m);
+}
+desktopList.subscribe(syncStrip);
+transientDesktops.subscribe(() => { syncViews(); syncStrip(); });
+// the theme declares it (theme.json "supports": "fullscreenDesktops", sdk/runningtheme.js) and the person didn't turn it
+// off (Settings → Desktop & Dock → Desktops, settings.fullscreenDesktops). configureWindows({ fullscreenDesktops }) is a
+// test's way to say it without a theme.json.
+let fsDesktopsOverride = null;
+export const fullscreenDesktopsOn = () => settings.get().fullscreenDesktops !== false &&
+  (fsDesktopsOverride != null ? fsDesktopsOverride : runningTheme().fullscreenDesktops === true);
+
+// The desktop the CPU path's cube is turning away, for the quarter of a second it shows (sdk/cubeflat.js sets it): its
+// windows stay drawn, folding away, and take no input. Null otherwise.
+export const leavingDesktop = createStore(null);
 export function setActiveDesktop(id) {
-  if (desktopList.get().includes(id)) activeDesktop.set(id);
+  if (desktopList.get().includes(id) || isTransientDesktop(id)) activeDesktop.set(id);
 }
 export function createDesktop() {
   const { state, id } = addDesktop(desktopState());
@@ -112,6 +218,7 @@ export function createDesktop() {
 export function closeDesktop(id) {
   const { state, target } = removeDesktop(desktopState(), id);
   if (target == null) return false;
+  if (transientDesktops.get().some((r) => r.home === id)) transientDesktops.set(rehome(transientDesktops.get(), id, target));
   windows.set((ws) => ws.map((w) => ((w.desktop ?? FIRST_DESKTOP) === id ? { ...w, desktop: target } : w)));
   if (desktopNames.get()[id]) desktopNames.set(withName(desktopNames.get(), id, ''));
   desktopList.set(state.list);
@@ -120,12 +227,25 @@ export function closeDesktop(id) {
 }
 // Exactly `list`, in that order (a new session, sdk/desktops.js): no window is on any other desktop yet.
 export function setDesktops(list, active, names = {}) {
+  if (transientDesktops.get().length) transientDesktops.set([]);
   desktopNames.set(names);
   desktopList.set(list);
   activeDesktop.set(active);
 }
 // Its own name, or the default by position. An empty name goes back to the default.
-export const desktopName = (id) => desktopNames.get()[id] || t('shell.desktops.name', { n: desktopList.get().indexOf(id) + 1 });
+// A transient desktop is named after its window's app (a web app's or a Linux app's title when it has no app name).
+// a Linux window's app name (sdk/apps.js windowAppName sets it: that module imports this one, and may run before this
+// module's own variables exist in the bundle's import cycle, so it is kept on the function, which exists from the start)
+export function setTransientNamer(fn) { setTransientNamer.fn = typeof fn === 'function' ? fn : null; }
+export const desktopName = (id) => {
+  const r = isTransient(id) ? transientOf(id) : null;
+  if (r) {
+    const w = windows.get().find((x) => x.id === r.win);
+    if (!w) return '';
+    return (r.linux && setTransientNamer.fn ? setTransientNamer.fn(w) : appName(getApp(w.id))) || windowTitle(w) || '';
+  }
+  return desktopNames.get()[id] || t('shell.desktops.name', { n: desktopList.get().indexOf(id) + 1 });
+};
 export function renameDesktop(id, name) {
   if (desktopList.get().includes(id)) desktopNames.set(withName(desktopNames.get(), id, name));
 }
@@ -142,6 +262,7 @@ onScreenChange((now, old) => {
     area = { ...area, w: Math.max(200, area.w + now.width - old.width), h: Math.max(150, area.h + now.height - old.height) };
   }
   keepWindowsInWorkAreas();
+  if (transientDesktops.get().length) syncViews();
 });
 
 // Every window inside its display's work area: one left on a display that is gone (or outside every display) moves
@@ -164,6 +285,7 @@ export function keepWindowsInWorkAreas() {
 }
 // Menus of each window: id → [{ label, items: [{ label, hint, onClick, disabled, checked } | '-'] }]
 export const appMenus = createStore({});
+const menuRecs = new Map();          // window id → what its menu bar entry is made from (appmenusmodel.js stableMenus)
 
 // chrome: what the theme's frame adds around the content (borders and title bar), { w, h, menu }, or a function that
 // returns it now (the title bar's height follows Settings → Appearance → Window options → Window buttons, windowbuttons.js);
@@ -174,12 +296,17 @@ export const appMenus = createStore({});
 // ways to move, resize, maximize, minimize, snap or close it refuse (see "Locked windows" below).
 // snapThirds: true (Workspaces) turns a left or right half into a third after the pointer rests on that edge for
 // SNAP_DWELL_MS while dragging; off, nothing changes for the other themes.
-export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds }) {
+// barStrip: (display) => { edge, size } | null, the strip a bar that hides over a maximized window gives it (see barStripOf).
+// fullscreenDesktops: true or false says whether full screen gets a desktop of its own without asking runningTheme() (a
+// test; a theme says it in theme.json "supports").
+export function configureWindows({ apps, workArea, chrome: c, snap, locked, snapThirds, barStrip, fullscreenDesktops }) {
   themeApps = apps;
   rebuild();
   if (typeof workArea === 'function') areaFn = workArea;
   else if (workArea) { area = workArea; areaFn = null; }
   if (c) chrome = c;
+  if (typeof barStrip === 'function') barStripFn = barStrip;
+  if (typeof fullscreenDesktops === 'boolean') fsDesktopsOverride = fullscreenDesktops;
   if (snap != null) snapOn = !!snap;
   if (typeof locked === 'function') lockedFn = locked;
   if (snapThirds != null) thirdsOn = !!snapThirds;
@@ -263,6 +390,74 @@ function showDesktopOf(id) {
   if (w && !onActiveDesktop(w)) setActiveDesktop(w.desktop);
 }
 const patch = (id, p) => windows.set((ws) => ws.map((w) => (w.id === id ? { ...w, ...p } : w)));
+
+// ---- full screen in its own desktop (transient desktops) ----
+// A window the shell can put full screen: a LordOS app's own window (a Linux app's or an isolated app's surface has its
+// full screen in lord-server, phase C of the plan), not picture-in-picture, not the theme's panels.
+export const canFullScreen = (w) => !!w && !w.args?.surface && !String(w.id).startsWith('linux#') && !w.pip && !getApp(w.id)?.builtin;
+const ownDesktopFor = (w) => canFullScreen(w) && fullscreenDesktopsOn() && !isTransient(w.desktop) && transientDesktops.get().length < MAX_TRANSIENT;
+// The record first (what the other displays show, and that its window is on it whatever its w.desktop says yet:
+// desktopmodel.js onDesktop), then the desktop in view, then the window: a Linux window is never parked in between, which
+// would take its full screen away and give it back (lord-server's wl_set_parked).
+function enterTransient(w, shell, linux = false) {
+  const home = homeDesktop(w.desktop ?? FIRST_DESKTOP);
+  const inView = onActiveDesktop(w);
+  const id = nextTransientId(transientDesktops.get());
+  transientDesktops.set([...transientDesktops.get(), { id, win: w.id, home, ...(linux ? { linux: true } : null) }]);
+  if (inView) activeDesktop.set(id);
+  windows.set((ws) => raiseUnlessTop(ws.map((x) => (x.id !== w.id ? x : linux ? { ...x, desktop: id, minimized: false }
+    : { ...x, desktop: id, fullscreen: true, capture: false, shellFull: !!shell, minimized: false })), w.id));
+  return id;
+}
+// (phase C) A Linux window lord-server shows full screen (sdk/wayland.js, its "fullscreen" event; the app's own F11, a
+// video): a desktop of its own as for a LordOS window, when fullscreenDesktopsOn(). Its full screen stays lord-server's
+// (args.fullscreenRect); the shell only moves it and tells lord-server to draw its bars over it (lord.wayland
+// .fullscreenDesktop, set from wayland.js). Returns the desktop, or null when it stays in place.
+export function linuxFullscreenDesktop(id) {
+  const w = windows.get().find((x) => x.id === id);
+  const rec = transientDesktops.get().find((r) => r.win === id);
+  if (rec) return rec.id;
+  if (!w || !w.args?.surface || w.pip || w.minimized || w.args?.notice || !fullscreenDesktopsOn() || isTransient(w.desktop) ||
+    transientDesktops.get().length >= MAX_TRANSIENT) return null;
+  return enterTransient(w, false, true);
+}
+// sdk/wayland.js: how the person takes a Linux window out of full screen from LordOS (lord.wayland.exitFullscreen)
+let linuxExit = null;
+export function setLinuxFullscreenExit(fn) { linuxExit = typeof fn === 'function' ? fn : null; }
+// The transient desktop goes: its window (if still there and on it) leaves full screen and is back on its home desktop,
+// which comes into view if the transient one was. The desktop in view changes first, so a window on another display
+// that both show is never hidden in between.
+let dissolving = false;
+function dissolveTransient(rec) {
+  if (dissolving) return;
+  dissolving = true;
+  try {
+    // the window home first (still shown: its record says it is on the transient desktop), then the desktop in view,
+    // then the record: no window on another display both show is ever hidden in between, and no Linux window parked
+    const w = windows.get().find((x) => x.id === rec.win);
+    if (w && (w.desktop === rec.id || w.fullscreen)) {
+      patch(rec.win, { ...(rec.linux ? { args: { ...(w.args || {}), fsAway: false } } : { fullscreen: false, capture: false, shellFull: false }),
+        ...(w.desktop === rec.id ? { desktop: rec.home } : null) });
+    }
+    if (activeDesktop.get() === rec.id) activeDesktop.set(rec.home);
+    transientDesktops.set(transientDesktops.get().filter((r) => r.id !== rec.id));
+  } finally { dissolving = false; }
+}
+// Whatever ends it: the window closed, left full screen, minimized, picture-in-picture or sent to another desktop by
+// any path (an app's own windows.set, the Window menu, Esc).
+windows.subscribe(() => {
+  if (dissolving) return;
+  const rs = transientDesktops.get();
+  if (!rs.length) return;
+  const ws = windows.get();
+  for (const r of rs) {
+    const w = ws.find((x) => x.id === r.win);
+    // a Linux window keeps it while lord-server shows it full screen, or holds its full screen while away (parked on
+    // another desktop or under the Overview: wayland.js sets args.fsAway)
+    const full = r.linux ? !!(w?.args?.fullscreenRect || w?.args?.fsAway) : !!w?.fullscreen;
+    if (!w || w.desktop !== r.id || !full || w.minimized || w.pip) dissolveTransient(r);
+  }
+});
 
 // ---- dragging in C (lord.wm, docs/WINDOWS.md) ----
 // The theme marks each window's node with ref={wm.frameRef(id, inset)}; inset = how much the
@@ -429,13 +624,16 @@ export const wm = {
     const id = opts.instance ? `${appId}#${opts.instance}` : opts.new ? `${appId}#${seq++}` : appId;
     const args = opts.args ? { ...opts.args, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());
-    const desktop = desktopList.get().includes(opts.desktop) ? opts.desktop : activeDesktop.get();
+    // a transient desktop holds its full-screen window only: a window opened while it shows goes to its home desktop
+    const desktop = desktopList.get().includes(opts.desktop) ? opts.desktop : homeDesktop(activeDesktop.get());
     showDesktopOf(id);                                 // already open: its desktop comes into view
     const app = registry.get(appId);
     windows.set((ws) => (ws.some((w) => w.id === id)
       ? raise(ws, id).map((w) => (w.id !== id ? w : { ...w, ...(args ? { args } : null), ...protectOnReopen(w, opts, app) }))
       : [...ws, { id, app: appId, title: null, args, desktop, ...place(appId, ws.length, opts.frame), ...(opts.pip ? { pip: { ...opts.pip } } : null),
         ...protectOnOpen(opts, app) }]));
+    // opened from a full-screen desktop: shown where it went, unless it is in view there already (another display)
+    if (opts.desktop == null && isTransient(activeDesktop.get())) showDesktopOf(id);
     return id;
   },
   // Closes the window; if the app set a guard and it returns false, it doesn't close.
@@ -450,20 +648,25 @@ export const wm = {
       return false;
     }
     guards.delete(id);
+    menuRecs.delete(id);
     appMenus.set((m) => { if (!(id in m)) return m; const n = { ...m }; delete n[id]; return n; });
     windows.set((ws) => ws.filter((w) => w.id !== id));
     return true;
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    focusAsked.set(focusAsked.get() + 1);
+    setDesktopFocus(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));
   },
   // To the front of its own desktop, whichever is showing.
   raise: (id) => windows.set((ws) => raiseUnlessTop(ws, id)),
   // To another desktop: the window leaves, and the desktop in view stays.
+  // A transient desktop takes no other window: sent there, the window goes to that desktop's home.
   moveToDesktop(id, desktop) {
-    if (desktopList.get().includes(desktop)) patch(id, { desktop });
+    const d = homeDesktop(desktop);
+    if (desktopList.get().includes(d)) patch(id, { desktop: d });
   },
   // allowed on a locked display (the padlock keeps the layout, not the app in a slot): minimizing leaves the slot to
   // the window brought back or opened there
@@ -498,8 +701,7 @@ export const wm = {
   // Several windows at once on the display of the first: 'left-right', 'right-left', 'top-bottom',
   // 'bottom-top' (two windows) or 'quarters' (up to four).
   arrange(ids, layout) {
-    const zones = { 'left-right': ['left', 'right'], 'right-left': ['right', 'left'], 'top-bottom': ['top', 'bottom'], 'bottom-top': ['bottom', 'top'],
-      quarters: ['top-left', 'top-right', 'bottom-left', 'bottom-right'] }[layout];
+    const zones = ARRANGE_ZONES[layout];
     const first = windows.get().find((x) => x.id === ids[0]);
     if (!zones || !first) return;
     const d = displayFor(first);
@@ -542,15 +744,19 @@ export const wm = {
     // In an isolated app (lord-server --app) the menus go to the system menu bar through the
     // broker: they are serialized (no onClick, with an id per item) and clicks come back as an event.
     if (typeof lord !== 'undefined' && typeof lord.appId === 'string') { sendAppMenus(menus); return; }   // only in the app process
-    appMenus.set((m) => ({ ...m, [id]: menus }));
+    // told to the menu bar only when what it draws changed; a click still runs the app's newest handler
+    // (appmenusmodel.js stableMenus)
+    const r = stableMenus(menuRecs.get(id), menus);
+    if (r.rec) menuRecs.set(id, r.rec); else menuRecs.delete(id);
+    if (r.changed || !(id in appMenus.get())) appMenus.set((m) => ({ ...m, [id]: r.shown }));
   },
   get: (id) => windows.get().find((w) => w.id === id) || null,
   // The window in front of the showing desktop.
-  focused: () => focusedOn(windows.get(), activeDesktop.get())?.id ?? null,
+  focused: () => (desktopFocus.get() ? null : focusedOn(windows.get(), activeDesktop.get())?.id ?? null),
   // Whether the keys typed now are window `id`'s: it is in front of the showing desktop and no shell surface (search,
   // the launcher, a sheet, a system prompt) has the keyboard (desktopmodel.js keyboardWindow). A key listener is the
   // whole session's, so whatever sends keys out of LordOS (Machines' guest) asks this at each key.
-  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), typeof shellHasKeyboard === 'function' && shellHasKeyboard()) === id,
+  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), desktopFocus.get() || (typeof shellHasKeyboard === 'function' && shellHasKeyboard())) === id,
   // Protected window (capture protection, docs/PRIVACY.md "Protected windows"): it looks normal on the screen, and is an
   // opaque neutral fill with a lock in every capture: screenshots, recordings, the remote desktop, screen sharing,
   // portal stills. A window opened protected (wm.open's `protected`, a manifest's "protected") stays so.
@@ -573,10 +779,31 @@ export const wm = {
   // { capture: true }: Screenshots' area selection, a still of the screen. It goes in the capture layer,
   // above every other one (sheets, menus, prompts, Live Speech), and Esc is the selection's own.
   // Going full screen brings the window to the front: the keyboard is the front window's (wm.hasKeyboard, AppHost).
-  setFullscreen: (id, on = true, { capture = false } = {}) => windows.set((ws) => {
-    const next = ws.map((w) => (w.id === id ? { ...w, fullscreen: !!on, capture: !!(on && capture), minimized: false } : w));
-    return on && next.some((w) => w.id === id) ? raiseUnlessTop(next, id) : next;
-  }),
+  // { shell: true } (0.8.10): the person asked from the maximize button's menu, for an app that has no way out of
+  // its own: the SDK shows "Exit Full Screen" at the top edge of the display (FloatingWindows), besides Esc.
+  // (0.8.10, full screen in its own desktop) With fullscreenDesktopsOn(), a LordOS window going full screen (not a
+  // capture, not a Linux window, whose full screen is lord-server's) gets a transient desktop right after its own and
+  // that desktop comes into view; leaving full screen (or closing the window) removes it and the window is back on its
+  // desktop with its frame. Without it, or for a capture, full screen is in place as before.
+  setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => {
+    const w = windows.get().find((x) => x.id === id);
+    const rec = transientDesktops.get().find((r) => r.win === id);
+    if (!on && rec) { if (rec.linux && linuxExit) linuxExit(id); dissolveTransient(rec); return; }
+    if (on && w && rec) { if (w.shellFull !== !!shell && shell) patch(id, { shellFull: true }); return; }
+    if (on && w && !capture && !w.fullscreen && ownDesktopFor(w)) { enterTransient(w, shell); return; }
+    windows.set((ws) => {
+      const next = ws.map((x) => (x.id === id ? { ...x, fullscreen: !!on, capture: !!(on && capture), shellFull: !!(on && shell), minimized: false } : x));
+      return on && next.some((x) => x.id === id) ? raiseUnlessTop(next, id) : next;
+    });
+  },
+  // Enter or leave full screen from the shell (the Window menu, ❖⌃F, the maximize button's menu): wm.setFullscreen with
+  // { shell: true }, for a LordOS window only (canFullScreen).
+  toggleFullScreen(id) {
+    const w = windows.get().find((x) => x.id === id);
+    if (!w || !canFullScreen(w)) return false;
+    wm.setFullscreen(id, !w.fullscreen, { shell: true });
+    return true;
+  },
   // Always on top (docs/WINDOWS.md, "Always on top"; the rules are desktopmodel.js stackOrder): layer 'above' keeps the
   // window over every normal one, 'below' under them, null is normal. It changes only what is drawn over what: the
   // keyboard stays with the window brought forward last, which may be a normal one under it. An X11 window is told
@@ -596,7 +823,7 @@ export const wm = {
   // Picture-in-picture: a small frameless window, always on top (frame = { x, y, w, h } or null).
   // It shows on every desktop; back from it, the window stays on the one in view.
   desktop: () => activeDesktop.get(),
-  setPip: (id, frame) => patch(id, { pip: frame ? { ...frame } : null, fullscreen: false, ...(frame ? null : { desktop: activeDesktop.get() }) }),
+  setPip: (id, frame) => patch(id, { pip: frame ? { ...frame } : null, fullscreen: false, ...(frame ? null : { desktop: homeDesktop(activeDesktop.get()) }) }),
   // Dragging in C (see frameRef above). beginMove/beginResize return false if it wasn't possible (no
   // marked node, maximized, or no button held): the theme can continue with its own JS drag.
   // edges as in xdg_toplevel.resize: 1 top, 2 bottom, 4 left, 8 right (5 = top-left…).
@@ -628,7 +855,8 @@ export const wm = {
   },
   stopScript: () => { if (typeof lord !== 'undefined' && lord.wm) lord.wm.cancel(); },
   // Effective geometry (a maximized window takes the work area).
-  frame: (w) => { if (!w.maximized) return w; const a = areaOfWindow(w); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
+  // a maximized window fills its display's work area, and the strip of a bar that hides over it (maxAreaOf)
+  frame: (w) => { if (!w.maximized) return w; const a = maxAreaOf(displayFor(w)); return { x: a.x, y: a.y, w: a.w, h: a.h }; },
   // The radius of the frame's corners in logical px, as the theme draws it now (0: square, or not drawn).
   cornerRadius: (id) => frameRadii.get(id) || 0,
   // The node of the window's frame (WindowShell), 0 when the theme doesn't draw one: media.screenshot's
@@ -655,8 +883,12 @@ export function useWindows() {
   const overview = useStore(overviewShowing);
   // fullscreen and picture-in-picture windows are drawn by the SDK (FloatingWindows)
   const visible = visibleOn(list, desktop);
-  const top = visible.length ? visible[visible.length - 1].id : null;
-  return { windows: list, visible, mounted: mountedOn(list, desktop, overview), focused: top, desktop };
+  const onDesk = useStore(desktopFocus);
+  // the front window, a full-screen one included (on a full-screen desktop the menu bar brought back at the top edge
+  // shows that app's menus, as the keyboard is its: desktopmodel.js focusedOn); none while the desktop has the keys
+  const top = onDesk ? null : (focusedOn(list, desktop)?.id ?? null);
+  const leaving = useStore(leavingDesktop);
+  return { windows: list, visible, mounted: mountedOn(list, desktop, overview, leaving), focused: top, desktop };
 }
 // The window is out of sight (minimized or on a hidden desktop): what animates in it should stop.
 export function useWindowHidden(id) {
@@ -686,19 +918,19 @@ export function useWindowsOutOfSight(ids) {
 // ---- menus of an isolated app: serialize to the broker and receive the clicks ----
 const appMenuHandlers = new Map();
 let appMenuSeq = 1;
+// The ids of the last send stay while what the menu bar shows is the same (appmenusmodel.js appMenuPlan): the handlers
+// are replaced by the newest ones under the same ids, and neither the broker nor the shell hears of it. An app that
+// gives its menus on every render (Mail) made the session's menu bars draw again each time (ws216 QA, bug L).
+let appMenuKey = null, appMenuIds = [];
 function sendAppMenus(menus) {
+  const plan = appMenuPlan(menus);
+  const same = plan.key === appMenuKey && appMenuIds.length === plan.slots.length;
+  if (!same) appMenuIds = plan.slots.map(() => `m${appMenuSeq++}`);
   appMenuHandlers.clear();
-  const ser = (menus || []).map((g) => ({
-    label: g.label,
-    items: (g.items || []).map((it) => {
-      if (it === '-' || it == null) return '-';
-      const mid = `m${appMenuSeq++}`;
-      if (typeof it.onClick === 'function') appMenuHandlers.set(mid, it.onClick);
-      const sub = it.submenu ? it.submenu.map((s) => (s === '-' ? '-' : (() => { const sid = `m${appMenuSeq++}`; if (s.onClick) appMenuHandlers.set(sid, s.onClick); return { label: s.label, hint: s.hint, disabled: !!s.disabled, checked: !!s.checked, id: sid }; })())) : undefined;
-      return { label: it.label, hint: it.hint, disabled: !!it.disabled, checked: !!it.checked, id: mid, submenu: sub };
-    }),
-  }));
-  try { lord.broker.menus(JSON.stringify(ser)); } catch (e) { /* server without broker */ }
+  plan.slots.forEach((fn, i) => { if (fn) appMenuHandlers.set(appMenuIds[i], fn); });
+  if (same) return;
+  appMenuKey = plan.key;
+  try { lord.broker.menus(JSON.stringify(appMenuWire(plan.ser, (i) => appMenuIds[i]))); } catch (e) { appMenuKey = null; /* server without broker: tried again next time */ }
 }
 // Called by the app host when the user picks an item in the system menu bar.
 export function appMenuClick(itemId) { const fn = appMenuHandlers.get(itemId); if (fn) try { fn(); } catch (e) { console.error('menu:', e); } }

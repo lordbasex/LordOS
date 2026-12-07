@@ -33,6 +33,9 @@ char *cloud_state_json(void);
 char *cloud_providers(int *req);                                /* rclone's backends, asked every time (17.2 item 1) */
 
 /* account_id: Sign In Again for that account, whatever name is given */
+/* 1 when the provider `kind` marks the field `name` secret (rclone's own list of its options; before that list is known,
+ * the three names every provider uses). What may come from a secret field (ui/js_cloud.c). */
+int cloud_field_secret(const char *kind, const char *name);
 char *cloud_begin_signin(const char *kind, const char *name, const char *client_id, const char *client_secret, const char *account_id);
 int   cloud_signin_url(const char *id, char *url, size_t n);    /* 0: the address of that sign-in */
 void  cloud_cancel_signin(const char *id);
@@ -63,6 +66,10 @@ int   cloud_read_would_block(const char *path);
 void  cloud_keep(const char *const *paths, int n, int keep);
 char *cloud_free(const char *const *paths, int n);
 char *cloud_link(const char *path, const char *expire, int *req);
+/* Mail's large attachments (mail/mailcloud.c, Mail stage 7): a reply whose req fn claims (returns 1) never reaches JS */
+void  cloud_set_claim(int (*fn)(int req, const char *json));
+char *cloud_mail_accounts(void);                               /* [{name, links}] of the accounts Mail may use */
+int   cloud_mail_target(const char *name, char *mount, size_t n, char *code, size_t cn);   /* 0: its mount */
 char *cloud_unlink(const char *path, int *req);
 char *cloud_links(const char *id);
 void  cloud_pause(const char *id, int pause);                   /* id NULL: every account */

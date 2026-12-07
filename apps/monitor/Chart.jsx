@@ -5,6 +5,7 @@
 import { View, Text, Image, useTheme, useLocale } from '@lordos/sdk';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { canvas, drawArea, niceMax } from './draw.js';
+import { useInSight } from './sight.js';
 
 export const Chart = memo(function Chart({ series, height = 120, max, format, times, capacity = 240, compact, bg }) {
   const t = useTheme();
@@ -24,7 +25,12 @@ export const Chart = memo(function Chart({ series, height = 120, max, format, ti
   let peak = 1e-9;
   for (const s of data.series) for (const v of s.values) if (v > peak) peak = v;
   const top = max || niceMax(peak);
-  const pixels = useMemo(() => (w > 0 ? drawArea(canvas(w, height), data.series, top, capacity) : null), [w, height, data, top, capacity]);
+  // (0.8.10) drawn only near the part of the tab in sight (sight.js); scrolled away, it keeps its last pixels
+  const near = useInSight(box);
+  const drawn = useRef(null);
+  const fresh = useMemo(() => (w > 0 && near ? drawArea(canvas(w, height), data.series, top, capacity) : null), [w, height, data, top, capacity, near]);
+  if (fresh) drawn.current = fresh;
+  const pixels = fresh || (near ? null : drawn.current);
   const off = capacity - len;
   const onMove = (e) => {
     if (!w) return;

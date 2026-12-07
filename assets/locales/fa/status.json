@@ -10,6 +10,19 @@
   "disk.unmounted": "جدا شد",
   "disk.unmountedPath": "{path} جدا شد",
   "disk.verified": "تأیید شد (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "سیستم‌عامل دیگر دفعهٔ بعد که راه‌اندازی شود این پارتیشن را بررسی می‌کند (chkdsk). این عادی است",
+  "disk.resize.plugIn": "رایانه با باتری کار می‌کند: پیش از اعمال آن را به برق وصل کنید",
+  "disk.resize.batteryLow": "باتری زیر 50% است: رایانه را به برق وصل کنید، وگرنه اعمال رد می‌شود",
+  "disk.resize.xfsGrowOnly": "XFS می‌تواند بزرگ شود، اما کوچک نمی‌شود",
+  "disk.resize.backupFirst": "پیش از کوچک کردن پارتیشن، از فایل‌های مهم نسخهٔ پشتیبان بگیرید",
+  "disk.resize.restoringTable": "در حال برگرداندن جدول پارتیشن قبلی",
+  "disk.resize.tableRestored": "جدول پارتیشن قبلی دقیقاً همان‌طور که بود برگشت",
+  "disk.resize.writingTable": "در حال نوشتن جدول پارتیشن",
+  "disk.resize.shrinkingFs": "در حال کوچک کردن سیستم فایل",
+  "disk.resize.growingFs": "در حال بزرگ کردن سیستم فایل",
+  "disk.resize.kernelRefused": "سیستم اندازهٔ جدید را نپذیرفت ({errno})",
+  "disk.resize.sandboxFailed": "ابزار سیستم فایل در حالت محافظت‌شدهٔ خود اجرا نشد",
+  "disk.resize.tableSaved": "جدول پارتیشن در {path} ذخیره شد",
   "hw.caseSet": "کیس: {case}",
   "hw.firmwareChecked": "میان‌افزار بررسی شد",
   "hw.memoryNoTables": "میان‌افزار هیچ ماژول حافظه‌ای فهرست نمی‌کند",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} ناموفق بود (کد {code})",
   "install.timezoneWarning": "هشدار: تنظیم منطقهٔ زمانی ممکن نشد",
   "install.tabletPowerWarning": "هشدار: تنظیم دکمهٔ روشن/خاموش برای تبلت ممکن نشد",
+  "install.grubMetaWarning": "هشدار: بستهٔ {package} از GRUB راه‌اندازی نشد. سیستم بالا می‌آید، اما به‌روزرسانی‌های GRUB بارکنندهٔ راه‌اندازی را تازه نمی‌کنند",
   "lang.installed": {
     "one": "{count} بسته برای «{lang}» نصب شد",
     "other": "{count} بسته برای «{lang}» نصب شد"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "حافظه‌ای که ماشین‌ها می‌توانند قفل کنند ذخیره شد",
   "vm.memlockSet": "حافظهٔ ماشین قفل شد",
   "dkms.mokState": "کلید Secure Boot: {state}",
-  "dkms.mokPassword": "کلید در راه‌اندازی مجدد بعدی ثبت می‌شود."
+  "dkms.mokPassword": "کلید در راه‌اندازی مجدد بعدی ثبت می‌شود.",
+  "net.managedWifi": "اکنون LordOS {name} را مدیریت می‌کند. شبکهٔ Wi-Fi خود را انتخاب کنید و گذرواژه‌اش را بنویسید.",
+  "install.dryRun": "اجرای آزمایشی: چیزی نوشته نشد؛ {count} نوشتن انجام می‌شد",
+  "install.bios.restoring": "در حال بازگرداندن ابتدای دیسک و پارتیشن راه‌اندازی BIOS",
+  "install.bios.restored": "ابتدای دیسک و پارتیشن راه‌اندازی BIOS مثل قبل شد",
+  "install.bios.restoreFailed": "ابتدای دیسک بازگردانده نشد. نسخه‌ها در {sector0} و {biosgrub} هستند",
+  "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد"
 }

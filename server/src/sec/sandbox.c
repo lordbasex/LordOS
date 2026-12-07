@@ -1230,3 +1230,247 @@ int sandbox_apply_helper(const SandboxHelperCfg *cfg) {
             cfg->network ? "internet sockets only, no unix or netlink" : "no network or new sockets");
     return mask;
 }
+
+/* ---- a file-system tool that parses the volume it changes (sandbox.h, Disks' resize and rename) ---- */
+
+#include <grp.h>
+#include <sys/ioctl.h>
+#include <sys/resource.h>
+#include <linux/fs.h>
+#include <linux/hdreg.h>
+#include <linux/fd.h>
+
+#ifndef BLKGETSIZE64
+#define BLKGETSIZE64 _IOR(0x12, 114, size_t)
+#endif
+
+/* The tool's syscalls (strace of ntfsresize --info/--no-action/-s, e2fsck -f -p/-n, resize2fs -P/<size>, e2label,
+ * ntfslabel, fatlabel, exfatlabel). ioctl, fcntl, prctl, prlimit64, tgkill, clone and execveat have blocks of their
+ * own. Left out on purpose: every socket call, ptrace, mount, unshare, setns, any process creation, chmod/chown,
+ * ftruncate/truncate, rename, unlink, mkdir, link, symlink, kill, setxattr, memfd_create, bpf, keyctl. */
+static const int allow_fstool[] = {
+    NR(SYS_read), NR(SYS_write), NR(SYS_readv), NR(SYS_writev), NR(SYS_pread64), NR(SYS_pwrite64),
+    NR(SYS_preadv), NR(SYS_pwritev),
+    NR(SYS_close), NR(SYS_lseek), NR(SYS_fstat), NR(SYS_newfstatat), NR(SYS_statx), NR(SYS_fstatfs), NR(SYS_statfs),
+    NR(SYS_openat), NR(SYS_getdents64), NR(SYS_readlinkat), NR(SYS_faccessat), NR(SYS_faccessat2), NR(SYS_flock),
+    NR(SYS_dup), NR(SYS_dup3), NR(SYS_getcwd),
+    NR(SYS_mmap), NR(SYS_munmap), NR(SYS_mremap), NR(SYS_mprotect), NR(SYS_madvise), NR(SYS_brk),
+    NR(SYS_rt_sigaction), NR(SYS_rt_sigprocmask), NR(SYS_rt_sigreturn), NR(SYS_sigaltstack),
+    NR(SYS_nanosleep), NR(SYS_clock_nanosleep), NR(SYS_clock_gettime), NR(SYS_clock_getres), NR(SYS_gettimeofday),
+    NR(SYS_getpid), NR(SYS_gettid), NR(SYS_getppid), NR(SYS_getuid), NR(SYS_geteuid), NR(SYS_getgid), NR(SYS_getegid),
+    NR(SYS_getgroups), NR(SYS_getresuid), NR(SYS_getresgid),
+    NR(SYS_getrandom), NR(SYS_getrusage), NR(SYS_sysinfo), NR(SYS_uname), NR(SYS_sched_getaffinity), NR(SYS_sched_yield),
+    NR(SYS_futex), NR(SYS_set_robust_list), NR(SYS_get_robust_list), NR(SYS_set_tid_address), NR(SYS_rseq),
+    NR(SYS_exit), NR(SYS_exit_group), NR(SYS_restart_syscall),
+    NR(SYS_fsync), NR(SYS_fdatasync), NR(SYS_sync), NR(SYS_syncfs), NR(SYS_sync_file_range), NR(SYS_fallocate),
+#ifdef SYS_fadvise64
+    NR(SYS_fadvise64),
+#endif
+#ifdef SYS_arch_prctl
+    NR(SYS_arch_prctl),
+#endif
+#ifdef SYS_stat
+    NR(SYS_stat), NR(SYS_lstat), NR(SYS_access), NR(SYS_readlink), NR(SYS_open), NR(SYS_getdents), NR(SYS_dup2),
+    NR(SYS_getrlimit), NR(SYS_time),
+#endif
+};
+
+/* The block-device questions the tools ask, and BLKBSZSET (ntfsresize sets the soft block size of the device it
+ * holds). Nothing that discards, re-reads the table, changes read-only or reaches a driver. */
+static const unsigned long fstool_ioctls[] = {
+    BLKGETSIZE64, BLKGETSIZE, BLKSSZGET, BLKPBSZGET, BLKBSZGET, BLKBSZSET, BLKROGET, BLKIOMIN, BLKIOOPT,
+    BLKALIGNOFF, BLKDISCARDZEROES, HDIO_GETGEO, FDGETPRM, TCGETS, TIOCGWINSZ,
+};
+
+static int fstool_filter(struct sock_filter *f, int cap, int bin_fd, unsigned self) {
+    int n = 0;
+#define EMIT(stmt) do { if (n < cap) f[n] = (struct sock_filter)stmt; n++; } while (0)
+#define LD_NR() EMIT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)))
+#define LD_ARG(i) EMIT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[i])))
+#define RET_ERR(e) EMIT(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ((e) & SECCOMP_RET_DATA)))
+#define RET_OK() EMIT(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW))
+    EMIT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)));
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SB_AUDIT_ARCH, 1, 0));
+    EMIT(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
+    LD_NR();
+    /* the one exec: the program root opened, by descriptor. Landlock lets nothing else run */
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_execveat), 0, 6));
+    LD_ARG(0);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)bin_fd, 0, 2));
+    LD_ARG(4);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AT_EMPTY_PATH, 1, 0));
+    RET_ERR(EPERM);
+    RET_OK();
+    LD_NR();
+    /* ioctl: only the numbers above. [0]jeq nr [1]ld cmd [2..k+1]jeq each → ALLOW [k+2]EPERM [k+3]ALLOW */
+    {
+        unsigned k = (unsigned)(sizeof fstool_ioctls / sizeof fstool_ioctls[0]);
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_ioctl), 0, k + 3));
+        LD_ARG(1);
+        for (unsigned i = 0; i < k; i++) EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)fstool_ioctls[i], k - i, 0));
+        RET_ERR(EPERM);
+        RET_OK();
+    }
+    LD_NR();
+    /* fcntl: duplicating, flags without O_ASYNC, and record locks (ntfsresize locks the device). No F_SETOWN,
+     * F_SETSIG, F_SETLEASE or F_NOTIFY. */
+    {
+        static const unsigned cmds[] = { F_GETFD, F_SETFD, F_GETFL, F_DUPFD, F_DUPFD_CLOEXEC, F_GETLK, F_SETLK, F_SETLKW,
+                                         36 /* F_OFD_GETLK */, 37 /* F_OFD_SETLK */, 38 /* F_OFD_SETLKW */ };
+        unsigned k = (unsigned)(sizeof cmds / sizeof cmds[0]);
+        /* [0]jeq nr [1]ld cmd [2..k+1]jeq → ALLOW(k+5) [k+2]jeq setfl [k+3]ld flags [k+4]jset async [k+5]ALLOW [k+6]EPERM */
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_fcntl), 0, k + 6));
+        LD_ARG(1);
+        for (unsigned i = 0; i < k; i++) EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, cmds[i], k - i + 2, 0));
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, F_SETFL, 0, 3));
+        LD_ARG(2);
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, O_ASYNC, 1, 0));
+        RET_OK();
+        RET_ERR(EPERM);
+    }
+    LD_NR();
+    /* prctl: e2fsprogs asks PR_GET_DUMPABLE (its safe getenv); nothing else */
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_prctl), 0, 4));
+    LD_ARG(0);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PR_GET_DUMPABLE, 1, 0));
+    RET_ERR(EPERM);
+    RET_OK();
+    LD_NR();
+    /* threads only */
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_clone), 0, 4));
+    LD_ARG(0);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, (unsigned)CLONE_THREAD, 1, 0));
+    RET_ERR(EPERM);
+    RET_OK();
+    LD_NR();
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_clone3), 0, 1));
+    RET_ERR(ENOSYS);
+    /* a signal to itself (abort); a limit of itself */
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_tgkill), 0, 4));
+    LD_ARG(0);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, self, 1, 0));
+    RET_ERR(EPERM);
+    RET_OK();
+    LD_NR();
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_prlimit64), 0, 5));
+    LD_ARG(0);
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 2, 0));
+    EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, self, 1, 0));
+    RET_ERR(EPERM);
+    RET_OK();
+    LD_NR();
+    for (size_t i = 0; i < sizeof allow_fstool / sizeof allow_fstool[0]; i++) {
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)allow_fstool[i], 0, 1));
+        RET_OK();
+    }
+    RET_ERR(EPERM);
+#undef RET_OK
+#undef RET_ERR
+#undef LD_ARG
+#undef LD_NR
+#undef EMIT
+    return n;
+}
+
+#if defined(__x86_64__)
+#define FSTOOL_INTERP "/lib64/ld-linux-x86-64.so.2"
+#elif defined(__aarch64__)
+#define FSTOOL_INTERP "/lib/ld-linux-aarch64.so.1"
+#else
+#define FSTOOL_INTERP ""
+#endif
+
+static int fstool_landlock(const SandboxFsToolCfg *cfg) {
+#ifdef HAVE_LANDLOCK
+    int abi = ll_abi();
+    if (abi < 1) { fprintf(stderr, "sandbox-fstool: no Landlock: not started\n"); return -1; }
+    const uint64_t rd = LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR;
+    struct landlock_ruleset_attr attr;
+    memset(&attr, 0, sizeof attr);
+    attr.handled_access_fs = LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE |
+                             LANDLOCK_ACCESS_FS_READ_DIR | LANDLOCK_ACCESS_FS_REMOVE_DIR | LANDLOCK_ACCESS_FS_REMOVE_FILE |
+                             LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_DIR | LANDLOCK_ACCESS_FS_MAKE_REG |
+                             LANDLOCK_ACCESS_FS_MAKE_SOCK | LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK |
+                             LANDLOCK_ACCESS_FS_MAKE_SYM;
+    uint64_t dev_rw = LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE;
+#ifdef LANDLOCK_ACCESS_FS_REFER
+    if (abi >= 2) attr.handled_access_fs |= LANDLOCK_ACCESS_FS_REFER;
+#endif
+#ifdef LANDLOCK_ACCESS_FS_TRUNCATE
+    if (abi >= 3) attr.handled_access_fs |= LANDLOCK_ACCESS_FS_TRUNCATE;
+#endif
+#ifdef LANDLOCK_ACCESS_FS_IOCTL_DEV
+    if (abi >= 5) { attr.handled_access_fs |= LANDLOCK_ACCESS_FS_IOCTL_DEV; dev_rw |= LANDLOCK_ACCESS_FS_IOCTL_DEV; }
+#endif
+#ifdef LANDLOCK_ACCESS_NET_CONNECT_TCP
+    if (abi >= 4) attr.handled_access_net = LANDLOCK_ACCESS_NET_BIND_TCP | LANDLOCK_ACCESS_NET_CONNECT_TCP;
+#endif
+#if defined(LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET) && defined(LANDLOCK_SCOPE_SIGNAL)
+    if (abi >= 6) attr.scoped = LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | LANDLOCK_SCOPE_SIGNAL;
+#endif
+    size_t asz = sizeof attr;
+    /* older ABIs don't know the later fields: give the kernel only what it understands */
+#if defined(LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET)
+    if (abi < 6) asz = offsetof(struct landlock_ruleset_attr, scoped);
+#endif
+#ifdef LANDLOCK_ACCESS_NET_CONNECT_TCP
+    if (abi < 4) asz = offsetof(struct landlock_ruleset_attr, handled_access_net);
+#endif
+    int rs = ll_create(&attr, asz);
+    if (rs < 0) return -1;
+    int bad = 0;
+    /* libraries, locale and messages; the loader's configuration and e2fsprogs' own; the kernel's sizes */
+    static const char *const ro[] = { "/usr", "/etc", "/sys", "/proc/swaps", NULL };
+    for (int i = 0; ro[i] && !bad; i++) if (!access(ro[i], F_OK)) bad = ll_path(rs, ro[i], rd);
+    /* /proc/self is this process's own folder (the pid stays across exec): /proc/self/fd/3 and mounts */
+    if (!bad) {
+        char self[32];
+        snprintf(self, sizeof self, "/proc/%d", (int)getpid());
+        bad = ll_path(rs, self, rd);
+    }
+    /* the program and its loader may run (Landlock checks the interpreter's open too); nothing else */
+    if (!bad) bad = ll_fd(rs, cfg->bin_fd, LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_READ_FILE);
+    if (!bad && FSTOOL_INTERP[0]) bad = ll_path(rs, FSTOOL_INTERP, LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_READ_FILE);
+    /* read and write: the one partition the action validated; and /dev/null (e2fsck opens it to make sure 0-2 exist) */
+    if (!bad) bad = ll_fd(rs, cfg->dev_fd, dev_rw);
+    if (!bad) bad = ll_path(rs, "/dev/null", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE);
+    if (bad || ll_enforce(rs)) { close(rs); return -1; }
+    close(rs);
+    return 0;
+#else
+    (void)cfg;
+    return -1;
+#endif
+}
+
+int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]) {
+    if (!SB_AUDIT_ARCH || !cfg || cfg->bin_fd < 0 || cfg->dev_fd < 0 || !cfg->disk_gid || !argv || !argv[0]) return -1;
+    /* fd 3 must be the partition dev_fd names */
+    struct stat a, b;
+    if (fstat(3, &a) || fstat(cfg->dev_fd, &b) || !S_ISBLK(a.st_mode) || !S_ISBLK(b.st_mode) || a.st_rdev != b.st_rdev) return -1;
+    struct rlimit zero = { 0, 0 };
+    setrlimit(RLIMIT_CORE, &zero);
+    /* while still root: the bounding set and the ambient set go; then root itself goes */
+    for (int c = 0; c <= 63; c++) prctl(PR_CAPBSET_DROP, c, 0, 0, 0);
+    prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0);
+    gid_t g = cfg->disk_gid;
+    if (setgroups(1, &g) || setresgid(g, g, g) || setresuid(65534, 65534, 65534)) return -1;
+    uid_t ru, eu, su;
+    if (getresuid(&ru, &eu, &su) || ru != 65534 || eu != 65534 || su != 65534) return -1;
+    if (apply_nopriv() || drop_caps()) return -1;
+    /* every capability really gone (setresuid to non-root clears them; checked, not assumed) */
+    struct __user_cap_header_struct hdr = { 0x20080522, 0 };
+    struct __user_cap_data_struct data[2];
+    if (syscall(SYS_capget, &hdr, data) || data[0].effective || data[0].permitted || data[0].inheritable ||
+        data[1].effective || data[1].permitted || data[1].inheritable) return -1;
+    if (prctl(PR_CAPBSET_READ, CAP_SYS_ADMIN, 0, 0, 0) != 0) return -1;
+    if (fstool_landlock(cfg)) return -1;
+    static struct sock_filter filt[512];
+    int n = fstool_filter(filt, (int)(sizeof filt / sizeof filt[0]), cfg->bin_fd, (unsigned)getpid());
+    if (n > (int)(sizeof filt / sizeof filt[0])) return -1;
+    struct sock_fprog prog = { .len = (unsigned short)n, .filter = filt };
+    if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &prog)) return -1;
+    static char *const env[] = { "PATH=/usr/sbin:/usr/bin", "LANG=C", "LC_ALL=C", NULL };
+    syscall(SYS_execveat, cfg->bin_fd, "", argv, env, AT_EMPTY_PATH);
+    return -1;
+}

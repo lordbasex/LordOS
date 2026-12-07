@@ -558,8 +558,8 @@ The sources, in order (the first one in the person's language wins; with none in
 lord-server reads 4–6 in a worker thread and caches them (512 answers; a package's again when dpkg's database
 changes): `lord.monitor.describe(kind, arg, lang)` answers at once from the cache or `null` while it reads, and the
 sheet asks again a moment later. A text that exists only in English says so and, while Sentinela is on, offers
-**Translate with Lumo** (the local model, kept per language in `~/.cache/lordos/descriptions/<lang>.json`; see
-docs/SENTINELA.md). Nothing known: **Unknown**, and **Investigate with Lumo** for the person's own processes with
+**Translate with Alma** (the local model, kept per language in `~/.cache/lordos/descriptions/<lang>.json`; see
+docs/SENTINELA.md). Nothing known: **Unknown**, and **Investigate with Alma** for the person's own processes with
 Sentinela on and a local model installed, or a short note how to turn it on (docs/SENTINELA.md, "Investigate").
 
 Every LordOS app and program must have an English description: `tools/desc-check.mjs` (run by `tools/i18n-check.mjs`)
@@ -567,10 +567,10 @@ fails when an `apps/<id>/manifest.json` has none or a `lord-*` the Makefiles bui
 entry. Coverage measured on the development machine (Debian 13, Spanish interface, 647 processes, `tests/describe_coverage.mjs`
 with `build/describe-cli`): 616 described (95 %): 316 kernel threads, 211 by their manual page, 50 well-known programs, 17
 by their package, 16 of LordOS's, 6 by their service; 176 of them in Spanish for free (translated manual pages and
-Debian's translations), the rest in English with "Translate with Lumo"; the 31 unknown were programs of no package in
+Debian's translations), the rest in English with "Translate with Alma"; the 31 unknown were programs of no package in
 the home folder or a build folder, and other users' processes whose program can't be read. Tests: `build/describe-test` (MD5, a package and its translation, the
 language codes, `man` and `mdoc` summaries, a translated page first, a page not root's refused, a unit and a template),
-`tests/describe_model_test.mjs` (the order, the language and the fallback, Lumo's kept translations, pending, unknown),
+`tests/describe_model_test.mjs` (the order, the language and the fallback, Alma's kept translations, pending, unknown),
 `tests/monitor_describe_scene.mjs`.
 
 ### A long group opens without a freeze (0.8.9.6)
@@ -867,7 +867,7 @@ values). Without the helper there is no `"nv"` and nothing changes. Not tested o
 
 **Screenshots** with made-up data: `server/tests/gpu_headless.sh OUT [theme] [language] [WxH] [dark|light]` (the scene
 in `tests/gpu_scene/`).
-### NVIDIA (in development)
+### NVIDIA (0.8.9.6)
 
 NVIDIA's proprietary driver has no fdinfo usage stats, no hwmon and no `gpu_busy_percent`, so the cards above show
 almost nothing for it. Its numbers come from NVIDIA's NVML, through a sandboxed helper (approved by the maintainer

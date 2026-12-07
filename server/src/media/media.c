@@ -13,6 +13,7 @@
  *     (F_SEAL_SHRINK): otherwise, a compromised helper could bring down lord-server with
  *     SIGBUS by truncating it. */
 #include "media_int.h"
+#include "../sec/capgate.h"
 #include "hwdec.h"
 #include "svgicon.h"
 #include "../fsops.h"
@@ -25,6 +26,8 @@
 #include "../sec/json.h"
 #include "streamurl.h"
 #include "mstudio.h"
+#include "../stt/dictate.h"
+#include "../vm/vmpixel.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -388,6 +391,11 @@ struct GpuTex *media_gpu_tex(int id, int *flip) {
     if (!s || !s->gtex || !gpu_tex_current(s->gtex)) return NULL;
     if (flip) *flip = s->gtex_flip;
     return s->gtex;
+}
+
+uint32_t media_gpu_backing(int id) {
+    MediaSrc *s = media_src_get(id);
+    return s ? vmpix_backing(s->xrgb, s->gtex && gpu_tex_current(s->gtex)) : 0;
 }
 
 int media_src_tex_rect(MediaSrc *s, int x, int y, int w, int h) {
@@ -949,11 +957,14 @@ void media_reap(void) {
     if (workers[0].deadline || workers[1].deadline) worker_overdue(now_ms());
     if (nzombies) reap();
     mstudio_tick();                             /* LordOS Studio's loopback: its lord-studio, the camera, the readers */
+    dictate_tick();                             /* a dictation's microphone into its buffer (stt/dictate.c) */
 }
 double media_reap_timeout(void) {
     double d = nzombies ? 100 : -1, t = now_ms();
     double st = mstudio_timeout();
     if (st >= 0 && (d < 0 || st < d)) d = st;
+    double dt = dictate_timeout();
+    if (dt >= 0 && (d < 0 || dt < d)) d = dt;
     for (int bg = 0; bg < 2; bg++)
         if (workers[bg].cur && workers[bg].deadline) {
             double left = workers[bg].deadline - t;
@@ -1091,7 +1102,7 @@ static size_t scan_cameras(char *json, size_t n, size_t o, int *any) {
     for (int i = 0; i < 64 && o + 300 < n; i++) {
         char dev[32];
         snprintf(dev, sizeof dev, "/dev/video%d", i);
-        int fd = open(dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        int fd = capgate_video_open(dev, O_RDONLY | O_NONBLOCK);    /* none on a QA desktop (sec/capgate.h) */
         if (fd < 0) continue;
         struct v4l2_capability cap;
         memset(&cap, 0, sizeof cap);

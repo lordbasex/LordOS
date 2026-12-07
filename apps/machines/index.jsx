@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useAppWindow, addListener, wm, t as tr, registerDockActions, registerDockActivate, registerWindowMenuItems, registerOpenProviders, registerBundle, SkinHeader, appName, getApp, appInstalled, whenAppInstalled } from '@lordos/sdk';
 import { Library, AppMark, openInMachine, openMachine } from './library.jsx';
 import { startGuestLauncher } from './guestlaunch.js';
+import { kvmReadyOnce } from './kvmready.js';
 import { openMachines, windowsNeedsTools } from './openwith.js';
 import { readMeta } from './meta.js';
 import { isForeignProgram } from '../../sdk/filekinds.js';
@@ -80,6 +81,8 @@ setTimeout(() => whenAppInstalled('machines', startMachinesCli), 1000);
 setTimeout(() => whenAppInstalled('machines', startMachinesTies), 1500);
 // the guests' apps of machines that are off, in the launcher and search (guestlaunch.js, 6.12)
 setTimeout(() => whenAppInstalled('machines', () => startGuestLauncher(openMachine)), 1500);
+// hardware virtualization allowed to this account as soon as Machines is installed (kvmready.js, GitHub #308)
+setTimeout(() => whenAppInstalled('machines', kvmReadyOnce), 2500);
 // apps mode's item by the clock, one per machine in it (appsstatus.jsx)
 startAppsStatus();
 

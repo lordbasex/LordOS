@@ -74,6 +74,8 @@
 #include "seatbtn.h"
 #include "fsfocus.h"
 #include "toolkitenv.h"
+#include "tkdetect.h"
+#include "../ui/gtktheme.h"
 #include "urilist.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
@@ -176,6 +178,7 @@ struct Surf {
     Surf *kids[16];
     int nkids;
     int node;                   /* UI node that shows it (windows) */
+    int top_ord;                /* a toplevel: how many toplevels its client made before it (an isolated app's window key) */
     /* content: shm buffer copied into px, or dmabuf in use (GPU path) */
     int content;
     Dmabuf *dmabuf;
@@ -213,6 +216,7 @@ struct Surf {
     int own_w, own_h;               /* an X window's own size when it was attached (before any configure of ours) */
     uint32_t conf_serial, acked_serial;   /* xdg_surface: the last configure sent, the last one acked */
     int parked, fs_resume;          /* on a hidden desktop (wl_set_parked); fullscreen waits for its return */
+    int own_desktop;                /* its fullscreen has a desktop of its own (wl_set_fs_desktop, the shell's) */
     int covered;                    /* wholly under an opaque window of its desktop (wl_set_covered) */
     int layer;                      /* 1 always on top, -1 kept below, 0 normal (wl_set_layer; an X window's is xwm's) */
     FrameGate fgate;                /* its frame callbacks while it can't be seen (framegate.h) */
@@ -333,6 +337,15 @@ static int on_fs(float x, float y) {
     fs_rect(&fx, &fy, &fw, &fh);
     return x >= fx && x < fx + fw && y >= fy && y < fy + fh;
 }
+/* The same where the UI's hit test found a node of the safety band (ui.h PAINT_SAFETY_Z: Hands' banner and turn card, a
+ * system prompt), which is drawn over the fullscreen window: the pointer is the band's there, not the window's. A node
+ * that takes no clicks (the privacy pill) is never hit, so the window keeps those. */
+/* (0.8.10) While the fullscreen window has a desktop of its own (wl_set_fs_desktop), the band starts at the Dock's
+ * layer (ui.h PAINT_BAR_Z): the menu bar and Dock brought back at their edge, their menus, search and the launcher are
+ * drawn over the window and are the shell's to click. Asked at each use, so it follows fs_surf wherever it changes. */
+static int fs_own(void) { return fs_surf && fs_surf->content && fs_surf->own_desktop; }
+static void band_sync(void) { paint_safety_from = fs_own() ? PAINT_BAR_Z : PAINT_SAFETY_Z; }
+static int on_fs_hit(float x, float y, const Node *hit) { band_sync(); return on_fs(x, y) && !(hit && paint_safety_node(hit)); }
 /* before the pointer ever moved, it counts as on the fullscreen window's display */
 static int ptr_on_fs(void) { return ptr_last_x < 0 ? fs_surf && fs_surf->content : on_fs(ptr_last_x, ptr_last_y); }
 static Surf *toplevel_of(Surf *s);
@@ -356,9 +369,25 @@ static int fs_hides(Surf *s) {
  * resting there (or taken back there after an agent's click) gave the next key to the fullscreen window (BUG-30 of the
  * ws170 QA). */
 static int none_on_fs = -1;
+static int focus_none;                  /* the last wl_set_focus asked for no window (a LordOS surface holds the keys) */
 static int fs_takes_keys(Surf *s) {
     if (!fs_surf || !fs_surf->content) return 0;
-    return fsf_take(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()));
+    /* a system prompt or Screenshots' selection is drawn over it (paint_safety) and holds the keys: a password typed
+     * there never goes to the fullscreen window */
+    if (!s && paint_safety_prompt()) return 0;
+    return fsf_take_own(s == fs_surf, !s, s && fs_hides(s), fsf_none_ptr(s ? -1 : none_on_fs, ptr_on_fs()), fs_own());
+}
+
+/* A press on the fullscreen window (a button, a tablet's tip): the keys are its own again (fsfocus.h), and the shell is
+ * told so it brings the window forward. Such a press never reaches the UI (wl_pointer answers 2 over it), so without this
+ * the shell still had the window clicked before as the one in front: a click into that window, on another display,
+ * changed nothing there, the shell asked lord-server for nothing, and the fullscreen window kept the keys (Space paused
+ * a full-screen video while the person typed in a terminal on another monitor; maintainer's report on 0.8.10 ws229). */
+static void emit(Surf *s, const char *type, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void fs_pressed(void) {
+    if (!fs_surf) return;
+    if (key_focus != fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf->mapped) emit(fs_surf, "pressed", "{}");
 }
 
 /* cursor of the app with the pointer: 0 LordOS arrow, 1 app image, 2 hidden */
@@ -2832,7 +2861,8 @@ static uint32_t input_serial(struct wl_client *c) {
 /* A client that left: its serials stop counting (another one may get the same address). What is known of a
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
-typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; } ClientInfo;
+/* tk: which GTK it draws with (client_toolkit), read once at its first toplevel's map (tk_read) */
+typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; int tk_read; char tk[8]; } ClientInfo;
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
@@ -2901,6 +2931,10 @@ static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
     uint32_t d, l, k, g;
     kb_mods(&d, &l, &k, &g);
     wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, k, g);
+    /* (0.8.10) what the window now believes: a modifier released after it got the keys (❖⌃→ coming back to it, ❖
+     * and ⌃ still down) is compared with this, so its new state is sent. Before, it was compared with whatever went out
+     * last, the release changed nothing there, and Chromium kept ⌃ held (F11 arrived as ⌃F11 and did nothing). */
+    mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = k; mods_sent[3] = g;
 }
 
 static uint32_t enter_serial;           /* (defined with pointer_enter) */
@@ -3556,6 +3590,63 @@ static pid_t client_pid(struct wl_client *c) {
     return pid;
 }
 
+/* which GTK the client draws with (tkdetect.h), from the libraries its process maps: a drawing hint for the style,
+ * never used for a decision about rights. Read once per client, at its first toplevel's map (a client mapping and
+ * unmapping windows, or a theme switch announcing every window again, costs nothing more), from the /proc folder of the
+ * process that connected (kbi_peer_proc: its pidfd, so not a later process that got its pid), and bounded in lines
+ * and bytes (a process can make its maps long). "" for lord-server itself, a client it can't read or one with no GTK. */
+static void client_tk_scan(struct wl_client *c, char *out, size_t n) {
+    out[0] = 0;
+    pid_t pid = client_pid(c);
+    if (pid <= 0 || pid == getpid()) return;
+    int proc = kbi_peer_proc(wl_client_get_fd(c), (int)pid);
+    if (proc < 0) return;
+    int fd = openat(proc, "maps", O_RDONLY | O_CLOEXEC);
+    close(proc);
+    FILE *f = fd >= 0 ? fdopen(fd, "re") : NULL;
+    if (!f) { if (fd >= 0) close(fd); return; }
+    char *line = NULL;
+    size_t cap = 0, bytes = 0;
+    int bits = 0, lines = 0;
+    ssize_t got;
+    while (lines++ < 20000 && bytes < (4u << 20) && (got = getline(&line, &cap, f)) > 0) {
+        bytes += (size_t)got;
+        line[strcspn(line, "\n")] = 0;
+        bits |= tk_line(line);
+        if ((bits & TK_ADW) && (bits & TK_GTK4)) break;
+    }
+    free(line);
+    fclose(f);
+    snprintf(out, n, "%s", tk_name(bits));
+}
+static const char *client_toolkit(struct wl_client *c) {
+    struct wl_listener *l = c ? wl_client_get_destroy_listener(c, client_destroyed) : NULL;
+    if (!l) return "";
+    ClientInfo *ci = wl_container_of(l, (ClientInfo *)NULL, gone);
+    if (!ci->tk_read) { ci->tk_read = 1; client_tk_scan(c, ci->tk, sizeof ci->tk); }
+    return ci->tk;
+}
+
+/* the GTK 4 window-controls sheet the client's GTK 4 loads from LordOS's user style sheet (~/.config/gtk-4.0/gtk.css,
+ * ui/gtktheme.h): "round", "flat" or "" (the file is the person's own or missing, or the client is a Flatpak app or
+ * any other one in a security context: it reads its own config folder and its runtime's /usr, not the person's). A
+ * style draws its own lights over a libadwaita window's only on "round" (sdk/csdlights.js). Read at each map: a small
+ * file, no link followed. */
+static const char *client_gtk_sheet(struct wl_client *c, int flatpak) {
+    if (flatpak || secctx_of(c)) return "";
+    const char *home = getenv("HOME");
+    if (!home || !*home) return "";
+    char path[600], text[512];
+    snprintf(path, sizeof path, "%s/.config/gtk-4.0/gtk.css", home);
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return "";
+    struct stat st;
+    ssize_t n = !fstat(fd, &st) && S_ISREG(st.st_mode) ? read(fd, text, sizeof text) : -1;
+    close(fd);
+    int style = n > 0 ? gtk4_css_style_of(text, (size_t)n) : -1;
+    return style == GTK_BTN_ROUND ? "round" : style == GTK_BTN_FLAT ? "flat" : "";
+}
+
 static int prim_rank(const char *m) {
     return !strcmp(m, "text/plain;charset=utf-8") ? 4 : !strcmp(m, "UTF8_STRING") ? 3 : !strcmp(m, "text/plain") ? 2 : text_mime(m) ? 1 : 0;
 }
@@ -3922,6 +4013,9 @@ static void emit_fullscreen(Surf *s) {
 
 static void enter_fullscreen(Surf *s) {
     if (!s || (!s->top && !s->xw) || s == fs_surf) return;
+    /* (0.8.10) back from a desktop not in view with its full screen kept (wl_set_parked, own_desktop): its own size is
+     * the one saved when it first went full screen, not the full-screen one it kept meanwhile */
+    int kept = s->fullscreen && s->own_desktop;
     if (fs_refused) { send_toplevel_configure(s); return; }
     if (s->parked || s->xmin) {      /* a hidden or minimized window is presented on nothing: it waits to come back */
         s->fs_resume = 1;
@@ -3933,8 +4027,10 @@ static void enter_fullscreen(Surf *s) {
     none_on_fs = -1;
     s->fullscreen = 1;
     /* not configured yet (fullscreen asked for before its first frame): an X window's own size, so it comes back to it */
-    s->fs_saved_w = s->conf_w > 0 ? s->conf_w : s->own_w;
-    s->fs_saved_h = s->conf_h > 0 ? s->conf_h : s->own_h;
+    if (!kept) {
+        s->fs_saved_w = s->conf_w > 0 ? s->conf_w : s->own_w;
+        s->fs_saved_h = s->conf_h > 0 ? s->conf_h : s->own_h;
+    }
     Node *fn = s->node ? node_get(s->node) : NULL;
     fs_slot = fn ? slot_for_box(fn->ax, fn->ay, fn->ax + fn->w, fn->ay + fn->h) : out_main;
     if (fs_slot < 0) fs_slot = out_main;
@@ -3945,19 +4041,30 @@ static void enter_fullscreen(Surf *s) {
     send_toplevel_configure(s);
     if (s->mapped) emit_fullscreen(s);
     /* the keys: its own, unless they are with a window on another display (fsfocus.h) */
-    if (s->mapped && key_focus != s && (!key_focus || fs_hides(key_focus))) wl_set_focus(s->id);
+    if (s->mapped && key_focus != s && (key_focus ? fs_hides(key_focus) : !paint_safety_prompt())) wl_set_focus(s->id);
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
 
 static void leave_fullscreen(Surf *s) {
     if (s) s->fs_resume = 0;
+    /* (0.8.10) full screen kept while away (a desktop of its own not in view, wl_set_parked): the app, or the person
+     * from LordOS, ends it there; it is not presented, so only the app is told */
+    if (s && s != fs_surf && s->fullscreen && s->own_desktop) {
+        s->fullscreen = 0;
+        if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
+        send_toplevel_configure(s);
+        if (s->mapped) emit(s, "unfullscreen", "{}");
+        return;
+    }
     if (!s || s != fs_surf) return;
     fs_surf = NULL;
     s->fullscreen = 0;
     if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
     send_toplevel_configure(s);
-    if (s->mapped) emit(s, "unfullscreen", "{}");
+    /* away: it only waits, on a hidden desktop or minimized (wl_set_parked, wl_set_minimized), and comes back full screen
+     * with the window: the shell keeps its desktop of its own for it */
+    if (s->mapped) emit(s, "unfullscreen", s->parked || s->xmin ? "{\"away\":true}" : "{}");
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
@@ -4110,6 +4217,13 @@ static void xs_toplevel(struct wl_client *c, struct wl_resource *r, uint32_t id)
     wl_resource_set_implementation(t, &toplevel_impl, s, top_gone);
     s->top = t;
     s->role = R_TOPLEVEL;
+    /* the nth toplevel of this client: an isolated app's own window key (app/appclient.c makes one toplevel per window,
+     * keys 0, 1, 2… in that order), so Hands can ask the app about this very window (wl_hands_app_ask) */
+    {
+        struct wl_listener *cl = wl_client_get_destroy_listener(c, client_destroyed);
+        ClientInfo *ci = cl ? wl_container_of(cl, (ClientInfo *)NULL, gone) : NULL;
+        s->top_ord = ci ? ci->ntops++ : -1;
+    }
     s->csd = !s->kde_ssd;                   /* until it asks for server decoration */
     if (!s->app_id[0]) set_app_id(s, c, "");
     send_caps(s);
@@ -4410,8 +4524,17 @@ static void emit_map(Surf *s, int w, int h) {
         const char *who = client_identity(s->client);
         char fp[KBI_ID_MAX + 8] = "";
         if (!strncmp(who, "flatpak:", 8)) json_str(fp, sizeof fp, who + 8);
-        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
-             t, a, fp, w, h, s->csd ? "true" : "false", s->owner || s->dlg ? "true" : "false", fixed ? "true" : "false",
+        /* one of lord-server's own isolated apps (`--app <id>`, known by its broker connection's pid): the shell and Hands
+         * take "this is LordOS's Mail" from here, never from the app_id, which any client may set to "mail" */
+        /* a dialog: one with a parent, or a modal one. Not the xdg-dialog object alone: GTK 4 makes one for every toplevel
+         * (to set it modal later), so GNOME Web's main window came as a dialog, which the shell neither remembers nor
+         * places as a window */
+        int dialog = s->owner || (s->dlg && s->modal);
+        const char *mine = brokersrv_app_of_pid((int)client_pid(s->client));
+        char own[80] = "";
+        if (mine && *mine) json_str(own, sizeof own, mine);
+        emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"gtkSheet\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
+             t, a, fp, own, client_toolkit(s->client), client_gtk_sheet(s->client, !!fp[0]), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */
@@ -4443,7 +4566,7 @@ static void map_fullscreen(Surf *s, int w, int h) {
     emit_map(s, s->fs_saved_w, s->fs_saved_h);
     emit_fullscreen(s);
     if (w != s->conf_w || h != s->conf_h) send_toplevel_configure(s);
-    if (key_focus != s && (!key_focus || fs_hides(key_focus))) wl_set_focus(s->id);
+    if (key_focus != s && (key_focus ? fs_hides(key_focus) : !paint_safety_prompt())) wl_set_focus(s->id);
     damage_add((Box){ 0, 0, ui.width, ui.height });
     ui.dirty = 1;
 }
@@ -4728,6 +4851,66 @@ int wl_draws_meet(Rect r) {
     return 0;
 }
 
+/* Hands (docs/HANDS.md "Not in an agent's screenshot"): an isolated app's handsDeny and protected boxes
+ * (BOP_HANDS_MARKS) are painted black in an agent's capture, as lord-server's own marked nodes are (hands/handsmark.c).
+ * wl_hands_capture_prepare (before the capture) has every such app say its boxes again, as an agent's input does; one that
+ * doesn't answer in time has its windows and menus painted black whole (hc_late). */
+#define HC_LATE_MAX 32
+static int hc_late[HC_LATE_MAX], hc_nlate, hc_all;
+static pid_t client_pid(struct wl_client *c);
+static int hands_settle(struct wl_client *c);
+void wl_hands_capture_prepare(void) {
+    hc_nlate = hc_all = 0;
+    if (!dpy) return;
+    struct wl_client *cl[HC_LATE_MAX];
+    int ncl = 0;
+    for (int i = 0; i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (!s || !s->client || s->role != R_TOPLEVEL || !brokersrv_is_app_pid((int)client_pid(s->client))) continue;
+        int seen = 0;
+        for (int k = 0; k < ncl && !seen; k++) seen = cl[k] == s->client;
+        if (seen) continue;
+        if (ncl >= HC_LATE_MAX) { hc_all = 1; break; }      /* more apps than can be asked: all of them black */
+        cl[ncl++] = s->client;
+    }
+    /* every app is asked afresh, whether or not input reached it since its last answer: the boxes a capture hides are
+     * never older than the capture (security review of 3fb9dcf0a) */
+    brokersrv_hands_touch();
+    for (int k = 0; k < ncl; k++) {
+        int pid = (int)client_pid(cl[k]);
+        if (hands_settle(cl[k]) < 0) hc_late[hc_nlate++] = pid;
+    }
+}
+static int hc_is_late(int pid) {
+    if (hc_all) return 1;
+    for (int i = 0; i < hc_nlate; i++) if (hc_late[i] == pid) return 1;
+    return 0;
+}
+/* 1 when anything of this app's window must be hidden from an agent's capture (a box, or boxes that may be stale) */
+static int hands_app_hidden(Surf *top) {
+    if (!paint_capture_mode || !paint_hands_capture || !top || !top->client) return 0;
+    int pid = (int)client_pid(top->client);
+    if (!brokersrv_is_app_pid(pid)) return 0;
+    brokerhands_open(hands_open_now());
+    return hc_is_late(pid) || brokersrv_hands_keys(pid) != 0;
+}
+static void hands_black_rect(Canvas *c, float x, float y, float w, float h) {
+    float x0 = floorf(PVX(x)), y0 = floorf(PVY(y));
+    canvas_rrect(c, x0, y0, ceilf(PVX(x + w)) - x0, ceilf(PVY(y + h)) - y0, 0, 0xff000000u);
+}
+/* over what was just painted of `top`'s window (or one of its menus): its app's boxes, with the window's 0,0 at (ox, oy),
+ * inside the part (x, y, w, h) that was painted. The canvas clip is the caller's. */
+static void hands_app_black(Canvas *c, Surf *top, float ox, float oy, float x, float y, float w, float h) {
+    if (!paint_capture_mode || !paint_hands_capture || !top || !top->client || w <= 0 || h <= 0) return;
+    int pid = (int)client_pid(top->client);
+    if (!brokersrv_is_app_pid(pid)) return;
+    static float r[BH_WINS * BH_BOXES][4];
+    brokerhands_open(hands_open_now());
+    int n = hc_is_late(pid) ? -1 : brokersrv_hands_rects(pid, ox, oy, x, y, w, h, r, BH_WINS * BH_BOXES);
+    if (n < 0) { hands_black_rect(c, x, y, w, h); return; }
+    for (int i = 0; i < n; i++) hands_black_rect(c, r[i][0], r[i][1], r[i][2], r[i][3]);
+}
+
 void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, float op) {
     Surf *s = find(id);
     if (!s || s->role != R_TOPLEVEL) return;
@@ -4745,6 +4928,7 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     Rect clip = tfv.on ? box : rect_and(node_clip(node), box);  /* node_clip is the untransformed tree's */
     Rect old = canvas_push_clip(c, PVX(x), PVY(y), w * paint_view.k, h * paint_view.k);
     paint_tree(c, s, x - s->gx, y - s->gy, op, clip);
+    hands_app_black(c, s, x - s->gx, y - s->gy, x, y, w, h);    /* an agent's capture: the app's person-only boxes */
     canvas_set_clip(c, old);
 }
 
@@ -4767,6 +4951,12 @@ void wl_paint_popups(Canvas *c) {
             continue;
         }
         paint_tree(c, popups[i], x, y, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        /* an isolated app's menu: the part of it over one of the app's person-only boxes (window coordinates) */
+        float tx, ty;
+        if (top && top != popups[i] && paint_capture_mode && paint_hands_capture) {
+            if (origin(top, &tx, &ty)) hands_app_black(c, top, tx, ty, x, y, (float)popups[i]->lw, (float)popups[i]->lh);
+            else if (hands_app_hidden(top)) hands_black_rect(c, x, y, (float)popups[i]->lw, (float)popups[i]->lh);
+        }
     }
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
@@ -4837,18 +5027,26 @@ static void fs_box(float *x, float *y, float *sx, float *sy) {
 }
 
 /* A media node's GPU picture, as noted by wl_paint_media; its texture is looked up now (the source may have a newer one,
- * or none: then nothing is drawn, and the hole shows what is below until the next paint) */
+ * or none: then the hole shows what is below until the next paint, except a machine's picture, whose place is filled
+ * with its window's background so the window never turns see-through while the guest changes its display mode,
+ * vm/vmpixel.h, GitHub #305) */
 static void draw_media(const Draw *d) {
     int flip = 0;
     GpuTex *t = media_gpu_tex(d->media, &flip);
-    if (!t) return;
+    Rect p = d->sx == 1 && d->sy == 1
+        ? (Rect){ (int)floorf(PVX(d->x)), (int)floorf(PVY(d->y)), (int)ceilf(PVX(d->x) + d->mw * paint_view.k), (int)ceilf(PVY(d->y) + d->mh * paint_view.k) }
+        : tf_pixels(d->x, d->y, d->mw * d->sx, d->mh * d->sy);
+    if (!t) {
+        uint32_t bg = media_gpu_backing(d->media);
+        if (bg && d->op >= 0.999f) gpu_fill(rect_and(p, phys_rect(d->clip)), bg);
+        return;
+    }
     float sy = d->msy, sh = d->msh;
     if (flip) { sy = d->msy + d->msh; sh = -d->msh; }     /* the texture's first row is the picture's bottom */
     if (d->sx == 1 && d->sy == 1) {
         gpu_draw(t, PVX(d->x), PVY(d->y), d->mw * paint_view.k, d->mh * paint_view.k, d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
         return;
     }
-    Rect p = tf_pixels(d->x, d->y, d->mw * d->sx, d->mh * d->sy);
     gpu_draw(t, (float)p.x0, (float)p.y0, (float)(p.x1 - p.x0), (float)(p.y1 - p.y0), d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
 }
 
@@ -4920,7 +5118,55 @@ static void draw_frost(const Draw *d) {
                      PVX(d->fx), PVY(d->fy), d->fw * k, d->fh * k, d->frad * k, (int)(d->fblur * k + 0.5f), phys_rect(d->clip));
 }
 
+/* The safety band over the fullscreen window (ui.h PAINT_SAFETY_Z): the box it draws in on the window's display, 0 when
+ * it draws nothing there. */
+static int safety_over_fs(Box *b) {
+    Box sb;
+    band_sync();
+    if (!fs_surf || !fs_surf->content || !paint_safety_box(&sb)) return 0;
+    float fx, fy, fw, fh;
+    fs_rect(&fx, &fy, &fw, &fh);
+    Box r = { sb.x0 > fx ? sb.x0 : fx, sb.y0 > fy ? sb.y0 : fy, sb.x1 < fx + fw ? sb.x1 : fx + fw, sb.y1 < fy + fh ? sb.y1 : fy + fh };
+    if (b) *b = r;
+    return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
+/* GPU path: the band painted by the CPU into a transparent picture of its box alone (the pill is a few hundred pixels,
+ * a prompt a few hundred thousand), uploaded and drawn over the fullscreen window and its menus. The scene's own copy
+ * of it is below the window, so it is drawn once. */
+static GpuTex *safety_tex;
+static uint32_t *safety_px;
+static size_t safety_cap;
+static void draw_safety(void) {
+    Box b;
+    if (!safety_over_fs(&b)) return;
+    Rect p = phys_rect((Rect){ (int)floorf(b.x0), (int)floorf(b.y0), (int)ceilf(b.x1), (int)ceilf(b.y1) });
+    if (p.x0 < 0) p.x0 = 0;
+    if (p.y0 < 0) p.y0 = 0;
+    int w = p.x1 - p.x0, h = p.y1 - p.y0;
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return;
+    size_t need = (size_t)w * (size_t)h;
+    if (need > safety_cap) {
+        uint32_t *n = realloc(safety_px, need * 4);
+        if (!n) return;
+        safety_px = n;
+        safety_cap = need;
+    }
+    memset(safety_px, 0, need * 4);
+    Canvas c;
+    canvas_init(&c, safety_px, w, h, w);
+    PaintView v = paint_view;
+    paint_view.dx -= (float)p.x0;                   /* the picture's (0, 0) is the box's top left */
+    paint_view.dy -= (float)p.y0;
+    paint_safety(&c, b);
+    paint_view = v;
+    safety_tex = gpu_tex_pixels(safety_tex, safety_px, w, h, 0);
+    if (safety_tex) gpu_draw(safety_tex, (float)p.x0, (float)p.y0, (float)w, (float)h, 0, 0, (float)w, (float)h, p, 1);
+}
+
 int wl_gpu_layers_empty(void) { float x, y; return !ndraws[0] && !ndraws[1] && !fs_surf && !npopups && !dnd_icon_at(&x, &y); }
+/* the cube's snapshots (cube/snap.c): a fullscreen surface, a menu or popup, or a drag icon is drawn over the desktop */
+int wl_gpu_layer1_busy(void) { float x, y; return fs_surf != NULL || npopups > 0 || dnd_icon_at(&x, &y) != NULL; }
 
 void wl_gpu_draw_layer(int layer) {
     Rect all = { -65536, -65536, 65536, 65536 };
@@ -4949,6 +5195,7 @@ void wl_gpu_draw_layer(int layer) {
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
     if (icon) draw_tree(icon, ix, iy, 1, 1, all);
+    if (fs_surf && fs_surf->content) draw_safety();
 }
 
 /* A fullscreen window and its subsurfaces, scaled as one (the GPU path's draw_tree): a browser such as Firefox draws
@@ -4975,6 +5222,7 @@ static void blit_tree_r(Canvas *c, Surf *s, float x, float y, float sxk, float s
 
 /* CPU path: fullscreen and its menus are copied over the already built frame. */
 void wl_paint_fullscreen(Canvas *out) {
+    band_sync();
     if (!fs_surf || !fs_surf->content) return;
     float x, y, sx, sy, fx, fy, fw, fh;
     fs_box(&x, &y, &sx, &sy);
@@ -4990,19 +5238,29 @@ void wl_paint_fullscreen(Canvas *out) {
         canvas_set_clip(out, (Rect){ 0, 0, out->w, out->h });
         paint_protected_fill(out, PVX(fx), PVY(fy), fw * paint_view.k, fh * paint_view.k, r0);
         canvas_set_clip(out, oc);
+        paint_safety(out, (Box){ fx, fy, fx + fw, fy + fh });
         return;
     }
     Rect oc = out->clip;
     canvas_set_clip(out, rect_and(oc, (Rect){ (int)floorf(PVX(fx)), (int)floorf(PVY(fy)), (int)ceilf(PVX(fx + fw)), (int)ceilf(PVY(fy + fh)) }));
     blit_tree(out, fs_surf, x, y, sx, sy);
+    /* an agent's capture of an isolated app in full screen with a person-only box showing: its picture is scaled, so the
+     * boxes aren't mapped: the whole of it black, and its menus */
+    int hid = hands_app_hidden(fs_surf);
+    if (hid) hands_black_rect(out, fx, fy, fw, fh);
     canvas_set_clip(out, oc);
     for (int i = 0; i < npopups; i++) {
         float px, py;
-        if (origin(popups[i], &px, &py)) paint_tree(out, popups[i], px, py, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        if (!origin(popups[i], &px, &py)) continue;
+        paint_tree(out, popups[i], px, py, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        Surf *pt = toplevel_of(popups[i]);
+        if (pt == fs_surf ? hid : hands_app_hidden(pt)) hands_black_rect(out, px, py, (float)popups[i]->lw, (float)popups[i]->lh);
     }
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
     if (icon) paint_tree(out, icon, ix, iy, 1, (Rect){ -65536, -65536, 65536, 65536 });
+    /* the safety band over all of it, on the display the window covers (elsewhere the scene shows it already) */
+    paint_safety(out, (Box){ fx, fy, fx + fw, fy + fh });
 }
 
 int wl_fullscreen_active(void) { return fs_surf && fs_surf->content; }
@@ -5022,7 +5280,8 @@ unsigned wl_new_content(void) {
 }
 
 /* Direct scanout: the fullscreen window has a dmabuf the size of the output, there are no
- * menus on top and the cursor does not need to be drawn (cursor plane or hidden). */
+ * menus on top, the safety band draws nothing over it (the privacy pill, Hands' banner, a prompt: composed while one
+ * shows) and the cursor does not need to be drawn (cursor plane or hidden). */
 static void scanout_done(void *data) {
     Dmabuf *d = data;
     d->scanned = 0;
@@ -5037,6 +5296,7 @@ static void scanout_done(void *data) {
 int wl_try_scanout(int cursor_free) {
     float ix, iy;
     if (!gpu_active() || !fs_surf || !fs_surf->dmabuf || npopups || fs_surf->nkids || !cursor_free || dnd_icon_at(&ix, &iy)) return 0;
+    if (safety_over_fs(NULL)) return 0;
     Dmabuf *d = fs_surf->dmabuf;
     int pw = 0, ph = 0, nused = 0;              /* one display, at its physical size */
     for (int i = 0; i < OUT_MAX; i++) if (oslots[i].used) { nused++; pw = oslots[i].o.pw; ph = oslots[i].o.ph; }
@@ -5280,6 +5540,20 @@ static Surf *surface_at_r(Surf *s, float lx, float ly, float *ox, float *oy) {
     return NULL;
 }
 
+/* paint.c's question (paint_surface_takes) for the UI's hit test: a toplevel that set an input region takes the pointer
+ * only inside it or one of its subsurfaces' (surface_at, the same test pointer delivery makes), so a click outside goes
+ * to what lies under its box. Waydroid's multi-window mode draws every Android app as a display-sized transparent window
+ * with only the task's rectangle as input; a GTK window's shadow outside its resize border is the same. Anything else
+ * keeps its whole box, as before: no region, nothing drawn yet, an X11 window (X routes its own input), the fullscreen
+ * one (presented above the UI, wl_paint), and a node that is not the window's own (a preview: origin() is its node's). */
+static int node_surface_takes(const Node *n, float x, float y) {
+    Surf *s = find(n->term);
+    if (!s || s->xw || s == fs_surf || s->role != R_TOPLEVEL || !s->content || !s->has_input || s->node != n->id) return 1;
+    float ox, oy, lx, ly;
+    if (!origin(s, &ox, &oy)) return 1;
+    return surface_at(s, x - ox, y - oy, &lx, &ly) != NULL;
+}
+
 static uint32_t enter_serial;           /* the serial of the last wl_pointer.enter (pointer-warp, wl_warp.c) */
 static void pointer_enter(Surf *s, float lx, float ly) {
     if (pointer_focus == s) return;
@@ -5328,7 +5602,7 @@ static Surf *surface_under_ex(float x, float y, Node *hit, float *lx, float *ly,
         if (skip_xicon && popups[i]->xw && xwm_is_dnd_icon(popups[i]->xw)) continue;   /* an X app's drag icon */
         if (origin(popups[i], &ox, &oy)) target = surface_at(popups[i], x - ox, y - oy, lx, ly);
     }
-    if (!target && on_fs(x, y)) {
+    if (!target && on_fs_hit(x, y, hit)) {
         float ox, oy;
         if (origin(fs_surf, &ox, &oy)) target = surface_at(fs_surf, x - ox, y - oy, lx, ly);
     } else if (!target && hit && hit->type == NODE_SURFACE) {
@@ -5434,7 +5708,21 @@ static struct {
     size_t len, cap;
     int npaths;
     int x;                              /* the source is an X app's drag (xwm reads it) */
+    int want, kind;                     /* what the taker takes (DNDG_*), and the kind asked for (dndg_pick) */
+    char mime[256];                     /* the type asked for */
+    char *text, *data;                  /* once read: the text (DNDG_TEXT), or one file's bytes (DNDG_DATA) */
+    size_t text_len, data_len;
+    char name[DNDG_NAME_MAX + 1];       /* that file's name (dndg_data_name) */
+    int done;                           /* what was read: DNDG_FILES, DNDG_TEXT or DNDG_DATA (0 nothing) */
 } in_drop = { .fd = -1 };
+
+/* the types of the drag that may give LordOS something: its Source's, or the X app's (xsrc_mimes) */
+static int drag_mimes(const Source *src, int x, const char **m) {
+    int n = 0;
+    if (src) for (int i = 0; i < src->nmimes && n < MAX_MIMES; i++) m[n++] = src->mimes[i];
+    else if (x) for (int i = 0; i < nxsrc && n < MAX_MIMES; i++) m[n++] = xsrc_mimes[i];
+    return n;
+}
 
 /* The drag icon, if one is shown, and where (under the pointer, moved by its attach and offset). */
 static Surf *dnd_icon_at(float *x, float *y) {
@@ -5630,22 +5918,26 @@ static void dnd_x_enter(Surf *t) {
     drag.xtarget = 1;
 }
 
-/* An app's drag that carries files and may copy them: LordOS itself takes it (Files, dnd_take_files). */
-static int dnd_files_in(void) {
+/* An app's drag that may copy what it carries: LordOS itself may take it (dnd_take_files): files (Files, the desktop,
+ * an app's onFilesDrop), a link or text (an app's onTextDrop: Terminal), one file's bytes (Files: a browser's image).
+ * The type told to the source: the one a taker of everything would read (dndg_pick). */
+static const char *dnd_lord_type(void) {
+    const char *m[MAX_MIMES], *t = NULL;
     if (drag.xsrc) {                    /* an X app's: only once xwm said its files may reach LordOS */
-        for (int i = 0; !drag.contained && i < nxsrc; i++) if (!strcmp(xsrc_mimes[i], "text/uri-list")) return 1;
-        return 0;
+        if (drag.contained) return NULL;
+    } else {
+        if (!drag.src || drag.contained || !(dnd_source_actions() & DND_COPY)) return NULL;
+        if (tldrag_following()) return NULL;   /* a tab torn off is a window, not something for LordOS (tldrag.c) */
     }
-    if (!drag.src || drag.contained || !(dnd_source_actions() & DND_COPY)) return 0;
-    if (tldrag_following()) return 0;   /* a tab torn off is a window, not files for LordOS (tldrag.c) */
-    for (int i = 0; i < drag.src->nmimes; i++) if (!strcmp(drag.src->mimes[i], "text/uri-list")) return 1;
-    return 0;
+    int n = drag_mimes(drag.src, drag.xsrc, m);
+    return dndg_pick(m, n, DNDG_FILES | DNDG_DATA | DNDG_TEXT, &t) ? t : NULL;
 }
 static void dnd_over_lord(void) {
-    if (drag.over_lord || !dnd_files_in()) return;
+    const char *t;
+    if (drag.over_lord || !(t = dnd_lord_type())) return;
     drag.over_lord = 1;
     if (drag.xsrc) { xwm_xdrag_status(1, DND_COPY); return; }
-    wl_data_source_send_target(drag.src->res, "text/uri-list");
+    wl_data_source_send_target(drag.src->res, t);
     if (wl_resource_get_version(drag.src->res) >= 3) wl_data_source_send_action(drag.src->res, DND_COPY);
 }
 
@@ -5702,10 +5994,11 @@ static void dnd_cancel(void) {
     dnd_end();
 }
 
-/* The app's files dropped on LordOS: Files claims the drop while the UI handles that release (wl_drop_claim);
- * only then is its list asked for and read (at most URIL_DRAG_MAX_BYTES, from the event loop, within DNDG_READ_MS),
- * and the local paths go to JS ("filesdrop" on window 0). A drop not claimed at its release, a list that takes
- * too long or has no local path, is cancelled to its source. */
+/* The app's drop on LordOS: a taker claims it while the UI handles that release (wl_drop_claim, saying what it takes);
+ * only then is the type picked for it asked for and read (at most URIL_DRAG_MAX_BYTES of a file list, DNDG_TEXT_MAX of
+ * text, DNDG_DATA_MAX of one file's bytes, from the event loop, within DNDG_READ_MS), and what it gave goes to JS
+ * ("filesdrop" on window 0, { kind }). A drop not claimed at its release, or that takes too long or gives nothing
+ * (a file list without one local path, for a taker of files only), is cancelled to its source. */
 static void in_drop_close(void) {
     if (in_drop.ev) wl_event_source_remove(in_drop.ev);
     if (in_drop.timer) wl_event_source_remove(in_drop.timer);
@@ -5715,6 +6008,17 @@ static void in_drop_close(void) {
     in_drop.fd = -1;
     in_drop.buf = NULL;
     in_drop.len = in_drop.cap = 0;
+}
+/* what an earlier drop gave and JS didn't take */
+static void in_drop_forget(void) {
+    free(in_drop.paths);
+    free(in_drop.text);
+    free(in_drop.data);
+    in_drop.paths = in_drop.text = in_drop.data = NULL;
+    in_drop.npaths = 0;
+    in_drop.text_len = in_drop.data_len = 0;
+    in_drop.name[0] = 0;
+    in_drop.done = 0;
 }
 /* the drop ends without files: its source (if it lives) is told cancelled */
 static void in_drop_cancel(void) {
@@ -5732,11 +6036,20 @@ static int dnd_contained(struct wl_client *c) {
 static int in_drop_ready(int fd, uint32_t mask, void *data) {
     (void)mask; (void)data;
     int full = 0;
+    size_t max = in_drop.kind == DNDG_DATA ? DNDG_DATA_MAX : in_drop.kind == DNDG_TEXT ? DNDG_TEXT_MAX : URIL_DRAG_MAX_BYTES;
     for (;;) {
-        if (in_drop.len + 4096 > in_drop.cap) {
+        if (in_drop.len == in_drop.cap) {
+            if (in_drop.cap >= max) {       /* more than that is refused whole: a list's last line may be cut short */
+                char probe;
+                ssize_t more = read(fd, &probe, 1);
+                if (more < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
+                if (more > 0) full = 1;
+                break;
+            }
             size_t cap = in_drop.cap ? in_drop.cap * 2 : 8192;
-            char *nb = cap <= URIL_DRAG_MAX_BYTES ? realloc(in_drop.buf, cap) : NULL;
-            if (!nb) { full = 1; break; }   /* a longer list is refused whole: its last line may be cut short */
+            if (cap > max) cap = max;
+            char *nb = realloc(in_drop.buf, cap);
+            if (!nb) { full = 1; break; }
             in_drop.buf = nb;
             in_drop.cap = cap;
         }
@@ -5745,22 +6058,43 @@ static int in_drop_ready(int fd, uint32_t mask, void *data) {
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
         break;                              /* end (or error): done */
     }
-    /* the same reader as a file list on the clipboard (urilist.c): only this machine's files, good paths */
-    free(in_drop.paths);
-    size_t plen = 0;
-    int cut = 0, count = 0;
-    in_drop.paths = in_drop.len && !full ? uril_parse(in_drop.buf, in_drop.len, 0, &cut, &plen, &count) : NULL;
-    in_drop.npaths = in_drop.paths && count <= URIL_MAX_PATHS ? count : 0;
-    int ok = in_drop.gate.claimed && in_drop.npaths > 0;
-    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: dropped files read: %zu bytes, %d paths%s\n", in_drop.len, in_drop.npaths, full ? " (too long)" : "");
+    in_drop_forget();
+    int ok = 0;
+    if (in_drop.gate.claimed && in_drop.len && !full) {
+        if (in_drop.kind == DNDG_FILES) {
+            /* the same reader as a file list on the clipboard (urilist.c): only this machine's files, good paths */
+            size_t plen = 0;
+            int cut = 0, count = 0;
+            in_drop.paths = uril_parse(in_drop.buf, in_drop.len, 0, &cut, &plen, &count);
+            in_drop.npaths = in_drop.paths && count <= URIL_MAX_PATHS ? count : 0;
+            if (in_drop.npaths > 0) ok = DNDG_FILES;
+            else if (in_drop.want & DNDG_TEXT) {    /* links, not files: as text, for a taker of text */
+                in_drop.text = dndg_text("text/uri-list", in_drop.buf, in_drop.len, &in_drop.text_len);
+                if (in_drop.text) ok = DNDG_TEXT;
+            }
+        } else if (in_drop.kind == DNDG_TEXT) {
+            in_drop.text = dndg_text(in_drop.mime, in_drop.buf, in_drop.len, &in_drop.text_len);
+            if (in_drop.text) ok = DNDG_TEXT;
+        } else if (in_drop.kind == DNDG_DATA && !dndg_data_name(in_drop.mime, in_drop.name, sizeof in_drop.name)) {
+            in_drop.data = in_drop.buf;     /* the bytes as they are: Files writes them under that name */
+            in_drop.data_len = in_drop.len;
+            in_drop.buf = NULL;
+            ok = DNDG_DATA;
+        }
+    }
+    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop read: %zu bytes of %s, %s%s\n", in_drop.len, in_drop.mime,
+                                         ok == DNDG_FILES ? "files" : ok == DNDG_TEXT ? "text" : ok == DNDG_DATA ? "a file's data" : "nothing",
+                                         full ? " (too long)" : "");
     if (in_drop.src && ok && wl_resource_get_version(in_drop.src->res) >= 3) wl_data_source_send_dnd_finished(in_drop.src->res);
     else if (in_drop.src && !ok) wl_data_source_send_cancelled(in_drop.src->res);
     in_drop.src = NULL;
-    if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(ok, DND_COPY); }
+    if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(ok != 0, DND_COPY); }
     in_drop_close();
     dndg_reset(&in_drop.gate);
-    if (ok) emit_id(0, "filesdrop", "{}");
-    else { free(in_drop.paths); in_drop.paths = NULL; in_drop.npaths = 0; }
+    if (ok) {
+        in_drop.done = ok;
+        emit_id(0, "filesdrop", ok == DNDG_FILES ? "{\"kind\":\"files\"}" : ok == DNDG_TEXT ? "{\"kind\":\"text\"}" : "{\"kind\":\"data\"}");
+    } else in_drop_forget();
     return 0;
 }
 static int in_drop_timeout(void *data) {
@@ -5776,11 +6110,18 @@ static void dnd_take_files(void) {
     in_drop.src = src;
     dndg_drop(&in_drop.gate);
 }
-int wl_drop_claim(void) {
+int wl_drop_claim(int want) {
     Source *src = in_drop.src;
-    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop claimed by Files: %s%s\n", src ? "a Wayland app's" : in_drop.x ? "an X app's" : "none",
-                                         in_drop.gate.pending && in_drop.gate.claimable ? "" : " (not claimable)");
-    if ((!src && !in_drop.x) || (src && dnd_contained(wl_resource_get_client(src->res))) || !dndg_claim(&in_drop.gate)) return 0;
+    const char *m[MAX_MIMES], *mime = NULL;
+    int n = drag_mimes(src, in_drop.x, m);
+    int kind = (src || in_drop.x) ? dndg_pick(m, n, want & (DNDG_FILES | DNDG_TEXT | DNDG_DATA), &mime) : 0;
+    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop claimed (takes %d): %s, kind %d%s\n", want, src ? "a Wayland app's" : in_drop.x ? "an X app's" : "none",
+                                         kind, in_drop.gate.pending && in_drop.gate.claimable ? "" : " (not claimable)");
+    /* nothing this taker takes: the drop stays claimable for another one at the same release */
+    if (!kind || (src && dnd_contained(wl_resource_get_client(src->res))) || !dndg_claim(&in_drop.gate)) return 0;
+    in_drop.want = want;
+    in_drop.kind = kind;
+    snprintf(in_drop.mime, sizeof in_drop.mime, "%s", mime);
     int p[2];
     if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) { in_drop_cancel(); return 0; }
     in_drop.fd = p[0];
@@ -5791,24 +6132,34 @@ int wl_drop_claim(void) {
         in_drop_cancel();
         return 0;
     }
-    if (in_drop.x) { xwm_xdrag_receive("text/uri-list", p[1]); return 1; }     /* read from the X app */
-    wl_data_source_send_send(src->res, "text/uri-list", p[1]);
+    if (in_drop.x) { xwm_xdrag_receive(in_drop.mime, p[1]); return kind; }   /* read from the X app */
+    wl_data_source_send_send(src->res, in_drop.mime, p[1]);
     close(p[1]);
     if (wl_resource_get_version(src->res) >= 3) wl_data_source_send_dnd_drop_performed(src->res);
-    return 1;
+    return kind;
 }
 void wl_drop_release_done(void) {
     if (dpy && dndg_release_done(&in_drop.gate)) in_drop_cancel();    /* nobody took it at its release */
 }
 const char *wl_drop_paths(int *n) {
-    *n = in_drop.paths ? in_drop.npaths : 0;
+    *n = in_drop.done == DNDG_FILES && in_drop.paths ? in_drop.npaths : 0;
     return *n ? in_drop.paths : NULL;
 }
-void wl_drop_clear(void) {
-    free(in_drop.paths);
-    in_drop.paths = NULL;
-    in_drop.npaths = 0;
+const char *wl_drop_text(size_t *len) {
+    *len = in_drop.done == DNDG_TEXT && in_drop.text ? in_drop.text_len : 0;
+    return *len ? in_drop.text : NULL;
 }
+char *wl_drop_take_data(size_t *len, char *name, size_t n) {
+    *len = 0;
+    if (in_drop.done != DNDG_DATA || !in_drop.data) return NULL;
+    char *d = in_drop.data;
+    *len = in_drop.data_len;
+    snprintf(name, n, "%s", in_drop.name);
+    in_drop.data = NULL;
+    in_drop.data_len = 0;
+    return d;
+}
+void wl_drop_clear(void) { in_drop_forget(); }
 
 static void dnd_drop(void) {
     if (drag.xtarget) {                 /* an X window: XdndDrop if its last status took it */
@@ -5892,7 +6243,7 @@ static void xdrag_pointer(float x, float y, Node *hit) {
 static void xdrag_release(void) {
     if (getenv("LORD_WL_DEBUG"))
         fprintf(stderr, "wayland: X drag released: %s%s%s%s\n", drag.on && drag.xsrc ? "running" : "not running",
-                drag.focus ? ", over a Linux window" : "", drag.over_lord ? ", over LordOS with files" : "",
+                drag.focus ? ", over a Linux window" : "", drag.over_lord ? ", over LordOS with something for it" : "",
                 drag.contained ? ", files kept from LordOS" : "");
     xwm_xdrag_out(0);
     if (!drag.on || !drag.xsrc || drag.focus || !drag.over_lord) return;
@@ -6014,7 +6365,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
             if (!t || t->role != R_POPUP) dismiss_popups();
         }
     pointer_enter(target, lx, ly);
-    if (!target) return on_fs(x, y) ? 2 : 0;    /* a hole in a fullscreen window: not the UI below */
+    if (!target) return on_fs_hit(x, y, hit) ? 2 : 0;    /* a hole in a fullscreen window: not the UI below */
     /* a window under a modal dialog gets no presses and no wheel (releases still go: a drag ends);
      * the theme still sees the click and brings the dialog forward (sdk/dialogmodel.js) */
     Surf *owner = target;
@@ -6024,7 +6375,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
     for (int i = 0; i < nbuttons; i++)          /* a click on the fullscreen window gives it the keys back (fsfocus.h) */
-        if (down[i] && !held && fs_surf && key_focus != fs_surf && toplevel_of(target) == fs_surf) { wl_set_focus(fs_surf->id); break; }
+        if (down[i] && !held && fs_surf && toplevel_of(target) == fs_surf) { fs_pressed(); break; }
     unsigned t = now_ms();
     struct wl_resource *p;
     if (xw_scaled(target->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
@@ -6050,7 +6401,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     if (xheld && !buttons_held) xdrag_release();
     Surf *top = target;
     while (top && top->role == R_SUB) top = top->parent;
-    if (on_fs(x, y)) return 2;                  /* over a fullscreen window: the UI does not see the pointer */
+    if (on_fs_hit(x, y, hit)) return 2;         /* over a fullscreen window: the UI does not see the pointer */
     return top && top->role == R_POPUP ? 2 : 1;
 }
 
@@ -6105,6 +6456,38 @@ static int hands_settle(struct wl_client *c) {
     }
     return brokersrv_hands_settle(pid, HANDS_SETTLE_MS) ? -1 : pid;
 }
+/* Hands reads an isolated system app's own tree (sec/broker.h BOP_HANDS_TREE): the surface a UI node shows is asked,
+ * through its app's broker, about that very window (its ord: the app's window key). The app is settled first (its
+ * input taken, its boxes said again), so the answer is about what the agent's last action left. ask: the inside of a
+ * JSON object ("\"op\":…"). → the app's answer (malloc'd JSON text) and where the window's 0,0 is on the desktop, or
+ * NULL: not an isolated app's window, not settled, no answer. */
+char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy) {
+    if (!dpy || node <= 0 || !ask) return NULL;
+    Surf *top = NULL;
+    for (int i = 0; i < MAX_SURF && !top; i++) {
+        Surf *s = surfs[i];
+        if (s && s->node == node && s->role == R_TOPLEVEL && s->mapped && s->client) top = s;
+    }
+    if (!top || top->top_ord < 0 || top->client == xwl_client) return NULL;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return NULL;
+    /* the settle may have closed it */
+    int alive = 0;
+    for (int i = 0; i < MAX_SURF && !alive; i++) alive = surfs[i] == top && top->node == node && top->mapped;
+    float fx = 0, fy = 0;
+    if (!alive || (int)client_pid(top->client) != pid || !origin(top, &fx, &fy)) return NULL;
+    char q[BH_ASK_MAX + 1];
+    /* "open": the agent asking is at level `full` (the app's person-only surfaces are in its answer, marked) */
+    int n = snprintf(q, sizeof q, "\"ord\":%d,%s%s", top->top_ord, hands_open_now() ? "\"open\":true," : "", ask);
+    if (n <= 0 || (size_t)n >= sizeof q) return NULL;
+    char *out = brokersrv_hands_ask(pid, q, BH_ASK_MS);
+    if (!out) return NULL;
+    /* where it is now (the answer's handling can't have moved it, but a resize may have been waiting) */
+    if (!origin(top, &fx, &fy)) { free(out); return NULL; }
+    if (ox) *ox = fx;
+    if (oy) *oy = fy;
+    return out;
+}
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;
@@ -6116,6 +6499,7 @@ int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     t = surface_under(x, y, hit, &lx, &ly);
     top = toplevel_of(t);
     if (!top || !top->client || (int)client_pid(top->client) != pid || !origin(top, &ox, &oy)) return 1;
+    brokerhands_open(hands_open_now());
     return brokersrv_hands_point(pid, x - ox, y - oy);
 }
 /* the window with the keyboard is an isolated app's: 1 a handsDeny surface is open in it, 2 a protected node shows, -1 not
@@ -6125,6 +6509,7 @@ int wl_hands_isolated_keys(void) {
     if (!top || !top->client) return 0;
     int pid = hands_settle(top->client);
     if (pid <= 0) return pid;
+    brokerhands_open(hands_open_now());
     return brokersrv_hands_keys(pid);
 }
 int wl_focus_protected(void) {
@@ -6208,6 +6593,43 @@ int wl_send_paste(void) {
 static int focus_is_lord_app(void);
 static int node_protected(int node);
 static Surf *toplevel_of(Surf *s);
+
+/* A menu row's shortcut (hw/gtkmenu.h): like wl_send_paste, only to window id and only while it has the keyboard,
+ * never to an isolated LordOS app or a protected window. The person's own modifiers are taken out for the key and given
+ * back after it, so a held Shift doesn't turn Ctrl+W into Ctrl+Shift+W. */
+int wl_send_shortcut(int id, unsigned mods, int code) {
+    if (!dpy || !key_focus || code <= 0 || code >= 256) return 0;
+    Surf *top = toplevel_of(key_focus);
+    if (!top || top->id != id || focus_is_lord_app() || node_protected(top->node)) return 0;
+    unsigned t = now_ms();
+    uint32_t d, l, lk, g;
+    kb_mods(&d, &l, &lk, &g);
+    uint32_t held = mods & ((1u << 0) | (1u << 2) | (1u << 3));
+    struct wl_resource *kb;
+    FOR_CLIENT(&keyboards, key_focus->client, kb) {
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), held, l, lk, g);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, (uint32_t)code, WL_KEYBOARD_KEY_STATE_PRESSED);
+        wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t + 1, (uint32_t)code, WL_KEYBOARD_KEY_STATE_RELEASED);
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
+    }
+    mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
+    return 1;
+}
+/* A window a menu row's application action may be for (hw/gtkact.c asks when the row is clicked and again just before
+ * Activate is sent): a mapped Wayland toplevel without a parent, of a client that is not lord-server, Xwayland, a
+ * sandboxed one (Flatpak, a security context), an isolated LordOS app or a protected window, and whose connecting
+ * process is still alive with the same pid (kbi_peer_alive: a client whose process exited, its pid maybe reused by
+ * another, is refused). Its client's pid, its app id copied into app; 0 refused. */
+int wl_gtkmenu_window(int id, char *app, size_t n) {
+    Surf *s = dpy && id > 0 ? find(id) : NULL;
+    if (app && n) app[0] = 0;
+    if (!s || s->role != R_TOPLEVEL || s->parent || !s->mapped || !s->client || s->client == xwl_client || s->xw) return 0;
+    pid_t pid = client_pid(s->client);
+    if (pid <= 0 || pid == getpid() || client_sandboxed(s->client) || brokersrv_app_of_pid((int)pid) || node_protected(s->node)) return 0;
+    if (!kbi_peer_alive(wl_client_get_fd(s->client), (int)pid)) return 0;
+    if (app && n) snprintf(app, n, "%s", s->app_id);
+    return (int)pid;
+}
 
 /* Key latency trace (keylag.h): only keys for a Linux app, never an isolated LordOS app or a
  * protected window. */
@@ -6676,6 +7098,9 @@ int wl_key(int code, int value, const KeyInfo *k) {
         else if (!value && key_focus) send_key_to_focus(code, 0);   /* pressed before the switcher opened */
         return 0;
     }
+    /* the shell asked for no window while a prompt mounted (its nodes had no box yet, so the fullscreen window kept the
+     * keys): the prompt drawn over it holds them from this key on */
+    if (focus_none && fs_surf && key_focus == fs_surf && paint_safety_prompt()) wl_set_focus(0);
     if (fs_takes_keys(key_focus)) wl_set_focus(fs_surf->id);   /* not a window it hides (fsfocus.h) */
     /* An app holding the shortcuts gets every key but the few kbi_route keeps; ❖Esc turns that off, and with it
      * a locked pointer and fullscreen, so everything is LordOS's again; pressed again it holds again. */
@@ -7414,12 +7839,14 @@ static void key_focus_gone(Surf *s) {
     if (s->id == prev_focus_id) prev_focus_id = 0;
     if (key_focus != s) return;
     key_focus = NULL;
+    brokersecret_wl_focus(0);           /* an isolated app's secret field has the keys only while its window has the keyboard */
     wl_textinput_gone();
     if (prev_focus_id && loop) wl_event_loop_add_idle(loop, focus_back, NULL);   /* after this surface is gone */
 }
 
 void wl_set_focus(int id) {
     if (!dpy) return;
+    focus_none = !id;
     if (!id) none_on_fs = fs_surf && fs_surf->content ? ptr_on_fs() : -1;   /* where "no window" was chosen (fsfocus.h) */
     Surf *s = id ? find(id) : NULL;
     if (s && s->role != R_TOPLEVEL) s = NULL;
@@ -7437,6 +7864,7 @@ void wl_set_focus(int id) {
     }
     wl_textinput_focus(NULL, NULL);                    /* the field's "off" goes to the window that had it */
     key_focus = s;
+    brokersecret_wl_focus(s ? (int)client_pid(s->client) : 0);   /* a secret field of the app left behind gives the keys back */
     xact_focus_moved(s ? s->client : NULL);           /* tokens other apps asked for stop granting */
     if (s) wl_textinput_focus(s->client, s->res);
     if (s) {
@@ -7557,14 +7985,28 @@ static void suspended_changed(Surf *s) {
     if (s->top && s->xdg && s->sent_configure && want != s->sent_suspended) send_toplevel_configure(s);
 }
 
+/* The fullscreen window goes out of sight (minimized, or parked on a desktop not in view: the shell marks a parked
+ * window iconic too, and that comes first) and its full screen waits for it (fs_resume). (0.8.10) When its full screen
+ * has a desktop of its own it stays full screen, only not presented, so the app never hears of a full screen it didn't
+ * ask to leave (Chromium's F11 lost count of it); the shell hears "away" and keeps the desktop. Otherwise it leaves full
+ * screen and gets it back on return, as before. */
+static void fs_put_away(Surf *s) {
+    if (s != fs_surf) return;
+    if (s->own_desktop) {
+        fs_surf = NULL;
+        damage_add((Box){ 0, 0, ui.width, ui.height });
+        ui.dirty = 1;
+        if (s->mapped) emit(s, "unfullscreen", "{\"away\":true}");
+    } else leave_fullscreen(s);
+    s->fs_resume = 1;
+}
+
 void wl_set_minimized(int id, int minimized) {
     Surf *s = find(id);
     if (!s) return;
     s->xmin = minimized;
-    if (minimized && s == fs_surf) {
-        leave_fullscreen(s);
-        s->fs_resume = 1;
-    } else if (!minimized && s->fs_resume && !s->parked) {
+    if (minimized && s == fs_surf) fs_put_away(s);
+    else if (!minimized && s->fs_resume && !s->parked) {
         s->fs_resume = 0;
         enter_fullscreen(s);
     }
@@ -7582,7 +8024,7 @@ void wl_set_parked(int id, int parked) {
     s->parked = !!parked;
     if (parked) {
         int resume = s == fs_surf || s->fs_resume;      /* wl_set_minimized runs first and may have kept it */
-        if (s == fs_surf) leave_fullscreen(s);
+        fs_put_away(s);                                  /* kept full screen with a desktop of its own, else left */
         s->fs_resume = resume;
         if (s == key_focus) wl_set_focus(0);
         for (int i = npopups - 1; i >= 0; i--)
@@ -7592,6 +8034,35 @@ void wl_set_parked(int id, int parked) {
         enter_fullscreen(s);
     }
     if (!s->xw) suspended_changed(s);
+    if (dpy) wl_display_flush_clients(dpy);
+}
+
+/* (0.8.10, full screen in its own desktop; docs/DESKTOPS.md) The shell gave window id's fullscreen a desktop of its
+ * own (on) or took it back. Only what LordOS draws over the window changes: its menu bar, Dock, menus, search and
+ * launcher are painted over it and take their clicks there (paint_safety_from), and a LordOS surface the shell gives the
+ * keys keeps them (fsfocus.h fsf_take_own). The safety band is in it either way. */
+void wl_set_fs_desktop(int id, int on) {
+    Surf *s = find(id);
+    if (!s || (!s->top && !s->xw) || s->own_desktop == !!on) return;
+    /* its desktop went while it waited away with its full screen kept: as any window parked out of full screen, it
+     * leaves full screen now and gets it back when it is shown again (wl_set_parked's way) */
+    if (!on && s != fs_surf && s->fullscreen) {
+        s->fullscreen = 0;
+        if (s->fs_saved_w > 16) { s->conf_w = s->fs_saved_w; s->conf_h = s->fs_saved_h; }
+        s->fs_resume = 1;
+        send_toplevel_configure(s);
+    }
+    s->own_desktop = !!on;
+    if (s == fs_surf) { damage_add((Box){ 0, 0, ui.width, ui.height }); ui.dirty = 1; }
+}
+
+/* The person asked LordOS to take window id out of full screen (the Overview's card of its desktop): as if the app
+ * had asked, and it doesn't come back with the window. */
+void wl_exit_fullscreen(int id) {
+    Surf *s = find(id);
+    if (!s || (!s->top && !s->xw)) return;
+    s->fs_resume = 0;
+    if (s == fs_surf || s->fullscreen) leave_fullscreen(s);
     if (dpy) wl_display_flush_clients(dpy);
 }
 
@@ -7697,6 +8168,7 @@ int wl_start(void) {
     wl_list_init(&prim_devices);
     wl_list_init(&inhibitors);
     wl_global_create(dpy, &zwp_primary_selection_device_manager_v1_interface, 1, NULL, bind_pdm);   /* middle-click paste */
+    paint_surface_takes = node_surface_takes;  /* the UI's hit test follows input regions (paint.c) */
     wl_global_create(dpy, &xdg_wm_base_interface, 7, NULL, bind_wm_base);   /* 7: constrained_* states */
     wl_global_create(dpy, &zxdg_decoration_manager_v1_interface, 1, NULL, bind_decm);
     wl_list_init(&exports);
@@ -7759,6 +8231,7 @@ int wl_start(void) {
 
 void wl_stop(void) {
     if (!dpy) return;
+    paint_surface_takes = NULL;
     xwl_stop();
     wl_display_destroy_clients(dpy);
     wl_display_destroy(dpy);
@@ -7860,11 +8333,11 @@ struct wl_resource *wl__surface_at(float x, float y, float *lx, float *ly) {
         float ox, oy;
         if (origin(popups[i], &ox, &oy)) target = surface_at(popups[i], x - ox, y - oy, lx, ly);
     }
-    if (!target && on_fs(x, y)) {
+    Node *hit = target ? NULL : hit_test(ui.root, x, y);
+    if (!target && on_fs_hit(x, y, hit)) {
         float ox, oy;
         if (origin(fs_surf, &ox, &oy)) target = surface_at(fs_surf, x - ox, y - oy, lx, ly);
     } else if (!target) {
-        Node *hit = hit_test(ui.root, x, y);
         if (hit && hit->type == NODE_SURFACE) {
             Surf *s = find(hit->term);
             float ox, oy;
@@ -7921,7 +8394,7 @@ void wl__tool_press(struct wl_resource *surface, float x, float y, int down, uin
     press_x = x;
     press_y = y;
     buttons_held++;
-    if (fs_surf && key_focus != fs_surf && toplevel_of(s) == fs_surf) wl_set_focus(fs_surf->id);
+    if (fs_surf && toplevel_of(s) == fs_surf) fs_pressed();
 }
 /* The cursor a tablet tool asked for over its app (zwp_tablet_tool_v2.set_cursor): as wl_pointer.set_cursor. */
 int wl__tool_cursor(struct wl_resource *surface, int32_t x, int32_t y) {

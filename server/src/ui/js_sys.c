@@ -19,6 +19,9 @@
 #include "../hw/sleeplock.h"
 #include "../hw/logindlock.h"
 #include "js_sys.h"
+#include "../cube/gate.h"
+#include "../cube/input.h"
+#include "../cube/snap.h"
 #include "js_theme.h"
 #include "themestore.h"
 #include "js.h"
@@ -30,6 +33,9 @@
 #include "caret.h"
 #include "grapheme.h"
 #include "../admin.h"
+#include "../secret/secfield.h"
+#include "../secret/secuse.h"
+#include "../hands/hands.h"
 #include "../apps.h"
 #include "../term/termapp.h"
 #include "../lpk.h"
@@ -42,6 +48,7 @@
 #include "../ime.h"
 #include "../meminfo.h"
 #include "../wl/wl.h"
+#include "../wl/dndgate.h"
 #include "../wl/keygrab.h"
 #include "../wl/xwayland.h"
 #include "../wl/xwm.h"
@@ -49,6 +56,9 @@
 #include "../wl/wlshell.h"
 #include "../wl/drmlease.h"
 #include "../keyboard.h"
+#include "../hw/gtkmenu.h"
+#include "../hw/gtkact.h"
+#include "portal.h"
 #include "../fsops.h"
 #include "../fplent.h"
 #include "../fsasync.h"
@@ -631,7 +641,9 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
     (void)this_val; (void)argc;
     size_t len = 0;
     const char *a = JS_ToCString(c, argv[0]), *arg = JS_ToCStringLen(c, &len, argv[1]);
-    int id = a && arg && admin_known(a) ? admin_send(a, arg, len) : -1;
+    /* user-verify (is this the login password?) is never JavaScript's to ask: only lord.hands.confirmPassword sends it,
+     * for a change of Hands' grant the person asked for, and JS never learns more than the prompt shows (js_hands.c) */
+    int id = a && arg && admin_known(a) && strcmp(a, "user-verify") ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);
     if (arg) JS_FreeCString(c, arg);
     return JS_NewInt32(c, id > 0 ? id : 0);
@@ -1592,9 +1604,8 @@ static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueC
     if (s.has_btime) JS_SetPropertyStr(c, o, "btime", JS_NewFloat64(c, s.btime));
     JS_SetPropertyStr(c, o, "writable", JS_NewBool(c, s.writable));
     /* (read-only) it is, or lies in, a folder lord.fs never writes (fsops_protected), the links on its way followed: the
-     * desktop shows nothing for a Desktop folder that points at ~/.config/autostart (docs/drafts/DESKTOP-ICONS.md 2.1) */
-    char real[PATH_MAX];
-    JS_SetPropertyStr(c, o, "protected", JS_NewBool(c, r == -2 || fsops_protected(target) || (realpath(target, real) && fsops_protected(real))));
+     * desktop shows nothing for a Desktop folder that points at ~/.config/autostart (docs/DESKTOP-ICONS.md 2.1) */
+    JS_SetPropertyStr(c, o, "protected", JS_NewBool(c, fsops_stat_protected(r, target)));
     /* a file a Machines guest sent (6.21): Files says where it came from and never opens a runnable one by itself */
     if (s.quarantine) { JS_SetPropertyStr(c, o, "quarantine", JS_TRUE); JS_SetPropertyStr(c, o, "fromMachine", JS_NewString(c, s.from)); }
     return o;
@@ -1816,7 +1827,7 @@ static JSValue f_fs_mounts(JSContext *c, JSValueConst this_val, int argc, JSValu
     return a.arr;
 }
 
-/* lord.fs.watch(folder, fn) → id; lord.fs.unwatch(id) → bool (fswatch.c, docs/drafts/DESKTOP-ICONS.md 5.1): read-only.
+/* lord.fs.watch(folder, fn) → id; lord.fs.unwatch(id) → bool (fswatch.c, docs/DESKTOP-ICONS.md 5.1): read-only.
  * fn({ changed: true, overflow, gone }) at most every 150 ms per watch, with no file names: the caller lists the folder
  * again (listAsync). overflow: list again and resolve the folder again (the kernel's queue overflowed, or the folder
  * itself was deleted, moved or unmounted); gone: the watch no longer sees the folder. At most 16 per session, refused on
@@ -1984,6 +1995,26 @@ static JSValue f_wl_state(JSContext *c, JSValueConst this_val, int argc, JSValue
     return JS_UNDEFINED;
 }
 
+/* (0.8.10, full screen in its own desktop) lord.wayland.fullscreenDesktop(id, on): window id's fullscreen has a
+ * desktop of its own (sdk/windows.js transientDesktops), so the shell's bars and menus are drawn over it and take its
+ * clicks there (wl_set_fs_desktop). lord.wayland.exitFullscreen(id): the person took it out of full screen from LordOS
+ * (the Overview). Neither gives the shell anything of the app's: they change what LordOS draws over it, or end its full
+ * screen as the app's own request would. */
+static JSValue f_wl_fs_desktop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0]) || id <= 0) return JS_UNDEFINED;
+    wl_set_fs_desktop(id, argc > 1 && JS_ToBool(c, argv[1]));
+    return JS_UNDEFINED;
+}
+static JSValue f_wl_exit_fullscreen(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0]) || id <= 0) return JS_UNDEFINED;
+    wl_exit_fullscreen(id);
+    return JS_UNDEFINED;
+}
+
 static JSValue f_wl_info(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     JSValue o = JS_NewObject(c);
@@ -2079,6 +2110,37 @@ static JSValue f_wl_paste(JSContext *c, JSValueConst this_val, int argc, JSValue
     (void)this_val; (void)argc; (void)argv;
     return JS_NewBool(c, wl_send_paste());
 }
+/* (hw/gtkmenu.h, AGENTS.md "GTK apps' menus in the menu bar"; sdk/gtkmenus.js uses them while settings.gtkAppMenus is on)
+ * lord.wayland.appAction(id, action) → bool: one of window id's app's own application actions, by its name in
+ * gtkmenu.h's table for that window's app id (lord-server's, never the caller's); lord-server asks the bus that the
+ * name's owner is the window's process (hw/gtkact.c). true: asked, not done.
+ * lord.wayland.shortcut(id, name) → bool: one of gtkmenu.h's shortcuts, by name, to window id while it has the keys.
+ * Neither while the session is locked or away. An AI agent (Hands) may use the rows (maintainer, 2026-12-06): its
+ * click is in the Hands audit trail like any other; the keys of a row its input set off go only where its own keys
+ * could (hands_keys_refused: never into a password field, a protected window or a system prompt). */
+static JSValue f_wl_app_action(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1]) || portal_session_away()) return JS_FALSE;
+    const char *action = JS_ToCString(c, argv[1]);
+    if (!action) return JS_FALSE;
+    int ok = gtkact_activate(id, action) == 0;
+    JS_FreeCString(c, action);
+    return JS_NewBool(c, ok);
+}
+static JSValue f_wl_shortcut(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc < 2 || JS_ToInt32(c, &id, argv[0]) || id <= 0 || !JS_IsString(argv[1]) || portal_session_away()) return JS_FALSE;
+    const char *name = JS_ToCString(c, argv[1]);
+    if (!name) return JS_FALSE;
+    const GtkMenuKey *k = gtkmenu_key(name);
+    JS_FreeCString(c, name);
+    if (!k) return JS_FALSE;
+    if (hands_origin_refused(js_run_origin()) && hands_keys_refused()) return JS_FALSE;
+    int code = k->letter ? kb_code_for(k->letter) : 0;
+    return JS_NewBool(c, wl_send_shortcut(id, k->mods, code ? code : k->code));
+}
 static JSValue f_wl_has_focus(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewBool(c, wl_has_key_focus());
@@ -2171,12 +2233,17 @@ static JSValue f_wl_drag_taken(JSContext *c, JSValueConst this_val, int argc, JS
     return JS_NewString(c, a == 1 ? "copy" : a == 2 ? "move" : "");
 }
 
-/* lord.wayland.takeDrop() → bool: Files claims a Linux app's drag of files just released over it (wl_drop_claim):
- * only from its "pointerup" for that release; later, or for a drop of an isolated or sandboxed app, it is false;
- * lord.wayland.droppedFiles() → [path]: its local paths once read (after the "filesdrop" event), given once. */
+/* lord.wayland.takeDrop(takes?) → '' | 'files' | 'text' | 'data': claims a Linux app's drag just released over LordOS
+ * (wl_drop_claim), only from a "pointerup" for that release; later, for a drop of an isolated or sandboxed app, or one
+ * that carries nothing the caller takes, it is ''. takes: 'files' (the default), 'text', 'data' bits as a number (1, 2,
+ * 4: dndgate.h DNDG_*). What it gave, once read (the "filesdrop" event, { kind }), each given once:
+ * lord.wayland.droppedFiles() → [path], droppedText() → string, droppedData() → { name, data: ArrayBuffer } | null. */
 static JSValue f_wl_take_drop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)this_val; (void)argc; (void)argv;
-    return JS_NewBool(c, wl_drop_claim());
+    (void)this_val;
+    int32_t want = DNDG_FILES;
+    if (argc > 0 && !JS_IsUndefined(argv[0]) && JS_ToInt32(c, &want, argv[0])) want = DNDG_FILES;
+    int k = wl_drop_claim(want & (DNDG_FILES | DNDG_TEXT | DNDG_DATA));
+    return JS_NewString(c, k == DNDG_FILES ? "files" : k == DNDG_TEXT ? "text" : k == DNDG_DATA ? "data" : "");
 }
 static JSValue f_wl_dropped_files(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
@@ -2186,6 +2253,27 @@ static JSValue f_wl_dropped_files(JSContext *c, JSValueConst this_val, int argc,
     for (int i = 0; p && i < n; i++, p += strlen(p) + 1) JS_SetPropertyUint32(c, arr, (uint32_t)i, JS_NewString(c, p));
     wl_drop_clear();
     return arr;
+}
+static JSValue f_wl_dropped_text(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    size_t n = 0;
+    const char *t = wl_drop_text(&n);
+    JSValue v = JS_NewStringLen(c, t ? t : "", t ? n : 0);
+    wl_drop_clear();
+    return v;
+}
+static void dropped_free(JSRuntime *rt, void *opaque, void *ptr) { (void)rt; (void)opaque; free(ptr); }
+static JSValue f_wl_dropped_data(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    size_t n = 0;
+    char name[DNDG_NAME_MAX + 1];
+    char *d = wl_drop_take_data(&n, name, sizeof name);
+    wl_drop_clear();
+    if (!d) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "name", JS_NewString(c, name));
+    JS_SetPropertyStr(c, o, "data", JS_NewArrayBuffer(c, (uint8_t *)d, n, dropped_free, NULL, 0));
+    return o;
 }
 
 /* ---- shell extras (wl/wlshell.h, docs/WAYLAND.md "Shell extras") ---- */
@@ -2245,19 +2333,25 @@ static JSValue f_wl_effects(JSContext *c, JSValueConst this_val, int argc, JSVal
 static const JSCFunctionListEntry wayland_funcs[] = {
     JS_CFUNC_DEF("dragFiles", 1, f_wl_drag_files),
     JS_CFUNC_DEF("dragTaken", 0, f_wl_drag_taken),
-    JS_CFUNC_DEF("takeDrop", 0, f_wl_take_drop),
+    JS_CFUNC_DEF("takeDrop", 1, f_wl_take_drop),
     JS_CFUNC_DEF("droppedFiles", 0, f_wl_dropped_files),
+    JS_CFUNC_DEF("droppedText", 0, f_wl_dropped_text),
+    JS_CFUNC_DEF("droppedData", 0, f_wl_dropped_data),
     JS_CFUNC_DEF("grabKeys", 1, f_wl_grab_keys),
     JS_CFUNC_DEF("shortcutsAnswer", 2, f_wl_shortcuts_answer),
     JS_CFUNC_DEF("shortcutsName", 1, f_wl_shortcuts_name),
     JS_CFUNC_DEF("fullscreen", 0, f_wl_fullscreen),
     JS_CFUNC_DEF("paste", 0, f_wl_paste),
     JS_CFUNC_DEF("hasKeyboard", 0, f_wl_has_focus),
+    JS_CFUNC_DEF("appAction", 2, f_wl_app_action),
+    JS_CFUNC_DEF("shortcut", 2, f_wl_shortcut),
     JS_CFUNC_DEF("textCaret", 0, f_wl_text_caret),
     JS_CFUNC_DEF("focus", 2, f_wl_focus),
     JS_CFUNC_DEF("close", 1, f_wl_close),
     JS_CFUNC_DEF("kill", 1, f_wl_kill),
     JS_CFUNC_DEF("state", 9, f_wl_state),
+    JS_CFUNC_DEF("fullscreenDesktop", 2, f_wl_fs_desktop),
+    JS_CFUNC_DEF("exitFullscreen", 1, f_wl_exit_fullscreen),
     JS_CFUNC_DEF("workAreas", 1, f_wl_work_areas),
     JS_CFUNC_DEF("idleAnswer", 2, f_wl_idle_answer),
     JS_CFUNC_DEF("leaseAnswer", 2, f_wl_lease_answer),
@@ -2447,8 +2541,8 @@ static const char *str_prop_tr(JSContext *c, JSValueConst o, const char *k, char
 }
 #define str_prop(c, o, k, out, n) str_prop_tr(c, o, k, out, n, 0)
 
-/* Opens and validates a .lpk from the home folder: returns { manifest (object), files, size } or
- * throws an Error with the reason. With install = 1, it also installs it. */
+/* Opens and validates a .lpk from the home folder: returns { manifest (object), files, size, signature, installable } or
+ * throws an Error with the reason. With install = 1, it also installs it, and only if it is LordOS's own. */
 static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     const char *p = JS_ToCString(c, arg);
     if (!p) return JS_EXCEPTION;
@@ -2487,10 +2581,15 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     LpkSigInfo si;
     if (sig_verify_package(&pk, id, ver, &si, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.badSignature", "reason", err, NULL); }
     if (si.revoked) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, si.revoked_why); }
+    /* (0.8.10) Only LordOS's own packages are installed for now: apps from other authors are planned for 1.0
+     * (sig_install_allowed). Checked here, in C, so no caller in JS can skip it; inspecting still works, to say why. */
+    int installable = sig_install_allowed(&si);
+    if (install && !installable) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.notLordOS", NULL); }
     if (install) {
         if (pkg_check_update(id, &si, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, err); }
         if (lpk_install(&pk, id, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, err); }
-        pkg_keep_original(id, path);        /* the original .lpk, for "Restore" and to detect changes */
+        /* the original .lpk, for "Restore" and to detect changes; checked again once kept (only what was installed) */
+        pkg_keep_original_verified(id, path, &si);
     }
     size_t total = 0;
     for (int i = 0; i < pk.nfiles; i++) total += pk.files[i].size;
@@ -2504,6 +2603,7 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     JS_SetPropertyStr(c, sg, "key", JS_NewString(c, si.key));
     JS_SetPropertyStr(c, sg, "signed", JS_NewBool(c, si.has_signature));
     JS_SetPropertyStr(c, o, "signature", sg);
+    JS_SetPropertyStr(c, o, "installable", JS_NewBool(c, installable));
     lpk_free(&pk);
     return o;
 }
@@ -2758,8 +2858,10 @@ static JSValue f_remote_status(JSContext *c, JSValueConst this_val, int argc, JS
     return o;
 }
 
+static JSValue f_remote_set_ice(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv);    /* below, with the secret fields' */
 static const JSCFunctionListEntry remote_funcs[] = {
     JS_CFUNC_DEF("status", 0, f_remote_status),
+    JS_CFUNC_DEF("setIce", 2, f_remote_set_ice),
 };
 
 /* ---- lord.ssh: state of remote login (SSH) for Settings → Sharing (read-only) ----
@@ -2854,6 +2956,144 @@ static const JSCFunctionListEntry ssh_funcs[] = {
     JS_CFUNC_DEF("status", 0, f_ssh_status),
 };
 
+/* ---- more requests built from secret fields (stage 1, docs/TEXT-INPUT-SECRET.md "Who uses one") ----
+ * Each is the handle variant of a request JavaScript already sent with lord.admin.request: the same closed action, the
+ * same argument, put together here from the fields' buffers (secret/secuse.c) and validated on the root side as ever.
+ * The person's doing only; every field named is wiped and closed whatever happens; → the request's id, or 0: not sent.
+ *
+ *   lord.users.rescue(handle)                              admin-rescue: root's password
+ *   lord.sshroot.set(mode, adminHandle)                    ssh-root: "off|key|password \n password"
+ *   lord.sshroot.key(op, adminHandle, text)                ssh-root-key: "add|remove \n password \n key line or fingerprint"
+ *   lord.sshroot.password(adminHandle, newHandle, repeat)  ssh-root-password: "password \n new root password"
+ *   lord.remote.setIce(lines, passHandle)                  remote-ice: the lines given, then turn_pass=<the field>
+ *   lord.install.start(action, job, passHandle, repeat)    install-run | install-account: the job with "password" added */
+static void users_secret_close(int a, int b, int c);    /* below: the fields named are closed whatever the call was */
+typedef struct { const char *action, *pre, *post; int n, id; } SecretLines;
+static void secret_lines_send(const char *const *text, const size_t *bytes, void *ctx) {
+    SecretLines *u = ctx;
+    const char *part[SECUSE_PARTS];
+    size_t len[SECUSE_PARTS];
+    int k = 0;
+    if (u->pre) { part[k] = u->pre; len[k++] = strlen(u->pre); }
+    for (int i = 0; i < u->n; i++) {
+        if (!bytes[i]) return;              /* every password of these requests is typed */
+        part[k] = text[i]; len[k++] = bytes[i];
+    }
+    if (u->post) { part[k] = u->post; len[k++] = strlen(u->post); }
+    char arg[SECUSE_MAX * 2];
+    int n = secuse_lines(arg, sizeof arg, part, len, k);
+    u->id = n > 0 ? admin_send(u->action, arg, (size_t)n) : -1;
+    explicit_bzero(arg, sizeof arg);
+}
+/* pre and post: the lines before and after the fields' (NULL: none); h[n]: the fields, in the argument's order */
+static int secret_lines(const char *action, const char *pre, const int *h, int n, const char *post) {
+    SecretLines u = { action, pre, post, n, -1 };
+    if (admin_fd() >= 0) secfield_take_all(h, n, secret_lines_send, &u);
+    return u.id > 0 ? u.id : 0;
+}
+static int secret_refused(void) { return hands_delivering() || hands_agent_owns_input(); }
+static int32_t arg_handle(JSContext *c, int argc, JSValueConst *argv, int i) {
+    int32_t h = 0;
+    if (argc > i) JS_ToInt32(c, &h, argv[i]);
+    return h;
+}
+
+static JSValue f_users_rescue(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 0);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    int id = h > 0 ? secret_lines("admin-rescue", NULL, &h, 1, NULL) : 0;
+    users_secret_close(h, 0, 0);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_set(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *mode = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int ok = mode && (!strcmp(mode, "off") || !strcmp(mode, "key") || !strcmp(mode, "password"));
+    int id = ok && h > 0 ? secret_lines("ssh-root", mode, &h, 1, NULL) : 0;
+    users_secret_close(h, 0, 0);
+    if (mode) JS_FreeCString(c, mode);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_key(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *op = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *text = argc > 2 && JS_IsString(argv[2]) ? JS_ToCString(c, argv[2]) : NULL;
+    int ok = op && text && text[0] && (!strcmp(op, "add") || !strcmp(op, "remove"));
+    int id = ok && h > 0 ? secret_lines("ssh-root-key", op, &h, 1, text) : 0;
+    users_secret_close(h, 0, 0);
+    if (op) JS_FreeCString(c, op);
+    if (text) JS_FreeCString(c, text);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_password(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int ha = arg_handle(c, argc, argv, 0), hn = arg_handle(c, argc, argv, 1), hr = arg_handle(c, argc, argv, 2);
+    if (secret_refused()) { users_secret_close(ha, hn, hr); return js_throw_code(c, "hands.refused", NULL); }
+    int hs[2] = { ha, hn };
+    /* the new password and its repeat must be the same text: compared here, where the text is */
+    int id = ha > 0 && hn > 0 && secfield_same(hn, hr) ? secret_lines("ssh-root-password", NULL, hs, 2, NULL) : 0;
+    users_secret_close(ha, hn, hr);
+    return JS_NewInt32(c, id);
+}
+
+typedef struct { const char *action, *text; size_t text_n; int id, ice; } SecretJob;
+static void secret_job_send(const char *text, size_t bytes, void *ctx) {
+    SecretJob *u = ctx;
+    size_t cap = u->text_n + 2 * bytes + 64;
+    char *arg = cap <= ADMIN_ARG_MAX ? malloc(cap) : NULL;
+    if (!arg) return;
+    int n = u->ice ? secuse_ice(arg, cap, u->text, text, bytes) : secuse_install_job(arg, cap, u->text, u->text_n, text, bytes);
+    u->id = n > 0 ? admin_send(u->action, arg, (size_t)n) : -1;
+    explicit_bzero(arg, cap);
+    free(arg);
+}
+
+static JSValue f_remote_set_ice(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    size_t len = 0;
+    const char *lines = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &len, argv[0]) : NULL;
+    SecretJob u = { "remote-ice", lines, len, -1, 1 };
+    if (lines && strlen(lines) == len && admin_fd() >= 0 && h > 0) secfield_take(h, secret_job_send, &u);
+    users_secret_close(h, 0, 0);
+    if (lines) JS_FreeCString(c, lines);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
+static JSValue f_install_start(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 2), hr = arg_handle(c, argc, argv, 3);
+    if (secret_refused()) { users_secret_close(h, hr, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *action = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    size_t len = 0;
+    const char *job = argc > 1 && JS_IsString(argv[1]) ? JS_ToCStringLen(c, &len, argv[1]) : NULL;
+    int ok = action && job && (!strcmp(action, "install-run") || !strcmp(action, "install-account"));
+    SecretJob u = { action, job, len, -1, 0 };
+    if (ok && admin_fd() >= 0 && h > 0 && secfield_same(h, hr)) secfield_take(h, secret_job_send, &u);
+    users_secret_close(h, hr, 0);
+    if (action) JS_FreeCString(c, action);
+    if (job) JS_FreeCString(c, job);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
+static const JSCFunctionListEntry sshroot_funcs[] = {
+    JS_CFUNC_DEF("set", 2, f_sshroot_set),
+    JS_CFUNC_DEF("key", 3, f_sshroot_key),
+    JS_CFUNC_DEF("password", 3, f_sshroot_password),
+};
+static const JSCFunctionListEntry install_funcs[] = {
+    JS_CFUNC_DEF("start", 4, f_install_start),
+};
+
 /* ---- Hands' QA desktop (lord-server --headless --hands-qa, docs/HANDS.md): a demo identity, never the real account ----
  * "Alex Demo", login "demo", host "demo-pc" wherever lord.system.info and lord.users show who and where this is. */
 static int demo_identity;
@@ -2931,8 +3171,72 @@ static JSValue f_users_list(JSContext *c, JSValueConst this_val, int argc, JSVal
     return o;
 }
 
+/* Settings → Users with secret fields (secret/secfield.h, docs/TEXT-INPUT-SECRET.md): the passwords are typed into
+ * fields whose text never exists in JavaScript, and the root helper's request is put together here from their buffers.
+ * The same closed actions with the same argument as lord.admin.request('user-passwd' | 'user-add', …) sent before (the
+ * root side validates it as ever, users_admin.c); the request's id comes back and its answer arrives at __lordAdmin like
+ * any other. Every field named is wiped and closed whatever happens. The person's doing only, as lord.admin.request.
+ *
+ *   lord.users.setPassword(name, newHandle, repeatHandle, currentHandle)   currentHandle 0: another account's
+ *   lord.users.create(name, fullName, passwordHandle, repeatHandle, admin)
+ *   → the request's id, or 0: not sent (no helper, a field that is not open or is empty, or the repeat differs) */
+typedef struct { const char *name, *full; int admin, id, add; } UsersSecret;
+static void users_secret_send(const char *const *text, const size_t *bytes, void *ctx) {
+    UsersSecret *u = ctx;
+    char arg[SECUSE_MAX];
+    int n = u->add ? secuse_user_add(arg, sizeof arg, u->name, u->full, text[0], bytes[0], u->admin)
+                   : secuse_user_passwd(arg, sizeof arg, u->name, text[0], bytes[0], text[1], bytes[1]);
+    u->id = n > 0 ? admin_send(u->add ? "user-add" : "user-passwd", arg, (size_t)n) : -1;
+    explicit_bzero(arg, sizeof arg);
+}
+/* the fields named are closed whatever the call was */
+static void users_secret_close(int a, int b, int c) {
+    if (a > 0) secfield_close(a);
+    if (b > 0) secfield_close(b);
+    if (c > 0) secfield_close(c);
+}
+static JSValue f_users_set_password(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t hn = 0, hr = 0, hc = 0;
+    if (argc > 1) JS_ToInt32(c, &hn, argv[1]);
+    if (argc > 2) JS_ToInt32(c, &hr, argv[2]);
+    if (argc > 3) JS_ToInt32(c, &hc, argv[3]);
+    if (hands_delivering() || hands_agent_owns_input()) { users_secret_close(hn, hr, hc); return js_throw_code(c, "hands.refused", NULL); }
+    const char *name = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    UsersSecret u = { name, NULL, 0, -1, 0 };
+    /* the new password and its repeat must be the same text: compared here, where the text is */
+    if (name && admin_fd() >= 0 && hn > 0 && secfield_same(hn, hr)) {
+        int hs[2] = { hn, hc };
+        secfield_take_all(hs, hc > 0 ? 2 : 1, users_secret_send, &u);
+    }
+    users_secret_close(hn, hr, hc);
+    if (name) JS_FreeCString(c, name);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+static JSValue f_users_create(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t hp = 0, hr = 0;
+    if (argc > 2) JS_ToInt32(c, &hp, argv[2]);
+    if (argc > 3) JS_ToInt32(c, &hr, argv[3]);
+    if (hands_delivering() || hands_agent_owns_input()) { users_secret_close(hp, hr, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *name = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *full = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    UsersSecret u = { name, full, argc > 4 && JS_ToBool(c, argv[4]) > 0, -1, 1 };
+    if (name && full && admin_fd() >= 0 && hp > 0 && secfield_same(hp, hr)) {
+        int hs[1] = { hp };
+        secfield_take_all(hs, 1, users_secret_send, &u);
+    }
+    users_secret_close(hp, hr, 0);
+    if (name) JS_FreeCString(c, name);
+    if (full) JS_FreeCString(c, full);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
 static const JSCFunctionListEntry users_funcs[] = {
     JS_CFUNC_DEF("list", 0, f_users_list),
+    JS_CFUNC_DEF("setPassword", 4, f_users_set_password),
+    JS_CFUNC_DEF("create", 5, f_users_create),
+    JS_CFUNC_DEF("rescue", 1, f_users_rescue),
 };
 
 /* ---- lord.session: lock and switch user (lord-sessiond, docs/SESSIONS.md) ---- */
@@ -2960,6 +3264,9 @@ static JSValue f_session_lock(JSContext *c, JSValueConst this_val, int argc, JSV
     mirror_session(j);
     sleeplock_lock_sent();              /* before sleep: logind waits until the monitor is taken (#36) */
     logindlock_lock_sent(display_on_monitor());   /* logind's LockedHint (loginctl shows it) */
+    cube_core_close(CUBE_C_LOCK);       /* the cube closes and forgets every snapshot (docs/CUBE.md) */
+    cube_snap_free_all();
+    cube_gate_reset();
     return JS_NewBool(c, mirror_clients() > 0);
 }
 
@@ -3013,8 +3320,35 @@ static JSValue f_greeter_send(JSContext *c, JSValueConst this_val, int argc, JSV
     return JS_NewBool(c, ok && mirror_has_seat());
 }
 
+/* lord.greeter.login(user, handle): the sign-in request with the password typed into a secret field (secret/secfield.h,
+ * docs/TEXT-INPUT-SECRET.md): {"t":"login","user":…,"pass":…}, as lord.greeter.send sent it, built here from the field's
+ * buffer and sent to lord-sessiond the same way. handle 0, or a field with nothing typed: an empty password (an account
+ * without one, the live system's). The field is wiped and closed whatever happens. → true when it was sent */
+typedef struct { const char *user; int sent; } GreeterLogin;
+static void greeter_login_send(const char *text, size_t bytes, void *ctx) {
+    GreeterLogin *g = ctx;
+    char j[SECUSE_MAX];
+    int n = secuse_greeter_login(j, sizeof j - 1, g->user, text, bytes);
+    if (n > 0) { j[n] = 0; mirror_greeter(j); g->sent = 1; }
+    explicit_bzero(j, sizeof j);
+}
+static JSValue f_greeter_login(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t h = 0;
+    if (argc > 1) JS_ToInt32(c, &h, argv[1]);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *user = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    GreeterLogin g = { user, 0 };
+    if (user && h > 0 && secfield_chars(h) > 0) secfield_take(h, greeter_login_send, &g);
+    else if (user) greeter_login_send(NULL, 0, &g);
+    if (h > 0) secfield_close(h);
+    if (user) JS_FreeCString(c, user);
+    return JS_NewBool(c, g.sent && mirror_has_seat());
+}
+
 static const JSCFunctionListEntry greeter_funcs[] = {
     JS_CFUNC_DEF("send", 1, f_greeter_send),
+    JS_CFUNC_DEF("login", 2, f_greeter_login),
 };
 
 /* lord.apps.launchPackage(id): launches a .lpk app as its own isolated process (app_spawn,
@@ -3116,6 +3450,8 @@ void js_sys_register(JSContext *c, JSValue lord) {
     add_object(c, lord, "ssh", ssh_funcs, sizeof ssh_funcs / sizeof ssh_funcs[0]);
     add_object(c, lord, "session", session_funcs, sizeof session_funcs / sizeof session_funcs[0]);
     add_object(c, lord, "users", users_funcs, sizeof users_funcs / sizeof users_funcs[0]);
+    add_object(c, lord, "sshroot", sshroot_funcs, sizeof sshroot_funcs / sizeof sshroot_funcs[0]);
+    add_object(c, lord, "install", install_funcs, sizeof install_funcs / sizeof install_funcs[0]);
     if (greeter_mode) add_object(c, lord, "greeter", greeter_funcs, sizeof greeter_funcs / sizeof greeter_funcs[0]);
     JS_SetPropertyStr(c, lord, "quit", JS_NewCFunction(c, f_quit, "quit", 0));
     JS_SetPropertyStr(c, lord, "measureText", JS_NewCFunction(c, f_measure_text, "measureText", 3));

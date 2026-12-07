@@ -1,6 +1,6 @@
 // describe_model_test.mjs — sdk/describemodel.js (docs/MONITOR.md, "Descriptions") with made-up lookups: the order of
 // the sources, kernel threads only for the kernel, well-known programs only in system folders, the language chosen
-// (Debian's translation, a .desktop Comment[lang]) and the fallback to English marked as such, Lumo's kept translations,
+// (Debian's translation, a .desktop Comment[lang]) and the fallback to English marked as such, Alma's kept translations,
 // lookups still running, nothing known, and a LordOS app's manifest. Run: node tests/describe_model_test.mjs
 import { createDescriber, kernelText, curatedText, translationKey, lordosHelpers } from '../../sdk/describemodel.js';
 
@@ -53,11 +53,11 @@ answers['pkg:bash:en'] = { text: 'GNU Bourne Again SHell', long: '', lang: 'en' 
 r = d.describeProgram({ name: 'helper', exe: '/usr/libexec/helper', pkg: 'bash' }, { lang: 'en' });
 check('English interface', r.english === false && r.lang === 'en');
 
-// Lumo's translation, kept per language and description
+// Alma's translation, kept per language and description
 const key = translationKey({ src: 'pkg', of: 'bash' });
-d.saveLumoTranslation(key, 'fr', 'Le shell GNU Bourne Again');
+d.saveAlmaTranslation(key, 'fr', 'Le shell GNU Bourne Again');
 r = d.describeProgram({ name: 'helper', exe: '/usr/libexec/helper', pkg: 'bash' }, { lang: 'fr' });
-check('Lumo\'s translation is used, the original kept', r.src === 'lumo' && r.text === 'Le shell GNU Bourne Again' && r.original === 'GNU Bourne Again SHell' && !r.english, JSON.stringify(r));
+check('Alma\'s translation is used, the original kept', r.src === 'alma' && r.text === 'Le shell GNU Bourne Again' && r.original === 'GNU Bourne Again SHell' && !r.english, JSON.stringify(r));
 check('and kept in the language\'s cache', JSON.parse(caches.fr)[key] === 'Le shell GNU Bourne Again');
 
 // the order: a manual page's line (the program's own) before its package's, which becomes the second line

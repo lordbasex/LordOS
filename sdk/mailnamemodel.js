@@ -35,3 +35,16 @@ export function accountTitles(accounts, presets = []) {
 }
 
 export const accountColor = (a) => (typeof a?.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color : '');
+
+// The account's icon (Mail roadmap stage 1): up to two letters from its title, the first of its first two words
+// ("Work Mail" → "WM", "ana@example.com" → "A"), upper case; '?' for none. Letters are whole characters, never half of
+// an emoji or an accented letter written as two code points.
+export function accountInitials(title) {
+  const s = String(title || '').trim();
+  if (!s) return '?';
+  const local = s.includes('@') && !/\s/.test(s) ? s.split('@')[0] : s;
+  const words = local.split(/[\s._-]+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const first = (w) => (w.match(/[\p{L}\p{N}]\p{M}*/u) || [''])[0];
+  const out = words.length > 1 && !s.includes('@') ? first(words[0]) + first(words[1]) : first(words[0] || local);
+  return (out || '?').toLocaleUpperCase();
+}

@@ -1,8 +1,9 @@
 // What the bar shows (sdk/menubarmodel.js, issue #58): the choices' defaults, the settings patch, the outputs a sound
 // panel offers and the month calendar's cells. node server/tests/menubar_model_test.mjs
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
-  menuBarEveryDisplay, barDisplays, hasBar, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
-  wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from '../../sdk/menubarmodel.js';
+  menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
+  wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue,
+  BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds } from '../../sdk/menubarmodel.js';
 import { sharedTicker } from '../../sdk/ticker.js';
 
 let ok = 0;
@@ -32,6 +33,62 @@ eq('cleaner panel: last scan', cleanerPanelAction({ cleaner: { lastScan: { alloc
   { section: 'cleanup', label: 'cleaner.panel.freeUp', note: 'cleaner.panel.lastScan', size: 4096 });
 eq('cleaner panel: scan that found nothing', cleanerPanelAction({ cleaner: { lastScan: { allocated: 0 } } }).section, 'scan');
 eq('cleaner panel: junk size', cleanerPanelAction({ cleaner: { lastScan: { allocated: 'x' } } }).section, 'scan');
+
+// ---- (GitHub #311) more items that can go, and the order of the ones that move ----
+eq('search, battery and network are shown by default', [menuBarPrefs({}).search, menuBarPrefs({}).battery, menuBarPrefs({}).network], [true, true, true]);
+eq('search off', menuBarPatch({}, 'search', false), { menuBar: { search: false } });
+eq('a status item with a switch follows it', [statusItemShown({}, 'battery'), statusItemShown({ menuBar: { battery: false } }, 'battery'), statusItemShown({ menuBar: { network: false } }, 'network')], [true, false, false]);
+eq('a status item without a switch is never hidden here', [statusItemShown({ menuBar: { cloud: false, 'tray:x': false } }, 'cloud'), statusItemShown({ menuBar: { clock: false } }, 'tray:x')], [true, true]);
+eq('the protected items', BAR_PROTECTED, ['bar:privacy', 'bar:controlCenter', 'bar:clock']);
+const known = ['keyboard', 'network', 'cleaner', 'battery', 'search', 'bell'];
+eq('no saved order: null', [savedBarOrder({}), savedBarOrder(null), savedBarOrder({ menuBar: { order: 'bell' } }), savedBarOrder({ menuBar: { order: [] } })], [null, null, null, null]);
+eq('a saved order is cleaned: strings once, never a protected id', savedBarOrder({ menuBar: { order: ['bell', 7, 'bell', 'bar:clock', '', 'bar:privacy', 'search', null, 'bar:controlCenter'] } }), ['bell', 'search']);
+eq('a huge saved order is cut', savedBarOrder({ menuBar: { order: Array.from({ length: 500 }, (_, i) => `tray:${i}`) } }).length, 64);
+eq('no saved order: the bar\'s own', barOrder(known, null), known);
+eq('the saved ones first, the rest in the bar\'s order', barOrder(known, ['bell', 'battery']), ['bell', 'battery', 'keyboard', 'network', 'cleaner', 'search']);
+eq('a saved item that is gone is skipped; a new one is appended', barOrder([...known, 'tray:new'], ['gone', 'search', 'keyboard']), ['search', 'keyboard', 'network', 'cleaner', 'battery', 'bell', 'tray:new']);
+eq('a protected id never enters the order', barOrder(['bar:clock', 'keyboard', 'bar:privacy', 'bar:controlCenter', 'bell'], ['bar:clock', 'bell']), ['bell', 'keyboard']);
+eq('known is cleaned too', barOrder(['a', 'a', 5, null, 'b'], null), ['a', 'b']);
+eq('move up', barOrderMove({ mode: 'dark', menuBar: { osk: false } }, known, 'cleaner', -1), { menuBar: { osk: false, order: ['keyboard', 'cleaner', 'network', 'battery', 'search', 'bell'] } });
+eq('move down from a saved order', barOrderMove({ menuBar: { order: ['bell', 'battery'] } }, known, 'bell', 1).menuBar.order, ['battery', 'bell', 'keyboard', 'network', 'cleaner', 'search']);
+eq('no move at the ends, for an unknown or a protected id', [barOrderMove({}, known, 'keyboard', -1), barOrderMove({}, known, 'bell', 1), barOrderMove({}, known, 'nope', 1), barOrderMove({}, known, 'bar:clock', -1)], [{}, {}, {}, {}]);
+const reg = [{ id: 'network' }, { id: 'cleaner' }, { id: 'battery' }, { id: 'tray:a' }, { id: 'clock' }];
+eq('status items: the registered order; the alarms\' item, registered as clock, is one of them', shownStatusIds(reg, {}), ['network', 'cleaner', 'battery', 'tray:a', 'clock']);
+eq('status items: one switched off is left out, the person\'s order for the rest', shownStatusIds(reg, { menuBar: { battery: false, order: ['tray:a', 'bell', 'network'] } }), ['tray:a', 'network', 'cleaner', 'clock']);
+eq('status items: junk registry', shownStatusIds([null, {}, { id: 7 }, { id: 'x' }], {}), ['x']);
+eq('reset order keeps every other choice', barOrderReset({ menuBar: { osk: false, order: ['bell'], opacity: 40 } }), { menuBar: { osk: false, opacity: 40 } });
+eq('reset from nothing', barOrderReset({}), { menuBar: {} });
+
+// ---- (GitHub #313) the bar's opacity ----
+eq('the default look: 100 %, no usual-look switch, the style\'s text', barLookPrefs({}), { opacity: 100, solidCovered: false, text: 'auto' });
+eq('junk is the default', barLookPrefs({ menuBar: { opacity: '0', solidCovered: 1, text: 'pink' } }), { opacity: 100, solidCovered: false, text: 'auto' });
+eq('out of range is the default', [barLookPrefs({ menuBar: { opacity: -1 } }).opacity, barLookPrefs({ menuBar: { opacity: 101 } }).opacity, barLookPrefs({ menuBar: { opacity: NaN } }).opacity], [100, 100, 100]);
+eq('a choice', barLookPrefs({ menuBar: { opacity: 0, solidCovered: true, text: 'light' } }), { opacity: 0, solidCovered: true, text: 'light' });
+eq('patches keep the other choices', barLookPatch({ menuBar: { bell: false } }, 'opacity', 37.4), { menuBar: { bell: false, opacity: 37 } });
+eq('bad patches change nothing', [barLookPatch({}, 'opacity', 140), barLookPatch({}, 'opacity', 'x'), barLookPatch({}, 'text', 'pink'), barLookPatch({}, 'nope', 1)], [{}, {}, {}, {}]);
+eq('text and the switch', [barLookPatch({}, 'text', 'dark'), barLookPatch({}, 'solidCovered', true)], [{ menuBar: { text: 'dark' } }, { menuBar: { solidCovered: true } }]);
+eq('the bar\'s choices and its items live together', menuBarPrefs({ menuBar: { opacity: 20, order: ['bell'], bell: false } }).bell, false);
+eq('fade: rgba', fadeColor('rgba(24,24,30,0.42)', 0.5), 'rgba(24,24,30,0.21)');
+eq('fade: hex, short hex, hex with alpha, rgb', [fadeColor('#1c1c22', 0.5), fadeColor('#fff', 0.25), fadeColor('#ffffff80', 0.5), fadeColor('rgb(1, 2, 3)', 0.1)],
+  ['rgba(28,28,34,0.5)', 'rgba(255,255,255,0.25)', 'rgba(255,255,255,0.251)', 'rgba(1,2,3,0.1)']);
+eq('fade: 0 is transparent, 1 is untouched, an unknown notation is left alone', [fadeColor('#123456', 0), fadeColor('weird', 0), fadeColor('#123456', 1), fadeColor('linear-gradient(red, blue)', 0.5)],
+  ['transparent', 'transparent', '#123456', 'linear-gradient(red, blue)']);
+const base = { bg: 'rgba(24,24,30,0.42)', blur: 24, text: '#f5f5f7', textDim: 'rgba(245,245,247,0.55)', hover: 'rgba(255,255,255,0.16)' };
+const usual = { ...base, clear: false };
+eq('100 %: the style\'s own bar', barSurface(base, barLookPrefs({})), usual);
+eq('no prefs: the style\'s own bar', barSurface(base, null), usual);
+eq('Transparency off: the solid bar wins', barSurface(base, { opacity: 0, solidCovered: false, text: 'light' }, { effects: false }), usual);
+eq('0 %: no fill, no blur', barSurface(base, { opacity: 0, solidCovered: false, text: 'auto' }), { ...base, bg: 'transparent', blur: 0, clear: true });
+eq('50 %: half the fill and the blur', barSurface(base, { opacity: 50, solidCovered: false, text: 'auto' }), { ...base, bg: 'rgba(24,24,30,0.21)', blur: 12, clear: true });
+eq('a blur under one pixel is none', barSurface({ ...base, blur: 24 }, { opacity: 2, solidCovered: false, text: 'auto' }).blur, 0);
+eq('a window at the bar brings the usual look back when asked', barSurface(base, { opacity: 0, solidCovered: true, text: 'dark' }, { covered: true }), usual);
+eq('…and only then', [barSurface(base, { opacity: 0, solidCovered: false, text: 'auto' }, { covered: true }).clear, barSurface(base, { opacity: 0, solidCovered: true, text: 'auto' }, { covered: false }).clear], [true, true]);
+eq('light text', barSurface(base, { opacity: 10, solidCovered: false, text: 'light' }).text, '#ffffff');
+eq('dark text, its dim and its hover', (({ text, textDim, hover }) => ({ text, textDim, hover }))(barSurface(base, { opacity: 10, solidCovered: false, text: 'dark' })),
+  { text: '#1d1d1f', textDim: 'rgba(29,29,31,0.55)', hover: 'rgba(0,0,0,0.12)' });
+eq('the tone is for a thinned bar only', barSurface(base, { opacity: 100, solidCovered: false, text: 'light' }).text, '#f5f5f7');
+eq('the bar\'s strip: its height and the two pixels under it', barStrip({ x: 1920, y: 0, w: 2560, h: 1440 }, 28), { x0: 1920, x1: 4480, y0: 0, y1: 30 });
+eq('no strip without a display or a height', [barStrip(null, 28), barStrip({ x: 0, y: 0, w: 1, h: 1 }, 0)], [null, null]);
 
 // outputs: the default one marked, the description as the label
 const st = { sinks: [
@@ -85,6 +142,52 @@ eq('hasBar: secondary, on', hasBar(L, true, false), true);
 eq('hasBar: secondary, off', hasBar(L, false, false), false);
 eq('hasBar: main, off', hasBar(M, false, false), true);
 eq('hasBar: secondary, mirrored', hasBar(R, true, true), false);
+
+// ---- the bar hidden over a maximized window (settings.menuBar.hide) ----
+eq('hide mode: never by default', [barHideMode({}), barHideMode(null), barHideMode({ menuBar: {} })], ['never', 'never', 'never']);
+eq('hide mode: maximized', barHideMode({ menuBar: { hide: 'maximized' } }), 'maximized');
+eq('hide mode: an unknown word, a boolean, the old switch: never', [barHideMode({ menuBar: { hide: 'always' } }), barHideMode({ menuBar: { hide: true } }), barHideMode({ menuBar: { autohide: true } })], ['never', 'never', 'never']);
+eq('hide mode: the modes', BAR_HIDE_MODES, ['never', 'maximized']);
+eq('hide patch: keeps the rest', barHidePatch({ menuBar: { osk: false } }, 'maximized'), { menuBar: { osk: false, hide: 'maximized' } });
+eq('hide patch: an unknown mode is never', barHidePatch({}, 'sometimes'), { menuBar: { hide: 'never' } });
+eq('the mode is not one of the bar\'s switches', ['hide' in menuBarPrefs({ menuBar: { hide: 'maximized' } }), 'autohide' in MENUBAR_DEFAULTS, menuBarPatch({}, 'hide', true)], [false, false, {}]);
+// a maximized window on the right display (its own frame there), a floating one on the main display
+const maxR = { id: 'chrome', x: 4600, y: 100, w: 1200, h: 800, maximized: true, desktop: 1 };
+const floatM = { id: 'files', x: 2000, y: 0, w: 800, h: 600, desktop: 1 };
+eq('maximizedOn: on its display', maximizedOn([maxR, floatM], 1, three, 43), true);
+eq('maximizedOn: not on the others', [maximizedOn([maxR, floatM], 1, three, 41), maximizedOn([maxR, floatM], 1, three, 42)], [false, false]);
+eq('maximizedOn: minimized', maximizedOn([{ ...maxR, minimized: true }], 1, three, 43), false);
+eq('maximizedOn: on a desktop not in view', maximizedOn([{ ...maxR, desktop: 2 }], 1, three, 43), false);
+eq('maximizedOn: no desktop is the first', maximizedOn([{ ...maxR, desktop: undefined }], 1, three, 43), true);
+eq('maximizedOn: full screen (the SDK draws it above everything)', maximizedOn([{ ...maxR, fullscreen: true }], 1, three, 43), false);
+eq('maximizedOn: picture-in-picture', maximizedOn([{ ...maxR, pip: { x: 0, y: 0, w: 10, h: 10 } }], 1, three, 43), false);
+eq('maximizedOn: its display is the one holding most of its own frame', maximizedOn([{ ...maxR, x: 4300, w: 1000 }], 1, three, 43), true);
+eq('maximizedOn: a broken list', [maximizedOn(null, 1, three, 43), maximizedOn([null, {}], 1, three, 43)], [false, false]);
+// strips: every display has a top bar of 28 px that hides; or only the main one (bars on every display off)
+const top28 = () => ({ edge: 'top', size: 28 });
+const mainOnly = (d) => (d.main ? top28() : null);
+const maxM = { ...maxR, id: 'term', x: 2100 };
+eq('hidden bars: the maximized window\'s display alone', hiddenBars(three, top28, [maxR, floatM], 1), [43]);
+eq('hidden bars: no maximized window, none', hiddenBars(three, top28, [floatM], 1), []);
+eq('hidden bars: no windows at all', hiddenBars(three, top28, [], 1), []);
+eq('hidden bars: two displays', hiddenBars(three, top28, [maxR, maxM], 1), [42, 43]);
+eq('hidden bars: a display without a bar hides none', hiddenBars(three, mainOnly, [maxR, maxM], 1), [42]);
+eq('hidden bars: the theme hides nothing (mode never: no strip)', hiddenBars(three, () => null, [maxR, maxM], 1), []);
+eq('hidden bars: no strips function', hiddenBars(three, null, [maxR], 1), []);
+eq('hidden bars: minimized, restored, another desktop give the bar back', [hiddenBars(three, top28, [{ ...maxR, minimized: true }], 1), hiddenBars(three, top28, [{ ...maxR, maximized: false }], 1), hiddenBars(three, top28, [maxR], 2)], [[], [], []]);
+eq('hidden bars: the Overview shows every bar', hiddenBars(three, top28, [maxR, maxM], 1, true), []);
+eq('hidden bars: no displays', hiddenBars(null, top28, [maxR], 1), []);
+eq('hidden bars: a strip of no size', hiddenBars(three, () => ({ edge: 'top', size: 0 }), [maxR], 1), []);
+const wa = { x: 1920, y: 28, w: 2560, h: 1332 };
+eq('max area: the top strip is added above', withBarStrip(wa, top28()), { x: 1920, y: 0, w: 2560, h: 1360 });
+eq('max area: a bottom, left and right strip', [withBarStrip(wa, { edge: 'bottom', size: 40 }), withBarStrip(wa, { edge: 'left', size: 40 }), withBarStrip(wa, { edge: 'right', size: 40 })],
+  [{ x: 1920, y: 28, w: 2560, h: 1372 }, { x: 1880, y: 28, w: 2600, h: 1332 }, { x: 1920, y: 28, w: 2600, h: 1332 }]);
+eq('max area: no strip, the work area itself', [withBarStrip(wa, null) === wa, withBarStrip(wa, { edge: 'top', size: 0 }) === wa, withBarStrip(wa, { edge: 'up', size: 9 }) === wa], [true, true, true]);
+// bringing it back: the dwell is longer than the Dock's 120 ms; a press never dwells; a press begun on the edge and pulled does
+eq('reveal: the dwell and the pull', [BAR_DWELL_MS >= 350, BAR_PULL_PX], [true, 16]);
+eq('reveal: resting on the edge dwells', edgeDwells(true, false, false), true);
+eq('reveal: not off the edge, with a button down, or while a window is dragged there', [edgeDwells(false, false, false), edgeDwells(true, true, false), edgeDwells(true, false, true)], [false, false, false]);
+eq('reveal: a press begun on the edge and pulled 16 px', [edgePulled(true, 16), edgePulled(true, 15), edgePulled(false, 200)], [true, false, false]);
 
 eq('displayIdFor: inside the right one', displayIdFor(three, { x: 4600, y: 100, w: 800, h: 600 }), 43);
 eq('displayIdFor: spanning, the bigger part', displayIdFor(three, { x: 1500, y: 100, w: 1000, h: 600 }), 42);

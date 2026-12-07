@@ -39,6 +39,9 @@
 //                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
 //                  without unknown or repeated names, or null when theme.json has no such field (then only the
 //                  universal ones are shown: themeSupports)
+//   desktopIcons   { default: bool, places: ['home' | 'trash' | 'drives' | 'network'] }: whether the desktop shows the
+//                  Desktop folder's icons for a user who never chose (sdk/deskiconsmodel.js), and which places. Settings
+//                  → Desktop & Dock shows the switch for a style that draws them ("desktopIcons" in "supports")
 //
 // theme.json is data (at most 4 KB, read by lord-server), never code: every field is checked here, labels must be
 // locale keys of the shell catalog or (0.8.9.6.2) of the theme's own namespace "theme-<id>" (themeNamespace: a
@@ -46,6 +49,7 @@
 // dropped. The texts behind a theme's own keys are the theme's, so they are shown through themeText (one line, no
 // control or bidi-override characters, cut at a fixed length).
 import { cleanWindowMenu } from './windowmenumodel.js';
+import { cleanThemeDeskIcons } from './deskiconsmodel.js';
 
 const KEY = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const LABEL = /^shell\.[A-Za-z0-9_.-]{1,80}$/;
@@ -56,7 +60,7 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 // the theme's code.
 //   accent            its colours follow Appearance → Accent color (settings.accent)
 //   transparency      its surfaces follow Appearance → Transparency (settings.effects: false is opaque)
-//   windowButtonSize  its title bar follows Window buttons Normal / Large / Extra large (useWindowButtons().px, titleBarPx)
+//   windowButtonSize  its title bar follows Window buttons Small / Normal / Large / Extra large and Title bar height (useWindowButtons().px, titleBarPx)
 //   windowButtonSide  its window buttons follow Desktop & Dock → Title bars (useWindowButtons().order / atStart)
 //   windowMenuTiling  its window menu is the SDK's (windowMenuItems), with the tiling options Windows can hide
 //   snap              dragging a window to an edge snaps it (configureWindows({ snap: true })), with its switch
@@ -66,11 +70,30 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   taskbar           it has Classic's taskbar and follows its position and alignment (taskbarPosition, taskbarAlign)
 //   menuBar           its bar follows Desktop & Dock → Menu Bar's items (menuBarPrefs)
 //   controlCenter     its Control Center follows the items chosen for it (menuBarPrefs cc*)
+//   barOpacity        (0.8.10, GitHub #313) its bar follows Menu Bar → Bar opacity, the usual look under a window
+//                     and the text's tone (barLookPrefs, barSurface); not listed: those rows are hidden for it
+//   dockMinimized     (0.8.10, GitHub #314) its Dock shows minimized windows in a section of their own when the
+//                     person asks for it (dockPrefs().dockMinimized, minimizedSection)
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
+//   desktopIcons      (#307) it draws the Desktop folder's icons (<DesktopIcons />, docs/DESKTOP-ICONS.md) and
+//                     follows Desktop & Dock → Desktop icons; not listed: that section is hidden for it
+//   fullscreenDesktops  (0.8.10) full screen gets a desktop of its own (Settings → Desktop & Dock → Desktops → "Full
+//                     screen in its own desktop"): its bars hide over a full-screen desktop and come back at their edge
+//                     (useFullscreenBars with useEdgeReveal); without it full screen stays in place, above its bars. Official
+//                     themes only for now (sdk/runningtheme.js): the community API has neither hook
+//   cube              (the desktop cube, AGENTS.md "The desktop cube") desktops switch on lord-server's 3D cube when the
+//                     person picks Desktop & Dock → Switch effect → Cube, and the cube's rows show (sdk/cube.js). Open to
+//                     community themes too since 2026-12-06 (maintainer's decision): lord-server's guards are the
+//                     protection (the cube opens only right after the person's own key, click or gesture, checked in C:
+//                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu'];
+  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons',
+  'fullscreenDesktops', 'cube'];
+// The names only LordOS's own themes may declare: a community theme's "supports" never keeps them. Empty since
+// 2026-12-06 ("cube" was the only one, and community themes may support the cube now); kept as the place for the next.
+export const OFFICIAL_ONLY = Object.freeze([]);
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops
@@ -168,17 +191,23 @@ export function cleanThemeMeta(meta, id = '') {
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
-    supports: cleanSupports(m.supports), windowMenu: cleanWindowMenu(m.windowMenu),
-    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '' };
+    supports: cleanSupports(m.supports, { community: m.community === true }), windowMenu: cleanWindowMenu(m.windowMenu),
+    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '',
+    desktopIcons: cleanThemeDeskIcons(m.desktopIcons) };
 }
 
 // (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else
-// dropped), or null when it isn't a list (a theme made before 0.8.9.6.3 says nothing).
-export function cleanSupports(v) {
+// dropped), or null when it isn't a list (a theme made before 0.8.9.6.3 says nothing). community: a theme LordOS didn't
+// make (its theme.json says so, or it was installed from a file: sdk/index.js themes.list), which never keeps an
+// OFFICIAL_ONLY name.
+export function cleanSupports(v, { community = false } = {}) {
   if (!Array.isArray(v)) return null;
   const seen = new Set(v.slice(0, 64).filter((x) => typeof x === 'string'));
-  return SUPPORTS.filter((k) => seen.has(k));
+  return SUPPORTS.filter((k) => seen.has(k) && !(community && OFFICIAL_ONLY.includes(k)));
 }
+// A themes.list entry's supports with the official-only names taken out for a community theme (installed from a file
+// whatever its theme.json says: t.user).
+export const communitySupports = (list) => (Array.isArray(list) ? list.filter((k) => !OFFICIAL_ONLY.includes(k)) : list);
 
 // Does Settings show `key` (one of SUPPORTS or UNIVERSAL_SETTINGS) for this theme (a themes.list entry, or anything
 // with its cleaned `supports`)? The universal ones always; the others when the theme lists them. A theme that says
@@ -187,6 +216,8 @@ export function cleanSupports(v) {
 export function themeSupports(theme, key) {
   if (UNIVERSAL_SETTINGS.includes(key)) return true;
   if (!SUPPORTS.includes(key)) return false;
+  // a community theme never has an official-only name, whatever its entry says (belt and braces: cleanSupports drops it)
+  if (OFFICIAL_ONLY.includes(key) && theme && (theme.community === true || theme.user === true)) return false;
   const list = theme && Array.isArray(theme.supports) ? theme.supports : null;
   return !!list && list.includes(key);
 }

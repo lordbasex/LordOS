@@ -15,7 +15,7 @@ const words = (s) => new Set((s || '').split(/[\s,]+/).filter(Boolean));
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 
 const WANT = ['python3-gi', 'gir1.2-gtk-3.0', 'gir1.2-gtk-4.0', 'python3-pyqt5', 'python3-pyqt6', 'qtwayland5', 'qt6-wayland',
-  'qgnomeplatform-qt5', 'qgnomeplatform-qt6'];
+  'qgnomeplatform-qt5', 'qgnomeplatform-qt6', 'librsvg2-common'];
 const iso = read('tools/iso/build.sh'), rpi = read('tools/rpi/build-img.sh'), mkdeb = read('tools/iso/mkdeb.sh');
 const isoL = words((iso.match(/^PKGS_TOOLKITS="([^"]*)"/m) || [])[1]);
 const rpiL = words((rpi.match(/^PKGS_TOOLKITS="([^"]*)"/m) || [])[1]);
@@ -29,6 +29,9 @@ check('the Recommends line carries TOOLKITRECS', /^Recommends: .*\$TOOLKITRECS/m
 // QT_QPA_PLATFORMTHEME=gnome is QGnomePlatform's plugin: both Qt versions' packages must be there
 const theme = (read('server/src/wl/toolkitenv.h').match(/#define TOOLKITENV_QT_THEME "([^"]*)"/) || [])[1];
 check('toolkitenv.h names the gnome platform theme', theme === 'gnome');
+// GTK's SVG icon loader: Adwaita's symbolic icons are SVG only, and libgtk-4-1 only recommends the loader, which the
+// images (--no-install-recommends) and the Store (no Recommends) left out: GNOME Web's header bar drew missing images
+check('gdk-pixbuf\'s SVG loader shipped with the GTK bindings', isoL.has('librsvg2-common') && recL.has('librsvg2-common'));
 check('QGnomePlatform for Qt 5 and Qt 6 shipped with it', isoL.has('qgnomeplatform-qt5') && isoL.has('qgnomeplatform-qt6'));
 // recorded for the dev VM (CLAUDE.md: every package installed there is listed)
 const vm = read('docs/VM-SETUP.md');

@@ -1,4 +1,10 @@
 /* mailc.c — see mailc.h. */
+#include "rdap.h"
+#include "unsubgate.h"
+#include "mailsigc.h"
+#include "mailimpc.h"
+#include "mailcache.h"
+#pragma weak mail_cache_key
 #include "mailc.h"
 #include "../sec/netconn.h"
 #include "proto.h"
@@ -61,6 +67,8 @@ static JBuf events;
 static char helper[PATH_MAX], cfg_path[PATH_MAX], cache_path[PATH_MAX];
 static Allow allow[MAX_ALLOW];
 static int nallow;
+/* domain age (rdap.h): the accounts file says "rdapLookups": true; then the bootstrap's RDAP servers, port 443 only */
+static int rdap_lookups;
 static Grant grants[MAX_GRANT];
 static Img imgs[MAX_IMG];
 static size_t img_bytes;
@@ -71,6 +79,7 @@ static Owner owners[MAIL_OWNERS + 1];          /* index 1..MAIL_OWNERS; 0 is the
 static Route routes[MAX_ROUTE];
 static int owner_wake = -1;
 static void (*hook_need_token)(const char *json, size_t len);
+static void (*hook_crypto)(uint32_t id, const char *json, size_t len, int *fds, int nfds);
 static void (*hook_secret)(const char *json, size_t len);
 static void (*hook_forget)(const char *acct, int what);
 
@@ -180,6 +189,8 @@ static int build_allow(const char *json, size_t len, Allow *list) {
     for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a; a = a->next) {
         /* a sign-in account pointed at servers other than Microsoft's gets nothing (lord-maild refuses it too) */
         if (!oauth_account_ok(a)) continue;
+        /* the account's network permission (Mail stage 7, Settings → Accounts): off, none of its servers is reached */
+        if (json_bool(a, "networkOff", 0)) continue;
         allow_server(list, &n, json_get(a, "imap"));
         allow_server(list, &n, json_get(a, "smtp"));
         allow_url(list, &n, json_str(a, "url"));          /* CalDAV/CardDAV accounts */
@@ -187,10 +198,24 @@ static int build_allow(const char *json, size_t len, Allow *list) {
         allow_url(list, &n, json_str(a, "carddav"));
         /* Microsoft sign-in (docs/MAIL.md "OAuth"): the token endpoint, a fixed host, only for an account that uses it */
         const char *au = json_str(a, "auth"), *op = json_str(a, "oauth");
-        if (au && op && !strcmp(au, "oauth2") && !strcmp(op, "microsoft")) add_allow(list, &n, OAUTH_MS_HOST, 443, 0);
+        if (au && op && !strcmp(au, "oauth2") && !strcmp(op, "microsoft")) {
+            add_allow(list, &n, OAUTH_MS_HOST, 443, 0);
+            /* Microsoft Graph (Mail roadmap stage 5, approved 2026-11-30): calendars, contacts, To Do, automatic replies, server
+             * rules and scheduled send, only for a Microsoft sign-in mail account the person turned it on for ("graph") */
+            if (json_bool(a, "graph", 0) && json_str(a, "kind") && !strcmp(json_str(a, "kind"), "mail")) add_allow(list, &n, OAUTH_MS_GRAPH_HOST, 443, 0);
+        }
     }
     json_free(&d);
     return n;
+}
+
+static int cfg_rdap(const char *json, size_t len) {
+    if (!json || !len) return 0;
+    JDoc d;
+    if (json_parse(json, len, &d, NULL, 0)) return 0;
+    int on = json_bool(d.root, "rdapLookups", 0);
+    json_free(&d);
+    return on;
 }
 
 static int match(const Allow *list, int n, const char *host, int port) {
@@ -208,7 +233,8 @@ static int match(const Allow *list, int n, const char *host, int port) {
 int mail_endpoint_allowed(const char *config_json, size_t len, const char *host, int port) {
     Allow tmp[MAX_ALLOW];
     int n = build_allow(config_json, len, tmp);
-    return match(tmp, n, host, port);
+    if (match(tmp, n, host, port)) return 1;
+    return port == 443 && cfg_rdap(config_json, len) && rdap_host_allowed(host);
 }
 
 static char *read_config(size_t *len) {
@@ -256,6 +282,9 @@ static int allowed_now(const char *host, int port) {
     int ok = 0;
     pthread_mutex_lock(&mu);
     if (match(allow, nallow, host, port)) ok = 1;
+    if (!ok && rdap_lookups && port == 443 && rdap_host_allowed(host)) ok = 3;
+    /* (stage 6) a one-click unsubscribe the person just pressed: that host, port 443, once (unsubgate.c) */
+    if (!ok && unsub_take_grant(host, port)) ok = 4;
     time_t now = time(NULL);
     for (int k = 0; !ok && k < MAX_GRANT; k++)
         if (grants[k].host[0] && grants[k].until >= now && grants[k].port == port && !strcasecmp(grants[k].host, host)) ok = 2;
@@ -604,12 +633,136 @@ static void on_connect(uint32_t cid, const char *json, size_t len) {
     q->cid = cid;
     snprintf(q->host, sizeof q->host, "%s", host);
     q->port = port;
-    q->image = how == 2;
+    q->image = how == 2 || how == 3 || how == 4;     /* remote images, RDAP servers, unsubscribe: public addresses only */
     pthread_t t;
     pthread_attr_t at;
     pthread_attr_init(&at);
     pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
     if (pthread_create(&t, &at, connector, q)) { free(q); send_msg(MQ_SOCK, cid, "{\"error\":\"connect\"}", -1); }
+    pthread_attr_destroy(&at);
+}
+
+/* ---- signature checks (mailsigc.c): lord-maild's sealed memfds go to lord-mailsig, never read here ---- */
+
+typedef struct { uint32_t id; int kind, mode, fds[3]; char from[256]; } SigReq;
+static int sig_running;
+
+static void *sig_thread(void *arg) {
+    SigReq *q = arg;
+    char helper[PATH_MAX];
+    MailSigAnswer a;
+    int content = -1;
+    if (mailsig_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); a.status = MAILSIG_ERROR; snprintf(a.reason, sizeof a.reason, "helper"); }
+    else mailsig_run(helper, q->kind, q->mode, (int64_t)time(NULL), q->from, q->fds[0], q->fds[1], q->fds[2], &a, &content);
+    /* a clearsigned text as verified goes back with the answer (lord-maild shows it instead of the part); the content of
+     * an opaque message is not shown yet (docs/MAIL.md "Signatures") */
+    if (content >= 0 && q->mode != MAILSIG_CLEAR) { close(content); content = -1; }
+    char j[MAILSIG_LINE_MAX + 128];
+    mailsig_answer_json(&a, j, sizeof j);
+    send_msg(MQ_SIGRES, q->id, j, content);
+    if (content >= 0) close(content);
+    for (int i = 0; i < 3; i++) if (q->fds[i] >= 0) close(q->fds[i]);
+    free(q);
+    __atomic_sub_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+
+static void on_sigcheck(DocMsg *m) {
+    JDoc d;
+    int kind = 0, mode = 0, keys = 0;
+    char from[256] = "";
+    if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        mailsig_email_norm(json_str(d.root, "from"), from, sizeof from);   /* anything else: "" ("-" for the helper) */
+        const char *k = json_str(d.root, "kind"), *md = json_str(d.root, "mode");
+        kind = k && !strcmp(k, "pgp") ? MAILSIG_PGP : k && !strcmp(k, "smime") ? MAILSIG_SMIME : 0;
+        mode = md && !strcmp(md, "detached") ? MAILSIG_DETACHED : md && !strcmp(md, "clear") ? MAILSIG_CLEAR : md && !strcmp(md, "opaque") ? MAILSIG_OPAQUE : 0;
+        keys = json_bool(d.root, "keys", 0);
+        json_free(&d);
+    }
+    int want = 1 + (mode == MAILSIG_DETACHED) + (keys ? 1 : 0);
+    SigReq *q = kind && mode && m->nfds == want && __atomic_load_n(&sig_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+    if (!q) {
+        char j[MAILSIG_LINE_MAX + 128];
+        MailSigAnswer a = { .status = MAILSIG_ERROR };
+        snprintf(a.reason, sizeof a.reason, "request");
+        mailsig_answer_json(&a, j, sizeof j);
+        send_msg(MQ_SIGRES, m->h.id, j, -1);
+        return;
+    }
+    q->id = m->h.id;
+    snprintf(q->from, sizeof q->from, "%s", from);
+    q->kind = kind;
+    q->mode = mode;
+    int k = 0;
+    q->fds[0] = m->fds[k]; m->fds[k++] = -1;
+    q->fds[1] = mode == MAILSIG_DETACHED ? (k++, m->fds[k - 1]) : -1;
+    if (mode == MAILSIG_DETACHED) m->fds[k - 1] = -1;
+    q->fds[2] = keys ? m->fds[k] : -1;
+    if (keys) m->fds[k] = -1;
+    __atomic_add_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, sig_thread, q)) {
+        __atomic_sub_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+        for (int i = 0; i < 3; i++) if (q->fds[i] >= 0) close(q->fds[i]);
+        free(q);
+        send_msg(MQ_SIGRES, m->h.id, "{\"status\":\"error\",\"reason\":\"busy\"}", -1);
+    }
+    pthread_attr_destroy(&at);
+}
+
+/* ---- import (mailimpc.c, Mail stage 7): the person's file goes to lord-mailimport, one chunk per request ---- */
+
+typedef struct { uint32_t id; int fmt, fd; uint64_t cursor, max; } ImpReq;
+static int imp_running;
+
+static void *imp_thread(void *arg) {
+    ImpReq *q = arg;
+    char helper[PATH_MAX];
+    MiResult a;
+    int frames = -1;
+    if (mailimp_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); snprintf(a.error, sizeof a.error, "helper"); }
+    else mailimp_run(helper, q->fmt, q->cursor, q->max, q->fd, &a, &frames);
+    char j[MI_LINE_MAX + 96];
+    if (a.error[0]) snprintf(j, sizeof j, "{\"error\":\"%s\"}", a.error);     /* [a-z-] only (mi_answer_parse) */
+    else snprintf(j, sizeof j, "{\"count\":%llu,\"skipped\":%llu,\"next\":%llu,\"done\":%s}", (unsigned long long)a.count,
+                  (unsigned long long)a.skipped, (unsigned long long)a.next, a.done ? "true" : "false");
+    send_msg(MQ_IMPORTRES, q->id, j, frames);
+    if (frames >= 0) close(frames);
+    close(q->fd);
+    free(q);
+    __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+
+static void on_import(DocMsg *m) {
+    JDoc d;
+    int fmt = 0;
+    double cur = -1, max = 0;
+    if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        fmt = (int)json_num(d.root, "fmt", 0);
+        cur = json_num(d.root, "cursor", -1);
+        max = json_num(d.root, "max", 0);
+        json_free(&d);
+    }
+    ImpReq *q = (fmt == MI_MBOX || fmt == MI_EML || fmt == MI_PST) && cur >= 0 && cur < 9.0e15 && max >= 1 && max <= MI_CHUNK_MAX &&
+                m->nfds == 1 && __atomic_load_n(&imp_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+    int own = q ? mail_import_take(m->fds[0]) : -1;
+    if (!q || own < 0) { free(q); send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"request\"}", -1); return; }
+    *q = (ImpReq){ m->h.id, fmt, own, (uint64_t)cur, (uint64_t)max };
+    __atomic_add_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, imp_thread, q)) {
+        __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+        close(q->fd);
+        free(q);
+        send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"busy\"}", -1);
+    }
     pthread_attr_destroy(&at);
 }
 
@@ -650,6 +803,13 @@ static void *loop(void *arg) {
         case MR_ERR: ev_push((int)m.h.id, "err", m.json, m.len); break;
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
+        case MR_SIGCHECK: on_sigcheck(&m); break;
+        case MR_IMPORT: on_import(&m); break;
+        case MR_CRYPTO:
+            /* Mail's keys (mailkeys.c): it takes the descriptors it keeps */
+            if (hook_crypto) hook_crypto(m.h.id, m.json, m.len, m.fds, m.nfds);
+            else send_msg(MQ_CRYPTORES, m.h.id, "{\"error\":\"unavailable\"}", -1);
+            break;
         /* OAuth (mail/mailoauth.c): never forwarded to JS; the secret is wiped here */
         case MR_NEED_TOKEN: if (hook_need_token && m.json) hook_need_token(m.json, m.len); break;
         case MR_SECRET:
@@ -698,6 +858,42 @@ static int mkdirs(const char *p, mode_t mode) {
     return mkdir(tmp, mode) && errno != EEXIST ? -1 : 0;
 }
 
+/* The cache key that could not go with MQ_INIT (the keyring was locked, or lord-vault wasn't answering yet, as right
+ * after the login): asked again, every 2 s for the first minute and every 15 s after that, and sent as MQ_CACHEKEY.
+ * Until then lord-maild writes nothing (never plain text), so it can't keep a message's body. One thread per start of
+ * lord-maild; it ends with the key, with "no keyring", or when that lord-maild is gone. */
+static pthread_mutex_t ck_mu = PTHREAD_MUTEX_INITIALIZER;
+static unsigned ck_gen;
+
+static int cache_key_fd(const uint8_t ck[32]) {
+    int kfd = memfd_create("lord-maild-cachekey", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    if (kfd >= 0 && (write(kfd, ck, 32) != 32 || fcntl(kfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL))) { close(kfd); kfd = -1; }
+    return kfd;
+}
+
+static void *cache_key_loop(void *arg) {
+    unsigned gen = (unsigned)(uintptr_t)arg;
+    for (int n = 0;; n++) {
+        struct timespec ts = { n < 30 ? 2 : 15, 0 };
+        nanosleep(&ts, NULL);
+        pthread_mutex_lock(&ck_mu);
+        int stale = gen != ck_gen;
+        pthread_mutex_unlock(&ck_mu);
+        pthread_mutex_lock(&mu);
+        int run = running;
+        pthread_mutex_unlock(&mu);
+        if (stale || !run) return NULL;
+        uint8_t ck[32];
+        int kr = mail_cache_key(ck), sent = -1;
+        if (kr == MC_KEY) {
+            int kfd = cache_key_fd(ck);
+            if (kfd >= 0) { sent = send_msg(MQ_CACHEKEY, 0, "{}", kfd); close(kfd); }
+        } else if (kr == MC_NOKEYRING) sent = send_msg(MQ_CACHEKEY, 0, "{\"cacheKey\":\"none\"}", -1);
+        explicit_bzero(ck, sizeof ck);
+        if (!sent) return NULL;
+    }
+}
+
 int mail_start(void) {
     pthread_mutex_lock(&mu);
     int r = running;
@@ -739,8 +935,10 @@ int mail_start(void) {
     if (e) { close(sv[0]); close(dfd); return -1; }
     size_t clen;
     char *cfg = read_config(&clen);
+    int rl = cfg_rdap(cfg, clen);
     pthread_mutex_lock(&mu);
     nallow = build_allow(cfg, clen, allow);
+    rdap_lookups = rl;
     pthread_mutex_unlock(&mu);
     char zone[128];
     local_zone(zone, sizeof zone);
@@ -750,9 +948,18 @@ int mail_start(void) {
     jb_raw(&b, cfg ? cfg : "{}");
     jb_raw(&b, ",\"zone\":");
     jb_str(&b, zone);
+    /* the cache key (mailcache.c, Mail stage 7): a sealed memfd lord-maild reads once; without it, why not */
+    uint8_t ck[32];
+    int kr = mail_cache_key ? mail_cache_key(ck) : MC_NOKEYRING, kfd = -1;     /* weak: the test programs have no keyring */
+    if (kr == MC_KEY) kfd = cache_key_fd(ck);
+    explicit_bzero(ck, sizeof ck);
+    int key_later = kfd < 0 && kr != MC_NOKEYRING;
+    if (kfd < 0) { jb_raw(&b, ",\"cacheKey\":"); jb_str(&b, kr == MC_NOKEYRING ? "none" : "locked"); }
     jb_raw(&b, "}");
     free(cfg);
-    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, &dfd, 1) == 0;
+    int ifds[2] = { dfd, kfd };
+    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, ifds, kfd >= 0 ? 2 : 1) == 0;
+    if (kfd >= 0) close(kfd);
     jb_free(&b);
     close(dfd);
     if (!ok) { close(sv[0]); kill(pid, SIGKILL); waitpid(pid, NULL, 0); return -1; }
@@ -765,13 +972,74 @@ int mail_start(void) {
     running = 1;
     pthread_mutex_unlock(&mu);
     if (pthread_create(&thread, NULL, loop, NULL)) { pthread_mutex_lock(&mu); running = 0; pthread_mutex_unlock(&mu); return -1; }
+    pthread_mutex_lock(&ck_mu);
+    unsigned gen = ++ck_gen;
+    pthread_mutex_unlock(&ck_mu);
+    if (key_later) {
+        pthread_t kt;
+        if (!pthread_create(&kt, NULL, cache_key_loop, (void *)(uintptr_t)gen)) pthread_detach(kt);
+    }
     return 0;
 }
 
 int mail_request(const char *json, size_t len, int *fds, int nfds) { return mail_request_as(0, json, len, fds, nfds); }
 
+/* ---- the files the person handed to an import (Mail stage 7): lord-mailimport reads only one of these ----
+ * lord-maild's MR_IMPORT names its file by descriptor; lord-server runs the helper on it only when that same file (device
+ * and inode, an ordinary read descriptor) came in an "import" request from Mail (js_mail.c or the broker) in the last day.
+ * So a compromised lord-maild can't make lord-server read anything else for it. */
+#define IMP_KNOWN 16
+typedef struct { dev_t dev; ino_t ino; double at; int fd; } ImpKnown;
+static ImpKnown imp_known[IMP_KNOWN] = { [0 ... IMP_KNOWN - 1] = { .fd = -1 } };
+static int imp_known_next;
+static pthread_mutex_t imp_mu = PTHREAD_MUTEX_INITIALIZER;
+
+/* an ordinary read-only descriptor of a regular file (never O_PATH, never one that can write) */
+static int imp_fd_plain(int fd, struct stat *st) {
+    int fl = fcntl(fd, F_GETFL);
+    return fl >= 0 && !(fl & O_PATH) && (fl & O_ACCMODE) == O_RDONLY && !fstat(fd, st) && S_ISREG(st->st_mode);
+}
+
+/* keeps lord-server's own copy of the descriptor the person's request brought */
+void mail_import_note(int fd) {
+    struct stat st;
+    if (fd < 0 || !imp_fd_plain(fd, &st)) return;
+    int own = fcntl(fd, F_DUPFD_CLOEXEC, 3);
+    if (own < 0) return;
+    pthread_mutex_lock(&imp_mu);
+    ImpKnown *k = &imp_known[imp_known_next];
+    if (k->fd >= 0) close(k->fd);
+    *k = (ImpKnown){ st.st_dev, st.st_ino, now_ms(), own };
+    imp_known_next = (imp_known_next + 1) % IMP_KNOWN;
+    pthread_mutex_unlock(&imp_mu);
+}
+
+/* the file lord-maild names, when it is one the person handed over in the last day: a new descriptor of lord-server's
+ * own copy (never the one lord-maild sent); -1 otherwise */
+int mail_import_take(int fd) {
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) return -1;
+    int r = -1;
+    double now = now_ms();
+    pthread_mutex_lock(&imp_mu);
+    for (int i = 0; i < IMP_KNOWN && r < 0; i++)
+        if (imp_known[i].fd >= 0 && now - imp_known[i].at < 86400e3 && imp_known[i].dev == st.st_dev && imp_known[i].ino == st.st_ino)
+            r = fcntl(imp_known[i].fd, F_DUPFD_CLOEXEC, 3);
+    pthread_mutex_unlock(&imp_mu);
+    return r;
+}
+int mail_import_known(int fd) { int r = mail_import_take(fd); if (r >= 0) close(r); return r >= 0; }
+
 int mail_request_as(int owner, const char *json, size_t len, int *fds, int nfds) {
     if (owner < 0 || owner > MAIL_OWNERS || mail_start()) { for (int i = 0; i < nfds; i++) close(fds[i]); return -1; }
+    if (nfds == 1 && json && len < 4096) {
+        JDoc rd;
+        if (!json_parse(json, len, &rd, NULL, 0)) {
+            const char *op = json_str(rd.root, "op");
+            if (op && !strcmp(op, "import")) mail_import_note(fds[0]);
+            json_free(&rd);
+        }
+    }
     pthread_mutex_lock(&mu);
     if (owner > 0) {
         int slot = -1;
@@ -867,8 +1135,10 @@ int mail_save_config(const char *j, size_t len) {
 void mail_reload_config(void) {
     size_t clen;
     char *cfg = read_config(&clen);
+    int rl = cfg_rdap(cfg, clen);
     pthread_mutex_lock(&mu);
     nallow = build_allow(cfg, clen, allow);
+    rdap_lookups = rl;
     int r = running;
     pthread_mutex_unlock(&mu);
     if (r) {
@@ -891,6 +1161,9 @@ void mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void
     hook_secret = secret;
     hook_forget = forget;
 }
+
+void mail_set_crypto_hook(void (*fn)(uint32_t id, const char *json, size_t len, int *fds, int nfds)) { hook_crypto = fn; }
+int mail_crypto_reply(uint32_t id, const char *json, int fd) { return send_msg(MQ_CRYPTORES, id, json, fd); }
 
 int mail_send_private(uint32_t op, const char *json, size_t len) {
     if ((op != MQ_OAUTH && op != MQ_TOKEN) || !json) return -1;
@@ -925,6 +1198,7 @@ int mail_account_info(const char *id, MailAcctInfo *out) {
             snprintf(out->auth, sizeof out->auth, "%s", json_str(a, "auth") ? json_str(a, "auth") : "password");
             snprintf(out->oauth, sizeof out->oauth, "%s", json_str(a, "oauth") ? json_str(a, "oauth") : "");
             out->servers_ok = oauth_account_ok(a);
+            out->graph = json_bool(a, "graph", 0);
             if (oauth_binding(a, out->bind, sizeof out->bind)) out->servers_ok = 0;
             r = 0;
         }

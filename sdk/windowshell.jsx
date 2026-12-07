@@ -15,14 +15,15 @@ import { createElement as h, useEffect, useRef } from 'react';
 import { View } from '@lordos/runtime';
 import { frameRadius } from './cornermodel.js';
 import { useStore } from './store.js';
-import { wm, fxNodes, frameRadii, activeDesktop } from './windows.js';
-import { onDesktop } from './desktopmodel.js';
+import { wm, fxNodes, frameRadii, activeDesktop, windowChrome, leavingDesktop } from './windows.js';
+import { onDesktop, FIRST_DESKTOP } from './desktopmodel.js';
 import { desktopFx } from './desktops.js';
 import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview.jsx';
 import { settings } from './settings.js';
-import { direction } from './i18n.js';
+import { direction, t } from './i18n.js';
+import { WINDOW_BUTTON_KEYS } from './almahandsmodel.js';
 import { appDeny } from './handsdeny.js';
-import { windowButtonsFor, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
+import { windowButtonsFor, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar, titleBarHeight, titleBarHeightPref, titleFontSize, fitInBar } from './windowbuttons.js';
 import { runningTheme } from './runningtheme.js';
 
 // Where a title bar's buttons go (issue #58; since 0.8.9.6.3 Settings → Appearance → Style settings → Windows, per
@@ -30,21 +31,42 @@ import { runningTheme } from './runningtheme.js';
 // its theme.json says "windowButtonsDefault" (sdk/runningtheme.js); a theme that doesn't declare "windowButtonSide" in
 // "supports" always gets its own place. atStart: first in the title bar's row;
 // order: the buttons in the row's order ('close', 'minimize', 'maximize').
-// size: Settings → Appearance → Window options → Window buttons ('normal', 'large', 'xlarge'; GitHub #151, #219), and px(n) a
-// length of the theme's bar at that size (its height, a button, a glyph, a gap): the hit areas grow with what is drawn.
+// size: Settings → Appearance → Window options → Window buttons ('small', 'normal', 'large', 'xlarge'; GitHub #151, #219), and
+// px(n) a length of the theme's bar at that size (a button, a glyph, a gap): the hit areas change with what is drawn.
+// (0.8.10) The bar's own height is not the scale's: Small makes it slim, and Style settings → Windows → Title bar
+// height sets it in pixels for this style (sdk/windowbuttons.js titleBarHeight). px(n) of the theme's own bar height
+// (the n its chrome gives titleBarPx) is that height, so a theme written before this follows it with no change; `bar`
+// is the same number (undefined in a theme whose chrome never asks titleBarPx), font(n) the title's font size (one
+// notch down at Small) and fit(n) a button's box held inside the bar.
+let ownBar = null;                 // the theme's bar at the normal size: what its chrome last gave titleBarPx
+const barNow = (own, s, themeId) => titleBarHeight(own, windowButtonSizePref(s), titleBarHeightPref(s, themeId));
 export function useWindowButtons(themeStart) {
   const me = runningTheme();
   // every window's frame: only these settings, not all of them
   const pref = useStore(settings, (s) => windowButtonsFor(s, me.id, me.followsSide));
   const size = useStore(settings, windowButtonSizePref);
-  const own = me.buttonsDefault ? me.buttonsDefault === 'left' : themeStart;
-  const atStart = buttonsAtStart(pref, own, direction() === 'rtl');
-  return { atStart, order: buttonOrder(atStart), size, px: (n) => scaledBar(n, size) };
+  if (ownBar == null) { try { windowChrome(); } catch (e) { /* no chrome yet */ } }
+  const own = ownBar;
+  const bar = useStore(settings, (s) => (own == null ? undefined : barNow(own, s, me.id)));
+  const start = me.buttonsDefault ? me.buttonsDefault === 'left' : themeStart;
+  const atStart = buttonsAtStart(pref, start, direction() === 'rtl');
+  return { atStart, order: buttonOrder(atStart), size, bar, px: (n) => (bar != null && n === own ? bar : scaledBar(n, size)),
+    font: (n) => titleFontSize(n, size), fit: (n, inset) => (bar == null ? n : fitInBar(n, bar, inset)) };
 }
-// The same outside React: a theme's chrome for configureWindows (sdk/windows.js), read when a window opens or the app
-// resizes itself, so a Linux window gets its content size for the bar's height now.
-export const titleBarPx = (n) => scaledBar(n, windowButtonSizePref(settings.get()));
-
+// The title bar's height outside React: a theme's chrome for configureWindows (sdk/windows.js), read when a window opens
+// or the app resizes itself, so a Linux window gets its content size for the bar's height now. n: the theme's bar at
+// the normal size.
+export function titleBarPx(n) {
+  ownBar = n;
+  return barNow(n, settings.get(), runningTheme().id);
+}
+// The running theme's bar at the normal size, or null before its chrome asked (Settings: the height row's range).
+export const themeTitleBar = () => { if (ownBar == null) { try { windowChrome(); } catch (e) { /* none */ } } return ownBar; };
+// What a title bar's button is called (a screen reader, Hands' UI tree): spread on the button's own node by every
+// theme, so "close this window" can be asked of an agent that reads names (docs/HANDS.md "Alma as a client": the short
+// view offers them only when the order asks). kind: 'close' | 'minimize' | 'maximize'; a maximized window's is Restore.
+export const windowButtonName = (kind, win) => ({ accessibilityRole: 'button',
+  accessibilityLabel: t(WINDOW_BUTTON_KEYS[kind === 'maximize' && win && (win.maximized || win.snapped) ? 'restore' : kind] || WINDOW_BUTTON_KEYS.close) });
 // <SeamCover color below />: the first child of a transparent app's title bar (the Terminal, manifest "transparent"),
 // and of a bar under it. At 125 %, 150 % or 175 % the edges where the frame's border, the title bar, the separator and
 // the app's first row meet fall inside a pixel; each box covers only part of that pixel and the window below them is
@@ -83,7 +105,11 @@ const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLef
 export function WindowShell({ win, style, children, onMouseDown, resizable = true, leaving = false }) {
   const geo = wm.frame(win);
   const tv = useOverviewPlace(win.id);
-  const here = onDesktop(win, useStore(activeDesktop));
+  const active = useStore(activeDesktop);
+  const here = onDesktop(win, active);
+  // the CPU path's cube is turning this window's desktop away (sdk/cubeflat.js): drawn, folding, but takes no input
+  const gone = useStore(leavingDesktop);
+  const folding = !here && gone != null && gone !== active && !win.pip && (win.desktop ?? FIRST_DESKTOP) === gone;
   const fx = useStore(desktopFx);
   const m = resizable && !win.maximized && !tv ? WINDOW_EDGE : 0;
   const inner = useRef(null);
@@ -111,7 +137,7 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
     // brings its window forward, so the keyboard follows (a Linux window in front kept it while a Settings sheet was typed into)
     // handsDeny: a person-only app's window (sdk/handsdeny.js), its title bar and an isolated or Linux app's surface too
     <View ref={wm.frameRef(win.id, m)} lordWin={win.id} handsDeny={appDeny(win.app || win.id)} handsSurface={appDeny(win.app || win.id) ? `app:${String(win.app || win.id).split('#')[0]}` : undefined} onMouseDownCapture={tv ? undefined : onMouseDown}
-      style={{ position: 'absolute', left: geo.x - m, top: geo.y - m, width: geo.w + 2 * m, height: geo.h + 2 * m, display: here && (!win.minimized || tv || leaving) ? 'flex' : 'none', ...(tv ? { pointerEvents: 'box-none' } : null) }}>
+      style={{ position: 'absolute', left: geo.x - m, top: geo.y - m, width: geo.w + 2 * m, height: geo.h + 2 * m, display: (here || folding) && (!win.minimized || tv || leaving) ? 'flex' : 'none', ...(tv ? { pointerEvents: 'box-none' } : folding ? { pointerEvents: 'none' } : null) }}>
       {/* protected (wm.setProtected, wm.open's `protected`): the whole window, its title bar included, is the protected fill
           in every capture, in its exact box and corners, through the overview's scale and the theme's effects */}
       <View ref={inner.current} protected={!!win.protected} style={{ position: 'absolute', left: m, top: m, right: m, bottom: m, ...style, ...shape, ...place }}>

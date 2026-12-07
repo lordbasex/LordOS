@@ -1,6 +1,6 @@
 {
   "id": "monitor",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "name": "Monitor",
   "description": "CPU, memory, network, disks, processes and each app's connections",
   "size": [
@@ -16,5 +16,51 @@
     "system:read",
     "network:read"
   ],
-  "category": "System"
+  "category": "System",
+  "skills": [
+    {
+      "id": "show",
+      "risk": "write",
+      "how": "Its tabs are \"{t:monitor.cpu}\", \"{t:monitor.memory}\", \"{t:monitor.disks}\", \"{t:monitor.processes}\" and more: open_app monitor, then click the tab the order names. Then done.",
+      "say": {
+        "en": [
+          "cpu usage",
+          "memory usage",
+          "running processes",
+          "disk activity"
+        ],
+        "es": [
+          "uso de cpu",
+          "uso de memoria",
+          "procesos en ejecución",
+          "uso del procesador"
+        ],
+        "pt": [
+          "uso de cpu",
+          "uso de memória",
+          "processos em execução",
+          "uso do processador"
+        ]
+      }
+    },
+    {
+      "id": "find-process",
+      "risk": "write",
+      "how": "To find a process: open_app monitor, click the tab \"{t:monitor.processes}\", then set_value the field \"{t:monitor.search}\" to its name. Then done.",
+      "say": {
+        "en": [
+          "find a process",
+          "search processes"
+        ],
+        "es": [
+          "buscar un proceso",
+          "buscar procesos"
+        ],
+        "pt": [
+          "buscar um processo",
+          "procurar processos"
+        ]
+      }
+    }
+  ]
 }

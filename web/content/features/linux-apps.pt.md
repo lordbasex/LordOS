@@ -10,7 +10,7 @@ O segredo é uma língua em comum. Os apps Linux falam **Wayland**, um protocolo
 
 ## Como instalar
 
-- **A Loja** mostra os apps do Debian por categoria, com busca, e mostra um plano (o que será instalado ou removido) antes de fazer qualquer coisa. Ela também instala os apps `.lpk` do próprio LordOS e arquivos `.deb` locais.
+- **A Loja** mostra os apps do Debian por categoria, com busca, e mostra um plano (o que será instalado ou removido) antes de fazer qualquer coisa. Ela também instala os apps `.lpk` do próprio LordOS e arquivos `.deb` locais. Apps `.lpk` de outros autores ainda não podem ser instalados: isso está previsto para o LordOS 1.0.
 - **O motor de pacotes próprio do LordOS** lê suas fontes do apt, verifica os índices assinados com código OpenPGP próprio, resolve as dependências e confere cada arquivo baixado contra o SHA-256 do índice assinado. Só então o `dpkg`, a ferramenta do próprio Debian, desempacota e configura o pacote. O banco de dados do dpkg continua sendo escrito só pelo dpkg, então `apt` e `dpkg` seguem funcionando normalmente no Terminal.
 - **O Terminal** funciona como em qualquer sistema Debian. Cada aba já vem com as variáveis do Wayland definidas, então iniciar um programa GTK ou Qt por ele simplesmente funciona.
 
@@ -44,10 +44,23 @@ O JavaScript do LordOS não consegue escrever arquivos `.desktop`, então a inte
 - **Senhas:** o Secret Service padrão é servido pelo chaveiro do LordOS, então os navegadores podem guardar seus segredos ali sem outro daemon de chaveiro.
 - **Forçar saída** (desde a 0.8.5): no Flow, Forçar saída… no menu da coroa lista os apps abertos e encerra o escolhido sem perguntar a ele. Para um app Linux encerra só o processo desse app; um app X11 recebe um pedido para fechar.
 - **Apps padrão sem escolher** (desde a 0.8.6): se você não escolheu um app para um tipo de arquivo, o arquivo abre com o padrão do sistema ou com o primeiro app instalado que declara o seu tipo, mostrado como "Automático" em Ajustes → Apps padrão. Os apps que você escolheu continuam como estão.
+- **Menus para os apps do GNOME** (desde a 0.8.10): o GNOME Web e outros apps do GNOME guardam seus comandos numa barra de cabeçalho e não têm barra de menus própria, então no Flow a barra de menus agora dá a eles Arquivo, Editar, Visualizar, Histórico e Favoritos. Cada item executa um dos comandos do próprio app ou aperta o atalho dele por você. O `lord-server` verifica por D-Bus que o comando vai mesmo para o app dono da janela, então uma janela que finge ser o GNOME Web não consegue nada. Ligado por padrão; desliga em Configurações → Aparência → Opções de janela → Menus dos apps do GNOME na barra de menus.
 
 [[shot:2]]
 
 [[shot:3]]
+
+## Novo na 0.8.10
+
+Lançado na 0.8.10 Beta, em 7 de dezembro de 2026.
+
+- **Os botões do LordOS nos apps GTK 4 e libadwaita.** Os apps libadwaita como GNOME Web, Calculadora e Arquivos ignoram o tema GTK e desenhavam os botões redondos cinza do Adwaita. O LordOS agora mantém a folha de estilo pessoal do GTK 4 (`~/.config/gtk-4.0/gtk.css`) apontando para os botões de janela do seu estilo, os semáforos do Flow ou os planos, então todo app GTK 4 instalado pelo Debian os mostra. É só uma folha de estilo: nada roda dentro do app. Se você já tem seu próprio `gtk.css`, o LordOS não mexe nele, e o mesmo se for um link para seus dotfiles, ilegível ou muito grande.
+- **Botões reais do Flow sobre as janelas libadwaita.** No Flow, a janela principal de um app libadwaita recebe os semáforos do próprio Flow desenhados exatamente por cima dos do app, então se comportam como os de qualquer janela do LordOS: os símbolos ao passar o ponteiro e o menu de lado a lado da luz verde. Diálogos, janelas de tamanho fixo e em tela cheia, apps Flatpak, idiomas da direita para a esquerda e um `gtk.css` próprio mantêm os botões do app.
+- **As janelas principais do GTK 4 voltam a ser janelas,** não diálogos: o LordOS lembra seu lugar e seu tamanho.
+- **Ícones nos apps GTK.** O GNOME Web desenhava um quadro de imagem ausente em vez dos ícones da sua barra, porque o pacote que permite ao GTK ler ícones SVG (`librsvg2-common`) era só recomendado. Agora vem com o LordOS.
+- **"Abrir" e "Mostrar na pasta" a partir de apps Linux.** Clicar num download concluído no GNOME Web não fazia nada. Os apps Linux fora do Flatpak agora abrem arquivos e pastas nos apps do próprio LordOS (Arquivos, Fotos, PDF, Player, Editor, Calendário, Contatos) por meio de um pequeno programa, `lord-open`, que pergunta ao desktop do mesmo jeito que um app Flatpak; um app que você escolheu em Ajustes → Apps padrão continua valendo. "Mostrar na pasta" nos navegadores e apps Electron abre o Arquivos com o item selecionado. Valem as mesmas regras dos apps Flatpak: só arquivos da sua pasta pessoal e dos seus discos, nunca uma pasta protegida, e um app em segundo plano faz você confirmar.
+
+[[shot:6]]
 
 ## Novo na 0.8.8.8
 
@@ -63,7 +76,7 @@ Lançada em 12 de novembro de 2026.
 - **Apps que tomam os atalhos.** Uma máquina virtual, uma área de trabalho remota ou um jogo podem tomar ❖, ⌥Tab e o resto enquanto estão na frente, depois que você permite uma vez; ❖Esc sempre os devolve. O aviso nomeia o app pelo que o LordOS verificou que ele é, não pelo que ele diz ser.
 - **Atalhos globais.** O apertar para falar de um app de chamadas ou os atalhos de um gravador funcionam enquanto outro app está na frente. Você escolhe as teclas na folha do LordOS, e as muda ou esquece em Ajustes → Teclado.
 - **Apps X11.** Participam de arrastar e soltar, e ficam nítidos em telas HiDPI porque se escalam sozinhos (Ajustes → Telas traz de volta o modo antigo, borrado).
-- **Apps de terminal.** Programas como o htop abrem numa aba do Terminal a partir do lançador de apps.
+- **Apps de terminal.** Programas como o htop abrem numa aba do Terminal. Desde a 0.8.10, eles e outros terminais como XTerm e Foot ficam ocultos na grade do lançador de apps, porque o LordOS tem o próprio Terminal; ligue Ajustes → Mesa e Dock → Lançador de apps → "Mostrar programas de terminal no lançador" para vê-los ali. Ocultos, ainda abrem pelo Dock e a busca os encontra.
 - **Remover qualquer app Linux.** Loja → Instalados oferece Remover para cada app que veio de um pacote do Debian, incluindo um `.deb` instalado a partir de um arquivo, pela mesma folha do plano. Pacotes que o Debian marca como essenciais, protegidos ou obrigatórios nunca são removidos, nem nada quando o plano removeria o próprio LordOS. A seção Apps Linux (Debian) também tem o próprio **Instalados**, no topo da segunda coluna, só com esses apps (desde a 0.8.9.6).
 - **Apps de GNU/Linux (Debian), com Ajustes próprios** (desde a 0.8.9.6). A segunda coluna da seção é Instalados, Ajustes (quando as listas de pacotes foram conferidas, Procurar atualizações e a busca automática) e as categorias; o ícone ↻ ao lado da busca traz as listas de pacotes, e a busca ("Buscar apps GNU/Linux") olha só os pacotes do Debian. Ao lado, **Apps LordOS** é a loja própria do LordOS: LordOS Studio Camera, Formatos de disco, o LordOS Web Runtime e as Vozes do LordOS para começar, cada um instalado do jeito de sempre, com os apps `.lpk` no seu Instalados.
 - **Apps X11 como administrador.** Um app X11 iniciado com direitos de administrador, como o GParted pelo pedido de permissão dele, agora abre no desktop (verificado na nossa máquina de testes). O acesso ao X11 agora precisa de uma chave por sessão que o LordOS dá aos apps que ele inicia; apps Linux restritos e apps isolados nunca a recebem, e um programa seu iniciado de outro jeito sem a chave é recusado.
@@ -87,7 +100,7 @@ Ausente de propósito: qualquer protocolo que permita a um app capturar a tela o
 
 ## As perguntas do leitor cético
 
-**Os apps Linux ficam em sandbox?** Não por padrão. Isso é importante: eles rodam como o seu usuário, como em qualquer sistema Debian, e podem ler sua pasta pessoal. O que o LordOS acrescenta é um cgroup por app, a atribuição no Monitor, o firewall por app aplicado pelo kernel (permitir, negar, só LAN, sem conexões de entrada, regras por domínio ou endereço) e restrições que você pode definir por app: sem câmera, sem USB e sem sockets Bluetooth (no kernel), sem microfone (o guarda do PipeWire do LordOS mais os nós de captura da placa de som), sem notificações e "sem acesso aos seus arquivos", aplicada a partir da próxima abertura. Elas não cobrem a área de transferência, o Bluetooth através do BlueZ no barramento do sistema nem programas iniciados fora do lançador de apps. Só os apps `.lpk` do próprio LordOS recebem o sandbox completo.
+**Os apps Linux ficam em sandbox?** Não por padrão. Isso é importante: eles rodam como o seu usuário, como em qualquer sistema Debian, e podem ler sua pasta pessoal. O que o LordOS acrescenta é um cgroup por app, a atribuição no Monitor, o firewall por app aplicado pelo kernel (permitir, negar, só LAN, sem conexões de entrada, regras por domínio ou endereço) e restrições que você pode definir por app: sem câmera, sem USB e sem sockets Bluetooth (no kernel), sem microfone (o guarda do PipeWire do LordOS mais os nós de captura da placa de som), sem notificações e "sem acesso aos seus arquivos", aplicada a partir da próxima abertura. Elas não cobrem a área de transferência, o Bluetooth através do BlueZ no barramento do sistema nem programas iniciados fora do lançador de apps. Só os apps `.lpk` recebem o sandbox completo, e por enquanto só os do próprio LordOS podem ser instalados (os de outros autores estão previstos para a 1.0).
 
 **Um app Linux consegue ver outras janelas ou gravar a tela?** Não pelo LordOS. O compositor só entrega a um app as superfícies dele mesmo e não oferece nenhum protocolo de captura de tela, apps X11 só veem outros apps X11 (nunca os apps Wayland nem o LordOS), até a 0.8.8.7 não há portal de captura de tela (desde a 0.8.8.8 um app pode pedir, e recebe só o que você escolhe no seletor próprio do LordOS, nunca se você o restringiu de capturar a tela), e um app restrito também tem o dispositivo de framebuffer negado, então janelas protegidas como a de Senhas também ficam privadas para eles.
 
@@ -109,12 +122,14 @@ Ausente de propósito: qualquer protocolo que permita a um app capturar a tela o
 - **Apps de terminal** com arquivo `.desktop` não aparecem no lançador de apps até a 0.8.8.7; inicie-os pelo Terminal. Desde a 0.8.8.8 eles abrem numa aba do Terminal.
 - **Os apps GTK 3 mantêm o próprio destaque azul;** a leitura do esquema de cores pelo portal no Qt 6 não foi testada.
 - **Apps Electron na 0.8.8.8** podem fechar ao abrir ([#150](https://github.com/lordbasex/LordOS/issues/150)); abra-os pelo Terminal com `env -u GTK_IM_MODULE <app>`. Está corrigido na 0.8.8.9, que também faz os botões voltar e avançar do mouse funcionarem nos apps Linux.
+- **Os apps Flatpak feitos com libadwaita mantêm os botões do Adwaita** (0.8.10): leem sua própria pasta de configuração, não a folha de estilo do LordOS. Um app GTK 4 que já está aberto pega uma mudança de estilo na próxima vez que abrir.
 
 ## Leia o código
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): o compositor Wayland e seus protocolos
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): o lançador de `.desktop`
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): o portal de configurações para GTK e libadwaita, e o portal FileChooser
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) e [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): abrir arquivos a partir de apps Linux, e os semáforos do Flow sobre as janelas libadwaita (desde a 0.8.10)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): as janelas Linux no gerenciador de janelas
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): o motor de pacotes Debian
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): a Loja

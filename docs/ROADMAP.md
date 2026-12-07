@@ -152,7 +152,8 @@ our own installer, and network, VPN, sound and clipboard with our own interface.
 - [x] Launcher for installed Linux apps (`.desktop`) in the app launcher, the start menu and the
       Dock, with the approved `lord.apps.launch(id)` exception (`WAYLAND.md`, "The launcher").
 - [x] Installable native `.lpk` apps (no root), with React and the SDK shared with the theme,
-      `<Image pixels>` and `loadWasm` (`NATIVE-APPS.md`); example `examples/apps/fractal`.
+      `<Image pixels>` and `loadWasm` (`NATIVE-APPS.md`); example `examples/apps/fractal`. Since 0.8.10 only
+      LordOS-signed packages install; apps from other authors are an item under "Before 1.0".
 - [x] Our own WebAssembly interpreter and the `WebAssembly` global (`WASM.md`): 26,290/26,290
       assertions of the official wg-2.0 suite; 3–5× faster than the same code in JS.
 - [x] Our own Debian package engine (`PACKAGES.md`): our own OpenPGP (RSA/Ed25519), xz, HTTP and
@@ -964,11 +965,6 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   `lordos-issue` (`--toolkits --last`) and in `tools/wl-conformance.mjs`. Left: Qt 5 and Qt 6 end to end, the X11
   rows inside a real LordOS session (dev VM screenshot), creating the 9 `toolkit:*` labels on GitHub, and turning on
   the snapshot's `toolkits` field once no supported release reads it with the old 5-field check.
-- [ ] **Desktop icons in every theme** (approved by the maintainer on 2026-11-25; design `docs/drafts/DESKTOP-ICONS.md`,
-  being built on branch `feat/desktop-icons`). The Desktop folder's files, optional places and app launchers on the
-  desktop of Flow, Classic, Workspaces and Luna, with Files' selection, rename, menus and Trash, drag and drop with
-  Files and Linux apps (a Thunderbird message dropped on the desktop is saved as `.eml`: the last case of #188), and the
-  read-only `lord.fs.watch`. No new exception.
 - [ ] **Remote desktop (5673): improvements 2 to 5** (`docs/drafts/REMOTE-5673-OPTIMIZATION.md`; improvement 1, VA-API on the
   compositor's GPU, one frame in flight, rate and colour, ships in 0.8.9.6.1):
   2. RTP `playout-delay` (min 0, max 0) so Chrome and Edge hold no frames: 15–60 ms less click-to-pixel.
@@ -999,14 +995,17 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   screenshot (a notification and the Settings page) and on a Raspberry Pi. Later: the network trigger (per-process
   connections), packaged programs checked against dpkg's checksums, cancelling a model download (needs a root-side
   cancel for `pkg-install`), the engine on the GPU, the "Live statistics" board.
-- [ ] **Icons and files on the desktop** (maintainer, 2026-11-24; not started). Today the desktop holds widgets only, in
-  every desktop style. Plan: files and folders of `~/Desktop` (and optional app launchers and mounted volumes) shown as
-  icons on each display, in every theme through one SDK piece (per-display positions keyed by connector, grid snap,
-  RTL), with the same selection rules as Files (click, Shift/Ctrl, rubber band `apps/files/marquee.js`), drag and drop
-  to and from Files and apps, the context menu, and renaming by Enter, F2 or the slow second click on the name
-  (`sdk/slowclick.js`, already shared). Widgets stay above or beside them. Security: the folder is the user's own; a
-  `.desktop` file shown there never runs without the same trust check as the launcher; nothing outside `~/Desktop` is
-  written.
+- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; #307; built, shipped in 0.8.10,
+  with an on/off switch in Settings → Desktop & Dock per style, on by default in Flow, Classic and Luna, off in
+  Workspaces; `docs/DESKTOP-ICONS.md`, decisions D1–D13 approved). The files and folders of the Desktop folder, and Home, the Trash,
+  the disks and network places behind their own switches, are icons on each display in all four desktop styles,
+  through one SDK piece (`sdk/deskicons.jsx`, `sdk/deskiconsmodel.js`): per-display cells keyed by connector, grid
+  snap, right to left, Files' selection rules, rubber band, the context menus, renaming by Enter, F2 or the slow second
+  click, drag and drop to and from Files, LordOS apps and Linux apps, and widgets and each theme's own bars kept clear.
+  A `.desktop` file never runs; JS never writes one. It follows the folder with the read-only `lord.fs.watch` (0.8.9.6.2)
+  and `protected` in `lord.fs.stat` and `statAsync`. Left for later (`docs/DESKTOP-ICONS.md` §12): the check on VM 127 with real Thunderbird and
+  Chromium drags and on several monitors, "Add to Desktop" from each theme's app launcher, undo and Quick Preview on
+  the desktop, and Files watching its open folders.
 - [ ] **iCloud: choose what to sync** ([#241](https://github.com/lordbasex/LordOS/issues/241); on the roadmap, not
   started). Today adding an iCloud account in Mail syncs every calendar and every address book it finds and adds an
   "iCloud – Calendar & Contacts" row to Mail's sidebar even when it carries no mail. Plan:
@@ -1174,6 +1173,17 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   takes the selection back after each arrow. Check both on the VM with a long history.
 
 ## Before 1.0
+
+- [ ] **Installing native apps (`.lpk`) from other authors** (maintainer's decision, 2026-11-30: not for now, taken up
+  again for 1.0). Since 0.8.10 `lord-server` installs only LordOS-signed packages (`sig_install_allowed` in
+  `server/src/sec/sign.c`, `lpk.notLordOS`; `NATIVE-APPS.md`, `SIGNING.md`), and Store → LordOS apps no longer lists
+  `.lpk` files. Apps installed before keep working and can be removed. For 1.0: decide which levels install (Verified
+  author, Signed, Unsigned), how a person is warned, whether app makers get a developer mode to install their own
+  unsigned build, the signed app repository, and the claims on the site and in the paper.
+
+- [ ] **Desktop extensions (under study, not scheduled).** [EXTENSIONS.md](EXTENSIONS.md) is a study of JS-only
+  desktop extensions (2026-12-03): nothing is built and no release is assigned; it is decided after a small prototype
+  and the community's proposals.
 
 - [x] **Clipboard Snippets, first step of [#205](https://github.com/lordbasex/LordOS/issues/205)** (approved by the
   maintainer on 2026-11-22; `SPOTLIGHT.md`, `CHANGELOG.md`): a Snippets tab in the full clipboard panel (❖⇧V) with
@@ -1622,7 +1632,7 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
     mail, denied and confirmation-required paths, and an external security review of the
     design and the code before it ships.
 
-- [ ] **Lumo, the local assistant (after 0.8.7)** — an assistant that
+- [ ] **Alma, the local assistant (after 0.8.7)** — an assistant that
   runs on the machine, talks with the user and uses LordOS only through the closed tools of the
   MCP item above. Input: the maintainer's design notes and the results of a prototype on another system (Qwen3 1.7B and
   4B with llama.cpp; on the test PC the CPU beat the RX 580 offload by 2.5×, so nothing is assumed
@@ -1641,11 +1651,11 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
     actions (level 2) only through existing closed admin actions, with the password typed in a
     system dialog checked by the root side, never in the chat or the model's context. The level is
     LordOS's policy, never something the model declares.
-  - **First demo:** "Lumo, open the calculator" opens it through `lord.apps.launch(id)` with an id
+  - **First demo:** "Alma, open the calculator" opens it through `lord.apps.launch(id)` with an id
     LordOS offered, and the result shown is the launcher's real result.
   - **For the benchmark:** explain a report in plain words, compare it with published community
     reports, suggest what to try (a driver, a setting) and draft the issue text the user sends.
-  - **Tests:** `lumo-agent-bench`, 50–100 scenarios (right tool, valid arguments, unknown tools,
+  - **Tests:** `alma-agent-bench`, 50–100 scenarios (right tool, valid arguments, unknown tools,
     ambiguous requests, consent, admin without rights, real errors, prompt injection through files,
     mail and pages), scored separately from speed; a fast model that misuses tools isn't chosen.
   - **Off by default**, visible while working (menu bar indicator, every call in the Monitor), and

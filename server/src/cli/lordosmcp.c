@@ -1,4 +1,4 @@
-/* lordosmcp.c — lordos-mcp: an MCP server (stdio) that lets an AI agent (Claude Code, later Lumo's own agent) use the
+/* lordosmcp.c — lordos-mcp: an MCP server (stdio) that lets an AI agent (Claude Code, later Alma's own agent) use the
  * LordOS desktop, as Claude in Chrome lets it use a browser (docs/HANDS.md). Approved by the maintainer on 2026-11-26.
  * Installed as /usr/lib/lordos/bin/lordos-mcp, /usr/bin/lordos-mcp a link to it.
  *
@@ -11,7 +11,7 @@
  *
  * It runs as the person and links only libc: it never reads the screen, injects input or opens anything itself. Every
  * tool is one or two calls to lord-server, which checks everything (hands/hands.c). Tools: windows_context, open_app,
- * open_path, close_window, read_window, find, computer, set_value, read_app_log, record, hands_mode, handoff
+ * open_path, close_window, read_window, find, computer, set_value, read_app_log, events, record, hands_mode, handoff
  * (src/hands/mcp.c has their schemas). There is no tool that runs code.
  *
  * handoff (docs/HANDS.md "Passing the turn"): the person's turn for a step only they may do (a sign-in, a password, a
@@ -40,13 +40,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
 #define LINE_MAX_BYTES (4u << 20)
-#define CALL_MS 30000
+/* longer than any wait lord-server holds a call for (the approval card: mcp.h, hands.h; QA ws226, F13) */
+#define CALL_MS MCP_CALL_MS
+_Static_assert(MCP_CALL_MS >= HANDS_APPROVE_MS + 10000, "a call must outlast the approval card");
 #define ASK_MS 120000                   /* how long a first call waits for the person's answer */
 #define REC_MAX 200
 
@@ -101,19 +106,58 @@ static int bus_open(void) {
     return 0;
 }
 
+static int call_timed_out;          /* the last call got no answer because its wait ran out (not: nobody on the bus) */
 /* 1 a reply (m), 0 a D-Bus error (m, m->error), -1 no answer */
-static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) {
+static int call_once(const char *member, const char *sig, const DBuf *body, DMsg *m) {
     if (bus_open()) return -1;
     DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = member, .dest = HANDS_BUS_NAME,
                .sig = sig, .flags = DBUS_NO_AUTOSTART };
     uint32_t s = dbus_send(&bus, &h, body);
     if (!s) return -1;
     memset(m, 0, sizeof *m);
+    struct timespec c0, c1;
+    clock_gettime(CLOCK_MONOTONIC, &c0);
     int r = dbus_wait_reply(&bus, s, m, CALL_MS);
+    clock_gettime(CLOCK_MONOTONIC, &c1);
+    /* no answer: the session is gone, or (the whole wait went by with the connection up) it did not answer in time */
+    call_timed_out = r < 0 && (c1.tv_sec - c0.tv_sec) * 1000 + (c1.tv_nsec - c0.tv_nsec) / 1000000 >= CALL_MS - 500;
     if (r < 0) { dbus_close(&bus); bus_up = 0; hello_done = granted = 0; srv_mode = HANDS_MODE_DEFAULT; }
     return r;
 }
+static int ready(char *why, size_t n);
+/* A connection lord-server let in and then forgot (the person's Resume after a Stop, their unlock, a lord-server that
+ * started again) is answered "Denied" at the door though nobody denied anything (mcp_forgotten; QA ws224, F1). Hello
+ * again, as the next call would have, and the call once more: the agent is told what is true now (done, asking, or
+ * really denied), never a refusal the person didn't give. The call itself was not run, so nothing happens twice. */
+static int call(const char *member, const char *sig, const DBuf *body, DMsg *m) {
+    int r = call_once(member, sig, body, m);
+    if (r == 0 && mcp_forgotten(m->error, member, granted)) {
+        char why[HANDS_ERROR_TEXT_MAX];
+        dbus_msg_free(m);
+        granted = 0;
+        srv_mode = HANDS_MODE_DEFAULT;
+        (void)ready(why, sizeof why);
+        r = call_once(member, sig, body, m);
+    }
+    return r;
+}
 
+/* ---- levels (docs/HANDS.md "Levels") ----
+ * ask_level: the level this connection asks lord-server for (--level, or LORDOS_MCP_LEVEL; never above the person's
+ * ceiling: lord-server decides). eff_level: what lord-server said it has, once known. tools/list offers only that level's
+ * tools; when it becomes known and differs, the client is told the list changed. */
+static int ask_level, eff_level, listed_level, list_changed_ok;
+/* the kind of the last failure, for the result's first word and its _meta (mcp_error_kind) */
+static char err_kind[32];
+static const char *err_text(const char *error, const char *word, char *buf, size_t n) {
+    snprintf(err_kind, sizeof err_kind, "%s", mcp_error_kind(error, word));
+    return mcp_error_text(error, word, buf, n);
+}
+
+static const char *noanswer(char *buf, size_t n) {
+    snprintf(err_kind, sizeof err_kind, "failed");
+    return mcp_noanswer_text(call_timed_out, buf, n);
+}
 static void sleep_ms(int ms) { struct timespec ts = { ms / 1000, (long)(ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
 
 /* the error's sentence for the agent; the message of a D-Bus error from Hands1 is one closed word */
@@ -122,19 +166,67 @@ static const char *err_of(const DMsg *m, char *buf, size_t n) {
     snprintf(last_error, sizeof last_error, "%s", m->error ? m->error : "");
     const char *word = NULL;
     if (m->sig && !strcmp(m->sig, "s")) { DRd d; dr_init(&d, m); word = dr_str(&d, NULL); if (d.err) word = NULL; }
-    return mcp_error_text(m->error, word, buf, n);
+    return err_text(m->error, word, buf, n);
 }
 
 /* Hello, then wait for the person's answer: 0 granted, or the reason in why */
+/* after Hello: asks for the lower level when one was given, and learns what the connection has (the person's ceiling for
+ * this kind of agent otherwise); an older lord-server without SetLevel: every tool, as before */
+static int qa_private;       /* --headless: lord-server here is lordos-mcp's own private QA desktop */
+static int try_token = 1;    /* Hello2 with the grant's token until a lord-server says it has no such method */
+static int booting;          /* --headless is opening its app (lordos-mcp's own step, before the agent's level applies) */
+static void level_sync(void) {
+    DBuf b;
+    DMsg m;
+    dw_init(&b);
+    dw_str(&b, hands_level_word(ask_level ? ask_level : HANDS_L_FULL));
+    int r = call("SetLevel", "s", &b, &m);
+    dw_free(&b);
+    if (r < 0) return;
+    if (r == 1 && m.sig && !strcmp(m.sig, "s")) {
+        DRd d;
+        dr_init(&d, &m);
+        const char *j = dr_str(&d, NULL);
+        JDoc doc;
+        if (!d.err && j && !json_parse(j, strlen(j), &doc, NULL, 0)) {
+            const char *l = json_str(doc.root, "level");
+            int lv = l ? hands_level_of(l) : 0;
+            if (lv) eff_level = lv;
+            json_free(&doc);
+        }
+    }
+    dbus_msg_free(&m);
+    if (eff_level && listed_level != eff_level && list_changed_ok) out_line("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}");
+}
+
 static int ready(char *why, size_t n) {
     if (granted && bus_up) return 0;
     DMsg m;
     DBuf b;
     dw_init(&b);
     dw_str(&b, client_name);
-    int r = call("Hello", "s", &b, &m);
+    /* (step 3) the token of the person's grant, when Hands is on for good (hands/handsgrant.h): lord-server then asks
+     * nobody. Never on the private QA desktop (it grants by itself); an older lord-server has no Hello2: Hello, as before */
+    char token[MCP_TOKEN_HEX + 1] = "";
+    int r = -2;
+    if (!qa_private && try_token && !mcp_token_read(getenv("HOME"), token, sizeof token)) {
+        DBuf b2;
+        dw_init(&b2);
+        dw_str(&b2, client_name);
+        dw_str(&b2, token);
+        explicit_bzero(token, sizeof token);
+        r = call("Hello2", "ss", &b2, &m);
+        if (b2.p) explicit_bzero(b2.p, b2.n);
+        dw_free(&b2);
+        if (r == 0 && m.error && (!strcmp(m.error, "org.freedesktop.DBus.Error.UnknownMethod") || !strcmp(m.error, HANDS_ERR_ARGS))) {
+            dbus_msg_free(&m);
+            try_token = 0;
+            r = -2;
+        }
+    }
+    if (r == -2) r = call("Hello", "s", &b, &m);
     dw_free(&b);
-    if (r < 0) { mcp_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return -1; }
+    if (r < 0) { noanswer(why, n); return -1; }
     if (r == 0) { err_of(&m, why, n); dbus_msg_free(&m); return -1; }
     DRd d;
     dr_init(&d, &m);
@@ -142,16 +234,17 @@ static int ready(char *why, size_t n) {
     int asking = !d.err && !strcmp(st, "asking");
     dbus_msg_free(&m);
     hello_done = 1;
+    if (!booting) level_sync();
     for (int waited = 0; asking && waited < ASK_MS; waited += 500) {
         sleep_ms(500);
         r = call("Status", NULL, NULL, &m);
         if (r == 1) { dbus_msg_free(&m); asking = 0; break; }
-        if (r < 0) { mcp_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return -1; }
+        if (r < 0) { noanswer(why, n); return -1; }
         int still = m.error && !strcmp(m.error, HANDS_ERR_ASKING);
         if (!still) { err_of(&m, why, n); dbus_msg_free(&m); return -1; }
         dbus_msg_free(&m);
     }
-    if (asking) { mcp_error_text(HANDS_ERR_ASKING, NULL, why, n); return -1; }
+    if (asking) { err_text(HANDS_ERR_ASKING, NULL, why, n); return -1; }
     granted = 1;
     return 0;
 }
@@ -161,7 +254,7 @@ static int call_s(const char *member, const char *sig, const DBuf *body, char **
     *out = NULL;
     DMsg m;
     int r = call(member, sig, body, &m);
-    if (r < 0) { mcp_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return 0; }
+    if (r < 0) { noanswer(why, n); return 0; }
     if (r == 0) {
         err_of(&m, why, n);
         if (m.error && (!strcmp(m.error, HANDS_ERR_STOPPED) || !strcmp(m.error, HANDS_ERR_DENIED))) granted = 0;
@@ -231,11 +324,25 @@ static void rec_frame(void) {
 
 /* ---- results ---- */
 
+/* an error says its kind first, in brackets (the tools' descriptions say what to do for each), and in _meta for a
+ * program: lord-server's own closed word, or "bad-arguments" for what lordos-mcp itself turned down */
 static char *text_result(const char *text, int error) {
     Str s = { 0 };
     s_add(&s, "{\"content\":[{\"type\":\"text\",\"text\":");
-    s_q(&s, text);
-    s_add(&s, error ? "}],\"isError\":true}" : "}]}");
+    if (error) {
+        const char *kind = err_kind[0] ? err_kind : "bad-arguments";
+        char *t = malloc(strlen(text ? text : "") + sizeof err_kind + 4);
+        if (!t) return NULL;
+        sprintf(t, "[%s] %s", kind, text ? text : "");
+        s_q(&s, t);
+        free(t);
+        s_add(&s, "}],\"isError\":true,\"_meta\":{\"org.lordos/kind\":\"");
+        s_add(&s, kind);
+        s_add(&s, "\"}}");
+    } else {
+        s_q(&s, text);
+        s_add(&s, "}]}");
+    }
     return s.oom ? NULL : s.p;
 }
 
@@ -249,7 +356,7 @@ static int point_arg(const JVal *a, const char *k, double *x, double *y) {
 
 /* empty: the tool's name for its answer when lord-server sends back nothing (mcp_empty_text), and empty_arg what to echo */
 static char *tool_simple_as(const char *empty, const char *empty_arg, const char *member, const char *arg, const char *sig2, const char *arg2, unsigned u) {
-    char why[256], none[192];
+    char why[HANDS_ERROR_TEXT_MAX], none[192];
     if (ready(why, sizeof why)) return text_result(why, 1);
     DBuf b;
     dw_init(&b);
@@ -265,6 +372,46 @@ static char *tool_simple_as(const char *empty, const char *empty_arg, const char
     free(out);
     return r;
 }
+/* events: what happened since the last one this session was given (or since `after`); with wait, asks again every
+ * EVENTS_POLL_MS until one comes or the time is up (at most 10 s: lord-server keeps nothing waiting for us) */
+#define EVENTS_POLL_MS 250
+static unsigned long long ev_seen;
+static char *events(const JVal *a) {
+    char why[HANDS_ERROR_TEXT_MAX];
+    if (ready(why, sizeof why)) return text_result(why, 1);
+    const JVal *af = a ? json_get(a, "after") : NULL;
+    unsigned long long after = af && af->type == J_NUM && af->num >= 0 && af->num < 9e15 ? (unsigned long long)af->num : ev_seen;
+    double w = a ? json_num(a, "wait", 0) : 0, mx = a ? json_num(a, "max", 50) : 50;
+    if (!(w > 0)) w = 0;
+    if (w > 10) w = 10;
+    unsigned max = mx >= 1 && mx <= HANDS_EVENTS_MAX ? (unsigned)mx : 50;
+    for (int waited = 0;; waited += EVENTS_POLL_MS) {
+        DBuf b;
+        dw_init(&b);
+        dw_u64(&b, after);
+        dw_u32(&b, max);
+        char *out = NULL;
+        int ok = call_s("Events", "tu", &b, &out, why, sizeof why);
+        dw_free(&b);
+        if (!ok) { free(out); return text_result(why, 1); }
+        int empty = !out || !!strstr(out, "\"events\":[]");
+        JDoc doc;
+        if (out && !json_parse(out, strlen(out), &doc, NULL, 0)) {
+            double last = doc.root ? json_num(doc.root, "last", -1) : -1;
+            /* a filtered event moves `last` on with nothing to show: go on from there */
+            if (last >= 0 && last < 9e15) { if (empty && w > 0) after = (unsigned long long)last; if (!af || (unsigned long long)last > ev_seen) ev_seen = (unsigned long long)last; }
+            json_free(&doc);
+        }
+        if (!empty || waited >= (int)(w * 1000)) {
+            char *r = text_result(out && out[0] ? out : "{\"events\":[]}", 0);
+            free(out);
+            return r;
+        }
+        free(out);
+        sleep_ms(EVENTS_POLL_MS);
+    }
+}
+
 static char *tool_simple(const char *member, const char *arg, const char *sig2, const char *arg2, unsigned u) {
     return tool_simple_as(NULL, NULL, member, arg, sig2, arg2, u);
 }
@@ -282,7 +429,7 @@ static int shot_call(const char *target, double x, double y, double w, double h,
     dw_u32(&b, maxdim);
     int r = call("Screenshot", "siiiiu", &b, m);
     dw_free(&b);
-    if (r < 0) { mcp_error_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, wn); return 0; }
+    if (r < 0) { noanswer(why, wn); return 0; }
     if (r == 0) { err_of(m, why, wn); dbus_msg_free(m); return 0; }
     DRd d;
     dr_init(&d, m);
@@ -296,7 +443,7 @@ static int shot_call(const char *target, double x, double y, double w, double h,
 /* save: the same capture again at its own resolution (lord-server's same path: the same black areas, never more of the
  * screen than the agent's image shows), written as a new file in ~/Pictures/LordOS QA; the sentence for the result */
 static void shot_save(const char *target, double x, double y, double w, double h, const char *file, char *say, size_t sn) {
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     DMsg m;
     const uint8_t *png = NULL;
     const char *meta = NULL;
@@ -316,7 +463,7 @@ static void shot_save(const char *target, double x, double y, double w, double h
 }
 
 static char *screenshot(const char *target, double x, double y, double w, double h, int maxdim, int keep, const char *save) {
-    char why[256], file[128];
+    char why[HANDS_ERROR_TEXT_MAX], file[128];
     if (save && mcp_shot_save_name(save, file, sizeof file))
         return text_result("save must be a bare file name (letters, digits, spaces, . _ -), no folders.", 1);
     if (ready(why, sizeof why)) return text_result(why, 1);
@@ -351,7 +498,7 @@ static char *computer(const JVal *a) {
     if (!act) return text_result("action is required.", 1);
     const char *ref = str_arg(a, "ref");
     if (ref && !hands_ref_ok(ref)) return text_result("ref must look like ref_12 (from read_window or find).", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (!strcmp(act, "wait")) {
         double s = a ? json_num(a, "duration", 1) : 1;
         if (s < 0) s = 0;
@@ -442,7 +589,7 @@ static char *set_value(const JVal *a) {
     if (!val) return text_result("value must be a string, a boolean or a number.", 1);
     int mode = mode_arg(a);
     if (mode < 0) return text_result("mode must be human or machine.", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (ready(why, sizeof why) || !use_mode(mode, why, sizeof why)) return text_result(why, 1);
     char *r = tool_simple("SetValue", ref, "s", val, 0);
     rec_frame();
@@ -518,7 +665,7 @@ static char *handoff(const JVal *a) {
     if (det && hands_hint_of(det) < 0) return text_result("detect must be auto, closed, title, surface or none.", 1);
     double to = a ? json_num(a, "timeout", HANDS_TURN_DEFAULT_S) : HANDS_TURN_DEFAULT_S;
     if (to < 10 || to > HANDS_TURN_MAX_S) return text_result("timeout must be 10 to 3600 seconds.", 1);
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
     if (ready(why, sizeof why)) return text_result(why, 1);
     rec_frame();
     struct timespec t0, t1;
@@ -560,11 +707,33 @@ static char *handoff(const JVal *a) {
     }
 }
 
+/* a tool's optional `why` (docs/HANDS.md "The audit trail"): the agent's own short reason, sent to lord-server before
+ * the call it is for (Why), which keeps it in that call's record for the person and uses it for nothing else. Cleaned
+ * here to one line (lord-server cleans and cuts it again); a lord-server without Why answers an error that is ignored */
+static void send_why(const char *text) {
+    char w[256], cut[HANDS_TURN_MSG_MAX + 1];
+    if (!text || !text[0] || ready(w, sizeof w)) return;
+    if (hands_clean_message(text, cut, sizeof cut)) return;         /* one clean line of valid UTF-8, or nothing */
+    DBuf b;
+    DMsg m;
+    dw_init(&b);
+    dw_str(&b, cut);
+    int r = call("Why", "s", &b, &m);
+    dw_free(&b);
+    if (r >= 0) dbus_msg_free(&m);
+}
+
 static char *tools_call(const JVal *params) {
     const char *name = params ? json_str(params, "name") : NULL;
     const JVal *a = params ? json_get(params, "arguments") : NULL;
     if (a && a->type != J_OBJ) a = NULL;
     if (!name) return text_result("tool name missing.", 1);
+    {
+        /* only for a tool whose call lord-server records: not a recording's frames, not a plain wait */
+        const char *act = str_arg(a, "action");
+        if (strcmp(name, "record") && strcmp(name, "hands_mode") && strcmp(name, "events") && !(!strcmp(name, "computer") && act && !strcmp(act, "wait")))
+            send_why(str_arg(a, "why"));
+    }
     if (!strcmp(name, "windows_context")) return tool_simple("Windows", NULL, NULL, NULL, 0);
     if (!strcmp(name, "open_app")) {
         const char *app = str_arg(a, "app");
@@ -594,7 +763,7 @@ static char *tools_call(const JVal *params) {
     if (!strcmp(name, "read_window")) {
         const char *w = str_arg(a, "window_id"), *f = str_arg(a, "filter");
         double depth = a ? json_num(a, "depth", 0) : 0;
-        char why[256];
+        char why[HANDS_ERROR_TEXT_MAX];
         if (ready(why, sizeof why)) return text_result(why, 1);
         DBuf b;
         dw_init(&b);
@@ -622,13 +791,14 @@ static char *tools_call(const JVal *params) {
         if (!app || !hands_name_ok(app)) return text_result("app is required.", 1);
         return tool_simple_as("read_app_log", p, "AppLog", app, "su", p ? p : "", mx >= 1 && mx <= HANDS_LOG_MAX ? (unsigned)mx : 100);
     }
+    if (!strcmp(name, "events")) return events(a);
     if (!strcmp(name, "record")) return record(a);
     if (!strcmp(name, "handoff")) return handoff(a);
     if (!strcmp(name, "hands_mode")) {
         const char *m = str_arg(a, "mode");
         int k = m ? hands_mode_of(m) : -1;
         if (k < 0 || !m[0]) return text_result("mode must be human, machine or default.", 1);
-        char why[256];
+        char why[HANDS_ERROR_TEXT_MAX];
         if (ready(why, sizeof why)) return text_result(why, 1);
         session_mode = k;
         DBuf b;
@@ -691,13 +861,19 @@ static void handle(const char *line, size_t n) {
         Str s = { 0 };
         s_add(&s, "{\"protocolVersion\":");
         s_q(&s, pv && strlen(pv) < 32 ? pv : MCP_PROTOCOL);
-        s_add(&s, ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"lordos-mcp\",\"version\":\"1.0\"},"
+        s_add(&s, ",\"capabilities\":{\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"lordos-mcp\",\"version\":\"1.0\"},"
                   "\"instructions\":\"LordOS desktop tools (Hands). Start with windows_context, then read_window for refs, act with computer or set_value, check with read_window or a screenshot. The person can stop you at any time; respect refusals. When a step needs the person (a sign-in on a web page, a password, a page, app or dialog LordOS refuses to you, a final button), don't give up or stop: do everything you can, then call handoff with short numbered steps saying what to do and point_ref on the control they must press, and go on by yourself when it returns done or detected. To prepare a person-only window (Backups, Settings > Network and others) call handoff with grant: true; if the person lends it to you, prepare it and hand off again for the final button, which stays theirs. Never ask the person for a password or a secret.\"}");
         reply(id, s.p);
         free(s.p);
     } else if (!strcmp(method, "ping")) reply(id, "{}");
-    else if (!strcmp(method, "tools/list")) reply(id, mcp_tools_json());
+    else if (!strcmp(method, "tools/list")) {
+        /* only what the connection's level allows: the one lord-server gave it once known, else the one asked for */
+        listed_level = eff_level ? eff_level : ask_level;
+        list_changed_ok = 1;
+        reply(id, mcp_tools_json_level(listed_level));
+    }
     else if (!strcmp(method, "tools/call")) {
+        err_kind[0] = 0;
         char *r = tools_call(params && params->type == J_OBJ ? params : NULL);
         if (r) reply(id, r);
         else reply_error(id, -32603, "out of memory");
@@ -712,8 +888,51 @@ static char qa_dir[1024];
 static pid_t qa_daemon, qa_server;
 
 static int rm_one(const char *p, const struct stat *st, int flag, struct FTW *f) { (void)st; (void)flag; (void)f; remove(p); return 0; }
+/* The private desktop's terminals: each has a holder (term/hold.c) made to outlive lord-server, so a session survives a
+ * restart. This desktop is not coming back: its holders and their shells stayed for good, a pair per terminal an agent
+ * or a test had opened (QA ws224, F7). Each one is asked to close its session the way lord-server does: over its socket
+ * in this desktop's own runtime folder (never the person's), taking the terminal's descriptor it hands over and
+ * closing it, then 'q'. The shell ends when the last descriptor of its terminal is closed. No signal, no search by name. */
+static void qa_end_terms(void) {
+    char dir[sizeof qa_dir + 16];
+    if (!qa_dir[0] || snprintf(dir, sizeof dir, "%s/lordos-term", qa_dir) >= (int)sizeof dir) return;
+    DIR *dd = opendir(dir);
+    if (!dd) return;
+    struct dirent *e;
+    while ((e = readdir(dd))) {
+        size_t n = strlen(e->d_name);
+        struct sockaddr_un addr;
+        memset(&addr, 0, sizeof addr);
+        addr.sun_family = AF_UNIX;
+        if (n < 6 || strcmp(e->d_name + n - 5, ".sock") || snprintf(addr.sun_path, sizeof addr.sun_path, "%s/%s", dir, e->d_name) >= (int)sizeof addr.sun_path) continue;
+        int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (s < 0) continue;
+        struct timeval tv = { 2, 0 };
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        if (!connect(s, (struct sockaddr *)&addr, sizeof addr)) {
+            char msg[64], cbuf[CMSG_SPACE(sizeof(int))];
+            struct iovec iov = { msg, sizeof msg };
+            struct msghdr m;
+            memset(&m, 0, sizeof m);
+            m.msg_iov = &iov;
+            m.msg_iovlen = 1;
+            m.msg_control = cbuf;
+            m.msg_controllen = sizeof cbuf;
+            ssize_t r = recvmsg(s, &m, MSG_CMSG_CLOEXEC);
+            struct cmsghdr *c = r > 0 ? CMSG_FIRSTHDR(&m) : NULL;
+            int fd = -1;
+            if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) memcpy(&fd, CMSG_DATA(c), sizeof fd);
+            if (fd >= 0) close(fd);
+            if (r > 0) (void)!send(s, "q", 1, MSG_NOSIGNAL);
+        }
+        close(s);
+    }
+    closedir(dd);
+}
 static void qa_end(void) {
     if (qa_server > 0) { kill(qa_server, SIGTERM); for (int i = 0; i < 30 && waitpid(qa_server, NULL, WNOHANG) == 0; i++) sleep_ms(100); kill(qa_server, SIGKILL); waitpid(qa_server, NULL, 0); }
+    qa_end_terms();
     if (qa_daemon > 0) { kill(qa_daemon, SIGTERM); waitpid(qa_daemon, NULL, 0); }
     qa_server = qa_daemon = 0;
     if (qa_dir[0] && !getenv("LORDOS_MCP_KEEP")) nftw(qa_dir, rm_one, 16, FTW_DEPTH | FTW_PHYS);
@@ -830,7 +1049,8 @@ static int qa_start(const char *app) {
     }
     setenv("DBUS_SESSION_BUS_ADDRESS", addr, 1);
     /* the desktop is up when Hands1 answers Status (its shell answers too) */
-    char why[256];
+    char why[HANDS_ERROR_TEXT_MAX];
+    booting = 1;
     for (int i = 0; i < 300; i++) {
         if (waitpid(qa_server, NULL, WNOHANG) == qa_server) { qa_server = 0; fprintf(stderr, "lordos-mcp: lord-server ended (see %s/server.log)\n", qa_dir); return -1; }
         if (!ready(why, sizeof why)) {
@@ -845,6 +1065,9 @@ static int qa_start(const char *app) {
         free(r);
         sleep_ms(800);
     }
+    /* the desktop is set up: from here on the connection has the level it asked for (--level) */
+    booting = 0;
+    level_sync();
     fprintf(stderr, "lordos-mcp: QA desktop ready (%s, demo home %s)\n", sz, home);
     return 0;
 }
@@ -855,12 +1078,14 @@ static volatile sig_atomic_t stop_now;
 static void on_stop(int s) { (void)s; stop_now = 1; }
 
 static void usage(FILE *f) {
-    fprintf(f, "usage: lordos-mcp [--headless APP] [--mode human|machine]\n"
+    fprintf(f, "usage: lordos-mcp [--headless APP] [--mode human|machine] [--level LEVEL]\n"
                "  An MCP server (stdio) for AI agents to use the LordOS desktop (docs/HANDS.md).\n"
                "  claude mcp add -s user lordos-mcp -- lordos-mcp\n"
                "  --headless APP   a private desktop for QA with APP open (notes, files, …); nothing of yours is touched\n"
                "  --mode MODE      how the agent's cursor moves this session: human (glides, hovers, types at a person's pace;\n"
-               "                   the live desktop's default) or machine (at once; the --headless default)\n");
+               "                   the live desktop's default) or machine (at once; the --headless default)\n"
+               "  --level LEVEL    ask for a lower level than the person allows this agent: readonly (look only), safe (no\n"
+               "                   action that runs code), approve (those ask the person) or full; never raises it\n");
 }
 
 int main(int argc, char **argv) {
@@ -869,14 +1094,18 @@ int main(int argc, char **argv) {
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
     const char *headless = NULL;
+    if (mcp_tools_selfcheck()) { fprintf(stderr, "lordos-mcp: a tool has no declared risk\n"); return 2; }
+    { const char *el = getenv("LORDOS_MCP_LEVEL"); if (el && hands_level_of(el)) ask_level = hands_level_of(el); }
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--headless") && i + 1 < argc && hands_name_ok(argv[i + 1])) headless = argv[++i];
         else if (!strcmp(argv[i], "--mode") && i + 1 < argc && hands_mode_of(argv[i + 1]) > 0) session_mode = hands_mode_of(argv[++i]);
+        else if (!strcmp(argv[i], "--level") && i + 1 < argc && hands_level_of(argv[i + 1])) ask_level = hands_level_of(argv[++i]);
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(stdout); return 0; }
         else if (!strcmp(argv[i], "--version")) { puts("lordos-mcp (LordOS)"); return 0; }
         else { usage(stderr); return 2; }
     }
     if (headless) {
+        qa_private = 1;
         snprintf(client_name, sizeof client_name, "QA agent");
         if (qa_start(headless)) return 1;
     }

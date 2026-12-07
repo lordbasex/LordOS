@@ -2,6 +2,7 @@
  * session. No root, nothing written, no programs run; everything that writes a disk or downloads is
  * an admin action (imager/imager_admin.c).
  *
+  *   (pass, below: a SOURCE, js_secsrc.h: a secret field's handle, spent here, or its text as before)
  *   lord.imager.hashPassword(pass)        yescrypt crypt(3) hash ("$y$…", Debian's default), or null.
  *                                         pass: 1..1024 bytes, no NUL. The password never leaves
  *                                         this call; only the hash goes into the first-run file.
@@ -14,6 +15,7 @@
  *                                         folders (raw: uncompressed size from the .xz index), or null */
 #include "js_imager.h"
 #include "js_secret.h"
+#include "js_secsrc.h"
 #include "../fsops.h"
 #include "../imager/imgverify.h"
 #include "../net/netpriv.h"
@@ -32,10 +34,11 @@
 
 static JSValue f_hash(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (argc < 1 || !JS_IsString(argv[0])) return JS_NULL;
-    size_t n = 0;
-    char *p = js_secret_dup(c, argv[0], &n);
-    if (!p) return JS_NULL;
+    if (argc < 1) return JS_NULL;
+    char p[1028];
+    int sn = js_secsrc(c, argv[0], NULL, NULL, NULL, p, sizeof p);
+    if (sn == SECSRC_REFUSED) return js_secsrc_throw(c, sn);
+    size_t n = sn > 0 ? (size_t)sn : 0;
     JSValue r = JS_NULL;
     if (n >= 1 && n <= 1024 && strlen(p) == n) {
         char *salt = crypt_gensalt_ra("$y$", 0, NULL, 0);
@@ -45,18 +48,21 @@ static JSValue f_hash(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
         if (cd) { memset(cd, 0, sizeof *cd); free(cd); }
         free(salt);
     }
-    js_secret_free(p, n);
+    explicit_bzero(p, sizeof p);
     return r;
 }
 
 static JSValue f_psk(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (argc < 2 || !JS_IsString(argv[0]) || !JS_IsString(argv[1])) return JS_NULL;
+    if (argc < 2 || !JS_IsString(argv[0])) { if (argc > 1 && js_secsrc_is(c, argv[1])) { char x[SECSRC_MAX]; js_secsrc(c, argv[1], NULL, NULL, NULL, x, sizeof x); explicit_bzero(x, sizeof x); } return JS_NULL; }
     size_t sn = 0, pn = 0;
+    char pass[SECSRC_MAX];
+    int got = js_secsrc(c, argv[1], NULL, NULL, NULL, pass, sizeof pass);         /* (a field named is spent whatever follows) */
+    if (got == SECSRC_REFUSED) return js_secsrc_throw(c, got);
+    pn = got > 0 ? (size_t)got : 0;
     const char *ssid = JS_ToCStringLen(c, &sn, argv[0]);
-    char *pass = js_secret_dup(c, argv[1], &pn);
     JSValue r = JS_NULL;
-    int ok = ssid && pass && sn >= 1 && sn <= 32 && strlen(ssid) == sn && pn >= 8 && pn <= 63;
+    int ok = ssid && sn >= 1 && sn <= 32 && strlen(ssid) == sn && pn >= 8 && pn <= 63;
     for (size_t i = 0; ok && i < pn; i++) if ((unsigned char)pass[i] < 0x20 || (unsigned char)pass[i] > 0x7e) ok = 0;
     if (ok) {
         uint8_t psk[32];
@@ -67,7 +73,7 @@ static JSValue f_psk(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
         memset(psk, 0, sizeof psk);
         memset(hex, 0, sizeof hex);
     }
-    js_secret_free(pass, pn);
+    explicit_bzero(pass, sizeof pass);
     if (ssid) JS_FreeCString(c, ssid);
     return r;
 }

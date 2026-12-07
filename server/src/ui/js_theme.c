@@ -158,6 +158,13 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
     { "apps.launchFlatpak", 0, JST_ALLOW },
     /* (0.8.9.6.3, approved on 2026-11-28) read-only: whether the input being handled is an AI agent's (Hands) */
     { "hands.injecting", 0, JST_ALLOW },
+    /* (2026-12-06, the maintainer's decision: the desktop cube is open to community themes) what the SDK's facade reaches
+     * through openCube, closeCube, cubeState and switchDesktop. lord-server is the protection, not this list: lord.cube.open
+     * opens only right after the person's own key, click or gesture, checked in C (cube/gate.c), and at a limited rate;
+     * snapshot is rate-limited and never readable; Esc, an agent's input, a prompt, the lock and a capture close it.
+     * Never lord.cube.config (the person's settings: quality, glass, fish) */
+    { "cube.available", 0, JST_ALLOW }, { "cube.state", 0, JST_ALLOW }, { "cube.open", 0, JST_ALLOW }, { "cube.close", 0, JST_ALLOW },
+    { "cube.snapshot", 0, JST_ALLOW }, { "cube.forget", 0, JST_ALLOW },
     { "keyboard.current", 0, JST_ALLOW }, { "keyboard.list", 0, JST_ALLOW },
     { "input.pointerAccent", 0, JST_ALLOW },
     /* a style pack (sdk/appskins.jsx, docs/THEMES-GUIDE.md "Style packs"): data only, checked by lord-server: two pointer

@@ -8,6 +8,8 @@
 // itself), so a click on a menu over the Dock goes to the menu.
 //
 //   base (0)      the theme's own tree: wallpaper, desktop widgets, windows (tree order)
+//   fullscreen    a window full screen in its own desktop (0.8.10, docs/DESKTOPS.md "Full screen"): over the windows,
+//                 under the Dock and the bars, which hide there and come back over it at their edge
 //   dock          the Dock / the Classic taskbar
 //   menubar       the top menu bar
 //   floating      fullscreen and picture-in-picture windows (above the Dock and the bar)
@@ -20,7 +22,7 @@
 //                 draws in, so no tooltip, drag image or community theme's surface covers them)
 //   system        system prompts: permissions, passwords and the keyring, Bluetooth pairing,
 //                 «keep this display?», the file chooser
-//   agent         Hands' banner, "Claude / Lumo is using your computer" with Stop (sdk/hands.jsx, docs/HANDS.md): part of
+//   agent         Hands' banner, "Claude / Alma is using your computer" with Stop (sdk/hands.jsx, docs/HANDS.md): part of
 //                 the system band (100 and above), which an AI agent never reads, clicks or sees, and no theme reaches; it
 //                 doesn't take the keyboard
 //   input         the input method's candidate window and the on-screen keyboard (they serve the field below)
@@ -48,9 +50,10 @@ import { AppWindowContext } from './components.jsx';
 import { direction } from './i18n.js';
 import { wm, windows } from './windows.js';
 import { useStore } from './store.js';
+import { useBarHold } from './barreveal.js';
 
 export const LAYERS = Object.freeze({
-  dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
+  fullscreen: 5, dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
   tooltip: 80, drag: 90, notification: 95, system: 100, agent: 105, input: 110, capture: 120,
 });
 
@@ -79,6 +82,13 @@ export function Layer({ name, children }) {
   return createPortal(name === 'modal' && win?.id ? h(SheetBox, { win: win.id }, children) : children, c);
 }
 
+// <Portal host={view}>…</Portal>: draws its children inside another View of the same window (a page's sheet over the
+// whole pane instead of the column it was opened from). host: that View's instance (ref={setHost} with useState); none
+// yet: in place. Events bubble to the host, and what the host's ancestors say holds (handsDeny, protected).
+export function Portal({ host, children }) {
+  return host ? createPortal(children, host) : h(Fragment, null, children);
+}
+
 // ---- an app window's sheet ----
 
 const sizeOf = (inst) => { try { const r = inst ? lord.getLayout(inst.id) : null; return r && r[2] > 0 && r[3] > 0 ? { w: r[2], h: r[3] } : null; } catch (e) { return null; } };
@@ -103,10 +113,20 @@ export function useWindowSheetArea() {
 
 // children: nodes, or a function of useWindowSheetArea()'s area. Positioned from the host's top left (0, 0). Outside an
 // app window (a scene rendering a page alone) it falls back to the modal layer.
+// how many <WindowSheet>s each window shows now (Hands' events: "a sheet opened in this window", never what it holds)
+const sheetCounts = new Map();
+export const windowSheetCount = (id) => sheetCounts.get(id) || 0;
+
 export function WindowSheet({ children }) {
   const win = useContext(AppWindowContext);
   const area = useWindowSheetArea();
   const host = win?.overlayHost || null;
+  const wid = host && win?.id != null ? win.id : null;
+  useEffect(() => {
+    if (wid == null) return undefined;
+    sheetCounts.set(wid, (sheetCounts.get(wid) || 0) + 1);
+    return () => { const n = (sheetCounts.get(wid) || 1) - 1; if (n > 0) sheetCounts.set(wid, n); else sheetCounts.delete(wid); };
+  }, [wid]);
   const body = typeof children === 'function' ? children(area) : children;
   if (!host) return win?.id != null ? null : h(Layer, { name: 'modal' }, body);
   return createPortal(h(View, {
@@ -127,6 +147,8 @@ export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
   const close = useRef(onClose);
   close.current = onClose;
   const a = anchor && typeof anchor === 'object' && 'current' in anchor ? anchor.current : anchor;
+  // a pop-up of the shell itself (a status item's panel, the privacy panel): a bar that hides stays while it is open
+  useBarHold(shell && !win);
   useEffect(() => {
     if (!onClose) return undefined;
     const offPtr = addListener('pointerdown', (e) => {

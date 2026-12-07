@@ -11,7 +11,7 @@
     "es": "Apps web y PWA instaladas como apps de LordOS de verdad: cada una con su propia ventana, ícono en el Dock, cuentas y permisos, aparte de tu navegador. Nuevo en la 0.8.8.8.",
     "pt": "Apps web e PWAs instalados como apps de verdade do LordOS: cada um com janela própria, ícone no Dock, contas e permissões, separados do seu navegador. Novo na 0.8.8.8."
   },
-  "lumo": {
+  "alma": {
     "pose": "wave",
     "intro": {
       "en": "Your chat, your mail, your whiteboard: they don't have to live in browser tabs. I give each one a window, a Dock icon and a room of its own, and I keep the door locked between them.",

@@ -10,6 +10,19 @@
   "disk.unmounted": "Ayrıldı",
   "disk.unmountedPath": "{path} ayrıldı",
   "disk.verified": "Yoxlanıldı (SHA-256 {sha256})",
+  "disk.resize.windowsChkdsk": "Digər əməliyyat sistemi növbəti dəfə başlayanda bu bölməni yoxlayacaq (chkdsk). Bu normaldır",
+  "disk.resize.plugIn": "Kompüter batareyadan işləyir: tətbiq etməzdən əvvəl onu elektrik şəbəkəsinə qoşun",
+  "disk.resize.batteryLow": "Batareya 50%-dən aşağıdır: kompüteri elektrik şəbəkəsinə qoşun, əks halda tətbiq rədd ediləcək",
+  "disk.resize.xfsGrowOnly": "XFS böyüyə bilər, amma kiçilə bilməz",
+  "disk.resize.backupFirst": "Bölməni kiçiltməzdən əvvəl vacib faylların ehtiyat nüsxəsini çıxarın",
+  "disk.resize.restoringTable": "Əvvəlki bölmə cədvəli geri qaytarılır",
+  "disk.resize.tableRestored": "Əvvəlki bölmə cədvəli olduğu kimi geri qayıtdı",
+  "disk.resize.writingTable": "Bölmə cədvəli yazılır",
+  "disk.resize.shrinkingFs": "Fayl sistemi kiçildilir",
+  "disk.resize.growingFs": "Fayl sistemi böyüdülür",
+  "disk.resize.kernelRefused": "Sistem yeni ölçünü qəbul etmədi ({errno})",
+  "disk.resize.sandboxFailed": "Fayl sistemi aləti qorunan rejimində işə salına bilmədi",
+  "disk.resize.tableSaved": "Bölmə cədvəli {path} yerində saxlanıldı",
   "hw.caseSet": "Korpus: {case}",
   "hw.firmwareChecked": "Proqram təminatı yoxlanıldı",
   "hw.memoryNoTables": "Proqram təminatı heç bir yaddaş modulu göstərmir",
@@ -32,6 +45,7 @@
   "install.stepFailed": "{program} uğursuz oldu (kod {code})",
   "install.timezoneWarning": "Xəbərdarlıq: saat qurşağını təyin etmək mümkün olmadı",
   "install.tabletPowerWarning": "Xəbərdarlıq: planşet üçün qidalanma düyməsini təyin etmək mümkün olmadı",
+  "install.grubMetaWarning": "Xəbərdarlıq: GRUB-un {package} paketi qurula bilmədi. Sistem açılır, lakin GRUB yeniləmələri yükləyicini yeniləməyəcək",
   "lang.installed": {
     "one": "“{lang}” üçün {count} paket quraşdırıldı",
     "other": "“{lang}” üçün {count} paket quraşdırıldı"
@@ -174,5 +188,11 @@
   "gpu.memlockSet": "Maşınların kilidləyə biləcəyi yaddaş saxlanıldı",
   "vm.memlockSet": "Maşının yaddaşı kilidləndi",
   "dkms.mokState": "Secure Boot açarı: {state}",
-  "dkms.mokPassword": "Açar növbəti yenidən başlatmada qeydiyyata salınacaq."
+  "dkms.mokPassword": "Açar növbəti yenidən başlatmada qeydiyyata salınacaq.",
+  "net.managedWifi": "{name} indi LordOS tərəfindən idarə olunur. Wi-Fi şəbəkənizi seçin və parolunu yazın.",
+  "install.dryRun": "Sınaq: heç nə yazılmadı; {count} yazma edilərdi",
+  "install.bios.restoring": "Diskin başlanğıcı və BIOS yükləmə bölməsi geri qoyulur",
+  "install.bios.restored": "Diskin başlanğıcı və BIOS yükləmə bölməsi əvvəlki kimidir",
+  "install.bios.restoreFailed": "Diskin başlanğıcını geri qoymaq mümkün olmadı. Nüsxələr {sector0} və {biosgrub} içindədir",
+  "install.bios.notRestored": "Diskin başlanğıcını geri qoymaq mümkün olmadı"
 }

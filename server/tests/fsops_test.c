@@ -13,6 +13,7 @@
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
+#include "timescale.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -103,7 +104,7 @@ static void test_move_busy_folder(void) {
     r = job_end(id, 9000, err, sizeof err);
     double took = now_s() - t0;
     CHECK(r == 0 && !strncmp(err, "fs.moveRemoveFailed", 19));
-    CHECK(took < 5.5);                               /* at most ~5 s in all */
+    CHECK(took < 5 + 0.5 * test_time_scale());       /* at most ~5 s in all */
     CHECK(busy_calls >= 2 && busy_calls <= 8);
     CHECK(!lstat(src, &a) && S_ISDIR(a.st_mode));    /* the folder itself is left, only rmdir was tried again */
     fsops_test_rmdir = rmdir;
@@ -299,6 +300,10 @@ int main(void) {
     path(a, ".config/lordos/flatpak-folders.json");      /* (0.8.9.6.3) the folders each Flatpak app may change: only the person */
     CHECK(fsops_protected(a));
     path(a, ".config/lordos/flatpak-folders.json.tmp");
+    CHECK(fsops_protected(a));
+    path(a, ".config/lordos/machines-transfer.json");    /* (0.8.10, #292) which machines may write into their transfer folder */
+    CHECK(fsops_protected(a));
+    path(a, ".config/lordos/machines-transfer.json.tmp");
     CHECK(fsops_protected(a));
 
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
@@ -562,6 +567,63 @@ int main(void) {
         CHECK(fsops_name_too_long(name));                  /* a bare name */
         CHECK(!fsops_name_too_long("/etc/passwd"));        /* outside the home, short: not this answer */
         CHECK(!fsops_name_too_long(NULL));
+    }
+
+    /* Hands' action log (hands/handslog.h): closed to lord.fs by its path as written, and by where it really is when
+     * ~/.local/state is a link to a folder elsewhere (security review of the Hands levels) */
+    {
+        char lex[PATH_MAX], out[PATH_MAX + 64], real[PATH_MAX], ln[PATH_MAX], away[] = "/tmp/lord-fsops-handslog-XXXXXX";
+        snprintf(lex, sizeof lex, "%s/.local/state/lordos/hands/actions.log", H);
+        CHECK(fsops_protected(lex) && !fsops_readable(lex));
+        CHECK(mkdtemp(away) != NULL);
+        snprintf(out, sizeof out, "mkdir -p '%s/lordos/hands' '%s/linked' && : > '%s/lordos/hands/actions.log'", away, H, away);
+        if (system(out)) {}
+        snprintf(ln, sizeof ln, "%s/linked/state", H);
+        CHECK(!symlink(away, ln));
+        snprintf(out, sizeof out, "%s/linked/state/lordos/hands", H);
+        CHECK(realpath(out, real) != NULL && strncmp(real, H, strlen(H)) != 0);     /* it really is outside the home */
+        snprintf(out, sizeof out, "%s/actions.log", real);
+        CHECK(fsops_readable(out) && !fsops_protected(out));                        /* the lexical rule alone misses it */
+        fsops_protect_hands(real);
+        CHECK(!fsops_readable(out) && fsops_protected(out) && !fsops_readable(real) && fsops_protected(real));
+        {   /* (2026-12-03) the audit trail's files (hands/handsaudit.h): every stream, every rotated segment, its settings and
+             * the file they are written to first, by the path as written and by the real one */
+            static const char *const names[] = { "audit.jsonl", "audit.1.jsonl", "audit.31.jsonl", "audit-reads.jsonl", "audit-reads.3.jsonl",
+                                                 "audit-control.jsonl", "audit-control.1.jsonl", "audit.conf", "audit.conf.tmp" };
+            for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+                char g[PATH_MAX + 64];
+                snprintf(g, sizeof g, "%s/.local/state/lordos/hands/%s", H, names[i]);
+                CHECK(fsops_protected(g) && !fsops_readable(g));
+                snprintf(g, sizeof g, "%s/%s", real, names[i]);
+                CHECK(fsops_protected(g) && !fsops_readable(g));
+            }
+        }
+        {   /* (step 3) the persistent grant and its token live in the same folder: closed by the real path as well */
+            char g[PATH_MAX + 16];
+            snprintf(g, sizeof g, "%s/grant", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+            snprintf(g, sizeof g, "%s/token", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+            snprintf(g, sizeof g, "%s/token.new", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+        }
+        {   /* the folders above it hold a protected path (the Cleaner's rule), and the resolved gate knows it too */
+            char up[PATH_MAX];
+            snprintf(up, sizeof up, "%s", real);
+            char *sl = strrchr(up, '/');
+            if (sl) *sl = 0;
+            CHECK(fsops_protected_below(up) && !fsops_protected_below(real) && fsops_protected_resolved(up) && fsops_protected_resolved(real));
+        }
+        snprintf(out, sizeof out, "%s-other/x", real);
+        CHECK(fsops_readable(out));                                                 /* a sibling with the same prefix is not it */
+        fsops_protect_hands("relative");
+        snprintf(out, sizeof out, "%s/actions.log", real);
+        CHECK(fsops_readable(out));                                                 /* not a path: cleared */
+        fsops_protect_hands(real);
+        fsops_protect_hands(NULL);
+        CHECK(fsops_readable(out) && fsops_protected(lex));                         /* cleared; the written path still holds */
+        snprintf(out, sizeof out, "rm -rf '%s'", away);
+        if (system(out)) {}
     }
 
     char cmd[300];

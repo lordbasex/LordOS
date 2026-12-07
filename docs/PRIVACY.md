@@ -1,9 +1,10 @@
 # Privacy: app isolation and permissions (M8)
 
-LordOS isolates third-party apps (`.lpk`) and controls what each one can use (camera,
+LordOS isolates installed native apps (`.lpk`) and controls what each one can use (camera,
 microphone, files, network…) with per-app permissions and system-drawn prompts: the system asks the
 first time and the user decides. See also [SIGNING.md](SIGNING.md) (signed packages) and
-[NATIVE-APPS.md](NATIVE-APPS.md).
+[NATIVE-APPS.md](NATIVE-APPS.md). For now only LordOS's own `.lpk` packages can be installed; apps from other authors
+are planned for 1.0, and the isolation below is what they will run under.
 
 ## Status
 
@@ -562,7 +563,7 @@ Where it knows from (`sdk/capturemodel.js`, `sdk/capturestatus.jsx`, `server/tes
 | `lord.media` in native apps (`sdk/media.js` → `markDeviceUse`) | — | per app, with a preview | per app |
 | The broker, for isolated `.lpk` apps (`device` events) | — | per app | per app |
 | The PipeWire guard (`server/src/sec/pwguard.c`, hw event `capture-use`) | a stream linked to a shared screen | a stream linked to a camera | a stream linked to a microphone |
-| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; in development) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
+| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; since 0.8.9.6.2) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
 
 The PipeWire guard follows every link from a capture node (a microphone, a camera, lord-screencast's screen) into a
 capture stream, and names the stream's owner as it does for the restrictions: the PID's cgroup and the launcher's scope,
@@ -570,7 +571,7 @@ a Flatpak app by its sandbox, and a PulseAudio client's own word (`application.p
 connections it really holds. lord-server's own streams are left out: they are the recordings and calls it makes for an
 app, already shown under that app.
 
-A camera opened directly (in development, awaiting the maintainer's approval): WebKit's web process opens the camera
+A camera opened directly (since 0.8.9.6.2): WebKit's web process opens the camera
 itself (docs/WEBAPPS.md, "Cameras"), and so does a Linux app using V4L2, so neither passes the PipeWire guard. lord-server
 watches every `/dev/video*` node with inotify (`IN_OPEN`, `IN_CLOSE`: a watch is on the inode, so an open inside WebKit's
 sandbox counts too; no privileges, no device opened) and 300 ms after a change, and every 3 s while one is held, lists
@@ -596,7 +597,7 @@ restore token) still names it from what the kernel says (`sec/appid.h`, "only to
   even that is known; shown and never hidden, with nothing to turn off from the panel.
 
 Not covered: a program that opens an ALSA capture device itself, without PipeWire, isn't seen by the indicator (one that
-opens `/dev/video*` itself is, as "A camera opened directly" above, in development); "no camera" still blocks it through the device rules
+opens `/dev/video*` itself is, as "A camera opened directly" above, since 0.8.9.6.2); "no camera" still blocks it through the device rules
 (docs/FIREWALL.md). A capture stream that is linked but paused counts as in use. The remote desktop's viewers keep their
 own notice (`RemoteBadge`, docs/REMOTE.md).
 
@@ -607,7 +608,7 @@ own notice (`RemoteBadge`, docs/REMOTE.md).
 
 ## Protected windows
 
-**In development** (approved by the maintainer on 2026-11-23, isolation layer 8 of the Whonix group, VIRTUALIZATION.md
+**Since 0.8.9.6** (approved by the maintainer on 2026-11-23, isolation layer 8 of the Whonix group, VIRTUALIZATION.md
 §19; useful for any window). A protected window never appears in anything that captures the screen. On the physical
 display it shows normally; in a capture it is an **opaque neutral fill** (`PAINT_PROTECT_FILL`, r = g = b) with a small
 lock and the label "Protected window" in the person's language (`privacy.protectedCapture`, set by the shell through

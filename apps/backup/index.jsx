@@ -4,10 +4,11 @@
 // schedule and exclusions, shows progress, and lets you browse backups by date and restore a
 // file, a folder or everything.
 import {
-  View, Text, ScrollView, Segmented, Toggle, Button, TextInput, useTheme, useBackup, backup, fs, wm, t as tr, errorText,
+  View, Text, ScrollView, Segmented, Toggle, Button, TextInput, PasswordField, usePassword, samePasswords, useTheme, useBackup, backup, fs, wm, t as tr, errorText,
   formatBytes, formatDate, formatTime, formatNumber, direction,
   Toolbar, ToolbarButton, ToolbarSpacer, MenuButton, SidebarItem, SectionTitle, EmptyState, GroupBox, FormRow, Hairline, spacing, typeScale,
   useSidebar, SidebarToggle, SidebarOverlay, cloudModel, FilePicker, NO_SELECTION, clickSelect, SkinRegion, useSkinned, commandBar, pickCommand,
+  useSettings, menuBarPrefs, menuBarPatch,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace } from './model.js';
@@ -183,6 +184,7 @@ function Settings({ st }) {
   const [destErr, setDestErr] = useState('');      // a destination lord-server refused (backup.destInHome, destCloud, …)
   const [typing, setTyping] = useState(false);     // the typed-path row, hidden until "Type a Path…"
   const [exErr, setExErr] = useState('');
+  const [prefs, setPrefs] = useSettings();        // settings.menuBar.backup: the item by the clock (sdk/backupstatus.jsx)
   const [picking, setPicking] = useState(null);   // 'dest' | 'exclude': the system file dialog, in folder mode (#200)
   const home = useMemo(() => { try { return fs.home(); } catch (e) { return ''; } }, []);
   const save = (c, onErr = setErr) => {
@@ -295,6 +297,15 @@ function Settings({ st }) {
                 </View>
                 <Toggle small on={cfg.pauseOnBattery !== false} onChange={(v) => save({ ...cfg, pauseOnBattery: v })} />
               </Row>
+              {/* the item by the clock, like Time Machine's (sdk/backupstatus.jsx); off until turned on; the same key as
+                  Settings → Desktop & Dock → Menu Bar */}
+              <Row style={{ minHeight: 48, gap: spacing.m, paddingVertical: spacing.s }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Label>{tr('backup.menuBar')}</Label>
+                  <Label dim size={typeScale.caption} style={{ lineHeight: 1.35 }}>{tr('backup.menuBarHint')}</Label>
+                </View>
+                <Toggle small on={menuBarPrefs(prefs).backup} onChange={(v) => setPrefs(menuBarPatch(prefs, 'backup', v))} />
+              </Row>
             </GroupBox>
             <GroupBox title={tr('backup.exclude')} footer={tr('backup.excludeHelp')}>
               {(cfg.exclude || []).map((x) => (
@@ -331,21 +342,27 @@ function Settings({ st }) {
 // ---- Encryption (Monocypher: chunked XChaCha20-Poly1305, key from Argon2id) ----
 function Encryption({ st, cfg, save }) {
   const th = useTheme();
-  const [p1, setP1] = useState('');
-  const [p2, setP2] = useState('');
+  // the passphrase is typed into secret fields when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): then it never
+  // is in JavaScript, and lord.backup.unlockSecret reads it natively from the fields' handles
+  const p1 = usePassword();
+  const p2 = usePassword();
   const [err, setErr] = useState('');
   const [wantOn, setWantOn] = useState(false);
   const destEnc = !!(st && st.destEncrypted);
   const locked = !!(st && st.locked);
   const busy = st && st.state === 'unlocking';
   const u = st?.unlock;
-  useEffect(() => { if (u && u.done && u.ok) { setP1(''); setP2(''); setWantOn(false); } }, [u && u.done, u && u.ok]);
+  useEffect(() => { if (u && u.done && u.ok) { p1.clear(); p2.clear(); setWantOn(false); } }, [u && u.done, u && u.ok]);
   const run = (fn) => { setErr(''); try { fn(); } catch (e) { setErr(String(e.message || e)); } };
   const turnOn = () => {
-    if (p1.length < 8) { setErr(tr('backup.encShort')); return; }
-    if (p1 !== p2) { setErr(tr('backup.encMismatch')); return; }
-    run(() => { if (!cfg.encrypt) save({ ...cfg, encrypt: true }); backup.unlock(p1, true); });
+    if (p1.chars < 8) { setErr(tr('backup.encShort')); return; }
+    if (!samePasswords(p1, p2)) { setErr(tr('backup.encMismatch')); return; }
+    run(() => {
+      if (!cfg.encrypt) save({ ...cfg, encrypt: true });
+      if (p1.native) { if (backup.unlockSecret(p1.take(), p2.take(), true) === false) setErr(tr('backup.encMismatch')); } else backup.unlock(p1.text, true);
+    });
   };
+  const unlock = () => run(() => { if (p1.native) backup.unlockSecret(p1.take(), 0, false); else backup.unlock(p1.text, false); });
   const setup = !destEnc && (wantOn || cfg.encrypt);
   const msg = busy ? tr('backup.encWorking') : u && u.done && !u.ok ? errText(u.error) : err;
   return (
@@ -360,10 +377,10 @@ function Encryption({ st, cfg, save }) {
       {setup ? (
         <View style={{ gap: spacing.s, paddingVertical: spacing.m }}>
           <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.encWarn')}</Label>
-          <TextInput secure value={p1} onChange={setP1} placeholder={tr('backup.encPass')} />
-          <TextInput secure value={p2} onChange={setP2} placeholder={tr('backup.encPass2')} onSubmit={turnOn} />
+          <PasswordField field={p1} placeholder={tr('backup.encPass')} />
+          <PasswordField field={p2} placeholder={tr('backup.encPass2')} onSubmit={turnOn} />
           <Row style={{ justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.xs }}>
-            <Button label={tr('backup.encNo')} onClick={() => { setWantOn(false); setP1(''); setP2(''); if (cfg.encrypt) save({ ...cfg, encrypt: false }); }} />
+            <Button label={tr('backup.encNo')} onClick={() => { setWantOn(false); p1.clear(); p2.clear(); if (cfg.encrypt) save({ ...cfg, encrypt: false }); }} />
             <Button label={tr('backup.encTurnOn')} primary onClick={turnOn} />
           </Row>
         </View>
@@ -372,8 +389,8 @@ function Encryption({ st, cfg, save }) {
         <View style={{ gap: spacing.s, paddingVertical: spacing.m }}>
           <Label dim size={typeScale.callout} style={{ lineHeight: 1.35 }}>{tr('backup.encLocked')}</Label>
           <Row style={{ gap: spacing.s }}>
-            <TextInput secure value={p1} onChange={setP1} placeholder={tr('backup.encPass')} style={{ flex: 1 }} onSubmit={() => run(() => backup.unlock(p1, false))} />
-            <Button label={tr('backup.encUnlock')} primary onClick={() => run(() => backup.unlock(p1, false))} />
+            <PasswordField field={p1} placeholder={tr('backup.encPass')} style={{ flex: 1 }} onSubmit={unlock} />
+            <Button label={tr('backup.encUnlock')} primary onClick={unlock} />
           </Row>
         </View>
       ) : null}

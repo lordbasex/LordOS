@@ -72,7 +72,7 @@ export function BlocklistsPrivacy() {
   const on = st.lists.filter((l) => l.on).length;
   return (
     // handsDeny: the blocklists are the person's own (docs/HANDS.md)
-    <View handsDeny style={{ gap: 20 }}>
+    <View handsDeny="never" style={{ gap: 20 }}>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22, paddingHorizontal: spacing.xs, gap: spacing.s }}>
           <Text style={{ flex: 1, fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('firewall.lists.title')}</Text>

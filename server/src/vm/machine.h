@@ -284,6 +284,7 @@ typedef struct {
     int cpus;
     long ram_mb;
     int kvm;                            /* /dev/kvm can be opened */
+    int kvm_device;                     /* /dev/kvm is there (kvm 0 with it: this account isn't allowed to open it) */
     int gicv3;                          /* arm64: the interrupt controller is GICv3 (or v4), so KVM can give a guest a GICv3;
                                          * the Raspberry Pi 5's GIC-400 is GICv2 (measured: "KVM does not support GICv3
                                          * emulation") */

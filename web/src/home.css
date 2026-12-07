@@ -1,4 +1,4 @@
-/* lordos.org home page only: hero laptop and slideshow, apps teaser, download, support, Lumo,
+/* lordos.org home page only: hero laptop and slideshow, apps teaser, download, support, Alma,
    language banner. Loaded after site.css on the home pages. */
 /* hero laptop (drawn in CSS) with the slideshow, and the stats row below it */
 .laptop{position:relative;margin:0 auto;max-width:1000px;padding:0 4%}
@@ -108,12 +108,12 @@ pre::-webkit-scrollbar-thumb,.table::-webkit-scrollbar-thumb{background:#4A4775;
 .pay{display:flex;flex-wrap:wrap;gap:12px}
 .pay-note{font-size:13px;color:var(--subtle)}
 
-/* lumo + about */
-.lumo{padding-top:24px;padding-bottom:80px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
-.lumo-txt{flex:1 1 380px;min-width:0}
-.lumo-txt p.t{margin:14px 0 0;font-size:17px;line-height:1.6;color:var(--muted)}
-.lumo-imgs{flex:1 1 380px;display:flex;gap:12px;justify-content:center;min-width:0}
-.lumo-imgs img{width:min(46%,240px);height:auto}
+/* alma + about */
+.alma{padding-top:24px;padding-bottom:80px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.alma-txt{flex:1 1 380px;min-width:0}
+.alma-txt p.t{margin:14px 0 0;font-size:17px;line-height:1.6;color:var(--muted)}
+.alma-imgs{flex:1 1 380px;display:flex;gap:12px;justify-content:center;min-width:0}
+.alma-imgs img{width:min(46%,240px);height:auto}
 .about{background:var(--surface);border-top:1px solid var(--line-2)}
 .about .wrap{padding-top:80px;padding-bottom:80px;display:flex;flex-direction:column;gap:32px}
 .about .sub{font-size:17px;line-height:1.6}
@@ -227,5 +227,5 @@ pre::-webkit-scrollbar-thumb,.table::-webkit-scrollbar-thumb{background:#4A4775;
 @keyframes pi-drift{from{transform:translate(0,0) rotate(-4deg)}to{transform:translate(-30px,24px) rotate(3deg)}}
 @keyframes pi-twinkle{0%,100%{opacity:.15}50%{opacity:.9}}
 @media (prefers-reduced-motion:reduce){.pi-crown,.pi-gem,.pi-sky i,.pi-art .pi-art-box{animation:none}}
-.pi-lumo{flex:0 0 auto;width:120px;height:auto;animation:pi-float 5s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.pi-lumo{animation:none}}
+.pi-alma{flex:0 0 auto;width:120px;height:auto;animation:pi-float 5s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.pi-alma{animation:none}}

@@ -1,15 +1,18 @@
 /* smtp.c — composing (MIME) and sending (SMTP submission) for lord-maild (see maild.h).
  *
- * Messages are built here, never by JS: headers are encoded (RFC 2047/2231), bodies go out as
- * quoted-printable, attachments as base64 read from the fds lord-server opened for the files the
- * user picked. Submission is on 465 (implicit TLS) or 587 (STARTTLS, required), with AUTH PLAIN
- * or LOGIN, or AUTH XOAUTH2 for a Microsoft sign-in account (oauth.h, oauthm.c). One sender thread serves every account, plus the "send later" outbox. */
+ * Messages are built by compose.c, never by JS (headers encoded, bodies quoted-printable, attachments and
+ * inline images base64 from the fds lord-server opened for the files the user picked). Submission is on 465 (implicit TLS) or 587 (STARTTLS, required), with AUTH PLAIN
+ * or LOGIN, or AUTH XOAUTH2 for a Microsoft sign-in account (oauth.h, oauthm.c). One sender thread serves every account, plus the "send later" outbox and the follow-ups
+ * (outboxd.c). */
 #include "maild.h"
 #include "mime.h"
 #include "oauth.h"
+#include "compose.h"
+#include "outbox.h"
 
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <stdio.h>
@@ -21,160 +24,38 @@
 #include <time.h>
 #include <unistd.h>
 
-#define ATT_MAX   ((size_t)25 << 20)
-#define TOTAL_MAX ((size_t)35 << 20)
-
-static void rand_hex(char *out, size_t bytes) {
-    unsigned char r[32];
-    if (bytes > sizeof r) bytes = sizeof r;
-    if (getrandom(r, bytes, 0) != (ssize_t)bytes) for (size_t i = 0; i < bytes; i++) r[i] = (unsigned char)(rand() ^ (int)time(NULL));
-    for (size_t i = 0; i < bytes; i++) sprintf(out + i * 2, "%02x", r[i]);
+/* a signature image from our own cache (compose.h; the id is validated there) */
+static char *sig_load(const char *id, size_t *n, void *u) {
+    (void)u;
+    char rel[64];
+    if (!sigimg_id_ok(id)) return NULL;
+    snprintf(rel, sizeof rel, "sigimg/%s", id);
+    return fs_read(rel, n, SIGIMG_MAX_BYTES);
 }
 
-static void hdr(JBuf *b, const char *name, const char *value) {
-    if (!value || !*value) return;
-    char *e = mime_encode_header(value);
-    if (!e) return;
-    jb_raw(b, name);
-    jb_raw(b, ": ");
-    jb_raw(b, e);
-    jb_raw(b, "\r\n");
-    free(e);
-}
-
-static int valid_email(const char *e) {
-    if (!e || !*e || strlen(e) > 254 || !strchr(e, '@')) return 0;
-    for (const char *c = e; *c; c++) if ((unsigned char)*c <= 0x20 || *c == '<' || *c == '>' || *c == ',' || *c == ';' || *c == '"' || *c == '\\' || *c == 0x7f) return 0;
-    return 1;
-}
-
-static void addr_hdr(JBuf *b, const char *name, const JVal *list) {
-    if (!list || list->type != J_ARR || !list->kid) return;
-    jb_raw(b, name);
-    jb_raw(b, ": ");
-    int first = 1;
-    for (const JVal *x = list->kid; x; x = x->next) {
-        const char *e = json_str(x, "email");
-        if (!valid_email(e)) continue;
-        char *f = mime_format_addr(json_str(x, "name"), e);
-        if (!f) continue;
-        if (!first) jb_raw(b, ",\r\n ");
-        jb_raw(b, f);
-        free(f);
-        first = 0;
+char *compose_message_n(Account *a, const JVal *m, int *fds, int nfds, size_t *olen, char *msgid, size_t mcap, int *natt, char *err, size_t ecap) {
+    pthread_mutex_lock(&G);
+    char name[160], email[256];
+    snprintf(name, sizeof name, "%s", a->full_name);
+    snprintf(email, sizeof email, "%s", a->email);
+    /* an identity (Mail stage 7): only one of the account's own aliases from the accounts file */
+    const char *want = json_str(m, "fromEmail");
+    for (const char *l = a->aliases; want && *want && *l;) {
+        const char *tab = strchr(l, '\t'), *nl = tab ? strchr(tab, '\n') : NULL;
+        if (!tab || !nl) break;
+        if ((size_t)(nl - tab - 1) == strlen(want) && !strncasecmp(tab + 1, want, strlen(want))) {
+            snprintf(name, sizeof name, "%.*s", (int)(tab - l), l);
+            snprintf(email, sizeof email, "%.*s", (int)(nl - tab - 1), tab + 1);
+            break;
+        }
+        l = nl + 1;
     }
-    jb_raw(b, "\r\n");
-}
-
-static void text_part(JBuf *b, const char *type, const char *text, const char *extra_params) {
-    jb_printf(b, "Content-Type: %s; charset=utf-8%s\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", type, extra_params ? extra_params : "");
-    size_t ql;
-    char *q = qp_encode(text ? text : "", text ? strlen(text) : 0, &ql);
-    if (q) { jb_raw(b, q); free(q); }
-    jb_raw(b, "\r\n");
-}
-
-static char *read_fd(int fd, size_t *n, size_t max) {
-    struct stat st;
-    *n = 0;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (size_t)st.st_size > max) return NULL;
-    char *buf = malloc((size_t)st.st_size + 1);
-    if (!buf) return NULL;
-    size_t got = 0;
-    while (got < (size_t)st.st_size) {
-        ssize_t r = pread(fd, buf + got, (size_t)st.st_size - got, (off_t)got);
-        if (r <= 0) { if (r < 0 && errno == EINTR) continue; break; }
-        got += (size_t)r;
-    }
-    *n = got;
-    return buf;
-}
-
-static void pct(JBuf *b, const char *s) {
-    for (; *s; s++) {
-        unsigned char c = (unsigned char)*s;
-        if (isalnum(c) || strchr("!#$&+-.^_`|~", c)) { char t[2] = { (char)c, 0 }; jb_raw(b, t); }
-        else jb_printf(b, "%%%02X", c);
-    }
+    pthread_mutex_unlock(&G);
+    return compose_build(name, email, m, fds, nfds, sig_load, NULL, time(NULL), olen, msgid, mcap, natt, err, ecap);
 }
 
 char *compose_message(Account *a, const JVal *m, int *fds, int nfds, size_t *olen, char *msgid, size_t mcap, char *err, size_t ecap) {
-    JBuf b;
-    jb_init(&b);
-    char date[64];
-    mime_format_date(time(NULL), date, sizeof date);
-    jb_printf(&b, "Date: %s\r\n", date);
-    char *from = mime_format_addr(a->full_name, a->email);
-    if (!from || !valid_email(a->email)) { free(from); jb_free(&b); snprintf(err, ecap, "bad sender address"); return NULL; }
-    jb_printf(&b, "From: %s\r\n", from);
-    free(from);
-    addr_hdr(&b, "To", json_get(m, "to"));
-    addr_hdr(&b, "Cc", json_get(m, "cc"));
-    hdr(&b, "Subject", json_str(m, "subject"));
-    const char *dom = strchr(a->email, '@') + 1;
-    char rnd[40];
-    rand_hex(rnd, 16);
-    snprintf(msgid, mcap, "<%s@%s>", rnd, dom);
-    jb_printf(&b, "Message-ID: %s\r\n", msgid);
-    const char *irt = json_str(m, "inReplyTo"), *refs = json_str(m, "references");
-    /* threading headers: ids only (no line breaks smuggled in) */
-    if (irt && *irt && !strpbrk(irt, "\r\n")) jb_printf(&b, "In-Reply-To: %.*s\r\n", 998, irt);
-    if (refs && *refs && !strpbrk(refs, "\r\n")) jb_printf(&b, "References: %.*s\r\n", 3000, refs);
-    jb_raw(&b, "MIME-Version: 1.0\r\nX-Mailer: LordOS Mail\r\n");
-    const char *text = json_str(m, "text"), *html = json_str(m, "html");
-    const char *ics = json_str(m, "calendar"), *icsm = json_str(m, "calendarMethod");
-    const JVal *atts = json_get(m, "attachments");
-    int natt = nfds;
-    char bm[48], ba[48];
-    rand_hex(rnd, 12);
-    SNPF(bm, sizeof bm, "=_lordos_m_%s", rnd);
-    rand_hex(rnd, 12);
-    SNPF(ba, sizeof ba, "=_lordos_a_%s", rnd);
-    int mixed = natt > 0;
-    int alt = (html && *html) || (ics && *ics);
-    if (mixed) jb_printf(&b, "Content-Type: multipart/mixed; boundary=\"%s\"\r\n\r\nThis is a multi-part message in MIME format.\r\n--%s\r\n", bm, bm);
-    if (alt) {
-        jb_printf(&b, "Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", ba);
-        jb_printf(&b, "--%s\r\n", ba);
-        text_part(&b, "text/plain", text, NULL);
-        if (html && *html) { jb_printf(&b, "--%s\r\n", ba); text_part(&b, "text/html", html, NULL); }
-        if (ics && *ics) {
-            char mp[48];
-            snprintf(mp, sizeof mp, "; method=%s", icsm && !strcmp(icsm, "REPLY") ? "REPLY" : icsm && !strcmp(icsm, "CANCEL") ? "CANCEL" : "REQUEST");
-            jb_printf(&b, "--%s\r\n", ba);
-            text_part(&b, "text/calendar", ics, mp);
-        }
-        jb_printf(&b, "--%s--\r\n", ba);
-    } else text_part(&b, "text/plain", text, NULL);
-    size_t total = b.n;
-    int i = 0;
-    for (const JVal *x = atts && atts->type == J_ARR ? atts->kid : NULL; i < natt; i++, x = x ? x->next : NULL) {
-        size_t n;
-        char *data = read_fd(fds[i], &n, ATT_MAX);
-        if (!data) { jb_free(&b); snprintf(err, ecap, "attachment %d is too big or unreadable", i + 1); return NULL; }
-        total += n * 4 / 3;
-        if (total > TOTAL_MAX) { free(data); jb_free(&b); snprintf(err, ecap, "the message is too big"); return NULL; }
-        char name[256];
-        fs_safe_name(x && json_str(x, "name") ? json_str(x, "name") : "attachment", name, sizeof name);
-        const char *type = x && json_str(x, "type") ? json_str(x, "type") : "application/octet-stream";
-        int type_ok = strlen(type) < 100 && strchr(type, '/') && !strpbrk(type, "\r\n;\"");
-        jb_printf(&b, "--%s\r\nContent-Type: %s; name=\"", bm, type_ok ? type : "application/octet-stream");
-        char *en = mime_encode_header(name);
-        if (en) { jb_raw(&b, en); free(en); }
-        jb_raw(&b, "\"\r\nContent-Disposition: attachment; filename*=UTF-8''");
-        pct(&b, name);
-        jb_raw(&b, "\r\nContent-Transfer-Encoding: base64\r\n\r\n");
-        size_t el;
-        char *e64 = b64_encode((const unsigned char *)data, n, 1, &el);
-        free(data);
-        if (!e64) { jb_free(&b); snprintf(err, ecap, "memory"); return NULL; }
-        jb_raw(&b, e64);
-        free(e64);
-    }
-    if (mixed) jb_printf(&b, "--%s--\r\n", bm);
-    if (b.oom) { jb_free(&b); snprintf(err, ecap, "memory"); return NULL; }
-    *olen = b.n;
-    return b.p;
+    return compose_message_n(a, m, fds, nfds, olen, msgid, mcap, NULL, err, ecap);
 }
 
 /* ---- SMTP ---- */
@@ -224,7 +105,15 @@ static int oauth_server_ok(const Server *s, const char *pin) {
     return s->sec == SEC_STARTTLS && !pin[0] && oauth_ms_server_ok(1, s->host, s->port, OAUTH_TLS_STARTTLS);
 }
 
+static int smtp_send_dsn(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, int dsn, char *err, size_t ecap);
+
 int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap) {
+    return smtp_send_dsn(a, from, rcpt, nrcpt, msg, len, 0, err, ecap);
+}
+
+/* dsn: the person asked for a delivery receipt. Where the server offers DSN (RFC 3461) every recipient gets
+ * NOTIFY=SUCCESS,FAILURE,DELAY and the report returns the headers only; where it doesn't, the message goes as usual. */
+static int smtp_send_dsn(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, int dsn, char *err, size_t ecap) {
     int oauth = !strcmp(a->auth, "oauth2");
     pthread_mutex_lock(&G);
     char *pw = !oauth && a->password ? strdup(a->password) : NULL;
@@ -318,11 +207,12 @@ int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const 
     if (!msg) { r = 0; goto out; }          /* a login test */
     {
         char line[600];
-        snprintf(line, sizeof line, "MAIL FROM:<%s>%s", from, strcasestr(caps, "SIZE") ? "" : "");
+        int use_dsn = dsn && compose_smtp_cap(caps, "DSN");
+        snprintf(line, sizeof line, "MAIL FROM:<%s>%s", from, use_dsn ? " RET=HDRS" : "");
         if (smtp_cmd(c, text, sizeof text, "%s", line) != 250) { snprintf(err, ecap, "MAIL FROM: %s", text); goto out; }
         int okr = 0;
         for (int i = 0; i < nrcpt; i++) {
-            snprintf(line, sizeof line, "RCPT TO:<%s>", rcpt[i]);
+            snprintf(line, sizeof line, "RCPT TO:<%s>%s", rcpt[i], use_dsn ? " NOTIFY=SUCCESS,FAILURE,DELAY" : "");
             int code = smtp_cmd(c, text, sizeof text, "%s", line);
             if (code == 250 || code == 251) okr++;
             else { snprintf(err, ecap, "%s: %s", rcpt[i], text); goto out; }
@@ -360,6 +250,7 @@ out:
 static pthread_mutex_t smu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t scv = PTHREAD_COND_INITIALIZER;
 static Job *squeue;
+static int swake;
 
 void sender_queue(Job *j) {
     pthread_mutex_lock(&smu);
@@ -371,7 +262,15 @@ void sender_queue(Job *j) {
     pthread_mutex_unlock(&smu);
 }
 
-static void sent_event(const char *acct, const char *msgid, const char *subject, int later) {
+/* the outbox or a password changed: look at the outbox again now */
+void sender_wake(void) {
+    pthread_mutex_lock(&smu);
+    swake = 1;
+    pthread_cond_signal(&scv);
+    pthread_mutex_unlock(&smu);
+}
+
+void sent_event(const char *acct, const char *msgid, const char *subject, int later) {
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"ev\":\"sent\",\"acct\":"); jb_str(&b, acct);
@@ -381,8 +280,9 @@ static void sent_event(const char *acct, const char *msgid, const char *subject,
     send_event(&b);
 }
 
-/* Envelope + raw message → SMTP, then the copy in Sent and the \Answered flag. */
-static int deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *err, size_t ecap) {
+/* Envelope + raw message → SMTP, then the copy in Sent, the \Answered / $Forwarded flag and the draft removed. m is the
+ * send request or an outbox entry's env (outbox.c keeps the same fields). */
+int mail_deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *err, size_t ecap) {
     const char *rcpt[300];
     int nr = 0;
     const char *lists[] = { "to", "cc", "bcc" };
@@ -390,16 +290,21 @@ static int deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *
         const JVal *arr = json_get(m, lists[l]);
         for (const JVal *x = arr && arr->type == J_ARR ? arr->kid : NULL; x && nr < 300; x = x->next) {
             const char *e = json_str(x, "email");
-            if (valid_email(e)) rcpt[nr++] = e;
+            if (compose_email_ok(e)) rcpt[nr++] = e;
         }
     }
     if (!nr) { snprintf(err, ecap, "no recipients"); return -1; }
-    int r = smtp_send(a, a->email, rcpt, nr, raw, rl, err, ecap);
+    char from[256];
+    pthread_mutex_lock(&G);
+    snprintf(from, sizeof from, "%s", a->email);
+    pthread_mutex_unlock(&G);
+    int r = smtp_send_dsn(a, from, rcpt, nr, raw, rl, compose_wants_dsn(m), err, ecap);
     if (r) return r;
     if (!a->sent_saved && !json_bool(m, "noSent", 0)) imap_append_sent(a, raw, rl);
     /* the message we answered or forwarded */
     const JVal *orig = json_get(m, "original");
-    if (orig && json_str(orig, "folder") && json_num(orig, "uid", 0) >= 1) {
+    double ou = json_num(orig, "uid", 0);
+    if (orig && json_str(orig, "folder") && ou >= 1 && ou <= 4294967295.0) {
         JBuf fj;
         jb_init(&fj);
         jb_printf(&fj, "{\"add\":[\"%s\"]}", json_bool(orig, "forward", 0) ? "forwarded" : "answered");
@@ -407,7 +312,7 @@ static int deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *
         if (j && !fj.oom) {
             snprintf(j->folder, sizeof j->folder, "%s", json_str(orig, "folder"));
             j->uids = malloc(sizeof *j->uids);
-            if (j->uids) { j->uids[0] = (uint32_t)json_num(orig, "uid", 0); j->nuids = 1; }
+            if (j->uids) { j->uids[0] = (uint32_t)ou; j->nuids = 1; }
             j->arg = fj.p; j->arglen = fj.n;
             Account *oa = acct_get(json_str(orig, "acct"));
             job_push(oa ? oa : a, j);
@@ -415,7 +320,7 @@ static int deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *
     }
     /* the draft it came from */
     double du = json_num(m, "draftUid", 0);
-    if (du >= 1 && json_str(m, "draftFolder")) {
+    if (du >= 1 && du <= 4294967295.0 && json_str(m, "draftFolder")) {
         Job *j = job_new(J_DELETE, 0, 6);
         if (j) {
             snprintf(j->folder, sizeof j->folder, "%s", json_str(m, "draftFolder"));
@@ -429,124 +334,86 @@ static int deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *
     return 0;
 }
 
-static void run_outbox(void) {
-    int dfd = openat(cache_fd, "outbox", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (dfd < 0) return;
-    close(dfd);
-    /* outbox/<n>.json holds {"acct","sendAt","env":{…},"raw":"…"} */
-    for (int k = 0; k < 1000; k++) {
-        char rel[64];
-        snprintf(rel, sizeof rel, "outbox/%d.json", k);
-        size_t n;
-        char *t = fs_read(rel, &n, 64 << 20);
-        if (!t) continue;
-        JDoc d;
-        if (json_parse(t, n, &d, NULL, 0)) { free(t); fs_unlink(rel); continue; }
-        double at = json_num(d.root, "sendAt", 0) / 1000;
-        if (at > (double)time(NULL)) { json_free(&d); free(t); continue; }
-        Account *a = acct_get(json_str(d.root, "acct"));
-        const char *raw = json_str(d.root, "raw");
-        const JVal *env = json_get(d.root, "env");
-        char err[300] = "";
-        if (a && raw && env) {
-            int r = deliver(a, env, raw, strlen(raw), err, sizeof err);
-            if (!r) { fs_unlink(rel); sent_event(a->id, json_str(d.root, "msgid"), json_str(env, "subject"), 1); }
-            else if (r == -2) { /* no password yet: keep it */ }
-            else {
-                JBuf b;
-                jb_init(&b);
-                jb_raw(&b, "{\"ev\":\"send-failed\",\"acct\":"); jb_str(&b, a->id);
-                jb_raw(&b, ",\"subject\":"); jb_str(&b, json_str(env, "subject"));
-                jb_raw(&b, ",\"error\":"); jb_str(&b, err);
-                jb_raw(&b, "}");
-                send_event(&b);
-                fs_unlink(rel);
-            }
-        } else fs_unlink(rel);
-        json_free(&d);
-        free(t);
-    }
-}
-
-static int outbox_store(Account *a, const JVal *m, const char *raw, size_t rl, const char *msgid, double at) {
-    fs_mkdirs("outbox");
-    for (int k = 0; k < 1000; k++) {
-        char rel[64];
-        snprintf(rel, sizeof rel, "outbox/%d.json", k);
-        if (fs_exists(rel)) continue;
-        JBuf b;
-        jb_init(&b);
-        jb_raw(&b, "{\"acct\":"); jb_str(&b, a->id);
-        jb_printf(&b, ",\"sendAt\":%.0f,\"msgid\":", at);
-        jb_str(&b, msgid);
-        jb_raw(&b, ",\"env\":{\"subject\":"); jb_str(&b, json_str(m, "subject"));
-        const char *lists[] = { "to", "cc", "bcc" };
-        for (int l = 0; l < 3; l++) {
-            jb_printf(&b, ",\"%s\":[", lists[l]);
-            const JVal *arr = json_get(m, lists[l]);
-            int f = 1;
-            for (const JVal *x = arr && arr->type == J_ARR ? arr->kid : NULL; x; x = x->next) {
-                const char *e = json_str(x, "email");
-                if (!valid_email(e)) continue;
-                if (!f) jb_raw(&b, ",");
-                jb_raw(&b, "{\"email\":"); jb_str(&b, e); jb_raw(&b, "}");
-                f = 0;
-            }
-            jb_raw(&b, "]");
+/* One send request: refused, delivered now, or kept in the outbox (send later; Undo send with hold). */
+static void send_job(Job *j, Account *a, const JVal *m) {
+    char err[300] = "", msgid[300] = "";
+    double now = now_ms();
+    const JVal *atv = json_get(m, "sendAt");
+    if (atv && atv->type == J_NULL) atv = NULL;
+    double at = atv && atv->type == J_NUM ? atv->num : 0;
+    int hold = json_bool(m, "hold", 0);
+    if (atv && (atv->type != J_NUM || !isfinite(at) || at < 0 || at > now + OUTBOX_AHEAD_MS)) { reply_err(j->req, "bad-time", ""); return; }
+    const JVal *src = json_get(m, "src");
+    if (src && src->type != J_OBJ && src->type != J_NULL) { reply_err(j->req, "bad-src", ""); return; }
+    const JVal *fu = json_get(m, "followUp");
+    double due;
+    int resend;
+    if (fu && fu->type != J_NULL && followup_req_ok(fu, now, &due, &resend)) { reply_err(j->req, "bad-followup", ""); return; }
+    size_t rl;
+    int natt = 0;
+    char *raw = compose_message_n(a, m, j->fds, j->nfds, &rl, msgid, sizeof msgid, &natt, err, sizeof err);
+    if (!raw) { reply_err(j->req, "compose", err); return; }
+    /* signed and/or encrypted now, at Send (cryptod.c): what is kept for later is already the final message */
+    if (crypto_transform(a, m, &raw, &rl, err, sizeof err)) { free(raw); reply_err(j->req, "crypto", err); return; }
+    if (hold || at > now + 20000) {
+        if (at < 1) at = now;
+        int id = -1;
+        int r = outbox_put(a, m, raw, rl, msgid, floor(at), hold, natt, &id);
+        if (r == -2) reply_err(j->req, "src-too-big", "");
+        else if (r == -3) reply_err(j->req, "bad-src", "");
+        else if (r == -4) reply_err(j->req, "outbox-full", "");
+        else if (r) reply_err(j->req, "outbox", "");
+        else { JBuf b; jb_init(&b); jb_raw(&b, "{\"ok\":true,\"scheduled\":true,\"msgid\":"); jb_str(&b, msgid); jb_printf(&b, ",\"id\":%d}", id); reply_done(j->req, &b); }
+    } else {
+        int r = mail_deliver(a, m, raw, rl, err, sizeof err);
+        if (r) reply_err(j->req, r == -2 ? "auth" : "smtp", err);
+        else { JBuf b; jb_init(&b); jb_raw(&b, "{\"ok\":true,\"msgid\":"); jb_str(&b, msgid); jb_raw(&b, "}"); reply_done(j->req, &b); }
+        if (!r) {
+            sent_event(a->id, msgid, json_str(m, "subject"), 0);
+            followup_record(a, msgid, m, raw, rl);
         }
-        jb_raw(&b, "},\"raw\":");
-        jb_strn(&b, raw, rl);
-        jb_raw(&b, "}");
-        int ok = !b.oom && fs_write(rel, b.p, b.n) == 0;
-        jb_free(&b);
-        return ok ? 0 : -1;
     }
-    return -1;
+    free(raw);
 }
 
 static void *sender(void *arg) {
     (void)arg;
+    /* right at the start: mail scheduled while the computer was off goes out now */
+    double next = outbox_run();
+    followup_run();
+    time_t last_fu = time(NULL);
     for (;;) {
         pthread_mutex_lock(&smu);
-        while (!squeue) {
+        if (!squeue && !swake) {
+            /* until the earliest entry is due: at least 1 s, at most 30 s */
+            double wait = 30000;
+            if (next > 0) { wait = next - now_ms(); if (wait < 1000) wait = 1000; if (wait > 30000) wait = 30000; }
             struct timespec dl;
             clock_gettime(CLOCK_REALTIME, &dl);
-            dl.tv_sec += 30;
-            if (pthread_cond_timedwait(&scv, &smu, &dl) == ETIMEDOUT) break;
+            long long ns = (long long)dl.tv_nsec + (long long)(wait * 1e6);
+            dl.tv_sec += (time_t)(ns / 1000000000LL);
+            dl.tv_nsec = (long)(ns % 1000000000LL);
+            while (!squeue && !swake) if (pthread_cond_timedwait(&scv, &smu, &dl) == ETIMEDOUT) break;
         }
         Job *j = squeue;
         if (j) squeue = j->next;
+        else swake = 0;
         pthread_mutex_unlock(&smu);
-        if (!j) { run_outbox(); continue; }
+        if (!j) {
+            next = outbox_run();
+            if (time(NULL) - last_fu >= 60 || time(NULL) < last_fu) { followup_run(); last_fu = time(NULL); }
+            continue;
+        }
         JDoc d;
         Account *a = acct_get(j->folder);
         if (!a || !j->arg || json_parse(j->arg, j->arglen, &d, NULL, 0)) { if (j->req) reply_err(j->req, "bad-args", ""); job_free(j); continue; }
         const JVal *m = d.root;
-        char err[300] = "", msgid[300] = "";
         if (json_bool(m, "test", 0)) {
+            char err[300] = "";
             int r = smtp_send(a, NULL, NULL, 0, NULL, 0, err, sizeof err);
             if (r) reply_err(j->req, r == -2 ? "auth" : "smtp", err);
             else { JBuf b; jb_init(&b); jb_raw(&b, "{\"ok\":true}"); reply_done(j->req, &b); }
-            json_free(&d);
-            job_free(j);
-            continue;
-        }
-        size_t rl;
-        char *raw = compose_message(a, m, j->fds, j->nfds, &rl, msgid, sizeof msgid, err, sizeof err);
-        if (!raw) { if (j->req) reply_err(j->req, "compose", err); json_free(&d); job_free(j); continue; }
-        double at = json_num(m, "sendAt", 0);
-        if (at / 1000 > (double)time(NULL) + 20) {
-            int r = outbox_store(a, m, raw, rl, msgid, at);
-            if (j->req) { if (r) reply_err(j->req, "outbox", ""); else { JBuf b; jb_init(&b); jb_raw(&b, "{\"ok\":true,\"scheduled\":true,\"msgid\":"); jb_str(&b, msgid); jb_raw(&b, "}"); reply_done(j->req, &b); } }
-        } else {
-            int r = deliver(a, m, raw, rl, err, sizeof err);
-            if (j->req) {
-                if (r) reply_err(j->req, r == -2 ? "auth" : "smtp", err);
-                else { JBuf b; jb_init(&b); jb_raw(&b, "{\"ok\":true,\"msgid\":"); jb_str(&b, msgid); jb_raw(&b, "}"); reply_done(j->req, &b); }
-            }
-            if (!r) sent_event(a->id, msgid, json_str(m, "subject"), 0);
-        }
-        free(raw);
+        } else send_job(j, a, m);
         json_free(&d);
         job_free(j);
     }

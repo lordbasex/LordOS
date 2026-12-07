@@ -125,5 +125,14 @@
   "encLock": "Funga",
   "encWorking": "Inakagua kaulisiri…",
   "notify.lockedTitle": "Hifadhi rudufu zimesimbwa fiche",
-  "notify.lockedBody": "Weka kaulisiri ili hifadhi rudufu zilizoratibiwa ziweze kuendelea."
+  "notify.lockedBody": "Weka kaulisiri ili hifadhi rudufu zilizoratibiwa ziweze kuendelea.",
+  "menuBar": "Onyesha kwenye upau wa menyu",
+  "menuBarHint": "Saa yenye mshale wa mviringo kando ya saa: nakala ya mwisho na inayofuata, Hifadhi Nakala Sasa na Simamisha. Imezimwa hadi uiwashe.",
+  "item.backingUp": "Inahifadhi nakala…",
+  "item.backingUpPct": "Inahifadhi nakala… {pct} %",
+  "item.stop": "Simamisha Kuhifadhi Nakala",
+  "item.open": "Fungua Hifadhi Rudufu",
+  "item.failed": "Nakala ya mwisho imeshindwa",
+  "item.locked": "Nakala zilizosimbwa zimefungwa",
+  "item.noDest": "Hakuna diski ya hifadhi rudufu iliyochaguliwa"
 }

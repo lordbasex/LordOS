@@ -6,6 +6,11 @@
 // password, opening the session, rebooting, powering off) is requested with lord.greeter.send() and the answer
 // arrives through __lordGreeter: this JS never sees /etc/shadow.
 //
+// The password is typed into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): lord-server takes
+// the keys itself and sends the login request from its own buffer (lord.greeter.login(user, handle)), so the password
+// never is in this JavaScript. Without a keyboard of this computer, with the on-screen keyboard or with nobody at it,
+// the field is an ordinary password field and the request goes as before ({t:'login', user, pass}).
+//
 // Requests: {t:'hello'} · {t:'login', user, pass} · {t:'power', a:'reboot'|'poweroff'|'suspend'} · {t:'bootTestCancel'}
 // Notices:  {t:'hello', mode, user, last, host, layouts, variants, lang, users:[{name, full, color, image, admin, open}],
 //            bootTest?:{k, n, in}} (a boot time test restarts in `in` seconds; a login cancels it)
@@ -14,13 +19,16 @@
 //           · {t:'busy'} (dark, off, sleep, sleepLeft: a locked session's idle state, see idleOnLock)
 import { render, screen, mainBox, onScreenChange, addListener } from '@lordos/runtime';
 import {
-  View, Text, Image, TextInput, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
+  View, Text, Image, PasswordField, usePassword, refreshPasswordKind, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
-  regionOf, regionCountry, languageOfLocale,
+  regionOf, regionCountry, ScrollView, direction, takeTextFocus, keepTextFocus, releaseTextFocus, menuAction, stepIndex, edgeIndex, typeAhead, matchIndex,
+  LanguagePicker, tOptional,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
 import { makeInbox } from './inbox.js';
+import { loginLanguage, menuPick } from './language.js';
+import { ROW_H, PAD, BORDER, ANCHOR_BOTTOM, listHeight, viewHeight, offsetToShow, openOffset, navItems, pageIndex, searchListHeight, searchPanelWidth } from './popup.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
 
@@ -177,21 +185,80 @@ function GlobeLabel({ text }) {
   );
 }
 
-function PopupList({ items, onPick, onClose, right }) {
+// A list that opens above the bottom buttons (the keyboard layouts; the languages have LanguagePopup, with a search). box: the main display inside the
+// desktop ({ left, top, width, height }): the list is never taller than it allows and scrolls inside (popup.js, #337),
+// opening with the checked row in sight. While it is open it has the keyboard, as the SDK's menus do: ↑ ↓ (round the
+// list), Home, End, Page Up and Page Down, a name's first letters, Enter or Space to choose, Esc to close. The rows
+// follow the language's direction (the check mark and the bar change sides in Arabic); the list itself stays where
+// the buttons are.
+function PopupList({ items, onPick, onClose, right, box }) {
+  const view = viewHeight(items, box.height);
+  const scroll = useRef(null);
+  const [active, setActive] = useState(() => items.findIndex((it) => it[0] !== '-' && it[2]));
+  const st = useRef(null);
+  st.current = { items, active, onPick, onClose, view };
+  const show = (i) => { const sc = scroll.current; if (sc && i >= 0) sc.scrollTo(offsetToShow(st.current.items, i, sc.offset(), st.current.view)); };
+  const tok = useRef(null);
+  if (!tok.current) tok.current = {};
+  useEffect(() => {
+    scroll.current?.scrollTo(openOffset(items, view));
+    let typed = null;
+    const onKey = (e) => {
+      const { items: list, active: a, onPick: pickIt, onClose: close, view: v } = st.current;
+      const nav = navItems(list);
+      const act = e.key === 'PageDown' || e.key === 'PageUp' ? 'page' : menuAction(e, false);
+      if (act !== 'type') typed = null;
+      let to = -1;
+      if (act === 'next' || act === 'prev') to = stepIndex(nav, a, act === 'next' ? 1 : -1);
+      else if (act === 'first' || act === 'last') to = edgeIndex(nav, act === 'last');
+      else if (act === 'page') to = pageIndex(list, a, e.key === 'PageDown' ? 1 : -1, v);
+      else if (act === 'type') { typed = typeAhead(typed, e.char, Date.now()); to = matchIndex(nav, a, typed.buf); }
+      else if (act === 'activate') { if (a >= 0 && list[a] && list[a][0] !== '-') { pickIt(list[a][0]); close(); } }
+      else if (act === 'close') close();
+      if (to >= 0) { setActive(to); show(to); }
+    };
+    takeTextFocus(tok.current, onKey);
+    return () => releaseTextFocus(tok.current);
+  }, []);
   return (
-    <View onClick={onClose} style={{ position: 'absolute', left: 0, top: 0, width: screen.width, height: screen.height }}>
-      <View onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right, bottom: 58, minWidth: 170, padding: 6, borderRadius: 12,
-        backgroundColor: 'rgba(30,22,40,0.92)', border: '1px solid rgba(255,255,255,0.14)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
-        {items.map(([id, label, on], i) => (id === '-'
-          ? <View key={`sep${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
-          : <View key={id} onClick={() => { onPick(id); onClose(); }} style={{ height: 30, paddingHorizontal: 10, borderRadius: 7, flexDirection: 'row',
-            alignItems: 'center', gap: 8, backgroundColor: on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
-            <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)' }}>{label}</Text>
-          </View>
-        ))}
+    <>
+      {/* a click anywhere else, on any display, closes it */}
+      <View onClick={onClose} style={{ position: 'absolute', left: -box.left, top: -box.top, width: screen.width, height: screen.height }} />
+      <View onMouseDown={() => keepTextFocus(tok.current)} style={{ position: 'absolute', right, bottom: ANCHOR_BOTTOM, minWidth: 170, maxWidth: Math.max(170, box.width - right - 12),
+        borderRadius: 12, overflow: 'hidden', direction: direction(),
+        backgroundColor: 'rgba(30,22,40,0.92)', border: `${BORDER}px solid rgba(255,255,255,0.14)`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
+        <ScrollView scrollRef={scroll} focusable={false} gutter={listHeight(items) > view} style={{ maxHeight: view }} contentStyle={{ padding: PAD }}>
+          {items.map(([id, label, on], i) => (id === '-'
+            ? <View key={`sep${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+            : <View key={id} onClick={() => { onPick(id); onClose(); }} onMouseEnter={() => setActive(i)} style={{ height: ROW_H, paddingHorizontal: 10, borderRadius: 7, flexDirection: 'row',
+              alignItems: 'center', gap: 8, backgroundColor: i === active ? 'rgba(255,255,255,0.2)' : on ? 'rgba(255,255,255,0.12)' : 'transparent' }}>
+              <Text style={{ width: 12, fontSize: 12, color: '#fff' }}>{on ? '✓' : ''}</Text>
+              <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.92)', whiteSpace: 'nowrap', textAlign: 'start' }}>{label}</Text>
+            </View>
+          ))}
+        </ScrollView>
       </View>
-    </View>
+    </>
+  );
+}
+
+// The language list (0.8.10): a search field on top that has the keys as it opens, and the languages under it with
+// their English names (sdk/langpicker.jsx: the name in any script, the English one, the code; ↑ ↓, Enter, Escape
+// clears and then closes; "No language found"). What is typed stays in the list's state: nothing is read, saved or
+// sent for it, before anyone has signed in. The rows follow the language's direction, as PopupList's do.
+function LanguagePopup({ groups, flat, value, onPick, onClose, right, box }) {
+  const list = searchListHeight(flat, box.height);
+  return (
+    <>
+      <View onClick={onClose} style={{ position: 'absolute', left: -box.left, top: -box.top, width: screen.width, height: screen.height }} />
+      <View keepTextFocus style={{ position: 'absolute', right, bottom: ANCHOR_BOTTOM, width: searchPanelWidth(box.width, right), padding: PAD,
+        borderRadius: 12, overflow: 'hidden', direction: direction(),
+        backgroundColor: 'rgba(30,22,40,0.92)', border: `${BORDER}px solid rgba(255,255,255,0.14)`, boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
+        <LanguagePicker groups={groups} value={value} uiLang={value} height={list} rowHeight={ROW_H}
+          onPick={(id) => { onPick(id); onClose(); }} onClose={onClose} placeholder={t('greeter.langSearch')} emptyText={t('greeter.langNone')}
+          colors={{ text: 'rgba(255,255,255,0.92)', dim: 'rgba(255,255,255,0.55)', hover: 'rgba(255,255,255,0.2)', head: 'rgba(255,255,255,0.55)' }} />
+      </View>
+    </>
   );
 }
 
@@ -207,6 +274,15 @@ function lanAddress() {
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
+// the computer's language as lord-sessiond's last hello gave it (language.js); null until the first one. Kept out of
+// the component: changing the language mounts it again
+let systemLang = null;
+
+// each showing (and each start) begins with the computer's first keyboard layout: one picked in the menu is for that
+// login only. Kept, it carried over to the lock screen of a session that types with another (VM test of the secret
+// fields, D6: chosen US at the login screen, the lock screen showed US over a Spanish session)
+function firstLayout() { if ((settings.get().keyboardIndex || 0) !== 0) settings.set({ keyboardIndex: 0 }); }
+
 function Greeter() {
   const { lang } = useStore(locale);
   const s = useStore(settings);
@@ -218,7 +294,7 @@ function Greeter() {
   // screen for a moment) while a locked session's screen comes back from a text console (QA of 0.8.9.6.2)
   const [info, setInfo] = useState({ users: [], host: '', mode: 'login', user: '', heard: false });
   const [sel, setSel] = useState('');
-  const [pass, setPass] = useState('');
+  const pw = usePassword();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(0);
@@ -250,13 +326,13 @@ function Greeter() {
         const variants = String(m.variants || '').split(',');
         const kbs = layouts.map((l, i) => ({ layout: l, variant: variants[i] || '' }));
         if (JSON.stringify(settings.get().keyboards) !== JSON.stringify(kbs)) keyboard.set(kbs);
-        // language: the one chosen here before or the system's (if there is no catalog, English)
-        const shipped = languages().filter((l) => !l.user).map((l) => l.id);
-        if (!shipped.includes(settings.get().language)) {
-          // zh_TW → zh-Hant (sdk/localename.js); a partial language without this screen's texts yet: English
-          const sys = languageOfLocale(String(m.lang || ''), shipped);
-          setLanguage(sys && lord.locale.catalog(sys, 'greeter') ? sys : 'en');
-        }
+        // language: the computer's, at every hello, unless one was picked in this screen's menu (language.js, #341;
+        // zh_TW → zh-Hant; no catalog, or a partial language without this screen's texts yet: English)
+        const lng = loginLanguage({ pick: settings.get().loginLanguage, locale: m.lang, shipped: languages().filter((l) => !l.user).map((l) => l.id),
+          hasTexts: (id) => !!lord.locale.catalog(id, 'greeter') });
+        systemLang = lng.system;
+        if ((settings.get().loginLanguage || null) !== lng.pick) settings.set({ loginLanguage: lng.pick });
+        if (settings.get().language !== lng.lang) setLanguage(lng.lang);
         // region: the computer's, for the clock and the date (lt_LT: 24 hours, #45). This screen has no
         // choice of its own, so it follows /etc/default/locale even when that changes while it shows.
         const reg = regionOf(m.lang || '');
@@ -276,24 +352,28 @@ function Greeter() {
           return (m.users.find((u) => u.open) || m.users[0] || {}).name || '';
         });
       } else if (m.t === 'mode') {
-        setPass(''); setMsg(''); setBusy(false); setMenu(null); setConfirm(null); setFocusRev((v) => v + 1);
+        pw.clear(); setMsg(''); setBusy(false); setMenu(null); setConfirm(null); setFocusRev((v) => v + 1);
         setInfo((old) => ({ ...old, mode: m.mode, user: m.user }));
+        firstLayout();
         reselect.current = true;
         if (Date.now() - chosen.current > 10000) chosen.current = 0;   // a click from an earlier showing
         send({ t: 'hello' });                       // who has an open session, again
         setIp(lanAddress());
-      } else if (m.t === 'ok') { setEntered(true); setPass(''); setMsg(''); setBusy(false); chosen.current = 0; osk.hide(); }
+      } else if (m.t === 'ok') { setEntered(true); pw.clear(); setMsg(''); setBusy(false); chosen.current = 0; osk.hide(); }
       else if (m.t === 'fail') {
-        setPass(''); setBusy(false); doShake();
+        pw.clear(); setBusy(false); doShake();
         setMsg(m.wait > 0 ? t('greeter.wait', { count: m.wait }) : t('greeter.wrong'));
       } else if (m.t === 'error') { setBusy(false); setMsg(t('greeter.error')); }
       else if (m.t === 'busy') { setBusy(false); setMsg(t('greeter.busy')); }
     };
     const unlisten = inbox.listen(on);
+    firstLayout();
     send({ t: 'hello' });
     // every 10 s: the network address and the user list (users can be created or deleted meanwhile)
     const id = setInterval(() => { setIp(lanAddress()); send({ t: 'hello' }); }, 10000);
-    const tick = setInterval(() => setNow(new Date()), 1000);
+    // every second: the clock, and which kind the password field is (a keyboard plugged in after this screen started,
+    // someone at the remote desktop: their keys never reach a secret field, so it must become an ordinary one)
+    const tick = setInterval(() => { setNow(new Date()); refreshPasswordKind(); }, 1000);
     return () => { unlisten(); clearInterval(id); clearInterval(tick); };
   }, []);
 
@@ -303,10 +383,17 @@ function Greeter() {
     if (!user || busy) return;     // empty: only valid for the live ISO user (lord-sessiond decides)
     setBusy(true);
     setMsg('');
-    if (!send({ t: 'login', user: user.name, pass })) { setBusy(false); setMsg(t('greeter.error')); }
+    // a secret field: lord-server sends the request from the field (handle 0: nothing typed, an empty password)
+    let sent = false;
+    if (pw.native) { try { sent = lord.greeter.login(user.name, pw.take()) === true; } catch (e) { sent = false; } }
+    else sent = send({ t: 'login', user: user.name, pass: pw.text });
+    if (!sent) { setBusy(false); setMsg(t('greeter.error')); }
   };
-  const pick = (name) => { chosen.current = Date.now(); reselect.current = false; setSel(name); setPass(''); setMsg(''); };
+  useEffect(() => { if (pw.chars) setMsg(''); }, [pw.chars]);
+  const pick = (name) => { chosen.current = Date.now(); reselect.current = false; setSel(name); pw.clear(); setMsg(''); };
   const anyOpen = info.users.some((u) => u.open);
+  // a list closed: the keys go back to the password field (the press that opened the list took them from it)
+  const closeMenu = () => { setMenu(null); setFocusRev((v) => v + 1); };
   const power = (a) => { if (anyOpen && confirm !== a) setConfirm(a); else { setConfirm(null); send({ t: 'power', a }); } };
 
   // with several displays the clock, the user and the buttons go on the main one (they used to be laid
@@ -322,6 +409,8 @@ function Greeter() {
   const core = CORE_LANGUAGES.map((id) => shipped.find((l) => l.id === id)).filter(Boolean);
   const langs = [...core, ...shipped.filter((l) => !CORE_LANGUAGES.includes(l.id))];
   const langName = shipped.find((l) => l.id === lang)?.name || lang.toUpperCase();
+  // a row of the language list: its own name, the English one and (to be found by it) the name in the screen's language
+  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id.split('-')[0]}`) });
   const locked = info.mode === 'lock' && user && user.name === info.user;
   // the column rises so the password stays above the on-screen keyboard
   const lift = oskLift(Math.round(H * 0.6) + 104 + (locked ? 16 : 0), H);
@@ -332,7 +421,8 @@ function Greeter() {
   return (
     <ThemeProvider tokens={{ mode: 'dark', accent: '#ffffff', text: '#ffffff', textDim: 'rgba(255,255,255,0.55)',
       inputBg: 'rgba(255,255,255,0.16)', separator: 'rgba(255,255,255,0.22)',
-      panelBg: 'rgba(30,22,40,0.94)', control: 'rgba(255,255,255,0.18)', sidebarBg: 'rgba(255,255,255,0.09)' }}>
+      panelBg: 'rgba(30,22,40,0.94)', control: 'rgba(255,255,255,0.18)', sidebarBg: 'rgba(255,255,255,0.09)',
+      scrollBars: 'always' /* a list that doesn't fit shows it at once (#337) */ }}>
       <View style={{ width: screen.width, height: screen.height, direction: 'ltr' }}>
         {/* one picture per display, each covering its own display at its own shape and pixels (GitHub #173): one picture over
             the whole desktop showed a slice of it on each display of a laptop and an ultrawide side by side */}
@@ -370,12 +460,12 @@ function Greeter() {
           {locked ? <Text style={{ marginTop: 2, fontSize: 11, color: 'rgba(255,255,255,0.65)' }}>{t('greeter.locked')}</Text> : null}
           {user ? (
             <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', transform: [{ translateX: shake }] }}>
-              <TextInput key={`${user.name}#${focusRev}`} secure autoFocus value={pass} onChange={(v) => { setPass(v); if (msg) setMsg(''); }} onSubmit={submit}
-                onCancel={() => setPass('')} placeholder={t('greeter.password')} size={14}
+              <PasswordField key={`${user.name}#${focusRev}`} field={pw} autoFocus hold onSubmit={submit}
+                onCancel={() => pw.clear()} placeholder={t('greeter.password')} size={14}
                 style={{ width: 210, height: 32, borderRadius: 16, paddingLeft: 14, paddingRight: 34, backgroundColor: 'rgba(255,255,255,0.16)',
                   border: '1px solid rgba(255,255,255,0.28)' }} />
               <View onClick={submit} style={{ position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: 11, alignItems: 'center',
-                justifyContent: 'center', backgroundColor: pass && !busy ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)' }}>
+                justifyContent: 'center', backgroundColor: pw.filled && !busy ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)' }}>
                 <Text style={{ fontSize: 13, fontWeight: 700, color: '#3a2a4a', marginTop: -1 }}>{busy ? '…' : '→'}</Text>
               </View>
             </View>
@@ -423,9 +513,10 @@ function Greeter() {
             </View>
           </View>
         ) : null}
-        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} onClose={() => setMenu(null)} onPick={(id) => setLanguage(id)}
-          items={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])} /> : null}
-        {menu === 'kb' ? <PopupList right={20 + 100} onClose={() => setMenu(null)} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
+        {menu === 'lang' ? <LanguagePopup box={M} right={20 + (kbs.length > 1 ? 160 : 100)} onClose={closeMenu} onPick={(id) => { settings.set({ loginLanguage: menuPick(id, systemLang) }); setLanguage(id); }}
+          value={lang} flat={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])}
+          groups={[core, langs.slice(core.length)].map((g, k) => ({ key: k ? 'others' : 'core', items: g.map(langItem) }))} /> : null}
+        {menu === 'kb' ? <PopupList box={M} right={20 + 100} onClose={closeMenu} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
           items={kbs.map((k, i) => [String(i), keyboard.list().find((x) => x.id === k.layout)?.name || k.layout, i === kbIdx])} /> : null}
         </View>
         <OskPanel />

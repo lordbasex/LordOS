@@ -85,5 +85,6 @@
   "untitled": "Yeni etkinlik",
   "view.day": "Gün",
   "view.month": "Ay",
-  "view.week": "Hafta"
+  "view.week": "Hafta",
+  "acctLabel": "{name} – Takvim"
 }

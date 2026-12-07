@@ -223,7 +223,8 @@ Each theme calls `configureWindows({ apps, workArea })` again when the position,
 - notifications (`NotificationBanner`) adjust on their own.
 
 With "auto-hide" (either hiding mode) the area is the whole screen minus the menu bar. Windows that were
-already open don't move.
+already open don't move. The menu bar can hide over a maximized window too (below); both use the same hook,
+`useEdgeReveal` in `sdk/barreveal.js`.
 
 If there are many apps, the icons shrink so the Dock fits on the screen, counting how much it grows
 with magnification.
@@ -256,6 +257,57 @@ window covering its whole display. LordOS apps and Linux windows (Wayland and X1
 The Dock is only on the main display, so a window on another display never covers it. The pointer at
 the edge still brings it over the windows, and it goes again 500 ms after the pointer leaves. A window
 moved by the mouse is moved by lord-server with no JS per frame, so the Dock answers when it is dropped.
+
+### The menu bar over a maximized window
+
+Settings → Desktop & Dock → Menu Bar → **Hide the menu bar when a window is maximized** (Flow only). It is stored as a
+mode, `settings.menuBar.hide`: `never` (the default, and what a settings file without it means: no migration) or
+`maximized`; the row is a switch between the two, and the name leaves room for an `always`. With `maximized`, a
+display with a maximized window in view hides its bar and that window really takes the bar's 28 px: it covers the
+display to its top edge, and the bar is drawn over it only while the pointer brings it back.
+
+- **Nothing else moves.** The work area (`workAreaOf`) is the same with the bar hidden or shown. The theme only
+  declares the strip its bar gives up (`configureWindows({ barStrip })`: display → `{ edge: 'top', size: 28 }`, or
+  `null` where there is no bar or the mode is `never`), and the SDK adds it to a maximized window's frame alone
+  (`sdk/windows.js` `maxAreaOf`, used by `wm.frame`; `withBarStrip` in `sdk/menubarmodel.js`). So floating and snapped
+  windows, new windows, the desktop widgets, the notification banners, the Overview's strip, the on-screen keyboard
+  and the work areas lord-server sends Linux apps (`configure_bounds`, `_NET_WORKAREA`) never change when a bar hides
+  or returns, a floating window can't be moved above the bar's place, and no window has to be pushed back down. A
+  maximized Linux window gets one configure, with the taller size, when it is maximized (or when the mode changes).
+- **Which bars are hidden** is the SDK's answer, not the theme's: `hiddenBarIds()` / `useHiddenBars()` in
+  `sdk/windows.js` (`hiddenBars` and `maximizedOn` in `sdk/menubarmodel.js`, tested by
+  `server/tests/menubar_model_test.mjs`). A display's bar is hidden while it has a strip and a window there is
+  maximized, not minimized, on the desktop in view, not full screen and not picture-in-picture (its display is the
+  one holding most of its own frame, the rule `wm.frame` uses). Each display decides for itself. In the Overview
+  every bar is shown: the Overview is the desktop.
+- **Bringing it back.** `useEdgeReveal` in `sdk/barreveal.js`, one hook for this bar and for the Dock's auto-hide. The
+  pointer resting `BAR_DWELL_MS` (400 ms; the Dock keeps its 120 ms) on that display's top edge shows the bar with a
+  180 ms slide, inside a box of its own size so it never shows on a display above. The top edge is where a maximized
+  window has its buttons and a browser its tabs, so a press is never the dwell: with a button down (a click on a tab,
+  a tab being dragged, a selection reaching the top) and while a window is dragged there to maximize it, nothing
+  comes. A press that begins on the edge and is pulled 16 px away brings the bar: that is a finger on a touchscreen
+  (the emulated pointer, [TRACKPAD.md](TRACKPAD.md); over a Linux app that takes touches itself the touch is the
+  app's, and F10 or ⌥ brings the bar). It goes 500 ms after the pointer leaves it (8 px margin), and 300 ms after a
+  window is maximized under it. Showing it resizes nothing.
+- **What keeps it.** One of its menus (from the keyboard too: F10 or ⌥ opens the lit bar's first menu and brings
+  it), its Control Center, its clock panel and the privacy panel show it and keep it. Once in view it also stays
+  while any pop-up of the shell is open (`holdBars` / `useBarHold`: every `Overlay` drawn by the shell, so a status
+  item's panel, and Flow's menus) and while the clipboard's panel is. Those hold a bar that is in view; they never
+  bring a hidden one.
+- **Its look.** Over a window the bar is always the style's own (never the thinned fill of "Bar opacity", #313,
+  which can't be read over a window). While hidden it stays mounted (its items keep their state) but is not laid out
+  or hit (`display: none`).
+- **The capture indicator** (camera, microphone, screen) is a security indicator and never leaves with the bar:
+  while a display's bar is hidden and not wholly back in view, the SDK draws the pill in that display's top corner,
+  as over a full-screen window (`sdk/capturestatus.jsx` `CaptureCorner`). The bar's own pill is drawn only while the
+  bar is in view, and the two change places in one pass (`setBarInView` / `useBarInView`), with or without Reduce
+  motion. Hands' banner, pill, "Hands is paused" notice and "Your turn" card are in the agent layer and don't depend
+  on the bar.
+- **Not covered.** A Linux app's own full screen is lord-server's and changes nothing here. Classic, Workspaces, Luna
+  and community styles don't offer the switch yet (Settings shows the row on Flow's page only; `barStrip` is not in
+  the community facade).
+- Tests: `server/tests/menubar_model_test.mjs`, `server/tests/menubar_test.mjs` (`menubar_autohide_scene.mjs`) and,
+  in a headless session, `tests/app_scene_headless.sh menubar_autohide_headless_scene`.
 
 ## Above and below
 

@@ -80,10 +80,19 @@ void  mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), voi
                            void (*forget)(const char *acct, int what));
 /* MQ_OAUTH or MQ_TOKEN to lord-maild (starts it if needed); any other op is refused. 0 sent. */
 int   mail_send_private(uint32_t op, const char *json, size_t len);
+/* Mail's keys (mailkeys.c): fn gets every MR_CRYPTO (it takes the descriptors it keeps, setting them to -1) and answers
+ * with mail_crypto_reply (MQ_CRYPTORES, an optional output memfd, not closed here) */
+void  mail_set_crypto_hook(void (*fn)(uint32_t id, const char *json, size_t len, int *fds, int nfds));
+int   mail_crypto_reply(uint32_t id, const char *json, int fd);
 /* a broadcast event ({"ev":…}) to the session and to Mail, as if lord-maild had sent it; never a secret */
 void  mail_emit_event(const char *json);
 /* One account of the accounts file, by id. 0 found. servers_ok: oauth_account_ok (oauth.h); bind: oauth_binding. */
-typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; } MailAcctInfo;
+typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; int graph; } MailAcctInfo;
 int   mail_account_info(const char *id, MailAcctInfo *out);
+
+/* Mail stage 7: the files handed to an "import" request (mail_request_as notes them); MR_IMPORT runs only on one of them */
+void  mail_import_note(int fd);
+int   mail_import_known(int fd);
+int   mail_import_take(int fd);              /* lord-server's own read-only copy of that file, or -1 */
 
 #endif

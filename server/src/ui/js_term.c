@@ -6,7 +6,10 @@
  * lord.apps.launch(id) of a Terminal=true .desktop stored (term/termapp.c, apps.c). The tab still starts
  * only the login shell, the same way; lord-server then types the slot's argv into it once, quoted in C,
  * followed by one of three fixed exit rules (programExit: 'close' | 'closeIfOk' | 'keep'). JS never sees
- * or chooses the command: an unknown, used or expired token throws term.createFailed and nothing starts. */
+ * or chooses the command: an unknown, used or expired token throws term.createFailed and nothing starts.
+ * (0.8.10) Duplicate Connection: lord.term.create({ duplicate: sid }) starts the same login shell and types into it
+ * an ssh to the server session sid's foreground ssh is connected to, built in C from that ssh's /proc and its own
+ * control socket (term/termdup.c). JS passes only the session's id: no host, user, option or path. */
 #include "js_hands.h"
 #include "js_term.h"
 #include "../hands/hands.h"
@@ -19,6 +22,7 @@
 #include "../term/tcapture.h"
 #include "../term/sftpc.h"
 #include "../term/termapp.h"
+#include "../term/termdup.h"
 #include "js_sys.h"
 #include "js_err.h"
 
@@ -78,17 +82,51 @@ static int shell_is_fish(void) {
     return !strcmp(base ? base + 1 : sh, "fish");
 }
 
+/* Duplicate Connection: the ssh session s runs in its foreground (term/termdup.c). Only a shell of this computer
+ * (not a guest's stream or a tmux pane) whose foreground process is a real ssh. Asks that ssh's own master whether it
+ * is alive (a local socket; at most 4 asked, 400 ms each). */
+static int dup_source(Session *s, TermDup *d) {
+    if (!s || !s->alive || s->pid <= 0 || s->fd < 0 || s->gateway || s->tmux || s->t.no_clip_set) return -1;
+    pid_t pg = tcgetpgrp(s->fd);
+    if (pg <= 0 || pg == s->pid) return -1;
+    return termdup_find(s->pid, pg, sftp_mux_dir(), 400, d);
+}
+
+/* dupTarget(sid): what Duplicate Connection would open for session sid: { host, user, port, mux } (mux: its ssh's
+ * master answers, so the new tab rides that connection), or null when sid's foreground process is not an ssh that
+ * can be opened again. Read-only: nothing starts. */
+static JSValue f_dup_target(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    TermDup d;
+    if (argc < 1 || dup_source(arg_session(c, argv[0]), &d)) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "host", JS_NewString(c, d.host));
+    JS_SetPropertyStr(c, o, "user", JS_NewString(c, d.user));
+    JS_SetPropertyStr(c, o, "port", JS_NewString(c, d.port));
+    JS_SetPropertyStr(c, o, "mux", JS_NewBool(c, d.sock[0] != 0));
+    return o;
+}
+
 static JSValue f_create(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     char cwd[PATH_MAX] = "", token[TERMAPP_TOKEN_HEX + 2] = "", rule[16] = "";
-    int scrollback = 0, app = 0;
+    int scrollback = 0, app = 0, dup = 0;
+    int32_t dup_sid = 0;
     if (argc > 0 && JS_IsObject(argv[0])) {
         str(c, argv[0], "cwd", cwd, sizeof cwd);
         scrollback = (int)num(c, argv[0], "scrollback", 0);
         app = has(c, argv[0], "app");
         if (app) str(c, argv[0], "app", token, sizeof token);
         str(c, argv[0], "programExit", rule, sizeof rule);
+        dup = has(c, argv[0], "duplicate");
+        if (dup) {
+            JSValue v = JS_GetPropertyStr(c, argv[0], "duplicate");
+            int bad = !JS_IsNumber(v) || JS_ToInt32(c, &dup_sid, v);
+            JS_FreeValue(c, v);
+            if (bad) return js_throw_code(c, "term.dupFailed", NULL);
+        }
     }
+    if (app && dup) return js_throw_code(c, "term.createFailed", NULL);
     /* a terminal app: the slot is taken (and spent) before anything starts; its line never reaches JS */
     char *line = NULL;
     if (app) {
@@ -97,6 +135,17 @@ static JSValue f_create(JSContext *c, JSValueConst this_val, int argc, JSValueCo
             free(line);
             return js_throw_code(c, "term.createFailed", NULL);
         }
+    }
+    /* Duplicate Connection: the ssh line comes from the source session's own ssh, checked word by word; the new tab
+     * starts in the home folder (the remote side starts in the remote home) */
+    if (dup) {
+        TermDup d;
+        line = malloc(TERMAPP_LINE_MAX);
+        if (!line || dup_source(term_get(dup_sid), &d) || termdup_line(&d, sftp_mux_dir(), line, TERMAPP_LINE_MAX)) {
+            free(line);
+            return js_throw_code(c, "term.dupFailed", NULL);
+        }
+        cwd[0] = 0;
     }
     Session *s = term_create(cwd[0] ? cwd : NULL, scrollback);
     if (s && line && term_set_app_line(s, line)) { term_close(s); s = NULL; }
@@ -800,6 +849,7 @@ static const JSCFunctionListEntry term_funcs[] = {
     JS_CFUNC_DEF("dropSecret", 2, f_drop_secret),
     JS_CFUNC_DEF("fill", 5, f_fill),
     JS_CFUNC_DEF("create", 1, f_create),
+    JS_CFUNC_DEF("dupTarget", 1, f_dup_target),
     JS_CFUNC_DEF("list", 0, f_list),
     JS_CFUNC_DEF("close", 1, f_close),
     JS_CFUNC_DEF("configure", 2, f_configure),

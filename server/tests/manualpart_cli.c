@@ -1,13 +1,16 @@
 /* manualpart_cli.c — the real steps of manual partitioning (src/install/manualpart.c) on a loop
  * device, for manual testing (root; not part of `make test`, never installed; tests/manualpart_loop.sh).
  *
- *   build/manualpart-cli probe <loopN> [--uefi]
- *   build/manualpart-cli apply <loopN> [--uefi] --tag T [--delete L] [--create L] [--root N] [--home N]
+ *   build/manualpart-cli probe <loopN> [--uefi|--bios]
+ *   build/manualpart-cli apply <loopN> [--uefi|--bios] --tag T [--delete L] [--create L] [--root N] [--home N]
  *                              [--home-format] [--swap N] [--esp N] [--esp-format] [--swap-file MiB]
- *                              [--fail N] [--undo]
+ *                              [--part role=N] [--fs L] [--fail N] [--undo]
+ *   build/manualpart-cli grub <loopN> --bios --bios-off B --bios-len L --boot-dir D [--fail 4]
+ *                              GRUB i386-pc through fp_bios_grub, exactly as install-run's last step on BIOS
  *
  *   --uefi     act as if booted through UEFI with efibootmgr present (a test machine may not be)
- *   --fail N   1: fail after sgdisk wrote; 2: fail before the first format
+ *   --bios     act as if booted through Legacy BIOS
+ *   --fail N   1: fail after sgdisk wrote; 2: fail before the first format; 4: fail after grub-install worked
  *   --undo     after success, undo as a failed copy or grub step would
  *
  * Anything but a loop device is refused. */
@@ -59,18 +62,38 @@ static int run(const char *const argv[], char *out, size_t cap) {
 int admin_run(const char *const argv[]) { return run(argv, NULL, 0); }
 int admin_run_capture(const char *const argv[], char *out, size_t cap) { return run(argv, out, cap); }
 
+static const char *boot_dir;
+static int grub(const char *dev, void *ctx) {
+    (void)ctx;
+    char bd[600];
+    snprintf(bd, sizeof bd, "--boot-directory=%s", boot_dir);
+    const char *const a[] = { "/usr/sbin/grub-install", "--target=i386-pc", bd, dev, NULL };
+    return admin_run(a);
+}
+
 static MppProbe p;
 static MppResult res;
 static MpPlan pl;
 
 int main(int argc, char **argv) {
     if (argc < 3 || strncmp(argv[2], "loop", 4) || !argv[2][4]) { fprintf(stderr, "usage: manualpart-cli probe|apply loopN ...\n"); return 2; }
-    const char *disk = argv[2], *tag = "", *del = "", *create = "";
+    const char *disk = argv[2], *tag = "", *del = "", *create = "", *fs = "";
     int undo = 0;
+    unsigned long long boff = 0, blen = 0;
     memset(&pl, 0, sizeof pl);
     for (int i = 3; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (!strcmp(a, "--uefi")) fp_test_uefi = 1;
+        else if (!strcmp(a, "--bios")) fp_test_uefi = -1;
+        else if (v && !strcmp(a, "--fs")) { fs = v; i++; }
+        else if (v && !strcmp(a, "--bios-off")) { boff = strtoull(v, NULL, 10); i++; }
+        else if (v && !strcmp(a, "--bios-len")) { blen = strtoull(v, NULL, 10); i++; }
+        else if (v && !strcmp(a, "--boot-dir")) { boot_dir = v; i++; }
+        else if (v && !strcmp(a, "--part")) {
+            char role[16]; unsigned n = 0;
+            if (sscanf(v, "%15[a-z]=%u", role, &n) != 2 || mp_role(role) < 0) return 2;
+            pl.part[mp_role(role)] = n; i++;
+        }
         else if (!strcmp(a, "--undo")) undo = 1;
         else if (!strcmp(a, "--home-format")) pl.home_format = 1;
         else if (!strcmp(a, "--esp-format")) pl.esp_format = 1;
@@ -86,12 +109,21 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--fail")) { fp_test_fail = atoi(v); i++; }
         else return 2;
     }
+    if (!strcmp(argv[1], "grub")) {
+        static FpBoot b;
+        if (!boot_dir || fp_test_uefi >= 0) return 2;
+        const char *why = fp_bios_grub(disk, boff, blen, "/tmp", grub, NULL, &b);
+        printf("grub %s\n", why ? why : "ok");
+        if (why) return 1;
+        fp_boot_commit(&b);
+        return 0;
+    }
     mpp_probe(disk, &p);
     printf("probe tag=%s why=%s lsec=%u first=%llu last=%llu\n", p.tag[0] ? p.tag : "-", p.why ? p.why : "-", p.fp.table.lsec,
            (unsigned long long)p.fp.table.first, (unsigned long long)p.fp.table.last);
     for (int i = 0; i < p.fp.table.n; i++) {
         const FspPart *q = &p.fp.table.p[i];
-        printf("part %u %llu %llu esp=%d fs=%s\n", q->num, (unsigned long long)q->start, (unsigned long long)q->end, q->esp,
+        printf("part %u %llu %llu esp=%d bios=%d fs=%s\n", q->num, (unsigned long long)q->start, (unsigned long long)q->end, q->esp, q->bios,
                q->num <= FSP_MAX_PARTS && p.facts.fstype[q->num][0] ? p.facts.fstype[q->num] : "-");
         if (q->esp) {
             char path[48], names[8][33];
@@ -102,8 +134,11 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(argv[1], "probe")) return 0;
     if (strcmp(argv[1], "apply")) return 2;
-    if (mp_parse_delete(del, &pl) || mp_parse_create(create, &pl)) { printf("apply install.badPlan\n"); return 1; }
+    if (mp_parse_delete(del, &pl) || mp_parse_create(create, &pl) || mp_parse_fs(fs, &pl)) { printf("apply install.badPlan\n"); return 1; }
     const char *why = mpp_apply(disk, tag, &pl, &res);
+    printf("apply-more bios=%s biosoff=%llu bioslen=%llu var=%s boot=%s rootfs=%s\n", res.dev[MP_BIOS][0] ? res.dev[MP_BIOS] : "-",
+           (unsigned long long)res.bios_off, (unsigned long long)res.bios_len, res.dev[MP_VAR][0] ? res.dev[MP_VAR] : "-",
+           res.dev[MP_BOOT][0] ? res.dev[MP_BOOT] : "-", res.fs[MP_ROOT]);
     printf("apply %s root=%s home=%s swap=%s esp=%s homefs=%s espnum=%u espformatted=%d undo=%s\n", why ? why : "ok",
            res.dev[MP_ROOT], res.dev[MP_HOME], res.dev[MP_SWAP], res.dev[MP_ESP], res.home_fs, res.esp_num, res.esp_formatted,
            res.undo.active ? "active" : "none");

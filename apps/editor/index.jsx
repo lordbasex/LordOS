@@ -4,9 +4,13 @@
 // See docs/EDITOR.md.
 import {
   View, Text, TextInput, Button, ScrollView, ToolbarButton, direction, useTheme, useLocale, useAppWindow, useKeyboard, wm, fs, formatBytes, addListener, hasTextFocus, print, speechItems, registerSelection, ContextMenu, settings, useSettings,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned,
+  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, handsEvent,
 } from '@lordos/sdk';
 import { editorViewModel, skinCommand } from './skinmodel.js';
+import { openedEvent, savedEvent, closedEvent } from './handseventsmodel.js';
+
+// told to Hands' events bus (handseventsmodel.js; docs/HANDS.md "App events"): a file opened, saved or closed, never its name
+const say = (e) => { if (e && e.kind) handsEvent('editor', e.kind, e.detail); };
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Doc, cursorAt, hasSel, selStart, selEnd } from './buffer.js';
 import { LANGUAGES, languageFor, languageById, paletteFor } from './syntax.js';
@@ -239,6 +243,9 @@ export default function Editor() {
   const th = useTheme();
   const { t: tr } = useLocale();
   const { id: wid, args, focused } = useAppWindow();
+  // the window went, with whatever tabs it had: told as the last tab-closed, tabs=0 (as the Terminal says it). Before,
+  // only the desktop's window-closed said so and an agent waiting for the tabs to close never heard it (QA ws221)
+  useEffect(() => () => { say(closedEvent(0)); }, []);
   const [, bump] = useReducer((x) => x + 1, 0);
   const [tabs, setTabs] = useState(() => [newTab(null, '')]);
   const [activeId, setActiveId] = useState(tabs[0].id);
@@ -275,17 +282,19 @@ export default function Editor() {
       const text = fs.read(relOf(abs));
       if (text.indexOf('\u0000') >= 0) throw new Error(tr('editor.binary'));
       const nt = newTab(abs, text);
+      const lone = tabs.length === 1 && !tabs[0].path && !tabs[0].doc.dirty && tabs[0].doc.text() === '';
       setTabs((ts) => {
         // an empty "Untitled" tab is replaced
         const only = ts.length === 1 && !ts[0].path && !ts[0].doc.dirty && ts[0].doc.text() === '';
         return only ? [nt] : [...ts, nt];
       });
+      say(openedEvent(true, lone ? 1 : tabs.length + 1));
       setActiveId(nt.id);
       setOverlay(null);
       setMsg(null);
       setRecent((l) => addRecent(l, abs));
       if (!fromTree && !root && !tabs.some((x) => x.path)) setRoot(dirOf(relOf(abs)));
-    } catch (e) { setMsg({ ok: false, text: `${baseName(abs)}: ${e.message}` }); setOverlay(null); }
+    } catch (e) { setMsg({ ok: false, text: `${baseName(abs)}: ${e.message}` }); setOverlay(null); say(openedEvent(false)); }
   };
   // a recent file that is gone by the time it is chosen leaves the list
   const openRecent = (abs) => {
@@ -306,13 +315,15 @@ export default function Editor() {
       setRecent((l) => addRecent(l, abs));
       setMsg({ ok: true, text: tr('editor.saved', { name: baseName(abs) }) });
       setTabs((ts) => [...ts]);
+      say(savedEvent(true));
       return true;
-    } catch (e) { setMsg({ ok: false, text: tr('editor.saveError', { error: e.message }) }); return false; }
+    } catch (e) { setMsg({ ok: false, text: tr('editor.saveError', { error: e.message }) }); say(savedEvent(false)); return false; }
   };
   const save = (tb = tab) => (tb.path ? saveTo(tb, tb.path) : (setOverlay('saveAs'), false));
 
   const closeTab = (tb, force = false) => {
     if (!force && tb.doc.dirty) { setActiveId(tb.id); setOverlay({ confirm: tb.id }); return; }
+    say(closedEvent(Math.max(1, tabs.filter((x) => x.id !== tb.id).length)));
     setTabs((ts) => {
       const rest = ts.filter((x) => x.id !== tb.id);
       if (!rest.length) { const n = newTab(null, ''); setActiveId(n.id); return [n]; }
@@ -555,7 +566,7 @@ export default function Editor() {
         </SkinRegion>
         <EditorView key={tab.id} doc={doc} lang={lang} t={t} palette={palette} settings={{ tabSize: tab.tabSize, useTabs: tab.useTabs }}
           matches={find.open ? found.list.map((m, i) => ({ ...m, current: i === current })) : null}
-          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} wrap={wrapOn} />
+          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} wrap={wrapOn} label={tr('editor.textArea')} />
         {find.open && <FindBar t={t} tr={tr} find={find} setFind={setFind} count={found.list.length} current={current} error={found.error}
           onNext={nextMatch} onPrev={prevMatch} onReplace={replaceOne} onReplaceAll={replaceAll} onClose={() => setFind((f) => ({ ...f, open: false }))} />}
         {ctx && (
@@ -633,7 +644,9 @@ export default function Editor() {
         </View>
       )}
       {confirmTab && (
-        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
+        // role "dialog": close_window tells an AI agent the window is asking (docs/HANDS.md, close_window's dialog:true)
+        <View accessibilityRole="dialog" accessibilityLabel={tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}
+          style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
           <View style={{ marginTop: 60, width: 400, maxWidth: '92%', padding: 20, gap: 8, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`,
             boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
             <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}</Text>
