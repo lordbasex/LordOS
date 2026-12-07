@@ -369,7 +369,7 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
-## In development for 0.8.10.1: web apps' memory out of sight and zram by default (the paper's edition of 2026-12-07)
+## In development for 0.8.10.1: web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard (the paper's edition of 2026-12-07)
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -379,6 +379,10 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 7.1 | "Free memory when hidden": 81 to 87 % less, loaded again in 0.9 to 3.6 s | Test (`build/webidle-check off\|on`); the numbers measured | Measured once (development machine) |
 | 7.1 | Reclaim into zram: 59 to 64 % less, about 5:1 in zram, notifications still arriving | Measured (VM 150 through lord-sessiond's own code with a stand-in scope; VM 152 end to end, docs/WEBAPPS.md) | Measured |
 | 7.1 | zram on by default: `/dev/zram0` of `min(ram / 2, 8192)` MB, zstd, priority 100 ahead of the swap file; a migration starts it on an updated system without a restart | Test (`server/tests/migration_zram_test.sh`); checked on PROXMOX2 VM 152 (0.8.10 → the test build, then a restart) | Holds on amd64 (VM); the Raspberry Pi image untested on the board |
+| 6.3 | The memory pressure guard is off unless root's `/etc/lordos/memory-guard` says `on`, and ends only the largest process of the busiest session's Linux, Flatpak or Terminal scopes, through a pidfd with its whole cgroup path checked | Test (`build/memguard-test`: scopes, timing, the victim on a stand-in session, another session's scope of the same name refused); Measured (VM 146: the first test app ended, longest compositor round trip 799 ms, no watchdog, no kernel OOM kill) | Holds; measured once |
+| 8 | The Cube style's desktop background is the live aquarium, in a scene-only texture that no desktop, window or face can be drawn into, and the only cube texture that may be read back | Test (`build/cube-test` the pace and the size rule; `build/cube-bench background` the refusals) | Holds (offscreen, RX 580 and UHD 630); a live session on real hardware and a Raspberry Pi not yet |
+| 8 | The cube is prepared between frames (at most 4 ms every 16 ms), so the first open no longer stops the screen; the signed models are parsed by `lord-model` | Test (`build/aquarium-render`: small steps, then a frame that reads and compiles nothing) | Holds in tests; the VM's 3.4 s first open not re-measured on the integration build |
+| 8 | A community style's own aquarium models are stored as bytes and read only by the sandboxed `lord-model`, within 1 s | Test (`build/aquacomm-test`, `build/themestore-test`, `tests/themec_test.mjs`) | Holds in tests |
 
 ## 0.8.10 (released 2026-12-07; the paper's edition of that day)
 
