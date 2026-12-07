@@ -71,9 +71,9 @@
     {
       "file": "docs/gtk-app-menus.png",
       "caption": {
-        "en": "GNOME Web with File, Edit, View, History and Bookmarks in Flow's menu bar (in development for 0.8.10).",
-        "es": "GNOME Web con Archivo, Edición, Ver, Historial y Marcadores en la barra de menús de Flow (en desarrollo para la 0.8.10).",
-        "pt": "O GNOME Web com Arquivo, Editar, Visualizar, Histórico e Favoritos na barra de menus do Flow (em desenvolvimento para a 0.8.10)."
+        "en": "GNOME Web with File, Edit, View, History and Bookmarks in Flow's menu bar (since 0.8.10).",
+        "es": "GNOME Web con Archivo, Edición, Ver, Historial y Marcadores en la barra de menús de Flow (desde la 0.8.10).",
+        "pt": "O GNOME Web com Arquivo, Editar, Visualizar, Histórico e Favoritos na barra de menus do Flow (desde a 0.8.10)."
       }
     }
   ],

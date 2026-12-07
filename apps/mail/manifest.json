@@ -1,6 +1,6 @@
 {
   "id": "mail",
-  "version": "0.8.10",
+  "version": "0.8.11",
   "name": "Mail",
   "description": "Mail with IMAP and SMTP accounts, conversations, offline search and safe HTML",
   "size": [

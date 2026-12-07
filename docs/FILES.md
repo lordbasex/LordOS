@@ -91,7 +91,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   already focused window. Only what Rename changes without a notice: never in a read-only folder, the Trash, an
   archive, Applications, the Network page or on a mount point. A key, a double click or the window losing the focus
   cancels a rename that is waiting. The timing rule is the SDK's `sdk/slowclick.js` (pure; `server/tests/slowclick_test.mjs`)
-  for every view that shows files, Files' and the desktop icons' (`docs/DESKTOP-ICONS.md`, in development). Headless scene: `tests/app_scene_headless.sh
+  for every view that shows files, Files' and the desktop icons' (`docs/DESKTOP-ICONS.md`, since 0.8.10). Headless scene: `tests/app_scene_headless.sh
   files_slowrename_scene`.
 - **Copy, cut and paste files:** Files keeps its own list (a cut moves only between Files windows) and
   also puts the paths on the session clipboard as Linux file managers do (`text/uri-list`,
@@ -662,7 +662,7 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
   file type.
 - Watching folders with inotify: today the view reloads on re-entering or after one of its own
   operations. The read-only `lord.fs.watch` it needs now exists (`sdk/fs.js` `watch`/`useWatch`, used by the desktop
-  icons; in development); Files doesn't use it yet.
+  icons; since 0.8.10); Files doesn't use it yet.
 - The status bar and the path bar end up behind the Dock with the window maximized, as on other
   desktop systems when the Dock doesn't hide.
 - On the VM, ❖C opened Settings, because some ❖ shortcut of the theme or another part of the

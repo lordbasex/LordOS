@@ -1,6 +1,6 @@
 # Icons and files on the desktop
 
-**Status: built, in development for the next release (not in a release yet; GitHub #307).** This was the design study
+**Status: built, since 0.8.10 (GitHub #307).** This was the design study
 for the roadmap item "Icons and files on the desktop" (`docs/ROADMAP.md`, maintainer, 2026-11-24): the files and
 folders of the XDG Desktop folder, plus optional places and app launchers, shown as icons on the desktop of every
 desktop style (Flow, Classic, Workspaces and Luna), and handled the way Files handles them. The maintainer approved

@@ -1,6 +1,6 @@
 {
   "id": "player",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "Player",
   "description": "Videos and music: library by artist and album, queue, subtitles, full screen and picture in picture",
   "size": [

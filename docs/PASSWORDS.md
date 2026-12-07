@@ -608,7 +608,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `assets/locales/<lang>/passwords.json` (35 languages) | texts |
 | `tests/fido-soft/` | software FIDO2 authenticator |
 
-## Mail keys (in development)
+## Mail keys (0.8.10)
 
 The system category **Mail keys** holds Mail's OpenPGP and S/MIME private keys (`docs/MAIL-SIGN-ENCRYPT.md`, approved on
 2026-11-30; `server/src/vault/mailkeys.c`). Only lord-vault's closed `mailkey-*` verbs make them: `get` shows their private

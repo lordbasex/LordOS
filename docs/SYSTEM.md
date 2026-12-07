@@ -571,7 +571,7 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
   not wait for the user to type it.
 
-### The item in the menu bar (in development, after 0.8.9.6.3)
+### The item in the menu bar (since 0.8.10)
 
 Backups → Settings → Schedule → **Show in the menu bar** (or Settings → Desktop & Dock → Menu Bar → Backups; the key is
 `settings.menuBar.backup`, **off by default**, so no migration) shows a Backups item by the clock

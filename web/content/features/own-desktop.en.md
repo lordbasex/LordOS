@@ -91,7 +91,7 @@ All in 0.8.7.
 - **Remote screens.** Remote Desk, one app for RDP and VNC, comes with the system and draws with LordOS's own engine: no client window, no X11 session, no toolkit. Both protocols were tried against a throwaway test machine; RDP to a real desktop session and RDP's shared folders are not verified yet.
 - **Disks from other systems.** Disk Formats, one Store item, opens NTFS, exFAT and FAT for reading and writing, journaled HFS+ read-only and, on amd64 as an optional part, APFS read-only. These are commercial formats; the drivers are free software at no cost. Since 0.8.8.9: with two systems on one disk, an administrator can mount the other system's partition from Files or Disks, and an NTFS volume left hibernated opens read-only.
 - **Your way of working.** Choose, reorder and resize list columns, zoom the icons and the list (the slider in the status bar, Ctrl and + or −, or Ctrl and the wheel) with each folder remembering its own size, set Files' own Settings, and open Terminal in the folder you're in.
-- **Your sidebar, in development (after 0.8.9.6.3, GitHub #303).** Home sits among the Favorites; right-click a Favorite to remove it (Files' Settings bring it back) and drag them into your own order. Locations come before your cloud accounts, with the Trash last, and the Trash's right-click menu empties it, puts everything back or says how much it holds. Home, Desktop, Documents, Downloads, Music, Pictures, Videos and LordOS's own folders show a small drawing of what they hold, in every view.
+- **Your sidebar, since 0.8.10 (GitHub #303).** Home sits among the Favorites; right-click a Favorite to remove it (Files' Settings bring it back) and drag them into your own order. Locations come before your cloud accounts, with the Trash last, and the Trash's right-click menu empties it, puts everything back or says how much it holds. Home, Desktop, Documents, Downloads, Music, Pictures, Videos and LordOS's own folders show a small drawing of what they hold, in every view.
 
 ## Keys, the on-screen keyboard and coming back
 
@@ -108,7 +108,7 @@ All in 0.8.7, except the two items marked 0.8.8.
 
 ## New in 0.8.9
 
-Published in 0.8.9 Beta on 18 November 2026; the latest release is 0.8.9.6.3 Beta (30 November 2026).
+Published in 0.8.9 Beta on 18 November 2026; the latest release is 0.8.10 Beta (7 December 2026).
 
 - **Choose your desktop.** The first time a new account signs in on an installed system, LordOS shows Flow, Classic and Workspaces side by side, in a random order and with none chosen for you, lets you try the one you pick live and shows where to change it later.
 - **Desk widgets in every theme.** "Add widget" in the wallpaper's menu: a clock (with a second hand if you like), weather for the city you choose from a list that never leaves the computer, a calendar, your devices' batteries, a sound wave that follows the music, a camera or TV channel, Claude Code's limits and more. They read their data only while you can see them.
@@ -148,7 +148,7 @@ The keyboard widgets, the caret, global shortcuts and logind's lock are built an
 Released on 9 November 2026.
 
 - **The Terminal shows a server's files.** In a tab connected with `ssh`, Files mode puts this computer on the left and the server on the right, over the same connection, with no second login. The SFTP protocol is spoken by `lord-sftp`, a sandboxed helper that gets open descriptors and never a path, and LordOS runs no program for it. The Terminal's Settings and a new Profiles window open in windows of their own, and Claude Code's footer now works inside `screen`, `tmux` and `ssh`.
-- **Duplicate Connection (in development for 0.8.10; the latest release is 0.8.9.6.3).** Right click on an `ssh` tab, or ❖⇧T: a new tab (or a split pane) on the same server, with the tab's title numbered, its color and its profile. It rides the tab's own connection, so it opens at once with no password, code or host key asked again; with no shared connection it says "new sign-in". On a local tab, Duplicate Tab opens a shell in the same folder.
+- **Duplicate Connection (since 0.8.10).** Right click on an `ssh` tab, or ❖⇧T: a new tab (or a split pane) on the same server, with the tab's title numbered, its color and its profile. It rides the tab's own connection, so it opens at once with no password, code or host key asked again; with no shared connection it says "new sign-in". On a local tab, Duplicate Tab opens a shell in the same folder.
 - **Databases.** A new app for MySQL and MariaDB, with each connection in its own sandboxed helper, `lord-sql`, and its own row in the firewall and the Monitor.
 - **Window buttons on either side.** Settings → Desktop & Dock → Window buttons puts them on the left or the right in both themes, and Linux apps that draw their own title bar follow.
 - **Window options (since 0.8.9.5; #151, #219).** Settings → Appearance → Window options: window buttons Normal, Large or Extra large, with a live preview; move and resize a window from anywhere in it with ❖ + drag or Alt + drag (off by default; Linux apps too); and the tiling options of the window menu shown or hidden.

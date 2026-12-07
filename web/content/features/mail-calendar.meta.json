@@ -79,9 +79,9 @@
     {
       "file": "docs/mail-window-myday.png",
       "caption": {
-        "en": "In development: Mail's new window with Focused and Other, date sections and My Day (made-up messages).",
-        "es": "En desarrollo: la nueva ventana de Correo con Prioritarios y Otros, secciones por fecha y Mi día (mensajes de ejemplo).",
-        "pt": "Em desenvolvimento: a nova janela do E-mail com Destaques e Outros, seções por data e Meu dia (mensagens de exemplo)."
+        "en": "Since 0.8.10: Mail's new window with Focused and Other, date sections and My Day (made-up messages).",
+        "es": "Desde la 0.8.10: la nueva ventana de Correo con Prioritarios y Otros, secciones por fecha y Mi día (mensajes de ejemplo).",
+        "pt": "Desde a 0.8.10: a nova janela do E-mail com Destaques e Outros, seções por data e Meu dia (mensagens de exemplo)."
       }
     }
   ],

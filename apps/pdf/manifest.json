@@ -1,6 +1,6 @@
 {
   "id": "pdf",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "PDF Viewer",
   "description": "Preview-style PDF viewer: thumbnails, outline, search, annotations, forms and printing",
   "size": [

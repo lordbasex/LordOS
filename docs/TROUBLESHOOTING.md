@@ -272,7 +272,7 @@ a Wi-Fi card blocked by the laptop's wireless key is turned on with that key, no
 
 ## No sound
 
-Since 0.8.10 (in development), **Settings → Sound → Sound cards** shows each built-in or USB card's mode and
+Since 0.8.10, **Settings → Sound → Sound cards** shows each built-in or USB card's mode and
 lets you change it (docs/SOUND.md, "Sound cards and their modes").
 
 - **The card reads "Pro Audio" or "Off".** Choose "Analog stereo + microphone" (speakers and headphone jack) or the
@@ -307,7 +307,7 @@ movement turns them on again. If nothing does:
 - **Is the computer alive?** Press Caps Lock: if its light still toggles, or the computer answers `ping`/`ssh`,
   the system runs and only the picture is missing. Until 0.8.9.6.3 a page flip the graphics driver never completed
   while the displays were off was never recovered after the wake, which left exactly that (#329); since 0.8.10
-  (in development) lord-server drops that flip 0.3 s after the displays are back and draws again with a full
+  lord-server drops that flip 0.3 s after the displays are back and draws again with a full
   modeset, and `/var/log/lordos/users/<you>/compositor.log` says `watchdog: … the flip is dropped`.
 - **Nothing answers** (no Caps Lock light, no network): the kernel hung, outside LordOS. Known on Intel HD/UHD 620
   laptops with the display firmware loaded (#42): boot with `i915.enable_dc=0` (at the boot menu press `e`, add it to

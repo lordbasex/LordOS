@@ -1,6 +1,6 @@
 {
   "id": "scanner",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Scanner",
   "description": "Driverless network scanners (eSCL): preview, area, resolution and save as PDF, PNG or JPEG",
   "size": [

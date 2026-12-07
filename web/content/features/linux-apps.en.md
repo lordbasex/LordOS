@@ -44,15 +44,15 @@ JavaScript in LordOS can't write `.desktop` files, so the interface can't invent
 - **Passwords:** the standard Secret Service is served by LordOS's keyring, so browsers can keep their secrets there without another keyring daemon.
 - **Force Quit** (since 0.8.5): in Flow, the crown menu's Force Quit… lists the open apps and ends the chosen one without asking it. For a Linux app it ends only that app's own process; an X11 app is asked to close instead.
 - **Default apps without choosing** (since 0.8.6): when you haven't chosen an app for a file type, the file opens with the system's default or the first installed app that declares its type, shown as "Automatic" in Settings → Default Apps. Apps you chose stay as they are.
-- **Menus for GNOME apps** (in development for 0.8.10): GNOME Web and other GNOME apps keep their commands in a header bar and have no menu bar of their own, so in Flow the menu bar now gives them File, Edit, View, History and Bookmarks. Each item runs one of the app's own commands or presses its shortcut for you. `lord-server` checks over D-Bus that the command really goes to the app whose window it is, so a window that pretends to be GNOME Web gets nothing. On by default; Settings → Appearance → Window options → Menus for GNOME apps in the menu bar turns it off.
+- **Menus for GNOME apps** (since 0.8.10): GNOME Web and other GNOME apps keep their commands in a header bar and have no menu bar of their own, so in Flow the menu bar now gives them File, Edit, View, History and Bookmarks. Each item runs one of the app's own commands or presses its shortcut for you. `lord-server` checks over D-Bus that the command really goes to the app whose window it is, so a window that pretends to be GNOME Web gets nothing. On by default; Settings → Appearance → Window options → Menus for GNOME apps in the menu bar turns it off.
 
 [[shot:2]]
 
 [[shot:3]]
 
-## In development for 0.8.10
+## New in 0.8.10
 
-Not released yet; the latest release is 0.8.9.6.3-beta.
+Published in 0.8.10 Beta on 7 December 2026.
 
 - **LordOS's buttons on GTK 4 and libadwaita apps.** libadwaita apps such as GNOME Web, Calculator and Files ignore the GTK theme and drew Adwaita's grey round buttons. LordOS now keeps GTK 4's personal style sheet (`~/.config/gtk-4.0/gtk.css`) pointing at your style's window buttons, Flow's traffic lights or the flat ones, so every GTK 4 app installed from Debian shows them. It is only a style sheet: nothing runs inside the app. If you already have your own `gtk.css`, LordOS leaves it alone, and the same if it is a link to your dotfiles, unreadable or very large.
 - **Real Flow buttons over libadwaita windows.** In Flow, a libadwaita main window gets Flow's own lights drawn exactly on top of the app's, so they behave like any LordOS window's: the glyphs on hover and the green light's tiling menu. Dialogs, fixed-size and full-screen windows, Flatpak apps, right-to-left languages and a `gtk.css` of your own keep the app's buttons.
@@ -76,7 +76,7 @@ Released on 12 November 2026.
 - **Apps that take the shortcuts.** A virtual machine, a remote desktop or a game can take ❖, ⌥Tab and the rest while it's in front, after you allow it once; ❖Esc always gives them back. The prompt names the app by what LordOS checked it is, not by what it says it is.
 - **Global shortcuts.** A call app's push-to-talk or a recorder's hotkeys work while another app is in front. You choose the keys in LordOS's sheet, and change or forget them in Settings → Keyboard.
 - **X11 apps.** They take part in drag and drop, and look sharp on HiDPI displays because they scale themselves (Settings → Displays brings back the old, blurry way).
-- **Terminal apps.** Programs such as htop open in a Terminal tab. In development after 0.8.9.6.3 (the latest release), they and other terminals such as XTerm and Foot are hidden from the app launcher's grid, since LordOS has its own Terminal; turn on Settings → Desktop & Dock → App launcher → "Show terminal programs in the launcher" to see them there. Hidden, they still open from the Dock and the search still finds them.
+- **Terminal apps.** Programs such as htop open in a Terminal tab. Since 0.8.10, they and other terminals such as XTerm and Foot are hidden from the app launcher's grid, since LordOS has its own Terminal; turn on Settings → Desktop & Dock → App launcher → "Show terminal programs in the launcher" to see them there. Hidden, they still open from the Dock and the search still finds them.
 - **Remove any Linux app.** Store → Installed offers Remove for every app a Debian package brought, a `.deb` installed from a file included, through the same plan sheet. Packages Debian marks essential, protected or required are never removed, nor anything when the plan would remove LordOS itself. The Linux apps (Debian) section also has its own **Installed**, at the top of its second column, with only those apps (since 0.8.9.6).
 - **GNU/Linux apps (Debian), with its own Settings** (since 0.8.9.6). The section's second column is Installed, Settings (when the package lists were last checked, Check for updates and the automatic check) and the categories; the ↻ icon next to the search fetches the package lists, and the search ("Search GNU/Linux apps") looks only at Debian's packages. Next to it, **LordOS apps** is LordOS's own store: LordOS Studio Camera, Disk Formats, the LordOS Web Runtime and LordOS Voices to begin with, each installed the usual way, with the `.lpk` apps under its Installed.
 - **X11 apps run as administrator.** An X11 app started with administrator rights, such as GParted through its prompt, now opens on the desktop (checked on our test machine). X11 access now needs a per-session key that LordOS gives the apps it starts; restricted Linux apps and isolated apps never get it, and a program of yours started some other way without the key is refused.
@@ -122,14 +122,14 @@ Deliberately absent: any protocol that lets an app capture the screen or other a
 - **Terminal apps** with a `.desktop` file aren't shown in the app launcher up to 0.8.8.7; start them from the Terminal. Since 0.8.8.8 they open in a Terminal tab.
 - **GTK 3 apps keep their own blue accent;** Qt 6's reading of the colour scheme from the portal hasn't been tested.
 - **Electron apps on 0.8.8.8** can crash at start ([#150](https://github.com/lordbasex/LordOS/issues/150)); start them from the Terminal with `env -u GTK_IM_MODULE <app>`. Fixed in 0.8.8.9, which also makes a mouse's back and forward buttons work in Linux apps.
-- **Flatpak apps built on libadwaita keep Adwaita's buttons** (in development for 0.8.10): they read their own settings folder, not LordOS's style sheet. A GTK 4 app that is already open takes a style change the next time it opens.
+- **Flatpak apps built on libadwaita keep Adwaita's buttons** (0.8.10): they read their own settings folder, not LordOS's style sheet. A GTK 4 app that is already open takes a style change the next time it opens.
 
 ## Read the source
 
 - [server/src/wl/wl.c](https://github.com/lordbasex/LordOS/blob/main/server/src/wl/wl.c): the Wayland compositor and its protocols
 - [server/src/apps.c](https://github.com/lordbasex/LordOS/blob/main/server/src/apps.c): the `.desktop` launcher
 - [server/src/ui/portal.c](https://github.com/lordbasex/LordOS/blob/main/server/src/ui/portal.c): the Settings portal for GTK and libadwaita, and the FileChooser portal
-- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) and [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): opening files from Linux apps, and Flow's lights over libadwaita windows (in development)
+- [server/src/cli/lordopen.c](https://github.com/lordbasex/LordOS/blob/main/server/src/cli/lordopen.c) and [sdk/csdlights.js](https://github.com/lordbasex/LordOS/blob/main/sdk/csdlights.js): opening files from Linux apps, and Flow's lights over libadwaita windows (since 0.8.10)
 - [sdk/wayland.js](https://github.com/lordbasex/LordOS/blob/main/sdk/wayland.js): Linux windows in the window manager
 - [server/src/pkg](https://github.com/lordbasex/LordOS/tree/main/server/src/pkg): the Debian package engine
 - [apps/store](https://github.com/lordbasex/LordOS/tree/main/apps/store): the Store

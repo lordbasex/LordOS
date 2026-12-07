@@ -1194,7 +1194,7 @@ keeps them while another runs), and the per-second counters add them together un
 scope's leaves (`qemu`, `passt`, `supervisor`) and adds the machine's id to each connection (`cgSub`), so the row reads
 "Machines · <machine name>". A name under the prefix that isn't a machine's is no app at all.
 
-**Each machine its own app (*in development*, "Machines to 100 %").** One app for every machine couldn't tell them apart:
+**Each machine its own app (since 0.8.9.6, "Machines to 100 %").** One app for every machine couldn't tell them apart:
 a rule for one guest was a rule for all. Now `fw_scope_app` reads a machine's scope as **`lordos:vm-<id>`** (`fw_vm_app`;
 the id is the machine's lowercase UUID, 1 to 36 of `[0-9a-f-]`), and `fw_app_parent` gives every such app the parent
 `lordos:machines`. Nothing loosens: the parent's rules, restrictions and trust keep deciding for every machine.
@@ -1217,7 +1217,7 @@ the id is the machine's lowercase UUID, 1 to 36 of `[0-9a-f-]`), and `fw_app_par
   list offer each machine (not a gateway); Machines' Configure → Network opens that machine's rules.
 - No migration: `firewall.json` keeps its rules for `lordos:machines`, which still decide for every machine.
 
-### The Tor gateway (machine groups, in development)
+### The Tor gateway (machine groups, 0.8.9.6)
 
 A Whonix group (`VIRTUALIZATION.md`, 19) has a Tor gateway: the one member with a way out, through its passt. Its
 traffic is Tor's, and nothing else of it should ever leave, whatever happens inside the guest (a broken Whonix

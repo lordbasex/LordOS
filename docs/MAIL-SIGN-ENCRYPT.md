@@ -1,7 +1,7 @@
 # Signing and encrypting mail: design (Mail roadmap stage 3, part 3)
 
 **Status: approved by the maintainer on 2026-11-30, with all six exceptions below (#3 changed at approval: key files
-are parsed in `lord-mailpriv`, not in `lord-vault`). Built on 2026-11-30 (in development), see "What was built" at the end.** It builds on the verification of received
+are parsed in `lord-mailpriv`, not in `lord-vault`). Built on 2026-11-30 (since 0.8.10), see "What was built" at the end.** It builds on the verification of received
 signatures (`lord-mailsig`, docs/MAIL.md "Signatures"), which is built. The UX follows the mockup the maintainer approved
 on 2026-11-30 (https://claude.ai/artifact/FrKZ7aFzjoaEmS9Brq7vjx, private to the maintainer). The exceptions are listed
 under [Approved exceptions](#approved-exceptions); each goes into AGENTS.md as it is built.

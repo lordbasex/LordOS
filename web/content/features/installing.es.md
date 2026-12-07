@@ -1,16 +1,16 @@
-**Desde la 0.8.0; el modo Avanzado y el cambio de tamaño en Discos están en desarrollo para la 0.8.10** (la última versión publicada es la 0.8.9.6.3).
+**Desde la 0.8.0; el modo Avanzado y el cambio de tamaño en Discos, desde la 0.8.10.**
 
 ## En pocas palabras
 
-La ISO live arranca LordOS desde un pendrive sin tocar tus discos, y su instalador lo pone en un disco cuando estés listo. Vos elegís cómo: borrar un disco entero, sumar LordOS al lado de lo que ya hay o, en desarrollo para la 0.8.10, abrir **Avanzado** y decidir cada partición. Elijas lo que elijas, el instalador primero muestra la lista exacta de lo que va a escribir, en orden, y no escribe nada hasta que tocás Instalar y confirmás.
+La ISO live arranca LordOS desde un pendrive sin tocar tus discos, y su instalador lo pone en un disco cuando estés listo. Vos elegís cómo: borrar un disco entero, sumar LordOS al lado de lo que ya hay o, desde la 0.8.10, abrir **Avanzado** y decidir cada partición. Elijas lo que elijas, el instalador primero muestra la lista exacta de lo que va a escribir, en orden, y no escribe nada hasta que tocás Instalar y confirmás.
 
 Pensalo como una empresa de mudanzas que primero recorre la casa con vos: anota qué habitaciones quedan como están, cuáles se vacían y qué va adónde, y vos firmás esa lista antes de que se mueva una sola caja.
 
 ## Tres formas de instalar
 
 - **Borrar el disco.** LordOS ocupa el disco entero. Lo confirmás, con el disco nombrado, antes de que se escriba nada.
-- **Junto a lo que hay.** LordOS va al espacio libre más grande del disco como una partición nueva, y cada partición existente queda exactamente como estaba. Desde la 0.8.8 en una computadora iniciada por UEFI; en desarrollo para la 0.8.10, también en una iniciada en modo **BIOS heredado**, en un disco GPT: GRUB va entonces al primer sector del disco y a una partición de arranque BIOS de 1 MB, y los dos se guardan antes y se reponen si algo falla.
-- **Avanzado** (en desarrollo para la 0.8.10). Elegís qué particiones usa, borra, formatea o crea LordOS.
+- **Junto a lo que hay.** LordOS va al espacio libre más grande del disco como una partición nueva, y cada partición existente queda exactamente como estaba. Desde la 0.8.8 en una computadora iniciada por UEFI; desde la 0.8.10, también en una iniciada en modo **BIOS heredado**, en un disco GPT: GRUB va entonces al primer sector del disco y a una partición de arranque BIOS de 1 MB, y los dos se guardan antes y se reponen si algo falla.
+- **Avanzado** (desde la 0.8.10). Elegís qué particiones usa, borra, formatea o crea LordOS.
 
 ## Avanzado: empezá de una plantilla y cambiá lo que quieras
 
@@ -44,7 +44,7 @@ Un USB live hecho con **Ventoy** funciona: el disco que está debajo del sistema
 
 ## Hacé lugar con Discos
 
-En desarrollo para la 0.8.10, **Discos** puede cambiar el tamaño de particiones en discos GPT: ext4 y NTFS se achican y se agrandan, Btrfs de un solo dispositivo se achica y se agranda, y XFS se agranda. **Cambiar tamaño…** muestra el tamaño mínimo y máximo y lo que va a pasar; los cambios esperan en una lista de cambios pendientes, y **Aplicar…** primero hace una prueba en seco que muestra cada comando y cada escritura. Las particiones con BitLocker siempre se rechazan, y una partición de Windows hibernada o no cerrada limpiamente se rechaza diciendo qué hacer en Windows. La tabla de particiones se guarda antes, y los programas que leen la partición nunca corren con los poderes de root. Después de achicar una partición de Windows, corré `chkdsk C: /f` una vez en Windows antes de volver a cambiarle el tamaño.
+Desde la 0.8.10, **Discos** puede cambiar el tamaño de particiones en discos GPT: ext4 y NTFS se achican y se agrandan, Btrfs de un solo dispositivo se achica y se agranda, y XFS se agranda. **Cambiar tamaño…** muestra el tamaño mínimo y máximo y lo que va a pasar; los cambios esperan en una lista de cambios pendientes, y **Aplicar…** primero hace una prueba en seco que muestra cada comando y cada escritura. Las particiones con BitLocker siempre se rechazan, y una partición de Windows hibernada o no cerrada limpiamente se rechaza diciendo qué hacer en Windows. La tabla de particiones se guarda antes, y los programas que leen la partición nunca corren con los poderes de root. Después de achicar una partición de Windows, corré `chkdsk C: /f` una vez en Windows antes de volver a cambiarle el tamaño.
 
 ## Instalaciones desatendidas
 

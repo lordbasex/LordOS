@@ -49,7 +49,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [GPU.md](GPU.md) | GPU composition, dmabuf and the CPU path |
 | [DOCK.md](DOCK.md) | Dock and taskbar |
 | [DESKTOPS.md](DESKTOPS.md) | Desktops and Overview |
-| [DESKTOP-ICONS.md](DESKTOP-ICONS.md) | Icons and files on the desktop in every theme: design, decisions D1–D13, `lord.fs.watch`, what was built (in development) |
+| [DESKTOP-ICONS.md](DESKTOP-ICONS.md) | Icons and files on the desktop in every theme: design, decisions D1–D13, `lord.fs.watch`, what was built (since 0.8.10) |
 | [DEVICES.md](DEVICES.md) | The battery of the computer and of mice, keyboards and headphones; lord-hidpp |
 | [BATTERY.md](BATTERY.md) | Settings → Battery and Monitor → Battery: charge control, history, condition |
 | [WALLPAPERS.md](WALLPAPERS.md) | Moving wallpapers on the desktop and the login screen |

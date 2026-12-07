@@ -1,16 +1,16 @@
-**Desde a 0.8.0; o modo Avançado e o redimensionamento no Discos estão em desenvolvimento para a 0.8.10** (a última versão publicada é a 0.8.9.6.3).
+**Desde a 0.8.0; o modo Avançado e o redimensionamento no Discos, desde a 0.8.10.**
 
 ## Em poucas palavras
 
-A ISO live inicia o LordOS de um pendrive sem mexer nos seus discos, e o instalador dela o coloca num disco quando você estiver pronto. Você escolhe como: apagar um disco inteiro, adicionar o LordOS ao lado do que já existe ou, em desenvolvimento para a 0.8.10, abrir **Avançado** e decidir cada partição. Seja qual for a escolha, o instalador primeiro mostra a lista exata do que vai escrever, em ordem, e não escreve nada até você tocar Instalar e confirmar.
+A ISO live inicia o LordOS de um pendrive sem mexer nos seus discos, e o instalador dela o coloca num disco quando você estiver pronto. Você escolhe como: apagar um disco inteiro, adicionar o LordOS ao lado do que já existe ou, desde a 0.8.10, abrir **Avançado** e decidir cada partição. Seja qual for a escolha, o instalador primeiro mostra a lista exata do que vai escrever, em ordem, e não escreve nada até você tocar Instalar e confirmar.
 
 Pense numa empresa de mudanças que primeiro percorre a casa com você: anota quais cômodos ficam como estão, quais são esvaziados e o que vai para onde, e você assina essa lista antes que uma única caixa saia do lugar.
 
 ## Três formas de instalar
 
 - **Apagar o disco.** O LordOS ocupa o disco inteiro. Você confirma, com o disco nomeado, antes que qualquer coisa seja escrita.
-- **Ao lado do que existe.** O LordOS vai para o maior espaço livre do disco como uma partição nova, e cada partição existente fica exatamente como estava. Desde a 0.8.8 num computador iniciado por UEFI; em desenvolvimento para a 0.8.10, também num iniciado em modo **BIOS legada**, num disco GPT: o GRUB vai então para o primeiro setor do disco e para uma partição de boot BIOS de 1 MB, e os dois são salvos antes e restaurados se algo falhar.
-- **Avançado** (em desenvolvimento para a 0.8.10). Você escolhe quais partições o LordOS usa, apaga, formata ou cria.
+- **Ao lado do que existe.** O LordOS vai para o maior espaço livre do disco como uma partição nova, e cada partição existente fica exatamente como estava. Desde a 0.8.8 num computador iniciado por UEFI; desde a 0.8.10, também num iniciado em modo **BIOS legada**, num disco GPT: o GRUB vai então para o primeiro setor do disco e para uma partição de boot BIOS de 1 MB, e os dois são salvos antes e restaurados se algo falhar.
+- **Avançado** (desde a 0.8.10). Você escolhe quais partições o LordOS usa, apaga, formata ou cria.
 
 ## Avançado: comece de um modelo e mude o que quiser
 
@@ -44,7 +44,7 @@ Um USB live feito com o **Ventoy** funciona: o disco que está embaixo do sistem
 
 ## Abra espaço com o Discos
 
-Em desenvolvimento para a 0.8.10, o **Discos** pode redimensionar partições em discos GPT: ext4 e NTFS diminuem e aumentam, Btrfs de um só dispositivo diminui e aumenta, e XFS aumenta. **Redimensionar…** mostra o tamanho mínimo e máximo e o que vai acontecer; as mudanças esperam numa lista de mudanças pendentes, e **Aplicar…** primeiro faz um teste a seco que mostra cada comando e cada escrita. Partições com BitLocker são sempre recusadas, e uma partição do Windows hibernada ou não fechada corretamente é recusada dizendo o que fazer no Windows. A tabela de partições é salva antes, e os programas que leem a partição nunca rodam com os poderes do root. Depois de diminuir uma partição do Windows, rode `chkdsk C: /f` uma vez no Windows antes de redimensioná-la de novo.
+Desde a 0.8.10, o **Discos** pode redimensionar partições em discos GPT: ext4 e NTFS diminuem e aumentam, Btrfs de um só dispositivo diminui e aumenta, e XFS aumenta. **Redimensionar…** mostra o tamanho mínimo e máximo e o que vai acontecer; as mudanças esperam numa lista de mudanças pendentes, e **Aplicar…** primeiro faz um teste a seco que mostra cada comando e cada escrita. Partições com BitLocker são sempre recusadas, e uma partição do Windows hibernada ou não fechada corretamente é recusada dizendo o que fazer no Windows. A tabela de partições é salva antes, e os programas que leem a partição nunca rodam com os poderes do root. Depois de diminuir uma partição do Windows, rode `chkdsk C: /f` uma vez no Windows antes de redimensioná-la de novo.
 
 ## Instalações desassistidas
 

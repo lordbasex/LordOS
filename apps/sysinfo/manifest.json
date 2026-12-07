@@ -1,6 +1,6 @@
 {
   "id": "sysinfo",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "name": "System Information",
   "description": "Every piece of hardware detected and what LordOS makes of it",
   "size": [

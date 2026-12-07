@@ -76,7 +76,7 @@ They are shown in the Store and in the install dialog:
 | ![unsigned](signing-unsigned.png) | ![revoked](signing-revoked.png) |
 | An unsigned package warns before installing (until 0.8.9.6.3; see below) | A revoked package is not installed, with a clear message |
 
-**Only the LordOS level installs (0.8.10, in development).** For now LordOS doesn't install native apps from other
+**Only the LordOS level installs (since 0.8.10).** For now LordOS doesn't install native apps from other
 authors (maintainer's decision, 2026-11-30): `lpk_check` (`server/src/ui/js_sys.c`) refuses, in C and before anything
 is written, every home `.lpk` whose level isn't **LordOS** or which is revoked (`sig_install_allowed`,
 `server/src/sec/sign.c`), with `lpk.notLordOS` ("Apps from other authors can't be installed yet. This is planned for

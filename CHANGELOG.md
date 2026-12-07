@@ -10,7 +10,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-In development for **0.8.10-beta**, the release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
+## [0.8.10-beta] - 2026-12-07
+
+The release after 0.8.9.6.3-beta (it was first planned as 0.8.9.6.4), with new
 images. **Installing**: the disk installer gets an Advanced mode, Legacy BIOS beside other systems on a GPT disk, its
 largest free space or partitions of the person's choosing, templates and a manual editor where every partition can be
 changed, ext4, XFS and Btrfs, warnings about another system's BitLocker, hibernation and a disk needing a check, a dry run that
@@ -1966,6 +1968,12 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   - Strings in all 35 languages (`terminal.action.duplicate`, `terminal.dup.*`, `term.dupFailed`).
 
 ### Changed
+
+- **Web apps' Browser identity follows the current browsers** (docs/RELEASING.md step 1, 2026-12-07):
+  `WEBPAGE_CHROME_FULL` is `158.0.8127.107` (Chrome's stable update for Linux of 2026-12-01; the major stays 158), so
+  the Client Hints and `navigator.userAgentData` send that whole version. Edge stays at 158 (its stable channel is
+  158.0.4370.61) and Firefox at 161 (161.0.1). `build/webua-test` and docs/WEBAPPS.md ("Browser identity") quote the
+  new number.
 
 - **Themes pinned to LordOS-themes-official@396712dc (on top of its main, 851e70d)** (in development for 0.8.10-beta).
   The local theme commits since 0.8.9.6.3 (desktop icons, full screen in its own desktop, window buttons, menus) are
@@ -21420,7 +21428,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...HEAD
+[0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
 [0.8.9.6.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.1-beta...v0.8.9.6.2-beta
 [0.8.9.6.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6-beta...v0.8.9.6.1-beta

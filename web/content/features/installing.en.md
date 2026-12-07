@@ -1,16 +1,16 @@
-**Since 0.8.0; the Advanced mode and Disks' resizing are in development for 0.8.10** (the latest release is 0.8.9.6.3).
+**Since 0.8.0; the Advanced mode and Disks' resizing since 0.8.10.**
 
 ## The short version
 
-The live ISO starts LordOS from a USB stick without touching your disks, and its installer puts it on a disk when you are ready. You choose how: erase a whole disk, add LordOS beside what is already there, or, in development for 0.8.10, open **Advanced** and decide every partition yourself. Whatever you choose, the installer first shows the exact list of what it will write, in order, and writes nothing until you press Install and confirm.
+The live ISO starts LordOS from a USB stick without touching your disks, and its installer puts it on a disk when you are ready. You choose how: erase a whole disk, add LordOS beside what is already there, or, since 0.8.10, open **Advanced** and decide every partition yourself. Whatever you choose, the installer first shows the exact list of what it will write, in order, and writes nothing until you press Install and confirm.
 
 Think of a removal company that walks through the house with you first: it writes down which rooms stay as they are, which get emptied, and what goes where, and you sign that list before a single box moves.
 
 ## Three ways to install
 
 - **Erase the disk.** LordOS takes the whole disk. You confirm it, with the disk named, before anything is written.
-- **Beside what is there.** LordOS goes into the disk's largest free space as a new partition, and every existing partition stays exactly as it was. Since 0.8.8 on a computer started through UEFI; in development for 0.8.10, also on one started in **Legacy BIOS** mode, on a GPT disk: GRUB then goes in the disk's first sector and a 1 MB BIOS boot partition, and both are saved first and put back if anything fails.
-- **Advanced** (in development for 0.8.10). You choose which partitions LordOS uses, deletes, formats or creates.
+- **Beside what is there.** LordOS goes into the disk's largest free space as a new partition, and every existing partition stays exactly as it was. Since 0.8.8 on a computer started through UEFI; since 0.8.10, also on one started in **Legacy BIOS** mode, on a GPT disk: GRUB then goes in the disk's first sector and a 1 MB BIOS boot partition, and both are saved first and put back if anything fails.
+- **Advanced** (since 0.8.10). You choose which partitions LordOS uses, deletes, formats or creates.
 
 ## Advanced: start from a template, change anything
 
@@ -44,7 +44,7 @@ A live USB made with **Ventoy** works: the disk under the live system is left ou
 
 ## Make room with Disks
 
-In development for 0.8.10, **Disks** can resize partitions on GPT disks: ext4 and NTFS shrink and grow, Btrfs on one device shrinks and grows, and XFS grows. **Resize…** shows the smallest and largest size and what will happen; changes wait in a list of pending changes, and **Apply…** first runs a dry run that shows every command and write. BitLocker partitions are always refused, and a hibernated or not cleanly closed Windows partition is refused with what to do in Windows. The partition table is saved first, and the programs that read the partition never run with root's powers. After shrinking a Windows partition, run `chkdsk C: /f` once in Windows before resizing it again.
+Since 0.8.10, **Disks** can resize partitions on GPT disks: ext4 and NTFS shrink and grow, Btrfs on one device shrinks and grows, and XFS grows. **Resize…** shows the smallest and largest size and what will happen; changes wait in a list of pending changes, and **Apply…** first runs a dry run that shows every command and write. BitLocker partitions are always refused, and a hibernated or not cleanly closed Windows partition is refused with what to do in Windows. The partition table is saved first, and the programs that read the partition never run with root's powers. After shrinking a Windows partition, run `chkdsk C: /f` once in Windows before resizing it again.
 
 ## Unattended installs
 

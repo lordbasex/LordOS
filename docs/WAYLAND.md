@@ -202,8 +202,8 @@ protocol is in `wl.c`.
   as soon as the keyboard moves to another app or to the desktop itself, or that app disconnects,
   its tokens stop granting (KWin and Mutter do the same), so an app cannot ask while in front and
   use the token later to steal the front. LordOS's own tokens are not revoked this way.
-- **A launch the copy already running took over** (2026-11-23, in development; the latest release
-  is 0.8.9.5). Google Chrome 158 runs once per profile: a second `google-chrome` hands its command line to the running process
+- **A launch the copy already running took over** (2026-11-23, since 0.8.9.6).
+  Google Chrome 158 runs once per profile: a second `google-chrome` hands its command line to the running process
   over its own socket ("Opening in existing browser session") and exits without using its token.
   The running process then asks for a token of its own with no `set_serial`, no surface and no app
   id, and activates the window it already shows (its profile chooser, or a window on a desktop that
@@ -978,7 +978,7 @@ Tested in VM 118 with Chromium 155, Firefox ESR 153, Mousepad (GTK 3) and GNOME 
 (GTK 4, libadwaita); the 0.8.4 frame changes on VM 119 (`VM-SETUP.md`, step 38) with Chromium 155,
 Firefox ESR 153, GTK Demo (GTK 4) and foot, both themes, light and dark.
 
-## Menus of GTK apps in the menu bar (0.8.10, in development; approved by the maintainer on 2026-12-06)
+## Menus of GTK apps in the menu bar (0.8.10; approved by the maintainer on 2026-12-06)
 
 ![GNOME Web's menus in Flow's bar](gtk-app-menus.png)
 

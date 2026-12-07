@@ -26,7 +26,7 @@ Ground rules for every stage:
 
 ## Alongside the stages: what an account syncs ([#241](https://github.com/lordbasex/LordOS/issues/241))
 
-Approved on 2026-11-30, built on the stage 2 branch so it lands with the new Mail (in development): for a provider with
+Approved on 2026-11-30, built on the stage 2 branch so it lands with the new Mail (since 0.8.10): for a provider with
 mail, calendars and contacts (iCloud) the person turns Mail, Calendars and Contacts on and off apart, when adding the
 account and later in its Services box; chooses which calendars sync (checkboxes, Select All / None, new ones off with a
 hint, Reminders lists "not supported"); and the sidebars read "iCloud – Calendar", "iCloud – Contacts". Existing accounts
@@ -35,7 +35,7 @@ Not done yet: choosing address books one by one (an account syncs all of its add
 
 ## Stage 1: the shell and the look (10–14 agent-hours)
 
-**Progress (branch `feat/mail-stage1`, in development; docs/MAIL.md "Layout" and the sections after it):** built and
+**Progress (since 0.8.10; docs/MAIL.md "Layout" and the sections after it):** built and
 tested headless (node models, two node scenes, `mail-test`, `app_scene_headless.sh mail_window_scene` in Flow, Classic
 and Arabic): the title band and its search, the command bar, the folder pane with Favorites, All Accounts, labels,
 color dots, the profile switcher and the rail; Focused / Other (fixed rules in lord-maild), date sections,
@@ -71,7 +71,7 @@ and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Sched
 
 ## Stage 2: writing and sending (8–10 agent-hours)
 
-**Progress (branch `feat/mail-stage2`, in development; docs/MAIL.md "Compose"):** built and tested headless (node models,
+**Progress (since 0.8.10; docs/MAIL.md "Compose"):** built and tested headless (node models,
 `mail_compose_scene`, `mail-test` parts "compose" and "outbox", `app_scene_headless.sh mail_compose_scene`): the rich text
 editor without marks (fonts, sizes, colors, highlight, lists, indents, quotes, alignment, links, pictures) sent as Mail's own
 HTML with a plain-text alternative and inline parts; Markdown and plain text stay as modes; From as one pop-up; signatures
@@ -114,7 +114,7 @@ approved by the maintainer on 2026-11-30 for every system app). Not yet: social-
 
 ## Stage 3: safety (8–12 agent-hours)
 
-**Progress (branch `feat/mail-stage3`, in development; docs/MAIL.md "Scam warnings", "Trackers in links"):** the fixed
+**Progress (since 0.8.10; docs/MAIL.md "Scam warnings", "Trackers in links"):** the fixed
 rules engine in lord-maild with every rule below, the person's history read from the mail cache, the banner with its
 reasons and buttons, blocked links and attachments, Show Anyway, blocked senders moved to Junk, local impersonation
 reports, the verified badge, and tracking parameters and redirectors removed from links, built and tested headless
@@ -147,7 +147,7 @@ for its own approval.
 
 ## Stage 4: Alma in Mail (14–18 agent-hours)
 
-**Progress (branch `feat/mail-stage4`, in development; docs/MAIL.md "Alma in Mail"):** built and tested headless
+**Progress (since 0.8.10; docs/MAIL.md "Alma in Mail"):** built and tested headless
 (`tests/mail_alma_scene`): summaries of a message, a conversation and today's inbox; a mail in another language shown in
 the reader's; replies sent in the sender's language with a preview, a back-translation, Send Both and the own copy kept
 locally (any pair of the 35 languages from Send in Another Language); suggested replies and Answer Every Question; writing
@@ -195,14 +195,14 @@ real model and mailbox.
 - Server rules where the server can run them.
 - Invitations: send them and answer them.
 - *Security approvals needed:* `graph.microsoft.com:443` for lord-maild, bound to the same sign-in.
-- **Progress (2026-11-30, in development):** approved and built on `feat/mail-stage5` (docs/MAIL.md "Microsoft accounts in
+- **Progress (2026-11-30, since 0.8.10):** approved and built on `feat/mail-stage5` (docs/MAIL.md "Microsoft accounts in
   full"): calendars, contacts and To Do through Graph's delta queries, uploads, automatic replies, server rules (never a
   forwarding one), server-side scheduled send and invitations answered on the server. The new Graph permissions must be
   added to the Entra app registration. Not tested against a real account yet.
 
 ## Stage 6: rules, inbox care and voice (8–10 agent-hours)
 
-**In development (2026-11-30, branch feat/mail-stage6):** the rules editor (conditions, exceptions, actions, Test on the
+**Since 0.8.10 (built 2026-11-30):** the rules editor (conditions, exceptions, actions, Test on the
 Last 30 Days, on new mail or Run Now, a rule written in words), automatic replies for IMAP accounts, one-click
 unsubscribe and Inbox Care, focus mode, Read Aloud, and Alma's `rule` and `unsubscribe` commands are built. Dictate (lord-stt,
 Whisper; docs/VOICE.md "Dictation") and Read Aloud in the isolated Mail (`BOP_VOICE`) followed on branch feat/voice-stt,
@@ -224,7 +224,7 @@ with their approvals of 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care 
 
 Approved on 2026-11-29 (RSS feeds were declined):
 
-**Progress (2026-11-30, branch `feat/mail-stage7`, in development):** built: the screener, snooze and reply later, quick steps
+**Progress (2026-11-30, since 0.8.10):** built: the screener, snooze and reply later, quick steps
 (without "create a task"), identities, import and export (mbox, .eml, Outlook .pst through the sandboxed `lord-mailimport`,
 approved 2026-11-30), the command palette, VIP senders, the receipts box, the cache encrypted at rest (approved 2026-11-30), the
 per-account network permission. Also built: the attachments browser, Mail ↔ Notes ↔ Tasks links, Mail in Backups (its files are in the
