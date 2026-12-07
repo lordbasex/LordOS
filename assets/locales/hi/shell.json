@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "बुकमार्क निर्यात करें…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android ऐप",
   "android.loading": "Android ऐप तैयार किए जा रहे हैं…",
   "android.loadingHint": "चालू करने के बाद सिर्फ़ पहली बार · कुछ सेकंड",
   "android.loadingFailed": "Android ऐप शुरू नहीं हो सके",

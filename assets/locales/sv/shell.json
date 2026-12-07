@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Exportera bokmärken…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android-appar",
   "android.loading": "Förbereder Android-appar…",
   "android.loadingHint": "Bara första gången efter start · några sekunder",
   "android.loadingFailed": "Android-apparna kunde inte starta",

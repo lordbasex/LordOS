@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Lesezeichen exportieren …",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android-Apps",
   "android.loading": "Android-Apps werden vorbereitet…",
   "android.loadingHint": "Nur beim ersten Mal nach dem Einschalten · ein paar Sekunden",
   "android.loadingFailed": "Android-Apps konnten nicht starten",

@@ -1067,7 +1067,6 @@
   "gtkMenu.exportBookmarks": "ブックマークを書き出す…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android アプリ",
   "android.loading": "Android アプリを準備しています…",
   "android.loadingHint": "電源を入れた後の初回だけ · 数秒",
   "android.loadingFailed": "Android アプリを起動できませんでした",

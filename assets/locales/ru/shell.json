@@ -1081,7 +1081,6 @@
   "gtkMenu.exportBookmarks": "Экспортировать закладки…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Приложения Android",
   "android.loading": "Подготовка приложений Android…",
   "android.loadingHint": "Только в первый раз после включения · несколько секунд",
   "android.loadingFailed": "Не удалось запустить приложения Android",

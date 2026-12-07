@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Exporter les signets…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Apps Android",
   "android.loading": "Préparation des applications Android…",
   "android.loadingHint": "Seulement la première fois après l'allumage · quelques secondes",
   "android.loadingFailed": "Les applications Android n'ont pas pu démarrer",

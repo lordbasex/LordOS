@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Изнасяне на отметки…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Приложения за Android",
   "android.loading": "Подготвяне на приложенията за Android…",
   "android.loadingHint": "Само първия път след включване · няколко секунди",
   "android.loadingFailed": "Приложенията за Android не можаха да стартират",

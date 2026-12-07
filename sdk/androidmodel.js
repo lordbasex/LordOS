@@ -121,7 +121,7 @@ export function needsLoading(phase, androidWindowOpen) {
 }
 
 // The loading window's state: { status: 'waiting' | 'done' | 'failed', startedAt }. Events:
-//   { type: 'window' }            the app's own window showed: done (the loading window closes)
+//   { type: 'window' }            the app's own window showed: done (the loading window closes), even after a failure
 //   { type: 'phase', phase }      the bridge's word: 'failed' fails; anything else keeps waiting for the window
 //   { type: 'launch-failed' }     lord.apps.launch refused: failed
 //   { type: 'tick', now }         past BOOT.timeoutMs: failed
@@ -130,8 +130,9 @@ export function loadingStep(state, ev, { timeoutMs = BOOT.timeoutMs } = {}) {
   const s = state || { status: 'waiting', startedAt: 0 };
   if (!ev) return s;
   if (ev.type === 'retry') return { status: 'waiting', startedAt: ev.now || 0 };
-  if (s.status !== 'waiting') return s;
+  // the app's window ends it whatever was said before (a boot slower than the timeout, a Try Again that worked)
   if (ev.type === 'window') return { ...s, status: 'done' };
+  if (s.status !== 'waiting') return s;
   if (ev.type === 'launch-failed') return { ...s, status: 'failed' };
   if (ev.type === 'phase' && bootPhase(ev.phase) === 'failed') return { ...s, status: 'failed' };
   if (ev.type === 'tick' && ev.now - s.startedAt >= timeoutMs) return { ...s, status: 'failed' };

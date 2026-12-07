@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Yer İmlerini Dışa Aktar…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android uygulamaları",
   "android.loading": "Android uygulamaları hazırlanıyor…",
   "android.loadingHint": "Yalnızca açıldıktan sonraki ilk seferde · birkaç saniye",
   "android.loadingFailed": "Android uygulamaları başlatılamadı",

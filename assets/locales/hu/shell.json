@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Könyvjelzők exportálása…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android-appok",
   "android.loading": "Az Android-alkalmazások előkészítése…",
   "android.loadingHint": "Csak az első alkalommal bekapcsolás után · néhány másodperc",
   "android.loadingFailed": "Az Android-alkalmazások nem tudtak elindulni",

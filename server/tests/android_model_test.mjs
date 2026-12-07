@@ -88,7 +88,8 @@ t('the loading window: states', () => {
   assert.equal(M.loadingStep(s, { type: 'launch-failed' }).status, 'failed');
   s = M.loadingStep(s, { type: 'tick', now: 1000 + M.BOOT.timeoutMs });
   assert.equal(s.status, 'failed');                                                         // never hangs
-  assert.equal(M.loadingStep(s, { type: 'window' }).status, 'failed');                       // a final state stays
+  assert.equal(M.loadingStep(s, { type: 'tick', now: 1e12 }).status, 'failed');              // a failure stays failed…
+  assert.equal(M.loadingStep(s, { type: 'window' }).status, 'done');                         // …until the app shows after all
   assert.deepEqual(M.loadingStep(s, { type: 'retry', now: 9 }), { status: 'waiting', startedAt: 9 });
   assert.equal(M.loadingStep(null, null).status, 'waiting');
 });

@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Esporta segnalibri…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "App Android",
   "android.loading": "Preparazione delle app Android…",
   "android.loadingHint": "Solo la prima volta dopo l'accensione · pochi secondi",
   "android.loadingFailed": "Impossibile avviare le app Android",

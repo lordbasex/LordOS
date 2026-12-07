@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Exporteer bladwijzers…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android-apps",
   "android.loading": "Android-apps worden voorbereid…",
   "android.loadingHint": "Alleen de eerste keer na het aanzetten · een paar seconden",
   "android.loadingFailed": "Android-apps konden niet starten",

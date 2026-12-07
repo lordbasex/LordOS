@@ -1081,7 +1081,6 @@
   "gtkMenu.exportBookmarks": "Eksportuoti žymeles…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android programos",
   "android.loading": "Ruošiamos Android programos…",
   "android.loadingHint": "Tik pirmą kartą po įjungimo · kelios sekundės",
   "android.loadingFailed": "Nepavyko paleisti Android programų",

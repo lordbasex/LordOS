@@ -34,7 +34,7 @@ import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
-import { androidOfEntry, isAndroidAppId, androidWindowLabel } from './androidmodel.js';
+import { androidOfEntry, isAndroidAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, LOADING_APP } from './android.js';
 
@@ -184,7 +184,7 @@ export function useLauncherApps({ all = false, grid = false } = {}) {
   const web = useStore(webApps);
   useEffect(refreshWebApps, []);
   useStore(guestLauncherApps);
-  return launcherList(lin, fps, web, all, grid && !showTerminal);
+  return launcherList(lin, fps, web, all, grid && !showTerminal, grid);
 }
 
 // An installed Flatpak app the shell lists (its id, without "flatpak:"), from the list already read: no native call
@@ -201,7 +201,7 @@ export function launcherAppsNow() {
 // cards (each one asked) and the start menu used to make and sort it on every render, ~1600 names with Linux
 // apps installed. Kept: the inputs it was made from (stores' values, which change identity when they change).
 let made = { deps: null, every: [], views: new Map() };
-function launcherList(lin, fps, web, all, noTerminal = false) {
+function launcherList(lin, fps, web, all, noTerminal = false, grid = false) {
   const deps = [lin, fps, web, appRegistry.get(), locale.get(), guestLauncherApps.get()];
   if (!made.deps || deps.some((d, i) => d !== made.deps[i])) {
     const own = listApps().map((a) => ({ ...a, kind: a.package ? 'package' : 'lordos', name: appName(a) }));
@@ -209,12 +209,14 @@ function launcherList(lin, fps, web, all, noTerminal = false) {
     made = { deps, every: sortByName([...own, ...lin, ...fps, ...webItems(web), ...guestItems(guestLauncherApps.get())], (a) => a.name), views: new Map() };
   }
   const off = appsOff();
-  const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}\n${off.join('\n')}`;
+  const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}${grid ? 1 : 0}\n${off.join('\n')}`;
   let out = made.views.get(key);
   if (!out) {
     const every = made.every;
     out = all ? (off.length ? every.map((a) => (a.kind === 'lordos' && off.includes(a.id) ? { ...a, off: true } : a)) : every) : launchable(every, off);
     if (noTerminal) out = launcherGrid(out, false);
+    // a launcher's grid: the Android apps after the person's other apps, together (LordOS-bridge docs/ANDROID.md §3.1)
+    if (grid) { const p = launcherSections(out); if (p.android.length) out = [...p.apps, ...p.android]; }
     if (made.views.size > 8) made.views.clear();
     made.views.set(key, out);
   }
@@ -224,12 +226,15 @@ function launcherList(lin, fps, web, all, noTerminal = false) {
 // Main freedesktop standard categories (the same as AppStream's in the Store).
 // A Linux app takes it from the Categories field of its .desktop; a LordOS one, from "category" in its
 // manifest.
-export const APP_CATEGORIES = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office', 'Science', 'Settings', 'System', 'Utility'];
+// 'Android' (LordOS-bridge docs/ANDROID.md §3.1): the Android apps' own chip in every launcher that lists these (Flow's, Cube's),
+// named shell.category.Android ("Android apps"); an Android app is in it and in no other.
+export const APP_CATEGORIES = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office', 'Science', 'Settings', 'System', 'Utility', 'Android'];
 const ALIASES = { Audio: 'AudioVideo', Video: 'AudioVideo', TerminalEmulator: 'System', FileManager: 'System', WebBrowser: 'Network', TextEditor: 'Utility' };
 export function appCategory(a) {
+  if (a.android) return 'Android';
   if (a.category && APP_CATEGORIES.includes(a.category)) return a.category;
   const list = String(a.categories || '').split(';').filter(Boolean);
-  for (const c of list) if (APP_CATEGORIES.includes(c)) return c;
+  for (const c of list) if (c !== 'Android' && APP_CATEGORIES.includes(c)) return c;
   for (const c of list) if (ALIASES[c]) return ALIASES[c];
   return 'Utility';
 }

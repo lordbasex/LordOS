@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Εξαγωγή σελιδοδεικτών…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Εφαρμογές Android",
   "android.loading": "Προετοιμασία εφαρμογών Android…",
   "android.loadingHint": "Μόνο την πρώτη φορά μετά την ενεργοποίηση · λίγα δευτερόλεπτα",
   "android.loadingFailed": "Δεν ήταν δυνατή η εκκίνηση των εφαρμογών Android",

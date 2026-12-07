@@ -1102,7 +1102,6 @@
   "gtkMenu.exportBookmarks": "تصدير الإشارات المرجعية…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "تطبيقات Android",
   "android.loading": "جارٍ تجهيز تطبيقات Android…",
   "android.loadingHint": "في المرة الأولى فقط بعد التشغيل · بضع ثوانٍ",
   "android.loadingFailed": "تعذّر تشغيل تطبيقات Android",

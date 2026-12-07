@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Exporta adreces d’interès…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Apps d'Android",
   "android.loading": "S'estan preparant les aplicacions d'Android…",
   "android.loadingHint": "Només la primera vegada després d'engegar · uns segons",
   "android.loadingFailed": "No s'han pogut iniciar les aplicacions d'Android",

@@ -1067,7 +1067,6 @@
   "gtkMenu.exportBookmarks": "輸出書籤…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android 應用程式",
   "android.loading": "正在準備 Android App…",
   "android.loadingHint": "僅在開機後第一次 · 幾秒鐘",
   "android.loadingFailed": "無法啟動 Android App",

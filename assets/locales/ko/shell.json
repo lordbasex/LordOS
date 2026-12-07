@@ -1067,7 +1067,6 @@
   "gtkMenu.exportBookmarks": "북마크 내보내기…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android 앱",
   "android.loading": "Android 앱을 준비하는 중…",
   "android.loadingHint": "전원을 켠 뒤 처음 한 번만 · 몇 초",
   "android.loadingFailed": "Android 앱을 시작할 수 없습니다",

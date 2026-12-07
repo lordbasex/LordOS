@@ -199,18 +199,22 @@ In development (the latest release is 0.8.10.1-beta).
   - **Icons** (`sdk/androidicon.js`). Each Android app shows its own picture filling LordOS's squircle: corner 0.225 of
     the size, the same shadow as the LordOS icon, and a gloss over the top half. A green "A" badge sits in the bottom
     end corner (0.42 of the size, like the terminal mark) and moves to the left in right-to-left languages. The same
-    icon appears in the app launcher, Search, the Dock and the window's icon. A legacy bitmap can sit on a white plate
-    inside the safe zone. With no picture, the app's initial is shown in the same squircle.
-  - **App launcher.** Flow's launcher lists the person's apps first, then an "Android apps" section, and adds an
-    "Android apps" chip that shows only them. Android apps are left out of the freedesktop chips. Classic's start
-    menu, by category, has an "Android apps" group placed after every other group and before "Other"
-    (`sdk/appgroupsmodel.js`).
+    icon appears in the app launcher, the Dock, the taskbar and a window's title bar (Classic draws it there). With no
+    picture, the app's initial is shown in the same squircle.
+  - **App launcher.** A new launcher category, `Android` (`APP_CATEGORIES`, named "Android apps"), holds every Android
+    app and nothing else. Flow's and Cube's launchers therefore show an "Android apps" chip. A launcher's grid lists the
+    Android apps together, after the person's other apps. Classic's start menu, by category, has an "Android apps"
+    group placed after every other group and before "Other" (`sdk/appgroupsmodel.js`). The section heading over them
+    in Flow's grid (mockup 3) needs a change in LordOS-themes-official's Flow app launcher component, which is
+    vendored here and pinned. It is left for that repository.
   - **Loading window** (`apps/androidstart`, hidden). Opening an Android app while Android is still starting first
     shows a LordOS window with the crown, "Preparing Android apps…", a bar that fills from the start side, and "Only
     the first time after power-on · a few seconds". Android's own boot screen is never shown. The window takes the
-    app's name in its title, the menu bar and the Dock (under the app's own Dock entry). It closes when the app's own
-    window maps. If Android reports a failure, the launch is refused, or 2 minutes pass, it says Android apps couldn't
-    start and offers Close and Try Again. It never waits forever. While the bridge doesn't report the container's
+    app's name in its title and is grouped under the app's own Dock entry. Flow's menu bar still shows "Android
+    Apps" there, which also needs a change in the themes repository. The window closes when the app's own window
+    maps, even after it has reported a failure. If Android reports a failure, the launch is refused, or 2 minutes
+    pass, it says Android apps couldn't start and offers Close and Try Again. Opening the app again starts the wait
+    again. It never waits forever. While the bridge doesn't report the container's
     state, the window shows only when no Android window is on screen.
   - **Window names.** An Android window is named after its app's label (its launcher entry), else the title Android
     gave it, else the package's last part. The whole Android UI is called "Android" and the name is never "Waydroid".
@@ -225,9 +229,13 @@ In development (the latest release is 0.8.10.1-beta).
     sections, the icon geometry, window labels, the loading window's states and the bar, and the Store's cards. The
     Store parts are ported from LordOS-bridge `store/js/androidstoremodel.js`. They are tested in
     `server/tests/android_model_test.mjs` (in `make test`).
-  - **Screenshots** with made-up apps and original test art, not any app's logo:
-    `tests/app_scene_headless.sh android_ux_scene OUT default es|ar` covers the launcher section and its chip, the
-    Store section, the loading window and its failure, and the Dock. 18 checks pass in es and in ar.
+  - **Headless scene** with made-up apps and original test art, not any app's logo:
+    `tests/app_scene_headless.sh android_ux_scene OUT default|classic es|ar`. It covers the launcher's order and
+    chip, the Store section, and the loading window, which closes when a real Wayland window maps: `build/deco-client
+    appid` maps app id `waydroid.org.example.melody`, titled "Waydroid" the way Android's composer titles it. That
+    window gets the title "Melody", the Android icon and Melody's Dock entry. The scene also covers the loading
+    window's failure and the Dock. 19 checks pass in Flow in es and ar; 16 pass in Classic, where the Flow launcher
+    checks are skipped.
   - New texts are in every UI language (35): `android.json`, plus keys in `shell`, `apps` and `store`.
   - Not in this change (lord-server hooks, each for the maintainer's review, from LordOS-bridge
     `docs/proto/wm-lordos-needs.md`): LordOS's own frame around Android windows (N2), the app id checked against the

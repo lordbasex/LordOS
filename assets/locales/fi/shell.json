@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Vie kirjanmerkit…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Android-sovellukset",
   "android.loading": "Valmistellaan Android-sovelluksia…",
   "android.loadingHint": "Vain ensimmäisellä kerralla käynnistyksen jälkeen · muutama sekunti",
   "android.loadingFailed": "Android-sovellukset eivät käynnistyneet",

@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh android_ux_scene (LordOS-bridge docs/ANDROID.md
-// §3.1/§3.2, the approved mockups): made-up Android apps (setup.sh) in the app launcher's "Android apps" section and
-// its chip, in the Dock with LordOS's squircle and the green "A" badge, the Store's "Android apps" section over a
+// §3.1/§3.2, the approved mockups): made-up Android apps (setup.sh) in the app launcher (after the other apps) and
+// its "Android apps" chip, in the Dock with LordOS's squircle and the green "A" badge, the Store's "Android apps" section over a
 // made-up bridge source (sdk/android.js setAndroidSource), and the loading window while a made-up Android starts, then
 // its failure. Nothing real is started: the entries' Exec is `true`. Lines start with "APP-SCENE" in the shell log.
 (function () {
@@ -35,19 +35,23 @@
     await sleep(600);
     key(62, 'F4');
     await sleep(1200);
-    step('launcher: the Android apps section', !!shownText(sdk.t('shell.android.section')));
+    // F4 opens Flow's app launcher; another style's (Classic's start menu) is checked by its own scenes
+    const flow = !!shownText(sdk.t('shell.category.all'));
+    if (!flow) log('launcher: not this style\'s (F4 is Flow\'s app launcher), skipped');
+    if (flow) {
+    step('launcher: the Android apps chip', !!shownText(sdk.t('shell.category.Android')));
     step('launcher: every Android app is listed', NAMES.every((nm) => shownText(nm)), NAMES.filter((nm) => !shownText(nm)).join(', '));
-    // the wheel over the grid until the section's heading is in the upper part of the screen (after the other apps)
-    const head = () => { for (const [raw, s] of P.texts) if (s === sdk.t('shell.android.section')) { const id = P.parent.get(raw); const b = id && box(id); if (b && b[1] > 140) return id; } return null; };
-    for (let i = 0; i < 60 && head() && box(head())[1] > 330; i++) { const h0 = head(); ev('wheel', h0, box(h0)[0] + 5, 400, -3); await sleep(50); }
+    // the Android apps come after the person's other apps: the wheel over the grid until the first of them is in view
+    const first = () => shownText('Catalog');
+    for (let i = 0; i < 60 && first() && box(first())[1] > 560; i++) { const f = first(); ev('wheel', f, box(f)[0] + 5, 400, -3); await sleep(50); }
     await shot('launcher-section');
-    const chip = shownText(sdk.t('shell.android.section'));
-    // the chip is the first box with the label (the chips row comes before the section's heading)
+    const chip = shownText(sdk.t('shell.category.Android'));
     if (chip) await press(chip);
     step('launcher: the Android chip shows only them', NAMES.every((nm) => shownText(nm)) && !shownText(sdk.appName(sdk.getApp('files'))));
     await shot('launcher-chip');
     key(62, 'F4');
     await sleep(800);
+    }
 
     // the Store's section over a made-up bridge
     const catalog = [
@@ -77,13 +81,30 @@
     step('loading window opens', !!lw);
     step('loading window: the app\'s name', !!lw && sdk.windowAppName(lw) === 'Melody');
     step('loading window: the text', !!shownText(sdk.t('shell.android.loading')));
+    step('loading window: under the app\'s Dock entry', !!lw && sdk.dockIdOfWindow(lw) === 'desktop:waydroid.org.example.melody', lw && sdk.dockIdOfWindow(lw));
     await shot('loading');
+    // the app's own window maps (client.sh: app id waydroid.org.example.melody, titled "Waydroid" by the composer)
+    lord.fs.write(`${home}/android-map`, '1');
+    let aw = null;
+    for (let i = 0; i < 40 && !aw; i++) { await sleep(250); aw = sdk.windows.get().find((w) => w.args?.appId === 'waydroid.org.example.melody'); }
+    await sleep(800);
+    step('the app\'s window maps', !!aw);
+    step('the loading window closes when it maps', !sdk.windows.get().some((w) => w.app === sdk.ANDROID_LOADING_APP));
+    const awNow = aw && sdk.windows.get().find((w) => w.id === aw.id);
+    step('its title is the app\'s name, not Waydroid', !!awNow && awNow.title === 'Melody', awNow && awNow.title);
+    step('its name is the app\'s', !!awNow && sdk.windowAppName(awNow) === 'Melody');
+    step('its icon is the Android one', !!awNow && sdk.windowIcon(awNow) === sdk.linuxAppFor('waydroid.org.example.melody')?.Icon);
+    step('its Dock entry is the app\'s', !!awNow && sdk.dockIdOfWindow(awNow) === 'desktop:waydroid.org.example.melody', awNow && sdk.dockIdOfWindow(awNow));
+    await shot('app-window');
+    // another app while Android fails to start
+    sdk.launchApp('desktop:waydroid.org.example.clipper');
+    await sleep(1500);
     phase = 'failed';
     sdk.refreshAndroid();
     await sleep(1200);
     step('loading window: a failure says so', !!shownText(sdk.t('shell.android.loadingFailed')));
     await shot('loading-failed');
-    if (lw) sdk.wm.close(lw.id, true);
+    for (const w of sdk.windows.get()) if (w.app === sdk.ANDROID_LOADING_APP) sdk.wm.close(w.id, true);
     // window names: never "Waydroid"
     const fake = { id: 'linux#999', app: 'linux', title: 'Waydroid', args: { appId: 'waydroid.org.example.melody' } };
     step('window name from the app, not Waydroid', sdk.windowAppName(fake) === 'Melody', sdk.windowAppName(fake));

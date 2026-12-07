@@ -533,6 +533,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     appabout: 'hidden: one app\'s About sheet, not in the launcher',
     forcequit: 'hidden; its one action ends an app',
     sysprobe: 'hidden: System Information\'s test app',
+    androidstart: 'hidden: the window shown while Android starts, opened only by an Android app\'s launch',
   };
   const fold = (p) => A.foldText(p).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   eq([fold('Vista de día'), fold('  cronómetro '), fold('não lidos'), fold('E-mail')], ['vista de dia', 'cronometro', 'nao lidos', 'e mail'], 'phrases are matched with accents and case folded');

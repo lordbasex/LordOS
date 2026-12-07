@@ -1074,7 +1074,6 @@
   "gtkMenu.exportBookmarks": "Exportar favoritos…",
   "android.badge": "A",
   "android.name": "Android",
-  "android.section": "Apps de Android",
   "android.loading": "Preparando os apps Android…",
   "android.loadingHint": "Só na primeira vez depois de ligar · alguns segundos",
   "android.loadingFailed": "Não foi possível iniciar os apps Android",

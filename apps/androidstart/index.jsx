@@ -4,7 +4,7 @@
 // startedAt, launchFailed) and it closes itself when the app's own window maps (app id "waydroid.<package>"). After
 // androidmodel.js BOOT.timeoutMs, a refused launch or the bridge's "failed" it says so, with Try Again.
 import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 
 export function Icon({ size }) {
   return (
@@ -24,7 +24,10 @@ export default function AndroidStart() {
   const shown = useStore(windows, (ws) => ws.some((w) => w.args?.appId === appId));
   const phase = useStore(androidState, (s) => s.phase);
   useEffect(() => { wm.setTitle(id, a.name || ''); }, [id, a.name]);
-  useEffect(() => { if (a.launchFailed) send({ type: 'launch-failed' }); }, [a.launchFailed]);
+  // opened again (the Dock, the launcher): it waits again from then
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } send({ type: 'retry', now: a.startedAt || Date.now() }); setNow(Date.now()); }, [a.startedAt]);
+  useEffect(() => { if (a.launchFailed) send({ type: 'launch-failed' }); }, [a.launchFailed, a.startedAt]);
   useEffect(() => { send({ type: 'phase', phase }); }, [phase]);
   useEffect(() => { if (shown) send({ type: 'window' }); }, [shown]);
   useEffect(() => { if (state.status === 'done') wm.close(id, true); }, [state.status]);
