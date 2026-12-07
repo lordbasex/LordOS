@@ -363,7 +363,14 @@ time out of sight: the timer starts again only after a page was visible. No new 
 `+4.4` or later): a page with 40 decoded 1000×1000 pictures and a Notification every 2 s, out of sight for 230 s. Its
 web process's PSS must fall by at least 15 % across the 120 s mark and by no more than 5 % after (one release), its
 notifications go on while hidden, and shown again it paints and answers. The same page holding WebKit's mock microphone,
-or playing a WebAudio tone (skipped without a sound server), must not be released.
+or playing a WebAudio tone (skipped when WebKit never says it plays), must not be released.
+
+**Result** (`+4.4`, built 2026-12-07 on PROXMOX2's VM 150, Debian 13, 12 vCPUs and 4 GB, `JOBS=3`; lintian 0 errors, 6
+warnings; every earlier test of the stage passes, lord-web on both backends and `webcalls_check` included): the page's
+web process went from 460 MB at 105 s out of sight to 211 MB at 140 s (54 % less) and stayed at 211 MB at 225 s; 115
+notifications arrived while it was hidden; shown again it answered. Holding the mock microphone: 467 → 467 MB. Playing a
+WebAudio tone (WebKit said it played, through a sink of no device): 475 → 475 MB. On the unpatched `+2` (PROXMOX2's CI
+runner, 2026-12-06) the same page stayed at 370 MB across the mark.
 
 ## Service-worker notifications (since `+4.2`)
 
