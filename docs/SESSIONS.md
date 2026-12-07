@@ -589,6 +589,24 @@ desktop"); none takes a value from a user or an app:
   together can still fill the RAM; then the OOM score above decides. lord-sessiond's largest accepted value went from
   64 GB to 4 TB (`CG_LIMIT_MAX_MB`) so a large machine's limit is not dropped.
 
+- **Compressed swap in RAM (zram), on by default since 0.8.10.1** (approved by the maintainer on 2026-12-07). The
+  `lordos` package Depends on Debian's `systemd-zram-generator` and ships
+  `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf` (`packaging/systemd/zram-generator-lordos.conf`): at every
+  boot `/dev/zram0` becomes a swap of half the RAM, at most 8 GB of pages before compression (`min(ram / 2, 8192)`),
+  compressed with zstd, at priority 100. The device holds only what is in it, compressed; nothing is set aside. The
+  installer's swap file (priority -2, sized by `apps/installer/templates.js`) stays behind it and takes what doesn't
+  fit; fstab and the swap file are never changed, so a system someone set up to hibernate to its disk swap still
+  resumes from it (a zram device can't hold a hibernation image, and LordOS itself doesn't set up hibernation). The
+  Raspberry Pi image, which has no swap file, gets the same device (2 GB on a 4 GB board, 8 GB on 16 GB; LordOS's
+  kernel has zram as a module with zstd); the live ISO session too. Consequences: every machine now "has swap", so
+  Linux apps get the memory.high above, whose pages go to zram first; and the reclaim of web and Linux apps out of
+  sight for 15 minutes (`reclaim <scope>`, [WEBAPPS.md](WEBAPPS.md) "Out of sight: memory") now runs by default,
+  root writing no more than the zram has room for (`cgroup_reclaim_fit`: what didn't fit would go to the disk). Turning
+  it off: a symlink to `/dev/null` at `/etc/systemd/zram-generator.conf.d/50-lordos.conf` gives Debian's own smaller
+  device back (`min(ram / 2, 4096)`, the kernel's compressor); `systemd.zram=0` on the kernel's command line makes
+  none. Existing installs get it from migration `016-0.8.10.1-zram` ([UPDATES.md](UPDATES.md), "Migrations"), without
+  a restart.
+
 Not done: a userspace OOM daemon on pressure (PSI, as systemd-oomd). The limits above end a single runaway app; a
 lord-sessiond that kills app scopes on the compositor's memory pressure would be new root behaviour and needs its own
 review.

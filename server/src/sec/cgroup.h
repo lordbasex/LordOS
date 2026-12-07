@@ -190,8 +190,9 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure);
  *     app-lordos-<id>.scope; never a .lpk's, a helper's lordos-*.scope or app-lordos-lordos-*.scope, a machine's, the
  *     server leaf, the supervisor, the machines' slice), an existing folder directly in the peer's own session
  *     (openat, O_NOFOLLOW, never made);
- *   - only when swap is fast (cgroup_fast_swap: an active zram swap device, or zswap enabled), so the pages come back
- *     in microseconds, not from a disk;
+ *   - only when swap is fast (cgroup_fast_swap: an active zram swap device ahead of every other swap and with room,
+ *     or zswap enabled), so the pages come back in microseconds, not from a disk; never more than that zram has room
+ *     for (cgroup_reclaim_fit);
  *   - the amount: cgroup_reclaim_amount (half of the scope's memory.current, at most CG_RECLAIM_MAX, nothing under
  *     CG_RECLAIM_MIN);
  *   - how often: cgroup_reclaim_allow (each scope of a session at most once per CG_RECLAIM_SCOPE_GAP_S, and one
@@ -209,9 +210,16 @@ int cgroup_place_serve(int cfd, const char *bindir, int insecure);
 #define CG_ZSWAP_ENABLED "/sys/module/zswap/parameters/enabled"
 #endif
 int cgroup_reclaim_scope_ok(const char *name);
-/* proc_swaps: /proc/swaps's text; zswap: zswap's "enabled" parameter ("Y"/"N"), either may be NULL. 1 when a zram
- * device is an active swap or zswap is on */
+/* proc_swaps: /proc/swaps's text; zswap: zswap's "enabled" parameter ("Y"/"N"), either may be NULL.
+ * cgroup_zram_room: the bytes still free on the active zram swaps whose priority is above every other swap's (LordOS
+ * makes one by default since 0.8.10.1, priority 100, ahead of the installer's swap file; docs/SESSIONS.md "Memory").
+ * cgroup_fast_swap: 1 when zswap is on, or that room is at least CG_RECLAIM_MIN + CG_ZRAM_KEEP.
+ * cgroup_reclaim_fit: amount bounded by that room less CG_ZRAM_KEEP (nothing spills to the disk swap behind the
+ * zram), or as it is with zswap on; 0 when under CG_RECLAIM_MIN. */
+#define CG_ZRAM_KEEP    (64LL << 20)
+long long cgroup_zram_room(const char *proc_swaps);
 int cgroup_fast_swap(const char *proc_swaps, const char *zswap);
+long long cgroup_reclaim_fit(long long amount, const char *proc_swaps, const char *zswap);
 long long cgroup_reclaim_amount(long long current);
 #define CG_RECLAIM_SLOTS 64
 typedef struct {

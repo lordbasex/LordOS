@@ -45,13 +45,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     scope whose windows have all been out of sight for 15 minutes (or that has none left: closed into the background, a
     tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
     streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
-    (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
-    reclaimed. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
+    (`wl/wlreclaim.c`, `wl/rcplan.c`). Only with zram ahead of every other swap (never more than it has room for:
+    `cgroup_reclaim_fit`, so nothing spills to the disk swap file) or zswap; since 0.8.10.1 LordOS turns zram on by
+    default (below), so this runs on every install. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
     zram holding the pages at about 5:1, notifications still arriving, the first frame when shown as without it. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
     tree), `build/rcplan-test`.
   - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
   - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
     headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
+
+- **Compressed swap in RAM (zram) on by default** (in development for 0.8.10.1; approved by the maintainer on
+  2026-12-07; docs/SESSIONS.md "Memory"). The `lordos` package now Depends on Debian's own `systemd-zram-generator`
+  (1.2.1, Rust, 0.8 MB, nothing beyond libc and libgcc_s) and ships
+  `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf`: at every boot `/dev/zram0` is a swap of half the RAM, at most
+  8 GB before compression (`min(ram / 2, 8192)`), zstd, priority 100, ahead of the installer's swap file (-2), which
+  stays and takes what doesn't fit. The ISO and the Raspberry Pi image list the package too (they install without
+  Recommends); the Pi, which had no swap at all, gets 2 GB on a 4 GB board and 8 GB on 16 GB. fstab and the swap file
+  are never changed, so hibernation to a disk swap, where someone set it up, keeps working (LordOS doesn't set it up;
+  a zram device is never a hibernation target). Turning it off: a `/dev/null` symlink at
+  `/etc/systemd/zram-generator.conf.d/50-lordos.conf` (Debian's own smaller device remains) or `systemd.zram=0` (none).
+  - Migration `016-0.8.10.1-zram` starts the device once on an updated system, so no restart is needed: never where a
+    zram swap is already active, zram-tools' `zramswap.service` is enabled, `systemd.zram=0` is set or the
+    administrator turned the device off; never fails (`server/tests/migration_zram_test.sh`, 10 cases).
+  - What it changes: every machine now has swap, so Linux apps get the memory.high of 0.8.10 (their pages go to zram
+    first), and the reclaim of apps out of sight (above) runs by default. lord-sessiond counts a zram device only ahead
+    of every other swap and with room (`cgroup_zram_room`), and writes no more to `memory.reclaim` than that room less
+    64 MB (`cgroup_reclaim_fit`, "err fast swap full"), so a reclaim never pushes pages to the disk swap file;
+    `build/cgreclaim-test` has 16 new cases (zram behind or level with a disk swap, full, two devices, the default
+    layout).
 
 ## [0.8.10-beta] - 2026-12-07
 

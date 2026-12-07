@@ -549,6 +549,7 @@ built); the `libwpewebkit-doc` it makes is the same `all` package and isn't publ
 
 Not done by the script, and not done yet: signing and uploading are the maintainer's, on the maintainer's machine
 ([RELEASING.md](RELEASING.md), "WPE WebKit (LordOS's backport)"; [UPDATES.md](UPDATES.md)). A `lordos-web` built on
-lord-web's WPEPlatform backend depends on `libwpewebkit-2.0-1 (>= 2.54)`, which only the LordOS repository has on
-trixie, so the backport is published before (or with) the first such `lordos-web`; one built on the legacy backend
+lord-web's WPEPlatform backend depends on `libwpewebkit-2.0-1 (>= 2.54.3-1~lordos13+4.4)` since 0.8.10.1 (it was
+`(>= 2.54)` until 0.8.10), which only the LordOS repository has on trixie, so `+4.4` and `librice0` (its `Depends` since
+`+4`) are published for amd64 and arm64, with their sources, before (or with) that `lordos-web`; one built on the legacy backend
 depends on `(>= 2.48)` and works with either (`tools/iso/mkdeb-web.sh`).

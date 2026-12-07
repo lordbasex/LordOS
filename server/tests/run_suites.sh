@@ -275,6 +275,8 @@ EOF
     run "migration 014 grub-meta" sh tests/migration_grub_meta_test.sh
     # (0.8.10) GRUB through the firmware's GOP on UEFI systems beside another one (rc1 dual-boot test: Windows chainloaded on a garbled screen)
     run "migration 015 grub-gop" sh tests/migration_grub_gop_test.sh
+    # (0.8.10.1) zram swap by default: started once on a running system, never fstab or the swap file
+    run "migration 016 zram" sh tests/migration_zram_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)

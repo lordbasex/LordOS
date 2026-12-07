@@ -861,17 +861,41 @@ int cgroup_reclaim_scope_ok(const char *name) {
     return !app_scope_reserved(id) && strncmp(id, "lordos", 6);
 }
 
-int cgroup_fast_swap(const char *swaps, const char *zswap) {
-    if (zswap && (zswap[0] == 'Y' || zswap[0] == 'y' || zswap[0] == '1')) return 1;
+static int zswap_on(const char *zswap) {
+    return zswap && (zswap[0] == 'Y' || zswap[0] == 'y' || zswap[0] == '1');
+}
+
+long long cgroup_zram_room(const char *swaps) {
     if (!swaps) return 0;
-    /* "Filename Type Size Used Priority": a /dev/zram<N> partition with a size */
+    /* "Filename Type Size Used Priority" (KiB): the kernel fills the swap of the highest priority first, so a zram
+     * device counts only ahead of every other swap (LordOS's own zram is 100, a swap file or partition -2 or so); at
+     * an equal priority pages would also go to the disk */
+    long long room = 0, other = LLONG_MIN, zprio[16], zfree[16];
+    int nz = 0;
     for (const char *l = swaps; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
         char dev[128], type[32];
-        long long size = 0;
-        if (sscanf(l, "%127s %31s %lld", dev, type, &size) == 3 && !strncmp(dev, "/dev/zram", 9) && dev[9] >= '0' && dev[9] <= '9'
-            && !strcmp(type, "partition") && size > 0) return 1;
+        long long size = 0, used = 0, prio = 0;
+        if (sscanf(l, "%127s %31s %lld %lld %lld", dev, type, &size, &used, &prio) != 5) continue;
+        if (!strncmp(dev, "/dev/zram", 9) && dev[9] >= '0' && dev[9] <= '9' && !strcmp(type, "partition")) {
+            if (size > 0 && used >= 0 && used <= size && nz < 16) { zprio[nz] = prio; zfree[nz] = size - used; nz++; }
+        } else if (prio > other) other = prio;
     }
-    return 0;
+    for (int i = 0; i < nz; i++) if (zprio[i] > other && zfree[i] <= (LLONG_MAX >> 10) - room) room += zfree[i];
+    return room << 10;
+}
+
+int cgroup_fast_swap(const char *swaps, const char *zswap) {
+    if (zswap_on(zswap)) return 1;
+    return cgroup_zram_room(swaps) >= CG_RECLAIM_MIN + CG_ZRAM_KEEP;
+}
+
+long long cgroup_reclaim_fit(long long amount, const char *swaps, const char *zswap) {
+    if (amount <= 0) return 0;
+    if (!zswap_on(zswap)) {
+        long long room = cgroup_zram_room(swaps) - CG_ZRAM_KEEP;
+        if (amount > room) amount = room & ~4095LL;
+    }
+    return amount >= CG_RECLAIM_MIN ? amount : 0;
 }
 
 long long cgroup_reclaim_amount(long long current) {
@@ -955,6 +979,9 @@ static int reclaim_serve(int cfd, const char *svc, unsigned uid, const char *nam
     cur[r > 0 ? r : 0] = 0;
     long long amount = cgroup_reclaim_amount(r > 0 ? atoll(cur) : 0);
     if (!amount) { close(dfd); reply(cfd, "ok 0"); return 0; }
+    /* no more than the zram swap still has room for: what doesn't fit would go to the disk swap behind it */
+    amount = cgroup_reclaim_fit(amount, swaps, zs);
+    if (!amount) { close(dfd); reply(cfd, "err fast swap full"); return -1; }
     /* one at a time: the last write still running means busy, unless it has run too long */
     reclaim_reap();
     if (reclaim_child > 0 && mono_s() - reclaim_started > RECLAIM_WRITE_MAX_S) {

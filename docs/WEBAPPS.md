@@ -1134,7 +1134,7 @@ Studio): passes; before the fix the same page listed no camera.
   memory pressure change made no measurable difference there (29 to 62 ms), so the ~hundreds of ms seen in a real
   messaging app are not explained by it yet.
 
-### Out of sight: memory (in development, for the release after 0.8.10)
+### Out of sight: memory (in development for 0.8.10.1)
 
 What a web app gives back while its window is out of sight, by how long (`server/src/web/webrest.h`, the rules;
 `webidle.c`, lord-web following them). The signal is the one the CPU throttling above uses: WebKit's view is visible
@@ -1174,9 +1174,10 @@ opaque window), and not at all once the window was closed into the background.
   carries its own namespace's pid and isn't recognized) and none of whose processes holds a camera or a sound device,
   is asked back once: lord-sessiond writes half of its memory to `memory.reclaim` (at most
   2 GB; the kernel moves its coldest pages to swap and drops clean page cache; nothing is stopped). Only when swap is
-  fast, an active zram device or zswap, checked by lord-server and again by root: from a disk, the pages a window needs
-  when shown would come back slowly. LordOS installs a swap file and no zram, so by default this does nothing; with
-  zram or zswap it needs no switch.
+  fast, an active zram device ahead of every other swap with room left, or zswap, checked by lord-server and again by
+  root, which never writes more than that zram still has room for: from a disk, the pages a window needs when shown
+  would come back slowly. Since 0.8.10.1 LordOS turns a zram swap on by default ([SESSIONS.md](SESSIONS.md),
+  "Memory"), so this runs without a switch; with the zram turned off and no zswap it does nothing.
 - **Measured** 2026-12-06 on the development machine (Debian 13, WPE WebKit 2.54.3 `+4.2`, WPEPlatform's headless
   display, 1600×1000, lord-web's WebKit settings; `tools/bench/webmem/` (`wmbench.c`, `run.sh`), a small program that drives
   one page through these states and sums the PSS of its processes: the UI process, the web process, the network process). Three real pages, none

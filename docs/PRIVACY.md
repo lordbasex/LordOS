@@ -1032,9 +1032,13 @@ Now the subtree stays **root-owned** and the scopes are created by root:
     scope, a `.lpk`'s, a helper's (`lordos-*.scope`, `app-lordos-lordos-*` other than a web app's), a path;
   - a folder that already exists directly in **the peer's own** session folder, opened with `O_NOFOLLOW` (never made:
     "err no such scope"); another session's scope is out of reach;
-  - only when swap is fast: an active `/dev/zram<N>` swap in `/proc/swaps`, or zswap enabled (`err no fast swap`
-    otherwise; LordOS installs a swap file and no zram, so by default nothing is reclaimed);
-  - the amount is root's: half of the scope's `memory.current`, at most 2 GB, nothing under 32 MB of use ("ok 0");
+  - only when swap is fast: an active `/dev/zram<N>` swap in `/proc/swaps` whose priority is above every other swap's
+    with at least 80 MB free, or zswap enabled (`err no fast swap` otherwise). LordOS turns such a zram swap on by
+    default since 0.8.10.1 ([SESSIONS.md](SESSIONS.md), "Memory"), so reclaim runs on every install unless the zram is
+    turned off;
+  - the amount is root's: half of the scope's `memory.current`, at most 2 GB, nothing under 32 MB of use ("ok 0"), and
+    without zswap no more than the zram's free room less 64 MB (`cgroup_reclaim_fit`; what didn't fit would go to the
+    disk swap behind it; "err fast swap full");
   - each scope of a session at most once every 10 minutes, one reclaim of any scope every 20 s ("err too soon"), one
     write at a time ("err busy").
 

@@ -67,6 +67,27 @@ static void rules(void) {
     snprintf(b, sizeof b, "%s/dev/zramx                              partition\t8388604\t\t0\t\t100\n/dev/sda2 partition 100 0 -2\n", hdr);
     CHECK(!cgroup_fast_swap(b, NULL), "not a zram device");
     CHECK(!cgroup_fast_swap(NULL, NULL) && !cgroup_fast_swap("", ""), "nothing");
+    /* LordOS's default since 0.8.10.1: zram (systemd-zram-generator, priority 100) ahead of the installer's swap file */
+    const char *deflt = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+                        "/swapfile                               file\t\t2097148\t\t1024\t\t-2\n"
+                        "/dev/zram0                              partition\t2002940\t\t0\t\t100\n";
+    CHECK(cgroup_fast_swap(deflt, "N\n"), "zram ahead of the swap file");
+    CHECK(cgroup_zram_room(deflt) == 2002940LL << 10, "its room: %lld", cgroup_zram_room(deflt));
+    CHECK(cgroup_reclaim_fit(300LL << 20, deflt, "N\n") == 300LL << 20, "what fits, as it is");
+    CHECK(cgroup_reclaim_fit(CG_RECLAIM_MAX, deflt, "N\n") == ((2002940LL << 10) - CG_ZRAM_KEEP), "bounded by the room");
+    snprintf(b, sizeof b, "%s/swapfile file 2097148 0 -2\n/dev/zram0 partition 2002940 1980000 100\n", hdr);
+    CHECK(!cgroup_fast_swap(b, "N"), "a full zram");
+    CHECK(cgroup_reclaim_fit(300LL << 20, b, "N") == 0, "nothing fits a full zram");
+    CHECK(cgroup_reclaim_fit(300LL << 20, b, "Y") == 300LL << 20, "zswap: as it is");
+    snprintf(b, sizeof b, "%s/swapfile file 2097148 0 -2\n/dev/zram0 partition 2002940 0 -3\n", hdr);
+    CHECK(!cgroup_fast_swap(b, "N"), "zram behind the swap file");
+    snprintf(b, sizeof b, "%s/dev/zram0 partition 2002940 0 5\n/dev/sda3 partition 8388604 0 5\n", hdr);
+    CHECK(!cgroup_fast_swap(b, "N"), "zram at the disk's priority");
+    snprintf(b, sizeof b, "%s/dev/zram0 partition 1048576 0 100\n/dev/zram1 partition 1048576 0 100\n/swapfile file 9 0 -2\n", hdr);
+    CHECK(cgroup_zram_room(b) == 2048LL << 20, "two zram devices: %lld", cgroup_zram_room(b));
+    snprintf(b, sizeof b, "%s/dev/zram0 partition 1048576 2000000 100\n", hdr);
+    CHECK(cgroup_zram_room(b) == 0, "used over size: ignored");
+    CHECK(cgroup_reclaim_fit(0, deflt, "N") == 0 && cgroup_reclaim_fit(CG_RECLAIM_MIN - 4096, deflt, "N") == 0, "under the minimum");
 
     CHECK(cgroup_reclaim_amount(0) == 0 && cgroup_reclaim_amount(-5) == 0, "nothing in it");
     CHECK(cgroup_reclaim_amount(CG_RECLAIM_MIN * 2 - 8192) == 0, "under the minimum");
@@ -267,6 +288,9 @@ static int as_root(unsigned uid) {
     snprintf(req, sizeof req, "reclaim %s", WEB);
     ask(server, uid, req, rep, sizeof rep);
     CHECK(!strcmp(rep, "err no fast swap"), "without fast swap: %s", rep);
+    put("/run/lordos-reclaimtest/swaps", "Filename\tType\tSize\tUsed\tPriority\n/swapfile file 4194300 0 -2\n/dev/zram0 partition 2002940 1990000 100\n");
+    ask(server, uid, req, rep, sizeof rep);
+    CHECK(!strcmp(rep, "err no fast swap"), "a full zram in front of the swap file: %s", rep);
     put("/run/lordos-reclaimtest/swaps", "Filename\tType\tSize\tUsed\tPriority\n/dev/zram0 partition 8388604 0 100\n");
 
     /* hostile requests, each refused before anything is touched */
