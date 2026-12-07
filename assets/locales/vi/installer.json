@@ -9,7 +9,7 @@
   "disk.empty": "trống (không có phân vùng)",
   "disk.eraseText": "LordOS sử dụng toàn bộ ổ đĩa: mọi phân vùng và toàn bộ dữ liệu sẽ bị xóa. Không thể hoàn tác thao tác này.",
   "disk.eraseTitle": "Toàn bộ {disk} sẽ bị xóa",
-  "disk.freeBoot": "LordOS trở thành mục đầu tiên trong thứ tự khởi động của máy tính. Các hệ thống khác vẫn giữ mục của mình.",
+  "disk.freeBoot": "LordOS trở thành mục đầu tiên trong thứ tự khởi động của máy tính. Các hệ thống khác vẫn giữ mục của mình. {win} có thể tự đưa mình lên đầu lại khi khởi động lần đầu; khi đó hãy chọn LordOS trong menu khởi động của máy tính.",
   "disk.freeKeep": "Những thứ được giữ nguyên: mọi phân vùng hiện có và dữ liệu của chúng ({parts}). Phân vùng EFI {esp} cũng không bị định dạng: một thư mục LordOS mới được thêm vào đó, và tệp khởi động của các hệ thống khác vẫn như cũ.",
   "disk.freeNo": "Không thể cài đặt bên cạnh nội dung hiện có trên ổ đĩa này: {why}",
   "disk.freeText": "Một phân vùng mới {size} được tạo trong vùng trống. Dù vậy, hãy sao lưu những gì quan trọng: ổ đĩa luôn có thể hỏng.",

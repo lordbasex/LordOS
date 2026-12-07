@@ -9,7 +9,7 @@
   "disk.empty": "walang laman (walang partition)",
   "disk.eraseText": "Gagamitin ng LordOS ang buong disk: buburahin ang bawat partition at lahat ng data nito. Hindi na ito maibabalik.",
   "disk.eraseTitle": "Buburahin ang buong {disk}",
-  "disk.freeBoot": "Magiging unang entry ang LordOS sa boot order ng computer. Mananatili ang mga entry ng ibang system.",
+  "disk.freeBoot": "Magiging unang entry ang LordOS sa boot order ng computer. Mananatili ang mga entry ng ibang system. Maaaring ilagay muli ng {win} ang sarili nito sa una sa unang pag-start nito; kung gayon, piliin ang LordOS sa boot menu ng computer.",
   "disk.freeKeep": "Hindi gagalawin ang mga ito: bawat kasalukuyang partition at ang data nito ({parts}). Hindi rin ipo-format ang EFI partition na {esp}: dadagdagan ito ng bagong folder ng LordOS, at mananatili ang mga boot file ng ibang system.",
   "disk.freeNo": "Hindi puwedeng mag-install katabi ng nasa disk na ito: {why}",
   "disk.freeText": "Gagawa ng isang bagong partition na {size} sa bakanteng espasyo. Gayunman, mag-ingat ng kopya ng anumang mahalaga: puwedeng masira ang isang disk anumang oras.",

@@ -18,7 +18,7 @@ import { DisksIcon, DriveGlyph, PartGlyph, fsColor } from './icons.jsx';
 import { DiskDialog } from './dialogs.jsx';
 import { HealthCard } from './health.jsx';
 import { compareNames } from '../../sdk/collate.js';
-import { layout, freeBytes, apply as applyQueue, opsFor } from './resizemodel.js';
+import { layout, freeBytes, apply as applyQueue, opsFor, firstDisk } from './resizemodel.js';
 import { ResizeDialog, QueuePanel, ApplyDialog } from './resize.jsx';
 
 export function Icon({ size }) { return <DisksIcon size={size} />; }
@@ -306,8 +306,9 @@ export default function Disks() {
   // a small window: the list of disks hides behind a toolbar button and opens over the details
   const side = useSidebar(640, 'disks');
   const tools = useMemo(() => disks.tools(), []);
-  // pick something on open (the first removable, if any) and keep a valid selection if it disappears
-  const disk = list.find((d) => d.name === sel.disk) || list.find((d) => d.removable) || list[0];
+  // pick something on open (a USB drive with media, else the first internal disk; never an empty DVD drive) and keep a
+  // valid selection if it disappears
+  const disk = list.find((d) => d.name === sel.disk) || firstDisk(list);
   const part = disk && sel.part ? disk.partitions.find((p) => p.name === sel.part) || null : null;
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the disks and their partitions as a list
   // pane; the details, every disk action and the administrator's prompt stay Disks'

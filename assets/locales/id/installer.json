@@ -9,7 +9,7 @@
   "disk.empty": "kosong (tanpa partisi)",
   "disk.eraseText": "LordOS menggunakan seluruh disk: semua partisi dan seluruh datanya akan dihapus. Tindakan ini tidak dapat dibatalkan.",
   "disk.eraseTitle": "Seluruh {disk} akan dihapus",
-  "disk.freeBoot": "LordOS menjadi entri pertama dalam urutan boot komputer. Sistem lain tetap memiliki entrinya.",
+  "disk.freeBoot": "LordOS menjadi entri pertama dalam urutan boot komputer. Sistem lain tetap memiliki entrinya. {win} bisa menaruh dirinya di urutan pertama lagi saat pertama kali dinyalakan; jika begitu, pilih LordOS di menu boot komputer.",
   "disk.freeKeep": "Yang tetap utuh: semua partisi yang ada beserta datanya ({parts}). Partisi EFI {esp} juga tidak diformat: folder LordOS baru ditambahkan ke dalamnya, dan berkas boot sistem lain tetap seperti semula.",
   "disk.freeNo": "Instalasi berdampingan dengan isi disk ini tidak dapat dilakukan: {why}",
   "disk.freeText": "Satu partisi baru sebesar {size} dibuat di ruang kosong. Tetap simpan salinan data penting: disk bisa saja rusak.",

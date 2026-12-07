@@ -9,7 +9,7 @@
   "disk.empty": "空（无分区）",
   "disk.eraseText": "LordOS 将使用整个磁盘：所有分区及其数据都将被抹掉。此操作无法撤销。",
   "disk.eraseTitle": "{disk} 上的所有内容都将被抹掉",
-  "disk.freeBoot": "LordOS 将成为电脑启动顺序中的第一项。其他系统的启动项保持不变。",
+  "disk.freeBoot": "LordOS 将成为电脑启动顺序中的第一项。其他系统的启动项保持不变。{win} 首次启动时可能会再次把自己排在第一位；这时请在电脑的启动菜单中选择 LordOS。",
   "disk.freeKeep": "以下内容保持不变：所有现有分区及其数据（{parts}）。EFI 分区 {esp} 也不会被格式化：只会在其中添加一个新的 LordOS 文件夹，其他系统的启动文件保持原样。",
   "disk.freeNo": "无法安装在此磁盘的现有内容旁边：{why}",
   "disk.freeText": "将在可用空间中创建一个 {size} 的新分区。即便如此，仍请备份所有重要内容：磁盘随时都可能出现故障。",

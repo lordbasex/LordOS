@@ -83,6 +83,13 @@ int rz_gpt_set_end(FpSnap *s, unsigned idx, uint64_t end);
 /* The proof: a and b differ in nothing but entry idx's end LBA (now end), the two entries CRCs and the two
  * header CRCs, which are right. 0 when proven. */
 int rz_gpt_proven(const FpSnap *a, const FpSnap *b, unsigned idx, uint64_t end);
+/* The table write as the dry run and the run's log name it (rc1 dual-boot test: the dry run listed the file system
+ * tool and not the table): one `{"op":"gpt",...}` JSON object per copy, the backup copy first (the order the helper
+ * writes them in), each with the entry (1-based), its last LBA now and after, and where that copy's entries are. The
+ * app shows them as "write" lines (apps/disks/resizemodel.js parseLog). Returns 2, or 0 (nothing written to out) when
+ * rz_gpt_set_end would refuse the same change. */
+#define RZ_WRITE_LINE 192
+int rz_table_writes(const FpSnap *s, unsigned idx, uint64_t end, char out[2][RZ_WRITE_LINE]);
 
 /* sgdisk's backup file, built from the bytes fp_snapshot read and validated: the first sector (512), the primary and the
  * backup header (512 bytes each, the head of their sector), then the entries (count × 128). Returns its length, 0 when

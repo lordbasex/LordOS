@@ -9,7 +9,7 @@
   "disk.empty": "boş (bölüm yok)",
   "disk.eraseText": "LordOS diskin tamamını kullanır: tüm bölümler ve bütün verileri silinir. Bu geri alınamaz.",
   "disk.eraseTitle": "{disk} diskinin tamamı silinecek",
-  "disk.freeBoot": "LordOS, bilgisayarın önyükleme sırasında ilk giriş olur. Diğer sistemler girişlerini korur.",
+  "disk.freeBoot": "LordOS, bilgisayarın önyükleme sırasında ilk giriş olur. Diğer sistemler girişlerini korur. {win} ilk açılışında kendini yeniden ilk sıraya koyabilir; o zaman bilgisayarın önyükleme menüsünden LordOS’u seçin.",
   "disk.freeKeep": "Şunlara dokunulmaz: mevcut tüm bölümler ve verileri ({parts}). EFI bölümü {esp} de biçimlendirilmez: içine yeni bir LordOS klasörü eklenir, diğer sistemlerin önyükleme dosyaları olduğu gibi kalır.",
   "disk.freeNo": "Bu diskteki sistemlerin yanına kurmak mümkün değil: {why}",
   "disk.freeText": "Boş alanda {size} boyutunda yeni bir bölüm oluşturulur. Yine de önemli her şeyin bir kopyasını alın: bir disk her zaman arızalanabilir.",

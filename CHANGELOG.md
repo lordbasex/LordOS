@@ -2288,6 +2288,51 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Fixed
 
+- **Beside another system on UEFI, that system chosen in LordOS's boot menu no longer starts on a garbled screen** (in development
+  for 0.8.10-beta; rc1 dual-boot test on PROXMOX2 VM 135: another system with Secure Boot and a TPM, LordOS installed in
+  free space). The installer wrote `GRUB_GFXMODE=auto` with GRUB's `all_video`, which also loads GRUB's own `bochs` and
+  `cirrus` drivers; on QEMU's standard display (Proxmox, LordOS Machines) the bochs driver took over (GRUB's
+  `videoinfo`: "EFI GOP driver: a video driver is active") and set 800x600 behind the firmware's back, so the other system's boot
+  Manager, chainloaded from the menu, drew for the firmware's 1280x800 into an 800x600 screen: green stripes, then
+  grey noise (started directly from the firmware it was fine). On UEFI beside another system the installer now also
+  writes `GRUB_VIDEO_BACKEND=efi_gop` (`server/src/install/install.c`): GRUB draws through the firmware's GOP only and
+  keeps the firmware's mode. On VM 135: the menu at 1280x800, the other system to its lock screen twice, LordOS's splash
+  straight at 1280x800 (it used to switch from 800x600) and the desktop; the initrd loads in the same time either way
+  (about 22 s vs 24 s for its 133 MB, measured both ways on the same VM). Real hardware never matches the bochs or
+  cirrus driver; Legacy BIOS and a disk LordOS has alone are unchanged. **Migration 015**
+  (`packaging/migrations/015-0.8.10-grub-gop.sh`, root, idempotent, never fails the package) adds the line on systems
+  installed before, only when `/etc/default/grub` is the installer's with os-prober on, the system started with UEFI and
+  `/boot/grub` has `efi_gop.mod`, then runs `update-grub` and puts the file back if that fails; run on VM 135 by the
+  installed rc1 system, it wrote the line, regenerated `grub.cfg` (`load_video` = `insmod efi_gop`, the other system's entry kept)
+  and the fix above was seen after it. `tests/migration_grub_gop_test.sh` (9 checks, in `make test`).
+- **The boot menu: no black rectangle over the entries while an entry loads** (in development for 0.8.10-beta; rc1).
+  GRUB shows its terminal while it loads the chosen entry, and the theme drew it as a box with 10 % margins, black
+  inside, over the menu: on the ISO, a big black rectangle over the entries for the seconds the DVD or stick takes.
+  The theme's terminal now fills the screen (`tools/iso/grub/lordos/theme.txt`), and the ISO's `grub.cfg` sets
+  `background_image` to the theme's backdrop (`tools/iso/build.sh`), which shows through the terminal's black: the ISO
+  now shows the backdrop without the entries while it loads, an installed system a plain text screen ("Loading Linux
+  …"). Seen on VM 135 with the rc1 ISO's GRUB (backdrop behind the terminal) and the installed one (full-screen
+  terminal, with and without the backdrop). The command line and the entry editor use the whole screen too.
+- **Disks: the dry run lists the partition-table write too** (in development for 0.8.10-beta; rc1). The Apply dialog
+  says the dry run shows "every command it would run and every write it would make", but `disk-resize … dry` printed
+  only the file-system tool's command: the table write was missing. It now prints, in the dry run and in the real run,
+  one `write` line per table copy, backup first (entry, last sector before → after, where that copy's entries and
+  header are; `rz_table_writes`, `server/src/disk/resize.c`), and the kernel call (`ioctl BLKPG_RESIZE_PARTITION`
+  with the start and the new length). The app already shows `write` lines ("GPT entry 3 (backup table): last sector
+  … → …"). `build/resize-test` 146 checks (11 more), `tests/disks_resize_test.mjs` 338.
+- **Disks no longer opens on an empty DVD drive** (in development for 0.8.10-beta; rc1, `apps/disks/resizemodel.js`
+  `firstDisk`). It selected the first removable drive, and an empty DVD drive (0 bytes) counts as removable. It now
+  selects a USB drive or card with something in it, else the first internal disk, never an optical drive or an empty
+  one unless nothing else is there. 8 checks in `tests/disks_resize_test.mjs`.
+- **The installer says another system may take the boot order back** (in development for 0.8.10-beta; rc1, every language,
+  `installer.disk.freeBoot`). It promised "LordOS becomes the first entry in the computer's boot order"; on VM 135
+  the other system's boot manager put itself first again at its first start, so the computer went straight to the other system. The text
+  now adds that the other system may do that at its first start and that LordOS is then chosen in the computer's boot menu.
+  LordOS still never rewrites the firmware's boot order by itself; docs/ISO.md ("Installing in free space") gives the firmware
+  menu and the `bcdedit` way, and a "Start LordOS first" button in Settings is proposed for the maintainer's review (a
+  new root action that writes `BootOrder`; not built). After LordOS was put first again from the other system, a second
+  start from LordOS's menu left it first.
+
 - **System Information: a tablet's built-in DSI panel is no longer a display "limit"** (in development for 0.8.10-beta;
   [#351](https://github.com/lordbasex/LordOS/issues/351), `apps/sysinfo/model.js`). The Compatibility panel marked the
   display *limits* ("A display doesn't report its identity (EDID)") whenever a connected output had no EDID. A MIPI DSI
@@ -3667,6 +3712,14 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Documentation
+
+- **Beside another system** (`docs/ISO.md`, under "Installing in free space"; FAQ "Next to the other system, why does the computer go
+  straight to the other system, or show the wrong time?", en/es/pt): the GRUB video fix, the boot order (the firmware's boot menu,
+  or `bcdedit /set {fwbootmgr} displayorder {…} /addfirst` from the other system), and the clock: the other system may keep the hardware clock
+  in local time, LordOS in UTC and never switches it by itself (the login screen was 3 h off on VM 135 before the
+  network time came); the fix is `RealTimeIsUniversal` on that system's side. VM 135's snapshot `win-hibernated` (its
+  `hiberfil.sys` header was zeros) was replaced by `win-hibernated2`, a real `shutdown /h` whose `hiberfil.sys` starts
+  with `HIBR`, for the installer's W3 test. docs/SYSTEM.md: the dry run's table lines and Disks' first selection.
 
 - **Hardware report #351: a Hampoo D2D3_Vi8A1 (Cherry Trail tablet) joins the catalogue** (`docs/HARDWARE-REPORT.md`,
   updated 2026-12-06). On 0.8.9-beta, installed on its eMMC: Intel Atom x5-Z8300, Cherry Trail graphics (`8086:22b0`,

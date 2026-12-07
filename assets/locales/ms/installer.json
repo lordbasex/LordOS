@@ -9,7 +9,7 @@
   "disk.empty": "kosong (tiada partition)",
   "disk.eraseText": "LordOS menggunakan seluruh cakera: setiap partition dan semua datanya dipadamkan. Tindakan ini tidak boleh dibuat asal.",
   "disk.eraseTitle": "Seluruh {disk} akan dipadamkan",
-  "disk.freeBoot": "LordOS menjadi entri pertama dalam susunan but komputer. Sistem lain mengekalkan entri masing-masing.",
+  "disk.freeBoot": "LordOS menjadi entri pertama dalam susunan but komputer. Sistem lain mengekalkan entri masing-masing. {win} mungkin meletakkan dirinya di tempat pertama semula apabila ia dimulakan buat kali pertama; jika begitu, pilih LordOS dalam menu but komputer.",
   "disk.freeKeep": "Yang kekal tidak disentuh: setiap partition sedia ada dan datanya ({parts}). Partition EFI {esp} juga tidak diformat: folder LordOS baharu ditambah ke dalamnya, dan fail but sistem lain kekal seperti sedia ada.",
   "disk.freeNo": "Pemasangan bersebelahan kandungan cakera ini tidak dapat dilakukan: {why}",
   "disk.freeText": "Satu partition baharu bersaiz {size} dicipta dalam ruang kosong. Simpan juga salinan apa-apa yang penting: cakera sentiasa boleh rosak.",

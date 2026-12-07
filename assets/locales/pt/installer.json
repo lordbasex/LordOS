@@ -9,7 +9,7 @@
   "disk.empty": "vazio (sem partições)",
   "disk.eraseText": "O LordOS ocupa o disco inteiro: todas as partições e os dados são apagados. Isso não pode ser desfeito.",
   "disk.eraseTitle": "Todo o {disk} será apagado",
-  "disk.freeBoot": "O LordOS passa a ser a primeira entrada da ordem de inicialização do computador. Os outros sistemas mantêm as suas.",
+  "disk.freeBoot": "O LordOS passa a ser a primeira entrada da ordem de inicialização do computador. Os outros sistemas mantêm as suas. O {win} pode voltar a se colocar em primeiro na primeira vez que iniciar; nesse caso, escolha o LordOS no menu de inicialização do computador.",
   "disk.freeKeep": "Isto fica intacto: todas as partições existentes e seus dados ({parts}). A partição EFI {esp} também não é formatada: uma nova pasta LordOS é adicionada a ela, e os arquivos de inicialização de outros sistemas ficam como estão.",
   "disk.freeNo": "Não é possível instalar ao lado do que há neste disco: {why}",
   "disk.freeText": "Uma nova partição de {size} é criada no espaço livre. Mesmo assim, guarde uma cópia do que for importante: um disco sempre pode falhar.",

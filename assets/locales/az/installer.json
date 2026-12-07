@@ -9,7 +9,7 @@
   "disk.empty": "boş (bölmə yoxdur)",
   "disk.eraseText": "LordOS bütün diskdən istifadə edir: hər bölmə və onun bütün məlumatları silinir. Bunu geri qaytarmaq olmaz.",
   "disk.eraseTitle": "{disk} tamamilə silinəcək",
-  "disk.freeBoot": "LordOS kompüterin yükləmə sırasında ilk qeyd olur. Digər sistemlər öz qeydlərini saxlayır.",
+  "disk.freeBoot": "LordOS kompüterin yükləmə sırasında ilk qeyd olur. Digər sistemlər öz qeydlərini saxlayır. {win} ilk dəfə açılanda özünü yenidən birinci yerə qoya bilər; o zaman kompüterin yükləmə menyusundan LordOS-u seçin.",
   "disk.freeKeep": "Bunlara toxunulmur: hər mövcud bölmə və onun məlumatları ({parts}). EFI bölməsi {esp} də formatlanmır: ona yeni LordOS qovluğu əlavə olunur, digər sistemlərin yükləmə faylları isə olduğu kimi qalır.",
   "disk.freeNo": "Bu diskdə olanların yanında quraşdırmaq mümkün deyil: {why}",
   "disk.freeText": "Boş yerdə {size} həcmində bir yeni bölmə yaradılır. Yenə də vacib olan hər şeyin nüsxəsini saxlayın: disk hər zaman sıradan çıxa bilər.",

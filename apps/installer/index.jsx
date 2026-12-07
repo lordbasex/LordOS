@@ -315,7 +315,7 @@ function DiskStep() {
           <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{tr('installer.disk.freeText', { size: formatBytes(s.disk.freeBytes) })}</Text>
           {bios && s.disk.biosNeeded && <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{tr('installer.disk.freeBiosNew')}</Text>}
           <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeKeepBios', { parts: content(s.disk) }) : tr('installer.disk.freeKeep', { parts: content(s.disk), esp: s.disk.espPart })}</Text>
-          <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeBootBios', { disk: s.disk.path }) : tr('installer.disk.freeBoot')}</Text>
+          <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeBootBios', { disk: s.disk.path }) : tr('installer.disk.freeBoot', { win: 'Windows' })}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Toggle on={s.confirmFree} onChange={(confirmFree) => set({ confirmFree })} />
             <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: t.text }}>{tr('installer.disk.freeUnderstand')}</Text>

@@ -9,7 +9,7 @@
   "disk.empty": "vuoto (nessuna partizione)",
   "disk.eraseText": "LordOS usa l’intero disco: tutte le partizioni e tutti i loro dati vengono cancellati. L’operazione non può essere annullata.",
   "disk.eraseTitle": "Tutto il contenuto di {disk} verrà cancellato",
-  "disk.freeBoot": "LordOS diventa la prima voce nell’ordine di avvio del computer. Gli altri sistemi mantengono le loro voci.",
+  "disk.freeBoot": "LordOS diventa la prima voce nell’ordine di avvio del computer. Gli altri sistemi mantengono le loro voci. {win} può rimettersi al primo posto al suo primo avvio; in tal caso scegli LordOS nel menu di avvio del computer.",
   "disk.freeKeep": "Restano intatti: tutte le partizioni esistenti e i loro dati ({parts}). Nemmeno la partizione EFI {esp} viene formattata: le viene aggiunta una nuova cartella LordOS e i file di avvio degli altri sistemi restano come sono.",
   "disk.freeNo": "Non è possibile installare accanto a ciò che c’è su questo disco: {why}",
   "disk.freeText": "Viene creata una nuova partizione di {size} nello spazio libero. Conserva comunque una copia di tutto ciò che è importante: un disco può sempre guastarsi.",

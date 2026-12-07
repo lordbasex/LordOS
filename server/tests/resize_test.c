@@ -113,6 +113,19 @@ static void test_gpt(unsigned lsec) {
         CHECK(rz_gpt_proven(&A, &A, 1, end) != 0, "proof: nothing written");
         CHECK(rd64(R.ent1 + 128 + 32) == 101 * mib, "start kept");
     }
+    {   /* the dry run's list names both table copies, backup first, with the same bounds as rz_gpt_set_end */
+        char w[2][RZ_WRITE_LINE], want0[RZ_WRITE_LINE], want1[RZ_WRITE_LINE];
+        CHECK(rz_table_writes(&A, 1, end, w) == 2, "lsec %u: table writes listed", lsec);
+        snprintf(want0, sizeof want0, "{\"op\":\"gpt\",\"entry\":2,\"copy\":\"backup\",\"from\":%llu,\"to\":%llu,\"entriesLba\":%llu,\"headerLba\":%llu}",
+                 (unsigned long long)(40 * 1024 * mib - 1), (unsigned long long)end, (unsigned long long)A.g2.entries_lba, (unsigned long long)(total - 1));
+        snprintf(want1, sizeof want1, "{\"op\":\"gpt\",\"entry\":2,\"copy\":\"primary\",\"from\":%llu,\"to\":%llu,\"entriesLba\":%llu,\"headerLba\":1}",
+                 (unsigned long long)(40 * 1024 * mib - 1), (unsigned long long)end, (unsigned long long)A.g1.entries_lba);
+        CHECK(!strcmp(w[0], want0), "backup copy line: %s", w[0]);
+        CHECK(!strcmp(w[1], want1), "primary copy line: %s", w[1]);
+        CHECK(rz_table_writes(&A, 1, 50 * 1024 * mib, w) == 0, "table writes: over the neighbour refused");
+        CHECK(rz_table_writes(&A, 1, 101 * mib - 1, w) == 0, "table writes: end before start refused");
+        CHECK(rz_table_writes(&A, 3, 60 * 1024 * mib, w) == 0, "table writes: empty entry refused");
+    }
     /* grow entry 1 up to its limit, and one past it */
     B = A;
     CHECK(rz_gpt_set_end(&B, 1, 50 * 1024 * mib - 1) == 0, "grow to the neighbour");
