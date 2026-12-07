@@ -118,20 +118,21 @@ sync; esp_state >"$W/esp-before"; home_state >"$W/home-before"
 echo "== the real thing: delete 3, swap in its place, / in free space, keep /home (2) and the EFI partition (1)"
 out=$("$CLI" apply "$L" --uefi --tag "$T" --esp 1 --home 2 --delete 3 --create "root:$FREES:$ROOTE,swap:$P3S:$((P3S + GIB - 1))" | tail -1)
 echo "  $out"
-case "$out" in "apply ok root=${LOOP}p5 home=${LOOP}p2 swap=${LOOP}p6 esp=${LOOP}p1 homefs=ext4 espnum=1 espformatted=0 "*) ok "applied" ;; *) bad "apply: $out" ;; esac
+case "$out" in "apply ok root=${LOOP}p3 home=${LOOP}p2 swap=${LOOP}p5 esp=${LOOP}p1 homefs=ext4 espnum=1 espformatted=0 "*) ok "applied" ;; *) bad "apply: $out" ;; esac
 sync; detach
 sgdisk -p "$IMG" | tail -5 | sed 's/^/  /'
 sgdisk -v "$IMG" | grep -q "No problems found" && ok "sgdisk -v: no problems" || bad "sgdisk -v"
 want "EFI partition bytes unchanged" "$(cat "$W/esp-before")" "$(esp_state)"
 want "/home bytes unchanged" "$(cat "$W/home-before")" "$(home_state)"
-want "entry 3 is empty" "$(head -c 128 /dev/zero | sha256sum | cut -d' ' -f1)" "$(entry 3)"
-want "the new / is number 5" "$FREES $ROOTE" "$(sgdisk -i 5 "$IMG" | sed -n 's/First sector: \([0-9]*\).*/\1/p;s/Last sector: \([0-9]*\).*/\1/p' | paste -sd' ')"
-want "its type" 4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709 "$(sgdisk -i 5 "$IMG" | sed -n 's/Partition GUID code: \([-0-9A-F]*\).*/\1/p')"
-want "swap is number 6, of type Linux swap" 0657FD6D-A4AB-43C4-84E5-0933C84B4F4F "$(sgdisk -i 6 "$IMG" | sed -n 's/Partition GUID code: \([-0-9A-F]*\).*/\1/p')"
+# new partitions take the lowest free numbers (manual.c, contract §3), the deleted 3 included, in the plan's order:
+# / (first in --create) is 3, swap is 5
+want "the new / is number 3 (the deleted one's number)" "$FREES $ROOTE" "$(sgdisk -i 3 "$IMG" | sed -n 's/First sector: \([0-9]*\).*/\1/p;s/Last sector: \([0-9]*\).*/\1/p' | paste -sd' ')"
+want "its type" 4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709 "$(sgdisk -i 3 "$IMG" | sed -n 's/Partition GUID code: \([-0-9A-F]*\).*/\1/p')"
+want "swap is number 5, in 3's old place, of type Linux swap" "$P3S 0657FD6D-A4AB-43C4-84E5-0933C84B4F4F" "$(sgdisk -i 5 "$IMG" | sed -n 's/First sector: \([0-9]*\).*/\1/p;s/Partition GUID code: \([-0-9A-F]*\).*/\1/p' | sort -r | paste -sd' ')"
 want "partition 4 untouched" "$P4S" "$(sgdisk -i 4 "$IMG" | sed -n 's/First sector: \([0-9]*\).*/\1/p')"
 attach
-want "/ is ext4" "ext4 LordOS" "$(blkid -p -s TYPE -o value "${LOOP}p5") $(blkid -p -s LABEL -o value "${LOOP}p5")"
-want "swap is swap" swap "$(blkid -p -s TYPE -o value "${LOOP}p6")"
+want "/ is ext4" "ext4 LordOS" "$(blkid -p -s TYPE -o value "${LOOP}p3") $(blkid -p -s LABEL -o value "${LOOP}p3")"
+want "swap is swap" swap "$(blkid -p -s TYPE -o value "${LOOP}p5")"
 want "partition 4 still has its old system" oldroot "$(blkid -p -s LABEL -o value "${LOOP}p4")"
 mount -o ro "${LOOP}p1" "$MNT"; [ -f "$MNT/EFI/other/loader.efi" ] && ok "the other loader is still there" || bad "loader gone"; umount "$MNT"
 detach
