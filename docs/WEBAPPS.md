@@ -1207,6 +1207,35 @@ opaque window), and not at all once the window was closed into the background.
   frame 54 to 313 ms after mapping with twelve pages shown at the same moment (20 ms for one alone), the page as it was. After a discard: the page loaded again in 0.9 s (WhatsApp's sign-in page), 2.1 s (YouTube) and 3.6 s
   (the local page, which builds 4500 rows and 450 pictures in script); the messages sent while it was discarded never
   reached it (the server doesn't keep them; a real messaging service sends them when the page connects again).
+- **Measured again** 2026-12-07 on PROXMOX2's VM 150 (Debian 13, 12 vCPUs at 1.8 GHz, 4 GB, no GPU, its disk swap off),
+  the same `tools/bench/webmem/wmbench` and pages, two at a time, first on WPE WebKit `+4.3` and then, on the same VM, on
+  `+4.4` (`lordos-hidden-memory-release.patch`). MB of PSS, all of a page's processes (WebKit's UI, web and network
+  processes); "shown" is the first frame after mapping:
+
+  | page | engine | visible (1 min) | hidden 1 min | hidden 5 min | hidden 15 min | shown again |
+  |---|---|---|---|---|---|---|
+  | messaging page | `+4.3` | 602 | 617 | 688 | 654 | 81 ms |
+  | | `+4.4` | 608 | 605 | 558 | 558 (−15 %) | 80 ms |
+  | WhatsApp Web (sign-in page) | `+4.3` | 768 | 754 | 772 | 769 | 677 ms |
+  | | `+4.4` | 767 | 740 | 689 | 718 (−7 %) | 950 ms |
+  | YouTube | `+4.3` | 722 | 684 | 682 | 682 | (no frame reported) |
+  | | `+4.4` | 731 | 684 | 569 | 570 (−16 %) | (no frame reported) |
+  | Reddit | `+4.3` | 775 | 755 | 752 | 753 | 170 ms |
+  | | `+4.4` | 759 | 742 | 640 | 641 (−15 %) | 469 ms |
+
+  The release comes once, at the 2-minute mark, and gives 7 to 16 % of a real page's total back (the page itself still
+  holds most of what it had: live objects, the DOM). The engine's own test page (40 decoded pictures) loses 54 % of its
+  web process. Pages whose caches were dropped take longer to show their first frame again (Reddit 170 → 469 ms,
+  WhatsApp 677 → 950 ms): the price of the release. The messaging page's WebSocket notifications arrived while hidden
+  on both engines alike (46 each, at most 31 ms after they were sent).
+
+  **With reclaim** (`+4.4`, a 3 GB zram swap with zstd on the same VM): the page in a stand-in web app scope, lord-sessiond's
+  own placement code (`cgroup_place_serve`, run by `cgslice-test serve` on a throwaway cgroup tree) asked for
+  `reclaim` 3.5 minutes after hiding (lord-server waits 15). Messaging page 616 → 255 MB (−59 %), 253 MB of it in zram;
+  WhatsApp 777 → 282 MB (−64 %); a second WhatsApp run 765 → 364 MB, with zram holding the 323 MB it took in 66 MB of
+  memory (about 5:1), so about 330 MB of the computer's memory came back. Notifications went on after the reclaim (at
+  most 8 ms late); shown again, the first frame came after 93 ms (messaging page) and 846 to 926 ms (WhatsApp), as
+  without the reclaim, and the pages it touched came back from zram as it used them.
 - **Tests:** `build/webrest-test` (the rules on a made-up clock), `build/webreg-test` (`discardHidden`: off by default,
   a boolean, written only when on), `build/webidle-check off|on` (the real engine, headless, a 2 s mark: off keeps the
   web process; on ends it, nothing loads while hidden, and shown again the page loads in a new web process and answers).

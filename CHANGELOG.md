@@ -242,7 +242,11 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure
     (garbage collection, decoded images, caches, compiled code); the page keeps running and notifying and is shown
     again without a reload. Every web app gets it, no switch. Tested in the package's test stage by
-    `server/tests/webrelease_check.c` (released once; not while capturing or playing audio).
+    `server/tests/webrelease_check.c`: built 2026-12-07 on PROXMOX2, its test page's web process fell 54 % once (460 →
+    211 MB) and not again, not at all while holding the mock microphone or playing a WebAudio tone, and its 115
+    notifications while hidden all arrived. Real pages on the same VM, `+4.3` against `+4.4`, 15 minutes hidden: 7 to 16 %
+    less in all (a heavy messaging-like page 654 → 558 MB, YouTube 682 → 570, Reddit 753 → 641), their first frame
+    when shown again later where caches were dropped (Reddit 170 → 469 ms).
   - **Reclaim of apps out of sight for 15 minutes, with fast swap** (approved by the maintainer on 2026-12-06):
     lord-sessiond's placement socket takes a second request, `reclaim <scope>` (`sec/cgroup.c`, docs/PRIVACY.md): a web
     app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
@@ -252,7 +256,8 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     tray app) and that neither holds a camera or sound device nor has a sound stream under one of its pids (WebKit's
     streams hold every web app; a Flatpak's stream isn't recognized, its pid being its sandbox's)
     (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
-    reclaimed. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
+    reclaimed. With a zram swap, through lord-sessiond's own code: 59 to 64 % less (WhatsApp's sign-in page 777 → 282 MB),
+    zram holding the pages at about 5:1, notifications still arriving, the first frame when shown as without it. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
     tree), `build/rcplan-test`.
   - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
   - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
