@@ -2829,7 +2829,7 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 - **Monitor's Memory and Processes tabs do less work each second** (in development for 0.8.10-beta). With a few
   thousand processes, the Memory and Processes tabs in front still logged about 16 stall lines in 15 seconds at about
-  72 ms each, in `apps/monitor/procgroupmodel.js`: the process list (once a second) was grouped from scratch twice, for
+  72 ms each, in `apps/monitor/procgroupmodel.js`: the process list (once a second) was regrouped in full twice, for
   the rolling statistics and again for the table, and the flat table sorted every process and worked out every
   process's origin to show 150 rows.
   - `procgroupmodel.js` has a `groupTracker`, kept from one list to the next. Each process (PID and start time) keeps
