@@ -1134,7 +1134,7 @@ Studio): passes; before the fix the same page listed no camera.
   memory pressure change made no measurable difference there (29 to 62 ms), so the ~hundreds of ms seen in a real
   messaging app are not explained by it yet.
 
-### Out of sight: memory (in development for 0.8.10.1)
+### Out of sight: memory (since 0.8.10.1)
 
 What a web app gives back while its window is out of sight, by how long (`server/src/web/webrest.h`, the rules;
 `webidle.c`, lord-web following them). The signal is the one the CPU throttling above uses: WebKit's view is visible

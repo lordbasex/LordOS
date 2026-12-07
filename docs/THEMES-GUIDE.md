@@ -1046,7 +1046,7 @@ access". Five pieces make that so.
 **1. Install from a source `.zip`.** Settings → Appearance → **Install from a File…** takes the archive
 lordos-theme-kit's `/lordos-theme package` makes: one folder named after the theme's id (`[A-Za-z0-9_-]`, at most 26
 characters) holding `theme.json`, `index.jsx` and its other `.js`/`.jsx` files, `.json` data, `assets/` images (PNG,
-JPEG), `locales/<language>.json`, `LICENSE` and text files, and (since 0.8.10.1, in development) for a theme
+JPEG), `locales/<language>.json`, `LICENSE` and text files, and (since 0.8.10.1) for a theme
 whose `"supports"` lists `"cube"`, the desktop cube's models `assets/aquarium/<name>.glb` (at most 52, 5 MB each, 16 MB
 together; installed as bytes, read only by the sandboxed `lord-model`: [CUBE.md](CUBE.md#community-models)). The
 sandboxed helper **lord-themec**

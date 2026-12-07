@@ -10,18 +10,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-The 0.8.10.1 pre-release (in development; to be tagged `v0.8.10.1-beta`), on top of 0.8.10-beta: web apps give memory
-back while out of sight and zram is on by default; the Cube style with its live aquarium background; community styles'
-own aquarium models; a memory pressure guard, on by default; Machines' window no longer stays on "Starting…"; and
-the installer's Advanced mode works on a blank disk, and on disks partitioned with cfdisk, fdisk or sfdisk (#361).
+## [0.8.10.1-beta] - 2026-12-07
+
+The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by
+default; the Cube style with its live aquarium background; community styles' own aquarium models; a memory pressure
+guard, on by default; Machines' window no longer stays on "Starting…"; and the installer's Advanced mode works on a
+blank disk, and on disks partitioned with cfdisk, fdisk or sfdisk (#361).
 Themes pinned to LordOS-themes-official@8f6f6525bb1e (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`,
 and Cube's `minLordOS` 0.8.10.1).
-The paper's edition of 2026-12-07 ("0.8.10 Beta + 0.8.10.1 in development"), the Desktops page and the FAQ describe
-it, labelled "in development for 0.8.10.1".
+The paper's edition of 2026-12-07 ("0.8.10.1 Beta"), the Desktops, Web apps and Installing pages and the FAQ describe
+it.
 
 ### Added
 
-- **Web apps: "Free memory when hidden"** (in development for 0.8.10.1; docs/WEBAPPS.md "Out of sight:
+- **Web apps: "Free memory when hidden"** (docs/WEBAPPS.md "Out of sight:
   memory"). A new switch per web app in Settings → Web Apps, off by default: after 15 minutes out of sight
   (minimized, on another desktop, covered, or closed into the background) lord-web ends the page's web process and the
   page loads again when the window is shown. Never while the page plays audio, captures a camera, microphone or
@@ -63,7 +65,7 @@ it, labelled "in development for 0.8.10.1".
   - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
     headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
 
-- **Compressed swap in RAM (zram) on by default** (in development for 0.8.10.1; approved by the maintainer on
+- **Compressed swap in RAM (zram) on by default** (approved by the maintainer on
   2026-12-07; docs/SESSIONS.md "Memory"). The `lordos` package now Depends on Debian's own `systemd-zram-generator`
   (1.2.1, Rust, 0.8 MB, nothing beyond libc and libgcc_s) and ships
   `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf`: at every boot `/dev/zram0` is a swap of half the RAM, at most
@@ -83,8 +85,8 @@ it, labelled "in development for 0.8.10.1".
     `build/cgreclaim-test` has 16 new cases (zram behind or level with a disk swap, full, two devices, the default
     layout).
 
-- **The Cube style: desktops on a glass prism with a live tropical aquarium** (in development for 0.8.10.1;
-  [docs/CUBE.md](docs/CUBE.md), AGENTS.md "The desktop cube"; the maintainer's order of 2026-12-06: the style and the
+- **The Cube style: desktops on a glass prism with a live tropical aquarium**
+  ([docs/CUBE.md](docs/CUBE.md), AGENTS.md "The desktop cube"; the maintainer's order of 2026-12-06: the style and the
   cube's fixes ship in the version after 0.8.10). The official Cube style (its own shell of three floating glass pills,
   a reef launcher and glass frames; Quaternius' Animated Cute Fish Pack, CC0 1.0, converted to GLB, in the
   `lordos-themes` package, verified by codesig) comes from LordOS-themes-official's `integ-08101`; themes pinned to
@@ -151,8 +153,8 @@ it, labelled "in development for 0.8.10.1".
     is now case-insensitive and finds llvmpipe, softpipe, swrast, SwiftShader or "software" anywhere in the renderer's
     name (the GPU composition's own choice is unchanged). Test: `cube-test`.
 
-- **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (in development for
-  0.8.10.1; on by default, the maintainer's decision of 2026-12-07; first approved on 2026-12-06;
+- **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (on by
+  default, the maintainer's decision of 2026-12-07; first approved on 2026-12-06;
   [docs/SESSIONS.md](docs/SESSIONS.md), "Memory pressure guard"). The memory limits end one runaway app; two large apps
   together can still fill the RAM under their own limits. On test VM 146 (5.7 GB, no swap) two test apps of 2.7 GB
   each kept the compositor away for 59.6 s until the kernel's OOM killer ran, and the stall watchdog's stop of the
@@ -179,8 +181,8 @@ it, labelled "in development for 0.8.10.1".
     trip 799 ms, no watchdog, no kernel OOM kill. `build/memguard-test` covers the rules, the whole-path check and
     the session choice.
 
-- **Community styles' own aquarium models, read only by the sandboxed lord-model** (in development for
-  0.8.10.1; [docs/CUBE.md](docs/CUBE.md#community-models), approved
+- **Community styles' own aquarium models, read only by the sandboxed lord-model**
+  ([docs/CUBE.md](docs/CUBE.md#community-models), approved
   on 2026-12-06). A community style whose `theme.json` `"supports"` lists `"cube"` may ship
   `assets/aquarium/<name>.glb` (`<name>`: 1 to 64 of `[A-Za-z0-9_-]`). **Installing stores bytes only**: lord-themec
   keeps only that folder and name, checks the 12-byte glTF 2.0 header (magic, version, the file's length), each file at
@@ -200,10 +202,17 @@ it, labelled "in development for 0.8.10.1".
   forged helper answers, a good model installed byte for byte, nothing left behind) and in `tests/themec_test.mjs`.
   lordos-theme-kit's `COMMUNITY_MODELS` turns on with it (kit branch `feat/community-models-on`).
 
+### Changed
+
+- **Web apps' Browser identity checked for the release** (docs/RELEASING.md step 1, 2026-12-07): unchanged.
+  Chrome's stable for Linux is still `158.0.8127.107` (Chrome 159 is only in early stable, on other systems), Edge's
+  stable channel 158 (158.0.4370.61) and Firefox 161 (161.0.1), so `WEBPAGE_CHROME_FULL`, the majors in
+  `server/src/web/webpage.h` and docs/WEBAPPS.md ("Browser identity") stay as in 0.8.10-beta.
+
 ### Fixed
 
 - **Installer: disks partitioned with cfdisk, fdisk or sfdisk are no longer refused as "the partition table has
-  problems"** (#361, in development for 0.8.10.1; `server/src/install/freespace.c` `fsp_verify_clean`, `fsp_gpt_why`,
+  problems"** (#361; `server/src/install/freespace.c` `fsp_verify_clean`, `fsp_gpt_why`,
   `freepart.c` `fp_probe`, `manual.c` `mp_disk_why`, `apps/installer/manualmodel.js`). In 0.8.10-beta a 100 GB virtio
   disk prepared with util-linux's cfdisk (GPT: EFI 512M FAT32, swap 2G, two btrfs) showed its partitions in the Disk
   step, but both **Install beside** and **Choosing the partitions** said the table "has problems, or could not be read
@@ -233,8 +242,7 @@ it, labelled "in development for 0.8.10.1".
   partition table byte-identical and booted to the first-start screen; the released 0.8.10-beta ISO stops on the same
   disk with `install.manual.tableDamaged`.
 
-- **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;
-  `apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a
+- **Machines: a machine with the transfer folder starts from its window again** (`apps/machines/vmwindow.jsx`, `apps/machines/model.js` `startView`/`startPhase`). In 0.8.10-beta, ▶ in the window of a
   machine that had never run from a window and has the transfer folder on (a new one from the LordOS 0.8.10 card, for
   one) showed "Starting «name»… The picture appears as soon as the machine shows one." for ever: the state stayed Off,
   lord-vm never ran and nothing was logged. `begin()` stopped, as designed, at the transfer folder's first question (#292,
@@ -259,7 +267,7 @@ it, labelled "in development for 0.8.10.1".
   part of `make test`): deleting 3 and creating / then swap gives / number 3 and swap 5, as `manual.c` numbers them;
   the case still expected 5 and 6 (7 failures, also on 0.8.10's main). 74 passed as root on a CI runner.
 
-- **Installer: Advanced and its templates on a blank disk** (in development for 0.8.10.1; `apps/installer`,
+- **Installer: Advanced and its templates on a blank disk** (`apps/installer`,
   `server/src/install/{freepart,freespace,manual,manualpart}.c`; [docs/ISO.md](docs/ISO.md), "Manual partitioning").
   In 0.8.10 a disk without a partition table (a new disk, or a new virtual machine's 40 GB disk, shown as "empty (no
   partitions)") offered only **Erase the disk**: `mp_disk_why` refused any disk that wasn't already GPT
@@ -21760,7 +21768,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...HEAD
+[0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
 [0.8.9.6.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.1-beta...v0.8.9.6.2-beta

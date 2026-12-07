@@ -60,9 +60,9 @@ Since 0.8.9.6.2: a tribute to the desktops of 2001, with art drawn by us in that
 
 It is also the first desktop that brings a **style pack** and **app skins**: its own icons, white pointers, a few short sounds and its own font, and Files' toolbar, sidebar, items and status bar drawn its way. Files still does every action itself, with its usual checks. In **Settings → Appearance → From this style** you can turn each part off, for example to keep its frames and use LordOS's own icons.
 
-## Cube (in development for 0.8.10.1)
+## Cube (since 0.8.10.1)
 
-*In development for 0.8.10.1, not in 0.8.10.* Cube puts your desktops on the faces of a glass prism with a living tropical aquarium inside. It has no wallpaper: the background of your desktop **is** the aquarium, seen from just in front of its glass, with the fish swimming live; ❖⇧↑ turns the cube freely and ❖⌃← / → turns it to the next desktop. Its own shell is three floating glass pills and a reef launcher. The fish are Quaternius' Animated Cute Fish Pack (CC0), drawn by LordOS's own code on the graphics card. The aquarium pauses when it can't be seen (a maximized or full-screen window, the lock screen), slows down on battery, and without a graphics card a still picture of the tank shows instead. Community styles may use the cube too, and bring their own fish, which LordOS reads only in a sandboxed helper.
+*New in 0.8.10.1.* Cube puts your desktops on the faces of a glass prism with a living tropical aquarium inside. It has no wallpaper: the background of your desktop **is** the aquarium, seen from just in front of its glass, with the fish swimming live; ❖⇧↑ turns the cube freely and ❖⌃← / → turns it to the next desktop. Its own shell is three floating glass pills and a reef launcher. The fish are Quaternius' Animated Cute Fish Pack (CC0), drawn by LordOS's own code on the graphics card. The aquarium pauses when it can't be seen (a maximized or full-screen window, the lock screen), slows down on battery, and without a graphics card a still picture of the tank shows instead. Community styles may use the cube too, and bring their own fish, which LordOS reads only in a sandboxed helper.
 
 ## Celeste (a community style since 0.8.9.6.3)
 

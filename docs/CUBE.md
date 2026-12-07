@@ -207,7 +207,7 @@ all through `lord-model` in one blocking pass of at most 1 s (Community models, 
 
 ### Community models
 
-(In development for 0.8.10.1.) A community style whose `theme.json`
+(Since 0.8.10.1.) A community style whose `theme.json`
 `"supports"` lists `"cube"` may ship the aquarium's models as `assets/aquarium/<name>.glb` (`<name>`: 1 to 64 letters,
 digits, `_` or `-`; the aquarium reads the names in `aquaspecies.c`).
 

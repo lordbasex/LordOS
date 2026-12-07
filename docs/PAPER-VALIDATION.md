@@ -369,12 +369,23 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
-## In development for 0.8.10.1: web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard (the paper's edition of 2026-12-07)
+## 0.8.10.1 (released 2026-12-07; the paper's edition of that day): web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard, the installer on blank disks and util-linux tables
+
+The paper's edition names 0.8.10.1 Beta as the latest release (the update after 0.8.10, the same day, with new images:
+the amd64 live ISO and OVA first, the arm64 live ISO, the Raspberry Pi 5 image and the arm64 packages following in the
+same release once WPE WebKit `+4.4` for arm64 is built) and turns "in development for 0.8.10.1" into "since 0.8.10.1"
+(§0, §5.6, §6.3, §7.1, §8, §10.1); §10.1's in-development paragraph becomes "In 0.8.10.1", with GitHub #361 added.
+Still in development or awaiting approval, and labelled so: Sentinela and its model packages, the Brain on the GPU, the
+`alma` command in a terminal and `lord-nvgpu` on NVIDIA hardware.
 
 | § | Claim | How | State |
 |---|---|---|---|
-| 6.3 | lord-sessiond's placement child takes `reclaim <scope>` only for a web or Linux app's scope in the caller's own session, only with zram ahead of every other swap (or zswap), never more than the zram has room for | Test (`build/cgreclaim-test`: the rules, 265 cases; as root, honest and hostile requests on a throwaway cgroup tree) | Holds (in development) |
-| 7.1 | WebKit `+4.4`: a test page's web process falls 54 % (460 → 211 MB) once after 2 minutes hidden, not while capturing or playing | Test (`server/tests/webrelease_check.c`, the package's test stage, amd64) | Measured once (PROXMOX2 VM 150, 2026-12-07); arm64 not built yet |
+| 0, 10.1 | 0.8.10.1 Beta, released on 2026-12-07, is the latest release, with new images (amd64 first, arm64 following in the same release) | `CHANGELOG.md` "0.8.10.1-beta"; `package.json` 0.8.10.1 | To verify at release |
+| 5.1 | Machines' LordOS card names the 0.8.10.1 images (`assets/machines/systems.json`, `v0.8.10.1-beta`) | `server/tests/vm_catalog_test.mjs` | To verify at release (the signed list on lordos.org, RELEASING.md step 9; the arm64 ISO is added to the same release later, and its list signed again) |
+| 5.6 | A disk partitioned with util-linux's cfdisk, fdisk or sfdisk (usable area from sector 2048) is accepted (#361): exactly `sgdisk -v`'s note about that gap and the two other gaps the UEFI specification allows, both headers and entry arrays read byte for byte with their CRCs and matched against `sgdisk -p`; a table that isn't sound is refused with the check that failed named, and a FAT partition left as "Linux filesystem" is named | Test (`build/freespace-test`, `build/manual-test`, `tests/installer_manual_test.mjs`; `tests/manualpart_loop.sh` and `tests/freepart_loop.sh` as root on loop devices); installer harness scenario `u-utillinux-361` on PROXMOX2 VM 130 (UEFI) | Holds in tests and the harness (the harness is run again with the release ISO) |
+| 5.6 | A blank disk gets Advanced and its templates: the root side proves it blank (`fp_blank`), writes a new GPT (never MBR) with the partitions in one sgdisk call, and leaves it blank again on a failure | Test (`build/manual-test`, `tests/manualpart_loop.sh` as root, `tests/installer_templates_test.mjs`); installer harness `u-blank-manual-tpl-home` (UEFI) and `b-blank-manual` (BIOS) | Holds in tests and the harness (the harness is run again with the release ISO) |
+| 6.3 | lord-sessiond's placement child takes `reclaim <scope>` only for a web or Linux app's scope in the caller's own session, only with zram ahead of every other swap (or zswap), never more than the zram has room for | Test (`build/cgreclaim-test`: the rules, 265 cases; as root, honest and hostile requests on a throwaway cgroup tree) | Holds |
+| 7.1 | WebKit `+4.4`: a test page's web process falls 54 % (460 → 211 MB) once after 2 minutes hidden, not while capturing or playing | Test (`server/tests/webrelease_check.c`, the package's test stage, amd64) | Measured once (PROXMOX2 VM 150, 2026-12-07); amd64 published with 0.8.10.1, arm64 being built |
 | 7.1 | Real pages hidden 15 minutes on `+4.4`: 7 to 16 % less in all | Measured (`tools/bench/webmem/`) | Measured once (VM 150) |
 | 7.1 | "Free memory when hidden": 81 to 87 % less, loaded again in 0.9 to 3.6 s | Test (`build/webidle-check off\|on`); the numbers measured | Measured once (development machine) |
 | 7.1 | Reclaim into zram: 59 to 64 % less, about 5:1 in zram, notifications still arriving | Measured (VM 150 through lord-sessiond's own code with a stand-in scope; VM 152 end to end, docs/WEBAPPS.md) | Measured |
