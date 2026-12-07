@@ -181,6 +181,22 @@ export function setRootErrorHandler(fn) { if (!rootError) rootError = fn; }
 // stopped before it never destroys them.
 const fresh = new Set(), removed = new Set();
 
+// React takes a node out of its parent only when its fiber is deleted (moves are appendChild or insertBefore of a
+// node in place), and only the top host nodes of what is deleted: those under them go with them (lord.destroy takes
+// the children). A host node is destroyed at its deletion's passive phase (detachDeletedInstance). A text instance never
+// is: React 19 calls detachDeletedInstance for host components only, so a text taken out by itself from a parent that
+// stays ({busy && 'Saving…'}, a count, a portal's text) was left detached in lord-server for good, one node more each
+// time. It goes here, at once: nothing in React touches it again. In removed (and out of its parent's list) until it is
+// gone, so that afterStop destroys it if the watchdog stops the commit between these calls. One already destroyed
+// (afterStop's own cleanup, before React's unmount reaches it) is left alone: its id may be another node's by now.
+function removeHost(parent, child) {
+  if (child.deleted) { unlink(child); return; }
+  removed.add(child);
+  unlink(child);
+  lord.removeChild(parent.id, child.id);
+  if (child.type === 'raw') { child.deleted = true; lord.destroy(child.id); removed.delete(child); }
+}
+
 // react-reconciler 0.34 host interface (React 19), mutation mode like React Native.
 const host = {
   rendererPackageName: '@lordos/runtime',
@@ -220,10 +236,11 @@ const host = {
   appendChildToContainer(container, child) { lord.appendChild(container.id, child.id); attach(container, child); link(container, child); layerCount(container, 1); },
   insertBefore(parent, child, before) { lord.insertBefore(parent.id, child.id, before.id); attach(parent, child); link(parent, child, before); },
   insertInContainerBefore(container, child, before) { lord.insertBefore(container.id, child.id, before.id); attach(container, child); link(container, child, before); layerCount(container, 1); },
-  removeChild(parent, child) { lord.removeChild(parent.id, child.id); unlink(child); if (child.type !== 'raw') removed.add(child); },
-  removeChildFromContainer(container, child) { lord.removeChild(container.id, child.id); unlink(child); layerCount(container, -1); if (child.type !== 'raw') removed.add(child); },
-  // the focus ring is a child of the node's own: lord.destroy takes it with the node
-  detachDeletedInstance(inst) { removed.delete(inst); unregister(inst); inst.deleted = true; inst.ring = 0; lord.destroy(inst.id); },
+  removeChild(parent, child) { removeHost(parent, child); },
+  removeChildFromContainer(container, child) { removeHost(container, child); layerCount(container, -1); },
+  // the focus ring is a child of the node's own: lord.destroy takes it with the node. One already destroyed (afterStop)
+  // is left alone: lord-server gives a destroyed node's id to the next one made, so a second lord.destroy could take it
+  detachDeletedInstance(inst) { removed.delete(inst); if (inst.deleted) return; unregister(inst); inst.deleted = true; inst.ring = 0; lord.destroy(inst.id); },
   clearContainer() {},
 
   finalizeInitialChildren: () => false,

@@ -295,6 +295,7 @@ EOF
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
     if have node; then run "root-guard-test (runtime: an error in the shell mounts it again, never a black desktop)" node tests/root_guard_test.mjs; fi
     if have node; then run "watchdog-stop-test (runtime: React goes on after the watchdog stopped a task, nothing half-applied)" node tests/watchdog_stop_test.mjs; fi
+    if have node; then run "text-node-leak-test (runtime: a text React takes out by itself is destroyed in lord-server, once)" node tests/text_node_leak_test.mjs; fi
     if have node; then run "store-subscribers-test (sdk/store.js: one failing subscriber skips none)" node tests/store_subscribers_test.mjs; fi
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
@@ -615,6 +616,13 @@ EOF
         0) ok "idle-rerender (tests/idle_rerender_headless.sh, headless lord-server, five desktops)" ;;
         77) skip "idle-rerender" "build/lord-server, node and esbuild (make, npm install)" ;;
         *) bad "idle-rerender (tests/idle_rerender_headless.sh, headless lord-server, five desktops)"; cat "$T/out" ;;
+    esac
+    # a text React takes out by itself goes from lord-server too: its live node count stays the same over 500 cycles
+    sh tests/text_node_leak_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "text-node-leak (tests/text_node_leak_headless.sh, headless lord-server, lord.stats().nodes over 500 cycles)" ;;
+        77) skip "text-node-leak" "build/lord-server, node and esbuild (make, npm install)" ;;
+        *) bad "text-node-leak (tests/text_node_leak_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
     # explicit sync's kernel side (src/wl/syncobj.c) on this machine's render node
     ./build/syncobj-kernel-test >"$T/out" 2>&1
