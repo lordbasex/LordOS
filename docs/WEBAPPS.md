@@ -1159,15 +1159,23 @@ opaque window), and not at all once the window was closed into the background.
   or off needs no restart. The page watch (`webhang.c`) doesn't ping a discarded page. Log lines: `lord-web: out of
   sight N min: the page's web process ended to give its memory back ("Free memory when hidden"); it loads again when
   shown`, `lord-web: shown again after N min out of sight: the page loads again`.
-- **Awaiting the maintainer's approval, not built:** a WebKit backport patch, `lordos-hidden-memory-release.patch`
-  (WebKit's `WebProcess::pageActivityStateDidChange`: when no page of a web process has been visible for 120 s and none
-  plays audio or captures, `WebCore::releaseMemory(Critical::Yes)`, each page's `releaseMemory` and the malloc's unused
-  memory, what macOS's `ENABLE_NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER` does for a view out of its window). It
-  needs no change in lord-web. WPE 2.54 has no public API that asks a web process to release memory
-  (`WebKitMemoryPressureSettings` are fixed when the context is made, and the UI process's own monitor follows the
-  cgroup's `memory.max`/`memory.high`, which lord-sessiond keeps root-owned). And a `reclaim <scope>` request on
-  lord-sessiond's cgroup socket, so a long-hidden app's cold pages go to swap on zram or zswap (`memory.reclaim`): a new
-  root request, also awaiting approval.
+- **WebKit's release, 2 minutes out of sight** (WPE WebKit `+4.4`, `lordos-hidden-memory-release.patch`; approved by
+  the maintainer on 2026-12-06; [WPEWEBKIT.md](WPEWEBKIT.md), "Hidden pages' memory"): once no page of a web process has
+  been visible for 120 s, and none plays audio or captures, the web process releases memory once as under critical
+  pressure (a full garbage collection, decoded images, caches, compiled code, malloc's unused memory). The page keeps
+  running: its WebSocket, its notifications; shown again it paints at once. lord-web needs nothing for it: the signal is
+  the view's visibility. WPE 2.54 has no public API that asks a web process to release memory
+  (`WebKitMemoryPressureSettings` are fixed when the context is made), hence the patch.
+- **Reclaim, 15 minutes out of sight, with fast swap** (approved by the maintainer on 2026-12-06; `wl/wlreclaim.c`,
+  `wl/rcplan.c`, `reclaim <scope>` on lord-sessiond's cgroup socket, [PRIVACY.md](PRIVACY.md)): once a minute
+  lord-server puts each Wayland window to its app scope; a web app's or Linux app's scope whose windows have all been
+  out of sight for 15 minutes (or that has none left: a web app closed into the background, a tray app), that neither
+  plays audio nor records (a WebKit web process's sound stream holds every web app) and none of whose processes holds a
+  camera or a sound device, is asked back once: lord-sessiond writes half of its memory to `memory.reclaim` (at most
+  2 GB; the kernel moves its coldest pages to swap and drops clean page cache; nothing is stopped). Only when swap is
+  fast, an active zram device or zswap, checked by lord-server and again by root: from a disk, the pages a window needs
+  when shown would come back slowly. LordOS installs a swap file and no zram, so by default this does nothing; with
+  zram or zswap it needs no switch.
 - **Measured** 2026-12-06 on the development machine (Debian 13, WPE WebKit 2.54.3 `+4.2`, WPEPlatform's headless
   display, 1600×1000, lord-web's WebKit settings; `tools/bench/webmem/` (`wmbench.c`, `run.sh`), a small program that drives
   one page through these states and sums the PSS of its processes: the UI process, the web process, the network process). Three real pages, none

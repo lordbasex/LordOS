@@ -52,7 +52,7 @@ typedef struct {
 } Dev;
 
 typedef struct {
-    uint32_t index, client, dev, pid;
+    uint32_t index, client, dev, pid, secpid;   /* secpid: pipewire-pulse's pipewire.sec.pid (the socket's, never the app's say) */
     char name[256], app[128], icon[96], binary[64], role[32], appid[128];
     uint8_t ch;
     uint32_t vol[PA_CHANNELS_MAX];
@@ -228,6 +228,7 @@ static void stream_prop(void *ud, const char *key, const char *val, uint32_t len
     else if (!strcmp(key, "application.icon_name")) copy(s->icon, sizeof s->icon, val);
     else if (!strcmp(key, "application.process.binary")) copy(s->binary, sizeof s->binary, val);
     else if (!strcmp(key, "application.process.id")) s->pid = (uint32_t)strtoul(val, NULL, 10);
+    else if (!strcmp(key, "pipewire.sec.pid")) s->secpid = (uint32_t)strtoul(val, NULL, 10);
     else if (!strcmp(key, "application.id")) copy(s->appid, sizeof s->appid, val);
     else if (!strcmp(key, "media.role")) copy(s->role, sizeof s->role, val);
     else if (!s->icon[0] && !strcmp(key, "media.icon_name")) copy(s->icon, sizeof s->icon, val);
@@ -647,7 +648,7 @@ int snd_busy(SndBusy *out, int max) {
         for (int i = 0; i < ls[k]->n && n < max; i++) {
             const Stream *s = &ls[k]->s[i];
             if (s->corked) continue;
-            out[n].pid = s->pid;
+            out[n].pid = s->secpid ? s->secpid : s->pid;
             out[n].webkit = strstr(s->binary, "WebProcess") != NULL;
             n++;
         }

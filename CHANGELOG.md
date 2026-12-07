@@ -236,9 +236,22 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
     way is not a crash: lord-web neither quits nor reloads it while hidden, and its page watch doesn't ping it.
   - Measured too, and not done: hidden alone gives no memory back in WPE 2.54 (the page keeps its caches, images and
     compiled code); taking the view out of its window as well only adds a malloc trim (nothing measurable) and keeps a
-    page from starting new media until it is back. Two further steps await the maintainer's approval: a WebKit backport
-    patch that releases memory as under critical pressure once no page of a web process has been visible for 2 minutes
-    (15 to 32 % less, the page still running and notifying), and a `reclaim` request to lord-sessiond for swap on zram.
+    page from starting new media until it is back.
+  - **WPE WebKit `+4.4`: hidden pages release memory** (approved by the maintainer on 2026-12-06;
+    `lordos-hidden-memory-release.patch`, docs/WPEWEBKIT.md "Hidden pages' memory"). A web process none of whose pages
+    has been visible for 2 minutes, none playing audio or capturing, releases memory once as under critical pressure
+    (garbage collection, decoded images, caches, compiled code); the page keeps running and notifying and is shown
+    again without a reload. Every web app gets it, no switch. Tested in the package's test stage by
+    `server/tests/webrelease_check.c` (released once; not while capturing or playing audio).
+  - **Reclaim of apps out of sight for 15 minutes, with fast swap** (approved by the maintainer on 2026-12-06):
+    lord-sessiond's placement socket takes a second request, `reclaim <scope>` (`sec/cgroup.c`, docs/PRIVACY.md): a web
+    app's or Linux app's scope of the asking session only (never the server leaf, the supervisor, machines, `.lpk`
+    apps or helpers, never a path), only with zram or zswap, half of the scope's memory at most 2 GB, each scope once
+    per 10 minutes and one reclaim per 20 s, written by a child so app launches never wait. lord-server asks once for a
+    scope whose windows have all been out of sight for 15 minutes and that neither plays, records nor holds a camera or
+    sound device (`wl/wlreclaim.c`, `wl/rcplan.c`). LordOS installs a swap file and no zram, so by default nothing is
+    reclaimed. Tests: `build/cgreclaim-test` (the rules; as root, honest and hostile requests on a throwaway cgroup
+    tree), `build/rcplan-test`.
   - Two new strings in every language (`webapps.settings.discardHidden`, `…Hint`); Settings' search finds the switch.
   - Tests: `build/webrest-test`, `build/webreg-test` (the key), `build/webidle-check off|on` (the real engine,
     headless: the web process ended past the mark, nothing loaded while hidden, the page loaded again when shown).
