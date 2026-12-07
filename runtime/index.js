@@ -176,10 +176,29 @@ export function setHostGuard(fn) { if (!hostGuard) hostGuard = fn; }
 let rootError = null;
 export function setRootErrorHandler(fn) { if (!rootError) rootError = fn; }
 
-// The host nodes made since the last commit (afterStop, below): those a stopped render or commit never put anywhere.
-// And those taken off the screen whose deletion's passive phase (detachDeletedInstance) hasn't run yet: a commit
-// stopped before it never destroys them.
+// The host nodes made since the last commit: those a render React threw away never got a place (resetAfterCommit and
+// afterStop, below). And those taken off the screen whose deletion's passive phase (detachDeletedInstance) hasn't run
+// yet: a commit stopped before it never destroys them.
 const fresh = new Set(), removed = new Set();
+export const hostCounts = { unplaced: 0 };
+
+// A render React threw away leaves the nodes it made behind: a transition cut by a more urgent update and started
+// again, a render that suspended and is retried, one that threw and is done again, one the watchdog stopped. React
+// keeps one render in progress per root and commits only a finished one, and every node of a commit is in place once
+// its mutations are done (put in a parent as it was made, appendInitialChild, or by the commit itself). So after a
+// commit's mutations, a node made since the last one that hangs from nothing was made by a render React threw away and
+// will never touch again. Those under it (appended as they were made) go with it: lord.destroy takes the children,
+// and each is marked deleted and taken off the event registry. Nothing placed, nor already deleted, is touched.
+function dropUnplaced() {
+  for (const inst of fresh) {
+    if (inst.host || inst.deleted) continue;
+    const forget = (n) => { for (let c = n.first; c; c = c.next) forget(c); unregister(n); n.deleted = true; fresh.delete(n); };
+    forget(inst);
+    hostCounts.unplaced++;
+    lord.destroy(inst.id);
+  }
+  fresh.clear();
+}
 
 // React takes a node out of its parent only when its fiber is deleted (moves are appendChild or insertBefore of a
 // node in place), and only the top host nodes of what is deleted: those under them go with them (lord.destroy takes
@@ -258,7 +277,7 @@ const host = {
   getChildHostContext: (ctx) => ctx,
   getPublicInstance: (inst) => inst,
   prepareForCommit: () => null,
-  resetAfterCommit() { fresh.clear(); layersCommitted(); for (const fn of commitWatchers) fn(); },
+  resetAfterCommit() { dropUnplaced(); layersCommitted(); for (const fn of commitWatchers) fn(); },
   preparePortalMount() {},
   setCurrentUpdatePriority(p) { updatePriority = p; },
   getCurrentUpdatePriority: () => updatePriority,
@@ -475,8 +494,7 @@ function afterStop() {
   try { phase = reconciler.lordAbort([shellRoot]); } catch (e) { phase = 'commit'; console.error(`react: lordAbort: ${describeThrown(e)}`); }
   stopRecoveries[phase] = (stopRecoveries[phase] || 0) + 1;
   // the nodes the cut render made that never got a place: React has forgotten them (lord.destroy takes their children)
-  for (const inst of fresh) if (!inst.host && !inst.deleted) { unregister(inst); inst.deleted = true; lord.destroy(inst.id); }
-  fresh.clear();
+  dropUnplaced();
   if (phase !== 'commit') {
     console.error(`react: the watchdog stopped a task (${phase === 'render' ? 'in a render' : 'outside React\'s work'}): React goes on`);
     return;

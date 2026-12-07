@@ -2358,8 +2358,25 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
   React's tree, no `lord.*` call on a destroyed node, with ids never reused and with lord-server's reuse of the lowest
   free id; the runtime as it was leaks 400 nodes in the same cycles. `tests/text_node_leak_headless.sh` and
   `tests/text_node_leak_scene.mjs` (new): a headless `lord-server` runs 500 cycles of texts coming and going, and
-  `lord.stats().nodes`, lord-server's own count, is the same after them (8 and 8; the runtime as it was: 26, then
-  3026). Both run in `tests/run_suites.sh`.
+  `lord.stats().nodes`, lord-server's own count, is the same after them (9 and 9; the runtime as it was: 27, then
+  3027). Both run in `tests/run_suites.sh`.
+
+- **lord-server no longer keeps the nodes of renders React throws away** (in development for 0.8.10-beta;
+  `runtime/index.js`, `runtime/events.js`). React makes a render's nodes as it goes and puts them in place at the
+  commit. When it throws a render away (a transition cut by a click and started again, a transition that suspends and
+  is retried when its data comes, a render that threw and is done again), the nodes it had made were forgotten at the
+  next commit and stayed in lord-server for the whole session; only the watchdog's recovery destroyed them. React keeps
+  one render in progress per root and commits only a finished one, and every node of a commit is in place once its
+  mutations are done, so at `resetAfterCommit` the runtime now destroys every node made since the last commit that
+  hangs from nothing (`dropUnplaced`, also used by `afterStop`). Those under it go with it in one `lord.destroy`, and
+  each is marked deleted and taken off the event registry; nothing placed or already deleted is touched. The event
+  registry's `unregister` now removes only the instance's own entry, never a newer node's that got the same id.
+  Tests: `tests/text_node_leak_test.mjs` (now 92 checks) adds a transition of 10 ms rows cut by a click at React's
+  discrete priority and done again, and a transition that suspends and is retried, 60 cycles each, both with and
+  without id reuse: as many nodes after as before, the screen exactly React's tree, no call on a destroyed node, and
+  the thrown-away renders' nodes counted (`hostCounts.unplaced`); the runtime without the fix leaks 600 and 240 nodes
+  in the same cycles. `tests/text_node_leak_headless.sh` adds 100 transitions cut by a click in a headless
+  `lord-server`: `lord.stats().nodes` stays at 9, and the 100 nodes of the thrown-away renders were destroyed.
 
 - **A window's input region now decides which clicks are its own** (in development for 0.8.10-beta;
   `server/src/ui/paint.c` `hit()`, `server/src/wl/wl.c` `node_surface_takes`). Before this change, the UI's hit test
