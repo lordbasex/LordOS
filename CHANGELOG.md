@@ -12,7 +12,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 The 0.8.10.1 pre-release (in development; to be tagged `v0.8.10.1-beta`), on top of 0.8.10-beta: web apps give memory
 back while out of sight and zram is on by default; the Cube style with its live aquarium background; community styles'
-own aquarium models; an off-by-default memory pressure guard; and Machines' window no longer stays on "Starting…".
+own aquarium models; an off-by-default memory pressure guard; Machines' window no longer stays on "Starting…"; and
+the installer's Advanced mode works on a blank disk.
 Themes pinned to LordOS-themes-official@5f8ac212a9f8 (its `integ-08101`: main `ca12060` with `fix/cube-open-issues`).
 The paper's edition of 2026-12-07 ("0.8.10 Beta + 0.8.10.1 in development"), the Desktops page and the FAQ describe
 it, labelled "in development for 0.8.10.1".
