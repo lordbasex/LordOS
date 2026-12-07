@@ -222,6 +222,24 @@ his pull request #3 to the official themes made Flow's bar and Dock solid with T
 
 ### Added
 
+- **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (for the release
+  after 0.8.10, branch `feat/memory-guard`; off by default; approved by the maintainer on 2026-12-06;
+  [docs/SESSIONS.md](docs/SESSIONS.md), "Memory pressure guard"). The memory limits end one runaway app; two large apps
+  together can still fill the RAM under their own limits. On test VM 146 (5.7 GB, no swap) two test apps of 2.7 GB
+  each kept the compositor away for 59.6 s until the kernel's OOM killer ran, and the stall watchdog's stop of the
+  running JavaScript task left the desktop on the same frame until the session restarted.
+  - lord-sessiond's placement child (root) registers a PSI trigger on each session's compositor leaf (half a second of
+    memory stall within two). With less than an eighth of the RAM (at most 512 MB) available and no kill in the last
+    10 s, it sends SIGKILL, through a pidfd and after checking the scope, to the largest process (at least 256 MB) of
+    the session's Linux and Flatpak apps and Terminal; never lord-server, a LordOS helper, an `.lpk` app or a machine.
+  - On only through the closed admin action `memory-guard on|off` (administrators), which writes or removes
+    `/etc/lordos/memory-guard`; `lord.power.memoryGuard()` reads it for Settings.
+  - lord-sessiond notes each kill in `/run/lordos/memguard/<uid>`; lord-server turns new lines into the hw event
+    `memory-guard`, shown as a notification with the app's name ("An app was closed to free memory"). New strings in
+    every language.
+  - Measured with the guard on: the first app (2760 MB) ended when the compositor stalled, longest compositor round
+    trip 799 ms, no watchdog, no kernel OOM kill. `build/memguard-test` covers the rules.
+
 - **LordOS's traffic lights on GTK 4 and libadwaita apps** (in development for 0.8.10-beta; GNOME Web, the new
   default browser, first). libadwaita apps draw their own bar and ignore the GTK theme, so they kept Adwaita's grey
   round ×, – and □ next to LordOS's own windows. Now:

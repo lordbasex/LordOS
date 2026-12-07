@@ -587,9 +587,40 @@ desktop"); none takes a value from a user or an app:
   together can still fill the RAM; then the OOM score above decides. lord-sessiond's largest accepted value went from
   64 GB to 4 TB (`CG_LIMIT_MAX_MB`) so a large machine's limit is not dropped.
 
-Not done: a userspace OOM daemon on pressure (PSI, as systemd-oomd). The limits above end a single runaway app; a
-lord-sessiond that kills app scopes on the compositor's memory pressure would be new root behaviour and needs its own
-review.
+### Memory pressure guard (off by default)
+
+The limits above end a single runaway app. Several large apps together can still fill the RAM while each stays under
+its own memory.max, and then the compositor waits in reclaim until the kernel's global OOM killer runs. Measured on
+VM 146 (5.7 GB, no swap) with two test apps holding 2.7 GB each: the compositor's main loop was away **59.6 s**, the
+kernel killed one of them, and the stall watchdog had stopped the JavaScript task that was running after 10 s, which
+left the desktop showing the same frame until the session was restarted.
+
+The guard (`server/src/sec/memguard.h`, run by lord-sessiond's placement child, `remote/cgsup.c`) acts on what the
+person sees, the compositor's own memory pressure:
+
+- **Off by default.** Settings → General → Memory → "Close an app when memory runs out" runs the closed admin action
+  `memory-guard on|off` (administrators only), which writes or removes `/etc/lordos/memory-guard` (root, 0644). The
+  guard reads that file each second and does nothing without it (a file of another owner, writable by others or a link
+  counts as off). `lord.power.memoryGuard()` reads it back for Settings.
+- **The signal.** A PSI trigger on each session's `server` leaf (`memory.pressure`, "some 500000 2000000": the
+  compositor waited half a second within two). It acts only when MemAvailable is under an eighth of the RAM (at most
+  512 MB) and nothing was ended in the last 10 s.
+- **The victim.** The process with the most resident memory, at least 256 MB, in that session's Linux and Flatpak app
+  scopes (`app-lordos-<id>.scope`, `app-lordos-fp-<id>.scope`) and the Terminal's (`lordos-net-terminal.scope`), as
+  the kernel would choose but before the freeze: GNOME Web's web process, not the browser. Never lord-server, a
+  LordOS helper, an `.lpk` app (`app-lordos-lpk-`), LordOS's own scopes (`app-lordos-lordos-`, `app-lordos-media`) or
+  a machine. `SIGKILL` goes through a pidfd, after checking the process is still in that scope. Nothing from a user, an
+  app or a request picks it.
+- **Telling the person.** lord-sessiond appends `<epoch> <pid> <app> <process> <MB>` to `/run/lordos/memguard/<uid>`
+  (root, 0644); the session's lord-server reads new lines once a second (root-owned regular file only) and sends the
+  hw event `memory-guard`, which the theme shows as a notification with the app's own name ("An app was closed to free
+  memory: GNOME Web was using 3100 MB …"). lord-sessiond's log has the same line.
+- The placement child locks its memory (`mlockall`) while the guard is on, so it doesn't wait in reclaim itself.
+
+Measured on VM 146 with the same two test apps and the guard on: the guard ended the first one (2760 MB) when the
+compositor stalled, the longest compositor round trip was **799 ms**, no watchdog, no kernel OOM kill, and the
+notification named the app. `build/memguard-test` covers the scopes it may touch, when it acts, the victim on a
+stand-in session, the refusal of a process outside its scope, the notes and the switch file.
 
 Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the CHANGELOG entry).
 

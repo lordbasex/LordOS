@@ -907,6 +907,18 @@ export function WebAppMenu() {
     h(ContextMenu, { key: m.id, x: m.x, y: m.y, items, bounds: all, onClose: close }));
 }
 
+// The memory pressure guard (Settings → General, off by default) ended the largest process of a Linux app or the
+// Terminal while the compositor waited on memory: say which, by the app's own name.
+function memoryGuardNotice(d) {
+  const id = String(d?.app || '');
+  let name = '';
+  if (id === 'terminal') name = t('settings.memguard.terminal');
+  else if (id.startsWith('fp-')) { const a = flatpakAppFor(id.slice(3)); name = a ? (a.name || id.slice(3)) : id.slice(3); }
+  else if (id && id !== '?') { const a = linuxAppFor(id); name = a ? (shortAppName(a) || a.name) : id; }
+  if (!name) name = String(d?.proc || '?');
+  notify({ app: 'settings', title: t('settings.memguard.closedTitle'), body: t('settings.memguard.closedBody', { app: name, mb: Number(d?.mb) || 0 }) });
+}
+
 // ---- events from lord-server ----
 
 globalThis.__lordHw = (kind, data) => {
@@ -941,6 +953,7 @@ globalThis.__lordHw = (kind, data) => {
     case 'webapps-badge': webBadgeEvent(data); break;
     case 'webapps-menu': case 'webapps-menu-gone': webMenuEvent(kind, data); break;
     case 'webapps-restarted': { const title = webRestartedTitle(data); if (title) notify({ app: 'settings', title }); break; }
+    case 'memory-guard': memoryGuardNotice(data); break;   // lord-sessiond ended an app's process (server/src/sec/memguard.h)
     case 'notify': linuxNotify(data); break;
     case 'sni': case 'sni-gone': case 'sni-menu': trayEvent(kind, data); break;   // Linux apps' tray icons (trayitems.jsx)
     case 'notify-close': { const own = fromLinux.get(data?.id); if (own) dismissNotification(own, 'remote'); break; }

@@ -88,6 +88,8 @@ int cgroup_oom_zero(pid_t pid);
  * lordos.service tree of the caller (its own cgroup, or the parent of its "supervisor" leaf). */
 int cgroup_oom_sweep_at(int dirfd, const pid_t *keep, int nkeep);
 int cgroup_oom_sweep(const pid_t *keep, int nkeep);
+/* The lordos.service folder of the caller (its own cgroup, or the parent of its "supervisor" leaf). 0 found. */
+int cgroup_service_dir(char *out, size_t n);
 
 /* (docs/VIRTUALIZATION.md 3.7) The machines' parent: every machine's scope (app-lordos-lordos-vm-<id>.scope and a
  * Tor gateway's app-lordos-lordos-vm-tor-<id>.scope) goes into lordos-session-<uid>/lordos-machines.slice, made by

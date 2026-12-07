@@ -10,6 +10,8 @@
  *   power-buttons <power> <lid> <lidac> [<hold>]  /etc/systemd/logind.conf.d/lordos.conf + reload logind; <hold>:
  *                                      the power button held 5 s (HandlePowerKeyLongPress, issue #131)  admin
  *   time-ntp on|off                    timedatectl set-ntp                                    admin
+ *   memory-guard on|off                /etc/lordos/memory-guard ("on", root 0644) or removed: lord-sessiond's memory
+ *                                      pressure guard (sec/memguard.h, docs/SESSIONS.md)        admin
  *   time-set YYYY-MM-DD HH:MM:SS       timedatectl set-time (automatic time must be off)       admin
  *   bt-unblock                         rfkill: unblock Bluetooth (/dev/rfkill)               anyone
  *   rpi-case none|argon-one-v5         Raspberry Pi 5 only: writes /boot/firmware/lordos-case.txt
@@ -77,6 +79,7 @@ void hw_act_power_profile(const AdminReq *r, const char *arg, size_t len);
 void hw_act_suspend(const AdminReq *r, const char *arg, size_t len);
 void hw_act_buttons(const AdminReq *r, const char *arg, size_t len);
 void hw_act_ntp(const AdminReq *r, const char *arg, size_t len);
+void hw_act_memory_guard(const AdminReq *r, const char *arg, size_t len);
 void hw_act_time_set(const AdminReq *r, const char *arg, size_t len);
 void hw_act_bt_unblock(const AdminReq *r, const char *arg, size_t len);
 void hw_act_rpi_case(const AdminReq *r, const char *arg, size_t len);
@@ -153,6 +156,7 @@ void hw_act_studio_bg_remove(const AdminReq *r, const char *arg, size_t len);
     { "power-suspend", hw_act_suspend, A_ANYONE }, \
     { "power-buttons", hw_act_buttons, 0 }, \
     { "time-ntp", hw_act_ntp, 0 }, \
+    { "memory-guard", hw_act_memory_guard, 0 }, \
     { "time-set", hw_act_time_set, 0 }, \
     { "bt-unblock", hw_act_bt_unblock, A_ANYONE }, \
     { "rpi-case", hw_act_rpi_case, 0 }, \

@@ -767,6 +767,8 @@ static int sweep_depth(int dirfd, const pid_t *keep, int nkeep, int depth) {
 
 int cgroup_oom_sweep_at(int dirfd, const pid_t *keep, int nkeep) { return dirfd < 0 ? 0 : sweep_depth(dirfd, keep, nkeep, 0); }
 
+int cgroup_service_dir(char *out, size_t n) { return service_root(out, n); }
+
 int cgroup_oom_sweep(const pid_t *keep, int nkeep) {
     char svc[PATH_MAX];
     if (geteuid() != 0 || service_root(svc, sizeof svc)) return 0;
