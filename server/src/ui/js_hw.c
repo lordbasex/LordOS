@@ -83,6 +83,7 @@
 #include "../remote/greeterscale.h"
 #include "../remote/mirror.h"
 #include "../hw/hw.h"
+#include "../sec/memguard.h"
 #include "../hw/hwscan.h"
 #include "../gpu/gpu.h"
 #include "../sysreport/sysreport.h"
@@ -381,7 +382,15 @@ static const JSCFunctionListEntry hidpp_funcs[] = {
     JS_CFUNC_DEF("batteries", 0, f_hidpp_batteries),
 };
 
+/* Whether lord-sessiond's memory pressure guard is on (sec/memguard.h; Settings → General). Read-only; changed by the
+ * memory-guard admin action. */
+static JSValue f_power_memory_guard(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return JS_NewBool(c, mg_conf_on(MG_CONF));
+}
+
 static const JSCFunctionListEntry power_funcs[] = {
+    JS_CFUNC_DEF("memoryGuard", 0, f_power_memory_guard),
     JS_CFUNC_DEF("state", 0, f_power_state),
     JS_CFUNC_DEF("live", 0, f_power_live),
     JS_CFUNC_DEF("history", 0, f_power_history),

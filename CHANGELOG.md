@@ -142,6 +142,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     is now case-insensitive and finds llvmpipe, softpipe, swrast, SwiftShader or "software" anywhere in the renderer's
     name (the GPU composition's own choice is unchanged). Test: `cube-test`.
 
+- **Memory pressure guard: Settings → General → Memory → "Close an app when memory runs out"** (in development for
+  0.8.10.1; off by default; approved by the maintainer on 2026-12-06;
+  [docs/SESSIONS.md](docs/SESSIONS.md), "Memory pressure guard"). The memory limits end one runaway app; two large apps
+  together can still fill the RAM under their own limits. On test VM 146 (5.7 GB, no swap) two test apps of 2.7 GB
+  each kept the compositor away for 59.6 s until the kernel's OOM killer ran, and the stall watchdog's stop of the
+  running JavaScript task left the desktop on the same frame until the session restarted.
+  - lord-sessiond's placement child (root) registers a PSI trigger on each session's compositor leaf (half a second of
+    memory stall within two). With less than an eighth of the RAM (at most 512 MB) available, it takes memory from the
+    session using the most (`memory.current`), whoever's compositor stalled, never from a smaller one while that one
+    cools down (10 s per session, noted only when something was ended). There it sends SIGKILL to the largest process
+    (at least 256 MB) of the Linux and Flatpak apps and Terminal, through a pidfd opened first and only if the
+    process's whole cgroup path is still the one it was picked from (security review: a suffix check let a reused pid
+    in another user's scope of the same name be killed). Never lord-server, a LordOS helper, an `.lpk` app or a
+    machine.
+  - On only through the closed admin action `memory-guard on|off` (administrators), which writes or removes
+    `/etc/lordos/memory-guard`; `lord.power.memoryGuard()` reads it for Settings.
+  - lord-sessiond notes each kill in `/run/lordos/memguard/<uid>`; lord-server turns new lines into the hw event
+    `memory-guard`, shown as a notification with the app's name ("An app was closed to free memory"). New strings in
+    every language.
+  - Measured with the guard on: the first app (2760 MB) ended when the compositor stalled, longest compositor round
+    trip 799 ms, no watchdog, no kernel OOM kill. `build/memguard-test` covers the rules, the whole-path check and
+    the session choice.
+
 ### Fixed
 
 - **Machines: a machine with the transfer folder starts from its window again** (in development for 0.8.10.1;

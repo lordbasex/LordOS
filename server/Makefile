@@ -343,6 +343,13 @@ build/rcplan-test: tests/rcplan_test.c src/wl/rcplan.c src/wl/rcplan.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/rcplan_test.c src/wl/rcplan.c
 	./$@ || { rm -f $@; exit 1; }
+# the memory pressure guard's rules (src/sec/memguard.h, docs/SESSIONS.md "Memory pressure guard"): scopes, timing, the
+# victim on a stand-in session, the notes, the switch file
+test: build/memguard-test
+build/memguard-test: tests/memguard_test.c src/sec/memguard.c src/sec/memguard.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/memguard_test.c src/sec/memguard.c
+	./$@ || { rm -f $@; exit 1; }
 # the desktop's memory protection (src/sec/cgroup.h, docs/SESSIONS.md "Memory"): app limits, memory.low, OOM score
 test: build/cgmem-test
 build/cgmem-test: tests/cgmem_test.c src/sec/cgroup.c src/sec/cgroup.h
@@ -1549,7 +1556,7 @@ build/lord-server-test: build/lord-server $(TESTHOOK_OBJ)
 all: build/lord-server-test
 
 SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/remote/monitor.o build/obj/remote/blackfb.o build/obj/remote/conn.o \
-                build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
+                build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \
                 build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o

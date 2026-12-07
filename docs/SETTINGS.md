@@ -53,7 +53,7 @@ the time fields keep `direction: 'ltr'`.
                   defaults.c, mimeapps.c (~/.config/mimeapps.list)
         │
         ▼  root work: closed admin actions (hw/hw_admin.c)
- admin.c ─ display-brightness, power-profile, power-suspend, power-buttons, time-ntp, time-set,
+ admin.c ─ display-brightness, power-profile, power-suspend, power-buttons, time-ntp, memory-guard, time-set,
            bt-unblock, rpi-case, video-optimize, browser-restore, hw-firmware-missing (the Store's suggestions,
            read-only), hw-memory-modules (System Information, read-only),
            rpi-eeprom-status (read-only), rpi-eeprom-update, boot-test, boot-test-cancel (LordBench's
@@ -658,6 +658,7 @@ All in `server/src/hw/hw_admin.c`, in the `actions` table through `HW_ADMIN_ACTI
 | `power-suspend` | — | anyone | `/usr/bin/systemctl suspend` |
 | `power-buttons` | `<power> <lid> <lid-on-ac> [<hold>]` (`suspend`, `hibernate`, `poweroff`, `ignore`; `<hold>`: the power button held 5 s, #131) | admin | generates `/etc/systemd/logind.conf.d/lordos.conf` (`HandlePowerKey`, `HandlePowerKeyLongPress` with a fourth value, `HandleLidSwitch`, `HandleLidSwitchExternalPower`), `systemctl reload systemd-logind` |
 | `time-ntp` | `on` \| `off` | admin | `/usr/bin/timedatectl set-ntp` |
+| `memory-guard` | `on` \| `off` | admin | writes `/etc/lordos/memory-guard` (`on`, root 0644, through a temporary file and a rename) or removes it: lord-sessiond's memory pressure guard (Settings → General → Memory; docs/SESSIONS.md, "Memory pressure guard") |
 | `time-set` | `YYYY-MM-DD HH:MM:SS` | admin | `/usr/bin/timedatectl set-time` |
 | `bt-unblock` | — | anyone | rfkill "unblock all Bluetooth" on `/dev/rfkill` |
 | `rpi-case` | `none` \| `argon-one-v5` | admin | Raspberry Pi 5 only: writes `/boot/firmware/lordos-case.txt` (fixed text, included from `config.txt`; see `FANS.md`) |
