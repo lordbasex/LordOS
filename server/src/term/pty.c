@@ -69,9 +69,11 @@ static void child(int fd, const char *cwd, int id) {
 
     /* (0.8.5) the shell and every program it runs in lordos-net-terminal.scope: one "Terminal" app
      * for the firewall and Monitor → Network (lordos:terminal), each connection with its program's
-     * name. Best effort: a terminal that can't be placed still opens. */
+     * name. Best effort: a terminal that can't be placed still opens. Its memory limits are a Linux app's: a build
+     * or a script that runs away is ended there before the desktop runs out (sec/cgroup.h). */
     if (getenv("LORDOS_SESSIOND")) {
         CgroupLimits lim = { 0, 0, 0 };
+        cgroup_app_mem_limits(cgroup_mem_total_mb(), cgroup_swap_total_mb(), &lim);
         cgroup_enter("lordos-net-terminal.scope", &lim);
     }
 

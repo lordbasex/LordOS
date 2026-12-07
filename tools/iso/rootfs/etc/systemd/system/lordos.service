@@ -39,6 +39,11 @@ Delegate=yes
 # Up to systemd 257 it is started there directly; since 258 it is started in the root and moved, which the
 # ExecStartPre above makes possible while sessions live on
 DelegateSubgroup=supervisor
+# the desktop's memory protection (docs/SESSIONS.md, "Memory"): lord-sessiond gives each session's compositor leaf and
+# its own leaf (the login and lock screen) memory.low; the kernel honours it only as far as every parent carries as
+# much, so this unit and system.slice (system.slice.d/lordos-memory.conf) reserve one eighth of the RAM, which covers
+# one session and the login screen
+MemoryLow=12.5%
 # on shutdown: if something does not exit, it is killed after 5 s (not the default 90 s)
 TimeoutStopSec=5
 Restart=always

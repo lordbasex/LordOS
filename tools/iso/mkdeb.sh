@@ -56,6 +56,7 @@
 #   /usr/lib/lordos/code-manifest.sig     its Ed25519 signature (release key; docs/SIGNING.md)
 #   /usr/lib/lordos/lordos-live-prep      live preparation (grub language, folders)
 #   /usr/lib/systemd/system/lordos.service  lord-sessiond on tty1
+#   /usr/lib/systemd/system/system.slice.d/lordos-memory.conf  MemoryLow= for system.slice (docs/SESSIONS.md, "Memory")
 #   /usr/lib/systemd/system/lordos-text-login.service  a login prompt on tty1 in text mode (docs/SESSIONS.md)
 #   /etc/grub.d/11_lordos_text            the boot menu's "LordOS (text mode)" entry
 #   /usr/bin/startlordos                  the desktop from a text console, as startx
@@ -496,6 +497,8 @@ install -d "$PKG/usr/lib/sysctl.d"
 printf '%s\n' '# LordOS: ptrace only of descendants (docs/FIREWALL.md, "Linux apps")' 'kernel.yama.ptrace_scope = 1' > "$PKG/usr/lib/sysctl.d/50-lordos-ptrace.conf"
 chmod 644 "$PKG/usr/lib/sysctl.d/50-lordos-ptrace.conf"
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos.service "$PKG/usr/lib/systemd/system/lordos.service"
+# the desktop's memory protection: system.slice carries the same memory.low as lordos.service (docs/SESSIONS.md, "Memory")
+install -D -m 644 packaging/systemd/system-slice-lordos-memory.conf "$PKG/usr/lib/systemd/system/system.slice.d/lordos-memory.conf"
 # text mode (docs/SESSIONS.md, "Text mode"): a login prompt on tty1 when lordos.text=1 or /etc/lordos/text-mode,
 # the boot menu's "LordOS (text mode)" entry, and startlordos to start the desktop from a console (as startx)
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos-text-login.service "$PKG/usr/lib/systemd/system/lordos-text-login.service"

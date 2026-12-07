@@ -3,6 +3,9 @@
 #include <stddef.h>
 #define STUB(n) void *n(void); void *n(void) { return NULL; }
 STUB(cgroup_enter)
+STUB(cgroup_app_mem_limits)
+STUB(cgroup_mem_total_mb)
+STUB(cgroup_swap_total_mb)
 STUB(damage_add)
 STUB(fonts_by_ps)
 STUB(fonts_color)
