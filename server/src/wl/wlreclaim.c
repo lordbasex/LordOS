@@ -4,8 +4,9 @@
  * lord-sessiond checks again): every Wayland toplevel (wl_toplevels) is put to its app scope by its client's pid
  * (/proc/<pid>/cgroup, a scope directly in this session's folder that cgroup_reclaim_scope_ok accepts: a web app's or a
  * Linux app's; lord-server's own, helpers, .lpk apps and machines never). rcplan.h keeps when each scope was last in
- * sight. A scope that plays audio or records (snd_busy; a WebKit web process's stream holds every web app, as its pid
- * is its sandbox's own), or one of whose processes has a camera (/dev/video<N>) or a sound device (in /dev/snd) open,
+ * sight. A scope that plays audio or records (snd_busy, by the stream's application.process.id; a WebKit web process's
+ * stream holds every web app, as its pid is its sandbox's own; a Flatpak's stream, whose pid is its own namespace's, is
+ * not recognized: its scope may be reclaimed while it plays, which takes its coldest pages only), or one of whose processes has a camera (/dev/video<N>) or a sound device (in /dev/snd) open,
  * counts as in sight. One out of sight for CG_RECLAIM_HIDDEN_S is asked for once ("reclaim <scope>"), then again only
  * after it was in sight. Nothing reaches the app: the kernel moves its coldest pages to the (fast) swap; a page it
  * touches again comes back. Each answer is one line in lord-server's log. */

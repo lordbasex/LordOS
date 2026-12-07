@@ -1169,9 +1169,10 @@ opaque window), and not at all once the window was closed into the background.
 - **Reclaim, 15 minutes out of sight, with fast swap** (approved by the maintainer on 2026-12-06; `wl/wlreclaim.c`,
   `wl/rcplan.c`, `reclaim <scope>` on lord-sessiond's cgroup socket, [PRIVACY.md](PRIVACY.md)): once a minute
   lord-server puts each Wayland window to its app scope; a web app's or Linux app's scope whose windows have all been
-  out of sight for 15 minutes (or that has none left: a web app closed into the background, a tray app), that neither
-  plays audio nor records (a WebKit web process's sound stream holds every web app) and none of whose processes holds a
-  camera or a sound device, is asked back once: lord-sessiond writes half of its memory to `memory.reclaim` (at most
+  out of sight for 15 minutes (or that has none left: a web app closed into the background, a tray app), with no sound
+  stream playing or recording under one of its pids (a WebKit web process's stream holds every web app; a Flatpak's
+  carries its own namespace's pid and isn't recognized) and none of whose processes holds a camera or a sound device,
+  is asked back once: lord-sessiond writes half of its memory to `memory.reclaim` (at most
   2 GB; the kernel moves its coldest pages to swap and drops clean page cache; nothing is stopped). Only when swap is
   fast, an active zram device or zswap, checked by lord-server and again by root: from a disk, the pages a window needs
   when shown would come back slowly. LordOS installs a swap file and no zram, so by default this does nothing; with

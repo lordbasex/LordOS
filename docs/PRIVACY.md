@@ -1040,8 +1040,11 @@ Now the subtree stays **root-owned** and the scopes are created by root:
 
   The write to the scope's `memory.reclaim` (the kernel's proactive reclaim: cold pages to swap, clean page cache
   dropped; nothing killed, frozen or limited) runs in a child of the placement process, after the answer, so an app's
-  launch never waits behind it. lord-server asks only for a web app's or Linux app's scope whose Wayland windows have all
-  been out of sight for 15 minutes and that neither plays audio, records nor holds a camera or sound device
+  launch never waits behind it. lord-server asks once (again only after it was in sight) for a web app's or Linux app's
+  scope whose Wayland windows have all been out of sight for 15 minutes, or that has no window left (a web app closed
+  into the background, a tray app), and that neither holds a camera or sound device nor has a sound stream under one
+  of its pids (a WebKit web process's stream holds every web app; a Flatpak's stream carries its own namespace's pid
+  and isn't recognized, so a Flatpak playing out of sight may be reclaimed: only its coldest pages move)
   (`wl/wlreclaim.c`, `wl/rcplan.c`). Tests: `build/cgreclaim-test` (the rules; as root, the placement code on a
   throwaway tree with honest and hostile requests) and `build/rcplan-test`.
 
