@@ -504,7 +504,9 @@ without root, so `lord-sessiond` **delegates** a subtree to it:
   created by `lord-sessiond` (a root child on `/run/lordos/cgroup.sock`, `remote/cgsup.c`) when
   `lord-server`, or a child it forked right before exec, asks to be placed; all of them, and
   every `cgroup.procs`, are root's. After a restart the new `lord-sessiond` hardens the subtrees
-  of the sessions that survived. See `PRIVACY.md`, «Root-owned app scopes».
+  of the sessions that survived. The same socket takes one more request, `reclaim <scope>` (approved 2026-12-06): a
+  long-hidden web app's or Linux app's scope of the asking session gives memory back to fast swap. See `PRIVACY.md`,
+  «Root-owned app scopes».
 - The login screen and the web connections stay in `supervisor`.
 - **Restarts on systemd 258 and later** (GitHub #140): systemd 258 (commit f8f67eab) starts a delegated
   unit's new main process in the unit's root cgroup and applies `DelegateSubgroup=` afterwards; 257 started

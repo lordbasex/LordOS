@@ -1195,7 +1195,7 @@ opaque window), and not at all once the window was closed into the background.
   garbage collection). Leaving the window as well (a second run of the same pages, out of its window 30 s after hiding) gave back no more than
   the spread between runs of the same page (it only trims malloc).
   The patch's release was stood in for by a context whose memory pressure limit is 1 MB, so the web process released
-  as under critical pressure every 10 s: 15 to 32 % less than hidden alone, about what the patch would give once (the
+  as under critical pressure every 10 s: 15 to 32 % less than hidden alone (the patch, once built, gave 7 to 16 % on real pages: below; the
   percentages compare the same moment). The discard column is a separate run, 90 s after hiding (the switch's 15
   minutes shortened); it leaves lord-web's UI process (~35 MB) and the network process (23 to 60 MB): 81 to 87 % less
   than the same page hidden. WhatsApp's sign-in page grew while hidden (517 → 610 MB in 15 minutes). So without discarding,

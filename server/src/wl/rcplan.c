@@ -32,7 +32,12 @@ void rcplan_seen(RcPlan *p, const char *name, int visible, double now) {
     if (e && visible) { e->now_seen = 1; e->seen = now; e->asked = 0; }
 }
 
-void rcplan_hold(RcPlan *p, const char *name, double now) { rcplan_seen(p, name, 1, now); }
+void rcplan_hold(RcPlan *p, const char *name, double now) {
+    /* only a scope already known from a window: a sound stream alone (an X11 app, which wl_toplevels doesn't list)
+     * never makes one a candidate */
+    RcScope *e = find(p, name);
+    if (e) { e->now_seen = 1; e->seen = now; e->asked = 0; }
+}
 
 void rcplan_forget(RcPlan *p, const char *name) {
     RcScope *e = find(p, name);

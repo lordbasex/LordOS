@@ -724,9 +724,11 @@ int cgroup_reclaim_scope_ok(const char *name) {
     memcpy(id, name + sizeof app - 1, n);
     id[n] = 0;
     /* a Linux app's (.desktop) or a Flatpak's (fp-); never a .lpk's, a machine's or one of LordOS's own helpers
-     * (app_scope_reserved: lordos-rclone, lordos-cloud, lordos-rdesk, lpk-…, lordos-vm…, lordos-web…), nor anything
-     * else named lordos-… */
+     * (app_scope_reserved: lordos-rclone, lordos-cloud, lordos-rdesk, lpk-…, lordos-vm…, lordos-web…; lord-media's
+     * media and studio), nor anything else named lordos-… */
     if (!strncmp(id, "fp-", 3)) return n > 3;
+    /* LordOS's own helpers placed as app-lordos-<id> (lord-media's media and studio, media/helper/lm_main.c) */
+    if (!strcmp(id, "media") || !strcmp(id, "studio")) return 0;
     return !app_scope_reserved(id) && strncmp(id, "lordos", 6);
 }
 

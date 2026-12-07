@@ -49,7 +49,7 @@ static void rules(void) {
         "app-lordos-lordos-web-Chat.scope", "app-lordos-lordos-web-ch_at.scope", "app-lordos-lordos-web-ch.at.scope",
         "app-lordos-lordos-web-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.scope", "app-lordos-fp-.scope", "app-lordos-x.slice",
         "../app-lordos-x.scope", "app-lordos-x..scope", "/sys/fs/cgroup/app-lordos-x.scope", "app-lordos-x.scope/..", "app-lordos-x y.scope", "",
-        "user.slice", "init.scope", "app-lordos-lordos.scope" };
+        "user.slice", "init.scope", "app-lordos-lordos.scope", "app-lordos-media.scope", "app-lordos-studio.scope" };
     for (size_t i = 0; i < sizeof yes / sizeof *yes; i++) CHECK(cgroup_reclaim_scope_ok(yes[i]), "refused: %s", yes[i]);
     for (size_t i = 0; i < sizeof no / sizeof *no; i++) CHECK(!cgroup_reclaim_scope_ok(no[i]), "accepted: %s", no[i]);
     CHECK(!cgroup_reclaim_scope_ok(NULL), "NULL");

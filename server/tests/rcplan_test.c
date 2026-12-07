@@ -60,6 +60,9 @@ int main(void) {
     CHECK(rcplan_due(&p, 60 + H, H) != NULL, "again: due on the next pass");
     rcplan_forget(&p, W);
     CHECK(p.n == 0 && !rcplan_due(&p, 1e9, H), "forgotten");
+    rcplan_begin(&p);
+    rcplan_hold(&p, L, 0);
+    CHECK(p.n == 0 && !rcplan_due(&p, 1e9, H), "a hold alone (a sound stream of an app with no Wayland window, an X11 app) adds no scope");
 
     memset(&p, 0, sizeof p);
     char name[64];

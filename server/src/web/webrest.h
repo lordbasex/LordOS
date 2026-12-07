@@ -10,9 +10,11 @@
  *   WEBREST_HIDDEN   out of sight: WebKit stops painting, its requestAnimationFrame and CSS animations, runs its timers
  *                    at most once a second, and 10 s later its compositor lets go of the frame buffers it no longer
  *                    uses. The page's JavaScript, its network (a chat's WebSocket) and its notifications go on, and
- *                    shown again it paints at once, never reloaded. (With lordos-hidden-memory-release.patch, awaiting
- *                    the maintainer's approval, WebKit's web process also releases memory as under critical pressure
- *                    two minutes after its last page became hidden: docs/WEBAPPS.md.)
+ *                    shown again it paints at once, never reloaded. (With WPE WebKit +4.4's
+ *                    lordos-hidden-memory-release.patch, approved by the maintainer on 2026-12-06, WebKit's web process
+ *                    also releases memory as under critical pressure two minutes after its last page became hidden;
+ *                    and lord-server asks lord-sessiond for a reclaim of a scope out of sight 15 minutes when swap is
+ *                    fast: docs/WEBAPPS.md.)
  *   WEBREST_DISCARD  only when the person turned on "Free memory when hidden" for the app (the registry's
  *                    "discardHidden", off by default), out of sight for WEBREST_DISCARD_MS, not playing audio, not
  *                    capturing a camera, microphone or screen, not on another site (a sign-in) and not busy (a

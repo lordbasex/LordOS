@@ -24,7 +24,8 @@ typedef struct { RcScope s[RCPLAN_MAX]; int n; } RcPlan;
 void rcplan_begin(RcPlan *p);
 /* a toplevel of scope `name` this pass; visible: in sight (not minimized, on the desktop shown, not wholly covered) */
 void rcplan_seen(RcPlan *p, const char *name, int visible, double now);
-/* the scope must not be reclaimed now (it plays audio or captures): as if in sight */
+/* the scope must not be reclaimed now (it plays audio or captures): as if in sight. Only a scope already known: a hold
+ * never adds one */
 void rcplan_hold(RcPlan *p, const char *name, double now);
 /* the scope is gone (no folder any more): forgotten */
 void rcplan_forget(RcPlan *p, const char *name);
