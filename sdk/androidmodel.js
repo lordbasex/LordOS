@@ -86,6 +86,24 @@ export function iconGeometry(size, { rtl = false, legacy = false } = {}) {
 
 // ---- window names ----
 
+// What lord-server said about an app's icon ("androidIcon" media event: { pkg, ok }) into the package → ok map:
+// true only for ok === true (the icon lord-media re-encoded is ready), false for anything else; a bad package or a
+// value that changes nothing gives the same map back. At most ICON_STATE_MAX packages are kept (the oldest go).
+export const ICON_STATE_MAX = 2048;
+export function iconStateAfter(map, data) {
+  const m = map && typeof map === 'object' ? map : {};
+  const pkg = data && data.pkg;
+  if (!packageOk(pkg)) return m;
+  const ok = data.ok === true;
+  if (Object.prototype.hasOwnProperty.call(m, pkg) && m[pkg] === ok) return m;
+  const next = { ...m };
+  delete next[pkg];
+  next[pkg] = ok;
+  const keys = Object.keys(next);
+  for (let k = 0; k < keys.length - ICON_STATE_MAX; k++) delete next[keys[k]];
+  return next;
+}
+
 // A window's name: the app's own label (its launcher entry), else the title Android gave it, else the package's last
 // part; the whole UI is "Android" (fallback). Never "Waydroid": that is the container's name, not something the person
 // opened.

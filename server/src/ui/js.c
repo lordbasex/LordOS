@@ -52,6 +52,7 @@
 #include "themestore.h"
 #include "../cube/aquacomm.h"
 #include "../media/svgicon.h"
+#include "../media/droidicon.h"
 #include "js_net.h"
 #include "js_media.h"
 #include "js_wm.h"
@@ -579,7 +580,7 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
                 }
                 /* the path may also be an "asset:" one (0.8.9: Workspaces' wallpaper slideshow decodes the next picture
                  * off this thread, sdk/slideshow.jsx) */
-                if (rest && rest[0] == '/') n->img = image_get_thumb(rest, atoi(num), stamp);
+                if (rest && rest[0] == '/') n->img = droidicon_path_refused(rest) ? NULL : image_get_thumb(rest, atoi(num), stamp);
                 else if (rest && !strncmp(rest, "asset:", 6) && !strstr(rest, "..")) {
                     snprintf(path, sizeof path, "%s/%s", js_sys_assets(), rest + 6);
                     n->img = image_get_thumb(path, atoi(num), stamp);
@@ -587,7 +588,12 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
             } else if (src[0] == '/') snprintf(path, sizeof path, "%s", src);
             else if (!strncmp(src, "asset:", 6) && !strstr(src, "..")) snprintf(path, sizeof path, "%s/%s", js_sys_assets(), src + 6);
             else snprintf(path, sizeof path, "%s/%s", ui.theme_dir, src);
-            if (!num && !svg) n->img = sl > 4 && !strcmp(src + sl - 4, ".svg") ? svgicon_get(path, SVGICON_DEFAULT_SIDE, -1) : image_get(path);
+            /* "android:<package>": an Android app's icon, re-encoded by lord-media (media/droidicon.c); the exported
+             * file itself is never a picture here, by any path */
+            int droid = !num && !svg && !strncmp(src, "android:", 8);
+            if (droid) n->img = droidicon_get_spec(src);
+            else if (!num && !svg && !droidicon_path_refused(path))
+                n->img = sl > 4 && !strcmp(src + sl - 4, ".svg") ? svgicon_get(path, SVGICON_DEFAULT_SIDE, -1) : image_get(path);
             JS_FreeCString(c, src);
         }
         node_invalidate(n);

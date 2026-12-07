@@ -85,6 +85,7 @@
 #include "vault/dbus.h"
 #include "media/media.h"
 #include "media/svgicon.h"
+#include "media/droidicon.h"
 #include "web/webmgr.h"
 #include "ui/webalive.h"
 #include "app/app.h"
@@ -4308,6 +4309,7 @@ int main(int argc, char **argv) {
 #endif
     char current[sizeof ui.theme_request];
     svgicon_enable();                       /* SVG icons drawn by lord-media (media/svgicon.c); never in app mode */
+    droidicon_enable();                     /* Android app icons re-encoded by lord-media (media/droidicon.c); never in app mode */
     char first[sizeof ui.theme_request];
     {   /* the system's themes folder: the one holding the theme asked for (community themes live in the person's) */
         char a[PATH_MAX], r[PATH_MAX];

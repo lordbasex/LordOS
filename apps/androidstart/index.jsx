@@ -1,6 +1,6 @@
 // The loading window of Android apps (LordOS-bridge docs/ANDROID.md §3.1, mockup 1): the first Android app opened
 // after power-on shows a LordOS window, titled with the app's name, holding the crown, "Preparing Android apps…" and a
-// bar while Android starts, never Android's own boot screen. sdk/android.js opens it (args: pkg, name, desktopId, icon,
+// bar while Android starts, never Android's own boot screen. sdk/android.js opens it (args: pkg, name, desktopId,
 // startedAt, launchFailed) and it closes itself when the app's own window maps (app id "waydroid.<package>"). After
 // androidmodel.js BOOT.timeoutMs, a refused launch or the bridge's "failed" it says so, with Try Again.
 import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';

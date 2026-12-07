@@ -61,7 +61,7 @@ export function openAndroidApp(entry, run) {
   const pkg = entry?.android?.pkg;
   if (!pkg || !needsLoading(androidPhase(), androidWindowOpen())) return run();
   // one loading window per app: opening it again brings the same one forward
-  const id = wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: entry.name || pkg, desktopId: entry.desktopId, icon: entry.icon || '', startedAt: Date.now() } });
+  const id = wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: entry.name || pkg, desktopId: entry.desktopId, startedAt: Date.now() } });
   const ok = run();
   if (!ok && id) wm.setArgs(id, { launchFailed: true });
   return ok;

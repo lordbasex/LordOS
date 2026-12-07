@@ -45,7 +45,7 @@ export function AndroidPage({ query = '' }) {
     cards.length
       ? h(CardGrid, null, cards.map(({ app, action }) => h(Card, {
         key: `${app.repo}:${app.id}`,
-        icon: h(AndroidAppIcon, { size: 52, path: app.iconPath || '', name: app.name || app.id }),
+        icon: h(AndroidAppIcon, { size: 52, pkg: app.id, name: app.name || app.id }),
         name: app.name || app.id,
         kind: app.category || '',
         summary: app.summary || '',

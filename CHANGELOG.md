@@ -194,13 +194,33 @@ In development (the latest release is 0.8.10.1-beta).
   mockups the maintainer approved on 2026-12-07).** The latest release is 0.8.10.1-beta. Android itself (the container,
   `lord-droid`, `lord-droid-wm`) is still in LordOS-bridge and is not shipped. Nothing here adds a native call, an
   `admin.c` action or a deny-list entry. It reads what is already there: the `waydroid.<package>.desktop` entries
-  `lord-droid-wm` writes (`Categories=X-LordOS-Android`, a PNG icon it checked), which `lord.apps.linux` lists like any
-  Linux app, and the app id `waydroid.<package>` of each Android window.
+  `lord-droid-wm` writes (`Categories=X-LordOS-Android`), which `lord.apps.linux` lists like any Linux app, the app id
+  `waydroid.<package>` of each Android window, and the icons `lord-droid-wm` exported, only through `lord-media` (below).
   - **Icons** (`sdk/androidicon.js`). Each Android app shows its own picture filling LordOS's squircle: corner 0.225 of
     the size, the same shadow as the LordOS icon, and a gloss over the top half. A green "A" badge sits in the bottom
     end corner (0.42 of the size, like the terminal mark) and moves to the left in right-to-left languages. The same
-    icon appears in the app launcher, the Dock, the taskbar and a window's title bar (Classic draws it there). With no
-    picture, the app's initial is shown in the same squircle.
+    icon appears in the app launcher, the Dock, the taskbar and a window's title bar (Classic draws it there). Without
+    a picture that passed every step below, the generic Android icon is shown instead: the app's initial in the same
+    squircle, with the badge.
+  - **Icons through `lord-media`** (item N4 for icons only, approved by the maintainer on 2026-12-07; AGENTS.md
+    "Android app icons through lord-media"; `server/src/media/droidicon.c`, `droidiconchk.c`). The picture is never the
+    file `lord-droid-wm` exported. An `<Image src="android:<package>">` makes lord-server take
+    `~/.local/share/lordos/android/icons/<package>.png` (the package checked against Android's grammar first, opened
+    with `O_NOFOLLOW`, a regular file of at most 512 KB), check its structure like `dw_png_check_export` (exactly
+    256 x 256, 8-bit RGBA, not interlaced, every chunk inside the file, an IDAT and an IEND), and copy it into a
+    sealed memfd. `lord-media` (sandboxed, `sandbox_apply_helper()`) decodes it and writes a new PNG
+    (`MW_EDIT "format=png"`) to an `O_EXCL` file in `$XDG_RUNTIME_DIR/lordos`; it never gets a path. Only that output
+    is read back, and only if it is 256 x 256 again; the squircle, gloss, shadow and badge go on it. Limits: at most
+    128 icons and 16 MB handed to `lord-media` per minute, and 3 seconds per icon, after which the helper is killed.
+    Anything that fails (the check, the limits, `lord-media`, the time limit, the output's size) gives the generic
+    icon, never the raw file: the shell shows a picture only after lord-server's `androidIcon` event says `ok: true`.
+    The exported folder is also refused as a plain picture path (`<Image src>`, thumbnails, `lord.image.size`), so JS
+    has no way to read the container's files and no new `lord.*` call was added. Android entries reach themes with an
+    empty `icon` field. Tests: `build/droidicon-test` (48 checks: packages, the structural gate, the limits; in
+    `make test`) and the headless scene, where a made-up app's icon passes the structural gate but isn't zlib inside:
+    `lord-media` refuses it and the app shows the generic icon. Known limit: an icon refused by the per-minute limit,
+    or that changed on disk, is asked for again only when its picture is shown anew (the launcher or Dock is
+    reopened).
   - **App launcher.** A new launcher category, `Android` (`APP_CATEGORIES`, named "Android apps"), holds every Android
     app and nothing else. Flow's and Cube's launchers therefore show an "Android apps" chip. A launcher's grid lists the
     Android apps together, after the person's other apps. Classic's start menu, by category, has an "Android apps"
@@ -234,13 +254,14 @@ In development (the latest release is 0.8.10.1-beta).
     chip, the Store section, and the loading window, which closes when a real Wayland window maps: `build/deco-client
     appid` maps app id `waydroid.org.example.melody`, titled "Waydroid" the way Android's composer titles it. That
     window gets the title "Melody", the Android icon and Melody's Dock entry. The scene also covers the loading
-    window's failure and the Dock. 19 checks pass in Flow in es and ar; 16 pass in Classic, where the Flow launcher
-    checks are skipped.
+    window's failure, the Dock and the icons: three re-encoded by `lord-media`, the malformed one generic, and the
+    exported file refused by its path. 22 checks pass in Flow in es and ar; 19 pass in Classic, where the Flow
+    launcher checks are skipped.
   - New texts are in every UI language (35): `android.json`, plus keys in `shell`, `apps` and `store`.
   - Not in this change (lord-server hooks, each for the maintainer's review, from LordOS-bridge
     `docs/proto/wm-lordos-needs.md`): LordOS's own frame around Android windows (N2), the app id checked against the
-    security context (N4), so for now the shell trusts the `waydroid.` app id for names and icons only, and hidden
-    system apps' entries for window icons (N5).
+    security context (the identity part of N4), so for now the shell trusts the `waydroid.` app id for names and icons
+    only, and hidden system apps' entries for window icons (N5).
 
 ## [0.8.10.1-beta] - 2026-12-07
 

@@ -70,6 +70,7 @@
 #include "js_share.h"
 #include "../pkg/crypto.h"
 #include "../sysreport/sysreport.h"
+#include "../media/droidicon.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 
 #include <ctype.h>
@@ -1272,7 +1273,7 @@ static JSValue f_image_size(JSContext *c, JSValueConst this_val, int argc, JSVal
     char path[PATH_MAX];
     int bad = resolve_in_home(p, path);
     JS_FreeCString(c, p);
-    Image *img = bad ? NULL : image_get(path);
+    Image *img = bad || droidicon_path_refused(path) ? NULL : image_get(path);   /* never an exported Android icon */
     if (!img) return JS_NULL;
     int w = 0, h = 0;
     image_size(img, &w, &h);

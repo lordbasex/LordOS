@@ -88,7 +88,7 @@ export * as flathub from './flathub.js';           // Flathub's jobs and state (
 export * as androidModel from './androidmodel.js';
 export { launcherSections } from './androidmodel.js';
 export { androidState, setAndroidSource, refreshAndroid, relaunchAndroidApp, androidInstall, androidLaunch, androidTurnOn, LOADING_APP as ANDROID_LOADING_APP } from './android.js';
-export { AndroidAppIcon, AndroidBadge, AndroidPlate, androidIcon, ANDROID_GREEN } from './androidicon.js';
+export { AndroidAppIcon, AndroidBadge, AndroidPlate, androidIcon, androidIconState, ANDROID_GREEN } from './androidicon.js';
 // the folders a Flatpak app may change (docs/FLATPAK.md, "Folders an app may change"): asked by Files, listed in Settings
 export { openWithFlatpak, grantFolder, allowFolderFor, flatpakRunning, FlatpakFolderSheets } from './flatpakfolders.jsx';
 export * as flatpakFoldersModel from './flatpakfoldersmodel.js';

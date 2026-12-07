@@ -23,7 +23,7 @@
     log(`shot ${n} ${name} ${r && r.ok !== false ? 'saved' : 'failed'}`);
   };
   const home = lord.fs.home();
-  const icon = (f) => `${home}/.local/share/lordos/android/icons/${f}.png`;
+  const iconFile = (pkg) => `${home}/.local/share/lordos/android/icons/${pkg}.png`;
   const NAMES = ['Melody', 'Clipper', 'Parley', 'Waypoint', 'Jotter', 'Catalog'];
   (async () => {
     await sleep(3000);
@@ -32,7 +32,16 @@
     sdk.dock.pin('desktop:waydroid.org.example.melody');
     sdk.dock.pin('desktop:waydroid.org.example.clipper');
     sdk.dock.pin('desktop:waydroid.org.example.parley');
+    sdk.dock.pin('desktop:waydroid.org.example.broken');
     await sleep(600);
+    // the icons: lord-media re-encodes each exported one (server/src/media/droidicon.c); only then is it shown. The broken
+    // one passes the structural gate but isn't a PNG lord-media can decode: the generic icon, never the file
+    const iconOk = (pkg) => sdk.androidIconState.get()[pkg];
+    for (let i = 0; i < 60 && (iconOk('org.example.melody') === undefined || iconOk('org.example.broken') === undefined); i++) await sleep(250);
+    step('icons: re-encoded by lord-media', ['melody', 'clipper', 'parley'].every((p) => iconOk(`org.example.${p}`) === true),
+      ['melody', 'clipper', 'parley'].map((p) => `${p}=${iconOk(`org.example.${p}`)}`).join(' '));
+    step('icons: a malformed PNG ends as the generic icon', iconOk('org.example.broken') === false, `broken=${iconOk('org.example.broken')}`);
+    step('icons: the exported file is never a picture by its path', lord.image.size(iconFile('org.example.melody')) === null);
     key(62, 'F4');
     await sleep(1200);
     // F4 opens Flow's app launcher; another style's (Classic's start menu) is checked by its own scenes
@@ -58,7 +67,7 @@
       ['org.example.melody', 'Melody', 'Music', 'music'], ['org.example.clipper', 'Clipper', 'Videos', 'video'],
       ['org.example.parley', 'Parley', 'Messaging', 'chat'], ['org.example.waypoint', 'Waypoint', 'Maps', 'maps'],
       ['org.example.jotter', 'Jotter', 'Notes', 'notes'], ['org.example.catalog', 'Catalog', 'App store', 'store'],
-    ].map(([id, name, category, f], i) => ({ id, repo: i === 5 ? 'izzyondroid' : 'fdroid', name, category, compat: 'native', versionCode: 10, iconPath: icon(f) }));
+    ].map(([id, name, category], i) => ({ id, repo: i === 5 ? 'izzyondroid' : 'fdroid', name, category, compat: 'native', versionCode: 10 }));
     let phase = 'starting';
     sdk.setAndroidSource({
       phase: () => phase,

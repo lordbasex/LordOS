@@ -22,6 +22,7 @@ import { useTheme } from './theme.js';
 import * as fs from './fs.js';
 import { wm, pointerWorkArea } from './windows.js';
 import { canMarkup } from './imageeditmodel.js';
+import { androidIconArrived } from './androidicon.js';
 import { waitFor } from './doc.js';
 import { createThumbCache } from './thumbcache.js';
 import { mergePlayers, touch, positionAt, seekTo, keyTarget, tileOrder } from './mprismodel.js';
@@ -45,6 +46,8 @@ globalThis.__lordMedia = (id, type, data) => {
     return;
   }
   if (type === 'thumb') { thumbs.arrived(data && data.src, data && data.thumb); return; }
+  // an Android app's icon re-encoded by lord-media, or not (server/src/media/droidicon.c; sdk/androidicon.js)
+  if (type === 'androidIcon') { androidIconArrived(data); return; }
   const set = listeners.get(id);
   if (set) for (const fn of [...set]) { try { fn(type, data); } catch (e) { console.error('media:', e?.message || e); } }
 };

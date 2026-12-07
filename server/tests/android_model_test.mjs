@@ -134,4 +134,22 @@ t('Store: one card per package, the query, the actions', () => {
   assert.deepEqual(M.storeCards(null), []);
 });
 
+t('icon state: only ok === true shows the re-encoded icon, anything else is the generic one', () => {
+  const m0 = {};
+  const m1 = M.iconStateAfter(m0, { pkg: 'org.example.melody', ok: true });
+  assert.deepEqual(m1, { 'org.example.melody': true });
+  assert.equal(M.iconStateAfter(m1, { pkg: 'org.example.melody', ok: true }), m1, 'no change: the same map');
+  assert.equal(M.iconStateAfter(m1, { pkg: 'org.example.melody', ok: false })['org.example.melody'], false);
+  assert.equal(M.iconStateAfter(m0, { pkg: 'org.example.broken', ok: 'true' })['org.example.broken'], false, 'not a boolean true: generic');
+  assert.equal(M.iconStateAfter(m0, { pkg: 'org.example.broken' })['org.example.broken'], false);
+  for (const pkg of ['__proto__', 'constructor', 'nodot', '../x.y', 'a.b/c', '', null, 5]) assert.equal(M.iconStateAfter(m0, { pkg, ok: true }), m0, String(pkg));
+  assert.equal(M.iconStateAfter(m0, null), m0);
+  assert.deepEqual(M.iconStateAfter(null, { pkg: 'a.b', ok: true }), { 'a.b': true });
+  let m = {};
+  for (let i = 0; i < M.ICON_STATE_MAX + 10; i++) m = M.iconStateAfter(m, { pkg: `org.example.p${i}`, ok: true });
+  assert.equal(Object.keys(m).length, M.ICON_STATE_MAX);
+  assert.equal(m['org.example.p0'], undefined, 'the oldest went');
+  assert.equal(m[`org.example.p${M.ICON_STATE_MAX + 9}`], true);
+});
+
 console.log(`android-model-test: ${n} groups ok`);

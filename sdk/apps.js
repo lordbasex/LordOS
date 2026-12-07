@@ -34,7 +34,7 @@ import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
-import { androidOfEntry, isAndroidAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
+import { androidOfEntry, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, LOADING_APP } from './android.js';
 
@@ -146,7 +146,9 @@ function readLinux() {
   if (typeof lord.apps === 'undefined' || typeof lord.apps.linux !== 'function') return [];   // not in app mode
   return lord.apps.linux(locale.get().lang).map((a) => {
     const android = androidOfEntry({ desktopId: a.id, categories: a.categories });
-    if (android) return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: false, android, Icon: androidIcon(a.icon, a.name) };
+    // icon: '' — the exported file is never a picture as it is (a theme drawing `icon` would decode it); only the
+    // re-encoded one, through Icon (sdk/androidicon.js)
+    if (android) return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: false, android, icon: '', Icon: androidIcon(android.pkg || '', a.name) };
     const Icon = iconFromFile(a.icon, a.name);
     return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: !!a.terminal, Icon: a.terminal ? withTerminalMark(Icon) : Icon };
   });
@@ -431,11 +433,11 @@ export function androidTitle(appId, title) {
 // Icon of a window: its app's; for a Linux window, its .desktop's if one is found.
 export function windowIcon(w, getApp = registryApp) {
   if (w?.args?.guest) return guestIcon(w);
-  if (w?.app === LOADING_APP && w.args?.pkg) return androidIcon(w.args.icon || '', w.args.name || w.args.pkg);
+  if (w?.app === LOADING_APP && w.args?.pkg) return androidIcon(w.args.pkg, w.args.name || w.args.pkg);
   const appId = w?.args?.appId;
   if (String(w?.id).startsWith('linux#')) {
     // an Android app's window: its entry's icon, else its name in LordOS's squircle with the badge (never a Waydroid one)
-    if (isAndroidAppId(appId)) return windowLinuxApp(appId)?.Icon || androidIcon('', androidTitle(appId, w.title));
+    if (isAndroidAppId(appId)) return windowLinuxApp(appId)?.Icon || androidIcon(androidPackageOfAppId(appId) || '', androidTitle(appId, w.title));
     const web = webAppOfWindow(w);
     if (web) return webProfileIcon(web.entry, web.profile);
     // an isolated .lpk app (lord-server --app) arrives as a Wayland window with app_id = its id
