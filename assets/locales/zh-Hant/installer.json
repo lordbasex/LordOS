@@ -202,6 +202,7 @@
   "check.espOnBios": "在以 BIOS 模式啟動的電腦上，EFI 分割區保持不變：不能掛載或格式化。",
   "ch.create": "為 {mount} 建立一個 {size} 的分割區並格式化（{fs}）",
   "ch.createBios": "建立一個 1 MB 的 BIOS boot 分割區",
+  "ch.newTable": "在 {disk} 上建立新的 GPT 分割表（磁碟是空的）",
   "ch.format": "將 {part} 格式化為 {mount}（{fs}）：其中所有內容都會遺失",
   "ch.reuse": "將 {part} 用作 {mount}，並保留其中檔案",
   "ch.bootcode": "將 GRUB 寫入 {disk} 的第一個磁區及其 BIOS boot 分割區（兩者都會先儲存，出錯時還原）",

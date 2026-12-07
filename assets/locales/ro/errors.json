@@ -846,6 +846,7 @@
   "install.manual.mbr": "discul folosește o tabelă de partiții MBR, iar aceasta necesită GPT",
   "install.manual.hybridMbr": "discul are un MBR hibrid",
   "install.manual.noTable": "discul nu are tabelă de partiții",
+  "install.manual.notBlank": "discul nu are tabelă de partiții, dar ceva ocupă întregul disc (un sistem de fișiere, criptare sau alte date): doar Șterge discul îl poate folosi",
   "install.manual.tableDamaged": "tabela de partiții are probleme sau nu a putut fi citită cu certitudine",
   "install.manual.diskChanged": "Discul s-a schimbat de când a fost listat. Căutați din nou; nu s-a modificat nimic",
   "install.manual.noSuchPartition": "O partiție aleasă nu se află pe disc",

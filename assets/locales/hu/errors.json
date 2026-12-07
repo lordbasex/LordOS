@@ -845,6 +845,7 @@
   "install.manual.mbr": "a lemez MBR partíciós táblát használ, ehhez pedig GPT kell",
   "install.manual.hybridMbr": "a lemeznek hibrid MBR-je van",
   "install.manual.noTable": "a lemeznek nincs partíciós táblája",
+  "install.manual.notBlank": "a lemeznek nincs partíciós táblája, de valami az egész lemezt elfoglalja (fájlrendszer, titkosítás vagy más adat): csak a Lemez törlése használhatja",
   "install.manual.tableDamaged": "a partíciós táblával problémák vannak, vagy nem sikerült biztosan beolvasni",
   "install.manual.diskChanged": "A lemez megváltozott a listázás óta. Keressen újra; semmi sem változott",
   "install.manual.noSuchPartition": "Egy kiválasztott partíció nincs a lemezen",

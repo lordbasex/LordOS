@@ -844,6 +844,7 @@
   "install.manual.mbr": "ディスクは MBR パーティションテーブルを使用していますが、これには GPT が必要です",
   "install.manual.hybridMbr": "ディスクにハイブリッド MBR があります",
   "install.manual.noTable": "ディスクにパーティションテーブルがありません",
+  "install.manual.notBlank": "ディスクにパーティションテーブルはありませんが、ディスク全体を何かが占めています（ファイルシステム、暗号化、その他のデータ）。使えるのは「ディスクを消去」だけです",
   "install.manual.tableDamaged": "パーティションテーブルに問題があるか、確実に読み取れませんでした",
   "install.manual.diskChanged": "一覧表示した後にディスクが変更されました。もう一度検索してください。何も変更されていません",
   "install.manual.noSuchPartition": "選択したパーティションがディスク上にありません",

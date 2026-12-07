@@ -205,6 +205,7 @@
   "check.espOnBios": "Auf einem im BIOS-Modus gestarteten Computer bleibt die EFI-Partition unverändert: Sie kann weder eingehängt noch formatiert werden.",
   "ch.create": "Eine Partition mit {size} für {mount} erstellen und formatieren ({fs})",
   "ch.createBios": "Eine BIOS-boot-Partition mit 1 MB erstellen",
+  "ch.newTable": "Eine neue GPT-Partitionstabelle auf {disk} anlegen (der Datenträger ist leer)",
   "ch.format": "{part} als {mount} formatieren ({fs}): Alles darauf geht verloren",
   "ch.reuse": "{part} als {mount} verwenden und Dateien behalten",
   "ch.bootcode": "GRUB in den ersten Sektor von {disk} und in dessen BIOS-boot-Partition schreiben (beides vorher gesichert und bei einem Fehler zurückgespielt)",

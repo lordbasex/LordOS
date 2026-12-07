@@ -88,6 +88,12 @@ const char *fsp_mbr_name(FspMbr k);
 /* Does the protective first sector still carry the same boot code and signature? */
 int fsp_mbr_same(const uint8_t *a, const uint8_t *b);
 
+/* The usable area of a new, empty GPT of 128 entries, as `sgdisk -o` writes it (measured, sgdisk 1.0.10): the
+ * entries take 16 KiB at each end, so first = 2 + 16384 / lsec and last = total - 2 - 16384 / lsec (34 and
+ * total - 34 on 512-byte sectors, 6 and total - 6 on 4096). Everything in front of first and after last is
+ * what the new table writes. 0, or -1 for a sector size or a disk that can't hold one. */
+int fsp_new_gpt(unsigned lsec, uint64_t total, uint64_t *first, uint64_t *last);
+
 /* Checks one raw header (backup = 0: at LBA 1; 1: at the disk's end). 0 when it is sound. */
 int fsp_gpt_header(const uint8_t *sec, unsigned lsec, uint64_t total, int backup, FspGpt *g);
 /* The two headers and their entries (count * 128 bytes each) describe the same table. */

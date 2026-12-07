@@ -202,6 +202,7 @@
   "check.espOnBios": "Pada komputer yang bermula dalam mod BIOS, partition EFI kekal seperti sedia ada: ia tidak boleh dilekap atau diformat.",
   "ch.create": "Cipta partition bersaiz {size} untuk {mount} dan formatnya ({fs})",
   "ch.createBios": "Cipta partition BIOS boot bersaiz 1 MB",
+  "ch.newTable": "Cipta jadual partisi GPT baharu pada {disk} (cakera kosong)",
   "ch.format": "Format {part} sebagai {mount} ({fs}): semua kandungannya hilang",
   "ch.reuse": "Gunakan {part} sebagai {mount} dan kekalkan failnya",
   "ch.bootcode": "Tulis GRUB ke sektor pertama {disk} dan ke partition BIOS boot-nya (kedua-duanya disimpan dahulu, dan dikembalikan jika ada yang gagal)",

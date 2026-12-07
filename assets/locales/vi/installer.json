@@ -202,6 +202,7 @@
   "check.espOnBios": "Trên máy tính khởi động ở chế độ BIOS, phân vùng EFI được giữ nguyên: không thể gắn kết hoặc định dạng.",
   "ch.create": "Tạo phân vùng {size} cho {mount} và định dạng ({fs})",
   "ch.createBios": "Tạo phân vùng BIOS boot 1 MB",
+  "ch.newTable": "Tạo bảng phân vùng GPT mới trên {disk} (ổ đĩa trống)",
   "ch.format": "Định dạng {part} thành {mount} ({fs}): mọi thứ trên đó sẽ mất",
   "ch.reuse": "Dùng {part} làm {mount} và giữ lại tệp",
   "ch.bootcode": "Ghi GRUB vào sector đầu tiên của {disk} và vào phân vùng BIOS boot của nó (cả hai được lưu lại trước, và khôi phục nếu có lỗi)",

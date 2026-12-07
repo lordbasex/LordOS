@@ -845,6 +845,7 @@
   "install.manual.mbr": "levy käyttää MBR-osiotaulua, ja tämä vaatii GPT:n",
   "install.manual.hybridMbr": "levyllä on hybridi-MBR",
   "install.manual.noTable": "levyllä ei ole osiotaulua",
+  "install.manual.notBlank": "levyllä ei ole osiotaulua, mutta jokin kattaa koko levyn (tiedostojärjestelmä, salaus tai muuta dataa): vain Tyhjennä levy voi käyttää sitä",
   "install.manual.tableDamaged": "osiotaulussa on ongelmia, tai sitä ei voitu lukea varmasti",
   "install.manual.diskChanged": "Levy muuttui luetteloinnin jälkeen. Hae uudelleen; mitään ei muutettu",
   "install.manual.noSuchPartition": "Valittu osio ei ole levyllä",

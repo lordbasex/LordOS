@@ -205,6 +205,7 @@
   "check.espOnBios": "BIOS rejimində işə düşən kompüterdə EFI bölməsi olduğu kimi qalır: onu qoşmaq və ya formatlamaq olmaz.",
   "ch.create": "{mount} üçün {size} həcmində bölmə yarat və formatla ({fs})",
   "ch.createBios": "1 MB həcmində BIOS yükləmə bölməsi yarat",
+  "ch.newTable": "{disk} üzərində yeni GPT bölmə cədvəli yarat (disk boşdur)",
   "ch.format": "{part} bölməsini {mount} ({fs}) kimi formatla: üzərindəki hər şey itəcək",
   "ch.reuse": "{part} bölməsini {mount} kimi istifadə et və fayllarını saxla",
   "ch.bootcode": "GRUB-u {disk} diskinin ilk sektoruna və onun BIOS yükləmə bölməsinə yaz (hər ikisi əvvəlcə saxlanılır, nəsə uğursuz olarsa geri qoyulur)",

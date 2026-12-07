@@ -85,7 +85,7 @@ static void disk(void) {
     setup(); facts.busy = 1; WHY(&facts, &p, "install.manual.busy");
     setup(); facts.mbr = FSP_MBR_DOS; WHY(&facts, &p, "install.manual.mbr");
     setup(); facts.mbr = FSP_MBR_HYBRID; WHY(&facts, &p, "install.manual.hybridMbr");
-    setup(); facts.mbr = FSP_MBR_NONE; WHY(&facts, &p, "install.manual.noTable");
+    setup(); facts.mbr = FSP_MBR_NONE; WHY(&facts, &p, "install.manual.notBlank");     /* no table, but not proven blank */
     setup(); facts.table_ok = 0; WHY(&facts, &p, "install.manual.tableDamaged");
     setup(); facts.table = NULL; WHY(&facts, &p, "install.manual.tableDamaged");
     setup(); T(mp_disk_why(&facts) == NULL);
@@ -466,6 +466,85 @@ static void mounts(void) {
       T(n == 8 && !strcmp(argv[4], "2:8300") && !strcmp(argv[6], "2:varlog")); }
 }
 
+/* A blank disk (0.8.10.1): no table and nothing on it (fp_blank), a new GPT with the whole disk free. */
+static void blank_setup(uint64_t total, unsigned lsec) {
+    setup();
+    memset(&table, 0, sizeof table);
+    table.lsec = lsec;
+    table.total = total;
+    table.max_entries = 128;
+    T(fsp_new_gpt(lsec, total, &table.first, &table.last) == 0);
+    facts.mbr = FSP_MBR_NONE;
+    facts.blank = 1;
+    memset(facts.fstype, 0, sizeof facts.fstype);
+    facts.esp_fat = facts.esp_read = 0;
+    facts.esp_free = 0;
+}
+
+static void blank(void) {
+    static MpPlan p;
+    uint64_t f, l;
+    /* the geometry sgdisk -o writes (measured with sgdisk 1.0.10 on 512- and 4096-byte sectors) */
+    T(fsp_new_gpt(512, 20971520, &f, &l) == 0 && f == 34 && l == 20971486);
+    T(fsp_new_gpt(4096, 2621440, &f, &l) == 0 && f == 6 && l == 2621434);
+    T(fsp_new_gpt(1024, 2621440, &f, &l) < 0 && fsp_new_gpt(512, 10, &f, &l) < 0 && fsp_new_gpt(512, FSP_MAX_TOTAL + 1, &f, &l) < 0);
+
+    const uint64_t D = 40 * GIB;                 /* the VM's new 40 GB disk */
+    /* UEFI: Separate /home's shape, ESP + / + swap + /home, all new */
+    blank_setup(D, 512); T(mp_disk_why(&facts) == NULL);
+    plan(&p);
+    T(mp_parse_create("esp:2048:1050623,root:1050624:53479423,swap:53479424:57673727,home:57673728:83884031", &p) == 0);
+    WHY(&facts, &p, NULL);
+    T(p.new_table == 1 && p.slot[MP_ESP].num == 1 && p.slot[MP_ROOT].num == 2 && p.slot[MP_SWAP].num == 3 && p.slot[MP_HOME].num == 4);
+    T(p.slot[MP_ESP].format && p.slot[MP_ROOT].format && p.slot[MP_HOME].format);
+    { unsigned er[8]; T(mp_erased(&p, er, 8) == 0); }             /* nothing existing is erased: nothing to type */
+    { static char buf[4096]; const char *argv[MP_ARGV_MAX];
+      int n = mp_sgdisk_argv(&p, "/usr/sbin/sgdisk", "/dev/vdb", "8304", buf, sizeof buf, argv);
+      T(n == 3 + 4 * 6 && !strcmp(argv[1], "-o") && !strcmp(argv[2], "-n") && !strcmp(argv[3], "1:2048:1050623") && !strcmp(argv[n - 1], "/dev/vdb") && !argv[n]); }
+    /* the last MiB the usable area allows, and one sector past it */
+    plan(&p); T(mp_parse_create("esp:2048:1050623,root:1050624:83884031", &p) == 0); WHY(&facts, &p, NULL);
+    plan(&p); T(mp_parse_create("esp:2048:1050623,root:1050624:83886079", &p) == 0); WHY(&facts, &p, "install.manual.outside");
+    /* an ESP is still required on UEFI; a bios_grub partition isn't allowed there */
+    plan(&p); T(mp_parse_create("root:2048:20973567", &p) == 0); WHY(&facts, &p, "install.manual.noEsp");
+    /* nothing to delete or reuse on a new table */
+    plan(&p); T(mp_parse_create("esp:2048:1050623,root:1050624:20973567", &p) == 0); T(mp_parse_delete("1", &p) == 0); WHY(&facts, &p, "install.manual.noSuchPartition");
+    plan(&p); T(mp_parse_create("root:1050624:20973567", &p) == 0); p.part[MP_ESP] = 1; WHY(&facts, &p, "install.manual.noSuchPartition");
+    plan(&p); p.part[MP_ROOT] = 1; WHY(&facts, &p, "install.manual.noSuchPartition");
+    /* blank is only believed with no table at all and an empty usable area */
+    blank_setup(D, 512); facts.mbr = FSP_MBR_PROTECTIVE; T(mp_disk_why(&facts) && !strcmp(mp_disk_why(&facts), "install.manual.tableDamaged"));
+    blank_setup(D, 512); facts.mbr = FSP_MBR_DOS; T(mp_disk_why(&facts) && !strcmp(mp_disk_why(&facts), "install.manual.tableDamaged"));
+    blank_setup(D, 512); table.n = 1; table.p[0] = (FspPart){ 1, 2048, 4095, 0, 0 }; T(mp_disk_why(&facts) && !strcmp(mp_disk_why(&facts), "install.manual.tableDamaged"));
+    blank_setup(D, 512); facts.table_ok = 0; T(mp_disk_why(&facts) && !strcmp(mp_disk_why(&facts), "install.manual.tableDamaged"));
+    blank_setup(D, 512); facts.busy = 1; T(mp_disk_why(&facts) && !strcmp(mp_disk_why(&facts), "install.manual.busy"));
+    /* new_table comes from the disk only: a plan that sets it on a GPT disk is reset by mp_decide */
+    setup(); plan(&p); p.new_table = 1; p.part[MP_ROOT] = 4; p.part[MP_ESP] = 1; WHY(&facts, &p, NULL); T(p.new_table == 0);
+    /* proof: every entry but the new ones empty, the new ones as planned */
+    { static uint8_t before[128 * FSP_ENTRY_SIZE], after[128 * FSP_ENTRY_SIZE];
+      static const uint8_t rt[16] = { 0xe3, 0xbc, 0x68, 0x4f, 0xcd, 0xe8, 0xb1, 0x4d, 0x96, 0xe7, 0xfb, 0xca, 0xf9, 0x84, 0xb7, 0x09 };
+      static const uint8_t esp_t[16] = { 0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b };
+      blank_setup(D, 512); plan(&p); T(mp_parse_create("esp:2048:1050623,root:1050624:20973567", &p) == 0); WHY(&facts, &p, NULL);
+      memset(before, 0, sizeof before); memset(after, 0, sizeof after);
+      memcpy(after, esp_t, 16); memset(after + 16, 1, 16); for (int i = 0; i < 8; i++) { after[32 + i] = (uint8_t)(2048ull >> (8 * i)); after[40 + i] = (uint8_t)(1050623ull >> (8 * i)); }
+      uint8_t *e2 = after + FSP_ENTRY_SIZE;
+      memcpy(e2, rt, 16); memset(e2 + 16, 2, 16); for (int i = 0; i < 8; i++) { e2[32 + i] = (uint8_t)(1050624ull >> (8 * i)); e2[40 + i] = (uint8_t)(20973567ull >> (8 * i)); }
+      T(mp_entries_proven(before, after, 128, &p, rt) == 0);
+      after[5 * FSP_ENTRY_SIZE] = 1; T(mp_entries_proven(before, after, 128, &p, rt) != 0); after[5 * FSP_ENTRY_SIZE] = 0;   /* an entry nobody planned */
+    }
+
+#if FSP_CAN_BIOS
+    /* Legacy BIOS: GPT + a new 1 MiB bios_grub, as an erase install makes; no ESP */
+    blank_setup(D, 512); facts.uefi = 0; facts.boot_tool = 0; T(mp_disk_why(&facts) == NULL);
+    plan(&p); T(mp_parse_create("bios:2048:4095,root:4096:62918655,swap:62918656:67112959", &p) == 0);
+    WHY(&facts, &p, NULL);
+    T(p.new_table && p.slot[MP_BIOS].num == 1 && p.slot[MP_ROOT].num == 2 && !p.slot[MP_BIOS].format);
+    plan(&p); T(mp_parse_create("root:4096:62918655", &p) == 0); WHY(&facts, &p, "install.manual.noBiosBoot");
+    plan(&p); T(mp_parse_create("esp:2048:1050623,bios:1050624:1052671,root:1052672:62918655", &p) == 0); WHY(&facts, &p, "install.manual.espOnBios");
+#endif
+    /* 4096-byte sectors: 1 MiB is 256 sectors, the usable area starts at 6 */
+    blank_setup(10 * 262144ull, 4096); T(table.first == 6 && table.last == 10 * 262144ull - 6);
+    plan(&p); T(mp_parse_create("esp:256:131327,root:131328:2490367", &p) == 0); WHY(&facts, &p, NULL);
+}
+
 int main(void) {
     bios();
     mounts();
@@ -476,6 +555,7 @@ int main(void) {
     argv_built();
     proof();
     small();
+    blank();
     printf("manual-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

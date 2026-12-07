@@ -12,6 +12,28 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Installer: Advanced and its templates on a blank disk** (in development for 0.8.10.1; `apps/installer`,
+  `server/src/install/{freepart,freespace,manual,manualpart}.c`; [docs/ISO.md](docs/ISO.md), "Manual partitioning").
+  In 0.8.10 a disk without a partition table (a new disk, or a new virtual machine's 40 GB disk, shown as "empty (no
+  partitions)") offered only **Erase the disk**: `mp_disk_why` refused any disk that wasn't already GPT
+  (`install.manual.noTable`) and the Disk step hid the reason. Now a blank disk gets Advanced with Simple, Separate
+  /home and Server: the editor starts from a new, empty GPT with the whole disk as free space, on UEFI (a new 512 MiB
+  EFI partition) and on Legacy BIOS (a GPT with a new 1 MiB BIOS boot partition, as an erase install makes; never MBR).
+  The root side decides "blank" itself (`fp_blank`): no table in the first sector, no GPT header at either end, no
+  partition the kernel shows, nothing mounted or held, and `blkid -p` finds nothing on the whole disk. Its
+  `tableTag` is `blank-<lsec>-<sectors>-<CRC-32 of the sectors the new table writes>`, checked in the dry run and again
+  right before the write; the plan may only create partitions. `install-run` writes the new GPT and the partitions in
+  its one sgdisk call (`-o` first), proves a sound table with the predicted usable area and only the planned entries,
+  and on a failure removes the table with `sgdisk --zap-all` and checks the disk is blank again. No new action, field
+  or program. The change list starts with "Create a new GPT partition table on /dev/…". A disk without a table that
+  isn't blank (a file system or encryption over the whole disk) stays Erase-only, now with its reason
+  (`install.manual.notBlank`). Install in free space is not offered on a blank disk (the whole disk is free:
+  Erase or Advanced). Two new texts in every UI language. Tests: `build/manual-test` (blank UEFI, BIOS and 4K plans,
+  refusals, the `-o` call, the proof), `tests/manualpart_loop.sh` (real loop devices: offered, refusals write nothing,
+  failures 1 and 2 and a later undo leave the disk blank with the same tag, UEFI, BIOS and 4K installs, a whole-disk
+  file system and a GPT without its first sector are not blank), `tests/installer_templates_test.mjs` (40 and 160 GiB
+  blank disks, both firmwares), and the installer harness on PROXMOX2 (`u-blank-manual-tpl-home`, `b-blank-manual`).
+
 - **The source of the Pi kernel's v4l2loopback module is kept by LordOS too** (`tools/release/rpi-mirror.list`,
   `tools/rpi/kernel/v4l2loopback_0.15.4/`; [docs/SOURCE-OFFER.md](docs/SOURCE-OFFER.md)). The 0.8.10 Pi image's kernel
   (`6.18.57-lordos.4-rpi-2712`) carries `updates/v4l2loopback.ko` (GPL-2.0); its tree, umlaeute/v4l2loopback v0.15.4 at

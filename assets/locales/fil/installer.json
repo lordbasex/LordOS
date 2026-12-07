@@ -202,6 +202,7 @@
   "check.espOnBios": "Sa computer na nagsimula sa BIOS mode, mananatili ang EFI partition: hindi ito puwedeng i-mount o i-format.",
   "ch.create": "Gumawa ng partition na {size} para sa {mount} at i-format ito ({fs})",
   "ch.createBios": "Gumawa ng 1 MB na BIOS boot partition",
+  "ch.newTable": "Gumawa ng bagong GPT partition table sa {disk} (walang laman ang disk)",
   "ch.format": "I-format ang {part} bilang {mount} ({fs}): mawawala ang lahat ng nasa loob",
   "ch.reuse": "Gamitin ang {part} bilang {mount} at panatilihin ang mga file",
   "ch.bootcode": "Isulat ang GRUB sa unang sector ng {disk} at sa BIOS boot partition nito (parehong ise-save muna, at ibabalik kung may mabigo)",

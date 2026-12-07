@@ -202,6 +202,7 @@
   "check.espOnBios": "Pada komputer yang dimulai dalam mode BIOS, partisi EFI tetap seperti semula: tidak dapat di-mount atau diformat.",
   "ch.create": "Buat partisi sebesar {size} untuk {mount} dan format ({fs})",
   "ch.createBios": "Buat partisi BIOS boot sebesar 1 MB",
+  "ch.newTable": "Buat tabel partisi GPT baru di {disk} (disk kosong)",
   "ch.format": "Format {part} sebagai {mount} ({fs}): semua isinya hilang",
   "ch.reuse": "Pakai {part} sebagai {mount} dan pertahankan berkasnya",
   "ch.bootcode": "Tulis GRUB ke sektor pertama {disk} dan ke partisi BIOS boot-nya (keduanya disimpan lebih dulu, dan dikembalikan jika ada yang gagal)",

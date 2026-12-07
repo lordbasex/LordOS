@@ -199,6 +199,51 @@ static int capture(const char *const argv[], char *out, size_t cap) {
     return r || strlen(out) >= cap - 1 ? -1 : 0;         /* a cut text says nothing about the disk */
 }
 
+/* ---- a blank disk (manual partitioning on a new table) ---- */
+
+/* The kernel shows a partition of the disk (/sys/block/<disk>/<part>/partition). */
+static int kernel_has_parts(const char *disk) {
+    char p[PATH_MAX];
+    snprintf(p, sizeof p, "/sys/block/%s", disk);
+    DIR *d = opendir(p);
+    struct dirent *e;
+    size_t nl = strlen(disk);
+    int any = 0;
+    while (d && !any && (e = readdir(d))) {
+        if (strncmp(e->d_name, disk, nl) || !e->d_name[nl]) continue;
+        snprintf(p, sizeof p, "/sys/block/%s/%s/partition", disk, e->d_name);
+        if (!access(p, F_OK)) any = 1;
+    }
+    if (d) closedir(d);
+    return d ? any : 1;                         /* a disk sysfs can't show is not believed blank */
+}
+
+int fp_blank(const char *disk, char *tag, size_t n) {
+    static FpSnap s;
+    static uint8_t buf[65536];                  /* at most 6 + 5 sectors of 4096 (34 + 33 of 512) */
+    uint64_t first, last;
+    char dev[48], out[256] = "";
+    tag[0] = 0;
+    if (fp_snapshot(disk, &s) || s.ok || fsp_mbr_kind(s.mbr) != FSP_MBR_NONE) return 0;
+    if (fsp_new_gpt(s.lsec, s.total, &first, &last)) return 0;
+    if (fp_in_use(disk) || kernel_has_parts(disk)) return 0;
+    snprintf(dev, sizeof dev, "/dev/%s", disk);
+    /* what the new table will overwrite, and no "EFI PART" at either end (a GPT whose first sector was wiped is not blank) */
+    size_t head = (size_t)(first * s.lsec), tail = (size_t)((s.total - 1 - last) * s.lsec);
+    if (head + tail > sizeof buf) return 0;
+    int fd = open(dev, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    int bad = read_at(fd, buf, head, 0) || read_at(fd, buf + head, tail, (last + 1) * s.lsec);
+    close(fd);
+    if (bad || !memcmp(buf + s.lsec, "EFI PART", 8) || !memcmp(buf + head + tail - s.lsec, "EFI PART", 8)) return 0;
+    /* nothing blkid knows on the whole disk: no file system, LUKS, LVM, RAID or partition table of any kind
+     * (blkid answers 2 when it finds nothing; any other answer, or any output, is not blank) */
+    const char *const argv[] = { "/usr/sbin/blkid", "-p", "-o", "export", dev, NULL };
+    if (admin_run_capture(argv, out, sizeof out) != 2 || out[0]) return 0;
+    snprintf(tag, n, "blank-%u-%llu-%08x", s.lsec, (unsigned long long)s.total, (unsigned)fsp_crc32(buf, head + tail));
+    return 1;
+}
+
 /* Mounts the ESP read-only, without exec, to measure it and look for our folder. */
 void fp_look_at_esp(const char *esp, FspFacts *f) {
     const char *const argv[] = { "/usr/sbin/blkid", "-p", "-s", "TYPE", "-o", "value", esp, NULL };
@@ -401,6 +446,25 @@ int fp_undo(FpUndo *u) {
     if (!u->active) return 0;
     u->active = 0;
     const char *disk = strrchr(u->dev, '/') + 1;
+    if (u->blank) {
+        /* the disk was blank: the new table goes with the same `sgdisk --zap-all` an erase install runs, and
+         * the disk must then be blank again (no table, nothing blkid knows). The bytes of the new table's sectors
+         * are zero afterwards, not what they were: blank before, blank after */
+        char tag[48];
+        if (fp_blank(disk, tag, sizeof tag) && !strcmp(tag, u->blank_tag)) return 0;     /* nothing was written */
+        admin_log("install.free.rollingBack", NULL);
+        const char *const a[] = { SGDISK, "--zap-all", u->dev, NULL };
+        int r = admin_run(a);
+        sync();
+        fp_settle();
+        for (int i = 0; !r && i < 25 && !fp_blank(disk, tag, sizeof tag); i++) usleep(200000);
+        if (r || !fp_blank(disk, tag, sizeof tag)) {
+            admin_log("install.free.rollbackFailed", "path", u->dev, NULL);
+            return -1;
+        }
+        admin_log("install.free.rolledBack", NULL);
+        return 0;
+    }
     /* sgdisk refused before saving anything: there is nothing to write back */
     if (!fp_snapshot(disk, &now) && fp_same_snapshot(&u->before, &now)) { unlink(u->backup); return 0; }
     admin_log("install.free.rollingBack", NULL);

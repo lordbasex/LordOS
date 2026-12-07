@@ -205,6 +205,7 @@
   "check.espOnBios": "BIOS-tilassa käynnistyneellä tietokoneella EFI-osio jää ennalleen: sitä ei voi liittää eikä alustaa.",
   "ch.create": "Luo osio ({size}) kohteelle {mount} ja alusta se ({fs})",
   "ch.createBios": "Luo 1 Mt:n BIOS-käynnistysosio",
+  "ch.newTable": "Luo uusi GPT-osiotaulu levylle {disk} (levy on tyhjä)",
   "ch.format": "Alusta {part} nimellä {mount} ({fs}): kaikki sen tiedot menetetään",
   "ch.reuse": "Käytä osiota {part} nimellä {mount} ja säilytä sen tiedostot",
   "ch.bootcode": "Kirjoita GRUB levyn {disk} ensimmäiseen sektoriin ja sen BIOS-käynnistysosioon (molemmat tallennetaan ensin ja palautetaan, jos jokin epäonnistuu)",

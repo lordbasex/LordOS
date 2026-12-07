@@ -845,6 +845,7 @@
   "install.manual.mbr": "disk MBR bölüm tablosu kullanıyor ve bunun için GPT gerekiyor",
   "install.manual.hybridMbr": "diskte karma bir MBR var",
   "install.manual.noTable": "diskte bölüm tablosu yok",
+  "install.manual.notBlank": "diskte bölüm tablosu yok, ancak diskin tamamını bir şey kaplıyor (bir dosya sistemi, şifreleme veya başka veriler): onu yalnızca Diski sil kullanabilir",
   "install.manual.tableDamaged": "bölüm tablosunda sorunlar var ya da kesin olarak okunamadı",
   "install.manual.diskChanged": "Disk listelendikten sonra değişti. Yeniden arayın; hiçbir şey değiştirilmedi",
   "install.manual.noSuchPartition": "Seçilen bir bölüm diskte değil",

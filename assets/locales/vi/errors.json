@@ -844,6 +844,7 @@
   "install.manual.mbr": "ổ đĩa dùng bảng phân vùng MBR, trong khi việc này cần GPT",
   "install.manual.hybridMbr": "ổ đĩa có MBR lai",
   "install.manual.noTable": "ổ đĩa không có bảng phân vùng",
+  "install.manual.notBlank": "ổ đĩa không có bảng phân vùng, nhưng có thứ gì đó chiếm toàn bộ ổ đĩa (hệ thống tệp, mã hóa hoặc dữ liệu khác): chỉ Xóa ổ đĩa mới dùng được",
   "install.manual.tableDamaged": "bảng phân vùng có vấn đề, hoặc không thể đọc chắc chắn",
   "install.manual.diskChanged": "Ổ đĩa đã thay đổi kể từ khi được liệt kê. Hãy tìm lại; không có gì bị thay đổi",
   "install.manual.noSuchPartition": "Một phân vùng đã chọn không có trên ổ đĩa",

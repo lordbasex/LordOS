@@ -844,6 +844,7 @@
   "install.manual.mbr": "磁碟使用 MBR 分割表，而此方式需要 GPT",
   "install.manual.hybridMbr": "磁碟使用混合式 MBR",
   "install.manual.noTable": "磁碟沒有分割表",
+  "install.manual.notBlank": "磁碟沒有分割表，但整個磁碟被某種內容佔用（檔案系統、加密或其他資料）：只能用「清除磁碟」來使用它",
   "install.manual.tableDamaged": "分割表有問題，或無法確定地讀取",
   "install.manual.diskChanged": "磁碟在列出後已變更。請重新搜尋；未變更任何內容",
   "install.manual.noSuchPartition": "所選的某個分割區不在此磁碟上",

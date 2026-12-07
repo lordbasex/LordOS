@@ -844,6 +844,7 @@
   "install.manual.mbr": "cakera menggunakan jadual partisi MBR, dan ini memerlukan GPT",
   "install.manual.hybridMbr": "cakera mempunyai MBR hibrid",
   "install.manual.noTable": "cakera tiada jadual partisi",
+  "install.manual.notBlank": "cakera tiada jadual partisi, tetapi sesuatu menduduki seluruh cakera (sistem fail, penyulitan atau data lain): hanya Padam cakera boleh menggunakannya",
   "install.manual.tableDamaged": "jadual partisi mempunyai masalah, atau tidak dapat dibaca dengan pasti",
   "install.manual.diskChanged": "Cakera telah berubah sejak ia disenaraikan. Cari semula; tiada apa yang diubah",
   "install.manual.noSuchPartition": "Partisi yang dipilih tiada pada cakera",

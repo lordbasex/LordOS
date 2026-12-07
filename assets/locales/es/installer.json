@@ -205,6 +205,7 @@
   "check.espOnBios": "En una computadora que arrancó en modo BIOS la partición EFI queda como está: no se puede montar ni formatear.",
   "ch.create": "Crear una partición de {size} para {mount} y formatearla ({fs})",
   "ch.createBios": "Crear una partición BIOS boot de 1 MB",
+  "ch.newTable": "Crear una tabla de particiones GPT nueva en {disk} (el disco está vacío)",
   "ch.format": "Formatear {part} como {mount} ({fs}): se pierde todo lo que tiene",
   "ch.reuse": "Usar {part} como {mount} y conservar sus archivos",
   "ch.bootcode": "Escribir GRUB en el primer sector de {disk} y en su partición BIOS boot (ambos se guardan antes y se restauran si algo falla)",

@@ -205,6 +205,7 @@
   "check.espOnBios": "Kwenye kompyuta iliyowashwa katika hali ya BIOS, kigawanyo cha EFI kinabaki kama kilivyo: hakiwezi kuunganishwa wala kuumbizwa.",
   "ch.create": "Unda kigawanyo cha {size} kwa {mount} kisha kiumbize ({fs})",
   "ch.createBios": "Unda kigawanyo cha BIOS boot cha MB 1",
+  "ch.newTable": "Unda jedwali jipya la vigawanyo la GPT kwenye {disk} (diski ni tupu)",
   "ch.format": "Umbiza {part} kama {mount} ({fs}): kila kitu kilichomo kinapotea",
   "ch.reuse": "Tumia {part} kama {mount} na ubaki na faili zake",
   "ch.bootcode": "Andika GRUB kwenye sekta ya kwanza ya {disk} na kwenye kigawanyo chake cha BIOS boot (vyote viwili vinahifadhiwa kwanza, na kurudishwa ikiwa chochote kitashindwa)",

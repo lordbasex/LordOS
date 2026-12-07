@@ -845,6 +845,7 @@
   "install.manual.mbr": "el disc fa servir una taula de particions MBR, i això necessita GPT",
   "install.manual.hybridMbr": "el disc té un MBR híbrid",
   "install.manual.noTable": "el disc no té taula de particions",
+  "install.manual.notBlank": "el disc no té taula de particions, però alguna cosa ocupa tot el disc (un sistema de fitxers, xifratge o altres dades): només Esborra el disc el pot fer servir",
   "install.manual.tableDamaged": "la taula de particions té problemes, o no s’ha pogut llegir amb certesa",
   "install.manual.diskChanged": "El disc ha canviat des que s’ha llistat. Torna a cercar; no s’ha canviat res",
   "install.manual.noSuchPartition": "Una partició triada no és al disc",

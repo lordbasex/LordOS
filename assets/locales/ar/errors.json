@@ -849,6 +849,7 @@
   "install.manual.mbr": "يستخدم القرص جدول أقسام MBR، وهذا يحتاج إلى GPT",
   "install.manual.hybridMbr": "يحتوي القرص على MBR هجين",
   "install.manual.noTable": "لا يحتوي القرص على جدول أقسام",
+  "install.manual.notBlank": "لا يحتوي القرص على جدول أقسام، لكن شيئًا ما يشغل القرص بأكمله (نظام ملفات أو تشفير أو بيانات أخرى): لا يمكن استخدامه إلا بمسح القرص",
   "install.manual.tableDamaged": "في جدول الأقسام مشكلات، أو تعذّرت قراءته بيقين",
   "install.manual.diskChanged": "تغيّر القرص منذ عرضه. ابحث مجددًا؛ لم يُغيَّر شيء",
   "install.manual.noSuchPartition": "أحد الأقسام المختارة ليس على القرص",

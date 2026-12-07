@@ -845,6 +845,7 @@
   "install.manual.mbr": "de schijf gebruikt een MBR-partitietabel, en hiervoor is GPT nodig",
   "install.manual.hybridMbr": "de schijf heeft een hybride MBR",
   "install.manual.noTable": "de schijf heeft geen partitietabel",
+  "install.manual.notBlank": "de schijf heeft geen partitietabel, maar iets beslaat de hele schijf (een bestandssysteem, versleuteling of andere gegevens): alleen Schijf wissen kan hem gebruiken",
   "install.manual.tableDamaged": "de partitietabel heeft problemen, of kon niet met zekerheid worden gelezen",
   "install.manual.diskChanged": "De schijf is veranderd sinds hij in de lijst kwam. Zoek opnieuw; er is niets gewijzigd",
   "install.manual.noSuchPartition": "Een gekozen partitie staat niet op de schijf",

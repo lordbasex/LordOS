@@ -206,6 +206,7 @@
   "check.espOnBios": "BIOS režimu paleistame kompiuteryje EFI skaidinys lieka kaip yra: jo negalima prijungti ar formatuoti.",
   "ch.create": "Sukurti {size} skaidinį, skirtą {mount}, ir jį suformatuoti ({fs})",
   "ch.createBios": "Sukurti 1 MB BIOS paleidimo skaidinį",
+  "ch.newTable": "Sukurti naują GPT skaidinių lentelę diske {disk} (diskas tuščias)",
   "ch.format": "Formatuoti {part} kaip {mount} ({fs}): viskas jame bus prarasta",
   "ch.reuse": "Naudoti {part} kaip {mount} ir palikti jo failus",
   "ch.bootcode": "Įrašyti GRUB į pirmąjį {disk} sektorių ir į jo BIOS paleidimo skaidinį (abi vietos pirmiausia išsaugomos ir atkuriamos, jei kas nors nepavyksta)",

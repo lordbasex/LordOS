@@ -845,6 +845,7 @@
   "install.manual.mbr": "o disco usa uma tabela de partições MBR, e isto precisa de GPT",
   "install.manual.hybridMbr": "o disco tem um MBR híbrido",
   "install.manual.noTable": "o disco não tem tabela de partições",
+  "install.manual.notBlank": "o disco não tem tabela de partições, mas algo ocupa o disco inteiro (um sistema de arquivos, criptografia ou outros dados): só Apagar o disco pode usá-lo",
   "install.manual.tableDamaged": "a tabela de partições tem problemas, ou não pôde ser lida com certeza",
   "install.manual.diskChanged": "O disco mudou desde que foi listado. Procure de novo; nada foi alterado",
   "install.manual.noSuchPartition": "Uma partição escolhida não está no disco",
