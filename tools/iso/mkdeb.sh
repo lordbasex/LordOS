@@ -138,7 +138,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
          lord-upscale:"tools/upscale/fetch-ncnn.sh" lord-stt:"tools/stt/fetch-whispercpp.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
+         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" lord-fdroid:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:"" lord-model:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
@@ -343,6 +343,10 @@ fi
 # lord-appstream (Flatpak phase 1, E7): reads Flathub's catalog in its sandbox; only the C library (docs/FLATPAK.md)
 [ -x server/build/lord-appstream ] && install -m 755 server/build/lord-appstream "$L/bin/lord-appstream"
 [ -x "$L/bin/lord-appstream" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-appstream" 2>/dev/null || true; }
+# lord-fdroid (the Store's Android section, 2026-12-08): reads an F-Droid-format repository's signed index and an APK's
+# identity in its sandbox; only the C library (server/mk/androidstore.mk)
+[ -x server/build/lord-fdroid ] && install -m 755 server/build/lord-fdroid "$L/bin/lord-fdroid"
+[ -x "$L/bin/lord-fdroid" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-fdroid" 2>/dev/null || true; }
 # lord-themec (0.8.9.6.2): a community theme's .zip checked and built in the helpers' sandbox; lord-server starts only the
 # one next to it (ui/js_theme.c helper_path; AGENTS.md "lord-themec")
 install -m 755 server/build/lord-themec "$L/bin/lord-themec"
