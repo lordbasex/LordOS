@@ -16,9 +16,11 @@ export function findDisplay(key, displays) {
 }
 
 // What a window leaves: its normal frame (not the snapped or keyboard-lifted one), and whether it was maximized.
+// (its normal frame: the one before the keyboard lifted it, or before it was snapped)
+export const normalFrame = (w) => w.oskFrame || (w.snapped && w.restore) || w;
 export function placeOf(w, display) {
   if (w.pip || w.fullscreen) return null;
-  const f = w.oskFrame || (w.snapped && w.restore) || w;
+  const f = normalFrame(w);
   if (!(f.w > 0 && f.h > 0)) return null;
   return { d: displayKey(display), x: Math.round(f.x - display.x), y: Math.round(f.y - display.y), w: Math.round(f.w), h: Math.round(f.h), max: !!(w.oskFrame ? w.oskFrame.maximized : w.maximized) };
 }
@@ -28,7 +30,34 @@ export function cleanPlace(p) {
   if (!p || typeof p !== 'object' || typeof p.d !== 'string' || p.d.length > 300) return null;
   const x = num(p.x), y = num(p.y), w = num(p.w), h = num(p.h);
   if (x === null || y === null || !(w >= 40 && w <= 32768) || !(h >= 40 && h <= 32768)) return null;
-  return { d: p.d, x, y, w, h, max: p.max === true };
+  const out = { d: p.d, x, y, w, h, max: p.max === true };
+  if (p.person === true) out.person = true;
+  return out;
+}
+
+// Android apps' windows (app id `waydroid.<package>`, lord-droid's composer; a Dock id `linux:` or `desktop:` with it):
+// their place is remembered only once the person moved or resized one (person: true on the place). Android gives a new
+// window the size it wants; a place LordOS saved from where it put a window by itself came back in every later launch (a
+// window Android first drew at the display's size kept the whole work area). Any client may choose that app id: it only
+// decides where its own windows open.
+export const personPlacesOnly = (key) => typeof key === 'string' && /^(?:linux|desktop):waydroid\./i.test(key);
+
+// What a person's move leaves (windows.js onPersonMove): the window's normal frame and whether it is maximized, at that
+// moment. Window memory saves an Android app's place from this, never from where a tiler or the theme put it later.
+export function personFrame(w) {
+  if (!w) return null;
+  const f = normalFrame(w);
+  return [f.x, f.y, f.w, f.h].every(Number.isFinite) ? { x: f.x, y: f.y, w: f.w, h: f.h, maximized: !!(w.oskFrame ? w.oskFrame.maximized : w.maximized) } : null;
+}
+
+// Whether the person moved or resized a window: its normal frame (normalFrame, screen coordinates) differs from the one
+// it was given when it opened, or last took by itself (auto: { x, y, w, h }); a pixel of rounding is no move. Without an
+// auto frame (a window that opened before this was noted) nothing says the person did it.
+export function personPlaced(w, auto) {
+  if (!w || !auto) return false;
+  const f = normalFrame(w);
+  const away = (a, b) => !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a - b) > 1;
+  return away(f.x, auto.x) || away(f.y, auto.y) || away(f.w, auto.w) || away(f.h, auto.h);
 }
 
 // A frame on a display that exists, fully usable: the title bar reachable and at least part of the window in the work area.

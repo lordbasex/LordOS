@@ -552,8 +552,22 @@ function beginGrab(id, edges) {
   if (!edges) watchSnap(id);
   return true;
 }
+// A move or resize the person made: a drag or a resize in C that they started with the pointer (wm.beginMove/
+// beginResize, the app's own xdg_toplevel.move/resize), or Super+arrow (wm.snapKey). Window memory listens (an Android app's place is only the person's,
+// sdk/windowmemory.js); a frame the theme, a tiler or the app sets is never one.
+const personListeners = new Set();
+export function onPersonMove(fn) { personListeners.add(fn); return () => personListeners.delete(fn); }
+// (also a JS drag the person made with the pointer, where the C one wasn't possible: sdk/wayland.js)
+export function personMoved(id) {
+  for (const fn of personListeners) { try { fn(id); } catch (e) { console.warn('person move:', e); } }
+}
 globalThis.__lordWm = (type, d) => {
   if (type !== 'end' || !grab || grab.node !== d.node) return;
+  const id = grab.id;
+  if (grabEnd(d) && windows.get().some((x) => x.id === id)) personMoved(id);
+};
+// the end of a grab: true when it changed the window (not a click on its bar)
+function grabEnd(d) {
   const { id, f, edges } = grab;
   grab = null;
   moveGrab.set(null);
@@ -562,7 +576,7 @@ globalThis.__lordWm = (type, d) => {
   // a third chosen by resting on the edge (snapThirds) is the zone the preview showed
   const shown = snapPreview.get();
   if (shown) snapPreview.set(null);
-  if (!d.dx && !d.dy && !d.dw && !d.dh) return;      // it was a click on the bar
+  if (!d.dx && !d.dy && !d.dw && !d.dh) return false;      // it was a click on the bar
   const nx = Math.round(f.x + d.dx), ny = Math.round(f.y + d.dy);
   if (snapEnabled() && !edges && typeof lord !== 'undefined' && lord.wm && typeof lord.wm.pointer === 'function') {
     const p = lord.wm.pointer();
@@ -572,19 +586,20 @@ globalThis.__lordWm = (type, d) => {
     if (zone && w) {
       if (!w.snapped) patch(id, { x: nx, y: ny, w: f.w, h: f.h });   // the size to go back to: from before the first snap
       snapTo(id, zone, displayAt(p.x, p.y));
-      return;
+      return true;
     }
     if (w && w.snapped && w.restore) {
       // dragged out of a snapped place: back to its size, under the pointer where it was grabbed
       const rel = f.w ? Math.min(1, Math.max(0, (p.x - nx) / f.w)) : 0.5;
       const r = w.restore;
       patch(id, { x: Math.round(p.x - rel * r.w), y: ny, w: r.w, h: r.h, maximized: false, snapped: null, restore: null });
-      return;
+      return true;
     }
   }
   patch(id, { x: nx, y: ny, w: Math.round(f.w + d.dw), h: Math.round(f.h + d.dh), maximized: false,
     ...(edges ? { snapped: null, restore: null } : null) });
-};
+  return true;
+}
 
 // when each window was opened (lord.now()), for the developer timing log (settings "debugTiming")
 export const openedAt = new Map();
@@ -715,7 +730,7 @@ export const wm = {
     const to = snapNext(w.maximized ? 'max' : w.snapped, dir);
     if (!to) return;
     if (to === 'minimize') wm.minimize(id);
-    else wm.snap(id, to);
+    else { wm.snap(id, to); personMoved(id); }
   },
   move: (id, x, y) => isWindowLocked(id) || patch(id, { x: Math.round(x), y: Math.round(Math.max(workAreaOf(displayAt(x, y)).y, y)), maximized: false, snapped: null, restore: null, oskFrame: null }),
   resize: (id, w, h) => isWindowLocked(id) || patch(id, { w: Math.round(w), h: Math.round(h) }),

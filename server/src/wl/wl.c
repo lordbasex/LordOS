@@ -4917,15 +4917,19 @@ static void hands_app_black(Canvas *c, Surf *top, float ox, float oy, float x, f
 void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, float op) {
     Surf *s = find(id);
     if (!s || s->role != R_TOPLEVEL) return;
-    s->node = node;
+    /* a live picture of it elsewhere (the app switcher's card, <Surface preview>): painted, but its box, the window's whole
+     * frame, never becomes the window's node nor its size (the app was told the frame's size while Alt+Tab showed it) */
+    Node *pn = node_get(node);
+    int preview = pn && pn->surface_preview;
+    if (!preview) s->node = node;
     int iw = (int)(w + 0.5f), ih = (int)(h + 0.5f);
     /* the theme's frame decides the size: if it changed, the app is asked (except in fullscreen) */
-    if (s->mapped && s != fs_surf && iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
+    if (!preview && s->mapped && s != fs_surf && iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
         s->conf_w = iw;
         s->conf_h = ih;
         send_toplevel_configure(s);
     }
-    if (s->xw && s->mapped && s != fs_surf && !paint_capture_mode) xwm_place(s->xw, (int)lroundf(x), (int)lroundf(y));   /* X routes the pointer by it */
+    if (!preview && s->xw && s->mapped && s != fs_surf && !paint_capture_mode) xwm_place(s->xw, (int)lroundf(x), (int)lroundf(y));   /* X routes the pointer by it */
     if (s == fs_surf) return;                   /* presented by the compositor, on top of everything */
     Rect box = { (int)floorf(x), (int)floorf(y), (int)ceilf(x + w), (int)ceilf(y + h) };
     Rect clip = tfv.on ? box : rect_and(node_clip(node), box);  /* node_clip is the untransformed tree's */
@@ -4933,6 +4937,48 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     paint_tree(c, s, x - s->gx, y - s->gy, op, clip);
     hands_app_black(c, s, x - s->gx, y - s->gy, x, y, w, h);    /* an agent's capture: the app's person-only boxes */
     canvas_set_clip(c, old);
+}
+
+/* The content box of a surface node, as paint.c gives it to wl_paint (logical px). */
+static void surface_box(const Node *n, float *w, float *h) {
+    const float *pd = node_padding(n);
+    *w = n->w - pd[EDGE_L] - pd[EDGE_R] - node_border(n, EDGE_L) - node_border(n, EDGE_R);
+    *h = n->h - pd[EDGE_T] - pd[EDGE_B] - node_border(n, EDGE_T) - node_border(n, EDGE_B);
+}
+/* the <Surface> node of surface id in the tree that is the window's own (not a preview: the app switcher's card) */
+static int surface_node_of(Node *n, int id) {
+    if (!n || n->type == NODE_RAW) return 0;
+    if (n->type == NODE_SURFACE && n->term == id && !n->surface_preview) return n->id;
+    for (Node *c = n->first; c; c = c->next) { int r = surface_node_of(c, id); if (r) return r; }
+    return 0;
+}
+
+/* After each layout: a window's size goes to its app as soon as the theme gave it one, never only when the window is
+ * painted. wl_paint asks too, but a window that isn't painted (nothing on screen: a headless session nobody watches, the
+ * displays off after idle; a window still fully transparent as it opens) kept the size its app first asked for until
+ * something else drew the screen: a new Android app's window in a headless session got its configure 11 to 46 s late,
+ * when a screenshot connection made it draw a frame. */
+void wl_sync_sizes(Node *root) {
+    if (!dpy || !root) return;
+    for (int i = 0; i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (!s || s->role != R_TOPLEVEL || !s->mapped || s == fs_surf) continue;
+        Node *n = s->node ? node_get(s->node) : NULL;
+        if (!n || n->type != NODE_SURFACE || n->term != s->id || n->surface_preview) {   /* not painted yet, or its node went away */
+            int id = surface_node_of(root, s->id);
+            n = id ? node_get(id) : NULL;
+            if (!n) continue;                     /* the theme hasn't shown it yet */
+            s->node = n->id;
+        }
+        float w, h;
+        surface_box(n, &w, &h);
+        int iw = (int)(w + 0.5f), ih = (int)(h + 0.5f);
+        if (iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
+            s->conf_w = iw;
+            s->conf_h = ih;
+            send_toplevel_configure(s);
+        }
+    }
 }
 
 static Surf *dnd_icon_at(float *x, float *y);

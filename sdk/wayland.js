@@ -9,7 +9,7 @@
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
 import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopFocus,
-  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked } from './windows.js';
+  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked, personMoved } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -21,7 +21,7 @@ import { shortcutsWho } from './kbinhibitmodel.js';
 import { webOwnerOf } from './webapps.js';
 import { osk } from './osk.js';
 import { ime } from './ime.js';
-import { rememberedFrame } from './windowmemory.js';
+import { rememberedFrame, noteOwnFrame } from './windowmemory.js';
 import { menusWithSpeech } from './voice.js';
 import { settings } from './settings.js';
 import { dockIdOfWindow } from './dock.js';
@@ -89,7 +89,11 @@ addListener('pointermove', (e) => {
   if (E & 1) { hh = Math.max(100, f.h - dy); y = f.y + f.h - hh; }
   wm.setFrame(drag.id, { x, y, w: ww, h: hh });
 });
-addListener('pointerup', () => { drag = null; });
+addListener('pointerup', () => {
+  // a JS drag the person made (the C one wasn't possible): the window's place is theirs (sdk/windowmemory.js)
+  if (drag && drag.start && drag.start.f) { const cur = wm.get(drag.id), f = cur && wm.frame(cur), s = drag.start.f; if (f && (f.x !== s.x || f.y !== s.y || f.w !== s.w || f.h !== s.h)) personMoved(drag.id); }
+  drag = null;
+});
 // A Linux app's drag released over a LordOS app's view that takes files or text (its onFilesDrop(paths, how) and
 // onTextDrop(text, how), as for a drag from Files: Terminal pastes a browser's link). Files and the desktop claim
 // their own (folders); the first to claim takes it, and a drop nobody takes is cancelled (wayland.takeDrop).
@@ -235,6 +239,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         args,
         desktop: owner ? owner.desktop : saved?.desktop ?? desktopOfSurface(sid),    // restored, or still open across a theme switch
       });
+      noteOwnFrame(id, wm.get(id));                   // where LordOS put it, not the person (windowmemory.js)
       // when it showed and the size it asked for (not a remembered frame of its app's): a dialog told its parent late
       mappedAt.set(id, { t: Date.now(), frame: { w, h: hh } });
       if (mappedAt.size > 256) mappedAt.delete(mappedAt.keys().next().value);
@@ -283,7 +288,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // the screen; what doesn't fit is cut off
       if (win.args?.notice && win.pip) { wm.setPip(id, { ...win.pip, w: Math.max(1, Math.min(Math.round(d.width) || 1, NOTICE_MAX_W)), h: Math.max(1, Math.min(Math.round(d.height) || 1, NOTICE_MAX_H)) }); break; }
       const c = frameInset(win);
-      if (Math.abs(win.w - (d.width + c.w)) > 1 || Math.abs(win.h - (d.height + c.h)) > 1) wm.resize(id, d.width + c.w, d.height + c.h);
+      if (Math.abs(win.w - (d.width + c.w)) > 1 || Math.abs(win.h - (d.height + c.h)) > 1) { wm.resize(id, d.width + c.w, d.height + c.h); noteOwnFrame(id, wm.get(id)); }
       break;
     }
     // desde donde se apretó el botón (la app pide mover recién después de un umbral)

@@ -724,6 +724,8 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);
         n->term = id;
         node_invalidate(n);
+    } else if (n && key && !strcmp(key, "preview") && n->type == NODE_SURFACE) {
+        n->surface_preview = (uint8_t)JS_ToBool(c, argv[2]);
     }
     if (key) JS_FreeCString(c, key);
     return JS_UNDEFINED;

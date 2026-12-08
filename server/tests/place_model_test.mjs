@@ -1,6 +1,6 @@
 // place_model_test.mjs — a window comes back on the display it was on, or somewhere visible when that one is gone.
 import assert from 'node:assert';
-import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES } from '../../sdk/placemodel.js';
+import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES, personPlacesOnly, personPlaced, normalFrame, personFrame } from '../../sdk/placemodel.js';
 
 const A = { id: 1, name: 'Dell U2415', connector: 'HDMI-A-1', x: 0, y: 0, w: 1920, h: 1080, main: true };
 const B = { id: 2, name: 'LG 27', connector: 'DP-1', x: 1920, y: 0, w: 2560, h: 1440 };
@@ -46,4 +46,36 @@ let all = {};
 for (let i = 0; i < MAX_PLACES + 5; i++) all = putPlace(all, `a${i}`, p);
 assert.equal(Object.keys(all).length, MAX_PLACES);
 assert.ok(!all.a0 && all[`a${MAX_PLACES + 4}`]);
+// Android apps (app id waydroid.<package>): a place is theirs only once the person moved or resized the window
+assert.equal(personPlacesOnly('linux:waydroid.org.fdroid.fdroid'), true);
+assert.equal(personPlacesOnly('desktop:waydroid.org.fdroid.fdroid'), true);
+assert.equal(personPlacesOnly('desktop:WayDroid.app#main'), true);
+for (const k of ['linux:firefox', 'desktop:org.gnome.Nautilus', 'linux:waydroid', 'waydroid.x', 'linux:xwaydroid.x', '', null, 3]) assert.equal(personPlacesOnly(k), false, String(k));
+const opened = { x: 180, y: 36, w: 921, h: 576 };
+assert.equal(personPlaced({ ...opened }, opened), false, 'where LordOS put it');
+assert.equal(personPlaced({ ...opened, x: 181 }, opened), false, 'a pixel of rounding');
+assert.equal(personPlaced({ ...opened, x: 300 }, opened), true, 'moved');
+assert.equal(personPlaced({ ...opened, w: 700 }, opened), true, 'resized');
+assert.equal(personPlaced({ ...opened, maximized: true }, opened), false, 'maximized only: the frame it comes back to is still LordOS\'s');
+assert.equal(personPlaced({ x: 0, y: 28, w: 640, h: 610, snapped: 'left', restore: { ...opened } }, opened), false, 'snapped: its normal frame');
+assert.equal(personPlaced({ x: 0, y: 28, w: 640, h: 610, snapped: 'left', restore: { ...opened, y: 90 } }, opened), true);
+assert.equal(personPlaced({ ...opened }, null), false, 'nothing noted: never taken for the person');
+assert.equal(personPlaced(null, opened), false);
+assert.deepEqual(normalFrame({ x: 1, y: 2, w: 3, h: 4, oskFrame: { x: 5 } }), { x: 5 });
+// a move counts only when the person made it (windows.js onPersonMove): what is saved is the frame at that moment
+// (personFrame), so a tiler or the theme moving the window later, or before any person's move, saves nothing
+const tiled = { x: 640, y: 28, w: 640, h: 610 };                 // a tiler put the window in a slot: no person's move
+assert.equal(personPlaced(personFrame(undefined), opened), false, 'no person move, whatever the tiler did');
+const dragged = personFrame({ ...opened, x: 300, y: 90 });
+assert.deepEqual(dragged, { x: 300, y: 90, w: 921, h: 576, maximized: false });
+assert.equal(personPlaced(dragged, opened), true, 'the person dragged it');
+assert.equal(personPlaced(personFrame({ ...opened, x: 181 }), opened), false, 'a drag that ended where it began');
+assert.deepEqual(personFrame({ ...tiled, snapped: 'right', restore: { ...dragged } }), { ...dragged, maximized: false }, 'snapped by Super+arrow: its normal frame');
+assert.equal(personFrame({ ...opened, maximized: true }).maximized, true);
+assert.equal(personFrame({ x: NaN, y: 0, w: 1, h: 1 }), null);
+assert.equal(personFrame(null), null);
+// the mark survives a settings round trip; anything but true is no mark
+assert.equal(cleanPlace({ ...p, person: true }).person, true);
+assert.equal('person' in cleanPlace({ ...p, person: 'yes' }), false);
+assert.equal('person' in cleanPlace(p), false);
 console.log('place-model-test: ok');

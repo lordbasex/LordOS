@@ -129,7 +129,7 @@ function WindowCard({ w, on, Icon, colors, pick }) {
   return h(View, { onClick: pick, style: { width: CARD_W, height: CARD_H, padding: 6, borderRadius: 12, alignItems: 'center', backgroundColor: on ? `${colors.accent}55` : 'transparent' } },
     h(View, { style: { width: CARD_W - 12, height: CARD_H - 34, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } },
       live ? h(View, { style: { width: Math.round(w.w * k), height: Math.round(w.h * k), overflow: 'hidden', borderRadius: 4 } },
-        h(View, { style: { width: w.w, height: w.h, transform: `scale(${k})`, transformOrigin: 'left top' } }, h(Surface, { surface: w.args.surface, style: { flex: 1 } })))
+        h(View, { style: { width: w.w, height: w.h, transform: `scale(${k})`, transformOrigin: 'left top' } }, h(Surface, { surface: w.args.surface, preview: true, style: { flex: 1 } })))
         : h(Icon, { size: 48 })),
     h(Text, { style: { marginTop: 6, maxWidth: CARD_W - 16, fontSize: 12, color: colors.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' } }, windowTitle(w)));
 }

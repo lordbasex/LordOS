@@ -2293,6 +2293,7 @@ static Box paint_ui(Server *s) {
     ui.dirty = 0;
     double t0 = now_ms();
     layout_root(ui.root, (float)s->W, (float)s->H);
+    wl_sync_sizes(ui.root);                     /* a window the theme placed or resized: its app is told now (wl.c) */
     double t1 = now_ms();
     if (paint_damage(ui.root)) d = ui.damage;
     ui.damage = (Box){ 0, 0, 0, 0 };
@@ -2326,6 +2327,16 @@ static Box paint_ui(Server *s) {
     s->layout_total += ui.layout_ms;
     s->renders++;
     return d;
+}
+
+/* Nothing is drawn (headless with nobody watching, the displays off): a window the theme placed or resized still gets
+ * its size at once (wl_sync_sizes), never at the next frame something else draws. Laid out only when something changed
+ * the tree (a change marks every node up to the root); ui.dirty stays, so the first frame drawn later still repaints
+ * what changed (the damage comes from the boxes painted last, which a layout doesn't touch). */
+static void layout_unseen(Server *s) {
+    if (!ui.root || ui.root->layout_ok) return;
+    layout_root(ui.root, (float)s->W, (float)s->H);
+    wl_sync_sizes(ui.root);
 }
 
 /* LORD_PAINT_VERIFY=N (checking the partial repaints, docs/LAYERS.md): every N-th frame painted on a
@@ -4558,6 +4569,7 @@ int main(int argc, char **argv) {
         }
         /* nothing is drawn: the Linux apps waiting for a frame get it at most once a second (wl.c) */
         if (unseen) {
+            layout_unseen(&s);
             /* a frame prepared before the screen went off would be shown stale when it comes back */
             prep_undo_all(&s);
             static double unseen_tick;
