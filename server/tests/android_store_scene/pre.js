@@ -42,6 +42,8 @@
     row('fdroid', 'org.example.vulnr', 'Vulnr', ['Connectivity'], [V(2, { anti: ['KnownVuln'] })]),
     row('fdroid', 'org.example.parley', 'Parley', ['Connectivity'], [V(12, { beta: true }), V(11), V(10)]),
     row('fdroid', 'org.example.jotter', 'Jotter', ['Writing'], [V(4)]),
+    // Offline: its install waits for Android, which the person stopped (ws237): android.notRunning
+    row('fdroid', 'org.example.offline', 'Offline', ['Writing'], [V(6)]),
     row('fdroid', 'org.example.waypoint', 'Waypoint', ['Navigation'], [V(9)]),
   ];
   const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 },
@@ -96,6 +98,11 @@
         if (!person()) { last = 'android.notPerson'; return 0; }
         const job = ++next;
         const ev = (o) => ({ job, kind: 'install', pkg, repo, ...o });
+        if (pkg === 'org.example.offline') {
+          [[2, { state: 'progress', phase: 'download', pct: 50 }], [4, { state: 'progress', phase: 'waiting' }]].forEach(([n, o]) => queue(n, ev(o)));
+          queue(8, ev({ state: 'failed', error: 'android.notRunning' }));
+          return job;
+        }
         [[2, { state: 'progress', phase: 'download', pct: 30 }], [5, { state: 'progress', phase: 'download', pct: 80 }], [8, { state: 'progress', phase: 'verify' }],
           [11, { state: 'progress', phase: 'waiting' }], [14, { state: 'progress', phase: 'install' }]].forEach(([n, o]) => queue(n, ev(o)));
         queue(20, ev({ state: 'done' }));

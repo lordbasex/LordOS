@@ -12,7 +12,8 @@
  *   size and SHA-256 through lord-server's own descriptor after lord-fetch has exited (android.hash) → lord-fdroid --apk on
  *   another descriptor: package and versionCode must be the V line's, and its signer the P line's (the one Android 16
  *   verifies) or one of its verified lineage's (android.apkMismatch) → renamed (no replace)
- *   to apk/<pkg>_<code>.apk → waits for Android to run with its launcher up (≤ 180 s, android.notRunning) → the admin
+ *   to apk/<pkg>_<code>.apk → waits for Android to run with its launcher up (≤ 180 s, android.notRunning; at once when
+ *   it stopped, see ASJ_GONE_S) → the admin
  *   helper's android-app-install <pkg> <code> <size> <sha256> (sent from the main thread) → on OK android.installed the
  *   Store's record → the APK file removed in every case.
  * Remove: waits for Android likewise → android-app-remove <pkg> → on OK android.removed the record deleted. */
@@ -25,6 +26,11 @@
 #include <stdint.h>
 
 #define ASJ_WAIT_ANDROID_S 180
+/* the wait ends early with android.notRunning: Android seen running and then stopped for ASJ_GONE_S (the person stopped
+ * it, or it failed), or never seen running ASJ_START_GRACE_S after the wait began (it isn't starting); ws237 e2e: a job
+ * waited the full 180 s after the person stopped Android, then the card went back to Install without a word */
+#define ASJ_GONE_S 3
+#define ASJ_START_GRACE_S 60
 #define ASJ_ERR_MAX 40
 #define ASJ_ASSET_WORKERS 4                 /* icons and screenshots fetched at a time (each its own lord-fetch) */
 
@@ -33,6 +39,7 @@ typedef struct {
     const char *fetch_bin, *fdroid_bin;     /* lord-fetch, lord-fdroid (next to lord-server) */
     const char *(*lang)(void);              /* the session's language for the catalog's texts ("en" when empty) */
     int (*android_ready)(void);             /* 1 when the person's Android runs, not frozen, its launcher up */
+    int (*android_running)(void);           /* 1 while it runs (frozen too) or NULL: then only android_ready counts */
     /* main thread only: sends an admin action (admin.h admin_send) → its id, or -1 */
     int (*admin_send)(const char *action, const char *arg, size_t len);
 } AsjCfg;
@@ -84,6 +91,8 @@ typedef int (*AsjFetchFn)(int repo, int what, const char *path, uint64_t max, in
 void asj_set_fetch(AsjFetchFn fn);
 /* another repository key instead of the pinned one (the fixtures' own) */
 void asj_set_fingerprint(int repo, const char *fp);
+/* ASJ_START_GRACE_S instead (seconds, 0 the default), so a test needn't wait a minute */
+void asj_set_start_grace(int s);
 /* waits (at most ms) until no job is queued or running; 0 when idle */
 int asj_wait_idle(int ms);
 /* forgets everything (after asj_wait_idle) */

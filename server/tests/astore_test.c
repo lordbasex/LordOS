@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static int bad, good;
@@ -81,8 +82,9 @@ static int fake_fetch(int repo, int what, const char *path, uint64_t max, int wf
 /* ---- the rest of lord-server, faked ---- */
 static char lang[16] = "en";
 static const char *get_lang(void) { return lang; }
-static int ready;
+static int ready, running = 1;
 static int android_ready(void) { return ready; }
+static int android_running(void) { return running; }
 static char sent_action[64], sent_arg[400];
 static int sent;
 static int admin_send(const char *action, const char *arg, size_t len) {
@@ -208,7 +210,7 @@ int main(void) {
     sh("echo x > " T "/home/.local/share/lordos/android/store/apk/old.apk");
     asj_set_fetch(fake_fetch);
     asj_set_fingerprint(0, fp);
-    AsjCfg cfg = { .home = home, .fetch_bin = "", .fdroid_bin = fdroid, .lang = get_lang, .android_ready = android_ready, .admin_send = admin_send };
+    AsjCfg cfg = { .home = home, .fetch_bin = "", .fdroid_bin = fdroid, .lang = get_lang, .android_ready = android_ready, .android_running = android_running, .admin_send = admin_send };
     CHECK(asj_init(&cfg) == 0, "init");
     CHECK(!exists(T "/home/.local/share/lordos/android/store/apk/old.apk"), "apk/ swept at the start");
     CHECK(asj_set_repo(1, 0) == 0, "IzzyOnDroid off");
@@ -339,6 +341,36 @@ int main(void) {
     for (int t = 0; t < 200 && sent < 3; t++) { asj_poll(); usleep(10000); }
     asj_admin_reply(77, "ERR", "fs.something else");
     CHECK(!strcmp(err_of(job), "android.removeFailed"), "an unknown code: %s", err_of(job));
+    /* ws237 e2e: Android stopped by the person while a job waited for it: android.notRunning within seconds (not after
+     * ASJ_WAIT_ANDROID_S), and nothing sent to the admin helper */
+    {
+        ready = 0;
+        running = 1;
+        int before = sent;
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        job = asj_remove("org.example.hello", 1, err);
+        usleep(700000);
+        running = 0;
+        const char *why = err_of(job);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        double took = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
+        CHECK(job > 0 && !strcmp(why, "android.notRunning") && took < ASJ_GONE_S + 3, "stopped while waiting: %s after %.1f s", why, took);
+        CHECK(sent == before, "nothing sent to the admin helper");
+        /* never started at all: after the start grace */
+        asj_set_start_grace(2);
+        job = asj_remove("org.example.hello", 1, err);
+        CHECK(job > 0 && !strcmp(err_of(job), "android.notRunning"), "never started: %s", err_of(job));
+        asj_set_start_grace(0);
+        /* frozen (running) and then ready: the job goes on */
+        running = 1;
+        job = asj_remove("org.example.hello", 1, err);
+        usleep(600000);
+        ready = 1;
+        for (int t = 0; t < 200 && sent == before; t++) { asj_poll(); usleep(10000); }
+        asj_admin_reply(77, "OK", "android.removed");
+        CHECK(sent == before + 1 && !strcmp(err_of(job), ""), "running, then ready: removed (%s)", err_of(job));
+    }
     close(store);
 
     /* ---- the refresh's refusals ---- */

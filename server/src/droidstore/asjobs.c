@@ -58,7 +58,9 @@ _Static_assert(ASJ_ASSET_WORKERS >= 1 && ASJ_ASSET_WORKERS <= WORKERS_MAX, "asse
 static int inited, next_id = 1, wake_fd = -1;
 static char home[PATH_MAX], store_path[PATH_MAX + 64], fetch_bin[PATH_MAX], fdroid_bin[PATH_MAX];
 static const char *(*lang_fn)(void);
-static int (*ready_fn)(void);
+static int (*ready_fn)(void), (*running_fn)(void);
+static int start_grace = ASJ_START_GRACE_S;
+void asj_set_start_grace(int s) { start_grace = s > 0 ? s : ASJ_START_GRACE_S; }
 static int (*admin_fn)(const char *, const char *, size_t);
 static AsjFetchFn test_fetch;
 static char test_fp[AS_REPOS][65];
@@ -532,12 +534,25 @@ static void do_asset(Job *j) {
 static int wait_android(Job *j) {
     if (ready_fn && ready_fn()) return 0;
     ev(j, 0, "waiting", -1, NULL, NULL);
-    double end = mono() + ASJ_WAIT_ANDROID_S;
+    double t0 = mono(), end = t0 + ASJ_WAIT_ANDROID_S, gone = 0;
+    int seen = 0;
     while (mono() < end) {
-        struct timespec ts = { 1, 0 };
+        struct timespec ts = { 0, 250 * 1000 * 1000 };
         nanosleep(&ts, NULL);
         if (ready_fn && ready_fn()) return 0;
+        if (!running_fn) continue;
+        double now = mono();
+        if (running_fn()) { seen = 1; gone = 0; }
+        else if (seen) {
+            /* it ran and stopped: the person stopped it (or it failed); never waited out */
+            if (!gone) gone = now;
+            else if (now - gone >= ASJ_GONE_S) { fprintf(stderr, "android store: %s: Android stopped while the job waited for it\n", j->pkg); return -1; }
+        } else if (now - t0 >= start_grace) {
+            fprintf(stderr, "android store: %s: Android didn't start within %d s\n", j->pkg, start_grace);
+            return -1;
+        }
     }
+    fprintf(stderr, "android store: %s: Android's launcher wasn't up within %d s\n", j->pkg, ASJ_WAIT_ANDROID_S);
     return -1;
 }
 
@@ -725,6 +740,7 @@ int asj_init(const AsjCfg *cfg) {
     snprintf(fdroid_bin, sizeof fdroid_bin, "%s", cfg->fdroid_bin ? cfg->fdroid_bin : "");
     lang_fn = cfg->lang;
     ready_fn = cfg->android_ready;
+    running_fn = cfg->android_running;
     admin_fn = cfg->admin_send;
     if (wake_fd < 0) wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     int store = open_store();

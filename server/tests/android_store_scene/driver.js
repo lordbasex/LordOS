@@ -114,6 +114,20 @@
     step('install: done, the record read again', !!A.state.get().record['org.example.jotter']);
     step('install: the card says Open', !!inCard('Jotter', sdk.t('android.action.open')));
 
+    // ws237: Android stopped while an install waited for it: the card says why (not only the app's page), and so does
+    // Store → Installed, where the app has no row
+    const offBtn = inCard('Offline', sdk.t('android.action.install'));
+    if (offBtn) await press(offBtn);
+    for (let i = 0; i < 40 && A.state.get().jobs['org.example.offline']; i++) await sleep(250);
+    await sleep(600);
+    const notRunning = sdk.t('android.err.notRunning');
+    step('a failed install says why on its card', !!inCard('Offline', notRunning) && !!inCard('Offline', sdk.t('android.action.install')));
+    await shot('card-failed');
+    await openStore({ page: 'installed' });
+    step('Store → Installed: a failed install named above the list', !!shownText(notRunning) && !!shownText('Offline'));
+    await openStore({ page: 'src:android' });
+    A.clearMsg();
+
     // an app's page: Adsy (IzzyOnDroid, anti-features)
     const adsy = shownText('Adsy');
     if (adsy) await press(adsy);

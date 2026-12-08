@@ -103,6 +103,17 @@ In development (the latest release is 0.8.10.1-beta).
     window maps, the launch gives up (`launch-end`), or `LAUNCH_HOLD_MS` (the whole wait and its tries, with room)
     passes, so a window that never maps can't keep Android awake for ever. Tests: `tests/android_sys_model_test.mjs`
     (a thaw and ticks at +5 s and +10 s with no window, its window, a failure, the cap, a warm launch).
+  - **An install or removal waiting for Android fails at once when Android is stopped, and says so where the person
+    looks** (`server/src/droidstore/asjobs.c` `wait_android`, `server/src/ui/js_androidstore.c`,
+    `apps/store/androidpages.js`). With Android stopped from the menu bar during an install, the card stayed "Waiting
+    for Android" for the full 180 s and then went back to Install without a word; the reason was only on the app's own
+    page. The job now fails with `android.notRunning` 3 s after Android was seen running and then stopped
+    (`ASJ_GONE_S`), or when it hasn't started a minute after the wait began (`ASJ_START_GRACE_S`); a frozen Android
+    still counts as running (it is thawed for the job). The failure shows on the app's card (in red, where its category
+    was) on the home, in a category and in search results, and above Store → Installed's list (and the section's
+    Installed) for an app that has no row there, under its name. Tests: `tests/astore_test.c` (stopped while waiting:
+    `android.notRunning` within seconds and nothing sent to the admin helper; never started; frozen then ready goes
+    on); scene `tests/android_store_scene` (Offline, whose install fails that way).
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and
