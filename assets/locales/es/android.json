@@ -49,6 +49,8 @@
   "settings.starting": "Iniciando Android…",
   "settings.openAndroidSettings": "Abrir los ajustes de Android",
   "settings.appsTitle": "Apps de Android",
+  "settings.version": "Versión {v}",
+  "settings.appInfo": "Información de la app",
   "action.turnOn": "Activar",
   "action.install": "Instalar",
   "action.update": "Actualizar",

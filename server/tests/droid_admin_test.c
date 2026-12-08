@@ -160,6 +160,7 @@ static void reset(void) {
 }
 
 int main(void) {
+    umask(022);        /* the fixtures stand for root's folders (not group-writable) whatever the caller's umask is */
     ed25519_public(seed, droida_test_key);
     char cwd[400];
     if (!getcwd(cwd, sizeof cwd)) return 1;
@@ -238,6 +239,24 @@ int main(void) {
     sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
     droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
     CHECK(rdy == 0 && !sh_[0] && !bz[0], "state: a link is never followed");
+
+    /* ---- x86-64 only, on the root side too (review of PR #384): every one of them refused and runs nothing ---- */
+    droida_test_machine = "aarch64";
+    CHECK(!droida_arch_ok(), "aarch64 refused");
+    reset();
+    droid_act_binder(&me, "", 0);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "binder on arm64: %s %s", said, ran);
+    clear();
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "image-get on arm64: %s", said);
+    clear();
+    droid_act_image_install(&me, "system", 6);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "image-install on arm64: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "start on arm64: %s", said);
+    droida_test_machine = "x86_64";
+    CHECK(droida_arch_ok(), "x86_64 allowed");
 
     /* ---- X1: binder ---- */
     reset();

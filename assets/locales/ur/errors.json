@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} اس سے بڑی ہے جتنی کوئی Android امیج ہو سکتی ہے",
   "android.imageMismatch": "{name} وہ فائل نہیں جس پر LordOS نے دستخط کیے: انسٹال نہیں ہوئی",
   "android.imagesUnavailable": "LordOS کی Android امیجز ابھی دستیاب نہیں ہیں",
+  "android.unsupportedArch": "فی الحال Android ایپس کے لیے 64 بٹ پی سی (x86-64) درکار ہے۔",
   "android.downloadFailed": "Android ڈاؤن لوڈ ناکام رہا ({reason})",
   "android.imageBusy": "Android پہلے سے ڈاؤن لوڈ ہو رہا ہے",
   "android.noImages": "Android سسٹم انسٹال نہیں ہے۔ ترتیبات میں Android ایپس آن کریں",

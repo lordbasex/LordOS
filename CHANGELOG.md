@@ -12,6 +12,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Added
+
+- **Android apps open from LordOS through the person's own control socket** (decision B, approved by the maintainer on
+  2026-12-08; LordOS-bridge `lordos-bridge-android`; here `server/src/droid/droidshare.c` `droidshare_verb`,
+  `ui/js_android.c`, `sdk/androidsys.js`; in development). The root supervisor of a running Android listens on
+  `/run/lordos-android/<uid>/ctl.sock` (the person's, 0600, peer uid checked) and serves only closed verbs (list, icon,
+  launch, info, share, share-targets, settings, resize), every argument checked again on the root side and every package
+  against Android's own app list. `lord-droid-wm` is its only client, so the launcher's Android entries, Files' share and
+  everything below need no Waydroid and no new root action.
+  - **The launcher entries follow Android:** `lord.android.sync()` runs `lord-droid-wm sync` when Android's launcher is up
+    and every 20 s while it runs (an unchanged list costs one request). Entries an older version wrote with
+    `/usr/bin/waydroid` are rewritten.
+  - **Settings → Android → Android apps** shows each app's version and an **App Info** button: Android's own App info
+    screen (permissions, storage, notifications, open by default) for that app (`lord.android.info`, person-only).
+  - **Android follows LordOS:** the language and region (as Android's locale; Android takes it at its next start), the
+    time zone, dark or light and the accent colour go to Android when its launcher comes up and on every change
+    (`lord.android.applySettings`, person-only; `androidsysmodel.js` `androidSettingsOf` keeps only values the root
+    side's grammar takes).
+  - **Hook N2: Android windows resize.** When the frame of an Android app's window gets a new size (the person dragging
+    a corner, a maximize), lord-server asks Android to resize that app's task to match once the size has settled for
+    400 ms (`wl.c` `droid_resize_note`, `lord-droid-wm resize`).
+  - Tests: `build/droidshare-test` (the verbs' grammar: locale, time zone, settings, sizes, installed packages),
+    `tests/android_sys_model_test.mjs` (locale tags, the settings sent), LordOS-bridge `build/ctl-test` (the socket:
+    grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
+
 ### Changed
 
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
@@ -35,6 +60,14 @@ In development (the latest release is 0.8.10.1-beta).
   <release>`, goes into both `apt-repo.sh build staging|live` lines next to `lordos`, amd64 only.
 
 ### Fixed
+
+- **Android lifecycle, from the review of PR #384** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`, `sdk/android.js`,
+  `server/src/droid/droid_admin.c`; in development). Busy (an install) no longer keeps Android from idling for more than
+  15 minutes in a row (`BUSY_LIMIT_MS`), whatever says it (lord-droid's `busy=` line or a Store job); the Store's jobs
+  are read again on every lifecycle tick, so a finished job is never left "busy". The x86-64 limit is now also on the
+  root side: `android-binder`, `android-image-get`, `android-image-install` and `android-start` answer
+  `android.unsupportedArch` on any other computer before running anything (all 35 languages). `droid-admin-test` no
+  longer depends on the caller's umask.
 
 - **Android was frozen while it started or installed an app** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`,
   `sdk/android.js`, `server/src/droid/droid_admin.c`, `server/src/ui/js_droidsys.c`; in development). The lifecycle froze

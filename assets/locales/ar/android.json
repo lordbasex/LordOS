@@ -53,6 +53,8 @@
   "settings.starting": "جارٍ تشغيل Android…",
   "settings.openAndroidSettings": "فتح إعدادات Android",
   "settings.appsTitle": "تطبيقات Android",
+  "settings.version": "الإصدار {v}",
+  "settings.appInfo": "معلومات التطبيق",
   "action.turnOn": "تشغيل",
   "action.install": "تثبيت",
   "action.update": "تحديث",

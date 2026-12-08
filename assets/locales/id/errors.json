@@ -1076,6 +1076,7 @@
   "android.imageTooBig": "{name} lebih besar dari ukuran image Android yang mungkin",
   "android.imageMismatch": "{name} bukan berkas yang ditandatangani LordOS: tidak dipasang",
   "android.imagesUnavailable": "Image Android LordOS belum tersedia",
+  "android.unsupportedArch": "Untuk saat ini, aplikasi Android memerlukan PC 64-bit (x86-64).",
   "android.downloadFailed": "Unduhan Android gagal ({reason})",
   "android.imageBusy": "Android sudah sedang diunduh",
   "android.noImages": "Sistem Android belum dipasang. Nyalakan aplikasi Android di Pengaturan",

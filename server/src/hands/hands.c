@@ -442,6 +442,9 @@ int hands_native_guard(const char *name) {
         "hands.unhold",
         /* (S7, 2026-12-07) sharing files with an Android app: the person's own, never an agent's or Alma's ('never') */
         "android.share", "android.shareTargets",
+        /* (decision B, 2026-12-08) Android's App info and LordOS's settings into Android change Android's settings: the
+         * person's own ('never' for agents and Alma); launching an app stays the launcher's (Hands rules) */
+        "android.info", "android.applySettings",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since
          * step 3: there is no native that sets them.) */
         "hands.approve", "hands.log",

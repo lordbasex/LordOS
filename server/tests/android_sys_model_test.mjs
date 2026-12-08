@@ -87,6 +87,22 @@ r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 
 eq('busy: not frozen', r.acts, [null, 'freeze']);
 r = run({ phase: 'frozen', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true }]);
 eq('busy: not stopped', r.acts, [null]);
+// busy for longer than BUSY_LIMIT_MS in a row (a stuck job, a stale busy=install): no longer keeps it from idling
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, busy: true },
+  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1, busy: true }, { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS, busy: true }]);
+eq('busy is capped by time', r.acts, [null, null, 'freeze']);
+eq('busySince cleared when not busy', M.step({ phase: 'running', windows: 1, idleSince: 0, readySince: 1, busySince: 5 }, { type: 'tick', now: 9 }).state.busySince, 0);
+
+// what Android follows of LordOS: only values the root side's grammar takes
+eq('locale es + es_AR', M.androidLocaleTag('es', 'es_AR'), 'es-AR');
+eq('locale zh-Hant + zh_TW', M.androidLocaleTag('zh-Hant', 'zh_TW'), 'zh-Hant-TW');
+eq('locale en + es_AR: the region left out', M.androidLocaleTag('en', 'es_AR'), 'en');
+eq('locale es + es_419', M.androidLocaleTag('es', 'es_419'), 'es-419');
+eq('locale junk', [M.androidLocaleTag('english', ''), M.androidLocaleTag('', 'es_AR'), M.androidLocaleTag('es;x', '')], ['', '', '']);
+eq('settings of', M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }),
+  { locale: 'es-AR', tz: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' });
+eq('settings: bad values left out', M.androidSettingsOf({ lang: 'x', zone: '../etc/passwd', dark: 'yes', accent: '#0A84FF' }), {});
+
 
 // ids
 eq('window ids', ['waydroid.org.fdroid.fdroid', 'Waydroid', 'waydroid.', 'org.gnome.X', ''].map(M.isAndroidWindowId), [true, true, false, false, false]);

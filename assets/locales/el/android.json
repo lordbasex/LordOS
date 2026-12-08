@@ -49,6 +49,8 @@
   "settings.starting": "Εκκίνηση του Android…",
   "settings.openAndroidSettings": "Άνοιγμα ρυθμίσεων Android",
   "settings.appsTitle": "Εφαρμογές Android",
+  "settings.version": "Έκδοση {v}",
+  "settings.appInfo": "Πληροφορίες εφαρμογής",
   "action.turnOn": "Ενεργοποίηση",
   "action.install": "Εγκατάσταση",
   "action.update": "Ενημέρωση",

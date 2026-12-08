@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} on suurempi kuin Android-levykuva voi olla",
   "android.imageMismatch": "{name} ei ole LordOSin allekirjoittama tiedosto: sitä ei asennettu",
   "android.imagesUnavailable": "LordOSin Android-levykuvat eivät ole vielä saatavilla",
+  "android.unsupportedArch": "Android-sovellukset vaativat toistaiseksi 64-bittisen PC:n (x86-64).",
   "android.downloadFailed": "Androidin lataus epäonnistui ({reason})",
   "android.imageBusy": "Androidia ladataan jo",
   "android.noImages": "Android-järjestelmää ei ole asennettu. Ota Android-sovellukset käyttöön Asetuksissa",

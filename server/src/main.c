@@ -4509,6 +4509,10 @@ int main(int argc, char **argv) {
             double idd = wl_idle_tick(display_last_activity(), now_ms());
             if (idd >= 0 && (delay < 0 || idd < delay)) delay = idd;
         }
+        {   /* hook N2: an Android app's window resized: its task follows once the size settles */
+            double drd = wl_droid_resize_tick(now_ms());
+            if (drd >= 0 && (delay < 0 || drd < delay)) delay = drd;
+        }
         display_tick(now_ms());             /* screen off, lock and sleep after N minutes (src/hw) */
         wlreclaim_tick(now_ms());           /* memory back from apps out of sight for long (wl/wlreclaim.h), once a minute */
         double hwd = display_timeout(now_ms());

@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} är större än en Android-avbild kan vara",
   "android.imageMismatch": "{name} är inte filen som LordOS signerade: den installerades inte",
   "android.imagesUnavailable": "LordOS Android-avbilder finns inte tillgängliga än",
+  "android.unsupportedArch": "Android-appar kräver tills vidare en 64-bitars dator (x86-64).",
   "android.downloadFailed": "Hämtningen av Android misslyckades ({reason})",
   "android.imageBusy": "Android hämtas redan",
   "android.noImages": "Android-systemet är inte installerat. Slå på Android-appar i Inställningar",

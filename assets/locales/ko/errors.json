@@ -1076,6 +1076,7 @@
   "android.imageTooBig": "{name}이(가) Android 이미지로서는 너무 큽니다",
   "android.imageMismatch": "{name}은(는) LordOS가 서명한 파일이 아니어서 설치하지 않았습니다",
   "android.imagesUnavailable": "LordOS의 Android 이미지는 아직 제공되지 않습니다",
+  "android.unsupportedArch": "현재 Android 앱에는 64비트 PC(x86-64)가 필요합니다.",
   "android.downloadFailed": "Android 다운로드에 실패했습니다({reason})",
   "android.imageBusy": "Android를 이미 다운로드하고 있습니다",
   "android.noImages": "Android 시스템이 설치되지 않았습니다. 설정에서 Android 앱을 켜세요",

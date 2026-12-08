@@ -49,6 +49,8 @@
   "settings.starting": "Sinisimulan ang Android…",
   "settings.openAndroidSettings": "Buksan ang mga setting ng Android",
   "settings.appsTitle": "Mga Android app",
+  "settings.version": "Bersyon {v}",
+  "settings.appInfo": "Impormasyon ng app",
   "action.turnOn": "I-on",
   "action.install": "I-install",
   "action.update": "I-update",

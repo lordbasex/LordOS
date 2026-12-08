@@ -10,6 +10,14 @@
  *   lord.android.shareTargets([path, …])   → { req } ({ packages: [...] } or { why }) or { why }: the installed Android
  *                                           apps whose SEND handlers take these files' types (LordOS's content sniff),
  *                                           as Android answers `lord-droid-wm share-targets`.
+ *   lord.android.info(pkg)                 → { req } ({ ok, code } or { ok: false, why }) or { why }: Android's App info
+ *                                           screen for an installed app (`lord-droid-wm info <pkg>`; person-only)
+ *   lord.android.applySettings({ locale, tz, dark, accent })
+ *                                         → the same: LordOS's own settings into Android (`lord-droid-wm apply-settings
+ *                                           k=v…`, the strict grammar of droidshare.h; person-only)
+ *   lord.android.sync()                    → the same: `lord-droid-wm sync` (the launcher entries and icons from
+ *                                           Android's list, through the control socket)
+ * (decision B, approved 2026-12-08: lord-droid-wm talks to the person's control socket of the running Android.)
  * Paths are checked on the worker as a drop's are (canonical, regular, in the home or the person's mounts, never
  * protected); no path, file or descriptor of the caller's reaches Android. */
 #ifndef _GNU_SOURCE
@@ -18,6 +26,7 @@
 #include "js_android.h"
 #include "../droid/droidshare.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -83,9 +92,63 @@ static JSValue f_share_targets(JSContext *c, JSValueConst t, int argc, JSValueCo
     return answer(c, req, why);
 }
 
+static JSValue verb_answer(JSContext *c, const char *words) {
+    int why = DSH_OK, req = droidshare_verb(words, &why);
+    return answer(c, req, why);
+}
+
+static JSValue f_info(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (argc < 1 || !JS_IsString(argv[0])) return answer(c, -1, DSH_E_APP);
+    const char *pkg = JS_ToCString(c, argv[0]);
+    char words[DSH_PKG_MAX + 16];
+    int ok = pkg && dsh_pkg_ok(pkg);
+    if (ok) snprintf(words, sizeof words, "info %s", pkg);
+    if (pkg) JS_FreeCString(c, pkg);
+    return ok ? verb_answer(c, words) : answer(c, -1, DSH_E_APP);
+}
+
+static JSValue f_sync(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return verb_answer(c, "sync");
+}
+
+/* { locale, tz, dark, accent }: each optional; strings checked by droidshare.h's grammar (dark: a boolean) */
+static JSValue f_apply_settings(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (argc < 1 || !JS_IsObject(argv[0])) return answer(c, -1, DSH_E_APP);
+    char words[400];
+    size_t o = (size_t)snprintf(words, sizeof words, "apply-settings");
+    int n = 0, bad = 0;
+    static const char *const keys[] = { "locale", "tz", "accent" };
+    for (int i = 0; i < 3 && !bad; i++) {
+        JSValue v = JS_GetPropertyStr(c, argv[0], keys[i]);
+        if (JS_IsString(v)) {
+            const char *sv = JS_ToCString(c, v);
+            char kv[128];
+            if (sv && strlen(sv) < 100) {
+                snprintf(kv, sizeof kv, "%s=%s", keys[i], sv);
+                if (dsh_setting_ok(kv) && o + strlen(kv) + 2 < sizeof words) { o += (size_t)snprintf(words + o, sizeof words - o, " %s", kv); n++; }
+                else bad = 1;
+            } else bad = 1;
+            if (sv) JS_FreeCString(c, sv);
+        } else if (!JS_IsUndefined(v) && !JS_IsNull(v)) bad = 1;
+        JS_FreeValue(c, v);
+    }
+    JSValue d = JS_GetPropertyStr(c, argv[0], "dark");
+    if (JS_IsBool(d)) { o += (size_t)snprintf(words + o, sizeof words - o, " dark=%d", JS_ToBool(c, d) ? 1 : 0); n++; }
+    else if (!JS_IsUndefined(d) && !JS_IsNull(d)) bad = 1;
+    JS_FreeValue(c, d);
+    if (bad || !n) return answer(c, -1, DSH_E_APP);
+    return verb_answer(c, words);
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("share", 2, f_share),
     JS_CFUNC_DEF("shareTargets", 1, f_share_targets),
+    JS_CFUNC_DEF("info", 1, f_info),
+    JS_CFUNC_DEF("applySettings", 1, f_apply_settings),
+    JS_CFUNC_DEF("sync", 0, f_sync),
 };
 
 /* lord.android may already hold other members (js_droidsys.c): they are kept, whichever registers first */

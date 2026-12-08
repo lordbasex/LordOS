@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} is groter dan een Android-image kan zijn",
   "android.imageMismatch": "{name} is niet het bestand dat LordOS ondertekende: het is niet geïnstalleerd",
   "android.imagesUnavailable": "De Android-images van LordOS zijn nog niet beschikbaar",
+  "android.unsupportedArch": "Android-apps hebben voorlopig een 64-bits pc (x86-64) nodig.",
   "android.downloadFailed": "Het downloaden van Android is mislukt ({reason})",
   "android.imageBusy": "Android wordt al gedownload",
   "android.noImages": "Het Android-systeem is niet geïnstalleerd. Zet Android-apps aan in Instellingen",

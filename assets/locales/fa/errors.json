@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} بزرگ‌تر از آن است که یک ایمیج Android می‌تواند باشد",
   "android.imageMismatch": "{name} فایلی نیست که LordOS امضا کرده: نصب نشد",
   "android.imagesUnavailable": "ایمیج‌های Android از LordOS هنوز در دسترس نیستند",
+  "android.unsupportedArch": "فعلاً برنامه‌های Android به یک رایانهٔ ۶۴ بیتی (x86-64) نیاز دارند.",
   "android.downloadFailed": "بارگیری Android ناموفق بود ({reason})",
   "android.imageBusy": "Android از قبل در حال بارگیری است",
   "android.noImages": "سیستم Android نصب نیست. برنامه‌های Android را در تنظیمات روشن کنید",

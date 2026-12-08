@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} és més gran del que pot ser una imatge d'Android",
   "android.imageMismatch": "{name} no és el fitxer que va signar LordOS: no s'ha instal·lat",
   "android.imagesUnavailable": "Les imatges d'Android de LordOS encara no estan disponibles",
+  "android.unsupportedArch": "De moment, les aplicacions d'Android necessiten un PC de 64 bits (x86-64).",
   "android.downloadFailed": "Ha fallat la baixada d'Android ({reason})",
   "android.imageBusy": "Android ja s'està baixant",
   "android.noImages": "El sistema Android no està instal·lat. Activa les apps d'Android a la Configuració",

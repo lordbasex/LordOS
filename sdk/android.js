@@ -17,7 +17,7 @@
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
-import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy } from './androidsys.js';
+import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe } from './androidsys.js';
 
 export const LOADING_APP = 'androidstart';
 
@@ -27,6 +27,9 @@ let source = null;
 
 const call = (fn, ...a) => { try { return typeof fn === 'function' ? fn(...a) : undefined; } catch (e) { return undefined; } };
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+// the lifecycle's tick reads the jobs again through this (androidsys.js): a job that ended is never left "busy"
+setAndroidJobsProbe(() => { if (!source) return false; const st = obj(call(source.store)); return Object.keys(obj(st.jobs)).length > 0; });
 
 export function refreshAndroid() {
   if (!source) { androidState.set({ ...EMPTY }); setAndroidJobsBusy(false); return; }
