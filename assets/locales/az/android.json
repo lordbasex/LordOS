@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droid-dən",
   "store.from.izzyondroid": "IzzyOnDroid-dən",
   "store.alsoIn": "Həmçinin {repo} içində",
+  "app.comment": "Android tətbiqi ({pkg})",
+  "app.mainComment": "LordOS-da Android tətbiqləri",
   "store.offTitle": "Android söndürülüb",
   "store.offBody": "Android tətbiqlərini quraşdırmaq üçün Ayarlarda yandırın. Bu arada kataloqa baxa bilərsiniz.",
   "store.openSettings": "Ayarları aç",

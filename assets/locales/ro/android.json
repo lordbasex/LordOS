@@ -122,6 +122,8 @@
   "store.from.fdroid": "Din F-Droid",
   "store.from.izzyondroid": "Din IzzyOnDroid",
   "store.alsoIn": "Și în {repo}",
+  "app.comment": "Aplicație Android ({pkg})",
+  "app.mainComment": "Aplicații Android pe LordOS",
   "store.offTitle": "Android este dezactivat",
   "store.offBody": "Activați aplicațiile Android din Setări pentru a le instala. Între timp puteți răsfoi catalogul.",
   "store.openSettings": "Deschide Setările",

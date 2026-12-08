@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droid سے",
   "store.from.izzyondroid": "IzzyOnDroid سے",
   "store.alsoIn": "{repo} میں بھی",
+  "app.comment": "Android ایپ ({pkg})",
+  "app.mainComment": "LordOS پر Android ایپس",
   "store.offTitle": "Android بند ہے",
   "store.offBody": "Android ایپس انسٹال کرنے کے لیے انہیں ترتیبات میں آن کریں۔ اس دوران آپ کیٹلاگ دیکھ سکتے ہیں۔",
   "store.openSettings": "ترتیبات کھولیں",

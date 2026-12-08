@@ -120,6 +120,8 @@
   "store.from.fdroid": "Daripada F-Droid",
   "store.from.izzyondroid": "Daripada IzzyOnDroid",
   "store.alsoIn": "Juga dalam {repo}",
+  "app.comment": "Apl Android ({pkg})",
+  "app.mainComment": "Apl Android di LordOS",
   "store.offTitle": "Android dimatikan",
   "store.offBody": "Hidupkan apl Android dalam Tetapan untuk memasangnya. Sementara itu anda boleh melihat katalog.",
   "store.openSettings": "Buka Tetapan",

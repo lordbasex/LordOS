@@ -121,6 +121,8 @@
   "store.from.fdroid": "From F-Droid",
   "store.from.izzyondroid": "From IzzyOnDroid",
   "store.alsoIn": "Also in {repo}",
+  "app.comment": "Android app ({pkg})",
+  "app.mainComment": "Android apps on LordOS",
   "store.offTitle": "Android is turned off",
   "store.offBody": "Turn on Android apps in Settings to install them. You can look at the catalog meanwhile.",
   "store.openSettings": "Open Settings",

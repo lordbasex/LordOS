@@ -121,6 +121,8 @@
   "store.from.fdroid": "Kutoka F-Droid",
   "store.from.izzyondroid": "Kutoka IzzyOnDroid",
   "store.alsoIn": "Pia ipo katika {repo}",
+  "app.comment": "Programu ya Android ({pkg})",
+  "app.mainComment": "Programu za Android kwenye LordOS",
   "store.offTitle": "Android imezimwa",
   "store.offBody": "Washa programu za Android kwenye Mipangilio ili kuzisakinisha. Kwa sasa unaweza kutazama katalogi.",
   "store.openSettings": "Fungua Mipangilio",

@@ -121,6 +121,8 @@
   "store.from.fdroid": "Από το F-Droid",
   "store.from.izzyondroid": "Από το IzzyOnDroid",
   "store.alsoIn": "Επίσης στο {repo}",
+  "app.comment": "Εφαρμογή Android ({pkg})",
+  "app.mainComment": "Εφαρμογές Android στο LordOS",
   "store.offTitle": "Το Android είναι απενεργοποιημένο",
   "store.offBody": "Ενεργοποιήστε τις εφαρμογές Android στις Ρυθμίσεις για να τις εγκαταστήσετε. Στο μεταξύ μπορείτε να δείτε τον κατάλογο.",
   "store.openSettings": "Άνοιγμα Ρυθμίσεων",

@@ -121,6 +121,8 @@
   "store.from.fdroid": "Van F-Droid",
   "store.from.izzyondroid": "Van IzzyOnDroid",
   "store.alsoIn": "Ook in {repo}",
+  "app.comment": "Android-app ({pkg})",
+  "app.mainComment": "Android-apps op LordOS",
   "store.offTitle": "Android staat uit",
   "store.offBody": "Zet Android-apps aan in Instellingen om ze te installeren. Ondertussen kun je de catalogus bekijken.",
   "store.openSettings": "Instellingen openen",

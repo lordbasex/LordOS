@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droidista",
   "store.from.izzyondroid": "IzzyOnDroidista",
   "store.alsoIn": "Myös kohteessa {repo}",
+  "app.comment": "Android-sovellus ({pkg})",
+  "app.mainComment": "Android-sovellukset LordOS:ssä",
   "store.offTitle": "Android on pois päältä",
   "store.offBody": "Ota Android-sovellukset käyttöön Asetuksissa asentaaksesi ne. Voit sillä välin selata luetteloa.",
   "store.openSettings": "Avaa Asetukset",

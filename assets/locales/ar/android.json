@@ -125,6 +125,8 @@
   "store.from.fdroid": "من F-Droid",
   "store.from.izzyondroid": "من IzzyOnDroid",
   "store.alsoIn": "متوفر أيضًا في {repo}",
+  "app.comment": "تطبيق Android ({pkg})",
+  "app.mainComment": "تطبيقات Android على LordOS",
   "store.offTitle": "Android متوقف",
   "store.offBody": "فعّل تطبيقات Android في الإعدادات لتثبيتها. يمكنك تصفّح الكتالوج في الأثناء.",
   "store.openSettings": "فتح الإعدادات",

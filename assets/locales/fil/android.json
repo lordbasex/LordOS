@@ -121,6 +121,8 @@
   "store.from.fdroid": "Mula sa F-Droid",
   "store.from.izzyondroid": "Mula sa IzzyOnDroid",
   "store.alsoIn": "Nasa {repo} din",
+  "app.comment": "App ng Android ({pkg})",
+  "app.mainComment": "Mga app ng Android sa LordOS",
   "store.offTitle": "Naka-off ang Android",
   "store.offBody": "I-on ang mga app ng Android sa Settings para ma-install ang mga ito. Samantala, maaari mong tingnan ang catalog.",
   "store.openSettings": "Buksan ang Settings",

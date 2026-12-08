@@ -120,6 +120,8 @@
   "store.from.fdroid": "Từ F-Droid",
   "store.from.izzyondroid": "Từ IzzyOnDroid",
   "store.alsoIn": "Cũng có trong {repo}",
+  "app.comment": "Ứng dụng Android ({pkg})",
+  "app.mainComment": "Ứng dụng Android trên LordOS",
   "store.offTitle": "Android đang tắt",
   "store.offBody": "Hãy bật ứng dụng Android trong Cài đặt để cài đặt chúng. Trong lúc đó bạn có thể xem danh mục.",
   "store.openSettings": "Mở Cài đặt",

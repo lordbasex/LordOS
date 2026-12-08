@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droid'den",
   "store.from.izzyondroid": "IzzyOnDroid'den",
   "store.alsoIn": "Ayrıca {repo} içinde",
+  "app.comment": "Android uygulaması ({pkg})",
+  "app.mainComment": "LordOS'ta Android uygulamaları",
   "store.offTitle": "Android kapalı",
   "store.offBody": "Android uygulamalarını yüklemek için Ayarlar'da açın. Bu arada kataloğa göz atabilirsiniz.",
   "store.openSettings": "Ayarlar'ı aç",

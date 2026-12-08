@@ -121,6 +121,8 @@
   "store.from.fdroid": "Från F-Droid",
   "store.from.izzyondroid": "Från IzzyOnDroid",
   "store.alsoIn": "Finns även i {repo}",
+  "app.comment": "Android-app ({pkg})",
+  "app.mainComment": "Android-appar på LordOS",
   "store.offTitle": "Android är avstängt",
   "store.offBody": "Slå på Android-appar i Inställningar för att installera dem. Under tiden kan du titta i katalogen.",
   "store.openSettings": "Öppna Inställningar",

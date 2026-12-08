@@ -120,6 +120,8 @@
   "store.from.fdroid": "F-Droid에서 제공",
   "store.from.izzyondroid": "IzzyOnDroid에서 제공",
   "store.alsoIn": "{repo}에도 있음",
+  "app.comment": "Android 앱 ({pkg})",
+  "app.mainComment": "LordOS의 Android 앱",
   "store.offTitle": "Android가 꺼져 있습니다",
   "store.offBody": "앱을 설치하려면 설정에서 Android 앱을 켜세요. 그동안 카탈로그는 둘러볼 수 있습니다.",
   "store.openSettings": "설정 열기",

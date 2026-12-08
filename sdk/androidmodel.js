@@ -58,6 +58,17 @@ export function androidOfEntry(a) {
   return null;
 }
 
+// lord-droid-wm's own English Comment= lines (an app's "Android app (<package>)", the whole UI's): LordOS says them in the
+// person's language instead (ws235 e2e: Store → Installed showed the English line). Any other comment is the app's
+// own and stays. → { key, vars } for t(), or null.
+export function androidCommentKey(comment, android) {
+  if (!android) return null;
+  const c = String(comment || '').trim();
+  if (android.pkg) return !c || c === `Android app (${android.pkg})` ? { key: 'android.app.comment', vars: { pkg: android.pkg } } : null;
+  if (android.main) return !c || /^Android apps on \S+$/.test(c) ? { key: 'android.app.mainComment', vars: {} } : null;
+  return null;
+}
+
 // ---- the launcher ----
 
 // The launcher's list split in two, each in the order it came: { apps, android } (the "Android apps" section after the

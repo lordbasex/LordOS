@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droid থেকে",
   "store.from.izzyondroid": "IzzyOnDroid থেকে",
   "store.alsoIn": "{repo}-এও আছে",
+  "app.comment": "Android অ্যাপ ({pkg})",
+  "app.mainComment": "LordOS-এ Android অ্যাপ",
   "store.offTitle": "Android বন্ধ আছে",
   "store.offBody": "Android অ্যাপ ইনস্টল করতে সেটিংসে সেগুলো চালু করুন। ততক্ষণ ক্যাটালগ দেখতে পারেন।",
   "store.openSettings": "সেটিংস খুলুন",

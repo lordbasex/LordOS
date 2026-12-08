@@ -121,6 +121,8 @@
   "store.from.fdroid": "De F-Droid",
   "store.from.izzyondroid": "D’IzzyOnDroid",
   "store.alsoIn": "També a {repo}",
+  "app.comment": "Aplicació d’Android ({pkg})",
+  "app.mainComment": "Aplicacions d’Android a LordOS",
   "store.offTitle": "Android està desactivat",
   "store.offBody": "Activa les aplicacions d’Android a la Configuració per instal·lar-les. Mentrestant, pots mirar el catàleg.",
   "store.openSettings": "Obre la Configuració",

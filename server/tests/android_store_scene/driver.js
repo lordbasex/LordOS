@@ -149,6 +149,9 @@
     const onRow = (label) => outer(allText(label).map(box).filter((b) => Math.abs(b[1] + b[3] / 2 - py) < 24)).length;
     step('Store → Installed: Update and one Remove on Parley\'s row', py > 0 && onRow(sdk.t('android.action.update')) === 1 && onRow(sdk.t('store.remove')) === 1,
       `update ${onRow(sdk.t('android.action.update'))} remove ${onRow(sdk.t('store.remove'))}`);
+    // ws235: lord-droid-wm's English Comment= isn't shown: the catalog's summary, else LordOS's own line
+    step('Store → Installed: the summary, or the entry\'s line in the person\'s language', !!shownText('Parley, a made-up app')
+      && !!shownText(sdk.t('android.app.comment', { pkg: 'org.example.stuck' })) && (sdk.locale.get().lang === 'en' || !shownText('Android app (org.example.stuck)')));
     step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
     await shot('all-installed');
     // ws235: a removal that fails says why under its row (it used to end with nothing on screen)

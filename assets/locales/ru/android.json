@@ -122,6 +122,8 @@
   "store.from.fdroid": "Из F-Droid",
   "store.from.izzyondroid": "Из IzzyOnDroid",
   "store.alsoIn": "Есть также в {repo}",
+  "app.comment": "Приложение Android ({pkg})",
+  "app.mainComment": "Приложения Android в LordOS",
   "store.offTitle": "Android выключен",
   "store.offBody": "Включите приложения Android в Настройках, чтобы устанавливать их. А пока можно просмотреть каталог.",
   "store.openSettings": "Открыть Настройки",

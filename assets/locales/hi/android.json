@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droid से",
   "store.from.izzyondroid": "IzzyOnDroid से",
   "store.alsoIn": "{repo} में भी",
+  "app.comment": "Android ऐप ({pkg})",
+  "app.mainComment": "LordOS पर Android ऐप",
   "store.offTitle": "Android बंद है",
   "store.offBody": "Android ऐप्स इंस्टॉल करने के लिए उन्हें सेटिंग्स में चालू करें। तब तक आप कैटलॉग देख सकते हैं।",
   "store.openSettings": "सेटिंग्स खोलें",

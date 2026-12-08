@@ -15,6 +15,7 @@ entry() {   # package name
 Type=Application
 Version=1.5
 Name=$2
+Comment=Android app ($1)
 Exec=true
 Icon=$H/.local/share/lordos/android/icons/$1.png
 Categories=X-LordOS-Android;

@@ -362,4 +362,13 @@ t('the pictures queue: an open page first, cards that left dropped (ws235 slow p
   assert.ok(!M.assetMayStart([], 0));
 });
 
+t('lord-droid-wm\'s English Comment= said by LordOS instead (ws235)', () => {
+  assert.deepEqual(M.androidCommentKey('Android app (me.hackerchick.catima)', { pkg: 'me.hackerchick.catima' }), { key: 'android.app.comment', vars: { pkg: 'me.hackerchick.catima' } });
+  assert.deepEqual(M.androidCommentKey('', { pkg: 'org.example.app' }), { key: 'android.app.comment', vars: { pkg: 'org.example.app' } });
+  assert.equal(M.androidCommentKey('A loyalty card wallet', { pkg: 'me.hackerchick.catima' }), null);              // the app's own stays
+  assert.equal(M.androidCommentKey('Android app (org.other.app)', { pkg: 'me.hackerchick.catima' }), null);        // not its own line
+  assert.deepEqual(M.androidCommentKey('Android apps on LordOS', { main: true }), { key: 'android.app.mainComment', vars: {} });
+  assert.equal(M.androidCommentKey('Android app (x.y)', null), null);
+});
+
 console.log(`android-model-test: ${n} groups ok`);

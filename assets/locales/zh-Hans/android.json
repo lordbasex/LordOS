@@ -120,6 +120,8 @@
   "store.from.fdroid": "来自 F-Droid",
   "store.from.izzyondroid": "来自 IzzyOnDroid",
   "store.alsoIn": "也在 {repo} 中",
+  "app.comment": "Android 应用（{pkg}）",
+  "app.mainComment": "LordOS 上的 Android 应用",
   "store.offTitle": "Android 已关闭",
   "store.offBody": "请在设置中开启 Android 应用以安装它们。在此期间您可以浏览目录。",
   "store.openSettings": "打开设置",

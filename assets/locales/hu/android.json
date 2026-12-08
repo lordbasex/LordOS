@@ -121,6 +121,8 @@
   "store.from.fdroid": "F-Droidról",
   "store.from.izzyondroid": "IzzyOnDroidról",
   "store.alsoIn": "Elérhető itt is: {repo}",
+  "app.comment": "Android-alkalmazás ({pkg})",
+  "app.mainComment": "Android-alkalmazások a LordOS-en",
   "store.offTitle": "Az Android ki van kapcsolva",
   "store.offBody": "Kapcsolja be az Android-alkalmazásokat a Beállításokban a telepítésükhöz. Addig megnézheti a katalógust.",
   "store.openSettings": "Beállítások megnyitása",

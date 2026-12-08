@@ -324,6 +324,10 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   // the kind, and a LordOS app's or package's own version (manifest "version")
   // an Android app the Store installed: its version too (the catalog's name for it)
   const adRecord = useStore(androidStore.state, (st) => st.record);
+  // an Android app the catalog knows: its summary (in the person's language when the repository has it), else the
+  // entry's line (said by LordOS, sdk/apps.js)
+  const adById = useStore(androidStore.state, (st) => st.byId);
+  const adSummary = (a) => (a.android && a.android.pkg && adById.get(a.android.pkg)?.summary) || '';
   const adVersion = (a) => { const r = a.android && adRecord[a.android.pkg]; return r ? androidStore.versionLabel(a.android.pkg, r.versionCode) : ''; };
   const kind = (a) => (a.android ? (adVersion(a) ? tr('store.kindVersion', { kind: tr('store.kind.android'), v: adVersion(a) }) : tr('store.kind.android')) : a.version && a.kind !== 'linux' ? tr('store.kindVersion', { kind: tr(`store.kind.${a.kind}`), v: a.version }) : tr(`store.kind.${a.kind}`));
   const builtin = (a) => a.kind === 'lordos' && isSystemApp(a.id);
@@ -341,7 +345,7 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
       <AndroidListOutcome shown={shown.slice(0, limit).filter((a) => a.android && a.android.pkg).map((a) => a.android.pkg)} />
       <List count={null} empty={!only && filter === 'off' ? tr('store.off.none') : query.trim() || !empty ? tr('store.debian.none') : empty}>
         {shown.slice(0, limit).map((a) => (
-          <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={a.comment || a.genericName || ''}
+          <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={adSummary(a) || a.comment || a.genericName || ''}
             extra={a.off ? `${kind(a)} · ${tr('store.off.badge')}` : kind(a)}
             below={removing === a.id ? (a.android ? <RemoveAsk name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
               : a.kind === 'flatpak'

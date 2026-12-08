@@ -120,6 +120,8 @@
   "store.from.fdroid": "F-Droid 提供",
   "store.from.izzyondroid": "IzzyOnDroid 提供",
   "store.alsoIn": "{repo} にもあります",
+  "app.comment": "Android アプリ（{pkg}）",
+  "app.mainComment": "LordOS の Android アプリ",
   "store.offTitle": "Android はオフです",
   "store.offBody": "インストールするには、設定で Android アプリをオンにしてください。それまではカタログを閲覧できます。",
   "store.openSettings": "設定を開く",

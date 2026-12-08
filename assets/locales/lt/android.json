@@ -122,6 +122,8 @@
   "store.from.fdroid": "Iš F-Droid",
   "store.from.izzyondroid": "Iš IzzyOnDroid",
   "store.alsoIn": "Taip pat yra {repo}",
+  "app.comment": "Android programa ({pkg})",
+  "app.mainComment": "Android programos sistemoje LordOS",
   "store.offTitle": "Android išjungtas",
   "store.offBody": "Įjunkite Android programas Nustatymuose, kad galėtumėte jas įdiegti. Tuo metu galite peržiūrėti katalogą.",
   "store.openSettings": "Atidaryti Nustatymus",

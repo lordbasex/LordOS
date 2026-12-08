@@ -121,6 +121,8 @@
   "store.from.fdroid": "از F-Droid",
   "store.from.izzyondroid": "از IzzyOnDroid",
   "store.alsoIn": "در {repo} هم هست",
+  "app.comment": "برنامهٔ Android ({pkg})",
+  "app.mainComment": "برنامه‌های Android در LordOS",
   "store.offTitle": "Android خاموش است",
   "store.offBody": "برای نصب برنامه‌های Android، آن‌ها را در تنظیمات روشن کنید. تا آن موقع می‌توانید فهرست را ببینید.",
   "store.openSettings": "باز کردن تنظیمات",

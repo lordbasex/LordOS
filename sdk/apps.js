@@ -34,7 +34,7 @@ import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
-import { androidOfEntry, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
+import { androidOfEntry, androidCommentKey, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, LOADING_APP } from './android.js';
 
@@ -148,7 +148,14 @@ function readLinux() {
     const android = androidOfEntry({ desktopId: a.id, categories: a.categories });
     // icon: '' — the exported file is never a picture as it is (a theme drawing `icon` would decode it); only the
     // re-encoded one, through Icon (sdk/androidicon.js)
-    if (android) return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: false, android, icon: '', Icon: androidIcon(android.pkg || '', a.name) };
+    if (android) {
+      const item = { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: false, android, icon: '', Icon: androidIcon(android.pkg || '', a.name) };
+      // lord-droid-wm's English "Android app (<package>)": said in the person's language, read when shown (a language
+      // change needs no new list)
+      const ck = androidCommentKey(a.comment, android);
+      if (ck) Object.defineProperties(item, { comment: { get: () => t(ck.key, ck.vars), enumerable: true }, commentLocal: { value: true, enumerable: true } });
+      return item;
+    }
     const Icon = iconFromFile(a.icon, a.name);
     return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: !!a.terminal, Icon: a.terminal ? withTerminalMark(Icon) : Icon };
   });
