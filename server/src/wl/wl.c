@@ -77,6 +77,7 @@
 #include "tkdetect.h"
 #include "../ui/gtktheme.h"
 #include "urilist.h"
+#include "../droid/droidshare.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -2866,9 +2867,11 @@ typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; i
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
+static void droid_client_gone(struct wl_client *c);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
     dnd_client_gone(data);
+    droid_client_gone(data);
     wl_list_remove(&l->link);
     free(wl_container_of(l, (ClientInfo *)NULL, gone));
 }
@@ -5674,6 +5677,7 @@ static struct {
     uint32_t xacts;                     /* the actions that X app's drag allows */
     int xmoved;                         /* the pointer moved since it began: focus is where it is */
     int button;                         /* the button whose press started it: its release drops (seatbtn.h) */
+    Surf *android;                      /* over an Android app's window: lord-server takes the drop itself (droid_drop) */
 } drag;
 /* An X app's drag: its MIME types (named by xwm), and which drag they belong to */
 static char xsrc_mimes[MAX_MIMES][256];
@@ -5714,6 +5718,7 @@ static struct {
     size_t text_len, data_len;
     char name[DNDG_NAME_MAX + 1];       /* that file's name (dndg_data_name) */
     int done;                           /* what was read: DNDG_FILES, DNDG_TEXT or DNDG_DATA (0 nothing) */
+    char droid[DSH_PKG_MAX + 1];        /* dropped on that Android app's window: its files go to droidshare, not to JS */
 } in_drop = { .fd = -1 };
 
 /* the types of the drag that may give LordOS something: its Source's, or the X app's (xsrc_mimes) */
@@ -5890,8 +5895,10 @@ static int dnd_relays_files(struct wl_client *c) {
 }
 
 /* Who may take the drag: a Wayland app's surface; a drag without a source stays inside the client that started it. */
+static int droid_client(struct wl_client *c);
 static int dnd_takes(Surf *t) {
     if (!t || t->client == xwl_client || app_of_client(t->client)) return 0;
+    if (droid_client(t->client)) return 0;     /* Android never gets a data offer: no host path or fd reaches it (S1) */
     return drag.src || drag.lord || drag.xsrc || t->client == drag.client;
 }
 /* An X window under a drag of Files or of a Wayland app: XDND (xwm.c). An X app's own drag icon never is. */
@@ -5941,7 +5948,15 @@ static void dnd_over_lord(void) {
     if (wl_resource_get_version(drag.src->res) >= 3) wl_data_source_send_action(drag.src->res, DND_COPY);
 }
 
+static void droid_hover(Surf *t);
 static void dnd_focus(Surf *t, float lx, float ly) {
+    /* over an Android app's window a drag of files from Files or a Linux app is lord-server's (droid_drop) */
+    if (t && (drag.lord || drag.src) && !drag.xsrc && droid_client(t->client)) {
+        if (drag.focus || drag.over_lord) dnd_leave();
+        droid_hover(t);
+        return;
+    }
+    if (drag.android) droid_hover(NULL);
     if (t != drag.focus && t && !dnd_takes(t) && !dnd_x_target(t)) t = NULL;
     if (t == drag.focus) {
         if (t && drag.xtarget) xwm_dnd_motion((int)lroundf(last_x), (int)lroundf(last_y), dnd_x_want());
@@ -5999,6 +6014,7 @@ static void dnd_cancel(void) {
  * text, DNDG_DATA_MAX of one file's bytes, from the event loop, within DNDG_READ_MS), and what it gave goes to JS
  * ("filesdrop" on window 0, { kind }). A drop not claimed at its release, or that takes too long or gives nothing
  * (a file list without one local path, for a taker of files only), is cancelled to its source. */
+static void droid_share(const char *pkg, const char *paths, int n, int why);
 static void in_drop_close(void) {
     if (in_drop.ev) wl_event_source_remove(in_drop.ev);
     if (in_drop.timer) wl_event_source_remove(in_drop.timer);
@@ -6022,6 +6038,7 @@ static void in_drop_forget(void) {
 }
 /* the drop ends without files: its source (if it lives) is told cancelled */
 static void in_drop_cancel(void) {
+    in_drop.droid[0] = 0;
     if (in_drop.src) wl_data_source_send_cancelled(in_drop.src->res);
     in_drop.src = NULL;
     if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(0, 0); }
@@ -6091,6 +6108,14 @@ static int in_drop_ready(int fd, uint32_t mask, void *data) {
     if (in_drop.x) { in_drop.x = 0; xwm_xdrag_finished(ok != 0, DND_COPY); }
     in_drop_close();
     dndg_reset(&in_drop.gate);
+    if (in_drop.droid[0]) {             /* dropped on an Android app's window: copied and shared by lord-server */
+        char pkg[DSH_PKG_MAX + 1];
+        snprintf(pkg, sizeof pkg, "%s", in_drop.droid);
+        in_drop.droid[0] = 0;
+        droid_share(pkg, ok == DNDG_FILES ? in_drop.paths : NULL, ok == DNDG_FILES ? in_drop.npaths : 0, DSH_OK);
+        in_drop_forget();
+        return 0;
+    }
     if (ok) {
         in_drop.done = ok;
         emit_id(0, "filesdrop", ok == DNDG_FILES ? "{\"kind\":\"files\"}" : ok == DNDG_TEXT ? "{\"kind\":\"text\"}" : "{\"kind\":\"data\"}");
@@ -6161,7 +6186,106 @@ char *wl_drop_take_data(size_t *len, char *name, size_t n) {
 }
 void wl_drop_clear(void) { in_drop_forget(); }
 
+/* ---- files dropped on an Android app's window (S1; droid/droidshare.h) ----
+ * Android's windows are the clients that came in through the security context whose engine is "lordos.android"
+ * (lord-droid's own socket for Android, X9), never an app id alone; the package is the one in that window's app id
+ * ("waydroid.<package>"). No data offer ever reaches Android (dnd_takes): lord-server takes the drop itself, only at a
+ * release of the person's own pointer (wl_pointer_person; never the remote desktop, Hands or a test hook) and never
+ * while an AI agent's input is the last input; a drag of an isolated, sandboxed or X app is refused. The files are
+ * copied by droidshare on a worker; JS hears 'androidshare' on window 0 ({ req, pkg } or { why, pkg }). */
+static int ptr_person;                  /* the pointer input being handled comes from this computer's own devices */
+void wl_pointer_person(int on) { ptr_person = !!on; }
+static int droid_client(struct wl_client *c) {
+    const SecMeta *sm = c ? secctx_of(c) : NULL;
+    return sm && dsh_engine_android(sm->engine);
+}
+/* the package of an Android window (its toplevel's app id), 0; -1 none (the whole Android UI's window included) */
+static int droid_pkg(Surf *t, char *pkg, size_t n) {
+    Surf *top = t ? toplevel_of(t) : NULL;
+    if (!top) top = t;
+    return top && droid_client(top->client) ? dsh_app_pkg(top->app_id, pkg, n) : -1;
+}
+/* the source is told a copy would be taken over an Android window (its files' list), and no longer once off it */
+static void droid_hover(Surf *t) {
+    int was = drag.android != NULL;
+    drag.android = t;
+    if (!drag.src || drag.contained || dnd_contained(wl_resource_get_client(drag.src->res))) return;
+    if (t && !was) {
+        int files = 0;
+        for (int i = 0; i < drag.src->nmimes; i++) if (!strcmp(drag.src->mimes[i], MIME_URIS)) files = 1;
+        if (!files) return;
+        wl_data_source_send_target(drag.src->res, MIME_URIS);
+        if (wl_resource_get_version(drag.src->res) >= 3) wl_data_source_send_action(drag.src->res, DND_COPY);
+    } else if (!t && was) wl_data_source_send_target(drag.src->res, NULL);
+}
+static void droid_share(const char *pkg, const char *paths, int n, int why) {
+    char json[DSH_PKG_MAX + 96];
+    int req = -1;
+    if (!why && (n <= 0 || !paths)) why = DSH_E_NONE;
+    if (!why) req = droidshare_start(pkg, paths, n, &why);
+    if (req > 0) snprintf(json, sizeof json, "{\"req\":%d,\"pkg\":\"%s\"}", req, pkg);
+    else snprintf(json, sizeof json, "{\"why\":\"%s\",\"pkg\":\"%s\"}", dsh_why_word(why), dsh_pkg_ok(pkg) ? pkg : "");
+    if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: drop on Android: %s\n", json);
+    emit_id(0, "androidshare", json);
+}
+static void droid_drop(void) {
+    Surf *t = drag.android;
+    char pkg[DSH_PKG_MAX + 1] = "";
+    int agent = hands_agent_owns_input();
+    if (droid_pkg(t, pkg, sizeof pkg)) {           /* the whole Android UI, or nothing known: nowhere to share */
+        if (drag.src) wl_data_source_send_cancelled(drag.src->res);
+        dnd_end();
+        droid_share("", NULL, 0, DSH_E_APP);
+        return;
+    }
+    if (drag.lord) {                                /* Files' (or the desktop's) own paths */
+        size_t plen = 0;
+        int cut = 0, count = 0;
+        char *paths = lord_uris ? uril_parse(lord_uris, lord_uris_len, 0, &cut, &plen, &count) : NULL;
+        int why = dsh_drop_gate(ptr_person, agent, 0, paths ? count : 0);
+        dnd_end();
+        droid_share(pkg, paths, why ? 0 : count, why);
+        free(paths);
+        return;
+    }
+    Source *src = drag.src;
+    int contained = !src || drag.contained || dnd_contained(wl_resource_get_client(src->res));
+    int why = dsh_drop_gate(ptr_person, agent, contained, 1);
+    dnd_end();
+    if (why) {
+        if (src) wl_data_source_send_cancelled(src->res);
+        droid_share(pkg, NULL, 0, why);
+        return;
+    }
+    /* a Linux app's list, read as for a drop on LordOS (in_drop), then handed to droidshare instead of JS */
+    in_drop_cancel();
+    in_drop.src = src;
+    dndg_drop(&in_drop.gate);
+    snprintf(in_drop.droid, sizeof in_drop.droid, "%s", pkg);
+    if (!wl_drop_claim(DNDG_FILES)) {
+        in_drop_cancel();
+        droid_share(pkg, NULL, 0, DSH_E_NONE);
+    }
+}
+/* Android stopped (its last Wayland client left): every drop folder goes (S2) */
+static void droid_client_gone(struct wl_client *c) {
+    if (!droid_client(c)) return;
+    struct wl_client *o;
+    wl_client_for_each(o, wl_display_get_client_list(dpy)) if (o != c && droid_client(o)) return;
+    droidshare_sweep(1);
+}
+/* the drops the apps read (their copies gone) and those over 24 h, once a minute (S2) */
+static struct wl_event_source *droid_sweep_timer;
+static int droid_sweep_tick(void *data) {
+    (void)data;
+    droidshare_sweep(0);
+    if (droid_sweep_timer) wl_event_source_timer_update(droid_sweep_timer, 60000);
+    return 0;
+}
+
+static void droid_drop(void);
 static void dnd_drop(void) {
+    if (drag.android) { droid_drop(); return; }
     if (drag.xtarget) {                 /* an X window: XdndDrop if its last status took it */
         if (!xwm_dnd_drop()) { dnd_cancel(); return; }
         xdt.dropped = 1;
@@ -6300,6 +6424,7 @@ static void dnd_surface_gone(Surf *s) {
     if (press_surf == s) { press_surf = NULL; npress = 0; }
     if (drag.icon == s) { dnd_icon_damage(); drag.icon = NULL; }
     if (drag.focus == s) dnd_leave();
+    if (drag.android == s) drag.android = NULL;
 }
 static void dev_gone(struct wl_resource *r) {
     if (drag.dev == r) drag.dev = NULL;
@@ -8231,6 +8356,9 @@ int wl_start(void) {
     bgeffect_globals(dpy);              /* and blur behind a window where it can be drawn */
     xwshell_globals(dpy);               /* xwayland-shell-v1: Xwayland's windows matched to their surfaces (xwshell.c) */
     secctx_init(dpy, may_secctx);       /* a sandbox's own socket per app (secctx.c) */
+    /* the clean-up of the files shared with Android apps (droid/droidshare.h, S2) */
+    if (!droid_sweep_timer && (droid_sweep_timer = wl_event_loop_add_timer(loop, droid_sweep_tick, NULL)))
+        wl_event_source_timer_update(droid_sweep_timer, 60000);
     wlfixes_init(dpy);                  /* wl_fixes: a client destroys a registry it no longer needs (wlfixes.c) */
     wlt_globals(dpy, timing_slot);      /* fifo, commit timing, tearing control, content type (timing.c) */
     drmlease_init(dpy, &(DrmlHooks){ drml_trusted, drml_identity, drml_ask });   /* a VR headset, if allowed (after secctx) */
