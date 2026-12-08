@@ -6,6 +6,7 @@
 #include "droid_admin.h"
 #include "../imager/imgverify.h"
 #include "../pkg/crypto.h"
+#include "../pkg/http.h"
 
 #ifndef DROIDA_KEY
 #include "../sec/codesig.h"
@@ -37,6 +38,7 @@ extern const uint8_t DROIDA_KEY[32];
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/fsuid.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
@@ -380,6 +382,109 @@ void droid_act_image_install(const AdminReq *r, const char *arg, size_t len) {
     else fsync(dfd);
     close(dfd);
     if (bad == 3 || bad == 2) admin_err("android.imageMismatch", "name", file, NULL);
+    else if (bad) admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL);
+    else admin_ok("android.imageInstalled", "slot", arg, NULL);
+}
+
+/* ---- X11: the images from LordOS's own host ----
+ *
+ * The URL is built here from compiled-in parts only: https://lordos.org/android/<series>/ + SHA256SUMS, SHA256SUMS.sig
+ * and the slot's file name. fetch_batch's child (nobody, in the Store's network scope) brings the bytes; root writes
+ * them under images/, checks the list's signature with the release key and the image's whole SHA-256 against it, and
+ * only then renames it into place. A cut download is continued next time (its .part is kept). */
+static void get_progress(uint64_t done, uint64_t total, void *ud) {
+    int *last = ud;
+    int pct = total ? (int)(done * 100 / total) : 0;
+    if (pct == *last) return;
+    *last = pct;
+    admin_say("PROGRESS", "%d", pct);                   /* i18n-ok: parsed by sdk/admin.js */
+}
+
+static int fetch_reason(const FetchItem *it, char *why, size_t n) {
+    if (it->status == 404) return 1;                    /* not published (yet) */
+    snprintf(why, n, "%s", it->err[0] ? it->err : it->status ? "status" : "connect");
+    return 0;
+}
+
+static char *read_root_small(const char *path, size_t cap, ssize_t *n) {
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    char *b = fd >= 0 ? malloc(cap) : NULL;
+    struct stat st;
+    *n = -1;
+    if (b && !fstat(fd, &st) && DROIDA_ROOT_OK(st)) *n = read_small(fd, b, cap);
+    if (fd >= 0) close(fd);
+    if (*n < 0) { free(b); return NULL; }
+    return b;
+}
+
+void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
+    (void)r;
+    int slot = droida_slot(arg, len);
+    if (slot < 0) { admin_err("android.badSlot", NULL); return; }
+    const char *file = droida_slot_file(slot), *target = droida_slot_target(slot);
+    int dfd = images_dir();
+    if (dfd < 0) { admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL); return; }
+    int lk = openat(dfd, ".get.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (lk < 0 || flock(lk, LOCK_EX | LOCK_NB)) { if (lk >= 0) close(lk); close(dfd); admin_err("android.imageBusy", NULL); return; }
+    FetchItem it[2];
+    memset(it, 0, sizeof it);
+    snprintf(it[0].url, sizeof it[0].url, "%s%s", DROIDA_IMAGE_BASE, DROIDA_SUMS);
+    snprintf(it[0].dest, sizeof it[0].dest, "%s/images/.sums.get", DROIDA_VAR);
+    it[0].max = IMG_SUMS_MAX;
+    snprintf(it[1].url, sizeof it[1].url, "%s%s", DROIDA_IMAGE_BASE, DROIDA_SIG);
+    snprintf(it[1].dest, sizeof it[1].dest, "%s/images/.sig.get", DROIDA_VAR);
+    it[1].max = IMG_SIG_MAX;
+    fetch_batch(it, 2, NULL, NULL);
+    char why[200] = "";
+    ssize_t sn = -1, gn = -1;
+    char *sums = NULL, *sig = NULL;
+    int gone = 0;
+    for (int i = 0; i < 2 && !why[0] && !gone; i++) if (it[i].status != 200) gone = fetch_reason(&it[i], why, sizeof why);
+    if (!gone && !why[0]) {
+        sums = read_root_small(it[0].dest, IMG_SUMS_MAX + 1, &sn);
+        sig = read_root_small(it[1].dest, IMG_SIG_MAX + 1, &gn);
+    }
+    unlinkat(dfd, ".sums.get", 0);
+    unlinkat(dfd, ".sig.get", 0);
+    uint8_t want[32];
+    int code = gone ? 1 : why[0] ? 2 : !sums || !sig || img_sig_verify((const uint8_t *)sums, (size_t)sn, sig, (size_t)gn, DROIDA_KEY) ? 3
+             : img_sums_find(sums, (size_t)sn, file, want) ? 4 : 0;
+    free(sums);
+    free(sig);
+    if (code) {
+        close(lk); close(dfd);
+        if (code == 1) admin_err("android.imagesUnavailable", NULL);
+        else if (code == 2) admin_err("android.downloadFailed", "reason", why, NULL);
+        else if (code == 3) admin_err("android.badList", NULL);
+        else admin_err("android.notListed", "name", file, NULL);
+        return;
+    }
+    FetchItem im;
+    memset(&im, 0, sizeof im);
+    snprintf(im.url, sizeof im.url, "%s%s", DROIDA_IMAGE_BASE, file);
+    snprintf(im.dest, sizeof im.dest, "%s/images/.%s.get", DROIDA_VAR, target);
+    im.max = droida_slot_max(slot);
+    im.resume = 1;
+    int last = -1;
+    fetch_batch(&im, 1, get_progress, &last);
+    char got_name[64];
+    snprintf(got_name, sizeof got_name, ".%s.get", target);
+    int bad = 0;
+    if (im.status != 200) bad = fetch_reason(&im, why, sizeof why) ? 1 : 2;
+    else if (memcmp(im.sha256, want, 32)) bad = 3;
+    else {
+        struct stat st;
+        int fd = openat(dfd, got_name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || fchmod(fd, 0644) || fsync(fd) || renameat(dfd, got_name, dfd, target)) bad = 4;
+        if (fd >= 0) close(fd);
+    }
+    if (bad) unlinkat(dfd, got_name, 0);         /* a whole file that isn't the listed one; a cut one stays as .part */
+    else fsync(dfd);
+    close(lk);
+    close(dfd);
+    if (bad == 1) admin_err("android.imagesUnavailable", NULL);
+    else if (bad == 2) admin_err("android.downloadFailed", "reason", why, NULL);
+    else if (bad == 3) admin_err("android.imageMismatch", "name", file, NULL);
     else if (bad) admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL);
     else admin_ok("android.imageInstalled", "slot", arg, NULL);
 }

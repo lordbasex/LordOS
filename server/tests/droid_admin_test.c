@@ -5,6 +5,7 @@
  * that never follows a link. Every refusal is checked to run no program and write nothing. Run from server/. */
 #include "../src/droid/droid_admin.h"
 #include "../src/pkg/crypto.h"
+#include "../src/pkg/http.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -61,6 +62,36 @@ int admin_run(const char *const argv[]) {
     if (!strcmp(p, DROIDA_SYSTEMCTL) && (!strcmp(argv[1], "freeze") || !strcmp(argv[1], "thaw")))
         put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", !strcmp(argv[1], "freeze") ? "1\n" : "0\n", 2, 0644);
     return 0;
+}
+
+/* fetch_batch faked: the URL's last name from build/droida/fixture (missing: 404), checked against max like the real one */
+static int fetches;
+int fetch_batch(FetchItem *items, int n, FetchProgress cb, void *ud) {
+    int okc = 0;
+    for (int i = 0; i < n; i++) {
+        FetchItem *it = &items[i];
+        fetches++;
+        CHECK(!strncmp(it->url, DROIDA_IMAGE_BASE, strlen(DROIDA_IMAGE_BASE)), "only the fixed host: %s", it->url);
+        const char *name = strrchr(it->url, '/') + 1;
+        char src[300], buf[4096];
+        snprintf(src, sizeof src, D "/fixture/%s", name);
+        int in = open(src, O_RDONLY);
+        it->status = 0; it->size = 0; it->err[0] = 0;
+        if (in < 0) { it->status = 404; continue; }
+        int out = open(it->dest, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        Sha256 h;
+        sha256_init(&h);
+        ssize_t k;
+        while ((k = read(in, buf, sizeof buf)) > 0) { if (out >= 0 && write(out, buf, (size_t)k) != k) break; sha256_update(&h, buf, (size_t)k); it->size += (uint64_t)k; }
+        close(in);
+        if (out >= 0) close(out);
+        sha256_final(&h, it->sha256);
+        if (it->size > it->max) { unlink(it->dest); snprintf(it->err, sizeof it->err, "big"); continue; }
+        if (cb) cb(it->size, it->size, ud);
+        it->status = 200;
+        okc++;
+    }
+    return okc;
 }
 
 static void clear(void) { said[0] = 0; ran[0] = 0; fail_prog = 0; }
@@ -290,6 +321,51 @@ int main(void) {
     droid_act_image_install(&me, "vendor", 6);
     CHECK(said_is("ERR android.imageTooBig"), "over the cap: %s", said);
     unlink(p);
+
+    /* ---- X11: from the fixed host (a local fixture) ---- */
+    reset();
+    sh("mkdir -p " D "/fixture");
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("ERR android.imagesUnavailable") && !exists(D "/var/android/images/system.img"), "nothing published yet: %s", said);
+    stage_all(NULL, 0);
+    snprintf(p, sizeof p, "cd %s && cp SHA256SUMS SHA256SUMS.sig lordos-android-system.img lordos-android-vendor.img %s/" D "/fixture/", stage, cwd);
+    sh(p);
+    clear();
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("OK android.imageInstalled slot=system") && target_is("system.img", SYS), "got system: %s", said);
+    CHECK(!exists(D "/var/android/images/.system.img.get") && !exists(D "/var/android/images/.sums.get") && !exists(D "/var/android/images/.sig.get"),
+          "no download left behind");
+    for (int i = 0; no_slot[i]; i++) {
+        clear();
+        fetches = 0;
+        droid_act_image_get(&me, no_slot[i], strlen(no_slot[i]));
+        CHECK(said_is("ERR android.badSlot") && !fetches, "get '%s' fetches nothing", no_slot[i]);
+    }
+    put(D "/fixture/lordos-android-vendor.img", "evil vendor", 11, 0644);
+    clear();
+    droid_act_image_get(&me, "vendor", 6);
+    CHECK(said_is("ERR android.imageMismatch") && !exists(D "/var/android/images/vendor.img") && !exists(D "/var/android/images/.vendor.img.get"),
+          "a served image that isn't the listed one: %s", said);
+    sh("cp " D "/fixture/SHA256SUMS.sig " D "/sig.keep");
+    {
+        uint8_t s2[64];
+        char sig2[100];
+        ed25519_sign(other, (const uint8_t *)"x", 1, s2);
+        b64(s2, 64, sig2);
+        put(D "/fixture/SHA256SUMS.sig", sig2, strlen(sig2), 0644);
+    }
+    clear();
+    fetches = 0;
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("ERR android.badList") && fetches == 2, "a bad signature stops before the image: %s (%d fetches)", said, fetches);
+    sh("cp " D "/sig.keep " D "/fixture/SHA256SUMS.sig");
+    fd = open(D "/fixture/lordos-android-vendor.img", O_WRONLY | O_TRUNC);
+    if (fd < 0 || ftruncate(fd, (off_t)DROIDA_VENDOR_MAX + 1)) printf("ftruncate failed\n");
+    if (fd >= 0) close(fd);
+    clear();
+    droid_act_image_get(&me, "vendor", 6);
+    CHECK(said_is("ERR android.downloadFailed reason=big"), "over the cap: %s", said);
+    unlink(D "/fixture/lordos-android-vendor.img");
 
     /* ---- X3: start, stop, freeze ---- */
     reset();

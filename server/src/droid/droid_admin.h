@@ -13,6 +13,10 @@
  *                                     copied into a root-owned temporary file, at most the size fstat gave and the slot's
  *                                     cap, renamed to /var/lib/lordos/android/images/<slot>.img only if the hash matches
  *                                                                                                         admin, fork
+ *   android-image-get <slot>     X11  the same slot from https://lordos.org/android/lineage-23.2/ (compiled-in; the
+ *                                     list and its .sig first, then the image with resume), downloaded by fetch_batch's
+ *                                     child as nobody, checked the same way, renamed into place only when it matches
+ *                                                                                                         admin, fork
  *   android-start [gpu=renderD<n>] [mic=on]  X3, X28  loads X1's modules if needed, then
  *                                     /usr/lib/lordos/bin/lord-droid start --multiwin [--gpu renderD<n>] [--mic] <the
  *                                     session's uid>; the microphone is off unless the person's saved choice says on;
@@ -43,6 +47,7 @@
 #define DROIDA_CGROUP    "build/droida/cgroup"
 #define DROIDA_DEV       "build/droida/dev"
 #define DROIDA_KEY       droida_test_key
+#define DROIDA_IMAGE_BASE "https://fixture.invalid/android/"
 #endif
 #ifndef DROIDA_PROG
 #define DROIDA_PROG      "/usr/lib/lordos/bin/lord-droid"
@@ -61,6 +66,11 @@
 #endif
 #ifndef DROIDA_DEV
 #define DROIDA_DEV       "/dev"
+#endif
+/* X11: LordOS's own images, one series at a time (LordOS-bridge docs/ANDROID-IMAGE.md); nothing is published there until
+ * the maintainer decides the signing and the source offer, so android-image-get answers android.imagesUnavailable */
+#ifndef DROIDA_IMAGE_BASE
+#define DROIDA_IMAGE_BASE "https://lordos.org/android/lineage-23.2/"
 #endif
 #define DROIDA_STAGE     ".cache/lordos/android/images"      /* under the person's home: what they downloaded */
 #define DROIDA_SUMS      "SHA256SUMS"
@@ -106,6 +116,7 @@ void droid_act_start(const AdminReq *r, const char *arg, size_t len);
 void droid_act_stop(const AdminReq *r, const char *arg, size_t len);
 void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
+void droid_act_image_get(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
@@ -114,6 +125,7 @@ void droid_session_sweep(uid_t uid);
 #define ANDROID_ADMIN_ACTIONS \
     { "android-binder", droid_act_binder, 0 }, \
     { "android-image-install", droid_act_image_install, A_FORK }, \
+    { "android-image-get", droid_act_image_get, A_FORK }, \
     { "android-start", droid_act_start, A_FORK | A_ANYONE }, \
     { "android-stop", droid_act_stop, A_FORK | A_ANYONE }, \
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
