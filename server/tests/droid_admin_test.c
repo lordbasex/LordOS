@@ -181,6 +181,7 @@ static char *slurp(const char *p, size_t *n) {
 }
 
 extern void (*droida_test_after_copy)(void);
+extern int droida_test_app_secs;
 static const char *tamper_path;
 static void tamper(void) {
     int fd = open(tamper_path, O_WRONLY);
@@ -520,6 +521,18 @@ int main(void) {
     clear();
     droid_act_start(&me, "", 0);
     CHECK(said_is("OK android.running") && !ran[0], "already running: nothing run (%s)", ran);
+    /* lord-droid installing or removing an app (busy=install): no freeze or stop under it; thawing stays possible */
+    sh("mkdir -p " D "/run/1000 && printf 'pid=9\\nbusy=install\\n' > " D "/run/1000/state");
+    clear();
+    droid_act_freeze(&me, "on", 2);
+    CHECK(said_is("ERR android.busy") && !ran[0], "no freeze while an app installs: %s", said);
+    clear();
+    droid_act_stop(&me, "", 0);
+    CHECK(said_is("ERR android.busy") && !ran[0], "no stop while an app installs: %s", said);
+    clear();
+    droid_act_freeze(&me, "off", 3);
+    CHECK(said_is("OK android.thawed"), "thawing isn't refused: %s", said);
+    sh("rm -rf " D "/run/1000");
     clear();
     droid_act_freeze(&me, "on", 2);
     CHECK(said_is("OK android.frozen") && !strcmp(ran, DROIDA_SYSTEMCTL " freeze lordos-android-1000.service\n"), "freeze: %s / %s", said, ran);
@@ -818,6 +831,36 @@ int main(void) {
         droid_act_app_remove(&me, "org.example.app", 15);
         CHECK(said_is("ERR android.removeRefused"), "remove refused: %s", said);
         droid_rc("0\n");
+
+        /* out of time: SIGTERM to lord-droid's group first (its handler clears busy=), SIGKILL only after the wait; the
+         * answer is "not confirmed" (Android may have it) */
+        {
+            char sc[1200];
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\nsleep 30 &\nwait $!\n", cwd);
+            put(DROIDA_PROG, sc, strlen(sc), 0755);
+            unlink(D "/droid.term");
+            put(ap, APK, sizeof APK - 1, 0600);
+            droida_test_app_secs = 1;
+            struct timespec t0, t1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            RUN_INSTALL(arg);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            droida_test_app_secs = 0;
+            CHECK(said_is("ERR android.installUnconfirmed"), "out of time: unconfirmed: %s", said);
+            CHECK(exists(D "/droid.term"), "out of time: lord-droid got SIGTERM (its handler ran)");
+            CHECK(t1.tv_sec - t0.tv_sec < 4, "out of time: no wait for the SIGKILL once it ended (%ld s)", (long)(t1.tv_sec - t0.tv_sec));
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\nsleep 30\n");
+            put(DROIDA_PROG, sc, strlen(sc), 0755);
+            droida_test_app_secs = 1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            RUN_INSTALL(arg);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            droida_test_app_secs = 0;
+            CHECK(said_is("ERR android.installUnconfirmed") && t1.tv_sec - t0.tv_sec < 12, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%ld s)",
+                  said, (long)(t1.tv_sec - t0.tv_sec));
+            app_setup(cwd);
+            fdroid_says(pl, "0\n");
+        }
         clear();
         unlink(D "/droid.argv");
         droid_act_app_remove(&me, "org.example.app;x", 17);

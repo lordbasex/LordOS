@@ -706,6 +706,14 @@ void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
     close(lk);
 }
 
+/* 1 while lord-droid installs or removes an app for this person (its state file's busy=install) */
+static int install_busy(uid_t uid) {
+    char shared[16], busy[16];
+    int ready = 0;
+    droida_state(uid, shared, sizeof shared, &ready, busy, sizeof busy);
+    return busy[0] != 0;
+}
+
 /* thaw (a frozen service can't shut down), then lord-droid stop; 0 or -1 */
 static int stop_uid(uid_t uid) {
     int frozen = 0;
@@ -720,6 +728,9 @@ void droid_act_stop(const AdminReq *r, const char *arg, size_t len) {
     (void)arg;
     if (len) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
+    /* an app being installed or removed (lord-droid's busy=install): the Store's job ends first, as the idle lifecycle
+     * waits for it too (androidsys.js); the logout sweep and android-remove (under the person's lock) still stop it */
+    if (install_busy(r->uid)) { admin_err("android.busy", NULL); return; }
     if (stop_uid(r->uid)) admin_err("android.stopFailed", NULL);
     else admin_ok("android.stopped", NULL);
 }
@@ -730,6 +741,7 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     int frozen = 0;
     if (!droida_running(r->uid, &frozen)) { admin_err("android.notRunning", NULL); return; }
+    if (on && !frozen && install_busy(r->uid)) { admin_err("android.busy", NULL); return; }     /* thawing is never refused */
     if (frozen != on && systemctl(on ? "freeze" : "thaw", r->uid)) { admin_err("android.freezeFailed", NULL); return; }
     admin_ok(on ? "android.frozen" : "android.thawed", NULL);
 }
@@ -906,17 +918,29 @@ const char *droida_app_answer(int status, int install, int *ok) {
 
 /* a fixed program with stdin in_fd, as the person when drop, a clean environment, at most secs; its stdout (≤ cap - 1
  * bytes) into out when out. → its exit status, -2 out of time (killed with its process group), -1 it didn't run */
+#ifndef DROIDA_TERM_WAIT_MS
+#define DROIDA_TERM_WAIT_MS 5000                            /* after a timeout's SIGTERM, before SIGKILL */
+#endif
+#ifdef DROIDA_TEST
+int droida_test_app_secs;                                   /* the tests' shorter timeout (0: the real one) */
+#endif
 static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int drop, int secs, char *out, size_t cap, size_t *outn) {
     int pfd[2] = { -1, -1 };
+#ifdef DROIDA_TEST
+    if (droida_test_app_secs > 0) secs = droida_test_app_secs;
+#endif
     if (out && pipe2(pfd, O_CLOEXEC)) return -1;
     pid_t pid = fork();
     if (pid < 0) { if (out) { close(pfd[0]); close(pfd[1]); } return -1; }
     if (pid == 0) {
         setpgid(0, 0);
-        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        /* SIGTERM, not SIGKILL: lord-droid's handler clears busy= and ends its own step group */
+        prctl(PR_SET_PDEATHSIG, SIGTERM);
         signal(SIGPIPE, SIG_DFL);
         int null = open("/dev/null", O_RDWR | O_CLOEXEC);
         if (in_fd < 0 || dup2(in_fd, 0) < 0 || dup2(out ? pfd[1] : null, 1) < 0) _exit(126);
+        /* a program dropped to the person (lord-fdroid --apk) never writes into root's own stderr */
+        if (drop && dup2(null, 2) < 0) _exit(126);
         syscall(SYS_close_range, 3, ~0u, 0);
 #ifndef DROIDA_TEST
         if (drop && (setgroups(0, NULL) || setresgid(r->gid, r->gid, r->gid) || setresuid(r->uid, r->uid, r->uid) ||
@@ -955,9 +979,21 @@ static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int d
         if (w == pid) break;
     }
     if (timed) {
-        kill(-pid, SIGKILL);
-        kill(pid, SIGKILL);
-        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        /* SIGTERM first, so lord-droid clears busy= and ends its step group; SIGKILL after DROIDA_TERM_WAIT_MS */
+        kill(-pid, SIGTERM);
+        kill(pid, SIGTERM);
+        int gone = 0;
+        for (int waited = 0; waited < DROIDA_TERM_WAIT_MS; waited += 50) {
+            pid_t w = waitpid(pid, &status, WNOHANG);
+            if (w == pid || (w < 0 && errno != EINTR)) { gone = 1; break; }
+            struct timespec ts = { 0, 50 * 1000 * 1000 };
+            nanosleep(&ts, NULL);
+        }
+        kill(-pid, SIGKILL);                                /* what is left of its group */
+        if (!gone) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        }
     }
     if (out) {
         if (pfd[0] >= 0) {                                  /* what is left in the pipe */
