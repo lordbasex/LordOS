@@ -54,5 +54,9 @@
   "compat.needsTranslation": "Cần bản dịch ARM",
   "compat.wontRun": "Không chạy được trên máy tính này",
   "compat.tooNew": "Cần Android mới hơn",
-  "compat.tooBig": "Quá lớn để tải xuống"
+  "compat.tooBig": "Quá lớn để tải xuống",
+  "shared.title": "Thư mục Android không được chia sẻ",
+  "shared.off.limit": "Thư mục Android có quá nhiều tệp hoặc thư mục để kiểm tra nên ứng dụng Android không thấy nó. Hãy chuyển bớt ra rồi khởi động lại Android.",
+  "shared.off.refused": "Thư mục Android trong thư mục nhà của bạn không phải thư mục thường của bạn nên ứng dụng Android không thấy nó.",
+  "shared.off.mapfail": "Không thể chia sẻ thư mục Android với ứng dụng Android trên ổ đĩa của máy tính này."
 }

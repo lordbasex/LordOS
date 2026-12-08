@@ -55,5 +55,9 @@
   "compat.needsTranslation": "ARM-fordítás kell hozzá",
   "compat.wontRun": "Nem fog futni ezen a számítógépen",
   "compat.tooNew": "Újabb Android kell hozzá",
-  "compat.tooBig": "Túl nagy a letöltéshez"
+  "compat.tooBig": "Túl nagy a letöltéshez",
+  "shared.title": "Az Android mappa nincs megosztva",
+  "shared.off.limit": "Az Android mappában túl sok fájl vagy mappa van az ellenőrzéshez, ezért az Android-alkalmazások nem látják. Helyezz át néhányat, és indítsd újra az Androidot.",
+  "shared.off.refused": "A saját mappádban lévő Android mappa nem a te egyszerű mappád, ezért az Android-alkalmazások nem látják.",
+  "shared.off.mapfail": "Az Android mappát nem sikerült megosztani az Android-alkalmazásokkal ezen a számítógép lemezén."
 }

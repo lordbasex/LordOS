@@ -142,6 +142,44 @@ int droida_running(uid_t uid, int *frozen) {
     return 1;
 }
 
+const char *droida_shared_parse(const char *state, size_t len, char *out, size_t n) {
+    static const char *const ok[] = { "on", "off limit", "off refused", "off mapfail" };
+    if (!out || !n) return "";
+    out[0] = 0;
+    for (size_t i = 0; state && i < len;) {
+        size_t e = i;
+        while (e < len && state[e] != '\n') e++;
+        if (e - i > 7 && !memcmp(state + i, "shared=", 7)) {
+            const char *v = state + i + 7;
+            size_t vl = e - i - 7;
+            for (size_t k = 0; k < sizeof ok / sizeof ok[0]; k++)
+                if (strlen(ok[k]) == vl && !memcmp(v, ok[k], vl) && vl < n) { memcpy(out, v, vl); out[vl] = 0; return out; }
+            return out;                             /* anything else: not taken */
+        }
+        i = e + 1;
+    }
+    return out;
+}
+
+const char *droida_shared(uid_t uid, char *out, size_t n) {
+    char p[512], buf[4096];
+    if (out && n) out[0] = 0;
+    if (!out || !n || !droida_uid_ok(uid)) return out ? out : "";
+    snprintf(p, sizeof p, "%s/%u/state", DROIDA_RUN, (unsigned)uid);
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return out;
+    struct stat st;
+    ssize_t k = -1;
+#ifdef DROIDA_TEST
+    const uid_t owner = getuid();                   /* the tests' fakes are the tester's */
+#else
+    const uid_t owner = 0;                          /* lord-droid (root) writes it */
+#endif
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == owner) k = read(fd, buf, sizeof buf);
+    close(fd);
+    return k > 0 ? droida_shared_parse(buf, (size_t)k, out, n) : out;
+}
+
 int droida_others_running(uid_t uid) {
     DIR *d = opendir(DROIDA_CGROUP);
     if (!d) return 0;

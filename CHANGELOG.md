@@ -114,6 +114,11 @@ In development (the latest release is 0.8.10.1-beta).
     package under it is never opened by a double click ("use Open With if you trust it"), as for files from a machine
     (`apps/files/quarantine.js` `androidBlocks`). LordBridge's `lord-droid` also clears setuid, setgid and execute bits
     on everything under it, fail-closed.
+  - **When `~/Android` stops being shared** (lord-droid refused the folder, its idmapped bind failed, or its sweep of
+    setuid, setgid and execute bits hit a limit and failed closed), the person is told once, with the reason, in every
+    language: `lord.android.state()` gains `shared` (`on`, `off limit`, `off refused`, `off mapfail`; read from lord-droid's
+    root-owned state file `/run/lordos-android/<uid>/state`, `O_NOFOLLOW`, exact values only), polled by the lifecycle's
+    existing 5-second tick; no new channel (`droid-admin-test`, `android-sys-model-test`, `android-received`).
   - Not working end to end yet: Android sees these copies only once LordBridge's container binds `~/Android` to
     `/sdcard/LordOS`, which is not built (its ownership and modes for Android's storage still need the maintainer's
     decision).

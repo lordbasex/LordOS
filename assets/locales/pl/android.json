@@ -56,5 +56,9 @@
   "compat.needsTranslation": "Wymaga tłumaczenia ARM",
   "compat.wontRun": "Nie zadziała na tym komputerze",
   "compat.tooNew": "Wymaga nowszego Androida",
-  "compat.tooBig": "Za duża do pobrania"
+  "compat.tooBig": "Za duża do pobrania",
+  "shared.title": "Folder Android nie jest udostępniony",
+  "shared.off.limit": "Folder Android ma za dużo plików lub folderów, by go sprawdzić, więc aplikacje Android go nie widzą. Przenieś część i uruchom Androida ponownie.",
+  "shared.off.refused": "Folder Android w folderze domowym nie jest Twoim zwykłym folderem, więc aplikacje Android go nie widzą.",
+  "shared.off.mapfail": "Nie udało się udostępnić folderu Android aplikacjom Android na dysku tego komputera."
 }

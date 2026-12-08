@@ -55,5 +55,9 @@
   "compat.needsTranslation": "ARM अनुवाद चाहिए",
   "compat.wontRun": "इस कंप्यूटर पर नहीं चलेगा",
   "compat.tooNew": "नया Android चाहिए",
-  "compat.tooBig": "डाउनलोड के लिए बहुत बड़ा"
+  "compat.tooBig": "डाउनलोड के लिए बहुत बड़ा",
+  "shared.title": "Android फ़ोल्डर साझा नहीं",
+  "shared.off.limit": "Android फ़ोल्डर में जाँचने के लिए बहुत अधिक फ़ाइलें या फ़ोल्डर हैं, इसलिए Android ऐप्स उसे नहीं देखते। कुछ हटाएँ, फिर Android दोबारा शुरू करें।",
+  "shared.off.refused": "आपके होम में Android फ़ोल्डर आपका सामान्य फ़ोल्डर नहीं है, इसलिए Android ऐप्स उसे नहीं देखते।",
+  "shared.off.mapfail": "इस कंप्यूटर की डिस्क पर Android फ़ोल्डर Android ऐप्स के साथ साझा नहीं हो सका।"
 }

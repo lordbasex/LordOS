@@ -56,5 +56,9 @@
   "compat.needsTranslation": "Reikia ARM vertimo",
   "compat.wontRun": "Neveiks šiame kompiuteryje",
   "compat.tooNew": "Reikia naujesnės Android versijos",
-  "compat.tooBig": "Per didelė atsisiųsti"
+  "compat.tooBig": "Per didelė atsisiųsti",
+  "shared.title": "Aplankas Android nebendrinamas",
+  "shared.off.limit": "Aplanke Android per daug failų ar aplankų, kad būtų galima juos patikrinti, todėl Android programos jo nemato. Perkelkite dalį ir vėl paleiskite Android.",
+  "shared.off.refused": "Aplankas Android jūsų namų aplanke nėra paprastas jūsų aplankas, todėl Android programos jo nemato.",
+  "shared.off.mapfail": "Aplanko Android nepavyko bendrinti su Android programomis šio kompiuterio diske."
 }

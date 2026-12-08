@@ -3,7 +3,7 @@
 // (stage A1)"). Everything privileged is one of the admin helper's closed android-* actions (server/src/droid/
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
-//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, busy, error }
+//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, busy, error }
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   stopAndroid() / setAndroidMic(on)
@@ -18,10 +18,12 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice } from './androidsysmodel.js';
+import { notify } from './notify.js';
+import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, busy: null, error: null };
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -32,7 +34,10 @@ export function refreshAndroidSys() {
   try { st = n ? n.state() || {} : {}; } catch (e) { st = {}; }
   const cur = androidSys.get();
   const next = { ...cur, installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
-    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0 };
+    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '' };
+  // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
+  const sn = sharedNotice(cur.shared, next.shared);
+  if (sn) notify({ app: 'settings', title: t('android.shared.title'), body: t(sn.key), sticky: true });
   if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
   return next;
 }

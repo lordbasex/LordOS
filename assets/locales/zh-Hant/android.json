@@ -54,5 +54,9 @@
   "compat.needsTranslation": "需要 ARM 轉譯",
   "compat.wontRun": "無法在這部電腦上執行",
   "compat.tooNew": "需要更新的 Android",
-  "compat.tooBig": "太大，無法下載"
+  "compat.tooBig": "太大，無法下載",
+  "shared.title": "Android 資料夾未共享",
+  "shared.off.limit": "Android 資料夾中的檔案或資料夾太多，無法檢查，因此 Android App 看不到它。請移出一些，然後重新啟動 Android。",
+  "shared.off.refused": "個人資料夾中的 Android 資料夾不是你自己的一般資料夾，因此 Android App 看不到它。",
+  "shared.off.mapfail": "無法在這台電腦的磁碟上與 Android App 共享 Android 資料夾。"
 }

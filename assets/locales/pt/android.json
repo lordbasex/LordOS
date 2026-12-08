@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Precisa de tradução ARM",
   "compat.wontRun": "Não funciona neste computador",
   "compat.tooNew": "Precisa de um Android mais novo",
-  "compat.tooBig": "Grande demais para baixar"
+  "compat.tooBig": "Grande demais para baixar",
+  "shared.title": "Pasta Android não compartilhada",
+  "shared.off.limit": "A pasta Android tem arquivos ou pastas demais para serem verificados, então os apps Android não a veem. Tire alguns e inicie o Android de novo.",
+  "shared.off.refused": "A pasta Android da sua pasta pessoal não é uma pasta comum sua, então os apps Android não a veem.",
+  "shared.off.mapfail": "A pasta Android não pôde ser compartilhada com os apps Android no disco deste computador."
 }

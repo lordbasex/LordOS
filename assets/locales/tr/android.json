@@ -55,5 +55,9 @@
   "compat.needsTranslation": "ARM çevirisi gerekir",
   "compat.wontRun": "Bu bilgisayarda çalışmaz",
   "compat.tooNew": "Daha yeni bir Android gerekir",
-  "compat.tooBig": "İndirmek için çok büyük"
+  "compat.tooBig": "İndirmek için çok büyük",
+  "shared.title": "Android klasörü paylaşılmıyor",
+  "shared.off.limit": "Android klasöründe denetlenemeyecek kadar çok dosya veya klasör var, bu yüzden Android uygulamaları onu görmüyor. Bazılarını taşıyıp Android'i yeniden başlatın.",
+  "shared.off.refused": "Ev klasörünüzdeki Android klasörü size ait sıradan bir klasör değil, bu yüzden Android uygulamaları onu görmüyor.",
+  "shared.off.mapfail": "Android klasörü bu bilgisayarın diskinde Android uygulamalarıyla paylaşılamadı."
 }

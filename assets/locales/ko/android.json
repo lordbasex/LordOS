@@ -54,5 +54,9 @@
   "compat.needsTranslation": "ARM 변환 필요",
   "compat.wontRun": "이 컴퓨터에서 실행되지 않음",
   "compat.tooNew": "최신 Android 필요",
-  "compat.tooBig": "다운로드하기에 너무 큼"
+  "compat.tooBig": "다운로드하기에 너무 큼",
+  "shared.title": "Android 폴더가 공유되지 않음",
+  "shared.off.limit": "Android 폴더에 확인하기에는 너무 많은 파일이나 폴더가 있어 Android 앱에서 보이지 않습니다. 일부를 옮긴 뒤 Android를 다시 시작하세요.",
+  "shared.off.refused": "홈의 Android 폴더가 본인의 일반 폴더가 아니어서 Android 앱에서 보이지 않습니다.",
+  "shared.off.mapfail": "이 컴퓨터의 디스크에서 Android 폴더를 Android 앱과 공유할 수 없습니다."
 }

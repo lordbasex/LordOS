@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Braucht ARM-Übersetzung",
   "compat.wontRun": "Läuft nicht auf diesem Computer",
   "compat.tooNew": "Braucht ein neueres Android",
-  "compat.tooBig": "Zu groß zum Herunterladen"
+  "compat.tooBig": "Zu groß zum Herunterladen",
+  "shared.title": "Android-Ordner nicht geteilt",
+  "shared.off.limit": "Der Ordner Android enthält zu viele Dateien oder Ordner, um sie zu prüfen, daher sehen Android-Apps ihn nicht. Verschiebe einige und starte Android neu.",
+  "shared.off.refused": "Der Ordner Android in deinem Persönlichen Ordner ist kein normaler Ordner von dir, daher sehen Android-Apps ihn nicht.",
+  "shared.off.mapfail": "Der Ordner Android konnte auf dem Datenträger dieses Computers nicht mit Android-Apps geteilt werden."
 }

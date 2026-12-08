@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Heeft ARM-vertaling nodig",
   "compat.wontRun": "Werkt niet op deze computer",
   "compat.tooNew": "Heeft een nieuwere Android nodig",
-  "compat.tooBig": "Te groot om te downloaden"
+  "compat.tooBig": "Te groot om te downloaden",
+  "shared.title": "Map Android niet gedeeld",
+  "shared.off.limit": "De map Android bevat te veel bestanden of mappen om te controleren, dus Android-apps zien hem niet. Verplaats er een paar en start Android opnieuw.",
+  "shared.off.refused": "De map Android in je persoonlijke map is geen gewone map van jou, dus Android-apps zien hem niet.",
+  "shared.off.mapfail": "De map Android kon niet worden gedeeld met Android-apps op de schijf van deze computer."
 }

@@ -54,5 +54,9 @@
   "compat.needsTranslation": "ต้องใช้การแปล ARM",
   "compat.wontRun": "จะไม่ทำงานบนคอมพิวเตอร์นี้",
   "compat.tooNew": "ต้องใช้ Android รุ่นใหม่กว่า",
-  "compat.tooBig": "ใหญ่เกินกว่าจะดาวน์โหลด"
+  "compat.tooBig": "ใหญ่เกินกว่าจะดาวน์โหลด",
+  "shared.title": "ไม่ได้แชร์โฟลเดอร์ Android",
+  "shared.off.limit": "โฟลเดอร์ Android มีไฟล์หรือโฟลเดอร์มากเกินกว่าจะตรวจได้ แอป Android จึงไม่เห็น ย้ายบางส่วนออกแล้วเริ่ม Android ใหม่",
+  "shared.off.refused": "โฟลเดอร์ Android ในโฮมของคุณไม่ใช่โฟลเดอร์ปกติของคุณ แอป Android จึงไม่เห็น",
+  "shared.off.mapfail": "แชร์โฟลเดอร์ Android กับแอป Android บนดิสก์ของคอมพิวเตอร์นี้ไม่ได้"
 }
