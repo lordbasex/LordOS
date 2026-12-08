@@ -36,6 +36,8 @@ void wl_latch(unsigned keys, int immediate);
 double wl_timing_wait(int unseen);
 /* ext-idle-notify (wl/idlenotify.h): each loop with display.c's last activity; ms until the next is due, or -1 */
 double wl_idle_tick(double last_ms, double now_ms);
+/* hook N2: a pending Android task resize goes once its window's size has settled; the delay until then, or -1 */
+double wl_droid_resize_tick(double now_ms);
 /* Wayland toplevels (xdg-shell; X11 windows aren't listed): each one's client pid and whether it is out of sight
  * (minimized, on a hidden desktop, wholly covered). For wl/wlreclaim.c. How many were written. */
 typedef struct { int pid; int hidden; } WlTopInfo;

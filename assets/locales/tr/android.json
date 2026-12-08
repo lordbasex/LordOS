@@ -49,6 +49,8 @@
   "settings.starting": "Android başlatılıyor…",
   "settings.openAndroidSettings": "Android ayarlarını aç",
   "settings.appsTitle": "Android uygulamaları",
+  "settings.version": "Sürüm {v}",
+  "settings.appInfo": "Uygulama bilgileri",
   "action.turnOn": "Aç",
   "action.install": "Yükle",
   "action.update": "Güncelle",

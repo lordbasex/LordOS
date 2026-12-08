@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name}, bir Android kalıbının olabileceğinden büyük",
   "android.imageMismatch": "{name}, LordOS'un imzaladığı dosya değil: kurulmadı",
   "android.imagesUnavailable": "LordOS'un Android kalıpları henüz kullanılabilir değil",
+  "android.unsupportedArch": "Android uygulamaları şimdilik 64 bit bir PC (x86-64) gerektirir.",
   "android.downloadFailed": "Android indirmesi başarısız oldu ({reason})",
   "android.imageBusy": "Android zaten indiriliyor",
   "android.noImages": "Android sistemi kurulu değil. Ayarlar'dan Android uygulamalarını açın",

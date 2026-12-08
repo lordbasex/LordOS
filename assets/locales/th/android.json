@@ -48,6 +48,8 @@
   "settings.starting": "กำลังเริ่ม Android…",
   "settings.openAndroidSettings": "เปิดการตั้งค่า Android",
   "settings.appsTitle": "แอป Android",
+  "settings.version": "เวอร์ชัน {v}",
+  "settings.appInfo": "ข้อมูลแอป",
   "action.turnOn": "เปิด",
   "action.install": "ติดตั้ง",
   "action.update": "อัปเดต",

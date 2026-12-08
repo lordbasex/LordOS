@@ -193,6 +193,7 @@ static int parse_desktop(const char *file, const char *lang, Entry *e) {
     FILE *f = fopen(file, "r");
     if (!f) return -1;
     memset(e, 0, sizeof *e);
+    e->a.android_version = -1;
     /* a whole line however long: a fixed buffer would cut VLC's MimeType (2.4 KB) and read the rest
      * as a line of its own (GitHub #123) */
     char *line = NULL;
@@ -253,6 +254,15 @@ static int parse_desktop(const char *file, const char *lang, Entry *e) {
         else if (!strcmp(k, "NoDisplay")) e->nodisplay = !strcmp(v, "true");
         else if (!strcmp(k, "Terminal")) e->terminal = !strcmp(v, "true");
         else if (!strcmp(k, "Actions")) snprintf(e->actions, sizeof e->actions, "%s", v);
+        else if (!strcmp(k, "X-LordOS-Android-Version")) {      /* digits only, at most 2^53: shown as a number */
+            long long x = 0;
+            int okv = v[0] != 0;
+            for (const char *q = v; *q && okv; q++) {
+                if (*q < '0' || *q > '9' || x > 900719925474099LL) okv = 0;
+                else x = x * 10 + (*q - '0');
+            }
+            e->a.android_version = okv ? x : -1;
+        }
     }
     free(line);
     fclose(f);

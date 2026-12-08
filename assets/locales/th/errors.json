@@ -1076,6 +1076,7 @@
   "android.imageTooBig": "{name} ใหญ่เกินกว่าที่อิมเมจ Android จะเป็นได้",
   "android.imageMismatch": "{name} ไม่ใช่ไฟล์ที่ LordOS ลงนาม จึงไม่ได้ติดตั้ง",
   "android.imagesUnavailable": "อิมเมจ Android ของ LordOS ยังไม่พร้อมให้ใช้",
+  "android.unsupportedArch": "ขณะนี้แอป Android ต้องใช้พีซี 64 บิต (x86-64)",
   "android.downloadFailed": "ดาวน์โหลด Android ไม่สำเร็จ ({reason})",
   "android.imageBusy": "กำลังดาวน์โหลด Android อยู่แล้ว",
   "android.noImages": "ยังไม่ได้ติดตั้งระบบ Android เปิดแอป Android ในการตั้งค่า",

@@ -276,6 +276,24 @@ int main(void) {
     droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
     CHECK(rdy == 0 && !sh_[0] && !bz[0], "state: a link is never followed");
 
+    /* ---- x86-64 only, on the root side too (review of PR #384): every one of them refused and runs nothing ---- */
+    droida_test_machine = "aarch64";
+    CHECK(!droida_arch_ok(), "aarch64 refused");
+    reset();
+    droid_act_binder(&me, "", 0);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "binder on arm64: %s %s", said, ran);
+    clear();
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "image-get on arm64: %s", said);
+    clear();
+    droid_act_image_install(&me, "system", 6);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "image-install on arm64: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("ERR android.unsupportedArch") && !ran[0], "start on arm64: %s", said);
+    droida_test_machine = "x86_64";
+    CHECK(droida_arch_ok(), "x86_64 allowed");
+
     /* ---- X1: binder ---- */
     reset();
     droid_act_binder(&me, "x", 1);

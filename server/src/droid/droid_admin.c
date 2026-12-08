@@ -42,6 +42,7 @@ extern const uint8_t DROIDA_KEY[32];
 #include <sys/fsuid.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <sys/statfs.h>
 #include <sys/statvfs.h>
 #include <sys/syscall.h>
@@ -342,8 +343,24 @@ static int binder_load(void) {
     return binder_nodes() ? -2 : 0;
 }
 
+/* (2026-12-08, review of PR #384) LordOS's Android images and lordos-bridge-android are x86-64 only for now: on any
+ * other machine the binder, the images and the start are refused here too, not only by Settings */
+#ifdef DROIDA_TEST
+const char *droida_test_machine = "x86_64";
+#endif
+int droida_arch_ok(void) {
+#ifdef DROIDA_TEST
+    return !strcmp(droida_test_machine, "x86_64");
+#else
+    struct utsname u;
+    return !uname(&u) && !strcmp(u.machine, "x86_64");
+#endif
+}
+#define ARCH_GATE() do { if (!droida_arch_ok()) { admin_err("android.unsupportedArch", NULL); return; } } while (0)
+
 void droid_act_binder(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)arg;
+    ARCH_GATE();
     if (len) { admin_err("admin.invalidArgument", NULL); return; }
     int b = binder_load();
     if (b == -1) admin_err("android.binderFailed", NULL);
@@ -426,6 +443,7 @@ static int open_staged(const AdminReq *r, const char *file, int *sums, int *sig,
 }
 
 void droid_act_image_install(const AdminReq *r, const char *arg, size_t len) {
+    ARCH_GATE();
     int slot = droida_slot(arg, len);
     if (slot < 0) { admin_err("android.badSlot", NULL); return; }
     const char *file = droida_slot_file(slot), *target = droida_slot_target(slot);
@@ -564,6 +582,7 @@ static int images_room(int dfd, int slot, uint64_t *need, uint64_t *avail) {
 
 void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
     (void)r;
+    ARCH_GATE();
     int slot = droida_slot(arg, len);
     if (slot < 0) { admin_err("android.badSlot", NULL); return; }
     const char *file = droida_slot_file(slot), *target = droida_slot_target(slot);
@@ -702,6 +721,7 @@ static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     admin_ok("android.started", NULL);
 }
 void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
+    ARCH_GATE();
     int lk = uid_lock(r->uid);
     if (lk < 0) { admin_err("android.startFailed", NULL); return; }
     start_locked(r, arg, len);

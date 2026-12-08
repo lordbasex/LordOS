@@ -48,6 +48,8 @@
   "settings.starting": "Android 시작 중…",
   "settings.openAndroidSettings": "Android 설정 열기",
   "settings.appsTitle": "Android 앱",
+  "settings.version": "버전 {v}",
+  "settings.appInfo": "앱 정보",
   "action.turnOn": "켜기",
   "action.install": "설치",
   "action.update": "업데이트",

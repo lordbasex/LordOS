@@ -141,6 +141,12 @@ int  droida_others_running(uid_t uid);
 uint64_t droida_mnt_of(int at, const char *name);
 int  droida_rm_tree(int dirfd, const char *name, dev_t dev, uint64_t mnt, int depth);
 
+/* 1 on an x86-64 machine (uname): binder, the images and the start are refused elsewhere (android.unsupportedArch) */
+int  droida_arch_ok(void);
+#ifdef DROIDA_TEST
+extern const char *droida_test_machine;
+#endif
+
 /* ---- the actions ---- */
 void droid_act_binder(const AdminReq *r, const char *arg, size_t len);
 void droid_act_image_install(const AdminReq *r, const char *arg, size_t len);

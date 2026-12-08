@@ -11,7 +11,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, ensureAndroid, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, microgAvailable, setMicrog, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -36,7 +36,8 @@ export function AndroidSettings() {
   const [mgStep, setMgStep] = useState(null);
   const launcher = useLauncherApps({ all: true });
   const apps = launcher.filter((a) => String(a.id || '').startsWith('desktop:waydroid.'))
-    .map((a) => ({ pkg: String(a.id).slice('desktop:waydroid.'.length), name: a.name, Icon: a.Icon }));
+    .map((a) => ({ pkg: String(a.id).slice('desktop:waydroid.'.length), name: a.name, Icon: a.Icon,
+      version: Number.isFinite(a.androidVersion) ? a.androidVersion : null }));
   useEffect(() => {
     refreshAndroidSys();
     const id = setInterval(refreshAndroidSys, 3000);
@@ -125,8 +126,14 @@ export function AndroidSettings() {
       {on ? (
         <Section title={tr('android.settings.appsTitle')}>
           {apps.length ? apps.map((a) => (
-            <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}>
-              <Button small label={tr('android.action.open')} disabled={busy || !supported} onClick={() => openAndroidApp(a.pkg)} />
+            <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}
+              hint={a.version != null ? tr('android.settings.version', { v: String(a.version) }) : undefined}>
+              <Actions>
+                {/* Android's own App info for it (permissions, storage, notifications, open by default): person-only */}
+                <Button small label={tr('android.settings.appInfo')} disabled={busy || !supported}
+                  onClick={() => { setMsg(null); ensureAndroid().then(() => androidInfo(a.pkg), (e) => setMsg({ ok: false, text: errorText(e) })); }} />
+                <Button small label={tr('android.action.open')} disabled={busy || !supported} onClick={() => openAndroidApp(a.pkg)} />
+              </Actions>
             </SettingRow>
           )) : <Note>{tr('android.settings.noApps')}</Note>}
         </Section>

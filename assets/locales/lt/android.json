@@ -50,6 +50,8 @@
   "settings.starting": "Paleidžiamas Android…",
   "settings.openAndroidSettings": "Atverti Android nustatymus",
   "settings.appsTitle": "Android programos",
+  "settings.version": "Versija {v}",
+  "settings.appInfo": "Programos informacija",
   "action.turnOn": "Įjungti",
   "action.install": "Įdiegti",
   "action.update": "Atnaujinti",

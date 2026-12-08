@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} Android təsvirinin ola biləcəyindən böyükdür",
   "android.imageMismatch": "{name} LordOS-un imzaladığı fayl deyil: quraşdırılmadı",
   "android.imagesUnavailable": "LordOS-un Android təsvirləri hələ mövcud deyil",
+  "android.unsupportedArch": "Hələlik Android tətbiqləri 64 bitlik PC (x86-64) tələb edir.",
   "android.downloadFailed": "Android endirilə bilmədi ({reason})",
   "android.imageBusy": "Android artıq endirilir",
   "android.noImages": "Android sistemi quraşdırılmayıb. Ayarlarda Android tətbiqlərini yandırın",

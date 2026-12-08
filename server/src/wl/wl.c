@@ -4952,6 +4952,7 @@ static void hands_app_black(Canvas *c, Surf *top, float ox, float oy, float x, f
     for (int i = 0; i < n; i++) hands_black_rect(c, r[i][0], r[i][1], r[i][2], r[i][3]);
 }
 
+static void droid_resize_note(Surf *s);
 void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, float op) {
     Surf *s = find(id);
     if (!s || s->role != R_TOPLEVEL) return;
@@ -4966,6 +4967,7 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
         s->conf_w = iw;
         s->conf_h = ih;
         send_toplevel_configure(s);
+        droid_resize_note(s);
     }
     if (!preview && s->xw && s->mapped && s != fs_surf && !paint_capture_mode) xwm_place(s->xw, (int)lroundf(x), (int)lroundf(y));   /* X routes the pointer by it */
     if (s == fs_surf) return;                   /* presented by the compositor, on top of everything */
@@ -5015,6 +5017,7 @@ void wl_sync_sizes(Node *root) {
             s->conf_w = iw;
             s->conf_h = ih;
             send_toplevel_configure(s);
+            droid_resize_note(s);
         }
     }
 }
@@ -6288,6 +6291,40 @@ static int droid_pkg(Surf *t, char *pkg, size_t n) {
     Surf *top = t ? toplevel_of(t) : NULL;
     if (!top) top = t;
     return top && droid_client(top->client) ? dsh_app_pkg(top->app_id, pkg, n) : -1;
+}
+/* Hook N2 (approved 2026-12-08): Android's composer doesn't resize an app's task when its window gets a configure, so
+ * when the theme's frame gives an Android app's window a new size (a resize by the person, a maximize), the app's
+ * freeform task is resized too: `lord-droid-wm resize <pkg> <w> <h>` (droidshare_verb: the package must be an installed
+ * app, the sizes 64..16384), once the size has stayed the same for DROID_RS_MS. The size is the window's in Android's
+ * pixels (its buffer's scale over the logical size). */
+#define DROID_RS_MS 400
+#define DROID_RS_GAP_MS 2000                           /* at most one resize every 2 s (an Android can make each one slow) */
+static struct { char pkg[DSH_PKG_MAX + 1]; int w, h; double due, last; } droid_rs;
+static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static void droid_resize_note(Surf *s) {
+    char pkg[DSH_PKG_MAX + 1];
+    if (!s || s->role != R_TOPLEVEL || !s->mapped || droid_pkg(s, pkg, sizeof pkg)) return;
+    double k = s->lw > 0 && s->w > 0 ? (double)s->w / s->lw : 1.0;
+    if (k < 0.5 || k > 4) k = 1.0;
+    int w = (int)lround(s->conf_w * k), h = (int)lround(s->conf_h * k);
+    if (w < DSH_DIM_MIN || h < DSH_DIM_MIN || w > DSH_DIM_MAX || h > DSH_DIM_MAX) return;
+    /* one pending resize at a time: a newer one (of any app) replaces it, never sends it early */
+    snprintf(droid_rs.pkg, sizeof droid_rs.pkg, "%s", pkg);
+    droid_rs.w = w;
+    droid_rs.h = h;
+    droid_rs.due = droid_mono_ms() + DROID_RS_MS;
+}
+double wl_droid_resize_tick(double now) {
+    if (droid_rs.due <= 0) return -1;
+    if (now < droid_rs.due) return droid_rs.due - now;
+    if (droid_rs.last > 0 && now - droid_rs.last < DROID_RS_GAP_MS) return droid_rs.last + DROID_RS_GAP_MS - now;
+    droid_rs.due = 0;
+    droid_rs.last = now;
+    char words[DSH_PKG_MAX + 32];
+    snprintf(words, sizeof words, "resize %s %d %d", droid_rs.pkg, droid_rs.w, droid_rs.h);
+    int why = 0;
+    if (droidshare_verb(words, &why) < 0) fprintf(stderr, "lord-server: android resize %s: %s\n", droid_rs.pkg, dsh_why_word(why));
+    return -1;
 }
 /* the source is told a copy would be taken over an Android window (its files' list), and no longer once off it */
 static void droid_hover(Surf *t) {

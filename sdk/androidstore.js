@@ -232,8 +232,8 @@ function watchGone() {
   };
   goneTimer = setTimeout(again, 5000);
 }
-// Android's launcher entries brought up to date now, when lord-server offers it (lord.android.sync: LordOS PR #389's
-// control socket); without it lord-droid-wm's own pass writes them
+// Android's launcher entries brought up to date now (lord.android.sync: lord-droid-wm sync over the person's control
+// socket, PR #389; asynchronous: watchGone and recheck read the entries again), as well as by androidsys.js's 20 s pass
 function askSync() {
   try { if (typeof lord !== 'undefined' && lord.android && typeof lord.android.sync === 'function') lord.android.sync(); } catch (e) { /* its next pass */ }
 }

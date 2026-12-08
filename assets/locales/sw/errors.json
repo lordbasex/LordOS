@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} ni kubwa kuliko picha ya Android inavyoweza kuwa",
   "android.imageMismatch": "{name} si faili ambalo LordOS ilitia sahihi: halikusakinishwa",
   "android.imagesUnavailable": "Picha za Android za LordOS bado hazipatikani",
+  "android.unsupportedArch": "Kwa sasa, programu za Android zinahitaji PC ya biti 64 (x86-64).",
   "android.downloadFailed": "Upakuaji wa Android umeshindwa ({reason})",
   "android.imageBusy": "Android tayari inapakuliwa",
   "android.noImages": "Mfumo wa Android haujasakinishwa. Washa programu za Android katika Mipangilio",

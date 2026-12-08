@@ -79,6 +79,10 @@ r = run({ phase: 'running', windows: 0, idleSince: 0, readySince: 0 }, [{ type: 
   { type: 'tick', now: 50000 + M.FREEZE_GRACE_MS }]);
 eq('after the start grace: the usual idle grace', r.acts, [null, null, null, null, 'freeze']);
 eq('not ready again: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: true, ready: false, now: 9 }).state.readySince, 0);
+// restarted between two looks (the launcher seen up, then down): a new boot, never frozen before its own launcher
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 100, runningSince: 50 }, [{ type: 'sync', running: true, ready: false, now: 5e6 },
+  { type: 'tick', now: 5e6 + 4 * 60000 }]);
+eq('restart unseen: a new boot', [r.s.runningSince, r.acts[1]], [5e6, null]);
 eq('stopped: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: false, now: 9 }).state.readySince, 0);
 
 // busy (an install): never frozen or stopped meanwhile; afterwards the usual rules
@@ -100,8 +104,33 @@ eq('initial: not busy', M.initial().busyAt, 0);
 r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'busy', now: 7e8 }, { type: 'tick', now: 7e8 + 4000, idleMinutes: 5 },
   { type: 'tick', now: 7e8 + M.BUSY_SETTLE_MS, idleMinutes: 5 }]);
 eq('a busy event between ticks: settle time, then frozen', r.acts, [null, null, 'freeze']);
+// with #389's BUSY_LIMIT_MS: a busy stuck past the limit no longer renews the settle time (ticks or busy events)
+{
+  const b0 = 2e9;
+  r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: b0, idleMinutes: 5, busy: true },
+    { type: 'busy', now: b0 + M.BUSY_LIMIT_MS + 1000 }, { type: 'tick', now: b0 + M.BUSY_LIMIT_MS + M.BUSY_SETTLE_MS, idleMinutes: 5, busy: true }]);
+  eq('busy past the limit: frozen once the last counted busy settled', r.acts, [null, null, 'freeze']);
+}
 r = run({ phase: 'frozen', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true }]);
 eq('busy: not stopped', r.acts, [null]);
+// busy for longer than BUSY_LIMIT_MS in a row (a stuck job, a stale busy=install): no longer keeps it from idling
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, busy: true },
+  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1, busy: true }, { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS, busy: true },
+  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1 + M.BUSY_SETTLE_MS, busy: true }]);
+// (then the settle time after the last busy tick that counted)
+eq('busy is capped by time', r.acts, [null, null, null, 'freeze']);
+eq('busySince cleared when not busy', M.step({ phase: 'running', windows: 1, idleSince: 0, readySince: 1, busySince: 5 }, { type: 'tick', now: 9 }).state.busySince, 0);
+
+// what Android follows of LordOS: only values the root side's grammar takes
+eq('locale es + es_AR', M.androidLocaleTag('es', 'es_AR'), 'es-AR');
+eq('locale zh-Hant + zh_TW', M.androidLocaleTag('zh-Hant', 'zh_TW'), 'zh-Hant-TW');
+eq('locale en + es_AR: the region left out', M.androidLocaleTag('en', 'es_AR'), 'en');
+eq('locale es + es_419', M.androidLocaleTag('es', 'es_419'), 'es-419');
+eq('locale junk', [M.androidLocaleTag('english', ''), M.androidLocaleTag('', 'es_AR'), M.androidLocaleTag('es;x', '')], ['', '', '']);
+eq('settings of', M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }),
+  { locale: 'es-AR', tz: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' });
+eq('settings: bad values left out', M.androidSettingsOf({ lang: 'x', zone: '../etc/passwd', dark: 'yes', accent: '#0A84FF' }), {});
+
 
 // ids
 eq('window ids', ['waydroid.org.fdroid.fdroid', 'Waydroid', 'waydroid.', 'org.gnome.X', ''].map(M.isAndroidWindowId), [true, true, false, false, false]);

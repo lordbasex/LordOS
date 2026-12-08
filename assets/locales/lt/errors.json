@@ -1078,6 +1078,7 @@
   "android.imageTooBig": "{name} didesnis, nei gali būti Android atvaizdas",
   "android.imageMismatch": "{name} nėra LordOS pasirašytas failas: jis neįdiegtas",
   "android.imagesUnavailable": "LordOS Android atvaizdai dar nepasiekiami",
+  "android.unsupportedArch": "Kol kas Android programoms reikia 64 bitų kompiuterio (x86-64).",
   "android.downloadFailed": "Nepavyko atsisiųsti Android ({reason})",
   "android.imageBusy": "Android jau atsisiunčiamas",
   "android.noImages": "Android sistema neįdiegta. Įjunkite Android programas Nustatymuose",

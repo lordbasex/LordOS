@@ -50,6 +50,8 @@
   "settings.starting": "Se pornește Android…",
   "settings.openAndroidSettings": "Deschide setările Android",
   "settings.appsTitle": "Aplicații Android",
+  "settings.version": "Versiunea {v}",
+  "settings.appInfo": "Informații despre aplicație",
   "action.turnOn": "Activează",
   "action.install": "Instalează",
   "action.update": "Actualizează",

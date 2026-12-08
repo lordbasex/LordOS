@@ -48,6 +48,8 @@
   "settings.starting": "Android を起動中…",
   "settings.openAndroidSettings": "Android の設定を開く",
   "settings.appsTitle": "Android アプリ",
+  "settings.version": "バージョン {v}",
+  "settings.appInfo": "アプリ情報",
   "action.turnOn": "オンにする",
   "action.install": "インストール",
   "action.update": "アップデート",

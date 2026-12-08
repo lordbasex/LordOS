@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} е по-голям, отколкото може да бъде образ на Android",
   "android.imageMismatch": "{name} не е файлът, подписан от LordOS: не е инсталиран",
   "android.imagesUnavailable": "Образите на Android от LordOS още не са налични",
+  "android.unsupportedArch": "Засега приложенията за Android изискват 64-битов компютър (x86-64).",
   "android.downloadFailed": "Изтеглянето на Android не успя ({reason})",
   "android.imageBusy": "Android вече се изтегля",
   "android.noImages": "Системата Android не е инсталирана. Включете приложенията за Android в Настройки",

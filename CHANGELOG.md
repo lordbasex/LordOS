@@ -12,6 +12,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Added
+
+- **Android apps open from LordOS through the person's own control socket** (decision B, approved by the maintainer on
+  2026-12-08; LordOS-bridge `lordos-bridge-android`; here `server/src/droid/droidshare.c` `droidshare_verb`,
+  `ui/js_android.c`, `sdk/androidsys.js`; in development). The root supervisor of a running Android listens on
+  `/run/lordos-android/<uid>/ctl.sock` (the person's, 0600, peer uid checked) and serves only closed verbs (list, icon,
+  launch, info, share, share-targets, settings, resize), every argument checked again on the root side and every package
+  against Android's own app list. `lord-droid-wm` is its only client, so the launcher's Android entries, Files' share and
+  everything below need no Waydroid and no new root action.
+  - **The launcher entries follow Android:** `lord.android.sync()` runs `lord-droid-wm sync` when Android's launcher is up
+    and every 20 s while it runs (an unchanged list costs one request). Entries an older version wrote with
+    `/usr/bin/waydroid` are rewritten.
+  - **Settings → Android → Android apps** shows each app's version and an **App Info** button: Android's own App info
+    screen (permissions, storage, notifications, open by default) for that app (`lord.android.info`, person-only).
+  - **Android follows LordOS:** the language and region (as Android's locale; Android takes it at its next start), the
+    time zone, dark or light and the accent colour go to Android when its launcher comes up and on every change
+    (`lord.android.applySettings`, person-only; `androidsysmodel.js` `androidSettingsOf` keeps only values the root
+    side's grammar takes).
+  - **Hook N2: Android windows resize.** When the frame of an Android app's window gets a new size (the person dragging
+    a corner, a maximize), lord-server asks Android to resize that app's task to match once the size has settled for
+    400 ms (`wl.c` `droid_resize_note`, `lord-droid-wm resize`).
+  - **Checked end to end on test VM 148** (2026-12-08, LordOS 0.8.10.1+ws236 with lordos-bridge-android 0.0.2+ws236,
+    no `/usr/bin/waydroid` on the machine): Android's first start after a reboot; LordOS's own sync rewrote the old
+    Waydroid entries (Exec `lord-droid-wm launch`, versions, icons); a click on "Ajustes de Android" in the launcher
+    opened its window with LordOS's frame and Dock icon; dragging the frame's corner resized Android's task (921 × 576
+    → 700 × 421) and the app laid itself out again; App Info opened Android's App info screen; Android followed the
+    session (Spanish, es-AR, Buenos Aires time, dark mode, LordOS's accent); a connection from another user was
+    refused. The run found and fixed: Android's export behind root's 0700 folder, the loop driver not loaded at the
+    first start after boot (the "no free loop device" seen on VM 154), Settings' task affinity
+    (`com.android.settings.root`), a request to a paused Android waiting 35 s, and the lifecycle freezing a new boot
+    after an unseen restart.
+  - Tests: `build/droidshare-test` (the verbs' grammar: locale, time zone, settings, sizes, installed packages),
+    `tests/android_sys_model_test.mjs` (locale tags, the settings sent), LordOS-bridge `build/ctl-test` (the socket:
+    grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
+
 ### Changed
 
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
@@ -40,7 +75,8 @@ In development (the latest release is 0.8.10.1-beta).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and
     the lifecycle froze Android 3 s later. Being busy now settles for a minute after it was last seen
-    (`BUSY_SETTLE_MS`), and a Store job that starts and ends between two ticks counts too (a `busy` event). Tests:
+    (`BUSY_SETTLE_MS`), and a Store job that starts and ends between two ticks counts too (a `busy` event); a busy past
+    `BUSY_LIMIT_MS` (below) no longer renews it. Tests:
     `tests/android_sys_model_test.mjs`.
   - **A failed Android install or removal says why on Store → Installed** (`apps/store/index.jsx`,
     `apps/store/androidpages.js`). That page never showed the Android jobs' outcome; each Android row now has it
@@ -51,7 +87,8 @@ In development (the latest release is 0.8.10.1-beta).
     `apps/store/index.jsx`). Android's launcher entry goes only on lord-droid-wm's next pass, so Store → Installed kept
     the removed app with a generic icon and Open. A removal Android confirmed now hides the app's rows at once (in the
     section and in Store → Installed) until its entry is gone or 10 minutes pass, the launcher's entries are read again
-    every 5 s meanwhile, and `lord.android.sync()` is asked when lord-server has it. lord-server already drops the
+    every 5 s meanwhile, and `lord.android.sync()` (PR #389's control socket) is asked after every confirmed install or
+    removal. lord-server already drops the
     Store's own record (`installed.tsv`) on a confirmed removal. Tests: `tests/android_model_test.mjs`, the scene.
   - **An app's page shows its pictures at once** (`sdk/androidstore.js`, `sdk/androidmodel.js` `assetEnqueue`,
     `apps/store/androidpages.js`, `server/src/droidstore/asjobs.c`). Each search keystroke queued card icons that were
@@ -73,18 +110,24 @@ In development (the latest release is 0.8.10.1-beta).
     `/var/log/lordos/admin.log` gets one line per request (once its arguments passed) and one per answer: the
     package, the versionCode and the answer's code, never a hash, a path or a raw argument. Test:
     `tests/droid_admin_test.c`.
+- **Android lifecycle, from the review of PR #384** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`, `sdk/android.js`,
+  `server/src/droid/droid_admin.c`; in development). Busy (an install) no longer keeps Android from idling for more than
+  15 minutes in a row (`BUSY_LIMIT_MS`), whatever says it (lord-droid's `busy=` line or a Store job); the Store's jobs
+  are read again on every lifecycle tick, so a finished job is never left "busy". The x86-64 limit is now also on the
+  root side: `android-binder`, `android-image-get`, `android-image-install` and `android-start` answer
+  `android.unsupportedArch` on any other computer before running anything (all 35 languages). `droid-admin-test` no
+  longer depends on the caller's umask.
 
 - **Android was frozen while it started or installed an app** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`,
   `sdk/android.js`, `server/src/droid/droid_admin.c`, `server/src/ui/js_droidsys.c`; in development). The lifecycle froze
   Android 5 s after "no Android window" even while it was still booting (before its launcher was up, so before the app's
   own window could map) or running an install: on the maintainer's PC (ws233) it froze a fresh start and a `pm install`.
   Now it is never frozen before the launcher is up and 30 s more (`START_GRACE_MS`; the idle grace counts from then at
-  the earliest; a launcher never seen up counts as up 3 minutes after the start, `BOOT_LIMIT_MS`), and a start that
+  the earliest; a launcher never seen up counts as up 10 minutes after the start, `BOOT_LIMIT_MS`; a launcher seen up and then down is a new start, found on VM 148 when Android was restarted between two looks), and a start that
   maps no window (Settings' Start, a launch that failed) idles like a closed window instead of running for ever. It is
   also never frozen or stopped while Android says it is busy: lord-droid's state file `busy=install`, or a running
-  Android install or removal job of the Store's source. Nothing writes `busy=` yet and LordOS sets no Store source yet,
-  so a `pm install` run by hand is covered only by the start grace; the hook is there for the install path when it
-  lands. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
+  Android install or removal job of the Store's source. Since the Store's Android section (#391) lord-droid
+  writes `busy=install` while an app installs; a `pm install` run by hand is covered only by the start grace. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
   number >= 0; lord-droid writes -1.00 until the home screen runs) and `busy` (only the word `install` is taken), read
   with the same root-owned, no-link checks as `shared`. Tests: `tests/android_sys_model_test.mjs` (booting, the start
   grace, busy, readySince cleared on a stop or a reboot) and `build/droid-admin-test` (`launcher_s` and `busy=` grammar,

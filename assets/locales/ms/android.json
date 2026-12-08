@@ -48,6 +48,8 @@
   "settings.starting": "Memulakan Android…",
   "settings.openAndroidSettings": "Buka tetapan Android",
   "settings.appsTitle": "Apl Android",
+  "settings.version": "Versi {v}",
+  "settings.appInfo": "Maklumat apl",
   "action.turnOn": "Hidupkan",
   "action.install": "Pasang",
   "action.update": "Kemas kini",

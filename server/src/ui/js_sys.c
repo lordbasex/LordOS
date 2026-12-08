@@ -2402,6 +2402,7 @@ static JSValue f_apps_linux(JSContext *c, JSValueConst this_val, int argc, JSVal
         JS_SetPropertyStr(c, o, "icon", JS_NewString(c, a->icon));
         JS_SetPropertyStr(c, o, "user", JS_NewBool(c, a->user));
         JS_SetPropertyStr(c, o, "terminal", JS_NewBool(c, a->terminal));
+        if (a->android_version >= 0) JS_SetPropertyStr(c, o, "androidVersion", JS_NewFloat64(c, (double)a->android_version));
         JS_SetPropertyUint32(c, arr, (uint32_t)i, o);
     }
     return arr;

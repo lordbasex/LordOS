@@ -48,6 +48,8 @@
   "settings.starting": "Memulai Android…",
   "settings.openAndroidSettings": "Buka pengaturan Android",
   "settings.appsTitle": "Aplikasi Android",
+  "settings.version": "Versi {v}",
+  "settings.appInfo": "Info aplikasi",
   "action.turnOn": "Nyalakan",
   "action.install": "Instal",
   "action.update": "Perbarui",

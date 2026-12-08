@@ -487,6 +487,22 @@ static void test_verb(void) {
     CHECK(droidshare_start("com.off.app", paths, 1, &why) > 0);
     CHECK(count_dir(DROPS) == 0);
     CHECK(droidshare_targets(paths, 1, &why) > 0);
+
+    /* decision B's other verbs (info, apply-settings, sync, resize): the grammar here, the same as the root side's */
+    CHECK(dsh_locale_ok("es-AR") && dsh_locale_ok("zh-Hans-CN") && dsh_locale_ok("es-419") && dsh_locale_ok("fil") && dsh_locale_ok("pt"));
+    CHECK(!dsh_locale_ok("es_AR") && !dsh_locale_ok("es-ar") && !dsh_locale_ok("english") && !dsh_locale_ok("") && !dsh_locale_ok("e"));
+    CHECK(dsh_tz_ok("America/Argentina/Buenos_Aires") && dsh_tz_ok("UTC") && dsh_tz_ok("Etc/GMT+3"));
+    CHECK(!dsh_tz_ok("../etc/passwd") && !dsh_tz_ok("America/../x") && !dsh_tz_ok("/UTC") && !dsh_tz_ok("a/b/c/d") && !dsh_tz_ok("A B"));
+    CHECK(dsh_setting_ok("dark=1") && dsh_setting_ok("accent=0a84ff") && !dsh_setting_ok("accent=0A84FF") && !dsh_setting_ok("dark=yes"));
+    CHECK(dsh_dim_ok("800") && dsh_dim_ok("64") && dsh_dim_ok("16384") && !dsh_dim_ok("63") && !dsh_dim_ok("0800") && !dsh_dim_ok("-1"));
+    CHECK(dsh_verb_ok("sync") && !dsh_verb_ok("sync now") && !dsh_verb_ok("") && !dsh_verb_ok("launch com.ok.app"));
+    CHECK(dsh_verb_ok("info com.ok.app") && !dsh_verb_ok("info com.not.there") && !dsh_verb_ok("info com.ok.app x"));
+    CHECK(dsh_verb_ok("resize com.ok.app 800 600") && !dsh_verb_ok("resize com.ok.app 10 600") && !dsh_verb_ok("resize com.not.there 800 600"));
+    CHECK(dsh_verb_ok("apply-settings locale=es-AR tz=America/Argentina/Buenos_Aires dark=1 accent=0a84ff"));
+    CHECK(!dsh_verb_ok("apply-settings") && !dsh_verb_ok("apply-settings dark=1 dark=0") && !dsh_verb_ok("apply-settings  dark=1"));
+    CHECK(!dsh_verb_ok("apply-settings dark=1 ") && !dsh_verb_ok("apply-settings locale=es-AR;reboot") && !dsh_verb_ok("info com.ok.app\n"));
+    CHECK(droidshare_verb("info com.ok.app", &why) > 0 && why == DSH_OK);
+    CHECK(droidshare_verb("info com.not.there", &why) == -1 && why == DSH_E_APP);
 }
 
 int main(void) {

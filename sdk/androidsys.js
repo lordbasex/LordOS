@@ -6,6 +6,9 @@
 //   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
 //                               microg, busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
+//   setAndroidJobsProbe(fn)     how to read them again (the tick asks: a busy flag never goes stale)
+//   androidInfo(pkg)            Android's App info screen for an installed app (lord.android.info; person-only)
+//   androidSettingsNow()        what Android gets of LordOS's settings now
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
@@ -23,8 +26,10 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
+import { androidLook } from './androidlook.js';
+import { locale } from './i18n.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 
@@ -64,10 +69,40 @@ const busy = (b, error = null) => androidSys.set((s) => ({ ...s, busy: b, error 
 
 let life = initial();
 let jobsBusy = false;
+let jobsProbe = null;
 export function setAndroidJobsBusy(on) {
   jobsBusy = !!on;
   // seen now, even if no tick sees it (a removal that ends within a second): the settle time counts from here
   if (jobsBusy) life = step(life, { type: 'busy', now: Date.now() }).state;
+}
+// android.js gives a probe that reads the Store's jobs again: the tick asks it, so a busy flag never goes stale
+export function setAndroidJobsProbe(fn) { jobsProbe = typeof fn === 'function' ? fn : null; }
+const jobsBusyNow = () => { if (jobsProbe) { try { jobsBusy = !!jobsProbe(); } catch (e) { jobsBusy = false; } } return jobsBusy; };
+
+// ---- Android follows LordOS (decision B, 2026-12-08): the launcher entries and icons (lord.android.sync, every 20 s
+// while Android runs and once its launcher is up), and the language, region, time zone, mode and accent
+// (lord.android.applySettings: when the launcher comes up and on every change). Both through lord-droid-wm and the
+// person's control socket; applySettings is the person's own (refused while an AI agent's input is delivered: it is
+// sent again on the next change or start). ----
+const nativeCall = (name, ...a) => { const n = native(); try { return n && typeof n[name] === 'function' ? n[name](...a) : null; } catch (e) { return null; } };
+const zoneNow = () => { try { return lord.time.zone(); } catch (e) { return ''; } };
+let lastSync = 0, sentSettings = '', wasReady = false;
+export function androidSettingsNow() {
+  const l = locale.get(), look = androidLook.get();
+  return androidSettingsOf({ lang: l.lang, region: l.region, zone: zoneNow(), dark: look.dark, accent: look.accent });
+}
+function follow(st, force) {
+  if (!st.running || !st.ready || st.frozen) { if (!st.running) { wasReady = false; sentSettings = ''; } return; }
+  const now = Date.now();
+  const first = !wasReady;
+  wasReady = true;
+  if (first || force || now - lastSync >= 20000) { lastSync = now; nativeCall('sync'); }
+  const want = androidSettingsNow();
+  const json = JSON.stringify(want);
+  if (Object.keys(want).length && (first || json !== sentSettings)) {
+    const r = nativeCall('applySettings', want);
+    if (r && r.req) sentSettings = json;
+  }
 }
 function apply(ev) {
   const r = step(life, ev);
@@ -177,10 +212,20 @@ export function startAndroidSys(registerItem) {
     if (s.running || life.phase !== 'stopped') {
       life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now: Date.now() }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusy });
+      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
     }
+    follow(s);
     setTimeout(tick, s.running ? 5000 : 30000);
   };
   setTimeout(tick, 5000);
+  // a change of language, region, mode or accent goes to Android at once (the time zone is read every tick)
+  const changed = () => follow(androidSys.get());
+  locale.subscribe(changed);
+  androidLook.subscribe(changed);
   if (typeof registerItem === 'function') registerItem();
+}
+
+export function androidInfo(pkg) {
+  const r = nativeCall('info', String(pkg || ''));
+  return !!(r && r.req);
 }

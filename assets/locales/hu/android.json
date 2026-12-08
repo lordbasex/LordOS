@@ -49,6 +49,8 @@
   "settings.starting": "Az Android indítása…",
   "settings.openAndroidSettings": "Android-beállítások megnyitása",
   "settings.appsTitle": "Android-alkalmazások",
+  "settings.version": "Verzió: {v}",
+  "settings.appInfo": "Alkalmazásinformáció",
   "action.turnOn": "Bekapcsolás",
   "action.install": "Telepítés",
   "action.update": "Frissítés",

@@ -48,6 +48,8 @@
   "settings.starting": "Đang khởi động Android…",
   "settings.openAndroidSettings": "Mở cài đặt Android",
   "settings.appsTitle": "Ứng dụng Android",
+  "settings.version": "Phiên bản {v}",
+  "settings.appInfo": "Thông tin ứng dụng",
   "action.turnOn": "Bật",
   "action.install": "Cài đặt",
   "action.update": "Cập nhật",

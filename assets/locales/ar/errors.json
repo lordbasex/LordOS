@@ -1081,6 +1081,7 @@
   "android.imageTooBig": "{name} أكبر مما يمكن أن تكون عليه صورة Android",
   "android.imageMismatch": "{name} ليس الملف الذي وقّعه LordOS: لم يُثبَّت",
   "android.imagesUnavailable": "صور Android من LordOS غير متاحة بعد",
+  "android.unsupportedArch": "تحتاج تطبيقات Android حاليًا إلى حاسوب 64 بت (x86-64).",
   "android.downloadFailed": "فشل تنزيل Android ({reason})",
   "android.imageBusy": "يجري تنزيل Android بالفعل",
   "android.noImages": "نظام Android غير مثبّت. شغّل تطبيقات Android من الإعدادات",
