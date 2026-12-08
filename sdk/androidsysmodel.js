@@ -6,18 +6,29 @@
 //               window closed and opened again doesn't freeze it; reopening thaws it ('thaw')
 //   stop        frozen for idleMinutes (default 10) → stopped, its memory freed
 //   background  an app the person lets run in the background keeps Android running (never frozen or stopped by idle)
+//   booting     never frozen before Android's launcher is up (lord.android.state().ready) and START_GRACE_MS more, so a
+//               fresh start (the app's own window not mapped yet) isn't frozen half-way; a launcher never seen up
+//               counts as up BOOT_LIMIT_MS after the start, so Android is never kept running for ever
+//   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
+//               idle clock starts at the first tick without a window
+//   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
+//               Store's): an install must not be frozen half-way
 //
 // step(state, event) → { state, action }   action: null | 'start' | 'thaw' | 'freeze' | 'stop'
 //   state  { phase: 'stopped' | 'running' | 'frozen', windows, idleSince }
-//   events { type: 'sync', running, frozen }         what lord.android.state() says now
+//   state  … readySince: when the launcher was first seen up in this run (0: not yet)
+//   events { type: 'sync', running, frozen, ready, now }   what lord.android.state() says now
 //          { type: 'windows', count, now }           Android windows on screen
 //          { type: 'open', now }                     an Android app is being opened
-//          { type: 'tick', now, idleMinutes, background }   background: some app may run in the background
+//          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
+//                                                          busy: Android is installing something
 export const FREEZE_GRACE_MS = 5000;
+export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
+export const BOOT_LIMIT_MS = 180000;     // a launcher never seen up (an older image): treated as up this long after the start
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
-export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0 });
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0 });
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -51,11 +62,18 @@ export function step(state, ev) {
   if (!ev) return { state: s, action: null };
   if (ev.type === 'sync') {
     s.phase = ev.running ? (ev.frozen ? 'frozen' : 'running') : 'stopped';
-    if (s.phase === 'stopped') s.idleSince = 0;
+    const now = Number(ev.now) || 0;
+    if (s.phase === 'stopped') { s.idleSince = 0; s.readySince = 0; s.runningSince = 0; }
+    else {
+      if (!s.runningSince) s.runningSince = now;
+      if (!ev.ready) s.readySince = 0;                            // (still) booting
+      else if (!s.readySince) s.readySince = now;
+    }
     return { state: s, action: null };
   }
   if (ev.type === 'open') {
     s.idleSince = 0;
+    if (s.phase === 'stopped') { s.readySince = 0; s.runningSince = Number(ev.now) || 0; }
     if (s.phase === 'stopped') { s.phase = 'running'; return { state: s, action: 'start' }; }
     if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }
     return { state: s, action: null };
@@ -74,8 +92,15 @@ export function step(state, ev) {
   }
   if (ev.type === 'tick') {
     const now = Number(ev.now) || 0;
-    if (s.windows > 0 || ev.background || !s.idleSince || s.phase === 'stopped') return { state: s, action: null };
-    if (s.phase === 'running' && now - s.idleSince >= FREEZE_GRACE_MS) { s.phase = 'frozen'; return { state: s, action: 'freeze' }; }
+    if (s.windows > 0 || ev.background || ev.busy || s.phase === 'stopped') return { state: s, action: null };
+    if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
+    if (s.phase === 'running') {
+      // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);
+      // the idle grace counts from then at the earliest
+      const upAt = s.readySince ? s.readySince + START_GRACE_MS : s.runningSince ? s.runningSince + BOOT_LIMIT_MS : 0;
+      if (!upAt || now < upAt) return { state: s, action: null };
+      if (now - Math.max(s.idleSince, upAt - FREEZE_GRACE_MS) >= FREEZE_GRACE_MS) { s.phase = 'frozen'; return { state: s, action: 'freeze' }; }
+    }
     if (s.phase === 'frozen' && now - s.idleSince >= idleMinutesOf(ev.idleMinutes) * 60000) {
       s.phase = 'stopped';
       s.idleSince = 0;
@@ -105,3 +130,10 @@ export function sharedNotice(prev, cur) {
   if (!why || sharedOffWhy(prev) === why) return null;
   return { key: `android.shared.off.${why}` };
 }
+
+// ---- which computers can turn Android on ----
+// LordOS's Android images and lordos-bridge-android are built for x86-64 only for now (LordOS-bridge
+// docs/ANDROID-IMAGE.md: lordos_android_x86_64); an arm64 computer (a Raspberry Pi) gets the switch off with a note.
+// arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
+export const ANDROID_ARCHES = ['x86_64'];
+export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));

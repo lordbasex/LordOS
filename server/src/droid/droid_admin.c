@@ -161,13 +161,49 @@ const char *droida_shared_parse(const char *state, size_t len, char *out, size_t
     return out;
 }
 
-const char *droida_shared(uid_t uid, char *out, size_t n) {
-    char p[512], buf[4096];
-    if (out && n) out[0] = 0;
-    if (!out || !n || !droida_uid_ok(uid)) return out ? out : "";
+/* the value of the state file's "<key>=" line (exact key), its length in *vl; NULL when there is none */
+static const char *state_value(const char *state, size_t len, const char *key, size_t *vl) {
+    size_t kl = strlen(key);
+    for (size_t i = 0; state && i < len;) {
+        size_t e = i;
+        while (e < len && state[e] != '\n') e++;
+        if (e - i > kl && !memcmp(state + i, key, kl) && state[i + kl] == '=') { *vl = e - i - kl - 1; return state + i + kl + 1; }
+        i = e + 1;
+    }
+    return NULL;
+}
+
+int droida_ready_parse(const char *state, size_t len) {
+    size_t vl = 0;
+    const char *v = state_value(state, len, "launcher_s", &vl);
+    if (!v || !vl || vl > 12) return 0;
+    int digits = 0, dot = 0;
+    for (size_t i = 0; i < vl; i++) {                /* [0-9]+(.[0-9]+)?: lord-droid writes -1.00 until it is up */
+        if (v[i] >= '0' && v[i] <= '9') digits++;
+        else if (v[i] == '.' && digits && !dot) dot = 1;
+        else return 0;
+    }
+    return digits > 0 && v[vl - 1] != '.';
+}
+
+const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n) {
+    static const char *const ok[] = { "install" };
+    if (!out || !n) return "";
+    out[0] = 0;
+    size_t vl = 0;
+    const char *v = state_value(state, len, "busy", &vl);
+    for (size_t k = 0; v && k < sizeof ok / sizeof ok[0]; k++)
+        if (strlen(ok[k]) == vl && !memcmp(v, ok[k], vl) && vl < n) { memcpy(out, v, vl); out[vl] = 0; break; }
+    return out;
+}
+
+/* the person's state file (DROIDA_RUN/<uid>/state, root's, regular, never through a link) into buf; its length or -1 */
+static ssize_t state_read(uid_t uid, char *buf, size_t n) {
+    char p[512];
+    if (!droida_uid_ok(uid)) return -1;
     snprintf(p, sizeof p, "%s/%u/state", DROIDA_RUN, (unsigned)uid);
     int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return out;
+    if (fd < 0) return -1;
     struct stat st;
     ssize_t k = -1;
 #ifdef DROIDA_TEST
@@ -175,9 +211,29 @@ const char *droida_shared(uid_t uid, char *out, size_t n) {
 #else
     const uid_t owner = 0;                          /* lord-droid (root) writes it */
 #endif
-    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == owner) k = read(fd, buf, sizeof buf);
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == owner) k = read(fd, buf, n);
     close(fd);
+    return k;
+}
+
+const char *droida_shared(uid_t uid, char *out, size_t n) {
+    char buf[4096];
+    if (out && n) out[0] = 0;
+    if (!out || !n) return "";
+    ssize_t k = state_read(uid, buf, sizeof buf);
     return k > 0 ? droida_shared_parse(buf, (size_t)k, out, n) : out;
+}
+
+void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn) {
+    char buf[4096];
+    if (shared && sn) shared[0] = 0;
+    if (busy && bn) busy[0] = 0;
+    *ready = 0;
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    if (k <= 0) return;
+    droida_shared_parse(buf, (size_t)k, shared, sn);
+    droida_busy_parse(buf, (size_t)k, busy, bn);
+    *ready = droida_ready_parse(buf, (size_t)k);
 }
 
 int droida_others_running(uid_t uid) {

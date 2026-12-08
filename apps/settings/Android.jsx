@@ -7,8 +7,8 @@
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
-  admin, useSettings, fs, useLauncherApps, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
+  androidSys, refreshAndroidSys, androidSupported, ensureAndroid, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -39,6 +39,13 @@ export function AndroidSettings() {
     return () => clearInterval(id);
   }, []);
   const on = st.installed && st.images;
+  // Android's own Settings app ("Android settings" in the launcher), opened like any Android app: Android starts or
+  // thaws first (sdk/apps.js), then its window opens
+  const ANDROID_SETTINGS = 'com.android.settings';
+  const hasAndroidSettings = apps.some((a) => a.pkg === ANDROID_SETTINGS);
+  const openAndroidApp = (pkg) => { setMsg(null); launchApp(`desktop:waydroid.${pkg}`); };
+  // x86-64 only for now: elsewhere the switch stays off and says why (an Android already on keeps its other rows)
+  const supported = androidSupported();
   const home = homeDir();
   const shared = home ? `${home}/Android` : '';
 
@@ -77,8 +84,9 @@ export function AndroidSettings() {
     <Stack>
       <Section title={tr('android.settings.title')} footer={tr('android.settings.footer')}>
         <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
-          <Toggle small pending on={on || !!step} disabled={busy || on || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
+          <Toggle small pending on={on || !!step} disabled={busy || on || !supported || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
         </SettingRow>
+        {!supported && !on ? <Note>{tr('android.settings.needsPc')}</Note> : null}
         {step ? <Note>{tr(`android.settings.step.${step}`)}</Note> : null}
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
         {on && st.running ? (
@@ -86,7 +94,29 @@ export function AndroidSettings() {
             <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
           </Actions>
         ) : null}
+        {/* stopped: start it here too (the same on-demand start as opening an Android app, sdk/androidsys.js) */}
+        {on && !st.running ? (
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.settings.start')} disabled={busy || !supported}
+              onClick={() => { setMsg(null); ensureAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) })); }} />
+          </Actions>
+        ) : null}
+        {st.busy === 'starting' ? <Note>{tr('android.settings.starting')}</Note> : null}
+        {on && hasAndroidSettings ? (
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.settings.openAndroidSettings')} disabled={busy || !supported} onClick={() => openAndroidApp(ANDROID_SETTINGS)} />
+          </Actions>
+        ) : null}
       </Section>
+      {on ? (
+        <Section title={tr('android.settings.appsTitle')}>
+          {apps.length ? apps.map((a) => (
+            <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}>
+              <Button small label={tr('android.action.open')} disabled={busy || !supported} onClick={() => openAndroidApp(a.pkg)} />
+            </SettingRow>
+          )) : <Note>{tr('android.settings.noApps')}</Note>}
+        </Section>
+      ) : null}
       {on ? (
         <Section title={tr('android.settings.whenTitle')} footer={tr('android.settings.whenFooter')}>
           <SettingRow label={tr('android.settings.idle')}>

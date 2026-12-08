@@ -12,7 +12,45 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Changed
+
+- **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
+  `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
+  `lordos-bridge-android` package are built for x86-64 only, so on any other computer (a Raspberry Pi, arm64) "Turn on
+  Android apps" stays off and the page says "Android apps need a 64-bit PC (x86-64) for now" (all 35 languages).
+  `turnOnAndroid` refuses there too, before anything is downloaded or installed; an unknown architecture counts as not
+  supported. Tests: `tests/android_sys_model_test.mjs` (x86_64 allowed; aarch64, arm64, armv7l, i686 and unknown
+  refused).
+- **Settings → Android: Start Android when it is stopped** (`apps/settings/Android.jsx`; in development). With
+  Android on but stopped, the page showed "Not running" with no way to start it and no apps (the maintainer's PC,
+  ws233). It now has a **Start Android** button, the same on-demand start as opening an Android app (`ensureAndroid`,
+  the closed `android-start` action), and says "Starting Android…" meanwhile (all 35 languages).
+  The page also lists the Android apps (icon, name, Open) and has **Open Android settings**, which opens Android's own
+  Settings app in a window of its own through the same path as the launcher; the bridge names that entry "Android
+  settings" and hides Android's private space ("Add"). Both open apps through each entry's `lord-droid-wm launch`, which
+  still needs the person-to-root step that isn't approved yet (LordOS-bridge packaging/README.md, "Known gap").
+
+- **Release notes for `lordos-bridge-android`** (`tools/release/apt-repo.sh` header, `docs/RELEASING.md`
+  "lordos-bridge-android"): it is built in LordOS-bridge with `packaging/lordos-bridge-android/build.sh --lordos-min
+  <release>`, goes into both `apt-repo.sh build staging|live` lines next to `lordos`, amd64 only.
+
 ### Fixed
+
+- **Android was frozen while it started or installed an app** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`,
+  `sdk/android.js`, `server/src/droid/droid_admin.c`, `server/src/ui/js_droidsys.c`; in development). The lifecycle froze
+  Android 5 s after "no Android window" even while it was still booting (before its launcher was up, so before the app's
+  own window could map) or running an install: on the maintainer's PC (ws233) it froze a fresh start and a `pm install`.
+  Now it is never frozen before the launcher is up and 30 s more (`START_GRACE_MS`; the idle grace counts from then at
+  the earliest; a launcher never seen up counts as up 3 minutes after the start, `BOOT_LIMIT_MS`), and a start that
+  maps no window (Settings' Start, a launch that failed) idles like a closed window instead of running for ever. It is
+  also never frozen or stopped while Android says it is busy: lord-droid's state file `busy=install`, or a running
+  Android install or removal job of the Store's source. Nothing writes `busy=` yet and LordOS sets no Store source yet,
+  so a `pm install` run by hand is covered only by the start grace; the hook is there for the install path when it
+  lands. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
+  number >= 0; lord-droid writes -1.00 until the home screen runs) and `busy` (only the word `install` is taken), read
+  with the same root-owned, no-link checks as `shared`. Tests: `tests/android_sys_model_test.mjs` (booting, the start
+  grace, busy, readySince cleared on a stop or a reboot) and `build/droid-admin-test` (`launcher_s` and `busy=` grammar,
+  one read of the state file, a link never followed).
 
 - **Tests: `webcalls-check` on a GPU without 3D** (`server/tests/webcalls_check.c`, `webcalls_check.py`; in
   development). With WPE WebKit `+4.4` the CI runner (PROXMOX2's VM 131, QEMU's 2D virtio-gpu) failed the loopback call:

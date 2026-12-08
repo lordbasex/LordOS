@@ -3,10 +3,13 @@
 // (stage A1)"). Everything privileged is one of the admin helper's closed android-* actions (server/src/droid/
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
-//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, busy, error }
+//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
+//                               busy, error }
+//   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   stopAndroid() / setAndroidMic(on)
+//   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
@@ -18,12 +21,12 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk } from './androidsysmodel.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', busy: null, error: null };
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -34,7 +37,9 @@ export function refreshAndroidSys() {
   try { st = n ? n.state() || {} : {}; } catch (e) { st = {}; }
   const cur = androidSys.get();
   const next = { ...cur, installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
-    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '' };
+    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
+    // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
+    ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '' };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t('android.shared.title'), body: t(sn.key), sticky: true });
@@ -53,6 +58,8 @@ export function setAndroidPrefs(patch) {
 const busy = (b, error = null) => androidSys.set((s) => ({ ...s, busy: b, error }));
 
 let life = initial();
+let jobsBusy = false;
+export function setAndroidJobsBusy(on) { jobsBusy = !!on; }
 function apply(ev) {
   const r = step(life, ev);
   life = r.state;
@@ -76,7 +83,7 @@ function start() {
 // an Android app is being opened (sdk/apps.js launchApp for a waydroid.<package> entry)
 export function ensureAndroid() {
   const st = refreshAndroidSys();
-  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen }).state;
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   return apply({ type: 'open', now: Date.now() });
 }
 
@@ -92,8 +99,14 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off');
 }
 
+export function androidSupported() {
+  try { return androidArchOk(lord.system.info().arch); } catch (e) { return false; }
+}
+
 // The switch: the images, the package, the binder modules. onStep(key) names the step for the page.
 export async function turnOnAndroid(onStep = () => {}, onLog) {
+  // nothing is downloaded or installed on a computer the images aren't built for (Settings shows why)
+  if (!androidSupported()) throw new Error(t('android.settings.needsPc'));
   busy('turningOn');
   try {
     // the images first: while lordos.org has none, the switch says so and nothing else is installed or loaded
@@ -129,7 +142,7 @@ export function startAndroidSys(registerItem) {
   if (started) return;
   started = true;
   const st = refreshAndroidSys();
-  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen }).state;
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   let last = -1;
   windows.subscribe(() => {
     const n = androidWindows();
@@ -142,9 +155,9 @@ export function startAndroidSys(registerItem) {
     const s = refreshAndroidSys();
     if (!s.installed) { setTimeout(tick, 60000); return; }
     if (s.running || life.phase !== 'stopped') {
-      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen }).state;
+      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now: Date.now() }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: p.background.length > 0 });
+      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: p.background.length > 0, busy: !!s.androidBusy || jobsBusy });
     }
     setTimeout(tick, s.running ? 5000 : 30000);
   };
