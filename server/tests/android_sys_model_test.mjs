@@ -79,6 +79,10 @@ r = run({ phase: 'running', windows: 0, idleSince: 0, readySince: 0 }, [{ type: 
   { type: 'tick', now: 50000 + M.FREEZE_GRACE_MS }]);
 eq('after the start grace: the usual idle grace', r.acts, [null, null, null, null, 'freeze']);
 eq('not ready again: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: true, ready: false, now: 9 }).state.readySince, 0);
+// restarted between two looks (the launcher seen up, then down): a new boot, never frozen before its own launcher
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 100, runningSince: 50 }, [{ type: 'sync', running: true, ready: false, now: 5e6 },
+  { type: 'tick', now: 5e6 + 4 * 60000 }]);
+eq('restart unseen: a new boot', [r.s.runningSince, r.acts[1]], [5e6, null]);
 eq('stopped: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: false, now: 9 }).state.readySince, 0);
 
 // busy (an install): never frozen or stopped meanwhile; afterwards the usual rules

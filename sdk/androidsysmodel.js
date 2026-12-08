@@ -8,7 +8,8 @@
 //   background  an app the person lets run in the background keeps Android running (never frozen or stopped by idle)
 //   booting     never frozen before Android's launcher is up (lord.android.state().ready) and START_GRACE_MS more, so a
 //               fresh start (the app's own window not mapped yet) isn't frozen half-way; a launcher never seen up
-//               counts as up BOOT_LIMIT_MS after the start, so Android is never kept running for ever
+//               counts as up BOOT_LIMIT_MS (10 min) after the start, so Android is never kept running for ever; a launcher seen up
+//               and then down is a new start
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -24,7 +25,7 @@
 //                                                          busy: Android is installing something
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
-export const BOOT_LIMIT_MS = 180000;
+export const BOOT_LIMIT_MS = 600000;  
 export const BUSY_LIMIT_MS = 15 * 60000;   // busy for longer than this (a stuck install, a stale busy=): no longer keeps Android from idling     // a launcher never seen up (an older image): treated as up this long after the start
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
@@ -66,6 +67,9 @@ export function step(state, ev) {
     const now = Number(ev.now) || 0;
     if (s.phase === 'stopped') { s.idleSince = 0; s.readySince = 0; s.runningSince = 0; }
     else {
+      // a launcher seen up and now down: Android started again between two looks (a stop and start this side didn't
+      // see): its boot is a new one
+      if (!ev.ready && s.readySince) s.runningSince = now;
       if (!s.runningSince) s.runningSince = now;
       if (!ev.ready) s.readySince = 0;                            // (still) booting
       else if (!s.readySince) s.readySince = now;

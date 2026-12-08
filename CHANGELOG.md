@@ -74,7 +74,7 @@ In development (the latest release is 0.8.10.1-beta).
   Android 5 s after "no Android window" even while it was still booting (before its launcher was up, so before the app's
   own window could map) or running an install: on the maintainer's PC (ws233) it froze a fresh start and a `pm install`.
   Now it is never frozen before the launcher is up and 30 s more (`START_GRACE_MS`; the idle grace counts from then at
-  the earliest; a launcher never seen up counts as up 3 minutes after the start, `BOOT_LIMIT_MS`), and a start that
+  the earliest; a launcher never seen up counts as up 10 minutes after the start, `BOOT_LIMIT_MS`; a launcher seen up and then down is a new start, found on VM 148 when Android was restarted between two looks), and a start that
   maps no window (Settings' Start, a launch that failed) idles like a closed window instead of running for ever. It is
   also never frozen or stopped while Android says it is busy: lord-droid's state file `busy=install`, or a running
   Android install or removal job of the Store's source. Nothing writes `busy=` yet and LordOS sets no Store source yet,
