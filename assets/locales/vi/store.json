@@ -377,5 +377,7 @@
   "android.bannerBody": "Không cần trình giả lập: cài đặt bằng một cú nhấp và xuất hiện trong trình khởi chạy ứng dụng và Dock",
   "android.sources": "Nguồn: F-Droid và IzzyOnDroid, xác minh bằng chữ ký. Android là nhãn hiệu của Google LLC.",
   "android.empty": "Không có ứng dụng Android nào khớp với tìm kiếm.",
-  "search.in.android": "Tìm ứng dụng Android"
+  "search.in.android": "Tìm ứng dụng Android",
+  "kind.android": "Ứng dụng Android",
+  "refresh.android": "Kiểm tra các kho Android"
 }

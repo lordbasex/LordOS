@@ -88,6 +88,7 @@ export * as flathub from './flathub.js';           // Flathub's jobs and state (
 export * as androidModel from './androidmodel.js';
 export { launcherSections } from './androidmodel.js';
 export { androidState, setAndroidSource, refreshAndroid, relaunchAndroidApp, androidInstall, androidLaunch, androidTurnOn, LOADING_APP as ANDROID_LOADING_APP } from './android.js';
+export * as androidStore from './androidstore.js';       // the Store's Android apps over lord.android.store (apps/store/androidpages.js)
 export { AndroidAppIcon, AndroidBadge, AndroidPlate, androidIcon, androidIconState, ANDROID_GREEN } from './androidicon.js';
 // the folders a Flatpak app may change (docs/FLATPAK.md, "Folders an app may change"): asked by Files, listed in Settings
 export { openWithFlatpak, grantFolder, allowFolderFor, flatpakRunning, FlatpakFolderSheets } from './flatpakfolders.jsx';
@@ -147,6 +148,7 @@ import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
 import { startAndroidSys } from './androidsys.js';
+import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
 export { errorText, statusText, codeError, parseCode } from './errors.js';
@@ -558,6 +560,7 @@ export function startShell(element) {
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
   startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
   startAndroidSys(registerAndroidStatus); // Android's lifecycle and its item while it runs (androidsys.js, androidstatus.jsx)
+  startAndroidStore();                  // the Store's Android apps over lord.android.store, when it is there (androidstore.js)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)

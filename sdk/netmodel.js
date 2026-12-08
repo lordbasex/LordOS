@@ -36,6 +36,8 @@ export const COMPONENTS = {
   // built-in restriction (only outgoing TCP to the internet; docs/FIREWALL.md, "The Tor gateway")
   'lordos:tor-gateway': { label: 'monitor.comp.torGateway', icon: 'machines', hint: 'monitor.comp.torGatewayHint' },
   'lordos:flathub': { label: 'monitor.comp.flathub', icon: 'store', hint: 'monitor.comp.flathubHint' },   // docs/FLATPAK.md (E3)
+  // the Store's Android apps (2026-12-08, X11): lord-fetch's F-Droid and IzzyOnDroid downloads in lordos-net-android.scope
+  'lordos:android-store': { label: 'monitor.comp.androidStore', icon: 'store', hint: 'monitor.comp.androidStoreHint' },
   'lordos:vpn': { label: 'monitor.comp.vpn', glyph: 'tunnel', hint: 'monitor.comp.vpnHint', system: true },
   'system:dns': { label: 'monitor.comp.dns', glyph: 'dns', hint: 'monitor.comp.dnsHint', system: true },
   'system:time': { label: 'monitor.comp.time', glyph: 'clock', hint: 'monitor.comp.timeHint', system: true },

@@ -819,5 +819,7 @@
   "gpu.nv.r.timeout": "NVIDIA skaitytuvas laiku neatsakė.",
   "gpu.nv.r.noStart": "Nepavyko paleisti NVIDIA skaitytuvo.",
   "gpu.nv.r.unknown": "NVIDIA skaitytuvas sustojo dėl nežinomos priežasties.",
-  "gpu.v.noProcs": "Šiuo metu nė vienas jūsų procesas nenaudoja šio GPU"
+  "gpu.v.noProcs": "Šiuo metu nė vienas jūsų procesas nenaudoja šio GPU",
+  "comp.androidStore": "Android parduotuvė",
+  "comp.androidStoreHint": "Android programos iš F-Droid ir IzzyOnDroid: jų katalogai, piktogramos, ekrano nuotraukos ir atsisiuntimai."
 }

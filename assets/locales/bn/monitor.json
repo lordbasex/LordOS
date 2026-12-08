@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "NVIDIA রিডার সময়মতো সাড়া দেয়নি।",
   "gpu.nv.r.noStart": "NVIDIA রিডার শুরু করা যায়নি।",
   "gpu.nv.r.unknown": "NVIDIA রিডার অজানা কারণে থেমে গেছে।",
-  "gpu.v.noProcs": "এখন আপনার কোনো প্রসেস এই GPU ব্যবহার করছে না"
+  "gpu.v.noProcs": "এখন আপনার কোনো প্রসেস এই GPU ব্যবহার করছে না",
+  "comp.androidStore": "Android স্টোর",
+  "comp.androidStoreHint": "F-Droid ও IzzyOnDroid-এর Android অ্যাপ: তাদের ক্যাটালগ, আইকন, স্ক্রিনশট ও ডাউনলোড।"
 }

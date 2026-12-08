@@ -1,13 +1,13 @@
 # lord-fetch (0.8.5, docs/FIREWALL.md "Blocklists"): the sandboxed helper that downloads the
 # subscribed blocklists over HTTPS and parses them, and (0.8.8.10) the weather widget's forecast. With lord-sessiond and lord-maild, the only
 # binaries that link OpenSSL; built when its headers are there (MAILNET, mk/mail.mk).
-FETCH_SRC := src/fetch/fetch.c src/fetch/weather.c src/fetch/flathub.c src/fetch/fhget.c src/fetch/themesget.c src/fetch/themesxchg.c src/fpak.c src/fw/fwlists.c src/fw/rules.c src/fw/fwmap.c src/mail/http.c src/mail/net.c \
+FETCH_SRC := src/fetch/fetch.c src/fetch/weather.c src/fetch/flathub.c src/fetch/fhget.c src/fetch/themesget.c src/fetch/themesxchg.c src/fetch/fdget.c src/fetch/fdxchg.c src/droidstore/fdline.c src/fpak.c src/fw/fwlists.c src/fw/rules.c src/fw/fwmap.c src/mail/http.c src/mail/net.c \
              src/doc/wire.c src/sec/json.c src/sec/sandbox.c src/sec/cgroup.c
 MAILNET ?= $(shell pkg-config --exists openssl 2>/dev/null && echo 1 || echo 0)
 ifeq ($(MAILNET),1)
 all: build/lord-fetch
 endif
-build/lord-fetch: $(FETCH_SRC) src/fetch/fetchproto.h src/fetch/themesget.h src/fetch/weather.h src/fetch/flathub.h src/fetch/fhget.h src/fpak.h src/fw/fwlists.h src/mail/http.h src/mail/net.h src/sec/sandbox.h
+build/lord-fetch: $(FETCH_SRC) src/fetch/fetchproto.h src/fetch/themesget.h src/fetch/weather.h src/fetch/flathub.h src/fetch/fhget.h src/fetch/fdget.h src/droidstore/fdindex.h src/fpak.h src/fw/fwlists.h src/mail/http.h src/mail/net.h src/sec/sandbox.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(FETCH_SRC) $(shell pkg-config --libs openssl) -lpthread -lm
 	chmod g-w $@
@@ -81,5 +81,15 @@ test: build/themes-fetch-test
 build/themes-fetch-test: tests/themes_fetch_test.c src/fetch/themesxchg.c src/fetch/themesget.c src/fetch/themesget.h src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c build/lord-fetch
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/themes_fetch_test.c src/fetch/themesxchg.c src/fetch/themesget.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c $(shell pkg-config --libs openssl) -lm -lpthread
+	./$@ build/lord-fetch || (rm -f $@; exit 1)
+endif
+
+# the Store's Android section (FQ_FDROID): the request rules, the exchange over a stand-in server (path and Host from the
+# table, the body into the file, the caps, no redirect followed) and lord-fetch's refusals; no network
+ifeq ($(MAILNET),1)
+test: build/fdroid-fetch-test
+build/fdroid-fetch-test: tests/fdroid_fetch_test.c src/fetch/fdxchg.c src/fetch/fdget.c src/fetch/fdget.h src/droidstore/fdline.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c build/lord-fetch
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fdroid_fetch_test.c src/fetch/fdxchg.c src/fetch/fdget.c src/droidstore/fdline.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c $(shell pkg-config --libs openssl) -lm -lpthread
 	./$@ build/lord-fetch || (rm -f $@; exit 1)
 endif

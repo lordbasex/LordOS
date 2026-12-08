@@ -385,5 +385,7 @@
   "android.bannerBody": "No emulator: they install with one click and show up in the app launcher and the Dock",
   "android.sources": "Sources: F-Droid and IzzyOnDroid, verified by their signature. Android is a trademark of Google LLC.",
   "android.empty": "No Android apps match your search.",
-  "search.in.android": "Search Android apps"
+  "search.in.android": "Search Android apps",
+  "kind.android": "Android app",
+  "refresh.android": "Check the Android repositories"
 }

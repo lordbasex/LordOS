@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "Az NVIDIA-olvasó nem válaszolt időben.",
   "gpu.nv.r.noStart": "Az NVIDIA-olvasó nem tudott elindulni.",
   "gpu.nv.r.unknown": "Az NVIDIA-olvasó ismeretlen okból leállt.",
-  "gpu.v.noProcs": "Egyik folyamata sem használja most ezt a GPU-t"
+  "gpu.v.noProcs": "Egyik folyamata sem használja most ezt a GPU-t",
+  "comp.androidStore": "Android-áruház",
+  "comp.androidStoreHint": "Android-alkalmazások az F-Droidról és az IzzyOnDroidról: katalógusaik, ikonjaik, képernyőképeik és letöltéseik."
 }

@@ -728,6 +728,14 @@ void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
     close(lk);
 }
 
+/* 1 while lord-droid installs or removes an app for this person (its state file's busy=install) */
+static int install_busy(uid_t uid) {
+    char shared[16], busy[16];
+    int ready = 0;
+    droida_state(uid, shared, sizeof shared, &ready, busy, sizeof busy);
+    return busy[0] != 0;
+}
+
 /* thaw (a frozen service can't shut down), then lord-droid stop; 0 or -1 */
 static int stop_uid(uid_t uid) {
     int frozen = 0;
@@ -742,6 +750,9 @@ void droid_act_stop(const AdminReq *r, const char *arg, size_t len) {
     (void)arg;
     if (len) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
+    /* an app being installed or removed (lord-droid's busy=install): the Store's job ends first, as the idle lifecycle
+     * waits for it too (androidsys.js); the logout sweep and android-remove (under the person's lock) still stop it */
+    if (install_busy(r->uid)) { admin_err("android.busy", NULL); return; }
     if (stop_uid(r->uid)) admin_err("android.stopFailed", NULL);
     else admin_ok("android.stopped", NULL);
 }
@@ -752,6 +763,7 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     int frozen = 0;
     if (!droida_running(r->uid, &frozen)) { admin_err("android.notRunning", NULL); return; }
+    if (on && !frozen && install_busy(r->uid)) { admin_err("android.busy", NULL); return; }     /* thawing is never refused */
     if (frozen != on && systemctl(on ? "freeze" : "thaw", r->uid)) { admin_err("android.freezeFailed", NULL); return; }
     admin_ok(on ? "android.frozen" : "android.thawed", NULL);
 }
@@ -896,4 +908,375 @@ void droid_session_sweep(uid_t uid) {
         _exit(0);
     }
     if (p > 0) while (waitpid(p, NULL, 0) < 0 && errno == EINTR) {}
+}
+
+/* ---- the Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)) ----
+ * android-app-install <pkg> <versionCode> <size> <sha256> and android-app-remove <pkg>. lord-server downloaded and checked
+ * the APK (the signed index's size, SHA-256 and signer) into the person's store/apk/; root takes it from there as the
+ * person, reads it once into a sealed memfd while hashing, has lord-fdroid read that copy's package and versionCode
+ * (as the person, sandboxed), and hands the same sealed memfd to lord-droid on stdin. Android itself checks the APK's signature. */
+#include "../media/droidiconchk.h"
+#include <grp.h>
+#include <poll.h>
+#include <sys/mman.h>
+
+#ifdef DROIDA_TEST
+#define DROIDA_FDROID     "build/droida/bin/lord-fdroid"
+#define DROIDA_PERSON_UID(r) getuid()                       /* the tests' files are their own */
+#else
+#define DROIDA_FDROID     "/usr/lib/lordos/bin/lord-fdroid"
+#define DROIDA_PERSON_UID(r) ((r)->uid)
+#endif
+#define DROIDA_APK_DIR    ".local/share/lordos/android/store/apk"
+#define DROIDA_APK_MAX    2147483648LL
+
+static int app_pkg_ok(const char *p) { return droidicon_pkg_ok(p) && strlen(p) <= DROIDA_APP_PKG_MAX; }
+
+/* a decimal number without sign or leading zero, lo..hi; -1 otherwise */
+static long long app_num(const char *s, size_t n, long long lo, long long hi) {
+    if (!n || n > 19 || s[0] == '0') return -1;
+    unsigned long long v = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] < '0' || s[i] > '9') return -1;
+        v = v * 10 + (unsigned)(s[i] - '0');
+    }
+    if (v > (unsigned long long)hi || v < (unsigned long long)lo) return -1;
+    return (long long)v;
+}
+
+int droida_app_install_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1], long long *code, long long *size,
+                           char sha[65]) {
+    const char *w[4];
+    size_t wl[4];
+    int k = 0;
+    size_t i = 0;
+    if (!arg || !len || len > DROIDA_APP_PKG_MAX + 1 + 19 + 1 + 10 + 1 + 64) return -1;
+    while (i < len) {
+        if (k == 4) return -1;
+        size_t s = i;
+        while (i < len && arg[i] != ' ') i++;
+        if (i == s) return -1;                              /* two spaces, or a leading one */
+        w[k] = arg + s;
+        wl[k++] = i - s;
+        if (i < len && ++i == len) return -1;               /* a trailing space */
+    }
+    if (k != 4 || wl[0] > DROIDA_APP_PKG_MAX || wl[3] != 64) return -1;
+    memcpy(pkg, w[0], wl[0]);
+    pkg[wl[0]] = 0;
+    if (strlen(pkg) != wl[0] || !app_pkg_ok(pkg)) return -1;
+    *code = app_num(w[1], wl[1], 1, 0x7fffffffffffffffLL);
+    *size = app_num(w[2], wl[2], 1, DROIDA_APK_MAX);
+    if (*code < 0 || *size < 0) return -1;
+    for (int j = 0; j < 64; j++) {
+        char c = w[3][j];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return -1;
+        sha[j] = c;
+    }
+    sha[64] = 0;
+    return 0;
+}
+
+int droida_app_remove_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1]) {
+    if (!arg || !len || len > DROIDA_APP_PKG_MAX || memchr(arg, 0, len)) return -1;
+    memcpy(pkg, arg, len);
+    pkg[len] = 0;
+    return app_pkg_ok(pkg) ? 0 : -1;
+}
+
+int droida_apk_stat_ok(const struct stat *st, uid_t owner, long long size) {
+    return S_ISREG(st->st_mode) && st->st_uid == owner && st->st_nlink == 1 && st->st_size == size;
+}
+
+static int hex64_ok(const char *s) {
+    for (int j = 0; j < 64; j++) if (!((s[j] >= '0' && s[j] <= '9') || (s[j] >= 'a' && s[j] <= 'f'))) return 0;
+    return 1;
+}
+
+int droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code) {
+    /* "P\t<pkg>\t<code>\t<64 hex>\t<minSdk|-1>\t<lineage>\n", nothing else; the lineage: empty, or 1 to
+     * DROIDA_LINEAGE_MAX sha256s joined by ',', none twice and none the signer's (only its shape is checked here: the
+     * signer was matched against the index by lord-server, this side compares package and versionCode) */
+    if (!out || n < 2 || n > DROIDA_P_LINE_MAX || out[n - 1] != '\n' || memchr(out, '\n', n - 1) || memchr(out, 0, n)) return 0;
+    char line[DROIDA_P_LINE_MAX];
+    memcpy(line, out, n - 1);
+    line[n - 1] = 0;
+    char *f[6], *p = line;
+    int k = 0;
+    for (char *t; (t = strsep(&p, "\t"));) { if (k == 6) return 0; f[k++] = t; }
+    if (k != 6 || strcmp(f[0], "P") || strcmp(f[1], pkg)) return 0;
+    if (app_num(f[2], strlen(f[2]), 1, 0x7fffffffffffffffLL) != code) return 0;
+    if (strlen(f[3]) != 64 || !hex64_ok(f[3])) return 0;
+    if (strcmp(f[4], "-1") && app_num(f[4], strlen(f[4]), 1, 10000) <= 0) return 0;
+    size_t ln = strlen(f[5]);
+    if (!ln) return 1;
+    if (ln % 65 != 64 || ln > DROIDA_LINEAGE_MAX * 65 - 1) return 0;
+    for (size_t i = 0; i < ln; i += 65) {
+        if (!hex64_ok(f[5] + i) || (i + 64 < ln && f[5][i + 64] != ',') || !strncmp(f[5] + i, f[3], 64)) return 0;
+        for (size_t j = 0; j < i; j += 65) if (!strncmp(f[5] + i, f[5] + j, 64)) return 0;
+    }
+    return 1;
+}
+
+const char *droida_app_answer(int status, int install, int *ok) {
+    *ok = status == 0;
+    switch (status) {
+    case 0: return install ? "android.installed" : "android.removed";
+    case 3: return install ? "android.installRefused" : "android.removeRefused";
+    case 4: return "android.installUnconfirmed";
+    case 5: return "android.notRunning";
+    case 6: return "android.busy";
+    case 2: return install ? "android.badArgs" : "android.removeFailed";
+    case 7: return install ? "android.apkMismatch" : "android.removeFailed";   /* lord-droid's own hash of stdin */
+    case -2: return "android.installUnconfirmed";            /* out of time: Android may have it or not */
+    default: return install ? "android.installFailed" : "android.removeFailed";
+    }
+}
+
+/* a fixed program with stdin in_fd, as the person when drop, a clean environment, at most secs; its stdout (≤ cap - 1
+ * bytes) into out when out. → its exit status, -2 out of time (killed with its process group), -1 it didn't run */
+#ifndef DROIDA_TERM_WAIT_MS
+#define DROIDA_TERM_WAIT_MS 5000                            /* after a timeout's SIGTERM, before SIGKILL */
+#endif
+#ifdef DROIDA_TEST
+int droida_test_app_secs;                                   /* the tests' shorter timeout (0: the real one) */
+#endif
+static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int drop, int secs, char *out, size_t cap, size_t *outn) {
+    int pfd[2] = { -1, -1 };
+#ifdef DROIDA_TEST
+    if (droida_test_app_secs > 0) secs = droida_test_app_secs;
+#endif
+    if (out && pipe2(pfd, O_CLOEXEC)) return -1;
+    pid_t pid = fork();
+    if (pid < 0) { if (out) { close(pfd[0]); close(pfd[1]); } return -1; }
+    if (pid == 0) {
+        setpgid(0, 0);
+        /* SIGTERM, not SIGKILL: lord-droid's handler clears busy= and ends its own step group */
+        prctl(PR_SET_PDEATHSIG, SIGTERM);
+        signal(SIGPIPE, SIG_DFL);
+        int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+        if (in_fd < 0 || dup2(in_fd, 0) < 0 || dup2(out ? pfd[1] : null, 1) < 0) _exit(126);
+        /* a program dropped to the person (lord-fdroid --apk) never writes into root's own stderr */
+        if (drop && dup2(null, 2) < 0) _exit(126);
+        syscall(SYS_close_range, 3, ~0u, 0);
+#ifndef DROIDA_TEST
+        if (drop && (setgroups(0, NULL) || setresgid(r->gid, r->gid, r->gid) || setresuid(r->uid, r->uid, r->uid) ||
+                     getuid() != r->uid || geteuid() != r->uid)) _exit(126);
+#else
+        (void)r;
+#endif
+        if (drop && prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) _exit(126);
+        char *const envp[] = { "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", NULL };
+        execve(argv[0], (char *const *)argv, envp);
+        _exit(127);
+    }
+    setpgid(pid, pid);
+    if (out) close(pfd[1]);
+    size_t n = 0;
+    int status = -1, timed = 0;
+    struct timespec t0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if (now.tv_sec - t0.tv_sec >= secs) { timed = 1; break; }
+        if (out && pfd[0] >= 0) {
+            struct pollfd p = { pfd[0], POLLIN, 0 };
+            if (poll(&p, 1, 100) > 0) {
+                char sink[512];
+                ssize_t k = n < cap - 1 ? read(pfd[0], out + n, cap - 1 - n) : read(pfd[0], sink, sizeof sink);
+                if (k > 0 && n < cap - 1) n += (size_t)k;
+                else if (k == 0 || (k < 0 && errno != EINTR)) { close(pfd[0]); pfd[0] = -1; }
+            }
+        } else {
+            struct timespec ts = { 0, 50 * 1000 * 1000 };
+            nanosleep(&ts, NULL);
+        }
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) break;
+    }
+    if (timed) {
+        /* SIGTERM first, so lord-droid clears busy= and ends its step group; SIGKILL after DROIDA_TERM_WAIT_MS */
+        kill(-pid, SIGTERM);
+        kill(pid, SIGTERM);
+        int gone = 0;
+        for (int waited = 0; waited < DROIDA_TERM_WAIT_MS; waited += 50) {
+            pid_t w = waitpid(pid, &status, WNOHANG);
+            if (w == pid || (w < 0 && errno != EINTR)) { gone = 1; break; }
+            struct timespec ts = { 0, 50 * 1000 * 1000 };
+            nanosleep(&ts, NULL);
+        }
+        kill(-pid, SIGKILL);                                /* what is left of its group */
+        if (!gone) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        }
+    }
+    if (out) {
+        if (pfd[0] >= 0) {                                  /* what is left in the pipe */
+            for (ssize_t k; n < cap - 1 && (k = read(pfd[0], out + n, cap - 1 - n)) > 0;) n += (size_t)k;
+            close(pfd[0]);
+        }
+        out[n] = 0;
+        if (outn) *outn = n;
+    }
+    if (timed) return -2;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/* the person's APK, as the person: their home, then DROIDA_APK_DIR one name at a time without links (no FUSE), then the
+ * file O_NOFOLLOW | O_NONBLOCK; -1 when any step fails */
+static int open_person_apk(const AdminReq *r, const char *name) {
+    setfsgid(r->gid);
+    setfsuid(r->uid);
+    int fd = r->home && r->home[0] == '/' ? open(r->home, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+    char path[] = DROIDA_APK_DIR;
+    for (char *s = path, *e; fd >= 0 && s && *s; s = e ? e + 1 : NULL) {
+        e = strchr(s, '/');
+        if (e) *e = 0;
+        int nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        close(fd);
+        fd = nfd;
+        struct statfs sf;
+        if (fd >= 0 && (fstatfs(fd, &sf) || sf.f_type == 0x65735546)) { close(fd); fd = -1; }
+    }
+    int f = fd >= 0 ? openat(fd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (fd >= 0) close(fd);
+    setfsuid(DROIDA_ROOT_UID);
+    setfsgid(0);
+    return f;
+}
+
+#ifdef DROIDA_TEST
+void (*droida_test_after_copy)(void);                       /* the tests change the person's file here */
+#endif
+
+/* The person's file read exactly once, at its given size, into a private memfd while hashing; the memfd sealed against
+ * any change (write, shrink, grow, more seals). → the memfd, -1 on a short or longer file, a failure, or another SHA-256.
+ * Everything after (lord-fdroid, lord-droid) reads this memfd only, never the person's file again. */
+static int app_copy(int in, long long size, const char *sha) {
+    int out = memfd_create("lordos-apk", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    if (out < 0) return -1;
+    Sha256 h;
+    sha256_init(&h);
+    static char buf[1 << 16];
+    long long done = 0;
+    int bad = 0;
+    while (!bad && done < size) {
+        size_t want = size - done < (long long)sizeof buf ? (size_t)(size - done) : sizeof buf;
+        ssize_t k = pread(in, buf, want, done);
+        if (k < 0 && errno == EINTR) continue;
+        if (k <= 0) { bad = 1; break; }
+        sha256_update(&h, buf, (size_t)k);
+        for (ssize_t o = 0; o < k;) {
+            ssize_t w = write(out, buf + o, (size_t)(k - o));
+            if (w < 0 && errno == EINTR) continue;
+            if (w <= 0) { bad = 1; break; }
+            o += w;
+        }
+        done += k;
+    }
+    char extra;
+    if (!bad && pread(in, &extra, 1, done) != 0) bad = 1; /* it grew under us */
+    uint8_t d[32];
+    char hex[65];
+    sha256_final(&h, d);
+    hex_encode(d, 32, hex);
+    struct stat st;
+    if (bad || strcmp(hex, sha) || fcntl(out, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) ||
+        fstat(out, &st) || st.st_size != size || lseek(out, 0, SEEK_SET) != 0) {
+        close(out);
+        return -1;
+    }
+    return out;
+}
+
+/* a read-only descriptor of the sealed memfd with its own offset (a new open of it, not a dup) */
+static int app_reopen_ro(int mfd) {
+    char p[40];
+    snprintf(p, sizeof p, "/proc/self/fd/%d", mfd);
+    int ro = open(p, O_RDONLY | O_CLOEXEC);
+    struct stat a, b;
+    if (ro >= 0 && (fstat(ro, &a) || fstat(mfd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev)) { close(ro); ro = -1; }
+    return ro;
+}
+
+static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
+    char pkg[DROIDA_APP_PKG_MAX + 1], sha[65], name[DROIDA_APP_PKG_MAX + 32], code_s[24], size_s[24], u[16];
+    long long code = 0, size = 0;
+    if (droida_app_install_arg(arg, len, pkg, &code, &size, sha)) { admin_err("android.badArgs", NULL); return; }
+    if (!person_ok(r)) return;
+    int frozen = 0;
+    if (!droida_running(r->uid, &frozen) || frozen) { admin_err("android.notRunning", NULL); return; }
+    struct stat fst;
+    if (!prog_ok() || lstat(DROIDA_FDROID, &fst) || !S_ISREG(fst.st_mode) || !DROIDA_ROOT_OK(fst) || !(fst.st_mode & S_IXOTH)) {
+        admin_err("android.helperMissing", NULL);
+        return;
+    }
+    snprintf(name, sizeof name, "%s_%lld.apk", pkg, code);
+    int in = open_person_apk(r, name);
+    struct stat st;
+    if (in < 0 || fstat(in, &st) || !droida_apk_stat_ok(&st, DROIDA_PERSON_UID(r), size)) {
+        if (in >= 0) close(in);
+        admin_err("android.apkMismatch", NULL);
+        return;
+    }
+    int mfd = app_copy(in, size, sha);
+    close(in);                                              /* never read again */
+    if (mfd < 0) { admin_err("android.apkMismatch", NULL); return; }
+#ifdef DROIDA_TEST
+    if (droida_test_after_copy) droida_test_after_copy();
+#endif
+    /* (i): the copy's own package and versionCode, read by lord-fdroid as the person in its sandbox */
+    const char *code_ans = NULL;
+    int ok = 0;
+    int ro = app_reopen_ro(mfd);
+    char out[DROIDA_P_LINE_MAX + 1];
+    size_t n = 0;
+    const char *const fargv[] = { DROIDA_FDROID, "--apk", NULL };
+    int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;
+    if (ro >= 0) close(ro);
+    if (rc != 0 || !droida_p_line_ok(out, n, pkg, code)) code_ans = "android.apkMismatch";
+    /* the same sealed memfd as lord-droid's stdin (it re-hashes it against the argument) */
+    if (!code_ans && lseek(mfd, 0, SEEK_SET) != 0) code_ans = "android.installFailed";
+    if (!code_ans) {
+        snprintf(u, sizeof u, "%u", (unsigned)r->uid);
+        snprintf(code_s, sizeof code_s, "%lld", code);
+        snprintf(size_s, sizeof size_s, "%lld", size);
+        const char *const dargv[] = { DROIDA_PROG, "app", u, "install", pkg, code_s, size_s, sha, NULL };
+        rc = app_run(dargv, mfd, r, 0, 300, NULL, 0, NULL);
+        code_ans = droida_app_answer(rc, 1, &ok);
+    }
+    close(mfd);
+    if (ok) admin_ok(code_ans, NULL);
+    else admin_err(code_ans, NULL);
+}
+void droid_act_app_install(const AdminReq *r, const char *arg, size_t len) {
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.installFailed", NULL); return; }
+    app_install_locked(r, arg, len);
+    close(lk);
+}
+
+static void app_remove_locked(const AdminReq *r, const char *arg, size_t len) {
+    char pkg[DROIDA_APP_PKG_MAX + 1], u[16];
+    if (droida_app_remove_arg(arg, len, pkg)) { admin_err("android.badArgs", NULL); return; }
+    if (!person_ok(r)) return;
+    int frozen = 0;
+    if (!droida_running(r->uid, &frozen) || frozen) { admin_err("android.notRunning", NULL); return; }
+    if (!prog_ok()) { admin_err("android.helperMissing", NULL); return; }
+    int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    snprintf(u, sizeof u, "%u", (unsigned)r->uid);
+    const char *const dargv[] = { DROIDA_PROG, "app", u, "remove", pkg, NULL };
+    int rc = null >= 0 ? app_run(dargv, null, r, 0, 300, NULL, 0, NULL) : -1;
+    if (null >= 0) close(null);
+    int ok = 0;
+    const char *c = droida_app_answer(rc, 0, &ok);
+    if (ok) admin_ok(c, NULL);
+    else admin_err(c, NULL);
+}
+void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len) {
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.removeFailed", NULL); return; }
+    app_remove_locked(r, arg, len);
+    close(lk);
 }

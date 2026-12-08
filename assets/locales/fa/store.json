@@ -385,5 +385,7 @@
   "android.bannerBody": "بدون شبیه‌ساز: با یک کلیک نصب می‌شوند و در اجراکنندهٔ برنامه‌ها و Dock نمایش داده می‌شوند",
   "android.sources": "منابع: F-Droid و IzzyOnDroid، تأییدشده با امضایشان. Android علامت تجاری Google LLC است.",
   "android.empty": "هیچ برنامهٔ Android با جستجوی شما مطابقت ندارد.",
-  "search.in.android": "جستجوی برنامه‌های Android"
+  "search.in.android": "جستجوی برنامه‌های Android",
+  "kind.android": "برنامهٔ Android",
+  "refresh.android": "بررسی مخزن‌های Android"
 }

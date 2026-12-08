@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "NVIDIA-lukija ei vastannut ajoissa.",
   "gpu.nv.r.noStart": "NVIDIA-lukijaa ei voitu käynnistää.",
   "gpu.nv.r.unknown": "NVIDIA-lukija pysähtyi tuntemattomasta syystä.",
-  "gpu.v.noProcs": "Mikään prosesseistasi ei käytä tätä näytönohjainta juuri nyt"
+  "gpu.v.noProcs": "Mikään prosesseistasi ei käytä tätä näytönohjainta juuri nyt",
+  "comp.androidStore": "Android-kauppa",
+  "comp.androidStoreHint": "Android-sovellukset F-Droidista ja IzzyOnDroidista: niiden luettelot, kuvakkeet, kuvakaappaukset ja lataukset."
 }

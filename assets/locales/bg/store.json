@@ -385,5 +385,7 @@
   "android.bannerBody": "Без емулатор: инсталират се с едно щракване и се появяват в стартера на приложения и в Dock",
   "android.sources": "Източници: F-Droid и IzzyOnDroid, проверени по подписа им. Android е търговска марка на Google LLC.",
   "android.empty": "Няма приложения за Android, отговарящи на търсенето.",
-  "search.in.android": "Търсене в приложенията за Android"
+  "search.in.android": "Търсене в приложенията за Android",
+  "kind.android": "Приложение за Android",
+  "refresh.android": "Проверка на хранилищата за Android"
 }

@@ -819,5 +819,7 @@
   "gpu.nv.r.timeout": "Cititorul NVIDIA nu a răspuns la timp.",
   "gpu.nv.r.noStart": "Cititorul NVIDIA nu a putut porni.",
   "gpu.nv.r.unknown": "Cititorul NVIDIA s-a oprit dintr-un motiv necunoscut.",
-  "gpu.v.noProcs": "Niciunul dintre procesele tale nu folosește acest GPU acum"
+  "gpu.v.noProcs": "Niciunul dintre procesele tale nu folosește acest GPU acum",
+  "comp.androidStore": "Magazinul Android",
+  "comp.androidStoreHint": "Aplicații Android din F-Droid și IzzyOnDroid: cataloagele, pictogramele, capturile de ecran și descărcările lor."
 }

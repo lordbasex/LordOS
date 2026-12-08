@@ -87,9 +87,8 @@ In development (the latest release is 0.8.10.1-beta).
   the earliest; a launcher never seen up counts as up 10 minutes after the start, `BOOT_LIMIT_MS`; a launcher seen up and then down is a new start, found on VM 148 when Android was restarted between two looks), and a start that
   maps no window (Settings' Start, a launch that failed) idles like a closed window instead of running for ever. It is
   also never frozen or stopped while Android says it is busy: lord-droid's state file `busy=install`, or a running
-  Android install or removal job of the Store's source. Nothing writes `busy=` yet and LordOS sets no Store source yet,
-  so a `pm install` run by hand is covered only by the start grace; the hook is there for the install path when it
-  lands. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
+  Android install or removal job of the Store's source. Since the Store's Android section (#391) lord-droid
+  writes `busy=install` while an app installs; a `pm install` run by hand is covered only by the start grace. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
   number >= 0; lord-droid writes -1.00 until the home screen runs) and `busy` (only the word `install` is taken), read
   with the same root-owned, no-link checks as `shared`. Tests: `tests/android_sys_model_test.mjs` (booting, the start
   grace, busy, readySince cleared on a stop or a reboot) and `build/droid-admin-test` (`launcher_s` and `busy=` grammar,
@@ -116,6 +115,44 @@ In development (the latest release is 0.8.10.1-beta).
   they counted as not installed; `community-theme-headless`'s okminimal case failed on it.
 
 ### Added
+
+- **Store → Android apps: F-Droid and IzzyOnDroid, verified and installed into LordOS's own Android (in development;
+  approved by the maintainer on 2026-12-07, hooks X7, X10, X11, X12, and on 2026-12-08, the install path with two
+  hardenings; `AGENTS.md` "Android apps in the Store").** The Store's "Android apps" section (until now "Soon") lists
+  free apps from F-Droid and IzzyOnDroid, both on by default and switchable in the section's settings; no other
+  source, no F-Droid app and no re-skin of it. The bottom line credits both sources and says Android is a trademark of
+  Google LLC.
+  - **Catalog:** lord-server fetches each repository's `entry.jar` and `index-v2.json` with `lord-fetch` (`FQ_FDROID`,
+    a connector of its own and the firewall row "Android store", only the two repositories' own hosts, no mirrors,
+    size caps) and reads them with **`lord-fdroid`**, a new sandboxed helper (`server/src/droidstore/`, libc only,
+    `sandbox_apply_helper()`, RSA through LordOS's own `pkg/crypto.c`): the signature against F-Droid's and
+    IzzyOnDroid's pinned certificates, the index by the size and SHA-256 the signed entry names, an older index refused
+    (anti-rollback). lord-server checks every line again. Icons, screenshots and APKs are only files the checked index
+    names, kept when their size and SHA-256 match. Everything lives in `~/.local/share/lordos/android/store/`, which
+    `lord.fs` can't write.
+  - **The section** (`apps/store/androidpages.js`, `sdk/androidstore.js`, `sdk/androidmodel.js`): home, search,
+    categories in the person's language, and each app's page with its description, screenshots, version and size,
+    permissions in plain groups, anti-features said plainly ("Shows ads", "Tracks you", …), the source ("From
+    F-Droid" / "From IzzyOnDroid"), its source code link, and whether it runs on this computer (x86-64 or no native
+    code, Android 16 or older; ARM-only apps are marked "Won't run on this computer" for now). Install, Open, Update and
+    Remove with progress (downloading, verifying, waiting for Android, installing) and plain errors. Store →
+    Installed has an "Android apps" chip with each app's green-A icon, version and Open / Update / Remove; Store →
+    Updates lists Android apps with a newer version. All 35 languages; right to left.
+  - **Install:** lord-server downloads the APK, checks its size and SHA-256 against the signed index, and runs
+    `lord-fdroid --apk`, which reads the APK's own package name, version and signing certificate: all three must equal
+    the index. Then the new closed admin action **`android-app-install`** reads the file once into a sealed memory file,
+    checks its SHA-256, re-checks the APK in the sandbox (as the person, not as root) and hands that same sealed copy to
+    `lord-droid app install`, which installs it inside Android with no shell and counts it only when Android reports
+    that version. **`android-app-remove`** removes an app; Android's own apps can never be removed.
+  - **The signer:** `lord-fdroid --apk` reports the certificate Android 16 itself checks (an APK Signature Scheme v3.1
+    signer for newer Android, else v3, v2 or v1) and the older certificates of its proof-of-rotation lineage whose links
+    it could verify; the index's signer must be one of them. An APK whose signers (any v3/v3.1 SDK range, v2, v1) are
+    not all that certificate or one of its lineage is refused.
+  - **Person-only:** install, update, remove and the source switches need a real click of the person in the Store;
+    an AI agent, Hands or Alma is refused, in the Store and in lord-server.
+  - **Tests:** the reader's fixtures and fuzz cases offline, `lord-fdroid --apk` on real F-Droid and IzzyOnDroid APKs,
+    admin refusal tests (bad arguments, links, another owner, a wrong size or hash, a file rewritten after the read),
+    `FQ_FDROID`'s request rules, the model tests and a headless Store scene in left-to-right and right-to-left.
 
 - **microG for Android apps, opt-in and off by default (in development; approved by the maintainer on 2026-12-08;
   LordOS-bridge `docs/proto/microg-eval.md`, exceptions M1–M7).** microG (microg.org, a third-party, free replacement

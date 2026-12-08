@@ -25,6 +25,7 @@
 #include <poll.h>
 #include <sys/mount.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/random.h>
 #include <sys/signalfd.h>
 #include <sys/wait.h>
@@ -1203,6 +1204,27 @@ int sandbox_exec_companion(const SandboxCompanionCfg *cfg) {
     return 0;
 }
 
+#if defined(__SANITIZE_ADDRESS__)
+#define SB_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define SB_ASAN 1
+#endif
+#endif
+#define SB_DATA_SLACK_MB 256
+static void helper_data_limit(long mb) {
+#ifdef SB_ASAN
+    (void)mb;
+#else
+    struct rlimit cur;
+    rlim_t want = (rlim_t)(mb + SB_DATA_SLACK_MB) << 20;
+    if (getrlimit(RLIMIT_DATA, &cur)) return;
+    if (cur.rlim_cur != RLIM_INFINITY && cur.rlim_cur <= want) return;
+    struct rlimit nl = { want, cur.rlim_max != RLIM_INFINITY && cur.rlim_max < want ? cur.rlim_max : want };
+    if (setrlimit(RLIMIT_DATA, &nl)) fprintf(stderr, "sandbox-helper: RLIMIT_DATA: %s\n", strerror(errno));
+#endif
+}
+
 int sandbox_apply_helper(const SandboxHelperCfg *cfg) {
     int mask = 0;
     if (cfg->name) {
@@ -1211,6 +1233,10 @@ int sandbox_apply_helper(const SandboxHelperCfg *cfg) {
         CgroupLimits lim = { .mem_high_mb = cfg->mem_max_mb ? cfg->mem_max_mb * 3 / 4 : 0, .mem_max_mb = cfg->mem_max_mb, .cpu_percent = 0 };
         if (!cgroup_enter(scope, &lim)) mask |= SB_CGROUP;
     }
+    /* no cgroup (outside a session, or lord-sessiond refused the scope): the cap as RLIMIT_DATA instead, a fallback against
+     * a runaway parse. Its own slack (the limit counts thread stacks and other private writable mappings the cgroup's
+     * resident count doesn't); never raised, and not under AddressSanitizer, whose shadow memory counts too */
+    if (!(mask & SB_CGROUP) && cfg->mem_max_mb > 0) helper_data_limit(cfg->mem_max_mb);
     if (!apply_nopriv()) mask |= SB_NOPRIV;
     if (!drop_caps()) mask |= SB_NOCAPS;
     /* no network; read-only access to the declared folders, plus the folders that arrive as fds */

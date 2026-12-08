@@ -271,6 +271,7 @@
     "lord-mailsig": "LordOS's Mail signature checker, in a sandbox: checks the OpenPGP and S/MIME signatures of mail you receive, with no network.",
     "lord-mailpriv": "LordOS's Mail key helper, in a sandbox: signs, encrypts and decrypts your mail with the keys kept in Passwords, one job at a time, with no network.",
     "lord-fetch": "LordOS's download helper, in a sandbox: fetches the weather, the Store's catalogs and other public data.",
+    "lord-fdroid": "The Store's Android catalog checker, in a sandbox: verifies the F-Droid and IzzyOnDroid catalogs' signatures and each Android app's file before it is installed.",
     "lord-tls": "LordOS's secure connection helper, in a sandbox: encrypts the connections of other helpers.",
     "lord-upscale": "LordOS's image enhancement helper, in a sandbox: enlarges pictures four times with Real-ESRGAN, on the graphics card or the processor.",
     "lord-bench": "LordOS's benchmark: measures this computer's speed.",

@@ -385,5 +385,7 @@
   "android.bannerBody": "Ei emulaattoria: ne asentuvat yhdellä napsautuksella ja näkyvät sovellusvalikossa ja Dockissa",
   "android.sources": "Lähteet: F-Droid ja IzzyOnDroid, tarkistettu allekirjoituksesta. Android on Google LLC:n tavaramerkki.",
   "android.empty": "Haullasi ei löytynyt Android-sovelluksia.",
-  "search.in.android": "Hae Android-sovelluksia"
+  "search.in.android": "Hae Android-sovelluksia",
+  "kind.android": "Android-sovellus",
+  "refresh.android": "Tarkista Androidin tietovarastot"
 }

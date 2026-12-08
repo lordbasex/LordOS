@@ -445,6 +445,9 @@ int hands_native_guard(const char *name) {
         /* (decision B, 2026-12-08) Android's App info and LordOS's settings into Android change Android's settings: the
          * person's own ('never' for agents and Alma); launching an app stays the launcher's (Hands rules) */
         "android.info", "android.applySettings",
+        /* (2026-12-08) the Store's Android section: installing, updating or removing an app and turning a repository
+         * on or off are the person's own press (install and remove also need a real key or click, js_androidstore.c) */
+        "android.store.install", "android.store.remove", "android.store.setRepo",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since
          * step 3: there is no native that sets them.) */
         "hands.approve", "hands.log",

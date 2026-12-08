@@ -59,6 +59,7 @@
 #include "drmcard.h"
 #include <sys/resource.h>
 #include "term/term.h"
+#include "ui/js_androidstore.h"
 #include "ui/js.h"
 #include "ui/js_theme.h"
 #include "ui/js_input.h"
@@ -1950,7 +1951,9 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
             if (secfield_key(ev->code, ev->value)) break;  /* a secret field: its text never reaches JavaScript (secret/secfield.h) */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
+            js_androidstore_person(1);     /* this computer's own key: the Store's Android install may run (js_androidstore.h) */
             js_key(ev->code, ev->value);
+            js_androidstore_person(0);
             if (keylag_enabled) keylag_handled();
         }
         break;
@@ -1984,7 +1987,9 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             /* this computer's own pointer: a drop on an Android window may be taken (wl.c droid_drop); the remote
              * desktop's and Hands' input (remote_settle) never are */
             wl_pointer_person(1);
+            js_androidstore_person(1);
             dispatch_pointer(s);
+            js_androidstore_person(0);
             wl_pointer_person(0);
             if (gpu_active()) update_cursor(s);     /* la app pudo pedir otro cursor (u ocultarlo) */
         } else if (s->moved) s->motion_pending = 1;
@@ -4689,7 +4694,7 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[214 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test) */
+        struct pollfd pfd[215 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
         int n = 0;
         pfd[n++] = (struct pollfd){ K0(&s)->fd, POLLIN, 0 };
@@ -4749,6 +4754,8 @@ int main(int argc, char **argv) {
         n += nmed;
         int hwbase = n, nhw = hw_pollfds(pfd + n, 48);   /* 16 fixed + up to 32 Spawn helpers */           /* uevents, the system bus and the session bus clients (src/hw) */
         n += nhw;
+        int asfd = js_androidstore_pollfd();      /* the Store's Android jobs wake the loop for their admin requests */
+        if (asfd >= 0) pfd[n++] = (struct pollfd){ asfd, POLLIN, 0 };
         int vmbase = n, nvm = js_vm_pollfds(pfd + n, 26);        /* Machines: each picture's lord-vmdisplay, the state for the shell (ui/js_vm.c) */
         n += nvm;
         wdog_idle();
@@ -4917,6 +4924,7 @@ int main(int argc, char **argv) {
         wave_tick();                              /* <SoundWave>: only its box, only when the bands moved */
         wl_events(js_wl_event);
         js_clipboard_poll();
+        js_androidstore_poll();        /* the Store's Android jobs: their admin requests go from this thread (admin_send) */
         /* glibc keeps what was freed inside the heap for later, so a peak (a big window, an app opened and closed, the
          * theme loading) stays in the RSS for the rest of the session. When a wait ended with nothing to do (the
          * desktop at rest), at most once a minute, the free pages go back to the system: a few ms, never mid-frame. */

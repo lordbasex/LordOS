@@ -789,5 +789,7 @@
   "gpu.nv.r.timeout": "NVIDIA 読み取りプログラムが時間内に応答しませんでした。",
   "gpu.nv.r.noStart": "NVIDIA 読み取りプログラムを開始できませんでした。",
   "gpu.nv.r.unknown": "NVIDIA 読み取りプログラムが不明な理由で停止しました。",
-  "gpu.v.noProcs": "現在この GPU を使用しているあなたのプロセスはありません"
+  "gpu.v.noProcs": "現在この GPU を使用しているあなたのプロセスはありません",
+  "comp.androidStore": "Android ストア",
+  "comp.androidStoreHint": "F-Droid と IzzyOnDroid の Android アプリ：カタログ、アイコン、スクリーンショット、ダウンロード。"
 }

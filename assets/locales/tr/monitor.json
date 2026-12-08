@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "NVIDIA okuyucusu zamanında yanıt vermedi.",
   "gpu.nv.r.noStart": "NVIDIA okuyucusu başlatılamadı.",
   "gpu.nv.r.unknown": "NVIDIA okuyucusu bilinmeyen bir nedenle durdu.",
-  "gpu.v.noProcs": "İşlemlerinizden hiçbiri şu anda bu GPU’yu kullanmıyor"
+  "gpu.v.noProcs": "İşlemlerinizden hiçbiri şu anda bu GPU’yu kullanmıyor",
+  "comp.androidStore": "Android mağazası",
+  "comp.androidStoreHint": "F-Droid ve IzzyOnDroid'den Android uygulamaları: katalogları, simgeleri, ekran görüntüleri ve indirmeleri."
 }
