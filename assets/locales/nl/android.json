@@ -74,7 +74,7 @@
   "phase.remove": "Verwijderen",
   "done.installed": "{name} is geïnstalleerd",
   "done.removed": "{name} is verwijderd",
-  "err.net": "De repository was niet bereikbaar. Controleer de verbinding of de rij van de Android-store in de Firewall.",
+  "err.net": "De repository was niet bereikbaar. Controleer de verbinding of de rij van de Android-store in Monitor → Netwerk.",
   "err.signature": "De catalogus van de repository is niet ondertekend met de bekende sleutel en is daarom geweigerd.",
   "err.replay": "De repository stuurde een oudere catalogus dan die LordOS al heeft en is daarom geweigerd.",
   "err.hash": "De download komt niet overeen met de ondertekende catalogus. Er is niets geïnstalleerd.",

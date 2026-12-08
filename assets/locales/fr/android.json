@@ -74,7 +74,7 @@
   "phase.remove": "Suppression",
   "done.installed": "{name} est installée",
   "done.removed": "{name} a été supprimée",
-  "err.net": "Le dépôt est injoignable. Vérifiez la connexion, ou la ligne de la boutique Android dans le Pare-feu.",
+  "err.net": "Le dépôt est injoignable. Vérifiez la connexion, ou la ligne de la boutique Android dans Moniteur → Réseau.",
   "err.signature": "Le catalogue du dépôt n’est pas signé avec sa clé connue ; il a donc été refusé.",
   "err.replay": "Le dépôt a envoyé un catalogue plus ancien que celui que LordOS possède déjà ; il a donc été refusé.",
   "err.hash": "Le téléchargement ne correspond pas au catalogue signé. Rien n’a été installé.",

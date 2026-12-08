@@ -184,7 +184,7 @@
   "keywords.notifications": "powiadomienia alerty banery nie przeszkadzać skupienie dźwięk",
   "keywords.power": "bateria energia zasilanie profil oszczędzanie energii wydajność uśpienie wstrzymanie pokrywa przycisk zasilania wyłączenie ekranu",
   "keywords.printers": "drukarka drukuj skaner skanuj cups kolejka airprint",
-  "keywords.privacy": "prywatność uprawnienia kamera mikrofon bezpieczeństwo tcc",
+  "keywords.privacy": "prywatność uprawnienia kamera mikrofon bezpieczeństwo tcc zapora firewall",
   "keywords.session": "wyloguj zakończ sesja",
   "keywords.sharing": "zdalny pulpit zdalny dostęp sieć lan przeglądarka udostępnij ekran ssh zdalne logowanie terminal",
   "keywords.cloud": "chmura online przechowywanie dysk konta synchronizacja pliki na żądanie udostępnij link webdav s3 sftp rclone",

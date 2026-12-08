@@ -74,7 +74,7 @@
   "phase.remove": "Quitando",
   "done.installed": "{name} está instalada",
   "done.removed": "{name} se quitó",
-  "err.net": "No se pudo acceder al repositorio. Revisa la conexión o la fila de la tienda de Android en el Cortafuegos.",
+  "err.net": "No se pudo acceder al repositorio. Revisa la conexión o la fila de la tienda de Android en Monitor → Red.",
   "err.signature": "El catálogo del repositorio no está firmado con su clave conocida, así que se rechazó.",
   "err.replay": "El repositorio envió un catálogo más viejo que el que LordOS ya tiene, así que se rechazó.",
   "err.hash": "La descarga no coincide con el catálogo firmado. No se instaló nada.",

@@ -74,7 +74,7 @@
   "phase.remove": "Wird entfernt",
   "done.installed": "{name} ist installiert",
   "done.removed": "{name} wurde entfernt",
-  "err.net": "Das Repository ist nicht erreichbar. Prüfe die Verbindung oder die Zeile des Android-Stores in der Firewall.",
+  "err.net": "Das Repository ist nicht erreichbar. Prüfe die Verbindung oder die Zeile des Android-Stores unter Monitor → Netzwerk.",
   "err.signature": "Der Katalog des Repositorys ist nicht mit seinem bekannten Schlüssel signiert und wurde deshalb abgelehnt.",
   "err.replay": "Das Repository hat einen älteren Katalog gesendet als den, den LordOS schon hat, und wurde deshalb abgelehnt.",
   "err.hash": "Der Download stimmt nicht mit dem signierten Katalog überein. Es wurde nichts installiert.",

@@ -73,7 +73,7 @@
   "phase.remove": "Menghapus",
   "done.installed": "{name} telah diinstal",
   "done.removed": "{name} telah dihapus",
-  "err.net": "Repositori tidak dapat dijangkau. Periksa koneksi, atau baris toko Android di Firewall.",
+  "err.net": "Repositori tidak dapat dijangkau. Periksa koneksi, atau baris toko Android di Monitor → Jaringan.",
   "err.signature": "Katalog repositori tidak ditandatangani dengan kunci yang dikenal, jadi ditolak.",
   "err.replay": "Repositori mengirim katalog yang lebih lama daripada yang sudah dimiliki LordOS, jadi ditolak.",
   "err.hash": "Unduhan tidak cocok dengan katalog yang ditandatangani. Tidak ada yang diinstal.",

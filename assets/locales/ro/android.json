@@ -75,7 +75,7 @@
   "phase.remove": "Se elimină",
   "done.installed": "{name} este instalată",
   "done.removed": "{name} a fost eliminată",
-  "err.net": "Depozitul nu a putut fi contactat. Verificați conexiunea sau rândul magazinului Android din Firewall.",
+  "err.net": "Depozitul nu a putut fi contactat. Verificați conexiunea sau rândul magazinului Android din Monitor → Rețea.",
   "err.signature": "Catalogul depozitului nu este semnat cu cheia sa cunoscută, așa că a fost refuzat.",
   "err.replay": "Depozitul a trimis un catalog mai vechi decât cel pe care LordOS îl are deja, așa că a fost refuzat.",
   "err.hash": "Descărcarea nu se potrivește cu catalogul semnat. Nu s-a instalat nimic.",

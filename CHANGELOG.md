@@ -123,6 +123,12 @@ In development (the latest release is 0.8.10.1-beta).
     fetch (the signed entry and the index, not pictures or APKs) is tried once more when every address timed out.
     The person still sees `android.net`. Tests: `tests/astore_test.c` (one timeout: tried again and works; two: no
     third try).
+  - **The network error points at the right place, and Settings' search finds the firewall**
+    (`assets/locales/*/android.json` `err.net`, `assets/locales/*/settings.json` `keywords.privacy`). The Store sent
+    the person to "the Android store row in the Firewall", but that row is in Monitor → Network, and Settings' search
+    for "cortafuegos" or "firewall" found nothing although Settings → Privacy has App network access. The message now
+    names Monitor → Network in every language (each with Monitor's own names), and "firewall" and each language's word
+    for it find Privacy. Test: `tests/settings_search_test.mjs`.
   - **Every anti-feature has its own words** (`sdk/androidmodel.js` `ANTI`, `assets/locales/*/android.json`). Tubular
     showed the generic "Has a warning from its repository": IzzyOnDroid's index has two ids F-Droid's doesn't,
     `NonFreeComp` ("Contains non-free components") and `SourceArchived` ("Its source code was archived: no more

@@ -74,7 +74,7 @@
   "phase.remove": "Removing",
   "done.installed": "{name} is installed",
   "done.removed": "{name} was removed",
-  "err.net": "The repository couldn't be reached. Check the connection, or the Android store row in the Firewall.",
+  "err.net": "The repository couldn't be reached. Check the connection, or the Android store row in Monitor → Network.",
   "err.signature": "The repository's catalog isn't signed with its known key, so it was refused.",
   "err.replay": "The repository sent an older catalog than the one LordOS already has, so it was refused.",
   "err.hash": "The download doesn't match the signed catalog. Nothing was installed.",

@@ -74,7 +74,7 @@
   "phase.remove": "Removendo",
   "done.installed": "{name} foi instalado",
   "done.removed": "{name} foi removido",
-  "err.net": "Não foi possível acessar o repositório. Verifique a conexão ou a linha da loja Android no Firewall.",
+  "err.net": "Não foi possível acessar o repositório. Verifique a conexão ou a linha da loja Android em Monitor → Rede.",
   "err.signature": "O catálogo do repositório não está assinado com a chave conhecida dele, por isso foi recusado.",
   "err.replay": "O repositório enviou um catálogo mais antigo que o que o LordOS já tem, por isso foi recusado.",
   "err.hash": "O download não corresponde ao catálogo assinado. Nada foi instalado.",

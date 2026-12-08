@@ -174,7 +174,7 @@
   "keywords.notifications": "알림 경고 배너 방해 금지 집중 사운드",
   "keywords.power": "배터리 에너지 전원 프로필 저전력 성능 잠자기 절전 덮개 전원 버튼 화면 끄기",
   "keywords.printers": "프린터 인쇄 스캐너 스캔 cups 대기열 airprint",
-  "keywords.privacy": "개인정보 권한 카메라 마이크 보안 tcc",
+  "keywords.privacy": "개인정보 권한 카메라 마이크 보안 tcc 방화벽 firewall",
   "keywords.session": "로그아웃 종료",
   "keywords.sharing": "원격 데스크탑 원격 접속 네트워크 lan 브라우저 공유 화면 ssh 원격 로그인 터미널",
   "keywords.cloud": "클라우드 온라인 저장소 드라이브 계정 동기화 필요 시 파일 공유 링크 webdav s3 sftp rclone",

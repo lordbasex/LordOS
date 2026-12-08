@@ -73,7 +73,7 @@
   "phase.remove": "Đang gỡ",
   "done.installed": "Đã cài đặt {name}",
   "done.removed": "Đã gỡ {name}",
-  "err.net": "Không thể kết nối tới kho. Hãy kiểm tra kết nối hoặc dòng cửa hàng Android trong Tường lửa.",
+  "err.net": "Không thể kết nối tới kho. Hãy kiểm tra kết nối hoặc dòng cửa hàng Android trong Giám sát → Mạng.",
   "err.signature": "Danh mục của kho không được ký bằng khóa đã biết nên đã bị từ chối.",
   "err.replay": "Kho gửi danh mục cũ hơn danh mục LordOS đã có nên đã bị từ chối.",
   "err.hash": "Bản tải xuống không khớp với danh mục đã ký. Chưa có gì được cài đặt.",

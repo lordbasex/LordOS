@@ -179,7 +179,7 @@
   "keywords.notifications": "notificações avisos alertas faixas não perturbe foco som",
   "keywords.power": "bateria energia perfil economia desempenho repouso suspender tampa botão liga desliga tela",
   "keywords.printers": "impressora imprimir scanner digitalizar cups fila airprint",
-  "keywords.privacy": "privacidade permissões câmera microfone segurança",
+  "keywords.privacy": "privacidade permissões câmera microfone segurança firewall",
   "keywords.session": "sair encerrar sessão",
   "keywords.sharing": "área de trabalho remota acesso remoto rede lan navegador compartilhar tela ssh login remoto terminal",
   "keywords.cloud": "nuvem armazenamento online contas sincronizar arquivos sob demanda compartilhar link webdav s3 sftp rclone",

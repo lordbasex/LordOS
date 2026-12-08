@@ -74,7 +74,7 @@
   "phase.remove": "Eltávolítás",
   "done.installed": "A(z) {name} telepítve van",
   "done.removed": "A(z) {name} el lett távolítva",
-  "err.net": "A tároló nem érhető el. Ellenőrizze a kapcsolatot, vagy az Android-áruház sorát a Tűzfalban.",
+  "err.net": "A tároló nem érhető el. Ellenőrizze a kapcsolatot, vagy az Android-áruház sorát itt: Figyelő → Hálózat.",
   "err.signature": "A tároló katalógusa nincs aláírva az ismert kulcsával, ezért el lett utasítva.",
   "err.replay": "A tároló régebbi katalógust küldött, mint amilyen a LordOS-nek már van, ezért el lett utasítva.",
   "err.hash": "A letöltés nem egyezik az aláírt katalógussal. Semmi sem lett telepítve.",

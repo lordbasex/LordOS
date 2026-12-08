@@ -74,7 +74,7 @@
   "phase.remove": "Inaalis",
   "done.installed": "Naka-install na ang {name}",
   "done.removed": "Naalis na ang {name}",
-  "err.net": "Hindi maabot ang repository. Tingnan ang koneksyon, o ang hilera ng Android store sa Firewall.",
+  "err.net": "Hindi maabot ang repository. Tingnan ang koneksyon, o ang hilera ng Android store sa Monitor → Network.",
   "err.signature": "Ang catalog ng repository ay hindi nilagdaan ng kilalang key nito, kaya tinanggihan ito.",
   "err.replay": "Nagpadala ang repository ng mas lumang catalog kaysa sa mayroon na ang LordOS, kaya tinanggihan ito.",
   "err.hash": "Hindi tugma ang download sa nilagdaang catalog. Walang na-install.",

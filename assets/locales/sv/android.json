@@ -74,7 +74,7 @@
   "phase.remove": "Tar bort",
   "done.installed": "{name} är installerad",
   "done.removed": "{name} har tagits bort",
-  "err.net": "Det gick inte att nå förrådet. Kontrollera anslutningen eller raden för Android-butiken i Brandväggen.",
+  "err.net": "Det gick inte att nå förrådet. Kontrollera anslutningen eller raden för Android-butiken i Monitor → Nätverk.",
   "err.signature": "Förrådets katalog är inte signerad med dess kända nyckel och avvisades därför.",
   "err.replay": "Förrådet skickade en äldre katalog än den LordOS redan har och avvisades därför.",
   "err.hash": "Nedladdningen stämmer inte med den signerade katalogen. Ingenting installerades.",

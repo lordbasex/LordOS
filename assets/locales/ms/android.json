@@ -73,7 +73,7 @@
   "phase.remove": "Mengalih keluar",
   "done.installed": "{name} telah dipasang",
   "done.removed": "{name} telah dialih keluar",
-  "err.net": "Repositori tidak dapat dicapai. Semak sambungan, atau baris kedai Android dalam Firewall.",
+  "err.net": "Repositori tidak dapat dicapai. Semak sambungan, atau baris kedai Android dalam Monitor → Rangkaian.",
   "err.signature": "Katalog repositori tidak ditandatangani dengan kunci yang dikenali, jadi ia ditolak.",
   "err.replay": "Repositori menghantar katalog yang lebih lama daripada yang sudah ada pada LordOS, jadi ia ditolak.",
   "err.hash": "Muat turun tidak sepadan dengan katalog bertandatangan. Tiada apa-apa dipasang.",

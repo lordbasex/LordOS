@@ -75,7 +75,7 @@
   "phase.remove": "Usuwanie",
   "done.installed": "Zainstalowano {name}",
   "done.removed": "Usunięto {name}",
-  "err.net": "Nie można połączyć się z repozytorium. Sprawdź połączenie lub wiersz sklepu Android w Zaporze.",
+  "err.net": "Nie można połączyć się z repozytorium. Sprawdź połączenie lub wiersz sklepu Android w Monitor → Sieć.",
   "err.signature": "Katalog repozytorium nie jest podpisany jego znanym kluczem, więc został odrzucony.",
   "err.replay": "Repozytorium przysłało starszy katalog niż ten, który LordOS już ma, więc został odrzucony.",
   "err.hash": "Pobrany plik nie zgadza się z podpisanym katalogiem. Nic nie zainstalowano.",

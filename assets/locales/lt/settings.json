@@ -184,7 +184,7 @@
   "keywords.notifications": "pranešimai įspėjimai reklamjuostės netrukdyti susikaupimas garsas",
   "keywords.power": "baterija energija maitinimas profilis taupymas našumas miegas užmigdyti dangtis įjungimo mygtukas ekrano išjungimas",
   "keywords.printers": "spausdintuvas spausdinti skeneris skenuoti cups eilė airprint",
-  "keywords.privacy": "privatumas leidimai kamera mikrofonas sauga tcc",
+  "keywords.privacy": "privatumas leidimai kamera mikrofonas sauga tcc užkarda firewall",
   "keywords.session": "atsijungti išeiti seansas",
   "keywords.sharing": "nuotolinis darbalaukis nuotolinė prieiga tinklas lan naršyklė bendrinti ekranas ssh nuotolinis prisijungimas terminalas",
   "keywords.cloud": "debesis internetinė saugykla diskas paskyros sinchronizavimas failai pagal poreikį bendrinti nuoroda webdav s3 sftp rclone",

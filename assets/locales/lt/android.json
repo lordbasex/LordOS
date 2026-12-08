@@ -75,7 +75,7 @@
   "phase.remove": "Šalinama",
   "done.installed": "{name} įdiegta",
   "done.removed": "{name} pašalinta",
-  "err.net": "Nepavyko pasiekti saugyklos. Patikrinkite ryšį arba Android parduotuvės eilutę Užkardoje.",
+  "err.net": "Nepavyko pasiekti saugyklos. Patikrinkite ryšį arba Android parduotuvės eilutę skiltyje Stebėjimas → Tinklas.",
   "err.signature": "Saugyklos katalogas nepasirašytas jos žinomu raktu, todėl buvo atmestas.",
   "err.replay": "Saugykla atsiuntė senesnį katalogą nei tas, kurį LordOS jau turi, todėl jis buvo atmestas.",
   "err.hash": "Atsisiųstas failas neatitinka pasirašyto katalogo. Nieko neįdiegta.",

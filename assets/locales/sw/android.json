@@ -74,7 +74,7 @@
   "phase.remove": "Inaondoa",
   "done.installed": "{name} imesakinishwa",
   "done.removed": "{name} imeondolewa",
-  "err.net": "Hazina haikufikiwa. Angalia muunganisho, au safu ya duka la Android kwenye Ngome.",
+  "err.net": "Hazina haikufikiwa. Angalia muunganisho, au safu ya duka la Android kwenye Kifuatiliaji → Mtandao.",
   "err.signature": "Katalogi ya hazina haijatiwa saini kwa ufunguo wake unaojulikana, kwa hiyo imekataliwa.",
   "err.replay": "Hazina ilituma katalogi ya zamani kuliko ile ambayo LordOS tayari inayo, kwa hiyo imekataliwa.",
   "err.hash": "Kilichopakuliwa hakilingani na katalogi iliyotiwa saini. Hakuna kilichosakinishwa.",

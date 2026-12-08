@@ -37,6 +37,9 @@ for (const l of langs) {
       if (first) ok(`${l}: ${id} found by "${first}" (${k})`, all.includes(first));
     }
   }
+  // (ws237 e2e) "firewall" (and the language's own word) finds Privacy, where App network access is: Settings' search
+  // found nothing for "cortafuegos"
+  ok(`${l}: "firewall" finds Privacy`, foldSearch(sectionWords('privacy', tr)).includes('firewall'));
   ok(`${l}: another section isn't found by Writing's name`, !foldSearch(sectionWords('sound', tr)).includes(foldSearch(cat['writing.name'])));
 }
 ok('es: "escritura" finds AI', foldSearch(sectionWords('ai', (k) => ({ 'writing.name': 'Escritura' }[k] || k))).includes(foldSearch('escritura')));
@@ -44,6 +47,10 @@ ok('es: "acomodar" and "borde" find Desktop & Dock (settings.dock.snap.label)', 
   const es = JSON.parse(fs.readFileSync(path.join(dir, 'es', 'settings.json'), 'utf8'));
   const w = foldSearch(sectionWords('dock', (k) => (k.startsWith('settings.') ? es[k.slice(9)] ?? k : k)));
   return w.includes('acomodar') && w.includes('borde');
+})());
+ok('es: "cortafuegos" finds Privacy', (() => {
+  const es = JSON.parse(fs.readFileSync(path.join(dir, 'es', 'settings.json'), 'utf8'));
+  return foldSearch(sectionWords('privacy', (k) => (k.startsWith('settings.') ? es[k.slice(9)] ?? k : k))).includes('cortafuegos');
 })());
 ok('apps/settings/searchkeys.js is up to date (node tools/gen-settings-search.mjs)',
   spawnSync(process.execPath, [path.join(root, 'tools/gen-settings-search.mjs'), '--check']).status === 0);

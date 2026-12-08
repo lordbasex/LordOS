@@ -174,7 +174,7 @@
   "keywords.notifications": "通知 アラート バナー おやすみモード 集中 サウンド",
   "keywords.power": "バッテリー エネルギー 電源 プロファイル 省電力 パフォーマンス スリープ サスペンド 蓋 電源ボタン 画面オフ",
   "keywords.printers": "プリンタ 印刷 スキャナ スキャン cups キュー airprint",
-  "keywords.privacy": "プライバシー 権限 カメラ マイク セキュリティ tcc",
+  "keywords.privacy": "プライバシー 権限 カメラ マイク セキュリティ tcc ファイアウォール firewall",
   "keywords.session": "ログアウト 終了 セッション",
   "keywords.sharing": "リモートデスクトップ リモートアクセス ネットワーク lan ブラウザ 共有 画面 ssh リモートログイン ターミナル",
   "keywords.cloud": "クラウド オンライン ストレージ ドライブ アカウント 同期 オンデマンド ファイル 共有 リンク webdav s3 sftp rclone",

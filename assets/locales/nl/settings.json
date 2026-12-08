@@ -179,7 +179,7 @@
   "keywords.notifications": "meldingen waarschuwingen banners niet storen focus geluid",
   "keywords.power": "batterij accu energie energieprofiel energiebesparing prestaties slaap sluimer deksel aan-uitknop scherm uit",
   "keywords.printers": "printer afdrukken scanner scannen cups wachtrij airprint",
-  "keywords.privacy": "privacy machtigingen camera microfoon beveiliging tcc",
+  "keywords.privacy": "privacy machtigingen camera microfoon beveiliging tcc firewall",
   "keywords.session": "afmelden stoppen",
   "keywords.sharing": "extern bureaublad externe toegang netwerk lan browser delen scherm ssh extern inloggen terminal",
   "keywords.cloud": "cloud online opslag drive accounts synchroniseren bestanden op aanvraag deellink webdav s3 sftp rclone",

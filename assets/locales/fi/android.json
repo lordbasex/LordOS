@@ -74,7 +74,7 @@
   "phase.remove": "Poistetaan",
   "done.installed": "{name} on asennettu",
   "done.removed": "{name} poistettiin",
-  "err.net": "Tietovarastoon ei saatu yhteyttä. Tarkista yhteys tai Android-kaupan rivi Palomuurissa.",
+  "err.net": "Tietovarastoon ei saatu yhteyttä. Tarkista yhteys tai Android-kaupan rivi kohdassa Monitori → Verkko.",
   "err.signature": "Tietovaraston luettelo ei ole sen tunnetulla avaimella allekirjoitettu, joten se hylättiin.",
   "err.replay": "Tietovarasto lähetti vanhemman luettelon kuin LordOS:llä jo on, joten se hylättiin.",
   "err.hash": "Lataus ei vastaa allekirjoitettua luetteloa. Mitään ei asennettu.",
