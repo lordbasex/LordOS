@@ -719,6 +719,7 @@ static int sniff_paths(const char *paths, int n, char *mimes, size_t mn, int *co
         int seen = 0;
         for (size_t k = 0; k < mo; k += strlen(mimes + k) + 1) if (!strcmp(mimes + k, t)) seen = 1;
         size_t l = strlen(t);
+        if (!seen && *count >= DSH_TARGET_MIMES) return DSH_E_COUNT;     /* at most 8 types a query */
         if (!seen && mo + l + 1 < mn) { memcpy(mimes + mo, t, l + 1); mo += l + 1; (*count)++; }
     }
     return DSH_OK;
@@ -791,17 +792,17 @@ static char *targets_job(const char *id) {
     size_t olen = 0;
     const size_t OUTN = 64 * 1024;
     if (!why) {
-        const char *argv[DSH_MAX_FILES + 3];
+        const char *argv[DSH_TARGET_MIMES + 3];
         int k = 0;
         argv[k++] = prog_path;
         argv[k++] = "share-targets";
-        for (size_t o = 0; o < sizeof mimes && k < DSH_MAX_FILES + 2 && count-- > 0; o += strlen(mimes + o) + 1) argv[k++] = mimes + o;
+        for (size_t o = 0; o < sizeof mimes && k < DSH_TARGET_MIMES + 2 && count-- > 0; o += strlen(mimes + o) + 1) argv[k++] = mimes + o;
         argv[k] = NULL;
         out = malloc(OUTN);
         int code = out ? dsh_run(argv, out, OUTN, &olen) : -1;
         if (code) why = code == 3 ? DSH_E_OFF : DSH_E_FAILED;
     }
-    char list[DSH_TARGETS_MAX * 8];
+    char list[DSH_TARGETS_MAX * (DSH_PKG_MAX + 1)];
     int np = why ? 0 : dsh_parse_targets(out, olen, droidshare_installed, NULL, list, sizeof list);
     free(out);
     if (np < 0) why = DSH_E_FAILED;

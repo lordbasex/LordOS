@@ -33,7 +33,8 @@
 #define DSH_MIME_MAX    255
 #define DSH_TTL_S       (24 * 3600)
 #define DSH_VERB_MS     30000                /* the verb's time limit */
-#define DSH_TARGETS_MAX 512                  /* packages the S6 query may list */
+#define DSH_TARGETS_MAX 64                   /* packages the S6 query may list */
+#define DSH_TARGET_MIMES 8                   /* types one S6 query may ask about */
 #define DSH_DIR1        "Android"
 #define DSH_DIR2        "From LordOS"
 #define DSH_MANIFEST    ".lordos-share"

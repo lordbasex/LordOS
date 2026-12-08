@@ -87,6 +87,9 @@ export * as flathub from './flathub.js';           // Flathub's jobs and state (
 // the folders a Flatpak app may change (docs/FLATPAK.md, "Folders an app may change"): asked by Files, listed in Settings
 export { openWithFlatpak, grantFolder, allowFolderFor, flatpakRunning, FlatpakFolderSheets } from './flatpakfolders.jsx';
 export * as flatpakFoldersModel from './flatpakfoldersmodel.js';
+export { canShareWithAndroid, AndroidShareSheet } from './androidsharepick.jsx';
+export { shareWith as shareWithAndroid, shareTargets as androidShareTargets } from './androidshare.js';
+export * as androidShareModel from './androidsharemodel.js';
 export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
