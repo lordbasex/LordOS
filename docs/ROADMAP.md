@@ -1712,8 +1712,10 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   `AGENTS.md` when it is written. Android runs from our own image, `lordos-android` (LineageOS 23.2, Android 16),
   built as TEST images: apps open as their own LordOS windows with LordOS frames, copy and paste work both ways.
   Google Play only on the person's decision, never hosted by us. Done on the LordOS side, not yet released: Android
-  apps in the launcher and the Store, their icons through lord-media, the loading window. Left: the hooks in
-  lord-server and admin.c, Settings → Android, the image's release signing and package.
+  apps in the launcher and the Store, their icons through lord-media, the loading window; Settings → Android, the
+  admin.c hooks X1, X2, X3, X5, X11, X28, X12 and the lifecycle with its menu bar item (`feat/android-a1`). Left: the
+  other lord-server and admin.c hooks (X4 with X8), the Monitor row, the image's release signing, publishing and
+  package.
 - [ ] **Firewall, ask mode** (an alert on the first connection attempt, like a per-app network monitor).
 - [ ] **Accessibility:** screen reader, zoom, high contrast.
 - [ ] Full **demo video** (installation + tour, English voice-over with Spanish
