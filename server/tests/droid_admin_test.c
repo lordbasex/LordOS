@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -238,6 +239,15 @@ int main(void) {
     droid_act_image_install(&me, "vendor", 6);
     CHECK(said_is("OK android.imageInstalled") && target_is("vendor.img", VEN), "vendor installed: %s", said);
     CHECK(!ran[0], "installing runs no program: %s", ran);
+    {
+        /* another install or download holding the images folder: refused, nothing written */
+        int lk = open(D "/var/android/images/.get.lock", O_RDWR | O_CREAT, 0600);
+        CHECK(lk >= 0 && !flock(lk, LOCK_EX), "test lock");
+        clear();
+        droid_act_image_install(&me, "system", 6);
+        CHECK(said_is("ERR android.imageBusy") && !exists(D "/var/android/images/.system.img.new"), "install while busy: %s", said);
+        if (lk >= 0) close(lk);
+    }
     for (int i = 0; no_slot[i]; i++) {
         clear();
         droid_act_image_install(&me, no_slot[i], strlen(no_slot[i]));

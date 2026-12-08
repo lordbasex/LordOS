@@ -110,7 +110,8 @@ int  droida_running(uid_t uid, int *frozen);
 int  droida_others_running(uid_t uid);
 /* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).
  * 0 when it is gone (or was never there), -1 */
-int  droida_rm_tree(int dirfd, const char *name, dev_t dev, int depth);
+uint64_t droida_mnt_of(int at, const char *name);
+int  droida_rm_tree(int dirfd, const char *name, dev_t dev, uint64_t mnt, int depth);
 
 /* ---- the actions ---- */
 void droid_act_binder(const AdminReq *r, const char *arg, size_t len);
