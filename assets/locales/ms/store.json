@@ -377,5 +377,7 @@
   "android.bannerBody": "Tanpa emulator: dipasang dengan satu klik dan muncul dalam pelancar apl dan Dock",
   "android.sources": "Sumber: F-Droid dan IzzyOnDroid, disahkan dengan tandatangannya. Android ialah tanda dagangan Google LLC.",
   "android.empty": "Tiada apl Android yang sepadan dengan carian anda.",
-  "search.in.android": "Cari apl Android"
+  "search.in.android": "Cari apl Android",
+  "kind.android": "Apl Android",
+  "refresh.android": "Semak repositori Android"
 }

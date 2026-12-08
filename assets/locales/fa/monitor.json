@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "خوانندهٔ NVIDIA به‌موقع پاسخ نداد.",
   "gpu.nv.r.noStart": "راه‌اندازی خوانندهٔ NVIDIA ممکن نشد.",
   "gpu.nv.r.unknown": "خوانندهٔ NVIDIA به دلیلی نامعلوم متوقف شد.",
-  "gpu.v.noProcs": "هیچ‌یک از فرایندهای شما اکنون از این GPU استفاده نمی‌کند"
+  "gpu.v.noProcs": "هیچ‌یک از فرایندهای شما اکنون از این GPU استفاده نمی‌کند",
+  "comp.androidStore": "فروشگاه Android",
+  "comp.androidStoreHint": "برنامه‌های Android از F-Droid و IzzyOnDroid: فهرست‌ها، نمادها، تصاویر صفحه و دریافت‌های آن‌ها."
 }

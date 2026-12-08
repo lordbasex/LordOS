@@ -385,5 +385,7 @@
   "android.bannerBody": "Emülatör yok: tek tıklamayla yüklenir, uygulama başlatıcıda ve Dock'ta görünür",
   "android.sources": "Kaynaklar: F-Droid ve IzzyOnDroid, imzalarıyla doğrulanmış. Android, Google LLC'nin ticari markasıdır.",
   "android.empty": "Aramanızla eşleşen Android uygulaması yok.",
-  "search.in.android": "Android uygulamalarında ara"
+  "search.in.android": "Android uygulamalarında ara",
+  "kind.android": "Android uygulaması",
+  "refresh.android": "Android depolarını denetle"
 }

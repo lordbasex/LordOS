@@ -1,0 +1,114 @@
+// pre.js — goes before the theme bundle in tests/app_scene_headless.sh android_store_scene (a test tool, never shipped):
+// keeps which text each node shows and where each node hangs, so driver.js can find what is on screen; Android stands
+// running (lord.android.state), and lord.android.store is made up here with the contract's shapes (2026-12-08), so the
+// real source (sdk/androidstore.js: its pump over take(), the asset cache, the catalog's rules) runs over it:
+//   - a catalog of both repositories: Melody in F-Droid and in IzzyOnDroid (one card, F-Droid's), Armada with ARM code
+//     only (never installable here), Adsy with anti-features, Vulnr with a known vulnerability, Parley installed with an
+//     update, Jotter to install, Waypoint whose install was started before the Store opened (it stays at 42 %);
+//   - install() and remove() refuse (0, android.notPerson) unless globalThis.__sceneClick is set: the driver sets it only
+//     around its own pointer events, as lord-server allows them only during a real person's input dispatch;
+//   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache.
+(function () {
+  // lord-server gives a destroyed node's id to the next node made, and lord.destroy takes a subtree whose nodes never
+  // say so: each id has a generation (bumped when it is made again), and a parent link counts only while both ends are
+  // still the generation it was made with (driver.js: P.parentOf)
+  const texts = new Map(), parent = new Map(), gen = new Map();
+  const g = (id) => gen.get(id) || 0;
+  const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
+  const realCreate = lord.createNode;
+  lord.createNode = (...a) => { const id = realCreate(...a); gen.set(id, g(id) + 1); texts.delete(id); parent.delete(id); return id; };
+  wrap('setText', (id, s) => texts.set(id, String(s)));
+  wrap('appendChild', (p, c) => parent.set(c, [p, g(p), g(c)]));
+  wrap('insertBefore', (p, c) => parent.set(c, [p, g(p), g(c)]));
+  wrap('removeChild', (p, c) => parent.delete(c));
+  wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
+  const parentOf = (c) => { const e = parent.get(c); return e && e[1] === g(e[0]) && e[2] === g(c) ? e[0] : undefined; };
+  globalThis.__appScene = { texts, parent: { get: parentOf, has: (c) => parentOf(c) !== undefined, entries: () => [...parent.keys()].map((c) => [c, parentOf(c)]).filter((x) => x[1] !== undefined) } };
+  const home = lord.fs.home();
+  const cache = `${home}/.local/share/lordos/android/store/cache`;
+  const pic = { 'org.example.melody': 'org.example.melody', 'org.example.parley': 'org.example.parley', 'org.example.jotter': 'org.example.jotter',
+    'org.example.waypoint': 'org.example.waypoint', 'org.example.adsy': 'org.example.clipper', 'org.example.vulnr': 'org.example.catalog' };
+  const V = (code, o = {}) => ({ code, name: `1.${code}`, minSdk: 24, targetSdk: 35, abis: [], size: 4200000 + code * 1000, added: 1765000000000, anti: [], beta: false,
+    permissions: ['android.permission.INTERNET'], ...o });
+  const row = (repo, id, name, cats, versions, o = {}) => ({ repo, id, name, summary: `${name}, a made-up app`, icon: true, categories: cats, license: 'GPL-3.0-or-later',
+    author: 'Example Developers', added: 1700000000000, updated: 1765000000000, source: `https://example.org/${name.toLowerCase()}`, web: '', versions, ...o });
+  const catalog = [
+    row('izzyondroid', 'org.example.melody', 'Melody', ['Multimedia'], [V(7)]),
+    row('fdroid', 'org.example.melody', 'Melody', ['Multimedia'], [V(7)], { updated: 1765100000000 }),
+    row('fdroid', 'org.example.armada', 'Armada', ['Games'], [V(3, { abis: ['arm64-v8a', 'armeabi-v7a'] })]),
+    row('izzyondroid', 'org.example.adsy', 'Adsy', ['Connectivity'], [V(5, { anti: ['Ads', 'Tracking', 'NonFreeNet'],
+      permissions: ['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.WAKE_LOCK', 'android.permission.VIBRATE'] })]),
+    row('fdroid', 'org.example.vulnr', 'Vulnr', ['Connectivity'], [V(2, { anti: ['KnownVuln'] })]),
+    row('fdroid', 'org.example.parley', 'Parley', ['Connectivity'], [V(12, { beta: true }), V(11), V(10)]),
+    row('fdroid', 'org.example.jotter', 'Jotter', ['Writing'], [V(4)]),
+    row('fdroid', 'org.example.waypoint', 'Waypoint', ['Navigation'], [V(9)]),
+  ];
+  const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 } };
+  const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
+    { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' }];
+  let next = 100, last = '', refreshing = 0;
+  const out = [{ job: 99, kind: 'install', pkg: 'org.example.waypoint', repo: 'fdroid', state: 'progress', phase: 'download', pct: 42 }];
+  const later = [];       // [takes left, event]
+  const queue = (n, ev) => later.push([n, ev]);
+  const person = () => globalThis.__sceneClick === true;
+  const calls = globalThis.__androidStoreCalls = [];
+  lord.android = { ...(lord.android || {}),
+    state: () => ({ installed: true, images: true, running: true, frozen: false, ready: true, memoryMiB: 900, tasks: 1 }),
+    store: {
+      available: () => true,
+      device: () => ({ arch: 'x86_64', sdk: 36 }),
+      repos: () => repos.map((r) => ({ ...r })),
+      setRepo: (id, on) => { calls.push(['setRepo', id, on]); const r = repos.find((x) => x.id === id); if (!r) return false; r.on = !!on; return true; },
+      // the contract: 0 (and no error) while a refresh already runs
+      refresh: () => {
+        calls.push(['refresh']);
+        if (refreshing) { last = ''; return 0; }
+        const job = refreshing = ++next;
+        queue(4, { job, kind: 'refresh', state: 'done' });
+        later.push([4, { apply: () => { refreshing = 0; } }]);
+        return job;
+      },
+      catalog: () => catalog.map((r) => JSON.parse(JSON.stringify(r))),
+      categories: () => ({ Multimedia: 'Multimedia', Games: 'Games', Connectivity: 'Connectivity', Writing: 'Writing', Navigation: 'Navigation' }),
+      description: (repo, pkg) => (pkg === 'org.example.adsy' ? 'Adsy shows what is near you.\n\n• Maps of the street\n• A camera view\n\nIt is made up for a test.' : ''),
+      screenshots: (repo, pkg) => (pkg === 'org.example.adsy' ? 2 : 0),
+      asset: (repo, pkg, kind, n) => {
+        const job = ++next;
+        const f = pic[pkg];
+        queue(1, f ? { job, kind: 'asset', repo, pkg, state: 'done', file: `${cache}/${kind === 'shot' ? (n ? 'org.example.melody' : 'org.example.waypoint') : f}.png` }
+          : { job, kind: 'asset', repo, pkg, state: 'failed', error: 'android.hash' });
+        return job;
+      },
+      install: (repo, pkg, code) => {
+        calls.push(['install', repo, pkg, code, person()]);
+        if (!person()) { last = 'android.notPerson'; return 0; }
+        const job = ++next;
+        const ev = (o) => ({ job, kind: 'install', pkg, repo, ...o });
+        [[2, { state: 'progress', phase: 'download', pct: 30 }], [5, { state: 'progress', phase: 'download', pct: 80 }], [8, { state: 'progress', phase: 'verify' }],
+          [11, { state: 'progress', phase: 'waiting' }], [14, { state: 'progress', phase: 'install' }]].forEach(([n, o]) => queue(n, ev(o)));
+        queue(20, ev({ state: 'done' }));
+        later.push([20, { apply: () => { installed[pkg] = { versionCode: code, repo, at: Date.now() }; } }]);
+        return job;
+      },
+      remove: (pkg) => {
+        calls.push(['remove', pkg, person()]);
+        if (!person()) { last = 'android.notPerson'; return 0; }
+        const job = ++next;
+        queue(2, { job, kind: 'remove', pkg, state: 'progress', phase: 'remove' });
+        queue(6, { job, kind: 'remove', pkg, state: 'done' });
+        later.push([6, { apply: () => { delete installed[pkg]; } }]);
+        return job;
+      },
+      installed: () => JSON.parse(JSON.stringify(installed)),
+      lastError: () => last,
+      take: () => {
+        const ev = out.splice(0);
+        for (const it of later) it[0]--;
+        for (let i = 0; i < later.length;) {
+          if (later[i][0] <= 0) { const e = later.splice(i, 1)[0][1]; if (e.apply) e.apply(); else ev.push(e); } else i++;
+        }
+        return ev;
+      },
+    },
+  };
+})();

@@ -393,5 +393,7 @@
   "android.bannerBody": "Без эмулятора: устанавливаются одним щелчком и появляются в меню приложений и в Dock",
   "android.sources": "Источники: F-Droid и IzzyOnDroid, проверены по подписи. Android — товарный знак Google LLC.",
   "android.empty": "Нет приложений Android, подходящих под запрос.",
-  "search.in.android": "Поиск приложений Android"
+  "search.in.android": "Поиск приложений Android",
+  "kind.android": "Приложение Android",
+  "refresh.android": "Проверить репозитории Android"
 }

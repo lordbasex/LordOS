@@ -377,5 +377,7 @@
   "android.bannerBody": "无需模拟器：一键安装，出现在应用启动器和 Dock 中",
   "android.sources": "来源：F-Droid 和 IzzyOnDroid，已通过签名验证。Android 是 Google LLC 的商标。",
   "android.empty": "没有与搜索匹配的 Android 应用。",
-  "search.in.android": "搜索 Android 应用"
+  "search.in.android": "搜索 Android 应用",
+  "kind.android": "Android 应用",
+  "refresh.android": "检查 Android 软件源"
 }

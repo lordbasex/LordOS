@@ -789,5 +789,7 @@
   "gpu.nv.r.timeout": "ตัวอ่าน NVIDIA ไม่ตอบกลับภายในเวลา",
   "gpu.nv.r.noStart": "เริ่มตัวอ่าน NVIDIA ไม่ได้",
   "gpu.nv.r.unknown": "ตัวอ่าน NVIDIA หยุดทำงานโดยไม่ทราบสาเหตุ",
-  "gpu.v.noProcs": "ขณะนี้ไม่มีโปรเซสของคุณใช้ GPU นี้"
+  "gpu.v.noProcs": "ขณะนี้ไม่มีโปรเซสของคุณใช้ GPU นี้",
+  "comp.androidStore": "สโตร์ Android",
+  "comp.androidStoreHint": "แอป Android จาก F-Droid และ IzzyOnDroid: แคตตาล็อก ไอคอน ภาพหน้าจอ และไฟล์ดาวน์โหลด"
 }

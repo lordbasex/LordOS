@@ -377,5 +377,7 @@
   "android.bannerBody": "Tanpa emulator: terpasang dengan satu klik dan muncul di peluncur aplikasi dan Dock",
   "android.sources": "Sumber: F-Droid dan IzzyOnDroid, diverifikasi dengan tanda tangannya. Android adalah merek dagang Google LLC.",
   "android.empty": "Tidak ada aplikasi Android yang cocok dengan pencarian Anda.",
-  "search.in.android": "Cari aplikasi Android"
+  "search.in.android": "Cari aplikasi Android",
+  "kind.android": "Aplikasi Android",
+  "refresh.android": "Periksa repositori Android"
 }

@@ -385,5 +385,7 @@
   "android.bannerBody": "Sin emulador: se instalan con un clic y aparecen en el Lanzador y el Dock",
   "android.sources": "Fuentes: F-Droid e IzzyOnDroid, verificadas con su firma. Android es una marca de Google LLC.",
   "android.empty": "Ninguna app de Android coincide con tu búsqueda.",
-  "search.in.android": "Buscar apps de Android"
+  "search.in.android": "Buscar apps de Android",
+  "kind.android": "App de Android",
+  "refresh.android": "Comprobar los repositorios de Android"
 }

@@ -9,11 +9,11 @@
 //   androidInstall(app) / androidLaunch(pkg)   the Store's buttons, through the source
 //
 // The source is the bridge's side of LordOS: { phase(): 'off'|'starting'|'running'|'failed', store(): { on, catalog,
-// installed, jobs, repoOrder }, install(repo, pkg, versionCode), launch(pkg), turnOn() }, every member optional. LordOS
-// has no native call for it yet (hooks X7 and X10 of docs/ANDROID.md §6, each needing the maintainer's review): until
-// then no source is set, the container's phase is unknown (the loading window then shows while no Android window is
-// on screen and closes when the app's own window maps) and the Store's "Android apps" section stays hidden. The tests
-// and the headless scenes set a made-up source.
+// installed, jobs, repoOrder }, install(repo, pkg, versionCode), launch(pkg), turnOn() }, every member optional. The real
+// one is sdk/androidstore.js over lord.android.store (approved 2026-12-08), set at session start only when
+// lord.android.store.available(); it gives no phase, so the container's phase stays unknown (the loading window then
+// shows while no Android window is on screen and closes when the app's own window maps). Without it the Store's
+// "Android apps" section stays "Soon". Some tests and headless scenes set a made-up source.
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';

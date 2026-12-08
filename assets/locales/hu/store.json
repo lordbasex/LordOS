@@ -385,5 +385,7 @@
   "android.bannerBody": "Emulátor nélkül: egy kattintással települnek, és megjelennek az alkalmazásindítóban és a Dockon",
   "android.sources": "Források: F-Droid és IzzyOnDroid, aláírásukkal ellenőrizve. Az Android a Google LLC védjegye.",
   "android.empty": "Egyetlen Android-alkalmazás sem felel meg a keresésnek.",
-  "search.in.android": "Android-alkalmazások keresése"
+  "search.in.android": "Android-alkalmazások keresése",
+  "kind.android": "Android-alkalmazás",
+  "refresh.android": "Az Android-tárolók ellenőrzése"
 }

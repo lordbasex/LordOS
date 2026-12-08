@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "The NVIDIA reader didn't answer in time.",
   "gpu.nv.r.noStart": "The NVIDIA reader couldn't start.",
   "gpu.nv.r.unknown": "The NVIDIA reader stopped for an unknown reason.",
-  "gpu.v.noProcs": "None of your processes is using this GPU right now"
+  "gpu.v.noProcs": "None of your processes is using this GPU right now",
+  "comp.androidStore": "Android store",
+  "comp.androidStoreHint": "Android apps from F-Droid and IzzyOnDroid: their catalogs, icons, screenshots and downloads."
 }

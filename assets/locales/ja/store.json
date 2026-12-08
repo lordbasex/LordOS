@@ -377,5 +377,7 @@
   "android.bannerBody": "エミュレータ不要：ワンクリックでインストールされ、アプリランチャーと Dock に表示されます",
   "android.sources": "提供元：F-Droid と IzzyOnDroid（署名で検証済み）。Android は Google LLC の商標です。",
   "android.empty": "検索に一致する Android アプリはありません。",
-  "search.in.android": "Android アプリを検索"
+  "search.in.android": "Android アプリを検索",
+  "kind.android": "Android アプリ",
+  "refresh.android": "Android リポジトリを確認"
 }

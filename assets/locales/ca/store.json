@@ -385,5 +385,7 @@
   "android.bannerBody": "Sense emulador: s'instal·len amb un clic i apareixen al llançador d'aplicacions i al Dock",
   "android.sources": "Fonts: F-Droid i IzzyOnDroid, verificades amb la seva signatura. Android és una marca de Google LLC.",
   "android.empty": "Cap aplicació d'Android coincideix amb la cerca.",
-  "search.in.android": "Cerca aplicacions d'Android"
+  "search.in.android": "Cerca aplicacions d'Android",
+  "kind.android": "Aplicació d’Android",
+  "refresh.android": "Comprova els repositoris d’Android"
 }

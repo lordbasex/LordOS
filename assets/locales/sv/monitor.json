@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "NVIDIA-läsaren svarade inte i tid.",
   "gpu.nv.r.noStart": "NVIDIA-läsaren kunde inte starta.",
   "gpu.nv.r.unknown": "NVIDIA-läsaren stoppades av okänd anledning.",
-  "gpu.v.noProcs": "Ingen av dina processer använder den här GPU:n just nu"
+  "gpu.v.noProcs": "Ingen av dina processer använder den här GPU:n just nu",
+  "comp.androidStore": "Android-butiken",
+  "comp.androidStoreHint": "Android-appar från F-Droid och IzzyOnDroid: deras kataloger, ikoner, skärmbilder och nedladdningar."
 }

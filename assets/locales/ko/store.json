@@ -377,5 +377,7 @@
   "android.bannerBody": "에뮬레이터 없음: 클릭 한 번으로 설치되고 앱 런처와 Dock에 나타납니다",
   "android.sources": "출처: F-Droid 및 IzzyOnDroid, 서명으로 검증됨. Android는 Google LLC의 상표입니다.",
   "android.empty": "검색과 일치하는 Android 앱이 없습니다.",
-  "search.in.android": "Android 앱 검색"
+  "search.in.android": "Android 앱 검색",
+  "kind.android": "Android 앱",
+  "refresh.android": "Android 저장소 확인"
 }

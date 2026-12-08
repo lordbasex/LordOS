@@ -377,5 +377,7 @@
   "android.bannerBody": "ไม่ต้องใช้อีมูเลเตอร์: ติดตั้งได้ในคลิกเดียว และแสดงในตัวเปิดแอปและ Dock",
   "android.sources": "แหล่งที่มา: F-Droid และ IzzyOnDroid ตรวจสอบด้วยลายเซ็น Android เป็นเครื่องหมายการค้าของ Google LLC",
   "android.empty": "ไม่มีแอป Android ที่ตรงกับการค้นหาของคุณ",
-  "search.in.android": "ค้นหาแอป Android"
+  "search.in.android": "ค้นหาแอป Android",
+  "kind.android": "แอป Android",
+  "refresh.android": "ตรวจสอบที่เก็บ Android"
 }

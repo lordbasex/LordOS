@@ -789,5 +789,7 @@
   "gpu.nv.r.timeout": "Trình đọc NVIDIA không trả lời kịp thời.",
   "gpu.nv.r.noStart": "Không khởi động được trình đọc NVIDIA.",
   "gpu.nv.r.unknown": "Trình đọc NVIDIA đã dừng vì lý do không rõ.",
-  "gpu.v.noProcs": "Hiện không có tiến trình nào của bạn dùng GPU này"
+  "gpu.v.noProcs": "Hiện không có tiến trình nào của bạn dùng GPU này",
+  "comp.androidStore": "Cửa hàng Android",
+  "comp.androidStoreHint": "Ứng dụng Android từ F-Droid và IzzyOnDroid: danh mục, biểu tượng, ảnh chụp màn hình và bản tải xuống của chúng."
 }
