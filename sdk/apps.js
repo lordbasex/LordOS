@@ -267,13 +267,14 @@ export function launchApp(id) {
       const run = () => {
         const st = refreshAndroidSys();
         if (!st.running || st.frozen) {
-          ensureAndroid().then(() => launchLinux(desktopId), (e) => notify({ app: 'settings', title: errorText(e) }));
-          return true;
+          return ensureAndroid().then(() => launchLinux(desktopId), (e) => { notify({ app: 'settings', title: errorText(e) }); return false; });
         }
         return launchLinux(desktopId);
       };
       const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
-      return droid ? openAndroidApp(droid, run) : run();
+      if (droid) return openAndroidApp(droid, run);
+      const ok = run();
+      return ok === true || !!(ok && typeof ok.then === 'function');
     }
     return launchLinux(desktopId);
   }

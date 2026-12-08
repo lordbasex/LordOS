@@ -17,6 +17,7 @@
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
+import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
 
 export const LOADING_APP = 'androidstart';
 
@@ -56,20 +57,35 @@ export function androidPhase() {
 
 const androidWindowOpen = () => windows.get().some((w) => isAndroidAppId(w.args?.appId));
 
-// entry: the launcher entry ({ android: { pkg }, name, desktopId, icon }); run(): starts it, true when it started.
+// entry: the launcher entry ({ android: { pkg }, name, desktopId, icon }); run(): starts it, true when it started (or a
+// promise of that).
 export function openAndroidApp(entry, run) {
   const pkg = entry?.android?.pkg;
-  if (!pkg || !needsLoading(androidPhase(), androidWindowOpen())) return run();
+  if (!pkg || !needsLoading(androidPhase(), androidWindowOpen())) { const r = run(); return r === true || !!(r && typeof r.then === 'function'); }
   // one loading window per app: opening it again brings the same one forward
   const id = wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: entry.name || pkg, desktopId: entry.desktopId, startedAt: Date.now() } });
   const ok = run();
+  // run() may answer later (Android started on demand first): a promise of whether it started
+  if (ok && typeof ok.then === 'function') {
+    ok.then((r) => { if (!r && id) wm.setArgs(id, { launchFailed: true }); }, () => { if (id) wm.setArgs(id, { launchFailed: true }); });
+    return true;
+  }
   if (!ok && id) wm.setArgs(id, { launchFailed: true });
   return ok;
 }
 
 export function relaunchAndroidApp(desktopId) {
   if (typeof lord === 'undefined' || !lord.apps || typeof lord.apps.launch !== 'function') return false;
-  return lord.apps.launch(String(desktopId || '')) === true;
+  const id = String(desktopId || '');
+  // as launchApp: Android started (or thawed) on demand first, then the app's entry (androidsys.js)
+  if (lord.android && typeof lord.android.state === 'function') {
+    const st = refreshAndroidSys();
+    if (!st.running || st.frozen) {
+      ensureAndroid().then(() => lord.apps.launch(id), () => {});
+      return true;
+    }
+  }
+  return lord.apps.launch(id) === true;
 }
 
 export function androidInstall(app) {

@@ -236,6 +236,8 @@ In development (the latest release is 0.8.10.1-beta).
     pass, it says Android apps couldn't start and offers Close and Try Again. Opening the app again starts the wait
     again. It never waits forever. While the bridge doesn't report the container's
     state, the window shows only when no Android window is on screen.
+    With Android's start on demand (`sdk/androidsys.js`), `launchApp` shows the loading window first, then starts or
+    thaws Android and runs the app's entry when the admin action answers (`sdk/apps.js`).
   - **Window names.** An Android window is named after its app's label (its launcher entry), else the title Android
     gave it, else the package's last part. The whole Android UI is called "Android" and the name is never "Waydroid".
     Control and bidi-override characters are dropped (`sdk/wayland.js`, `sdk/apps.js` `androidTitle`).

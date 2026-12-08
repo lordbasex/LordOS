@@ -8,4 +8,7 @@
   wrap('insertBefore', (p, c) => parent.set(c, p));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
   globalThis.__appScene = { texts, parent };
+  // a made-up Android that is already running (sdk/androidsys.js): launchApp then runs the app's entry at once instead
+  // of asking the admin helper to start Android, which a headless session can't do
+  lord.android = { ...(lord.android || {}), state: () => ({ installed: true, images: true, running: true, frozen: false, memoryMiB: 0, tasks: 0 }) };
 })();
