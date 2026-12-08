@@ -18,7 +18,10 @@
 
 // Android's package-name grammar (lord-droid-wm and the bridge's store check it again; this keeps junk out of the UI)
 const PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
-export const packageOk = (s) => typeof s === 'string' && s.length <= 255 && PKG_RE.test(s);
+// at most 200 bytes, as lord-server's droidicon_pkg_ok and lord-droid-wm's DW_PKG_MAX (a longer one would ask for an
+// icon lord-server never answers)
+export const PKG_MAX = 200;
+export const packageOk = (s) => typeof s === 'string' && s.length <= PKG_MAX && PKG_RE.test(s);
 
 export const ANDROID_CATEGORY = 'X-LordOS-Android';
 export const ANDROID_PREFIX = 'waydroid.';

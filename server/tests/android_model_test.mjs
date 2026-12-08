@@ -11,6 +11,9 @@ t('package grammar', () => {
   assert.ok(M.packageOk('org.fdroid.fdroid'));
   assert.ok(M.packageOk('InfinityLoop1309.NewPipeEnhanced'));
   for (const bad of ['fdroid', '.a.b', 'a..b', 'a.1b', 'a.b;rm', 'a.b\nExec=x', '', null, 'a.b'.repeat(90)]) assert.ok(!M.packageOk(bad), String(bad));
+  // the same 200-byte cap as lord-server's droidicon_pkg_ok
+  assert.ok(M.packageOk('a.' + 'b'.repeat(198)));
+  assert.ok(!M.packageOk('a.' + 'b'.repeat(199)));
 });
 
 t('app ids', () => {
