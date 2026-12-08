@@ -47,6 +47,8 @@
   "settings.needsPc": "Por enquanto, os apps Android precisam de um PC de 64 bits (x86-64).",
   "settings.start": "Iniciar o Android",
   "settings.starting": "Iniciando o Android…",
+  "settings.openAndroidSettings": "Abrir as configurações do Android",
+  "settings.appsTitle": "Apps Android",
   "action.turnOn": "Ativar",
   "action.install": "Instalar",
   "action.update": "Atualizar",

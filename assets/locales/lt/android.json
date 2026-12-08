@@ -48,6 +48,8 @@
   "settings.needsPc": "Kol kas Android programoms reikia 64 bitų kompiuterio (x86-64).",
   "settings.start": "Paleisti Android",
   "settings.starting": "Paleidžiamas Android…",
+  "settings.openAndroidSettings": "Atverti Android nustatymus",
+  "settings.appsTitle": "Android programos",
   "action.turnOn": "Įjungti",
   "action.install": "Įdiegti",
   "action.update": "Atnaujinti",

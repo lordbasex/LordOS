@@ -47,6 +47,8 @@
   "settings.needsPc": "فعلاً برنامه‌های Android به یک رایانهٔ ۶۴ بیتی (x86-64) نیاز دارند.",
   "settings.start": "راه‌اندازی Android",
   "settings.starting": "در حال راه‌اندازی Android…",
+  "settings.openAndroidSettings": "باز کردن تنظیمات Android",
+  "settings.appsTitle": "برنامه‌های Android",
   "action.turnOn": "روشن کردن",
   "action.install": "نصب",
   "action.update": "به‌روزرسانی",

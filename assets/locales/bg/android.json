@@ -47,6 +47,8 @@
   "settings.needsPc": "Засега приложенията за Android изискват 64-битов компютър (x86-64).",
   "settings.start": "Стартиране на Android",
   "settings.starting": "Android се стартира…",
+  "settings.openAndroidSettings": "Отваряне на настройките на Android",
+  "settings.appsTitle": "Приложения за Android",
   "action.turnOn": "Включи",
   "action.install": "Инсталирай",
   "action.update": "Актуализирай",

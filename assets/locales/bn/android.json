@@ -47,6 +47,8 @@
   "settings.needsPc": "আপাতত Android অ্যাপের জন্য একটি 64-বিট পিসি (x86-64) দরকার।",
   "settings.start": "Android চালু করুন",
   "settings.starting": "Android চালু হচ্ছে…",
+  "settings.openAndroidSettings": "Android সেটিংস খুলুন",
+  "settings.appsTitle": "Android অ্যাপ",
   "action.turnOn": "চালু করুন",
   "action.install": "ইনস্টল করুন",
   "action.update": "আপডেট করুন",

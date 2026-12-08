@@ -25,6 +25,10 @@ In development (the latest release is 0.8.10.1-beta).
   Android on but stopped, the page showed "Not running" with no way to start it and no apps (the maintainer's PC,
   ws233). It now has a **Start Android** button, the same on-demand start as opening an Android app (`ensureAndroid`,
   the closed `android-start` action), and says "Starting Android…" meanwhile (all 35 languages).
+  The page also lists the Android apps (icon, name, Open) and has **Open Android settings**, which opens Android's own
+  Settings app in a window of its own through the same path as the launcher; the bridge names that entry "Android
+  settings" and hides Android's private space ("Add"). Both open apps through each entry's `lord-droid-wm launch`, which
+  still needs the person-to-root step that isn't approved yet (LordOS-bridge packaging/README.md, "Known gap").
 
 - **Release notes for `lordos-bridge-android`** (`tools/release/apt-repo.sh` header, `docs/RELEASING.md`
   "lordos-bridge-android"): it is built in LordOS-bridge with `packaging/lordos-bridge-android/build.sh --lordos-min

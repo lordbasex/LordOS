@@ -48,6 +48,8 @@
   "settings.needsPc": "Deocamdată, aplicațiile Android au nevoie de un PC pe 64 de biți (x86-64).",
   "settings.start": "Pornește Android",
   "settings.starting": "Se pornește Android…",
+  "settings.openAndroidSettings": "Deschide setările Android",
+  "settings.appsTitle": "Aplicații Android",
   "action.turnOn": "Activează",
   "action.install": "Instalează",
   "action.update": "Actualizează",

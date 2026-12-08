@@ -7,7 +7,7 @@
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
-  admin, useSettings, fs, useLauncherApps, direction, formatBytes, useSystemInfo,
+  admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, ensureAndroid, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES,
 } from '@lordos/sdk';
@@ -39,6 +39,11 @@ export function AndroidSettings() {
     return () => clearInterval(id);
   }, []);
   const on = st.installed && st.images;
+  // Android's own Settings app ("Android settings" in the launcher), opened like any Android app: Android starts or
+  // thaws first (sdk/apps.js), then its window opens
+  const ANDROID_SETTINGS = 'com.android.settings';
+  const hasAndroidSettings = apps.some((a) => a.pkg === ANDROID_SETTINGS);
+  const openAndroidApp = (pkg) => { setMsg(null); launchApp(`desktop:waydroid.${pkg}`); };
   // x86-64 only for now: elsewhere the switch stays off and says why (an Android already on keeps its other rows)
   const supported = androidSupported();
   const home = homeDir();
@@ -97,7 +102,21 @@ export function AndroidSettings() {
           </Actions>
         ) : null}
         {st.busy === 'starting' ? <Note>{tr('android.settings.starting')}</Note> : null}
+        {on && hasAndroidSettings ? (
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.settings.openAndroidSettings')} disabled={busy || !supported} onClick={() => openAndroidApp(ANDROID_SETTINGS)} />
+          </Actions>
+        ) : null}
       </Section>
+      {on ? (
+        <Section title={tr('android.settings.appsTitle')}>
+          {apps.length ? apps.map((a) => (
+            <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}>
+              <Button small label={tr('android.action.open')} disabled={busy || !supported} onClick={() => openAndroidApp(a.pkg)} />
+            </SettingRow>
+          )) : <Note>{tr('android.settings.noApps')}</Note>}
+        </Section>
+      ) : null}
       {on ? (
         <Section title={tr('android.settings.whenTitle')} footer={tr('android.settings.whenFooter')}>
           <SettingRow label={tr('android.settings.idle')}>

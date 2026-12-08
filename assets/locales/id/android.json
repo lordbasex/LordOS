@@ -46,6 +46,8 @@
   "settings.needsPc": "Untuk saat ini, aplikasi Android memerlukan PC 64-bit (x86-64).",
   "settings.start": "Mulai Android",
   "settings.starting": "Memulai Android…",
+  "settings.openAndroidSettings": "Buka pengaturan Android",
+  "settings.appsTitle": "Aplikasi Android",
   "action.turnOn": "Nyalakan",
   "action.install": "Instal",
   "action.update": "Perbarui",

@@ -46,6 +46,8 @@
   "settings.needsPc": "ขณะนี้แอป Android ต้องใช้พีซี 64 บิต (x86-64)",
   "settings.start": "เริ่ม Android",
   "settings.starting": "กำลังเริ่ม Android…",
+  "settings.openAndroidSettings": "เปิดการตั้งค่า Android",
+  "settings.appsTitle": "แอป Android",
   "action.turnOn": "เปิด",
   "action.install": "ติดตั้ง",
   "action.update": "อัปเดต",

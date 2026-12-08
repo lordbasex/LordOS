@@ -47,6 +47,8 @@
   "settings.needsPc": "Az Android-alkalmazásokhoz egyelőre 64 bites PC (x86-64) kell.",
   "settings.start": "Android indítása",
   "settings.starting": "Az Android indítása…",
+  "settings.openAndroidSettings": "Android-beállítások megnyitása",
+  "settings.appsTitle": "Android-alkalmazások",
   "action.turnOn": "Bekapcsolás",
   "action.install": "Telepítés",
   "action.update": "Frissítés",

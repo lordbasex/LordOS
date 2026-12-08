@@ -47,6 +47,8 @@
   "settings.needsPc": "Android-sovellukset vaativat toistaiseksi 64-bittisen PC:n (x86-64).",
   "settings.start": "Käynnistä Android",
   "settings.starting": "Käynnistetään Androidia…",
+  "settings.openAndroidSettings": "Avaa Androidin asetukset",
+  "settings.appsTitle": "Android-sovellukset",
   "action.turnOn": "Ota käyttöön",
   "action.install": "Asenna",
   "action.update": "Päivitä",

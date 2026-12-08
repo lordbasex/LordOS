@@ -46,6 +46,8 @@
   "settings.needsPc": "目前，Android 应用需要 64 位 PC (x86-64)。",
   "settings.start": "启动 Android",
   "settings.starting": "正在启动 Android…",
+  "settings.openAndroidSettings": "打开 Android 设置",
+  "settings.appsTitle": "Android 应用",
   "action.turnOn": "开启",
   "action.install": "安装",
   "action.update": "更新",

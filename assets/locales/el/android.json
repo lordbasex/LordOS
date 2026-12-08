@@ -47,6 +47,8 @@
   "settings.needsPc": "Προς το παρόν, οι εφαρμογές Android χρειάζονται υπολογιστή 64 bit (x86-64).",
   "settings.start": "Εκκίνηση Android",
   "settings.starting": "Εκκίνηση του Android…",
+  "settings.openAndroidSettings": "Άνοιγμα ρυθμίσεων Android",
+  "settings.appsTitle": "Εφαρμογές Android",
   "action.turnOn": "Ενεργοποίηση",
   "action.install": "Εγκατάσταση",
   "action.update": "Ενημέρωση",
