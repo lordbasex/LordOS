@@ -43,10 +43,12 @@ export const isMicrogPackage = (p) => MICROG_PACKAGES.includes(p);
 // ({ installed, images, running, microg, gapps }); opts.installed: the packages Android has now; opts.store: the
 // Android store can install from and remove for the microG source.
 //   on   refused without Android or the store, and while Google Play is there (M3: both claim the same two package
-//        names); install what is missing first, then save the choice, then restart a running Android (a failed install
-//        leaves the choice off)
-//   off  never refused: save the choice off first, restart a running Android, then remove what is there when the store
-//        can (a failed removal leaves microG installed but no longer trusted as Play services)
+//        names); install what is missing first, then save the choice, then restart (a failed install leaves the choice
+//        off)
+//   off  never refused: save the choice off first, restart, then remove what is there when the store can (a failed
+//        removal leaves microG installed but no longer trusted as Play services)
+//   restart: only if Android runs when that step comes (sdk/microg.js asks then: installing may have started it, with
+//        the choice still off)
 export function microgPlan(st, on, opts = {}) {
   const s = st || {};
   const have = new Set(Array.isArray(opts.installed) ? opts.installed : []);
@@ -57,10 +59,10 @@ export function microgPlan(st, on, opts = {}) {
     if (s.gapps) return { refused: 'android.microgGapps' };
     for (const p of MICROG_PACKAGES) if (!have.has(p)) steps.push({ step: 'install', pkg: p });
     steps.push({ step: 'save', on: true });
-    if (s.running) steps.push({ step: 'restart' });
+    steps.push({ step: 'restart' });
   } else {
     steps.push({ step: 'save', on: false });
-    if (s.running) steps.push({ step: 'restart' });
+    steps.push({ step: 'restart' });
     if (opts.store) for (const p of [...MICROG_PACKAGES].reverse()) if (have.has(p)) steps.push({ step: 'remove', pkg: p });
   }
   return { steps };
