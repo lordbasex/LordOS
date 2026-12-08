@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static int bad;
@@ -66,6 +67,8 @@ int admin_run(const char *const argv[]) {
 
 /* fetch_batch faked: the URL's last name from build/droida/fixture (missing: 404), checked against max like the real one */
 static int fetches;
+uint64_t droida_test_avail = 1ULL << 40;                    /* plenty, unless a case says otherwise */
+
 int fetch_batch(FetchItem *items, int n, FetchProgress cb, void *ud) {
     int okc = 0;
     for (int i = 0; i < n; i++) {
@@ -366,6 +369,35 @@ int main(void) {
     droid_act_image_get(&me, "vendor", 6);
     CHECK(said_is("ERR android.downloadFailed reason=big"), "over the cap: %s", said);
     unlink(D "/fixture/lordos-android-vendor.img");
+    /* leftovers: an unverified image, a list and a stale cut download are removed before a new download; a fresh cut
+     * one is kept for the resume. A link among them is only unlinked. */
+    put(D "/var/android/images/.vendor.img.get", "half", 4, 0600);
+    put(D "/var/android/images/.sums.get", "x", 1, 0600);
+    put(D "/var/android/images/.system.img.get.part", "old", 3, 0600);
+    {
+        struct timespec old[2] = { { .tv_sec = time(NULL) - 2 * 86400 }, { .tv_sec = time(NULL) - 2 * 86400 } };
+        utimensat(AT_FDCWD, D "/var/android/images/.system.img.get.part", old, 0);
+    }
+    put(D "/var/android/images/.vendor.img.get.part", "new", 3, 0600);
+    sh("ln -sf /etc/passwd " D "/var/android/images/.sig.get");
+    clear();
+    droid_act_image_get(&me, "vendor", 6);       /* the fixture has no vendor image now: unavailable, after the tidy */
+    CHECK(said_is("ERR android.imagesUnavailable"), "no vendor served: %s", said);
+    CHECK(!exists(D "/var/android/images/.vendor.img.get") && !exists(D "/var/android/images/.sums.get") &&
+          !exists(D "/var/android/images/.system.img.get.part"), "stale leftovers removed");
+    CHECK(exists(D "/var/android/images/.vendor.img.get.part"), "a fresh cut download kept for the resume");
+    {
+        struct stat ls;
+        CHECK(lstat(D "/var/android/images/.sig.get", &ls) && !access("/etc/passwd", R_OK), "a linked leftover unlinked, its target untouched");
+    }
+    unlink(D "/var/android/images/.vendor.img.get.part");
+    /* free space: the slot's cap and 1 GB must fit, less what a kept part holds */
+    droida_test_avail = DROIDA_SYSTEM_MAX;
+    clear();
+    fetches = 0;
+    droid_act_image_get(&me, "system", 6);
+    CHECK(said_is("ERR android.noSpace need=7") && !fetches, "too little space: nothing fetched (%s)", said);
+    droida_test_avail = 1ULL << 40;
 
     /* ---- X3: start, stop, freeze ---- */
     reset();

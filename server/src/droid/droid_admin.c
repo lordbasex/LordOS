@@ -42,8 +42,10 @@ extern const uint8_t DROIDA_KEY[32];
 #include <sys/fsuid.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 /* ---- pure checks ---- */
@@ -417,6 +419,39 @@ static char *read_root_small(const char *path, size_t cap, ssize_t *n) {
     return b;
 }
 
+/* X11's leftovers in the images folder, under .get.lock: the list, its signature and an unverified image (".get") are
+ * never kept; a cut download (".get.part") only for DROIDA_PART_AGE, so it can be resumed. Links are only unlinked. */
+static void images_tidy(int dfd) {
+    unlinkat(dfd, ".sums.get", 0);
+    unlinkat(dfd, ".sig.get", 0);
+    for (int s = 0; s < DROIDA_SLOTS; s++) {
+        char n[64];
+        snprintf(n, sizeof n, ".%s.get", droida_slot_target(s));
+        unlinkat(dfd, n, 0);
+        snprintf(n, sizeof n, ".%s.get.part", droida_slot_target(s));
+        struct stat st;
+        if (!fstatat(dfd, n, &st, AT_SYMLINK_NOFOLLOW) &&
+            (!S_ISREG(st.st_mode) || !DROIDA_ROOT_OK(st) || time(NULL) - st.st_mtime > DROIDA_PART_AGE)) unlinkat(dfd, n, 0);
+    }
+}
+
+/* the space a download of `slot` still needs: its cap less what a kept part already holds, and DROIDA_FREE_KEEP */
+static int images_room(int dfd, int slot, uint64_t *need, uint64_t *avail) {
+    char n[64];
+    snprintf(n, sizeof n, ".%s.get.part", droida_slot_target(slot));
+    struct stat st;
+    uint64_t have = !fstatat(dfd, n, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) ? (uint64_t)st.st_size : 0;
+    uint64_t cap = droida_slot_max(slot);
+    *need = (cap > have ? cap - have : 0) + DROIDA_FREE_KEEP;
+#ifdef DROIDA_TEST
+    *avail = droida_test_avail;                 /* tests/droid_admin_test.c: no real disk of 7 GB needed */
+#else
+    struct statvfs vf;
+    *avail = !fstatvfs(dfd, &vf) ? (uint64_t)vf.f_bavail * vf.f_frsize : 0;
+#endif
+    return *avail >= *need;
+}
+
 void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
     (void)r;
     int slot = droida_slot(arg, len);
@@ -426,6 +461,13 @@ void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
     if (dfd < 0) { admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL); return; }
     int lk = openat(dfd, ".get.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (lk < 0 || flock(lk, LOCK_EX | LOCK_NB)) { if (lk >= 0) close(lk); close(dfd); admin_err("android.imageBusy", NULL); return; }
+    images_tidy(dfd);
+    uint64_t need = 0, avail = 0;
+    if (!images_room(dfd, slot, &need, &avail)) {
+        close(lk); close(dfd);
+        admin_err("android.noSpace", "need", lerr_int((long long)((need + (1ULL << 30) - 1) >> 30)), NULL);   /* GB, rounded up */
+        return;
+    }
     FetchItem it[2];
     memset(it, 0, sizeof it);
     snprintf(it[0].url, sizeof it[0].url, "%s%s", DROIDA_IMAGE_BASE, DROIDA_SUMS);
@@ -478,7 +520,12 @@ void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
         if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || fchmod(fd, 0644) || fsync(fd) || renameat(dfd, got_name, dfd, target)) bad = 4;
         if (fd >= 0) close(fd);
     }
-    if (bad) unlinkat(dfd, got_name, 0);         /* a whole file that isn't the listed one; a cut one stays as .part */
+    if (bad) unlinkat(dfd, got_name, 0);         /* never an unverified image; a cut one stays as .part (images_tidy) */
+    if (bad == 3 || bad == 4) {                  /* the wrong bytes: nothing of them is resumed */
+        char part[80];
+        snprintf(part, sizeof part, "%s.part", got_name);
+        unlinkat(dfd, part, 0);
+    }
     else fsync(dfd);
     close(lk);
     close(dfd);

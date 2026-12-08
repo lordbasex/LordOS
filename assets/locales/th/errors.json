@@ -1087,5 +1087,6 @@
   "android.othersRunning": "มีคนอื่นในคอมพิวเตอร์นี้กำลังใช้ Android",
   "android.removeFailed": "เอาข้อมูลของ Android ออกไม่ได้",
   "android.notInstalled": "ยังไม่ได้ติดตั้งการรองรับ Android",
-  "android.badPerson": "Android ใช้ได้กับบัญชีของบุคคลเท่านั้น"
+  "android.badPerson": "Android ใช้ได้กับบัญชีของบุคคลเท่านั้น",
+  "android.noSpace": "พื้นที่ว่างไม่พอสำหรับดาวน์โหลด Android (ต้องใช้ {need} GB)"
 }

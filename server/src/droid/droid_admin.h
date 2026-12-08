@@ -48,6 +48,7 @@
 #define DROIDA_DEV       "build/droida/dev"
 #define DROIDA_KEY       droida_test_key
 #define DROIDA_IMAGE_BASE "https://fixture.invalid/android/"
+extern uint64_t droida_test_avail;                          /* the free space images_room sees */
 #endif
 #ifndef DROIDA_PROG
 #define DROIDA_PROG      "/usr/lib/lordos/bin/lord-droid"
@@ -80,6 +81,8 @@
 #define DROIDA_UID_MAX   (1000u + 1023u)
 #define DROIDA_SYSTEM_MAX (6ULL << 30)                      /* system.img: 6 GiB at most */
 #define DROIDA_VENDOR_MAX (2ULL << 30)                      /* vendor.img: 2 GiB */
+#define DROIDA_FREE_KEEP  (1ULL << 30)                      /* X11: free space left after a download */
+#define DROIDA_PART_AGE   (24 * 3600)                       /* X11: a cut download older than this is not resumed */
 
 enum { DROIDA_SLOT_SYSTEM = 0, DROIDA_SLOT_VENDOR = 1, DROIDA_SLOTS };
 

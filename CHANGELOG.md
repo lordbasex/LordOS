@@ -38,8 +38,10 @@ In development (the latest release is 0.8.10.1-beta).
       is in a `SHA256SUMS` signed with the LordOS release key (Ed25519, the Imager's check). Caps: 6 GiB system, 2 GiB
       vendor. Hashed while copied, renamed into `/var/lib/lordos/android/images` only on a match, and a mismatch keeps
       the old image. The person's files are opened as the person without following links. The download comes from
-      `https://lordos.org/android/lineage-23.2/`, fetched as nobody with resume, one at a time. Nothing is published
-      there yet, so the switch says "LordOS's Android images aren't available yet".
+      `https://lordos.org/android/lineage-23.2/`, fetched as nobody with resume, one at a time, for administrators
+      only. Free space is checked first (the cap plus 1 GB, `android.noSpace`). An unverified download is never kept,
+      and a cut one only for 24 h. The switch fetches the images before installing anything else. Nothing is
+      published there yet, so the switch says "LordOS's Android images aren't available yet" and installs nothing.
     - `android-start [gpu=renderD<n>] [mic=on]`, `android-stop`, `android-freeze on|off` and `android-mic on|off` run
       `/usr/lib/lordos/bin/lord-droid` (root-owned and not writable by others) or `systemctl freeze|thaw` on
       `lordos-android-<uid>.service`.
@@ -58,7 +60,8 @@ In development (the latest release is 0.8.10.1-beta).
   - Tests: `build/droid-admin-test` (every refusal runs nothing; binder; signed images, tampering, links, FIFOs, caps;
     the download against a local fixture; start/stop/freeze/mic; remove keeps other people's data and doesn't follow
     links), `tests/android_sys_model_test.mjs` (23 cases) and new `build/fsops-test` cases.
-  - Not yet: X4 `android-binder-fds` (to be built with X8), the Monitor row, and published images.
+  - Not yet: X4 `android-binder-fds` (to be built with X8), the Monitor row, X27 (naming Android's microphone use in
+    the capture indicator; the system-wide indicator is not yet checked with Android on the VM), and published images.
   - The paper (§10.3, en, es, pt) and `docs/PAPER-VALIDATION.md` now say these are written on a branch, not in a
     release; the FAQ gets "Can LordOS run Android apps?" (in development).
 

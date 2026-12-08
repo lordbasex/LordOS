@@ -7,8 +7,8 @@
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   stopAndroid() / setAndroidMic(on)
-//   turnOnAndroid(onStep)       the "Turn on Android apps" switch: the lordos-bridge-android package (pkg-install), the
-//                               binder modules, then each image from lordos.org (android-image-get)
+//   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
+//                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
 //   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic }
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -87,19 +87,20 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off');
 }
 
-// The switch: the package, the binder modules, the images. onStep(key) names the step for the page.
+// The switch: the images, the package, the binder modules. onStep(key) names the step for the page.
 export async function turnOnAndroid(onStep = () => {}, onLog) {
   busy('turningOn');
   try {
-    if (!refreshAndroidSys().installed) { onStep('package'); await admin.run('pkg-install', ANDROID_PACKAGE, onLog); }
-    onStep('binder');
-    await admin.run('android-binder', '', onLog);
+    // the images first: while lordos.org has none, the switch says so and nothing else is installed or loaded
     if (!refreshAndroidSys().images) {
       onStep('system');
       await admin.run('android-image-get', 'system', onLog);
       onStep('vendor');
       await admin.run('android-image-get', 'vendor', onLog);
     }
+    if (!refreshAndroidSys().installed) { onStep('package'); await admin.run('pkg-install', ANDROID_PACKAGE, onLog); }
+    onStep('binder');
+    await admin.run('android-binder', '', onLog);
     busy(null);
   } catch (e) {
     busy(null, e);
