@@ -5,6 +5,7 @@
 //   - a catalog of both repositories: Melody in F-Droid and in IzzyOnDroid (one card, F-Droid's), Armada with ARM code
 //     only (never installable here), Adsy with anti-features, Vulnr with a known vulnerability, Parley installed with an
 //     update, Jotter to install, Waypoint whose install was started before the Store opened (it stays at 42 %);
+//   - Stuck is installed (a launcher entry and the Store's record) but its removal fails (android.removeFailed);
 //   - install() and remove() refuse (0, android.notPerson) unless globalThis.__sceneClick is set: the driver sets it only
 //     around its own pointer events, as lord-server allows them only during a real person's input dispatch;
 //   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache.
@@ -43,7 +44,8 @@
     row('fdroid', 'org.example.jotter', 'Jotter', ['Writing'], [V(4)]),
     row('fdroid', 'org.example.waypoint', 'Waypoint', ['Navigation'], [V(9)]),
   ];
-  const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 } };
+  const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 },
+    'org.example.stuck': { versionCode: 3, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
     { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' }];
   let next = 100, last = '', refreshing = 0;
@@ -95,6 +97,8 @@
         if (!person()) { last = 'android.notPerson'; return 0; }
         const job = ++next;
         queue(2, { job, kind: 'remove', pkg, state: 'progress', phase: 'remove' });
+        // Stuck: Android says no (ws235: a failed removal must say why on Store → Installed)
+        if (pkg === 'org.example.stuck') { queue(6, { job, kind: 'remove', pkg, state: 'failed', error: 'android.removeFailed' }); return job; }
         queue(6, { job, kind: 'remove', pkg, state: 'done' });
         later.push([6, { apply: () => { delete installed[pkg]; } }]);
         return job;

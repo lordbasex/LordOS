@@ -24,7 +24,7 @@ import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSet
 import { WebAppDetail } from './webdetail.js';
 import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubResults, FlathubUpdates, removeInstalled, useFlathub, useFlathubCounts, useFlathubTotal } from './flathubpages.js';
 import { flathub } from '@lordos/sdk';
-import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, RemoveAsk, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
+import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, AndroidListOutcome, AndroidRowOutcome, RemoveAsk, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
   useAndroid, useAndroidData, useAndroidMine, useAndroidRefreshing, useAndroidUpdateCount } from './androidpages.js';
 import { androidStore } from '@lordos/sdk';
 
@@ -334,6 +334,8 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
       {only ? null : <FilterChips value={filter} filters={installedFilters(apps, filter)} onChange={setFilter} />}
       <debian.Progress />
       <Message msg={msg} />
+      {/* an Android app's outcome whose row isn't listed (any more, or under this filter) */}
+      <AndroidListOutcome shown={shown.slice(0, limit).filter((a) => a.android && a.android.pkg).map((a) => a.android.pkg)} />
       <List count={null} empty={!only && filter === 'off' ? tr('store.off.none') : query.trim() || !empty ? tr('store.debian.none') : empty}>
         {shown.slice(0, limit).map((a) => (
           <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={a.comment || a.genericName || ''}
@@ -341,7 +343,9 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
             below={removing === a.id ? (a.android ? <RemoveAsk name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
               : a.kind === 'flatpak'
               ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); if (!fhJob) removeInstalled(a).then((ok) => setMsg(ok ? { ok: true, text: tr('flathub.msg.uninstallDone', { name: a.name }) } : flathub.state.get().msg)); }} />
-              : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />) : null}>
+              : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />)
+              // an Android app's last outcome under its row: a failed Remove or Update says why (android.err.*)
+              : a.android && a.android.pkg ? <AndroidRowOutcome pkg={a.android.pkg} name={a.name} /> : null}>
             {/* a system app is part of LordOS: never removable here (docs/SIGNING.md, "Verified system code"); the ones
                 LordOS can do without are deactivated instead (sdk/appsoffmodel.js) */}
             {builtin(a) && !canDeactivate(a.id) && <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('store.systemApp')}</Text>}

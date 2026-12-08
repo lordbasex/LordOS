@@ -92,6 +92,19 @@ function Outcome({ pkg, name }) {
   return h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name: name || pkg, code: msg.code || '' }));
 }
 
+// Store → Installed (every app, apps/store/index.jsx): an Android row's own outcome under it (a removal that failed says
+// why there: ws235's first Remove ended with an error nobody saw), and above the list the outcome of an app whose row
+// isn't there (any more): "<name> was removed" after its row went away.
+export const AndroidRowOutcome = ({ pkg, name }) => h(Outcome, { pkg, name });
+export function AndroidListOutcome({ shown }) {
+  const th = useTheme();
+  const msg = useStore(A.state, (s) => (s.msg && s.msg.pkg && !shown.includes(s.msg.pkg) ? s.msg : null));
+  if (!msg) return null;
+  const app = A.state.get().byId.get(msg.pkg);
+  return h(View, { style: { marginBottom: spacing.m } },
+    h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name: (app && app.name) || msg.pkg, code: msg.code || '' })));
+}
+
 // The card's or the page's main control. onAsk: an app with a known vulnerability asks first (on its page; a card
 // opens the page instead).
 function Action({ app, onAsk, onOpen }) {

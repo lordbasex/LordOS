@@ -151,6 +151,20 @@
       `update ${onRow(sdk.t('android.action.update'))} remove ${onRow(sdk.t('store.remove'))}`);
     step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
     await shot('all-installed');
+    // ws235: a removal that fails says why under its row (it used to end with nothing on screen)
+    {
+      const sy = (() => { const p = allText('Stuck').map(box).find(Boolean); return p ? p[1] + p[3] / 2 : -1; })();
+      const rmS = allText(sdk.t('store.remove')).find((id) => { const b = box(id); return Math.abs(b[1] + b[3] / 2 - sy) < 24; });
+      if (rmS) await press(rmS);
+      const yesS = allText(sdk.t('store.remove')).find((id) => { const b = box(id); return b[1] > sy + 12; });
+      if (yesS) await press(yesS);
+      for (let i = 0; i < 30 && A.state.get().jobs['org.example.stuck']; i++) await sleep(250);
+      await sleep(800);
+      step('Store → Installed: a failed removal says why under its row', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.stuck' && c[2] === true)
+        && !!shownText(sdk.t('android.err.removeFailed', { name: 'Stuck', code: 'android.removeFailed' })));
+      await shot('remove-failed');
+      A.clearMsg();
+    }
 
     // the section's Installed: Parley's update and Remove (asked first)
     await openStore({ page: 'src:android', sub: 'installed' });
@@ -160,7 +174,7 @@
     const pb = allText('Parley').map(box).find(Boolean);
     const rm = pb && allText(sdk.t('store.remove')).find((id) => { const b = box(id); return Math.abs(b[1] + b[3] / 2 - (pb[1] + pb[3] / 2)) < 24; });
     if (rm) await press(rm);
-    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove'), `pb ${pb} rm ${rm && box(rm)} all ${allText(sdk.t('store.remove')).map((i) => box(i).map(Math.round)).join(' / ')}`);
+    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley'), `pb ${pb} rm ${rm && box(rm)} all ${allText(sdk.t('store.remove')).map((i) => box(i).map(Math.round)).join(' / ')}`);
     const yes = allText(sdk.t('store.remove')).pop();
     if (yes) await press(yes);
     step('Remove: the native call ran inside the click', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley' && c[2] === true));

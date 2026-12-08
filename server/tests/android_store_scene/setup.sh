@@ -1,6 +1,6 @@
 #!/bin/sh
 # setup.sh HOME — tests/app_scene_headless.sh android_store_scene: the private home of the Store's Android section scene.
-# Parley is an Android app the Store installed (its launcher entry as lord-droid-wm writes it, with a checked PNG); the
+# Parley and Stuck are Android apps the Store installed (its launcher entry as lord-droid-wm writes it, with a checked PNG); the
 # catalog's pictures (made-up icons and screenshots, original test art from android_ux_scene/icons) sit where
 # lord-server's store cache would keep the verified files. Nothing real is installed or fetched.
 H=${1:?usage: setup.sh HOME}
@@ -23,3 +23,5 @@ X-LordOS-Android=$1
 EOD
 }
 entry org.example.parley Parley
+# Stuck: installed by the Store, but Android refuses to remove it (pre.js answers android.removeFailed)
+entry org.example.stuck Stuck
