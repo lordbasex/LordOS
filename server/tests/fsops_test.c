@@ -295,6 +295,17 @@ int main(void) {
     CHECK(fsops_protected(a));
     path(a, ".local/share/lordos/android");
     CHECK(fsops_protected(a));
+    /* (2026-12-08) the Store's Android section: its folder, the APKs waiting for the admin helper, the record, the floors */
+    path(a, ".local/share/lordos/android/store");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/lordos/android/store/apk");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/lordos/android/store/apk/org.example.app_42.apk");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/lordos/android/store/installed.tsv");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/lordos/android/store/floors/fdroid.x");
+    CHECK(fsops_protected(a));
     path(a, ".local/share/applications/waydroid.org.fdroid.fdroid.desktop");
     CHECK(fsops_protected(a));
     path(a, "Android/Download/x.pdf");

@@ -1,19 +1,22 @@
-/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, d37c4d9: the same cases on the same fixtures, copied to
+/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, 2073988: the same cases on the same fixtures, copied to
  * tests/fixtures/fdroid; run from server/.) */
 /* fdroid_test.c — the F-Droid reader on recorded fixtures, no network (store/tests/fixtures; built with
  * -fsanitize=address,undefined): the real F-Droid and IzzyOnDroid entry.jar files against their pinned keys, the
  * generated test repository and the jars that must be refused, every byte of a good jar flipped and every length of
  * it truncated, JSON edge cases, the index to lines in two languages with hostile fields, the trusted side's line
  * check, and a deterministic mutation run over the index and the jar. Run from the repository root. */
+#include "../src/droidstore/apk.h"
 #include "../src/pkg/crypto.h"
 #include "../src/droidstore/fdindex.h"
 #include "../src/droidstore/inflate.h"
 #include "../src/droidstore/jar.h"
 #include "../src/droidstore/fdjson.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int fails = 0, oks = 0;
 #define CHECK(name, cond) do { if (cond) oks++; else { fails++; fprintf(stderr, "FAIL %s (line %d)\n", name, __LINE__); } } while (0)
@@ -325,6 +328,119 @@ static void test_mutations(uint8_t fp[32]) {
     free(jar);
 }
 
+/* ---- the --apk reader (apk.c) on store/tests/fixtures/apks (gen/make-apks.sh) ---- */
+
+static int apk_case(const char *file, const char *expect) {
+    char p[256], why[256], ln[512];
+    snprintf(p, sizeof p, FX "apks/%s", file);
+    size_t n;
+    uint8_t *b = slurp(p, &n);
+    ApkId id, id2;
+    int r = apk_identity_mem(b, n, &id, why, sizeof why);
+    int ok;
+    if (!strcmp(expect, "refuse")) {
+        ok = r == -1 && why[0];
+        if (!ok) fprintf(stderr, "  %s: accepted, should be refused\n", file);
+    } else {
+        char want[512];
+        snprintf(want, sizeof want, "%s", expect + 3);          /* "ok <pkg> <vc> <sha> <minSdk>" */
+        for (char *q = want; *q; q++) if (*q == ' ') *q = '\t';
+        int ln_n = r ? -1 : apk_line(&id, ln, sizeof ln);
+        ok = !r && ln_n > 0 && !strncmp(ln, "P\t", 2) && !strncmp(ln + 2, want, strlen(want)) && ln[2 + strlen(want)] == '\n';
+        static FdLine l;
+        if (ok) ok = !fdline_parse(ln, (size_t)ln_n - 1, &l) && l.type == 'P' && l.n == 4;
+        if (!ok) fprintf(stderr, "  %s: %s\n", file, r ? why : ln);
+        /* the same through a file descriptor (lseek + read, as the helper reads it) */
+        int fd = open(p, O_RDONLY | O_CLOEXEC);
+        ok = ok && fd >= 0 && !apk_identity_fd(fd, &id2, why, sizeof why) && !memcmp(&id, &id2, sizeof id);
+        if (fd >= 0) close(fd);
+    }
+    free(b);
+    return ok;
+}
+
+static void test_apk(void) {
+    size_t n;
+    char *ex = (char *)slurp(FX "apks/expected.txt", &n);
+    int cases = 0, goods = 0;
+    for (char *line = strtok(ex, "\n"); line; line = strtok(NULL, "\n")) {
+        char *sp = strchr(line, ' ');
+        if (!sp) continue;
+        *sp = 0;
+        cases++;
+        if (!strncmp(sp + 1, "ok ", 3)) goods++;
+        CHECK(line, apk_case(line, sp + 1));
+    }
+    free(ex);
+    CHECK("apk: every fixture named", cases >= 30 && goods >= 13);
+
+    /* the trusted side's P line */
+    static FdLine l;
+    const char *sig = "8adf385261d9c83ca0182e17135d1e0e6df103d11e102cffd70b25835b73205c";
+    char b[512];
+    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775807\t%s\t-1", sig);
+    CHECK("P max versionCode", !fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775808\t%s\t21", sig);
+    CHECK("P versionCode past 2^63-1", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t-3\t%s\t21", sig);
+    CHECK("P negative versionCode", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t-2", sig);
+    CHECK("P minSdk -2", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t1000", sig);
+    CHECK("P minSdk 1000", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t03\t%s\t21", sig);
+    CHECK("P leading zero", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%.63s\t21", sig);
+    CHECK("P short signer", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\t1org.a\t3\t%s\t21", sig);
+    CHECK("P bad package", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\textra", sig);
+    CHECK("P extra field", fdline_parse(b, strlen(b), &l));
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t36", sig);
+    CHECK("P ok", !fdline_parse(b, strlen(b), &l) && !strcmp(l.f[1], "3") && !strcmp(l.f[3], "36"));
+
+    /* every truncation, every single byte flipped and random damage of the good APKs: no crash, and whatever is
+     * accepted still makes a line the trusted side takes */
+    static const char *const goodf[] = { "good-v2.apk", "good-v3.apk", "v1-only.apk", "utf16.apk", "major.apk" };
+    int accepted_bad = 0;
+    for (size_t f = 0; f < sizeof goodf / sizeof *goodf; f++) {
+        char p[256], why[256], ln[512];
+        snprintf(p, sizeof p, FX "apks/%s", goodf[f]);
+        uint8_t *g = slurp(p, &n);
+        uint8_t *m = malloc(n);
+        ApkId id;
+        for (size_t k = 0; k < n; k++)
+            if (!apk_identity_mem(g, k, &id, why, sizeof why)) accepted_bad++;      /* a truncated APK never passes */
+        for (size_t k = 0; k < n; k++) {
+            memcpy(m, g, n);
+            m[k] ^= (uint8_t)(1u << (k % 8));
+            if (!apk_identity_mem(m, n, &id, why, sizeof why)) {
+                int ln_n = apk_line(&id, ln, sizeof ln);
+                if (ln_n < 2 || fdline_parse(ln, (size_t)ln_n - 1, &l)) accepted_bad++;
+            }
+        }
+        for (int it = 0; it < 3000; it++) {
+            memcpy(m, g, n);
+            for (int e = 0; e < 4; e++) m[next() % n] = (uint8_t)next();
+            if (!apk_identity_mem(m, n, &id, why, sizeof why)) {
+                int ln_n = apk_line(&id, ln, sizeof ln);
+                if (ln_n < 2 || fdline_parse(ln, (size_t)ln_n - 1, &l)) accepted_bad++;
+            }
+        }
+        free(m);
+        free(g);
+    }
+    CHECK("apk: truncations refused, mutations never make a bad line", accepted_bad == 0);
+
+    /* the manifest reader alone, on hostile buffers */
+    ApkId id;
+    char why[256];
+    uint8_t tiny[8] = { 3, 0, 8, 0, 8, 0, 0, 0 };
+    CHECK("axml: an empty document", apk_manifest(tiny, sizeof tiny, &id, why, sizeof why));
+    uint8_t lie[16] = { 3, 0, 8, 0, 16, 0, 0, 0, 1, 0, 28, 0, 0xff, 0xff, 0xff, 0x7f };
+    CHECK("axml: a chunk size past the end", apk_manifest(lie, sizeof lie, &id, why, sizeof why));
+}
+
 int main(void) {
     uint8_t fp[32], other[32];
     char hex[65];
@@ -337,6 +453,7 @@ int main(void) {
     test_index();
     test_lines();
     test_mutations(fp);
+    test_apk();
     printf("fdroid-test: %d ok, %d failed\n", oks, fails);
     return fails ? 1 : 0;
 }

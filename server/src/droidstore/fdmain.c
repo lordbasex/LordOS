@@ -24,9 +24,7 @@
 #include "jar.h"
 #include "../pkg/crypto.h"
 #include "../sec/sandbox.h"
-#ifdef LORD_FDROID_APK
 #include "apk.h"
-#endif
 
 #include <errno.h>
 #include <signal.h>
@@ -39,7 +37,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define APK_MAX (2LL << 30)
 
 static uint8_t *slurp(int fd, size_t max, size_t *len) {
     struct stat st;
@@ -167,17 +164,20 @@ static int mode_index(const char *key, const char *lang) {
 
 static int mode_apk(void) {
     struct stat st;
-    if (fstat(0, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > APK_MAX) {
+    if (fstat(0, &st) || !S_ISREG(st.st_mode) || st.st_size < 22 || (unsigned long long)st.st_size > APK_MAX) {
         fail("input", "the APK on stdin, a regular file of at most 2 GiB");
         return 3;
     }
+    { void *volatile warm = malloc(64); free(warm); }   /* glibc's malloc asks getrandom on first use: before the lock-in */
     lock_in(512);
-#ifdef LORD_FDROID_APK
-    return apk_main(0, (uint64_t)st.st_size, out, flush_out, fail);
-#else
-    fail("--apk", "not built in");
-    return 10;
-#endif
+    char why[256], line[FD_LINE_MAX];
+    ApkId id;
+    if (apk_identity_fd(0, &id, why, sizeof why)) { fail("apk", why); return 5; }
+    int n = apk_line(&id, line, sizeof line);
+    static FdLine chk;
+    if (n < 2 || fdline_parse(line, (size_t)n - 1, &chk)) { fail("apk", "its identity doesn't make a valid line"); return 5; }
+    if (out(NULL, line, (size_t)n) || flush_out()) return 9;
+    return 0;
 }
 
 int main(int argc, char **argv) {

@@ -168,6 +168,10 @@ int fdline_parse(const char *line, size_t n, FdLine *l) {
     }
     case 'S':
         return l->n == 5 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 2) && fd_path_ok(f[2]) && fd_hex64_ok(f[3]) && fd_dec_ok(f[4], 11) ? 0 : -1;
+    case 'P':                            /* --apk: package, versionCode (up to 2^63-1), signer, minSdk or -1 */
+        return l->n == 4 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 19) &&
+               (strlen(f[1]) < 19 || strcmp(f[1], "9223372036854775807") <= 0) && fd_hex64_ok(f[2]) &&
+               (!strcmp(f[3], "-1") || fd_dec_ok(f[3], 3)) ? 0 : -1;
     case 'V':
         return l->n == 14 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 10) && text_field(f[2], 64) && fd_dec_ok(f[3], 3) && fd_dec_ok(f[4], 3) &&
                list_ok(f[5], 1) && fd_path_ok(f[6]) && fd_hex64_ok(f[7]) && fd_dec_ok(f[8], 11) && fd_dec_ok(f[9], 15) &&

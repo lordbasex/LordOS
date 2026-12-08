@@ -55,6 +55,11 @@ static const char *(*lang_fn)(void);
 static int (*ready_fn)(void);
 static int (*admin_fn)(const char *, const char *, size_t);
 static AsjFetchFn test_fetch;
+static char test_fp[AS_REPOS][65];
+static const char *repo_fp(int r) { return test_fp[r][0] ? test_fp[r] : fdg_fingerprint(r); }
+void asj_set_fingerprint(int repo, const char *fp) {
+    if (repo >= 0 && repo < AS_REPOS) snprintf(test_fp[repo], sizeof test_fp[repo], "%s", fp ? fp : "");
+}
 static AsCatalog cat;                                   /* under mu */
 static char cat_lang[16];
 static int cat_loaded;
@@ -321,7 +326,7 @@ static int run_fdroid(char *const argv[], int in_fd, int fd3, char **out, size_t
 /* the line index of repository r's cached pair in lang (built with lord-fdroid when it isn't there or doesn't match the
  * state) into c; 0 ok, -1 with err */
 static int load_repo(int store, int r, const char *lang, AsCatalog *c, char err[ASJ_ERR_MAX]) {
-    const char *id = fdg_id(r), *fp = fdg_fingerprint(r);
+    const char *id = fdg_id(r), *fp = repo_fp(r);
     int rd = as_subdir(store, id);
     if (rd < 0) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); return -1; }
     long long sts = 0, ets = 0;
@@ -378,7 +383,7 @@ static void load_all(int store) {
 }
 
 static int refresh_repo(int store, int r, char err[ASJ_ERR_MAX]) {
-    const char *id = fdg_id(r), *fp = fdg_fingerprint(r);
+    const char *id = fdg_id(r), *fp = repo_fp(r);
     int rd = as_subdir(store, id), td = as_subdir(store, "tmp");
     char tjar[48], tidx[48];
     snprintf(tjar, sizeof tjar, "%s.entry.jar", id);

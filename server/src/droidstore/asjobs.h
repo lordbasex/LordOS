@@ -80,6 +80,8 @@ int asj_take(AsjEvent *out, int max);
 /* instead of lord-fetch: the body of (repo, what, path) into wfd, at most max bytes; 0 ok, else an error code */
 typedef int (*AsjFetchFn)(int repo, int what, const char *path, uint64_t max, int wfd);
 void asj_set_fetch(AsjFetchFn fn);
+/* another repository key instead of the pinned one (the fixtures' own) */
+void asj_set_fingerprint(int repo, const char *fp);
 /* waits (at most ms) until no job is queued or running; 0 when idle */
 int asj_wait_idle(int ms);
 /* forgets everything (after asj_wait_idle) */

@@ -18,6 +18,9 @@
  *     (written by the helper, last; a line index without it is incomplete and refused)
  *   N <signing certificate sha256> <entry timestamp ms> <entry version> <index sha256> <index size>
  *     (the only line of "--entry" mode: the signed entry alone, so the caller knows which index to fetch)
+ *   P <package> <versionCode> <signer certificate sha256> <minSdk or -1>
+ *     (the only line of "--apk" mode, apk.h: an APK's identity, for the caller to compare with the index's V line;
+ *     versionCode is versionCodeMajor << 32 | versionCode, so up to 2^63-1, wider than a V line's 10 digits)
  * Text is in lang ("es-AR": es-AR, es, es-*, then en-US, en, en-*, then the first one). Empty fields stay empty. */
 #ifndef LB_FDINDEX_H
 #define LB_FDINDEX_H
@@ -56,7 +59,7 @@ long fdindex_lines(const char *json, size_t len, const char *lang,
 /* ---- the trusted side ---- */
 #define FD_FIELDS_MAX 16
 typedef struct {
-    char type;                           /* 'R', 'C', 'A', 'D', 'S', 'V', 'E', 'N' */
+    char type;                           /* 'R', 'C', 'A', 'D', 'S', 'V', 'E', 'N', 'P' */
     int n;                               /* fields after the type */
     char *f[FD_FIELDS_MAX];              /* pointing into buf */
     char buf[FD_LINE_MAX + 1];
