@@ -8,6 +8,7 @@
 #include "../src/fetch/fdget.h"
 
 #include "../src/sec/netconn.h"
+#include "../src/adminjs.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -103,6 +104,10 @@ static const AsjEvent *end_of(int job) {
 static const char *err_of(int job) { const AsjEvent *e = end_of(job); return !e ? "(no end)" : e->state > 0 ? "" : e->error; }
 
 static void pure(void) {
+    /* lord.admin.request (js_sys.c) never sends the Store's actions nor user-verify for JavaScript */
+    CHECK(admin_js_refused("android-app-install") && admin_js_refused("android-app-remove") && admin_js_refused("user-verify") &&
+          !admin_js_refused("android-start") && !admin_js_refused("android-app-install2") && !admin_js_refused("android-app") &&
+          !admin_js_refused(""), "lord.admin.request refuses android-app-install, android-app-remove and user-verify");
     CHECK(as_pkg_ok("org.example.hello") && !as_pkg_ok("hello") && !as_pkg_ok("a..b") && !as_pkg_ok("../x.y") && !as_pkg_ok(""), "packages");
     char p[300];
     memset(p, 'a', sizeof p);

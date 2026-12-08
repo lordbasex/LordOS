@@ -40,7 +40,7 @@ build/obj/main.o: src/ui/js_androidstore.h
 ASTORE_TEST_SRC := src/droidstore/asjobs.c src/droidstore/astore.c src/droidstore/fdline.c src/fetch/fdget.c src/fetch/fetchspawn.c \
                    src/doc/wire.c src/sec/json.c src/pkg/crypto.c
 test: build/astore-test
-build/astore-test: tests/astore_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/fdget.h build/lord-fdroid
+build/astore-test: tests/astore_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/fdget.h src/adminjs.h build/lord-fdroid
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/astore_test.c $(ASTORE_TEST_SRC) -lpthread
 	./$@ || (rm -f $@; exit 1)

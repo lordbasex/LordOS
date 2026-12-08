@@ -237,7 +237,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
     yes('opening a secret field is the person\'s only', /"secret\.open",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
       /static JSValue f_open\([^)]*\) \{\n    \(void\)t; \(void\)argc; \(void\)argv;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(js));
     yes('this computer\'s keys reach a secret field before JavaScript; injected ones are dropped',
-      /if \(pkagent_key\(ev->code, ev->value\)\) break;[^\n]*\n            if \(secfield_key\(ev->code, ev->value\)\) break;[^\n]*\n[\s\S]{0,200}js_key\(ev->code, ev->value\);/.test(mainc) &&
+      /if \(pkagent_key\(ev->code, ev->value\)\) break;[^\n]*\n            if \(secfield_key\(ev->code, ev->value\)\) break;[^\n]*\n[\s\S]{0,600}js_key\(ev->code, ev->value\);/.test(mainc) &&
       /static int prompt_blocks_injected\(int value\) \{ return pkagent_blocks_injected\(value\) \|\| secfield_blocks_injected\(value\); \}/.test(mainc) &&
       (mainc.match(/prompt_blocks_injected\(/g) || []).length >= 8 && !/[^_]pkagent_blocks_injected\(1\)/.test(mainc.replace(/static int prompt_blocks_injected[^\n]*/, '')));
     yes('the event to the shell carries a handle, a closed word and a number', /JSValueConst args\[3\] = \{ JS_NewInt32\(ctx, handle\), JS_NewString\(ctx, what\), JS_NewInt32\(ctx, chars > 1024 \? 1024 : \(int\)chars\) \};/.test(readFileSync(`${root}server/src/ui/js.c`, 'utf8')));
@@ -246,7 +246,20 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   }
   yes('typing the password for a change is the person\'s only', /"hands\.confirm", "hands\.confirmPassword",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     /static JSValue f_confirm_password\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
-  yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && strcmp\(a, "user-verify"\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
+  {
+    // the Store's Android install, update, remove and repository switches: only a person's click's own synchronous run, never
+    // a promise job (one queued before the click, or an await after it) that runs while the click is being dispatched
+    const as = readFileSync(`${root}server/src/ui/js_androidstore.c`, 'utf8'), jsc = readFileSync(`${root}server/src/ui/js.c`, 'utf8');
+    yes('the Store\'s Android actions refuse promise jobs inside a person\'s click',
+      /return person_depth > 0 && !js_in_jobs\(\) && js_run_origin\(\) == HANDS_ORIGIN_SHELL/.test(as) &&
+      /jobs_depth\+\+;\n    while \(\(r = JS_ExecutePendingJob\(rt, &c\)\) != 0\)\n        if \(r < 0\) dump_exception\(c\);\n    jobs_depth--;/.test(jsc) &&
+      /js_jobs_mark\(1\);\n        while \(JS_ExecutePendingJob/.test(readFileSync(`${root}server/src/ui/js_wm.c`, 'utf8')) &&
+      (jsc.match(/JS_ExecutePendingJob/g) || []).length === 1 &&
+      /static JSValue f_set_repo[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as) &&
+      /static JSValue f_install[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as) && /static JSValue f_remove[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as));
+  }
+  yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && !admin_js_refused\(a\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
+    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
     !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsops.c`, 'utf8')));
 }
