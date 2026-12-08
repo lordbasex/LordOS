@@ -1093,5 +1093,8 @@
   "android.removeFailed": "تعذّرت إزالة بيانات Android",
   "android.notInstalled": "دعم Android غير مثبّت",
   "android.badPerson": "Android متاح لحسابات الأشخاص فقط",
-  "android.noSpace": "لا توجد مساحة فارغة كافية لتنزيل Android (يلزم {need} غ.ب)"
+  "android.noSpace": "لا توجد مساحة فارغة كافية لتنزيل Android (يلزم {need} غ.ب)",
+  "android.microgFailed": "تعذّر تغيير إعداد microG",
+  "android.microgUnavailable": "لا يمكن تثبيت microG على LordOS هذا بعد",
+  "android.microgGapps": "لا يمكن استخدام microG ما دام Google Play مثبّتًا في Android"
 }

@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Не вдалося вилучити дані Android",
   "android.notInstalled": "Підтримку Android не встановлено",
   "android.badPerson": "Android доступний лише для облікових записів людей",
-  "android.noSpace": "Недостатньо вільного місця для завантаження Android (потрібно {need} ГБ)"
+  "android.noSpace": "Недостатньо вільного місця для завантаження Android (потрібно {need} ГБ)",
+  "android.microgFailed": "Не вдалося змінити налаштування microG",
+  "android.microgUnavailable": "microG поки не можна встановити на цей LordOS",
+  "android.microgGapps": "microG не можна використовувати, поки в Android встановлено Google Play"
 }

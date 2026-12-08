@@ -1089,5 +1089,8 @@
   "android.removeFailed": "No s'han pogut treure les dades d'Android",
   "android.notInstalled": "El suport d'Android no està instal·lat",
   "android.badPerson": "Android només és per a comptes de persones",
-  "android.noSpace": "No hi ha prou espai lliure per baixar Android (calen {need} GB)"
+  "android.noSpace": "No hi ha prou espai lliure per baixar Android (calen {need} GB)",
+  "android.microgFailed": "No s'ha pogut canviar la configuració de microG",
+  "android.microgUnavailable": "microG encara no es pot instal·lar en aquest LordOS",
+  "android.microgGapps": "microG no es pot fer servir mentre Google Play estigui instal·lat a Android"
 }

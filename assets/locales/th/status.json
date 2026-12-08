@@ -196,5 +196,7 @@
   "android.thawed": "Android ทำงานต่อแล้ว",
   "android.micOn": "Android ใช้ไมโครโฟนได้",
   "android.micOff": "Android ใช้ไมโครโฟนไม่ได้",
-  "android.removed": "เอา Android ออกแล้ว"
+  "android.removed": "เอา Android ออกแล้ว",
+  "android.microgOn": "microG เปิดอยู่ จะมีผลเมื่อ Android เริ่มทำงาน",
+  "android.microgOff": "microG ปิดอยู่ จะมีผลเมื่อ Android เริ่มทำงาน"
 }

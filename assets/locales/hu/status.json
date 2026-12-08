@@ -205,5 +205,7 @@
   "android.thawed": "Az Android folytatódik",
   "android.micOn": "Az Android használhatja a mikrofont",
   "android.micOff": "Az Android nem használhatja a mikrofont",
-  "android.removed": "Az Android eltávolítva"
+  "android.removed": "Az Android eltávolítva",
+  "android.microgOn": "A microG be van kapcsolva; az Android indulásakor lép életbe",
+  "android.microgOff": "A microG ki van kapcsolva; az Android indulásakor lép életbe"
 }

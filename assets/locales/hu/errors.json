@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Az Android adatait nem sikerült eltávolítani",
   "android.notInstalled": "Az Android-támogatás nincs telepítve",
   "android.badPerson": "Az Android csak személyek fiókjaihoz érhető el",
-  "android.noSpace": "Nincs elég szabad hely az Android letöltéséhez ({need} GB kell)"
+  "android.noSpace": "Nincs elég szabad hely az Android letöltéséhez ({need} GB kell)",
+  "android.microgFailed": "A microG beállítását nem sikerült módosítani",
+  "android.microgUnavailable": "A microG még nem telepíthető erre a LordOS-re",
+  "android.microgGapps": "A microG nem használható, amíg a Google Play telepítve van az Androidban"
 }

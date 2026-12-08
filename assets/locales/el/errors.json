@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Δεν ήταν δυνατή η αφαίρεση των δεδομένων του Android",
   "android.notInstalled": "Η υποστήριξη Android δεν είναι εγκατεστημένη",
   "android.badPerson": "Το Android είναι μόνο για λογαριασμούς ατόμων",
-  "android.noSpace": "Δεν υπάρχει αρκετός ελεύθερος χώρος για τη λήψη του Android (χρειάζονται {need} GB)"
+  "android.noSpace": "Δεν υπάρχει αρκετός ελεύθερος χώρος για τη λήψη του Android (χρειάζονται {need} GB)",
+  "android.microgFailed": "Δεν ήταν δυνατή η αλλαγή της ρύθμισης του microG",
+  "android.microgUnavailable": "Το microG δεν μπορεί ακόμη να εγκατασταθεί σε αυτό το LordOS",
+  "android.microgGapps": "Το microG δεν μπορεί να χρησιμοποιηθεί όσο το Google Play είναι εγκατεστημένο στο Android"
 }

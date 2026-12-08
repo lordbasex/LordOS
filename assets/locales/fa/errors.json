@@ -1089,5 +1089,8 @@
   "android.removeFailed": "داده‌های Android حذف نشدند",
   "android.notInstalled": "پشتیبانی Android نصب نیست",
   "android.badPerson": "Android فقط برای حساب‌های اشخاص است",
-  "android.noSpace": "فضای خالی کافی برای بارگیری Android نیست ({need} گیگابایت لازم است)"
+  "android.noSpace": "فضای خالی کافی برای بارگیری Android نیست ({need} گیگابایت لازم است)",
+  "android.microgFailed": "تنظیم microG تغییر داده نشد",
+  "android.microgUnavailable": "microG هنوز روی این LordOS نصب نمی‌شود",
+  "android.microgGapps": "تا وقتی Google Play در Android نصب است نمی‌توان از microG استفاده کرد"
 }

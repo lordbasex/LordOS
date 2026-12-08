@@ -4,16 +4,18 @@
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
 //   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
-//                               busy, error }
+//                               microg, busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
-//   stopAndroid() / setAndroidMic(on)
+//   stopAndroid() / setAndroidMic(on) / restartAndroid()
+//   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
+//                               the whole switch: the apps, the choice, the restart)
 //   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic, microgPush }
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
@@ -22,11 +24,12 @@ import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
 import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk } from './androidsysmodel.js';
+import { keepsAndroidRunning } from './microgmodel.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', busy: null, error: null };
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -39,7 +42,8 @@ export function refreshAndroidSys() {
   const next = { ...cur, installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
-    ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '' };
+    ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
+    microg: st.microg === true };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: true });
@@ -49,7 +53,8 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), mic: a.mic === true };
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), mic: a.mic === true,
+    microgPush: a.microgPush === true };
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -91,6 +96,17 @@ export function stopAndroid() {
   busy('stopping');
   return admin.run('android-stop', '').then(() => { life = initial(); busy(null); refreshAndroidSys(); },
     (e) => { busy(null, e); refreshAndroidSys(); throw e; });
+}
+
+// M7: the choice only; it applies at the next start (ro.lordos.microg is read at boot)
+export function setAndroidMicrog(on) {
+  return admin.run('android-microg', on ? 'on' : 'off').finally(refreshAndroidSys);
+}
+
+// stop, then start again (the microG choice is read at boot)
+export async function restartAndroid() {
+  if (refreshAndroidSys().running) await stopAndroid();
+  await start();
 }
 
 export function setAndroidMic(on) {
@@ -157,7 +173,7 @@ export function startAndroidSys(registerItem) {
     if (s.running || life.phase !== 'stopped') {
       life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now: Date.now() }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: p.background.length > 0, busy: !!s.androidBusy || jobsBusy });
+      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusy });
     }
     setTimeout(tick, s.running ? 5000 : 30000);
   };

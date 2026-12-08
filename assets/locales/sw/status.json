@@ -205,5 +205,7 @@
   "android.thawed": "Android imeendelea",
   "android.micOn": "Android inaweza kutumia maikrofoni",
   "android.micOff": "Android haiwezi kutumia maikrofoni",
-  "android.removed": "Android imeondolewa"
+  "android.removed": "Android imeondolewa",
+  "android.microgOn": "microG imewashwa; inatumika Android inapoanza",
+  "android.microgOff": "microG imezimwa; inatumika Android inapoanza"
 }

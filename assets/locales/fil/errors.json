@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Hindi maalis ang data ng Android",
   "android.notInstalled": "Hindi naka-install ang suporta sa Android",
   "android.badPerson": "Para lang sa mga account ng tao ang Android",
-  "android.noSpace": "Kulang ang libreng espasyo para i-download ang Android ({need} GB ang kailangan)"
+  "android.noSpace": "Kulang ang libreng espasyo para i-download ang Android ({need} GB ang kailangan)",
+  "android.microgFailed": "Hindi mabago ang setting ng microG",
+  "android.microgUnavailable": "Hindi pa mai-install ang microG sa LordOS na ito",
+  "android.microgGapps": "Hindi magagamit ang microG habang naka-install ang Google Play sa Android"
 }

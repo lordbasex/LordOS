@@ -23,6 +23,11 @@
  *                                     a running but frozen Android is thawed instead                      anyone, fork
  *   android-mic on|off           X28  lord-droid mic-on|mic-off <uid>: the person's microphone switch for Android
  *                                     (person-only: lord.admin.request is refused to an AI agent's input)  anyone, fork
+ *   android-microg on|off        M7   the person's microG choice (LordOS-bridge docs/proto/microg-eval.md): on writes
+ *                                     root's DROIDA_VAR/.<uid>.microg ("1\n", 0640, the person's group), off removes it; android-start
+ *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
+ *                                     the image's spoofing gate, M1); takes effect at the next start; android-remove
+ *                                     clears it first. Never an argument of android-start  (person-only)    anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
  *   android-freeze on|off        lifecycle: systemctl freeze|thaw lordos-android-<uid>.service           anyone, fork
  *   android-remove data|all      X5   stops the person's Android, deletes /var/lib/lordos/android/<uid> (links never
@@ -104,6 +109,10 @@ int  droida_render_ok(const char *s);
 int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
 /* "on" → 1, "off" → 0, else -1 */
 int  droida_onoff(const char *arg, size_t len);
+/* M7: ".<uid>.microg", the choice's name in DROIDA_VAR; 0 or -1 (not a person's uid) */
+int  droida_microg_name(uid_t uid, char *out, size_t n);
+/* M7: 1 the saved choice is on, 0 off, -1 something else is there (callers treat it as off) */
+int  droida_microg(uid_t uid);
 /* "data" → 0, "all" → 1, else -1 */
 int  droida_remove_arg(const char *arg, size_t len);
 /* "lordos-android-<uid>.service" */
@@ -141,6 +150,7 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_image_get(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
+void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
@@ -153,6 +163,7 @@ void droid_session_sweep(uid_t uid);
     { "android-stop", droid_act_stop, A_FORK | A_ANYONE }, \
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
     { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
-    { "android-mic", droid_act_mic, A_FORK | A_ANYONE },
+    { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
+    { "android-microg", droid_act_microg, A_FORK | A_ANYONE },
 
 #endif
