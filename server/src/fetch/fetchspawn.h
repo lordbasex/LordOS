@@ -15,5 +15,9 @@ void fetch_helper_stop(FetchHelper *h);
 /* A blocking TCP socket to host:443, made by comp's connector (sec/netconn.h: its own scope and firewall rules), for
  * lord-fetch to speak TLS on. The fd, -2 if the name didn't resolve, -1 if no address connected (15 s each). */
 int fetch_connect(int comp, const char *host);
+/* The same, saying why in why (≤ n bytes, for a log line: the resolver's error, or the last address tried and its error;
+ * never a path or a query), and -3 instead of -1 when every address timed out. */
+#define FETCH_CONNECT_TIMEOUT (-3)
+int fetch_connect_why(int comp, const char *host, char *why, size_t n);
 
 #endif

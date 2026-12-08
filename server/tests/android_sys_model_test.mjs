@@ -160,6 +160,57 @@ eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off $
 
 // only x86-64 computers can turn Android on (the images and the package are x86-64 only for now)
 eq('x86_64 ok', M.androidArchOk('x86_64'), true);
+// a launch pending keeps Android awake (ws237 e2e: thawed at 15:19:02, frozen at 15:19:10 with the app's window not
+// mapped yet, `am start` hung in the frozen cgroup): the NOTES' timings, a thaw then ticks 5 s and 10 s later
+{
+  const T = 9e6;
+  const awake = { phase: 'frozen', windows: 0, idleSince: T - 60000, readySince: T - 600000, runningSince: T - 700000 };
+  r = run(awake, [{ type: 'open', now: T }, { type: 'launch', now: T }, { type: 'sync', running: true, ready: true, now: T + 1000 },
+    { type: 'tick', now: T + 5000, idleMinutes: 10 }, { type: 'tick', now: T + 10000, idleMinutes: 10 }, { type: 'tick', now: T + 60000, idleMinutes: 10 }]);
+  eq('launch pending: thawed, never frozen under it', r.acts, ['thaw', null, null, null, null, null]);
+  // its window maps: done; closed again: the usual grace
+  const w = run(r.s, [{ type: 'windows', count: 1, now: T + 61000 }, { type: 'windows', count: 0, now: T + 90000 },
+    { type: 'tick', now: T + 90000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('launch: its window ends it', [w.acts, w.s.launchAt], [[null, null, 'freeze'], 0]);
+  // the launch gave up (Android stopped, refused): the hold ends
+  const f = run(r.s, [{ type: 'launch-end', now: T + 61000 }, { type: 'tick', now: T + 62000, idleMinutes: 10 }, { type: 'tick', now: T + 62000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('launch-end: idles again', f.acts, [null, null, 'freeze']);
+  // a window that never maps (an app whose first screen is Android's own dialog): at most LAUNCH_HOLD_MS
+  const c = run(r.s, [{ type: 'tick', now: T + M.LAUNCH_HOLD_MS - 1, idleMinutes: 10 }, { type: 'tick', now: T + M.LAUNCH_HOLD_MS, idleMinutes: 10 },
+    { type: 'tick', now: T + M.LAUNCH_HOLD_MS + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('launch hold capped', [c.acts.slice(0, 1), c.acts.includes('freeze'), c.s.launchAt], [[null], true, 0]);
+  // a launch pending keeps a frozen Android from being stopped as well
+  eq('launch: never stopped', run({ phase: 'frozen', windows: 0, idleSince: 1, launchAt: 5 }, [{ type: 'tick', now: 5 + 60000, idleMinutes: 1 }]).acts, [null]);
+  // the hold outlasts the launcher's whole wait and its tries
+  eq('hold covers the wait and the tries', M.LAUNCH_HOLD_MS >= M.LAUNCH_READY_MS + M.LAUNCH_TRIES * M.LAUNCH_RETRY_MS, true);
+  // a warm launch (Android awake, no thaw): the same hold
+  r = run({ phase: 'running', windows: 0, idleSince: T - 60000, readySince: T - 600000, runningSince: T - 700000 },
+    [{ type: 'launch', now: T }, { type: 'tick', now: T + 5000 }, { type: 'tick', now: T + 10000 }]);
+  eq('warm launch: not frozen under it', r.acts, [null, null, null]);
+  // a second window while another Android app is on screen: the count going up ends it
+  eq('another window mapped ends it', M.step({ phase: 'running', windows: 1, launchAt: 5 }, { type: 'windows', count: 2, now: 9 }).state.launchAt, 0);
+}
+
+// opening an app while Android starts (ws237 e2e: launched when android-start answered, 23 s before Android's launcher
+// was up; lord-droid-wm exited "Android is not running (or paused)" and nothing tried again)
+{
+  const W = (evs, limit) => { let w = M.launchWaitStart(0); const out = []; for (const [st, now] of evs) { const r = M.launchWait(w, st, now, limit); w = r.w; out.push(r.verdict); } return out; };
+  const up = { running: true, frozen: false, ready: true }, booting = { running: true, frozen: false, ready: false }, off = { running: false };
+  eq('launch waits for the launcher', W([[booting, 1000], [booting, 23000], [up, 23500]]), ['wait', 'wait', 'ready']);
+  eq('frozen: still waits (the thaw comes)', W([[{ running: true, frozen: true, ready: true }, 500], [up, 1000]]), ['wait', 'ready']);
+  eq('stopped meanwhile: gives up at once', W([[booting, 1000], [off, 2000], [off, 2000 + M.LAUNCH_GONE_MS - 1], [off, 2000 + M.LAUNCH_GONE_MS]]), ['wait', 'wait', 'wait', 'stopped']);
+  eq('a blink is not a stop', W([[booting, 1000], [off, 2000], [booting, 3000], [off, 3500 + M.LAUNCH_GONE_MS - 1]]), ['wait', 'wait', 'wait', 'wait']);
+  eq('never started', W([[off, 1000], [off, M.LAUNCH_START_MS - 1], [off, M.LAUNCH_START_MS]]), ['wait', 'wait', 'stopped']);
+  eq('no launcher in time: tried anyway', W([[booting, 1000], [booting, M.LAUNCH_READY_MS]]), ['wait', 'timeout']);
+  eq('the wait is LAUNCH_READY_MS (180 s)', M.LAUNCH_READY_MS, 180000);
+  // after a launch: its window, again, or give up
+  eq('relaunch: window shown', M.relaunchStep({ shown: true, tries: 1, st: up }), 'done');
+  eq('relaunch: no window, Android up: again', M.relaunchStep({ shown: false, tries: 1, st: up }), 'again');
+  eq('relaunch: no window, Android not ready: counted, no launch', M.relaunchStep({ shown: false, tries: 1, st: booting }), 'wait');
+  eq('relaunch: Android stopped: give up', M.relaunchStep({ shown: false, tries: 1, st: off }), 'give-up');
+  eq('relaunch: at most LAUNCH_TRIES launches', M.relaunchStep({ shown: false, tries: M.LAUNCH_TRIES, st: up }), 'give-up');
+}
+
 eq('arm64 refused', [M.androidArchOk('aarch64'), M.androidArchOk('arm64'), M.androidArchOk('armv7l')], [false, false, false]);
 eq('unknown refused', [M.androidArchOk(''), M.androidArchOk(undefined), M.androidArchOk('i686')], [false, false, false]);
 

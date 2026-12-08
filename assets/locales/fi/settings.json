@@ -179,7 +179,7 @@
   "keywords.notifications": "ilmoitukset hälytykset bannerit älä häiritse keskittyminen ääni",
   "keywords.power": "akku energia virta profiili virransäästö suorituskyky lepotila keskeytys kansi virtapainike näyttö pois",
   "keywords.printers": "tulostin tulosta skanneri skannaa cups jono airprint",
-  "keywords.privacy": "tietosuoja käyttöoikeudet kamera mikrofoni turvallisuus tcc",
+  "keywords.privacy": "tietosuoja käyttöoikeudet kamera mikrofoni turvallisuus tcc palomuuri firewall",
   "keywords.session": "kirjaudu ulos lopeta istunto",
   "keywords.sharing": "etätyöpöytä etäkäyttö verkko lähiverkko lan selain jaa näyttö ssh etäkirjautuminen pääte",
   "keywords.cloud": "pilvi verkkotallennus asema tilit synkronointi tiedostot tarvittaessa jakolinkki webdav s3 sftp rclone",

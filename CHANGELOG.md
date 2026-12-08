@@ -71,6 +71,74 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Store → Android apps: the findings of the second end-to-end run on a real VM (ws237)** (in development).
+  - **The catalog shows after login without a refresh** (`sdk/androidstore.js`, `sdk/androidmodel.js` `catalogPending`,
+    `server/src/ui/js_androidstore.c`). After a login the Android section showed only its banner although Settings
+    counted 5103 F-Droid and 1401 IzzyOnDroid apps: `lord.android.store.catalog()` only queues the read of lord-server's
+    cache and answers `[]` at once, the Store took that as the catalog, and the job's "load" event was dropped in C
+    (`take()` skipped it) and ignored in JavaScript. `take()` now passes `load` events on, and the Store waits for one
+    (its pump runs meanwhile, 60 s at most) whenever the catalog comes back empty though a repository that is on was
+    fetched before; it shows "Loading…" until then, and an empty catalog only when there is nothing to read or the load
+    ended (a load that ended with no rows shows the empty catalog, not "Loading…" for ever; switching a repository asks
+    for the catalog anew, so an already fetched one's apps come back). The same event brings a new language's names,
+    summaries and categories: a language switch now asks for the catalog again (ws237 showed Spanish category names in
+    an Arabic Store). Scene: `tests/android_store_scene` (the made-up `catalog()` answers `[]` until its load event,
+    slower than the day's refresh, and again in a new language after `lord.text.setLanguage`; the old code showed no
+    card); test: `tests/android_model_test.mjs` (`catalogPending`, `awaitLoad`).
+  - **Opening an Android app while Android is stopped opens it** (`sdk/android.js` `launchAndroidEntry`,
+    `sdk/androidsys.js` `whenAndroidReady`, `sdk/androidsysmodel.js` `launchWait`/`relaunchStep`, `sdk/apps.js`,
+    `apps/androidstart`). The launcher ran the app's entry as soon as `android-start` answered (the unit started), 23 s
+    before Android's launcher was up; `lord-droid-wm` exited at once ("Android is not running (or paused)"), nothing
+    tried again, and the loading window ended in "couldn't start". The entry now runs only once
+    `lord.android.state()` says Android runs, isn't frozen and has its launcher up (180 s at most; an image that never
+    says so is tried anyway when that time is up), and gives up at once when Android stops meanwhile (3 s without it
+    after it was seen running, or a minute without it ever starting). `lord.apps.launch` only says that `lord-droid-wm`
+    started, so the entry runs again 15 s after each launch whose window hasn't mapped while Android is up, three
+    launches at most. The same path serves the launcher, the Dock, Search, the Store's Open and the loading window's Try
+    Again (which used to swallow a failure); the loading window waits as long (225 s) before it says it couldn't start,
+    and says so at once when the last try brought no window. A window that mapped at any time since the launch counts
+    (closed before the check, the app isn't launched again), and each app has one watcher however often it is clicked.
+    Tests: `tests/android_sys_model_test.mjs` (the wait with the NOTES' timings, a stop, a blink, never started, the
+    timeout, the tries); scene `tests/android_ux_scene` (no entry runs while Android's launcher is down, one once it is
+    up, none again after its window mapped and closed).
+  - **Android is not frozen under an app being opened** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`). Twice in the
+    run, a thawed Android was frozen again 6 to 8 s later because the app's window took longer than the 5 s grace (its
+    framework was restarting), and Android's `am start` hung in the frozen cgroup. A launch now marks itself pending
+    (`launch` event, also when Android was already awake) and Android is neither frozen nor stopped until the app's
+    window maps, the launch gives up (`launch-end`), or `LAUNCH_HOLD_MS` (the whole wait and its tries, with room)
+    passes, so a window that never maps can't keep Android awake for ever. Tests: `tests/android_sys_model_test.mjs`
+    (a thaw and ticks at +5 s and +10 s with no window, its window, a failure, the cap, a warm launch).
+  - **An install or removal waiting for Android fails at once when Android is stopped, and says so where the person
+    looks** (`server/src/droidstore/asjobs.c` `wait_android`, `server/src/ui/js_androidstore.c`,
+    `apps/store/androidpages.js`). With Android stopped from the menu bar during an install, the card stayed "Waiting
+    for Android" for the full 180 s and then went back to Install without a word; the reason was only on the app's own
+    page. The job now fails with `android.notRunning` 3 s after Android was seen running and then stopped
+    (`ASJ_GONE_S`), or when it hasn't started a minute after the wait began (`ASJ_START_GRACE_S`); a frozen Android
+    still counts as running (it is thawed for the job). The failure shows on the app's card (in red, where its category
+    was) on the home, in a category and in search results, and above Store → Installed's list (and the section's
+    Installed) for an app that has no row there, under its name. Tests: `tests/astore_test.c` (stopped while waiting:
+    `android.notRunning` within seconds and nothing sent to the admin helper; never started; frozen then ready goes
+    on); scene `tests/android_store_scene` (Offline, whose install fails that way).
+  - **A failed refresh says why in lord-server's log, and a timed-out connection is tried once more**
+    (`server/src/fetch/fetchspawn.c` `fetch_connect_why`, `server/src/droidstore/asjobs.c`). The session's first
+    F-Droid refresh failed after ~28 s (cause unknown; consistent with two addresses timing out at 15 s each) and left
+    no line anywhere: only lord-fetch's own errors were written, never a failed connection. Every way a download can fail now writes a line to
+    `compositor.log` ("android store: <host>/entry.jar: couldn't connect: <address>: no answer in 15 s (2 addresses
+    tried)", lord-fetch not starting, no answer, a refresh's final code per repository), and a refresh's
+    fetch (the signed entry and the index, not pictures or APKs) is tried once more when every address timed out.
+    The person still sees `android.net`. Tests: `tests/astore_test.c` (one timeout: tried again and works; two: no
+    third try).
+  - **The network error points at the right place, and Settings' search finds the firewall**
+    (`assets/locales/*/android.json` `err.net`, `assets/locales/*/settings.json` `keywords.privacy`). The Store sent
+    the person to "the Android store row in the Firewall", but that row is in Monitor → Network, and Settings' search
+    for "cortafuegos" or "firewall" found nothing although Settings → Privacy has App network access. The message now
+    names Monitor → Network in every language (each with Monitor's own names), and "firewall" and each language's word
+    for it find Privacy. Test: `tests/settings_search_test.mjs`.
+  - **Every anti-feature has its own words** (`sdk/androidmodel.js` `ANTI`, `assets/locales/*/android.json`). Tubular
+    showed the generic "Has a warning from its repository": IzzyOnDroid's index has two ids F-Droid's doesn't,
+    `NonFreeComp` ("Contains non-free components") and `SourceArchived` ("Its source code was archived: no more
+    updates"), now said plainly in all 35 languages (both indexes' `repo.antiFeatures` were checked on 2026-12-08).
+    Test: `tests/android_model_test.mjs`.
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and

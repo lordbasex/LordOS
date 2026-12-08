@@ -179,7 +179,7 @@
   "keywords.notifications": "mitteilungen benachrichtigungen hinweise banner nicht stören fokus ton",
   "keywords.power": "akku batterie energie energieprofil stromsparen leistung ruhezustand standby deckel einschalttaste bildschirm aus",
   "keywords.printers": "drucker drucken scanner scannen cups warteschlange airprint",
-  "keywords.privacy": "datenschutz berechtigungen kamera mikrofon sicherheit tcc",
+  "keywords.privacy": "datenschutz berechtigungen kamera mikrofon sicherheit tcc firewall",
   "keywords.session": "abmelden beenden sitzung",
   "keywords.sharing": "entfernter schreibtisch fernzugriff netzwerk lan browser bildschirm freigeben ssh entfernte anmeldung terminal",
   "keywords.cloud": "cloud online speicher laufwerk konten synchronisieren dateien bei bedarf link teilen webdav s3 sftp rclone",

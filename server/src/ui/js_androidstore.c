@@ -24,7 +24,9 @@
  *   remove(pkg)                  → a job id or 0 (the same gates; android.notInstalled, android.removeRefused)
  *   installed()                  → { <pkg>: { versionCode, repo, at } }: the Store's own record
  *   lastError()                  → the last refusal's code ('' none)
- *   take()                       → [{ job, kind, pkg?, repo?, state, phase?, pct?, file?, error? }] since the last take */
+ *   take()                       → [{ job, kind, pkg?, repo?, state, phase?, pct?, file?, error? }] since the last take;
+ *                                  kind 'load': the catalog was read again from the cache (after the session's start or
+ *                                  a language change, both queued by catalog() or repos()): catalog() has it now */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -86,6 +88,9 @@ static int android_ready(void) {
     return ready;
 }
 
+/* the person's Android runs (frozen too): a job waiting for it fails at once when it stopped (asjobs.h ASJ_GONE_S) */
+static int android_running(void) { return droida_running(getuid(), NULL); }
+
 static int ensure_init(void) {
     if (asj_inited()) return 1;
     if (!x86_64()) return 0;
@@ -95,7 +100,7 @@ static int ensure_init(void) {
     if (bin_path("lord-fetch", fetch, sizeof fetch)) fetch[0] = 0;
     if (bin_path("lord-fdroid", fdroid, sizeof fdroid)) fdroid[0] = 0;
     AsjCfg cfg = { .home = home, .fetch_bin = fetch, .fdroid_bin = fdroid, .lang = ui_lang, .android_ready = android_ready,
-                   .admin_send = admin_send };
+                   .android_running = android_running, .admin_send = admin_send };
     return asj_init(&cfg) == 0;
 }
 
@@ -355,7 +360,6 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     for (int got; (got = asj_take(ev, 64)) > 0;) {
         for (int i = 0; i < got; i++) {
             const AsjEvent *e = &ev[i];
-            if (e->kind == ASJ_LOAD) continue;              /* the catalog's own reload: catalog() shows it */
             JSValue o = JS_NewObject(c);
             JS_SetPropertyStr(c, o, "job", JS_NewInt32(c, e->job));
             JS_SetPropertyStr(c, o, "kind", JS_NewString(c, e->kind > 0 && e->kind <= ASJ_LOAD ? kinds[e->kind] : ""));

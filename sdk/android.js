@@ -5,6 +5,8 @@
 //   refreshAndroid()             reads the source again
 //   openAndroidApp(entry, run)   opens an Android app: the loading window first while Android starts, then run()
 //                                (lord.apps.launch of its .desktop, the same path as any Linux app)
+//   launchAndroidEntry(desktopId, launch)   runs an Android app's entry (launch()) once Android can take it: started or
+//                                thawed first, then its launcher up; tried again while its window doesn't map
 //   relaunchAndroidApp(desktopId)   the loading window's Try Again
 //   androidInstall(app) / androidLaunch(pkg)   the Store's buttons, through the source
 //
@@ -17,7 +19,8 @@
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
-import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe } from './androidsys.js';
+import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
+import { androidPackageOfDesktop, relaunchStep, LAUNCH_RETRY_MS } from './androidsysmodel.js';
 
 export const LOADING_APP = 'androidstart';
 
@@ -79,16 +82,60 @@ export function openAndroidApp(entry, run) {
   return ok;
 }
 
+// An Android app's launcher entry (desktopId "waydroid.<package>") run by launch() (true when it started) only once
+// Android can take it (androidsysmodel.js launchWait): started or thawed on demand, then its launcher up; Android isn't
+// frozen meanwhile (noteAndroidLaunch). LAUNCH_RETRY_MS after each launch whose window hasn't mapped, it runs again
+// (relaunchStep). lord.apps.launch only says that lord-droid-wm started, not that it reached Android: an early one
+// exits with "Android is not running (or paused)" and nobody sees it, so a missing window is the only sign.
+// → true, false, or a promise of either (rejected when Android couldn't be started: the admin action's error).
+export function launchAndroidEntry(desktopId, launch) {
+  const pkg = androidPackageOfDesktop(desktopId);
+  noteAndroidLaunch();
+  const st = refreshAndroidSys();
+  if (st.running && !st.frozen && st.ready) return launched(pkg, launch, launch(), 1);
+  const first = st.running && !st.frozen ? Promise.resolve() : ensureAndroid();
+  return first.then(() => whenAndroidReady()).then((verdict) => {
+    // stopped meanwhile (the person did, or it failed): the loading window says it couldn't start
+    if (verdict === 'stopped') { endAndroidLaunch(); return false; }
+    // 'ready', or 'timeout' (an image that never says its launcher is up): the entry runs
+    return launched(pkg, launch, launch(), 1);
+  }, (e) => { endAndroidLaunch(); throw e; });
+}
+const windowOf = (pkg) => windows.get().some((w) => (w.args?.appId || w.appId) === `waydroid.${pkg}`);
+const watching = new Map();       // pkg → its watcher's stop(): one per app, however many times it is clicked
+function launched(pkg, launch, ok, tries) {
+  if (ok !== true) { endAndroidLaunch(); return ok; }
+  if (!pkg) { endAndroidLaunch(); return true; }
+  if (watching.has(pkg)) return true;
+  // its window mapped at any time since the launch counts (closed again before the check: never launched again)
+  let seen = windowOf(pkg);
+  const unsub = windows.subscribe(() => { if (!seen && windowOf(pkg)) seen = true; });
+  const stop = () => { unsub(); watching.delete(pkg); endAndroidLaunch(); };
+  watching.set(pkg, stop);
+  const check = (n) => setTimeout(() => {
+    const step = relaunchStep({ shown: seen || windowOf(pkg), tries: n, st: refreshAndroidSys() });
+    if (step === 'done') { stop(); return; }
+    // no window after every try (an app whose first screen is Android's own dialog): the loading window says so now,
+    // not when its own wait runs out (a window that maps later still closes it)
+    if (step === 'give-up') { stop(); loadingFailed(pkg); return; }
+    let again = true;
+    if (step === 'again') { try { again = launch() === true; } catch (e) { again = false; } }
+    if (again) check(n + 1); else { stop(); loadingFailed(pkg); }
+  }, LAUNCH_RETRY_MS);
+  check(tries);
+  return true;
+}
+function loadingFailed(pkg) {
+  for (const w of windows.get()) if (w.app === LOADING_APP && w.args?.pkg === pkg) wm.setArgs(w.id, { launchFailed: true });
+}
+
 export function relaunchAndroidApp(desktopId) {
   if (typeof lord === 'undefined' || !lord.apps || typeof lord.apps.launch !== 'function') return false;
   const id = String(desktopId || '');
-  // as launchApp: Android started (or thawed) on demand first, then the app's entry (androidsys.js)
+  // as launchApp: Android started (or thawed) on demand first, then the app's entry once its launcher is up
   if (lord.android && typeof lord.android.state === 'function') {
-    const st = refreshAndroidSys();
-    if (!st.running || st.frozen) {
-      ensureAndroid().then(() => lord.apps.launch(id), () => {});
-      return true;
-    }
+    const r = launchAndroidEntry(id, () => lord.apps.launch(id) === true);
+    return r && typeof r.then === 'function' ? r.catch(() => false) : r;
   }
   return lord.apps.launch(id) === true;
 }

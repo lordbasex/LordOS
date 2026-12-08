@@ -179,7 +179,7 @@
   "keywords.notifications": "notifications alertes bannières ne pas déranger concentration son",
   "keywords.power": "batterie énergie alimentation profil économie d’énergie performances veille suspension capot bouton marche écran éteint",
   "keywords.printers": "imprimante imprimer scanner numériser cups file d’attente airprint",
-  "keywords.privacy": "confidentialité autorisations caméra micro microphone sécurité tcc",
+  "keywords.privacy": "confidentialité autorisations caméra micro microphone sécurité tcc pare-feu firewall",
   "keywords.session": "fermer la session déconnexion quitter",
   "keywords.sharing": "bureau à distance accès à distance réseau lan navigateur partager écran ssh connexion à distance terminal",
   "keywords.cloud": "cloud nuage stockage en ligne comptes synchroniser fichiers à la demande partager lien webdav s3 sftp rclone",

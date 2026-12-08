@@ -13,6 +13,7 @@
 //   - the loading window shown while Android starts (needsLoading, loadingStep, progressAt),
 //   - the Store's "Android apps" cards (packageOk, parseAnswer, compatOf, actionOf, dedupe, storeCards; ported from
 //     LordOS-bridge store/js/androidstoremodel.js, whose answers have the same shapes).
+import { LAUNCH_READY_MS, LAUNCH_TRIES, LAUNCH_RETRY_MS } from './androidsysmodel.js';
 
 // ---- identity ----
 
@@ -137,8 +138,9 @@ export function androidWindowLabel({ appId = '', title = '', entryName = '', fal
 
 // ---- the loading window (mockup 1) ----
 
-// How long Android usually takes to start (the bar's pace) and the most the window waits before saying it didn't.
-export const BOOT = Object.freeze({ expectMs: 20000, timeoutMs: 120000 });
+// How long Android usually takes to start (the bar's pace) and the most the window waits before saying it didn't: as long
+// as the launch itself waits for Android's launcher and tries again (androidsysmodel.js; ws237: 120 s here, 180 s there)
+export const BOOT = Object.freeze({ expectMs: 20000, timeoutMs: LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS });
 const PHASES = new Set(['off', 'starting', 'running', 'failed']);
 // What the bridge says about the container, checked: off, starting, running, failed or unknown (no source, or junk).
 export const bootPhase = (p) => (PHASES.has(p) ? p : 'unknown');
@@ -376,10 +378,11 @@ export const byName = (list, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) =
 // the home's "Recently updated" shelf: newest first, only apps that run here
 export const recentlyUpdated = (list, n = 8) => [...(list || [])].filter((a) => a.compat === 'native').sort((x, y) => y.updated - x.updated).slice(0, n);
 
-// F-Droid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and asks again
-// before installing.
-const ANTI = ['Ads', 'Tracking', 'NonFreeNet', 'NonFreeAdd', 'NonFreeDep', 'NonFreeAssets', 'NSFW', 'UpstreamNonFree',
-  'KnownVuln', 'DisabledAlgorithm', 'NoSourceSince', 'TetheredNet', 'ApplicationDebuggable'];
+// F-Droid's and IzzyOnDroid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and
+// asks again before installing. Every id the two indexes define (their repo.antiFeatures, checked 2026-12-08:
+// IzzyOnDroid adds NonFreeComp and SourceArchived; ws237 showed Tubular's SourceArchived as the generic line).
+export const ANTI = ['Ads', 'Tracking', 'NonFreeNet', 'NonFreeAdd', 'NonFreeDep', 'NonFreeAssets', 'NonFreeComp', 'NSFW',
+  'UpstreamNonFree', 'KnownVuln', 'DisabledAlgorithm', 'NoSourceSince', 'SourceArchived', 'TetheredNet', 'ApplicationDebuggable'];
 export function antiFeatureRows(list) {
   const seen = new Set();
   const rows = [];
@@ -583,6 +586,20 @@ export function applyEvents(jobs, events) {
       ok: ev.state === 'done', error: typeof ev.error === 'string' ? ev.error : '', file: typeof ev.file === 'string' ? ev.file : '' });
   }
   return { jobs: next, ended };
+}
+
+// lord.android.store.catalog() answered no rows though a repository that is on was fetched before (repos(): updated):
+// lord-server is still reading its cache (the session's first read, or another language) and says so with a "load"
+// event; until then the Store shows "Loading…", not an empty catalog (ws237 e2e).
+export function catalogPending(repos) {
+  return Array.isArray(repos) && repos.some((r) => r && r.on && num(r.updated) > 0);
+}
+
+// Whether the Store waits for lord-server's load event: no rows yet, one is pending (catalogPending), none is awaited
+// already, and none ended since the catalog was last asked for anew (a load that ends with no rows, an unreadable cache,
+// shows the empty catalog instead of "Loading…" for ever; a language switch or a repository switch asks anew).
+export function awaitLoad(rows, repos, awaiting, ended) {
+  return !(Number(rows) > 0) && catalogPending(repos) && !awaiting && !ended;
 }
 
 // The catalog is fetched again when the last fetch is a day old (or never was), and only with a repository on.

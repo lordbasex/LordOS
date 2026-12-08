@@ -179,7 +179,7 @@
   "keywords.notifications": "notifiche avvisi banner non disturbare concentrazione suono",
   "keywords.power": "batteria energia alimentazione profilo risparmio energetico prestazioni sospensione standby coperchio pulsante di accensione schermo spento",
   "keywords.printers": "stampante stampa scanner scansione cups coda airprint",
-  "keywords.privacy": "privacy permessi fotocamera microfono sicurezza tcc",
+  "keywords.privacy": "privacy permessi fotocamera microfono sicurezza tcc firewall",
   "keywords.session": "esci disconnetti chiudi sessione",
   "keywords.sharing": "desktop remoto accesso remoto rete lan browser condividi schermo ssh login remoto terminale",
   "keywords.cloud": "cloud nuvola spazio online account sincronizzare file su richiesta condividere link webdav s3 sftp rclone",

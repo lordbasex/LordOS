@@ -179,7 +179,7 @@
   "keywords.notifications": "értesítések figyelmeztetések szalagok ne zavarjanak fókusz hang",
   "keywords.power": "akkumulátor energia energiaprofil energiatakarékos teljesítmény alvás felfüggesztés fedél bekapcsológomb képernyő kikapcsolása",
   "keywords.printers": "nyomtató nyomtatás szkenner szkennelés cups sor airprint",
-  "keywords.privacy": "adatvédelem engedélyek kamera mikrofon biztonság tcc",
+  "keywords.privacy": "adatvédelem engedélyek kamera mikrofon biztonság tcc tűzfal firewall",
   "keywords.session": "kijelentkezés kilépés munkamenet",
   "keywords.sharing": "távoli asztal távoli hozzáférés hálózat lan böngésző képernyőmegosztás ssh távoli bejelentkezés terminál megosztás",
   "keywords.cloud": "felhő online tárhely meghajtó fiókok szinkronizálás igény szerinti fájlok megosztási hivatkozás webdav s3 sftp rclone",

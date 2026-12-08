@@ -42,13 +42,21 @@
     row('fdroid', 'org.example.vulnr', 'Vulnr', ['Connectivity'], [V(2, { anti: ['KnownVuln'] })]),
     row('fdroid', 'org.example.parley', 'Parley', ['Connectivity'], [V(12, { beta: true }), V(11), V(10)]),
     row('fdroid', 'org.example.jotter', 'Jotter', ['Writing'], [V(4)]),
+    // Offline: its install waits for Android, which the person stopped (ws237): android.notRunning
+    row('fdroid', 'org.example.offline', 'Offline', ['Writing'], [V(6)]),
     row('fdroid', 'org.example.waypoint', 'Waypoint', ['Navigation'], [V(9)]),
   ];
   const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 },
     'org.example.stuck': { versionCode: 3, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
     { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' }];
-  let next = 100, last = '', refreshing = 0;
+  let next = 100, last = '', refreshing = 0, cacheRead = false, loadQueued = false;
+  // the session's language as lord-server knows it (lord.text.setLanguage), and the one the catalog was read in
+  let uiLang = '', catLang = '', firstLang = '', langQueued = false;
+  if (lord.text && typeof lord.text.setLanguage === 'function') {
+    const realSet = lord.text.setLanguage;
+    lord.text.setLanguage = (l) => { uiLang = String(l); if (!firstLang) { firstLang = catLang = uiLang; } return realSet(l); };
+  }
   const out = [{ job: 99, kind: 'install', pkg: 'org.example.waypoint', repo: 'fdroid', state: 'progress', phase: 'download', pct: 42 }];
   const later = [];       // [takes left, event]
   const queue = (n, ev) => later.push([n, ev]);
@@ -70,8 +78,25 @@
         later.push([4, { apply: () => { refreshing = 0; } }]);
         return job;
       },
-      catalog: () => catalog.map((r) => JSON.parse(JSON.stringify(r))),
-      categories: () => ({ Multimedia: 'Multimedia', Games: 'Games', Connectivity: 'Connectivity', Writing: 'Writing', Navigation: 'Navigation' }),
+      // as lord-server: the first catalog() only queues the read of its cache and answers [] (ws237 e2e: the Store
+      // showed nothing after login); the "load" event says the rows are there
+      catalog: () => {
+        // another language (lord.text.setLanguage): as lord-server, the old rows now and a load of the new texts queued
+        if (cacheRead && uiLang !== catLang && !langQueued) {
+          langQueued = true;
+          const job = ++next, to = uiLang;
+          queue(3, { job, kind: 'load', state: 'done' });
+          later.push([3, { apply: () => { catLang = to; langQueued = false; } }]);
+        }
+        if (!cacheRead) {
+          globalThis.__androidStoreEmptyFirst = true;
+          // slower than the day's refresh the Store starts (its end alone never showed the rows)
+          if (!loadQueued) { loadQueued = true; const job = ++next; queue(8, { job, kind: 'load', state: 'done' }); later.push([8, { apply: () => { cacheRead = true; } }]); }
+          return [];
+        }
+        return catalog.map((r) => JSON.parse(JSON.stringify(r)));
+      },
+      categories: () => (cacheRead ? { Multimedia: catLang === firstLang ? 'Multimedia' : `Multimedia (${catLang})`, Games: 'Games', Connectivity: 'Connectivity', Writing: 'Writing', Navigation: 'Navigation' } : {}),
       description: (repo, pkg) => (pkg === 'org.example.adsy' ? 'Adsy shows what is near you.\n\n• Maps of the street\n• A camera view\n\nIt is made up for a test.' : ''),
       screenshots: (repo, pkg) => (pkg === 'org.example.adsy' ? 2 : 0),
       asset: (repo, pkg, kind, n) => {
@@ -86,6 +111,11 @@
         if (!person()) { last = 'android.notPerson'; return 0; }
         const job = ++next;
         const ev = (o) => ({ job, kind: 'install', pkg, repo, ...o });
+        if (pkg === 'org.example.offline') {
+          [[2, { state: 'progress', phase: 'download', pct: 50 }], [4, { state: 'progress', phase: 'waiting' }]].forEach(([n, o]) => queue(n, ev(o)));
+          queue(8, ev({ state: 'failed', error: 'android.notRunning' }));
+          return job;
+        }
         [[2, { state: 'progress', phase: 'download', pct: 30 }], [5, { state: 'progress', phase: 'download', pct: 80 }], [8, { state: 'progress', phase: 'verify' }],
           [11, { state: 'progress', phase: 'waiting' }], [14, { state: 'progress', phase: 'install' }]].forEach(([n, o]) => queue(n, ev(o)));
         queue(20, ev({ state: 'done' }));

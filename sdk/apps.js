@@ -33,10 +33,9 @@ import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
-import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
 import { androidOfEntry, androidCommentKey, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
-import { openAndroidApp, LOADING_APP } from './android.js';
+import { openAndroidApp, launchAndroidEntry, LOADING_APP } from './android.js';
 
 const DESKTOP = 'desktop:';
 export const isLinuxApp = (id) => String(id).startsWith(DESKTOP);
@@ -271,12 +270,10 @@ export function launchApp(id) {
     // (androidsys.js); while it starts, LordOS's loading window shows first (sdk/android.js). The app itself opens
     // through its .desktop like any Linux app.
     if (androidPackageOfDesktop(desktopId)) {
+      // once Android can take it: started or thawed, its launcher up, tried again while no window maps (android.js)
       const run = () => {
-        const st = refreshAndroidSys();
-        if (!st.running || st.frozen) {
-          return ensureAndroid().then(() => launchLinux(desktopId), (e) => { notify({ app: 'settings', title: errorText(e) }); return false; });
-        }
-        return launchLinux(desktopId);
+        const r = launchAndroidEntry(desktopId, () => launchLinux(desktopId));
+        return r && typeof r.then === 'function' ? r.catch((e) => { notify({ app: 'settings', title: errorText(e) }); return false; }) : r;
       };
       const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
       if (droid) return openAndroidApp(droid, run);

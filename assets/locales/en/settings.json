@@ -179,7 +179,7 @@
   "keywords.notifications": "notifications alerts banners do not disturb focus sound",
   "keywords.power": "battery energy power profile low power performance sleep suspend lid power button screen off",
   "keywords.printers": "printer print scanner scan cups queue airprint",
-  "keywords.privacy": "privacy permissions camera microphone security tcc",
+  "keywords.privacy": "privacy permissions camera microphone security tcc firewall",
   "keywords.session": "log out quit",
   "keywords.sharing": "remote desktop remote access network lan browser share screen ssh remote login terminal",
   "keywords.cloud": "cloud online storage drive accounts sync files on demand share link webdav s3 sftp rclone",

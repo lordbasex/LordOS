@@ -179,7 +179,7 @@
   "keywords.notifications": "notiser aviseringar banderoller stör ej fokus ljud",
   "keywords.power": "batteri energi ström profil strömsnål prestanda vila viloläge lock strömknapp skärm av",
   "keywords.printers": "skrivare skriv ut skanner skanna cups kö airprint",
-  "keywords.privacy": "integritet behörigheter kamera mikrofon säkerhet tcc",
+  "keywords.privacy": "integritet behörigheter kamera mikrofon säkerhet tcc brandvägg firewall",
   "keywords.session": "logga ut avsluta",
   "keywords.sharing": "fjärrskrivbord fjärråtkomst nätverk lan webbläsare dela skärm ssh fjärrinloggning terminal",
   "keywords.cloud": "moln online lagring drive konton synka filer vid behov delningslänk webdav s3 sftp rclone",

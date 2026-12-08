@@ -24,6 +24,7 @@ import { wm } from './windows.js';
 import { setAndroidSource, refreshAndroid } from './android.js';
 import { androidSys, ensureAndroid } from './androidsys.js';
 import { launchApp, launcherAppsNow } from './apps.js';
+import { locale } from './i18n.js';
 import * as M from './androidmodel.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.android && lord.android.store && typeof lord.android.store.available === 'function' ? lord.android.store : null);
@@ -34,7 +35,13 @@ const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], li
 export const state = createStore({ ...EMPTY });
 export const assets = createStore({});
 const patch = (p) => state.set((s) => ({ ...s, ...p }));
-let raw = [];        // the last catalog() rows (re-read only after a refresh), adapted once into state.list
+let raw = [];        // the last catalog() rows (re-read after a refresh or a load), adapted once into state.list
+// lord-server reads the catalog from its cache on a worker (catalog() and repos() only queue that job, then answer what
+// it has: [] at the session's start, the old language's rows after a switch); its "load" event (or the refresh's it
+// waits for) says the rows are there. ws237 e2e: the Store showed no Android apps after login until a manual refresh.
+let loadAt = 0;      // when a load was expected (0: none); the pump runs until its event, or LOAD_WAIT_MS
+let loadEnded = false;   // a load ended (or its wait ran out) since the catalog was last asked for anew
+const LOAD_WAIT_MS = 60000;
 
 // ---- reading ----
 
@@ -74,8 +81,15 @@ function readCatalog() {
   const names = call(n.categories);
   const device = M.deviceOf(call(n.device));
   const repos = readRepos();
-  patch({ device, repos, names: names && typeof names === 'object' && !Array.isArray(names) ? names : {}, loaded: true, ...adapt(device, repos) });
+  // no rows yet, though a repository that is on was fetched before: lord-server is reading its cache (its load event
+  // re-reads it here); with nothing to read, or once that load ended, an empty catalog is the answer
+  if (M.awaitLoad(raw.length, repos, !!loadAt, loadEnded)) expectLoad();
+  const loaded = raw.length > 0 || !loadAt;
+  patch({ device, repos, names: names && typeof names === 'object' && !Array.isArray(names) ? names : {}, loaded, ...adapt(device, repos) });
 }
+function expectLoad() { loadAt = Date.now(); pumpOn(); }
+// the catalog asked for anew (another language, a repository switched): lord-server reads its cache again
+function reloadCatalog() { loadEnded = false; expectLoad(); readCatalog(); }
 
 const prefs = () => (settings.get().androidStore && typeof settings.get().androidStore === 'object' ? settings.get().androidStore : {});
 const setPrefs = (p) => settings.set((s) => ({ ...s, androidStore: { ...(s.androidStore && typeof s.androidStore === 'object' ? s.androidStore : {}), ...p } }));
@@ -144,6 +158,8 @@ export function setRepo(id, on) {
   if (!ok) patch({ msg: lastErrorMsg('') });
   const repos = readRepos();
   patch({ repos, ...adapt(state.get().device, repos) });
+  // lord-server reads its cache again (asj_set_repo): an already fetched repository's apps come with that load
+  if (ok) { loadEnded = false; expectLoad(); }
   // a repository turned on that has nothing yet: its catalog now
   if (ok && on && repos.some((r) => r.id === id && !(r.updated > 0))) refresh();
   return ok;
@@ -266,7 +282,13 @@ function pump() {
       assetRunning.delete(key);
       assets.set((m) => ({ ...m, [key]: e.ok ? e.file : '' }));
       assetsNext();
+    } else if (e.kind === 'load') {
+      // the catalog read from the cache (the session's first, or in a new language)
+      loadAt = 0;
+      loadEnded = true;
+      catalog = true;
     } else if (e.kind === 'refresh') {
+      loadAt = 0;
       next = { ...next, refreshing: 0, msg: e.ok ? null : { pkg: '', ok: false, key: M.errorKey(e.error), code: e.error } };
       setPrefs({ refreshedAt: Date.now() });
       catalog = true;
@@ -282,6 +304,8 @@ function pump() {
     }
   }
   if (next) patch(next);
+  // a load that never said so (lord-server answered nothing): what it has is shown, and the pump may stop
+  if (loadAt && Date.now() - loadAt > LOAD_WAIT_MS) { loadAt = 0; loadEnded = true; catalog = true; }
   if (catalog) readCatalog();
   if (reread) {
     readRecord();
@@ -292,7 +316,7 @@ function pump() {
     if (state.get().gone.length) watchGone();
   }
   const st = state.get();
-  if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size) { clearInterval(timer); timer = 0; }
+  if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size && !loadAt) { clearInterval(timer); timer = 0; }
 }
 
 // ---- the source of sdk/android.js ----
@@ -316,4 +340,14 @@ export function startAndroidStore() {
   state.subscribe(refreshAndroid);
   let on = !!androidSys.get().installed;
   androidSys.subscribe(() => { const now = !!androidSys.get().installed; if (now !== on) { on = now; refreshAndroid(); } });
+  // another language: lord-server reads the catalog's texts (names, summaries, categories) in it; asking for the
+  // catalog queues that load, and its event shows them (ws237: Spanish categories next to an Arabic Store)
+  let lang = locale.get().lang;
+  locale.subscribe(() => {
+    const now = locale.get().lang;
+    if (now === lang) return;
+    lang = now;
+    // after this change reached lord-server (lord.text.setLanguage, i18n.js's own subscriber)
+    if (state.get().loaded || raw.length) setTimeout(reloadCatalog, 0);
+  });
 }

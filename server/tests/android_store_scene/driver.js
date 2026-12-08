@@ -71,11 +71,15 @@
     step('categories: named in the person\'s language', ['games', 'writing', 'navigation'].every((k) => shownText(sdk.t(`android.cat.${k}`))),
       ['games', 'writing', 'navigation'].filter((k) => !shownText(sdk.t(`android.cat.${k}`))).join(', '));
     const list = A.state.get().list;
+    step('catalog: read again on lord-server\'s load event (empty at first, ws237)', globalThis.__androidStoreEmptyFirst === true && list.length > 0);
     step('one card per package, F-Droid first, also in IzzyOnDroid', list.filter((a) => a.id === 'org.example.melody').length === 1
       && list.find((a) => a.id === 'org.example.melody').repo === 'fdroid' && list.find((a) => a.id === 'org.example.melody').alsoIn.join() === 'izzyondroid');
     step('ARM-only: says it won\'t run, no Install', !!inCard('Armada', sdk.t('android.compat.wontRun')) && !inCard('Armada', sdk.t('android.action.install')));
     step('installed with an update: Update', !!inCard('Parley', sdk.t('android.action.update')));
     step('a job started before the Store opened shows its phase', !!shownText(sdk.t('android.phase.download', { pct: 42 })));
+    // (the cards came with the load event, their icons a moment after)
+    const pics = () => Object.values(sdk.androidStore.assets.get()).filter((f) => typeof f === 'string' && f.endsWith('.png')).length;
+    for (let i = 0; i < 20 && pics() < 4; i++) await sleep(250);
     step('icons: the catalog pictures came through asset()', Object.values(sdk.androidStore.assets.get()).filter((f) => typeof f === 'string' && f.endsWith('.png')).length >= 4);
     step('home: no error line (a second refresh while one runs is not a failure)', !shownStart(sdk.t('android.err.other', { code: '' }).slice(0, 8)) && !A.state.get().msg);
     step('Updates badge counts Android', !!shownText(sdk.t('store.page.updates')) && sdk.androidModel.updatesOf(A.state.get().list, A.state.get().record).length === 1);
@@ -109,6 +113,20 @@
     await sleep(600);
     step('install: done, the record read again', !!A.state.get().record['org.example.jotter']);
     step('install: the card says Open', !!inCard('Jotter', sdk.t('android.action.open')));
+
+    // ws237: Android stopped while an install waited for it: the card says why (not only the app's page), and so does
+    // Store → Installed, where the app has no row
+    const offBtn = inCard('Offline', sdk.t('android.action.install'));
+    if (offBtn) await press(offBtn);
+    for (let i = 0; i < 40 && A.state.get().jobs['org.example.offline']; i++) await sleep(250);
+    await sleep(600);
+    const notRunning = sdk.t('android.err.notRunning');
+    step('a failed install says why on its card', !!inCard('Offline', notRunning) && !!inCard('Offline', sdk.t('android.action.install')));
+    await shot('card-failed');
+    await openStore({ page: 'installed' });
+    step('Store → Installed: a failed install named above the list', !!shownText(notRunning) && !!shownText('Offline'));
+    await openStore({ page: 'src:android' });
+    A.clearMsg();
 
     // an app's page: Adsy (IzzyOnDroid, anti-features)
     const adsy = shownText('Adsy');
@@ -202,6 +220,12 @@
     await sleep(400);
     step('a repository off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'izzyondroid' && a.id === 'org.example.adsy'));
     A.setRepo('izzyondroid', true);
+
+    // ws237: another language brings the catalog's texts in it (the categories stayed Spanish in an Arabic Store)
+    const other = rtl ? 'en' : 'es';
+    sdk.setLanguage(other);
+    for (let i = 0; i < 24 && A.state.get().names.Multimedia !== `Multimedia (${other})`; i++) await sleep(250);
+    step('another language: the catalog read again in it', A.state.get().names.Multimedia === `Multimedia (${other})`, A.state.get().names.Multimedia);
 
     log('done');
   })();

@@ -230,6 +230,12 @@ t('search, categories, order', () => {
 t('anti-features and permissions', () => {
   assert.deepEqual(M.antiFeatureRows(['Ads', 'Ads', 'KnownVuln', 'SomethingNew', 7]).map((r) => [r.key, r.danger]),
     [['android.anti.Ads', false], ['android.anti.KnownVuln', true], ['android.anti.other', false]]);
+  // every id F-Droid's and IzzyOnDroid's indexes define has its own words (ws237: Tubular's SourceArchived was generic)
+  const idx = ['Ads', 'ApplicationDebuggable', 'DisabledAlgorithm', 'KnownVuln', 'NSFW', 'NoSourceSince', 'NonFreeAdd', 'NonFreeAssets',
+    'NonFreeComp', 'NonFreeDep', 'NonFreeNet', 'SourceArchived', 'TetheredNet', 'Tracking', 'UpstreamNonFree'];
+  assert.deepEqual(M.antiFeatureRows(idx).filter((r) => r.key === 'android.anti.other').map((r) => r.id), []);
+  const enA = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  assert.deepEqual(M.ANTI.filter((a) => !enA[`anti.${a}`]), []);
   assert.ok(M.needsConfirm({ anti: ['KnownVuln'] }));
   assert.ok(!M.needsConfirm({ anti: ['Tracking'] }));
   assert.ok(!M.needsConfirm(null));
@@ -321,6 +327,26 @@ t('the catalog is fetched again after a day', () => {
   assert.equal(M.refreshDue([{ id: 'fdroid', on: true, updated: 0 }], 1000, 1001), true);  // a repository on with nothing accepted
   assert.equal(M.refreshDue([{ id: 'fdroid', on: false, updated: 0 }], 0, 5), false);     // every repository off: nothing
   assert.equal(M.refreshDue(null, 0, 5), false);
+});
+
+t('an empty catalog while lord-server reads its cache (ws237: nothing after login)', () => {
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: true, updated: 5 }]), true);           // fetched before: a load comes
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: true, updated: 0 }]), false);          // never fetched: empty is the answer
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: false, updated: 5 }]), false);         // off: nothing to read
+  assert.equal(M.catalogPending(null), false);
+  // the Store waits for the load only until one ended: an empty cache shows the empty catalog, not "Loading…" for ever
+  const on = [{ id: 'fdroid', on: true, updated: 5 }];
+  assert.equal(M.awaitLoad(0, on, false, false), true);                                   // nothing yet: wait for it
+  assert.equal(M.awaitLoad(0, on, true, false), false);                                   // already waiting
+  assert.equal(M.awaitLoad(0, on, false, true), false);                                   // a load ended with no rows
+  assert.equal(M.awaitLoad(12, on, false, false), false);                                 // rows came
+  assert.equal(M.awaitLoad(0, [{ id: 'fdroid', on: true, updated: 0 }], false, false), false);
+  // its end reaches the Store: a "load" event ends like any job (applyEvents), with no package
+  const r = M.applyEvents({}, [{ job: 9, kind: 'load', state: 'done' }]);
+  assert.deepEqual(r.jobs, {});
+  assert.equal(r.ended.length, 1);
+  assert.equal(r.ended[0].kind, 'load');
+  assert.equal(r.ended[0].ok, true);
 });
 
 t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {

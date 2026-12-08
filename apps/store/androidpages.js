@@ -94,16 +94,31 @@ function Outcome({ pkg, name }) {
 }
 
 // Store → Installed (every app, apps/store/index.jsx): an Android row's own outcome under it (a removal that failed says
-// why there: ws235's first Remove ended with an error nobody saw), and above the list "<name> was removed" once its
-// row went away (only that: any other outcome has its row, or belongs to the section's own pages).
+// why there: ws235's first Remove ended with an error nobody saw), and above the list the outcome of an app that has no
+// row there: "<name> was removed" once its row went away, or a failed install, named (ws237: an install that failed
+// because Android was stopped said so only on the app's own page).
 export const AndroidRowOutcome = ({ pkg, name }) => h(Outcome, { pkg, name });
 export function AndroidListOutcome({ shown }) {
   const th = useTheme();
-  const msg = useStore(A.state, (s) => (s.msg && s.msg.ok && s.msg.key === 'android.done.removed' && s.msg.pkg && !shown.includes(s.msg.pkg) ? s.msg : null));
+  const msg = useStore(A.state, (s) => (s.msg && s.msg.pkg && !shown.includes(s.msg.pkg) && (!s.msg.ok ? true : s.msg.key === 'android.done.removed') ? s.msg : null));
   if (!msg) return null;
   const app = A.state.get().byId.get(msg.pkg);
-  return h(View, { style: { marginBottom: spacing.m } },
-    h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name: (app && app.name) || msg.pkg, code: msg.code || '' })));
+  const name = (app && app.name) || msg.pkg;
+  return h(View, { style: { marginBottom: spacing.m, gap: 2 } },
+    msg.ok ? null : h(Text, { style: { fontSize: typeScale.callout, fontWeight: 600, color: th.text, textAlign: 'start' } }, name),
+    h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name, code: msg.code || '' })));
+}
+
+// A card's own failure (ws237 e2e: an install that failed because Android was stopped went back to Install without a
+// word on the home and the search; only the app's page said why): one line under its name, instead of its category
+function CardFailure({ app, cat }) {
+  const th = useTheme();
+  const msg = useStore(A.state, (s) => (s.msg && !s.msg.ok && s.msg.pkg === app.id ? s.msg : null));
+  const line = { fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' };
+  // wrapped, never cut: the reason is the point
+  if (msg) return h(Text, { accessibilityLabel: t(msg.key, { name: app.name, code: msg.code || '' }),
+    style: { ...line, whiteSpace: 'normal', lineHeight: 1.3, color: RED } }, t(msg.key, { name: app.name, code: msg.code || '' }));
+  return cat ? h(Text, { style: { ...line, color: th.textDim } }, cat) : null;
 }
 
 // The card's or the page's main control. onAsk: an app with a known vulnerability asks first (on its page; a card
@@ -139,7 +154,7 @@ export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
   h(StoreIcon, { app, size: 52 }),
   h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
     h(Text, { style: { fontSize: 14, fontWeight: 650, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, app.name),
-    cat ? h(Text, { style: { fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, cat) : null),
+    h(CardFailure, { app, cat })),
   h(Action, { app, onOpen }));
 });
 
@@ -404,6 +419,7 @@ export function AndroidInstalled({ query = '', onOpen }) {
   return h(View, null,
     h(OffNotice),
     h(Outcome, { pkg: '' }),
+    h(AndroidListOutcome, { shown: shown.map((r) => r.pkg) }),
     rows.length ? h(View, { style: { marginBottom: spacing.xl, marginTop: spacing.m } },
       h(Header, { th, count: rows.length }, t('android.store.installedTitle')),
       shown.length ? h(GroupBox, null, ...shown.map((r) => h(View, { key: r.pkg }, h(AndroidRow, { row: r, onOpen }), h(Outcome, { pkg: r.pkg, name: r.name }))))

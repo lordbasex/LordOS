@@ -179,7 +179,7 @@
   "keywords.notifications": "bildirimler uyarılar afişler rahatsız etme odak ses",
   "keywords.power": "pil enerji güç profili düşük güç performans uyku askıya alma kapak güç düğmesi ekran kapatma",
   "keywords.printers": "yazıcı yazdır tarayıcı tara cups kuyruk airprint",
-  "keywords.privacy": "gizlilik izinler kamera mikrofon güvenlik tcc",
+  "keywords.privacy": "gizlilik izinler kamera mikrofon güvenlik tcc güvenlik duvarı firewall",
   "keywords.session": "oturumu kapat çık",
   "keywords.sharing": "uzak masaüstü uzaktan erişim ağ lan tarayıcı ekran paylaş ssh uzaktan giriş terminal",
   "keywords.cloud": "bulut çevrimiçi depolama sürücü hesaplar eşitleme isteğe bağlı dosyalar paylaşım bağlantısı webdav s3 sftp rclone",
