@@ -26,14 +26,14 @@ eq('open: running', r.s.phase, 'running');
 
 // a window, then closed: frozen after the grace, stopped after the idle minutes
 const t0 = 1000000;
-r = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'windows', count: 1, now: t0 + 40000 }, { type: 'windows', count: 0, now: t0 + 60000 },
+r = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'sync', running: true, ready: true, now: t0 + 10000 }, { type: 'windows', count: 1, now: t0 + 40000 }, { type: 'windows', count: 0, now: t0 + 60000 },
   { type: 'tick', now: t0 + 60000 + M.FREEZE_GRACE_MS - 1, idleMinutes: 10 }, { type: 'tick', now: t0 + 60000 + M.FREEZE_GRACE_MS, idleMinutes: 10 },
   { type: 'tick', now: t0 + 60000 + 10 * 60000 - 1, idleMinutes: 10 }, { type: 'tick', now: t0 + 60000 + 10 * 60000, idleMinutes: 10 }]);
-eq('lifecycle actions', r.acts, ['start', null, null, null, 'freeze', null, 'stop']);
+eq('lifecycle actions', r.acts, ['start', null, null, null, null, 'freeze', null, 'stop']);
 eq('stopped at the end', r.s.phase, 'stopped');
 
 // a window closed and opened again within the grace: never frozen
-r = run({ phase: 'running', windows: 1, idleSince: 0 }, [{ type: 'windows', count: 0, now: 100 }, { type: 'windows', count: 1, now: 2000 },
+r = run({ phase: 'running', windows: 1, idleSince: 0, readySince: 1 }, [{ type: 'windows', count: 0, now: 100 }, { type: 'windows', count: 1, now: 2000 },
   { type: 'tick', now: 100 + M.FREEZE_GRACE_MS + 10 }]);
 eq('reopened in the grace', r.acts, [null, null, null]);
 
@@ -56,7 +56,31 @@ eq('5 minutes', r.acts, ['stop']);
 
 // sync from lord.android.state()
 eq('sync frozen', M.step(M.initial(), { type: 'sync', running: true, frozen: true }).state.phase, 'frozen');
-eq('sync stopped', M.step({ phase: 'running', windows: 0, idleSince: 9 }, { type: 'sync', running: false }).state, { phase: 'stopped', windows: 0, idleSince: 0 });
+eq('sync stopped', M.step({ phase: 'running', windows: 0, idleSince: 9 }, { type: 'sync', running: false }).state, { phase: 'stopped', windows: 0, idleSince: 0, readySince: 0 });
+
+// booting: never frozen before the launcher is up, nor START_GRACE_MS after it (a fresh start whose app window isn't
+// mapped yet; the maintainer's PC, ws233: frozen 5 s into a start)
+r = run(M.initial(), [{ type: 'open', now: 0 }, { type: 'windows', count: 0, now: 1 }, { type: 'sync', running: true, ready: false, now: 1000 },
+  { type: 'tick', now: 60000, idleMinutes: 10 }, { type: 'tick', now: 10 * 60000, idleMinutes: 10 }]);
+eq('booting: never frozen', r.acts, ['start', null, null, null, null]);
+const tr = 700000;
+r = run(r.s, [{ type: 'sync', running: true, ready: true, now: tr }, { type: 'tick', now: tr + M.START_GRACE_MS - 1 },
+  { type: 'tick', now: tr + M.START_GRACE_MS }]);
+eq('frozen only after the start grace', r.acts, [null, null, 'freeze']);
+eq('readySince kept', r.s.readySince, tr);
+r = run({ phase: 'running', windows: 0, idleSince: 0, readySince: 0 }, [{ type: 'sync', running: true, ready: true, now: 50 },
+  { type: 'windows', count: 1, now: 60 }, { type: 'windows', count: 0, now: 50000 }, { type: 'tick', now: 50000 + M.FREEZE_GRACE_MS - 1 },
+  { type: 'tick', now: 50000 + M.FREEZE_GRACE_MS }]);
+eq('after the start grace: the usual idle grace', r.acts, [null, null, null, null, 'freeze']);
+eq('not ready again: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: true, ready: false, now: 9 }).state.readySince, 0);
+eq('stopped: readySince cleared', M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 5 }, { type: 'sync', running: false, now: 9 }).state.readySince, 0);
+
+// busy (an install): never frozen or stopped meanwhile; afterwards the usual rules
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true },
+  { type: 'tick', now: 1e9 + 1, idleMinutes: 5 }]);
+eq('busy: not frozen', r.acts, [null, 'freeze']);
+r = run({ phase: 'frozen', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true }]);
+eq('busy: not stopped', r.acts, [null]);
 
 // ids
 eq('window ids', ['waydroid.org.fdroid.fdroid', 'Waydroid', 'waydroid.', 'org.gnome.X', ''].map(M.isAndroidWindowId), [true, true, false, false, false]);

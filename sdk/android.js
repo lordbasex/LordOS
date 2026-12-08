@@ -17,7 +17,7 @@
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
-import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
+import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy } from './androidsys.js';
 
 export const LOADING_APP = 'androidstart';
 
@@ -29,8 +29,10 @@ const call = (fn, ...a) => { try { return typeof fn === 'function' ? fn(...a) : 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 export function refreshAndroid() {
-  if (!source) { androidState.set({ ...EMPTY }); return; }
+  if (!source) { androidState.set({ ...EMPTY }); setAndroidJobsBusy(false); return; }
   const st = obj(call(source.store));
+  // an install or removal running: the lifecycle doesn't freeze or stop Android under it (androidsysmodel.js, busy)
+  setAndroidJobsBusy(Object.keys(obj(st.jobs)).length > 0);
   androidState.set({
     phase: bootPhase(call(source.phase)),
     available: true,

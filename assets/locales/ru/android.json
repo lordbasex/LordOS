@@ -46,6 +46,8 @@
   "settings.removed": "Android удалён.",
   "settings.removing": "Удаление Android…",
   "settings.needsPc": "Пока что приложениям Android нужен 64-битный ПК (x86-64).",
+  "settings.start": "Запустить Android",
+  "settings.starting": "Запуск Android…",
   "action.turnOn": "Включить",
   "action.install": "Установить",
   "action.update": "Обновить",

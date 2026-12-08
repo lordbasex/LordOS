@@ -45,6 +45,8 @@
   "settings.removed": "Android silindi.",
   "settings.removing": "Android silinir…",
   "settings.needsPc": "Hələlik Android tətbiqləri 64 bitlik PC (x86-64) tələb edir.",
+  "settings.start": "Android-i başlat",
+  "settings.starting": "Android başladılır…",
   "action.turnOn": "Yandır",
   "action.install": "Quraşdır",
   "action.update": "Yenilə",

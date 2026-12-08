@@ -45,6 +45,8 @@
   "settings.removed": "Az Android eltávolítva.",
   "settings.removing": "Az Android eltávolítása…",
   "settings.needsPc": "Az Android-alkalmazásokhoz egyelőre 64 bites PC (x86-64) kell.",
+  "settings.start": "Android indítása",
+  "settings.starting": "Az Android indítása…",
   "action.turnOn": "Bekapcsolás",
   "action.install": "Telepítés",
   "action.update": "Frissítés",

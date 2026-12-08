@@ -218,6 +218,27 @@ int main(void) {
     sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
     CHECK(!droida_shared(1000, sh_, sizeof sh_)[0], "a link is never followed");
 
+    /* ---- whether Android's launcher is up (launcher_s >= 0) and what it is busy with (busy=install only) ---- */
+    CHECK(droida_ready_parse(st1, strlen(st1)), "launcher up: ready");
+    static const char *const notready[] = { "pid=5\nlauncher_s=-1.00\n", "pid=5\n", "launcher_s=\n", "launcher_s=1.\n",
+        "launcher_s=.5\n", "launcher_s=1.2.3\n", "launcher_s=3x\n", "xlauncher_s=3\n", "launcher_s=1234567890123\n", NULL };
+    for (int i = 0; notready[i]; i++) CHECK(!droida_ready_parse(notready[i], strlen(notready[i])), "not ready: %s", notready[i]);
+    CHECK(droida_ready_parse("launcher_s=0", 12), "ready, no final newline");
+    char bz[16];
+    CHECK(!strcmp(droida_busy_parse("pid=1\nbusy=install\n", 20, bz, sizeof bz), "install"), "busy install");
+    static const char *const notbusy[] = { "busy=\n", "busy=installs\n", "busy=install \n", "busy=rm -rf\n", "xbusy=install\n", "pid=1\n", NULL };
+    for (int i = 0; notbusy[i]; i++) CHECK(!droida_busy_parse(notbusy[i], strlen(notbusy[i]), bz, sizeof bz)[0], "busy not taken: %s", notbusy[i]);
+    int rdy = 1;
+    sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=12.50\\nshared=on\\nbusy=install\\n' > " D "/run/1000/state");
+    droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
+    CHECK(rdy == 1 && !strcmp(sh_, "on") && !strcmp(bz, "install"), "state: ready, shared, busy from one read");
+    sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=-1.00\\n' > " D "/run/1000/state");
+    droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
+    CHECK(rdy == 0 && !sh_[0] && !bz[0], "state: booting");
+    sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
+    droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
+    CHECK(rdy == 0 && !sh_[0] && !bz[0], "state: a link is never followed");
+
     /* ---- X1: binder ---- */
     reset();
     droid_act_binder(&me, "x", 1);

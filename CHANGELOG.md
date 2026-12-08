@@ -21,11 +21,28 @@ In development (the latest release is 0.8.10.1-beta).
   `turnOnAndroid` refuses there too, before anything is downloaded or installed; an unknown architecture counts as not
   supported. Tests: `tests/android_sys_model_test.mjs` (x86_64 allowed; aarch64, arm64, armv7l, i686 and unknown
   refused).
+- **Settings → Android: Start Android when it is stopped** (`apps/settings/Android.jsx`; in development). With
+  Android on but stopped, the page showed "Not running" with no way to start it and no apps (the maintainer's PC,
+  ws233). It now has a **Start Android** button, the same on-demand start as opening an Android app (`ensureAndroid`,
+  the closed `android-start` action), and says "Starting Android…" meanwhile (all 35 languages).
+
 - **Release notes for `lordos-bridge-android`** (`tools/release/apt-repo.sh` header, `docs/RELEASING.md`
   "lordos-bridge-android"): it is built in LordOS-bridge with `packaging/lordos-bridge-android/build.sh --lordos-min
   <release>`, goes into both `apt-repo.sh build staging|live` lines next to `lordos`, amd64 only.
 
 ### Fixed
+
+- **Android was frozen while it started or installed an app** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`,
+  `sdk/android.js`, `server/src/droid/droid_admin.c`, `server/src/ui/js_droidsys.c`; in development). The lifecycle froze
+  Android 5 s after "no Android window" even while it was still booting (before its launcher was up, so before the app's
+  own window could map) or running an install: on the maintainer's PC (ws233) it froze a fresh start and a `pm install`.
+  Now it is never frozen before the launcher is up and 30 s more (`START_GRACE_MS`; the idle grace counts from then at
+  the earliest), nor frozen or stopped while Android is busy: lord-droid's state file says `busy=install`, or the
+  Store's Android install or removal job runs. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
+  number >= 0; lord-droid writes -1.00 until the home screen runs) and `busy` (only the word `install` is taken), read
+  with the same root-owned, no-link checks as `shared`. Tests: `tests/android_sys_model_test.mjs` (booting, the start
+  grace, busy, readySince cleared on a stop or a reboot) and `build/droid-admin-test` (`launcher_s` and `busy=` grammar,
+  one read of the state file, a link never followed).
 
 - **Tests: `webcalls-check` on a GPU without 3D** (`server/tests/webcalls_check.c`, `webcalls_check.py`; in
   development). With WPE WebKit `+4.4` the CI runner (PROXMOX2's VM 131, QEMU's 2D virtio-gpu) failed the loopback call:

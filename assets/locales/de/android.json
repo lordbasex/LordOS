@@ -45,6 +45,8 @@
   "settings.removed": "Android wurde entfernt.",
   "settings.removing": "Android wird entfernt …",
   "settings.needsPc": "Android-Apps brauchen vorerst einen 64-Bit-PC (x86-64).",
+  "settings.start": "Android starten",
+  "settings.starting": "Android wird gestartet …",
   "action.turnOn": "Einschalten",
   "action.install": "Installieren",
   "action.update": "Aktualisieren",

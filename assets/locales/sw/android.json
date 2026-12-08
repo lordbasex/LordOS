@@ -45,6 +45,8 @@
   "settings.removed": "Android imeondolewa.",
   "settings.removing": "Inaondoa Android…",
   "settings.needsPc": "Kwa sasa, programu za Android zinahitaji PC ya biti 64 (x86-64).",
+  "settings.start": "Anzisha Android",
+  "settings.starting": "Inaanzisha Android…",
   "action.turnOn": "Washa",
   "action.install": "Sakinisha",
   "action.update": "Sasisha",

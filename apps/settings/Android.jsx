@@ -8,7 +8,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, ensureAndroid, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -89,6 +89,14 @@ export function AndroidSettings() {
             <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
           </Actions>
         ) : null}
+        {/* stopped: start it here too (the same on-demand start as opening an Android app, sdk/androidsys.js) */}
+        {on && !st.running ? (
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.settings.start')} disabled={busy || !supported}
+              onClick={() => { setMsg(null); ensureAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) })); }} />
+          </Actions>
+        ) : null}
+        {st.busy === 'starting' ? <Note>{tr('android.settings.starting')}</Note> : null}
       </Section>
       {on ? (
         <Section title={tr('android.settings.whenTitle')} footer={tr('android.settings.whenFooter')}>

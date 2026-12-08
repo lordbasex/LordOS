@@ -45,6 +45,8 @@
   "settings.removed": "Android ہٹا دیا گیا۔",
   "settings.removing": "Android ہٹایا جا رہا ہے…",
   "settings.needsPc": "فی الحال Android ایپس کے لیے 64 بٹ پی سی (x86-64) درکار ہے۔",
+  "settings.start": "Android شروع کریں",
+  "settings.starting": "Android شروع ہو رہا ہے…",
   "action.turnOn": "آن کریں",
   "action.install": "انسٹال کریں",
   "action.update": "اپ ڈیٹ کریں",

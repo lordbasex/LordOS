@@ -45,6 +45,8 @@
   "settings.removed": "Android togs bort.",
   "settings.removing": "Tar bort Android…",
   "settings.needsPc": "Android-appar kräver tills vidare en 64-bitars dator (x86-64).",
+  "settings.start": "Starta Android",
+  "settings.starting": "Startar Android…",
   "action.turnOn": "Slå på",
   "action.install": "Installera",
   "action.update": "Uppdatera",

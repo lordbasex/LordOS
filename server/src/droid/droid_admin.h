@@ -116,6 +116,14 @@ int  droida_running(uid_t uid, int *frozen);
  * when there is no such line (not running, or an older lord-droid). Only those exact values are taken. */
 const char *droida_shared(uid_t uid, char *out, size_t n);
 const char *droida_shared_parse(const char *state, size_t len, char *out, size_t n);
+/* Whether Android's launcher is up: the state file's launcher_s= is a number >= 0 (lord-droid writes -1.00 until its
+ * home screen runs). The lifecycle never freezes Android before that (sdk/androidsysmodel.js). */
+int  droida_ready_parse(const char *state, size_t len);
+/* What Android is busy with, from the state file's busy= line: only "install" is taken; "" otherwise. While it is set
+ * the lifecycle doesn't freeze or stop Android. */
+const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n);
+/* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
+void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* 1 if some other uid's Android service runs */
 int  droida_others_running(uid_t uid);
 /* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).

@@ -45,6 +45,8 @@
   "settings.removed": "Naalis na ang Android.",
   "settings.removing": "Inaalis ang Android…",
   "settings.needsPc": "Sa ngayon, kailangan ng mga Android app ng 64-bit na PC (x86-64).",
+  "settings.start": "Simulan ang Android",
+  "settings.starting": "Sinisimulan ang Android…",
   "action.turnOn": "I-on",
   "action.install": "I-install",
   "action.update": "I-update",

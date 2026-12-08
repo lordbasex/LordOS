@@ -45,6 +45,8 @@
   "settings.removed": "Android a été supprimé.",
   "settings.removing": "Suppression d’Android…",
   "settings.needsPc": "Pour l’instant, les applications Android nécessitent un PC 64 bits (x86-64).",
+  "settings.start": "Démarrer Android",
+  "settings.starting": "Démarrage d’Android…",
   "action.turnOn": "Activer",
   "action.install": "Installer",
   "action.update": "Mettre à jour",

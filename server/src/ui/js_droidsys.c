@@ -2,7 +2,7 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared }
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
@@ -58,8 +58,12 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     }
     JS_SetPropertyStr(c, o, "memoryMiB", JS_NewInt64(c, mem / 1048576));
     JS_SetPropertyStr(c, o, "tasks", JS_NewInt64(c, tasks));
-    char shared[16];
-    JS_SetPropertyStr(c, o, "shared", JS_NewString(c, running ? droida_shared(uid, shared, sizeof shared) : ""));
+    char shared[16] = "", busy[16] = "";
+    int ready = 0;
+    if (running) droida_state(uid, shared, sizeof shared, &ready, busy, sizeof busy);
+    JS_SetPropertyStr(c, o, "shared", JS_NewString(c, shared));
+    JS_SetPropertyStr(c, o, "ready", JS_NewBool(c, running && ready));
+    JS_SetPropertyStr(c, o, "busy", JS_NewString(c, busy));
     return o;
 }
 
