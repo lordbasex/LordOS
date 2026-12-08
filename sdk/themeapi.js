@@ -237,7 +237,7 @@ function sanitizeOne(v, depth, budget) {
 }
 
 // props a theme never sets on a node (another app's terminal, window, video, pixels or a node's protection)
-const BLOCKED_PROPS = new Set(['session', 'surface', 'media', 'crop', 'pixels', 'wave', 'dangerouslySetInnerHTML']);
+const BLOCKED_PROPS = new Set(['session', 'surface', 'preview', 'media', 'crop', 'pixels', 'wave', 'dangerouslySetInnerHTML']);
 // an image: the theme's own assets/ or LordOS's "asset:" pictures, never a path elsewhere
 // (QA of 0.8.9.6.2, BUG-H) and the person's wallpaper as findWallpaper gives it: their own picture's copy or a catalog
 // picture LordOS downloaded, by those exact file names, never another path

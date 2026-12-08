@@ -4,7 +4,8 @@
  * nothing that would wake the session by itself. Every configure is printed with the milliseconds since that first
  * buffer was committed, so the script can check its size and that it came at once (in the same tick as the map).
  *
- *   droidplace-client APP_ID W H HOLD_MS
+ *   droidplace-client APP_ID W H HOLD_MS [ssd]
+ * ssd: asks for the theme's frame (xdg-decoration SERVER_SIDE), so the window's frame is larger than its content.
  * Prints on stdout: "commit" when the first buffer went, then "configure <ms> <w> <h>" for each configure after it.
  * Exit 2 when there is no Wayland display. Test only, never installed. */
 #include <stdio.h>
@@ -16,11 +17,13 @@
 #include <time.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
+#include "client/xdg-decoration-unstable-v1-client-protocol.h"
 
 static struct wl_display *dpy;
 static struct wl_compositor *comp;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wmbase;
+static struct zxdg_decoration_manager_v1 *decm;
 static double t0 = -1;
 static int conf_w, conf_h, have_conf;
 
@@ -35,6 +38,7 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char
     if (!strcmp(iface, wl_compositor_interface.name)) comp = wl_registry_bind(r, name, &wl_compositor_interface, 4);
     else if (!strcmp(iface, wl_shm_interface.name)) shm = wl_registry_bind(r, name, &wl_shm_interface, 1);
     else if (!strcmp(iface, xdg_wm_base_interface.name)) wmbase = wl_registry_bind(r, name, &xdg_wm_base_interface, ver < 5 ? ver : 5);
+    else if (!strcmp(iface, zxdg_decoration_manager_v1_interface.name)) decm = wl_registry_bind(r, name, &zxdg_decoration_manager_v1_interface, 1);
 }
 static void reg_remove(void *d, struct wl_registry *r, uint32_t n) { (void)d; (void)r; (void)n; }
 static const struct wl_registry_listener reg_l = { reg_global, reg_remove };
@@ -73,7 +77,8 @@ static struct wl_buffer *buffer(int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "usage: droidplace-client APP_ID W H HOLD_MS\n"); return 1; }
+    if (argc < 5) { fprintf(stderr, "usage: droidplace-client APP_ID W H HOLD_MS [ssd]\n"); return 1; }
+    int ssd = argc > 5 && !strcmp(argv[5], "ssd");
     const char *app = argv[1];
     int W = atoi(argv[2]), H = atoi(argv[3]), hold = atoi(argv[4]);
     if (W < 1 || H < 1 || W > 8192 || H > 8192) return 1;
@@ -91,6 +96,11 @@ int main(int argc, char **argv) {
     xdg_toplevel_add_listener(top, &top_l, NULL);
     xdg_toplevel_set_title(top, "Android app");
     xdg_toplevel_set_app_id(top, app);
+    if (ssd) {
+        if (!decm) { fprintf(stderr, "droidplace-client: no xdg-decoration\n"); return 2; }
+        struct zxdg_toplevel_decoration_v1 *deco = zxdg_decoration_manager_v1_get_toplevel_decoration(decm, top);
+        zxdg_toplevel_decoration_v1_set_mode(deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+    }
     wl_surface_commit(surf);
     wl_display_roundtrip(dpy);                                  /* the first configure (its size the app's choice) */
     struct wl_buffer *b = buffer(W, H);

@@ -9,15 +9,16 @@
 #      nothing is painted (it used to wait for the next frame something else drew: 11 to 46 s in a QA session);
 #   3. an ordinary Linux app with a remembered place (800x500): unchanged, it still reopens there, configured at once;
 #   4. an ordinary Linux app with no place: keeps the size it asked for;
-#   5. the Android app of case 1 again: still no place of its own (LordOS didn't save where it put it).
+#   5. the Android app of case 1 again: still no place of its own (LordOS didn't save where it put it);
+#   6. the app switcher open over two windows of an app with the theme's frame (its live cards are <Surface>s of the
+#      frame's size): neither window is configured to another size, painted (LORD_HEADLESS_DRAW=1) or not.
 # Run from server/. Exit 77 when something it needs is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server-test ] && [ -x build/droidplace-client ] || { echo "skipped: needs build/lord-server-test and build/droidplace-client"; exit 77; }
 command -v node >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || { echo "skipped: needs node and python3"; exit 77; }
 D=$(mktemp -d "${TMPDIR:-/tmp}/lordos-droidplace.XXXXXX") || exit 1
 chmod 700 "$D"
-P=''
-stop() { [ -n "$P" ] && { kill $P 2>/dev/null; sleep 0.3; kill -9 $P 2>/dev/null; }; [ -z "$DROIDPLACE_KEEP" ] && rm -rf "$D"; }
+stop() { pkill -f "$D/theme/theme.bundle.js" 2>/dev/null; [ -z "$DROIDPLACE_KEEP" ] && rm -rf "$D"; }
 trap stop EXIT
 node tests/droidplace_scene.mjs "$D/theme" >"$D/scene.log" 2>&1 || { echo "skipped: the scene needs node with esbuild (npm install)"; cat "$D/scene.log"; exit 77; }
 mkdir -p "$D/home/.config/lordos"
@@ -30,28 +31,48 @@ cat >"$D/home/.config/lordos/settings.json" <<'JSON'
   "linux:org.example.plain": {"d": "LordOS|LORD-1", "x": 60, "y": 80, "w": 800, "h": 500, "max": false}
  }}
 JSON
-env -u WAYLAND_DISPLAY -u DISPLAY -u XAUTHORITY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS -u LORD_HEADLESS_DRAW \
-    XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LANG=en_US.UTF-8 \
-    ./build/lord-server-test --headless 1280x720 --theme "$D/theme/theme.bundle.js" --timeout 90 --user "$(id -un)" >"$D/server.log" 2>&1 &
-P=$!
-python3 - "$D" <<'PY'
-import os, re, subprocess, sys, time, json
-d = sys.argv[1]
-shell = os.path.join(d, 'home/.cache/lordos/shell.log')
+python3 - "$D" "$(id -un)" <<'PY'
+import os, re, subprocess, sys, time, json, shutil
+d0, user = sys.argv[1], sys.argv[2]
+d = d0
+servers = []
+def start(sub, draw):
+    # a session of its own (runtime folder and home): its windowPlaces are the ones the first one was given
+    global d
+    d = os.path.join(d0, sub); os.makedirs(os.path.join(d, 'home/.config/lordos'), mode=0o700)
+    os.chmod(d, 0o700)
+    shutil.copy(os.path.join(d0, 'home/.config/lordos/settings.json'), os.path.join(d, 'home/.config/lordos/settings.json'))
+    env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'DISPLAY', 'XAUTHORITY', 'LORD_SESSIOND', 'LORDOS_SESSIOND', 'DBUS_SESSION_BUS_ADDRESS', 'LORD_HEADLESS_DRAW')}
+    env.update(XDG_RUNTIME_DIR=d, HOME=os.path.join(d, 'home'), LORD_GPU='0', LANG='en_US.UTF-8')
+    if draw: env['LORD_HEADLESS_DRAW'] = '1'
+    log = open(os.path.join(d, 'server.log'), 'w')
+    servers.append(subprocess.Popen(['./build/lord-server-test', '--headless', '1280x720', '--theme', os.path.join(d0, 'theme/theme.bundle.js'),
+        '--timeout', '90', '--user', user], env=env, stdout=log, stderr=subprocess.STDOUT))
+def stop():
+    for p in servers:
+        if p.poll() is None: p.terminate()
+        try: p.wait(3)
+        except subprocess.TimeoutExpired: p.kill()
 def logs():
     out = ''
-    for f in (shell, os.path.join(d, 'server.log')):
+    for f in (os.path.join(d, 'home/.cache/lordos/shell.log'), os.path.join(d, 'server.log')):
         try: out += open(f, errors='replace').read()
         except OSError: pass
     return out
+def ready():
+    t0 = time.time()
+    while time.time() - t0 < 60 and 'SCENE ready' not in logs(): time.sleep(0.2)
+    return re.search(r'SCENE ready area=(-?\d+),(-?\d+),(\d+),(\d+)', logs())
+def socket_env():
+    sock = next((f for f in os.listdir(d) if re.fullmatch(r'wayland-\d+', f)), None)
+    return dict(os.environ, WAYLAND_DISPLAY=sock, XDG_RUNTIME_DIR=d) if sock else None
+start('unseen', False)
 t0 = time.time()
-while time.time() - t0 < 60 and 'SCENE ready' not in logs(): time.sleep(0.2)
-m = re.search(r'SCENE ready area=(-?\d+),(-?\d+),(\d+),(\d+)', logs())
-if not m: print(logs()[-3000:]); print('FAIL: the scene never got ready'); sys.exit(1)
+m = ready()
+if not m: print(logs()[-3000:]); print('FAIL: the scene never got ready'); stop(); sys.exit(1)
 ax, ay, aw, ah = map(int, m.groups())
-sock = next((f for f in os.listdir(d) if re.fullmatch(r'wayland-\d+', f)), None)
-if not sock: print('FAIL: no Wayland socket'); sys.exit(1)
-env = dict(os.environ, WAYLAND_DISPLAY=sock, XDG_RUNTIME_DIR=d)
+env = socket_env()
+if not env: print('FAIL: no Wayland socket'); stop(); sys.exit(1)
 bad = 0
 def fail(m):
     global bad; bad += 1; print('FAIL: ' + m)
@@ -96,10 +117,27 @@ if a and a.get('person') is True: fail(f'5. LordOS saved where it put an Android
 confs, rects = run('waydroid.org.example.auto', 921, 576)
 if last_size(confs) != (921, 576): fail(f'5. the Android app opened again keeps its own size: {confs}')
 else: print('ok: 5. opened again, the Android app still gets its own size (nothing saved for it)')
-if 'droidplace' in logs() and 'Segmentation' in logs(): fail('a crash in the log')
+if servers[-1].poll() is not None: fail('lord-server died')
+stop()
+
+# 6. the app switcher over two framed windows of one app, painted and not
+for mode in ('drawn', 'unseen2'):
+    start(mode, mode == 'drawn')
+    if not ready(): fail(f'6 ({mode}): the scene never got ready'); stop(); continue
+    env = socket_env()
+    cl = [subprocess.Popen(['./build/droidplace-client', 'waydroid.org.example.switch', '600', '400', '6000', 'ssd'], env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+    outs = [c.communicate(timeout=30)[0] for c in cl]
+    L = logs()
+    if 'SCENE switcher open 2' not in L or 'SCENE switcher closed' not in L: fail(f'6 ({mode}): the switcher never opened over both windows'); stop(); continue
+    sizes = [[tuple(map(int, l.split()[2:])) for l in o.splitlines() if l.startswith('configure ')] for o in outs]
+    wrong = [x for c in sizes for x in c if x != (600, 400)]
+    if wrong: fail(f'6 ({mode}): a window configured to another size while the switcher showed it: {sizes}')
+    else: print(f'ok: 6. ({mode}) the app switcher\'s live cards never changed their windows\' size: every configure 600x400')
+    if servers[-1].poll() is not None: fail('lord-server died')
+    stop()
 sys.exit(1 if bad else 0)
 PY
 R=$?
-kill -0 $P 2>/dev/null || { echo "FAIL: lord-server died"; tail -20 "$D/server.log"; R=1; }
-[ $R = 0 ] && echo "droid placement headless: ok" || grep -E "SCENE|rror" "$D/home/.cache/lordos/shell.log" "$D/server.log" 2>/dev/null | tail -30
+[ $R = 0 ] && echo "droid placement headless: ok" || grep -E "SCENE|rror" "$D"/*/home/.cache/lordos/shell.log "$D"/*/server.log 2>/dev/null | tail -30
 exit $R

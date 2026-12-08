@@ -36,6 +36,7 @@ const theme = process.argv[3] || 'default';
 const P = (f) => JSON.stringify(path.join(root, f));
 const driver = `
 import { windows, screenDisplays, workAreaOf } from ${P('sdk/index.js')};
+import { switcherState } from ${P('sdk/appswitcher.jsx')};
 const log = (s) => console.log('SCENE ' + s);
 const fr = (w) => [w.x, w.y, w.w, w.h].map(Math.round).join(',');
 let last = {};
@@ -45,6 +46,20 @@ windows.subscribe(() => {
     const k = fr(w) + ' max=' + (w.maximized ? 1 : 0);
     if (last[w.id] !== k) { last[w.id] = k; log('win ' + w.id + ' app=' + (w.args?.appId || '') + ' t=' + Math.round(lord.now()) + ' rect=' + k); }
   }
+});
+// two windows of waydroid.org.example.switch: the app switcher opens on them for 2.5 s, with a live card (a <Surface> of
+// the frame's size) for each window, as Alt+Tab shows them
+let switched = false;
+windows.subscribe(() => {
+  const mine = windows.get().filter((w) => w.args?.appId === 'waydroid.org.example.switch');
+  if (switched || mine.length < 2) return;
+  switched = true;
+  setTimeout(() => {
+    const list = windows.get().filter((w) => w.args?.appId === 'waydroid.org.example.switch');
+    switcherState.set({ items: [{ key: 'switch', name: 'Switch', win: list[0].id, Icon: () => null, windows: list }], index: 0, pick: 0, hold: false });
+    log('switcher open ' + list.length);
+    setTimeout(() => { switcherState.set(null); log('switcher closed'); }, 2500);
+  }, 600);
 });
 setTimeout(() => { const d = screenDisplays()[0]; const a = workAreaOf(d); log('ready area=' + [a.x, a.y, a.w, a.h].map(Math.round).join(',')); }, 3000);
 `;

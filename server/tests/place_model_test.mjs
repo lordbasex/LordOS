@@ -1,6 +1,6 @@
 // place_model_test.mjs — a window comes back on the display it was on, or somewhere visible when that one is gone.
 import assert from 'node:assert';
-import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES, personPlacesOnly, personPlaced, normalFrame } from '../../sdk/placemodel.js';
+import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES, personPlacesOnly, personPlaced, normalFrame, personFrame } from '../../sdk/placemodel.js';
 
 const A = { id: 1, name: 'Dell U2415', connector: 'HDMI-A-1', x: 0, y: 0, w: 1920, h: 1080, main: true };
 const B = { id: 2, name: 'LG 27', connector: 'DP-1', x: 1920, y: 0, w: 2560, h: 1440 };
@@ -62,6 +62,18 @@ assert.equal(personPlaced({ x: 0, y: 28, w: 640, h: 610, snapped: 'left', restor
 assert.equal(personPlaced({ ...opened }, null), false, 'nothing noted: never taken for the person');
 assert.equal(personPlaced(null, opened), false);
 assert.deepEqual(normalFrame({ x: 1, y: 2, w: 3, h: 4, oskFrame: { x: 5 } }), { x: 5 });
+// a move counts only when the person made it (windows.js onPersonMove): what is saved is the frame at that moment
+// (personFrame), so a tiler or the theme moving the window later, or before any person's move, saves nothing
+const tiled = { x: 640, y: 28, w: 640, h: 610 };                 // a tiler put the window in a slot: no person's move
+assert.equal(personPlaced(personFrame(undefined), opened), false, 'no person move, whatever the tiler did');
+const dragged = personFrame({ ...opened, x: 300, y: 90 });
+assert.deepEqual(dragged, { x: 300, y: 90, w: 921, h: 576, maximized: false });
+assert.equal(personPlaced(dragged, opened), true, 'the person dragged it');
+assert.equal(personPlaced(personFrame({ ...opened, x: 181 }), opened), false, 'a drag that ended where it began');
+assert.deepEqual(personFrame({ ...tiled, snapped: 'right', restore: { ...dragged } }), { ...dragged, maximized: false }, 'snapped by Super+arrow: its normal frame');
+assert.equal(personFrame({ ...opened, maximized: true }).maximized, true);
+assert.equal(personFrame({ x: NaN, y: 0, w: 1, h: 1 }), null);
+assert.equal(personFrame(null), null);
 // the mark survives a settings round trip; anything but true is no mark
 assert.equal(cleanPlace({ ...p, person: true }).person, true);
 assert.equal('person' in cleanPlace({ ...p, person: 'yes' }), false);

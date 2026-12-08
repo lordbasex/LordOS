@@ -119,6 +119,8 @@ typedef struct Node {
     uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
     uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
                                  * cube/trigger.h) */
+    uint8_t surface_preview;    /* NODE_SURFACE <Surface preview>: a live picture of the window elsewhere (the app switcher's
+                                 * card): painted, but never the window's own node, so its box never sizes the app (wl.c) */
     uint8_t hands_black;        /* black in the AI agent's screenshot being taken now (hands/handsmark.c sets and clears it) */
     uint8_t rtl;                /* effective direction (computed in layout) */
     uint8_t own_tf, has_tf;     /* it has a scale/rotate; it or an ancestor has one (tf is set) */

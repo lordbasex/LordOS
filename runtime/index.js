@@ -113,6 +113,8 @@ function applyProps(inst, prev, next) {
   if (prev.src !== next.src) lord.setProp(inst.id, 'src', next.src ?? null);
   if (prev.session !== next.session) lord.setProp(inst.id, 'session', next.session ?? 0);
   if (prev.surface !== next.surface) lord.setProp(inst.id, 'surface', next.surface ?? 0);
+  // <Surface preview>: a live picture of a window shown elsewhere (the app switcher); its size is never the window's
+  if (inst.type === 'surface' && !!prev.preview !== !!next.preview) lord.setProp(inst.id, 'preview', !!next.preview);
   if (prev.media !== next.media) lord.setProp(inst.id, 'media', next.media ?? 0);
   // <MediaView crop={[x, y, w, h]}>: only that part of the picture (Machines' apps mode); compared by value
   const pc = prev.crop, nc = next.crop;

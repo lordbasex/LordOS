@@ -42,6 +42,14 @@ export function cleanPlace(p) {
 // decides where its own windows open.
 export const personPlacesOnly = (key) => typeof key === 'string' && /^(?:linux|desktop):waydroid\./i.test(key);
 
+// What a person's move leaves (windows.js onPersonMove): the window's normal frame and whether it is maximized, at that
+// moment. Window memory saves an Android app's place from this, never from where a tiler or the theme put it later.
+export function personFrame(w) {
+  if (!w) return null;
+  const f = normalFrame(w);
+  return [f.x, f.y, f.w, f.h].every(Number.isFinite) ? { x: f.x, y: f.y, w: f.w, h: f.h, maximized: !!(w.oskFrame ? w.oskFrame.maximized : w.maximized) } : null;
+}
+
 // Whether the person moved or resized a window: its normal frame (normalFrame, screen coordinates) differs from the one
 // it was given when it opened, or last took by itself (auto: { x, y, w, h }); a pixel of rounding is no move. Without an
 // auto frame (a window that opened before this was noted) nothing says the person did it.

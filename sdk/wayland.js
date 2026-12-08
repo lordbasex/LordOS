@@ -9,7 +9,7 @@
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
 import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopFocus,
-  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked } from './windows.js';
+  transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked, personMoved } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -89,7 +89,11 @@ addListener('pointermove', (e) => {
   if (E & 1) { hh = Math.max(100, f.h - dy); y = f.y + f.h - hh; }
   wm.setFrame(drag.id, { x, y, w: ww, h: hh });
 });
-addListener('pointerup', () => { drag = null; });
+addListener('pointerup', () => {
+  // a JS drag the person made (the C one wasn't possible): the window's place is theirs (sdk/windowmemory.js)
+  if (drag && drag.start && drag.start.f) { const cur = wm.get(drag.id), f = cur && wm.frame(cur), s = drag.start.f; if (f && (f.x !== s.x || f.y !== s.y || f.w !== s.w || f.h !== s.h)) personMoved(drag.id); }
+  drag = null;
+});
 // A Linux app's drag released over a LordOS app's view that takes files or text (its onFilesDrop(paths, how) and
 // onTextDrop(text, how), as for a drag from Files: Terminal pastes a browser's link). Files and the desktop claim
 // their own (folders); the first to claim takes it, and a drop nobody takes is cancelled (wayland.takeDrop).
