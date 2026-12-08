@@ -43,6 +43,7 @@
   "settings.cancel": "取消",
   "settings.removed": "已移除 Android。",
   "settings.removing": "正在移除 Android…",
+  "settings.needsPc": "目前，Android 应用需要 64 位 PC (x86-64)。",
   "action.turnOn": "开启",
   "action.install": "安装",
   "action.update": "更新",

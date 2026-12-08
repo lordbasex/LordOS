@@ -44,6 +44,7 @@
   "settings.cancel": "Peruuta",
   "settings.removed": "Android poistettiin.",
   "settings.removing": "Poistetaan Androidia…",
+  "settings.needsPc": "Android-sovellukset vaativat toistaiseksi 64-bittisen PC:n (x86-64).",
   "action.turnOn": "Ota käyttöön",
   "action.install": "Asenna",
   "action.update": "Päivitä",

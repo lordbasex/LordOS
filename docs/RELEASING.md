@@ -480,6 +480,24 @@ and nothing to sign beyond the APT repository's own signature.
   VM installed from the new ISO: neither is in the launcher, search offers both from the Store, and Install, Open and
   Remove work from Store → LordOS apps (Remove refused while a machine runs).
 
+## lordos-bridge-android
+
+(0.8.10.x; AGENTS.md "Android (stage A1)".) Settings → Android's "Turn on Android apps" installs
+`lordos-bridge-android` by name from the LordOS APT repository (`pkg-install lordos-bridge-android`,
+`sdk/androidsys.js`): `/usr/lib/lordos/bin/lord-droid`, which only `admin.c`'s closed `android-*` actions run as root,
+and `/usr/lib/lordos/bin/lord-droid-wm`, which lord-server runs as the person.
+
+- **Built in LordOS-bridge**, not here: `packaging/lordos-bridge-android/build.sh --lordos-min <release> <folder>` on an
+  amd64 machine, from a committed tree (`git archive`, reproducible; that repository's `packaging/README.md`).
+  `--lordos-min` is the release being published, so the package never lands on a `lordos` without stage A1's actions.
+- **Published with the release**: the `.deb` goes into the release folder and into both `apt-repo.sh build staging …`
+  and `apt-repo.sh build live …` lines, next to `lordos`. It is not part of the ISO or the images.
+- **amd64 only.** The Android images are x86-64 only for now, and Settings → Android keeps the switch off on other
+  computers ("Android apps need a 64-bit PC (x86-64) for now", `androidsysmodel.js` `androidArchOk`); there is no arm64
+  package to publish.
+- Check on the staging VM: `apt-cache policy lordos-bridge-android` shows the new version, and Settings → Android turns
+  on (the images come from lordos.org once published; until then the switch says they aren't available yet).
+
 ## A newer hardware snapshot between releases
 
 (0.8.7; [BENCHMARK.md](BENCHMARK.md), "Newer snapshots between releases".) System Information's Compatibility panel

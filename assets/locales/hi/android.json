@@ -44,6 +44,7 @@
   "settings.cancel": "रद्द करें",
   "settings.removed": "Android हटा दिया गया।",
   "settings.removing": "Android हटाया जा रहा है…",
+  "settings.needsPc": "फ़िलहाल Android ऐप्स के लिए 64-बिट पीसी (x86-64) चाहिए।",
   "action.turnOn": "चालू करें",
   "action.install": "इंस्टॉल करें",
   "action.update": "अपडेट करें",

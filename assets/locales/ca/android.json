@@ -44,6 +44,7 @@
   "settings.cancel": "Cancel·la",
   "settings.removed": "S'ha tret Android.",
   "settings.removing": "S'està traient Android…",
+  "settings.needsPc": "De moment, les aplicacions d'Android necessiten un PC de 64 bits (x86-64).",
   "action.turnOn": "Activa",
   "action.install": "Instal·la",
   "action.update": "Actualitza",

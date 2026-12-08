@@ -105,3 +105,10 @@ export function sharedNotice(prev, cur) {
   if (!why || sharedOffWhy(prev) === why) return null;
   return { key: `android.shared.off.${why}` };
 }
+
+// ---- which computers can turn Android on ----
+// LordOS's Android images and lordos-bridge-android are built for x86-64 only for now (LordOS-bridge
+// docs/ANDROID-IMAGE.md: lordos_android_x86_64); an arm64 computer (a Raspberry Pi) gets the switch off with a note.
+// arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
+export const ANDROID_ARCHES = ['x86_64'];
+export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));

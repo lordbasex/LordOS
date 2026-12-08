@@ -44,6 +44,7 @@
   "settings.cancel": "لغو",
   "settings.removed": "Android حذف شد.",
   "settings.removing": "در حال حذف Android…",
+  "settings.needsPc": "فعلاً برنامه‌های Android به یک رایانهٔ ۶۴ بیتی (x86-64) نیاز دارند.",
   "action.turnOn": "روشن کردن",
   "action.install": "نصب",
   "action.update": "به‌روزرسانی",

@@ -84,6 +84,13 @@
 # after its code manifest's Ed25519 signature verifies with tools/release/lordos-release.pub.pem (LORDOS_THEMES_PUB
 # names a throwaway test key, for the staging target only) and the pool holds the lordos it depends on.
 #
+# lordos-bridge-android (0.8.10.x, AGENTS.md "Android (stage A1)"): lord-droid and lord-droid-wm, which Settings →
+# Android installs by name (`pkg-install lordos-bridge-android`, sdk/androidsys.js). It is built in LordOS-bridge with
+# `packaging/lordos-bridge-android/build.sh --lordos-min <release> <folder>` (Depends: lordos (>= <release>); see that
+# repository's packaging/README.md) and added like any .deb to both `build staging` and `build live` lines of the
+# release. amd64 only: the Android images are x86-64 only for now and Settings → Android keeps the switch off elsewhere
+# (androidsysmodel.js androidArchOk), so there is no arm64 package to publish.
+#
 # --notes VERSION=SECTION takes the notes of lordos VERSION from CHANGELOG.md section SECTION (for
 # example 0.8.1~staging1=Unreleased). By default the section is "VERSION" or "VERSION-<suffix>".
 #

@@ -81,5 +81,10 @@ eq('a new reason', M.sharedNotice('off limit', 'off mapfail'), { key: 'android.s
 eq('on: nothing', M.sharedNotice('off limit', 'on'), null);
 eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off ${w}`).key), M.SHARED_OFF.map((w) => `android.shared.off.${w}`));
 
+// only x86-64 computers can turn Android on (the images and the package are x86-64 only for now)
+eq('x86_64 ok', M.androidArchOk('x86_64'), true);
+eq('arm64 refused', [M.androidArchOk('aarch64'), M.androidArchOk('arm64'), M.androidArchOk('armv7l')], [false, false, false]);
+eq('unknown refused', [M.androidArchOk(''), M.androidArchOk(undefined), M.androidArchOk('i686')], [false, false, false]);
+
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

@@ -45,6 +45,7 @@
   "settings.cancel": "Anuluj",
   "settings.removed": "Android został usunięty.",
   "settings.removing": "Usuwanie Androida…",
+  "settings.needsPc": "Na razie aplikacje na Androida wymagają 64-bitowego komputera PC (x86-64).",
   "action.turnOn": "Włącz",
   "action.install": "Zainstaluj",
   "action.update": "Aktualizuj",

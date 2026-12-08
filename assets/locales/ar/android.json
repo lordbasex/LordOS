@@ -48,6 +48,7 @@
   "settings.cancel": "إلغاء",
   "settings.removed": "أُزيل Android.",
   "settings.removing": "جارٍ إزالة Android…",
+  "settings.needsPc": "تحتاج تطبيقات Android حاليًا إلى حاسوب 64 بت (x86-64).",
   "action.turnOn": "تشغيل",
   "action.install": "تثبيت",
   "action.update": "تحديث",

@@ -45,6 +45,7 @@
   "settings.cancel": "Atšaukti",
   "settings.removed": "Android pašalintas.",
   "settings.removing": "Šalinamas Android…",
+  "settings.needsPc": "Kol kas Android programoms reikia 64 bitų kompiuterio (x86-64).",
   "action.turnOn": "Įjungti",
   "action.install": "Įdiegti",
   "action.update": "Atnaujinti",

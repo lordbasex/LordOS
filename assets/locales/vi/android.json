@@ -43,6 +43,7 @@
   "settings.cancel": "Hủy",
   "settings.removed": "Đã gỡ Android.",
   "settings.removing": "Đang gỡ Android…",
+  "settings.needsPc": "Hiện tại, ứng dụng Android cần máy tính 64 bit (x86-64).",
   "action.turnOn": "Bật",
   "action.install": "Cài đặt",
   "action.update": "Cập nhật",

@@ -44,6 +44,7 @@
   "settings.cancel": "Ακύρωση",
   "settings.removed": "Το Android αφαιρέθηκε.",
   "settings.removing": "Αφαίρεση του Android…",
+  "settings.needsPc": "Προς το παρόν, οι εφαρμογές Android χρειάζονται υπολογιστή 64 bit (x86-64).",
   "action.turnOn": "Ενεργοποίηση",
   "action.install": "Εγκατάσταση",
   "action.update": "Ενημέρωση",

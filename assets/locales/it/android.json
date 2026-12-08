@@ -44,6 +44,7 @@
   "settings.cancel": "Annulla",
   "settings.removed": "Android è stato rimosso.",
   "settings.removing": "Rimozione di Android…",
+  "settings.needsPc": "Per ora le app Android richiedono un PC a 64 bit (x86-64).",
   "action.turnOn": "Attiva",
   "action.install": "Installa",
   "action.update": "Aggiorna",

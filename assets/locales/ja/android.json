@@ -43,6 +43,7 @@
   "settings.cancel": "キャンセル",
   "settings.removed": "Android を削除しました。",
   "settings.removing": "Android を削除中…",
+  "settings.needsPc": "現在、Android アプリには 64 ビット PC (x86-64) が必要です。",
   "action.turnOn": "オンにする",
   "action.install": "インストール",
   "action.update": "アップデート",

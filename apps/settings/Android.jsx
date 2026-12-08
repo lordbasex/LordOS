@@ -8,7 +8,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -39,6 +39,8 @@ export function AndroidSettings() {
     return () => clearInterval(id);
   }, []);
   const on = st.installed && st.images;
+  // x86-64 only for now: elsewhere the switch stays off and says why (an Android already on keeps its other rows)
+  const supported = androidSupported();
   const home = homeDir();
   const shared = home ? `${home}/Android` : '';
 
@@ -77,8 +79,9 @@ export function AndroidSettings() {
     <Stack>
       <Section title={tr('android.settings.title')} footer={tr('android.settings.footer')}>
         <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
-          <Toggle small pending on={on || !!step} disabled={busy || on || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
+          <Toggle small pending on={on || !!step} disabled={busy || on || !supported || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
         </SettingRow>
+        {!supported && !on ? <Note>{tr('android.settings.needsPc')}</Note> : null}
         {step ? <Note>{tr(`android.settings.step.${step}`)}</Note> : null}
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
         {on && st.running ? (

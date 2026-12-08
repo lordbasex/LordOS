@@ -12,6 +12,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Changed
+
+- **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
+  `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
+  `lordos-bridge-android` package are built for x86-64 only, so on any other computer (a Raspberry Pi, arm64) "Turn on
+  Android apps" stays off and the page says "Android apps need a 64-bit PC (x86-64) for now" (all 35 languages).
+  `turnOnAndroid` refuses there too, before anything is downloaded or installed; an unknown architecture counts as not
+  supported. Tests: `tests/android_sys_model_test.mjs` (x86_64 allowed; aarch64, arm64, armv7l, i686 and unknown
+  refused).
+- **Release notes for `lordos-bridge-android`** (`tools/release/apt-repo.sh` header, `docs/RELEASING.md`
+  "lordos-bridge-android"): it is built in LordOS-bridge with `packaging/lordos-bridge-android/build.sh --lordos-min
+  <release>`, goes into both `apt-repo.sh build staging|live` lines next to `lordos`, amd64 only.
+
 ### Fixed
 
 - **Tests: `webcalls-check` on a GPU without 3D** (`server/tests/webcalls_check.c`, `webcalls_check.py`; in

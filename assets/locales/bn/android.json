@@ -44,6 +44,7 @@
   "settings.cancel": "বাতিল",
   "settings.removed": "Android সরানো হয়েছে।",
   "settings.removing": "Android সরানো হচ্ছে…",
+  "settings.needsPc": "আপাতত Android অ্যাপের জন্য একটি 64-বিট পিসি (x86-64) দরকার।",
   "action.turnOn": "চালু করুন",
   "action.install": "ইনস্টল করুন",
   "action.update": "আপডেট করুন",

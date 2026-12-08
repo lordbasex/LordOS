@@ -7,6 +7,7 @@
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   stopAndroid() / setAndroidMic(on)
+//   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
@@ -18,7 +19,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk } from './androidsysmodel.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 
@@ -92,8 +93,14 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off');
 }
 
+export function androidSupported() {
+  try { return androidArchOk(lord.system.info().arch); } catch (e) { return false; }
+}
+
 // The switch: the images, the package, the binder modules. onStep(key) names the step for the page.
 export async function turnOnAndroid(onStep = () => {}, onLog) {
+  // nothing is downloaded or installed on a computer the images aren't built for (Settings shows why)
+  if (!androidSupported()) throw new Error(t('android.settings.needsPc'));
   busy('turningOn');
   try {
     // the images first: while lordos.org has none, the switch says so and nothing else is installed or loaded

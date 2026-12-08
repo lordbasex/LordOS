@@ -44,6 +44,7 @@
   "settings.cancel": "Отказ",
   "settings.removed": "Android е премахнат.",
   "settings.removing": "Премахване на Android…",
+  "settings.needsPc": "Засега приложенията за Android изискват 64-битов компютър (x86-64).",
   "action.turnOn": "Включи",
   "action.install": "Инсталирай",
   "action.update": "Актуализирай",

@@ -43,6 +43,7 @@
   "settings.cancel": "Batal",
   "settings.removed": "Android telah dibuang.",
   "settings.removing": "Membuang Android…",
+  "settings.needsPc": "Buat masa ini, apl Android memerlukan PC 64-bit (x86-64).",
   "action.turnOn": "Hidupkan",
   "action.install": "Pasang",
   "action.update": "Kemas kini",

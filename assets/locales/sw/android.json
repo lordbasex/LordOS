@@ -44,6 +44,7 @@
   "settings.cancel": "Ghairi",
   "settings.removed": "Android imeondolewa.",
   "settings.removing": "Inaondoa Android…",
+  "settings.needsPc": "Kwa sasa, programu za Android zinahitaji PC ya biti 64 (x86-64).",
   "action.turnOn": "Washa",
   "action.install": "Sakinisha",
   "action.update": "Sasisha",

@@ -43,6 +43,7 @@
   "settings.cancel": "취소",
   "settings.removed": "Android를 제거했습니다.",
   "settings.removing": "Android 제거 중…",
+  "settings.needsPc": "현재 Android 앱에는 64비트 PC(x86-64)가 필요합니다.",
   "action.turnOn": "켜기",
   "action.install": "설치",
   "action.update": "업데이트",
