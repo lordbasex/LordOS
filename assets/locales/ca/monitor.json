@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "El lector de NVIDIA no ha respost a temps.",
   "gpu.nv.r.noStart": "No s’ha pogut iniciar el lector de NVIDIA.",
   "gpu.nv.r.unknown": "El lector de NVIDIA s’ha aturat per un motiu desconegut.",
-  "gpu.v.noProcs": "Cap dels teus processos no fa servir aquesta GPU ara mateix"
+  "gpu.v.noProcs": "Cap dels teus processos no fa servir aquesta GPU ara mateix",
+  "comp.androidStore": "Botiga d’Android",
+  "comp.androidStoreHint": "Aplicacions d’Android de F-Droid i IzzyOnDroid: els seus catàlegs, icones, captures de pantalla i baixades."
 }

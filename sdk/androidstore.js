@@ -1,0 +1,265 @@
+// androidstore.js — the Store's Android apps over lord.android.store (server/src/ui/js_androidstore.c, the contract of
+// 2026-12-08: F-Droid and IzzyOnDroid, each catalog verified by its signature in lord-server; every APK checked against
+// it before the admin helper's android-app-install). The rules are androidmodel.js's; the pages apps/store/androidpages.js.
+//
+//   state                       store: { available, loaded, device, repos, list, byId, names, record, launcher, jobs,
+//                               refreshing, msg }
+//   assets                      store: { "repo|pkg|kind|n": file ('' failed, null asked) }
+//   startAndroidStore()         at session start: sets the source of sdk/android.js when lord.android.store is available
+//   load({ fetch })             reads the catalog (fetching it first when a day old or asked)
+//   refresh()                   fetches every repository that is on
+//   install(app) / remove(pkg)  ONLY from a person's click handler, synchronously: lord-server refuses them outside the
+//                               dispatch of a real person's input (and under an agent). Android is started right after.
+//   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
+//   setRepo(id, on)             a repository on or off (person-only)
+//   requestAsset(repo, pkg, kind, n)   an icon or a screenshot, verified by lord-server, into `assets`
+//
+// One pump reads lord.android.store.take() while anything runs (installs, removals, the refresh, assets) and dispatches
+// every event, also of jobs started before the Store was opened.
+import { createStore } from './store.js';
+import { settings } from './settings.js';
+import { wm } from './windows.js';
+import { setAndroidSource, refreshAndroid } from './android.js';
+import { androidSys, ensureAndroid } from './androidsys.js';
+import { launchApp, launcherAppsNow } from './apps.js';
+import * as M from './androidmodel.js';
+
+const api = () => (typeof lord !== 'undefined' && lord.android && lord.android.store && typeof lord.android.store.available === 'function' ? lord.android.store : null);
+const call = (fn, ...a) => { try { return fn(...a); } catch (e) { return undefined; } };
+export function available() { const n = api(); return !!n && call(n.available) === true; }
+
+const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], jobs: {}, refreshing: 0, msg: null };
+export const state = createStore({ ...EMPTY });
+export const assets = createStore({});
+const patch = (p) => state.set((s) => ({ ...s, ...p }));
+let raw = [];        // the last catalog() rows (re-read only after a refresh), adapted once into state.list
+
+// ---- reading ----
+
+function readRepos() {
+  const n = api();
+  const r = n ? call(n.repos) : null;
+  return (Array.isArray(r) ? r : []).filter((x) => x && M.repoOk(x.id)).map((x) => ({ id: x.id, name: typeof x.name === 'string' ? x.name : x.id,
+    on: x.on === true, updated: Number(x.updated) || 0, apps: Number(x.apps) || 0, error: typeof x.error === 'string' ? x.error : '' }));
+}
+function adapt(device, repos) {
+  const list = M.storeList(raw, device, repos);
+  return { list, byId: new Map(list.map((a) => [a.id, a])) };
+}
+// the Android apps the launcher lists (sdk/apps.js marks them `android`), read again from their .desktop files
+function syncLauncher() {
+  let l = [];
+  try { l = launcherAppsNow().filter((a) => a.android && a.android.pkg).map((a) => ({ pkg: a.android.pkg, name: a.name, desktopId: a.desktopId })); } catch (e) { l = []; }
+  const cur = state.get().launcher;
+  if (l.length !== cur.length || l.some((e, i) => e.pkg !== cur[i].pkg || e.name !== cur[i].name)) patch({ launcher: l });
+}
+function readRecord() {
+  const n = api();
+  patch({ record: M.installedRecord(n ? call(n.installed) : null) });
+}
+function readCatalog() {
+  const n = api();
+  if (!n) return;
+  const rows = call(n.catalog);
+  raw = Array.isArray(rows) ? rows : [];
+  const names = call(n.categories);
+  const device = M.deviceOf(call(n.device));
+  const repos = readRepos();
+  patch({ device, repos, names: names && typeof names === 'object' && !Array.isArray(names) ? names : {}, loaded: true, ...adapt(device, repos) });
+}
+
+const prefs = () => (settings.get().androidStore && typeof settings.get().androidStore === 'object' ? settings.get().androidStore : {});
+const setPrefs = (p) => settings.set((s) => ({ ...s, androidStore: { ...(s.androidStore && typeof s.androidStore === 'object' ? s.androidStore : {}), ...p } }));
+
+// Reads what lord-server has (its own cache: cheap), then fetches again when the last fetch is a day old.
+export function load({ fetch = false } = {}) {
+  if (!available()) return;
+  readRecord();
+  syncLauncher();
+  if (!state.get().loaded) readCatalog();
+  else patch({ repos: readRepos() });
+  if (fetch || M.refreshDue(state.get().repos, prefs().refreshedAt, Date.now())) refresh();
+}
+
+export function refresh() {
+  const n = api();
+  if (!n) return false;
+  if (state.get().refreshing) return true;
+  const id = Number(call(n.refresh)) || 0;
+  if (!(id > 0)) {
+    // 0: it can't start (lastError says why; a refresh that already runs answers its own id instead)
+    const code = call(n.lastError) || '';
+    if (code) patch({ msg: { pkg: '', ok: false, key: M.errorKey(code), code } });
+    return !code;
+  }
+  patch({ refreshing: id, msg: null });
+  pumpOn();
+  return true;
+}
+
+// ---- the person's actions (call them in the click handler itself: nothing may come before the native call) ----
+
+const lastErrorMsg = (pkg) => { const n = api(); const code = (n && call(n.lastError)) || ''; return { pkg, ok: false, key: M.errorKey(code), code }; };
+function startAndroid() {
+  // Android starts (or thaws) while the APK downloads; lord-server waits for it in the job's `waiting` phase
+  try { const p = ensureAndroid(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) { /* the job says so */ }
+}
+
+export function install(app) {
+  const n = api();
+  if (!n || !app || !M.packageOk(app.id)) return false;
+  const id = Number(call(n.install, app.repo, app.id, app.versionCode)) || 0;
+  if (!(id > 0)) { patch({ msg: lastErrorMsg(app.id) }); return false; }
+  state.set((s) => ({ ...s, msg: null, jobs: { ...s.jobs, [app.id]: { job: id, kind: 'install', phase: 'download', pct: 0 } } }));
+  pumpOn();
+  startAndroid();
+  return true;
+}
+
+export function remove(pkg) {
+  const n = api();
+  if (!n || !M.packageOk(pkg)) return false;
+  const id = Number(call(n.remove, pkg)) || 0;
+  if (!(id > 0)) { patch({ msg: lastErrorMsg(pkg) }); return false; }
+  state.set((s) => ({ ...s, msg: null, jobs: { ...s.jobs, [pkg]: { job: id, kind: 'remove', phase: 'waiting', pct: 0 } } }));
+  pumpOn();
+  startAndroid();
+  return true;
+}
+
+export function setRepo(id, on) {
+  const n = api();
+  if (!n || !M.repoOk(id)) return false;
+  const ok = call(n.setRepo, id, !!on) === true;
+  if (!ok) patch({ msg: lastErrorMsg('') });
+  const repos = readRepos();
+  patch({ repos, ...adapt(state.get().device, repos) });
+  // a repository turned on that has nothing yet: its catalog now
+  if (ok && on && repos.some((r) => r.id === id && !(r.updated > 0))) refresh();
+  return ok;
+}
+
+export function open(pkg) {
+  if (!M.packageOk(pkg)) return false;
+  const e = state.get().launcher.find((x) => x.pkg === pkg);
+  return launchApp(`desktop:${e ? e.desktopId : `${M.ANDROID_PREFIX}${pkg}`}`);
+}
+
+// Android isn't turned on yet: Settings → Android, where its switch is
+export const openSettings = () => wm.open('settings', { args: { section: 'android', nonce: Date.now() } });
+export const clearMsg = () => patch({ msg: null });
+// an installed version's name, from the catalog (androidmodel.js versionLabel)
+export const versionLabel = (pkg, code) => M.versionLabel(state.get().byId.get(pkg), code);
+
+export function description(repo, pkg) {
+  const n = api();
+  if (!n || !M.repoOk(repo) || !M.packageOk(pkg)) return '';
+  const d = call(n.description, repo, pkg);
+  return typeof d === 'string' ? d : '';
+}
+export function screenshots(repo, pkg) {
+  const n = api();
+  if (!n || !M.repoOk(repo) || !M.packageOk(pkg)) return 0;
+  return Math.max(0, Math.min(8, Number(call(n.screenshots, repo, pkg)) || 0));
+}
+
+// ---- assets: at most ASSET_RUN at a time, the rest queued; each asked once a session ----
+const ASSET_RUN = 4;
+const assetJobs = new Map();       // job id → key
+const assetQueue = [];
+export const assetKey = (repo, pkg, kind, n = 0) => `${repo}|${pkg}|${kind}|${n}`;
+function assetStart(key) {
+  const n = api();
+  const [repo, pkg, kind, idx] = key.split('|');
+  const id = n ? Number(call(n.asset, repo, pkg, kind, Number(idx))) || 0 : 0;
+  if (id > 0) { assetJobs.set(id, key); pumpOn(); } else assets.set((m) => ({ ...m, [key]: '' }));
+}
+export function requestAsset(repo, pkg, kind, n = 0) {
+  if (!M.repoOk(repo) || !M.packageOk(pkg) || (kind !== 'icon' && kind !== 'shot')) return;
+  const key = assetKey(repo, pkg, kind, n);
+  const m = assets.get();
+  if (key in m) return;
+  if (Object.keys(m).length > 3000) assets.set(() => ({}));
+  assets.set((x) => ({ ...x, [key]: null }));
+  if (assetJobs.size < ASSET_RUN) assetStart(key); else assetQueue.push(key);
+}
+
+// ---- the pump ----
+let timer = 0;
+function pumpOn() { if (!timer) timer = setInterval(pump, 250); }
+const relaunch = [];
+const unconfirmed = new Map();     // pkg → whether its launcher entry was there when Android didn't confirm the install
+// the launcher's entries again (lord-droid-wm writes one a moment after Android installed an app), and an unconfirmed
+// install that now has one reads as installed
+function recheck() {
+  syncLauncher();
+  if (!unconfirmed.size) return;
+  const s = state.get();
+  const pkgs = s.launcher.map((e) => e.pkg);
+  for (const [pkg, had] of [...unconfirmed]) {
+    const m = s.msg && s.msg.pkg === pkg ? M.unconfirmedSettled(s.msg, had, pkgs) : null;
+    if (m) { patch({ msg: m }); unconfirmed.delete(pkg); }
+    else if (pkgs.includes(pkg) && had) unconfirmed.delete(pkg);
+  }
+}
+function pump() {
+  const n = api();
+  const events = n ? call(n.take) : null;
+  const s = state.get();
+  const r = M.applyEvents(s.jobs, Array.isArray(events) ? events : []);
+  let next = r.jobs !== s.jobs ? { jobs: r.jobs } : null;
+  let reread = false, catalog = false;
+  for (const e of r.ended) {
+    if (e.kind === 'asset') {
+      const key = assetJobs.get(e.job);
+      if (!key) continue;
+      assetJobs.delete(e.job);
+      assets.set((m) => ({ ...m, [key]: e.ok ? e.file : '' }));
+      while (assetQueue.length && assetJobs.size < ASSET_RUN) assetStart(assetQueue.shift());
+    } else if (e.kind === 'refresh') {
+      next = { ...next, refreshing: 0, msg: e.ok ? null : { pkg: '', ok: false, key: M.errorKey(e.error), code: e.error } };
+      setPrefs({ refreshedAt: Date.now() });
+      catalog = true;
+    } else if (e.kind === 'install' || e.kind === 'remove') {
+      reread = true;
+      // not confirmed: checked again against the launcher's entries below (unconfirmedSettled)
+      if (e.kind === 'install' && !e.ok && e.error === 'android.installUnconfirmed') unconfirmed.set(e.pkg, s.launcher.some((x) => x.pkg === e.pkg));
+      next = { ...next, msg: e.ok ? { pkg: e.pkg, ok: true, key: e.kind === 'install' ? 'android.done.installed' : 'android.done.removed' }
+        : { pkg: e.pkg, ok: false, key: M.errorKey(e.error), code: e.error } };
+    }
+  }
+  if (next) patch(next);
+  if (catalog) readCatalog();
+  if (reread) {
+    readRecord();
+    syncLauncher();
+    // lord-droid-wm writes (or removes) the app's launcher entry a moment after Android installed it
+    relaunch.push(setTimeout(recheck, 3000), setTimeout(recheck, 10000), setTimeout(recheck, 30000));
+    while (relaunch.length > 8) clearTimeout(relaunch.shift());
+  }
+  const st = state.get();
+  if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size) { clearInterval(timer); timer = 0; }
+}
+
+// ---- the source of sdk/android.js ----
+// No `phase`: the loading window keeps reading Android's own state (androidsys.js), as before.
+const source = {
+  store: () => {
+    const s = state.get();
+    return { on: !!androidSys.get().installed, catalog: s.list, installed: M.installedJoin(s.record, s.launcher.map((e) => e.pkg)), jobs: s.jobs, repoOrder: M.REPOS };
+  },
+  install: (repo, pkg) => { const a = state.get().byId.get(pkg); return a && a.repo === repo ? install(a) : false; },
+  launch: (pkg) => open(pkg),
+  turnOn: () => { openSettings(); return true; },
+};
+
+let started = false;
+export function startAndroidStore() {
+  if (started || !available()) return;
+  started = true;
+  patch({ available: true });
+  setAndroidSource(source);
+  state.subscribe(refreshAndroid);
+  let on = !!androidSys.get().installed;
+  androidSys.subscribe(() => { const now = !!androidSys.get().installed; if (now !== on) { on = now; refreshAndroid(); } });
+}

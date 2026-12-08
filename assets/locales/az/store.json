@@ -385,5 +385,7 @@
   "android.bannerBody": "Emulyator yoxdur: bir kliklə quraşdırılır və tətbiq başladıcısında və Dock-da görünür",
   "android.sources": "Mənbələr: F-Droid və IzzyOnDroid, imzaları ilə yoxlanılıb. Android Google LLC-nin ticarət nişanıdır.",
   "android.empty": "Axtarışınıza uyğun Android tətbiqi yoxdur.",
-  "search.in.android": "Android tətbiqlərində axtar"
+  "search.in.android": "Android tətbiqlərində axtar",
+  "kind.android": "Android tətbiqi",
+  "refresh.android": "Android depolarını yoxla"
 }

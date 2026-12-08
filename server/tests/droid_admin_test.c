@@ -152,6 +152,42 @@ static int target_is(const char *name, const char *want) {
 }
 static int exists(const char *p) { struct stat st; return lstat(p, &st) == 0; }
 
+/* ---- the Store's apps: the fake lord-fdroid prints D/fdroid.out and exits with D/fdroid.rc; the fake lord-droid writes
+ * its arguments to D/droid.argv, its stdin to D/droid.stdin and exits with D/droid.rc ---- */
+static char apkdir[700];
+static void app_setup(const char *cwd) {
+    char sc[2000];
+    snprintf(sc, sizeof sc, "#!/bin/sh\ncat %s/" D "/fdroid.out\nexit $(cat %s/" D "/fdroid.rc)\n", cwd, cwd);
+    put(D "/bin/lord-fdroid", sc, strlen(sc), 0755);
+    snprintf(sc, sizeof sc, "#!/bin/sh\necho \"$*\" > %s/" D "/droid.argv\ncat > %s/" D "/droid.stdin\nexit $(cat %s/" D "/droid.rc)\n", cwd, cwd, cwd);
+    put(DROIDA_PROG, sc, strlen(sc), 0755);
+    put(D "/fdroid.rc", "0\n", 2, 0644);
+    put(D "/droid.rc", "0\n", 2, 0644);
+    snprintf(apkdir, sizeof apkdir, "%s/.local/share/lordos/android/store/apk", home);
+    snprintf(sc, sizeof sc, "mkdir -p %s", apkdir);
+    sh(sc);
+}
+static void fdroid_says(const char *line, const char *rc) { put(D "/fdroid.out", line, strlen(line), 0644); put(D "/fdroid.rc", rc, strlen(rc), 0644); }
+static void droid_rc(const char *rc) { put(D "/droid.rc", rc, strlen(rc), 0644); }
+static char *slurp(const char *p, size_t *n) {
+    static char b[4096];
+    int fd = open(p, O_RDONLY);
+    ssize_t k = fd >= 0 ? read(fd, b, sizeof b - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (k < 0) return NULL;
+    b[k] = 0;
+    if (n) *n = (size_t)k;
+    return b;
+}
+
+extern void (*droida_test_after_copy)(void);
+extern int droida_test_app_secs;
+static const char *tamper_path;
+static void tamper(void) {
+    int fd = open(tamper_path, O_WRONLY);
+    if (fd >= 0) { if (pwrite(fd, "X", 1, 0) != 1) printf("(tamper failed)\n"); close(fd); }
+}
+
 static void reset(void) {
     sh("rm -rf " D);
     sh("mkdir -p " D "/bin " D "/var " D "/cgroup " D "/dev " D "/outside");
@@ -486,6 +522,18 @@ int main(void) {
     clear();
     droid_act_start(&me, "", 0);
     CHECK(said_is("OK android.running") && !ran[0], "already running: nothing run (%s)", ran);
+    /* lord-droid installing or removing an app (busy=install): no freeze or stop under it; thawing stays possible */
+    sh("mkdir -p " D "/run/1000 && printf 'pid=9\\nbusy=install\\n' > " D "/run/1000/state");
+    clear();
+    droid_act_freeze(&me, "on", 2);
+    CHECK(said_is("ERR android.busy") && !ran[0], "no freeze while an app installs: %s", said);
+    clear();
+    droid_act_stop(&me, "", 0);
+    CHECK(said_is("ERR android.busy") && !ran[0], "no stop while an app installs: %s", said);
+    clear();
+    droid_act_freeze(&me, "off", 3);
+    CHECK(said_is("OK android.thawed"), "thawing isn't refused: %s", said);
+    sh("rm -rf " D "/run/1000");
     clear();
     droid_act_freeze(&me, "on", 2);
     CHECK(said_is("OK android.frozen") && !strcmp(ran, DROIDA_SYSTEMCTL " freeze lordos-android-1000.service\n"), "freeze: %s / %s", said, ran);
@@ -653,6 +701,290 @@ int main(void) {
     clear();
     droid_session_sweep(1000);
     CHECK(!ran[0], "sweep with nothing running");
+
+    /* ---- the Store's apps: android-app-install / android-app-remove ---- */
+    {
+        char pk[DROIDA_APP_PKG_MAX + 1], sh_[65];
+        long long cd = 0, sz = 0;
+        const char *H = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        char a[600];
+        snprintf(a, sizeof a, "org.example.app 42 1000 %s", H);
+        CHECK(droida_app_install_arg(a, strlen(a), pk, &cd, &sz, sh_) == 0 && !strcmp(pk, "org.example.app") && cd == 42 &&
+              sz == 1000 && !strcmp(sh_, H), "install arg");
+        snprintf(a, sizeof a, "a.b 9223372036854775807 2147483648 %s", H);
+        CHECK(droida_app_install_arg(a, strlen(a), pk, &cd, &sz, sh_) == 0 && cd == 9223372036854775807LL && sz == 2147483648LL, "the largest");
+        static const char *const no_install[] = { "", "org.example.app 42 1000", "org.example.app 42 1000 %s x", "org.example.app  42 1000 %s",
+            " org.example.app 42 1000 %s", "org.example.app 42 1000 %s ", "org.example.app 0 1000 %s", "org.example.app 042 1000 %s",
+            "org.example.app -1 1000 %s", "org.example.app 9223372036854775808 1000 %s", "org.example.app 99999999999999999999 1000 %s",
+            "org.example.app 42 0 %s", "org.example.app 42 2147483649 %s", "org.example.app 42 1e3 %s", "org.example.app 42 1000 %.63s",
+            "org.example.app 42 1000 %sa", "../etc 42 1000 %s", "org/example 42 1000 %s", "example 42 1000 %s", "org..x 42 1000 %s",
+            "1org.x 42 1000 %s", "org.example.app 42 +1000 %s", "org.example.app 42 1000\t%s", NULL };
+        for (int i = 0; no_install[i]; i++) {
+            snprintf(a, sizeof a, no_install[i], H);
+            CHECK(droida_app_install_arg(a, strlen(a), pk, &cd, &sz, sh_) < 0, "install arg refused: '%s'", a);
+        }
+        snprintf(a, sizeof a, "org.example.app 42 1000 %s", "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef");
+        CHECK(droida_app_install_arg(a, strlen(a), pk, &cd, &sz, sh_) < 0, "uppercase hex refused");
+        snprintf(a, sizeof a, "org.example.app 42 1000 %s", H);
+        a[3] = 0;
+        CHECK(droida_app_install_arg(a, strlen(H) + 24, pk, &cd, &sz, sh_) < 0, "a NUL inside refused");
+        memset(a, 'a', 201); a[1] = '.'; a[201] = 0;
+        char a2[3000];
+        snprintf(a2, sizeof a2, "%s 1 1 %s", a, H);
+        CHECK(droida_app_install_arg(a2, strlen(a2), pk, &cd, &sz, sh_) < 0, "a package of 201 bytes refused");
+        a[200] = 0;
+        snprintf(a2, sizeof a2, "%s 1 1 %s", a, H);
+        CHECK(droida_app_install_arg(a2, strlen(a2), pk, &cd, &sz, sh_) == 0, "a package of 200 bytes taken");
+        CHECK(droida_app_remove_arg("org.example.app", 15, pk) == 0 && !strcmp(pk, "org.example.app"), "remove arg");
+        CHECK(droida_app_remove_arg("org.example.app ", 16, pk) < 0 && droida_app_remove_arg("", 0, pk) < 0 &&
+              droida_app_remove_arg("org.example.app 1", 17, pk) < 0 && droida_app_remove_arg("../x.y", 6, pk) < 0, "remove arg refusals");
+
+        struct stat st0;
+        memset(&st0, 0, sizeof st0);
+        st0.st_mode = S_IFREG | 0600; st0.st_uid = 1000; st0.st_nlink = 1; st0.st_size = 1000;
+        struct stat t = st0;
+        CHECK(droida_apk_stat_ok(&t, 1000, 1000), "stat ok");
+        t = st0; t.st_uid = 1001;
+        CHECK(!droida_apk_stat_ok(&t, 1000, 1000), "another owner's file refused");
+        t = st0; t.st_size = 999;
+        CHECK(!droida_apk_stat_ok(&t, 1000, 1000), "wrong size refused");
+        t = st0; t.st_mode = S_IFIFO | 0600;
+        CHECK(!droida_apk_stat_ok(&t, 1000, 1000), "a FIFO refused");
+        t = st0; t.st_nlink = 2;
+        CHECK(!droida_apk_stat_ok(&t, 1000, 1000), "a hard link refused");
+
+        char pl[1400];
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\n", H);
+        CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\n", H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "the old five-field P line refused");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t-1\t\n", H);
+        CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line without minSdk");
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.other", 42), "P line: another package");
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 43), "P line: another versionCode");
+        CHECK(!droida_p_line_ok(pl, strlen(pl) - 1, "org.example.app", 42), "P line without its newline");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\nP\tx.y\t1\t%s\t1\t\n", H, H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "two lines refused");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\textra\n", H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "seven fields refused");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t042\t%s\t21\t\n", H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "a leading zero refused");
+        /* the 6th field: the verified lineage, empty or 1..DROIDA_LINEAGE_MAX sha256s joined by ',' */
+        const char *L1 = "1111111111111111111111111111111111111111111111111111111111111111";
+        const char *L2 = "2222222222222222222222222222222222222222222222222222222222222222";
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s,%s\n", H, L1, L2);
+        CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line with a lineage");
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.other", 42), "P line with a lineage: another package");
+        {
+            char big[DROIDA_LINEAGE_MAX * 65 + 70];
+            size_t o = 0;
+            for (int i = 0; i < DROIDA_LINEAGE_MAX; i++) o += (size_t)snprintf(big + o, sizeof big - o, "%s%064x", i ? "," : "", i + 1);
+            char lp[DROIDA_APP_PKG_MAX + 1];
+            memset(lp, 'a', DROIDA_APP_PKG_MAX);
+            memcpy(lp, "org.example.", 12);
+            lp[DROIDA_APP_PKG_MAX] = 0;
+            snprintf(pl, sizeof pl, "P\t%s\t9223372036854775807\t%s\t10000\t%s\n", lp, H, big);
+            CHECK(droida_p_line_ok(pl, strlen(pl), lp, 0x7fffffffffffffffLL), "the longest P line fits (%zu bytes)", strlen(pl));
+            snprintf(big + o, sizeof big - o, ",%064x", 99);
+            snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s\n", H, big);
+            CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "over DROIDA_LINEAGE_MAX refused");
+        }
+        const char *badlin[] = { "1111", "1111111111111111111111111111111111111111111111111111111111111111,",
+            ",1111111111111111111111111111111111111111111111111111111111111111",
+            "1111111111111111111111111111111111111111111111111111111111111111;2222222222222222222222222222222222222222222222222222222222222222",
+            "1111111111111111111111111111111111111111111111111111111111111111,1111111111111111111111111111111111111111111111111111111111111111",
+            "ABCDEF1111111111111111111111111111111111111111111111111111111111",
+            "11111111111111111111111111111111111111111111111111111111111111111", NULL };
+        for (int i = 0; badlin[i]; i++) {
+            snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s\n", H, badlin[i]);
+            CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "malformed lineage %d refused", i);
+        }
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s,%s\n", H, L1, H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "the signer in its own lineage refused");
+
+        int ok = 0;
+        CHECK(!strcmp(droida_app_answer(0, 1, &ok), "android.installed") && ok, "0 installed");
+        CHECK(!strcmp(droida_app_answer(3, 1, &ok), "android.installRefused") && !ok, "3 refused");
+        CHECK(!strcmp(droida_app_answer(4, 1, &ok), "android.installUnconfirmed"), "4 unconfirmed");
+        CHECK(!strcmp(droida_app_answer(5, 1, &ok), "android.notRunning"), "5 not running");
+        CHECK(!strcmp(droida_app_answer(6, 1, &ok), "android.busy"), "6 busy");
+        CHECK(!strcmp(droida_app_answer(2, 1, &ok), "android.badArgs"), "2 bad args");
+        CHECK(!strcmp(droida_app_answer(1, 1, &ok), "android.installFailed") && !strcmp(droida_app_answer(-1, 1, &ok), "android.installFailed"), "else failed");
+        CHECK(!strcmp(droida_app_answer(-2, 1, &ok), "android.installUnconfirmed"), "out of time: unconfirmed");
+        CHECK(!strcmp(droida_app_answer(7, 1, &ok), "android.apkMismatch") && !ok, "7: lord-droid's own hash");
+        CHECK(!strcmp(droida_app_answer(0, 0, &ok), "android.removed") && ok, "0 removed");
+        CHECK(!strcmp(droida_app_answer(3, 0, &ok), "android.removeRefused") && !ok, "3 remove refused");
+        CHECK(!strcmp(droida_app_answer(2, 0, &ok), "android.removeFailed") && !strcmp(droida_app_answer(9, 0, &ok), "android.removeFailed"), "remove else failed");
+
+        /* the action, with the fakes */
+        reset();
+        app_setup(cwd);
+        static const char APK[] = "PK\3\4 an APK's bytes, a stand-in";
+        char ah[65], ap[900], arg[400];
+        hexof(APK, sizeof APK - 1, ah);
+        snprintf(ap, sizeof ap, "%s/org.example.app_42.apk", apkdir);
+        put(ap, APK, sizeof APK - 1, 0600);
+        snprintf(arg, sizeof arg, "org.example.app 42 %zu %s", sizeof APK - 1, ah);
+        /* a real-sized answer: a full lineage (the admin side checks its shape; lord-server matched the signer) */
+        {
+            size_t o = (size_t)snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t", H);
+            for (int i = 0; i < DROIDA_LINEAGE_MAX; i++) o += (size_t)snprintf(pl + o, sizeof pl - o, "%s%064x", i ? "," : "", i + 1);
+            snprintf(pl + o, sizeof pl - o, "\n");
+        }
+        fdroid_says(pl, "0\n");
+#define RUN_INSTALL(argstr) do { clear(); unlink(D "/droid.argv"); droid_act_app_install(&me, (argstr), strlen(argstr)); } while (0)
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.notRunning") && !exists(D "/droid.argv"), "not running: %s", said);
+        mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+        put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", "1\n", 2, 0644);
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.notRunning") && !exists(D "/droid.argv"), "frozen: %s", said);
+        put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", "0\n", 2, 0644);
+        RUN_INSTALL("org.example.app 42 1000 x");
+        CHECK(said_is("ERR android.badArgs") && !exists(D "/droid.argv"), "bad args: %s", said);
+        AdminReq nob = me;
+        nob.uid = 999;
+        clear();
+        droid_act_app_install(&nob, arg, strlen(arg));
+        CHECK(said_is("ERR android.badPerson"), "uid range: %s", said);
+
+        RUN_INSTALL(arg);
+        size_t n = 0;
+        char *got = slurp(D "/droid.argv", NULL);
+        CHECK(said_is("OK android.installed"), "installed: %s", said);
+        snprintf(a, sizeof a, "app 1000 install org.example.app 42 %zu %s\n", sizeof APK - 1, ah);
+        CHECK(got && !strcmp(got, a), "lord-droid's argv: %s", got ? got : "(none)");
+        got = slurp(D "/droid.stdin", &n);
+        CHECK(got && n == sizeof APK - 1 && !memcmp(got, APK, n), "lord-droid's stdin is the APK");
+        CHECK(!exists(D "/var/android/1000"), "nothing written under root's folder (a sealed memfd, no file)");
+        CHECK(exists(ap), "the person's file is left to lord-server");
+
+        static const struct { const char *rc, *ans; } codes[] = { { "3\n", "ERR android.installRefused" }, { "4\n", "ERR android.installUnconfirmed" },
+            { "5\n", "ERR android.notRunning" }, { "6\n", "ERR android.busy" }, { "2\n", "ERR android.badArgs" }, { "9\n", "ERR android.installFailed" }, { "7\n", "ERR android.apkMismatch" } };
+        for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
+            droid_rc(codes[i].rc);
+            RUN_INSTALL(arg);
+            CHECK(said_is(codes[i].ans), "lord-droid exit %s → %s (%s)", codes[i].rc, codes[i].ans, said);
+        }
+        droid_rc("0\n");
+
+        /* the P line: another package, another versionCode, lord-fdroid failing: lord-droid never runs */
+        snprintf(pl, sizeof pl, "P\torg.example.other\t42\t%s\t21\t\n", H);
+        fdroid_says(pl, "0\n");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "P line: another package: %s", said);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t41\t%s\t21\t\n", H);
+        fdroid_says(pl, "0\n");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "P line: another versionCode: %s", said);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\n", H);
+        fdroid_says(pl, "1\n");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "lord-fdroid failing: %s", said);
+        fdroid_says(pl, "0\n");
+
+        /* the hash, the size, links, a FIFO, no file */
+        char bad_arg[400];
+        snprintf(bad_arg, sizeof bad_arg, "org.example.app 42 %zu %s", sizeof APK - 1, H);
+        RUN_INSTALL(bad_arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "hash mismatch: %s", said);
+        snprintf(bad_arg, sizeof bad_arg, "org.example.app 42 %zu %s", sizeof APK, ah);
+        RUN_INSTALL(bad_arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "wrong size: %s", said);
+        unlink(ap);
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "no file: %s", said);
+        snprintf(a2, sizeof a2, "%s/" D "/outside/x.apk", cwd);
+        put(a2, APK, sizeof APK - 1, 0600);
+        CHECK(symlink(a2, ap) == 0, "symlink");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "the APK a link: %s", said);
+        unlink(ap);
+        CHECK(mkfifo(ap, 0600) == 0, "fifo");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "a FIFO doesn't hang: %s", said);
+        unlink(ap);
+        snprintf(a2, sizeof a2, "rm -rf %s && mkdir -p %s/" D "/outside/apk && ln -s %s/" D "/outside/apk %s", apkdir, cwd, cwd, apkdir);
+        sh(a2);
+        snprintf(a2, sizeof a2, "%s/" D "/outside/apk/org.example.app_42.apk", cwd);
+        put(a2, APK, sizeof APK - 1, 0600);
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "a link in the path: %s", said);
+        snprintf(a2, sizeof a2, "rm -f %s && mkdir -p %s", apkdir, apkdir);
+        sh(a2);
+        put(ap, APK, sizeof APK - 1, 0600);
+        /* TOCTOU: the person's file rewritten (same size) after root's read: what lord-fdroid and lord-droid get is the
+         * sealed copy of what was hashed, never the new bytes */
+        tamper_path = ap;
+        droida_test_after_copy = tamper;
+        RUN_INSTALL(arg);
+        droida_test_after_copy = NULL;
+        got = slurp(D "/droid.stdin", &n);
+        CHECK(said_is("OK android.installed") && got && n == sizeof APK - 1 && !memcmp(got, APK, n), "the rewrite after the read changes nothing: %s", said);
+        char *now = slurp(ap, NULL);                        /* (one static buffer: after the check above) */
+        CHECK(now && now[0] == 'X', "the hook did rewrite the person's file");
+        put(ap, APK, sizeof APK - 1, 0600);
+        unlink(D "/bin/lord-fdroid");
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.helperMissing") && !exists(D "/droid.argv"), "no lord-fdroid: %s", said);
+        app_setup(cwd);
+        put(ap, APK, sizeof APK - 1, 0600);
+        fdroid_says(pl, "0\n");
+        chmod(D "/bin/lord-fdroid", 0777);
+        RUN_INSTALL(arg);
+        CHECK(said_is("ERR android.helperMissing"), "a writable lord-fdroid: %s", said);
+        chmod(D "/bin/lord-fdroid", 0755);
+
+        /* remove */
+        clear();
+        unlink(D "/droid.argv");
+        droid_act_app_remove(&me, "org.example.app", 15);
+        got = slurp(D "/droid.argv", NULL);
+        CHECK(said_is("OK android.removed") && got && !strcmp(got, "app 1000 remove org.example.app\n"), "removed: %s / %s", said, got ? got : "");
+        droid_rc("3\n");
+        clear();
+        droid_act_app_remove(&me, "org.example.app", 15);
+        CHECK(said_is("ERR android.removeRefused"), "remove refused: %s", said);
+        droid_rc("0\n");
+
+        /* out of time: SIGTERM to lord-droid's group first (its handler clears busy=), SIGKILL only after the wait; the
+         * answer is "not confirmed" (Android may have it) */
+        {
+            char sc[1200];
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\nsleep 30 &\nwait $!\n", cwd);
+            put(DROIDA_PROG, sc, strlen(sc), 0755);
+            unlink(D "/droid.term");
+            put(ap, APK, sizeof APK - 1, 0600);
+            droida_test_app_secs = 1;
+            struct timespec t0, t1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            RUN_INSTALL(arg);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            droida_test_app_secs = 0;
+            CHECK(said_is("ERR android.installUnconfirmed"), "out of time: unconfirmed: %s", said);
+            CHECK(exists(D "/droid.term"), "out of time: lord-droid got SIGTERM (its handler ran)");
+            CHECK(t1.tv_sec - t0.tv_sec < 4, "out of time: no wait for the SIGKILL once it ended (%ld s)", (long)(t1.tv_sec - t0.tv_sec));
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\nsleep 30\n");
+            put(DROIDA_PROG, sc, strlen(sc), 0755);
+            droida_test_app_secs = 1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            RUN_INSTALL(arg);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            droida_test_app_secs = 0;
+            CHECK(said_is("ERR android.installUnconfirmed") && t1.tv_sec - t0.tv_sec < 12, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%ld s)",
+                  said, (long)(t1.tv_sec - t0.tv_sec));
+            app_setup(cwd);
+            fdroid_says(pl, "0\n");
+        }
+        clear();
+        unlink(D "/droid.argv");
+        droid_act_app_remove(&me, "org.example.app;x", 17);
+        CHECK(said_is("ERR android.badArgs") && !exists(D "/droid.argv"), "remove bad args: %s", said);
+        sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+        clear();
+        droid_act_app_remove(&me, "org.example.app", 15);
+        CHECK(said_is("ERR android.notRunning") && !exists(D "/droid.argv"), "remove while stopped: %s", said);
+    }
 
     sh("rm -rf " D);
     if (bad) { printf("droid-admin-test: %d failed\n", bad); return 1; }

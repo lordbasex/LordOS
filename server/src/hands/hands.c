@@ -442,6 +442,9 @@ int hands_native_guard(const char *name) {
         "hands.unhold",
         /* (S7, 2026-12-07) sharing files with an Android app: the person's own, never an agent's or Alma's ('never') */
         "android.share", "android.shareTargets",
+        /* (2026-12-08) the Store's Android section: installing, updating or removing an app and turning a repository
+         * on or off are the person's own press (install and remove also need a real key or click, js_androidstore.c) */
+        "android.store.install", "android.store.remove", "android.store.setRepo",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since
          * step 3: there is no native that sets them.) */
         "hands.approve", "hands.log",

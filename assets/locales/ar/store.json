@@ -417,5 +417,7 @@
   "android.bannerBody": "بلا محاكي: تُثبَّت بنقرة واحدة وتظهر في مشغّل التطبيقات وفي Dock",
   "android.sources": "المصادر: F-Droid وIzzyOnDroid، موثّقة بتوقيعها. Android علامة تجارية لشركة Google LLC.",
   "android.empty": "لا توجد تطبيقات Android تطابق بحثك.",
-  "search.in.android": "ابحث في تطبيقات Android"
+  "search.in.android": "ابحث في تطبيقات Android",
+  "kind.android": "تطبيق Android",
+  "refresh.android": "التحقق من مستودعات Android"
 }

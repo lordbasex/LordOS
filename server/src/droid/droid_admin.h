@@ -150,6 +150,34 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_image_get(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
+/* The Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)):
+ * android-app-install <pkg> <versionCode> <size> <sha256>: ~/.local/share/lordos/android/store/apk/<pkg>_<versionCode>.apk
+ *   opened as the person (no link, no FUSE, regular, theirs, one link, exactly size bytes) → read exactly once into a
+ *   private memfd while hashing, then sealed (write, shrink, grow, seal); ≠ sha256: android.apkMismatch. The person's
+ *   file is never read again → lord-fdroid --apk on a read-only reopen of that memfd as the person (no_new_privs, its
+ *   own sandbox, 30 s): its P line's package and versionCode must be the arguments (android.apkMismatch) → lord-droid
+ *   app <uid> install <pkg> <versionCode> <size> <sha256> with the same sealed memfd on stdin (it hashes it again; clean
+ *   environment, 300 s) → its exit status answered by droida_app_answer (7, its hash: android.apkMismatch).
+ * android-app-remove <pkg>: lord-droid app <uid> remove <pkg>. Both need the person's Android running and not frozen
+ * (android.notRunning) and hold the per-person lock (android-start's). Anyone may ask, for their own Android only. */
+#define DROIDA_APP_PKG_MAX 200
+/* "<pkg> <versionCode> <size> <sha256>": one space between, pkg by droidicon_pkg_ok and ≤ 200 bytes, versionCode
+ * 1..2^63-1 and size 1..2 GiB in decimal without a leading zero, sha256 64 lowercase hex. 0, or -1 */
+int  droida_app_install_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1], long long *code, long long *size,
+                            char sha[65]);
+int  droida_app_remove_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1]);
+struct stat;
+/* the person's APK as root takes it: a regular file of owner's with one link and exactly size bytes */
+int  droida_apk_stat_ok(const struct stat *st, uid_t owner, long long size);
+/* lord-fdroid --apk's whole output is one P line naming pkg and code, its signer, minSdk and lineage (fdindex.h) well
+ * formed: at most DROIDA_P_LINE_MAX bytes with up to DROIDA_LINEAGE_MAX older certificates */
+#define DROIDA_LINEAGE_MAX 8                                /* fdindex.h FD_LINEAGE_MAX */
+#define DROIDA_P_LINE_MAX  1024
+int  droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code);
+/* lord-droid app's exit status (-2: out of time) → the answer's code; *ok 1 for the OK one */
+const char *droida_app_answer(int status, int install, int *ok);
+void droid_act_app_install(const AdminReq *r, const char *arg, size_t len);
+void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
@@ -164,6 +192,8 @@ void droid_session_sweep(uid_t uid);
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
     { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
     { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
+    { "android-app-install", droid_act_app_install, A_FORK | A_ANYONE }, \
+    { "android-app-remove", droid_act_app_remove, A_FORK | A_ANYONE }, \
     { "android-microg", droid_act_microg, A_FORK | A_ANYONE },
 
 #endif

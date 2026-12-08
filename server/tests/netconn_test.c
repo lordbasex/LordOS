@@ -51,6 +51,11 @@ static void test_requests(void) {
     x = r; x.magic = 0;
     CHECK(netconn_serve_one(&x) == -EINVAL);                         /* the connector checks again */
     CHECK(!strcmp(netconn_name(NC_MAIL), "mail") && !strcmp(netconn_name(NC_LISTS), "lists") && !strcmp(netconn_name(NC_WEATHER), "weather") && !strcmp(netconn_name(NC_FLATHUB), "flathub") && !netconn_name(NC_COUNT));
+    /* (2026-12-08) the Store's Android section: its own scope and firewall row, lordos:android-store */
+    CHECK(!strcmp(netconn_name(NC_ANDROID_STORE), "android-store") && netconn_scope_mem_max_mb("android-store") == NC_MEM_MAX_MB);
+    char app[64] = "";
+    CHECK(!fw_component_scope("lordos-net-android-store.scope", app, sizeof app) && !strcmp(app, "lordos:android-store"));
+    CHECK(fw_component_scope("lordos-net-android.scope", app, sizeof app));
     for (int i = 0; i < NC_COUNT; i++) CHECK(fw_component_ok(netconn_name((NcComponent)i)));   /* each connector is a firewall row */
 }
 

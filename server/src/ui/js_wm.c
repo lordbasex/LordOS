@@ -200,7 +200,9 @@ void js_wm_end(int node, int edges, float dx, float dy, float dw, float dh) {
         JS_FreeValue(c, args[0]);
         JS_FreeValue(c, args[1]);
         JSContext *jc;
+        js_jobs_mark(1);
         while (JS_ExecutePendingJob(JS_GetRuntime(c), &jc) > 0) {}
+        js_jobs_mark(0);
         js_stall_end("__lordWm end");
     }
     JS_FreeValue(c, f);

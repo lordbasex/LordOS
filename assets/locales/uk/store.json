@@ -393,5 +393,7 @@
   "android.bannerBody": "Без емулятора: встановлюються одним клацанням і з'являються в меню застосунків і в Dock",
   "android.sources": "Джерела: F-Droid та IzzyOnDroid, перевірені за підписом. Android — торговельна марка Google LLC.",
   "android.empty": "Немає застосунків Android, що відповідають пошуку.",
-  "search.in.android": "Пошук застосунків Android"
+  "search.in.android": "Пошук застосунків Android",
+  "kind.android": "Застосунок Android",
+  "refresh.android": "Перевірити репозиторії Android"
 }

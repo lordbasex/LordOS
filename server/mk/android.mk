@@ -11,7 +11,7 @@ build/obj/ui/js.o: src/ui/js_droidsys.h
 # every refusal runs nothing; binder, images (signed list, size, hash, links), start/stop/freeze, remove, with fake
 # programs and throwaway folders under build/droida (no root, no module, no real lord-droid)
 test: build/droid-admin-test
-build/droid-admin-test: tests/droid_admin_test.c src/droid/droid_admin.c src/droid/droid_admin.h src/imager/imgverify.c src/pkg/crypto.c
+build/droid-admin-test: tests/droid_admin_test.c src/droid/droid_admin.c src/droid/droid_admin.h src/imager/imgverify.c src/pkg/crypto.c src/media/droidiconchk.c
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -DDROIDA_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/droid_admin_test.c src/droid/droid_admin.c src/imager/imgverify.c src/pkg/crypto.c
+	$(CC) $(CPPFLAGS) -DDROIDA_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/droid_admin_test.c src/droid/droid_admin.c src/imager/imgverify.c src/pkg/crypto.c src/media/droidiconchk.c
 	./$@ || { rm -f $@; exit 1; }

@@ -385,5 +385,7 @@
   "android.bannerBody": "Geen emulator: ze installeren met één klik en verschijnen in de appstarter en het Dock",
   "android.sources": "Bronnen: F-Droid en IzzyOnDroid, geverifieerd aan hun handtekening. Android is een handelsmerk van Google LLC.",
   "android.empty": "Geen Android-apps gevonden voor je zoekopdracht.",
-  "search.in.android": "Android-apps zoeken"
+  "search.in.android": "Android-apps zoeken",
+  "kind.android": "Android-app",
+  "refresh.android": "De Android-repositories controleren"
 }

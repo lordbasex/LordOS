@@ -22,6 +22,7 @@ const apps = [
   { id: 'flatpak:org.libreoffice.LibreOffice', kind: 'flatpak' },
   { id: 'web:telegram', kind: 'web' }, { id: 'web:whatsapp', kind: 'web' }, { id: 'odd', kind: 'other' },
   { id: 'native:studioCamera', kind: 'native' },
+  { id: 'desktop:waydroid.org.example.melody', kind: 'linux', android: { pkg: 'org.example.melody' } },
 ];
 
 eq('lordos app', M.systemOf(apps[0]), 'lordos');
@@ -32,12 +33,14 @@ eq('web app', M.systemOf(apps[6]), 'web');
 eq('unknown kind', M.systemOf(apps[8]), null);
 eq('an Apps LordOS item is LordOS\'s', M.systemOf(apps[9]), 'lordos');
 eq('no app', M.systemOf(null), null);
+eq('an Android app is Android\'s, not Debian\'s', M.systemOf(apps[10]), 'android');
+eq('the whole Android UI too', M.systemOf({ id: 'desktop:lordos-android', kind: 'linux', android: { main: true } }), 'android');
 
 eq('filters: all, the systems with apps in order, deactivated', M.installedFilters(apps),
-  [['all', 10], ['lordos', 4], ['debian', 2], ['flathub', 1], ['web', 2], ['off', 1]]);
+  [['all', 11], ['lordos', 4], ['debian', 2], ['flathub', 1], ['web', 2], ['android', 1], ['off', 1]]);
 const noWeb = apps.filter((a) => a.kind !== 'web');
-eq('a system without apps has no filter', M.installedFilters(noWeb).map(([k]) => k), ['all', 'lordos', 'debian', 'flathub', 'off']);
-eq('the chosen one stays, empty', M.installedFilters(noWeb, 'web').map(([k, c]) => `${k}=${c}`), ['all=8', 'lordos=4', 'debian=2', 'flathub=1', 'web=0', 'off=1']);
+eq('a system without apps has no filter', M.installedFilters(noWeb).map(([k]) => k), ['all', 'lordos', 'debian', 'flathub', 'android', 'off']);
+eq('the chosen one stays, empty', M.installedFilters(noWeb, 'web').map(([k, c]) => `${k}=${c}`), ['all=9', 'lordos=4', 'debian=2', 'flathub=1', 'web=0', 'android=1', 'off=1']);
 eq('deactivated is always there', M.installedFilters([]), [['all', 0], ['off', 0]]);
 
 const ids = (l) => l.map((a) => a.id);
@@ -47,9 +50,10 @@ eq('debian', ids(M.filterInstalled(apps, 'debian')), ['desktop:gimp', 'desktop:v
 eq('flathub', ids(M.filterInstalled(apps, 'flathub')), ['flatpak:org.libreoffice.LibreOffice']);
 eq('web', ids(M.filterInstalled(apps, 'web')), ['web:telegram', 'web:whatsapp']);
 eq('off', ids(M.filterInstalled(apps, 'off')), ['notes']);
+eq('android', ids(M.filterInstalled(apps, 'android')), ['desktop:waydroid.org.example.melody']);
 eq('a wrong filter keeps all', M.filterInstalled(apps, 'nope').length, apps.length);
 
-eq('filterOk keeps the known ones', ['all', 'off', 'lordos', 'debian', 'flathub', 'web'].map(M.filterOk), ['all', 'off', 'lordos', 'debian', 'flathub', 'web']);
+eq('filterOk keeps the known ones', ['all', 'off', 'lordos', 'debian', 'flathub', 'web', 'android'].map(M.filterOk), ['all', 'off', 'lordos', 'debian', 'flathub', 'web', 'android']);
 eq('filterOk: anything else is all', [undefined, '', 'x', 'installed'].map(M.filterOk), ['all', 'all', 'all', 'all']);
 
 eq('the second column value', [M.isMine(M.MINE), M.isMine(null), M.isMine('Graphics')], [true, false, false]);

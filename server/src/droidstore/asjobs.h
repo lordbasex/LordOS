@@ -1,0 +1,91 @@
+/* asjobs.h — the Store's Android section's jobs in lord-server (see astore.h for the folder and the rules; ui/js_androidstore.c
+ * is the JavaScript side). Two worker threads: one for refreshes, catalog loads, installs and removals (one at a time), one
+ * for icons and screenshots, so a 2 GiB download never holds up a picture. Nothing here blocks the caller.
+ *
+ * Refresh, per repository that is on (the order of LordOS-bridge store/src/store.c refresh_repo):
+ *   entry.jar (≤ 1 MiB) through lord-fetch FQ_FDROID → lord-fdroid --entry <pinned key> (signature, entry.json) → its N
+ *   line checked (fdline_parse, the pinned key) → the replay rule against the floor and the state (android.replay) → the
+ *   floor raised → index-v2.json fetched with the entry's size as its cap unless the cached one already has the entry's
+ *   size and SHA-256 → size and SHA-256 checked (android.hash) → lord-fdroid <key> <lang> over the pair → every line
+ *   checked again (as_catalog_add) with its E line naming the key, the entry's timestamp and index → kept.
+ * Install (after the caller's gates): the APK (the catalog's path, size and SHA-256 only) into apk/.<pkg>_<code>.part →
+ *   size and SHA-256 through lord-server's own descriptor after lord-fetch has exited (android.hash) → lord-fdroid --apk on
+ *   another descriptor: package and versionCode must be the V line's, and its signer the P line's (the one Android 16
+ *   verifies) or one of its verified lineage's (android.apkMismatch) → renamed (no replace)
+ *   to apk/<pkg>_<code>.apk → waits for Android to run with its launcher up (≤ 180 s, android.notRunning) → the admin
+ *   helper's android-app-install <pkg> <code> <size> <sha256> (sent from the main thread) → on OK android.installed the
+ *   Store's record → the APK file removed in every case.
+ * Remove: waits for Android likewise → android-app-remove <pkg> → on OK android.removed the record deleted. */
+#ifndef LORD_DROIDSTORE_ASJOBS_H
+#define LORD_DROIDSTORE_ASJOBS_H
+
+#include "astore.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define ASJ_WAIT_ANDROID_S 180
+#define ASJ_ERR_MAX 40
+
+typedef struct {
+    const char *home;                       /* the person's home folder */
+    const char *fetch_bin, *fdroid_bin;     /* lord-fetch, lord-fdroid (next to lord-server) */
+    const char *(*lang)(void);              /* the session's language for the catalog's texts ("en" when empty) */
+    int (*android_ready)(void);             /* 1 when the person's Android runs, not frozen, its launcher up */
+    /* main thread only: sends an admin action (admin.h admin_send) → its id, or -1 */
+    int (*admin_send)(const char *action, const char *arg, size_t len);
+} AsjCfg;
+
+/* 0 ok. Leftovers of an earlier session (tmp/, apk/) are removed. Safe to call once. */
+int asj_init(const AsjCfg *cfg);
+int asj_inited(void);
+
+enum { ASJ_REFRESH = 1, ASJ_ASSET = 2, ASJ_INSTALL = 3, ASJ_REMOVE = 4, ASJ_LOAD = 5 };
+
+/* the catalog is loaded from the cached line index (no network) if it isn't yet or the language changed: a job id, 0 none */
+int asj_ensure_loaded(void);
+/* job id > 0 (the one already queued or running, if any) or 0 */
+int asj_refresh(void);
+/* the person's switch; 0 ok. The catalog is read again from the cache. */
+int asj_set_repo(int repo, int on);
+/* kind 0 icon, 1 phone screenshot n; job id or 0 with err */
+int asj_asset(int repo, const char *pkg, int kind, int n, char err[ASJ_ERR_MAX]);
+/* the checks that don't need the person's input (the caller did those): job id or 0 with err (android.unknownApp,
+ * android.incompatible, android.tooBig, android.busy, android.helperMissing) */
+int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]);
+/* job id or 0 with err (android.removeRefused, android.notInstalled, android.busy); launcher_has: the launcher lists it */
+int asj_remove(const char *pkg, int launcher_has, char err[ASJ_ERR_MAX]);
+
+/* ---- the main thread ---- */
+int  asj_wake_fd(void);                     /* readable when asj_poll has something to do */
+void asj_poll(void);                        /* sends the admin requests the workers asked for */
+/* an admin answer: 1 when it was one of ours (never passed on to JavaScript) */
+int  asj_admin_reply(int id, const char *kind, const char *text);
+
+/* ---- reading (under the lock: asj_lock … asj_unlock) ---- */
+void asj_lock(void);
+void asj_unlock(void);
+const AsCatalog *asj_catalog(void);
+typedef struct { int on; long long updated; int apps; char error[ASJ_ERR_MAX]; } AsjRepo;
+void asj_repo(int repo, AsjRepo *out);
+int asj_installed(AsInst *out, int max);
+
+typedef struct {
+    int job, kind, repo, state;             /* state 0 progress, 1 done, -1 failed */
+    char pkg[AS_PKG_MAX + 1], phase[12], file[512], error[ASJ_ERR_MAX];
+    int pct;                                /* -1 none */
+} AsjEvent;
+int asj_take(AsjEvent *out, int max);
+
+/* ---- tests ---- */
+/* instead of lord-fetch: the body of (repo, what, path) into wfd, at most max bytes; 0 ok, else an error code */
+typedef int (*AsjFetchFn)(int repo, int what, const char *path, uint64_t max, int wfd);
+void asj_set_fetch(AsjFetchFn fn);
+/* another repository key instead of the pinned one (the fixtures' own) */
+void asj_set_fingerprint(int repo, const char *fp);
+/* waits (at most ms) until no job is queued or running; 0 when idle */
+int asj_wait_idle(int ms);
+/* forgets everything (after asj_wait_idle) */
+void asj_reset(void);
+
+#endif

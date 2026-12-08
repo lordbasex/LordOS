@@ -18,6 +18,7 @@
 int  admin_start(const char *user);
 int  admin_fd(void);                                  /* -1 if there is no helper */
 int  admin_known(const char *action);                 /* is it in the closed list? */
+#include "adminjs.h"                                  /* admin_js_refused: what lord.admin.request never sends */
 /* Sends an action; returns its id (> 0) or -1. Replies arrive with that id: LOG (progress),
  * and at the end OK or ERR. Notices that answer nothing (network state, VPN) arrive with
  * id 0 and kind EVENT. Several actions can run at once. */

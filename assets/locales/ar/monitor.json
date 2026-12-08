@@ -864,5 +864,7 @@
   "gpu.nv.r.timeout": "لم يستجب قارئ NVIDIA في الوقت المناسب.",
   "gpu.nv.r.noStart": "تعذّر بدء قارئ NVIDIA.",
   "gpu.nv.r.unknown": "توقف قارئ NVIDIA لسبب غير معروف.",
-  "gpu.v.noProcs": "لا تستخدم أي من عملياتك هذا GPU الآن"
+  "gpu.v.noProcs": "لا تستخدم أي من عملياتك هذا GPU الآن",
+  "comp.androidStore": "متجر Android",
+  "comp.androidStoreHint": "تطبيقات Android من F-Droid وIzzyOnDroid: كتالوجاتها وأيقوناتها ولقطات شاشتها وتنزيلاتها."
 }

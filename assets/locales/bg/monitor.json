@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "Четецът на NVIDIA не отговори навреме.",
   "gpu.nv.r.noStart": "Четецът на NVIDIA не можа да стартира.",
   "gpu.nv.r.unknown": "Четецът на NVIDIA спря по неизвестна причина.",
-  "gpu.v.noProcs": "Никой от вашите процеси не използва този GPU в момента"
+  "gpu.v.noProcs": "Никой от вашите процеси не използва този GPU в момента",
+  "comp.androidStore": "Магазин за Android",
+  "comp.androidStoreHint": "Приложения за Android от F-Droid и IzzyOnDroid: техните каталози, икони, снимки на екрана и изтегляния."
 }

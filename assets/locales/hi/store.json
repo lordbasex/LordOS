@@ -385,5 +385,7 @@
   "android.bannerBody": "कोई एमुलेटर नहीं: एक क्लिक में इंस्टॉल होते हैं और ऐप लॉन्चर व Dock में दिखते हैं",
   "android.sources": "स्रोत: F-Droid और IzzyOnDroid, उनके हस्ताक्षर से सत्यापित। Android, Google LLC का ट्रेडमार्क है।",
   "android.empty": "आपकी खोज से कोई Android ऐप मेल नहीं खाता।",
-  "search.in.android": "Android ऐप खोजें"
+  "search.in.android": "Android ऐप खोजें",
+  "kind.android": "Android ऐप",
+  "refresh.android": "Android रिपॉज़िटरी जाँचें"
 }

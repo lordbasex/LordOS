@@ -385,5 +385,7 @@
   "android.bannerBody": "Walang emulator: nai-install sa isang click at lumalabas sa app launcher at sa Dock",
   "android.sources": "Mga pinagmulan: F-Droid at IzzyOnDroid, beripikado sa kanilang lagda. Ang Android ay trademark ng Google LLC.",
   "android.empty": "Walang Android app na tumutugma sa iyong paghahanap.",
-  "search.in.android": "Maghanap ng mga Android app"
+  "search.in.android": "Maghanap ng mga Android app",
+  "kind.android": "App ng Android",
+  "refresh.android": "Suriin ang mga repository ng Android"
 }

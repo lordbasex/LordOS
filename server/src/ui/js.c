@@ -63,6 +63,7 @@
 #include "js_logs.h"
 #include "js_flatpak.h"
 #include "js_android.h"
+#include "js_androidstore.h"
 #include "js_droidsys.h"
 #include "js_help.h"
 #include "js_voice.h"
@@ -426,6 +427,12 @@ int js_stall_count(void) { return stall.count; }
 
 const char *js_init_error(void) { return last_error; }
 
+/* >0 while promise jobs run (drain_jobs, js_wm.c): a job queued before a person's click, or an await after it, is not that
+ * click's own run (js_androidstore.c js_androidstore_person_now) */
+static int jobs_depth;
+int js_in_jobs(void) { return jobs_depth > 0; }
+void js_jobs_mark(int on) { jobs_depth += on ? 1 : (jobs_depth > 0 ? -1 : 0); }
+
 static void drain_jobs(void) {
     JSContext *c;
     int r;
@@ -433,8 +440,10 @@ static void drain_jobs(void) {
     int cont = stall.depth == 0 && run.open;          /* the jobs of the call that just returned: the same run */
     if (cont) stall.depth++;
     else js_run_begin();
+    jobs_depth++;
     while ((r = JS_ExecutePendingJob(rt, &c)) != 0)
         if (r < 0) dump_exception(c);
+    jobs_depth--;
     if (cont) { stall.depth--; run.t_end = now_ms(); js_run_finish(); }
     else js_run_end("jobs", NULL);
 }
@@ -1078,6 +1087,7 @@ static void session_context(void) {
     js_logs_register(ctx, lord);       /* lord.logs: journal and LordOS logs (Logs app) */
     js_flatpak_register(ctx, lord);    /* lord.flatpak: the Store's Flathub commands (docs/FLATPAK.md, E3) */
     js_android_register(ctx, lord);    /* lord.android: Files' "Share with an Android app" (droid/droidshare.h, S4/S6) */
+    js_androidstore_register(ctx, lord);   /* lord.android.store.*: the Store's Android section (js_androidstore.c) */
     js_droidsys_register(ctx, lord);   /* lord.android.state(): the person's Android (droid/droid_admin.h, AGENTS.md "Android") */
     js_help_register(ctx, lord);       /* lord.help (Help) and lord.time.zoneOffset (Clock, tzif.c) */
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
@@ -1865,6 +1875,7 @@ void js_hw_event(const char *kind, const char *json) {
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
+    if (js_androidstore_admin_reply(id, kind, text)) return;   /* android-app-install/-remove: the Store's job finishes in C */
     if (!ctx) return;
     if (!ctx) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, kind), JS_NewString(ctx, text) };
