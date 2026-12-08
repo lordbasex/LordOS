@@ -69,5 +69,19 @@ eq('cant', shareNotice({ ok: false, why: 'cant', pkg: 'com.whatsapp' }, 'WhatsAp
 eq('refused at once', shareNotice({ why: 'agent', pkg: 'com.whatsapp' }), { key: 'files.androidShare.why.agent', vars: { app: 'com.whatsapp' } });
 eq('nothing', shareNotice(null), null);
 
+// ---- from Android: ~/Android/Received ----
+const { receivedNames, receivedNew, receivedNotice, RECEIVED_DIR } = M;
+eq('received dir', RECEIVED_DIR, 'Android/Received');
+const was = receivedNames([{ name: 'a.jpg' }, { name: '.tmp-x' }, { name: 'sub', dir: true }, { name: '' }, null, { name: 'b/c' }]);
+eq('names: files only, no temporaries', [...was], ['a.jpg']);
+eq('names: not a list', [...receivedNames('x')], []);
+const now = receivedNames([{ name: 'a.jpg' }, { name: 'b.pdf' }, { name: 'c (2).jpg' }, { name: '.tmp-y' }]);
+eq('new ones', receivedNew(was, now), ['b.pdf', 'c (2).jpg']);
+eq('new: at most max', receivedNew(new Set(), now, 1), ['a.jpg']);
+eq('nothing new', receivedNotice(receivedNew(now, now)), null);
+eq('one by name', receivedNotice(['b.pdf']), { key: 'files.androidShare.received.one', vars: { name: 'b.pdf' }, select: 'b.pdf' });
+eq('more by count', receivedNotice(['b.pdf', 'c (2).jpg']), { key: 'files.androidShare.received.many', vars: { count: 2 }, select: 'c (2).jpg' });
+eq('notice: not a list', receivedNotice(null), null);
+
 console.log(`android-share-model-test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

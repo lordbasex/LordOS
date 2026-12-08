@@ -408,5 +408,9 @@
   "androidShare.why.off": "Android est éteint. Ouvrez d’abord une app Android, puis réessayez.",
   "androidShare.why.cant": "{app} ne peut pas recevoir ces fichiers.",
   "androidShare.why.busy": "Un autre partage est encore en cours de copie. Réessayez dans un instant.",
-  "androidShare.why.failed": "Impossible de partager ces fichiers."
+  "androidShare.why.failed": "Impossible de partager ces fichiers.",
+  "androidShare.received.title": "Depuis Android",
+  "androidShare.received.one": "{name} est dans Android → Received.",
+  "androidShare.received.many": "Fichiers reçus : {count}, dans Android → Received.",
+  "androidShare.received.show": "Afficher dans Fichiers"
 }

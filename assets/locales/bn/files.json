@@ -408,5 +408,9 @@
   "androidShare.why.off": "Android বন্ধ আছে। আগে একটি Android অ্যাপ খুলুন, তারপর আবার চেষ্টা করুন।",
   "androidShare.why.cant": "{app} এই ফাইলগুলো নিতে পারে না।",
   "androidShare.why.busy": "আরেকটি শেয়ার এখনও কপি হচ্ছে। একটু পরে আবার চেষ্টা করুন।",
-  "androidShare.why.failed": "এই ফাইলগুলো শেয়ার করা যায়নি।"
+  "androidShare.why.failed": "এই ফাইলগুলো শেয়ার করা যায়নি।",
+  "androidShare.received.title": "Android থেকে",
+  "androidShare.received.one": "{name} Android → Received-এ আছে।",
+  "androidShare.received.many": "পাওয়া ফাইল: {count}, Android → Received-এ।",
+  "androidShare.received.show": "ফাইল-এ দেখান"
 }

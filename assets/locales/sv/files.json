@@ -408,5 +408,9 @@
   "androidShare.why.off": "Android är avstängt. Öppna först en Android-app och försök sedan igen.",
   "androidShare.why.cant": "{app} kan inte ta emot de här filerna.",
   "androidShare.why.busy": "En annan delning kopieras fortfarande. Försök igen om en stund.",
-  "androidShare.why.failed": "Filerna kunde inte delas."
+  "androidShare.why.failed": "Filerna kunde inte delas.",
+  "androidShare.received.title": "Från Android",
+  "androidShare.received.one": "{name} finns i Android → Received.",
+  "androidShare.received.many": "Mottagna filer: {count}, i Android → Received.",
+  "androidShare.received.show": "Visa i Filer"
 }

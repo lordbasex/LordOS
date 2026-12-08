@@ -408,5 +408,9 @@
   "androidShare.why.off": "Android بند ہے۔ پہلے کوئی Android ایپ کھولیں، پھر دوبارہ کوشش کریں۔",
   "androidShare.why.cant": "{app} یہ فائلیں وصول نہیں کر سکتی۔",
   "androidShare.why.busy": "ایک اور شیئر ابھی کاپی ہو رہا ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
-  "androidShare.why.failed": "یہ فائلیں شیئر نہیں ہو سکیں۔"
+  "androidShare.why.failed": "یہ فائلیں شیئر نہیں ہو سکیں۔",
+  "androidShare.received.title": "Android سے",
+  "androidShare.received.one": "{name} ‏Android → Received میں ہے۔",
+  "androidShare.received.many": "موصول فائلیں: {count}، ‏Android → Received میں۔",
+  "androidShare.received.show": "فائلیں میں دکھائیں"
 }

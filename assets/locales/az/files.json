@@ -408,5 +408,9 @@
   "androidShare.why.off": "Android söndürülüb. Əvvəlcə Android tətbiqi açın, sonra yenidən cəhd edin.",
   "androidShare.why.cant": "{app} bu faylları qəbul edə bilmir.",
   "androidShare.why.busy": "Başqa paylaşım hələ kopyalanır. Bir azdan yenidən cəhd edin.",
-  "androidShare.why.failed": "Bu fayllar paylaşıla bilmədi."
+  "androidShare.why.failed": "Bu fayllar paylaşıla bilmədi.",
+  "androidShare.received.title": "Android-dən",
+  "androidShare.received.one": "{name} Android → Received qovluğundadır.",
+  "androidShare.received.many": "Qəbul edilən fayllar: {count}, Android → Received qovluğunda.",
+  "androidShare.received.show": "Fayllar-da göstər"
 }

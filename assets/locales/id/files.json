@@ -400,5 +400,9 @@
   "androidShare.why.off": "Android mati. Buka aplikasi Android terlebih dahulu, lalu coba lagi.",
   "androidShare.why.cant": "{app} tidak dapat menerima file ini.",
   "androidShare.why.busy": "Pembagian lain masih disalin. Coba lagi sebentar lagi.",
-  "androidShare.why.failed": "File ini tidak dapat dibagikan."
+  "androidShare.why.failed": "File ini tidak dapat dibagikan.",
+  "androidShare.received.title": "Dari Android",
+  "androidShare.received.one": "{name} ada di Android → Received.",
+  "androidShare.received.many": "File diterima: {count}, di Android → Received.",
+  "androidShare.received.show": "Tampilkan di Berkas"
 }

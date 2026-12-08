@@ -400,5 +400,9 @@
   "androidShare.why.off": "Androidがオフです。先にAndroidアプリを開いてから、もう一度お試しください。",
   "androidShare.why.cant": "{app}はこれらのファイルを受け取れません。",
   "androidShare.why.busy": "別の共有をまだコピー中です。しばらくしてからもう一度お試しください。",
-  "androidShare.why.failed": "これらのファイルを共有できませんでした。"
+  "androidShare.why.failed": "これらのファイルを共有できませんでした。",
+  "androidShare.received.title": "Androidから",
+  "androidShare.received.one": "{name} は Android → Received にあります。",
+  "androidShare.received.many": "受け取ったファイル：{count}件（Android → Received）",
+  "androidShare.received.show": "ファイルで表示"
 }

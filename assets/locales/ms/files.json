@@ -400,5 +400,9 @@
   "androidShare.why.off": "Android dimatikan. Buka aplikasi Android dahulu, kemudian cuba lagi.",
   "androidShare.why.cant": "{app} tidak boleh menerima fail ini.",
   "androidShare.why.busy": "Perkongsian lain masih disalin. Cuba lagi sebentar nanti.",
-  "androidShare.why.failed": "Fail ini tidak dapat dikongsi."
+  "androidShare.why.failed": "Fail ini tidak dapat dikongsi.",
+  "androidShare.received.title": "Dari Android",
+  "androidShare.received.one": "{name} ada dalam Android → Received.",
+  "androidShare.received.many": "Fail diterima: {count}, dalam Android → Received.",
+  "androidShare.received.show": "Tunjukkan dalam Fail"
 }

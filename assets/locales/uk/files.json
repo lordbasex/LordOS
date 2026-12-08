@@ -416,5 +416,9 @@
   "androidShare.why.off": "Android вимкнено. Спершу відкрийте застосунок Android, потім спробуйте ще раз.",
   "androidShare.why.cant": "{app} не може прийняти ці файли.",
   "androidShare.why.busy": "Інше надсилання ще копіюється. Спробуйте трохи згодом.",
-  "androidShare.why.failed": "Не вдалося поділитися цими файлами."
+  "androidShare.why.failed": "Не вдалося поділитися цими файлами.",
+  "androidShare.received.title": "З Android",
+  "androidShare.received.one": "{name} — у теці Android → Received.",
+  "androidShare.received.many": "Отримано файлів: {count}, у теці Android → Received.",
+  "androidShare.received.show": "Показати у Файлах"
 }

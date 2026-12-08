@@ -400,5 +400,9 @@
   "androidShare.why.off": "Android 已關閉。請先打開一個 Android App，然後再試一次。",
   "androidShare.why.cant": "{app} 無法接收這些檔案。",
   "androidShare.why.busy": "另一項分享仍在拷貝中。請稍後再試。",
-  "androidShare.why.failed": "無法分享這些檔案。"
+  "androidShare.why.failed": "無法分享這些檔案。",
+  "androidShare.received.title": "來自 Android",
+  "androidShare.received.one": "{name} 在 Android → Received 中。",
+  "androidShare.received.many": "已接收檔案：{count} 個，在 Android → Received 中。",
+  "androidShare.received.show": "在「檔案」中顯示"
 }
