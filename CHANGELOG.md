@@ -157,6 +157,9 @@ In development (the latest release is 0.8.10.1-beta).
     language: `lord.android.state()` gains `shared` (`on`, `off limit`, `off refused`, `off mapfail`; read from lord-droid's
     root-owned state file `/run/lordos-android/<uid>/state`, `O_NOFOLLOW`, exact values only), polled by the lifecycle's
     existing 5-second tick; no new channel (`droid-admin-test`, `android-sys-model-test`, `android-received`).
+  - **`shared=on readonly`:** when the person's group is shared with other accounts, LordBridge shares `~/Android` with
+    Android read-only (the group can't be mapped to MediaProvider's), and the person is told once why Android apps can't
+    save there, in every language.
   - Not working end to end yet: Android sees these copies only once LordBridge's container binds `~/Android` to
     `/sdcard/LordOS`, which is not built (its ownership and modes for Android's storage still need the maintainer's
     decision).

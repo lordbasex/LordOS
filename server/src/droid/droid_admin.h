@@ -111,7 +111,8 @@ int  droida_unit(uid_t uid, char *out, size_t n);
 /* 1 while that uid's service has a cgroup (running); frozen (if not NULL): its cgroup.freeze says 1 */
 int  droida_running(uid_t uid, int *frozen);
 /* Whether the person's ~/Android is shared with Android: the shared= line of lord-droid's state file
- * (DROIDA_RUN/<uid>/state; LordBridge docs/proto/android-share-dnd.md §10): "on", "off limit" (its sweep of the folder
+ * (DROIDA_RUN/<uid>/state; LordBridge docs/proto/android-share-dnd.md §10): "on", "on readonly" (shared, but the
+ * person's group is shared with others so Android can't write there), "off limit" (its sweep of the folder
  * hit a limit), "off refused" (~/Android isn't the person's own folder), "off mapfail" (the idmapped bind failed); ""
  * when there is no such line (not running, or an older lord-droid). Only those exact values are taken. */
 const char *droida_shared(uid_t uid, char *out, size_t n);

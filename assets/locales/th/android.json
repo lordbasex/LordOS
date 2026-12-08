@@ -63,5 +63,7 @@
   "shared.title": "ไม่ได้แชร์โฟลเดอร์ Android",
   "shared.off.limit": "โฟลเดอร์ Android มีไฟล์หรือโฟลเดอร์มากเกินกว่าจะตรวจได้ แอป Android จึงไม่เห็น ย้ายบางส่วนออกแล้วเริ่ม Android ใหม่",
   "shared.off.refused": "โฟลเดอร์ Android ในโฮมของคุณไม่ใช่โฟลเดอร์ปกติของคุณ แอป Android จึงไม่เห็น",
-  "shared.off.mapfail": "แชร์โฟลเดอร์ Android กับแอป Android บนดิสก์ของคอมพิวเตอร์นี้ไม่ได้"
+  "shared.off.mapfail": "แชร์โฟลเดอร์ Android กับแอป Android บนดิสก์ของคอมพิวเตอร์นี้ไม่ได้",
+  "shared.readonlyTitle": "โฟลเดอร์ Android อ่านได้อย่างเดียว",
+  "shared.readonly": "แอป Android เปิดไฟล์ในโฟลเดอร์ Android ได้แต่บันทึกลงไปไม่ได้ เพราะกลุ่มของบัญชีคุณใช้ร่วมกับบัญชีอื่นในคอมพิวเตอร์นี้"
 }

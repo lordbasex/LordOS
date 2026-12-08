@@ -64,5 +64,7 @@
   "shared.title": "Pasta Android não compartilhada",
   "shared.off.limit": "A pasta Android tem arquivos ou pastas demais para serem verificados, então os apps Android não a veem. Tire alguns e inicie o Android de novo.",
   "shared.off.refused": "A pasta Android da sua pasta pessoal não é uma pasta comum sua, então os apps Android não a veem.",
-  "shared.off.mapfail": "A pasta Android não pôde ser compartilhada com os apps Android no disco deste computador."
+  "shared.off.mapfail": "A pasta Android não pôde ser compartilhada com os apps Android no disco deste computador.",
+  "shared.readonlyTitle": "Pasta Android somente leitura",
+  "shared.readonly": "Os apps Android podem abrir os arquivos da sua pasta Android, mas não salvar nela, porque o grupo da sua conta é compartilhado com outras contas deste computador."
 }

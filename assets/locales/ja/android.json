@@ -63,5 +63,7 @@
   "shared.title": "Android フォルダは共有されていません",
   "shared.off.limit": "Android フォルダの中のファイルやフォルダが多すぎて確認できないため、Android アプリからは見えません。いくつか移動してから Android を起動し直してください。",
   "shared.off.refused": "ホームの Android フォルダがあなたの通常のフォルダではないため、Android アプリからは見えません。",
-  "shared.off.mapfail": "このコンピュータのディスクでは Android フォルダを Android アプリと共有できませんでした。"
+  "shared.off.mapfail": "このコンピュータのディスクでは Android フォルダを Android アプリと共有できませんでした。",
+  "shared.readonlyTitle": "Android フォルダは読み取り専用です",
+  "shared.readonly": "Android アプリは Android フォルダのファイルを開けますが、保存はできません。あなたのアカウントのグループがこのコンピュータの他のアカウントと共有されているためです。"
 }

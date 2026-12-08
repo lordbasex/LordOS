@@ -64,5 +64,7 @@
   "shared.title": "Cartella Android non condivisa",
   "shared.off.limit": "La cartella Android contiene troppi file o cartelle per essere controllata, quindi le app Android non la vedono. Spostane alcuni e riavvia Android.",
   "shared.off.refused": "La cartella Android nella tua cartella personale non è una normale cartella tua, quindi le app Android non la vedono.",
-  "shared.off.mapfail": "Non è stato possibile condividere la cartella Android con le app Android sul disco di questo computer."
+  "shared.off.mapfail": "Non è stato possibile condividere la cartella Android con le app Android sul disco di questo computer.",
+  "shared.readonlyTitle": "Cartella Android di sola lettura",
+  "shared.readonly": "Le app Android possono aprire i file della cartella Android ma non salvarvi, perché il gruppo del tuo account è condiviso con altri account di questo computer."
 }

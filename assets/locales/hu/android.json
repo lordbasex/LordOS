@@ -64,5 +64,7 @@
   "shared.title": "Az Android mappa nincs megosztva",
   "shared.off.limit": "Az Android mappában túl sok fájl vagy mappa van az ellenőrzéshez, ezért az Android-alkalmazások nem látják. Helyezz át néhányat, és indítsd újra az Androidot.",
   "shared.off.refused": "A saját mappádban lévő Android mappa nem a te egyszerű mappád, ezért az Android-alkalmazások nem látják.",
-  "shared.off.mapfail": "Az Android mappát nem sikerült megosztani az Android-alkalmazásokkal ezen a számítógép lemezén."
+  "shared.off.mapfail": "Az Android mappát nem sikerült megosztani az Android-alkalmazásokkal ezen a számítógép lemezén.",
+  "shared.readonlyTitle": "Az Android mappa csak olvasható",
+  "shared.readonly": "Az Android-alkalmazások megnyithatják az Android mappád fájljait, de nem menthetnek oda, mert a fiókod csoportján más fiókok is osztoznak ezen a számítógépen."
 }

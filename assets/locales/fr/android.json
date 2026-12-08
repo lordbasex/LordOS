@@ -64,5 +64,7 @@
   "shared.title": "Dossier Android non partagé",
   "shared.off.limit": "Le dossier Android contient trop de fichiers ou de dossiers pour être vérifié : les apps Android ne le voient pas. Déplacez-en quelques-uns, puis redémarrez Android.",
   "shared.off.refused": "Le dossier Android de votre dossier personnel n’est pas un simple dossier à vous : les apps Android ne le voient pas.",
-  "shared.off.mapfail": "Le dossier Android n’a pas pu être partagé avec les apps Android sur le disque de cet ordinateur."
+  "shared.off.mapfail": "Le dossier Android n’a pas pu être partagé avec les apps Android sur le disque de cet ordinateur.",
+  "shared.readonlyTitle": "Dossier Android en lecture seule",
+  "shared.readonly": "Les apps Android peuvent ouvrir les fichiers de votre dossier Android mais pas y enregistrer, car le groupe de votre compte est partagé avec d’autres comptes de cet ordinateur."
 }
