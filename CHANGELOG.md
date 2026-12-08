@@ -111,6 +111,7 @@ In development (the latest release is 0.8.10.1-beta).
   - **Tests:** the reader's fixtures and fuzz cases offline, `lord-fdroid --apk` on real F-Droid and IzzyOnDroid APKs,
     admin refusal tests (bad arguments, links, another owner, a wrong size or hash, a file rewritten after the read),
     `FQ_FDROID`'s request rules, the model tests and a headless Store scene in left-to-right and right-to-left.
+
 - **microG for Android apps, opt-in and off by default (in development; approved by the maintainer on 2026-12-08;
   LordOS-bridge `docs/proto/microg-eval.md`, exceptions M1–M7).** microG (microg.org, a third-party, free replacement
   for Google Play services) gives apps that need them push notifications, maps and the location API. It is never
