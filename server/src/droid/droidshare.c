@@ -882,3 +882,136 @@ static int submit(const char *pkg, const char *paths, int n, int targets, int *w
 
 int droidshare_start(const char *pkg, const char *paths, int n, int *why) { return submit(pkg, paths, n, 0, why); }
 int droidshare_targets(const char *paths, int n, int *why) { return submit(NULL, paths, n, 1, why); }
+
+/* ---- the control socket's other verbs (droidshare.h) ---- */
+static int lc(char c) { return c >= 'a' && c <= 'z'; }
+static int uc(char c) { return c >= 'A' && c <= 'Z'; }
+static int dg(char c) { return c >= '0' && c <= '9'; }
+
+int dsh_locale_ok(const char *s) {
+    if (!s) return 0;
+    size_t n = strlen(s), i = 0;
+    while (i < n && lc(s[i])) i++;
+    if (i < 2 || i > 3) return 0;
+    if (i + 5 <= n && s[i] == '-' && uc(s[i + 1]) && lc(s[i + 2]) && lc(s[i + 3]) && lc(s[i + 4]) && (i + 5 == n || s[i + 5] == '-'))
+        i += 5;
+    if (i == n) return 1;
+    if (s[i] != '-') return 0;
+    if (n - i == 3 && uc(s[i + 1]) && uc(s[i + 2])) return 1;
+    return n - i == 4 && dg(s[i + 1]) && dg(s[i + 2]) && dg(s[i + 3]);
+}
+
+int dsh_tz_ok(const char *s) {
+    if (!s) return 0;
+    size_t n = strlen(s);
+    if (!n || n > 64) return 0;
+    int segs = 0, start = 1, seglen = 0;
+    for (size_t i = 0; i < n; i++) {
+        char c = s[i];
+        if (c == '/') { if (start) return 0; start = 1; seglen = 0; continue; }
+        if (start) { if (!(uc(c) || lc(c) || dg(c))) return 0; start = 0; segs++; }
+        else if (!(uc(c) || lc(c) || dg(c) || c == '_' || c == '+' || c == '-')) return 0;
+        if (++seglen > 30) return 0;
+    }
+    return !start && segs >= 1 && segs <= 3;
+}
+
+int dsh_setting_ok(const char *kv) {
+    if (!kv) return 0;
+    if (!strncmp(kv, "locale=", 7)) return dsh_locale_ok(kv + 7);
+    if (!strncmp(kv, "tz=", 3)) return dsh_tz_ok(kv + 3);
+    if (!strncmp(kv, "dark=", 5)) return !strcmp(kv + 5, "0") || !strcmp(kv + 5, "1");
+    if (!strncmp(kv, "accent=", 7)) {
+        const char *v = kv + 7;
+        if (strlen(v) != 6) return 0;
+        for (int i = 0; i < 6; i++) if (!(dg(v[i]) || (v[i] >= 'a' && v[i] <= 'f'))) return 0;
+        return 1;
+    }
+    return 0;
+}
+
+int dsh_dim_ok(const char *s) {
+    if (!s) return 0;
+    size_t n = strlen(s);
+    if (!n || n > 5 || s[0] == '0') return 0;
+    long v = 0;
+    for (size_t i = 0; i < n; i++) { if (!dg(s[i])) return 0; v = v * 10 + (s[i] - '0'); }
+    return v >= DSH_DIM_MIN && v <= DSH_DIM_MAX;
+}
+
+#define VERB_WORDS 6
+/* splits a copy of words at single spaces into w[]; the count, or -1 (an empty word, too many, too long) */
+static int split_words(const char *words, char *buf, size_t bn, char *w[VERB_WORDS]) {
+    size_t n = strlen(words);
+    if (!n || n >= bn) return -1;
+    memcpy(buf, words, n + 1);
+    int k = 0;
+    char *p = buf;
+    for (;;) {
+        if (k >= VERB_WORDS) return -1;
+        w[k++] = p;
+        char *sp = strchr(p, ' ');
+        if (!sp) break;
+        *sp = 0;
+        p = sp + 1;
+    }
+    for (int i = 0; i < k; i++) {
+        if (!w[i][0]) return -1;
+        for (const char *q = w[i]; *q; q++) if ((unsigned char)*q < 0x21 || (unsigned char)*q > 0x7e) return -1;
+    }
+    return k;
+}
+
+int dsh_verb_ok(const char *words) {
+    char buf[512], *w[VERB_WORDS];
+    int k = words ? split_words(words, buf, sizeof buf, w) : -1;
+    if (k < 1) return 0;
+    if (!strcmp(w[0], "sync")) return k == 1;
+    if (!strcmp(w[0], "info")) return k == 2 && dsh_pkg_ok(w[1]) && droidshare_installed(w[1], NULL);
+    if (!strcmp(w[0], "resize"))
+        return k == 4 && dsh_pkg_ok(w[1]) && droidshare_installed(w[1], NULL) && dsh_dim_ok(w[2]) && dsh_dim_ok(w[3]);
+    if (!strcmp(w[0], "apply-settings")) {
+        if (k < 2 || k > 5) return 0;
+        unsigned seen = 0;
+        for (int i = 1; i < k; i++) {
+            if (!dsh_setting_ok(w[i])) return 0;
+            unsigned bit = w[i][0] == 'l' ? 1u : w[i][0] == 't' ? 2u : w[i][0] == 'd' ? 4u : 8u;
+            if (seen & bit) return 0;
+            seen |= bit;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static char *verb_job(const char *words) {
+    char buf[512], *w[VERB_WORDS];
+    int k = split_words(words, buf, sizeof buf, w);
+    char *j = malloc(96);
+    if (!j) return NULL;
+    if (k < 1) { snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_APP)); return j; }
+    const char *argv[VERB_WORDS + 2];
+    argv[0] = prog_path;
+    for (int i = 0; i < k; i++) argv[i + 1] = w[i];
+    argv[k + 1] = NULL;
+    int code = dsh_run(argv, NULL, 0, NULL);
+    if (code < 0) snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_FAILED));
+    else if (code == 3) snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_OFF));
+    else snprintf(j, 96, "{\"ok\":%s,\"code\":%d}", code == 0 ? "true" : "false", code);
+    return j;
+}
+
+int droidshare_verb(const char *words, int *why) {
+    *why = DSH_OK;
+    if (!dsh_verb_ok(words)) { *why = DSH_E_APP; return -1; }
+#ifndef DROIDSHARE_TEST
+    char err[128];
+    int req = fsasync_submit_fn(verb_job, words, err, sizeof err);
+#else
+    int req = -1;
+    char *j = verb_job(words);
+    if (j) { req = 1; free(j); }
+#endif
+    if (req <= 0) { *why = DSH_E_BUSY; return -1; }
+    return req;
+}

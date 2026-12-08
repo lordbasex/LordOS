@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "{name} একটি Android ইমেজ যত বড় হতে পারে তার চেয়ে বড়",
   "android.imageMismatch": "{name} LordOS-এর স্বাক্ষর করা ফাইল নয়: ইনস্টল হয়নি",
   "android.imagesUnavailable": "LordOS-এর Android ইমেজ এখনও পাওয়া যাচ্ছে না",
+  "android.unsupportedArch": "আপাতত Android অ্যাপের জন্য একটি 64-বিট পিসি (x86-64) দরকার।",
   "android.downloadFailed": "Android ডাউনলোড ব্যর্থ হয়েছে ({reason})",
   "android.imageBusy": "Android ইতিমধ্যে ডাউনলোড হচ্ছে",
   "android.noImages": "Android সিস্টেম ইনস্টল নেই। সেটিংসে Android অ্যাপ চালু করুন",

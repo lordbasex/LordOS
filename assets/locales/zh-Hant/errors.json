@@ -1076,6 +1076,7 @@
   "android.imageTooBig": "{name} 超出 Android 映像檔可能的大小",
   "android.imageMismatch": "{name} 不是 LordOS 簽署的檔案：未安裝",
   "android.imagesUnavailable": "LordOS 的 Android 映像檔尚未提供",
+  "android.unsupportedArch": "目前 Android 應用程式需要 64 位元 PC (x86-64)。",
   "android.downloadFailed": "Android 下載失敗（{reason}）",
   "android.imageBusy": "Android 已在下載中",
   "android.noImages": "Android 系統未安裝。請在設定中開啟 Android App",

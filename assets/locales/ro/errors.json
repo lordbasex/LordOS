@@ -1078,6 +1078,7 @@
   "android.imageTooBig": "{name} este mai mare decât poate fi o imagine Android",
   "android.imageMismatch": "{name} nu este fișierul semnat de LordOS: nu a fost instalat",
   "android.imagesUnavailable": "Imaginile Android ale LordOS nu sunt încă disponibile",
+  "android.unsupportedArch": "Deocamdată, aplicațiile Android au nevoie de un PC pe 64 de biți (x86-64).",
   "android.downloadFailed": "Descărcarea Android a eșuat ({reason})",
   "android.imageBusy": "Android se descarcă deja",
   "android.noImages": "Sistemul Android nu este instalat. Activează aplicațiile Android din Setări",

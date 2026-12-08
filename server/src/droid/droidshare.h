@@ -118,4 +118,20 @@ int  dsh_run(const char *const *argv, char *out, size_t n, size_t *outlen);
 /* the exit code of `lord-droid-wm share` as a why: 0 DSH_OK, 3 DSH_E_OFF, 4 DSH_E_CANT, else DSH_E_FAILED */
 int  dsh_verb_why(int code);
 
+
+/* ---- the other verbs of lord-droid-wm on the person's control socket (decision B, approved 2026-12-08; LordBridge
+ * android/launcher/ctlproto.h): every word checked here with the same grammar the root side checks again ---- */
+#define DSH_DIM_MIN 64
+#define DSH_DIM_MAX 16384
+int dsh_locale_ok(const char *s);           /* ll[l][-Scri][-RR|-999] */
+int dsh_tz_ok(const char *s);               /* Area[/Place[/Sub]]: letters, digits, _ + -; no dots; at most 64 bytes */
+int dsh_setting_ok(const char *kv);         /* locale=, tz=, dark=0|1, accent=<rrggbb> */
+int dsh_dim_ok(const char *s);              /* DSH_DIM_MIN..DSH_DIM_MAX, no leading zero */
+/* words: "info <pkg>" | "apply-settings <k=v>..." (each key once, 1..4) | "sync" | "resize <pkg> <w> <h>", one space
+ * between words; pkg must be an installed Android app. 1 when the line is allowed. */
+int dsh_verb_ok(const char *words);
+/* runs `lord-droid-wm <words>` on an fsasync worker: a request id (its answer { ok: true, code } or { ok: false, why })
+ * or -1 with *why (DSH_E_APP for anything dsh_verb_ok refuses, DSH_E_BUSY) */
+int droidshare_verb(const char *words, int *why);
+
 #endif

@@ -1078,6 +1078,7 @@
   "android.imageTooBig": "{name} більший, ніж може бути образ Android",
   "android.imageMismatch": "{name} — не той файл, що підписав LordOS: його не встановлено",
   "android.imagesUnavailable": "Образи Android від LordOS поки недоступні",
+  "android.unsupportedArch": "Поки що застосункам Android потрібен 64-бітний ПК (x86-64).",
   "android.downloadFailed": "Не вдалося завантажити Android ({reason})",
   "android.imageBusy": "Android уже завантажується",
   "android.noImages": "Систему Android не встановлено. Увімкніть застосунки Android у Налаштуваннях",

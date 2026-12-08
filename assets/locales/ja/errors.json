@@ -1076,6 +1076,7 @@
   "android.imageTooBig": "{name} は Android イメージとしては大きすぎます",
   "android.imageMismatch": "{name} は LordOS が署名したファイルではないため、インストールされませんでした",
   "android.imagesUnavailable": "LordOS の Android イメージはまだ公開されていません",
+  "android.unsupportedArch": "現在、Android アプリには 64 ビット PC (x86-64) が必要です。",
   "android.downloadFailed": "Android のダウンロードに失敗しました（{reason}）",
   "android.imageBusy": "Android はすでにダウンロード中です",
   "android.noImages": "Android システムがインストールされていません。設定で Android アプリをオンにしてください",

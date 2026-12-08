@@ -49,6 +49,8 @@
   "settings.starting": "Inaanzisha Android…",
   "settings.openAndroidSettings": "Fungua mipangilio ya Android",
   "settings.appsTitle": "Programu za Android",
+  "settings.version": "Toleo {v}",
+  "settings.appInfo": "Maelezo ya programu",
   "action.turnOn": "Washa",
   "action.install": "Sakinisha",
   "action.update": "Sasisha",

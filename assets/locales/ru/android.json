@@ -50,6 +50,8 @@
   "settings.starting": "Запуск Android…",
   "settings.openAndroidSettings": "Открыть настройки Android",
   "settings.appsTitle": "Приложения Android",
+  "settings.version": "Версия {v}",
+  "settings.appInfo": "О приложении",
   "action.turnOn": "Включить",
   "action.install": "Установить",
   "action.update": "Обновить",

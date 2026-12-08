@@ -1077,6 +1077,7 @@
   "android.imageTooBig": "A(z) {name} nagyobb, mint amekkora egy Android-lemezkép lehet",
   "android.imageMismatch": "A(z) {name} nem a LordOS által aláírt fájl: nem lett telepítve",
   "android.imagesUnavailable": "A LordOS Android-lemezképei még nem érhetők el",
+  "android.unsupportedArch": "Az Android-alkalmazásokhoz egyelőre 64 bites PC (x86-64) kell.",
   "android.downloadFailed": "Az Android letöltése nem sikerült ({reason})",
   "android.imageBusy": "Az Android letöltése már folyamatban van",
   "android.noImages": "Az Android rendszer nincs telepítve. Kapcsolja be az Android-alkalmazásokat a Beállításokban",

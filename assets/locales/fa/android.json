@@ -49,6 +49,8 @@
   "settings.starting": "در حال راه‌اندازی Android…",
   "settings.openAndroidSettings": "باز کردن تنظیمات Android",
   "settings.appsTitle": "برنامه‌های Android",
+  "settings.version": "نسخهٔ {v}",
+  "settings.appInfo": "اطلاعات برنامه",
   "action.turnOn": "روشن کردن",
   "action.install": "نصب",
   "action.update": "به‌روزرسانی",

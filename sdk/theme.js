@@ -1,5 +1,6 @@
 // theme.js — contract between themes and apps. The theme provides the tokens; apps use them
 // with useTheme() and so look right with any theme.
+import { setAndroidLook } from './androidlook.js';
 import { createContext, createElement, useContext, useEffect, useRef } from 'react';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
@@ -93,6 +94,7 @@ function syncPortal(value) {
     const msg = { dark: value.mode !== 'light', accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : '#0a84ff',
       accentName: GNOME_ACCENTS[name] || 'blue', buttons: gtkButtonLayout(buttonsPref(), value.gtkButtons),
       buttonStyle: gtkButtonStyle(value.gtkButtonStyle) };
+    setAndroidLook(msg.dark, msg.accent);   // Android follows the same mode and accent (androidsys.js)
     const json = JSON.stringify(msg);
     if (json !== portalSent) { portalSent = json; lord.portal.set(msg); }
   } catch (e) { /* no portal */ }

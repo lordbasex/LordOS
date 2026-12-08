@@ -48,6 +48,8 @@
   "settings.starting": "正在啟動 Android…",
   "settings.openAndroidSettings": "開啟 Android 設定",
   "settings.appsTitle": "Android 應用程式",
+  "settings.version": "版本 {v}",
+  "settings.appInfo": "應用程式資訊",
   "action.turnOn": "開啟",
   "action.install": "安裝",
   "action.update": "更新",

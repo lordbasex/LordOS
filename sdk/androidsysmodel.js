@@ -8,7 +8,8 @@
 //   background  an app the person lets run in the background keeps Android running (never frozen or stopped by idle)
 //   booting     never frozen before Android's launcher is up (lord.android.state().ready) and START_GRACE_MS more, so a
 //               fresh start (the app's own window not mapped yet) isn't frozen half-way; a launcher never seen up
-//               counts as up BOOT_LIMIT_MS after the start, so Android is never kept running for ever
+//               counts as up BOOT_LIMIT_MS (10 min) after the start, so Android is never kept running for ever; a launcher seen up
+//               and then down is a new start
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -24,11 +25,12 @@
 //                                                          busy: Android is installing something
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
-export const BOOT_LIMIT_MS = 180000;     // a launcher never seen up (an older image): treated as up this long after the start
+export const BOOT_LIMIT_MS = 600000;  
+export const BUSY_LIMIT_MS = 15 * 60000;   // busy for longer than this (a stuck install, a stale busy=): no longer keeps Android from idling     // a launcher never seen up (an older image): treated as up this long after the start
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
-export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0 });
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0 });
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -65,6 +67,9 @@ export function step(state, ev) {
     const now = Number(ev.now) || 0;
     if (s.phase === 'stopped') { s.idleSince = 0; s.readySince = 0; s.runningSince = 0; }
     else {
+      // a launcher seen up and now down: Android started again between two looks (a stop and start this side didn't
+      // see): its boot is a new one
+      if (!ev.ready && s.readySince) s.runningSince = now;
       if (!s.runningSince) s.runningSince = now;
       if (!ev.ready) s.readySince = 0;                            // (still) booting
       else if (!s.readySince) s.readySince = now;
@@ -92,7 +97,11 @@ export function step(state, ev) {
   }
   if (ev.type === 'tick') {
     const now = Number(ev.now) || 0;
-    if (s.windows > 0 || ev.background || ev.busy || s.phase === 'stopped') return { state: s, action: null };
+    // busy (an install): kept from idling, but only for BUSY_LIMIT_MS in a row
+    if (!ev.busy) s.busySince = 0;
+    else if (!s.busySince) s.busySince = now;
+    const busy = !!ev.busy && now - s.busySince < BUSY_LIMIT_MS;
+    if (s.windows > 0 || ev.background || busy || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
       // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);
@@ -139,3 +148,26 @@ export function sharedNotice(prev, cur) {
 // arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
 export const ANDROID_ARCHES = ['x86_64'];
 export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));
+
+// ---- what Android follows of LordOS (decision B, 2026-12-08) ----
+// The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
+// → 'zh-Hant-TW', a region of another language is left out ('en' + 'es_AR' → 'en'). '' when the language isn't one
+// Android's grammar takes (the root side checks it again).
+const LANG_RE = /^([a-z]{2,3})(-[A-Z][a-z]{3})?$/;
+export function androidLocaleTag(lang, region) {
+  const m = LANG_RE.exec(String(lang || ''));
+  if (!m) return '';
+  const r = /^([a-z]{2,3})_([A-Z]{2}|[0-9]{3})$/.exec(String(region || ''));
+  return r && r[1] === m[1] ? `${m[0]}-${r[2]}` : m[0];
+}
+const TZ_RE = /^[A-Za-z0-9][A-Za-z0-9_+-]{0,29}(\/[A-Za-z0-9][A-Za-z0-9_+-]{0,29}){0,2}$/;
+// What lord.android.applySettings gets: only values the root side's grammar takes; others are left out.
+export function androidSettingsOf({ lang, region, zone, dark, accent }) {
+  const out = {};
+  const tag = androidLocaleTag(lang, region);
+  if (tag) out.locale = tag;
+  if (TZ_RE.test(String(zone || '')) && String(zone).length <= 64) out.tz = String(zone);
+  if (typeof dark === 'boolean') out.dark = dark;
+  if (/^[0-9a-f]{6}$/.test(String(accent || ''))) out.accent = accent;
+  return out;
+}
