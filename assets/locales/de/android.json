@@ -155,5 +155,7 @@
   "store.repoApps": "Apps: {count}",
   "store.repoError": "Konnte nicht aktualisiert werden: {reason}",
   "store.refreshLabel": "Nach neuen Apps und Updates suchen",
-  "store.refreshNow": "Jetzt prüfen"
+  "store.refreshNow": "Jetzt prüfen",
+  "shared.readonlyTitle": "Android-Ordner ist schreibgeschützt",
+  "shared.readonly": "Android-Apps können die Dateien in deinem Ordner Android öffnen, aber dort nichts speichern, weil die Gruppe deines Kontos mit anderen Konten dieses Computers geteilt wird."
 }

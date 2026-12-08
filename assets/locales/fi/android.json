@@ -155,5 +155,7 @@
   "store.repoApps": "Sovelluksia: {count}",
   "store.repoError": "Päivitys ei onnistunut: {reason}",
   "store.refreshLabel": "Etsi uusia sovelluksia ja päivityksiä",
-  "store.refreshNow": "Tarkista nyt"
+  "store.refreshNow": "Tarkista nyt",
+  "shared.readonlyTitle": "Android-kansio on vain luku",
+  "shared.readonly": "Android-sovellukset voivat avata Android-kansion tiedostot mutta eivät tallentaa sinne, koska tilisi ryhmä on jaettu tämän tietokoneen muiden tilien kanssa."
 }

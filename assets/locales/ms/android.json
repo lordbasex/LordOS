@@ -154,5 +154,7 @@
   "store.repoApps": "Apl: {count}",
   "store.repoError": "Tidak dapat dikemas kini: {reason}",
   "store.refreshLabel": "Cari apl baharu dan kemas kini",
-  "store.refreshNow": "Semak sekarang"
+  "store.refreshNow": "Semak sekarang",
+  "shared.readonlyTitle": "Folder Android baca sahaja",
+  "shared.readonly": "Aplikasi Android boleh membuka fail dalam folder Android tetapi tidak boleh menyimpan di situ, kerana kumpulan akaun anda dikongsi dengan akaun lain pada komputer ini."
 }

@@ -154,5 +154,7 @@
   "store.repoApps": "应用：{count}",
   "store.repoError": "无法更新：{reason}",
   "store.refreshLabel": "查找新应用和更新",
-  "store.refreshNow": "立即检查"
+  "store.refreshNow": "立即检查",
+  "shared.readonlyTitle": "Android 文件夹为只读",
+  "shared.readonly": "Android 应用可以打开 Android 文件夹中的文件，但无法保存到其中，因为你账户的组与这台电脑上的其他账户共用。"
 }

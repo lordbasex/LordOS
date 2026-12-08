@@ -156,5 +156,7 @@
   "store.repoApps": "Aplikacje: {count}",
   "store.repoError": "Nie udało się zaktualizować: {reason}",
   "store.refreshLabel": "Szukaj nowych aplikacji i aktualizacji",
-  "store.refreshNow": "Sprawdź teraz"
+  "store.refreshNow": "Sprawdź teraz",
+  "shared.readonlyTitle": "Folder Android tylko do odczytu",
+  "shared.readonly": "Aplikacje Android mogą otwierać pliki w folderze Android, ale nie mogą tam zapisywać, bo grupa Twojego konta jest współdzielona z innymi kontami na tym komputerze."
 }

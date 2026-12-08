@@ -155,5 +155,7 @@
   "store.repoApps": "Apps : {count}",
   "store.repoError": "Mise à jour impossible : {reason}",
   "store.refreshLabel": "Rechercher de nouvelles apps et des mises à jour",
-  "store.refreshNow": "Vérifier maintenant"
+  "store.refreshNow": "Vérifier maintenant",
+  "shared.readonlyTitle": "Dossier Android en lecture seule",
+  "shared.readonly": "Les apps Android peuvent ouvrir les fichiers de votre dossier Android mais pas y enregistrer, car le groupe de votre compte est partagé avec d’autres comptes de cet ordinateur."
 }

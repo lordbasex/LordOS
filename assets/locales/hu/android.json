@@ -155,5 +155,7 @@
   "store.repoApps": "Alkalmazások: {count}",
   "store.repoError": "Nem sikerült frissíteni: {reason}",
   "store.refreshLabel": "Új alkalmazások és frissítések keresése",
-  "store.refreshNow": "Ellenőrzés most"
+  "store.refreshNow": "Ellenőrzés most",
+  "shared.readonlyTitle": "Az Android mappa csak olvasható",
+  "shared.readonly": "Az Android-alkalmazások megnyithatják az Android mappád fájljait, de nem menthetnek oda, mert a fiókod csoportján más fiókok is osztoznak ezen a számítógépen."
 }

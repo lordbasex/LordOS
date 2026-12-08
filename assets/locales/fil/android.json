@@ -155,5 +155,7 @@
   "store.repoApps": "Mga app: {count}",
   "store.repoError": "Hindi ma-update: {reason}",
   "store.refreshLabel": "Maghanap ng mga bagong app at update",
-  "store.refreshNow": "Suriin ngayon"
+  "store.refreshNow": "Suriin ngayon",
+  "shared.readonlyTitle": "Read-only ang Android folder",
+  "shared.readonly": "Nabubuksan ng mga Android app ang mga file sa Android folder mo pero hindi sila makapag-save doon, dahil kahati ng group ng account mo ang ibang account sa computer na ito."
 }

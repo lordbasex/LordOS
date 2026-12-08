@@ -154,5 +154,7 @@
   "store.repoApps": "App：{count}",
   "store.repoError": "無法更新：{reason}",
   "store.refreshLabel": "尋找新 App 和更新",
-  "store.refreshNow": "立即檢查"
+  "store.refreshNow": "立即檢查",
+  "shared.readonlyTitle": "Android 資料夾為唯讀",
+  "shared.readonly": "Android App 可以開啟 Android 資料夾中的檔案，但無法儲存到其中，因為你帳號的群組與這台電腦上的其他帳號共用。"
 }

@@ -155,5 +155,7 @@
   "store.repoApps": "Apps: {count}",
   "store.repoError": "Não foi possível atualizar: {reason}",
   "store.refreshLabel": "Procurar novos apps e atualizações",
-  "store.refreshNow": "Verificar agora"
+  "store.refreshNow": "Verificar agora",
+  "shared.readonlyTitle": "Pasta Android somente leitura",
+  "shared.readonly": "Os apps Android podem abrir os arquivos da sua pasta Android, mas não salvar nela, porque o grupo da sua conta é compartilhado com outras contas deste computador."
 }

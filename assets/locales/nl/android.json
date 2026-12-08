@@ -155,5 +155,7 @@
   "store.repoApps": "Apps: {count}",
   "store.repoError": "Kon niet worden bijgewerkt: {reason}",
   "store.refreshLabel": "Zoeken naar nieuwe apps en updates",
-  "store.refreshNow": "Nu controleren"
+  "store.refreshNow": "Nu controleren",
+  "shared.readonlyTitle": "Map Android is alleen-lezen",
+  "shared.readonly": "Android-apps kunnen de bestanden in je map Android openen maar er niet opslaan, omdat de groep van je account wordt gedeeld met andere accounts op deze computer."
 }

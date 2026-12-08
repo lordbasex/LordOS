@@ -155,5 +155,7 @@
   "store.repoApps": "Apps: {count}",
   "store.repoError": "Couldn't be updated: {reason}",
   "store.refreshLabel": "Look for new apps and updates",
-  "store.refreshNow": "Check now"
+  "store.refreshNow": "Check now",
+  "shared.readonlyTitle": "Android folder is read-only",
+  "shared.readonly": "Android apps can open the files in your Android folder but can't save there, because your account's group is shared with other accounts on this computer."
 }

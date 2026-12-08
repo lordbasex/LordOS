@@ -154,5 +154,7 @@
   "store.repoApps": "แอป: {count}",
   "store.repoError": "อัปเดตไม่ได้: {reason}",
   "store.refreshLabel": "ค้นหาแอปใหม่และการอัปเดต",
-  "store.refreshNow": "ตรวจสอบตอนนี้"
+  "store.refreshNow": "ตรวจสอบตอนนี้",
+  "shared.readonlyTitle": "โฟลเดอร์ Android อ่านได้อย่างเดียว",
+  "shared.readonly": "แอป Android เปิดไฟล์ในโฟลเดอร์ Android ได้แต่บันทึกลงไปไม่ได้ เพราะกลุ่มของบัญชีคุณใช้ร่วมกับบัญชีอื่นในคอมพิวเตอร์นี้"
 }

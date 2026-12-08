@@ -154,5 +154,7 @@
   "store.repoApps": "Aplikasi: {count}",
   "store.repoError": "Tidak dapat diperbarui: {reason}",
   "store.refreshLabel": "Cari aplikasi baru dan pembaruan",
-  "store.refreshNow": "Periksa sekarang"
+  "store.refreshNow": "Periksa sekarang",
+  "shared.readonlyTitle": "Folder Android hanya-baca",
+  "shared.readonly": "Aplikasi Android dapat membuka file di folder Android tetapi tidak dapat menyimpan di sana, karena grup akun Anda dipakai bersama akun lain di komputer ini."
 }

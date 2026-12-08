@@ -155,5 +155,7 @@
   "store.repoApps": "Приложения: {count}",
   "store.repoError": "Не можа да се обнови: {reason}",
   "store.refreshLabel": "Търсене на нови приложения и актуализации",
-  "store.refreshNow": "Провери сега"
+  "store.refreshNow": "Провери сега",
+  "shared.readonlyTitle": "Папката Android е само за четене",
+  "shared.readonly": "Приложенията за Android могат да отварят файловете в папката Android, но не и да записват там, защото групата на профила ви се споделя с други профили на този компютър."
 }

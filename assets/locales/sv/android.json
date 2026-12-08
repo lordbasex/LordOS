@@ -155,5 +155,7 @@
   "store.repoApps": "Appar: {count}",
   "store.repoError": "Det gick inte att uppdatera: {reason}",
   "store.refreshLabel": "Leta efter nya appar och uppdateringar",
-  "store.refreshNow": "Kontrollera nu"
+  "store.refreshNow": "Kontrollera nu",
+  "shared.readonlyTitle": "Mappen Android är skrivskyddad",
+  "shared.readonly": "Android-appar kan öppna filerna i mappen Android men inte spara där, eftersom ditt kontos grupp delas med andra konton på den här datorn."
 }

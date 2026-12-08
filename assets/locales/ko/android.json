@@ -154,5 +154,7 @@
   "store.repoApps": "앱: {count}개",
   "store.repoError": "업데이트할 수 없습니다: {reason}",
   "store.refreshLabel": "새 앱과 업데이트 찾기",
-  "store.refreshNow": "지금 확인"
+  "store.refreshNow": "지금 확인",
+  "shared.readonlyTitle": "Android 폴더는 읽기 전용입니다",
+  "shared.readonly": "Android 앱은 Android 폴더의 파일을 열 수 있지만 저장할 수는 없습니다. 계정의 그룹을 이 컴퓨터의 다른 계정과 함께 쓰고 있기 때문입니다."
 }

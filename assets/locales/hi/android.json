@@ -155,5 +155,7 @@
   "store.repoApps": "ऐप्स: {count}",
   "store.repoError": "अपडेट नहीं हो सकी: {reason}",
   "store.refreshLabel": "नए ऐप्स और अपडेट खोजें",
-  "store.refreshNow": "अभी जाँचें"
+  "store.refreshNow": "अभी जाँचें",
+  "shared.readonlyTitle": "Android फ़ोल्डर केवल पढ़ने के लिए",
+  "shared.readonly": "Android ऐप्स आपके Android फ़ोल्डर की फ़ाइलें खोल सकते हैं पर वहाँ सहेज नहीं सकते, क्योंकि आपके खाते का समूह इस कंप्यूटर के दूसरे खातों के साथ साझा है।"
 }

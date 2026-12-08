@@ -156,5 +156,7 @@
   "store.repoApps": "Приложений: {count}",
   "store.repoError": "Не удалось обновить: {reason}",
   "store.refreshLabel": "Искать новые приложения и обновления",
-  "store.refreshNow": "Проверить сейчас"
+  "store.refreshNow": "Проверить сейчас",
+  "shared.readonlyTitle": "Папка Android только для чтения",
+  "shared.readonly": "Приложения Android могут открывать файлы в папке Android, но не сохранять туда, потому что группу вашей учётной записи используют и другие учётные записи этого компьютера."
 }

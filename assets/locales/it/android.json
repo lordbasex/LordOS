@@ -155,5 +155,7 @@
   "store.repoApps": "App: {count}",
   "store.repoError": "Impossibile aggiornare: {reason}",
   "store.refreshLabel": "Cerca nuove app e aggiornamenti",
-  "store.refreshNow": "Controlla ora"
+  "store.refreshNow": "Controlla ora",
+  "shared.readonlyTitle": "Cartella Android di sola lettura",
+  "shared.readonly": "Le app Android possono aprire i file della cartella Android ma non salvarvi, perché il gruppo del tuo account è condiviso con altri account di questo computer."
 }

@@ -155,5 +155,7 @@
   "store.repoApps": "ایپس: {count}",
   "store.repoError": "اپ ڈیٹ نہیں ہو سکی: {reason}",
   "store.refreshLabel": "نئی ایپس اور اپ ڈیٹس تلاش کریں",
-  "store.refreshNow": "ابھی جانچیں"
+  "store.refreshNow": "ابھی جانچیں",
+  "shared.readonlyTitle": "Android فولڈر صرف پڑھنے کے لیے",
+  "shared.readonly": "Android ایپس آپ کے Android فولڈر کی فائلیں کھول سکتی ہیں مگر وہاں محفوظ نہیں کر سکتیں، کیونکہ آپ کے اکاؤنٹ کا گروپ اس کمپیوٹر کے دوسرے اکاؤنٹس کے ساتھ مشترک ہے۔"
 }

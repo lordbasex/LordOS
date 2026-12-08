@@ -155,5 +155,7 @@
   "store.repoApps": "Uygulama: {count}",
   "store.repoError": "Güncellenemedi: {reason}",
   "store.refreshLabel": "Yeni uygulamaları ve güncellemeleri ara",
-  "store.refreshNow": "Şimdi denetle"
+  "store.refreshNow": "Şimdi denetle",
+  "shared.readonlyTitle": "Android klasörü salt okunur",
+  "shared.readonly": "Android uygulamaları Android klasörünüzdeki dosyaları açabilir ancak oraya kaydedemez, çünkü hesabınızın grubu bu bilgisayardaki başka hesaplarla paylaşılıyor."
 }

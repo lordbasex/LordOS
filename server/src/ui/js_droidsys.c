@@ -7,7 +7,7 @@
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
- *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "off limit", "off refused",
+ *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", or "" (stopped, or not told)
  *
  * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions

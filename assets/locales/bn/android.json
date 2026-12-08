@@ -155,5 +155,7 @@
   "store.repoApps": "অ্যাপ: {count}",
   "store.repoError": "আপডেট করা যায়নি: {reason}",
   "store.refreshLabel": "নতুন অ্যাপ ও আপডেট খুঁজুন",
-  "store.refreshNow": "এখনই দেখুন"
+  "store.refreshNow": "এখনই দেখুন",
+  "shared.readonlyTitle": "Android ফোল্ডার শুধু পড়ার জন্য",
+  "shared.readonly": "Android অ্যাপ আপনার Android ফোল্ডারের ফাইল খুলতে পারে কিন্তু সেখানে সংরক্ষণ করতে পারে না, কারণ আপনার অ্যাকাউন্টের গ্রুপ এই কম্পিউটারের অন্য অ্যাকাউন্টের সাথে ভাগ করা।"
 }

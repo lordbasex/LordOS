@@ -155,5 +155,7 @@
   "store.repoApps": "Aplicacions: {count}",
   "store.repoError": "No s’ha pogut actualitzar: {reason}",
   "store.refreshLabel": "Cerca aplicacions noves i actualitzacions",
-  "store.refreshNow": "Comprova ara"
+  "store.refreshNow": "Comprova ara",
+  "shared.readonlyTitle": "Carpeta Android només de lectura",
+  "shared.readonly": "Les apps d’Android poden obrir els fitxers de la carpeta Android però no desar-hi, perquè el grup del teu compte el comparteixen altres comptes d’aquest ordinador."
 }

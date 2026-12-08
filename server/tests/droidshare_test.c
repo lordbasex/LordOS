@@ -476,6 +476,13 @@ static void test_verb(void) {
     unlink(p);                                       /* LordOSShare removed the copy once read */
     CHECK(droidshare_sweep(0) == 1);
     CHECK(count_dir(DROPS) == 0);
+    /* the receiving app closed its last window: its handed drops go, another app's stay */
+    CHECK(droidshare_start("com.ok.app", paths, 1, &why) > 0 && why == DSH_OK);
+    CHECK(count_dir(DROPS) == 1);
+    CHECK(droidshare_app_closed("com.other.app") == 0 && count_dir(DROPS) == 1);
+    CHECK(droidshare_app_closed("bad") == 0 && droidshare_app_closed(NULL) == 0);
+    CHECK(droidshare_app_closed("com.ok.app") == 1 && count_dir(DROPS) == 0);
+    CHECK(DSH_TTL_S == 3600);                        /* handed drops go an hour later, read or not */
     /* Android off: the drop goes at once */
     CHECK(droidshare_start("com.off.app", paths, 1, &why) > 0);
     CHECK(count_dir(DROPS) == 0);

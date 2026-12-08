@@ -156,5 +156,7 @@
   "store.repoApps": "Застосунків: {count}",
   "store.repoError": "Не вдалося оновити: {reason}",
   "store.refreshLabel": "Шукати нові застосунки й оновлення",
-  "store.refreshNow": "Перевірити зараз"
+  "store.refreshNow": "Перевірити зараз",
+  "shared.readonlyTitle": "Тека Android лише для читання",
+  "shared.readonly": "Застосунки Android можуть відкривати файли в теці Android, але не зберігати туди, бо групу вашого облікового запису використовують інші облікові записи цього комп'ютера."
 }

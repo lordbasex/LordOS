@@ -156,5 +156,7 @@
   "store.repoApps": "Aplicații: {count}",
   "store.repoError": "Nu a putut fi actualizat: {reason}",
   "store.refreshLabel": "Caută aplicații noi și actualizări",
-  "store.refreshNow": "Verifică acum"
+  "store.refreshNow": "Verifică acum",
+  "shared.readonlyTitle": "Dosarul Android este doar în citire",
+  "shared.readonly": "Aplicațiile Android pot deschide fișierele din dosarul Android, dar nu pot salva acolo, pentru că grupul contului tău este partajat cu alte conturi de pe acest computer."
 }

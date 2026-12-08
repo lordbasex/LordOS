@@ -155,5 +155,7 @@
   "store.repoApps": "برنامه‌ها: {count}",
   "store.repoError": "به‌روزرسانی نشد: {reason}",
   "store.refreshLabel": "جست‌وجوی برنامه‌ها و به‌روزرسانی‌های جدید",
-  "store.refreshNow": "همین حالا بررسی کن"
+  "store.refreshNow": "همین حالا بررسی کن",
+  "shared.readonlyTitle": "پوشهٔ Android فقط‌خواندنی است",
+  "shared.readonly": "برنامه‌های Android می‌توانند پرونده‌های پوشهٔ Android را باز کنند اما نمی‌توانند در آن ذخیره کنند، چون گروه حساب شما با حساب‌های دیگر این رایانه مشترک است."
 }

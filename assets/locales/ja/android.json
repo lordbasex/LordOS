@@ -154,5 +154,7 @@
   "store.repoApps": "アプリ: {count}",
   "store.repoError": "更新できませんでした: {reason}",
   "store.refreshLabel": "新しいアプリとアップデートを探す",
-  "store.refreshNow": "今すぐ確認"
+  "store.refreshNow": "今すぐ確認",
+  "shared.readonlyTitle": "Android フォルダは読み取り専用です",
+  "shared.readonly": "Android アプリは Android フォルダのファイルを開けますが、保存はできません。あなたのアカウントのグループがこのコンピュータの他のアカウントと共有されているためです。"
 }

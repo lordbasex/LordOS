@@ -159,5 +159,7 @@
   "store.repoApps": "التطبيقات: {count}",
   "store.repoError": "تعذّر التحديث: {reason}",
   "store.refreshLabel": "البحث عن تطبيقات وتحديثات جديدة",
-  "store.refreshNow": "تحقق الآن"
+  "store.refreshNow": "تحقق الآن",
+  "shared.readonlyTitle": "مجلد Android للقراءة فقط",
+  "shared.readonly": "يمكن لتطبيقات Android فتح الملفات في مجلد Android لكن لا يمكنها الحفظ فيه، لأن مجموعة حسابك مشتركة مع حسابات أخرى على هذا الحاسوب."
 }

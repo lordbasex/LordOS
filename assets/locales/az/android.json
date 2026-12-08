@@ -155,5 +155,7 @@
   "store.repoApps": "Tətbiqlər: {count}",
   "store.repoError": "Yenilənə bilmədi: {reason}",
   "store.refreshLabel": "Yeni tətbiqləri və yeniləmələri axtar",
-  "store.refreshNow": "İndi yoxla"
+  "store.refreshNow": "İndi yoxla",
+  "shared.readonlyTitle": "Android qovluğu yalnız oxunandır",
+  "shared.readonly": "Android tətbiqləri Android qovluğunuzdakı faylları aça bilər, lakin ora yaza bilməz, çünki hesabınızın qrupu bu kompüterdəki digər hesablarla paylaşılır."
 }

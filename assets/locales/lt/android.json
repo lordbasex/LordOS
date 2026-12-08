@@ -156,5 +156,7 @@
   "store.repoApps": "Programų: {count}",
   "store.repoError": "Nepavyko atnaujinti: {reason}",
   "store.refreshLabel": "Ieškoti naujų programų ir naujinimų",
-  "store.refreshNow": "Tikrinti dabar"
+  "store.refreshNow": "Tikrinti dabar",
+  "shared.readonlyTitle": "Aplankas Android tik skaitomas",
+  "shared.readonly": "Android programos gali atidaryti failus aplanke Android, bet negali ten įrašyti, nes jūsų paskyros grupe dalijasi kitos šio kompiuterio paskyros."
 }

@@ -196,6 +196,7 @@ static void reset(void) {
 }
 
 int main(void) {
+    umask(022);                                 /* the fakes stand for root's folders: never group-writable, whatever the shell's umask */
     ed25519_public(seed, droida_test_key);
     char cwd[400];
     if (!getcwd(cwd, sizeof cwd)) return 1;
@@ -237,14 +238,14 @@ int main(void) {
     char sh_[16];
     const char *st1 = "pid=5\nlauncher_s=3.10\nshared=on\nrender=renderD128\n";
     CHECK(!strcmp(droida_shared_parse(st1, strlen(st1), sh_, sizeof sh_), "on"), "shared on");
-    static const char *const good[] = { "off limit", "off refused", "off mapfail", NULL };
+    static const char *const good[] = { "on readonly", "off limit", "off refused", "off mapfail", NULL };
     for (int i = 0; good[i]; i++) {
         char b[64];
         snprintf(b, sizeof b, "pid=1\nshared=%s\n", good[i]);
         CHECK(!strcmp(droida_shared_parse(b, strlen(b), sh_, sizeof sh_), good[i]), "shared %s", good[i]);
     }
     static const char *const bad_[] = { "pid=1\n", "shared=\n", "shared=yes\n", "shared=off\n", "shared=on \n", "shared=off  limit\n",
-        "shared=off limit2\n", "xshared=on\n", "shared=off <b>\n", NULL };
+        "shared=off limit2\n", "shared=on readonly2\n", "shared=on  readonly\n", "xshared=on\n", "shared=off <b>\n", NULL };
     for (int i = 0; bad_[i]; i++) CHECK(!droida_shared_parse(bad_[i], strlen(bad_[i]), sh_, sizeof sh_)[0], "shared not taken: %s", bad_[i]);
     CHECK(!strcmp(droida_shared_parse("shared=on", 9, sh_, sizeof sh_), "on"), "no final newline");
     CHECK(!droida_shared_parse("shared=off mapfail", 18, sh_, 4)[0], "too small a buffer: nothing");

@@ -155,5 +155,7 @@
   "store.repoApps": "Programu: {count}",
   "store.repoError": "Haikuweza kusasishwa: {reason}",
   "store.refreshLabel": "Tafuta programu mpya na masasisho",
-  "store.refreshNow": "Kagua sasa"
+  "store.refreshNow": "Kagua sasa",
+  "shared.readonlyTitle": "Folda ya Android ni ya kusoma tu",
+  "shared.readonly": "Programu za Android zinaweza kufungua faili kwenye folda yako ya Android lakini haziwezi kuhifadhi humo, kwa sababu kikundi cha akaunti yako kinashirikiwa na akaunti nyingine kwenye kompyuta hii."
 }

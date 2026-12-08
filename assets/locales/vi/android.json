@@ -154,5 +154,7 @@
   "store.repoApps": "Ứng dụng: {count}",
   "store.repoError": "Không thể cập nhật: {reason}",
   "store.refreshLabel": "Tìm ứng dụng mới và bản cập nhật",
-  "store.refreshNow": "Kiểm tra ngay"
+  "store.refreshNow": "Kiểm tra ngay",
+  "shared.readonlyTitle": "Thư mục Android chỉ đọc",
+  "shared.readonly": "Ứng dụng Android có thể mở tệp trong thư mục Android nhưng không thể lưu vào đó, vì nhóm của tài khoản bạn được dùng chung với các tài khoản khác trên máy này."
 }
