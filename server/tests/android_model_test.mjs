@@ -323,6 +323,19 @@ t('the catalog is fetched again after a day', () => {
   assert.equal(M.refreshDue(null, 0, 5), false);
 });
 
+t('an empty catalog while lord-server reads its cache (ws237: nothing after login)', () => {
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: true, updated: 5 }]), true);           // fetched before: a load comes
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: true, updated: 0 }]), false);          // never fetched: empty is the answer
+  assert.equal(M.catalogPending([{ id: 'fdroid', on: false, updated: 5 }]), false);         // off: nothing to read
+  assert.equal(M.catalogPending(null), false);
+  // its end reaches the Store: a "load" event ends like any job (applyEvents), with no package
+  const r = M.applyEvents({}, [{ job: 9, kind: 'load', state: 'done' }]);
+  assert.deepEqual(r.jobs, {});
+  assert.equal(r.ended.length, 1);
+  assert.equal(r.ended[0].kind, 'load');
+  assert.equal(r.ended[0].ok, true);
+});
+
 t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
   let g = M.goneAdd([], 'org.example.app', 1000);
   assert.deepEqual(g, [{ pkg: 'org.example.app', at: 1000 }]);

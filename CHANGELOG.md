@@ -71,6 +71,18 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Store → Android apps: the findings of the second end-to-end run on a real VM (ws237)** (in development).
+  - **The catalog shows after login without a refresh** (`sdk/androidstore.js`, `sdk/androidmodel.js` `catalogPending`,
+    `server/src/ui/js_androidstore.c`). After a login the Android section showed only its banner although Settings
+    counted 5103 F-Droid and 1401 IzzyOnDroid apps: `lord.android.store.catalog()` only queues the read of lord-server's
+    cache and answers `[]` at once, the Store took that as the catalog, and the job's "load" event was dropped in C
+    (`take()` skipped it) and ignored in JavaScript. `take()` now passes `load` events on, and the Store waits for one
+    (its pump runs meanwhile, 60 s at most) whenever the catalog comes back empty though a repository that is on was
+    fetched before; it shows "Loading…" until then, and an empty catalog only when there is nothing to read or the load
+    ended. The same event brings a new language's names, summaries and categories: a language switch now asks for the
+    catalog again (ws237 showed Spanish category names in an Arabic Store). Scene: `tests/android_store_scene` (the
+    made-up `catalog()` answers `[]` until its load event, slower than the day's refresh; the old code showed no card);
+    test: `tests/android_model_test.mjs`.
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and

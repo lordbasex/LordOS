@@ -24,7 +24,9 @@
  *   remove(pkg)                  → a job id or 0 (the same gates; android.notInstalled, android.removeRefused)
  *   installed()                  → { <pkg>: { versionCode, repo, at } }: the Store's own record
  *   lastError()                  → the last refusal's code ('' none)
- *   take()                       → [{ job, kind, pkg?, repo?, state, phase?, pct?, file?, error? }] since the last take */
+ *   take()                       → [{ job, kind, pkg?, repo?, state, phase?, pct?, file?, error? }] since the last take;
+ *                                  kind 'load': the catalog was read again from the cache (after the session's start or
+ *                                  a language change, both queued by catalog() or repos()): catalog() has it now */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -355,7 +357,6 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     for (int got; (got = asj_take(ev, 64)) > 0;) {
         for (int i = 0; i < got; i++) {
             const AsjEvent *e = &ev[i];
-            if (e->kind == ASJ_LOAD) continue;              /* the catalog's own reload: catalog() shows it */
             JSValue o = JS_NewObject(c);
             JS_SetPropertyStr(c, o, "job", JS_NewInt32(c, e->job));
             JS_SetPropertyStr(c, o, "kind", JS_NewString(c, e->kind > 0 && e->kind <= ASJ_LOAD ? kinds[e->kind] : ""));

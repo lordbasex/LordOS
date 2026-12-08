@@ -585,6 +585,13 @@ export function applyEvents(jobs, events) {
   return { jobs: next, ended };
 }
 
+// lord.android.store.catalog() answered no rows though a repository that is on was fetched before (repos(): updated):
+// lord-server is still reading its cache (the session's first read, or another language) and says so with a "load"
+// event; until then the Store shows "Loading…", not an empty catalog (ws237 e2e).
+export function catalogPending(repos) {
+  return Array.isArray(repos) && repos.some((r) => r && r.on && num(r.updated) > 0);
+}
+
 // The catalog is fetched again when the last fetch is a day old (or never was), and only with a repository on.
 export function refreshDue(repos, lastAt, now) {
   if (!Array.isArray(repos) || !repos.some((r) => r && r.on)) return false;
