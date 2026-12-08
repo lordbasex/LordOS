@@ -9,7 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -226,6 +226,7 @@ export default function Files() {
   useEffect(() => { setTimeout(warmDocs, 800); }, []);             // PDF Quick Preview without waiting for the helper
   const [msg, setMsg] = useState(null);
   const [sharing, setSharing] = useState(null);           // Cloud: the Share Link sheet's entry
+  const [droidShare, setDroidShare] = useState(null);     // "Share with an Android app": the paths whose apps are listed
   const [offlineAsk, setOfflineAsk] = useState(null);     // Cloud: a file that isn't here, with the cloud out of reach
   const [userSettings] = useSettings();
   // folders on a Cloud account or a network share: listed, created, renamed and sent to the Trash off lord-server's
@@ -950,6 +951,8 @@ export default function Files() {
       // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
       ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg }); return ci.length ? ['-', ...ci] : []; })(),
+      // files to an Android app's own share screen (copies made by lord-server; sdk/androidsharepick.jsx); the person's only
+      ...(canShareWithAndroid(list, launcherApps) ? [{ label: tr('files.androidShare.menu'), handsDeny: 'never', onClick: () => setDroidShare(paths) }] : []),
       '-',
       { label: tr('files.menu.trash'), hint: '❖⌫', onClick: () => toTrash(paths), disabled: readOnly && !roWhy },
       '-',
@@ -1038,7 +1041,7 @@ export default function Files() {
     f: () => navigate({ type: 'recent' }), k: () => { if (lan.available()) navigate({ type: 'network' }); }, g: () => setSheet('goto') };
   useKeyboard((e) => {
     cancelSlow();                 // a key while a slow click waits: no rename by itself (Enter still renames)
-    if (renaming || confirm || menu || sheet || connAsk || remoteAsk || sharing || offlineAsk) return;
+    if (renaming || confirm || menu || sheet || connAsk || remoteAsk || sharing || offlineAsk || droidShare) return;
     const mod = e.meta || e.ctrl;
     const b = (e.base || e.char || '').toLowerCase();
     const space = e.char === ' ' || e.key === ' ' || b === ' ';
@@ -1546,6 +1549,7 @@ export default function Files() {
       {infoEntry && <InfoPanel e={infoEntry} onClose={() => setInfo(false)} openers={infoEntry.dir || infoEntry.app ? [] : openersFor(infoEntry, launcherApps, tr)}
         extra={cf.accountOf(infoEntry.path) ? <CloudInfo e={infoEntry} cf={cf} onShare={(x) => { setInfo(false); setSharing(x); }} /> : null} />}
       {sharing && cf.accountOf(sharing.path) && <ShareSheet e={sharing} cf={cf} onClose={() => setSharing(null)} />}
+      {droidShare && <AndroidShareSheet paths={droidShare} onClose={() => setDroidShare(null)} />}
       {offlineAsk && <OfflineDialog e={offlineAsk} onClose={() => setOfflineAsk(null)} />}
       {providerAsk && (
         <ConfirmDialog title={tr('files.openWith.askTitle', { name: providerAsk.e.name, app: providerAsk.p.label })}

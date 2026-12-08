@@ -1,0 +1,73 @@
+// android_share_model_test.mjs — sharing files with Android apps (sdk/androidsharemodel.js): which selections Files
+// offers, the installed Android apps among the launcher's entries, Android's answer joined with them, and what the person
+// is told.
+//
+//   node tests/android_share_model_test.mjs        (from server/; run_suites.sh runs it when node exists)
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const M = await import(path.join(here, '../../sdk/androidsharemodel.js'));
+const { shareable, androidApps, targetRows, whyKey, shareNotice, packageOk, packageOfEntry, MAX_FILES, WHY } = M;
+
+let n = 0, bad = 0;
+const eq = (name, got, want) => {
+  n++;
+  const g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g !== w) { bad++; console.log(`✗ ${name}: want ${w}, got ${g}`); }
+};
+
+// ---- the selection ----
+const f = (p, x = {}) => ({ path: p, name: p.split('/').pop(), ...x });
+eq('one file', shareable([f('/home/a/p.jpg')]), true);
+eq('nothing', shareable([]), false);
+eq('not a list', shareable(null), false);
+eq('a folder', shareable([f('/home/a/p.jpg'), f('/home/a/Docs', { dir: true })]), false);
+eq('an app', shareable([f('/x', { app: true })]), false);
+eq('in an archive', shareable([f('/home/a/z.zip/x', { arc: { file: '/home/a/z.zip' } })]), false);
+eq('in the trash', shareable([f('/home/a/.local/share/Trash/files/x', { trash: true })]), false);
+eq('a network place', shareable([f('/x', { netHost: {} })]), false);
+eq('relative', shareable([f('rel.txt')]), false);
+eq('20 files', shareable(Array.from({ length: MAX_FILES }, (_, i) => f(`/h/${i}`))), true);
+eq('21 files', shareable(Array.from({ length: MAX_FILES + 1 }, (_, i) => f(`/h/${i}`))), false);
+
+// ---- packages and entries ----
+eq('pkg ok', packageOk('org.telegram.messenger'), true);
+eq('pkg one part', packageOk('telegram'), false);
+eq('pkg bad char', packageOk('com.x;y'), false);
+eq('pkg long', packageOk(`a.${'b'.repeat(199)}`), false);
+eq('entry by desktop id', packageOfEntry({ desktopId: 'waydroid.com.whatsapp' }), 'com.whatsapp');
+eq('entry marked', packageOfEntry({ desktopId: 'x', android: { pkg: 'org.k9mail' } }), 'org.k9mail');
+eq('whole Android UI', packageOfEntry({ desktopId: 'lordos-android' }), null);
+eq('Linux app', packageOfEntry({ desktopId: 'org.gnome.Nautilus' }), null);
+eq('waydroid. alone', packageOfEntry({ desktopId: 'waydroid.' }), null);
+const apps = [
+  { desktopId: 'org.gnome.Nautilus', name: 'Files' },
+  { desktopId: 'waydroid.org.telegram.messenger', name: 'Telegram' },
+  { desktopId: 'waydroid.com.whatsapp', name: 'WhatsApp' },
+  { desktopId: 'waydroid.com.whatsapp', name: 'WhatsApp again' },
+  { desktopId: 'waydroid.org.k9mail', name: 'K-9 Mail' },
+  { desktopId: 'lordos-android', name: 'Android' },
+];
+eq('android apps', androidApps(apps).map((r) => r.pkg), ['org.telegram.messenger', 'com.whatsapp', 'org.k9mail']);
+eq('no apps', androidApps(null), []);
+
+// ---- Android's answer ----
+eq('joined and sorted', targetRows(['org.telegram.messenger', 'com.whatsapp', 'com.not.installed', 'bad pkg', 'com.whatsapp', 'org.k9mail'], apps)
+  .map((r) => r.name), ['K-9 Mail', 'Telegram', 'WhatsApp']);
+eq('empty answer', targetRows([], apps), []);
+eq('not a list', targetRows('com.whatsapp', apps), []);
+eq('own compare', targetRows(['org.k9mail', 'com.whatsapp'], apps, (a, b) => b.localeCompare(a)).map((r) => r.pkg), ['com.whatsapp', 'org.k9mail']);
+
+// ---- what the person is told ----
+eq('why off', whyKey('off'), 'files.androidShare.why.off');
+eq('why unknown', whyKey('<script>'), 'files.androidShare.why.failed');
+eq('every word', WHY.map(whyKey).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
+eq('ok: nothing to tell', shareNotice({ ok: true, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
+eq('pending: later', shareNotice({ req: 3, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
+eq('cant', shareNotice({ ok: false, why: 'cant', pkg: 'com.whatsapp' }, 'WhatsApp'), { key: 'files.androidShare.why.cant', vars: { app: 'WhatsApp' } });
+eq('refused at once', shareNotice({ why: 'agent', pkg: 'com.whatsapp' }), { key: 'files.androidShare.why.agent', vars: { app: 'com.whatsapp' } });
+eq('nothing', shareNotice(null), null);
+
+console.log(`android-share-model-test: ${n - bad}/${n} passed`);
+process.exit(bad ? 1 : 0);

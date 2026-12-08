@@ -1,0 +1,44 @@
+// androidsharepick.jsx — Files' "Share with an Android app" (S6 of LordBridge's docs/proto/android-share-dnd.md): the
+// installed Android apps whose SEND handlers take the selected files (Android's own answer, through lord-server and
+// LordOSShare; LordOS's content sniff decides the types), then lord-server copies the files and the app's share screen
+// opens. The sheet is the person's only (handsDeny 'never', S7): an AI agent's click or key never picks an app, and
+// lord-server refuses lord.android.share to an agent's input anyway.
+import { useEffect, useState } from 'react';
+import { WindowSheet } from './layers.js';
+import { ChoiceDialog } from './controls.jsx';
+import { t } from './i18n.js';
+import { compareNames } from './collate.js';
+import { launcherAppsNow } from './apps.js';
+import { shareTargets, shareWith, androidShareAvailable } from './androidshare.js';
+import { shareable, targetRows, androidApps, whyKey } from './androidsharemodel.js';
+
+// Whether Files offers the item for this selection: plain files, and at least one Android app installed
+export function canShareWithAndroid(list, apps) {
+  return androidShareAvailable() && shareable(list) && androidApps(apps).length > 0;
+}
+
+// paths: the selection's; onClose(): the sheet is done (picked, cancelled or nothing to pick)
+export function AndroidShareSheet({ paths, onClose }) {
+  const [st, setSt] = useState({ busy: true, rows: [], why: '' });
+  useEffect(() => {
+    let live = true;
+    shareTargets(paths).then((r) => {
+      if (!live) return;
+      if (r.why) { setSt({ busy: false, rows: [], why: r.why }); return; }
+      const rows = targetRows(r.packages, launcherAppsNow(), compareNames);
+      setSt({ busy: false, rows, why: rows.length ? '' : 'none-apps' });
+    });
+    return () => { live = false; };
+  }, [paths.join('\n')]);
+  const detail = st.busy ? t('files.androidShare.asking')
+    : st.why === 'none-apps' ? t('files.androidShare.noApps')
+      : st.why ? t(whyKey(st.why), { app: '' })
+        : t('files.androidShare.pickDetail');
+  return (
+    <WindowSheet>{(area) => (
+      <ChoiceDialog area={area} handsDeny="never" title={t('files.androidShare.pickTitle')} detail={detail}
+        choices={st.rows.map((r) => ({ id: r.pkg, label: r.name }))} dflt="cancel" cancelLabel={t('files.cancel')}
+        onChoose={(pkg) => { onClose(); shareWith(pkg, paths); }} onCancel={onClose} />
+    )}</WindowSheet>
+  );
+}

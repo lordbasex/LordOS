@@ -12,6 +12,7 @@
  * not possible to create a .desktop (the only thing lord.apps.launch runs), nor to install apps without
  * lpk.c, nor to overwrite the settings. lord.settings only writes to ~/.config/lordos/settings.json;
  * lord.themes only accepts simple names. */
+#include "../droid/droidshare.h"
 #include "../bgsave.h"
 #include "../hw/display.h"
 #include "../hw/hw_admin.h"
@@ -109,6 +110,8 @@ void js_sys_init(void) {
     const char *h = getenv("HOME");
     if (!h || !realpath(h, home)) snprintf(home, sizeof home, "/nonexistent");
     fsops_init(home, getenv("USER"));
+    droidshare_init(home, DSH_PROG);  /* files shared with Android apps: the folder and its clean-up (S2) */
+    droidshare_sweep(1);              /* what an earlier session left there goes */
     termconf_init(home);              /* the Terminal's file and settings.json's family are protected from here on */
     perm_init(home);
     apply_locale_conf();

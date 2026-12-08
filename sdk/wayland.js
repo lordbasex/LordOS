@@ -30,6 +30,7 @@ import { fitFrame } from './sessionmodel.js';
 import { chromeInset, dragFrameAt, tagKey, placeKeyOf, descriptionTitle, restoredFrame, bellAction, blurBoxes, BLUR_RADIUS, fullscreenRectOf } from './shellxmodel.js';
 import { dndActive, notify } from './notify.js';
 import { importNotice } from './gpureport.js';
+import { androidShareEvent } from './androidshare.js';
 import { sound } from './sound.js';
 
 // the launcher entry a new window belongs to (as sdk/dock.js launcherIdOf), for its assigned display
@@ -149,6 +150,8 @@ function importRefused(d) {
 globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'bell') { ringBell(null); return; }   // xdg-system-bell with no window
   if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
+  // files dropped on an Android app's window: lord-server copies them for the app, or says why not (sdk/androidshare.js)
+  if (sid === 0 && type === 'androidshare') { androidShareEvent(d); return; }
   if (sid === 0 && type === 'filesdrop') {
     const tk = dropTaker;
     dropTaker = null;

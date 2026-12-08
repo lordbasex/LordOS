@@ -1,19 +1,19 @@
 {
   "format": 1,
   "repo": "lordbasex/LordOS",
-  "generated": "2026-12-07T11:59:16.188Z",
+  "generated": "2026-12-08T02:00:25.572Z",
   "downloads": {
     "iso-amd64": {
-      "file": "lordos-live-0.8.10-amd64.iso",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos-live-0.8.10-amd64.iso",
-      "size": 1451931648,
-      "sha256": "3dfb9243398bd9a0e16f5bad1f577df159724e9299f13d89113f4c269d7fc217",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos-live-0.8.10.1-amd64.iso",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos-live-0.8.10.1-amd64.iso",
+      "size": 1458153472,
+      "sha256": "0ece2797025a87ed95558bc9c1d52b7c10a971457c6b72249c06b007260b835a",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "iso-arm64": {
       "file": "lordos-live-0.8.10-arm64.iso",
@@ -28,16 +28,16 @@
       "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
     },
     "ova-amd64": {
-      "file": "lordos-0.8.10-amd64.ova",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos-0.8.10-amd64.ova",
-      "size": 1645168640,
-      "sha256": "f72dd8fa30d4fa760946255654dfc4cadcdcd7c7213a661c22a1fc84d31be3ef",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos-0.8.10.1-amd64.ova",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos-0.8.10.1-amd64.ova",
+      "size": 1653043200,
+      "sha256": "45eb80f98a916e91149177fa8aebe5408146e6ff461d286a4e7d015dc3748f94",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "rpi5": {
       "file": "lordos-0.8.10-rpi5-arm64.img.xz",
@@ -52,16 +52,16 @@
       "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
     },
     "deb-amd64": {
-      "file": "lordos_0.8.10_amd64.deb",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos_0.8.10_amd64.deb",
-      "size": 97754676,
-      "sha256": "7cedd6b205b1d653deb1ad37573d8599330971e6c9c3a4fbd6f80c7f6e7c1375",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos_0.8.10.1_amd64.deb",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos_0.8.10.1_amd64.deb",
+      "size": 97780056,
+      "sha256": "84cc00ee7c6430b3e7d90c4e1270c870b5ad404f89e418b3451534141b81f2f2",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "deb-arm64": {
       "file": "lordos_0.8.10_arm64.deb",
@@ -77,15 +77,15 @@
     },
     "hwdata": {
       "file": "lordos-hwdata_2026.12.06_all.deb",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos-hwdata_2026.12.06_all.deb",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos-hwdata_2026.12.06_all.deb",
       "size": 4152,
       "sha256": "fbe0e3d4c977442fcb93fbf2abd7cc8d1eaca4fec478d92bcb314fe1df09fee4",
       "version": "2026.12.06",
-      "release": "v0.8.10-beta",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "imager-mac": {
       "file": "lordos_imager_0.8.6_universal.dmg",
@@ -101,27 +101,27 @@
     },
     "imager-win": {
       "file": "lordos_imager_0.8.8.6_x64_setup.exe",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos_imager_0.8.8.6_x64_setup.exe",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos_imager_0.8.8.6_x64_setup.exe",
       "size": 3232965,
       "sha256": "b66cbabd07ec9b79f728352a8956a45996f2926d97eb6af6f27423b8c70cbea5",
       "version": "0.8.8.6",
-      "release": "v0.8.10-beta",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "imager-linux": {
       "file": "lordos_imager_0.8.8.6_amd64.deb",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos_imager_0.8.8.6_amd64.deb",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos_imager_0.8.8.6_amd64.deb",
       "size": 4153054,
       "sha256": "bfcaa0a0177c56c4f7ac058e2a013a03d496c4974369472f24b2be058024fe40",
       "version": "0.8.8.6",
-      "release": "v0.8.10-beta",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     }
   }
 }

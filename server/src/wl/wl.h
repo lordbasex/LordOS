@@ -220,6 +220,9 @@ int         wl_clip_set_files(const char *list, size_t len, int count, int cut);
  * at most URIL_MAX_PATHS) as text/uri-list and text/plain, encoded by urilist.c as Files' copy is. Only while a button is down and no app's drag runs; 1 if it started.
  * The last release drops (or cancels); wl_drag_files_end cancels one still running. wl_drag_files_taken:
  * the action the window under the pointer agreed (1 copy, 2 move), 0 if it takes nothing. */
+/* The pointer input being handled now is the person's, from this computer's own devices (main.c on_input): only then may
+ * a drop on an Android app's window be taken (S1, droid/droidshare.h). 0 for everything else (the remote desktop, Hands). */
+void wl_pointer_person(int on);
 int  wl_drag_files(const char *const *paths, int n);
 void wl_drag_files_end(void);
 int  wl_drag_files_taken(void);

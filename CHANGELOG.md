@@ -10,6 +10,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+In development (the latest release is 0.8.10.1-beta).
+
 ### Fixed
 
 - **Tests: `webcalls-check` on a GPU without 3D** (`server/tests/webcalls_check.c`, `webcalls_check.py`; in
@@ -27,6 +29,62 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   VM 131 with `+4.4`: VP8 77, VP9 73, H.264 69 frames sent and 63 to 70 shown by `<video>` (before: 1 and 0); with
   `--webrtc --dip --bare-engine` too; on the development machine both render nodes (iris, radeonsi) allocate, so nothing
   changes there.
+
+- Community themes: Machines and Databases no longer vanish from a community theme's launcher. Asking whether their
+  programs are installed (`lord.sql.available`, `lord.vm.available`, a yes or no) was refused under the theme's policy, so
+  they counted as not installed; `community-theme-headless`'s okminimal case failed on it.
+
+### Added
+
+- **Files between LordOS and Android apps, LordOS's side (in development; approved by the maintainer on 2026-12-07, hooks
+  S1, S2, S4, S6 and S7 of LordBridge's `docs/proto/android-share-dnd.md`).** Drop files from Files, the desktop or a Linux
+  app onto an Android app's window, or pick Files → **Share with an Android App**, and the app opens its own "send to"
+  screen with them. lord-server never hands Android a path or a file descriptor:
+  - **The drop (S1):** a window is Android's only when its client came in through the security context whose engine is
+    `lordos.android` (the package from its `waydroid.<package>` app id; the whole Android UI's window takes no drop).
+    Android never gets a Wayland data offer: lord-server takes the drop itself, only at a release of this computer's own
+    pointer (never the remote desktop, Hands or a test hook) and never while an AI agent's input is the last input. Drags
+    of isolated, Flatpak or X apps are refused.
+  - **The copy (`server/src/droid/droidshare.c`, on a worker):** each file canonical, a regular file opened with
+    `O_NOFOLLOW` and checked again through `/proc/self/fd`, in the home or the person's mounts, never in a protected
+    place; at most 20 files, 2 GB each and 4 GB a drop, with twice that free; folders refused ("drop files, not
+    folders"); a file that changes while it is copied refused. The copies go to `~/Android/From LordOS/<drop-id>/` (a
+    128-bit random id, never a path) under cleaned names (Unicode kept; `/`, control characters, bidi overrides and
+    leading dots removed; at most 200 bytes; duplicates numbered), with a manifest of their MIME types from LordOS's
+    content sniff.
+  - **The folder (S2):** only lord-server writes `~/Android/From LordOS` (in `lord.fs`'s deny list); a drop's folder is
+    removed, links never followed and on its own file system only, once the app has read the copies, after 24 h, when
+    Android's last window client leaves, and at lord-server's start.
+  - **The verb (S4) and the query (S6):** lord-server runs `/usr/lib/lordos/bin/lord-droid-wm share <package>
+    <drop-id>` (the program must be root's and not writable by others; fixed argv, no shell, a minimal environment,
+    30 s), the same path an Android app's launch takes; for Files' list, `lord-droid-wm share-targets <type>…` (at most
+    8 types; at most 64 packages back, each grammar-checked and checked against the installed apps).
+  - **Agents (S7):** `lord.android.share` and `shareTargets` are refused to an AI agent's input (`hands_native_guard`),
+    and the menu item and its sheet are `handsDeny: 'never'`.
+  - Not working end to end yet: Android sees these copies only once LordBridge's container binds `~/Android` to
+    `/sdcard/LordOS`, which is not built (its ownership and modes for Android's storage still need the maintainer's
+    decision).
+  - Failures are told in a notification ("Android is off", "<app> can't receive these files", the limits…), in every
+    language. Tests: `droidshare-test` (the drop gate, the checks, a 200,000-case fuzz of the name cleaner, the copy with
+    links, folders, protected places and planted links, the clean-up, the verb's exit codes and environment),
+    `android-share-model-test`, `hands-test`.
+
+### Changed
+
+- Roadmap: the Android row now matches the approved direction (Android apps through LordBridge's own unprivileged container and its own Android image, in development, every hook approved on 2026-12-07) instead of the old "no Android container in LordOS".
+- Paper (en, es, pt; edition of 2026-12-07, "0.8.10.1 Beta + in development"), `docs/LORDBRIDGE.md` and
+  `docs/PAPER-VALIDATION.md`: Android is no longer described as "no Android container in LordOS" (§10.3) or as
+  Waydroid's root container (LordBridge's old phase 4). §10.3 now has an "Android apps" passage, in development and not
+  in a release (the latest release is 0.8.10.1-beta): LordOS's own `lord-droid` launcher runs Android in an
+  unprivileged user-namespace container from LordOS's own image `lordos-android` (LineageOS 23.2, Android 16), on
+  x86-64 PCs. Its TEST images, tried only on test VMs and the build host, open each Android app as its own LordOS
+  window with LordOS's frames, resizable, with copy and paste both ways. Done on a LordOS branch, not released: a
+  launcher category and a Store section for Android apps, icons with a green A. Approved on 2026-12-07 and not yet
+  written: the lord-server and admin.c hooks, Settings → Android, F-Droid and IzzyOnDroid in the Store, files through
+  `~/Android` and drops on Android windows, the lifecycle; the camera through a LordOS-permissioned proxy is a
+  prototype; Google Play only on the person's decision, never hosted by LordOS. The abstract points to it, "After 1.0"
+  drops the Android clause, PAPER-VALIDATION marks the old row superseded and adds a section "In development after
+  0.8.10.1" with six rows. Nothing is claimed to work for users or on real hardware.
 
 ## [0.8.10.1-beta] - 2026-12-07
 
