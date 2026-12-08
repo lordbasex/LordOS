@@ -154,6 +154,11 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Changed
 
+- **Themes pinned to LordOS-themes-official@0a5b07a72d3c** (`themes/upstream.json`, `themes/catalog.json`, `tools/themes-sync.mjs`;
+  in development). Its PR #4 gives Flow's app launcher the "Android apps" heading over the Android apps and names the
+  Android loading window after its app in Flow's menu bar and Cube's top bar. It also puts on that repository's GitHub
+  main the Cube line that 0.8.10.1 pinned (8f6f6525bb1e, until now only in a local clone): the new pin descends from it.
+  No new strings; Flow's and Cube's `minLordOS` are unchanged.
 - Roadmap: the Android row now matches the approved direction (Android apps through LordBridge's own unprivileged container and its own Android image, in development, every hook approved on 2026-12-07) instead of the old "no Android container in LordOS".
 - Paper (en, es, pt; edition of 2026-12-07, "0.8.10.1 Beta + in development"), `docs/LORDBRIDGE.md` and
   `docs/PAPER-VALIDATION.md`: Android is no longer described as "no Android container in LordOS" (§10.3) or as
@@ -224,14 +229,14 @@ In development (the latest release is 0.8.10.1-beta).
   - **App launcher.** A new launcher category, `Android` (`APP_CATEGORIES`, named "Android apps"), holds every Android
     app and nothing else. Flow's and Cube's launchers therefore show an "Android apps" chip. A launcher's grid lists the
     Android apps together, after the person's other apps. Classic's start menu, by category, has an "Android apps"
-    group placed after every other group and before "Other" (`sdk/appgroupsmodel.js`). The section heading over them
-    in Flow's grid (mockup 3) needs a change in LordOS-themes-official's Flow app launcher component, which is
-    vendored here and pinned. It is left for that repository.
+    group placed after every other group and before "Other" (`sdk/appgroupsmodel.js`). With every app shown (no search,
+    no chip), Flow's grid puts an "Android apps" heading (`shell.category.Android`) over them, as in mockup 3
+    (LordOS-themes-official PR #4, `launcherSections`).
   - **Loading window** (`apps/androidstart`, hidden). Opening an Android app while Android is still starting first
     shows a LordOS window with the crown, "Preparing Android apps…", a bar that fills from the start side, and "Only
     the first time after power-on · a few seconds". Android's own boot screen is never shown. The window takes the
-    app's name in its title and is grouped under the app's own Dock entry. Flow's menu bar still shows "Android
-    Apps" there, which also needs a change in the themes repository. The window closes when the app's own window
+    app's name in its title and is grouped under the app's own Dock entry. Flow's menu bar and Cube's top bar name it
+    after the app too (`ANDROID_LOADING_APP`, LordOS-themes-official PR #4). The window closes when the app's own window
     maps, even after it has reported a failure. If Android reports a failure, the launch is refused, or 2 minutes
     pass, it says Android apps couldn't start and offers Close and Try Again. Opening the app again starts the wait
     again. It never waits forever. While the bridge doesn't report the container's
