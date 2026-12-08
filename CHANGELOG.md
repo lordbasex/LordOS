@@ -33,6 +33,16 @@ In development (the latest release is 0.8.10.1-beta).
   - **Hook N2: Android windows resize.** When the frame of an Android app's window gets a new size (the person dragging
     a corner, a maximize), lord-server asks Android to resize that app's task to match once the size has settled for
     400 ms (`wl.c` `droid_resize_note`, `lord-droid-wm resize`).
+  - **Checked end to end on test VM 148** (2026-12-08, LordOS 0.8.10.1+ws236 with lordos-bridge-android 0.0.2+ws236,
+    no `/usr/bin/waydroid` on the machine): Android's first start after a reboot; LordOS's own sync rewrote the old
+    Waydroid entries (Exec `lord-droid-wm launch`, versions, icons); a click on "Ajustes de Android" in the launcher
+    opened its window with LordOS's frame and Dock icon; dragging the frame's corner resized Android's task (921 × 576
+    → 700 × 421) and the app laid itself out again; App Info opened Android's App info screen; Android followed the
+    session (Spanish, es-AR, Buenos Aires time, dark mode, LordOS's accent); a connection from another user was
+    refused. The run found and fixed: Android's export behind root's 0700 folder, the loop driver not loaded at the
+    first start after boot (the "no free loop device" seen on VM 154), Settings' task affinity
+    (`com.android.settings.root`), a request to a paused Android waiting 35 s, and the lifecycle freezing a new boot
+    after an unseen restart.
   - Tests: `build/droidshare-test` (the verbs' grammar: locale, time zone, settings, sizes, installed packages),
     `tests/android_sys_model_test.mjs` (locale tags, the settings sent), LordOS-bridge `build/ctl-test` (the socket:
     grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
