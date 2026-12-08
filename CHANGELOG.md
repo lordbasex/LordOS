@@ -151,7 +151,7 @@ In development (the latest release is 0.8.10.1-beta).
   of its display (menu bar and Dock left out) in the initial configure. After the initial configure and before the
   map, `set_maximized` and `unset_maximized` are answered at once. On the map the theme is told to maximize the window,
   as for a request made later (one configure without the maximized state, for focus, can come before the theme's).
-  Windows that never ask, and everything after the map, behave as before. Linux apps that start maximized gain from it too: `foot --maximized` asks between
+  A window that never asks, and everything after the map, behaves as before. Linux apps that start maximized gain from it too: `foot --maximized` asks between
   its first commit and its map and used to open at its own size; it now opens maximized.
   `server/src/wl/wl.c` (`premap_size`, `top_maximize`, `top_unmaximize`, `surface_commit_role`,
   `send_toplevel_configure`); four new conformance checks in `server/tests/wl_conformance.c`
