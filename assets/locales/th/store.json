@@ -371,5 +371,11 @@
   "native.cat.development": "การพัฒนา",
   "native.cat.media": "สื่อ",
   "native.cat.voice": "เสียง",
-  "native.machinesRunning": "มีเครื่องเสมือนกำลังทำงาน ปิดเครื่องใน เครื่องเสมือน ก่อนนำออก: การนำออกจะไม่หยุดเครื่องที่กำลังทำงาน"
+  "native.machinesRunning": "มีเครื่องเสมือนกำลังทำงาน ปิดเครื่องใน เครื่องเสมือน ก่อนนำออก: การนำออกจะไม่หยุดเครื่องที่กำลังทำงาน",
+  "android.subtitle": "เสรีและผ่านการตรวจสอบ · แต่ละแอปเปิดในหน้าต่างของตัวเอง",
+  "android.bannerTitle": "แอป Android ของคุณ ภายใน LordOS",
+  "android.bannerBody": "ไม่ต้องใช้อีมูเลเตอร์: ติดตั้งได้ในคลิกเดียว และแสดงในตัวเปิดแอปและ Dock",
+  "android.sources": "แหล่งที่มา: F-Droid และ IzzyOnDroid ตรวจสอบด้วยลายเซ็น Android เป็นเครื่องหมายการค้าของ Google LLC",
+  "android.empty": "ไม่มีแอป Android ที่ตรงกับการค้นหาของคุณ",
+  "search.in.android": "ค้นหาแอป Android"
 }

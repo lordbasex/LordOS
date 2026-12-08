@@ -387,5 +387,11 @@
   "native.cat.development": "Розробка",
   "native.cat.media": "Медіа",
   "native.cat.voice": "Голос",
-  "native.machinesRunning": "Працює віртуальна машина. Перед вилученням вимкніть її в «Машини»: вилучення ніколи не зупиняє запущену машину."
+  "native.machinesRunning": "Працює віртуальна машина. Перед вилученням вимкніть її в «Машини»: вилучення ніколи не зупиняє запущену машину.",
+  "android.subtitle": "Вільні й перевірені · кожен відкривається у власному вікні",
+  "android.bannerTitle": "Ваші застосунки Android — у LordOS",
+  "android.bannerBody": "Без емулятора: встановлюються одним клацанням і з'являються в меню застосунків і в Dock",
+  "android.sources": "Джерела: F-Droid та IzzyOnDroid, перевірені за підписом. Android — торговельна марка Google LLC.",
+  "android.empty": "Немає застосунків Android, що відповідають пошуку.",
+  "search.in.android": "Пошук застосунків Android"
 }

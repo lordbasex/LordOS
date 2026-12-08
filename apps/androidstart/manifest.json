@@ -1,0 +1,18 @@
+{
+  "id": "androidstart",
+  "version": "0.8.10",
+  "name": "Android Apps",
+  "description": "Shown while Android starts, the first time an Android app opens after power-on",
+  "size": [
+    700,
+    520
+  ],
+  "minSize": [
+    420,
+    340
+  ],
+  "dock": false,
+  "permissions": [],
+  "category": "System",
+  "hidden": true
+}

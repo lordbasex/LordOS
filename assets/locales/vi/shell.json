@@ -1064,5 +1064,14 @@
   "gtkMenu.bookmarkPage": "Đánh dấu trang này…",
   "gtkMenu.showBookmarks": "Hiển thị tất cả dấu trang",
   "gtkMenu.importBookmarks": "Nhập dấu trang…",
-  "gtkMenu.exportBookmarks": "Xuất dấu trang…"
+  "gtkMenu.exportBookmarks": "Xuất dấu trang…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Đang chuẩn bị ứng dụng Android…",
+  "android.loadingHint": "Chỉ lần đầu sau khi bật máy · vài giây",
+  "android.loadingFailed": "Không thể khởi động ứng dụng Android",
+  "android.loadingFailedHint": "Hãy thử lại sau giây lát hoặc khởi động lại máy tính.",
+  "android.retry": "Thử lại",
+  "android.close": "Đóng",
+  "category.Android": "Ứng dụng Android"
 }

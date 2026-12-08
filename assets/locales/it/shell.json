@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Aggiungi pagina ai segnalibri…",
   "gtkMenu.showBookmarks": "Mostra tutti i segnalibri",
   "gtkMenu.importBookmarks": "Importa segnalibri…",
-  "gtkMenu.exportBookmarks": "Esporta segnalibri…"
+  "gtkMenu.exportBookmarks": "Esporta segnalibri…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Preparazione delle app Android…",
+  "android.loadingHint": "Solo la prima volta dopo l'accensione · pochi secondi",
+  "android.loadingFailed": "Impossibile avviare le app Android",
+  "android.loadingFailedHint": "Riprova tra un momento o riavvia il computer.",
+  "android.retry": "Riprova",
+  "android.close": "Chiudi",
+  "category.Android": "App Android"
 }

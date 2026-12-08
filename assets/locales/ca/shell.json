@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Afegeix aquesta pàgina a les adreces d’interès…",
   "gtkMenu.showBookmarks": "Mostra totes les adreces d’interès",
   "gtkMenu.importBookmarks": "Importa adreces d’interès…",
-  "gtkMenu.exportBookmarks": "Exporta adreces d’interès…"
+  "gtkMenu.exportBookmarks": "Exporta adreces d’interès…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "S'estan preparant les aplicacions d'Android…",
+  "android.loadingHint": "Només la primera vegada després d'engegar · uns segons",
+  "android.loadingFailed": "No s'han pogut iniciar les aplicacions d'Android",
+  "android.loadingFailedHint": "Torna-ho a provar d'aquí a un moment o reinicia l'ordinador.",
+  "android.retry": "Torna-ho a provar",
+  "android.close": "Tanca",
+  "category.Android": "Apps d'Android"
 }

@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android husimama, programu zake na data yao hufutwa kabisa (haziwezi kwenda kwenye Tupio) na mfumo wa Android huondolewa kwenye kompyuta hii. Folda yako ya Android huenda kwenye Tupio.",
   "settings.cancel": "Ghairi",
   "settings.removed": "Android imeondolewa.",
-  "settings.removing": "Inaondoa Android…"
+  "settings.removing": "Inaondoa Android…",
+  "action.turnOn": "Washa",
+  "action.install": "Sakinisha",
+  "action.update": "Sasisha",
+  "action.open": "Fungua",
+  "action.installing": "Inasakinisha…",
+  "action.removing": "Inaondoa…",
+  "compat.native": "Inafanya kazi kwenye kompyuta hii",
+  "compat.translation": "Inafanya kazi kwa tafsiri ya ARM",
+  "compat.needsTranslation": "Inahitaji tafsiri ya ARM",
+  "compat.wontRun": "Haitafanya kazi kwenye kompyuta hii",
+  "compat.tooNew": "Inahitaji Android mpya zaidi",
+  "compat.tooBig": "Ni kubwa mno kupakua"
 }

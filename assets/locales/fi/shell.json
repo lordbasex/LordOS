@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Lisää tämä sivu kirjanmerkkeihin…",
   "gtkMenu.showBookmarks": "Näytä kaikki kirjanmerkit",
   "gtkMenu.importBookmarks": "Tuo kirjanmerkit…",
-  "gtkMenu.exportBookmarks": "Vie kirjanmerkit…"
+  "gtkMenu.exportBookmarks": "Vie kirjanmerkit…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Valmistellaan Android-sovelluksia…",
+  "android.loadingHint": "Vain ensimmäisellä kerralla käynnistyksen jälkeen · muutama sekunti",
+  "android.loadingFailed": "Android-sovellukset eivät käynnistyneet",
+  "android.loadingFailedHint": "Yritä hetken päästä uudelleen tai käynnistä tietokone uudelleen.",
+  "android.retry": "Yritä uudelleen",
+  "android.close": "Sulje",
+  "category.Android": "Android-sovellukset"
 }

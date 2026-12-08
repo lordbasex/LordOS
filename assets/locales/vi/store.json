@@ -371,5 +371,11 @@
   "native.cat.development": "Phát triển",
   "native.cat.media": "Đa phương tiện",
   "native.cat.voice": "Giọng nói",
-  "native.machinesRunning": "Một máy ảo đang chạy. Hãy tắt nó trong Máy ảo trước khi gỡ: gỡ bỏ không bao giờ dừng một máy đang chạy."
+  "native.machinesRunning": "Một máy ảo đang chạy. Hãy tắt nó trong Máy ảo trước khi gỡ: gỡ bỏ không bao giờ dừng một máy đang chạy.",
+  "android.subtitle": "Tự do và đã xác minh · mỗi ứng dụng mở trong cửa sổ riêng",
+  "android.bannerTitle": "Ứng dụng Android của bạn, ngay trong LordOS",
+  "android.bannerBody": "Không cần trình giả lập: cài đặt bằng một cú nhấp và xuất hiện trong trình khởi chạy ứng dụng và Dock",
+  "android.sources": "Nguồn: F-Droid và IzzyOnDroid, xác minh bằng chữ ký. Android là nhãn hiệu của Google LLC.",
+  "android.empty": "Không có ứng dụng Android nào khớp với tìm kiếm.",
+  "search.in.android": "Tìm ứng dụng Android"
 }

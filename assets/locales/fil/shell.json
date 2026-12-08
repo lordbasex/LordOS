@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "I-bookmark ang pahinang ito…",
   "gtkMenu.showBookmarks": "Ipakita ang lahat ng bookmark",
   "gtkMenu.importBookmarks": "Mag-import ng mga bookmark…",
-  "gtkMenu.exportBookmarks": "Mag-export ng mga bookmark…"
+  "gtkMenu.exportBookmarks": "Mag-export ng mga bookmark…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Inihahanda ang mga Android app…",
+  "android.loadingHint": "Sa unang beses lang pagkatapos buksan · ilang segundo",
+  "android.loadingFailed": "Hindi masimulan ang mga Android app",
+  "android.loadingFailedHint": "Subukan muli maya-maya, o i-restart ang computer.",
+  "android.retry": "Subukang Muli",
+  "android.close": "Isara",
+  "category.Android": "Mga app ng Android"
 }

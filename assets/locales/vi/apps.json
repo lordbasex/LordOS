@@ -36,5 +36,6 @@
   "sysprobe": "Kiểm tra hộp cát",
   "terminal": "Terminal",
   "databases": "Cơ sở dữ liệu",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Ứng dụng Android"
 }

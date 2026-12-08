@@ -36,5 +36,6 @@
   "sysprobe": "サンドボックステスト",
   "terminal": "ターミナル",
   "databases": "データベース",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android アプリ"
 }

@@ -16,6 +16,7 @@
 #include "../sec/capgate.h"
 #include "hwdec.h"
 #include "svgicon.h"
+#include "droidicon.h"
 #include "../fsops.h"
 #include "../fsasync.h"
 #include "../pkg/crypto.h"
@@ -759,7 +760,7 @@ typedef struct Job {
     struct Job *next;
 } Job;
 
-/* deadline: when the job being done must have ended (SVG icons, SVG_JOB_MS), 0 for none */
+/* deadline: when the job being done must have ended (SVG icons and Android app icons, SVG_JOB_MS), 0 for none */
 typedef struct { int sock; pid_t pid; Job *cur; double idle_since, deadline; } Worker;
 static Worker workers[2] = { { -1, 0, NULL, 0, 0 }, { -1, 0, NULL, 0, 0 } };
 /* An SVG icon that takes longer than this is a hostile file (helper/lm_svg.h): the worker is killed, the icon stays
@@ -843,6 +844,9 @@ static void job_finish(Job *j, int status, int fd) {
         }
         break;
     }
+    case JP_DROIDICON:
+        droidicon_done(j->src, ok, j->tmp, j->dst);
+        break;
     case JP_SVG: {
         int w = 0, h = 0;
         sscanf(payload, "{\"width\":%d,\"height\":%d", &w, &h);
@@ -926,7 +930,7 @@ static void worker_kick(int bg) {
     /* the helper already has the fds */
     for (int i = 0; i < j->nfds; i++) if (j->fds[i] >= 0) { close(j->fds[i]); j->fds[i] = -1; }
     wk->cur = j;
-    wk->deadline = j->purpose == JP_SVG ? now_ms() + SVG_JOB_MS : 0;
+    wk->deadline = j->purpose == JP_SVG || j->purpose == JP_DROIDICON ? now_ms() + SVG_JOB_MS : 0;
 }
 
 /* A job past its deadline: the worker is killed (its job fails) and the queue goes on with a new one. */

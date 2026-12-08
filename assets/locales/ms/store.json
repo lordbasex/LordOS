@@ -371,5 +371,11 @@
   "native.cat.development": "Pembangunan",
   "native.cat.media": "Media",
   "native.cat.voice": "Suara",
-  "native.machinesRunning": "Mesin maya sedang berjalan. Matikannya dalam Mesin Maya sebelum membuangnya: membuang tidak pernah menghentikan mesin yang sedang berjalan."
+  "native.machinesRunning": "Mesin maya sedang berjalan. Matikannya dalam Mesin Maya sebelum membuangnya: membuang tidak pernah menghentikan mesin yang sedang berjalan.",
+  "android.subtitle": "Bebas dan disahkan · setiap satu dibuka dalam tetingkapnya sendiri",
+  "android.bannerTitle": "Apl Android anda, di dalam LordOS",
+  "android.bannerBody": "Tanpa emulator: dipasang dengan satu klik dan muncul dalam pelancar apl dan Dock",
+  "android.sources": "Sumber: F-Droid dan IzzyOnDroid, disahkan dengan tandatangannya. Android ialah tanda dagangan Google LLC.",
+  "android.empty": "Tiada apl Android yang sepadan dengan carian anda.",
+  "search.in.android": "Cari apl Android"
 }

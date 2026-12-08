@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "اس صفحے کو بک مارک کریں…",
   "gtkMenu.showBookmarks": "تمام بک مارکس دکھائیں",
   "gtkMenu.importBookmarks": "بک مارکس درآمد کریں…",
-  "gtkMenu.exportBookmarks": "بک مارکس برآمد کریں…"
+  "gtkMenu.exportBookmarks": "بک مارکس برآمد کریں…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Android ایپس تیار کی جا رہی ہیں…",
+  "android.loadingHint": "آن کرنے کے بعد صرف پہلی بار · چند سیکنڈ",
+  "android.loadingFailed": "Android ایپس شروع نہیں ہو سکیں",
+  "android.loadingFailedHint": "تھوڑی دیر بعد دوبارہ کوشش کریں، یا کمپیوٹر ری اسٹارٹ کریں۔",
+  "android.retry": "دوبارہ کوشش کریں",
+  "android.close": "بند کریں",
+  "category.Android": "Android ایپس"
 }

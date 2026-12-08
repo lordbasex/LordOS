@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android s’arrête, ses apps et leurs données sont effacées définitivement (elles ne peuvent pas aller à la Corbeille) et le système Android est retiré de cet ordinateur. Votre dossier Android va à la Corbeille.",
   "settings.cancel": "Annuler",
   "settings.removed": "Android a été supprimé.",
-  "settings.removing": "Suppression d’Android…"
+  "settings.removing": "Suppression d’Android…",
+  "action.turnOn": "Activer",
+  "action.install": "Installer",
+  "action.update": "Mettre à jour",
+  "action.open": "Ouvrir",
+  "action.installing": "Installation…",
+  "action.removing": "Retrait…",
+  "compat.native": "Fonctionne sur cet ordinateur",
+  "compat.translation": "Fonctionne avec la traduction ARM",
+  "compat.needsTranslation": "Nécessite la traduction ARM",
+  "compat.wontRun": "Ne fonctionnera pas sur cet ordinateur",
+  "compat.tooNew": "Nécessite un Android plus récent",
+  "compat.tooBig": "Trop volumineuse pour être téléchargée"
 }

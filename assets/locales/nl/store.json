@@ -379,5 +379,11 @@
   "native.cat.development": "Ontwikkeling",
   "native.cat.media": "Media",
   "native.cat.voice": "Spraak",
-  "native.machinesRunning": "Er draait een virtuele machine. Zet die uit in Machines voordat je het verwijdert: verwijderen stopt nooit een draaiende machine."
+  "native.machinesRunning": "Er draait een virtuele machine. Zet die uit in Machines voordat je het verwijdert: verwijderen stopt nooit een draaiende machine.",
+  "android.subtitle": "Vrij en geverifieerd · elke app opent in een eigen venster",
+  "android.bannerTitle": "Je Android-apps, binnen LordOS",
+  "android.bannerBody": "Geen emulator: ze installeren met één klik en verschijnen in de appstarter en het Dock",
+  "android.sources": "Bronnen: F-Droid en IzzyOnDroid, geverifieerd aan hun handtekening. Android is een handelsmerk van Google LLC.",
+  "android.empty": "Geen Android-apps gevonden voor je zoekopdracht.",
+  "search.in.android": "Android-apps zoeken"
 }

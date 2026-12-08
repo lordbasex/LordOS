@@ -44,5 +44,17 @@
   "settings.removeAllDetail": "Android sustabdomas, jo programos ir jų duomenys ištrinami visam laikui (negali patekti į Šiukšlinę), o Android sistema pašalinama iš šio kompiuterio. Jūsų Android aplankas perkeliamas į Šiukšlinę.",
   "settings.cancel": "Atšaukti",
   "settings.removed": "Android pašalintas.",
-  "settings.removing": "Šalinamas Android…"
+  "settings.removing": "Šalinamas Android…",
+  "action.turnOn": "Įjungti",
+  "action.install": "Įdiegti",
+  "action.update": "Atnaujinti",
+  "action.open": "Atidaryti",
+  "action.installing": "Diegiama…",
+  "action.removing": "Šalinama…",
+  "compat.native": "Veikia šiame kompiuteryje",
+  "compat.translation": "Veikia su ARM vertimu",
+  "compat.needsTranslation": "Reikia ARM vertimo",
+  "compat.wontRun": "Neveiks šiame kompiuteryje",
+  "compat.tooNew": "Reikia naujesnės Android versijos",
+  "compat.tooBig": "Per didelė atsisiųsti"
 }

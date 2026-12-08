@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android가 중지되고, 앱과 그 데이터가 영구히 지워지며(휴지통으로 갈 수 없음) Android 시스템이 이 컴퓨터에서 제거됩니다. Android 폴더는 휴지통으로 갑니다.",
   "settings.cancel": "취소",
   "settings.removed": "Android를 제거했습니다.",
-  "settings.removing": "Android 제거 중…"
+  "settings.removing": "Android 제거 중…",
+  "action.turnOn": "켜기",
+  "action.install": "설치",
+  "action.update": "업데이트",
+  "action.open": "열기",
+  "action.installing": "설치하는 중…",
+  "action.removing": "제거 중…",
+  "compat.native": "이 컴퓨터에서 실행됨",
+  "compat.translation": "ARM 변환으로 실행됨",
+  "compat.needsTranslation": "ARM 변환 필요",
+  "compat.wontRun": "이 컴퓨터에서 실행되지 않음",
+  "compat.tooNew": "최신 Android 필요",
+  "compat.tooBig": "다운로드하기에 너무 큼"
 }

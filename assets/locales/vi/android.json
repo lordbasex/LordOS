@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android dừng, các ứng dụng và dữ liệu của chúng bị xóa vĩnh viễn (không thể vào Thùng rác) và hệ thống Android bị gỡ khỏi máy tính này. Thư mục Android của bạn vào Thùng rác.",
   "settings.cancel": "Hủy",
   "settings.removed": "Đã gỡ Android.",
-  "settings.removing": "Đang gỡ Android…"
+  "settings.removing": "Đang gỡ Android…",
+  "action.turnOn": "Bật",
+  "action.install": "Cài đặt",
+  "action.update": "Cập nhật",
+  "action.open": "Mở",
+  "action.installing": "Đang cài…",
+  "action.removing": "Đang xóa…",
+  "compat.native": "Chạy được trên máy tính này",
+  "compat.translation": "Chạy với bản dịch ARM",
+  "compat.needsTranslation": "Cần bản dịch ARM",
+  "compat.wontRun": "Không chạy được trên máy tính này",
+  "compat.tooNew": "Cần Android mới hơn",
+  "compat.tooBig": "Quá lớn để tải xuống"
 }

@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android が停止し、アプリとそのデータは完全に消去され（ゴミ箱には入りません）、Android システムはこのコンピュータから削除されます。Android フォルダはゴミ箱に入ります。",
   "settings.cancel": "キャンセル",
   "settings.removed": "Android を削除しました。",
-  "settings.removing": "Android を削除中…"
+  "settings.removing": "Android を削除中…",
+  "action.turnOn": "オンにする",
+  "action.install": "インストール",
+  "action.update": "アップデート",
+  "action.open": "開く",
+  "action.installing": "インストールしています…",
+  "action.removing": "削除中…",
+  "compat.native": "このコンピュータで動作します",
+  "compat.translation": "ARM 変換で動作します",
+  "compat.needsTranslation": "ARM 変換が必要です",
+  "compat.wontRun": "このコンピュータでは動作しません",
+  "compat.tooNew": "より新しい Android が必要です",
+  "compat.tooBig": "大きすぎてダウンロードできません"
 }

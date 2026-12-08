@@ -379,5 +379,11 @@
   "native.cat.development": "ڈویلپمنٹ",
   "native.cat.media": "میڈیا",
   "native.cat.voice": "آواز",
-  "native.machinesRunning": "ایک ورچوئل مشین چل رہی ہے۔ ہٹانے سے پہلے اسے ورچوئل مشینیں میں بند کریں: ہٹانا کبھی چلتی ہوئی مشین کو نہیں روکتا۔"
+  "native.machinesRunning": "ایک ورچوئل مشین چل رہی ہے۔ ہٹانے سے پہلے اسے ورچوئل مشینیں میں بند کریں: ہٹانا کبھی چلتی ہوئی مشین کو نہیں روکتا۔",
+  "android.subtitle": "آزاد اور تصدیق شدہ · ہر ایک اپنی ونڈو میں کھلتی ہے",
+  "android.bannerTitle": "آپ کی Android ایپس، LordOS کے اندر",
+  "android.bannerBody": "کوئی ایمولیٹر نہیں: ایک کلک میں انسٹال ہوتی ہیں اور ایپ لانچر اور Dock میں نظر آتی ہیں",
+  "android.sources": "ذرائع: F-Droid اور IzzyOnDroid، ان کے دستخط سے تصدیق شدہ۔ Android، Google LLC کا ٹریڈ مارک ہے۔",
+  "android.empty": "آپ کی تلاش سے کوئی Android ایپ نہیں ملی۔",
+  "search.in.android": "Android ایپس تلاش کریں"
 }

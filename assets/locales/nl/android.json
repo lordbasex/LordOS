@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android stopt, de apps en hun gegevens worden definitief gewist (ze kunnen niet naar de prullenbak) en het Android-systeem wordt van deze computer verwijderd. Je Android-map gaat naar de prullenbak.",
   "settings.cancel": "Annuleren",
   "settings.removed": "Android is verwijderd.",
-  "settings.removing": "Android verwijderen…"
+  "settings.removing": "Android verwijderen…",
+  "action.turnOn": "Schakel in",
+  "action.install": "Installeer",
+  "action.update": "Werk bij",
+  "action.open": "Open",
+  "action.installing": "Installeren…",
+  "action.removing": "Verwijderen…",
+  "compat.native": "Werkt op deze computer",
+  "compat.translation": "Werkt met ARM-vertaling",
+  "compat.needsTranslation": "Heeft ARM-vertaling nodig",
+  "compat.wontRun": "Werkt niet op deze computer",
+  "compat.tooNew": "Heeft een nieuwere Android nodig",
+  "compat.tooBig": "Te groot om te downloaden"
 }

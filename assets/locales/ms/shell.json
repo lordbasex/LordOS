@@ -1064,5 +1064,14 @@
   "gtkMenu.bookmarkPage": "Tanda Halaman Ini…",
   "gtkMenu.showBookmarks": "Tunjukkan Semua Penanda Halaman",
   "gtkMenu.importBookmarks": "Import Penanda Halaman…",
-  "gtkMenu.exportBookmarks": "Eksport Penanda Halaman…"
+  "gtkMenu.exportBookmarks": "Eksport Penanda Halaman…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Menyediakan apl Android…",
+  "android.loadingHint": "Hanya kali pertama selepas dihidupkan · beberapa saat",
+  "android.loadingFailed": "Apl Android tidak dapat dimulakan",
+  "android.loadingFailedHint": "Cuba lagi sebentar lagi, atau mulakan semula komputer.",
+  "android.retry": "Cuba Lagi",
+  "android.close": "Tutup",
+  "category.Android": "Apl Android"
 }

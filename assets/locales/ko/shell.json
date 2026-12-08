@@ -1064,5 +1064,14 @@
   "gtkMenu.bookmarkPage": "이 페이지 북마크…",
   "gtkMenu.showBookmarks": "모든 북마크 보기",
   "gtkMenu.importBookmarks": "북마크 가져오기…",
-  "gtkMenu.exportBookmarks": "북마크 내보내기…"
+  "gtkMenu.exportBookmarks": "북마크 내보내기…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Android 앱을 준비하는 중…",
+  "android.loadingHint": "전원을 켠 뒤 처음 한 번만 · 몇 초",
+  "android.loadingFailed": "Android 앱을 시작할 수 없습니다",
+  "android.loadingFailedHint": "잠시 후 다시 시도하거나 컴퓨터를 다시 시작하세요.",
+  "android.retry": "다시 시도",
+  "android.close": "닫기",
+  "category.Android": "Android 앱"
 }

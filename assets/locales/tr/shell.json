@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Bu Sayfayı Yer İmlerine Ekle…",
   "gtkMenu.showBookmarks": "Tüm Yer İmlerini Göster",
   "gtkMenu.importBookmarks": "Yer İmlerini İçe Aktar…",
-  "gtkMenu.exportBookmarks": "Yer İmlerini Dışa Aktar…"
+  "gtkMenu.exportBookmarks": "Yer İmlerini Dışa Aktar…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Android uygulamaları hazırlanıyor…",
+  "android.loadingHint": "Yalnızca açıldıktan sonraki ilk seferde · birkaç saniye",
+  "android.loadingFailed": "Android uygulamaları başlatılamadı",
+  "android.loadingFailedHint": "Biraz sonra yeniden deneyin veya bilgisayarı yeniden başlatın.",
+  "android.retry": "Yeniden Dene",
+  "android.close": "Kapat",
+  "category.Android": "Android uygulamaları"
 }

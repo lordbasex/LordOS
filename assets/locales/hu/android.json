@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Az Android leáll, az alkalmazásai és azok adatai végleg törlődnek (nem kerülhetnek a Kukába), az Android rendszer pedig lekerül erről a számítógépről. Az Android mappája a Kukába kerül.",
   "settings.cancel": "Mégse",
   "settings.removed": "Az Android eltávolítva.",
-  "settings.removing": "Az Android eltávolítása…"
+  "settings.removing": "Az Android eltávolítása…",
+  "action.turnOn": "Bekapcsolás",
+  "action.install": "Telepítés",
+  "action.update": "Frissítés",
+  "action.open": "Megnyitás",
+  "action.installing": "Telepítés…",
+  "action.removing": "Eltávolítás…",
+  "compat.native": "Fut ezen a számítógépen",
+  "compat.translation": "ARM-fordítással fut",
+  "compat.needsTranslation": "ARM-fordítás kell hozzá",
+  "compat.wontRun": "Nem fog futni ezen a számítógépen",
+  "compat.tooNew": "Újabb Android kell hozzá",
+  "compat.tooBig": "Túl nagy a letöltéshez"
 }

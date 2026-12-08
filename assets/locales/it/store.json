@@ -379,5 +379,11 @@
   "native.cat.development": "Sviluppo",
   "native.cat.media": "Multimedia",
   "native.cat.voice": "Voce",
-  "native.machinesRunning": "Una macchina virtuale è in esecuzione. Spegnila in Macchine prima di rimuoverla: rimuovere non ferma mai una macchina in esecuzione."
+  "native.machinesRunning": "Una macchina virtuale è in esecuzione. Spegnila in Macchine prima di rimuoverla: rimuovere non ferma mai una macchina in esecuzione.",
+  "android.subtitle": "Libere e verificate · ognuna si apre nella propria finestra",
+  "android.bannerTitle": "Le tue app Android, dentro LordOS",
+  "android.bannerBody": "Nessun emulatore: si installano con un clic e compaiono nel launcher delle app e nel Dock",
+  "android.sources": "Fonti: F-Droid e IzzyOnDroid, verificate tramite la loro firma. Android è un marchio di Google LLC.",
+  "android.empty": "Nessuna app Android corrisponde alla ricerca.",
+  "search.in.android": "Cerca app Android"
 }

@@ -1064,5 +1064,14 @@
   "gtkMenu.bookmarkPage": "为此页面添加书签…",
   "gtkMenu.showBookmarks": "显示全部书签",
   "gtkMenu.importBookmarks": "导入书签…",
-  "gtkMenu.exportBookmarks": "导出书签…"
+  "gtkMenu.exportBookmarks": "导出书签…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "正在准备 Android 应用…",
+  "android.loadingHint": "仅在开机后第一次 · 几秒钟",
+  "android.loadingFailed": "无法启动 Android 应用",
+  "android.loadingFailedHint": "请稍后重试，或重新启动电脑。",
+  "android.retry": "重试",
+  "android.close": "关闭",
+  "category.Android": "Android 应用"
 }

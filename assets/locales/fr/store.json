@@ -379,5 +379,11 @@
   "native.cat.development": "Développement",
   "native.cat.media": "Médias",
   "native.cat.voice": "Voix",
-  "native.machinesRunning": "Une machine virtuelle est en marche. Éteignez-la dans Machines avant de supprimer l'app : supprimer n'arrête jamais une machine en marche."
+  "native.machinesRunning": "Une machine virtuelle est en marche. Éteignez-la dans Machines avant de supprimer l'app : supprimer n'arrête jamais une machine en marche.",
+  "android.subtitle": "Libres et vérifiées · chacune s'ouvre dans sa propre fenêtre",
+  "android.bannerTitle": "Vos applications Android, dans LordOS",
+  "android.bannerBody": "Sans émulateur : elles s'installent en un clic et apparaissent dans le lanceur d'applications et le Dock",
+  "android.sources": "Sources : F-Droid et IzzyOnDroid, vérifiées par leur signature. Android est une marque de Google LLC.",
+  "android.empty": "Aucune application Android ne correspond à votre recherche.",
+  "search.in.android": "Rechercher des applications Android"
 }

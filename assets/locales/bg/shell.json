@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Отметка за тази страница…",
   "gtkMenu.showBookmarks": "Всички отметки",
   "gtkMenu.importBookmarks": "Внасяне на отметки…",
-  "gtkMenu.exportBookmarks": "Изнасяне на отметки…"
+  "gtkMenu.exportBookmarks": "Изнасяне на отметки…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Подготвяне на приложенията за Android…",
+  "android.loadingHint": "Само първия път след включване · няколко секунди",
+  "android.loadingFailed": "Приложенията за Android не можаха да стартират",
+  "android.loadingFailedHint": "Опитайте отново след малко или рестартирайте компютъра.",
+  "android.retry": "Опитай отново",
+  "android.close": "Затвори",
+  "category.Android": "Приложения за Android"
 }

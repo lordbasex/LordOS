@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Το Android σταματά, οι εφαρμογές του και τα δεδομένα τους διαγράφονται οριστικά (δεν μπορούν να πάνε στον Κάδο) και το σύστημα Android αφαιρείται από τον υπολογιστή. Ο φάκελός σας Android πηγαίνει στον Κάδο.",
   "settings.cancel": "Ακύρωση",
   "settings.removed": "Το Android αφαιρέθηκε.",
-  "settings.removing": "Αφαίρεση του Android…"
+  "settings.removing": "Αφαίρεση του Android…",
+  "action.turnOn": "Ενεργοποίηση",
+  "action.install": "Εγκατάσταση",
+  "action.update": "Ενημέρωση",
+  "action.open": "Άνοιγμα",
+  "action.installing": "Εγκατάσταση…",
+  "action.removing": "Αφαίρεση…",
+  "compat.native": "Λειτουργεί σε αυτόν τον υπολογιστή",
+  "compat.translation": "Λειτουργεί με μετάφραση ARM",
+  "compat.needsTranslation": "Χρειάζεται μετάφραση ARM",
+  "compat.wontRun": "Δεν θα λειτουργήσει σε αυτόν τον υπολογιστή",
+  "compat.tooNew": "Χρειάζεται νεότερο Android",
+  "compat.tooBig": "Πολύ μεγάλο για λήψη"
 }

@@ -34,6 +34,9 @@ import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
+import { androidOfEntry, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
+import { androidIcon } from './androidicon.js';
+import { openAndroidApp, LOADING_APP } from './android.js';
 
 const DESKTOP = 'desktop:';
 export const isLinuxApp = (id) => String(id).startsWith(DESKTOP);
@@ -136,9 +139,16 @@ function readFlatpak() {
     Icon: iconFromFile(a.icon, a.name) }));
 }
 
+// An Android app (LordOS-bridge's lord-droid-wm writes its "waydroid.<package>" entry; sdk/androidmodel.js) stays a Linux
+// entry, marked `android`: its icon is LordOS's squircle with the green "A" badge (sdk/androidicon.js), in the launcher,
+// the Dock and its window's title bar alike.
 function readLinux() {
   if (typeof lord.apps === 'undefined' || typeof lord.apps.linux !== 'function') return [];   // not in app mode
   return lord.apps.linux(locale.get().lang).map((a) => {
+    const android = androidOfEntry({ desktopId: a.id, categories: a.categories });
+    // icon: '' — the exported file is never a picture as it is (a theme drawing `icon` would decode it); only the
+    // re-encoded one, through Icon (sdk/androidicon.js)
+    if (android) return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: false, android, icon: '', Icon: androidIcon(android.pkg || '', a.name) };
     const Icon = iconFromFile(a.icon, a.name);
     return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: !!a.terminal, Icon: a.terminal ? withTerminalMark(Icon) : Icon };
   });
@@ -176,7 +186,7 @@ export function useLauncherApps({ all = false, grid = false } = {}) {
   const web = useStore(webApps);
   useEffect(refreshWebApps, []);
   useStore(guestLauncherApps);
-  return launcherList(lin, fps, web, all, grid && !showTerminal);
+  return launcherList(lin, fps, web, all, grid && !showTerminal, grid);
 }
 
 // An installed Flatpak app the shell lists (its id, without "flatpak:"), from the list already read: no native call
@@ -193,7 +203,7 @@ export function launcherAppsNow() {
 // cards (each one asked) and the start menu used to make and sort it on every render, ~1600 names with Linux
 // apps installed. Kept: the inputs it was made from (stores' values, which change identity when they change).
 let made = { deps: null, every: [], views: new Map() };
-function launcherList(lin, fps, web, all, noTerminal = false) {
+function launcherList(lin, fps, web, all, noTerminal = false, grid = false) {
   const deps = [lin, fps, web, appRegistry.get(), locale.get(), guestLauncherApps.get()];
   if (!made.deps || deps.some((d, i) => d !== made.deps[i])) {
     const own = listApps().map((a) => ({ ...a, kind: a.package ? 'package' : 'lordos', name: appName(a) }));
@@ -201,12 +211,14 @@ function launcherList(lin, fps, web, all, noTerminal = false) {
     made = { deps, every: sortByName([...own, ...lin, ...fps, ...webItems(web), ...guestItems(guestLauncherApps.get())], (a) => a.name), views: new Map() };
   }
   const off = appsOff();
-  const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}\n${off.join('\n')}`;
+  const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}${grid ? 1 : 0}\n${off.join('\n')}`;
   let out = made.views.get(key);
   if (!out) {
     const every = made.every;
     out = all ? (off.length ? every.map((a) => (a.kind === 'lordos' && off.includes(a.id) ? { ...a, off: true } : a)) : every) : launchable(every, off);
     if (noTerminal) out = launcherGrid(out, false);
+    // a launcher's grid: the Android apps after the person's other apps, together (LordOS-bridge docs/ANDROID.md §3.1)
+    if (grid) { const p = launcherSections(out); if (p.android.length) out = [...p.apps, ...p.android]; }
     if (made.views.size > 8) made.views.clear();
     made.views.set(key, out);
   }
@@ -216,12 +228,15 @@ function launcherList(lin, fps, web, all, noTerminal = false) {
 // Main freedesktop standard categories (the same as AppStream's in the Store).
 // A Linux app takes it from the Categories field of its .desktop; a LordOS one, from "category" in its
 // manifest.
-export const APP_CATEGORIES = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office', 'Science', 'Settings', 'System', 'Utility'];
+// 'Android' (LordOS-bridge docs/ANDROID.md §3.1): the Android apps' own chip in every launcher that lists these (Flow's, Cube's),
+// named shell.category.Android ("Android apps"); an Android app is in it and in no other.
+export const APP_CATEGORIES = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office', 'Science', 'Settings', 'System', 'Utility', 'Android'];
 const ALIASES = { Audio: 'AudioVideo', Video: 'AudioVideo', TerminalEmulator: 'System', FileManager: 'System', WebBrowser: 'Network', TextEditor: 'Utility' };
 export function appCategory(a) {
+  if (a.android) return 'Android';
   if (a.category && APP_CATEGORIES.includes(a.category)) return a.category;
   const list = String(a.categories || '').split(';').filter(Boolean);
-  for (const c of list) if (APP_CATEGORIES.includes(c)) return c;
+  for (const c of list) if (c !== 'Android' && APP_CATEGORIES.includes(c)) return c;
   for (const c of list) if (ALIASES[c]) return ALIASES[c];
   return 'Utility';
 }
@@ -245,24 +260,23 @@ export function launchApp(id) {
   }
   if (isLinuxApp(id)) {
     const desktopId = String(id).slice(DESKTOP.length);
-    // an Android app (waydroid.<package>): Android starts on demand, or is thawed, before its entry runs (androidsys.js)
+    // an Android app (waydroid.<package>): Android starts on demand, or is thawed, before its entry runs
+    // (androidsys.js); while it starts, LordOS's loading window shows first (sdk/android.js). The app itself opens
+    // through its .desktop like any Linux app.
     if (androidPackageOfDesktop(desktopId)) {
-      const st = refreshAndroidSys();
-      if (!st.running || st.frozen) {
-        ensureAndroid().then(() => lord.apps.launch(desktopId), (e) => notify({ app: 'settings', title: errorText(e) }));
-        return true;
-      }
+      const run = () => {
+        const st = refreshAndroidSys();
+        if (!st.running || st.frozen) {
+          return ensureAndroid().then(() => launchLinux(desktopId), (e) => { notify({ app: 'settings', title: errorText(e) }); return false; });
+        }
+        return launchLinux(desktopId);
+      };
+      const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
+      if (droid) return openAndroidApp(droid, run);
+      const ok = run();
+      return ok === true || !!(ok && typeof ok.then === 'function');
     }
-    const ok = lord.apps.launch(desktopId);
-    // a terminal app: a new Terminal window whose tab runs it (the token is all the Terminal gets), named after it
-    if (ok && typeof ok === 'object' && typeof ok.terminal === 'string') {
-      const app = linux.get().find((a) => a.desktopId === desktopId);
-      return wm.open('terminal', { new: true, args: { app: ok.terminal, title: app ? app.name : desktopId } }) != null;
-    }
-    // refused for a reason the user can act on (e.g. its restrictions need a newer kernel)
-    const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
-    if (code) notify({ app: 'settings', title: errorText(code) });
-    return ok === true;
+    return launchLinux(desktopId);
   }
   // An installed .lpk app runs as its own isolated process (lord-server --app <id>), if the
   // server supports it; it reaches the desktop as a Wayland window with app_id = its id. Otherwise it
@@ -280,6 +294,19 @@ export function launchApp(id) {
     if (lord.apps.launchPackage(id)) return true;
   }
   return wm.open(id) != null;
+}
+
+function launchLinux(desktopId) {
+  const ok = lord.apps.launch(desktopId);
+  // a terminal app: a new Terminal window whose tab runs it (the token is all the Terminal gets), named after it
+  if (ok && typeof ok === 'object' && typeof ok.terminal === 'string') {
+    const app = linux.get().find((a) => a.desktopId === desktopId);
+    return wm.open('terminal', { new: true, args: { app: ok.terminal, title: app ? app.name : desktopId } }) != null;
+  }
+  // refused for a reason the user can act on (e.g. its restrictions need a newer kernel)
+  const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
+  if (code) notify({ app: 'settings', title: errorText(code) });
+  return ok === true;
 }
 
 // The app of a Linux window: its .desktop's, else the Flatpak app with that id.
@@ -382,7 +409,10 @@ export function windowAppName(w) {
   if (!w) return '';
   // a guest's window (Machines' apps mode): its app's name as the guest said it, and the machine's
   if (w.args?.guest) return t('shell.guestWindowName', { app: w.args.guest.app || w.title || '', machine: w.args.guest.machine || '' });
+  // the loading window while Android starts carries the app's own name (sdk/android.js)
+  if (w.app === LOADING_APP && w.args?.name) return String(w.args.name);
   if (!String(w.id).startsWith('linux#')) return appName(registryApp(w.id));
+  if (isAndroidAppId(w.args?.appId)) return androidTitle(w.args.appId, w.title);
   const web = webAppOfWindow(w);
   if (web) {
     const l = windowLabel(web.entry, web.profile);
@@ -394,11 +424,21 @@ export function windowAppName(w) {
   return shortAppName(windowLinuxApp(appId)) || prettyAppId(appId) || appName(registryApp('linux'));
 }
 
+// The name of an Android window (its title bar, the menu bar, the Dock): its app's label, never "Waydroid"
+// (sdk/androidmodel.js androidWindowLabel). sdk/wayland.js sets it as the window's title too.
+export function androidTitle(appId, title) {
+  const a = linuxAppFor(appId);
+  return androidWindowLabel({ appId, title, entryName: a ? a.name : '', fallback: t('shell.android.name') });
+}
+
 // Icon of a window: its app's; for a Linux window, its .desktop's if one is found.
 export function windowIcon(w, getApp = registryApp) {
   if (w?.args?.guest) return guestIcon(w);
+  if (w?.app === LOADING_APP && w.args?.pkg) return androidIcon(w.args.pkg, w.args.name || w.args.pkg);
   const appId = w?.args?.appId;
   if (String(w?.id).startsWith('linux#')) {
+    // an Android app's window: its entry's icon, else its name in LordOS's squircle with the badge (never a Waydroid one)
+    if (isAndroidAppId(appId)) return windowLinuxApp(appId)?.Icon || androidIcon(androidPackageOfAppId(appId) || '', androidTitle(appId, w.title));
     const web = webAppOfWindow(w);
     if (web) return webProfileIcon(web.entry, web.profile);
     // an isolated .lpk app (lord-server --app) arrives as a Wayland window with app_id = its id

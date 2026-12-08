@@ -36,5 +36,6 @@
   "sysprobe": "Yalıtım Testi",
   "terminal": "Terminal",
   "databases": "Veritabanları",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android uygulamaları"
 }

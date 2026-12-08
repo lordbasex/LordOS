@@ -214,6 +214,27 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    /* appid ID TITLE FILE SECS: (tests/android_ux_scene) once FILE exists, one window with app id ID and title TITLE, its
+     * frame the server's, kept for SECS: an Android app's window as Android's composer names it ("waydroid.<package>",
+     * often titled "Waydroid"), so the shell's name, icon, Dock entry and loading window can be checked on a real map */
+    if (argc >= 6 && !strcmp(argv[1], "appid")) {
+        for (int i = 0; i < 1800 && access(argv[4], F_OK); i++) sleep_ms(100);
+        next_app_id = argv[2];
+        Win *c = new_window(dpy, argv[3]);
+        zxdg_toplevel_decoration_v1_set_mode(c->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+        wl_display_roundtrip(dpy);
+        draw(c, 0);
+        wl_display_roundtrip(dpy);
+        int w = c->w, h = c->h;
+        for (int i = 0; i < atoi(argv[5]) * 10 && !c->closed; i++) {
+            sleep_ms(100);
+            wl_display_roundtrip(dpy);
+            if (c->w != w || c->h != h) { w = c->w; h = c->h; draw(c, 0); wl_display_roundtrip(dpy); }
+        }
+        wl_display_disconnect(dpy);
+        return 0;
+    }
+
     /* fullscreen SECS AT: (0.8.10, tests/fullscreen_desktops_headless_scene) a video player's window, app id
      * "mpv", its own frame; at AT seconds it asks for full screen (xdg_toplevel.set_fullscreen, as F11 or a double click
      * on the video does). Drawn again at each new size: a dark picture with a lighter band, so a screenshot shows where

@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android বন্ধ হয়, এর অ্যাপ ও তাদের ডেটা চিরতরে মুছে যায় (ট্র্যাশে যেতে পারে না) এবং এই কম্পিউটার থেকে Android সিস্টেম সরানো হয়। আপনার Android ফোল্ডার ট্র্যাশে যায়।",
   "settings.cancel": "বাতিল",
   "settings.removed": "Android সরানো হয়েছে।",
-  "settings.removing": "Android সরানো হচ্ছে…"
+  "settings.removing": "Android সরানো হচ্ছে…",
+  "action.turnOn": "চালু করুন",
+  "action.install": "ইনস্টল করুন",
+  "action.update": "আপডেট করুন",
+  "action.open": "খুলুন",
+  "action.installing": "ইনস্টল হচ্ছে…",
+  "action.removing": "সরানো হচ্ছে…",
+  "compat.native": "এই কম্পিউটারে চলে",
+  "compat.translation": "ARM অনুবাদ দিয়ে চলে",
+  "compat.needsTranslation": "ARM অনুবাদ দরকার",
+  "compat.wontRun": "এই কম্পিউটারে চলবে না",
+  "compat.tooNew": "নতুন Android দরকার",
+  "compat.tooBig": "ডাউনলোডের জন্য খুব বড়"
 }

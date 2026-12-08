@@ -188,6 +188,83 @@ In development (the latest release is 0.8.10.1-beta).
   (`toplevel.premap_maximized`, `premap_unmaximized`, `premap_maximized_late`, `premap_maximized_map`), which fail
   without the fix, and `toplevel.premap_fullscreen` for full screen asked before the first commit (it already worked).
 
+### Added
+
+- **Android apps as LordOS apps (in development; the LordOS side of LordOS-bridge docs/ANDROID.md §3.1 and §3.2, the
+  mockups the maintainer approved on 2026-12-07).** The latest release is 0.8.10.1-beta. Android itself (the container,
+  `lord-droid`, `lord-droid-wm`) is still in LordOS-bridge and is not shipped. Nothing here adds a native call, an
+  `admin.c` action or a deny-list entry. It reads what is already there: the `waydroid.<package>.desktop` entries
+  `lord-droid-wm` writes (`Categories=X-LordOS-Android`), which `lord.apps.linux` lists like any Linux app, the app id
+  `waydroid.<package>` of each Android window, and the icons `lord-droid-wm` exported, only through `lord-media` (below).
+  - **Icons** (`sdk/androidicon.js`). Each Android app shows its own picture filling LordOS's squircle: corner 0.225 of
+    the size, the same shadow as the LordOS icon, and a gloss over the top half. A green "A" badge sits in the bottom
+    end corner (0.42 of the size, like the terminal mark) and moves to the left in right-to-left languages. The same
+    icon appears in the app launcher, the Dock, the taskbar and a window's title bar (Classic draws it there). Without
+    a picture that passed every step below, the generic Android icon is shown instead: the app's initial in the same
+    squircle, with the badge.
+  - **Icons through `lord-media`** (item N4 for icons only, approved by the maintainer on 2026-12-07; AGENTS.md
+    "Android app icons through lord-media"; `server/src/media/droidicon.c`, `droidiconchk.c`). The picture is never the
+    file `lord-droid-wm` exported. An `<Image src="android:<package>">` makes lord-server take
+    `~/.local/share/lordos/android/icons/<package>.png` (the package checked against Android's grammar first, opened
+    with `O_NOFOLLOW`, a regular file of at most 512 KB), check its structure like `dw_png_check_export` (exactly
+    256 x 256, 8-bit RGBA, not interlaced, every chunk inside the file, an IDAT and an IEND), and copy it into a
+    sealed memfd. `lord-media` (sandboxed, `sandbox_apply_helper()`) decodes it and writes a new PNG
+    (`MW_EDIT "format=png"`) to an `O_EXCL` file in `$XDG_RUNTIME_DIR/lordos`; it never gets a path. Only that output
+    is read back, and only if it is 256 x 256 again; the squircle, gloss, shadow and badge go on it. Limits: at most
+    128 icons and 16 MB handed to `lord-media` per minute, and 3 seconds per icon, after which the helper is killed.
+    Anything that fails (the check, the limits, `lord-media`, the time limit, the output's size) gives the generic
+    icon, never the raw file: the shell shows a picture only after lord-server's `androidIcon` event says `ok: true`.
+    The exported folder is also refused as a plain picture path (`<Image src>`, thumbnails, `lord.image.size`), so JS
+    has no way to read the container's files and no new `lord.*` call was added. Android entries reach themes with an
+    empty `icon` field. Tests: `build/droidicon-test` (48 checks: packages, the structural gate, the limits; in
+    `make test`) and the headless scene, where a made-up app's icon passes the structural gate but isn't zlib inside:
+    `lord-media` refuses it and the app shows the generic icon. Known limit: an icon refused by the per-minute limit,
+    or that changed on disk, is asked for again only when its picture is shown anew (the launcher or Dock is
+    reopened).
+  - **App launcher.** A new launcher category, `Android` (`APP_CATEGORIES`, named "Android apps"), holds every Android
+    app and nothing else. Flow's and Cube's launchers therefore show an "Android apps" chip. A launcher's grid lists the
+    Android apps together, after the person's other apps. Classic's start menu, by category, has an "Android apps"
+    group placed after every other group and before "Other" (`sdk/appgroupsmodel.js`). The section heading over them
+    in Flow's grid (mockup 3) needs a change in LordOS-themes-official's Flow app launcher component, which is
+    vendored here and pinned. It is left for that repository.
+  - **Loading window** (`apps/androidstart`, hidden). Opening an Android app while Android is still starting first
+    shows a LordOS window with the crown, "Preparing Android apps…", a bar that fills from the start side, and "Only
+    the first time after power-on · a few seconds". Android's own boot screen is never shown. The window takes the
+    app's name in its title and is grouped under the app's own Dock entry. Flow's menu bar still shows "Android
+    Apps" there, which also needs a change in the themes repository. The window closes when the app's own window
+    maps, even after it has reported a failure. If Android reports a failure, the launch is refused, or 2 minutes
+    pass, it says Android apps couldn't start and offers Close and Try Again. Opening the app again starts the wait
+    again. It never waits forever. While the bridge doesn't report the container's
+    state, the window shows only when no Android window is on screen.
+    With Android's start on demand (`sdk/androidsys.js`), `launchApp` shows the loading window first, then starts or
+    thaws Android and runs the app's entry when the admin action answers (`sdk/apps.js`).
+  - **Window names.** An Android window is named after its app's label (its launcher entry), else the title Android
+    gave it, else the package's last part. The whole Android UI is called "Android" and the name is never "Waydroid".
+    Control and bidi-override characters are dropped (`sdk/wayland.js`, `sdk/apps.js` `androidTitle`).
+  - **Store → Android apps** (`apps/store/androidpages.js`). The page from mockup 4: the heading, "Free and verified ·
+    each one opens in its own window", the banner with the crown, and one card per package (F-Droid first, then
+    IzzyOnDroid) with Install, Open or Update. The footer reads "Sources: F-Droid and IzzyOnDroid, verified by their
+    signature. Android is a trademark of Google LLC." The section is listed only when a bridge source is set
+    (`sdk/android.js` `setAndroidSource`). LordOS has no native call for one yet: hooks X7 and X10 of
+    docs/ANDROID.md §6 are still to be reviewed. Until then the sidebar keeps "Android apps · Soon".
+  - **Rules** in `sdk/androidmodel.js`: the package grammar, which entries and windows are Android's, the launcher
+    sections, the icon geometry, window labels, the loading window's states and the bar, and the Store's cards. The
+    Store parts are ported from LordOS-bridge `store/js/androidstoremodel.js`. They are tested in
+    `server/tests/android_model_test.mjs` (in `make test`).
+  - **Headless scene** with made-up apps and original test art, not any app's logo:
+    `tests/app_scene_headless.sh android_ux_scene OUT default|classic es|ar`. It covers the launcher's order and
+    chip, the Store section, and the loading window, which closes when a real Wayland window maps: `build/deco-client
+    appid` maps app id `waydroid.org.example.melody`, titled "Waydroid" the way Android's composer titles it. That
+    window gets the title "Melody", the Android icon and Melody's Dock entry. The scene also covers the loading
+    window's failure, the Dock and the icons: three re-encoded by `lord-media`, the malformed one generic, and the
+    exported file refused by its path. 22 checks pass in Flow in es and ar; 19 pass in Classic, where the Flow
+    launcher checks are skipped.
+  - New texts are in every UI language (35): `android.json`, plus keys in `shell`, `apps` and `store`.
+  - Not in this change (lord-server hooks, each for the maintainer's review, from LordOS-bridge
+    `docs/proto/wm-lordos-needs.md`): LordOS's own frame around Android windows (N2), the app id checked against the
+    security context (the identity part of N4), so for now the shell trusts the `waydroid.` app id for names and icons
+    only, and hidden system apps' entries for window icons (N5).
+
 ## [0.8.10.1-beta] - 2026-12-07
 
 The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by

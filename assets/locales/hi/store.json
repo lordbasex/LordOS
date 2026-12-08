@@ -379,5 +379,11 @@
   "native.cat.development": "विकास",
   "native.cat.media": "मीडिया",
   "native.cat.voice": "आवाज़",
-  "native.machinesRunning": "एक वर्चुअल मशीन चल रही है। हटाने से पहले उसे वर्चुअल मशीनें में बंद करें: हटाना कभी भी चल रही मशीन को नहीं रोकता।"
+  "native.machinesRunning": "एक वर्चुअल मशीन चल रही है। हटाने से पहले उसे वर्चुअल मशीनें में बंद करें: हटाना कभी भी चल रही मशीन को नहीं रोकता।",
+  "android.subtitle": "मुक्त और सत्यापित · हर एक अपनी विंडो में खुलता है",
+  "android.bannerTitle": "आपके Android ऐप, LordOS के अंदर",
+  "android.bannerBody": "कोई एमुलेटर नहीं: एक क्लिक में इंस्टॉल होते हैं और ऐप लॉन्चर व Dock में दिखते हैं",
+  "android.sources": "स्रोत: F-Droid और IzzyOnDroid, उनके हस्ताक्षर से सत्यापित। Android, Google LLC का ट्रेडमार्क है।",
+  "android.empty": "आपकी खोज से कोई Android ऐप मेल नहीं खाता।",
+  "search.in.android": "Android ऐप खोजें"
 }

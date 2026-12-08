@@ -1424,6 +1424,7 @@ EOF
     else skip "classic-startmenu-power-test" "node and the repository's node_modules (npm install)"; fi
     # (#210) Classic's start menu by category: the groups and counts, mouse and keyboard, RTL, the remembered view
     if have node; then run "app-groups-model-test (sdk/appgroupsmodel.js)" node tests/app_groups_model_test.mjs; fi
+    if have node; then run "android-model-test (sdk/androidmodel.js, Android apps: launcher, icons, titles, loading, Store)" node tests/android_model_test.mjs; fi
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-startmenu-categories-scene (themes/classic StartMenu, sdk/appgroupsmodel.js)" node tests/classic_startmenu_power_test.mjs classic_startmenu_categories_scene.mjs
     else skip "classic-startmenu-categories-scene" "node and the repository's node_modules (npm install)"; fi

@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Hihinto ang Android, permanenteng buburahin ang mga app nito at ang data ng mga ito (hindi sila mapupunta sa Trash) at aalisin ang Android system sa computer na ito. Mapupunta sa Trash ang iyong Android folder.",
   "settings.cancel": "Kanselahin",
   "settings.removed": "Naalis na ang Android.",
-  "settings.removing": "Inaalis ang Android…"
+  "settings.removing": "Inaalis ang Android…",
+  "action.turnOn": "I-on",
+  "action.install": "I-install",
+  "action.update": "I-update",
+  "action.open": "Buksan",
+  "action.installing": "Ini-install…",
+  "action.removing": "Inaalis…",
+  "compat.native": "Gumagana sa computer na ito",
+  "compat.translation": "Gumagana gamit ang ARM translation",
+  "compat.needsTranslation": "Kailangan ng ARM translation",
+  "compat.wontRun": "Hindi gagana sa computer na ito",
+  "compat.tooNew": "Kailangan ng mas bagong Android",
+  "compat.tooBig": "Masyadong malaki para i-download"
 }

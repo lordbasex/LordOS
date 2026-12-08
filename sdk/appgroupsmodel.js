@@ -9,8 +9,10 @@
 // (shell.category.<id>), plus "Other".
 
 // The groups, in the order an English reader sees them; the start menu sorts them by their translated names.
+// "Android" holds the Android apps (an entry marked `android` by sdk/apps.js; LordOS-bridge docs/ANDROID.md §3.1): their
+// own section, after every other group but "Other".
 export const APP_GROUPS = Object.freeze(['Utility', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office',
-  'AudioVideo', 'Science', 'System', 'Settings', 'Other']);
+  'AudioVideo', 'Science', 'System', 'Settings', 'Android', 'Other']);
 
 // The freedesktop main categories (Desktop Menu Specification, "Main Categories") and the group each one is in.
 const MAIN = Object.freeze({
@@ -64,6 +66,7 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 // The group of one app ({ category } from a manifest, or { categories: "A;B;" } from a .desktop).
 export function launcherGroup(app) {
+  if (app && app.android) return 'Android';
   const c = app && typeof app.category === 'string' ? app.category : '';
   if (c && own(MAIN, c)) return MAIN[c];
   const list = String((app && app.categories) || '').split(';').map((s) => s.trim()).filter(Boolean);
@@ -82,7 +85,8 @@ export function groupApps(apps, { label = (id) => id, compare = (a, b) => (a < b
     by.get(g).push(a);
   }
   const ids = APP_GROUPS.filter((g) => by.has(g));
-  ids.sort((a, b) => (a === 'Other') - (b === 'Other') || compare(label(a), label(b)));
+  const rank = (g) => (g === 'Other' ? 2 : g === 'Android' ? 1 : 0);
+  ids.sort((a, b) => rank(a) - rank(b) || compare(label(a), label(b)));
   return ids.map((id) => ({ id, count: by.get(id).length, apps: by.get(id) }));
 }
 

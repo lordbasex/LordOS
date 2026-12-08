@@ -24,6 +24,7 @@ import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSet
 import { WebAppDetail } from './webdetail.js';
 import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubResults, FlathubUpdates, removeInstalled, useFlathub, useFlathubCounts, useFlathubTotal } from './flathubpages.js';
 import { flathub } from '@lordos/sdk';
+import { AndroidPage, useAndroid } from './androidpages.js';
 
 // The user's Downloads folder relative to home ("Downloads/"), from xdg-user-dirs; without it, the
 // first of the usual names that exists, or the home folder itself.
@@ -388,6 +389,8 @@ export default function Store() {
   const [file, setFile] = useState(null);
   const deb = useDebian();
   const fh = useFlathub();
+  // Android apps (androidpages.js): listed only when the bridge's source is there, else "Soon" as before
+  const droid = useAndroid();
   const launcher = useLauncherApps();
   // the pages of before (Settings, Search and links open them by name) are now an origin's pages; a category of
   // Discover's shelves is the Linux apps' one
@@ -472,7 +475,7 @@ export default function Store() {
   const openWeb = (id) => { remember(); setApp({ name: id, web: true }); };
   const openFlathub = (id) => { remember(); setApp({ name: id, flathub: true }); };
   function openNativeItem(id) { if (!nativeItem(id)) return; remember(); setApp({ name: id, native: true }); }
-  const srcTitle = { lordos: tr('store.page.lordos'), debian: tr('store.src.debian'), flathub: tr('store.page.flathub'), web: tr('store.page.webapps') };
+  const srcTitle = { lordos: tr('store.page.lordos'), debian: tr('store.src.debian'), flathub: tr('store.page.flathub'), web: tr('store.page.webapps'), android: tr('store.src.android') };
   const pageTitle = src ? [srcTitle[src], isMine(sub) ? tr('store.page.installed') : isSettings(sub) ? tr('store.sub.settings') : sub ? tr(src === 'lordos' ? `store.native.cat.${sub}` : `store.cat.${sub}`) : null, src === 'flathub' && sub && fhSub ? tr(`flathub.sub.${fhSub}`) : null,
     src === 'flathub' && !sub && fhColl ? tr(`flathub.coll.${fhColl}`) : null].filter(Boolean).join(' · ') : tr(`store.page.${page}`);
   const appTitle = app && (app.native ? tr(nameKey(nativeItem(app.name))) : app.flathub ? flathub.catalogApp(app.name)?.name : app.web ? webCatalog().find((a) => a.id === app.name)?.name || webAppEntry(app.name)?.name
@@ -525,6 +528,7 @@ export default function Store() {
     body = <FlathubPage query={query} onOpen={openFlathub} category={sub} sub={fhSub} coll={sub ? null : fhColl}
       onCategory={pickSub} onSub={setFhSub} onCollection={setFhColl} />;
   }
+  else if (src === 'android') body = <AndroidPage query={query} />;
   else if (src === 'web') body = sub ? <WebCategory cat={sub} query={query} onOpen={openWeb} /> : <WebAppsPage query={query} onOpen={openWeb} />;
   else if (page === 'discover') {
     // while searching, the catalog apps that match come first (#37), then the web apps that match
@@ -577,7 +581,8 @@ export default function Store() {
           {item('src:lordos', tr('store.page.lordos'), null, PAGE_GLYPH.lordos)}
           {/* what comes later, said as such and not clickable */}
           <View style={{ opacity: 0.45 }}><SidebarItem icon={GLYPH.wine} label={tr('store.src.wine')} detail={tr('store.soon')} /></View>
-          <View style={{ opacity: 0.45 }}><SidebarItem icon={GLYPH.android} label={tr('store.src.android')} detail={tr('store.soon')} /></View>
+          {droid.available ? item('src:android', tr('store.src.android'), null, GLYPH.android)
+            : <View style={{ opacity: 0.45 }}><SidebarItem icon={GLYPH.android} label={tr('store.src.android')} detail={tr('store.soon')} /></View>}
           <SectionTitle>{tr('store.section.picks')}</SectionTitle>
           {item('ai', tr('store.page.ai'), catalogApps('ai').length, PAGE_GLYPH.ai)}
           {catalogApps('commercial').length ? item('commercial', tr('store.page.commercial'), catalogApps('commercial').length, PAGE_GLYPH.commercial) : null}
@@ -602,7 +607,7 @@ export default function Store() {
       { id: 'src:web', label: tr('store.page.webapps'), count: webCatalog().length, group: 'origin' },
       { id: 'src:lordos', label: tr('store.page.lordos'), group: 'origin' },
       { id: 'wine', label: tr('store.src.wine'), group: 'origin', soon: true },
-      { id: 'android', label: tr('store.src.android'), group: 'origin', soon: true },
+      droid.available ? { id: 'src:android', label: tr('store.src.android'), group: 'origin' } : { id: 'android', label: tr('store.src.android'), group: 'origin', soon: true },
       { id: 'ai', label: tr('store.page.ai'), count: catalogApps('ai').length, group: 'picks' },
       ...['commercial', 'remote', 'suites'].filter((x) => catalogApps(x).length).map((x) => ({ id: x, label: tr(`store.page.${x}`), count: catalogApps(x).length, group: 'picks' })),
     ];

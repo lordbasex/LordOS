@@ -379,5 +379,11 @@
   "native.cat.development": "Entwicklung",
   "native.cat.media": "Medien",
   "native.cat.voice": "Stimme",
-  "native.machinesRunning": "Eine virtuelle Maschine läuft. Fahre sie unter „Maschinen“ herunter, bevor du es entfernst: Das Entfernen stoppt nie eine laufende Maschine."
+  "native.machinesRunning": "Eine virtuelle Maschine läuft. Fahre sie unter „Maschinen“ herunter, bevor du es entfernst: Das Entfernen stoppt nie eine laufende Maschine.",
+  "android.subtitle": "Frei und geprüft · jede öffnet sich in ihrem eigenen Fenster",
+  "android.bannerTitle": "Deine Android-Apps, direkt in LordOS",
+  "android.bannerBody": "Kein Emulator: Sie installieren sich mit einem Klick und erscheinen im App-Starter und im Dock",
+  "android.sources": "Quellen: F-Droid und IzzyOnDroid, anhand ihrer Signatur geprüft. Android ist eine Marke von Google LLC.",
+  "android.empty": "Keine Android-App passt zu deiner Suche.",
+  "search.in.android": "Android-Apps durchsuchen"
 }

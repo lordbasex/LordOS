@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "نشانک‌گذاری این صفحه…",
   "gtkMenu.showBookmarks": "نمایش همهٔ نشانک‌ها",
   "gtkMenu.importBookmarks": "وارد کردن نشانک‌ها…",
-  "gtkMenu.exportBookmarks": "صدور نشانک‌ها…"
+  "gtkMenu.exportBookmarks": "صدور نشانک‌ها…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "در حال آماده‌سازی برنامه‌های Android…",
+  "android.loadingHint": "فقط بار اول پس از روشن شدن · چند ثانیه",
+  "android.loadingFailed": "برنامه‌های Android راه‌اندازی نشدند",
+  "android.loadingFailedHint": "کمی بعد دوباره امتحان کنید یا رایانه را دوباره راه‌اندازی کنید.",
+  "android.retry": "تلاش دوباره",
+  "android.close": "بستن",
+  "category.Android": "برنامه‌های Android"
 }

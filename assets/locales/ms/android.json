@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android berhenti, aplnya dan datanya dipadam terus (tidak boleh masuk ke Tong Sampah) dan sistem Android dibuang dari komputer ini. Folder Android anda masuk ke Tong Sampah.",
   "settings.cancel": "Batal",
   "settings.removed": "Android telah dibuang.",
-  "settings.removing": "Membuang Android…"
+  "settings.removing": "Membuang Android…",
+  "action.turnOn": "Hidupkan",
+  "action.install": "Pasang",
+  "action.update": "Kemas kini",
+  "action.open": "Buka",
+  "action.installing": "Memasang…",
+  "action.removing": "Membuang…",
+  "compat.native": "Berjalan pada komputer ini",
+  "compat.translation": "Berjalan dengan terjemahan ARM",
+  "compat.needsTranslation": "Perlu terjemahan ARM",
+  "compat.wontRun": "Tidak akan berjalan pada komputer ini",
+  "compat.tooNew": "Perlu Android yang lebih baharu",
+  "compat.tooBig": "Terlalu besar untuk dimuat turun"
 }

@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android s'atura, les seves apps i dades s'esborren per sempre (no poden anar a la Paperera) i el sistema Android es treu d'aquest ordinador. La teva carpeta Android va a la Paperera.",
   "settings.cancel": "Cancel·la",
   "settings.removed": "S'ha tret Android.",
-  "settings.removing": "S'està traient Android…"
+  "settings.removing": "S'està traient Android…",
+  "action.turnOn": "Activa",
+  "action.install": "Instal·la",
+  "action.update": "Actualitza",
+  "action.open": "Obre",
+  "action.installing": "S’està instal·lant…",
+  "action.removing": "S’està suprimint…",
+  "compat.native": "Funciona en aquest ordinador",
+  "compat.translation": "Funciona amb traducció ARM",
+  "compat.needsTranslation": "Necessita traducció ARM",
+  "compat.wontRun": "No funcionarà en aquest ordinador",
+  "compat.tooNew": "Necessita un Android més nou",
+  "compat.tooBig": "Massa gran per baixar"
 }

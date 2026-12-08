@@ -36,5 +36,6 @@
   "sysprobe": "Pagsusuri ng Sandbox",
   "terminal": "Terminal",
   "databases": "Mga Database",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Mga app ng Android"
 }

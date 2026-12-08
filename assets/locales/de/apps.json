@@ -36,5 +36,6 @@
   "sysprobe": "Sandbox-Test",
   "terminal": "Terminal",
   "databases": "Datenbanken",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android-Apps"
 }

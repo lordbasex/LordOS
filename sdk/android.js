@@ -1,0 +1,98 @@
+// android.js — Android apps in the session (LordOS-bridge docs/ANDROID.md §3.1; the rules are in androidmodel.js).
+//
+//   androidState                 store: { phase, available, on, catalog, installed, jobs, repoOrder }
+//   setAndroidSource(src)        what the bridge says (below); null: nothing (the default)
+//   refreshAndroid()             reads the source again
+//   openAndroidApp(entry, run)   opens an Android app: the loading window first while Android starts, then run()
+//                                (lord.apps.launch of its .desktop, the same path as any Linux app)
+//   relaunchAndroidApp(desktopId)   the loading window's Try Again
+//   androidInstall(app) / androidLaunch(pkg)   the Store's buttons, through the source
+//
+// The source is the bridge's side of LordOS: { phase(): 'off'|'starting'|'running'|'failed', store(): { on, catalog,
+// installed, jobs, repoOrder }, install(repo, pkg, versionCode), launch(pkg), turnOn() }, every member optional. LordOS
+// has no native call for it yet (hooks X7 and X10 of docs/ANDROID.md §6, each needing the maintainer's review): until
+// then no source is set, the container's phase is unknown (the loading window then shows while no Android window is
+// on screen and closes when the app's own window maps) and the Store's "Android apps" section stays hidden. The tests
+// and the headless scenes set a made-up source.
+import { createStore } from './store.js';
+import { wm, windows } from './windows.js';
+import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
+import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
+
+export const LOADING_APP = 'androidstart';
+
+const EMPTY = { phase: 'unknown', available: false, on: false, catalog: [], installed: {}, jobs: {}, repoOrder: ['fdroid', 'izzyondroid'] };
+export const androidState = createStore({ ...EMPTY });
+let source = null;
+
+const call = (fn, ...a) => { try { return typeof fn === 'function' ? fn(...a) : undefined; } catch (e) { return undefined; } };
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+export function refreshAndroid() {
+  if (!source) { androidState.set({ ...EMPTY }); return; }
+  const st = obj(call(source.store));
+  androidState.set({
+    phase: bootPhase(call(source.phase)),
+    available: true,
+    on: !!st.on,
+    catalog: Array.isArray(st.catalog) ? st.catalog : [],
+    installed: obj(st.installed),
+    jobs: obj(st.jobs),
+    repoOrder: Array.isArray(st.repoOrder) ? st.repoOrder : EMPTY.repoOrder,
+  });
+}
+
+export function setAndroidSource(src) {
+  source = src && typeof src === 'object' ? src : null;
+  refreshAndroid();
+}
+
+// The container's phase now (asked again each time: it changes without telling the session)
+export function androidPhase() {
+  if (!source) return 'unknown';
+  const p = bootPhase(call(source.phase));
+  if (p !== androidState.get().phase) androidState.set((s) => ({ ...s, phase: p }));
+  return p;
+}
+
+const androidWindowOpen = () => windows.get().some((w) => isAndroidAppId(w.args?.appId));
+
+// entry: the launcher entry ({ android: { pkg }, name, desktopId, icon }); run(): starts it, true when it started (or a
+// promise of that).
+export function openAndroidApp(entry, run) {
+  const pkg = entry?.android?.pkg;
+  if (!pkg || !needsLoading(androidPhase(), androidWindowOpen())) { const r = run(); return r === true || !!(r && typeof r.then === 'function'); }
+  // one loading window per app: opening it again brings the same one forward
+  const id = wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: entry.name || pkg, desktopId: entry.desktopId, startedAt: Date.now() } });
+  const ok = run();
+  // run() may answer later (Android started on demand first): a promise of whether it started
+  if (ok && typeof ok.then === 'function') {
+    ok.then((r) => { if (!r && id) wm.setArgs(id, { launchFailed: true }); }, () => { if (id) wm.setArgs(id, { launchFailed: true }); });
+    return true;
+  }
+  if (!ok && id) wm.setArgs(id, { launchFailed: true });
+  return ok;
+}
+
+export function relaunchAndroidApp(desktopId) {
+  if (typeof lord === 'undefined' || !lord.apps || typeof lord.apps.launch !== 'function') return false;
+  const id = String(desktopId || '');
+  // as launchApp: Android started (or thawed) on demand first, then the app's entry (androidsys.js)
+  if (lord.android && typeof lord.android.state === 'function') {
+    const st = refreshAndroidSys();
+    if (!st.running || st.frozen) {
+      ensureAndroid().then(() => lord.apps.launch(id), () => {});
+      return true;
+    }
+  }
+  return lord.apps.launch(id) === true;
+}
+
+export function androidInstall(app) {
+  if (!source || !app) return false;
+  const ok = call(source.install, app.repo, app.id, app.versionCode) !== false;
+  refreshAndroid();
+  return ok;
+}
+export function androidLaunch(pkg) { return !!source && call(source.launch, pkg) !== false; }
+export function androidTurnOn() { const ok = !!source && call(source.turnOn) !== false; refreshAndroid(); return ok; }

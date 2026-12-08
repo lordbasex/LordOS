@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android बंद हो जाता है, उसके ऐप्स व उनका डेटा हमेशा के लिए मिट जाता है (वे ट्रैश में नहीं जा सकते) और Android सिस्टम इस कंप्यूटर से हट जाता है। आपका Android फ़ोल्डर ट्रैश में जाता है।",
   "settings.cancel": "रद्द करें",
   "settings.removed": "Android हटा दिया गया।",
-  "settings.removing": "Android हटाया जा रहा है…"
+  "settings.removing": "Android हटाया जा रहा है…",
+  "action.turnOn": "चालू करें",
+  "action.install": "इंस्टॉल करें",
+  "action.update": "अपडेट करें",
+  "action.open": "खोलें",
+  "action.installing": "इंस्टॉल हो रहा है…",
+  "action.removing": "हटाया जा रहा है…",
+  "compat.native": "इस कंप्यूटर पर चलता है",
+  "compat.translation": "ARM अनुवाद के साथ चलता है",
+  "compat.needsTranslation": "ARM अनुवाद चाहिए",
+  "compat.wontRun": "इस कंप्यूटर पर नहीं चलेगा",
+  "compat.tooNew": "नया Android चाहिए",
+  "compat.tooBig": "डाउनलोड के लिए बहुत बड़ा"
 }

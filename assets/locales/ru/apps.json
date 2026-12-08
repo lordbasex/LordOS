@@ -36,5 +36,6 @@
   "sysprobe": "Проверка песочницы",
   "terminal": "Терминал",
   "databases": "Базы данных",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Приложения Android"
 }

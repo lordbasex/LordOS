@@ -1078,5 +1078,14 @@
   "gtkMenu.bookmarkPage": "Įtraukti šį puslapį į žymeles…",
   "gtkMenu.showBookmarks": "Rodyti visas žymeles",
   "gtkMenu.importBookmarks": "Importuoti žymeles…",
-  "gtkMenu.exportBookmarks": "Eksportuoti žymeles…"
+  "gtkMenu.exportBookmarks": "Eksportuoti žymeles…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Ruošiamos Android programos…",
+  "android.loadingHint": "Tik pirmą kartą po įjungimo · kelios sekundės",
+  "android.loadingFailed": "Nepavyko paleisti Android programų",
+  "android.loadingFailedHint": "Bandykite dar kartą po akimirkos arba paleiskite kompiuterį iš naujo.",
+  "android.retry": "Bandyti dar kartą",
+  "android.close": "Uždaryti",
+  "category.Android": "Android programos"
 }

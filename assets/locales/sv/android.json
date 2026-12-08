@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android stoppas, dess appar och data raderas för gott (de kan inte hamna i papperskorgen) och Android-systemet tas bort från datorn. Din Android-mapp flyttas till papperskorgen.",
   "settings.cancel": "Avbryt",
   "settings.removed": "Android togs bort.",
-  "settings.removing": "Tar bort Android…"
+  "settings.removing": "Tar bort Android…",
+  "action.turnOn": "Slå på",
+  "action.install": "Installera",
+  "action.update": "Uppdatera",
+  "action.open": "Öppna",
+  "action.installing": "Installerar…",
+  "action.removing": "Tar bort…",
+  "compat.native": "Fungerar på den här datorn",
+  "compat.translation": "Fungerar med ARM-översättning",
+  "compat.needsTranslation": "Behöver ARM-översättning",
+  "compat.wontRun": "Fungerar inte på den här datorn",
+  "compat.tooNew": "Behöver en nyare Android",
+  "compat.tooBig": "För stor att ladda ner"
 }

@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Bu səhifəni əlfəcinə əlavə et…",
   "gtkMenu.showBookmarks": "Bütün əlfəcinləri göstər",
   "gtkMenu.importBookmarks": "Əlfəcinləri idxal et…",
-  "gtkMenu.exportBookmarks": "Əlfəcinləri ixrac et…"
+  "gtkMenu.exportBookmarks": "Əlfəcinləri ixrac et…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Android tətbiqləri hazırlanır…",
+  "android.loadingHint": "Yalnız işə salındıqdan sonra ilk dəfə · bir neçə saniyə",
+  "android.loadingFailed": "Android tətbiqləri başlaya bilmədi",
+  "android.loadingFailedHint": "Bir azdan yenidən cəhd edin və ya kompüteri yenidən başladın.",
+  "android.retry": "Yenidən cəhd et",
+  "android.close": "Bağla",
+  "category.Android": "Android tətbiqləri"
 }

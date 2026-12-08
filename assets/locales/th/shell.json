@@ -1064,5 +1064,14 @@
   "gtkMenu.bookmarkPage": "บุ๊กมาร์กหน้านี้…",
   "gtkMenu.showBookmarks": "แสดงบุ๊กมาร์กทั้งหมด",
   "gtkMenu.importBookmarks": "นำเข้าบุ๊กมาร์ก…",
-  "gtkMenu.exportBookmarks": "ส่งออกบุ๊กมาร์ก…"
+  "gtkMenu.exportBookmarks": "ส่งออกบุ๊กมาร์ก…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "กำลังเตรียมแอป Android…",
+  "android.loadingHint": "เฉพาะครั้งแรกหลังเปิดเครื่อง · ไม่กี่วินาที",
+  "android.loadingFailed": "ไม่สามารถเริ่มแอป Android ได้",
+  "android.loadingFailedHint": "ลองอีกครั้งในอีกสักครู่ หรือรีสตาร์ตคอมพิวเตอร์",
+  "android.retry": "ลองอีกครั้ง",
+  "android.close": "ปิด",
+  "category.Android": "แอป Android"
 }

@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android berhenti, aplikasinya dan datanya dihapus permanen (tidak bisa masuk Tempat Sampah) dan sistem Android dihapus dari komputer ini. Folder Android Anda masuk Tempat Sampah.",
   "settings.cancel": "Batal",
   "settings.removed": "Android sudah dihapus.",
-  "settings.removing": "Menghapus Android…"
+  "settings.removing": "Menghapus Android…",
+  "action.turnOn": "Nyalakan",
+  "action.install": "Instal",
+  "action.update": "Perbarui",
+  "action.open": "Buka",
+  "action.installing": "Menginstal…",
+  "action.removing": "Menghapus…",
+  "compat.native": "Berjalan di komputer ini",
+  "compat.translation": "Berjalan dengan terjemahan ARM",
+  "compat.needsTranslation": "Perlu terjemahan ARM",
+  "compat.wontRun": "Tidak akan berjalan di komputer ini",
+  "compat.tooNew": "Perlu Android yang lebih baru",
+  "compat.tooBig": "Terlalu besar untuk diunduh"
 }

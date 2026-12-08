@@ -1071,5 +1071,14 @@
   "gtkMenu.bookmarkPage": "Σελιδοδείκτης για αυτή τη σελίδα…",
   "gtkMenu.showBookmarks": "Όλοι οι σελιδοδείκτες",
   "gtkMenu.importBookmarks": "Εισαγωγή σελιδοδεικτών…",
-  "gtkMenu.exportBookmarks": "Εξαγωγή σελιδοδεικτών…"
+  "gtkMenu.exportBookmarks": "Εξαγωγή σελιδοδεικτών…",
+  "android.badge": "A",
+  "android.name": "Android",
+  "android.loading": "Προετοιμασία εφαρμογών Android…",
+  "android.loadingHint": "Μόνο την πρώτη φορά μετά την ενεργοποίηση · λίγα δευτερόλεπτα",
+  "android.loadingFailed": "Δεν ήταν δυνατή η εκκίνηση των εφαρμογών Android",
+  "android.loadingFailedHint": "Δοκιμάστε ξανά σε λίγο ή επανεκκινήστε τον υπολογιστή.",
+  "android.retry": "Δοκιμή ξανά",
+  "android.close": "Κλείσιμο",
+  "category.Android": "Εφαρμογές Android"
 }

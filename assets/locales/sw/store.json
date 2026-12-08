@@ -379,5 +379,11 @@
   "native.cat.development": "Uundaji programu",
   "native.cat.media": "Midia",
   "native.cat.voice": "Sauti",
-  "native.machinesRunning": "Mashine pepe inaendeshwa. Izime katika Mashine kabla ya kuiondoa: kuondoa hakusimamishi kamwe mashine inayoendeshwa."
+  "native.machinesRunning": "Mashine pepe inaendeshwa. Izime katika Mashine kabla ya kuiondoa: kuondoa hakusimamishi kamwe mashine inayoendeshwa.",
+  "android.subtitle": "Huru na zimethibitishwa · kila moja hufunguka kwenye dirisha lake",
+  "android.bannerTitle": "Programu zako za Android, ndani ya LordOS",
+  "android.bannerBody": "Bila kiigaji: zinasakinishwa kwa mbofyo mmoja na kuonekana kwenye kizindua programu na Dock",
+  "android.sources": "Vyanzo: F-Droid na IzzyOnDroid, zimethibitishwa kwa sahihi yao. Android ni chapa ya biashara ya Google LLC.",
+  "android.empty": "Hakuna programu ya Android inayolingana na utafutaji wako.",
+  "search.in.android": "Tafuta programu za Android"
 }

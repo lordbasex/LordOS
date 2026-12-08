@@ -36,5 +36,6 @@
   "sysprobe": "Elszigetelés-próba",
   "terminal": "Terminál",
   "databases": "Adatbázisok",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Android-appok"
 }

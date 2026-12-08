@@ -42,5 +42,17 @@
   "settings.removeAllDetail": "Android จะหยุด แอปและข้อมูลของแอปจะถูกลบถาวร (ไปที่ถังขยะไม่ได้) และระบบ Android จะถูกเอาออกจากคอมพิวเตอร์นี้ โฟลเดอร์ Android ของคุณจะไปที่ถังขยะ",
   "settings.cancel": "ยกเลิก",
   "settings.removed": "เอา Android ออกแล้ว",
-  "settings.removing": "กำลังเอา Android ออก…"
+  "settings.removing": "กำลังเอา Android ออก…",
+  "action.turnOn": "เปิด",
+  "action.install": "ติดตั้ง",
+  "action.update": "อัปเดต",
+  "action.open": "เปิด",
+  "action.installing": "กำลังติดตั้ง…",
+  "action.removing": "กำลังเอาออก…",
+  "compat.native": "ทำงานบนคอมพิวเตอร์นี้",
+  "compat.translation": "ทำงานด้วยการแปล ARM",
+  "compat.needsTranslation": "ต้องใช้การแปล ARM",
+  "compat.wontRun": "จะไม่ทำงานบนคอมพิวเตอร์นี้",
+  "compat.tooNew": "ต้องใช้ Android รุ่นใหม่กว่า",
+  "compat.tooBig": "ใหญ่เกินกว่าจะดาวน์โหลด"
 }

@@ -36,5 +36,6 @@
   "sysprobe": "Prueba del aislamiento",
   "terminal": "Terminal",
   "databases": "Bases de datos",
-  "studio": "LordOS Studio"
+  "studio": "LordOS Studio",
+  "androidstart": "Apps de Android"
 }

@@ -43,5 +43,17 @@
   "settings.removeAllDetail": "Android dayanır, tətbiqləri və məlumatları həmişəlik silinir (Zibil qutusuna gedə bilməzlər) və Android sistemi bu kompüterdən silinir. Android qovluğunuz Zibil qutusuna gedir.",
   "settings.cancel": "İmtina",
   "settings.removed": "Android silindi.",
-  "settings.removing": "Android silinir…"
+  "settings.removing": "Android silinir…",
+  "action.turnOn": "Yandır",
+  "action.install": "Quraşdır",
+  "action.update": "Yenilə",
+  "action.open": "Aç",
+  "action.installing": "Quraşdırılır…",
+  "action.removing": "Silinir…",
+  "compat.native": "Bu kompüterdə işləyir",
+  "compat.translation": "ARM tərcüməsi ilə işləyir",
+  "compat.needsTranslation": "ARM tərcüməsi lazımdır",
+  "compat.wontRun": "Bu kompüterdə işləməyəcək",
+  "compat.tooNew": "Daha yeni Android lazımdır",
+  "compat.tooBig": "Endirmək üçün çox böyükdür"
 }

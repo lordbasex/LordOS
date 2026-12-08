@@ -21,6 +21,7 @@
 //   registerDockActions('settings', () => [{ id: 'network', label: 'settings.section.network', args: { section: 'network' } }])
 // and decide what a click on its Dock item does while it has windows (Machines: its library when only machines are open):
 //   registerDockActivate('machines', (entry) => true when it handled the click, false for the usual)
+import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { createElement as h } from 'react';
 import { useEffect, useMemo } from 'react';
 import { addListener } from '@lordos/runtime';
@@ -176,6 +177,8 @@ windows.subscribe(() => {
 export function launcherIdOf(w) {
   // a guest's window (Machines' apps mode): one icon per app of that machine, never a launcher entry of this computer
   if (w.args?.guest) return `vm:${w.args.guest.mid || ''}:${w.args.guest.key || w.args.guest.app || w.id}`;
+  // the loading window while Android starts (sdk/android.js) is under its Android app's own entry
+  if (w.app === ANDROID_LOADING && w.args?.desktopId) return `desktop:${w.args.desktopId}`;
   if (!String(w.id).startsWith('linux#')) return appIdOf(w.id);
   const web = webAppOfWindow(w);
   if (web) return `web:${web.entry.id}`;            // every profile's windows under the app
