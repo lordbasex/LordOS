@@ -64,5 +64,7 @@
   "shared.title": "Android-Ordner nicht geteilt",
   "shared.off.limit": "Der Ordner Android enthält zu viele Dateien oder Ordner, um sie zu prüfen, daher sehen Android-Apps ihn nicht. Verschiebe einige und starte Android neu.",
   "shared.off.refused": "Der Ordner Android in deinem Persönlichen Ordner ist kein normaler Ordner von dir, daher sehen Android-Apps ihn nicht.",
-  "shared.off.mapfail": "Der Ordner Android konnte auf dem Datenträger dieses Computers nicht mit Android-Apps geteilt werden."
+  "shared.off.mapfail": "Der Ordner Android konnte auf dem Datenträger dieses Computers nicht mit Android-Apps geteilt werden.",
+  "shared.readonlyTitle": "Android-Ordner ist schreibgeschützt",
+  "shared.readonly": "Android-Apps können die Dateien in deinem Ordner Android öffnen, aber dort nichts speichern, weil die Gruppe deines Kontos mit anderen Konten dieses Computers geteilt wird."
 }

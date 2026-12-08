@@ -63,5 +63,7 @@
   "shared.title": "Folder Android tidak dibagikan",
   "shared.off.limit": "Folder Android berisi terlalu banyak file atau folder untuk diperiksa, jadi aplikasi Android tidak melihatnya. Pindahkan sebagian, lalu mulai Android lagi.",
   "shared.off.refused": "Folder Android di folder rumah Anda bukan folder biasa milik Anda, jadi aplikasi Android tidak melihatnya.",
-  "shared.off.mapfail": "Folder Android tidak dapat dibagikan ke aplikasi Android di disk komputer ini."
+  "shared.off.mapfail": "Folder Android tidak dapat dibagikan ke aplikasi Android di disk komputer ini.",
+  "shared.readonlyTitle": "Folder Android hanya-baca",
+  "shared.readonly": "Aplikasi Android dapat membuka file di folder Android tetapi tidak dapat menyimpan di sana, karena grup akun Anda dipakai bersama akun lain di komputer ini."
 }

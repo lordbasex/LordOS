@@ -109,6 +109,9 @@ eq('notice from nothing', M.sharedNotice('', 'off limit'), { key: 'android.share
 eq('once per reason', M.sharedNotice('off limit', 'off limit'), null);
 eq('a new reason', M.sharedNotice('off limit', 'off mapfail'), { key: 'android.shared.off.mapfail' });
 eq('on: nothing', M.sharedNotice('off limit', 'on'), null);
+eq('readonly told', M.sharedNotice('on', 'on readonly'), { key: 'android.shared.readonly', title: 'android.shared.readonlyTitle' });
+eq('readonly once', M.sharedNotice('on readonly', 'on readonly'), null);
+eq('readonly is not off', M.sharedOffWhy('on readonly'), '');
 eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off ${w}`).key), M.SHARED_OFF.map((w) => `android.shared.off.${w}`));
 
 // only x86-64 computers can turn Android on (the images and the package are x86-64 only for now)

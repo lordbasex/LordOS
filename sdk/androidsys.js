@@ -42,7 +42,7 @@ export function refreshAndroidSys() {
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '' };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
-  if (sn) notify({ app: 'settings', title: t('android.shared.title'), body: t(sn.key), sticky: true });
+  if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: true });
   if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
   return next;
 }

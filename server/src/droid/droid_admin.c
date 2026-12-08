@@ -143,7 +143,7 @@ int droida_running(uid_t uid, int *frozen) {
 }
 
 const char *droida_shared_parse(const char *state, size_t len, char *out, size_t n) {
-    static const char *const ok[] = { "on", "off limit", "off refused", "off mapfail" };
+    static const char *const ok[] = { "on", "on readonly", "off limit", "off refused", "off mapfail" };
     if (!out || !n) return "";
     out[0] = 0;
     for (size_t i = 0; state && i < len;) {

@@ -64,5 +64,7 @@
   "shared.title": "Android qovluğu paylaşılmır",
   "shared.off.limit": "Android qovluğunda yoxlanılmaq üçün həddən çox fayl və ya qovluq var, ona görə Android tətbiqləri onu görmür. Bəzilərini köçürüb Android-i yenidən başladın.",
   "shared.off.refused": "Ev qovluğunuzdakı Android qovluğu sizin adi qovluğunuz deyil, ona görə Android tətbiqləri onu görmür.",
-  "shared.off.mapfail": "Android qovluğunu bu kompüterin diskində Android tətbiqləri ilə paylaşmaq mümkün olmadı."
+  "shared.off.mapfail": "Android qovluğunu bu kompüterin diskində Android tətbiqləri ilə paylaşmaq mümkün olmadı.",
+  "shared.readonlyTitle": "Android qovluğu yalnız oxunandır",
+  "shared.readonly": "Android tətbiqləri Android qovluğunuzdakı faylları aça bilər, lakin ora yaza bilməz, çünki hesabınızın qrupu bu kompüterdəki digər hesablarla paylaşılır."
 }

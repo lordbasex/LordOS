@@ -64,5 +64,7 @@
   "shared.title": "Folda ya Android haishirikiwi",
   "shared.off.limit": "Folda ya Android ina faili au folda nyingi mno kukaguliwa, kwa hiyo programu za Android hazioni. Hamisha baadhi, kisha uwashe Android tena.",
   "shared.off.refused": "Folda ya Android kwenye folda yako ya nyumbani si folda yako ya kawaida, kwa hiyo programu za Android hazioni.",
-  "shared.off.mapfail": "Folda ya Android haikuweza kushirikiwa na programu za Android kwenye diski ya kompyuta hii."
+  "shared.off.mapfail": "Folda ya Android haikuweza kushirikiwa na programu za Android kwenye diski ya kompyuta hii.",
+  "shared.readonlyTitle": "Folda ya Android ni ya kusoma tu",
+  "shared.readonly": "Programu za Android zinaweza kufungua faili kwenye folda yako ya Android lakini haziwezi kuhifadhi humo, kwa sababu kikundi cha akaunti yako kinashirikiwa na akaunti nyingine kwenye kompyuta hii."
 }

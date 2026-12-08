@@ -64,5 +64,7 @@
   "shared.title": "Mappen Android delas inte",
   "shared.off.limit": "Mappen Android innehåller för många filer eller mappar för att kontrolleras, så Android-appar ser den inte. Flytta ut några och starta Android igen.",
   "shared.off.refused": "Mappen Android i din hemmapp är inte en vanlig mapp som är din, så Android-appar ser den inte.",
-  "shared.off.mapfail": "Mappen Android kunde inte delas med Android-appar på den här datorns disk."
+  "shared.off.mapfail": "Mappen Android kunde inte delas med Android-appar på den här datorns disk.",
+  "shared.readonlyTitle": "Mappen Android är skrivskyddad",
+  "shared.readonly": "Android-appar kan öppna filerna i mappen Android men inte spara där, eftersom ditt kontos grupp delas med andra konton på den här datorn."
 }

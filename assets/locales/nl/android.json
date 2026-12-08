@@ -64,5 +64,7 @@
   "shared.title": "Map Android niet gedeeld",
   "shared.off.limit": "De map Android bevat te veel bestanden of mappen om te controleren, dus Android-apps zien hem niet. Verplaats er een paar en start Android opnieuw.",
   "shared.off.refused": "De map Android in je persoonlijke map is geen gewone map van jou, dus Android-apps zien hem niet.",
-  "shared.off.mapfail": "De map Android kon niet worden gedeeld met Android-apps op de schijf van deze computer."
+  "shared.off.mapfail": "De map Android kon niet worden gedeeld met Android-apps op de schijf van deze computer.",
+  "shared.readonlyTitle": "Map Android is alleen-lezen",
+  "shared.readonly": "Android-apps kunnen de bestanden in je map Android openen maar er niet opslaan, omdat de groep van je account wordt gedeeld met andere accounts op deze computer."
 }

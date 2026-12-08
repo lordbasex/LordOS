@@ -124,8 +124,10 @@ export function sharedOffWhy(v) {
   return m ? m[1] : '';
 }
 // The notice to show when the state moves from prev to cur: once per Android run (a new reason, or after "on" or a
-// stop), never for "on" or when nothing changed. { key } or null.
+// stop), never for "on" or when nothing changed. "on readonly": shared, but Android apps can't write there (the
+// person's group is shared with other accounts). { key } or null.
 export function sharedNotice(prev, cur) {
+  if (cur === 'on readonly') return prev === cur ? null : { key: 'android.shared.readonly', title: 'android.shared.readonlyTitle' };
   const why = sharedOffWhy(cur);
   if (!why || sharedOffWhy(prev) === why) return null;
   return { key: `android.shared.off.${why}` };

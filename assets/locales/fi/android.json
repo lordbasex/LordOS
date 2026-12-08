@@ -64,5 +64,7 @@
   "shared.title": "Android-kansiota ei jaeta",
   "shared.off.limit": "Android-kansiossa on liikaa tiedostoja tai kansioita tarkistettavaksi, joten Android-sovellukset eivät näe sitä. Siirrä osa pois ja käynnistä Android uudelleen.",
   "shared.off.refused": "Kotikansiosi Android-kansio ei ole tavallinen oma kansiosi, joten Android-sovellukset eivät näe sitä.",
-  "shared.off.mapfail": "Android-kansiota ei voitu jakaa Android-sovelluksille tämän tietokoneen levyllä."
+  "shared.off.mapfail": "Android-kansiota ei voitu jakaa Android-sovelluksille tämän tietokoneen levyllä.",
+  "shared.readonlyTitle": "Android-kansio on vain luku",
+  "shared.readonly": "Android-sovellukset voivat avata Android-kansion tiedostot mutta eivät tallentaa sinne, koska tilisi ryhmä on jaettu tämän tietokoneen muiden tilien kanssa."
 }

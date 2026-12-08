@@ -68,5 +68,7 @@
   "shared.title": "مجلد Android غير مشترك",
   "shared.off.limit": "يحتوي مجلد Android على ملفات أو مجلدات أكثر من أن يُفحص، لذا لا تراه تطبيقات Android. انقل بعضها ثم شغّل Android مجددًا.",
   "shared.off.refused": "مجلد Android في مجلدك الشخصي ليس مجلدًا عاديًا خاصًا بك، لذا لا تراه تطبيقات Android.",
-  "shared.off.mapfail": "تعذّرت مشاركة مجلد Android مع تطبيقات Android على قرص هذا الحاسوب."
+  "shared.off.mapfail": "تعذّرت مشاركة مجلد Android مع تطبيقات Android على قرص هذا الحاسوب.",
+  "shared.readonlyTitle": "مجلد Android للقراءة فقط",
+  "shared.readonly": "يمكن لتطبيقات Android فتح الملفات في مجلد Android لكن لا يمكنها الحفظ فيه، لأن مجموعة حسابك مشتركة مع حسابات أخرى على هذا الحاسوب."
 }
