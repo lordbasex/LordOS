@@ -45,6 +45,10 @@ In development (the latest release is 0.8.10.1-beta).
     8 types; at most 64 packages back, each grammar-checked and checked against the installed apps).
   - **Agents (S7):** `lord.android.share` and `shareTargets` are refused to an AI agent's input (`hands_native_guard`),
     and the menu item and its sheet are `handsDeny: 'never'`.
+  - **From Android:** when an Android app shares files with "LordOS" (they land in `~/Android/Received`, written by
+    LordBridge's `lord-droid` as the person), the shell tells the person once per batch, by the file's name or the count,
+    with **Show in Files** (`sdk/androidreceived.js`: a read-only `lord.fs.watch` while the folder exists; files there
+    before and hidden temporaries never announced; `android-received` headless test).
   - Not working end to end yet: Android sees these copies only once LordBridge's container binds `~/Android` to
     `/sdcard/LordOS`, which is not built (its ownership and modes for Android's storage still need the maintainer's
     decision).
