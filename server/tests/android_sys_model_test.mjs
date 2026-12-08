@@ -56,13 +56,19 @@ eq('5 minutes', r.acts, ['stop']);
 
 // sync from lord.android.state()
 eq('sync frozen', M.step(M.initial(), { type: 'sync', running: true, frozen: true }).state.phase, 'frozen');
-eq('sync stopped', M.step({ phase: 'running', windows: 0, idleSince: 9 }, { type: 'sync', running: false }).state, { phase: 'stopped', windows: 0, idleSince: 0, readySince: 0 });
+eq('sync stopped', M.step({ phase: 'running', windows: 0, idleSince: 9 }, { type: 'sync', running: false }).state, { phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0 });
 
 // booting: never frozen before the launcher is up, nor START_GRACE_MS after it (a fresh start whose app window isn't
 // mapped yet; the maintainer's PC, ws233: frozen 5 s into a start)
 r = run(M.initial(), [{ type: 'open', now: 0 }, { type: 'windows', count: 0, now: 1 }, { type: 'sync', running: true, ready: false, now: 1000 },
-  { type: 'tick', now: 60000, idleMinutes: 10 }, { type: 'tick', now: 10 * 60000, idleMinutes: 10 }]);
-eq('booting: never frozen', r.acts, ['start', null, null, null, null]);
+  { type: 'tick', now: 60000, idleMinutes: 10 }, { type: 'tick', now: 1000 + M.BOOT_LIMIT_MS - 1, idleMinutes: 10 }]);
+eq('booting: not frozen', r.acts, ['start', null, null, null, null]);
+// a launcher never seen up (an older image): treated as up BOOT_LIMIT_MS after the start, so it still idles
+eq('never ready: frozen after the boot limit', run(r.s, [{ type: 'tick', now: 1000 + M.BOOT_LIMIT_MS }]).acts, ['freeze']);
+// a start with no window at all (Settings' Start, a launch that failed): the idle clock starts by itself
+const nw = run(M.initial(), [{ type: 'open', now: 10 }, { type: 'sync', running: true, ready: true, now: 20 }, { type: 'tick', now: 25 },
+  { type: 'tick', now: 20 + M.START_GRACE_MS - 1 }, { type: 'tick', now: 20 + M.START_GRACE_MS }, { type: 'tick', now: 20 + M.START_GRACE_MS + 10 * 60000, idleMinutes: 10 }]);
+eq('no window: frozen, then stopped', nw.acts, ['start', null, null, null, 'freeze', 'stop']);
 const tr = 700000;
 r = run(r.s, [{ type: 'sync', running: true, ready: true, now: tr }, { type: 'tick', now: tr + M.START_GRACE_MS - 1 },
   { type: 'tick', now: tr + M.START_GRACE_MS }]);

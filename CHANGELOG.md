@@ -41,8 +41,12 @@ In development (the latest release is 0.8.10.1-beta).
   Android 5 s after "no Android window" even while it was still booting (before its launcher was up, so before the app's
   own window could map) or running an install: on the maintainer's PC (ws233) it froze a fresh start and a `pm install`.
   Now it is never frozen before the launcher is up and 30 s more (`START_GRACE_MS`; the idle grace counts from then at
-  the earliest), nor frozen or stopped while Android is busy: lord-droid's state file says `busy=install`, or the
-  Store's Android install or removal job runs. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
+  the earliest; a launcher never seen up counts as up 3 minutes after the start, `BOOT_LIMIT_MS`), and a start that
+  maps no window (Settings' Start, a launch that failed) idles like a closed window instead of running for ever. It is
+  also never frozen or stopped while Android says it is busy: lord-droid's state file `busy=install`, or a running
+  Android install or removal job of the Store's source. Nothing writes `busy=` yet and LordOS sets no Store source yet,
+  so a `pm install` run by hand is covered only by the start grace; the hook is there for the install path when it
+  lands. `lord.android.state()` gains `ready` (the state file's `launcher_s=` is a
   number >= 0; lord-droid writes -1.00 until the home screen runs) and `busy` (only the word `install` is taken), read
   with the same root-owned, no-link checks as `shared`. Tests: `tests/android_sys_model_test.mjs` (booting, the start
   grace, busy, readySince cleared on a stop or a reboot) and `build/droid-admin-test` (`launcher_s` and `busy=` grammar,
