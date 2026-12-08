@@ -25,13 +25,82 @@
 #include "lord_version.h"
 
 #include <wpe/headless/wpe-headless.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/utsname.h>
+#include <unistd.h>
 
 /* webhints.c's web_state_save: nothing to save here */
 void web_state_save(Web *w) { (void)w; }
+
+/* ---- the GPU WebKit would draw with, decided as lord-web decides ----
+ * WebKit's headless display takes the first DRM device with a render node (libdrm's order) and its web process draws
+ * into GBM buffers there. On a GPU without 3D whose kernel driver still has a render node (QEMU's 2D virtio-gpu, the CI
+ * runner's), Mesa's GBM is kms_swrast, which can't allocate on a render node (DRM_IOCTL_MODE_CREATE_DUMB: EACCES):
+ * WebKit draws its first frame and no other, so requestAnimationFrame, <video> frames and a canvas's captureStream all
+ * stop and a loopback call sends 1 video frame. lord-web never takes that path: on such a machine its EGL on
+ * lord-server's display fails ("failed to create dri2 screen"), so it uses shared memory with LIBGL_ALWAYS_SOFTWARE=1
+ * (webback_platform.c), which also makes WebKit use no DRM device (wpe_display_get_drm_device). Here: each render node
+ * is asked for a small GBM buffer (libgbm, which WebKit already links, opened at run time); none can → the same
+ * software path as lord-web; the first can't but another can → that one (WPE_DRM_DEVICE). Nothing changes on a working
+ * GPU, with no /dev/dri (the WebKit build's chroot) or when LIBGL_ALWAYS_SOFTWARE or WPE_DRM_DEVICE is given. Called
+ * before WebKit reads either variable (it reads each once per process). */
+static int node_cmp(const void *a, const void *b) { return atoi(*(char *const *)a + 7) - atoi(*(char *const *)b + 7); }
+
+static const char *headless_gpu(char *why, size_t n) {
+    if (getenv("LIBGL_ALWAYS_SOFTWARE")) { snprintf(why, n, "LIBGL_ALWAYS_SOFTWARE given"); return "as given"; }
+    if (getenv("WPE_DRM_DEVICE")) { snprintf(why, n, "WPE_DRM_DEVICE given"); return "as given"; }
+    char *nodes[16];
+    int nn = 0;
+    DIR *d = opendir("/dev/dri");
+    for (struct dirent *e; d && (e = readdir(d)) && nn < 16;)
+        if (!strncmp(e->d_name, "renderD", 7)) nodes[nn++] = strdup(e->d_name);
+    if (d) closedir(d);
+    if (!nn) { snprintf(why, n, "no render node: WebKit draws into shared memory"); return "none"; }
+    qsort(nodes, (size_t)nn, sizeof *nodes, node_cmp);
+    void *lib = dlopen("libgbm.so.1", RTLD_NOW | RTLD_LOCAL);
+    void *(*create_device)(int) = lib ? (void *(*)(int))dlsym(lib, "gbm_create_device") : NULL;
+    void (*device_destroy)(void *) = lib ? (void (*)(void *))dlsym(lib, "gbm_device_destroy") : NULL;
+    void *(*bo_create)(void *, uint32_t, uint32_t, uint32_t, uint32_t) =
+        lib ? (void *(*)(void *, uint32_t, uint32_t, uint32_t, uint32_t))dlsym(lib, "gbm_bo_create") : NULL;
+    void (*bo_destroy)(void *) = lib ? (void (*)(void *))dlsym(lib, "gbm_bo_destroy") : NULL;
+    const char *r = "dmabuf";
+    if (!create_device || !device_destroy || !bo_create || !bo_destroy) { snprintf(why, n, "no libgbm.so.1 to ask: as WebKit chooses"); r = "unknown"; goto out; }
+    int good = -1, bad = 0;
+    char bad_names[200] = "";
+    for (int i = 0; i < nn; i++) {
+        char path[64];
+        snprintf(path, sizeof path, "/dev/dri/%s", nodes[i]);
+        int fd = open(path, O_RDWR | O_CLOEXEC), ok_node = 0;
+        void *dev = fd >= 0 ? create_device(fd) : NULL;
+        /* 64×64 ARGB8888 (GBM_FORMAT_ARGB8888, 'AR24') for rendering (GBM_BO_USE_RENDERING), as WebKit asks */
+        void *bo = dev ? bo_create(dev, 64, 64, 0x34325241, 1u << 2) : NULL;
+        if (bo) { ok_node = 1; bo_destroy(bo); }
+        if (dev) device_destroy(dev);
+        if (fd >= 0) close(fd);
+        if (ok_node) { if (good < 0) good = i; }
+        else { bad++; size_t l = strlen(bad_names); snprintf(bad_names + l, sizeof bad_names - l, "%s%s", l ? ", " : "", nodes[i]); }
+    }
+    if (good < 0) {
+        setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+        snprintf(why, n, "%s can't allocate a GBM buffer (a GPU without 3D): LIBGL_ALWAYS_SOFTWARE=1, shared memory, as lord-web there", bad_names);
+        r = "software";
+    } else if (bad && good > 0) {
+        char path[64];
+        snprintf(path, sizeof path, "/dev/dri/%s", nodes[good]);
+        setenv("WPE_DRM_DEVICE", path, 1);
+        snprintf(why, n, "%s can't allocate a GBM buffer: WPE_DRM_DEVICE=%s", bad_names, path);
+    } else snprintf(why, n, "%s allocates GBM buffers%s%s", nodes[good], bad ? "; can't: " : "", bad ? bad_names : "");
+out:
+    for (int i = 0; i < nn; i++) free(nodes[i]);
+    if (lib) dlclose(lib);
+    return r;
+}
 
 static WebKitWebContext *ctx;
 static WebUaSites sites;
@@ -210,6 +279,10 @@ int main(int argc, char **argv) {
     int bare = getenv("WEBCALLS_BARE_ENGINE") && !strcmp(getenv("WEBCALLS_BARE_ENGINE"), "1");
     if (webcalls_engine_env(bare) < 0) { fprintf(stderr, "webcalls_engine_env failed\n"); return 2; }
     printf("engine env: %s\n", bare ? "bare" : "lord-web's");
+    char why[400];
+    const char *gpu = headless_gpu(why, sizeof why);
+    printf("gpu: %s (%s)\n", gpu, why);
+    fflush(stdout);
     ctx = webkit_web_context_new();
     printf("cameras: %d in the web process's sandbox\n", webcalls_sandbox_cameras(ctx));   /* as lord-web, before any web process */
     webkit_web_context_set_web_process_extensions_directory(ctx, dir);

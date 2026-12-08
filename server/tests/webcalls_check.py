@@ -487,6 +487,8 @@ threading.Thread(target=xsrv.serve_forever, daemon=True).start()
 calls, out = run("/page/ua")
 engine = next((l for l in out if l.startswith("engine: ")), "engine: ?")
 print(engine)
+# the GPU path webcalls-check chose (headless_gpu: shared memory on a GPU without 3D, as lord-web there)
+print(next((l for l in out if l.startswith("gpu: ")), "gpu: ?"))
 r = reports.get("/report/ua") or fail("no report from the identity page")
 ua = r["ua"]
 if "Chrome/" not in ua or "LordOS" in ua:
