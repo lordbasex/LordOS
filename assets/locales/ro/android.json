@@ -56,5 +56,9 @@
   "compat.needsTranslation": "Necesită traducere ARM",
   "compat.wontRun": "Nu va funcționa pe acest computer",
   "compat.tooNew": "Necesită un Android mai nou",
-  "compat.tooBig": "Prea mare pentru descărcare"
+  "compat.tooBig": "Prea mare pentru descărcare",
+  "shared.title": "Dosarul Android nu este partajat",
+  "shared.off.limit": "Dosarul Android are prea multe fișiere sau dosare pentru a fi verificat, așa că aplicațiile Android nu îl văd. Mută câteva și pornește Android din nou.",
+  "shared.off.refused": "Dosarul Android din dosarul personal nu este un dosar obișnuit al tău, așa că aplicațiile Android nu îl văd.",
+  "shared.off.mapfail": "Dosarul Android nu a putut fi partajat cu aplicațiile Android pe discul acestui computer."
 }

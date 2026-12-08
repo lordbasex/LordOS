@@ -2,11 +2,13 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks }
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
+ *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "off limit", "off refused",
+ *                 "off mapfail", or "" (stopped, or not told)
  *
  * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions
  * (droid/droid_admin.h), asked through lord.admin.request like every other one. The object is shared with the other
@@ -56,6 +58,8 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     }
     JS_SetPropertyStr(c, o, "memoryMiB", JS_NewInt64(c, mem / 1048576));
     JS_SetPropertyStr(c, o, "tasks", JS_NewInt64(c, tasks));
+    char shared[16];
+    JS_SetPropertyStr(c, o, "shared", JS_NewString(c, running ? droida_shared(uid, shared, sizeof shared) : ""));
     return o;
 }
 

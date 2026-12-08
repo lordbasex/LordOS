@@ -59,5 +59,9 @@
   "compat.needsTranslation": "يحتاج إلى ترجمة ARM",
   "compat.wontRun": "لا يعمل على هذا الحاسوب",
   "compat.tooNew": "يحتاج إلى إصدار أحدث من Android",
-  "compat.tooBig": "أكبر من أن يُنزَّل"
+  "compat.tooBig": "أكبر من أن يُنزَّل",
+  "shared.title": "مجلد Android غير مشترك",
+  "shared.off.limit": "يحتوي مجلد Android على ملفات أو مجلدات أكثر من أن يُفحص، لذا لا تراه تطبيقات Android. انقل بعضها ثم شغّل Android مجددًا.",
+  "shared.off.refused": "مجلد Android في مجلدك الشخصي ليس مجلدًا عاديًا خاصًا بك، لذا لا تراه تطبيقات Android.",
+  "shared.off.mapfail": "تعذّرت مشاركة مجلد Android مع تطبيقات Android على قرص هذا الحاسوب."
 }

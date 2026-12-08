@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Inahitaji tafsiri ya ARM",
   "compat.wontRun": "Haitafanya kazi kwenye kompyuta hii",
   "compat.tooNew": "Inahitaji Android mpya zaidi",
-  "compat.tooBig": "Ni kubwa mno kupakua"
+  "compat.tooBig": "Ni kubwa mno kupakua",
+  "shared.title": "Folda ya Android haishirikiwi",
+  "shared.off.limit": "Folda ya Android ina faili au folda nyingi mno kukaguliwa, kwa hiyo programu za Android hazioni. Hamisha baadhi, kisha uwashe Android tena.",
+  "shared.off.refused": "Folda ya Android kwenye folda yako ya nyumbani si folda yako ya kawaida, kwa hiyo programu za Android hazioni.",
+  "shared.off.mapfail": "Folda ya Android haikuweza kushirikiwa na programu za Android kwenye diski ya kompyuta hii."
 }

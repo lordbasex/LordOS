@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Necessita traducció ARM",
   "compat.wontRun": "No funcionarà en aquest ordinador",
   "compat.tooNew": "Necessita un Android més nou",
-  "compat.tooBig": "Massa gran per baixar"
+  "compat.tooBig": "Massa gran per baixar",
+  "shared.title": "Carpeta Android no compartida",
+  "shared.off.limit": "La carpeta Android té massa fitxers o carpetes per revisar-los, així que les apps d’Android no la veuen. Treu-ne alguns i torna a iniciar Android.",
+  "shared.off.refused": "La carpeta Android de la teva carpeta personal no és una carpeta normal teva, així que les apps d’Android no la veuen.",
+  "shared.off.mapfail": "No s’ha pogut compartir la carpeta Android amb les apps d’Android al disc d’aquest ordinador."
 }

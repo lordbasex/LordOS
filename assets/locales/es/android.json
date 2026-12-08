@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Necesita traducción ARM",
   "compat.wontRun": "No funciona en esta computadora",
   "compat.tooNew": "Necesita un Android más nuevo",
-  "compat.tooBig": "Demasiado grande para descargar"
+  "compat.tooBig": "Demasiado grande para descargar",
+  "shared.title": "Carpeta Android sin compartir",
+  "shared.off.limit": "La carpeta Android tiene demasiados archivos o carpetas adentro para revisarlos, así que las apps de Android no la ven. Sacá algunos y volvé a iniciar Android.",
+  "shared.off.refused": "La carpeta Android de tu carpeta personal no es una carpeta común tuya, así que las apps de Android no la ven.",
+  "shared.off.mapfail": "La carpeta Android no se pudo compartir con las apps de Android en el disco de esta computadora."
 }

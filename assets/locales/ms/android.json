@@ -54,5 +54,9 @@
   "compat.needsTranslation": "Perlu terjemahan ARM",
   "compat.wontRun": "Tidak akan berjalan pada komputer ini",
   "compat.tooNew": "Perlu Android yang lebih baharu",
-  "compat.tooBig": "Terlalu besar untuk dimuat turun"
+  "compat.tooBig": "Terlalu besar untuk dimuat turun",
+  "shared.title": "Folder Android tidak dikongsi",
+  "shared.off.limit": "Folder Android mengandungi terlalu banyak fail atau folder untuk disemak, jadi aplikasi Android tidak nampak. Alihkan sebahagian, kemudian mulakan Android semula.",
+  "shared.off.refused": "Folder Android dalam folder rumah anda bukan folder biasa milik anda, jadi aplikasi Android tidak nampak.",
+  "shared.off.mapfail": "Folder Android tidak dapat dikongsi dengan aplikasi Android pada cakera komputer ini."
 }

@@ -55,5 +55,9 @@
   "compat.needsTranslation": "ARM অনুবাদ দরকার",
   "compat.wontRun": "এই কম্পিউটারে চলবে না",
   "compat.tooNew": "নতুন Android দরকার",
-  "compat.tooBig": "ডাউনলোডের জন্য খুব বড়"
+  "compat.tooBig": "ডাউনলোডের জন্য খুব বড়",
+  "shared.title": "Android ফোল্ডার শেয়ার হয়নি",
+  "shared.off.limit": "Android ফোল্ডারে যাচাই করার মতো অতিরিক্ত ফাইল বা ফোল্ডার আছে, তাই Android অ্যাপ এটি দেখে না। কিছু সরিয়ে Android আবার চালু করুন।",
+  "shared.off.refused": "আপনার হোমের Android ফোল্ডারটি আপনার সাধারণ ফোল্ডার নয়, তাই Android অ্যাপ এটি দেখে না।",
+  "shared.off.mapfail": "এই কম্পিউটারের ডিস্কে Android ফোল্ডারটি Android অ্যাপের সাথে শেয়ার করা যায়নি।"
 }

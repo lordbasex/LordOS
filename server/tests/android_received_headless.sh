@@ -2,6 +2,7 @@
 # android_received_headless.sh — "Show in Files" for files Android apps share with LordOS (sdk/androidreceived.js), in a
 # headless lord-server: a file already in ~/Android/Received is never announced; one that lands there later (written as
 # lord-droid does: a hidden temporary renamed) is told once, by its name, with Show in Files; the temporary never is.
+# And lord-droid's state moving to shared=off limit (its sweep failed closed) is told (sdk/androidsys.js).
 cd "$(dirname "$0")/.." || exit 1
 THEME=../themes/default/theme.bundle.js
 [ -x build/lord-server ] && [ -f "$THEME" ] || { echo "skipped: needs build/lord-server and npm run build"; exit 77; }
@@ -15,7 +16,11 @@ printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "
 { cat "$THEME"; cat <<'EOF'
 ;(() => {
   const st = globalThis.lord.setText;
-  globalThis.lord.setText = (n, t, ...a) => { if (/Received|From Android|^Show in Files$/.test(String(t))) console.log('RECV text ' + t); return st.call(globalThis.lord, n, t, ...a); };
+  globalThis.lord.setText = (n, t, ...a) => { if (/Received|From Android|^Show in Files$|Android folder/.test(String(t))) console.log('RECV text ' + t); return st.call(globalThis.lord, n, t, ...a); };
+  // lord-droid's state as lord.android.state() reads it: running, and after a moment its sweep failed closed
+  const t0 = Date.now();
+  globalThis.lord.android.state = () => ({ installed: true, images: true, running: true, frozen: false, memoryMiB: 1, tasks: 1,
+    shared: Date.now() - t0 > 7000 ? 'off limit' : 'on' });
 })();
 EOF
 } >"$D/theme.js"
@@ -33,4 +38,6 @@ has "under From Android" "RECV text From Android"
 has "with Show in Files" "RECV text Show in Files"
 hasnt "a file there before is never told" "RECV text old.txt"
 hasnt "the hidden temporary never is" "RECV text .tmp-1"
+has "a sweep that failed closed is told" "RECV text Android folder not shared"
+has "… with its reason" "RECV text The Android folder has too many files"
 exit $R

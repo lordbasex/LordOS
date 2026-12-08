@@ -56,5 +56,9 @@
   "compat.needsTranslation": "Нужна трансляция ARM",
   "compat.wontRun": "Не будет работать на этом компьютере",
   "compat.tooNew": "Нужна более новая версия Android",
-  "compat.tooBig": "Слишком большое для загрузки"
+  "compat.tooBig": "Слишком большое для загрузки",
+  "shared.title": "Папка Android не общая",
+  "shared.off.limit": "В папке Android слишком много файлов или папок для проверки, поэтому приложения Android её не видят. Перенесите часть и снова запустите Android.",
+  "shared.off.refused": "Папка Android в вашей домашней папке — не обычная ваша папка, поэтому приложения Android её не видят.",
+  "shared.off.mapfail": "Не удалось открыть папку Android приложениям Android на диске этого компьютера."
 }

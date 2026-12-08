@@ -55,5 +55,9 @@
   "compat.needsTranslation": "Kailangan ng ARM translation",
   "compat.wontRun": "Hindi gagana sa computer na ito",
   "compat.tooNew": "Kailangan ng mas bagong Android",
-  "compat.tooBig": "Masyadong malaki para i-download"
+  "compat.tooBig": "Masyadong malaki para i-download",
+  "shared.title": "Hindi naibabahagi ang Android folder",
+  "shared.off.limit": "Masyadong marami ang file o folder sa Android folder para masuri, kaya hindi ito nakikita ng mga Android app. Ilipat ang ilan, saka simulan muli ang Android.",
+  "shared.off.refused": "Hindi ordinaryong folder mo ang Android folder sa home mo, kaya hindi ito nakikita ng mga Android app.",
+  "shared.off.mapfail": "Hindi naibahagi ang Android folder sa mga Android app sa disk ng computer na ito."
 }

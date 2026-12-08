@@ -90,3 +90,18 @@ export function itemState(st) {
   if (!st || !st.running) return { shown: false };
   return { shown: true, key: st.frozen ? 'android.status.paused' : 'android.status.running', memoryMiB: Math.max(0, Number(st.memoryMiB) || 0) };
 }
+
+// ---- whether ~/Android is shared with Android (lord.android.state().shared, lord-droid's state file) ----
+export const SHARED_OFF = ['limit', 'refused', 'mapfail'];
+// The reason word of a shared value ("off limit" → "limit"), '' for "on", none, or anything else
+export function sharedOffWhy(v) {
+  const m = /^off (limit|refused|mapfail)$/.exec(typeof v === 'string' ? v : '');
+  return m ? m[1] : '';
+}
+// The notice to show when the state moves from prev to cur: once per Android run (a new reason, or after "on" or a
+// stop), never for "on" or when nothing changed. { key } or null.
+export function sharedNotice(prev, cur) {
+  const why = sharedOffWhy(cur);
+  if (!why || sharedOffWhy(prev) === why) return null;
+  return { key: `android.shared.off.${why}` };
+}

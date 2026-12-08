@@ -55,5 +55,9 @@
   "compat.needsTranslation": "ARM ترجمہ درکار ہے",
   "compat.wontRun": "اس کمپیوٹر پر نہیں چلے گی",
   "compat.tooNew": "نیا Android درکار ہے",
-  "compat.tooBig": "ڈاؤن لوڈ کے لیے بہت بڑی ہے"
+  "compat.tooBig": "ڈاؤن لوڈ کے لیے بہت بڑی ہے",
+  "shared.title": "Android فولڈر شیئر نہیں",
+  "shared.off.limit": "Android فولڈر میں جانچنے کے لیے بہت زیادہ فائلیں یا فولڈر ہیں، اس لیے Android ایپس اسے نہیں دیکھتیں۔ کچھ باہر نکالیں، پھر Android دوبارہ شروع کریں۔",
+  "shared.off.refused": "آپ کے ہوم فولڈر کا Android فولڈر آپ کا عام فولڈر نہیں، اس لیے Android ایپس اسے نہیں دیکھتیں۔",
+  "shared.off.mapfail": "اس کمپیوٹر کی ڈسک پر Android فولڈر Android ایپس کے ساتھ شیئر نہیں ہو سکا۔"
 }

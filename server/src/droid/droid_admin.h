@@ -46,9 +46,13 @@
 #define DROIDA_VAR       "build/droida/var/android"
 #define DROIDA_CGROUP    "build/droida/cgroup"
 #define DROIDA_DEV       "build/droida/dev"
+#define DROIDA_RUN       "build/droida/run"
 #define DROIDA_KEY       droida_test_key
 #define DROIDA_IMAGE_BASE "https://fixture.invalid/android/"
 extern uint64_t droida_test_avail;                          /* the free space images_room sees */
+#endif
+#ifndef DROIDA_RUN
+#define DROIDA_RUN       "/run/lordos-android"               /* lord-droid's DROID_RUNDIR: <uid>/state */
 #endif
 #ifndef DROIDA_PROG
 #define DROIDA_PROG      "/usr/lib/lordos/bin/lord-droid"
@@ -106,6 +110,12 @@ int  droida_remove_arg(const char *arg, size_t len);
 int  droida_unit(uid_t uid, char *out, size_t n);
 /* 1 while that uid's service has a cgroup (running); frozen (if not NULL): its cgroup.freeze says 1 */
 int  droida_running(uid_t uid, int *frozen);
+/* Whether the person's ~/Android is shared with Android: the shared= line of lord-droid's state file
+ * (DROIDA_RUN/<uid>/state; LordBridge docs/proto/android-share-dnd.md §10): "on", "off limit" (its sweep of the folder
+ * hit a limit), "off refused" (~/Android isn't the person's own folder), "off mapfail" (the idmapped bind failed); ""
+ * when there is no such line (not running, or an older lord-droid). Only those exact values are taken. */
+const char *droida_shared(uid_t uid, char *out, size_t n);
+const char *droida_shared_parse(const char *state, size_t len, char *out, size_t n);
 /* 1 if some other uid's Android service runs */
 int  droida_others_running(uid_t uid);
 /* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).

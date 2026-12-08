@@ -197,6 +197,27 @@ int main(void) {
     char unit[64];
     CHECK(droida_unit(1000, unit, sizeof unit) == 0 && !strcmp(unit, "lordos-android-1000.service") && droida_unit(5, unit, sizeof unit) < 0, "unit");
 
+    /* ---- whether ~/Android is shared: the state file's shared= line, exact values only ---- */
+    char sh_[16];
+    const char *st1 = "pid=5\nlauncher_s=3.10\nshared=on\nrender=renderD128\n";
+    CHECK(!strcmp(droida_shared_parse(st1, strlen(st1), sh_, sizeof sh_), "on"), "shared on");
+    static const char *const good[] = { "off limit", "off refused", "off mapfail", NULL };
+    for (int i = 0; good[i]; i++) {
+        char b[64];
+        snprintf(b, sizeof b, "pid=1\nshared=%s\n", good[i]);
+        CHECK(!strcmp(droida_shared_parse(b, strlen(b), sh_, sizeof sh_), good[i]), "shared %s", good[i]);
+    }
+    static const char *const bad_[] = { "pid=1\n", "shared=\n", "shared=yes\n", "shared=off\n", "shared=on \n", "shared=off  limit\n",
+        "shared=off limit2\n", "xshared=on\n", "shared=off <b>\n", NULL };
+    for (int i = 0; bad_[i]; i++) CHECK(!droida_shared_parse(bad_[i], strlen(bad_[i]), sh_, sizeof sh_)[0], "shared not taken: %s", bad_[i]);
+    CHECK(!strcmp(droida_shared_parse("shared=on", 9, sh_, sizeof sh_), "on"), "no final newline");
+    CHECK(!droida_shared_parse("shared=off mapfail", 18, sh_, 4)[0], "too small a buffer: nothing");
+    sh("mkdir -p " D "/run/1000 && printf 'pid=9\\nshared=off limit\\n' > " D "/run/1000/state");
+    CHECK(!strcmp(droida_shared(1000, sh_, sizeof sh_), "off limit"), "read from the state file");
+    CHECK(!droida_shared(1001, sh_, sizeof sh_)[0] && !droida_shared(5, sh_, sizeof sh_)[0], "no file, or a uid out of range: nothing");
+    sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
+    CHECK(!droida_shared(1000, sh_, sizeof sh_)[0], "a link is never followed");
+
     /* ---- X1: binder ---- */
     reset();
     droid_act_binder(&me, "x", 1);

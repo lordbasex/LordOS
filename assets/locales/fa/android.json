@@ -55,5 +55,9 @@
   "compat.needsTranslation": "به ترجمهٔ ARM نیاز دارد",
   "compat.wontRun": "روی این رایانه اجرا نمی‌شود",
   "compat.tooNew": "به Android جدیدتری نیاز دارد",
-  "compat.tooBig": "برای دانلود خیلی بزرگ است"
+  "compat.tooBig": "برای دانلود خیلی بزرگ است",
+  "shared.title": "پوشهٔ Android هم‌رسانی نشده",
+  "shared.off.limit": "پوشهٔ Android پرونده یا پوشهٔ بیش از حدی برای بررسی دارد، پس برنامه‌های Android آن را نمی‌بینند. چندتا را جابه‌جا کنید و Android را دوباره روشن کنید.",
+  "shared.off.refused": "پوشهٔ Android در پوشهٔ خانگی شما یک پوشهٔ معمولی متعلق به شما نیست، پس برنامه‌های Android آن را نمی‌بینند.",
+  "shared.off.mapfail": "پوشهٔ Android روی دیسک این رایانه با برنامه‌های Android هم‌رسانی نشد."
 }

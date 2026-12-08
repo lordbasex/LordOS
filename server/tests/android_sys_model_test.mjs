@@ -70,5 +70,16 @@ eq('item hidden', M.itemState({ running: false }), { shown: false });
 eq('item running', M.itemState({ running: true, frozen: false, memoryMiB: 812 }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
 eq('item paused', M.itemState({ running: true, frozen: true }).key, 'android.status.paused');
 
+// whether ~/Android is shared (lord-droid's state file, through lord.android.state().shared)
+eq('why limit', M.sharedOffWhy('off limit'), 'limit');
+eq('why on', M.sharedOffWhy('on'), '');
+for (const v of ['', 'off', 'off  limit', 'off limit ', 'off other', null, 3]) eq(`why not taken: ${v}`, M.sharedOffWhy(v), '');
+eq('notice on going off', M.sharedNotice('on', 'off refused'), { key: 'android.shared.off.refused' });
+eq('notice from nothing', M.sharedNotice('', 'off limit'), { key: 'android.shared.off.limit' });
+eq('once per reason', M.sharedNotice('off limit', 'off limit'), null);
+eq('a new reason', M.sharedNotice('off limit', 'off mapfail'), { key: 'android.shared.off.mapfail' });
+eq('on: nothing', M.sharedNotice('off limit', 'on'), null);
+eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off ${w}`).key), M.SHARED_OFF.map((w) => `android.shared.off.${w}`));
+
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

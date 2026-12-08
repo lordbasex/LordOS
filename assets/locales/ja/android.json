@@ -54,5 +54,9 @@
   "compat.needsTranslation": "ARM 変換が必要です",
   "compat.wontRun": "このコンピュータでは動作しません",
   "compat.tooNew": "より新しい Android が必要です",
-  "compat.tooBig": "大きすぎてダウンロードできません"
+  "compat.tooBig": "大きすぎてダウンロードできません",
+  "shared.title": "Android フォルダは共有されていません",
+  "shared.off.limit": "Android フォルダの中のファイルやフォルダが多すぎて確認できないため、Android アプリからは見えません。いくつか移動してから Android を起動し直してください。",
+  "shared.off.refused": "ホームの Android フォルダがあなたの通常のフォルダではないため、Android アプリからは見えません。",
+  "shared.off.mapfail": "このコンピュータのディスクでは Android フォルダを Android アプリと共有できませんでした。"
 }

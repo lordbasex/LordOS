@@ -56,5 +56,9 @@
   "compat.needsTranslation": "Потрібна трансляція ARM",
   "compat.wontRun": "Не працюватиме на цьому комп'ютері",
   "compat.tooNew": "Потрібна новіша версія Android",
-  "compat.tooBig": "Завеликий для завантаження"
+  "compat.tooBig": "Завеликий для завантаження",
+  "shared.title": "Теку Android не спільно",
+  "shared.off.limit": "У теці Android забагато файлів або тек для перевірки, тож застосунки Android її не бачать. Перенесіть частину й запустіть Android знову.",
+  "shared.off.refused": "Тека Android у вашій домашній теці — не звичайна ваша тека, тож застосунки Android її не бачать.",
+  "shared.off.mapfail": "Не вдалося надати теку Android застосункам Android на диску цього комп'ютера."
 }
