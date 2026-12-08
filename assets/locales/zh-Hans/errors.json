@@ -1088,5 +1088,13 @@
   "android.removeFailed": "无法移除 Android 的数据",
   "android.notInstalled": "Android 支持未安装",
   "android.badPerson": "Android 仅供个人账户使用",
-  "android.noSpace": "可用空间不足，无法下载 Android（需要 {need} GB）"
+  "android.noSpace": "可用空间不足，无法下载 Android（需要 {need} GB）",
+  "android.badArgs": "请求无效。未更改任何内容。",
+  "android.helperMissing": "这台电脑上未安装 Android 商店的辅助程序。",
+  "android.apkMismatch": "该应用的文件与已签名目录中列出的不一致。未安装任何内容。",
+  "android.installFailed": "无法安装此应用。",
+  "android.installRefused": "Android 拒绝了此应用（版本较旧、开发者签名不同，或空间不足）。",
+  "android.installUnconfirmed": "Android 未确认此更改。请在启动器中查找该应用。",
+  "android.removeRefused": "此应用是 Android 的一部分，无法移除。",
+  "android.busy": "正在安装或移除另一个 Android 应用。请在完成后重试。"
 }

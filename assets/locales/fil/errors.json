@@ -1089,5 +1089,13 @@
   "android.removeFailed": "Hindi maalis ang data ng Android",
   "android.notInstalled": "Hindi naka-install ang suporta sa Android",
   "android.badPerson": "Para lang sa mga account ng tao ang Android",
-  "android.noSpace": "Kulang ang libreng espasyo para i-download ang Android ({need} GB ang kailangan)"
+  "android.noSpace": "Kulang ang libreng espasyo para i-download ang Android ({need} GB ang kailangan)",
+  "android.badArgs": "Hindi wasto ang kahilingan. Walang binago.",
+  "android.helperMissing": "Hindi naka-install sa computer na ito ang helper ng Android store.",
+  "android.apkMismatch": "Ang file ng app ay hindi ang pinangalanan ng nilagdaang catalog. Walang na-install.",
+  "android.installFailed": "Hindi na-install ang app.",
+  "android.installRefused": "Tinanggihan ng Android ang app na ito (mas lumang bersyon, lagda ng ibang developer, o kulang ang espasyo).",
+  "android.installUnconfirmed": "Hindi kinumpirma ng Android ang pagbabago. Hanapin ang app sa launcher.",
+  "android.removeRefused": "Bahagi ng Android ang app na ito at hindi ito maaaring alisin.",
+  "android.busy": "May ibang Android app na ini-install o inaalis. Subukan ulit kapag tapos na ito."
 }

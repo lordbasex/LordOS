@@ -1089,5 +1089,13 @@
   "android.removeFailed": "No s'han pogut treure les dades d'Android",
   "android.notInstalled": "El suport d'Android no està instal·lat",
   "android.badPerson": "Android només és per a comptes de persones",
-  "android.noSpace": "No hi ha prou espai lliure per baixar Android (calen {need} GB)"
+  "android.noSpace": "No hi ha prou espai lliure per baixar Android (calen {need} GB)",
+  "android.badArgs": "La sol·licitud no era vàlida. No s’ha canviat res.",
+  "android.helperMissing": "L’ajudant de la botiga d’Android no està instal·lat en aquest ordinador.",
+  "android.apkMismatch": "El fitxer de l’aplicació no és el que indica el catàleg signat. No s’ha instal·lat res.",
+  "android.installFailed": "No s’ha pogut instal·lar l’aplicació.",
+  "android.installRefused": "Android ha rebutjat aquesta aplicació (una versió més antiga, la signatura d’un altre desenvolupador o poc espai).",
+  "android.installUnconfirmed": "Android no ha confirmat el canvi. Cerca l’aplicació al llançador.",
+  "android.removeRefused": "Aquesta aplicació forma part d’Android i no es pot suprimir.",
+  "android.busy": "S’està instal·lant o suprimint una altra aplicació d’Android. Torna-ho a provar quan acabi."
 }

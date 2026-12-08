@@ -1089,5 +1089,13 @@
   "android.removeFailed": "Android کا ڈیٹا ہٹایا نہیں جا سکا",
   "android.notInstalled": "Android سپورٹ انسٹال نہیں ہے",
   "android.badPerson": "Android صرف لوگوں کے اکاؤنٹس کے لیے ہے",
-  "android.noSpace": "Android ڈاؤن لوڈ کرنے کے لیے کافی خالی جگہ نہیں ({need} GB درکار)"
+  "android.noSpace": "Android ڈاؤن لوڈ کرنے کے لیے کافی خالی جگہ نہیں ({need} GB درکار)",
+  "android.badArgs": "درخواست درست نہیں تھی۔ کچھ تبدیل نہیں ہوا۔",
+  "android.helperMissing": "Android اسٹور کا مددگار اس کمپیوٹر پر انسٹال نہیں ہے۔",
+  "android.apkMismatch": "ایپ کی فائل وہ نہیں جس کا نام دستخط شدہ کیٹلاگ میں ہے۔ کچھ انسٹال نہیں ہوا۔",
+  "android.installFailed": "ایپ انسٹال نہیں ہو سکی۔",
+  "android.installRefused": "Android نے اس ایپ کو قبول نہیں کیا (پرانا ورژن، کسی اور ڈیولپر کا دستخط، یا جگہ کی کمی)۔",
+  "android.installUnconfirmed": "Android نے تبدیلی کی تصدیق نہیں کی۔ ایپ کو لانچر میں دیکھیں۔",
+  "android.removeRefused": "یہ ایپ Android کا حصہ ہے اور ہٹائی نہیں جا سکتی۔",
+  "android.busy": "کوئی اور Android ایپ انسٹال یا ہٹائی جا رہی ہے۔ ختم ہونے پر دوبارہ کوشش کریں۔"
 }

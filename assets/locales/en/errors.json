@@ -1089,5 +1089,13 @@
   "android.removeFailed": "Android's data couldn't be removed",
   "android.notInstalled": "Android support isn't installed",
   "android.badPerson": "Android is only for people's accounts",
-  "android.noSpace": "There isn't enough free space to download Android ({need} GB needed)"
+  "android.noSpace": "There isn't enough free space to download Android ({need} GB needed)",
+  "android.badArgs": "The request wasn't valid. Nothing was changed.",
+  "android.helperMissing": "The Android store's helper isn't installed on this computer.",
+  "android.apkMismatch": "The app's file isn't the one the signed catalog names. Nothing was installed.",
+  "android.installFailed": "The app couldn't be installed.",
+  "android.installRefused": "Android refused this app (an older version, another developer's signature, or not enough space).",
+  "android.installUnconfirmed": "Android didn't confirm the change. Look for the app in the launcher.",
+  "android.removeRefused": "This app is part of Android and can't be removed.",
+  "android.busy": "Another Android app is being installed or removed. Try again when it ends."
 }

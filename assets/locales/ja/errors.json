@@ -1088,5 +1088,13 @@
   "android.removeFailed": "Android のデータを削除できませんでした",
   "android.notInstalled": "Android サポートがインストールされていません",
   "android.badPerson": "Android は人のアカウント専用です",
-  "android.noSpace": "Android をダウンロードするための空き容量が足りません（{need} GB 必要です）"
+  "android.noSpace": "Android をダウンロードするための空き容量が足りません（{need} GB 必要です）",
+  "android.badArgs": "リクエストが無効でした。何も変更されていません。",
+  "android.helperMissing": "Android ストアのヘルパーがこのコンピュータにインストールされていません。",
+  "android.apkMismatch": "アプリのファイルが署名付きカタログに記載されたものと異なります。何もインストールされていません。",
+  "android.installFailed": "アプリをインストールできませんでした。",
+  "android.installRefused": "Android がこのアプリを拒否しました（古いバージョン、別の開発者の署名、または空き容量不足）。",
+  "android.installUnconfirmed": "Android が変更を確認しませんでした。ランチャーでアプリを探してください。",
+  "android.removeRefused": "このアプリは Android の一部のため、削除できません。",
+  "android.busy": "別の Android アプリをインストールまたは削除中です。終了してからもう一度お試しください。"
 }

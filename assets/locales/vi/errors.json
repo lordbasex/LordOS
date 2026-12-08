@@ -1088,5 +1088,13 @@
   "android.removeFailed": "Không thể gỡ dữ liệu Android",
   "android.notInstalled": "Chưa cài hỗ trợ Android",
   "android.badPerson": "Android chỉ dành cho tài khoản của người dùng",
-  "android.noSpace": "Không đủ dung lượng trống để tải Android (cần {need} GB)"
+  "android.noSpace": "Không đủ dung lượng trống để tải Android (cần {need} GB)",
+  "android.badArgs": "Yêu cầu không hợp lệ. Chưa có gì được thay đổi.",
+  "android.helperMissing": "Trình hỗ trợ của cửa hàng Android chưa được cài đặt trên máy tính này.",
+  "android.apkMismatch": "Tệp của ứng dụng không phải tệp mà danh mục đã ký nêu tên. Chưa có gì được cài đặt.",
+  "android.installFailed": "Không thể cài đặt ứng dụng.",
+  "android.installRefused": "Android đã từ chối ứng dụng này (phiên bản cũ hơn, chữ ký của nhà phát triển khác, hoặc không đủ dung lượng).",
+  "android.installUnconfirmed": "Android không xác nhận thay đổi. Hãy tìm ứng dụng trong trình khởi chạy.",
+  "android.removeRefused": "Ứng dụng này là một phần của Android và không thể gỡ.",
+  "android.busy": "Một ứng dụng Android khác đang được cài đặt hoặc gỡ. Hãy thử lại khi xong."
 }

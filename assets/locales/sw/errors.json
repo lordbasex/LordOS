@@ -1089,5 +1089,13 @@
   "android.removeFailed": "Data ya Android haikuweza kuondolewa",
   "android.notInstalled": "Usaidizi wa Android haujasakinishwa",
   "android.badPerson": "Android ni kwa akaunti za watu pekee",
-  "android.noSpace": "Hakuna nafasi ya kutosha kupakua Android (inahitajika GB {need})"
+  "android.noSpace": "Hakuna nafasi ya kutosha kupakua Android (inahitajika GB {need})",
+  "android.badArgs": "Ombi halikuwa halali. Hakuna kilichobadilishwa.",
+  "android.helperMissing": "Msaidizi wa duka la Android hajasakinishwa kwenye kompyuta hii.",
+  "android.apkMismatch": "Faili ya programu si ile inayotajwa na katalogi iliyotiwa saini. Hakuna kilichosakinishwa.",
+  "android.installFailed": "Programu haikuweza kusakinishwa.",
+  "android.installRefused": "Android imekataa programu hii (toleo la zamani, saini ya msanidi mwingine, au nafasi haitoshi).",
+  "android.installUnconfirmed": "Android haikuthibitisha mabadiliko. Tafuta programu kwenye kizindua.",
+  "android.removeRefused": "Programu hii ni sehemu ya Android na haiwezi kuondolewa.",
+  "android.busy": "Programu nyingine ya Android inasakinishwa au inaondolewa. Jaribu tena itakapomaliza."
 }

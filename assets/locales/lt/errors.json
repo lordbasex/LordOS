@@ -1090,5 +1090,13 @@
   "android.removeFailed": "Nepavyko pašalinti Android duomenų",
   "android.notInstalled": "Android palaikymas neįdiegtas",
   "android.badPerson": "Android skirtas tik žmonių paskyroms",
-  "android.noSpace": "Nepakanka laisvos vietos Android atsisiųsti (reikia {need} GB)"
+  "android.noSpace": "Nepakanka laisvos vietos Android atsisiųsti (reikia {need} GB)",
+  "android.badArgs": "Užklausa buvo netinkama. Nieko nepakeista.",
+  "android.helperMissing": "Android parduotuvės pagalbinė programa šiame kompiuteryje neįdiegta.",
+  "android.apkMismatch": "Programos failas nėra tas, kurį nurodo pasirašytas katalogas. Nieko neįdiegta.",
+  "android.installFailed": "Programos nepavyko įdiegti.",
+  "android.installRefused": "Android atmetė šią programą (senesnė versija, kito kūrėjo parašas arba trūksta vietos).",
+  "android.installUnconfirmed": "Android nepatvirtino pakeitimo. Ieškokite programos paleidimo programoje.",
+  "android.removeRefused": "Ši programa yra Android dalis ir negali būti pašalinta.",
+  "android.busy": "Kita Android programa šiuo metu diegiama arba šalinama. Pabandykite vėl, kai baigsis."
 }

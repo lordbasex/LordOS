@@ -1089,5 +1089,13 @@
   "android.removeFailed": "Az Android adatait nem sikerült eltávolítani",
   "android.notInstalled": "Az Android-támogatás nincs telepítve",
   "android.badPerson": "Az Android csak személyek fiókjaihoz érhető el",
-  "android.noSpace": "Nincs elég szabad hely az Android letöltéséhez ({need} GB kell)"
+  "android.noSpace": "Nincs elég szabad hely az Android letöltéséhez ({need} GB kell)",
+  "android.badArgs": "A kérés érvénytelen volt. Semmi sem változott.",
+  "android.helperMissing": "Az Android-áruház segédprogramja nincs telepítve ezen a számítógépen.",
+  "android.apkMismatch": "Az alkalmazás fájlja nem az, amelyet az aláírt katalógus megnevez. Semmi sem lett telepítve.",
+  "android.installFailed": "Az alkalmazást nem sikerült telepíteni.",
+  "android.installRefused": "Az Android elutasította ezt az alkalmazást (régebbi verzió, más fejlesztő aláírása vagy kevés a hely).",
+  "android.installUnconfirmed": "Az Android nem erősítette meg a változást. Keresse az alkalmazást az indítóban.",
+  "android.removeRefused": "Ez az alkalmazás az Android része, és nem távolítható el.",
+  "android.busy": "Egy másik Android-alkalmazás telepítése vagy eltávolítása folyamatban van. Próbálja újra, ha végzett."
 }
