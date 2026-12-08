@@ -121,6 +121,27 @@ In development (the latest release is 0.8.10.1-beta).
     language. Tests: `droidshare-test` (the drop gate, the checks, a 200,000-case fuzz of the name cleaner, the copy with
     links, folders, protected places and planted links, the clean-up, the verb's exit codes and environment),
     `android-share-model-test`, `hands-test`.
+- A new Linux window's size reaches its app at once. lord-server sent a window the size the theme gave it only when it
+  painted that window. When nothing was drawn (a headless session nobody watched, the displays off after idle, a window
+  still fully transparent as it opened), the app kept the size it first asked for until something else drew a frame.
+  In a QA session, a new Android app's window got its configure 11 to 46 s late, when a screenshot connection drew one.
+  Now every layout is followed by `wl_sync_sizes` (`server/src/wl/wl.c`), which configures each mapped window whose
+  `<Surface>` got a new size, painted or not. When nothing is drawn, the main loop still lays the tree out once it
+  changed (only layout, no paint; the next frame drawn still repaints what changed). It applies to every Linux app.
+- Android apps' windows (app id `waydroid.<package>`, in development) open at the size Android gives them, centred
+  inside the work area, instead of at a place LordOS had saved by itself. `sdk/windowmemory.js` saved every window's
+  place 800 ms after it opened, so an Android window that once came at the display's size kept the whole work area
+  (0,28 1280x690) in every later launch. An Android app's place is now saved only after the person moved or resized its
+  window (`person: true` on the place; `sdk/placemodel.js` `personPlacesOnly`, `personPlaced`), and a place saved
+  without that mark is ignored, so the places saved before this need no migration. Other Linux apps keep their
+  remembered places as before (docs/WINDOWS.md, "Remembered places").
+- Tests: `place_model_test.mjs` covers which keys are Android's, what counts as the person's move, and the mark through
+  a settings round trip. A new headless suite, `tests/droidplace_headless.sh` with `tests/droidplace_client.c` (a
+  window that maps as lord-droid's do: one buffer, then idle), runs lord-server with nothing drawn at 1280x720. It
+  checks five cases: an Android window ignores a place LordOS saved by itself and keeps its 921x576; a place the person
+  made (700x450) is configured within 1.5 s; an ordinary Linux app still reopens at its remembered 800x500, also
+  configured at once; one with no place keeps the size it asked for; and an Android app opened again still gets its own
+  size. With the old lord-server the two configure checks fail.
 
 ### Changed
 

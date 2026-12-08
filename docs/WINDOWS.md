@@ -436,6 +436,8 @@ Each app reopens where it was: size, position, maximized and display, per app, i
 - **Fixed size:** a Linux window with equal minimum and maximum keeps the size it asks for, and only its position is remembered. A second window of an app opens 30 px along from the first.
 - Up to 200 apps are kept, oldest out first. Not on a live system.
 - **Never for the toolkit audit's windows** (`lordos-toolkit-audit*` app ids and X classes, any case; `sdk/shellxmodel.js` `remembersPlace`): they ask for 600x400 and check that they get it, so a size remembered from one run must not come back in the next (docs/TOOLKIT-AUDIT.md).
+- **Android apps** (app id `waydroid.<package>`, in development; `sdk/placemodel.js` `personPlacesOnly`): a window opens at the size Android gives it, centred and cascaded inside the work area. Its place is remembered only after the person moved or resized one of its windows (saved with `person: true`); where LordOS put it by itself, or a size the app took by itself, is never saved, and a place saved without that mark is ignored.
+- **When the app hears it:** the size the theme gives a Linux window is sent to the app right after the layout that gave it (`wl_sync_sizes` in `server/src/wl/wl.c`), in the same pass of the main loop, also when nothing is drawn (a headless session nobody watches, the displays off after idle, a window still transparent as it opens). It used to go only when the window was painted.
 
 ## The Window menu, the app menu and Force Quit (0.8.5)
 

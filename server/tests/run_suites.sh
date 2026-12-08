@@ -572,6 +572,14 @@ EOF
             *) bad "launch-placement-$lp (tests/launchplace_headless.sh)"; cat "$T/out" ;;
         esac
     done
+    # a new window's place and size (an Android app's own size, unless the person placed it; ordinary Linux apps as
+    # before) and its configure at once with nothing painted (sdk/windowmemory.js, wl.c wl_sync_sizes)
+    sh tests/droidplace_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droid-placement (tests/droidplace_headless.sh, headless lord-server-test nobody watches, a fake Android app window)" ;;
+        77) skip "droid-placement" "build/lord-server-test, build/droidplace-client, python3 and node with esbuild" ;;
+        *) bad "droid-placement (tests/droidplace_headless.sh)"; cat "$T/out" ;;
+    esac
     # launching an app that already runs (a browser's single instance) shows its window, even on a desktop not in view,
     # and a copy running with no window shows a new one (the 2026-11-23 Google Chrome case)
     sh tests/handoff_headless.sh >"$T/out" 2>&1

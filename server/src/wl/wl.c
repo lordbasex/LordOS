@@ -4935,6 +4935,48 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     canvas_set_clip(c, old);
 }
 
+/* The content box of a surface node, as paint.c gives it to wl_paint (logical px). */
+static void surface_box(const Node *n, float *w, float *h) {
+    const float *pd = node_padding(n);
+    *w = n->w - pd[EDGE_L] - pd[EDGE_R] - node_border(n, EDGE_L) - node_border(n, EDGE_R);
+    *h = n->h - pd[EDGE_T] - pd[EDGE_B] - node_border(n, EDGE_T) - node_border(n, EDGE_B);
+}
+/* the first <Surface> node of surface id in the tree, in tree order (the window's own comes before the app switcher's) */
+static int surface_node_of(Node *n, int id) {
+    if (!n || n->type == NODE_RAW) return 0;
+    if (n->type == NODE_SURFACE && n->term == id) return n->id;
+    for (Node *c = n->first; c; c = c->next) { int r = surface_node_of(c, id); if (r) return r; }
+    return 0;
+}
+
+/* After each layout: a window's size goes to its app as soon as the theme gave it one, never only when the window is
+ * painted. wl_paint asks too, but a window that isn't painted (nothing on screen: a headless session nobody watches, the
+ * displays off after idle; a window still fully transparent as it opens) kept the size its app first asked for until
+ * something else drew the screen: a new Android app's window in a headless session got its configure 11 to 46 s late,
+ * when a screenshot connection made it draw a frame. */
+void wl_sync_sizes(Node *root) {
+    if (!dpy || !root) return;
+    for (int i = 0; i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (!s || s->role != R_TOPLEVEL || !s->mapped || s == fs_surf) continue;
+        Node *n = s->node ? node_get(s->node) : NULL;
+        if (!n || n->type != NODE_SURFACE || n->term != s->id) {      /* not painted yet, or its node went away */
+            int id = surface_node_of(root, s->id);
+            n = id ? node_get(id) : NULL;
+            if (!n) continue;                     /* the theme hasn't shown it yet */
+            s->node = n->id;
+        }
+        float w, h;
+        surface_box(n, &w, &h);
+        int iw = (int)(w + 0.5f), ih = (int)(h + 0.5f);
+        if (iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
+            s->conf_w = iw;
+            s->conf_h = ih;
+            send_toplevel_configure(s);
+        }
+    }
+}
+
 static Surf *dnd_icon_at(float *x, float *y);
 void wl_paint_popups(Canvas *c) {
     if (gpu_active() && !paint_capture_mode) return;    /* GPU path: they go in layer 1 */

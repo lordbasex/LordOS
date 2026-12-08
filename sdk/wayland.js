@@ -21,7 +21,7 @@ import { shortcutsWho } from './kbinhibitmodel.js';
 import { webOwnerOf } from './webapps.js';
 import { osk } from './osk.js';
 import { ime } from './ime.js';
-import { rememberedFrame } from './windowmemory.js';
+import { rememberedFrame, noteOwnFrame } from './windowmemory.js';
 import { menusWithSpeech } from './voice.js';
 import { settings } from './settings.js';
 import { dockIdOfWindow } from './dock.js';
@@ -235,6 +235,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
         args,
         desktop: owner ? owner.desktop : saved?.desktop ?? desktopOfSurface(sid),    // restored, or still open across a theme switch
       });
+      noteOwnFrame(id, wm.get(id));                   // where LordOS put it, not the person (windowmemory.js)
       // when it showed and the size it asked for (not a remembered frame of its app's): a dialog told its parent late
       mappedAt.set(id, { t: Date.now(), frame: { w, h: hh } });
       if (mappedAt.size > 256) mappedAt.delete(mappedAt.keys().next().value);
@@ -283,7 +284,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // the screen; what doesn't fit is cut off
       if (win.args?.notice && win.pip) { wm.setPip(id, { ...win.pip, w: Math.max(1, Math.min(Math.round(d.width) || 1, NOTICE_MAX_W)), h: Math.max(1, Math.min(Math.round(d.height) || 1, NOTICE_MAX_H)) }); break; }
       const c = frameInset(win);
-      if (Math.abs(win.w - (d.width + c.w)) > 1 || Math.abs(win.h - (d.height + c.h)) > 1) wm.resize(id, d.width + c.w, d.height + c.h);
+      if (Math.abs(win.w - (d.width + c.w)) > 1 || Math.abs(win.h - (d.height + c.h)) > 1) { wm.resize(id, d.width + c.w, d.height + c.h); noteOwnFrame(id, wm.get(id)); }
       break;
     }
     // desde donde se apretó el botón (la app pide mover recién después de un umbral)

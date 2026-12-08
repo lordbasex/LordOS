@@ -5,12 +5,19 @@ import { screen, displayFor, mainDisplay } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { windows, workAreaOf, getApp, setWindowMemory, assignedDisplayOf, isLiveSystem } from './windows.js';
 import { dockIdOfWindow } from './dock.js';
-import { placeOf, putPlace, restoreFrame } from './placemodel.js';
+import { placeOf, putPlace, restoreFrame, personPlacesOnly, personPlaced } from './placemodel.js';
 import { placeKeyOf, remembersPlace } from './shellxmodel.js';
 
 const SAVE_MS = 800;
 let timer = 0;
 const last = new Map();                 // window id → the JSON of the place saved for it
+const own = new Map();                  // window id → the frame it was given when it opened, or last took by itself
+
+// A Linux window's frame that wasn't the person's doing: where LordOS put it when it mapped, or the size the app took by
+// itself (sdk/wayland.js). An Android app's place is saved only once its window is somewhere else (placemodel.js).
+export function noteOwnFrame(id, f) {
+  if (f && [f.x, f.y, f.w, f.h].every(Number.isFinite)) own.set(id, { x: f.x, y: f.y, w: f.w, h: f.h });
+}
 
 // a Linux window with a tag (xdg-toplevel-tag: "main window", "preferences") has a place of its own beside its app's
 const keyOf = (w) => placeKeyOf(dockIdOfWindow(w) || w.app, w.args?.tag);
@@ -27,6 +34,10 @@ function save() {
     if (!remembersPlace(keyOf(w))) continue;          // the toolkit audit's windows (shellxmodel.js)
     const p = placeOf(w, displayFor(w.snapped && w.restore ? w.restore : w));
     if (!p) continue;
+    if (personPlacesOnly(keyOf(w))) {               // an Android app: only where the person put it
+      if (!personPlaced(w, own.get(w.id))) continue;
+      p.person = true;
+    }
     const json = JSON.stringify(p);
     if (last.get(w.id) === json) continue;
     last.set(w.id, json);
@@ -35,13 +46,14 @@ function save() {
   }
   const open = new Set(windows.get().map((w) => w.id));
   for (const id of last.keys()) if (!open.has(id)) last.delete(id);
+  for (const id of own.keys()) if (!open.has(id)) own.delete(id);
   if (changed) settings.set({ windowPlaces: all });
 }
 
 export function rememberedFrame(key, opts = {}) {
   if (!remembersPlace(key)) return null;
   const p = (settings.get().windowPlaces || {})[key];
-  if (!p) return null;
+  if (!p || (personPlacesOnly(key) && p.person !== true)) return null;   // (one LordOS saved by itself: not the person's)
   const twins = windows.get().filter((w) => keyOf(w) === key).length;
   return restoreFrame(p, screen.displays, workAreaOf, { main: mainDisplay(), assigned: assignedDisplayOf(key), shift: twins * 30, ...opts });
 }
