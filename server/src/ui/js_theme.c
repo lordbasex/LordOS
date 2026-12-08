@@ -145,6 +145,9 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
     { "time.", 0, JST_ALLOW }, { "system.info", 0, JST_ALLOW }, { "system.seen", 0, JST_ALLOW },
     { "system.load", 0, JST_ALLOW }, { "system.cpuTimes", 0, JST_ALLOW },
     { "themes.list", 0, JST_ALLOW }, { "admin.available", 0, JST_ALLOW }, { "studio.status", 0, JST_ALLOW }, { "guestwin.active", 0, JST_ALLOW },
+    /* whether the optional apps' programs are installed (lordos-databases, lordos-machines): the launcher asks while it
+     * renders, also in a community theme (optionalapps.js); a yes or no, nothing else of lord.sql or lord.vm */
+    { "sql.available", 0, JST_ALLOW }, { "vm.available", 0, JST_ALLOW },
     /* windows: moving and resizing in C, focus, the work areas, Linux windows' frames */
     { "wm.", 0, JST_ALLOW }, { "wayland.focus", 0, JST_ALLOW }, { "wayland.close", 0, JST_ALLOW },
     { "wayland.state", 0, JST_ALLOW }, { "wayland.workAreas", 0, JST_ALLOW }, { "wayland.hasKeyboard", 0, JST_ALLOW },
