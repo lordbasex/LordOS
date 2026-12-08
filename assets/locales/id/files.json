@@ -404,5 +404,6 @@
   "androidShare.received.title": "Dari Android",
   "androidShare.received.one": "{name} ada di Android → Received.",
   "androidShare.received.many": "File diterima: {count}, di Android → Received.",
-  "androidShare.received.show": "Tampilkan di Berkas"
+  "androidShare.received.show": "Tampilkan di Berkas",
+  "fromAndroidNoRun": "“{name}” ada di folder Android, tempat aplikasi Android bisa menulis. Berkas tidak membuka program atau pemasang dari sana: gunakan Buka Dengan jika Anda memercayainya."
 }

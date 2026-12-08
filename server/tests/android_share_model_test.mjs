@@ -83,5 +83,20 @@ eq('one by name', receivedNotice(['b.pdf']), { key: 'files.androidShare.received
 eq('more by count', receivedNotice(['b.pdf', 'c (2).jpg']), { key: 'files.androidShare.received.many', vars: { count: 2 }, select: 'c (2).jpg' });
 eq('notice: not a list', receivedNotice(null), null);
 
+// ---- Files: what Android could write is never run by a double click (apps/files/quarantine.js) ----
+const Q = await import(path.join(here, '../../apps/files/quarantine.js'));
+const H = '/home/ana';
+eq('under Android', Q.underAndroid('/home/ana/Android/Received/x.sh', H), true);
+eq('home slash', Q.underAndroid('/home/ana/Android/x', '/home/ana/'), true);
+eq('not Android itself', Q.underAndroid('/home/ana/Android', H), false);
+eq('a sibling', Q.underAndroid('/home/ana/AndroidX/x', H), false);
+eq('dot-dot out', Q.underAndroid('/home/ana/Android/../x.sh', H), false);
+eq('no home', Q.underAndroid('/home/ana/Android/x', ''), false);
+for (const n of ['setup.deb', 'tool.AppImage', 'run.desktop', 'app.exe', 'p.jar', 'x.lpk', 'y.run'])
+  eq(`blocks ${n}`, Q.androidBlocks({ name: n, path: `${H}/Android/Received/${n}` }, H), true);
+eq('a picture opens', Q.androidBlocks({ name: 'a.jpg', path: `${H}/Android/Received/a.jpg` }, H), false);
+eq('elsewhere opens', Q.androidBlocks({ name: 'setup.deb', path: `${H}/Downloads/setup.deb` }, H), false);
+eq('a folder opens', Q.androidBlocks({ name: 'x.deb', dir: true, path: `${H}/Android/x.deb` }, H), false);
+
 console.log(`android-share-model-test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

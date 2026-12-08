@@ -412,5 +412,6 @@
   "androidShare.received.title": "Android से",
   "androidShare.received.one": "{name} Android → Received में है।",
   "androidShare.received.many": "मिली फ़ाइलें: {count}, Android → Received में।",
-  "androidShare.received.show": "फ़ाइलें में दिखाएँ"
+  "androidShare.received.show": "फ़ाइलें में दिखाएँ",
+  "fromAndroidNoRun": "“{name}” Android फ़ोल्डर में है, जहाँ Android ऐप्स लिख सकते हैं। फ़ाइलें वहाँ से प्रोग्राम या इंस्टॉलर नहीं खोलता: भरोसा हो तो \"इससे खोलें\" इस्तेमाल करें।"
 }

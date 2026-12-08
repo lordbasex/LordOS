@@ -420,5 +420,6 @@
   "androidShare.received.title": "De pe Android",
   "androidShare.received.one": "{name} este în Android → Received.",
   "androidShare.received.many": "Fișiere primite: {count}, în Android → Received.",
-  "androidShare.received.show": "Afișează în Fișiere"
+  "androidShare.received.show": "Afișează în Fișiere",
+  "fromAndroidNoRun": "„{name}” este în dosarul Android, unde aplicațiile Android pot scrie. Fișiere nu deschide programe sau programe de instalare de acolo: folosește Deschide cu dacă ai încredere."
 }

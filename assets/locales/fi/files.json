@@ -412,5 +412,6 @@
   "androidShare.received.title": "Androidista",
   "androidShare.received.one": "{name} on kansiossa Android → Received.",
   "androidShare.received.many": "Vastaanotetut tiedostot: {count}, kansiossa Android → Received.",
-  "androidShare.received.show": "Näytä Tiedostoissa"
+  "androidShare.received.show": "Näytä Tiedostoissa",
+  "fromAndroidNoRun": "”{name}” on Android-kansiossa, johon Android-sovellukset voivat kirjoittaa. Tiedostot ei avaa sieltä ohjelmia tai asennusohjelmia: käytä Avaa sovelluksella, jos luotat siihen."
 }

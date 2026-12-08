@@ -404,5 +404,6 @@
   "androidShare.received.title": "Từ Android",
   "androidShare.received.one": "{name} nằm trong Android → Received.",
   "androidShare.received.many": "Tệp đã nhận: {count}, trong Android → Received.",
-  "androidShare.received.show": "Hiện trong Tệp"
+  "androidShare.received.show": "Hiện trong Tệp",
+  "fromAndroidNoRun": "“{name}” nằm trong thư mục Android, nơi các ứng dụng Android có thể ghi. Tệp không mở chương trình hay trình cài đặt từ đó: hãy dùng Mở bằng nếu bạn tin nó."
 }

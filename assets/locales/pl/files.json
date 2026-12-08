@@ -420,5 +420,6 @@
   "androidShare.received.title": "Z Androida",
   "androidShare.received.one": "{name} jest w Android → Received.",
   "androidShare.received.many": "Odebrane pliki: {count}, w Android → Received.",
-  "androidShare.received.show": "Pokaż w Plikach"
+  "androidShare.received.show": "Pokaż w Plikach",
+  "fromAndroidNoRun": "„{name}” jest w folderze Android, do którego mogą zapisywać aplikacje Android. Pliki nie otwierają stamtąd programów ani instalatorów: użyj Otwórz za pomocą, jeśli mu ufasz."
 }

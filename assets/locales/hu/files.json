@@ -412,5 +412,6 @@
   "androidShare.received.title": "Androidról",
   "androidShare.received.one": "{name} az Android → Received mappában van.",
   "androidShare.received.many": "Fogadott fájlok: {count}, az Android → Received mappában.",
-  "androidShare.received.show": "Megjelenítés a Fájlokban"
+  "androidShare.received.show": "Megjelenítés a Fájlokban",
+  "fromAndroidNoRun": "A(z) „{name}” az Android mappában van, ahová Android-alkalmazások írhatnak. A Fájlok innen nem nyit meg programokat és telepítőket: használd a Megnyitás ezzel lehetőséget, ha megbízol benne."
 }

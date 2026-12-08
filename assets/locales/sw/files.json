@@ -412,5 +412,6 @@
   "androidShare.received.title": "Kutoka Android",
   "androidShare.received.one": "{name} iko katika Android → Received.",
   "androidShare.received.many": "Faili zilizopokelewa: {count}, katika Android → Received.",
-  "androidShare.received.show": "Onyesha katika Faili"
+  "androidShare.received.show": "Onyesha katika Faili",
+  "fromAndroidNoRun": "“{name}” iko kwenye folda ya Android, ambapo programu za Android zinaweza kuandika. Faili haifungui programu au visakinishi kutoka hapo: tumia Fungua kwa ikiwa unaiamini."
 }

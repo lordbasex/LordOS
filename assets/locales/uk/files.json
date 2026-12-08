@@ -420,5 +420,6 @@
   "androidShare.received.title": "З Android",
   "androidShare.received.one": "{name} — у теці Android → Received.",
   "androidShare.received.many": "Отримано файлів: {count}, у теці Android → Received.",
-  "androidShare.received.show": "Показати у Файлах"
+  "androidShare.received.show": "Показати у Файлах",
+  "fromAndroidNoRun": "«{name}» лежить у теці Android, куди можуть записувати застосунки Android. Файли не відкривають звідти програми та інсталятори: скористайтеся «Відкрити за допомогою», якщо довіряєте йому."
 }

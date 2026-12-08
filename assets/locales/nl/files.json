@@ -412,5 +412,6 @@
   "androidShare.received.title": "Van Android",
   "androidShare.received.one": "{name} staat in Android → Received.",
   "androidShare.received.many": "Ontvangen bestanden: {count}, in Android → Received.",
-  "androidShare.received.show": "Toon in Bestanden"
+  "androidShare.received.show": "Toon in Bestanden",
+  "fromAndroidNoRun": "‘{name}’ staat in de map Android, waar Android-apps kunnen schrijven. Bestanden opent daar geen programma’s of installers: gebruik Openen met als je het vertrouwt."
 }

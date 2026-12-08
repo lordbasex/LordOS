@@ -49,6 +49,10 @@ In development (the latest release is 0.8.10.1-beta).
     LordBridge's `lord-droid` as the person), the shell tells the person once per batch, by the file's name or the count,
     with **Show in Files** (`sdk/androidreceived.js`: a read-only `lord.fs.watch` while the folder exists; files there
     before and hidden temporaries never announced; `android-received` headless test).
+  - **Files treats `~/Android` as untrusted** (Android apps can write there): a program, installer, desktop entry or
+    package under it is never opened by a double click ("use Open With if you trust it"), as for files from a machine
+    (`apps/files/quarantine.js` `androidBlocks`). LordBridge's `lord-droid` also clears setuid, setgid and execute bits
+    on everything under it, fail-closed.
   - Not working end to end yet: Android sees these copies only once LordBridge's container binds `~/Android` to
     `/sdcard/LordOS`, which is not built (its ownership and modes for Android's storage still need the maintainer's
     decision).

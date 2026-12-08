@@ -412,5 +412,6 @@
   "androidShare.received.title": "Android-dən",
   "androidShare.received.one": "{name} Android → Received qovluğundadır.",
   "androidShare.received.many": "Qəbul edilən fayllar: {count}, Android → Received qovluğunda.",
-  "androidShare.received.show": "Fayllar-da göstər"
+  "androidShare.received.show": "Fayllar-da göstər",
+  "fromAndroidNoRun": "“{name}” Android tətbiqlərinin yaza bildiyi Android qovluğundadır. Fayllar oradan proqram və ya quraşdırıcı açmır: ona etibar edirsinizsə, “Bununla aç” seçin."
 }

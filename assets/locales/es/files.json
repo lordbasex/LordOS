@@ -412,5 +412,6 @@
   "androidShare.received.title": "Desde Android",
   "androidShare.received.one": "{name} está en Android → Received.",
   "androidShare.received.many": "Archivos recibidos: {count}, en Android → Received.",
-  "androidShare.received.show": "Mostrar en Archivos"
+  "androidShare.received.show": "Mostrar en Archivos",
+  "fromAndroidNoRun": "“{name}” está en la carpeta Android, donde las apps de Android pueden escribir. Archivos no abre programas ni instaladores de ahí: usá Abrir con si confiás en él."
 }

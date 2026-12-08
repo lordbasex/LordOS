@@ -404,5 +404,6 @@
   "androidShare.received.title": "來自 Android",
   "androidShare.received.one": "{name} 在 Android → Received 中。",
   "androidShare.received.many": "已接收檔案：{count} 個，在 Android → Received 中。",
-  "androidShare.received.show": "在「檔案」中顯示"
+  "androidShare.received.show": "在「檔案」中顯示",
+  "fromAndroidNoRun": "「{name}」位於 Android 資料夾中，Android App 可以寫入該資料夾。「檔案」不會從那裡開啟程式或安裝程式：如果你信任它，請使用「打開方式」。"
 }

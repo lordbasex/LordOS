@@ -412,5 +412,6 @@
   "androidShare.received.title": "От Android",
   "androidShare.received.one": "{name} е в Android → Received.",
   "androidShare.received.many": "Получени файлове: {count}, в Android → Received.",
-  "androidShare.received.show": "Покажи във Файлове"
+  "androidShare.received.show": "Покажи във Файлове",
+  "fromAndroidNoRun": "„{name}“ е в папката Android, в която приложенията за Android могат да пишат. Файлове не отваря програми и инсталатори от там: използвайте Отваряне с, ако му имате доверие."
 }

@@ -420,5 +420,6 @@
   "androidShare.received.title": "Iš Android",
   "androidShare.received.one": "{name} yra aplanke Android → Received.",
   "androidShare.received.many": "Gauti failai: {count}, aplanke Android → Received.",
-  "androidShare.received.show": "Rodyti programoje „Failai“"
+  "androidShare.received.show": "Rodyti programoje „Failai“",
+  "fromAndroidNoRun": "„{name}“ yra aplanke Android, į kurį gali rašyti Android programos. Failai iš ten neatidaro programų ar diegimo failų: naudokite Atidaryti su, jei juo pasitikite."
 }

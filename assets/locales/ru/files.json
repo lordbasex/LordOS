@@ -420,5 +420,6 @@
   "androidShare.received.title": "Из Android",
   "androidShare.received.one": "{name} — в папке Android → Received.",
   "androidShare.received.many": "Получено файлов: {count}, в папке Android → Received.",
-  "androidShare.received.show": "Показать в Файлах"
+  "androidShare.received.show": "Показать в Файлах",
+  "fromAndroidNoRun": "«{name}» находится в папке Android, куда могут записывать приложения Android. Файлы не открывают оттуда программы и установщики: используйте «Открыть с помощью», если доверяете ему."
 }

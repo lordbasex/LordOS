@@ -404,5 +404,6 @@
   "androidShare.received.title": "Androidから",
   "androidShare.received.one": "{name} は Android → Received にあります。",
   "androidShare.received.many": "受け取ったファイル：{count}件（Android → Received）",
-  "androidShare.received.show": "ファイルで表示"
+  "androidShare.received.show": "ファイルで表示",
+  "fromAndroidNoRun": "「{name}」は Android アプリが書き込める Android フォルダにあります。ファイルはそこからプログラムやインストーラを開きません。信頼できる場合は「このアプリで開く」を使ってください。"
 }

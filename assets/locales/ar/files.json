@@ -444,5 +444,6 @@
   "androidShare.received.title": "من Android",
   "androidShare.received.one": "{name} في Android → Received.",
   "androidShare.received.many": "الملفات المستلمة: {count}، في Android → Received.",
-  "androidShare.received.show": "الإظهار في الملفات"
+  "androidShare.received.show": "الإظهار في الملفات",
+  "fromAndroidNoRun": "«{name}» موجود في مجلد Android حيث يمكن لتطبيقات Android الكتابة. لا تفتح الملفات البرامج أو برامج التثبيت من هناك: استخدم «فتح باستخدام» إن كنت تثق به."
 }

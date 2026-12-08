@@ -412,5 +412,6 @@
   "androidShare.received.title": "Mula sa Android",
   "androidShare.received.one": "Nasa Android → Received ang {name}.",
   "androidShare.received.many": "Mga natanggap na file: {count}, nasa Android → Received.",
-  "androidShare.received.show": "Ipakita sa Mga File"
+  "androidShare.received.show": "Ipakita sa Mga File",
+  "fromAndroidNoRun": "Nasa Android folder ang “{name}”, kung saan nakakasulat ang mga Android app. Hindi nagbubukas ang Files ng mga program o installer mula roon: gamitin ang Buksan Gamit kung pinagkakatiwalaan mo ito."
 }

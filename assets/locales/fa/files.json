@@ -412,5 +412,6 @@
   "androidShare.received.title": "از Android",
   "androidShare.received.one": "{name} در Android → Received است.",
   "androidShare.received.many": "پرونده‌های دریافت‌شده: {count}، در Android → Received.",
-  "androidShare.received.show": "نمایش در فایل‌ها"
+  "androidShare.received.show": "نمایش در فایل‌ها",
+  "fromAndroidNoRun": "«{name}» در پوشهٔ Android است که برنامه‌های Android می‌توانند در آن بنویسند. پرونده‌ها برنامه یا نصب‌کننده‌ای را از آنجا باز نمی‌کند: اگر به آن اعتماد دارید از «باز کردن با» استفاده کنید."
 }

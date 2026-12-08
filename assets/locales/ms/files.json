@@ -404,5 +404,6 @@
   "androidShare.received.title": "Dari Android",
   "androidShare.received.one": "{name} ada dalam Android → Received.",
   "androidShare.received.many": "Fail diterima: {count}, dalam Android → Received.",
-  "androidShare.received.show": "Tunjukkan dalam Fail"
+  "androidShare.received.show": "Tunjukkan dalam Fail",
+  "fromAndroidNoRun": "“{name}” berada dalam folder Android, tempat aplikasi Android boleh menulis. Fail tidak membuka program atau pemasang dari situ: gunakan Buka Dengan jika anda mempercayainya."
 }

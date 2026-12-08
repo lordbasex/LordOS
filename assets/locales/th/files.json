@@ -404,5 +404,6 @@
   "androidShare.received.title": "จาก Android",
   "androidShare.received.one": "{name} อยู่ใน Android → Received",
   "androidShare.received.many": "ไฟล์ที่ได้รับ: {count} ใน Android → Received",
-  "androidShare.received.show": "แสดงในไฟล์"
+  "androidShare.received.show": "แสดงในไฟล์",
+  "fromAndroidNoRun": "“{name}” อยู่ในโฟลเดอร์ Android ซึ่งแอป Android เขียนได้ Files จะไม่เปิดโปรแกรมหรือตัวติดตั้งจากที่นั่น: ใช้ เปิดด้วย หากคุณเชื่อถือไฟล์นี้"
 }
