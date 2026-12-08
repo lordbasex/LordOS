@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Ezzel a kijelzőelrendezéssel még nem érhető el.",
   "dock.cube.why.prompt": "Nem, amíg nyitva van egy rendszerkérdés.",
   "dock.cube.why.locked": "Nem a zárolási képernyőn.",
-  "dock.cube.why.agent": "Nem, amíg egy MI-ügynök dolgozik az asztalon."
+  "dock.cube.why.agent": "Nem, amíg egy MI-ügynök dolgozik az asztalon.",
+  "section.android": "Android",
+  "keywords.android": "android alkalmazások telefon mobil apk f-droid google play konténer mikrofon megosztott mappa"
 }

@@ -1,0 +1,703 @@
+/* droid_admin.c — Android's closed actions in the admin helper; the list, the rules and who may run each are in
+ * droid_admin.h. Runs as root in the session's helper (admin.c), or in its A_FORK child. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "droid_admin.h"
+#include "../imager/imgverify.h"
+#include "../pkg/crypto.h"
+#include "../pkg/http.h"
+
+#ifndef DROIDA_KEY
+#include "../sec/codesig.h"
+#define DROIDA_KEY codesig_release_key
+#else
+extern const uint8_t DROIDA_KEY[32];
+#endif
+#ifdef DROIDA_TEST                                         /* the tests run as a person: their own files stand in */
+#define DROIDA_ROOT_OK(st) ((st).st_uid == getuid() && !((st).st_mode & 022))
+#define DROIDA_ROOT_UID getuid()
+#define DROIDA_NODE_OK(st) (S_ISREG((st).st_mode) || S_ISCHR((st).st_mode))
+#endif
+/* what root trusts on disk: root's, not writable by group or others (the tests: their own uid) */
+#ifndef DROIDA_ROOT_OK
+#define DROIDA_ROOT_OK(st) ((st).st_uid == 0 && !((st).st_mode & 022))
+#endif
+#ifndef DROIDA_ROOT_UID
+#define DROIDA_ROOT_UID 0
+#endif
+/* a binder node: a character device (the tests: a regular file stands in) */
+#ifndef DROIDA_NODE_OK
+#define DROIDA_NODE_OK(st) S_ISCHR((st).st_mode)
+#endif
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/fsuid.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <sys/statfs.h>
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+/* ---- pure checks ---- */
+
+int droida_uid_ok(uid_t uid) { return uid >= DROIDA_UID_MIN && uid <= DROIDA_UID_MAX; }
+
+static int word_is(const char *arg, size_t len, const char *w) { return len == strlen(w) && !memcmp(arg, w, len); }
+
+int droida_slot(const char *arg, size_t len) {
+    if (!arg) return -1;
+    if (word_is(arg, len, "system")) return DROIDA_SLOT_SYSTEM;
+    if (word_is(arg, len, "vendor")) return DROIDA_SLOT_VENDOR;
+    return -1;
+}
+
+const char *droida_slot_file(int slot) {
+    return slot == DROIDA_SLOT_SYSTEM ? "lordos-android-system.img" : slot == DROIDA_SLOT_VENDOR ? "lordos-android-vendor.img" : NULL;
+}
+const char *droida_slot_target(int slot) {
+    return slot == DROIDA_SLOT_SYSTEM ? "system.img" : slot == DROIDA_SLOT_VENDOR ? "vendor.img" : NULL;
+}
+uint64_t droida_slot_max(int slot) {
+    return slot == DROIDA_SLOT_SYSTEM ? DROIDA_SYSTEM_MAX : slot == DROIDA_SLOT_VENDOR ? DROIDA_VENDOR_MAX : 0;
+}
+
+int droida_render_ok(const char *s) {
+    if (!s || strncmp(s, "renderD", 7) || strlen(s) != 10) return 0;
+    unsigned v = 0;
+    for (int i = 7; i < 10; i++) {
+        if (s[i] < '0' || s[i] > '9') return 0;
+        v = v * 10 + (unsigned)(s[i] - '0');
+    }
+    return v >= 128 && v <= 255;
+}
+
+int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
+    render[0] = 0;
+    *mic = 0;
+    if (!arg || memchr(arg, 0, len)) return -1;
+    /* at most two words, one space between them, each once: gpu=renderD<n>, mic=on */
+    int seen_gpu = 0, seen_mic = 0;
+    for (size_t i = 0; i < len;) {
+        size_t e = i;
+        while (e < len && arg[e] != ' ') e++;
+        size_t n = e - i;
+        if (!n) return -1;                                  /* a leading, doubled or trailing space */
+        if (n == 14 && !memcmp(arg + i, "gpu=", 4) && !seen_gpu) {
+            char r[16];
+            memcpy(r, arg + i + 4, 10);
+            r[10] = 0;
+            if (!droida_render_ok(r)) return -1;
+            memcpy(render, r, 11);
+            seen_gpu = 1;
+        } else if (n == 6 && !memcmp(arg + i, "mic=on", 6) && !seen_mic) {
+            *mic = 1;
+            seen_mic = 1;
+        } else return -1;
+        if (e < len && e + 1 == len) return -1;
+        i = e < len ? e + 1 : e;
+    }
+    return 0;
+}
+
+int droida_onoff(const char *arg, size_t len) {
+    if (!arg) return -1;
+    return word_is(arg, len, "on") ? 1 : word_is(arg, len, "off") ? 0 : -1;
+}
+
+int droida_remove_arg(const char *arg, size_t len) {
+    if (!arg) return -1;
+    return word_is(arg, len, "data") ? 0 : word_is(arg, len, "all") ? 1 : -1;
+}
+
+int droida_unit(uid_t uid, char *out, size_t n) {
+    if (!droida_uid_ok(uid)) return -1;
+    int k = snprintf(out, n, "lordos-android-%u.service", (unsigned)uid);
+    return k > 0 && (size_t)k < n ? 0 : -1;
+}
+
+int droida_running(uid_t uid, int *frozen) {
+    char unit[64], p[512];
+    if (frozen) *frozen = 0;
+    if (droida_unit(uid, unit, sizeof unit)) return 0;
+    snprintf(p, sizeof p, "%s/%s", DROIDA_CGROUP, unit);
+    struct stat st;
+    if (lstat(p, &st) || !S_ISDIR(st.st_mode)) return 0;
+    if (frozen) {
+        snprintf(p, sizeof p, "%s/%s/cgroup.freeze", DROIDA_CGROUP, unit);
+        int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        char c = 0;
+        if (fd >= 0) { if (read(fd, &c, 1) == 1 && c == '1') *frozen = 1; close(fd); }
+    }
+    return 1;
+}
+
+int droida_others_running(uid_t uid) {
+    DIR *d = opendir(DROIDA_CGROUP);
+    if (!d) return 0;
+    int found = 0;
+    for (struct dirent *e; !found && (e = readdir(d));) {
+        unsigned u = 0;
+        char tail[16] = "";
+        if (sscanf(e->d_name, "lordos-android-%u.%15s", &u, tail) == 2 && !strcmp(tail, "service") && u != (unsigned)uid) found = 1;
+    }
+    closedir(d);
+    return found;
+}
+
+/* the mount a name (or, with "", the descriptor itself) is on; 0 when the kernel doesn't say (then only st_dev counts) */
+uint64_t droida_mnt_of(int at, const char *name) {
+    struct statx sx;
+    if (statx(at, name, AT_SYMLINK_NOFOLLOW | (name[0] ? 0 : AT_EMPTY_PATH), STATX_MNT_ID, &sx) || !(sx.stx_mask & STATX_MNT_ID)) return 0;
+    return sx.stx_mnt_id;
+}
+
+int droida_rm_tree(int at, const char *name, dev_t dev, uint64_t mnt, int depth) {
+    struct stat st;
+    if (fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+    if (st.st_dev != dev) return -1;                         /* another file system mounted here: left alone */
+    if (mnt && S_ISDIR(st.st_mode) && droida_mnt_of(at, name) != mnt) return -1;   /* a bind mount, even of the same one */
+    if (!S_ISDIR(st.st_mode)) return unlinkat(at, name, 0) && errno != ENOENT ? -1 : 0;
+    if (depth > 256) return -1;
+    int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    struct stat ds;
+    if (fstat(fd, &ds) || ds.st_ino != st.st_ino || ds.st_dev != dev || (mnt && droida_mnt_of(fd, "") != mnt)) { close(fd); return -1; }    /* swapped meanwhile */
+    DIR *d = fdopendir(fd);
+    if (!d) { close(fd); return -1; }
+    int bad = 0;
+    for (struct dirent *e; (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (droida_rm_tree(dirfd(d), e->d_name, dev, mnt, depth + 1)) bad = 1;
+    }
+    closedir(d);
+    if (bad) return -1;
+    return unlinkat(at, name, AT_REMOVEDIR) && errno != ENOENT ? -1 : 0;
+}
+
+/* ---- running programs ---- */
+
+/* the launcher must be root's, a regular file nobody else can change, and executable */
+static int prog_ok(void) {
+    struct stat st;
+    return !lstat(DROIDA_PROG, &st) && S_ISREG(st.st_mode) && DROIDA_ROOT_OK(st) && (st.st_mode & S_IXUSR);
+}
+
+static int systemctl(const char *verb, uid_t uid) {
+    char unit[64];
+    if (droida_unit(uid, unit, sizeof unit)) return -1;
+    const char *const argv[] = { DROIDA_SYSTEMCTL, verb, unit, NULL };
+    return admin_run(argv);
+}
+
+static int lord_droid(const char *verb, uid_t uid, const char *render, int mic) {
+    char u[16];
+    snprintf(u, sizeof u, "%u", (unsigned)uid);
+    const char *argv[10];
+    int k = 0;
+    argv[k++] = DROIDA_PROG;
+    argv[k++] = verb;
+    if (!strcmp(verb, "start")) {
+        argv[k++] = "--multiwin";
+        if (render && render[0]) { argv[k++] = "--gpu"; argv[k++] = render; }
+        if (mic) argv[k++] = "--mic";
+    }
+    argv[k++] = u;
+    argv[k] = NULL;
+    return admin_run(argv);
+}
+
+/* ---- X1: binder ---- */
+
+/* the three nodes: character devices, root's, nobody else may open them (a Waydroid run made them 0666: put back) */
+static int binder_nodes(void) {
+    static const char *const nodes[] = { "binder", "hwbinder", "vndbinder", NULL };
+    int dfd = open(DROIDA_DEV, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dfd < 0) return -1;
+    int bad = 0;
+    for (int i = 0; nodes[i]; i++) {
+        struct stat st;
+        if (fstatat(dfd, nodes[i], &st, AT_SYMLINK_NOFOLLOW) || !DROIDA_NODE_OK(st)) { bad = 1; continue; }
+        if (st.st_uid != DROIDA_ROOT_UID || (st.st_mode & 077)) {
+            if (fchmodat(dfd, nodes[i], 0600, 0) || (st.st_uid != DROIDA_ROOT_UID && fchownat(dfd, nodes[i], DROIDA_ROOT_UID, 0, AT_SYMLINK_NOFOLLOW))) bad = 1;
+            else admin_log("android.binderTightened", "node", nodes[i], NULL);
+        }
+    }
+    close(dfd);
+    return bad ? -1 : 0;
+}
+
+/* 0 ready; -1 modprobe failed (code set); -2 the nodes aren't right */
+static int binder_load(void) {
+    if (binder_nodes() == 0) return 0;
+    const char *const b[] = { DROIDA_MODPROBE, "binder_linux", "devices=binder,hwbinder,vndbinder", NULL };
+    const char *const n[] = { DROIDA_MODPROBE, "-a", "ip6_tables", "ip6table_filter", "ip6table_mangle", "ip6table_raw", "dummy", NULL };
+    if (admin_run(b)) return -1;
+    if (admin_run(n)) return -1;
+    return binder_nodes() ? -2 : 0;
+}
+
+void droid_act_binder(const AdminReq *r, const char *arg, size_t len) {
+    (void)r; (void)arg;
+    if (len) { admin_err("admin.invalidArgument", NULL); return; }
+    int b = binder_load();
+    if (b == -1) admin_err("android.binderFailed", NULL);
+    else if (b) admin_err("android.binderMissing", NULL);
+    else admin_ok("android.binderReady", NULL);
+}
+
+/* ---- X2: images ---- */
+
+/* root's folder for the images, made if missing: a directory root owns that nobody else may write */
+static int root_dir_at(int parent, const char *name) {
+    if (mkdirat(parent, name, 0755) && errno != EEXIST) return -1;
+    int fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (fd >= 0 && (fstat(fd, &st) || !DROIDA_ROOT_OK(st))) { close(fd); return -1; }
+    return fd;
+}
+static int images_dir(void) {
+    char parent[sizeof DROIDA_VAR];
+    snprintf(parent, sizeof parent, "%s", DROIDA_VAR);
+    char *slash = strrchr(parent, '/');
+    if (!slash || slash == parent) return -1;
+    *slash = 0;
+    if (mkdir(parent, 0755) && errno != EEXIST) return -1;
+    int pfd = open(parent, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);      /* /var/lib/lordos: the package's */
+    if (pfd < 0) return -1;
+    int vfd = root_dir_at(pfd, slash + 1);
+    close(pfd);
+    if (vfd < 0) return -1;
+    int ifd = root_dir_at(vfd, "images");
+    close(vfd);
+    return ifd;
+}
+
+/* the whole small file (≤ cap) into buf; its length, or -1 */
+static ssize_t read_small(int fd, char *buf, size_t cap) {
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || (size_t)st.st_size >= cap) return -1;
+    size_t n = 0;
+    for (ssize_t k; n < cap - 1 && (k = read(fd, buf + n, cap - 1 - n)) != 0;) {
+        if (k < 0) { if (errno == EINTR) continue; return -1; }
+        n += (size_t)k;
+    }
+    if (n != (size_t)st.st_size) return -1;
+    buf[n] = 0;
+    return (ssize_t)n;
+}
+
+/* As the person (their file-system ids): the staging folder, walked from their home one name at a time without links,
+ * and the three files in it. Every descriptor opened O_NONBLOCK (a FIFO doesn't hang the helper); -1 on any failure. */
+static int open_staged(const AdminReq *r, const char *file, int *sums, int *sig, int *img) {
+    *sums = *sig = *img = -1;
+    setfsgid(r->gid);
+    setfsuid(r->uid);
+    int fd = r->home && r->home[0] == '/' ? open(r->home, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+    char path[] = DROIDA_STAGE;
+    for (char *s = path, *e; fd >= 0 && s && *s; s = e ? e + 1 : NULL) {
+        e = strchr(s, '/');
+        if (e) *e = 0;
+        int nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        close(fd);
+        fd = nfd;
+        struct statfs sf;                                    /* a FUSE file system the person runs could stall root */
+        if (fd >= 0 && (fstatfs(fd, &sf) || sf.f_type == 0x65735546)) { close(fd); fd = -1; }
+    }
+    if (fd >= 0) {
+        *sums = openat(fd, DROIDA_SUMS, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        *sig = openat(fd, DROIDA_SIG, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        *img = openat(fd, file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        close(fd);
+    }
+    setfsuid(DROIDA_ROOT_UID);
+    setfsgid(0);
+    if (*sums >= 0 && *sig >= 0 && *img >= 0) return 0;
+    if (*sums >= 0) close(*sums);
+    if (*sig >= 0) close(*sig);
+    if (*img >= 0) close(*img);
+    *sums = *sig = *img = -1;
+    return -1;
+}
+
+void droid_act_image_install(const AdminReq *r, const char *arg, size_t len) {
+    int slot = droida_slot(arg, len);
+    if (slot < 0) { admin_err("android.badSlot", NULL); return; }
+    const char *file = droida_slot_file(slot), *target = droida_slot_target(slot);
+    int sfd, gfd, ifd;
+    if (open_staged(r, file, &sfd, &gfd, &ifd)) { admin_err("android.noImageFile", "name", file, NULL); return; }
+    char *sums = malloc(IMG_SUMS_MAX + 1), sig[IMG_SIG_MAX + 1];
+    ssize_t sn = sums ? read_small(sfd, sums, IMG_SUMS_MAX + 1) : -1, gn = read_small(gfd, sig, sizeof sig);
+    close(sfd);
+    close(gfd);
+    uint8_t want[32];
+    if (sn < 0 || gn < 0 || img_sig_verify((const uint8_t *)sums, (size_t)sn, sig, (size_t)gn, DROIDA_KEY)) {
+        free(sums); close(ifd); admin_err("android.badList", NULL); return;
+    }
+    int found = img_sums_find(sums, (size_t)sn, file, want);
+    free(sums);
+    if (found) { close(ifd); admin_err("android.notListed", "name", file, NULL); return; }
+    struct stat st;
+    if (fstat(ifd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0) { close(ifd); admin_err("android.noImageFile", "name", file, NULL); return; }
+    uint64_t size = (uint64_t)st.st_size;
+    if (size > droida_slot_max(slot)) { close(ifd); admin_err("android.imageTooBig", "name", file, NULL); return; }
+    int flags = fcntl(ifd, F_GETFL);
+    if (flags >= 0) fcntl(ifd, F_SETFL, flags & ~O_NONBLOCK);
+    int dfd = images_dir();
+    if (dfd < 0) { close(ifd); admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL); return; }
+    /* one writer of the images folder at a time, installs and downloads alike: the temporary name is ours alone */
+    int lk = openat(dfd, ".get.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (lk < 0 || flock(lk, LOCK_EX | LOCK_NB)) { if (lk >= 0) close(lk); close(ifd); close(dfd); admin_err("android.imageBusy", NULL); return; }
+    char tmp[64];
+    snprintf(tmp, sizeof tmp, ".%s.new", target);
+    unlinkat(dfd, tmp, 0);
+    int ofd = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (ofd < 0) { close(ifd); close(lk); close(dfd); admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL); return; }
+    Sha256 h;
+    sha256_init(&h);
+    enum { BUF = 1 << 20 };
+    char *buf = malloc(BUF);
+    uint64_t done = 0;
+    int bad = !buf, last = -1;
+    while (!bad) {
+        ssize_t k = read(ifd, buf, BUF);
+        if (k < 0) { if (errno == EINTR) continue; bad = 1; break; }
+        if (k == 0) break;
+        if (done + (uint64_t)k > size) { bad = 2; break; }       /* it grew while copied: not the file that was checked */
+        sha256_update(&h, buf, (size_t)k);
+        for (ssize_t o = 0; o < k;) {
+            ssize_t w = write(ofd, buf + o, (size_t)(k - o));
+            if (w < 0 && errno == EINTR) continue;
+            if (w <= 0) { bad = 1; break; }
+            o += w;
+        }
+        done += (uint64_t)k;
+        int pct = (int)(done * 100 / size);
+        if (pct != last) { last = pct; admin_say("PROGRESS", "%d", pct); }    /* i18n-ok: parsed by sdk/admin.js */
+    }
+    free(buf);
+    close(ifd);
+    uint8_t got[32];
+    sha256_final(&h, got);
+    if (!bad && done != size) bad = 2;
+    if (!bad && memcmp(got, want, 32)) bad = 3;
+    if (!bad && (fsync(ofd) || fchmod(ofd, 0644))) bad = 1;
+    if (close(ofd)) bad = bad ? bad : 1;
+    if (!bad && renameat(dfd, tmp, dfd, target)) bad = 1;
+    if (bad) unlinkat(dfd, tmp, 0);
+    else fsync(dfd);
+    close(lk);
+    close(dfd);
+    if (bad == 3 || bad == 2) admin_err("android.imageMismatch", "name", file, NULL);
+    else if (bad) admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL);
+    else admin_ok("android.imageInstalled", "slot", arg, NULL);
+}
+
+/* ---- X11: the images from LordOS's own host ----
+ *
+ * The URL is built here from compiled-in parts only: https://lordos.org/android/<series>/ + SHA256SUMS, SHA256SUMS.sig
+ * and the slot's file name. fetch_batch's child (nobody, in the Store's network scope) brings the bytes; root writes
+ * them under images/, checks the list's signature with the release key and the image's whole SHA-256 against it, and
+ * only then renames it into place. A cut download is continued next time (its .part is kept). */
+static void get_progress(uint64_t done, uint64_t total, void *ud) {
+    int *last = ud;
+    int pct = total ? (int)(done * 100 / total) : 0;
+    if (pct == *last) return;
+    *last = pct;
+    admin_say("PROGRESS", "%d", pct);                   /* i18n-ok: parsed by sdk/admin.js */
+}
+
+static int fetch_reason(const FetchItem *it, char *why, size_t n) {
+    if (it->status == 404) return 1;                    /* not published (yet) */
+    snprintf(why, n, "%s", it->err[0] ? it->err : it->status ? "status" : "connect");
+    return 0;
+}
+
+static char *read_root_small(const char *path, size_t cap, ssize_t *n) {
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    char *b = fd >= 0 ? malloc(cap) : NULL;
+    struct stat st;
+    *n = -1;
+    if (b && !fstat(fd, &st) && DROIDA_ROOT_OK(st)) *n = read_small(fd, b, cap);
+    if (fd >= 0) close(fd);
+    if (*n < 0) { free(b); return NULL; }
+    return b;
+}
+
+/* X11's leftovers in the images folder, under .get.lock: the list, its signature and an unverified image (".get") are
+ * never kept; a cut download (".get.part") only for DROIDA_PART_AGE, so it can be resumed. Links are only unlinked. */
+static void images_tidy(int dfd) {
+    unlinkat(dfd, ".sums.get", 0);
+    unlinkat(dfd, ".sig.get", 0);
+    for (int s = 0; s < DROIDA_SLOTS; s++) {
+        char n[64];
+        snprintf(n, sizeof n, ".%s.get", droida_slot_target(s));
+        unlinkat(dfd, n, 0);
+        snprintf(n, sizeof n, ".%s.get.part", droida_slot_target(s));
+        struct stat st;
+        if (!fstatat(dfd, n, &st, AT_SYMLINK_NOFOLLOW) &&
+            (!S_ISREG(st.st_mode) || !DROIDA_ROOT_OK(st) || time(NULL) - st.st_mtime > DROIDA_PART_AGE)) unlinkat(dfd, n, 0);
+    }
+}
+
+/* the space a download of `slot` still needs: its cap less what a kept part already holds, and DROIDA_FREE_KEEP */
+static int images_room(int dfd, int slot, uint64_t *need, uint64_t *avail) {
+    char n[64];
+    snprintf(n, sizeof n, ".%s.get.part", droida_slot_target(slot));
+    struct stat st;
+    uint64_t have = !fstatat(dfd, n, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) ? (uint64_t)st.st_size : 0;
+    uint64_t cap = droida_slot_max(slot);
+    *need = (cap > have ? cap - have : 0) + DROIDA_FREE_KEEP;
+#ifdef DROIDA_TEST
+    *avail = droida_test_avail;                 /* tests/droid_admin_test.c: no real disk of 7 GB needed */
+#else
+    struct statvfs vf;
+    *avail = !fstatvfs(dfd, &vf) ? (uint64_t)vf.f_bavail * vf.f_frsize : 0;
+#endif
+    return *avail >= *need;
+}
+
+void droid_act_image_get(const AdminReq *r, const char *arg, size_t len) {
+    (void)r;
+    int slot = droida_slot(arg, len);
+    if (slot < 0) { admin_err("android.badSlot", NULL); return; }
+    const char *file = droida_slot_file(slot), *target = droida_slot_target(slot);
+    int dfd = images_dir();
+    if (dfd < 0) { admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL); return; }
+    int lk = openat(dfd, ".get.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (lk < 0 || flock(lk, LOCK_EX | LOCK_NB)) { if (lk >= 0) close(lk); close(dfd); admin_err("android.imageBusy", NULL); return; }
+    images_tidy(dfd);
+    uint64_t need = 0, avail = 0;
+    if (!images_room(dfd, slot, &need, &avail)) {
+        close(lk); close(dfd);
+        admin_err("android.noSpace", "need", lerr_int((long long)((need + (1ULL << 30) - 1) >> 30)), NULL);   /* GB, rounded up */
+        return;
+    }
+    FetchItem it[2];
+    memset(it, 0, sizeof it);
+    snprintf(it[0].url, sizeof it[0].url, "%s%s", DROIDA_IMAGE_BASE, DROIDA_SUMS);
+    snprintf(it[0].dest, sizeof it[0].dest, "%s/images/.sums.get", DROIDA_VAR);
+    it[0].max = IMG_SUMS_MAX;
+    snprintf(it[1].url, sizeof it[1].url, "%s%s", DROIDA_IMAGE_BASE, DROIDA_SIG);
+    snprintf(it[1].dest, sizeof it[1].dest, "%s/images/.sig.get", DROIDA_VAR);
+    it[1].max = IMG_SIG_MAX;
+    fetch_batch(it, 2, NULL, NULL);
+    char why[200] = "";
+    ssize_t sn = -1, gn = -1;
+    char *sums = NULL, *sig = NULL;
+    int gone = 0;
+    for (int i = 0; i < 2 && !why[0] && !gone; i++) if (it[i].status != 200) gone = fetch_reason(&it[i], why, sizeof why);
+    if (!gone && !why[0]) {
+        sums = read_root_small(it[0].dest, IMG_SUMS_MAX + 1, &sn);
+        sig = read_root_small(it[1].dest, IMG_SIG_MAX + 1, &gn);
+    }
+    unlinkat(dfd, ".sums.get", 0);
+    unlinkat(dfd, ".sig.get", 0);
+    uint8_t want[32];
+    int code = gone ? 1 : why[0] ? 2 : !sums || !sig || img_sig_verify((const uint8_t *)sums, (size_t)sn, sig, (size_t)gn, DROIDA_KEY) ? 3
+             : img_sums_find(sums, (size_t)sn, file, want) ? 4 : 0;
+    free(sums);
+    free(sig);
+    if (code) {
+        close(lk); close(dfd);
+        if (code == 1) admin_err("android.imagesUnavailable", NULL);
+        else if (code == 2) admin_err("android.downloadFailed", "reason", why, NULL);
+        else if (code == 3) admin_err("android.badList", NULL);
+        else admin_err("android.notListed", "name", file, NULL);
+        return;
+    }
+    FetchItem im;
+    memset(&im, 0, sizeof im);
+    snprintf(im.url, sizeof im.url, "%s%s", DROIDA_IMAGE_BASE, file);
+    snprintf(im.dest, sizeof im.dest, "%s/images/.%s.get", DROIDA_VAR, target);
+    im.max = droida_slot_max(slot);
+    im.resume = 1;
+    int last = -1;
+    fetch_batch(&im, 1, get_progress, &last);
+    char got_name[64];
+    snprintf(got_name, sizeof got_name, ".%s.get", target);
+    int bad = 0;
+    if (im.status != 200) bad = fetch_reason(&im, why, sizeof why) ? 1 : 2;
+    else if (memcmp(im.sha256, want, 32)) bad = 3;
+    else {
+        struct stat st;
+        int fd = openat(dfd, got_name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || fchmod(fd, 0644) || fsync(fd) || renameat(dfd, got_name, dfd, target)) bad = 4;
+        if (fd >= 0) close(fd);
+    }
+    if (bad) unlinkat(dfd, got_name, 0);         /* never an unverified image; a cut one stays as .part (images_tidy) */
+    if (bad == 3 || bad == 4) {                  /* the wrong bytes: nothing of them is resumed */
+        char part[80];
+        snprintf(part, sizeof part, "%s.part", got_name);
+        unlinkat(dfd, part, 0);
+    }
+    else fsync(dfd);
+    close(lk);
+    close(dfd);
+    if (bad == 1) admin_err("android.imagesUnavailable", NULL);
+    else if (bad == 2) admin_err("android.downloadFailed", "reason", why, NULL);
+    else if (bad == 3) admin_err("android.imageMismatch", "name", file, NULL);
+    else if (bad) admin_err("sys.writeFailed", "path", DROIDA_VAR "/images", NULL);
+    else admin_ok("android.imageInstalled", "slot", arg, NULL);
+}
+
+/* both images there, root's regular files */
+static int images_ready(void) {
+    int dfd = images_dir();
+    if (dfd < 0) return 0;
+    int ok = 1;
+    for (int s = 0; s < DROIDA_SLOTS; s++) {
+        struct stat st;
+        if (fstatat(dfd, droida_slot_target(s), &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || !DROIDA_ROOT_OK(st) || st.st_size <= 0) ok = 0;
+    }
+    close(dfd);
+    return ok;
+}
+
+/* ---- X3: start, stop; the lifecycle's freeze ---- */
+
+static int person_ok(const AdminReq *r) {
+    if (droida_uid_ok(r->uid)) return 1;
+    admin_err("android.badPerson", NULL);
+    return 0;
+}
+
+/* the person's Android is started, stopped or removed by one action at a time (a start never mounts while a removal
+ * walks the tree): an exclusive lock on DROIDA_VAR/.<uid>.lock, held until the action ends; -1 if it can't be had */
+static int uid_lock(uid_t uid) {
+    if (mkdir(DROIDA_VAR, 0755) && errno != EEXIST) return -1;
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (vfd < 0 || fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { if (vfd >= 0) close(vfd); return -1; }
+    char n[32];
+    snprintf(n, sizeof n, ".%u.lock", (unsigned)uid);
+    int fd = openat(vfd, n, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    close(vfd);
+    while (fd >= 0 && flock(fd, LOCK_EX)) if (errno != EINTR) { close(fd); fd = -1; }
+    return fd;
+}
+
+static void start_locked(const AdminReq *r, const char *arg, size_t len) {
+    char render[16];
+    int mic = 0;
+    if (droida_start_arg(arg, len, render, &mic)) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
+    int frozen = 0;
+    if (droida_running(r->uid, &frozen)) {
+        if (frozen && systemctl("thaw", r->uid)) { admin_err("android.startFailed", NULL); return; }
+        admin_ok("android.running", NULL);
+        return;
+    }
+    if (!images_ready()) { admin_err("android.noImages", NULL); return; }
+    int b = binder_load();
+    if (b) { admin_err(b == -1 ? "android.binderFailed" : "android.binderMissing", NULL); return; }
+    if (lord_droid("start", r->uid, render, mic)) { admin_err("android.startFailed", NULL); return; }
+    admin_ok("android.started", NULL);
+}
+void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.startFailed", NULL); return; }
+    start_locked(r, arg, len);
+    close(lk);
+}
+
+/* thaw (a frozen service can't shut down), then lord-droid stop; 0 or -1 */
+static int stop_uid(uid_t uid) {
+    int frozen = 0;
+    if (!droida_running(uid, &frozen)) return 0;
+    if (frozen) systemctl("thaw", uid);
+    /* the launcher's own stop; without it (the package went away under a running Android) the unit itself */
+    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0) : systemctl("stop", uid);
+    return rc ? -1 : 0;
+}
+
+void droid_act_stop(const AdminReq *r, const char *arg, size_t len) {
+    (void)arg;
+    if (len) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    if (stop_uid(r->uid)) admin_err("android.stopFailed", NULL);
+    else admin_ok("android.stopped", NULL);
+}
+
+void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
+    int on = droida_onoff(arg, len);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    int frozen = 0;
+    if (!droida_running(r->uid, &frozen)) { admin_err("android.notRunning", NULL); return; }
+    if (frozen != on && systemctl(on ? "freeze" : "thaw", r->uid)) { admin_err("android.freezeFailed", NULL); return; }
+    admin_ok(on ? "android.frozen" : "android.thawed", NULL);
+}
+
+/* ---- X28: the microphone ---- */
+
+void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
+    int on = droida_onoff(arg, len);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    if (!droida_running(r->uid, NULL)) { admin_err("android.notRunning", NULL); return; }
+    if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
+    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0)) { admin_err("android.micFailed", NULL); return; }
+    admin_ok(on ? "android.micOn" : "android.micOff", NULL);
+}
+
+/* ---- X5: remove ---- */
+
+static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
+    int all = droida_remove_arg(arg, len);
+    if (all < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    if (all && !r->admin) { admin_err("admin.notAdmin", "user", r->user ? r->user : "", NULL); return; }
+    if (all && droida_others_running(r->uid)) { admin_err("android.othersRunning", NULL); return; }
+    if (stop_uid(r->uid)) { admin_err("android.stopFailed", NULL); return; }
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) { if (errno == ENOENT) admin_ok("android.removed", NULL); else admin_err("android.removeFailed", NULL); return; }
+    struct stat st;
+    int bad = fstat(vfd, &st) || !DROIDA_ROOT_OK(st);
+    char u[16];
+    snprintf(u, sizeof u, "%u", (unsigned)r->uid);
+    uint64_t mnt = bad ? 0 : droida_mnt_of(vfd, "");
+    if (!bad && droida_rm_tree(vfd, u, st.st_dev, mnt, 0)) bad = 1;
+    if (!bad && all && droida_rm_tree(vfd, "images", st.st_dev, mnt, 0)) bad = 1;
+    close(vfd);
+    if (bad) admin_err("android.removeFailed", NULL);
+    else admin_ok("android.removed", NULL);
+}
+void droid_act_remove(const AdminReq *r, const char *arg, size_t len) {
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.removeFailed", NULL); return; }
+    remove_locked(r, arg, len);
+    close(lk);
+}
+
+/* ---- the session ends ---- */
+
+void droid_session_sweep(uid_t uid) {
+    if (!droida_uid_ok(uid) || !droida_running(uid, NULL)) return;
+    /* a grandchild nobody waits for: Android takes up to its TimeoutStopSec to shut down, and the helper may be on its way
+     * out (its own children get SIGTERM when it dies; this one is reparented first) */
+    pid_t p = fork();
+    if (p == 0) {
+        if (fork() != 0) _exit(0);
+        setsid();
+        prctl(PR_SET_PDEATHSIG, 0);
+        signal(SIGTERM, SIG_DFL);
+        syscall(SYS_close_range, 3, ~0u, 0);
+        int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+        if (null >= 0) { dup2(null, 0); dup2(null, 1); }
+        stop_uid(uid);
+        _exit(0);
+    }
+    if (p > 0) while (waitpid(p, NULL, 0) < 0 && errno == EINTR) {}
+}

@@ -47,6 +47,7 @@
 #include "lan/share_admin.h"
 #include "remote/sgrant_admin.h"
 #include "monitor/proc_admin.h"
+#include "droid/droid_admin.h"
 #include "localename.h"
 
 #include <ctype.h>
@@ -438,6 +439,7 @@ static const struct { const char *name; ActionFn fn; int flags; } actions[] = {
     PROC_ADMIN_ACTIONS
     SHARE_ADMIN_ACTIONS
     SGRANT_ADMIN_ACTIONS
+    ANDROID_ADMIN_ACTIONS
 #endif /* LORD_NETD: other modules' actions go above this line */
 };
 #define N_ACTIONS (sizeof actions / sizeof actions[0])
@@ -826,6 +828,7 @@ static void helper(int fd, const char *user) {
     /* Machines' bridged networks (vm_admin.h) a crashed session left, if no machine holds them */
     vm_net_sweep(req.uid);
     vm_gvt_sweep(req.uid);
+    droid_session_sweep(req.uid);       /* an Android a crashed session left behind (droid/droid_admin.h) */
 #endif
     struct sigaction term = { .sa_handler = on_term };     /* no SA_RESTART: poll returns, the loop ends and sweeps */
     sigaction(SIGTERM, &term, NULL);
@@ -873,6 +876,7 @@ static void helper(int fd, const char *user) {
 #ifndef LORD_NETD
     vm_net_sweep(req.uid);
     vm_gvt_sweep(req.uid);
+    droid_session_sweep(req.uid);       /* logout: the person's Android stops with the session */
 #endif
     _exit(0);
 }

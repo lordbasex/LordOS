@@ -1406,5 +1406,7 @@
   "dock.cube.why.display": "Su šiuo ekranų išdėstymu dar neprieinama.",
   "dock.cube.why.prompt": "Ne tada, kai atviras sistemos klausimas.",
   "dock.cube.why.locked": "Ne užrakinimo ekrane.",
-  "dock.cube.why.agent": "Ne tada, kai darbalaukyje dirba DI agentas."
+  "dock.cube.why.agent": "Ne tada, kai darbalaukyje dirba DI agentas.",
+  "section.android": "Android",
+  "keywords.android": "android programos telefonas mobilusis apk f-droid google play konteineris mikrofonas bendrinamas aplankas"
 }

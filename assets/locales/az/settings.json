@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Bu ekran düzülüşü ilə hələ mövcud deyil.",
   "dock.cube.why.prompt": "Sistem sualı açıq olanda olmaz.",
   "dock.cube.why.locked": "Kilid ekranında olmaz.",
-  "dock.cube.why.agent": "Süni intellekt agenti iş masasında işləyəndə olmaz."
+  "dock.cube.why.agent": "Süni intellekt agenti iş masasında işləyəndə olmaz.",
+  "section.android": "Android",
+  "keywords.android": "android tətbiqlər telefon mobil apk f-droid google play konteyner mikrofon paylaşılan qovluq"
 }

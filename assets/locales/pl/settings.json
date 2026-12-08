@@ -1406,5 +1406,7 @@
   "dock.cube.why.display": "Jeszcze niedostępna przy tym układzie ekranów.",
   "dock.cube.why.prompt": "Nie, gdy otwarte jest pytanie systemu.",
   "dock.cube.why.locked": "Nie na ekranie blokady.",
-  "dock.cube.why.agent": "Nie, gdy agent AI pracuje na pulpicie."
+  "dock.cube.why.agent": "Nie, gdy agent AI pracuje na pulpicie.",
+  "section.android": "Android",
+  "keywords.android": "android aplikacje telefon komórka apk f-droid google play kontener mikrofon folder udostępniony"
 }

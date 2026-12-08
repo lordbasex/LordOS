@@ -185,5 +185,16 @@
   "install.bios.restoring": "正在恢复磁盘开头部分和 BIOS boot 分区",
   "install.bios.restored": "磁盘开头部分和 BIOS boot 分区已恢复原状",
   "install.bios.restoreFailed": "无法恢复磁盘开头部分。副本位于 {sector0} 和 {biosgrub}",
-  "install.bios.notRestored": "无法恢复磁盘开头部分"
+  "install.bios.notRestored": "无法恢复磁盘开头部分",
+  "android.binderReady": "Android 的系统模块已就绪",
+  "android.binderTightened": "Android 的 {node} 设备已重新加固",
+  "android.imageInstalled": "已安装 Android 镜像（{slot}）",
+  "android.running": "Android 正在运行",
+  "android.started": "Android 正在启动",
+  "android.stopped": "Android 已停止",
+  "android.frozen": "Android 已暂停",
+  "android.thawed": "Android 已恢复",
+  "android.micOn": "Android 可以使用麦克风",
+  "android.micOff": "Android 不能使用麦克风",
+  "android.removed": "已移除 Android"
 }

@@ -1,0 +1,75 @@
+/* js_droidsys.c — lord.android.state(): what Settings → Android, the menu bar's Android item and the lifecycle
+ * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
+ * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
+ *
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks }
+ *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
+ *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
+ *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
+ *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
+ *
+ * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions
+ * (droid/droid_admin.h), asked through lord.admin.request like every other one. The object is shared with the other
+ * lord.android members (Files' share, js_android.c): each adds its functions to the same object. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "js_droidsys.h"
+#include "../droid/droid_admin.h"
+
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static long long read_num(const char *dir, const char *file) {
+    char p[512], v[32] = "";
+    snprintf(p, sizeof p, "%s/%s", dir, file);
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, v, sizeof v - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    v[n] = 0;
+    return strtoll(v, NULL, 10);
+}
+
+static int regular(const char *p) { struct stat st; return !stat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0; }
+
+static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    uid_t uid = getuid();
+    int frozen = 0, running = droida_running(uid, &frozen);
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "installed", JS_NewBool(c, regular(DROIDA_PROG)));
+    JS_SetPropertyStr(c, o, "images", JS_NewBool(c, regular(DROIDA_VAR "/images/system.img") && regular(DROIDA_VAR "/images/vendor.img")));
+    JS_SetPropertyStr(c, o, "running", JS_NewBool(c, running));
+    JS_SetPropertyStr(c, o, "frozen", JS_NewBool(c, running && frozen));
+    char unit[64], dir[256];
+    long long mem = 0, tasks = 0;
+    if (running && !droida_unit(uid, unit, sizeof unit)) {
+        snprintf(dir, sizeof dir, "%s/%s", DROIDA_CGROUP, unit);
+        mem = read_num(dir, "memory.current");
+        tasks = read_num(dir, "pids.current");
+    }
+    JS_SetPropertyStr(c, o, "memoryMiB", JS_NewInt64(c, mem / 1048576));
+    JS_SetPropertyStr(c, o, "tasks", JS_NewInt64(c, tasks));
+    return o;
+}
+
+static const JSCFunctionListEntry funcs[] = {
+    JS_CFUNC_DEF("state", 0, f_state),
+};
+
+void js_droidsys_register(JSContext *c, JSValue lord) {
+    JSValue o = JS_GetPropertyStr(c, lord, "android");
+    if (!JS_IsObject(o)) {
+        JS_FreeValue(c, o);
+        o = JS_NewObject(c);
+        JS_SetPropertyStr(c, lord, "android", JS_DupValue(c, o));
+    }
+    JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
+    JS_FreeValue(c, o);
+}

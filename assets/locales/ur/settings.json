@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "اسکرینوں کی اس ترتیب کے ساتھ ابھی دستیاب نہیں۔",
   "dock.cube.why.prompt": "سسٹم کا سوال کھلا ہونے پر نہیں۔",
   "dock.cube.why.locked": "لاک اسکرین پر نہیں۔",
-  "dock.cube.why.agent": "جب کوئی اے آئی ایجنٹ ڈیسک ٹاپ پر کام کر رہا ہو تو نہیں۔"
+  "dock.cube.why.agent": "جب کوئی اے آئی ایجنٹ ڈیسک ٹاپ پر کام کر رہا ہو تو نہیں۔",
+  "section.android": "Android",
+  "keywords.android": "android ایپس فون موبائل apk f-droid google play کنٹینر مائیکروفون مشترکہ فولڈر"
 }

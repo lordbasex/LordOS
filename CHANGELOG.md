@@ -36,6 +36,51 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
+- **Android apps, stage A1 (in development; approved by the maintainer on 2026-12-07; LordOS-bridge `docs/ANDROID.md`
+  §2, §6, §7 and `docs/PHASES.md` A1, hooks X1–X3, X5, X7 state, X11, X12, X28).** The LordOS side of "Turn on
+  Android apps":
+  - **Settings → Android** (`apps/settings/Android.jsx`; person-only, so an AI agent never changes it): the switch,
+    which installs `lordos-bridge-android`, loads the binder modules and downloads LordOS's own Android images; what
+    Android is doing now and its memory; "Stop when unused for" (5, 10, 15, 30 or 60 minutes, default 10); the apps
+    allowed to keep Android running in the background; the microphone (off by default); the shared folder `~/Android`
+    with "Open in Files"; and "Remove My Android Data" / "Remove Android Completely" (administrators). The confirmation
+    says that Android's data is deleted for good and can't go to the Trash; the person's `~/Android` goes to the Trash.
+    Strings in all 35 languages, with the `android.*` error and status codes.
+  - **Eight closed admin actions** (`server/src/droid/droid_admin.c`). The uid always comes from the session; programs,
+    folders, the unit, the module list and the URL are fixed; arguments are closed words checked as root.
+    - `android-binder` loads `binder_linux` (binder, hwbinder, vndbinder) and the fixed netfilter/dummy modules, and
+      keeps the nodes root 0600.
+    - `android-image-install` and `android-image-get` take `system|vendor`. They install an image only if its SHA-256
+      is in a `SHA256SUMS` signed with the LordOS release key (Ed25519, the Imager's check). Caps: 6 GiB system, 2 GiB
+      vendor. Hashed while copied, renamed into `/var/lib/lordos/android/images` only on a match, and a mismatch keeps
+      the old image. The person's files are opened as the person without following links. The download comes from
+      `https://lordos.org/android/lineage-23.2/`, fetched as nobody with resume, one at a time, for administrators
+      only. Free space is checked first (the cap plus 1 GB, `android.noSpace`). An unverified download is never kept,
+      and a cut one only for 24 h. The switch fetches the images before installing anything else. Nothing is
+      published there yet, so the switch says "LordOS's Android images aren't available yet" and installs nothing.
+    - `android-start [gpu=renderD<n>] [mic=on]`, `android-stop`, `android-freeze on|off` and `android-mic on|off` run
+      `/usr/lib/lordos/bin/lord-droid` (root-owned and not writable by others) or `systemctl freeze|thaw` on
+      `lordos-android-<uid>.service`.
+    - `android-remove data|all` deletes `/var/lib/lordos/android/<uid>` without following links or crossing file
+      systems. `all`, for administrators, also deletes the images, and is refused while another person's Android runs.
+    - The person's Android stops at logout, and one left by a crashed session is stopped by the next session.
+  - **On-demand lifecycle** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`). Opening an Android app
+    (`waydroid.<package>`) starts Android or thaws it. Android is paused (cgroup freeze, memory kept) 5 s after its
+    last window closes and stops after the chosen idle time, unless an app is allowed in the background. A menu bar
+    item shows "Android is running · N MB" or "Android is paused", with Stop and Settings, only while Android is
+    running or paused.
+  - **`lord.android.state()`** (`server/src/ui/js_droidsys.c`, read-only, no arguments): installed, images, running,
+    frozen, memory and tasks, read from `/var/lib/lordos/android` and the unit's cgroup. It shares the one `lord.android`
+    object with Share.
+  - **`~/.local/share/lordos/android`** is now in `fsops_protected`.
+  - Tests: `build/droid-admin-test` (every refusal runs nothing; binder; signed images, tampering, links, FIFOs, caps;
+    the download against a local fixture; start/stop/freeze/mic; remove keeps other people's data and doesn't follow
+    links), `tests/android_sys_model_test.mjs` (23 cases) and new `build/fsops-test` cases.
+  - Not yet: X4 `android-binder-fds` (to be built with X8), the Monitor row, X27 (naming Android's microphone use in
+    the capture indicator; the system-wide indicator is not yet checked with Android on the VM), and published images.
+  - The paper (§10.3, en, es, pt) and `docs/PAPER-VALIDATION.md` now say these are written on a branch, not in a
+    release; the FAQ gets "Can LordOS run Android apps?" (in development).
+
 - **Files between LordOS and Android apps, LordOS's side (in development; approved by the maintainer on 2026-12-07, hooks
   S1, S2, S4, S6 and S7 of LordBridge's `docs/proto/android-share-dnd.md`).** Drop files from Files, the desktop or a Linux
   app onto an Android app's window, or pick Files → **Share with an Android App**, and the app opens its own "send to"

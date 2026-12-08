@@ -194,5 +194,16 @@
   "install.bios.restoring": "در حال بازگرداندن ابتدای دیسک و پارتیشن راه‌اندازی BIOS",
   "install.bios.restored": "ابتدای دیسک و پارتیشن راه‌اندازی BIOS مثل قبل شد",
   "install.bios.restoreFailed": "ابتدای دیسک بازگردانده نشد. نسخه‌ها در {sector0} و {biosgrub} هستند",
-  "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد"
+  "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد",
+  "android.binderReady": "ماژول‌های سیستمی Android آماده‌اند",
+  "android.binderTightened": "دستگاه {node} در Android دوباره محافظت شد",
+  "android.imageInstalled": "ایمیج Android نصب شد ({slot})",
+  "android.running": "Android در حال اجراست",
+  "android.started": "Android در حال شروع است",
+  "android.stopped": "Android متوقف شد",
+  "android.frozen": "Android مکث شده است",
+  "android.thawed": "Android ادامه یافت",
+  "android.micOn": "Android می‌تواند از میکروفون استفاده کند",
+  "android.micOff": "Android نمی‌تواند از میکروفون استفاده کند",
+  "android.removed": "Android حذف شد"
 }

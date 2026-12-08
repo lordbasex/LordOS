@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "स्क्रीनों की इस व्यवस्था के साथ अभी उपलब्ध नहीं।",
   "dock.cube.why.prompt": "सिस्टम का कोई प्रश्न खुला हो तब नहीं।",
   "dock.cube.why.locked": "लॉक स्क्रीन पर नहीं।",
-  "dock.cube.why.agent": "जब कोई AI एजेंट डेस्कटॉप पर काम कर रहा हो तब नहीं।"
+  "dock.cube.why.agent": "जब कोई AI एजेंट डेस्कटॉप पर काम कर रहा हो तब नहीं।",
+  "section.android": "Android",
+  "keywords.android": "android ऐप्स फ़ोन मोबाइल apk f-droid google play कंटेनर माइक्रोफ़ोन साझा फ़ोल्डर"
 }

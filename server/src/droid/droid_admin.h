@@ -1,0 +1,139 @@
+/* droid_admin.h — Android's closed actions in the admin helper (LordOS-bridge docs/ANDROID.md §2, §6, §7 and
+ * docs/PHASES.md A1, hooks X1, X2, X3 and X5; the lifecycle's freeze; approved by the maintainer on 2026-12-07;
+ * AGENTS.md "Android (stage A1)"). The person's uid always comes from the session (AdminReq), never from an argument;
+ * every program and folder is fixed here; arguments are closed words checked on this side.
+ *
+ *   android-binder               X1   modprobe binder_linux devices=binder,hwbinder,vndbinder and the fixed list
+ *                                     ip6_tables ip6table_filter ip6table_mangle ip6table_raw dummy; the three binder
+ *                                     nodes must then be character devices, and stay root 0600           admin
+ *   android-image-install <slot> X2   slot "system" or "vendor": lordos-android-<slot>.img from the person's
+ *                                     ~/.cache/lordos/android/images (opened as the person, links never followed),
+ *                                     listed in that folder's SHA256SUMS whose SHA256SUMS.sig is the LordOS release
+ *                                     key's Ed25519 signature (the Imager's check, compiled-in key); hashed while it is
+ *                                     copied into a root-owned temporary file, at most the size fstat gave and the slot's
+ *                                     cap, renamed to /var/lib/lordos/android/images/<slot>.img only if the hash matches
+ *                                                                                                         admin, fork
+ *   android-image-get <slot>     X11  the same slot from https://lordos.org/android/lineage-23.2/ (compiled-in; the
+ *                                     list and its .sig first, then the image with resume), downloaded by fetch_batch's
+ *                                     child as nobody, checked the same way, renamed into place only when it matches
+ *                                                                                                         admin, fork
+ *   android-start [gpu=renderD<n>] [mic=on]  X3, X28  loads X1's modules if needed, then
+ *                                     /usr/lib/lordos/bin/lord-droid start --multiwin [--gpu renderD<n>] [--mic] <the
+ *                                     session's uid>; the microphone is off unless the person's saved choice says on;
+ *                                     a running but frozen Android is thawed instead                      anyone, fork
+ *   android-mic on|off           X28  lord-droid mic-on|mic-off <uid>: the person's microphone switch for Android
+ *                                     (person-only: lord.admin.request is refused to an AI agent's input)  anyone, fork
+ *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
+ *   android-freeze on|off        lifecycle: systemctl freeze|thaw lordos-android-<uid>.service           anyone, fork
+ *   android-remove data|all      X5   stops the person's Android, deletes /var/lib/lordos/android/<uid> (links never
+ *                                     followed, that file system only); "all" also the images, refused while another
+ *                                     person's Android runs                               data: anyone; all: admin, fork
+ *
+ * The person's Android is stopped when the session's helper ends (logout, lord-server gone) and when a new helper
+ * starts and finds one left by a session that crashed (droid_session_sweep). */
+#ifndef LORD_DROID_ADMIN_H
+#define LORD_DROID_ADMIN_H
+
+#include "../admin.h"
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
+
+#ifdef DROIDA_TEST                                         /* tests/droid_admin_test.c: fakes in a throwaway folder */
+#define DROIDA_PROG      "build/droida/bin/lord-droid"
+#define DROIDA_MODPROBE  "build/droida/bin/modprobe"
+#define DROIDA_SYSTEMCTL "build/droida/bin/systemctl"
+#define DROIDA_VAR       "build/droida/var/android"
+#define DROIDA_CGROUP    "build/droida/cgroup"
+#define DROIDA_DEV       "build/droida/dev"
+#define DROIDA_KEY       droida_test_key
+#define DROIDA_IMAGE_BASE "https://fixture.invalid/android/"
+extern uint64_t droida_test_avail;                          /* the free space images_room sees */
+#endif
+#ifndef DROIDA_PROG
+#define DROIDA_PROG      "/usr/lib/lordos/bin/lord-droid"
+#endif
+#ifndef DROIDA_MODPROBE
+#define DROIDA_MODPROBE  "/usr/sbin/modprobe"
+#endif
+#ifndef DROIDA_SYSTEMCTL
+#define DROIDA_SYSTEMCTL "/usr/bin/systemctl"
+#endif
+#ifndef DROIDA_VAR
+#define DROIDA_VAR       "/var/lib/lordos/android"          /* lord-droid's DROID_VARDIR: images/ and <uid>/ */
+#endif
+#ifndef DROIDA_CGROUP
+#define DROIDA_CGROUP    "/sys/fs/cgroup/system.slice"       /* where lordos-android-<uid>.service lives */
+#endif
+#ifndef DROIDA_DEV
+#define DROIDA_DEV       "/dev"
+#endif
+/* X11: LordOS's own images, one series at a time (LordOS-bridge docs/ANDROID-IMAGE.md); nothing is published there until
+ * the maintainer decides the signing and the source offer, so android-image-get answers android.imagesUnavailable */
+#ifndef DROIDA_IMAGE_BASE
+#define DROIDA_IMAGE_BASE "https://lordos.org/android/lineage-23.2/"
+#endif
+#define DROIDA_STAGE     ".cache/lordos/android/images"      /* under the person's home: what they downloaded */
+#define DROIDA_SUMS      "SHA256SUMS"
+#define DROIDA_SIG       "SHA256SUMS.sig"
+
+#define DROIDA_UID_MIN   1000u                              /* lord-droid's DROID_UID_MIN..MAX: people only */
+#define DROIDA_UID_MAX   (1000u + 1023u)
+#define DROIDA_SYSTEM_MAX (6ULL << 30)                      /* system.img: 6 GiB at most */
+#define DROIDA_VENDOR_MAX (2ULL << 30)                      /* vendor.img: 2 GiB */
+#define DROIDA_FREE_KEEP  (1ULL << 30)                      /* X11: free space left after a download */
+#define DROIDA_PART_AGE   (24 * 3600)                       /* X11: a cut download older than this is not resumed */
+
+enum { DROIDA_SLOT_SYSTEM = 0, DROIDA_SLOT_VENDOR = 1, DROIDA_SLOTS };
+
+/* ---- pure checks (tests/droid_admin_test.c) ---- */
+int  droida_uid_ok(uid_t uid);
+/* "system" → 0, "vendor" → 1, anything else -1 (exact bytes: len is the argument's length) */
+int  droida_slot(const char *arg, size_t len);
+const char *droida_slot_file(int slot);          /* "lordos-android-system.img" — the name in the signed list */
+const char *droida_slot_target(int slot);        /* "system.img" — the name lord-droid mounts */
+uint64_t droida_slot_max(int slot);
+/* renderD128..renderD255, exactly three digits */
+int  droida_render_ok(const char *s);
+/* android-start's argument: "", or the words "gpu=renderD<n>" and "mic=on", each at most once, one space between;
+ * render gets the node or "", mic 1 for "mic=on". 0, or -1 (refused) */
+int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
+/* "on" → 1, "off" → 0, else -1 */
+int  droida_onoff(const char *arg, size_t len);
+/* "data" → 0, "all" → 1, else -1 */
+int  droida_remove_arg(const char *arg, size_t len);
+/* "lordos-android-<uid>.service" */
+int  droida_unit(uid_t uid, char *out, size_t n);
+/* 1 while that uid's service has a cgroup (running); frozen (if not NULL): its cgroup.freeze says 1 */
+int  droida_running(uid_t uid, int *frozen);
+/* 1 if some other uid's Android service runs */
+int  droida_others_running(uid_t uid);
+/* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).
+ * 0 when it is gone (or was never there), -1 */
+uint64_t droida_mnt_of(int at, const char *name);
+int  droida_rm_tree(int dirfd, const char *name, dev_t dev, uint64_t mnt, int depth);
+
+/* ---- the actions ---- */
+void droid_act_binder(const AdminReq *r, const char *arg, size_t len);
+void droid_act_image_install(const AdminReq *r, const char *arg, size_t len);
+void droid_act_start(const AdminReq *r, const char *arg, size_t len);
+void droid_act_stop(const AdminReq *r, const char *arg, size_t len);
+void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
+void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
+void droid_act_image_get(const AdminReq *r, const char *arg, size_t len);
+void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
+/* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
+ * a detached child (the helper doesn't wait for Android's shutdown) */
+void droid_session_sweep(uid_t uid);
+
+#define ANDROID_ADMIN_ACTIONS \
+    { "android-binder", droid_act_binder, 0 }, \
+    { "android-image-install", droid_act_image_install, A_FORK }, \
+    { "android-image-get", droid_act_image_get, A_FORK }, \
+    { "android-start", droid_act_start, A_FORK | A_ANYONE }, \
+    { "android-stop", droid_act_stop, A_FORK | A_ANYONE }, \
+    { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
+    { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
+    { "android-mic", droid_act_mic, A_FORK | A_ANYONE },
+
+#endif

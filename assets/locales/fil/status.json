@@ -194,5 +194,16 @@
   "install.bios.restoring": "Ibinabalik ang simula ng disk at ang BIOS boot partition",
   "install.bios.restored": "Nasa dati na ang simula ng disk at ang BIOS boot partition",
   "install.bios.restoreFailed": "Hindi maibalik ang simula ng disk. Nasa {sector0} at {biosgrub} ang mga kopya",
-  "install.bios.notRestored": "Hindi naibalik ang simula ng disk"
+  "install.bios.notRestored": "Hindi naibalik ang simula ng disk",
+  "android.binderReady": "Handa na ang mga system module ng Android",
+  "android.binderTightened": "Muling na-secure ang {node} device ng Android",
+  "android.imageInstalled": "Na-install ang Android image ({slot})",
+  "android.running": "Tumatakbo ang Android",
+  "android.started": "Nagsisimula ang Android",
+  "android.stopped": "Huminto ang Android",
+  "android.frozen": "Naka-pause ang Android",
+  "android.thawed": "Itinuloy ang Android",
+  "android.micOn": "Puwedeng gamitin ng Android ang mikropono",
+  "android.micOff": "Hindi puwedeng gamitin ng Android ang mikropono",
+  "android.removed": "Naalis na ang Android"
 }

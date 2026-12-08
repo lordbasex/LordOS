@@ -194,5 +194,16 @@
   "install.bios.restoring": "डिस्क की शुरुआत और BIOS बूट पार्टीशन वापस रखे जा रहे हैं",
   "install.bios.restored": "डिस्क की शुरुआत और BIOS बूट पार्टीशन पहले जैसे हैं",
   "install.bios.restoreFailed": "डिस्क की शुरुआत वापस नहीं रखी जा सकी। प्रतियाँ {sector0} और {biosgrub} में हैं",
-  "install.bios.notRestored": "डिस्क की शुरुआत वापस नहीं रखी जा सकी"
+  "install.bios.notRestored": "डिस्क की शुरुआत वापस नहीं रखी जा सकी",
+  "android.binderReady": "Android के सिस्टम मॉड्यूल तैयार हैं",
+  "android.binderTightened": "Android का {node} डिवाइस फिर से सुरक्षित किया गया",
+  "android.imageInstalled": "Android इमेज इंस्टॉल हुई ({slot})",
+  "android.running": "Android चल रहा है",
+  "android.started": "Android शुरू हो रहा है",
+  "android.stopped": "Android बंद हो गया",
+  "android.frozen": "Android रुका हुआ है",
+  "android.thawed": "Android फिर से चालू हुआ",
+  "android.micOn": "Android माइक्रोफ़ोन इस्तेमाल कर सकता है",
+  "android.micOff": "Android माइक्रोफ़ोन इस्तेमाल नहीं कर सकता",
+  "android.removed": "Android हटा दिया गया"
 }

@@ -1,0 +1,145 @@
+// Settings → Android (LordOS-bridge docs/ANDROID.md §2, docs/PHASES.md A1 item 7 and "Android lifecycle", approved
+// 2026-12-07; sdk/androidsys.js): the "Turn on Android apps" switch (the lordos-bridge-android package, the binder
+// modules and LordOS's own Android images, each a closed admin action), what Android is doing now, when it stops by
+// itself, the apps allowed to keep it running in the background, the microphone (off by default; person-only), the
+// shared folder ~/Android, the space it takes and "Remove Android": its data deleted (it can't go to the Trash: it
+// belongs to Android's own users), the person's ~/Android folder to the Trash, and for an administrator the images too.
+// Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
+import {
+  View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
+  admin, useSettings, fs, useLauncherApps, direction, formatBytes, useSystemInfo,
+  androidSys, refreshAndroidSys, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  ANDROID_IDLE_CHOICES,
+} from '@lordos/sdk';
+import { useEffect, useState } from 'react';
+import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
+
+const homeDir = () => { try { return lord.fs.home(); } catch (e) { return ''; } };
+// a path reads left to right in every language, at the row's start
+const exists = (p) => { try { return !!fs.stat(p); } catch (e) { return false; } };
+const pathStyle = () => ({ direction: 'ltr', textAlign: direction() === 'rtl' ? 'right' : 'left' });
+
+export function AndroidSettings() {
+  const { t: tr } = useLocale();
+  const th = useTheme();
+  const [s] = useSettings();
+  const info = useSystemInfo(60000);
+  const isAdmin = admin.available() && !!info.admin;
+  const st = useStore(androidSys);
+  const prefs = androidPrefs(s);
+  const [step, setStep] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [ask, setAsk] = useState(null);          // 'data' | 'all' while the confirmation shows
+  const launcher = useLauncherApps({ all: true });
+  const apps = launcher.filter((a) => String(a.id || '').startsWith('desktop:waydroid.'))
+    .map((a) => ({ pkg: String(a.id).slice('desktop:waydroid.'.length), name: a.name, Icon: a.Icon }));
+  useEffect(() => {
+    refreshAndroidSys();
+    const id = setInterval(refreshAndroidSys, 3000);
+    return () => clearInterval(id);
+  }, []);
+  const on = st.installed && st.images;
+  const home = homeDir();
+  const shared = home ? `${home}/Android` : '';
+
+  const turnOn = async () => {
+    setMsg(null);
+    try {
+      await turnOnAndroid((k) => setStep(k));
+      setMsg({ ok: true, text: tr('android.settings.ready') });
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e) });
+    } finally { setStep(null); }
+  };
+  const remove = async () => {
+    const all = ask === 'all';
+    setAsk(null);
+    setMsg(null);
+    try {
+      await removeAndroid(all);
+      if (shared && exists(shared)) { try { fs.trash(shared); } catch (e) { /* the folder stays; Android's data is gone */ } }
+      setMsg({ ok: true, text: tr('android.settings.removed') });
+    } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
+  };
+  const openShared = () => {
+    try { if (shared && !exists(shared)) fs.mkdir(shared); } catch (e) { /* Files says so */ }
+    wm.open('files', { new: true, args: { path: shared, nonce: Date.now() } });
+  };
+  const toggleBackground = (pkg, v) => {
+    const list = prefs.background.filter((p) => p !== pkg);
+    setAndroidPrefs({ background: v ? [...list, pkg] : list });
+  };
+  const stateText = st.running ? (st.frozen ? tr('android.status.paused') : st.memoryMiB
+    ? tr('android.status.runningMemory', { mb: String(st.memoryMiB) }) : tr('android.status.running')) : tr('android.settings.stopped');
+  const busy = !!st.busy || !!step;
+
+  return (
+    <Stack>
+      <Section title={tr('android.settings.title')} footer={tr('android.settings.footer')}>
+        <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
+          <Toggle small pending on={on || !!step} disabled={busy || on || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
+        </SettingRow>
+        {step ? <Note>{tr(`android.settings.step.${step}`)}</Note> : null}
+        {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
+        {on && st.running ? (
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+          </Actions>
+        ) : null}
+      </Section>
+      {on ? (
+        <Section title={tr('android.settings.whenTitle')} footer={tr('android.settings.whenFooter')}>
+          <SettingRow label={tr('android.settings.idle')}>
+            <PopUp value={prefs.idleMinutes} onChange={(v) => setAndroidPrefs({ idleMinutes: Number(v) })}
+              options={ANDROID_IDLE_CHOICES.map((m) => [m, tr('android.settings.minutes', { count: m })])} />
+          </SettingRow>
+        </Section>
+      ) : null}
+      {on ? (
+        <Section title={tr('android.settings.backgroundTitle')} footer={tr('android.settings.backgroundFooter')}>
+          {apps.length ? apps.map((a) => (
+            <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}>
+              <Toggle small on={prefs.background.includes(a.pkg)} onChange={(v) => toggleBackground(a.pkg, v)} />
+            </SettingRow>
+          )) : <Note>{tr('android.settings.noApps')}</Note>}
+        </Section>
+      ) : null}
+      {on ? (
+        <Section title={tr('android.settings.privacyTitle')}>
+          <SettingRow label={tr('android.settings.mic')} hint={tr('android.settings.micHint')} handsFinal>
+            <Toggle small on={prefs.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+          </SettingRow>
+        </Section>
+      ) : null}
+      {on ? (
+        <Section title={tr('android.settings.sharedTitle')} footer={tr('android.settings.sharedFooter')}>
+          <ValueRow label={tr('android.settings.sharedFolder')}>
+            <Text style={{ fontSize: typeScale.body, color: th.textDim, ...pathStyle() }}>{shared ? '~/Android' : '—'}</Text>
+          </ValueRow>
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small label={tr('android.settings.openShared')} disabled={!shared} onClick={openShared} />
+          </Actions>
+        </Section>
+      ) : null}
+      {st.installed || st.images ? (
+        <Section title={tr('android.settings.storageTitle')} footer={tr('android.settings.storageFooter')}>
+          <ValueRow label={tr('android.settings.memory')} value={st.running ? formatBytes(st.memoryMiB * 1048576) : '—'} />
+          <Actions style={{ paddingVertical: spacing.s }}>
+            <Button small destructive label={tr('android.settings.removeData')} disabled={busy} onClick={() => setAsk('data')} />
+            {isAdmin ? <Button small destructive label={tr('android.settings.removeAll')} disabled={busy} onClick={() => setAsk('all')} /> : null}
+          </Actions>
+        </Section>
+      ) : null}
+      {st.busy === 'removing' ? <Note>{tr('android.settings.removing')}</Note> : null}
+      {msg ? <Message msg={msg} /> : null}
+      {ask ? (
+        <WindowSheet>{(area) => (
+          <ConfirmDialog area={area} destructive title={tr(ask === 'all' ? 'android.settings.removeAllTitle' : 'android.settings.removeDataTitle')}
+            detail={tr(ask === 'all' ? 'android.settings.removeAllDetail' : 'android.settings.removeDataDetail')}
+            okLabel={tr(ask === 'all' ? 'android.settings.removeAll' : 'android.settings.removeData')} cancelLabel={tr('android.settings.cancel')}
+            onOk={remove} onCancel={() => setAsk(null)} />
+        )}</WindowSheet>
+      ) : null}
+    </Stack>
+  );
+}

@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "ยังไม่รองรับการจัดหน้าจอแบบนี้",
   "dock.cube.why.prompt": "ไม่ได้ขณะที่มีคำถามของระบบเปิดอยู่",
   "dock.cube.why.locked": "ไม่ได้บนหน้าจอล็อก",
-  "dock.cube.why.agent": "ไม่ได้ขณะที่เอเจนต์ AI ทำงานบนเดสก์ท็อป"
+  "dock.cube.why.agent": "ไม่ได้ขณะที่เอเจนต์ AI ทำงานบนเดสก์ท็อป",
+  "section.android": "Android",
+  "keywords.android": "android แอป โทรศัพท์ มือถือ apk f-droid google play คอนเทนเนอร์ ไมโครโฟน โฟลเดอร์ที่แชร์"
 }

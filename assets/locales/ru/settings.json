@@ -1406,5 +1406,7 @@
   "dock.cube.why.display": "Пока недоступен с такой раскладкой экранов.",
   "dock.cube.why.prompt": "Не пока открыт системный вопрос.",
   "dock.cube.why.locked": "Не на экране блокировки.",
-  "dock.cube.why.agent": "Не пока на рабочем столе работает ИИ-агент."
+  "dock.cube.why.agent": "Не пока на рабочем столе работает ИИ-агент.",
+  "section.android": "Android",
+  "keywords.android": "android приложения телефон смартфон apk f-droid google play контейнер микрофон общая папка"
 }

@@ -194,5 +194,16 @@
   "install.bios.restoring": "A lemez elejének és a BIOS-rendszerindító partíciónak a visszaállítása",
   "install.bios.restored": "A lemez eleje és a BIOS-rendszerindító partíció olyan, mint korábban",
   "install.bios.restoreFailed": "Nem sikerült visszaállítani a lemez elejét. A másolatok itt vannak: {sector0} és {biosgrub}",
-  "install.bios.notRestored": "A lemez elejét nem sikerült visszaállítani"
+  "install.bios.notRestored": "A lemez elejét nem sikerült visszaállítani",
+  "android.binderReady": "Az Android rendszermoduljai készen állnak",
+  "android.binderTightened": "Az Android {node} eszköze ismét védett",
+  "android.imageInstalled": "Android-lemezkép telepítve ({slot})",
+  "android.running": "Az Android fut",
+  "android.started": "Az Android indul",
+  "android.stopped": "Az Android leállt",
+  "android.frozen": "Az Android szünetel",
+  "android.thawed": "Az Android folytatódik",
+  "android.micOn": "Az Android használhatja a mikrofont",
+  "android.micOff": "Az Android nem használhatja a mikrofont",
+  "android.removed": "Az Android eltávolítva"
 }

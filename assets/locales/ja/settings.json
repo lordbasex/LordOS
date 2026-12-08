@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "このディスプレイ構成ではまだ使えません。",
   "dock.cube.why.prompt": "システムの確認が開いている間は使えません。",
   "dock.cube.why.locked": "ロック画面では使えません。",
-  "dock.cube.why.agent": "AI エージェントがデスクトップで作業している間は使えません。"
+  "dock.cube.why.agent": "AI エージェントがデスクトップで作業している間は使えません。",
+  "section.android": "Android",
+  "keywords.android": "android アプリ 電話 スマホ apk f-droid google play コンテナ マイク 共有フォルダ"
 }

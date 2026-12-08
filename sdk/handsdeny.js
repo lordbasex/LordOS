@@ -9,8 +9,8 @@
 
 // Settings' pages (apps/settings/index.jsx SECTIONS): network (Wi-Fi and VPN credentials), sharing (remote desktop, SSH,
 // screen-sharing grants), cloud (accounts), privacy (permissions, the firewall and its rules), users (accounts and
-// passwords), webapps and flatpak (installing and removing), updates, session.
-export const PERSON_ONLY_SETTINGS = Object.freeze(['network', 'sharing', 'cloud', 'privacy', 'users', 'webapps', 'flatpak', 'updates', 'session']);
+// passwords), webapps, flatpak and android (installing and removing), updates, session.
+export const PERSON_ONLY_SETTINGS = Object.freeze(['network', 'sharing', 'cloud', 'privacy', 'users', 'webapps', 'flatpak', 'android', 'updates', 'session']);
 
 // Whole apps (apps/<id>): the Store (software), Passwords (the vault and the keyring), Backups (destinations and their
 // encryption), Disks and Imager (formatting and writing disks), the installer, the remote desktop client (credentials),

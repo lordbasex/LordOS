@@ -194,5 +194,16 @@
   "install.bios.restoring": "A restaurar o início do disco e a partição de arranque BIOS",
   "install.bios.restored": "O início do disco e a partição de arranque BIOS estão como estavam",
   "install.bios.restoreFailed": "Não foi possível restaurar o início do disco. Há cópias em {sector0} e {biosgrub}",
-  "install.bios.notRestored": "Não foi possível restaurar o início do disco"
+  "install.bios.notRestored": "Não foi possível restaurar o início do disco",
+  "android.binderReady": "Os módulos de sistema do Android estão prontos",
+  "android.binderTightened": "O dispositivo {node} do Android foi protegido de novo",
+  "android.imageInstalled": "Imagem Android instalada ({slot})",
+  "android.running": "O Android está em execução",
+  "android.started": "O Android está iniciando",
+  "android.stopped": "O Android parou",
+  "android.frozen": "O Android está em pausa",
+  "android.thawed": "O Android foi retomado",
+  "android.micOn": "O Android pode usar o microfone",
+  "android.micOff": "O Android não pode usar o microfone",
+  "android.removed": "O Android foi removido"
 }

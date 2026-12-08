@@ -1439,5 +1439,7 @@
   "dock.cube.why.display": "غير متاح بعد مع ترتيب الشاشات هذا.",
   "dock.cube.why.prompt": "ليس أثناء فتح سؤال من النظام.",
   "dock.cube.why.locked": "ليس على شاشة القفل.",
-  "dock.cube.why.agent": "ليس أثناء عمل وكيل ذكاء اصطناعي على سطح المكتب."
+  "dock.cube.why.agent": "ليس أثناء عمل وكيل ذكاء اصطناعي على سطح المكتب.",
+  "section.android": "Android",
+  "keywords.android": "android تطبيقات هاتف جوال apk f-droid google play حاوية ميكروفون مجلد مشترك"
 }

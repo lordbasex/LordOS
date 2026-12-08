@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "此顯示器配置暫不支援。",
   "dock.cube.why.prompt": "系統提問開啟時無法使用。",
   "dock.cube.why.locked": "鎖定畫面上無法使用。",
-  "dock.cube.why.agent": "AI 代理在桌面上工作時無法使用。"
+  "dock.cube.why.agent": "AI 代理在桌面上工作時無法使用。",
+  "section.android": "Android",
+  "keywords.android": "android app 手機 行動 apk f-droid google play 容器 麥克風 共享資料夾"
 }

@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "স্ক্রিনের এই বিন্যাসে এখনও পাওয়া যায় না।",
   "dock.cube.why.prompt": "সিস্টেমের কোনো প্রশ্ন খোলা থাকলে নয়।",
   "dock.cube.why.locked": "লক স্ক্রিনে নয়।",
-  "dock.cube.why.agent": "কোনো এআই এজেন্ট ডেস্কটপে কাজ করার সময় নয়।"
+  "dock.cube.why.agent": "কোনো এআই এজেন্ট ডেস্কটপে কাজ করার সময় নয়।",
+  "section.android": "Android",
+  "keywords.android": "android অ্যাপ ফোন মোবাইল apk f-droid google play কন্টেইনার মাইক্রোফোন শেয়ার করা ফোল্ডার"
 }

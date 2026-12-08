@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "Belum tersedia dengan susunan layar ini.",
   "dock.cube.why.prompt": "Tidak saat pertanyaan sistem terbuka.",
   "dock.cube.why.locked": "Tidak di layar kunci.",
-  "dock.cube.why.agent": "Tidak saat agen AI bekerja di desktop."
+  "dock.cube.why.agent": "Tidak saat agen AI bekerja di desktop.",
+  "section.android": "Android",
+  "keywords.android": "android aplikasi ponsel apk f-droid google play wadah mikrofon folder bersama"
 }

@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Not available with this display setup yet.",
   "dock.cube.why.prompt": "Not while a system question is open.",
   "dock.cube.why.locked": "Not on the lock screen.",
-  "dock.cube.why.agent": "Not while an AI agent is working on the desktop."
+  "dock.cube.why.agent": "Not while an AI agent is working on the desktop.",
+  "section.android": "Android",
+  "keywords.android": "android apps phone mobile apk f-droid google play container microphone shared folder"
 }

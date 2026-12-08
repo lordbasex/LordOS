@@ -32,6 +32,8 @@ import { refreshOptionalApps } from './optionalapps.js';
 import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps.js';
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
+import { androidPackageOfDesktop } from './androidsysmodel.js';
+import { ensureAndroid, refreshAndroidSys } from './androidsys.js';
 
 const DESKTOP = 'desktop:';
 export const isLinuxApp = (id) => String(id).startsWith(DESKTOP);
@@ -243,6 +245,14 @@ export function launchApp(id) {
   }
   if (isLinuxApp(id)) {
     const desktopId = String(id).slice(DESKTOP.length);
+    // an Android app (waydroid.<package>): Android starts on demand, or is thawed, before its entry runs (androidsys.js)
+    if (androidPackageOfDesktop(desktopId)) {
+      const st = refreshAndroidSys();
+      if (!st.running || st.frozen) {
+        ensureAndroid().then(() => lord.apps.launch(desktopId), (e) => notify({ app: 'settings', title: errorText(e) }));
+        return true;
+      }
+    }
     const ok = lord.apps.launch(desktopId);
     // a terminal app: a new Terminal window whose tab runs it (the token is all the Terminal gets), named after it
     if (ok && typeof ok === 'object' && typeof ok.terminal === 'string') {
