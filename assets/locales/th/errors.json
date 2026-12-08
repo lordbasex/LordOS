@@ -1089,5 +1089,8 @@
   "android.removeFailed": "เอาข้อมูลของ Android ออกไม่ได้",
   "android.notInstalled": "ยังไม่ได้ติดตั้งการรองรับ Android",
   "android.badPerson": "Android ใช้ได้กับบัญชีของบุคคลเท่านั้น",
-  "android.noSpace": "พื้นที่ว่างไม่พอสำหรับดาวน์โหลด Android (ต้องใช้ {need} GB)"
+  "android.noSpace": "พื้นที่ว่างไม่พอสำหรับดาวน์โหลด Android (ต้องใช้ {need} GB)",
+  "android.microgFailed": "ไม่สามารถเปลี่ยนการตั้งค่า microG ได้",
+  "android.microgUnavailable": "ยังติดตั้ง microG บน LordOS นี้ไม่ได้",
+  "android.microgGapps": "ใช้ microG ไม่ได้ขณะที่ติดตั้ง Google Play ไว้ใน Android"
 }

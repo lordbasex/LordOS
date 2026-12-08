@@ -5,11 +5,14 @@
 // shared folder ~/Android, the space it takes and "Remove Android": its data deleted (it can't go to the Trash: it
 // belongs to Android's own users), the person's ~/Android folder to the Trash, and for an administrator the images too.
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
+// microG (LordOS-bridge docs/proto/microg-eval.md, M1–M7, approved 2026-12-08): off by default; its card shows only
+// when the Android store can install from microG's own source (sdk/microg.js), with the honest list of what works and
+// what doesn't, a confirmation, and "Keep Android running for notifications" (M5) while it is on.
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
-  ANDROID_IDLE_CHOICES,
+  ANDROID_IDLE_CHOICES, microgAvailable, setMicrog, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
@@ -29,7 +32,8 @@ export function AndroidSettings() {
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
   const [msg, setMsg] = useState(null);
-  const [ask, setAsk] = useState(null);          // 'data' | 'all' while the confirmation shows
+  const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
+  const [mgStep, setMgStep] = useState(null);
   const launcher = useLauncherApps({ all: true });
   const apps = launcher.filter((a) => String(a.id || '').startsWith('desktop:waydroid.'))
     .map((a) => ({ pkg: String(a.id).slice('desktop:waydroid.'.length), name: a.name, Icon: a.Icon,
@@ -58,6 +62,16 @@ export function AndroidSettings() {
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
     } finally { setStep(null); }
+  };
+  const microg = async (v) => {
+    setAsk(null);
+    setMsg(null);
+    try {
+      await setMicrog(v, setMgStep);
+      setMsg({ ok: true, text: tr(v ? 'android.microg.onDone' : 'android.microg.offDone') });
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e) });
+    } finally { setMgStep(null); }
   };
   const remove = async () => {
     const all = ask === 'all';
@@ -148,6 +162,30 @@ export function AndroidSettings() {
           </SettingRow>
         </Section>
       ) : null}
+      {on && (st.microg || microgAvailable()) ? (
+        <Section title={tr('android.microg.title')} footer={tr('android.microg.footer')}>
+          <Note>{tr('android.microg.what')}</Note>
+          <Note>{tr('android.microg.works')}</Note>
+          <Note>{tr('android.microg.doesnt')}</Note>
+          <SettingRow label={tr('android.microg.turnOn')} hint={tr('android.microg.turnOnHint')} handsFinal>
+            <Toggle small pending on={st.microg || mgStep === 'install'} disabled={busy || !!mgStep}
+              onChange={(v) => setAsk(v ? 'microgOn' : 'microgOff')} />
+          </SettingRow>
+          {mgStep ? <Note>{tr(`android.microg.step.${mgStep}`)}</Note> : null}
+          {st.microg ? (
+            <SettingRow label={tr('android.microg.push')}
+              hint={st.running && st.memoryMiB ? tr('android.microg.pushHint', { mb: String(st.memoryMiB) }) : tr('android.microg.pushHintIdle')}>
+              <Toggle small on={prefs.microgPush} onChange={(v) => setAndroidPrefs({ microgPush: v })} />
+            </SettingRow>
+          ) : null}
+          {st.microg && st.running ? (
+            <Actions style={{ paddingVertical: spacing.s }}>
+              <Button small label={tr('android.microg.restart')} disabled={busy || !!mgStep}
+                onClick={() => restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+            </Actions>
+          ) : null}
+        </Section>
+      ) : null}
       {on ? (
         <Section title={tr('android.settings.sharedTitle')} footer={tr('android.settings.sharedFooter')}>
           <ValueRow label={tr('android.settings.sharedFolder')}>
@@ -169,7 +207,15 @@ export function AndroidSettings() {
       ) : null}
       {st.busy === 'removing' ? <Note>{tr('android.settings.removing')}</Note> : null}
       {msg ? <Message msg={msg} /> : null}
-      {ask ? (
+      {ask === 'microgOn' || ask === 'microgOff' ? (
+        <WindowSheet>{(area) => (
+          <ConfirmDialog area={area} destructive={ask === 'microgOff'} title={tr(ask === 'microgOn' ? 'android.microg.onTitle' : 'android.microg.offTitle')}
+            detail={tr(ask === 'microgOn' ? 'android.microg.onDetail' : 'android.microg.offDetail')}
+            okLabel={tr(ask === 'microgOn' ? 'android.microg.onOk' : 'android.microg.offOk')} cancelLabel={tr('android.settings.cancel')}
+            onOk={() => microg(ask === 'microgOn')} onCancel={() => setAsk(null)} />
+        )}</WindowSheet>
+      ) : null}
+      {ask === 'data' || ask === 'all' ? (
         <WindowSheet>{(area) => (
           <ConfirmDialog area={area} destructive title={tr(ask === 'all' ? 'android.settings.removeAllTitle' : 'android.settings.removeDataTitle')}
             detail={tr(ask === 'all' ? 'android.settings.removeAllDetail' : 'android.settings.removeDataDetail')}

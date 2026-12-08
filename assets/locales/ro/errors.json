@@ -1091,5 +1091,8 @@
   "android.removeFailed": "Datele Android nu au putut fi eliminate",
   "android.notInstalled": "Suportul Android nu este instalat",
   "android.badPerson": "Android este doar pentru conturile persoanelor",
-  "android.noSpace": "Nu există destul spațiu liber pentru a descărca Android (sunt necesari {need} GB)"
+  "android.noSpace": "Nu există destul spațiu liber pentru a descărca Android (sunt necesari {need} GB)",
+  "android.microgFailed": "Setarea microG nu a putut fi schimbată",
+  "android.microgUnavailable": "microG nu poate fi instalat încă pe acest LordOS",
+  "android.microgGapps": "microG nu poate fi folosit cât timp Google Play este instalat în Android"
 }

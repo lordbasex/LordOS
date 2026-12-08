@@ -241,5 +241,7 @@
   "android.thawed": "استُؤنف Android",
   "android.micOn": "يمكن لـAndroid استخدام الميكروفون",
   "android.micOff": "لا يمكن لـAndroid استخدام الميكروفون",
-  "android.removed": "أُزيل Android"
+  "android.removed": "أُزيل Android",
+  "android.microgOn": "microG مفعّل؛ يسري عند بدء تشغيل Android",
+  "android.microgOff": "microG معطّل؛ يسري عند بدء تشغيل Android"
 }

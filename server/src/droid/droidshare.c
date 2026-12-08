@@ -456,6 +456,16 @@ int droidshare_sweep(int all) {
     return removed;
 }
 
+int droidshare_app_closed(const char *pkg) {
+    if (!pkg || !dsh_pkg_ok(pkg)) return 0;
+    int any = 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < DROPS_MAX; i++)
+        if (drops[i].id[0] && !drops[i].busy && !drops[i].targets && !strcmp(drops[i].pkg, pkg)) { drops[i].at = 0; any = 1; }
+    pthread_mutex_unlock(&mu);
+    return any ? droidshare_sweep(0) : 0;
+}
+
 /* ---- running the verb ---- */
 
 static int prog_ok(const char *p) {
@@ -734,7 +744,7 @@ static int busy_count(void) {
 }
 static struct Drop *drop_new(void) {
     for (int i = 0; i < DROPS_MAX; i++) if (!drops[i].id[0]) return &drops[i];
-    /* full: the oldest finished drop's record goes (its folder is left for the 24 h or the full clean-up) */
+    /* full: the oldest finished drop's record goes (its folder is left for the full clean-up) */
     struct Drop *old = NULL;
     for (int i = 0; i < DROPS_MAX; i++) if (!drops[i].busy && (!old || drops[i].at < old->at)) old = &drops[i];
     if (old) drop_free(old);

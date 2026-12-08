@@ -205,5 +205,7 @@
   "android.thawed": "Android ادامه یافت",
   "android.micOn": "Android می‌تواند از میکروفون استفاده کند",
   "android.micOff": "Android نمی‌تواند از میکروفون استفاده کند",
-  "android.removed": "Android حذف شد"
+  "android.removed": "Android حذف شد",
+  "android.microgOn": "microG روشن است؛ هنگام شروع Android اعمال می‌شود",
+  "android.microgOff": "microG خاموش است؛ هنگام شروع Android اعمال می‌شود"
 }

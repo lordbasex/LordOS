@@ -2,13 +2,15 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy }
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, microg }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
- *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "off limit", "off refused",
+ *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", or "" (stopped, or not told)
+ *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
+ *                 by the admin helper's android-microg, M7; read here, never written)
  *
  * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions
  * (droid/droid_admin.h), asked through lord.admin.request like every other one. The object is shared with the other
@@ -64,6 +66,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "shared", JS_NewString(c, shared));
     JS_SetPropertyStr(c, o, "ready", JS_NewBool(c, running && ready));
     JS_SetPropertyStr(c, o, "busy", JS_NewString(c, busy));
+    JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
     return o;
 }
 

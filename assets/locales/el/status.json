@@ -205,5 +205,7 @@
   "android.thawed": "Το Android συνεχίζει",
   "android.micOn": "Το Android μπορεί να χρησιμοποιεί το μικρόφωνο",
   "android.micOff": "Το Android δεν μπορεί να χρησιμοποιεί το μικρόφωνο",
-  "android.removed": "Το Android αφαιρέθηκε"
+  "android.removed": "Το Android αφαιρέθηκε",
+  "android.microgOn": "Το microG είναι ενεργοποιημένο· ισχύει όταν ξεκινά το Android",
+  "android.microgOff": "Το microG είναι απενεργοποιημένο· ισχύει όταν ξεκινά το Android"
 }

@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Android کا ڈیٹا ہٹایا نہیں جا سکا",
   "android.notInstalled": "Android سپورٹ انسٹال نہیں ہے",
   "android.badPerson": "Android صرف لوگوں کے اکاؤنٹس کے لیے ہے",
-  "android.noSpace": "Android ڈاؤن لوڈ کرنے کے لیے کافی خالی جگہ نہیں ({need} GB درکار)"
+  "android.noSpace": "Android ڈاؤن لوڈ کرنے کے لیے کافی خالی جگہ نہیں ({need} GB درکار)",
+  "android.microgFailed": "microG کی ترتیب تبدیل نہیں ہو سکی",
+  "android.microgUnavailable": "microG ابھی اس LordOS پر انسٹال نہیں ہو سکتا",
+  "android.microgGapps": "جب تک Android میں Google Play انسٹال ہے microG استعمال نہیں ہو سکتا"
 }

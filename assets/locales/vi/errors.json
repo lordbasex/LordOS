@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Không thể gỡ dữ liệu Android",
   "android.notInstalled": "Chưa cài hỗ trợ Android",
   "android.badPerson": "Android chỉ dành cho tài khoản của người dùng",
-  "android.noSpace": "Không đủ dung lượng trống để tải Android (cần {need} GB)"
+  "android.noSpace": "Không đủ dung lượng trống để tải Android (cần {need} GB)",
+  "android.microgFailed": "Không thể thay đổi cài đặt microG",
+  "android.microgUnavailable": "Chưa thể cài microG trên LordOS này",
+  "android.microgGapps": "Không thể dùng microG khi Google Play đang được cài trong Android"
 }

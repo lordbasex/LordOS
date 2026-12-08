@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Android-এর ডেটা সরানো যায়নি",
   "android.notInstalled": "Android সমর্থন ইনস্টল নেই",
   "android.badPerson": "Android শুধু মানুষের অ্যাকাউন্টের জন্য",
-  "android.noSpace": "Android ডাউনলোড করার মতো যথেষ্ট খালি জায়গা নেই ({need} GB দরকার)"
+  "android.noSpace": "Android ডাউনলোড করার মতো যথেষ্ট খালি জায়গা নেই ({need} GB দরকার)",
+  "android.microgFailed": "microG সেটিং পরিবর্তন করা যায়নি",
+  "android.microgUnavailable": "এই LordOS-এ এখনও microG ইনস্টল করা যায় না",
+  "android.microgGapps": "Android-এ Google Play ইনস্টল থাকা অবস্থায় microG ব্যবহার করা যায় না"
 }

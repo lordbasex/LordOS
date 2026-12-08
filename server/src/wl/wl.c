@@ -2872,6 +2872,7 @@ static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
+static void droid_window_gone(Surf *s);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
     dnd_client_gone(data);
@@ -4132,6 +4133,7 @@ static void role_reset(Surf *s) {
 static void top_gone(struct wl_resource *r) {
     Surf *s = wl_resource_get_user_data(r);
     if (!s || s->top != r) return;
+    droid_window_gone(s);
     role_reset(s);
     if (s->mapped) emit(s, "unmap", "{}");
     s->mapped = 0;
@@ -6393,7 +6395,16 @@ static void droid_client_gone(struct wl_client *c) {
     wl_client_for_each(o, wl_display_get_client_list(dpy)) if (o != c && droid_client(o)) return;
     droidshare_sweep(1);
 }
-/* the drops the apps read (their copies gone) and those over 24 h, once a minute (S2) */
+/* An Android app's window closed: the drops it was handed go once no other window of that package is left (S2) */
+static void droid_window_gone(Surf *s) {
+    char pkg[DSH_PKG_MAX + 1], other[DSH_PKG_MAX + 1];
+    if (!s || droid_pkg(s, pkg, sizeof pkg)) return;
+    for (int i = 0; i < MAX_SURF; i++)
+        if (surfs[i] && surfs[i] != s && surfs[i]->top && surfs[i]->client == s->client &&
+            !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return;
+    droidshare_app_closed(pkg);
+}
+/* the drops the apps read (their copies gone) and those handed over an hour ago, once a minute (S2) */
 static struct wl_event_source *droid_sweep_timer;
 static int droid_sweep_tick(void *data) {
     (void)data;

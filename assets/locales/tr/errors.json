@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Android'in verileri kaldırılamadı",
   "android.notInstalled": "Android desteği kurulu değil",
   "android.badPerson": "Android yalnızca kişi hesapları içindir",
-  "android.noSpace": "Android'i indirmek için yeterli boş alan yok ({need} GB gerekli)"
+  "android.noSpace": "Android'i indirmek için yeterli boş alan yok ({need} GB gerekli)",
+  "android.microgFailed": "microG ayarı değiştirilemedi",
+  "android.microgUnavailable": "microG bu LordOS'a henüz kurulamıyor",
+  "android.microgGapps": "Android'de Google Play kuruluyken microG kullanılamaz"
 }

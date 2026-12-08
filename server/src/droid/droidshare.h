@@ -12,7 +12,8 @@
  *
  * as the person, a fixed argv, no shell. Only lord-server writes ~/Android/From LordOS (fsops_protected); a drop's
  * folder is removed, without following links and on its own file system only, when its copies are gone (read), after
- * DSH_TTL_S, when Android stops (its last Wayland client left) and when lord-server starts.
+ * DSH_TTL_S after it was handed over, when the app closes its last window, when Android stops (its last Wayland
+ * client left) and when lord-server starts.
  *
  * Everything here but droidshare_job (which runs on an fsasync worker) runs on lord-server's main thread. */
 #ifndef LORD_DROIDSHARE_H
@@ -31,7 +32,7 @@
 #define DSH_PKG_MAX     200                  /* as lord-droid-wm's DW_PKG_MAX */
 #define DSH_ID_LEN      32                   /* lowercase hex: 128 random bits */
 #define DSH_MIME_MAX    255
-#define DSH_TTL_S       (24 * 3600)
+#define DSH_TTL_S       3600                 /* a drop handed to its app goes an hour later, read or not */
 #define DSH_VERB_MS     30000                /* the verb's time limit */
 #define DSH_TARGETS_MAX 64                   /* packages the S6 query may list */
 #define DSH_TARGET_MIMES 8                   /* types one S6 query may ask about */
@@ -104,6 +105,8 @@ int  droidshare_targets(const char *paths, int n, int *why);
 /* Clean-up (S2): every drop folder whose copies are gone, or older than DSH_TTL_S; all: every one (lord-server's start,
  * Android stopped). Drops being copied are left alone. Removed folders. */
 int  droidshare_sweep(int all);
+/* The app a drop went to closed its last window: its drops go now (handed ones; one being copied stays). Removed. */
+int  droidshare_app_closed(const char *pkg);
 /* Removes one drop folder under dirfd (the "From LordOS" folder), links never followed, only on dev; 0 or -1 */
 int  dsh_remove_drop(int dirfd, const char *id, uint64_t dev);
 

@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Androidin tietoja ei voitu poistaa",
   "android.notInstalled": "Android-tukea ei ole asennettu",
   "android.badPerson": "Android on vain henkilöiden tileille",
-  "android.noSpace": "Vapaata tilaa ei ole tarpeeksi Androidin lataamiseen (tarvitaan {need} Gt)"
+  "android.noSpace": "Vapaata tilaa ei ole tarpeeksi Androidin lataamiseen (tarvitaan {need} Gt)",
+  "android.microgFailed": "microG-asetusta ei voitu muuttaa",
+  "android.microgUnavailable": "microG:tä ei voi vielä asentaa tähän LordOSiin",
+  "android.microgGapps": "microG:tä ei voi käyttää, kun Google Play on asennettu Androidiin"
 }

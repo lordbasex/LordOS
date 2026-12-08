@@ -1089,5 +1089,8 @@
   "android.removeFailed": "无法移除 Android 的数据",
   "android.notInstalled": "Android 支持未安装",
   "android.badPerson": "Android 仅供个人账户使用",
-  "android.noSpace": "可用空间不足，无法下载 Android（需要 {need} GB）"
+  "android.noSpace": "可用空间不足，无法下载 Android（需要 {need} GB）",
+  "android.microgFailed": "无法更改 microG 设置",
+  "android.microgUnavailable": "此 LordOS 暂时还无法安装 microG",
+  "android.microgGapps": "Android 中安装了 Google Play 时无法使用 microG"
 }
