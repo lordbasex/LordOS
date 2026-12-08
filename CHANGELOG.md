@@ -12,6 +12,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Fixed
+
+- Community themes: Machines and Databases no longer vanish from a community theme's launcher. Asking whether their
+  programs are installed (`lord.sql.available`, `lord.vm.available`, a yes or no) was refused under the theme's policy, so
+  they counted as not installed; `community-theme-headless`'s okminimal case failed on it.
+
 ### Added
 
 - **Files between LordOS and Android apps, LordOS's side (in development; approved by the maintainer on 2026-12-07, hooks
