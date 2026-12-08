@@ -160,6 +160,7 @@ static void reset(void) {
 }
 
 int main(void) {
+    umask(022);                                 /* the fakes stand for root's folders: never group-writable, whatever the shell's umask */
     ed25519_public(seed, droida_test_key);
     char cwd[400];
     if (!getcwd(cwd, sizeof cwd)) return 1;
