@@ -1,0 +1,92 @@
+// androidsysmodel.js — the Android lifecycle's rules, pure (LordOS-bridge docs/PHASES.md "Android lifecycle", approved
+// by the maintainer 2026-12-07; sdk/androidsys.js runs them; tests: server/tests/android_sys_model_test.mjs).
+//
+//   on demand   Android starts only when an Android app is opened (Dock, launcher, Search) or installed: 'start'
+//   idle        when the last Android window closes it is frozen (memory kept, no CPU) after FREEZE_GRACE_MS, so a
+//               window closed and opened again doesn't freeze it; reopening thaws it ('thaw')
+//   stop        frozen for idleMinutes (default 10) → stopped, its memory freed
+//   background  an app the person lets run in the background keeps Android running (never frozen or stopped by idle)
+//
+// step(state, event) → { state, action }   action: null | 'start' | 'thaw' | 'freeze' | 'stop'
+//   state  { phase: 'stopped' | 'running' | 'frozen', windows, idleSince }
+//   events { type: 'sync', running, frozen }         what lord.android.state() says now
+//          { type: 'windows', count, now }           Android windows on screen
+//          { type: 'open', now }                     an Android app is being opened
+//          { type: 'tick', now, idleMinutes, background }   background: some app may run in the background
+export const FREEZE_GRACE_MS = 5000;
+export const IDLE_DEFAULT_MIN = 10;
+export const IDLE_CHOICES = [5, 10, 15, 30, 60];
+
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0 });
+
+export function idleMinutesOf(v) {
+  const n = Number(v);
+  return IDLE_CHOICES.includes(n) ? n : IDLE_DEFAULT_MIN;
+}
+
+// an Android window: app id "waydroid.<package>", or Android's own "Waydroid" window
+export function isAndroidWindowId(appId) {
+  const s = String(appId || '');
+  return s === 'Waydroid' || (s.startsWith('waydroid.') && s.length > 9);
+}
+
+// the package of a launcher entry's desktop id "waydroid.<package>" (Android's package grammar), or null
+const PKG = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
+export function androidPackageOfDesktop(desktopId) {
+  const s = String(desktopId || '');
+  if (!s.startsWith('waydroid.')) return null;
+  const p = s.slice(9);
+  return p.length <= 200 && PKG.test(p) ? p : null;
+}
+
+// the background exception list, cleaned: grammar-checked packages, no repeats, at most 64
+export function backgroundList(v) {
+  const out = [];
+  for (const p of Array.isArray(v) ? v : []) if (typeof p === 'string' && p.length <= 200 && PKG.test(p) && !out.includes(p) && out.length < 64) out.push(p);
+  return out;
+}
+
+export function step(state, ev) {
+  const s = { ...(state || initial()) };
+  if (!ev) return { state: s, action: null };
+  if (ev.type === 'sync') {
+    s.phase = ev.running ? (ev.frozen ? 'frozen' : 'running') : 'stopped';
+    if (s.phase === 'stopped') s.idleSince = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'open') {
+    s.idleSince = 0;
+    if (s.phase === 'stopped') { s.phase = 'running'; return { state: s, action: 'start' }; }
+    if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }
+    return { state: s, action: null };
+  }
+  if (ev.type === 'windows') {
+    const n = Math.max(0, Number(ev.count) || 0);
+    if (n > 0) {
+      s.idleSince = 0;
+      s.windows = n;
+      if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }   // a window came back (Android woke it)
+      return { state: s, action: null };
+    }
+    if (s.windows > 0 || !s.idleSince) s.idleSince = Number(ev.now) || 0;
+    s.windows = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'tick') {
+    const now = Number(ev.now) || 0;
+    if (s.windows > 0 || ev.background || !s.idleSince || s.phase === 'stopped') return { state: s, action: null };
+    if (s.phase === 'running' && now - s.idleSince >= FREEZE_GRACE_MS) { s.phase = 'frozen'; return { state: s, action: 'freeze' }; }
+    if (s.phase === 'frozen' && now - s.idleSince >= idleMinutesOf(ev.idleMinutes) * 60000) {
+      s.phase = 'stopped';
+      s.idleSince = 0;
+      return { state: s, action: 'stop' };
+    }
+  }
+  return { state: s, action: null };
+}
+
+// The menu bar's item: shown while Android runs or is paused; its first line
+export function itemState(st) {
+  if (!st || !st.running) return { shown: false };
+  return { shown: true, key: st.frozen ? 'android.status.paused' : 'android.status.running', memoryMiB: Math.max(0, Number(st.memoryMiB) || 0) };
+}

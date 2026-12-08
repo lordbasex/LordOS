@@ -185,5 +185,16 @@
   "install.bios.restoring": "Memulihkan bahagian awal cakera dan partition BIOS boot",
   "install.bios.restored": "Bahagian awal cakera dan partition BIOS boot seperti sedia kala",
   "install.bios.restoreFailed": "Tidak dapat memulihkan bahagian awal cakera. Salinan ada dalam {sector0} dan {biosgrub}",
-  "install.bios.notRestored": "Bahagian awal cakera tidak dapat dipulihkan"
+  "install.bios.notRestored": "Bahagian awal cakera tidak dapat dipulihkan",
+  "android.binderReady": "Modul sistem Android sudah sedia.",
+  "android.binderTightened": "Peranti Android {node} dilindungi semula.",
+  "android.imageInstalled": "Imej Android dipasang ({slot}).",
+  "android.running": "Android sedang berjalan.",
+  "android.started": "Android sedang bermula.",
+  "android.stopped": "Android berhenti.",
+  "android.frozen": "Android dijeda.",
+  "android.thawed": "Android disambung semula.",
+  "android.micOn": "Android boleh menggunakan mikrofon.",
+  "android.micOff": "Android tidak boleh menggunakan mikrofon.",
+  "android.removed": "Android telah dibuang."
 }

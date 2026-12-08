@@ -194,5 +194,16 @@
   "install.bios.restoring": "Återställer början av disken och BIOS-startpartitionen",
   "install.bios.restored": "Början av disken och BIOS-startpartitionen är som de var",
   "install.bios.restoreFailed": "Det gick inte att återställa början av disken. Kopior finns i {sector0} och {biosgrub}",
-  "install.bios.notRestored": "Det gick inte att återställa början av disken"
+  "install.bios.notRestored": "Det gick inte att återställa början av disken",
+  "android.binderReady": "Androids systemmoduler är redo.",
+  "android.binderTightened": "Androids enhet {node} skyddades igen.",
+  "android.imageInstalled": "Android-avbild installerad ({slot}).",
+  "android.running": "Android körs.",
+  "android.started": "Android startar.",
+  "android.stopped": "Android stoppades.",
+  "android.frozen": "Android är pausat.",
+  "android.thawed": "Android återupptogs.",
+  "android.micOn": "Android får använda mikrofonen.",
+  "android.micOff": "Android får inte använda mikrofonen.",
+  "android.removed": "Android togs bort."
 }

@@ -1406,5 +1406,7 @@
   "dock.cube.why.display": "Поки недоступний з таким розташуванням екранів.",
   "dock.cube.why.prompt": "Не поки відкрите системне питання.",
   "dock.cube.why.locked": "Не на екрані блокування.",
-  "dock.cube.why.agent": "Не поки на робочому столі працює ШІ-агент."
+  "dock.cube.why.agent": "Не поки на робочому столі працює ШІ-агент.",
+  "section.android": "Android",
+  "keywords.android": "android застосунки телефон смартфон apk f-droid google play контейнер мікрофон спільна тека"
 }

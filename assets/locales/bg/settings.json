@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Все още не е наличен с тази подредба на екраните.",
   "dock.cube.why.prompt": "Не докато е отворен системен въпрос.",
   "dock.cube.why.locked": "Не на заключения екран.",
-  "dock.cube.why.agent": "Не докато агент с ИИ работи на работния плот."
+  "dock.cube.why.agent": "Не докато агент с ИИ работи на работния плот.",
+  "section.android": "Android",
+  "keywords.android": "android приложения телефон мобилен apk f-droid google play контейнер микрофон споделена папка"
 }

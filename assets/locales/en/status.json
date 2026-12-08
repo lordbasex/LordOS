@@ -194,5 +194,16 @@
   "install.bios.restoring": "Putting back the start of the disk and the BIOS boot partition",
   "install.bios.restored": "The start of the disk and the BIOS boot partition are as they were",
   "install.bios.restoreFailed": "Could not put back the start of the disk. Copies are in {sector0} and {biosgrub}",
-  "install.bios.notRestored": "The start of the disk could not be put back"
+  "install.bios.notRestored": "The start of the disk could not be put back",
+  "android.binderReady": "Android's system modules are ready.",
+  "android.binderTightened": "Android's {node} device was locked down again.",
+  "android.imageInstalled": "Android image installed ({slot}).",
+  "android.running": "Android is running.",
+  "android.started": "Android is starting.",
+  "android.stopped": "Android stopped.",
+  "android.frozen": "Android is paused.",
+  "android.thawed": "Android resumed.",
+  "android.micOn": "Android may use the microphone.",
+  "android.micOff": "Android can't use the microphone.",
+  "android.removed": "Android was removed."
 }

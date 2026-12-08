@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Ei vielä käytettävissä tällä näyttöjen asettelulla.",
   "dock.cube.why.prompt": "Ei, kun järjestelmän kysymys on auki.",
   "dock.cube.why.locked": "Ei lukitusnäytöllä.",
-  "dock.cube.why.agent": "Ei, kun tekoälyagentti työskentelee työpöydällä."
+  "dock.cube.why.agent": "Ei, kun tekoälyagentti työskentelee työpöydällä.",
+  "section.android": "Android",
+  "keywords.android": "android sovellukset puhelin mobiili apk f-droid google play säiliö mikrofoni jaettu kansio"
 }

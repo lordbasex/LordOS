@@ -1,0 +1,74 @@
+// android_sys_model_test.mjs — the Android lifecycle's rules (sdk/androidsysmodel.js; LordOS-bridge docs/PHASES.md
+// "Android lifecycle", approved 2026-12-07): started on demand, frozen when its last window closes (after a short grace),
+// stopped after the idle minutes, kept running for an app allowed in the background, and the menu bar item's state.
+//
+//   node tests/android_sys_model_test.mjs        (from server/; run_suites.sh runs it when node exists)
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const M = await import(path.join(here, '../../sdk/androidsysmodel.js'));
+
+let n = 0, bad = 0;
+const eq = (name, got, want) => {
+  n++;
+  const g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g !== w) { bad++; console.log(`✗ ${name}: want ${w}, got ${g}`); }
+};
+const run = (s, evs) => { const acts = []; for (const e of evs) { const r = M.step(s, e); s = r.state; acts.push(r.action); } return { s, acts }; };
+
+// on demand: nothing starts until an app is opened
+let r = run(M.initial(), [{ type: 'tick', now: 1e6, idleMinutes: 10 }, { type: 'windows', count: 0, now: 1e6 }, { type: 'tick', now: 2e6 }]);
+eq('idle stopped Android does nothing', r.acts, [null, null, null]);
+r = run(M.initial(), [{ type: 'open', now: 0 }]);
+eq('open starts', r.acts, ['start']);
+eq('open: running', r.s.phase, 'running');
+
+// a window, then closed: frozen after the grace, stopped after the idle minutes
+const t0 = 1000000;
+r = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'windows', count: 1, now: t0 + 40000 }, { type: 'windows', count: 0, now: t0 + 60000 },
+  { type: 'tick', now: t0 + 60000 + M.FREEZE_GRACE_MS - 1, idleMinutes: 10 }, { type: 'tick', now: t0 + 60000 + M.FREEZE_GRACE_MS, idleMinutes: 10 },
+  { type: 'tick', now: t0 + 60000 + 10 * 60000 - 1, idleMinutes: 10 }, { type: 'tick', now: t0 + 60000 + 10 * 60000, idleMinutes: 10 }]);
+eq('lifecycle actions', r.acts, ['start', null, null, null, 'freeze', null, 'stop']);
+eq('stopped at the end', r.s.phase, 'stopped');
+
+// a window closed and opened again within the grace: never frozen
+r = run({ phase: 'running', windows: 1, idleSince: 0 }, [{ type: 'windows', count: 0, now: 100 }, { type: 'windows', count: 1, now: 2000 },
+  { type: 'tick', now: 100 + M.FREEZE_GRACE_MS + 10 }]);
+eq('reopened in the grace', r.acts, [null, null, null]);
+
+// reopening a frozen Android thaws it; a window that comes back by itself too
+r = run({ phase: 'frozen', windows: 0, idleSince: 5 }, [{ type: 'open', now: 10 }]);
+eq('open thaws', r.acts, ['thaw']);
+r = run({ phase: 'frozen', windows: 0, idleSince: 5 }, [{ type: 'windows', count: 2, now: 10 }]);
+eq('a window thaws', r.acts, ['thaw']);
+
+// background exception: never frozen or stopped while some app may run in the background
+r = run({ phase: 'running', windows: 0, idleSince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, background: true }]);
+eq('background keeps it', r.acts, [null]);
+
+// the idle minutes: closed choices, default 10
+eq('idle default', M.idleMinutesOf(undefined), 10);
+eq('idle choice', M.idleMinutesOf(30), 30);
+eq('idle junk', M.idleMinutesOf(7), 10);
+r = run({ phase: 'frozen', windows: 0, idleSince: 1 }, [{ type: 'tick', now: 5 * 60000 + 1, idleMinutes: 5 }]);
+eq('5 minutes', r.acts, ['stop']);
+
+// sync from lord.android.state()
+eq('sync frozen', M.step(M.initial(), { type: 'sync', running: true, frozen: true }).state.phase, 'frozen');
+eq('sync stopped', M.step({ phase: 'running', windows: 0, idleSince: 9 }, { type: 'sync', running: false }).state, { phase: 'stopped', windows: 0, idleSince: 0 });
+
+// ids
+eq('window ids', ['waydroid.org.fdroid.fdroid', 'Waydroid', 'waydroid.', 'org.gnome.X', ''].map(M.isAndroidWindowId), [true, true, false, false, false]);
+eq('desktop package', M.androidPackageOfDesktop('waydroid.org.fdroid.fdroid'), 'org.fdroid.fdroid');
+eq('desktop junk', ['waydroid.', 'waydroid.x', 'waydroid.a b.c', 'waydroid.1a.b', 'firefox', 'waydroid.' + 'a.'.repeat(120) + 'b'].map(M.androidPackageOfDesktop), [null, null, null, null, null, null]);
+eq('background list', M.backgroundList(['org.a.b', 'org.a.b', 'bad', 5, 'com.x.y']), ['org.a.b', 'com.x.y']);
+eq('background not an array', M.backgroundList('org.a.b'), []);
+
+// the menu bar item
+eq('item hidden', M.itemState({ running: false }), { shown: false });
+eq('item running', M.itemState({ running: true, frozen: false, memoryMiB: 812 }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
+eq('item paused', M.itemState({ running: true, frozen: true }).key, 'android.status.paused');
+
+if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
+console.log(`android-sys-model-test: ${n}/${n} passed`);

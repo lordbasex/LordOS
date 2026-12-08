@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Bu ekran düzeniyle henüz kullanılamıyor.",
   "dock.cube.why.prompt": "Bir sistem sorusu açıkken olmaz.",
   "dock.cube.why.locked": "Kilit ekranında olmaz.",
-  "dock.cube.why.agent": "Bir yapay zekâ ajanı masaüstünde çalışırken olmaz."
+  "dock.cube.why.agent": "Bir yapay zekâ ajanı masaüstünde çalışırken olmaz.",
+  "section.android": "Android",
+  "keywords.android": "android uygulamalar telefon mobil apk f-droid google play kapsayıcı mikrofon paylaşılan klasör"
 }

@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "此显示器布局暂不支持。",
   "dock.cube.why.prompt": "系统提问打开时不可用。",
   "dock.cube.why.locked": "锁定屏幕上不可用。",
-  "dock.cube.why.agent": "AI 智能体在桌面上工作时不可用。"
+  "dock.cube.why.agent": "AI 智能体在桌面上工作时不可用。",
+  "section.android": "Android",
+  "keywords.android": "android 应用 手机 移动 apk f-droid google play 容器 麦克风 共享文件夹"
 }

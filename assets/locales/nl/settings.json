@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Nog niet beschikbaar met deze schermindeling.",
   "dock.cube.why.prompt": "Niet terwijl er een systeemvraag openstaat.",
   "dock.cube.why.locked": "Niet op het vergrendelscherm.",
-  "dock.cube.why.agent": "Niet terwijl een AI-agent op het bureaublad werkt."
+  "dock.cube.why.agent": "Niet terwijl een AI-agent op het bureaublad werkt.",
+  "section.android": "Android",
+  "keywords.android": "android apps telefoon mobiel apk f-droid google play container microfoon gedeelde map"
 }

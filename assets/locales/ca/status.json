@@ -194,5 +194,16 @@
   "install.bios.restoring": "Restaurant l’inici del disc i la partició d’arrencada BIOS",
   "install.bios.restored": "L’inici del disc i la partició d’arrencada BIOS són com eren",
   "install.bios.restoreFailed": "No s’ha pogut restaurar l’inici del disc. Hi ha còpies a {sector0} i {biosgrub}",
-  "install.bios.notRestored": "No s’ha pogut restaurar l’inici del disc"
+  "install.bios.notRestored": "No s’ha pogut restaurar l’inici del disc",
+  "android.binderReady": "Els mòduls de sistema d'Android estan a punt.",
+  "android.binderTightened": "El dispositiu {node} d'Android s'ha tornat a protegir.",
+  "android.imageInstalled": "Imatge d'Android instal·lada ({slot}).",
+  "android.running": "Android s'està executant.",
+  "android.started": "Android s'està iniciant.",
+  "android.stopped": "Android s'ha aturat.",
+  "android.frozen": "Android està en pausa.",
+  "android.thawed": "Android s'ha reprès.",
+  "android.micOn": "Android pot fer servir el micròfon.",
+  "android.micOff": "Android no pot fer servir el micròfon.",
+  "android.removed": "S'ha tret Android."
 }

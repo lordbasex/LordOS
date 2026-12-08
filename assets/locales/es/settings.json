@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Todavía no está disponible con esta configuración de pantallas.",
   "dock.cube.why.prompt": "No mientras haya una pregunta del sistema abierta.",
   "dock.cube.why.locked": "No en la pantalla de bloqueo.",
-  "dock.cube.why.agent": "No mientras un agente de IA trabaja en el escritorio."
+  "dock.cube.why.agent": "No mientras un agente de IA trabaja en el escritorio.",
+  "section.android": "Android",
+  "keywords.android": "android apps teléfono celular móvil apk f-droid google play contenedor micrófono carpeta compartida"
 }

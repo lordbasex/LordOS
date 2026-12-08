@@ -194,5 +194,16 @@
   "install.bios.restoring": "Diskin başı ve BIOS önyükleme bölümü geri konuluyor",
   "install.bios.restored": "Diskin başı ve BIOS önyükleme bölümü eski haline döndü",
   "install.bios.restoreFailed": "Diskin başı geri konulamadı. Kopyalar {sector0} ve {biosgrub} içinde",
-  "install.bios.notRestored": "Diskin başı geri konulamadı"
+  "install.bios.notRestored": "Diskin başı geri konulamadı",
+  "android.binderReady": "Android'in sistem modülleri hazır.",
+  "android.binderTightened": "Android'in {node} aygıtı yeniden korumaya alındı.",
+  "android.imageInstalled": "Android kalıbı kuruldu ({slot}).",
+  "android.running": "Android çalışıyor.",
+  "android.started": "Android başlıyor.",
+  "android.stopped": "Android durdu.",
+  "android.frozen": "Android duraklatıldı.",
+  "android.thawed": "Android sürdürüldü.",
+  "android.micOn": "Android mikrofonu kullanabilir.",
+  "android.micOff": "Android mikrofonu kullanamaz.",
+  "android.removed": "Android kaldırıldı."
 }

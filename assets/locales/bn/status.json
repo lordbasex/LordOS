@@ -194,5 +194,16 @@
   "install.bios.restoring": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন ফিরিয়ে রাখা হচ্ছে",
   "install.bios.restored": "ডিস্কের শুরুর অংশ ও BIOS বুট পার্টিশন আগের মতোই আছে",
   "install.bios.restoreFailed": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি। কপিগুলো {sector0} ও {biosgrub}-এ আছে",
-  "install.bios.notRestored": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি"
+  "install.bios.notRestored": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি",
+  "android.binderReady": "Android-এর সিস্টেম মডিউল প্রস্তুত।",
+  "android.binderTightened": "Android-এর {node} ডিভাইস আবার সুরক্ষিত করা হয়েছে।",
+  "android.imageInstalled": "Android ইমেজ ইনস্টল হয়েছে ({slot})।",
+  "android.running": "Android চলছে।",
+  "android.started": "Android শুরু হচ্ছে।",
+  "android.stopped": "Android বন্ধ হয়েছে।",
+  "android.frozen": "Android বিরতিতে আছে।",
+  "android.thawed": "Android আবার চালু হয়েছে।",
+  "android.micOn": "Android মাইক্রোফোন ব্যবহার করতে পারে।",
+  "android.micOff": "Android মাইক্রোফোন ব্যবহার করতে পারে না।",
+  "android.removed": "Android সরানো হয়েছে।"
 }

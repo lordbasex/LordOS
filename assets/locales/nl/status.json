@@ -194,5 +194,16 @@
   "install.bios.restoring": "Het begin van de schijf en de BIOS-bootpartitie worden teruggezet",
   "install.bios.restored": "Het begin van de schijf en de BIOS-bootpartitie zijn zoals ze waren",
   "install.bios.restoreFailed": "Het begin van de schijf kon niet worden teruggezet. Kopieën staan in {sector0} en {biosgrub}",
-  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet"
+  "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet",
+  "android.binderReady": "De systeemmodules van Android zijn klaar.",
+  "android.binderTightened": "Het Android-apparaat {node} is opnieuw afgeschermd.",
+  "android.imageInstalled": "Android-image geïnstalleerd ({slot}).",
+  "android.running": "Android draait.",
+  "android.started": "Android start.",
+  "android.stopped": "Android is gestopt.",
+  "android.frozen": "Android is gepauzeerd.",
+  "android.thawed": "Android is hervat.",
+  "android.micOn": "Android mag de microfoon gebruiken.",
+  "android.micOff": "Android mag de microfoon niet gebruiken.",
+  "android.removed": "Android is verwijderd."
 }

@@ -203,5 +203,16 @@
   "install.bios.restoring": "Se pune la loc începutul discului și partiția de pornire BIOS",
   "install.bios.restored": "Începutul discului și partiția de pornire BIOS sunt așa cum au fost",
   "install.bios.restoreFailed": "Nu s-a putut pune la loc începutul discului. Copiile se află în {sector0} și {biosgrub}",
-  "install.bios.notRestored": "Nu s-a putut pune la loc începutul discului"
+  "install.bios.notRestored": "Nu s-a putut pune la loc începutul discului",
+  "android.binderReady": "Modulele de sistem Android sunt pregătite.",
+  "android.binderTightened": "Dispozitivul Android {node} a fost protejat din nou.",
+  "android.imageInstalled": "Imagine Android instalată ({slot}).",
+  "android.running": "Android rulează.",
+  "android.started": "Android pornește.",
+  "android.stopped": "Android s-a oprit.",
+  "android.frozen": "Android este în pauză.",
+  "android.thawed": "Android și-a reluat activitatea.",
+  "android.micOn": "Android poate folosi microfonul.",
+  "android.micOff": "Android nu poate folosi microfonul.",
+  "android.removed": "Android a fost eliminat."
 }

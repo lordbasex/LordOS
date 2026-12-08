@@ -212,5 +212,16 @@
   "install.bios.restoring": "Відновлення початку диска та завантажувального розділу BIOS",
   "install.bios.restored": "Початок диска та завантажувальний розділ BIOS відновлено в попередньому вигляді",
   "install.bios.restoreFailed": "Не вдалося відновити початок диска. Копії містяться в {sector0} і {biosgrub}",
-  "install.bios.notRestored": "Не вдалося відновити початок диска"
+  "install.bios.notRestored": "Не вдалося відновити початок диска",
+  "android.binderReady": "Системні модулі Android готові.",
+  "android.binderTightened": "Пристрій Android {node} знову захищено.",
+  "android.imageInstalled": "Образ Android встановлено ({slot}).",
+  "android.running": "Android працює.",
+  "android.started": "Android запускається.",
+  "android.stopped": "Android зупинено.",
+  "android.frozen": "Android призупинено.",
+  "android.thawed": "Android відновлено.",
+  "android.micOn": "Android може користуватися мікрофоном.",
+  "android.micOff": "Android не може користуватися мікрофоном.",
+  "android.removed": "Android вилучено."
 }

@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Bado haupatikani kwa mpangilio huu wa skrini.",
   "dock.cube.why.prompt": "Si wakati swali la mfumo liko wazi.",
   "dock.cube.why.locked": "Si kwenye skrini ya kufunga.",
-  "dock.cube.why.agent": "Si wakati wakala wa AI anafanya kazi kwenye eneo-kazi."
+  "dock.cube.why.agent": "Si wakati wakala wa AI anafanya kazi kwenye eneo-kazi.",
+  "section.android": "Android",
+  "keywords.android": "android programu simu rununu apk f-droid google play kontena maikrofoni folda inayoshirikiwa"
 }

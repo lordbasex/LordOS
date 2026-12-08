@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "Belum tersedia dengan susunan skrin ini.",
   "dock.cube.why.prompt": "Tidak semasa soalan sistem dibuka.",
   "dock.cube.why.locked": "Tidak pada skrin kunci.",
-  "dock.cube.why.agent": "Tidak semasa ejen AI bekerja di desktop."
+  "dock.cube.why.agent": "Tidak semasa ejen AI bekerja di desktop.",
+  "section.android": "Android",
+  "keywords.android": "android apl telefon mudah alih apk f-droid google play bekas mikrofon folder kongsi"
 }

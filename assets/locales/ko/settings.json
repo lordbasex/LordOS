@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "이 디스플레이 구성에서는 아직 사용할 수 없습니다.",
   "dock.cube.why.prompt": "시스템 질문이 열려 있는 동안에는 안 됩니다.",
   "dock.cube.why.locked": "잠금 화면에서는 안 됩니다.",
-  "dock.cube.why.agent": "AI 에이전트가 데스크톱에서 작업하는 동안에는 안 됩니다."
+  "dock.cube.why.agent": "AI 에이전트가 데스크톱에서 작업하는 동안에는 안 됩니다.",
+  "section.android": "Android",
+  "keywords.android": "android 앱 전화 휴대폰 모바일 apk f-droid google play 컨테이너 마이크 공유 폴더"
 }

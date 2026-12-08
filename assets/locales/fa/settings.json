@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "هنوز با این چیدمان نمایشگرها در دسترس نیست.",
   "dock.cube.why.prompt": "نه وقتی پرسشی از سیستم باز است.",
   "dock.cube.why.locked": "نه روی صفحهٔ قفل.",
-  "dock.cube.why.agent": "نه وقتی یک عامل هوش مصنوعی روی میزکار کار می‌کند."
+  "dock.cube.why.agent": "نه وقتی یک عامل هوش مصنوعی روی میزکار کار می‌کند.",
+  "section.android": "Android",
+  "keywords.android": "android برنامه‌ها تلفن موبایل apk f-droid google play کانتینر میکروفون پوشه مشترک"
 }

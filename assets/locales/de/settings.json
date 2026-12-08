@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Mit dieser Bildschirmanordnung noch nicht verfügbar.",
   "dock.cube.why.prompt": "Nicht, während eine Systemfrage offen ist.",
   "dock.cube.why.locked": "Nicht auf dem Sperrbildschirm.",
-  "dock.cube.why.agent": "Nicht, während ein KI-Agent auf dem Schreibtisch arbeitet."
+  "dock.cube.why.agent": "Nicht, während ein KI-Agent auf dem Schreibtisch arbeitet.",
+  "section.android": "Android",
+  "keywords.android": "android apps telefon handy apk f-droid google play container mikrofon geteilter ordner"
 }

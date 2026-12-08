@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Inte tillgänglig med den här skärmuppställningen ännu.",
   "dock.cube.why.prompt": "Inte medan en systemfråga är öppen.",
   "dock.cube.why.locked": "Inte på låsskärmen.",
-  "dock.cube.why.agent": "Inte medan en AI-agent arbetar på skrivbordet."
+  "dock.cube.why.agent": "Inte medan en AI-agent arbetar på skrivbordet.",
+  "section.android": "Android",
+  "keywords.android": "android appar telefon mobil apk f-droid google play container mikrofon delad mapp"
 }

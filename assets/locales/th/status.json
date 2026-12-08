@@ -185,5 +185,16 @@
   "install.bios.restoring": "กำลังคืนส่วนต้นของดิสก์และพาร์ติชัน BIOS boot",
   "install.bios.restored": "ส่วนต้นของดิสก์และพาร์ติชัน BIOS boot กลับเป็นเหมือนเดิมแล้ว",
   "install.bios.restoreFailed": "ไม่สามารถคืนส่วนต้นของดิสก์ได้ สำเนาอยู่ใน {sector0} และ {biosgrub}",
-  "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้"
+  "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้",
+  "android.binderReady": "โมดูลระบบของ Android พร้อมแล้ว",
+  "android.binderTightened": "ป้องกันอุปกรณ์ {node} ของ Android อีกครั้งแล้ว",
+  "android.imageInstalled": "ติดตั้งอิมเมจ Android แล้ว ({slot})",
+  "android.running": "Android กำลังทำงาน",
+  "android.started": "Android กำลังเริ่ม",
+  "android.stopped": "Android หยุดแล้ว",
+  "android.frozen": "Android หยุดชั่วคราว",
+  "android.thawed": "Android ทำงานต่อแล้ว",
+  "android.micOn": "Android ใช้ไมโครโฟนได้",
+  "android.micOff": "Android ใช้ไมโครโฟนไม่ได้",
+  "android.removed": "เอา Android ออกแล้ว"
 }

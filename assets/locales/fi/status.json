@@ -194,5 +194,16 @@
   "install.bios.restoring": "Palautetaan levyn alkua ja BIOS-käynnistysosiota",
   "install.bios.restored": "Levyn alku ja BIOS-käynnistysosio ovat ennallaan",
   "install.bios.restoreFailed": "Levyn alkua ei voitu palauttaa. Kopiot ovat tiedostoissa {sector0} ja {biosgrub}",
-  "install.bios.notRestored": "Levyn alkua ei voitu palauttaa"
+  "install.bios.notRestored": "Levyn alkua ei voitu palauttaa",
+  "android.binderReady": "Androidin järjestelmämoduulit ovat valmiina.",
+  "android.binderTightened": "Androidin laite {node} suojattiin uudelleen.",
+  "android.imageInstalled": "Android-levykuva asennettu ({slot}).",
+  "android.running": "Android on käynnissä.",
+  "android.started": "Android käynnistyy.",
+  "android.stopped": "Android pysäytettiin.",
+  "android.frozen": "Android on tauolla.",
+  "android.thawed": "Android jatkuu.",
+  "android.micOn": "Android saa käyttää mikrofonia.",
+  "android.micOff": "Android ei saa käyttää mikrofonia.",
+  "android.removed": "Android poistettiin."
 }

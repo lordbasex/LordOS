@@ -185,5 +185,16 @@
   "install.bios.restoring": "Mengembalikan bagian awal disk dan partisi BIOS boot",
   "install.bios.restored": "Bagian awal disk dan partisi BIOS boot sudah seperti semula",
   "install.bios.restoreFailed": "Tidak dapat mengembalikan bagian awal disk. Salinannya ada di {sector0} dan {biosgrub}",
-  "install.bios.notRestored": "Bagian awal disk tidak dapat dikembalikan"
+  "install.bios.notRestored": "Bagian awal disk tidak dapat dikembalikan",
+  "android.binderReady": "Modul sistem Android sudah siap.",
+  "android.binderTightened": "Perangkat Android {node} diamankan lagi.",
+  "android.imageInstalled": "Image Android dipasang ({slot}).",
+  "android.running": "Android sedang berjalan.",
+  "android.started": "Android sedang dimulai.",
+  "android.stopped": "Android berhenti.",
+  "android.frozen": "Android dijeda.",
+  "android.thawed": "Android dilanjutkan.",
+  "android.micOn": "Android boleh memakai mikrofon.",
+  "android.micOff": "Android tidak boleh memakai mikrofon.",
+  "android.removed": "Android sudah dihapus."
 }

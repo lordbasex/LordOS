@@ -1406,5 +1406,7 @@
   "dock.cube.why.display": "Încă nu este disponibil cu această configurație de ecrane.",
   "dock.cube.why.prompt": "Nu cât timp este deschisă o întrebare a sistemului.",
   "dock.cube.why.locked": "Nu pe ecranul de blocare.",
-  "dock.cube.why.agent": "Nu cât timp un agent IA lucrează pe birou."
+  "dock.cube.why.agent": "Nu cât timp un agent IA lucrează pe birou.",
+  "section.android": "Android",
+  "keywords.android": "android aplicații telefon mobil apk f-droid google play container microfon dosar partajat"
 }

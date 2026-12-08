@@ -194,5 +194,16 @@
   "install.bios.restoring": "Inarudisha mwanzo wa diski na kigawanyo cha BIOS boot",
   "install.bios.restored": "Mwanzo wa diski na kigawanyo cha BIOS boot viko kama vilivyokuwa",
   "install.bios.restoreFailed": "Haikuweza kurudisha mwanzo wa diski. Nakala ziko katika {sector0} na {biosgrub}",
-  "install.bios.notRestored": "Mwanzo wa diski haukuweza kurudishwa"
+  "install.bios.notRestored": "Mwanzo wa diski haukuweza kurudishwa",
+  "android.binderReady": "Moduli za mfumo za Android ziko tayari.",
+  "android.binderTightened": "Kifaa cha Android {node} kimelindwa tena.",
+  "android.imageInstalled": "Picha ya Android imesakinishwa ({slot}).",
+  "android.running": "Android inafanya kazi.",
+  "android.started": "Android inaanza.",
+  "android.stopped": "Android imesimama.",
+  "android.frozen": "Android imesitishwa.",
+  "android.thawed": "Android imeendelea.",
+  "android.micOn": "Android inaweza kutumia maikrofoni.",
+  "android.micOff": "Android haiwezi kutumia maikrofoni.",
+  "android.removed": "Android imeondolewa."
 }

@@ -1384,5 +1384,7 @@
   "dock.cube.why.display": "Chưa có với cách bố trí màn hình này.",
   "dock.cube.why.prompt": "Không khi có câu hỏi của hệ thống đang mở.",
   "dock.cube.why.locked": "Không trên màn hình khóa.",
-  "dock.cube.why.agent": "Không khi một tác tử AI đang làm việc trên màn hình nền."
+  "dock.cube.why.agent": "Không khi một tác tử AI đang làm việc trên màn hình nền.",
+  "section.android": "Android",
+  "keywords.android": "android ứng dụng điện thoại di động apk f-droid google play vùng chứa micrô thư mục chia sẻ"
 }

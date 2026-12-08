@@ -1,0 +1,147 @@
+// androidsys.js — the person's Android as a system piece: its state, turning it on, the lifecycle, removal
+// (LordOS-bridge docs/ANDROID.md §2, docs/PHASES.md A1 and "Android lifecycle", approved 2026-12-07; AGENTS.md "Android
+// (stage A1)"). Everything privileged is one of the admin helper's closed android-* actions (server/src/droid/
+// droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
+//
+//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, busy, error }
+//   refreshAndroidSys()         reads lord.android.state() again
+//   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
+//   stopAndroid() / setAndroidMic(on)
+//   turnOnAndroid(onStep)       the "Turn on Android apps" switch: the lordos-bridge-android package (pkg-install), the
+//                               binder modules, then each image from lordos.org (android-image-get)
+//   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic }
+//   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
+//
+// Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
+import { createStore } from './store.js';
+import { admin } from './admin.js';
+import { settings } from './settings.js';
+import { windows } from './windows.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId } from './androidsysmodel.js';
+
+export const ANDROID_PACKAGE = 'lordos-bridge-android';
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, busy: null, error: null };
+export const androidSys = createStore({ ...EMPTY });
+
+const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
+
+export function refreshAndroidSys() {
+  const n = native();
+  let st = {};
+  try { st = n ? n.state() || {} : {}; } catch (e) { st = {}; }
+  const cur = androidSys.get();
+  const next = { ...cur, installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
+    memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0 };
+  if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
+  return next;
+}
+
+export function androidPrefs(s = settings.get()) {
+  const a = (s && s.android) || {};
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), mic: a.mic === true };
+}
+export function setAndroidPrefs(patch) {
+  settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
+}
+
+const busy = (b, error = null) => androidSys.set((s) => ({ ...s, busy: b, error }));
+
+let life = initial();
+function apply(ev) {
+  const r = step(life, ev);
+  life = r.state;
+  if (r.action === 'start') return start();
+  if (r.action === 'thaw') return admin.run('android-freeze', 'off', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'freeze') return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  return Promise.resolve();
+}
+
+function startArg() {
+  return androidPrefs().mic ? 'mic=on' : '';
+}
+function start() {
+  busy('starting');
+  return admin.run('android-start', startArg(), null, { quiet: true })
+    .then(() => { busy(null); refreshAndroidSys(); })
+    .catch((e) => { life = initial(); busy(null, e); refreshAndroidSys(); throw e; });
+}
+
+// an Android app is being opened (sdk/apps.js launchApp for a waydroid.<package> entry)
+export function ensureAndroid() {
+  const st = refreshAndroidSys();
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen }).state;
+  return apply({ type: 'open', now: Date.now() });
+}
+
+export function stopAndroid() {
+  busy('stopping');
+  return admin.run('android-stop', '').then(() => { life = initial(); busy(null); refreshAndroidSys(); },
+    (e) => { busy(null, e); refreshAndroidSys(); throw e; });
+}
+
+export function setAndroidMic(on) {
+  setAndroidPrefs({ mic: !!on });
+  if (!refreshAndroidSys().running) return Promise.resolve();
+  return admin.run('android-mic', on ? 'on' : 'off');
+}
+
+// The switch: the package, the binder modules, the images. onStep(key) names the step for the page.
+export async function turnOnAndroid(onStep = () => {}, onLog) {
+  busy('turningOn');
+  try {
+    if (!refreshAndroidSys().installed) { onStep('package'); await admin.run('pkg-install', ANDROID_PACKAGE, onLog); }
+    onStep('binder');
+    await admin.run('android-binder', '', onLog);
+    if (!refreshAndroidSys().images) {
+      onStep('system');
+      await admin.run('android-image-get', 'system', onLog);
+      onStep('vendor');
+      await admin.run('android-image-get', 'vendor', onLog);
+    }
+    busy(null);
+  } catch (e) {
+    busy(null, e);
+    throw e;
+  } finally { refreshAndroidSys(); }
+}
+
+export async function removeAndroid(all) {
+  busy('removing');
+  try {
+    await admin.run('android-remove', all ? 'all' : 'data');
+    life = initial();
+    busy(null);
+  } catch (e) { busy(null, e); throw e; } finally { refreshAndroidSys(); }
+}
+
+const androidWindows = () => windows.get().filter((w) => isAndroidWindowId(w.args?.appId || w.appId)).length;
+
+let started = false;
+export function startAndroidSys(registerItem) {
+  if (started) return;
+  started = true;
+  const st = refreshAndroidSys();
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen }).state;
+  let last = -1;
+  windows.subscribe(() => {
+    const n = androidWindows();
+    if (n === last) return;
+    last = n;
+    apply({ type: 'windows', count: n, now: Date.now() });
+  });
+  // once every 5 s while Android runs: the grace before freezing, the idle minutes, the menu bar's memory figure
+  const tick = () => {
+    const s = refreshAndroidSys();
+    if (!s.installed) { setTimeout(tick, 60000); return; }
+    if (s.running || life.phase !== 'stopped') {
+      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen }).state;
+      const p = androidPrefs();
+      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: p.background.length > 0 });
+    }
+    setTimeout(tick, s.running ? 5000 : 30000);
+  };
+  setTimeout(tick, 5000);
+  if (typeof registerItem === 'function') registerItem();
+}

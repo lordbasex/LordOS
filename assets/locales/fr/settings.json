@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Pas encore disponible avec cette configuration d'écrans.",
   "dock.cube.why.prompt": "Pas pendant qu'une question du système est ouverte.",
   "dock.cube.why.locked": "Pas sur l'écran de verrouillage.",
-  "dock.cube.why.agent": "Pas pendant qu'un agent d'IA travaille sur le bureau."
+  "dock.cube.why.agent": "Pas pendant qu'un agent d'IA travaille sur le bureau.",
+  "section.android": "Android",
+  "keywords.android": "android apps téléphone mobile apk f-droid google play conteneur micro dossier partagé"
 }

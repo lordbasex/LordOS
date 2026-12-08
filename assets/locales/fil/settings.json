@@ -1395,5 +1395,7 @@
   "dock.cube.why.display": "Hindi pa available sa ganitong ayos ng mga screen.",
   "dock.cube.why.prompt": "Hindi habang may bukas na tanong ng system.",
   "dock.cube.why.locked": "Hindi sa lock screen.",
-  "dock.cube.why.agent": "Hindi habang may AI agent na gumagawa sa desktop."
+  "dock.cube.why.agent": "Hindi habang may AI agent na gumagawa sa desktop.",
+  "section.android": "Android",
+  "keywords.android": "android mga app telepono mobile apk f-droid google play container mikropono shared na folder"
 }

@@ -194,5 +194,16 @@
   "install.bios.restoring": "Възстановяване на началото на диска и зареждащия BIOS дял",
   "install.bios.restored": "Началото на диска и зареждащият BIOS дял са както преди",
   "install.bios.restoreFailed": "Началото на диска не можа да се възстанови. Копия има в {sector0} и {biosgrub}",
-  "install.bios.notRestored": "Началото на диска не можа да се възстанови"
+  "install.bios.notRestored": "Началото на диска не можа да се възстанови",
+  "android.binderReady": "Системните модули на Android са готови.",
+  "android.binderTightened": "Устройството {node} на Android е защитено отново.",
+  "android.imageInstalled": "Образ на Android е инсталиран ({slot}).",
+  "android.running": "Android работи.",
+  "android.started": "Android се стартира.",
+  "android.stopped": "Android спря.",
+  "android.frozen": "Android е на пауза.",
+  "android.thawed": "Android продължи.",
+  "android.micOn": "Android може да използва микрофона.",
+  "android.micOff": "Android не може да използва микрофона.",
+  "android.removed": "Android е премахнат."
 }
