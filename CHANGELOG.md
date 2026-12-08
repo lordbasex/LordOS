@@ -13,6 +13,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ### Changed
 
 - Roadmap: the Android row now matches the approved direction (Android apps through LordBridge's own unprivileged container and its own Android image, in development, every hook approved on 2026-12-07) instead of the old "no Android container in LordOS".
+- Paper (en, es, pt; edition of 2026-12-07, "0.8.10.1 Beta + in development"), `docs/LORDBRIDGE.md` and
+  `docs/PAPER-VALIDATION.md`: Android is no longer described as "no Android container in LordOS" (§10.3) or as
+  Waydroid's root container (LordBridge's old phase 4). §10.3 now has an "Android apps" passage, in development and not
+  in a release (the latest release is 0.8.10.1-beta): LordOS's own `lord-droid` launcher runs Android in an
+  unprivileged user-namespace container from LordOS's own image `lordos-android` (LineageOS 23.2, Android 16), on
+  x86-64 PCs. Its TEST images, tried only on test VMs and the build host, open each Android app as its own LordOS
+  window with LordOS's frames, resizable, with copy and paste both ways. Done on a LordOS branch, not released: a
+  launcher category and a Store section for Android apps, icons with a green A. Approved on 2026-12-07 and not yet
+  written: the lord-server and admin.c hooks, Settings → Android, F-Droid and IzzyOnDroid in the Store, files through
+  `~/Android` and drops on Android windows, the lifecycle; the camera through a LordOS-permissioned proxy is a
+  prototype; Google Play only on the person's decision, never hosted by LordOS. The abstract points to it, "After 1.0"
+  drops the Android clause, PAPER-VALIDATION marks the old row superseded and adds a section "In development after
+  0.8.10.1" with six rows. Nothing is claimed to work for users or on real hardware.
 
 ## [0.8.10.1-beta] - 2026-12-07
 
