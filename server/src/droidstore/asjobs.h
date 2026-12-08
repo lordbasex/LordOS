@@ -10,7 +10,8 @@
  *   checked again (as_catalog_add) with its E line naming the key, the entry's timestamp and index → kept.
  * Install (after the caller's gates): the APK (the catalog's path, size and SHA-256 only) into apk/.<pkg>_<code>.part →
  *   size and SHA-256 through lord-server's own descriptor after lord-fetch has exited (android.hash) → lord-fdroid --apk on
- *   another descriptor: package, versionCode and signer must be the V line's (android.apkMismatch) → renamed (no replace)
+ *   another descriptor: package and versionCode must be the V line's, and its signer the P line's (the one Android 16
+ *   verifies) or one of its verified lineage's (android.apkMismatch) → renamed (no replace)
  *   to apk/<pkg>_<code>.apk → waits for Android to run with its launcher up (≤ 180 s, android.notRunning) → the admin
  *   helper's android-app-install <pkg> <code> <size> <sha256> (sent from the main thread) → on OK android.installed the
  *   Store's record → the APK file removed in every case.

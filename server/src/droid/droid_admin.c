@@ -885,20 +885,34 @@ int droida_apk_stat_ok(const struct stat *st, uid_t owner, long long size) {
     return S_ISREG(st->st_mode) && st->st_uid == owner && st->st_nlink == 1 && st->st_size == size;
 }
 
+static int hex64_ok(const char *s) {
+    for (int j = 0; j < 64; j++) if (!((s[j] >= '0' && s[j] <= '9') || (s[j] >= 'a' && s[j] <= 'f'))) return 0;
+    return 1;
+}
+
 int droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code) {
-    /* "P\t<pkg>\t<code>\t<64 hex>\t<minSdk|-1>\n", nothing else */
-    if (!out || n < 2 || n > 512 || out[n - 1] != '\n' || memchr(out, '\n', n - 1) || memchr(out, 0, n)) return 0;
-    char line[512];
+    /* "P\t<pkg>\t<code>\t<64 hex>\t<minSdk|-1>\t<lineage>\n", nothing else; the lineage: empty, or 1 to
+     * DROIDA_LINEAGE_MAX sha256s joined by ',', none twice and none the signer's (only its shape is checked here: the
+     * signer was matched against the index by lord-server, this side compares package and versionCode) */
+    if (!out || n < 2 || n > DROIDA_P_LINE_MAX || out[n - 1] != '\n' || memchr(out, '\n', n - 1) || memchr(out, 0, n)) return 0;
+    char line[DROIDA_P_LINE_MAX];
     memcpy(line, out, n - 1);
     line[n - 1] = 0;
-    char *f[5], *p = line;
+    char *f[6], *p = line;
     int k = 0;
-    for (char *t; (t = strsep(&p, "\t"));) { if (k == 5) return 0; f[k++] = t; }
-    if (k != 5 || strcmp(f[0], "P") || strcmp(f[1], pkg)) return 0;
+    for (char *t; (t = strsep(&p, "\t"));) { if (k == 6) return 0; f[k++] = t; }
+    if (k != 6 || strcmp(f[0], "P") || strcmp(f[1], pkg)) return 0;
     if (app_num(f[2], strlen(f[2]), 1, 0x7fffffffffffffffLL) != code) return 0;
-    if (strlen(f[3]) != 64) return 0;
-    for (int j = 0; j < 64; j++) if (!((f[3][j] >= '0' && f[3][j] <= '9') || (f[3][j] >= 'a' && f[3][j] <= 'f'))) return 0;
-    return !strcmp(f[4], "-1") || app_num(f[4], strlen(f[4]), 1, 10000) > 0;
+    if (strlen(f[3]) != 64 || !hex64_ok(f[3])) return 0;
+    if (strcmp(f[4], "-1") && app_num(f[4], strlen(f[4]), 1, 10000) <= 0) return 0;
+    size_t ln = strlen(f[5]);
+    if (!ln) return 1;
+    if (ln % 65 != 64 || ln > DROIDA_LINEAGE_MAX * 65 - 1) return 0;
+    for (size_t i = 0; i < ln; i += 65) {
+        if (!hex64_ok(f[5] + i) || (i + 64 < ln && f[5][i + 64] != ',') || !strncmp(f[5] + i, f[3], 64)) return 0;
+        for (size_t j = 0; j < i; j += 65) if (!strncmp(f[5] + i, f[5] + j, 64)) return 0;
+    }
+    return 1;
 }
 
 const char *droida_app_answer(int status, int install, int *ok) {
@@ -1114,7 +1128,7 @@ static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
     const char *code_ans = NULL;
     int ok = 0;
     int ro = app_reopen_ro(mfd);
-    char out[600];
+    char out[DROIDA_P_LINE_MAX + 1];
     size_t n = 0;
     const char *const fargv[] = { DROIDA_FDROID, "--apk", NULL };
     int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;

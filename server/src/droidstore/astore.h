@@ -119,7 +119,12 @@ int as_asset_name(const char *sha, const char *path, char *out, size_t n);
 /* the APK's name in apk/: "<package>_<versionCode>.apk" */
 int as_apk_name(const char *pkg, long long code, char *out, size_t n);
 
-/* lord-fdroid --apk's answer "P\t<package>\t<versionCode>\t<signer sha256>\t<minSdk or -1>\n" → 0 with its parts */
-int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *code, char signer[65], int *minsdk);
+/* lord-fdroid --apk's answer "P\t<package>\t<versionCode>\t<signer sha256>\t<minSdk or -1>\t<lineage>\n" → 0 with its
+ * parts. The signer is the certificate Android 16 verifies; the lineage (fdindex.h), empty or up to FD_LINEAGE_MAX
+ * sha256s oldest first, the older certificates whose proof-of-rotation links up to it all verified. */
+int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *code, char signer[65], int *minsdk,
+               char lineage[FD_LINEAGE_MAX][65], int *nlineage);
+/* the index's V-line signer want matches the APK when it is the P line's signer or one of its lineage's → 1, else 0 */
+int as_p_signer_ok(const char *want, const char *signer, const char lineage[][65], int nlineage);
 
 #endif

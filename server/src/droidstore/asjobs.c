@@ -588,10 +588,12 @@ static void do_install(Job *j) {
     if (hf < 0 || fstat(hf, &a) || fstat(fd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) { snprintf(err, sizeof err, "android.apkMismatch"); goto end; }
     char *argv[] = { "lord-fdroid", "--apk", NULL };
     if (run_fdroid(argv, hf, -1, &out, &n, "android.apkMismatch", err)) goto end;
-    char ppkg[AS_PKG_MAX + 1], psig[65];
+    char ppkg[AS_PKG_MAX + 1], psig[65], plin[FD_LINEAGE_MAX][65];
     long long pcode = 0;
-    int pmin = -1;
-    if (as_parse_p(out, n, ppkg, &pcode, psig, &pmin) || strcmp(ppkg, j->pkg) || pcode != j->code || !j->signer[0] || strcmp(psig, j->signer)) {
+    int pmin = -1, nlin = 0;
+    /* the index's signer: the one Android 16 verifies, or an older certificate whose rotation to it verified */
+    if (as_parse_p(out, n, ppkg, &pcode, psig, &pmin, plin, &nlin) || strcmp(ppkg, j->pkg) || pcode != j->code || !j->signer[0] ||
+        !as_p_signer_ok(j->signer, psig, (const char (*)[65])plin, nlin)) {
         fprintf(stderr, "android store: %s %lld: the APK isn't the one the signed index names (package, versionCode or signer)\n", j->pkg, j->code);
         snprintf(err, sizeof err, "android.apkMismatch");
         goto end;

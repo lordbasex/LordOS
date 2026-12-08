@@ -677,20 +677,54 @@ int main(void) {
         t = st0; t.st_nlink = 2;
         CHECK(!droida_apk_stat_ok(&t, 1000, 1000), "a hard link refused");
 
-        char pl[300];
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\n", H);
+        char pl[1400];
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\n", H);
         CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line");
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t-1\n", H);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\n", H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "the old five-field P line refused");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t-1\t\n", H);
         CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line without minSdk");
         CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.other", 42), "P line: another package");
         CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 43), "P line: another versionCode");
         CHECK(!droida_p_line_ok(pl, strlen(pl) - 1, "org.example.app", 42), "P line without its newline");
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\nP\tx.y\t1\t%s\t1\n", H, H);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\nP\tx.y\t1\t%s\t1\t\n", H, H);
         CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "two lines refused");
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\textra\n", H);
-        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "six fields refused");
-        snprintf(pl, sizeof pl, "P\torg.example.app\t042\t%s\t21\n", H);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\textra\n", H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "seven fields refused");
+        snprintf(pl, sizeof pl, "P\torg.example.app\t042\t%s\t21\t\n", H);
         CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "a leading zero refused");
+        /* the 6th field: the verified lineage, empty or 1..DROIDA_LINEAGE_MAX sha256s joined by ',' */
+        const char *L1 = "1111111111111111111111111111111111111111111111111111111111111111";
+        const char *L2 = "2222222222222222222222222222222222222222222222222222222222222222";
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s,%s\n", H, L1, L2);
+        CHECK(droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "P line with a lineage");
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.other", 42), "P line with a lineage: another package");
+        {
+            char big[DROIDA_LINEAGE_MAX * 65 + 70];
+            size_t o = 0;
+            for (int i = 0; i < DROIDA_LINEAGE_MAX; i++) o += (size_t)snprintf(big + o, sizeof big - o, "%s%064x", i ? "," : "", i + 1);
+            char lp[DROIDA_APP_PKG_MAX + 1];
+            memset(lp, 'a', DROIDA_APP_PKG_MAX);
+            memcpy(lp, "org.example.", 12);
+            lp[DROIDA_APP_PKG_MAX] = 0;
+            snprintf(pl, sizeof pl, "P\t%s\t9223372036854775807\t%s\t10000\t%s\n", lp, H, big);
+            CHECK(droida_p_line_ok(pl, strlen(pl), lp, 0x7fffffffffffffffLL), "the longest P line fits (%zu bytes)", strlen(pl));
+            snprintf(big + o, sizeof big - o, ",%064x", 99);
+            snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s\n", H, big);
+            CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "over DROIDA_LINEAGE_MAX refused");
+        }
+        const char *badlin[] = { "1111", "1111111111111111111111111111111111111111111111111111111111111111,",
+            ",1111111111111111111111111111111111111111111111111111111111111111",
+            "1111111111111111111111111111111111111111111111111111111111111111;2222222222222222222222222222222222222222222222222222222222222222",
+            "1111111111111111111111111111111111111111111111111111111111111111,1111111111111111111111111111111111111111111111111111111111111111",
+            "ABCDEF1111111111111111111111111111111111111111111111111111111111",
+            "11111111111111111111111111111111111111111111111111111111111111111", NULL };
+        for (int i = 0; badlin[i]; i++) {
+            snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s\n", H, badlin[i]);
+            CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "malformed lineage %d refused", i);
+        }
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t%s,%s\n", H, L1, H);
+        CHECK(!droida_p_line_ok(pl, strlen(pl), "org.example.app", 42), "the signer in its own lineage refused");
 
         int ok = 0;
         CHECK(!strcmp(droida_app_answer(0, 1, &ok), "android.installed") && ok, "0 installed");
@@ -715,7 +749,12 @@ int main(void) {
         snprintf(ap, sizeof ap, "%s/org.example.app_42.apk", apkdir);
         put(ap, APK, sizeof APK - 1, 0600);
         snprintf(arg, sizeof arg, "org.example.app 42 %zu %s", sizeof APK - 1, ah);
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\n", H);
+        /* a real-sized answer: a full lineage (the admin side checks its shape; lord-server matched the signer) */
+        {
+            size_t o = (size_t)snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t", H);
+            for (int i = 0; i < DROIDA_LINEAGE_MAX; i++) o += (size_t)snprintf(pl + o, sizeof pl - o, "%s%064x", i ? "," : "", i + 1);
+            snprintf(pl + o, sizeof pl - o, "\n");
+        }
         fdroid_says(pl, "0\n");
 #define RUN_INSTALL(argstr) do { clear(); unlink(D "/droid.argv"); droid_act_app_install(&me, (argstr), strlen(argstr)); } while (0)
         RUN_INSTALL(arg);
@@ -754,15 +793,15 @@ int main(void) {
         droid_rc("0\n");
 
         /* the P line: another package, another versionCode, lord-fdroid failing: lord-droid never runs */
-        snprintf(pl, sizeof pl, "P\torg.example.other\t42\t%s\t21\n", H);
+        snprintf(pl, sizeof pl, "P\torg.example.other\t42\t%s\t21\t\n", H);
         fdroid_says(pl, "0\n");
         RUN_INSTALL(arg);
         CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "P line: another package: %s", said);
-        snprintf(pl, sizeof pl, "P\torg.example.app\t41\t%s\t21\n", H);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t41\t%s\t21\t\n", H);
         fdroid_says(pl, "0\n");
         RUN_INSTALL(arg);
         CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "P line: another versionCode: %s", said);
-        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\n", H);
+        snprintf(pl, sizeof pl, "P\torg.example.app\t42\t%s\t21\t\n", H);
         fdroid_says(pl, "1\n");
         RUN_INSTALL(arg);
         CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "lord-fdroid failing: %s", said);

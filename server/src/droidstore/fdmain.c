@@ -9,7 +9,9 @@
  *       stdin: entry.jar   stdout: one N line (which index-v2.json the signed entry names: SHA-256 and size)
  *   lord-fdroid --apk
  *       stdin: the APK (a regular file, at most 2 GiB)   stdout: one line
- *       P <package> <versionCode> <signer certificate sha256> <minSdk or -1>
+ *       P <package> <versionCode> <signer certificate sha256> <minSdk or -1> <lineage>
+ *       (the signer Android 16 verifies: v3.1, else v3, else v2, else v1; the lineage: empty, or the older
+ *       certificates' sha256s, comma-separated, oldest first, whose proof-of-rotation links up to it all verified)
  *
  * It reads its input (or, for an APK, only checks what it got), then sandbox_apply_helper (scope lordos-fdroid: no
  * network, no file opened by path, no exec, a memory cap) before one byte of it is parsed. Then: the jar's signature

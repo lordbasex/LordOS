@@ -18,9 +18,12 @@
  *     (written by the helper, last; a line index without it is incomplete and refused)
  *   N <signing certificate sha256> <entry timestamp ms> <entry version> <index sha256> <index size>
  *     (the only line of "--entry" mode: the signed entry alone, so the caller knows which index to fetch)
- *   P <package> <versionCode> <signer certificate sha256> <minSdk or -1>
+ *   P <package> <versionCode> <signer certificate sha256> <minSdk or -1> <lineage: sha256s,>
  *     (the only line of "--apk" mode, apk.h: an APK's identity, for the caller to compare with the index's V line;
- *     versionCode is versionCodeMajor << 32 | versionCode, so up to 2^63-1, wider than a V line's 10 digits)
+ *     versionCode is versionCodeMajor << 32 | versionCode, so up to 2^63-1, wider than a V line's 10 digits. The signer
+ *     is the certificate Android 16 verifies (v3.1, else v3, else v2, else v1); the lineage, empty or up to
+ *     FD_LINEAGE_MAX certificates oldest first, the older certificates whose proof-of-rotation links up to the signer
+ *     all verified. The index's signer matches when it equals the signer or one of the lineage's.)
  * Text is in lang ("es-AR": es-AR, es, es-*, then en-US, en, en-*, then the first one). Empty fields stay empty. */
 #ifndef LB_FDINDEX_H
 #define LB_FDINDEX_H
@@ -41,6 +44,7 @@
 #define FD_TEXT_MAX 128
 #define FD_LIST_MAX 1024
 #define FD_LINE_MAX 16384
+#define FD_LINEAGE_MAX 8                 /* a P line's older certificates (apk.h APK_LINEAGE_MAX) */
 
 typedef struct {
     long long timestamp, version, size, packages;
@@ -80,5 +84,7 @@ int fd_url_ok(const char *s);                         /* "" or an http(s) URL of
 int fd_dec_ok(const char *s, int maxlen);              /* a decimal without leading zero, at most maxlen digits */
 int fd_abi_known(const char *s, size_t n);
 int fd_category_ok(const char *s);
+int fd_lineage_ok(const char *s, const char *signer);  /* a P line's lineage field: "" or 1..FD_LINEAGE_MAX sha256s, */
+                                                       /* comma-separated, none twice, none the signer's */
 
 #endif
