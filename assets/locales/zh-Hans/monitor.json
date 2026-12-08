@@ -789,5 +789,7 @@
   "gpu.nv.r.timeout": "NVIDIA 读取程序没有及时响应。",
   "gpu.nv.r.noStart": "无法启动 NVIDIA 读取程序。",
   "gpu.nv.r.unknown": "NVIDIA 读取程序因未知原因停止。",
-  "gpu.v.noProcs": "目前你的进程都没有使用此 GPU"
+  "gpu.v.noProcs": "目前你的进程都没有使用此 GPU",
+  "comp.androidStore": "Android 商店",
+  "comp.androidStoreHint": "来自 F-Droid 和 IzzyOnDroid 的 Android 应用：它们的目录、图标、截图和下载。"
 }

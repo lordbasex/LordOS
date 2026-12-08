@@ -14,14 +14,17 @@ export const isSettings = (sub) => sub === SETTINGS;
 // A page of the second column that isn't the shop (Installed, Settings): a search typed there goes to the shop.
 export const isShop = (sub) => sub !== MINE && sub !== SETTINGS;
 
-// The package systems, in the order the filters show them.
-export const SYSTEMS = ['lordos', 'debian', 'flathub', 'web'];
+// The package systems, in the order the filters show them (Android apps, 2026-12-08: from the Store's own Android
+// section, or any Android app the launcher lists).
+export const SYSTEMS = ['lordos', 'debian', 'flathub', 'web', 'android'];
 
 // A launcher entry's system (sdk/apps.js's `kind`): LordOS's own apps, installed .lpk packages and the items of
 // LordOS's own store once installed ("native", lordosmodel.js), the Linux apps Debian's packages brought, the Flatpak
-// apps, the web apps. Anything else: null.
+// apps, the web apps, and the Android apps (Linux entries sdk/apps.js marks `android`: lord-droid-wm's
+// waydroid.<package> entries and the whole Android UI's). Anything else: null.
 export function systemOf(a) {
   const k = a && a.kind;
+  if (a && a.android) return 'android';
   if (k === 'lordos' || k === 'package' || k === 'native') return 'lordos';
   if (k === 'linux') return 'debian';
   if (k === 'flatpak') return 'flathub';
@@ -29,7 +32,7 @@ export function systemOf(a) {
   return null;
 }
 
-// The origin page ('src:lordos' | 'src:debian' | 'src:flathub' | 'src:web') whose system this is, the other way round.
+// The origin page ('src:lordos' | 'src:debian' | 'src:flathub' | 'src:web' | 'src:android') whose system this is, the other way round.
 export const originOf = (system) => (SYSTEMS.includes(system) ? `src:${system}` : null);
 
 // The general Installed page's filters: [key, count] for All, each system that has installed apps (in SYSTEMS' order)

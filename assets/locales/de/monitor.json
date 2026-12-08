@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "Das NVIDIA-Leseprogramm hat nicht rechtzeitig geantwortet.",
   "gpu.nv.r.noStart": "Das NVIDIA-Leseprogramm konnte nicht starten.",
   "gpu.nv.r.unknown": "Das NVIDIA-Leseprogramm wurde aus unbekanntem Grund beendet.",
-  "gpu.v.noProcs": "Gerade verwendet keiner deiner Prozesse diese GPU"
+  "gpu.v.noProcs": "Gerade verwendet keiner deiner Prozesse diese GPU",
+  "comp.androidStore": "Android-Store",
+  "comp.androidStoreHint": "Android-Apps von F-Droid und IzzyOnDroid: ihre Kataloge, Symbole, Screenshots und Downloads."
 }

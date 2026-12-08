@@ -1,0 +1,161 @@
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh android_store_scene: the Store's "Android apps"
+// section (mockup 4; the contract of 2026-12-08) over the made-up lord.android.store of pre.js, with the real source
+// (sdk/androidstore.js) and pages (apps/store/androidpages.js): the home (banner, cards, the ARM-only app said as such,
+// one card per package, a job started before the Store opened), an install by a click (its phases, then Open), an
+// install outside a click refused, an app's page (credit, anti-features, permissions, screenshots, source code), the
+// section's Installed (an update, Remove asked first), its Settings (the repositories), Store → Updates and Store →
+// Installed's Android chip; in right to left the progress bar fills from the right. Lines start with "APP-SCENE".
+(function () {
+  const sdk = globalThis.__lordos.require('@lordos/sdk');
+  const P = globalThis.__appScene;
+  const log = (s) => lord.log(`APP-SCENE ${s}`);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const box = (id) => { try { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; } catch (e) { return null; } };
+  const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
+  // every node on screen showing exactly `label` (its text node's parent, the Text)
+  const allText = (label) => { const out = []; for (const [raw, s] of P.texts) if (s === label) { const id = P.parent.get(raw); if (id && box(id)) out.push(id); } return out; };
+  const shownText = (label) => allText(label)[0] || null;
+  const shownStart = (prefix) => { for (const [raw, s] of P.texts) if (s.startsWith(prefix)) { const id = P.parent.get(raw); if (id && box(id)) return id; } return null; };
+  const up = (id, n) => { let x = id; for (let i = 0; i < n && x; i++) x = P.parent.get(x); return x; };
+  const inside = (id, anc) => { for (let x = id; x; x = P.parent.get(x)) if (x === anc) return true; return false; };
+  const ev = (type, id, x, y, b = 0) => globalThis.__lordEvent(type, id, x, y, b);
+  // a person's click: lord-server's "real input" is the made-up store's __sceneClick, set only around these events
+  const press = async (id) => {
+    const r = box(id); const [x, y] = [r[0] + r[2] / 2, r[1] + r[3] / 2];
+    globalThis.__sceneClick = true;
+    try { ev('move', id, x, y); ev('down', id, x, y, 0); ev('up', id, x, y, 0); } finally { globalThis.__sceneClick = false; }
+    await sleep(500);
+  };
+  // the control showing `label` inside the card of the app named `name`
+  const inCard = (name, label) => {
+    const n = shownText(name);
+    if (!n) return null;
+    const card = up(n, 2);
+    return allText(label).find((id) => inside(id, card)) || null;
+  };
+  let shotN = 0;
+  const shot = async (name) => {
+    shotN++;
+    await sleep(900);
+    const id = await sdk.media.screenshot('screenshots');
+    const r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${shotN}.png`, { format: 'png' }) : null;
+    log(`shot ${shotN} ${name} ${r && r.ok !== false ? 'saved' : 'failed'}`);
+  };
+  const rtl = sdk.direction() === 'rtl';
+  const A = sdk.androidStore;
+  const openStore = async (args) => { sdk.wm.open('store', { args }); await sleep(1800); };
+  (async () => {
+    await sleep(3000);
+    sdk.refreshApps();
+    step('source: the section is on when lord.android.store is available', sdk.androidState.get().available === true);
+    await openStore({ page: 'src:android' });
+    for (let i = 0; i < 20 && !A.state.get().loaded; i++) await sleep(250);
+    // "Soon" stays only on Wine's row: Android's row is live
+    step('sidebar: Android apps is live, not "Soon"', !!shownText(sdk.t('store.src.android')) && allText(sdk.t('store.soon')).length === 1);
+    step('home: the heading', allText(sdk.t('store.src.android')).length >= 2);
+    step('home: the subtitle', !!shownText(sdk.t('store.android.subtitle')));
+    step('home: the banner', !!shownText(sdk.t('store.android.bannerTitle')));
+    step('home: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
+    const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint'];
+    step('home: the cards', names.every((nm) => shownText(nm)), names.filter((nm) => !shownText(nm)).join(', '));
+    const list = A.state.get().list;
+    step('one card per package, F-Droid first, also in IzzyOnDroid', list.filter((a) => a.id === 'org.example.melody').length === 1
+      && list.find((a) => a.id === 'org.example.melody').repo === 'fdroid' && list.find((a) => a.id === 'org.example.melody').alsoIn.join() === 'izzyondroid');
+    step('ARM-only: says it won\'t run, no Install', !!inCard('Armada', sdk.t('android.compat.wontRun')) && !inCard('Armada', sdk.t('android.action.install')));
+    step('installed with an update: Update', !!inCard('Parley', sdk.t('android.action.update')));
+    step('a job started before the Store opened shows its phase', !!shownText(sdk.t('android.phase.download', { pct: 42 })));
+    step('icons: the catalog pictures came through asset()', Object.values(sdk.androidStore.assets.get()).filter((f) => typeof f === 'string' && f.endsWith('.png')).length >= 4);
+    step('Updates badge counts Android', !!shownText(sdk.t('store.page.updates')) && sdk.androidModel.updatesOf(A.state.get().list, A.state.get().record).length === 1);
+    await shot('home');
+
+    // the progress bar fills from the start side (the right one in right to left)
+    const phase = shownText(sdk.t('android.phase.download', { pct: 42 }));
+    if (phase) {
+      const col = P.parent.get(phase);
+      const kids = [...P.parent.entries()].filter(([c, p]) => p === col && c !== phase).map(([c]) => c);
+      const bar = kids.find((k) => box(k));
+      const fill = bar ? [...P.parent.entries()].filter(([, p]) => p === bar).map(([c]) => c).find((k) => box(k)) : null;
+      const b = bar && box(bar), f = fill && box(fill);
+      const ok = !!(b && f) && (rtl ? Math.abs((f[0] + f[2]) - (b[0] + b[2])) <= 1 : Math.abs(f[0] - b[0]) <= 1) && f[2] < b[2];
+      step(`progress bar fills from the ${rtl ? 'right' : 'left'}`, ok, b && f ? `bar ${b.join(',')} fill ${f.join(',')}` : 'not found');
+    } else step('progress bar fills from the start side', false, 'no bar');
+
+    // an install outside a person's click is refused (lord-server's rule, kept by the made-up store)
+    const jot = list.find((a) => a.id === 'org.example.jotter');
+    step('install outside a click: refused', A.install(jot) === false && A.state.get().msg && A.state.get().msg.key === 'android.err.notPerson');
+    A.clearMsg();
+    // install by a click
+    const inst = inCard('Jotter', sdk.t('android.action.install'));
+    if (inst) await press(inst);
+    const calls = globalThis.__androidStoreCalls;
+    step('install by a click: the native call ran inside it', calls.some((c) => c[0] === 'install' && c[2] === 'org.example.jotter' && c[4] === true));
+    await sleep(800);
+    step('install: its phase shows on the card', !!shownStart(sdk.t('android.phase.download', { pct: 30 }).slice(0, 6)) || !!A.state.get().jobs['org.example.jotter']);
+    await shot('installing');
+    for (let i = 0; i < 40 && A.state.get().jobs['org.example.jotter']; i++) await sleep(250);
+    await sleep(600);
+    step('install: done, the record read again', !!A.state.get().record['org.example.jotter']);
+    step('install: the card says Open', !!inCard('Jotter', sdk.t('android.action.open')));
+
+    // an app's page: Adsy (IzzyOnDroid, anti-features)
+    const adsy = shownText('Adsy');
+    if (adsy) await press(adsy);
+    await sleep(1500);
+    step('page: the credit', !!shownStart('Example Developers') && [...P.texts.values()].some((s) => s.includes(sdk.t('android.store.from.izzyondroid'))));
+    step('page: whether it runs here', !!shownText(sdk.t('android.compat.native')));
+    step('page: anti-features said plainly', ['Ads', 'Tracking', 'NonFreeNet'].every((a) => shownText(sdk.t(`android.anti.${a}`))));
+    step('page: permissions as groups', ['camera', 'location', 'network'].every((g) => shownText(sdk.t(`android.perm.${g}`))) && !!shownText(sdk.t('android.perm.more', { n: 2 })));
+    step('page: the description', !!shownText('Adsy shows what is near you.') && !!shownText('• Maps of the street'));
+    step('page: the source code link', !!shownText(sdk.t('android.store.source')));
+    step('page: version and size', !!shownText('1.5') && !!shownText(sdk.t('android.store.size')));
+    step('page: the screenshots asked for', Object.keys(A.assets.get()).some((k) => k.includes('org.example.adsy|shot|1')));
+    await shot('app-page');
+
+    // Vulnr: a known vulnerability asks first
+    await openStore({ page: 'src:android' });
+    const vul = inCard('Vulnr', sdk.t('android.action.install'));
+    if (vul) await press(vul);
+    await sleep(1200);
+    step('known vulnerability: its page, never an install at once', !calls.some((c) => c[0] === 'install' && c[2] === 'org.example.vulnr') && !!shownText(sdk.t('android.anti.KnownVuln')));
+    const again = allText(sdk.t('android.action.install')).pop();
+    if (again) await press(again);
+    step('known vulnerability: asked again', !!shownText(sdk.t('android.store.knownVulnAsk')));
+    await shot('known-vuln');
+
+    // Store → Updates: Parley
+    await openStore({ page: 'updates' });
+    step('Updates: the Android apps with an update', !!shownText(sdk.t('android.store.updatesTitle')) && !!shownText('Parley'));
+    await shot('updates');
+
+    // the section's Installed: Parley's update and Remove (asked first)
+    await openStore({ page: 'src:android', sub: 'installed' });
+    step('Installed: the rows', !!shownText('Parley') && !!shownText('Jotter'));
+    step('Installed: the update is named', !!shownText(sdk.t('android.store.updateAvailable', { name: '1.11' })));
+    await shot('installed');
+    const rm = allText(sdk.t('store.remove')).find((id) => inside(id, up(shownText('Parley'), 3)));
+    if (rm) await press(rm);
+    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove'));
+    const yes = allText(sdk.t('store.remove')).pop();
+    if (yes) await press(yes);
+    step('Remove: the native call ran inside the click', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley' && c[2] === true));
+    for (let i = 0; i < 30 && A.state.get().jobs['org.example.parley']; i++) await sleep(250);
+    await sleep(600);
+    step('Remove: gone from the record', !A.state.get().record['org.example.parley']);
+
+    // the section's Settings: the two repositories, each with its switch
+    await openStore({ page: 'src:android', sub: 'settings' });
+    step('Settings: F-Droid and IzzyOnDroid', !!shownText('F-Droid') && !!shownText('IzzyOnDroid'));
+    await shot('settings');
+    A.setRepo('izzyondroid', false);
+    await sleep(400);
+    step('a repository off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'izzyondroid' && a.id === 'org.example.adsy'));
+    A.setRepo('izzyondroid', true);
+
+    // Store → Installed: the Android chip
+    await openStore({ page: 'installed' });
+    step('Store → Installed: the Android apps chip', allText(sdk.t('store.src.android')).length >= 2);
+    step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
+    await shot('all-installed');
+    log('done');
+  })();
+})();

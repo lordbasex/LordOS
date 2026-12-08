@@ -401,5 +401,7 @@
   "android.bannerBody": "Bez emulatora: instalują się jednym kliknięciem i pojawiają się w programie uruchamiającym aplikacje i w Docku",
   "android.sources": "Źródła: F-Droid i IzzyOnDroid, zweryfikowane podpisem. Android jest znakiem towarowym Google LLC.",
   "android.empty": "Żadna aplikacja Android nie pasuje do wyszukiwania.",
-  "search.in.android": "Szukaj aplikacji Android"
+  "search.in.android": "Szukaj aplikacji Android",
+  "kind.android": "Aplikacja Android",
+  "refresh.android": "Sprawdź repozytoria Android"
 }

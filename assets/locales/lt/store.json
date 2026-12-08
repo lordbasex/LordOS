@@ -393,5 +393,7 @@
   "android.bannerBody": "Be emuliatoriaus: įdiegiamos vienu spustelėjimu ir atsiranda programų paleidiklyje bei Dock",
   "android.sources": "Šaltiniai: F-Droid ir IzzyOnDroid, patikrinti pagal parašą. Android yra Google LLC prekių ženklas.",
   "android.empty": "Jūsų paieškos neatitinka jokia Android programa.",
-  "search.in.android": "Ieškoti Android programų"
+  "search.in.android": "Ieškoti Android programų",
+  "kind.android": "Android programa",
+  "refresh.android": "Tikrinti Android saugyklas"
 }

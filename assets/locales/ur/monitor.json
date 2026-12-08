@@ -804,5 +804,7 @@
   "gpu.nv.r.timeout": "NVIDIA ریڈر نے وقت پر جواب نہیں دیا۔",
   "gpu.nv.r.noStart": "NVIDIA ریڈر شروع نہیں ہو سکا۔",
   "gpu.nv.r.unknown": "NVIDIA ریڈر کسی نامعلوم وجہ سے رک گیا۔",
-  "gpu.v.noProcs": "ابھی آپ کا کوئی پروسیس یہ GPU استعمال نہیں کر رہا"
+  "gpu.v.noProcs": "ابھی آپ کا کوئی پروسیس یہ GPU استعمال نہیں کر رہا",
+  "comp.androidStore": "Android اسٹور",
+  "comp.androidStoreHint": "F-Droid اور IzzyOnDroid سے Android ایپس: ان کے کیٹلاگ، آئیکن، اسکرین شاٹس اور ڈاؤن لوڈ۔"
 }

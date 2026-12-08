@@ -393,5 +393,7 @@
   "android.bannerBody": "Fără emulator: se instalează cu un clic și apar în lansatorul de aplicații și în Dock",
   "android.sources": "Surse: F-Droid și IzzyOnDroid, verificate prin semnătura lor. Android este o marcă comercială a Google LLC.",
   "android.empty": "Nicio aplicație Android nu corespunde căutării.",
-  "search.in.android": "Caută aplicații Android"
+  "search.in.android": "Caută aplicații Android",
+  "kind.android": "Aplicație Android",
+  "refresh.android": "Verifică depozitele Android"
 }

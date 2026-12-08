@@ -789,5 +789,7 @@
   "gpu.nv.r.timeout": "Pembaca NVIDIA tidak menjawab tepat waktu.",
   "gpu.nv.r.noStart": "Pembaca NVIDIA tidak dapat dimulai.",
   "gpu.nv.r.unknown": "Pembaca NVIDIA berhenti karena alasan yang tidak diketahui.",
-  "gpu.v.noProcs": "Tidak ada proses Anda yang memakai GPU ini sekarang"
+  "gpu.v.noProcs": "Tidak ada proses Anda yang memakai GPU ini sekarang",
+  "comp.androidStore": "Toko Android",
+  "comp.androidStoreHint": "Aplikasi Android dari F-Droid dan IzzyOnDroid: katalog, ikon, tangkapan layar, dan unduhannya."
 }

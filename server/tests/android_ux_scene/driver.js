@@ -1,7 +1,7 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh android_ux_scene (LordOS-bridge docs/ANDROID.md
 // §3.1/§3.2, the approved mockups): made-up Android apps (setup.sh) in the app launcher (after the other apps) and
-// its "Android apps" chip, in the Dock with LordOS's squircle and the green "A" badge, the Store's "Android apps" section over a
-// made-up bridge source (sdk/android.js setAndroidSource), and the loading window while a made-up Android starts, then
+// its "Android apps" chip, in the Dock with LordOS's squircle and the green "A" badge, the Store's "Android apps" section (its
+// heading and the sources line; the cards are android_store_scene's) over a made-up bridge source (sdk/android.js setAndroidSource), and the loading window while a made-up Android starts, then
 // its failure. Nothing real is started: the entries' Exec is `true`. Lines start with "APP-SCENE" in the shell log.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -78,7 +78,8 @@
     await sleep(3000);
     step('store: the section', !!shownText(sdk.t('store.android.bannerTitle')));
     step('store: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
-    step('store: the cards', NAMES.every((nm) => shownText(nm)));
+    // (2026-12-08) the cards come from lord.android.store now (sdk/androidstore.js): android_store_scene checks them over
+    // a made-up one; this made-up source only turns the section on
     await shot('store-section');
     sdk.wm.close('store', true);
     await sleep(600);

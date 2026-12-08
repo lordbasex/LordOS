@@ -24,7 +24,9 @@ import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSet
 import { WebAppDetail } from './webdetail.js';
 import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubResults, FlathubUpdates, removeInstalled, useFlathub, useFlathubCounts, useFlathubTotal } from './flathubpages.js';
 import { flathub } from '@lordos/sdk';
-import { AndroidPage, useAndroid } from './androidpages.js';
+import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
+  useAndroid, useAndroidData, useAndroidMine, useAndroidRefreshing, useAndroidUpdateCount } from './androidpages.js';
+import { androidStore } from '@lordos/sdk';
 
 // The user's Downloads folder relative to home ("Downloads/"), from xdg-user-dirs; without it, the
 // first of the usual names that exists, or the home folder itself.
@@ -317,7 +319,7 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   // hundreds of apps with Debian's and Flathub's: a page of rows at a time as the list is scrolled (endless.js)
   const { limit, more } = usePaged(shown.length, `${only}|${filter}|${query}`);
   // the kind, and a LordOS app's or package's own version (manifest "version")
-  const kind = (a) => (a.version && a.kind !== 'linux' ? tr('store.kindVersion', { kind: tr(`store.kind.${a.kind}`), v: a.version }) : tr(`store.kind.${a.kind}`));
+  const kind = (a) => (a.android ? tr('store.kind.android') : a.version && a.kind !== 'linux' ? tr('store.kindVersion', { kind: tr(`store.kind.${a.kind}`), v: a.version }) : tr(`store.kind.${a.kind}`));
   const builtin = (a) => a.kind === 'lordos' && isSystemApp(a.id);
   const deactivate = (a) => {
     const r = deactivateApp(a.id);
@@ -333,7 +335,8 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
         {shown.slice(0, limit).map((a) => (
           <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={a.comment || a.genericName || ''}
             extra={a.off ? `${kind(a)} · ${tr('store.off.badge')}` : kind(a)}
-            below={removing === a.id ? (a.kind === 'flatpak'
+            below={removing === a.id ? (a.android ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
+              : a.kind === 'flatpak'
               ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); if (!fhJob) removeInstalled(a).then((ok) => setMsg(ok ? { ok: true, text: tr('flathub.msg.uninstallDone', { name: a.name }) } : flathub.state.get().msg)); }} />
               : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />) : null}>
             {/* a system app is part of LordOS: never removable here (docs/SIGNING.md, "Verified system code"); the ones
@@ -342,7 +345,9 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
             {builtin(a) && canDeactivate(a.id) && (a.off
               ? <Button small primary label={tr('store.off.activate')} onClick={() => activate(a)} />
               : <Button small label={tr('store.off.deactivate')} onClick={() => deactivate(a)} />)}
-            {a.kind === 'linux' && debian.canRemove(a) && <Button small label={tr('store.remove')} disabled={!admin.available()}
+            {/* an Android app: Update and Remove (the Store's own ones) inside the person's click (androidpages.js) */}
+            {a.android && a.android.pkg ? <AndroidInstalledActions pkg={a.android.pkg} onRemove={() => setRemoving(removing === a.id ? null : a.id)} /> : null}
+            {a.kind === 'linux' && !a.android && debian.canRemove(a) && <Button small label={tr('store.remove')} disabled={!admin.available()}
               onClick={() => setRemoving(removing === a.id ? null : a.id)} />}
             {a.kind === 'flatpak' && flathub.available() && <Button small label={tr('store.remove')} disabled={!!fhJob}
               onClick={() => !fhJob && setRemoving(removing === a.id ? null : a.id)} />}
@@ -391,6 +396,14 @@ export default function Store() {
   const fh = useFlathub();
   // Android apps (androidpages.js): listed only when the bridge's source is there, else "Soon" as before
   const droid = useAndroid();
+  // its catalog, installed apps and updates are read once the Store opens (lord-server's own cache; fetched again when
+  // a day old): the sidebar's counts and the Updates badge
+  useEffect(() => { if (droid.available) loadAndroid(); }, [droid.available]);
+  const ad = useAndroidData();
+  const adUpdates = useAndroidUpdateCount();
+  const adMine = useAndroidMine();
+  const adRefreshing = useAndroidRefreshing();
+  const adLabel = (c) => ad.names[c] || c;
   const launcher = useLauncherApps();
   // the pages of before (Settings, Search and links open them by name) are now an origin's pages; a category of
   // Discover's shelves is the Linux apps' one
@@ -399,6 +412,7 @@ export default function Store() {
     if (p === 'flathub') p = 'src:flathub';
     else if (p === 'webapps') p = 'src:web';
     else if (p === 'lordos') p = 'src:lordos';
+    else if (p === 'android') p = 'src:android';
     else if (p.startsWith('cat:')) { c = p.slice(4); p = 'src:debian'; }
     setPage(p); setSub(c); setFhSub(null); setFhColl(null);
   };
@@ -454,12 +468,15 @@ export default function Store() {
   // an origin's second column: All, then its categories with how many apps each has
   const nat = useNative();
   const natCats = useMemo(() => nativeCats(nat.items), [nat.items]);
-  const subCounts = src === 'debian' ? counts : src === 'flathub' ? fhCounts : src === 'web' ? webCounts : src === 'lordos' ? natCats.counts : null;
-  const subCats = src === 'lordos' ? natCats.cats : CATS;
+  const subCounts = src === 'debian' ? counts : src === 'flathub' ? fhCounts : src === 'web' ? webCounts : src === 'lordos' ? natCats.counts
+    : src === 'android' && droid.available ? ad.counts : null;
+  const subCats = src === 'lordos' ? natCats.cats : src === 'android' ? ad.cats : CATS;
+  // Android's categories come named with the catalog, in the session's language (lord.android.store.categories())
+  const subLabel = src === 'android' ? adLabel : null;
   const subCatKey = src === 'lordos' ? 'store.native.cat.' : 'store.cat.';   // Apps LordOS's own categories (lordosmodel.js)
   // All: how many apps the origin shows (a Flathub app may be in several categories, so not the categories' sum)
   const fhTotal = useFlathubTotal();
-  const subTotal = src === 'flathub' ? fhTotal : src === 'lordos' ? nat.items.length : subCounts ? CATS.reduce((a, c) => a + (subCounts[c] || 0), 0) : 0;
+  const subTotal = src === 'flathub' ? fhTotal : src === 'lordos' ? nat.items.length : src === 'android' ? ad.list.length : subCounts ? CATS.reduce((a, c) => a + (subCounts[c] || 0), 0) : 0;
   // how many of the origin's apps are installed (its second column's Installed)
   const fhInstalled = useStore(flathub.state, (st) => st.installed.length);
   const webInstalled = useWebApps().length;
@@ -468,17 +485,18 @@ export default function Store() {
   // LordOS's: the rows its Installed page lists (an optional app and its packaged .lpk are one: lordosmodel.js installedSplit)
   const lpkList = useStore(packageList);
   const lordosInstalled = useMemo(() => installedSplit(nat.items, (a) => nat.installed.has(a.id), lpkList).count, [nat.items, nat.installed, lpkList]);
-  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? lordosInstalled : 0;
+  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? lordosInstalled : src === 'android' ? adMine : 0;
   const remember = () => { if (!app) listAt.current = { key: listKey, y: scroll.current?.offset() || 0 }; };
   const openDeb = (name) => { remember(); setApp({ name, ai: false }); };
   const openAi = (name) => { remember(); setApp({ name, ai: true }); };
   const openWeb = (id) => { remember(); setApp({ name: id, web: true }); };
   const openFlathub = (id) => { remember(); setApp({ name: id, flathub: true }); };
+  const openAndroid = (pkg) => { remember(); setApp({ name: pkg, android: true }); };
   function openNativeItem(id) { if (!nativeItem(id)) return; remember(); setApp({ name: id, native: true }); }
   const srcTitle = { lordos: tr('store.page.lordos'), debian: tr('store.src.debian'), flathub: tr('store.page.flathub'), web: tr('store.page.webapps'), android: tr('store.src.android') };
-  const pageTitle = src ? [srcTitle[src], isMine(sub) ? tr('store.page.installed') : isSettings(sub) ? tr('store.sub.settings') : sub ? tr(src === 'lordos' ? `store.native.cat.${sub}` : `store.cat.${sub}`) : null, src === 'flathub' && sub && fhSub ? tr(`flathub.sub.${fhSub}`) : null,
+  const pageTitle = src ? [srcTitle[src], isMine(sub) ? tr('store.page.installed') : isSettings(sub) ? tr('store.sub.settings') : sub ? (src === 'android' ? adLabel(sub) : tr(src === 'lordos' ? `store.native.cat.${sub}` : `store.cat.${sub}`)) : null, src === 'flathub' && sub && fhSub ? tr(`flathub.sub.${fhSub}`) : null,
     src === 'flathub' && !sub && fhColl ? tr(`flathub.coll.${fhColl}`) : null].filter(Boolean).join(' · ') : tr(`store.page.${page}`);
-  const appTitle = app && (app.native ? tr(nameKey(nativeItem(app.name))) : app.flathub ? flathub.catalogApp(app.name)?.name : app.web ? webCatalog().find((a) => a.id === app.name)?.name || webAppEntry(app.name)?.name
+  const appTitle = app && (app.native ? tr(nameKey(nativeItem(app.name))) : app.android ? androidStore.state.get().byId.get(app.name)?.name : app.flathub ? flathub.catalogApp(app.name)?.name : app.web ? webCatalog().find((a) => a.id === app.name)?.name || webAppEntry(app.name)?.name
     : app.ai ? catalogApp(app.name)?.name : (lord.pkg?.info?.(app.name, {})?.app?.name)) || app?.name;
   // (2026-11-23) inside a package system's section the search is that system's (its shop: typed in its Installed it
   // narrows that list, in its Settings it goes to the shop); on the Store's own pages it searches every system, and the
@@ -497,18 +515,20 @@ export default function Store() {
   const refresh = !src || app ? null
     : src === 'flathub' ? (fh.on ? { title: tr('store.refresh.flathub'), busy: fhWorking, run: () => flathub.loadCatalog({ fetch: true }) } : null)
     : src === 'debian' || src === 'lordos' ? (debian.available() ? { title: tr('store.refresh.lists'), busy: debJob || !admin.available(), run: refreshLists } : null)
+    : src === 'android' && droid.available ? { title: tr('store.refresh.android'), busy: adRefreshing, run: refreshAndroidCatalog }
     : null;
   let body;
-  if (app) body = app.native ? <NativeDetail id={app.name} go={go} /> : app.flathub ? <FlathubDetail id={app.name} /> : app.web ? <WebAppDetail id={app.name} /> : app.ai ? <AiDetail pkg={app.name} /> : <debian.Details name={app.name} />;
+  if (app) body = app.native ? <NativeDetail id={app.name} go={go} /> : app.android ? <AndroidDetail id={app.name} /> : app.flathub ? <FlathubDetail id={app.name} /> : app.web ? <WebAppDetail id={app.name} /> : app.ai ? <AiDetail pkg={app.name} /> : <debian.Details name={app.name} />;
   else if (src && isSettings(sub)) {
     // the section's Settings (under Installed in its second column): what sat above its shop until 2026-11-23
-    body = src === 'flathub' ? <FlathubSettings /> : src === 'web' ? <WebSettings /> : src === 'lordos' ? <LordOSSettings /> : <DebianSettings />;
+    body = src === 'flathub' ? <FlathubSettings /> : src === 'web' ? <WebSettings /> : src === 'lordos' ? <LordOSSettings /> : src === 'android' ? <AndroidSettings /> : <DebianSettings />;
   }
   else if (src && isMine(sub)) {
     // the origin's own installed apps, with their usual actions (Installed, at the top of its second column)
     body = src === 'lordos' ? <LordOSInstalled query={query} onOpen={openNativeItem} go={go} />
       : src === 'flathub' ? <FlathubInstalled query={query} onOpen={openFlathub} />
       : src === 'web' ? <WebInstalled query={query} onOpen={openWeb} />
+      : src === 'android' ? <AndroidInstalled query={query} onOpen={openAndroid} />
       : <InstalledPage query={query} only="debian" empty={tr('store.installed.noneDebian')} />;
   }
   else if (src === 'lordos') {
@@ -528,7 +548,7 @@ export default function Store() {
     body = <FlathubPage query={query} onOpen={openFlathub} category={sub} sub={fhSub} coll={sub ? null : fhColl}
       onCategory={pickSub} onSub={setFhSub} onCollection={setFhColl} />;
   }
-  else if (src === 'android') body = <AndroidPage query={query} />;
+  else if (src === 'android') body = <AndroidPage query={query} cat={sub} onOpen={openAndroid} onCategory={pickSub} />;
   else if (src === 'web') body = sub ? <WebCategory cat={sub} query={query} onOpen={openWeb} /> : <WebAppsPage query={query} onOpen={openWeb} />;
   else if (page === 'discover') {
     // while searching, the catalog apps that match come first (#37), then the web apps that match
@@ -537,17 +557,19 @@ export default function Store() {
     const web = query.trim() ? webHits(query) : 0;
     const fhHits = query.trim() && fh.on ? flathub.state.get().catalog.length : 0;
     const natHits = nativeHits(query);
+    const adHits = droid.available ? androidHits(query) : 0;
     const top = !query.trim() ? (
       <View style={{ gap: 26 }}>
         <AiDiscover onOpen={openAi} onOpenDeb={openDeb} onMore={() => go('ai')} />
         <WebDiscover onOpen={openWeb} onMore={() => go('webapps')} />
       </View>
-    ) : hits.length || web || fhHits || natHits ? (
+    ) : hits.length || web || fhHits || natHits || adHits ? (
       <View style={{ gap: 26 }}>
         {natHits ? <NativeResults query={query} onOpen={openNativeItem} go={go} /> : null}
         {hits.length ? <CatalogResults query={query} onOpen={openAi} /> : null}
         {web ? <WebResults query={query} onOpen={openWeb} /> : null}
         {fhHits ? <FlathubResults query={query} onOpen={openFlathub} onMore={() => go('flathub')} /> : null}
+        {adHits ? <AndroidResults query={query} onOpen={openAndroid} onMore={() => go('android')} /> : null}
       </View>
     ) : null;
     body = <debian.Discover query={query} onOpen={openDeb} onCategory={(c) => go('src:debian', c)} top={top} hide={hits.map((a) => a.package)} />;
@@ -558,7 +580,7 @@ export default function Store() {
   else if (page === 'remote') body = <AiPage section="remote" query={query} onOpen={openAi} />;
   else if (page === 'suites') body = <AiPage section="suites" query={query} onOpen={openAi} />;
   else if (page === 'installed') body = <InstalledPage query={query} filter={args?.filter} onNative={openNativeItem} go={go} />;
-  else body = <View><FlathubUpdates /><debian.Updates /></View>;
+  else body = <View><AndroidUpdates onOpen={openAndroid} /><FlathubUpdates /><debian.Updates /></View>;
   const item = (id, label, detail, glyph) => (
     <SidebarItem key={id} icon={glyph} label={label} detail={detail || null} selected={!app && page === id}
       onClick={() => { if (id !== page) setQuery(''); go(id); if (side.narrow) side.close(); }} />
@@ -573,7 +595,7 @@ export default function Store() {
           {item('discover', tr('store.page.discover'), null, PAGE_GLYPH.discover)}
           {item('suggested', tr('store.page.suggested'), unseen, PAGE_GLYPH.suggested)}
           {item('installed', tr('store.page.installed'), launcher.length + nat.installed.size, PAGE_GLYPH.installed)}
-          {item('updates', tr('store.page.updates'), deb.upgrades?.length, PAGE_GLYPH.updates)}
+          {item('updates', tr('store.page.updates'), (deb.upgrades?.length || 0) + adUpdates, PAGE_GLYPH.updates)}
           <SectionTitle>{tr('store.section.origin')}</SectionTitle>
           {item('src:debian', tr('store.src.debian'), null, GLYPH.debian)}
           {fh.supported ? item('src:flathub', tr('store.page.flathub'), null, PAGE_GLYPH.flathub) : null}
@@ -581,7 +603,7 @@ export default function Store() {
           {item('src:lordos', tr('store.page.lordos'), null, PAGE_GLYPH.lordos)}
           {/* what comes later, said as such and not clickable */}
           <View style={{ opacity: 0.45 }}><SidebarItem icon={GLYPH.wine} label={tr('store.src.wine')} detail={tr('store.soon')} /></View>
-          {droid.available ? item('src:android', tr('store.src.android'), null, GLYPH.android)
+          {droid.available ? item('src:android', tr('store.src.android'), ad.list.length || null, GLYPH.android)
             : <View style={{ opacity: 0.45 }}><SidebarItem icon={GLYPH.android} label={tr('store.src.android')} detail={tr('store.soon')} /></View>}
           <SectionTitle>{tr('store.section.picks')}</SectionTitle>
           {item('ai', tr('store.page.ai'), catalogApps('ai').length, PAGE_GLYPH.ai)}
@@ -601,13 +623,13 @@ export default function Store() {
       { id: 'discover', label: tr('store.page.discover'), group: 'store' },
       { id: 'suggested', label: tr('store.page.suggested'), count: unseen, group: 'store' },
       { id: 'installed', label: tr('store.page.installed'), count: launcher.length + nat.installed.size, group: 'store' },
-      { id: 'updates', label: tr('store.page.updates'), count: deb.upgrades?.length, group: 'store' },
+      { id: 'updates', label: tr('store.page.updates'), count: (deb.upgrades?.length || 0) + adUpdates, group: 'store' },
       { id: 'src:debian', label: tr('store.src.debian'), group: 'origin' },
       ...(fh.supported ? [{ id: 'src:flathub', label: tr('store.page.flathub'), group: 'origin' }] : []),
       { id: 'src:web', label: tr('store.page.webapps'), count: webCatalog().length, group: 'origin' },
       { id: 'src:lordos', label: tr('store.page.lordos'), group: 'origin' },
       { id: 'wine', label: tr('store.src.wine'), group: 'origin', soon: true },
-      droid.available ? { id: 'src:android', label: tr('store.src.android'), group: 'origin' } : { id: 'android', label: tr('store.src.android'), group: 'origin', soon: true },
+      droid.available ? { id: 'src:android', label: tr('store.src.android'), count: ad.list.length || undefined, group: 'origin' } : { id: 'android', label: tr('store.src.android'), group: 'origin', soon: true },
       { id: 'ai', label: tr('store.page.ai'), count: catalogApps('ai').length, group: 'picks' },
       ...['commercial', 'remote', 'suites'].filter((x) => catalogApps(x).length).map((x) => ({ id: x, label: tr(`store.page.${x}`), count: catalogApps(x).length, group: 'picks' })),
     ];
@@ -622,7 +644,7 @@ export default function Store() {
     // handsDeny: installing and removing software is the person's own; an AI agent never uses the Store (docs/HANDS.md)
     <View handsDeny style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="store" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
-      {subCounts && !app && !side.narrow ? <OriginColumn sub={sub} cats={subCats} counts={subCounts} total={subTotal} mine={mineCount} onPick={pickSub} catKey={subCatKey} /> : null}
+      {subCounts && !app && !side.narrow ? <OriginColumn sub={sub} cats={subCats} counts={subCounts} total={subTotal} mine={mineCount} onPick={pickSub} catKey={subCatKey} labelOf={subLabel} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <SkinRegion app="store" region="toolbar" model={vm}>
         <Toolbar>
@@ -636,8 +658,8 @@ export default function Store() {
         </Toolbar>
         </SkinRegion>
         <EndsContext.Provider value={ends}>
-        <ScrollView scrollRef={scroll} onScroll={ends.check} resetKey={app ? `app:${app.native ? 'native' : app.flathub ? 'flathub' : app.web ? 'web' : app.ai ? 'ai' : 'deb'}:${app.name}` : listKey} style={{ flex: 1, paddingHorizontal: side.narrow ? 16 : 24, paddingTop: side.narrow ? 14 : 20 }}>
-          {subCounts && !app && side.narrow ? <OriginChips sub={sub} cats={subCats} counts={subCounts} onPick={pickSub} catKey={subCatKey} /> : null}
+        <ScrollView scrollRef={scroll} onScroll={ends.check} resetKey={app ? `app:${app.native ? 'native' : app.android ? 'android' : app.flathub ? 'flathub' : app.web ? 'web' : app.ai ? 'ai' : 'deb'}:${app.name}` : listKey} style={{ flex: 1, paddingHorizontal: side.narrow ? 16 : 24, paddingTop: side.narrow ? 14 : 20 }}>
+          {subCounts && !app && side.narrow ? <OriginChips sub={sub} cats={subCats} counts={subCounts} onPick={pickSub} catKey={subCatKey} labelOf={subLabel} /> : null}
           {file && <InstallFile path={file} onDone={(cancel) => cancel && setFile(null)} />}
           {body}
           <View style={{ height: 24 }} />

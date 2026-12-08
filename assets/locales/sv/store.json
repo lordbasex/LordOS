@@ -385,5 +385,7 @@
   "android.bannerBody": "Ingen emulator: de installeras med ett klick och visas i appstartaren och i Dock",
   "android.sources": "Källor: F-Droid och IzzyOnDroid, verifierade med sin signatur. Android är ett varumärke som tillhör Google LLC.",
   "android.empty": "Inga Android-appar matchar sökningen.",
-  "search.in.android": "Sök Android-appar"
+  "search.in.android": "Sök Android-appar",
+  "kind.android": "Android-app",
+  "refresh.android": "Kontrollera Android-förråden"
 }

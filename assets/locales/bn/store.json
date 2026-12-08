@@ -385,5 +385,7 @@
   "android.bannerBody": "কোনো এমুলেটর নেই: এক ক্লিকে ইনস্টল হয় এবং অ্যাপ লঞ্চার ও Dock-এ দেখা যায়",
   "android.sources": "উৎস: F-Droid ও IzzyOnDroid, তাদের স্বাক্ষর দিয়ে যাচাই করা। Android হলো Google LLC-এর ট্রেডমার্ক।",
   "android.empty": "আপনার অনুসন্ধানের সাথে কোনো Android অ্যাপ মেলেনি।",
-  "search.in.android": "Android অ্যাপ খুঁজুন"
+  "search.in.android": "Android অ্যাপ খুঁজুন",
+  "kind.android": "Android অ্যাপ",
+  "refresh.android": "Android রিপোজিটরি দেখুন"
 }

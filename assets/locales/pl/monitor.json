@@ -819,5 +819,7 @@
   "gpu.nv.r.timeout": "Czytnik NVIDIA nie odpowiedział na czas.",
   "gpu.nv.r.noStart": "Nie udało się uruchomić czytnika NVIDIA.",
   "gpu.nv.r.unknown": "Czytnik NVIDIA zatrzymał się z nieznanego powodu.",
-  "gpu.v.noProcs": "Żaden z twoich procesów nie używa teraz tego GPU"
+  "gpu.v.noProcs": "Żaden z twoich procesów nie używa teraz tego GPU",
+  "comp.androidStore": "Sklep Android",
+  "comp.androidStoreHint": "Aplikacje Android z F-Droid i IzzyOnDroid: ich katalogi, ikony, zrzuty ekranu i pobrania."
 }

@@ -819,5 +819,7 @@
   "gpu.nv.r.timeout": "Модуль читання NVIDIA не відповів вчасно.",
   "gpu.nv.r.noStart": "Не вдалося запустити модуль читання NVIDIA.",
   "gpu.nv.r.unknown": "Модуль читання NVIDIA зупинився з невідомої причини.",
-  "gpu.v.noProcs": "Жоден із ваших процесів зараз не використовує цей ГП"
+  "gpu.v.noProcs": "Жоден із ваших процесів зараз не використовує цей ГП",
+  "comp.androidStore": "Крамниця Android",
+  "comp.androidStoreHint": "Застосунки Android із F-Droid та IzzyOnDroid: їхні каталоги, значки, знімки екрана й завантаження."
 }
